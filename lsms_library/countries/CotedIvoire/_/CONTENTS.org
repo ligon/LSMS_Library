@@ -2349,7 +2349,7 @@ and =derivation_inputs= returns the filed values, keyed to the served rows:
 - =CotedIvoire::plot_inputs::herbicide-purchase-thousandfold= (2018-19): 761/3's herbicide,
   filed as 140,000 L bought for 280,000,000 CFA, is served as 140 L for 280,000, with both
   =Quantity_purchased= and =Value_purchased= divided by 1,000.  That makes 2,000 a litre, against
-  a median of 2,500 over the wave's 2,809 other herbicide purchases in litres, whose p99 is 144 L.
+  a median of 2,500 over the wave's 2,808 other herbicide purchases in litres, whose p99 is 124.6 L.
   The quantity used on the same line, 140,000 g, is 140 kg.  It stays as filed, and so do the
   units.
 - =CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price= (11 lines in 2018-19, 4 in
@@ -2382,7 +2382,12 @@ repeated key.
 - the line it finds holds other answers;
 - two pins name one line, or a pinned line sits on a repeated key.
 
-So a changed source file fails loudly instead of correcting another row.  A rule (inorganic, by
+So a changed source file fails loudly instead of correcting another row.  The error is raised
+inside the wave script, which =make= runs: =Country('CotedIvoire').plot_inputs()= raises
+=subprocess.CalledProcessError= from =make=, and =PurchaseCorrectionError=, with the line and both
+sets of answers, is in the printed output only.  A wave whose pins still match builds alone
+(=waves=['2018-19']= when only 2021-22 fails), and =Feature('plot_inputs')= drops Côte d'Ivoire
+with a warning that names only the =make= command (review of #2463, finding 4).  A rule (inorganic, by
 the kilogram, 100 kg or more, 20 to 90 times the median) does pick exactly these 15, but it would
 move with the medians, and it already takes in a line nobody ruled on: Mali 2018-19 414/4.  That
 line, 105 "kg" of NPK for 1,260,000, is left as filed; its unit is taken to be sacks, not its

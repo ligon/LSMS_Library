@@ -643,8 +643,8 @@ CotedIvoire::plot_inputs::herbicide-purchase-thousandfold:
   assumptions:
     - text: >-
         the quantity bought and the payment are both 1,000 times too large.  The line's price is
-        2,000 CFA a litre, against a median of 2,500 over the wave's 2,809 other herbicide
-        purchases in litres (p99 of the quantity bought, 144); the quantity used on the same line
+        2,000 CFA a litre, against a median of 2,500 over the wave's 2,808 other herbicide
+        purchases in litres (p99 of their quantity bought, 124.6); the quantity used on the same line
         is 140,000 grams, which is 140 kilograms; and 280,000,000 CFA is a third of all the
         wave's purchase payments.  The cause is inferred from these, not documented.
       basis: derived-from-data

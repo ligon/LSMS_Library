@@ -325,6 +325,65 @@ class TestOracle:
         assert row["Quantity"].tolist() == [1.0] and row["Received_as_gift"].tolist() == [True]
         assert row["Purchased"].tolist() == [False] and row["Value_purchased"].isna().all()
 
+    def test_a_repeated_key_keeps_the_payment_of_the_row_core_keeps(self):
+        """Cote d'Ivoire 2021-22: the damaged households repeat 32 keys, on 88 rows of the wave's
+        own parquet (written before core's collapse).  On each, the payment of the row core keeps
+        is served: 24 payments, CFA 832,000.  The tests above check that nothing foreign is
+        served; this one checks that the kept rows keep theirs (review of #2463, finding 6)."""
+        from lsms_library.paths import data_root
+        _oracle_cell("CotedIvoire", "2021-22")
+        wave = pd.read_parquet(data_root("CotedIvoire") / "2021-22" / "_" / "plot_inputs.parquet")
+        repeats = wave.index.duplicated(keep=False)
+        keys = wave.index[repeats].unique()
+        assert (int(repeats.sum()), len(keys)) == (88, 32)
+        served = _DAMAGED["CotedIvoire", "2021-22"]["served"]
+        on = served.reset_index().set_index(list(wave.index.names)).index.isin(keys)
+        assert int(on.sum()) == 32
+        paid = served["Value_purchased"][on].astype("float64")
+        assert int(paid.notna().sum()) == 24
+        assert paid.sum() == pytest.approx(832_000)
+
+    def test_benin_2021_serves_the_unit_bought(self):
+        """Benin 2021-22: ``Unit_purchased`` is 16B.09b, the unit of the quantity bought, not
+        16B.03b, the unit used (review of #2463, finding 6).  A unit is served exactly where the
+        file answers 16B.09b, and per household the purchase lines (quantity bought, its unit)
+        are the file's ``(s16bq09a, s16bq09b)``, the label spelled as served."""
+        from collections import Counter
+        from lsms_library.ehcvm import served_unit_labels
+        from lsms_library.local_tools import get_dataframe
+        cell = _oracle_cell("Benin", "2021-22")
+        raw, gate, served = cell["raw"], cell["gate"], cell["served"]
+        labels = get_dataframe(str(ROOT / "Benin" / "2021-22" / S16B["Benin", "2021-22"]),
+                               convert_categoricals=True)
+
+        def spelled(column):
+            text = labels[column].astype("string").str.strip().str.replace(
+                r"^(\d+)\.0$", r"\1", regex=True)
+            known = text.dropna().unique()
+            return text.map(dict(zip(known, served_unit_labels("Benin", known))))[gate]
+
+        unit, used = spelled("s16bq09b"), spelled("s16bq03b")
+        # The two questions differ often enough for the comparison to tell them apart.
+        assert int((unit.notna() & used.notna() & unit.ne(used).fillna(False)).sum()) > 0
+        assert int((unit.isna() & used.notna()).sum()) > 0
+        assert int(served["Unit_purchased"].notna().sum()) == int(unit.notna().sum()) > 0
+
+        def line(quantity, label):
+            return (_number(quantity), None if pd.isna(label) else str(label))
+
+        bought = gate & pd.to_numeric(raw["s16bq08"], errors="coerce").eq(1)
+        hh = (raw["grappe"].astype("Int64").astype("string") + "/"
+              + raw["menage"].astype("Int64").astype("string"))
+        want = pd.DataFrame({"hh": hh[bought], "line": [line(q, u) for q, u in zip(
+            pd.to_numeric(raw["s16bq09a"], errors="coerce")[bought], unit[bought[gate]])]})
+        rows = served[served["Purchased"].astype("boolean").fillna(False).to_numpy()].reset_index()
+        got = pd.DataFrame({"i": rows["i"], "line": [line(q, u) for q, u in zip(
+            rows["Quantity_purchased"], rows["Unit_purchased"])]})
+        want = Counter(_household(g) for _, g in want.groupby("hh")["line"])
+        got = Counter(_household(g) for _, g in got.groupby("i")["line"])
+        assert sum(want.values()) > 0
+        assert got == want
+
     @pytest.fixture(scope="class", params=[c for c in S16B if c[0] in NO_PLOT],
                     ids=lambda c: f"{c[0]}-{c[1]}")
     def no_plot_cell(self, request):
