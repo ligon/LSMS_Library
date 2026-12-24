@@ -19,6 +19,7 @@ Three tiers:
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -30,11 +31,14 @@ from lsms_library import farm_participation as fp
 from lsms_library.paths import countries_root
 from tests.served_data import held
 
-COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Ethiopia')
+COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania', 'Ethiopia')
 # How each country builds its waves: a wave script under `materialize: make`,
 # or (Mali, ruling Q10 (d) of 2026-12-22; Ethiopia, GH #2347) a data_info.yml
 # entry and a mapping.py hook, which leaves the Makefile and its digest pins alone.
-ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Ethiopia': 'yaml'}
+ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Tanzania': 'make',
+         'Ethiopia': 'yaml'}
+# One folder that builds several waves (Tanzania's wave_folder_map).
+FOLDER_WAVES = {('Tanzania', '2008-15'): {'2008-09', '2010-11', '2012-13', '2014-15'}}
 YES_NO = {'1': 'Yes', '2': 'No'}
 
 
@@ -132,7 +136,7 @@ class TestResponses:
         assert df['Question'].eq('S.q').all()
         answered = df[df['Response'].isin(['yes', 'no', 'no-answer'])]
         assert answered['Season'].eq('2023/24').all()
-        assert not df['Retrospective'].any()
+        assert df['Retrospective'].notna().all() and not df['Retrospective'].any()
 
     def test_an_answer_is_served_whatever_the_routing(self):
         s = _screen('S', [('h', {'q': 1, 'r': 1})], labels={'q': YES_NO})
@@ -331,6 +335,94 @@ class TestSpineAndAttrs:
         assert set(fp.merge_attrs([a, b, {}])) == {'A', 'B'}
 
 
+class TestNotServed:
+    """A wave whose form asks and whose release holds no answer (Tanzania
+    2019-20): the caller who names it is told why, never handed a bare 0 rows."""
+
+    WHY = {'2019-20': 'the release holds no answer'}
+
+    def _country(self, tmp_path):
+        (tmp_path / '_').mkdir()
+        (tmp_path / '_' / fp.SPINE_FILE).write_text(json.dumps(
+            {'_not_served': self.WHY, '2020-21': {'cover': 1, 'outside_cover': 0, 'not_interviewed': 0}}))
+        return tmp_path
+
+    def test_a_named_wave_warns_and_is_recorded(self, tmp_path):
+        df = pd.DataFrame()
+        with pytest.warns(fp.WaveNotServedWarning, match='2019-20: the release holds no answer'):
+            fp.report_not_served(df, 'Testland', self._country(tmp_path), ['2019-20'])
+        assert df.attrs[fp.ATTRS_KEY] == {'Testland': {'2019-20': {
+            'households': 0, 'responses': {}, 'disagreements': {},
+            'not_served': self.WHY['2019-20']}}}
+
+    def test_an_all_waves_call_records_without_warning(self, tmp_path):
+        df = pd.DataFrame()
+        df.attrs[fp.ATTRS_KEY] = {'Testland': {'2020-21': {'households': 1}}}
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            fp.report_not_served(df, 'Testland', self._country(tmp_path), None)
+        assert set(df.attrs[fp.ATTRS_KEY]['Testland']) == {'2019-20', '2020-21'}
+        assert df.attrs[fp.ATTRS_KEY]['Testland']['2020-21'] == {'households': 1}
+
+    def test_another_wave_is_not_told(self, tmp_path):
+        df = pd.DataFrame()
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            fp.report_not_served(df, 'Testland', self._country(tmp_path), ['2020-21'])
+        assert fp.ATTRS_KEY not in df.attrs
+
+    def test_the_reason_is_no_spine_entry(self, tmp_path):
+        assert set(fp.load_spine(self._country(tmp_path))) == {'2020-21'}
+
+
+class TestTanzaniaHelpers:
+    @pytest.fixture(scope='class')
+    def tz(self):
+        from lsms_library.countries.Tanzania._ import tanzania_participation
+        return tanzania_participation
+
+    def test_a_refresh_household_is_unobserved_not_not_asked(self, tz):
+        # Without the padding the builder reads a household of another file as
+        # not-asked, with that file for Routing (Malawi's two forms).
+        u2 = _screen('U2', [('ext', {'q': 1})], labels={'q': YES_NO})
+        ag = _screen('AG', [('refresh', {'g': 1})], labels={'g': YES_NO})
+        q = fp.Question('crops', 'current', 'cover', (fp.Source('U2', 'q', blank='unobserved'),))
+        for screen, want in ((u2, 'not-asked'), (tz.pad(u2, ['refresh']), 'unobserved')):
+            df, _ = fp.build('t', ['ext', 'refresh'], {'U2': screen, 'AG': ag}, [q])
+            got = df.reset_index().set_index('i')['Response']
+            assert got['refresh'] == want and got['ext'] == 'yes'
+
+    def test_form_codes_only_where_the_file_has_no_labels(self, tz):
+        bare = tz.with_form_codes(_screen('S', [('h', {'q': 1})], labels={'q': {}}))
+        assert bare.labels == {'q': {'1': 'YES', '2': 'NO'}}
+        with pytest.raises(ValueError, match='now has value labels'):
+            tz.with_form_codes(_screen('S', [('h', {'q': 1})], labels={'q': YES_NO}))
+
+    def test_filter_page_mapping(self, tz):
+        qs = tz.u2_questions('S', {k: k for k in (
+            'cultivate', 'not_cultivated', 'long_rains', 'short_rains', 'livestock',
+            'fishing', 'fish_trading')})
+        assert {q.sources[0].var: (q.activity, q.reference) for q in qs} == {
+            'cultivate': ('crops', 'current'), 'not_cultivated': ('land_not_cultivated', 'current'),
+            'long_rains': ('crops_or_land', 'long_rainy'),
+            'short_rains': ('crops_or_land', 'short_rainy'),
+            'livestock': ('livestock', '12_months'), 'fishing': ('fishing', '12_months'),
+            'fish_trading': ('fish_trading', '12_months')}
+        assert {q.instrument for q in qs} == {'cover'}
+        with pytest.raises(ValueError, match='unknown filter-page'):
+            tz.u2_questions('S', {'farming': 'x'})
+
+    def test_the_additional_plots_question_is_not_read(self):
+        # ag2a_12's No means "no further plots", never "no short-rains crops"
+        import ast
+        root = countries_root() / 'Tanzania'
+        for path in (*root.glob('*/_/farm_participation.py'), root / '_' / 'tanzania_participation.py'):
+            tree = ast.parse(path.read_text())
+            strings = {n.value for n in ast.walk(tree)
+                       if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+            assert not strings & {'ag2a_12', 'ag2b_22', 'hh_b1b14', 'lf12_01', 'lf13_01'}, path
+
+
 # ---------------------------------------------------------------------------
 # config
 # ---------------------------------------------------------------------------
@@ -377,7 +469,8 @@ class TestRegistration:
     @pytest.mark.parametrize('country', COUNTRIES)
     def test_spine_names_exactly_the_waves_that_build(self, country):
         root = countries_root() / country
-        scripts = {p.parent.parent.name for p in root.glob('*/_/farm_participation.py')}
+        folders = {p.parent.parent.name for p in root.glob('*/_/farm_participation.py')}
+        scripts = set().union(*(FOLDER_WAVES.get((country, f), {f}) for f in folders))
         entries = {p.parent.parent.name for p in root.glob('*/_/data_info.yml')
                    if 'farm_participation' in (_wave_info(p) or {})}
         # one route per country, never both
@@ -389,10 +482,13 @@ class TestRegistration:
         assert set(spine) == scripts | entries
         for counts in spine.values():
             assert set(counts) == {'cover', 'outside_cover', 'not_interviewed'}
+        # a wave with a reason for having no rows is not a wave that builds
+        assert not set(fp.load_not_served(root)) & set(spine)
 
     def test_read_side_moves_no_fingerprint(self):
         from lsms_library import _build_registry
-        for name in ('attach_attrs', 'merge_attrs', 'disagreements', 'load_spine', '_load_spine'):
+        for name in ('attach_attrs', 'merge_attrs', 'disagreements', 'load_spine', '_load_spine',
+                     'report_not_served', 'load_not_served'):
             assert f'lsms_library.farm_participation.{name}' in _build_registry._EXCLUDED_CALLABLES
 
     def test_feature_carries_the_attrs(self):
@@ -515,7 +611,8 @@ class TestEthiopiaHook:
             'a': 'sect_cover_hh_w5.saq13 = 1'}
         assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
         # the form names no season, and asks about the last 12 months only
-        assert out['Season'].isna().all() and out['Retrospective'].eq(False).all()
+        assert out['Season'].isna().all()
+        assert out['Retrospective'].notna().all() and out['Retrospective'].eq(False).all()
         # a cropping screen only: no row under another activity
         assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
 
@@ -627,6 +724,50 @@ DELIVERED = {
         'crops/campaign/plot-roster/1': {'no': 2817 + 1117, 'yes': 6469}})},
     'Mali': {'2021-22': _wave(6143, 0, 0, {
         'crops/campaign/plot-roster/1': {'no': 3286, 'yes': 2857}})},
+    # Counted from the raw files before the build (2026-12-23).
+    'Tanzania': {
+        # SEC_A_T: two households blank throughout; the strays 4, 3, 7, 3 and 5
+        # are no-answer with their Code.
+        '2008-09': _wave(3265, 0, 0, {
+            'crops/current/cover/1': {'no': 948, 'no-answer': 2 + 1, 'yes': 2314},
+            'land_not_cultivated/current/cover/1': {'no': 2720, 'no-answer': 2, 'yes': 543},
+            'crops_or_land/long_rainy/cover/1': {'no': 1000, 'no-answer': 2, 'yes': 2263},
+            'crops_or_land/short_rainy/cover/1': {'no': 1680, 'no-answer': 2 + 1, 'yes': 1582},
+            'livestock/12_months/cover/1': {'no': 1584, 'no-answer': 2 + 1, 'yes': 1678},
+            'fishing/12_months/cover/1': {'no': 3110, 'no-answer': 2 + 2, 'yes': 151},
+        }),
+        '2010-11': _wave(3924, 0, 0, {
+            'crops_or_land/long_rainy/plot-roster/1': {'no': 138, 'unobserved': 1156, 'yes': 2630},
+            'livestock/12_months/agriculture-module/1': {
+                'no': 834, 'unobserved': 1156, 'yes': 1934},
+        }),
+        # FILTERS holds 4,845 households: 171 cover households have no row
+        '2012-13': _wave(5010, 6, 0, {
+            'crops_or_land/long_rainy/plot-roster/1': {
+                'no': 29, 'unobserved': 1604 + 171, 'yes': 3212},
+            'fishing_or_fish_trading/unstated/agriculture-module/1': {
+                'no': 1986, 'unobserved': 2732 + 171, 'yes': 127},
+        }),
+        # 3,352 Refresh and 989 Extended; U-2 is released for the Extended only
+        '2014-15': _wave(3352 + 989, 0, 0, {
+            'crops/current/cover/1': {'no': 375, 'unobserved': 3352, 'yes': 614},
+            'land_not_cultivated/current/cover/1': {'no': 922, 'unobserved': 3352, 'yes': 67},
+            'crops_or_land/long_rainy/cover/1': {'no': 367, 'unobserved': 3352, 'yes': 622},
+            'crops_or_land/short_rainy/cover/1': {'no': 422, 'unobserved': 3352, 'yes': 567},
+            'livestock/12_months/cover/1': {'no': 612, 'unobserved': 3352, 'yes': 377},
+            'fishing/12_months/cover/1': {'no': 971, 'unobserved': 3352, 'yes': 18},
+            'fish_trading/12_months/cover/1': {'no': 954, 'unobserved': 3352, 'yes': 35},
+            'crops_or_land/long_rainy/plot-roster/1': {
+                'no': 7 + 5, 'not-asked': 362, 'unobserved': 1256, 'yes': 2089 + 622},
+        }, {'crops_or_land/long_rainy': {'cover@1|plot-roster@1': 2}}),
+        '2020-21': _wave(4709, 0, 0, {
+            'crops/current/cover/1': {'no': 1943, 'no-answer': 1, 'yes': 2765},
+            'land_not_cultivated/current/cover/1': {'no': 4150, 'no-answer': 1, 'yes': 558},
+            'crops_or_land/long_rainy/cover/1': {'no': 2133, 'no-answer': 1, 'yes': 2575},
+            'crops_or_land/short_rainy/cover/1': {'no': 2927, 'no-answer': 1, 'yes': 1781},
+            'livestock/12_months/cover/1': {'no': 2640, 'no-answer': 1, 'yes': 2068},
+        }),
+    },
     # GH #2347: the catalogue's 363 Yes, 2,507 No and 5 blank; the 2,084 others
     # completed a post-planting questionnaire (cover Q13) and were not asked.
     'Ethiopia': {
@@ -658,7 +799,15 @@ def test_delivered(country):
     rec = df.attrs[fp.ATTRS_KEY][country]
     want = DELIVERED[country]
     flat = df.reset_index()
-    assert flat['v'].notna().all()
+    if country == 'Tanzania':
+        # sample() has no cluster for the six round-3 households outside the
+        # cover, and none for 59 of 2014-15 (GH #323)
+        blank = flat[flat['v'].isna()].groupby('t')['i'].nunique().to_dict()
+        assert blank == {'2012-13': 6, '2014-15': 59}
+        assert rec.pop('2019-20')['not_served'] == fp.load_not_served(
+            countries_root() / country)['2019-20']
+    else:
+        assert flat['v'].notna().all()
     assert set(flat['Response']) <= set(fp.RESPONSES)
     assert set(rec) == set(want)
     if country == 'Malawi':
@@ -710,6 +859,64 @@ def test_malawi_serves_no_visit_2_answer_without_a_visit_2():
     }
 
 
+@pytest.fixture(scope='module')
+def tanzania():
+    return _delivered('Tanzania').reset_index()
+
+
+@pytest.mark.requires_s3
+def test_tanzania_not_asked_is_certified_by_the_household_form(tanzania):
+    skipped = tanzania[tanzania['Response'].eq('not-asked')]
+    assert set(skipped['t']) == {'2014-15'} and len(skipped) == 362
+    assert set(skipped['Routing']) == {'2014-15-EXT/hh_sec_u2.hh_u205 = 2'}
+    # Three of the 362 said they cultivate and were still routed past the form,
+    # so not-asked is no evidence of not farming.
+    gate = tanzania[tanzania['t'].eq('2014-15') & tanzania['instrument'].eq('cover')
+                    & tanzania['activity'].eq('crops') & tanzania['i'].isin(skipped['i'])]
+    assert gate['Response'].value_counts().to_dict() == {'no': 359, 'yes': 3}
+
+
+@pytest.mark.requires_s3
+def test_tanzania_no_plot_but_livestock(tanzania):
+    # A No about plots never reads as "does not farm": 134 households of round
+    # 2 with no long-rains plot own animals.
+    wave = tanzania[tanzania['t'].eq('2010-11')].pivot(
+        index='i', columns='activity', values='Response')
+    assert (wave['crops_or_land'].eq('no') & wave['livestock'].eq('yes')).sum() == 134
+
+
+@pytest.mark.requires_s3
+def test_tanzania_seasons(tanzania):
+    long = tanzania[tanzania['reference'].eq('long_rainy') & tanzania['Season'].notna()]
+    assert long.groupby('t')['Season'].unique().map(list).to_dict() == {
+        '2008-09': ['long rainy season 2008'], '2010-11': ['long rainy season 2010'],
+        '2012-13': ['long rainy season 2012'], '2014-15': ['long rainy season 2014']}
+    short = tanzania[tanzania['reference'].eq('short_rainy') & tanzania['t'].eq('2020-21')]
+    assert short['Season'].value_counts().to_dict() == {'OCT-DEC 2019': 971, 'OCT-DEC 2020': 1856}
+
+
+@pytest.mark.requires_s3
+def test_tanzania_corrected_round_3_keys(tanzania):
+    import lsms_library as ll
+    key = 'Tanzania::farm_participation::y3-hhid-upd-correction'
+    rows = tanzania[tanzania['Derivation'].notna()]
+    assert set(rows['Derivation']) == {key} and set(rows['t']) == {'2012-13'} and len(rows) == 4
+    inputs = ll.Country('Tanzania').derivation_inputs(key).reset_index()
+    assert set(inputs['y3_hhid']) == {'1875-105', '2431-105'}
+    both = inputs.merge(rows, on=fp.INDEX, validate='one_to_one')
+    assert len(both) == 4
+    assert [None if pd.isna(c) else c for c in both['Code']] == [
+        fp.code_str(c) for c in both['code']]
+
+
+@pytest.mark.requires_s3
+def test_tanzania_2019_20_says_why_it_is_empty(tanzania):
+    import lsms_library as ll
+    with pytest.warns(fp.WaveNotServedWarning, match='not evidence that the households do not farm'):
+        df = ll.Country('Tanzania').farm_participation(waves=['2019-20'])
+    assert len(df) == 0 and '2019-20' not in set(tanzania['t'])
+
+
 @pytest.mark.requires_s3
 def test_ethiopia_screen_joins_sample_one_to_one():
     """GH #2347: ids and wave of ``sample()``; one row each; no agriculture evidence mixed in."""
@@ -727,7 +934,8 @@ def test_ethiopia_screen_joins_sample_one_to_one():
                   ('Rural', 'not-asked'): 2084,
                   ('Urban', 'yes'): 265, ('Urban', 'no'): 2408, ('Urban', 'no-answer'): 1}
     assert flat['Routing'].notna().eq(flat['Response'].eq('not-asked')).all()
-    assert flat['Season'].isna().all() and flat['Retrospective'].eq(False).all()
+    assert flat['Season'].isna().all()
+    assert flat['Retrospective'].notna().all() and flat['Retrospective'].eq(False).all()
     # The survey report (chapter IX, figure 9.2a): 19% of urban households cropped.
     # Reached with sample()'s weight; the screen file's own pw_w5 gives 18.2%.
     urban = merged[merged['Rural'].eq('Urban') & merged['Response'].isin(['yes', 'no'])]
