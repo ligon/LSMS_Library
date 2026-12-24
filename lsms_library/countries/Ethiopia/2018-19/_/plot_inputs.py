@@ -28,7 +28,8 @@ import sys
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import PAYMENT_HUNDREDFOLD, plot_inputs_for_wave
+from ethiopia import (
+    PAYMENT_HUNDREDFOLD, PAYMENT_HUNDREDFOLD_LEFT, plot_inputs_for_wave)
 
 
 plot_roster = get_dataframe('../Data/sect3_pp_w4.dta', convert_categoricals=False)
@@ -59,7 +60,8 @@ colmap = dict(
     other_used='s3q24', other_kg='s3q24a', other_purch_kg='s3q24c',
     other_purch_value='s3q24d',
     # payments 100 times too large (ethiopia.derive_payment_hundredfold)
-    hundredfold=PAYMENT_HUNDREDFOLD.get('2018-19'), ea_id='ea_id',
+    hundredfold=PAYMENT_HUNDREDFOLD.get('2018-19'),
+    hundredfold_left=PAYMENT_HUNDREDFOLD_LEFT.get('2018-19'), ea_id='ea_id',
     # organic (§3)
     manure_used='s3q25', compost_used='s3q26', other_organic_used='s3q27',
 

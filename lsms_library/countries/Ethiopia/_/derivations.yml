@@ -841,7 +841,9 @@ Ethiopia::plot_inputs::payment-hundredfold:
     within 5 percent of a price another holder of the same EA recorded for the input.  It is left
     alone where the kg bought are 1/100 of the kg used, because there the slip is in the quantity.
     The lines are 2015-16 NPS 56, Urea 19 and DAP 1; 2013-14 Urea 7 and DAP 1; 2018-19 DAP 4.  Any
-    other count stops the build.  Other inputs and waves are not corrected.
+    other count stops the build.  The rule also names one line each of 2018-19 NPS, 2021-22 NPS and
+    2015-16 other inorganic fertilizer.  They were read and are served as recorded, and a new line in
+    any wave or fertilizer stops the build too.
   function: lsms_library.countries.Ethiopia._.ethiopia:derive_payment_hundredfold
   inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_payment_hundredfold
   raw_variables:

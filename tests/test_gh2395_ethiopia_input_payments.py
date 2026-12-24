@@ -2,8 +2,8 @@
 
 Seed (section 5 Q8, Q7 from 2018-19) in all five waves; Urea, DAP, NPS and other inorganic
 fertilizer (section 3, per field) from 2013-14.  In Birr: a blank is NA, a recorded 0 is 0, an
-answer that is not a number is NA.  A payment admits no plot row and is not masked by the
-purchase flag.  A 2013-14-and-later seed purchase is per (holder, crop) with no field.  It is
+answer that is not a number is NA.  A payment is not masked by the purchase flag.  A fertilizer
+payment above 0 is served even with nothing beside it; a seed payment admits no plot row.  A 2013-14-and-later seed purchase is per (holder, crop) with no field.  It is
 on the plot row where that holder grows the crop on exactly one plot, and otherwise on one
 ``Farm-level`` row per household and crop (ruling of 2026-12-24).  Fertilizer payments 100
 times too large are divided by 100 and keyed.
@@ -104,6 +104,21 @@ class TestConfig:
         assert set(entry['waves']) == set(table) and entry['columns'] == ['Value_purchased']
         assert KEY == _module().PAYMENT_HUNDREDFOLD_KEY
 
+    @pytest.mark.parametrize('wave', WAVES)
+    def test_every_wave_with_fertilizer_payments_is_checked(self, wave):
+        # A driver that named a payment and not the EA would skip the check without a word.
+        tree = ast.parse((ROOT / wave / '_' / 'plot_inputs.py').read_text(encoding='utf-8'))
+        named = {k.arg: ast.unparse(k.value) for n in ast.walk(tree) if isinstance(n, ast.Call)
+                 for k in n.keywords if k.arg}
+        eth = _module()
+        want = {}
+        if FERTILIZER[wave]:
+            want['ea_id'] = repr('ea_id2' if wave == '2013-14' else 'ea_id')
+        for arg, table in (('hundredfold', 'PAYMENT_HUNDREDFOLD'), ('hundredfold_left', 'PAYMENT_HUNDREDFOLD_LEFT')):
+            if wave in getattr(eth, table):
+                want[arg] = f"{table}.get('{wave}')"
+        assert {k: v for k, v in named.items() if k == 'ea_id' or k.startswith('hundredfold')} == want
+
 
 @pytest.fixture
 def eth(monkeypatch):
@@ -187,6 +202,10 @@ class TestSynthetic:
                farm[['Purchased', 'Quantity_purchased', 'Value_purchased']].itertuples(index=False)]
         assert got == ([] if served is None else [served])
 
+    def test_a_yes_and_a_no_for_one_crop_are_a_yes(self, eth):
+        out = _seed(eth, [(1, 5.0, 60.0), (2, None, 9.0)], fields=(1, 2)).xs('Farm-level', level='plot_id')
+        assert out[['Purchased', 'Quantity_purchased', 'Value_purchased']].iloc[0].tolist() == [True, 5.0, 69.0]
+
     def test_two_holders_of_a_household_share_one_farm_level_row(self, eth):
         planting = pd.DataFrame({'hh': 'H', 'holder_id': [7, 7, 8, 8], 'parcel_id': 1,
                                  'field_id': [1, 2, 3, 4], 'crop': 1, 'qty': 4.0})
@@ -232,6 +251,13 @@ class TestSynthetic:
             paid, [1.0] * 10, [1.0] * 10, ['z'] * 8 + ['a', ea], list(range(10, 18)) + [2, holder])
         assert got.tolist() == [False] * 9 + [hit] and out[9] == (4.1 if hit else 410.0)
 
+    @pytest.mark.parametrize('other,hit', [(3.87, False), (3.91, True), (4.29, True), (4.33, False)])
+    def test_within_5_percent_means_5(self, eth, other, hit):
+        # 4.1 after dividing: 3.895 to 4.305 is within 5 percent.
+        _, got = eth.derive_payment_hundredfold(
+            [10.0] * 8 + [other, 410.0], [1.0] * 10, [1.0] * 10, ['z'] * 8 + ['a', 'a'], list(range(10)))
+        assert got.tolist() == [False] * 9 + [hit]
+
     def test_the_build_stops_on_another_count(self, eth):
         n = 10
         roster = pd.DataFrame({'hh': 'H', 'holder_id': 7, 'parcel_id': 1, 'field_id': range(n),
@@ -239,13 +265,18 @@ class TestSynthetic:
         cm = dict(hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
                   seed_src='planting', seed_crop_code='crop', seed_qty='qty', ea_id='ea',
                   urea_used='used', urea_kg='kg', urea_purch_kg='kg', urea_purch_value='paid')
-        build = lambda k: eth.plot_inputs_for_wave('2015-16', roster, _planting(), None,
-                                                   dict(cm, hundredfold={'Urea': k}))
-        out = build(1).xs('Urea', level='input')
+        build = lambda **k: eth.plot_inputs_for_wave(
+            '2015-16', roster, _planting(), None, dict(cm, **k)).xs('Urea', level='input')
+        out = build(hundredfold={'Urea': 1})
         assert out['Derivation'].notna().sum() == 1
         assert out.loc[out['Derivation'].eq(KEY), 'Value_purchased'].tolist() == [10.0]
-        with pytest.raises(eth.PaymentScaleError):
-            build(2)
+        # Read and left: served as recorded, without a key.
+        out = build(hundredfold_left={'Urea': 1})
+        assert out['Derivation'].isna().all() and out['Value_purchased'].max() == 1000.0
+        # Another count, or a line nobody has read, for any input and wave.
+        for k in ({'hundredfold': {'Urea': 2}}, {'hundredfold_left': {'Urea': 2}}, {}, {'hundredfold': {'DAP': 1}}):
+            with pytest.raises(eth.PaymentScaleError):
+                build(**k)
 
     def test_a_blend_enters_neither_nitrogen_nor_the_product_rate(self, eth):
         from lsms_library import transformations as T
@@ -287,9 +318,15 @@ class TestSynthetic:
         assert out.index.get_level_values('plot_id').tolist() == ['Farm-level']
         assert pd.isna(out['Purchased'].iloc[0]) and out['Value_purchased'].iloc[0] == 60.0
 
-    def test_a_fertilizer_payment_admits_no_row(self, eth):
-        assert 'Urea' in _fertilizer(eth, 1, 5.0, 5.0, 60.0).index.get_level_values('input')
-        assert 'Urea' not in _fertilizer(eth, 2, None, None, 60.0).index.get_level_values('input')
+    @pytest.mark.parametrize('used,paid,served', [(None, 22.0, True), (2, 22.0, True), (None, 0.0, False),
+                                                  (2, 0.0, False), (None, None, False)])
+    def test_a_fertilizer_payment_alone_makes_a_row_unless_it_is_0(self, eth, used, paid, served):
+        out = _fertilizer(eth, used, None, None, paid)
+        assert ('Urea' in out.index.get_level_values('input')) == served
+        if served:
+            row = out.xs('Urea', level='input').iloc[0]
+            assert row['Value_purchased'] == 22.0 and pd.isna(row['Applied']) == (used is None)
+            assert row[['Quantity', 'Purchased', 'Quantity_purchased', 'Derivation']].isna().all()
 
     def test_text_that_is_not_a_number_is_missing(self, eth):
         paid = [_fertilizer(eth, 1, 5.0, 5.0, x).xs('Urea', level='input')['Value_purchased'].iloc[0]
@@ -378,7 +415,7 @@ def _expected(wave, labels):
             assert (big.sum(), amount[big].sum()) == (
                 HUNDREDFOLD[wave, name][0], pytest.approx(HUNDREDFOLD[wave, name][1]))
             amount = np.where(big, amount / 100, amount)
-        row = (s3[used] == 1) | s3[kg].notna() | s3[bought].notna()
+        row = (s3[used] == 1) | s3[kg].notna() | s3[bought].notna() | (amount > 0)
         for p, v, ok in zip(_plot(s3), amount, row):
             if ok:
                 out.setdefault((p, name, None), []).append(v)
@@ -513,6 +550,11 @@ class TestReleased:
         paid = lines[[FERTILIZER[wave][k][3] for k in sorted({x[1] for x in HUNDREDFOLD if x[0] == wave})]]
         assert np.allclose(paid.astype(float).sum(axis=1), 100 * lines['Value_purchased'].astype(float))
 
+    def test_the_urea_row_that_is_only_a_payment(self, served):
+        row = served.xs(('2013-14', '0305130070202401_7_1', 'Urea'), level=('t', 'plot_id', 'input'))
+        assert row['Value_purchased'].tolist() == [22.0]
+        assert row.drop(columns=['Value_purchased', 'u']).isna().all(axis=None)
+
     def test_the_rule_on_every_wave_and_input(self):
         # Beside the lines corrected it names two of LEFT, and one of the five other-fertilizer
         # payments of 2015-16, where three of one Birr per kg are the usual price.
@@ -524,8 +566,9 @@ class TestReleased:
                 _, hit = eth.derive_payment_hundredfold(s3[value], s3[bought], s3[kg], s3[ea], s3['holder_id'])
                 if hit.any():
                     named[wave, name] = int(hit.sum())
-        assert named == {**{k: n for k, (n, _) in HUNDREDFOLD.items()},
-                         ('2018-19', 'NPS'): 1, ('2021-22', 'NPS'): 1, ('2015-16', OTHER): 1}
+        left = {('2018-19', 'NPS'): 1, ('2021-22', 'NPS'): 1, ('2015-16', OTHER): 1}
+        assert named == {**{k: n for k, (n, _) in HUNDREDFOLD.items()}, **left}
+        assert {(w, k): n for w, x in eth.PAYMENT_HUNDREDFOLD_LEFT.items() for k, n in x.items()} == left
 
     @pytest.mark.parametrize('wave', WAVES[1:])
     def test_the_other_fertilizer_rows_are_the_recorded_answers(self, served, wave):

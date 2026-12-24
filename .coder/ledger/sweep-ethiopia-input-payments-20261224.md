@@ -123,8 +123,11 @@ fertilizer payments are on the scale of the other waves (the maintainer accepted
 > - **88 fertilizer payments were 100 times too large and are divided by 100.**  Each is marked in `Derivation`,
 >   and `derivation_inputs` gives the recorded amount.  2015-16: NPS 56, Urea 19, DAP 1; 2013-14: Urea 7, DAP 1;
 >   2018-19: DAP 4.  A payment is divided only if its price per kg is 30 times the usual one or more, and is
->   normal after dividing: half to twice the usual price, or what another holder of the village paid.
-> - Five payments for Urea, DAP or NPS above 30 times the usual price do not fit and stay as recorded:
+>   normal after dividing: half to twice the usual price, or what another holder of the village paid.  The
+>   build checks every fertilizer payment of every wave and stops on a line nobody has read.
+> - Five payments for Urea, DAP or NPS above 30 times the usual price stay as recorded.  Three do not fit the
+>   rule.  The two of NPS do, and so does one payment for other fertilizer in 2015-16 (40 Birr for 0.5 kg);
+>   they were read one by one, are doubtful, and nothing is divided for those inputs:
 >
 >   | Wave | Input | Kg used | Kg bought | Birr | Why |
 >   |---|---|---|---|---|---|
@@ -134,6 +137,14 @@ fertilizer payments are on the scale of the other waves (the maintainer accepted
 >   | 2021-22 | Urea | 2 | 2 | 1,300 | a third of the usual price after dividing |
 >   | 2021-22 | NPS | 8 | 8 | 9,000 | this holder pays about twice the divided price |
 >
+> - Four seed payments of 2011-12 are not served (45 Birr): three for a crop with no label, and one on a
+>   second crop code that shares its label and field with the row that is kept.  One Urea row of 2013-14 has
+>   only a payment (22 Birr), with no use answer and no quantity.
+> - Section 4 also asks what was spent on seed, per crop and field.  It is not used: up to 2018-19 it is asked
+>   only for improved seed, in 2021-22 it includes own seed at an estimated value, and adding it would count
+>   section 5's money twice.
+> - Seed payments are as recorded.  In 2015-16, 22 of them look 100 times too large (311,942 of 928,556 Birr).
+> - 63 seed lines of 2013-14 say "did not buy" and record kilograms.  Their kilograms are served as 0.
 > - 2011-12 did not ask what was paid for fertilizer.  No wave asked for manure, compost or pesticide.
 > - 2013-14's six payments for other fertilizer are copies of the DAP payment on the same fields and are not
 >   served.

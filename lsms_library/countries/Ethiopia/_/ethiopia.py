@@ -4234,13 +4234,21 @@ OTHER_FERTILIZER = 'Other Inorganic Fertilizer'
 #: Registry key of a fertilizer payment served divided by 100 (#2395).
 PAYMENT_HUNDREDFOLD_KEY = 'Ethiopia::plot_inputs::payment-hundredfold'
 
-#: Lines the rule names, by wave and input.  A wave or input not here is not corrected,
-#: and a wave that gives another count stops the build.  Ruled for all three waves
-#: (2026-12-24).
+#: Lines the rule names and that are divided, by wave and input.  Ruled for all three
+#: waves (2026-12-24).
 PAYMENT_HUNDREDFOLD = {
     '2013-14': {'Urea': 7, 'DAP': 1},
     '2015-16': {'Urea': 19, 'DAP': 1, 'NPS': 56},
     '2018-19': {'DAP': 4},
+}
+
+#: Lines the rule names too, read one by one and served as recorded (CONTENTS.org says why).
+#: The rule runs on every fertilizer whose payment a wave records.  Any count but the ones
+#: in these two tables, 0 where neither names the input, stops the build.
+PAYMENT_HUNDREDFOLD_LEFT = {
+    '2015-16': {OTHER_FERTILIZER: 1},
+    '2018-19': {'NPS': 1},
+    '2021-22': {'NPS': 1},
 }
 
 #: Section 3 of those waves: file, household, EA, {input: (kg used, kg bought, Birr)}.
@@ -4390,8 +4398,10 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             other_used, other_kg, other_purch_kg,
             other_purch_value                        — other inorganic (blends);
                                                        2013-14 asks no kg
-            hundredfold, ea_id                       — {input: lines} whose payment
-                                                       is divided by 100, EA column
+            ea_id                                    — EA column: with it, the payments
+                                                       are checked for a slip of 100 times
+            hundredfold, hundredfold_left            — {input: lines} the check names:
+                                                       divided by 100, left as recorded
 
           § organic (§3 plot roster):
             manure_used, compost_used, other_organic_used
@@ -4410,8 +4420,9 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
         Improved (boolean), Applied (boolean), Derivation (str).
 
     ``Value_purchased`` (#2395) is the Birr the survey records for the purchase:
-    a blank is NA, a recorded 0 is 0, an answer that is not a number is NA.  It
-    never admits a plot row and is not masked by the purchase flag.  It follows
+    a blank is NA, a recorded 0 is 0, an answer that is not a number is NA.  It is
+    not masked by the purchase flag.  A fertilizer payment above 0 is served even
+    where the use and the amount are blank; a seed payment admits no plot row.  It follows
     ``Quantity_purchased``: a W2-W5 seed purchase is on the plot row where the
     (holder, crop) has exactly one plot, and otherwise on one ``Farm-level`` row
     per household and crop.  A fertilizer payment ``derive_payment_hundredfold``
@@ -4597,7 +4608,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             (OTHER_FERTILIZER, c.get('other_used'), c.get('other_kg'), c.get('other_purch_kg'),
              c.get('other_purch_value')),
         ]
-        hundredfold = c.get('hundredfold') or {}
+        hundredfold, left = c.get('hundredfold') or {}, c.get('hundredfold_left') or {}
         for name, used_col, kg_col, purch_col, value_col in fert_specs:
             # 2013-14 asks whether other inorganic fertilizer was used, but no quantity.
             use_only = name == OTHER_FERTILIZER and used_col is not None and kg_col is None
@@ -4608,14 +4619,16 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                   else pd.to_numeric(pr[kg_col], errors='coerce').astype('Float64'))
             paid = _purchase_value(pr, value_col).values
             key = pd.Series(pd.NA, index=pr.index, dtype='string')
-            if name in hundredfold:
-                paid, hit = derive_payment_hundredfold(
+            if value_col and c.get('ea_id'):
+                divided, hit = derive_payment_hundredfold(
                     pr[value_col], pr[purch_col], kg, pr[c['ea_id']], pr[c['holder_id']])
-                if int(hit.sum()) != hundredfold[name]:
+                reviewed = hundredfold.get(name, left.get(name, 0))
+                if int(hit.sum()) != reviewed:
                     raise PaymentScaleError(
-                        f"plot_inputs {t} {name}: {int(hit.sum())} payments are 100 times too "
-                        f"large, not the {hundredfold[name]} reviewed for {PAYMENT_HUNDREDFOLD_KEY}")
-                key = key.mask(hit, PAYMENT_HUNDREDFOLD_KEY)
+                        f"plot_inputs {t} {name}: {int(hit.sum())} payments look 100 times too "
+                        f"large, not the {reviewed} reviewed for {PAYMENT_HUNDREDFOLD_KEY}")
+                if name in hundredfold:
+                    paid, key = divided, key.mask(hit, PAYMENT_HUNDREDFOLD_KEY)
             pqty = (pd.to_numeric(pr[purch_col], errors='coerce').astype('Float64')
                     if purch_col and purch_col in pr.columns
                     else pd.Series(pd.NA, index=pr.index, dtype='Float64'))
@@ -4640,7 +4653,12 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             # any-use roll-up is a transformation, not stored here).
             keep = ((fert['_used'] == True) | fert['Quantity'].notna()
                     | fert['Quantity_purchased'].notna())
-            fert = fert[keep].drop(columns='_used')
+            # Money paid and no amount is a row too (#2395: one Urea line of 2013-14
+            # has 22 Birr and nothing else), and there a blank use answer stays blank.
+            only_paid = fert['Value_purchased'].gt(0).fillna(False) & ~keep
+            if used_col:
+                fert['Applied'] = fert['Applied'].mask(only_paid & pr[used_col].isna().values, pd.NA)
+            fert = fert[keep | only_paid].drop(columns='_used')
             # Drop a reported 0 kg that is really "not applied".
             fert['Quantity'] = fert['Quantity'].mask(fert['Quantity'] == 0, pd.NA)
             pieces.append(fert)
