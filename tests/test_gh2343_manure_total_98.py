@@ -244,6 +244,21 @@ class TestReleased:
         assert not ehcvm.derive_unknown_manure_total(b, a)[line].any()
 
 
+def _triples(*columns):
+    """One hashable line per row: each amount rounded to 1e-6, None for missing."""
+    numbers = [pd.to_numeric(c, errors='coerce') for c in columns]
+    return [tuple(None if pd.isna(x) else round(float(x), 6) for x in row)
+            for row in zip(*numbers)]
+
+
+def _households(frame, by):
+    """The multiset of households, each the sorted tuple of its lines with an amount."""
+    from collections import Counter
+    lines = frame[[any(v is not None for v in line) for line in frame['line']]]
+    key = lambda line: tuple((v is not None, v or 0.0) for v in line)  # noqa: E731
+    return Counter(tuple(sorted(g, key=key)) for _, g in lines.groupby(by)['line'])
+
+
 _SERVED = {}
 
 
@@ -279,6 +294,45 @@ class TestServed:
         units = frame[keyed].reset_index().set_index(['t', 'i', 'input'])['u']
         assert (units.loc[inputs.index].eq('Unknown').to_numpy()
                 == inputs['s16bq03b'].isna().to_numpy()).all()
+
+    @pytest.mark.parametrize('country', sorted(FILES))
+    def test_every_other_line_is_served_as_released(self, country):
+        """Every served s16b line, household by household, against the released file.
+
+        Review of PR #2394 (finding 1): the registry says every other row equals the released
+        ``s16bq03a``, which counting 98s and 99s does not check (blanking every 100 in Senegal
+        passed).  A household is compared as the multiset of its lines, each the triple
+        (``s16bq03a``, ``s16bq09a``, ``s16bq07a``) released and (``Quantity``,
+        ``Quantity_purchased``, ``Quantity_received_as_gift``) served.  The ruled lines are
+        restated from the released files, not from the library's rule: an organic line (16B.01
+        code 1 or 2) of 98 in a household with a 16A.24 code 98, and Togo's named line; their
+        used quantity is missing.  A line with none of the three amounts is left out on both
+        sides, because a line whose payload is all missing is not served.
+        """
+        from collections import Counter
+        frame, _ = _served(country)
+        b = _applied(_read(country, 's16b_me_{tag}.dta', convert_categoricals=False))
+        a = _read(country, 's16a_me_{tag}.dta', convert_categoricals=False)
+        hit = pd.to_numeric(a['s16aq24a'], errors='coerce').eq(98)
+        coded = set(zip(a.loc[hit, 'grappe'], a.loc[hit, 'menage']))
+        used = pd.to_numeric(b['s16bq03a'], errors='coerce')
+        ruled = (b['s16bq01'].isin([1, 2]) & used.eq(98)
+                 & pd.Series([k in coded for k in zip(b['grappe'], b['menage'])], index=b.index))
+        for grappe, menage, code, value in NAMED.get(country, ()):
+            ruled |= (b['grappe'].eq(grappe) & b['menage'].eq(menage) & b['s16bq01'].eq(code)
+                      & used.eq(value))
+        assert int(ruled.sum()) == RULE[country] + len(NAMED.get(country, ()))
+        hh = (b['grappe'].astype('Int64').astype('string') + '/'
+              + b['menage'].astype('Int64').astype('string'))
+        released = pd.DataFrame({'hh': hh, 'line': _triples(
+            used.mask(ruled), b['s16bq09a'], b['s16bq07a'])})
+        served = frame.reset_index()
+        served['line'] = _triples(served['Quantity'], served['Quantity_purchased'],
+                                  served['Quantity_received_as_gift'])
+        want = _households(released, 'hh')
+        got = _households(served, 'i')
+        assert sum(want.values()) > 1000
+        assert got == want
 
     @pytest.mark.parametrize('country', sorted(FILES))
     def test_every_other_98_and_99_is_served_as_recorded(self, country):

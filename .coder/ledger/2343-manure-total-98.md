@@ -108,7 +108,7 @@ five 2021-22 counts.
 
 | country | rows | keyed rows (2021-22 only) | unkeyed rows | keyed rows, other columns | new column |
 |---|---|---|---|---|---|
-| Niger | 97,346 | 23 | frame-equal | equal | `Derivation` |
+| Niger | 97,346 (97,345 on development `179d73893`, before and after; review of PR #2394) | 23 | frame-equal | equal | `Derivation` |
 | Senegal | 19,284 | 28 | frame-equal | equal | `Derivation` |
 | Togo | 29,772 | 8 (7 + 1 named) | frame-equal | equal | `Derivation` |
 | Benin | 21,973 | 2 | frame-equal | equal | `Derivation` |
@@ -268,11 +268,37 @@ On the 2021-22 releases alone, neither the plot nor the organic condition change
 > 0 `build_transforms_fingerprint`, 0 `framework_imports_fingerprint`), so the merge
 > re-warms those five.
 >
-> **Builds on #2371** (both edit Mali's `s16b` code): merge that first.  Merges cleanly with
+> **Builds on #2371** (both edit Mali's `s16b` code), which is merged.  Merges cleanly with
 > development, #2328, #2380 and #2365.
+>
+> **A side effect on `attrs`.**  Benin's `plot_inputs` now reads `s16a`, so its
+> `attrs['missing_codes']` counts 6 decoded cells, not 5: the extra one is a labour wage,
+> `s16aq39c_1`, which this table does not serve.  That record counts the cells of the source
+> files a call reads, so this is within its documented scope.
 >
 > **Open for the maintainer.**  Senegal's served frame keeps its raw transport columns
 > (GH #1483), so a blanked row shows `s16bq03a` 98 beside `Quantity` NA.  The parcel 98
 > masks in Niger and Mali stay as they were (no key).
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### §9 Review of PR #2394 (approved at `74adb7836`), fixed on `sweep/ehcvm-payments-20261223`
+
+The review's findings 1, 4 and 5, in one commit on the payments branch (coordinator,
+2026-12-23); #2394's own branch is unchanged.
+
+- **Finding 1.**  The five registry entries said the test file checks "every other row equal
+  to the released s16bq03a", but it only counted 98s and 99s; blanking every served 100 in
+  Senegal passed.  `TestServed.test_every_other_line_is_served_as_released` now compares every
+  served s16b line with the released file, household by household: each line is the triple
+  (`s16bq03a`, `s16bq09a`, `s16bq07a`) against (`Quantity`, `Quantity_purchased`,
+  `Quantity_received_as_gift`), with the ruled lines restated from the released files (not
+  from the library's rule) and their used quantity missing.  The registry sentence now says
+  "each household's served lines compared with its released lines".  The mutant is in the
+  payments ledger (`sweep-ehcvm-payments-20261223.md`).
+- **Finding 4.**  `ehcvm.UNKNOWN_MANURE_RAW_VARIABLES` (never read; five variables against
+  the registry's seven) and Benin's unused `NamedUnknownTotal` import are removed.
+- **Finding 5.**  The PR body no longer asks for #2371 first; Niger's row count is noted as
+  97,345 on development; the Benin `attrs['missing_codes']` side effect (finding 3) is stated
+  in the PR body.
+- **Finding 2** (post the ruling on the issue) is a GitHub write, outside this lane.
