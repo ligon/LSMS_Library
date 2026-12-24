@@ -167,20 +167,21 @@ def _purchase_correction_inputs(wave, pins, key):
             tablename=name, idxvars='Original Label', dirs=[str(here / wave / '_'), str(here / '_')],
             **{'Preferred Label': 'Preferred Label'})
 
-    # As each wave's plot_inputs.py labels its rows: 2018-19 maps the labels as read, through the
-    # country `u` table; 2021-22 strips them and serves the unit as the API serves `u`.
+    # As each wave's plot_inputs.py labels its rows (2018-19 maps the labels as read through the
+    # country `u` table; 2021-22 strips them), then `u` as the API serves it, which is what
+    # _finalize_result makes of 2018-19's labels.
     if wave == '2018-19':
         label = labels['s16bq01'].astype('string')
-        unit = labels['s16bq03b'].astype('string')
         units = table('u')
-        u = unit.map(lambda x: units.get(x, x) if pd.notna(x) else pd.NA)
+        unit = labels['s16bq03b'].astype('string').map(
+            lambda x: units.get(x, x) if pd.notna(x) else pd.NA)
         prefix = ''
     else:
         label = labels['s16bq01'].astype('string').str.strip()
         unit = labels['s16bq03b'].astype('string').str.strip()
-        known = unit.dropna().unique()
-        u = unit.map(dict(zip(known, served_unit_labels('CotedIvoire', known))))
         prefix = 'E2_'
+    known = unit.dropna().unique()
+    u = unit.map(dict(zip(known, served_unit_labels('CotedIvoire', known))))
     ids = [prefix + tools.format_id(g) + tools.format_id(m, zeropadding=3)
            for g, m in zip(codes['grappe'], codes['menage'])]
     inputs = table('harmonize_input')

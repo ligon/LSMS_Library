@@ -254,10 +254,10 @@ class TestReleased:
         assert len(marked) == 16
         assert marked["Derivation"].value_counts().to_dict() == {SACK: 15, HERBICIDE: 1}
         got = {}
-        for (t, i, *_), row in marked.iterrows():
-            got[t, i] = got.get((t, i), []) + [(row["Derivation"],
-                                                float(row["Quantity_purchased"]),
-                                                float(row["Value_purchased"]))]
+        rows = marked.reset_index()   # the served index is (i, t, v, ...): read it by name
+        for t, i, key, q, v in zip(rows["t"], rows["i"], rows["Derivation"],
+                                   rows["Quantity_purchased"], rows["Value_purchased"]):
+            got[t, i] = got.get((t, i), []) + [(key, float(q), float(v))]
         want = {}
         for (wave, grappe, menage, _), (key, quantity, paid) in RULED.items():
             i = ("E2_" if wave == "2021-22" else "") + f"{grappe}{menage:03d}"
@@ -285,6 +285,10 @@ class TestReleased:
             warnings.simplefilter("ignore")
             inputs = country.derivation_inputs(key)
         marked = served[served["Derivation"].eq(key).fillna(False)]
+        # Joined by name, as derivation_inputs promises: the served index also carries v.
+        names = list(inputs.index.names)
+        assert names == ["t", "i", "input", "crop", "u"]
+        marked = marked.reset_index().set_index(names)
         assert inputs.index.is_unique
         assert set(inputs.index) == set(marked.index)
         joined = inputs.join(marked[["Quantity_purchased", "Value_purchased"]], how="inner")
