@@ -650,7 +650,9 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
   build stops at a visit other than 1 or 2, and where the three food files disagree.
 - *2010-11, checked against the panel's consumption file:* its month and year of interview
   are the served date's for 1,631 of 1,631 households with food at Visit 1 and for 1,611
-  of 1,615 at Visit 2.
+  of 1,615 at Visit 2.  For the other four the cover dates Visit 2 on 31 May or 1 June 2011
+  and the consumption file says August to October 2010, so the cover's date is probably
+  wrong; it is served as recorded, as =Int_t= is.
 
 *Against the cover's visit dates* (households)
 

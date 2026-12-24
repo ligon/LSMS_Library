@@ -104,7 +104,9 @@ Malawi::interview_date::food-date-of-named-visit:
   validated_against: >-
     The month and year of interview in the panel's published consumption file
     (Round 1 (2010) Consumption Aggregate.dta) equal the date's for 1,631 of
-    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.
+    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.  The
+    cover dates the other four on 31 May or 1 June 2011, against August to
+    October 2010 in the consumption file; they are served as recorded.
   contents: 'Malawi/_/CONTENTS.org, GH #2234'
   since: '2026-12-24'
 
