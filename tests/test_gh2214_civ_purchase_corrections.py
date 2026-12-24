@@ -167,6 +167,16 @@ class TestDerive:
             with pytest.raises(names["PurchaseCorrectionError"], match="applied lines, not 1"):
                 names["derive_herbicide_purchase_thousandfold"](_frame(codes), codes, "2018-19")
 
+    def test_a_line_pinned_twice_raises(self, monkeypatch):
+        """1037/1 and 1037/2 file identical lines; a mistyped pin must not find the other."""
+        names = _names()
+        twin = (1037, 2, 3, 1, 300.0, 2, 3615000.0)
+        codes = _codes([twin, (1037, 1, 3, 1, 300.0, 2, 3615000.0)])
+        pins = {"2018-19": ((1037, 2, 3, 300.0, 2, 3615000.0), (1037, 2, 3, 300.0, 2, 3615000.0))}
+        monkeypatch.setitem(names, "SACK_PRICE_PAYMENTS", pins)
+        with pytest.raises(names["PurchaseCorrectionError"], match="pinned twice"):
+            names["derive_fertilizer_payment_at_sack_price"](_frame(codes), codes, "2018-19")
+
     def test_a_pinned_line_on_a_repeated_key_raises(self):
         """Core would choose the served row of a repeated key; a correction must not ride on it."""
         names = _names()

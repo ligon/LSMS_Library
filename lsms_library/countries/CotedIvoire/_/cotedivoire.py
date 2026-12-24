@@ -97,6 +97,11 @@ def _pinned_lines(codes, pins, wave, key):
                 f'{key} {wave}: grappe {grappe} menage {menage} s16bq01 {code} holds '
                 f'(s16bq08, s16bq09a, s16bq09b, s16bq09c) = {filed}, not '
                 f'{(1.0, float(quantity), float(unit), float(paid))}; the file has changed')
+        if (mask & hit).any():
+            # 1037/1 and 1037/2 file identical urea and NPK lines: a mistyped household
+            # would find the other one's line and leave its own uncorrected.
+            raise PurchaseCorrectionError(
+                f'{key} {wave}: grappe {grappe} menage {menage} s16bq01 {code} is pinned twice')
         mask |= hit
     return mask
 
