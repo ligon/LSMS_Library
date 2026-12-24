@@ -3822,6 +3822,8 @@ campaign's production is in stock (16D.12, =s16dq12=), how much (16D.13a,
 =s16dq13a=), in which unit (16D.13b, =s16dq13b=) and in what state (16D.13c,
 =s16dq13c=).  No Niger table reads these columns (=rg -i 's16dq1[23]'= over
 =lsms_library/= at =5b50bfdea=), so the codes below reach nothing served.
+Since 2026-12-24 =planned_crop_sales= reads =s16dq12= (whether there is a stock), but not the
+quantity, unit or state of the stock, so the codes below still reach nothing served.
 
 Reproduced on 2026-12-21 as GH #2137 counts them: numeric read, then exact
 duplicates dropped on all columns (the sale-repeat rule of the section
@@ -5823,6 +5825,8 @@ No EHCVM survey weight or metric conversion changes.
 
 ** Cube maggi (735) by the unit or sachet (GH #2029 and #2033)
 
+[Since 2026-12-24 this food is served as =Cube alimentaire (Maggi, Jumbo, )=.]
+
 In both 2011 passages the median purchase unit value is 25 XOF per =Unité=.
 The median for =Gramme= is 3.125 XOF/g in each passage (485 and 810
 purchases). The 12 and 5 purchases labelled =Kg= have medians of
@@ -6016,8 +6020,8 @@ physical-absence check of the GH #1831 mixed route
 (=Country._owned_mixed_wave_absences=), asked of every registered visit, as
 Tanzania's old crop answer asks its own; each requested visit must be one it
 certifies.  The answer is written nowhere and stamps no coverage.  It is called
-from =Country._serve_with_proven_empty_visits=, beside the Nigeria W5
-nonfood answer, outside the fingerprinted orchestrator
+from =Country._serve_with_proven_empty_visits=, outside the fingerprinted
+orchestrator
 (=Country._niger_ecvma_plot_features_answer= is in =_EXCLUDED_CALLABLES=).
 
 *Not changed.*  A mixed or EHCVM-only request; =assume_cache_fresh=True=; and
@@ -6455,6 +6459,43 @@ own (=_/missing_codes.yml=); the line and its other fields are kept.  The
 ECVMA codes (GH #2060) are not carried here, nor is this one carried to
 2021-22, whose amount fields hold no 9,999.
 
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 71 | 293 |
+| =no= | 2,756 | 4,114 |
+| =no-stock= | 10,435 | 4,284 |
+| =sale-purpose-no-forecast= | 78 | 0 |
+| stock question blank, no row | 379 | 0 |
+
+- Every plan has a quantity and a price.
+- *2018-19's 78* are every stock kept with purpose 3 ("Vente pour d'autres besoins"), 13 in vague 1 and
+  65 in vague 2: none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside
+  them, all 3 and 24 purpose-2 stocks have a yes or a no.  Both vagues' forms print a skip from a sale
+  purpose to the quantity (16C.26); it would leave the quantity filled, so it does not explain blanks
+  throughout.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted in 2018-19, and shares planning to sell are not comparable
+  with 2021-22, or with another country's vagues.
+- *Repeated records, 2021-22*: =s16d= repeats a crop's record once per harvest line.  The 3,329 exact
+  copies are dropped.  Another 212 records (191 household-crops) differ from their twin only in the
+  amount consumed (=s16dq02a=).  All of them say no stock, so one of each is kept here.  The build
+  stops if one of them ever holds a stock, a plan or a forecast.
+- *Prices that look like totals* are served as recorded, never divided.  2021-22 has 16 prices per
+  =Kg=, of which 8 are above 2,000 FCFA; divided by the quantity, 7 of them fall between 50 and
+  2,000.  2018-19 has none per =Kg=.  In crops and units with ten or more prices, 6 and 27 are above
+  five times the median; 5 and 26 of these come near it once divided by the quantity.
+- 88 of the 293 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -6745,3 +6786,53 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
    (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
    parcels 2_2, 2_3 and 2_4.
+
+* 2026-12-24 -- 2011-12 and 2014-15: one name for a food and its market price
+
+Nine foods had one name in =food_acquired= and another in =community_prices=, so no
+household purchase of them found a price in its cluster.  Maintainer ruling: six foods take the
+name the prices and the 2018-19 and 2021-22 surveys use (table =ecvma_food=), and three prices
+take the household name of these two waves (=niger._CS07_VARIETY_J=).
+
+| Code | Household form                                  | Market form (CS07)               | Name now                          | Changed |
+|------+-------------------------------------------------+----------------------------------+-----------------------------------+---------|
+|  701 | Maïs                                            | white, yellow; by sack, by tiya  | Maïs en grain                     | food    |
+|  709 | Farine de manioc (attiéke, gari, tapioca, etc.) | gari, tapioca                    | Farines de manioc                 | food    |
+|  735 | Cube maggi                                      | "Maggi" cube                     | Cube alimentaire (Maggi, Jumbo, ) | food    |
+|  740 | Soumbala (base d'oseille ou de niéré)           | made of niéré, of oseille        | Soumbala (moutarde africaine)     | food    |
+|  787 | Lait caillé                                     | traditional, industrial          | Lait caillé, yaourt               | food    |
+|  801 | Thé en paquet ou en sachet                      | green tea; Lipton, 100 bags      | Thé                               | food    |
+|  711 | Pain                                            | baguette; local bread            | Pain                              | price   |
+|  746 | Piment                                          | fresh, by heap; dried, by tiya   | Piment                            | price   |
+|  779 | Huile de palme                                  | refined, unrefined; by litre     | Huile de palme                    | price   |
+
+2018-19 and 2021-22 are unchanged.  Pepper, palm oil and bread keep the household name by the
+ruling: the later forms split them (=Piment frais= / =Piment séché=, =Huile de palme rouge= / =raffinée=, =Pain
+traditionnel= / =moderne=), and no one later name covers the item.
+
+Purchases with a price for the food in the cluster: 2011-12 46,261 -> 73,656 of 154,611; 2014-15 33,168 ->
+52,261 of 130,369.  With the same unit too: 9,709 -> 15,653 and 3,609 -> 4,177 (the market weighed
+most goods in grams).  Nothing else moves: 558,385 food rows, unique keys, quantity and
+spending of each household, prices, and every kilogram factor (the later waves have at most
+2 purchases by the kg of the six foods, too few to enter the estimate).
+
+- /Same good/, checked by the price of the container the market form names against what households paid for it
+  (median FCFA, 2011-12 / 2014-15): maize by tiya 550 / 500 against 550 / 500; gari by tiya 650 / 750 against
+  600 / 750; palm oil by litre 938 / 900 against 1,000 / 900; baguette 200 / 200 against 200 / 200; cube 15 / 15
+  against 25 / 25; green tea 100 / 100 against 100 / 100; oseille soumbala 30 / 25 against 25 / 25; dried pepper by tiya
+  700 / 750 against 600 / 600.
+- /Varieties that cost something else/: fresh pepper by heap 25 / 50 against 100 / 100, local bread 100 / 100
+  against 200 / 200, tapioca by tiya 1,000 / 1,000 against 600 / 750.  The Lipton box was not compared: households do not
+  report that container.
+- /Curdled milk is the weakest./  Traditional 400 / 500 a litre against 250 / 350; industrial 750 / 1,100.  Few
+  prices (131 and 117).  The form asks for =Yaourt/solani= apart, so in these two waves =Lait caillé, yaourt= holds
+  no yoghurt.
+- /Cassava flour across waves./  In 2018-19 the form splits it: =Farines de manioc= has only 48 rows there,
+  =Gari, tapioca= 1,732 and =Attiéké= 10; 2021-22 has =Gari, tapioca= (2,060) and =Attiéke= (7).  To follow the good over time, pool
+  those names; =Farines de manioc= alone falls from 3,205 rows (2011-12) to 48.
+- /A name can cover varieties with very different prices/ (fresh and dried pepper, green tea and a box of
+  100 bags, gari and tapioca).  Use =variety= before averaging.
+- =crop_production= calls pepper =Piment frais= (24 rows in 2011-12, 8 in 2014-15), so the pepper price no longer
+  has the crop's name in these waves.  Maize now has one name in crops, foods and prices.
+- The =no_kg_factor.yml= entry for cubes follows the new name.  It covers only the units =Unité= and =Sachet= without a
+  size, which the later waves do not use for cubes.
