@@ -368,9 +368,13 @@ group, a missing value against a recorded one included, is left as the
 relabel served it, on a repeated index, and every call that serves such a
 group warns `LabelCollisionWarning` (ruling 2026-12-21; its own class, with no
 strict lever), naming the country, table and each wave with its number of
-groups. `attrs['labels_collisions']` counts the summed (`summed_identical`
-among them) and the left per country, table and wave, and survives
-`Feature`. A frame without `labels=` is unchanged, and no cache hash moves
+groups. So does a group in which one source crop is on two or more rows
+beside another crop: summing it would also merge rows the relabel did not
+put together, so it is left and counted as `left_mixed`. A key repeated by
+one source crop alone was not made by the relabel; it is counted as
+`left_one_source_crop` and does not warn. `attrs['labels_collisions']`
+counts the summed (`summed_identical` among them) and the left per country,
+table and wave, and survives `Feature`. A frame without `labels=` is unchanged, and no cache hash moves
 (read path only). Pinned by `tests/test_gh1964_crop_labels.py` and
 `tests/test_gh1964_relabel_sum.py`.
 
@@ -400,7 +404,8 @@ them.
 Measured on a warm root, `labels='Aggregate'` (base `4eb1cf2ea`): Nigeria
 relabels 25,587 of 66,090 `crop_production` rows (77 crop values become 73;
 5 crops, 7 rows, pass through) and 23,681 of 96,620 `plot_inputs` rows;
-Malawi relabels 78,762 and 79,112 rows. Benin, Burkina Faso, Cote d'Ivoire,
+Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
+with no null crop on either side). Benin, Burkina Faso, Cote d'Ivoire,
 Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
 have no Aggregate column and now raise, where they used to be served their
 Preferred labels.

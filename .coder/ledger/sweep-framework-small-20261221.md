@@ -679,7 +679,7 @@ eligible set, 3,002 held-out ones lose their check. Evaluation moves in
 |---|---|---|
 | Nigeria crop_production | served unrelabelled | 25,587 of 66,090 rows relabelled; 77 -> 73 values; 5 crops / 7 rows pass through |
 | Nigeria plot_inputs | served unrelabelled | 23,681 of 96,620 relabelled; 1 value (`(not crop-specific)`, 34,641 rows) passes; 2 keys repeat (4 rows) |
-| Malawi crop_production / plot_inputs | unrelabelled | 78,762 / 79,112 relabelled; 23 of 48 / 15 of 32 values pass through (104,750 / 213,250 rows) |
+| Malawi crop_production / plot_inputs | unrelabelled | 78,762 / 79,111 relabelled (79,111 re-counted cold on 2026-12-23); 23 of 48 / 15 of 32 values pass through (104,750 / 213,250 rows) |
 | Benin, Burkina Faso, Cote d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal, Togo; Tanzania plot_inputs | unrelabelled | `LabelUnavailableError` (no Aggregate column) |
 | Ethiopia, GhanaSPS, Tanzania crop_production; Ethiopia plot_inputs | raise | raise (unchanged) |
 | EthiopiaRHS, GhanaLSS, Uganda (level `j`) | relabel | identical |
@@ -1158,7 +1158,9 @@ for the ruling on Mali's `x` / `---` (§9), which also closes the
 >   column (such as '2018-19') and should be parsed as missing." So an `x`
 >   or `---` cell is a missing label wherever `labels=` resolves a column.
 > - 2026-12-21, #1064 Q4: a clone with only in-tree credentials cannot push;
->   a WB key or a user-config `s3_creds` restores it.
+>   a user-config `s3_creds` restores it. (The question also named a WB
+>   key's unlock; a plain import writes that file with or without a key,
+>   #1064 below.)
 > - 2026-12-21, #2093 Q2: precedence stays explicit > env > cwd journal >
 >   beside-package journal > packaged copy.
 > - 2026-12-22, ruling 1: an identical group is summed, like any group that
@@ -1270,7 +1272,15 @@ for the ruling on Mali's `x` / `---` (§9), which also closes the
 > `Sac de 50 kg` or `Sac de 100 kg` (blank cells in a numeric column, which
 > then mixes codes and names); and Tanzania under each of its three wave
 > columns, 305,975 rows from NaN to `Kg` (a key the global `u` table adds to
-> the merged table, with no wave column). Two tests in
+> the merged table, with no wave column). The same repair fills null `u`
+> targets beyond `food_acquired`, in Tanzania's `crop_production` and
+> `plot_inputs` and in the derived food tables, with row counts and column
+> totals equal in each (the reviewer's counts of NaN `u`, before and after):
+> Tanzania `crop_production(labels={'u': '2020-21'})` 89,177 to 4,889, the
+> count of the default call; `plot_inputs` 2019-20 1,427 to 0;
+> `food_quantities(units='units')` 305,962 to 0 and `food_prices()` 241,483
+> to 0; Niger `food_quantities(units='units')` 17,581 to 0 and
+> `food_prices()` 17,553 to 0. Two tests in
 > `test_label_markers.py` pin both cases with invented tables, through the
 > real org reader and the real additive merge.
 > Config census: `x` occurs only in Mali's 15 marker-only
@@ -1300,9 +1310,13 @@ for the ruling on Mali's `x` / `---` (§9), which also closes the
 > the user-config `s3_creds`, the file `DVCFileSystem` is handed. The
 > in-tree `s3_write_creds` rungs stay, documented as the acquisition
 > exception. A clone with only in-tree reader and writer files now reports
-> no access, so it cannot push (accepted by ruling). A valid WB key, whose
-> unlock writes the user-config file, or a user-config `s3_creds` restores
-> push access. Three `TestPushToCache` tests wrote the in-tree reader file,
+> no access, so it cannot push (accepted by ruling). A user-config
+> `s3_creds` restores push access, and a plain `import lsms_library` writes
+> one: it decrypts the shipped reader credentials into the user-config
+> directory, with or without a WB key (checked in a fresh config directory:
+> the file is there after the import, and absent under `LSMS_SKIP_AUTH=1`).
+> So the loss is real only under `LSMS_SKIP_AUTH=1`, or where that write
+> fails. Three `TestPushToCache` tests wrote the in-tree reader file,
 > so after the change they passed only where a real user-config `s3_creds`
 > exists, and failed in a CI-like run (`LSMS_SKIP_AUTH=1`, a private config
 > directory: 3 failed). They now redirect both creds

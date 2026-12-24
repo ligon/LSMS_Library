@@ -734,7 +734,7 @@ A verdict filed against a cell of the **other** tier is inert (it cannot close t
 **`labels=` on crop tables, and missing labels (GH #1964; rulings 2026-12-21 to 2026-12-23).**
 `labels=` also relabels a declared alias of `j` (`crop` on `crop_production` and `plot_inputs`, `Index Info > level_aliases`), under the contract above; it used to be ignored there. A country without the column raises `LabelUnavailableError` and `Feature` drops it.
 On those two tables, rows of distinct source crops that a relabel puts on one key are summed when they differ only in columns declared `additive: true` (`Area_ha` included; `min_count=1`), stamped `::<table>::relabel-sum` where two recorded values were added (`lsms_library/_relabel_sum.py`).
-Any other such group is left on a repeated index, and every call that serves one warns `LabelCollisionWarning` (no strict lever); `attrs['labels_collisions']` counts both kinds.
+Any other such group is left on a repeated index, as is a group in which one source crop is on two or more rows beside another (`left_mixed`), and every call that serves one warns `LabelCollisionWarning` (no strict lever); `attrs['labels_collisions']` counts both kinds.
 A label cell that is blank, `x` or `---` is a missing label (Mali's wave columns hold `x` where an item occurs in that wave, `---` where it does not). In the scalar form the item keeps its Preferred Label and is reported in `labels_unmatched`.
 In the `{target: variant}` form any null target serves the Preferred Label, in every country, with no report; this runs after the mapper, in `_finalize_result`.
 Read path only: 0 cache hashes move. Measurements: `docs/guide/label-selection.md`.
