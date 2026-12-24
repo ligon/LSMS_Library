@@ -470,9 +470,9 @@ def _evidence(lines: pd.DataFrame, rules: Rules, size_step: Callable) -> pd.Data
     e = e.assign(q=e.bought, unit=_priced_as(e, rules, 'bought')).reset_index(drop=True)
     e[['size', 'dimension', 'size_source']] = size_step(e, e)
     low, high = _far_from_country(e, ['t', *GOOD, 'unit'])
-    # A payment too high, a mixed category or an unclassified correction prices its own household only;
-    # a payment too low also its own cluster, where whole clusters can share a unit.
-    e['own_only'] = high | _mixed_rows(e, rules) | ~_payment_may_price(e.Derivation)
+    # A payment too high or an unclassified correction prices its own household only; a payment too low
+    # also its own cluster, where whole clusters can share a unit.
+    e['own_only'] = high | ~_payment_may_price(e.Derivation)
     e['own_cluster_only'], e['too_low'] = low, low
     return e
 
