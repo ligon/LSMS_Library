@@ -5590,13 +5590,32 @@ def _screen_reported_factors(df, reported):
     factor 147 000 (the quantity re-keyed, x1000), a ``u='Kg'`` row claiming
     260 000, and factors of 2 017 / 2 018 (the adjacent year column).
 
-    Three rules, each counted under ``reported_implausible``:
+    Four rules, each counted under ``reported_implausible``:
 
     1. the row's unit IS the kilogram (:data:`_KG_UNIT_KEYS`) and the factor
        is not within :data:`KG_UNIT_TOLERANCE` of 1;
     2. the factor exceeds :data:`KG_FACTOR_MAX`;
     3. the factor is an integral calendar year in
-       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit.
+       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit;
+    4. the factor is outside :data:`SURVEY_KG_LABEL_BAND` (0.1x to 10x) of the
+       mass the unit's own label states (GH #2216, ruling @ligon 2026-12-20,
+       in every country): 100 kg for a ``Gram``, 3 kg for a
+       ``Sack (100 kgs)``.  MASS labels only (:func:`_stated_label_mass`):
+       a volume states no mass, a declared mass (``u_kg``) is not a label,
+       and a unit whose label states nothing is not judged.
+
+       ONE EXCEPTION (ruling @ligon 2026-12-24, "Option B"): a report of
+       exactly 1 on a unit whose label states more
+       than 10 kg is NOT refused.  It mostly says the COUNT is already in
+       kilograms: 1,200 "Sack (100 kgs)" of maize at 1 kg, of which 700 Kg
+       were sold (Uganda 2019-20).  Of the Uganda rows with such a report
+       and a count of 50 or more, 22 of 27 that sold did so in ``Kg``,
+       against 191 of 15,340 sold sack rows whose report agrees with the
+       label.  The label's mass, or a median of other reports, would make
+       those rows about 100 times too heavy.  Small counts (2 sacks at 1 kg)
+       are more likely a wrong report and stay too light; nothing on the row
+       tells the two apart, and no count threshold is invented.  The row is
+       served 1 and stays named in ``kg_used_off_label``.
 
     A rejected value is NEVER clipped or rescaled -- inventing a weight is
     the failure this whole design exists to avoid.  The row falls through to
@@ -5604,7 +5623,7 @@ def _screen_reported_factors(df, reported):
     had never reported, and its rejected value enters no median.
 
     ALSO SCREENS THE ``shipped`` LAYER, by design and not by accident: the
-    same three rules, one implementation.  Note which frame the unit comes
+    same four rules, one implementation.  Note which frame the unit comes
     from -- ``df``, the row being served, never the factor table -- so a
     shipped factor is judged against the unit it is being APPLIED to.  A
     shipped 300 on a ``Kg`` row is exactly as wrong as a reported one.  Its
@@ -5623,12 +5642,31 @@ def _screen_reported_factors(df, reported):
 #: kilogram rule is the most specific (the unit itself says what the factor
 #: must be), and a year on a non-kg unit is also above :data:`KG_FACTOR_MAX`
 #: (the band is subsumed by the ceiling), so ``year_like`` names it before
-#: ``above_max`` does.
-KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max')
+#: ``above_max`` does.  ``off_label`` (GH #2216) is last, so the three older
+#: reasons keep the rows they always named.
+KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max',
+                             'off_label')
+
+
+def _stated_label_mass(df):
+    """Kilograms per unit the row's own ``u`` label STATES, NaN where none.
+
+    :data:`KNOWN_METRIC` and the label parser (:func:`_seeded_kg_factors`),
+    MASS labels only: no volume (a litre of grain is not a kilogram), no
+    declared ``u_kg`` and no missing-unit sentinel.  One reading for the
+    ``off_label`` refusal (GH #2216) and the ``kg_label`` report (GH #2128).
+    """
+    u = _level_or_column(df, 'u')
+    if u is None:
+        return np.full(len(df), np.nan)
+    text = pd.Series(u).astype(str).str.lower()
+    mass = np.asarray(_valid_factor(
+        text.map(_seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
+    return np.where(_unit_sentinel_mask(df), np.nan, mass)
 
 
 def _reported_factor_rules(df, values):
-    """The three rules of :func:`_screen_reported_factors`, one mask each.
+    """The four rules of :func:`_screen_reported_factors`, one mask each.
 
     Returns ``(valid, {reason: mask})``: *values* through :func:`_valid_factor`,
     and per :data:`KG_FACTOR_REFUSAL_REASONS` the rows that rule refuses.  The
@@ -5646,11 +5684,20 @@ def _reported_factor_rules(df, values):
         is_kg = np.isin(text, sorted(_KG_UNIT_KEYS))
 
     lo, hi = _KG_FACTOR_YEAR_BAND
+    label = _stated_label_mass(df) if have.any() else np.full(len(rep), np.nan)
+    judged = have & ~np.isnan(label)
+    ratio = np.full(len(rep), np.nan)
+    ratio[judged] = rep[judged] / label[judged]
+    label_lo, label_hi = SURVEY_KG_LABEL_BAND
     return rep, {
         'kg_unit_not_one': have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE),
         'year_like': (have & ~is_kg & (rep == np.round(rep))
                       & (rep >= lo) & (rep <= hi)),
         'above_max': have & (rep > KG_FACTOR_MAX),
+        # A report of exactly 1 far BELOW the label is kept: the count is
+        # probably already in kilograms (see _screen_reported_factors, rule 4).
+        'off_label': judged & (((ratio < label_lo) & (rep != 1.0))
+                               | (ratio > label_hi)),
     }
 
 
@@ -6307,6 +6354,8 @@ _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LAB
 #: survey looks right there.  A unit with no stated mass (``Tiya``, ``Botte``, ``Autre``)
 #: cannot fire at all, and that is most of Niger's kilograms: GH #1559.  Site Q cannot do
 #: this: it judges a total against totals, not against the row's own quantity.
+#: The same band REFUSES a reported or shipped FACTOR (``off_label``, GH #2216, rulings
+#: @ligon 2026-12-20 and 2026-12-24); a ``Quantity_kg`` total stays report only.
 SURVEY_KG_LABEL_BAND = (0.1, 10.0)
 
 
@@ -6702,9 +6751,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         The row's own ``KgFactor`` column -- what the instrument wrote down
         (UNPS ``a5?q6d``, "conversion factor into kg"), where it is finite,
         > 0 and PLAUSIBLE (:func:`_screen_reported_factors`: a kilogram unit
-        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, and an
+        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, an
         integral calendar year on a non-kg unit is the adjacent-column
-        signature).  A rejected value is never clipped or rescaled -- the row
+        signature, and nothing may be more than 10x from the mass the unit's
+        label states, GH #2216; a report of exactly 1 below that band is
+        kept, since the count is then probably in kilograms already).  A rejected value is never clipped or rescaled -- the row
         falls through to the layers below exactly as if it had not reported,
         and the rejection is counted under ``reported_implausible``.
         ``KgFactor`` is REPORTED, never constructed: see the canonical schema
@@ -6897,8 +6948,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             declaration; NaN for a volume, an unsized container or no unit),
             ``kg_per_unit`` over it, and True where that ratio is outside
             :data:`SURVEY_KG_LABEL_BAND`.  Rows ``survey_kg`` serves are left
-            NaN and False here: ``kg_survey_off_label`` judges them.  No factor
-            or layer moves.
+            NaN and False here: ``kg_survey_off_label`` judges them.  A
+            reported or shipped factor outside the band is refused before
+            this column is read (``off_label``, GH #2216), except a report of
+            exactly 1 below the band, which is served and named here.
         ``kg_reported`` / ``kg_shipped`` / ``kg_survey_median`` /
         ``kg_metric`` / ``kg_inferred``
             what each layer offered for that row, whether or not it won.
@@ -7236,10 +7289,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # volume states no mass) and no declaration.  Same band and record as
     # `kg_survey_off_label`, which judges the rows `survey_kg` serves; those
     # rows are left out here so no row is judged twice.  Uganda's `Gram`
-    # beside a reported 100 kg per unit is 1e5 here.  A flag, not a verdict.
-    label = np.asarray(_valid_factor(pd.Series(np.asarray(_munits)).map(
-        _seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
-    label = np.where(sentinel, np.nan, label)
+    # beside a reported 100 kg per unit is 1e5: since GH #2216 the screen
+    # above refuses such a report, so what is flagged here is a report of
+    # exactly 1 below the band, or a median of them.  A flag, not a verdict.
+    label = _stated_label_mass(df)
     used = np.where(from_survey, np.nan, _valid_factor(resolved))
     label_ratio = np.full(len(df), np.nan)
     judged = ~np.isnan(used) & ~np.isnan(label)
