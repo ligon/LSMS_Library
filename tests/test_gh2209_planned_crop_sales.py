@@ -463,10 +463,8 @@ def test_the_unanswered_stocks_are_whole_vagues_of_one_purpose(country):
 def test_niger_2021_22_reads_the_states_of_its_own_round(served):
     """The two rounds number the crop states differently, and one plan shows it."""
     d = served("Niger").xs("2021-22", level="t")
-    states = d.groupby("condition_native")["condition"].agg(set).to_dict()
     # code 3 is "na" here and "Décortiqué" (shelled) in 2018-19
-    assert states["na"] == {"shell_not_applicable"}
-    assert int(d["condition_native"].eq("na").sum()) == 1
+    assert list(d.loc[d["condition_native"].eq("na"), "condition"]) == ["shell_not_applicable"]
 
 
 @pytest.mark.requires_s3
