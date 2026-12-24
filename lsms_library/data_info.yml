@@ -3344,17 +3344,26 @@ Columns:
       note: |
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
-        Rows exist only where the household reported the item.
+        Rows exist only where the household reported the item.  In Ethiopia
+        an item the household left unanswered is a row too, with NA (GH #2327).
     RecallWindow:
       type: str
       optional: true
       note: |
-        The recall window `Expenditure` was reported over, verbatim from the
-        instrument (Togo: '7 days', '30 days', '3 months', '6 months',
-        '12 months').  Optional because a survey whose non-food module uses a
+        The recall window `Expenditure` was reported over, from the instrument
+        (Togo: '7 days', '30 days', '3 months', '6 months', '12 months').  A
+        window of one month is spelled '30 days': Ethiopia's forms before
+        2021-22 say "one month".  Optional because a survey whose non-food module uses a
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Answer:
+      type: str
+      optional: true
+      note: |
+        The recorded answer to the item's Yes/No question, on the rows served:
+        'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
+        A plain No with no amount has no row.  Ethiopia only (GH #2327).
   consumption:
     # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
     # producer's OWN household consumption aggregate, served natively and long:
