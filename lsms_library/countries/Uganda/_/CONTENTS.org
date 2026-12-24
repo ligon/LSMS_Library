@@ -4639,8 +4639,8 @@ shipped =.dta=.
 *What this costs anyone summing the table.*  All three codes carry a Preferred
 Label in =nonfood_items.org= (Aggregate Label =Rent=), so they are served like
 any other item.  Measured on the warm 2019-20 frame, =Imputed Rent of Owned
-House= alone is *177.1 m of the wave's 757.0 m UGX total -- 23.4% of
-=nonfood_expenditures=*, over 2,567 households.  Nothing in the served table
+House= alone is *177.1 m of the 670.1 m UGX of the wave's 30-day list, 26.4%*, over
+2,567 households (3.6% of both lists together).  Nothing in the served table
 marks it as imputed rather than transacted.  So a housing share computed from
 this table is already inside it, and a non-food aggregate meant to exclude
 housing must drop =j in {Rent of Rented House, Imputed Rent of Owned House,
@@ -4815,7 +4815,9 @@ have =RecallWindow= =12 months=.  Amounts are as recorded, never divided by twel
 rows of a household mixes the two windows.
 
 Form pages: 2005-06 pp. 21--22 (as printed); PDF pages 34--35 (2010-11), 31--32 (2011-12), 15--16 (2013-14),
-17--18 (2015-16), 23--25 (2018-19 and 2019-20).  No form is held for 2009-10; its file has value labels.
+17--18 (2015-16), 23--25 (2018-19 and 2019-20).  No form is held for 2009-10.  Its
+file has value labels, and the catalogue's file description (DDI, p. 45) gives the period: "Section 15D:
+Semi-durable goods and durable goods and service (During the last 365 days)".
 
 *Item codes.*  The section uses numbers that mean something else in the 30-day section (505, 601),
 so it has its own label table, =nonfood_items_365.org=.  Three rounds number the items their own way,
@@ -4824,9 +4826,14 @@ and their wave scripts recode them:
 - 2011-12 has furniture and education under a second set of codes, 3011 for 301 to 6055 for 605.  No
   household has the same item under both.
 - 2018-19 has bed sheets apart (3031), so its 303 is curtains only.
-The 2018-19 value labels call 2011 "second hand".  The file's own item column (=CED01=) says 2011 is new
-and 2012 second hand, as in 2019-20, and that is what is served.  The furniture, utensil and education
+The 2018-19 value labels call 2011, 2021 and 2031 "second hand", and the printed form (p. 23) also puts
+second hand first (201_1, 202_1, 203_1).  They are served as new: the file's own item column (=CED01=) says
+so, and the amounts agree.  The median for men's clothing is 45,000 for 2011 and 20,000 for 2012; in
+2019-20 it is 50,000 for new and 22,000 for second hand.  The furniture, utensil and education
 codes of 2019-20 that have no value label (3011, 5501, 6021 and so on) follow the order of the form.
+For 5506 (17 rows, "Other Utensils and Repairs") the amounts do not look like it: the median is 150,000 and the
+largest 10,000,000, against a median of 12,000 for 506 in 2015-16, and the file's product class is repair
+services for the dwelling.
 
 *The education total.*  Code 606 is "Total education expenses" on the forms of 2013-14 and later (no
 amount in 2013-14).  It is treated as the health total is: not served, and what it holds beyond its
@@ -4842,18 +4849,50 @@ items is =Education Expenses, Not Itemised=.
 | ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
 
 The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
-differs from the module, and by the whole gap, in 34, 51 and 14 of those households.
+differs from the module, and by the whole gap, in 29, 49 and 15 of those households.
 
-Single amounts can be wrong by a factor of ten.  In 2019-20 one household's total is 10,035,000 where the
-education module has 1,003,500, so 8.98 million of "not itemised" is a slip.  In 2015-16 another
-has school fees of 95,150,000 under a total of 16,066,499.  They are served as recorded.
+*Much of "not itemised" is an error in the total, not spending.*  Counted in money, with the education
+module (=GSEC4=, =h4q15g= summed over the household) as the check:
 
-*In 2005-06 code 610 is on no form* (73 rows, UGX 56,006,000).  Added to the other education
+| served as not itemised                         |      2015-16 |       2018-19 |       2019-20 |
+|------------------------------------------------+--------------+---------------+---------------|
+| all: households                                |          245 |           609 |            90 |
+| ... UGX                                        |  152,494,852 |   813,607,696 |   205,586,032 |
+| total equals the module: households            |          131 |           500 |            73 |
+| ... UGX                                        |   71,753,233 |   372,146,396 |    47,040,840 |
+| ... share of the money                         |          47% |           46% |           23% |
+| items equal the module: households             |           30 |            35 |             6 |
+| ... UGX                                        |    2,608,500 |   124,512,500 |   132,282,500 |
+| total is 8 to 12 times the module: households  |            3 |            17 |             3 |
+| ... UGX                                        |   15,610,000 |   365,274,300 |   149,742,900 |
+| ... share of the money                         |          10% |           45% |           73% |
+
+The last two groups overlap (0, 6 and 2 households).  A total ten times the module's is one digit too
+many.  Between 5 and 8 times there is one household, and between 11.2 and 13 none.  The ratio to the
+household's own items shows less: in six 2018-19 households the total is 9 to 11 times the items and equals the module.
+
+The largest amounts are such totals.  In 2019-20 three are exactly ten times their items:
+
+| recorded total |      items |     module | served as not itemised |
+|----------------+------------+------------+------------------------|
+|    136,660,000 | 13,666,000 | 13,666,000 |            122,994,000 |
+|     19,686,000 |  1,968,600 |  1,950,600 |             17,717,400 |
+|     10,035,000 |  1,003,500 |  1,003,500 |              9,031,500 |
+
+122,994,000 is the second largest amount of the whole 365-day list.  In 2018-19 the five largest (62.6, 59.8,
+57.2, 53.7 and 36.0 million) come from totals 8.8 to 10 times the module's.
+
+*Two households have school fees that are far too high,* served as recorded.  In 2010-11 one has 243,000,000,
+the largest amount of the list and 10% of its round; the module has 10.5 million of fees for its four
+children.  In 2015-16 one has 95,150,000, and 63,200,000 for boarding, under a total of 16,066,499.
+
+*In 2005-06 code 610 is on no form* (73 rows, UGX 56,006,560).  Added to the other education
 items it equals the education module's total in 59 of 72 households, so it is education spending
 not split into items, and is served under that label.
 
 *School fees are also asked in the education module* (=GSEC4=), for each child over the same 12
-months.  It is the same spending.  The household sums agree:
+months.  It is the same spending.  The household sums agree (606 where a total is recorded, otherwise
+the items added up; 2005-06 without the 73 households that have code 610):
 
 | round   | households with both | equal | within 10% |
 |---------+----------------------+-------+------------|
@@ -4862,6 +4901,7 @@ months.  It is the same spending.  The household sums agree:
 | 2010-11 |                1,822 | 1,179 |      1,454 |
 | 2011-12 |                2,061 | 1,314 |      1,695 |
 | 2013-14 |                2,240 | 1,513 |      1,910 |
+| 2015-16 (606) |          2,083 | 1,449 |      1,742 |
 | 2018-19 (606) |          2,225 | 2,037 |      2,121 |
 | 2019-20 (606) |          2,181 | 2,062 |      2,117 |
 
@@ -4879,6 +4919,9 @@ the two must not be added together.
 
 *Missing from the files:* utensils (501 to 506) in 2018-19, plastic and metal utensils (501 to 504) in 2010-11.
 In 2011-12 utensils have 60 rows, against more than 3,000 in the rounds beside it.
+
+=labels='Aggregate'= does not use the Aggregate column of =nonfood_items_365.org= (nor that of
+=nonfood_items.org=): every item passes through unchanged, with a report.
 
 ** Item codes that no form names
 

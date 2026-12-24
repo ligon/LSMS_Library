@@ -224,13 +224,23 @@ ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-tot
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
 ```
 
-Two items have another name here than in the released files, because the amounts contradict the
+**Be careful with `Education Expenses, Not Itemised`.** A large part of that money is not spending but
+recorded totals with a digit too many. Checked against the questions asked for each child, such
+totals make 10% of the amount in 2015-16, 45% in 2018-19 and 73% in 2019-20, where one row alone
+is UGX 122,994,000. Leave the item out if a few very large amounts would matter to you:
+
+```python
+df[df.index.get_level_values('j') != 'Education Expenses, Not Itemised']
+```
+
+Some items have another name here than in the released files, because the amounts contradict the
 file's label:
 
 | code | label in the file | served as |
 |---|---|---|
 | 506, in 2018-19 and 2019-20 | Total expenditure on health | `Transport to and From Health Facility` |
 | 4651, in 2019-20 | Maintenance and repair of vehicles | `Public Transport (Bodaboda/Bicycle)` |
+| 2011, 2021 and 2031, in 2018-19 | men's, women's and children's clothing, second hand | the same, `New` |
 
 2018-19 has no utensils, public transport, airtime, mobile money, internet or detergent in the
 released files, so its total is not comparable with other rounds.

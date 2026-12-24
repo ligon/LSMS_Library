@@ -397,6 +397,34 @@ def test_uganda_2005_health_codes_keep_their_names(built):
     assert got.loc['Other Health/Medical Care'].tolist() == [485, 4_031_400]
 
 
+#: Rows and UGX of single items, from the released files.  A round total does not notice two
+#: items that have exchanged their names.
+UGANDA_365_ITEMS = {
+    ('2005-06', 'Mattresses'): (519, 21_400_900),                       # 404
+    ('2005-06', 'Blankets'): (639, 11_497_200),                         # 405
+    ('2005-06', 'Education Expenses, Not Itemised'): (73, 56_006_560),  # 610
+    ('2011-12', 'Boarding and Lodging'): (152, 125_141_100),            # 602 and 6022
+    ('2011-12', 'School Uniform'): (1567, 68_473_359),                  # 603 and 6033
+    ('2018-19', "Men's Clothing, New"): (1160, 84_925_000),             # 2011
+    ('2018-19', "Men's Clothing, Second Hand"): (1096, 31_727_300),     # 2012
+    ('2018-19', "Women's Clothing, New"): (1309, 96_648_909),           # 2021
+    ('2018-19', "Women's Clothing, Second Hand"): (1310, 37_969_000),   # 2022
+    ('2018-19', "Children's Clothing, New"): (1169, 70_347_800),        # 2031
+    ('2018-19', "Children's Clothing, Second Hand"): (1537, 46_739_700),  # 2032
+    ('2018-19', 'Bed Sheets'): (1270, 29_704_400),                      # 3031
+    ('2018-19', 'Curtains, etc'): (328, 8_146_200),                     # 303
+    ('2019-20', 'Boarding and Lodging'): (168, 127_656_000),            # 6021
+    ('2019-20', 'School Uniform'): (1428, 84_316_200),                  # 6031
+}
+
+
+@pytest.mark.requires_s3
+def test_uganda_365_day_items_keep_their_names(built):
+    df = _frame(built, 'Uganda').reset_index()
+    got = df.astype({'j': str}).groupby(['t', 'j'])['Expenditure'].agg(['size', 'sum'])
+    assert {k: tuple(got.loc[k]) for k in UGANDA_365_ITEMS} == UGANDA_365_ITEMS
+
+
 @pytest.mark.requires_s3
 def test_uganda_motorcycle_taxi_fares_are_not_repairs(built):
     """Code 4651 is fares in 2019-20 (repairs are 4624 there) and repairs in 2018-19."""

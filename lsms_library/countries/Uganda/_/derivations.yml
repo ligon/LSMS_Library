@@ -908,8 +908,8 @@ Uganda::nonfood_expenditures::health-not-itemised:
       basis: modelling-choice
       evidence: >-
         In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
-        of these items are probably too high.  It asks the same items, and in those 21 exactly
-        one differs: by the whole gap in 18, and twice the module's amount in 8.  So in 2019-20
+        of these items are probably too high.  It asks the same items, and in 20 of those 21
+        exactly one differs: by the whole gap in 18, and twice the module's amount in 8.  So in 2019-20
         the files do name the item; 2018-19 releases no such variables.  The amounts are served
         as recorded in both rounds.  The items exceed the total by UGX 2,708,700 (2018-19) and
         386,882 (2019-20).
@@ -953,19 +953,25 @@ Uganda::nonfood_expenditures::education-not-itemised:
       evidence: >-
         Uganda household questionnaires 2015-16 p. 18, 2018-19 p. 25 and 2019-20 p. 25, "Total
         education expenses 606".
-    - text: The excess of the total over the items is education spending.
-      basis: derived-from-data
+    - text: >-
+        The excess of the total over the items is education spending.  This holds for most
+        households, but for only part of the money.
+      basis: modelling-choice
       evidence: >-
         The education module (GSEC4) asks the same spending for each child, with a total.  Among
-        the households with an excess, 606 equals that total in 500 of 606 (2018-19), 73 of 90
-        (2019-20) and 131 of 236 (2015-16); the items equal it in 35, 6 and 30.
+        the households with an excess, 606 equals that total in 131 of 236 (2015-16), 500 of 606
+        (2018-19) and 73 of 90 (2019-20).  These hold 47%, 46% and 23% of the money served here.
+        Much of the rest is totals with a digit too many: in 3, 17 and 3 households 606 is 8 to 12
+        times the module's total, and they hold 10%, 45% and 73% of the money (UGX 15.6, 365.3
+        and 149.7 million; one row of 2019-20 is 122,994,000).  The items equal the module in 30,
+        35 and 6 households (UGX 2.6, 124.5 and 132.3 million), so there only the total differs.
     - text: Where the total is below its items (162, 99 and 27 households) the items are right.
       basis: modelling-choice
       evidence: >-
         GSEC4 agrees with the total more often than with the items (47 against 31 of 157, 83
         against 0 of 99, 23 against 0 of 27), so some of these items are probably too high.
-        GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 34 of
-        162, 51 of 99 and 14 of 27 households; in the others it does not single one out.  The
+        GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 29 of
+        162, 49 of 99 and 15 of 27 households; in the others it does not single one out.  The
         amounts are served as recorded.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
   since: '2026-12-24'
