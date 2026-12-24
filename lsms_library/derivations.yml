@@ -17,6 +17,102 @@
 # every table in the corpus.  Every table in datetime_parse.CALENDAR_TABLES
 # must carry both entries (pinned by tests/test_gh1045_parse_datetime.py).
 
+# GH #1964 (rulings 2026-12-21, amended 2026-12-22): what labels= does with
+# rows its crop relabel puts on one key, one entry per table (the relabel-dedup
+# entries of 2026-12-21 were retired on 2026-12-22: identical rows are summed).  Every crop_production / plot_inputs
+# frame would list them at rows 0; the derivations attach unlists them
+# (country._attach_table_derivations) and a labels= call that stamped a row
+# states them (_relabel_sum._restate_derivations).
+
+::crop_production::relabel-sum:
+  columns: [Quantity, Quantity_kg, Quantity_sold, Quantity_sold_kg, Value_sold, Value_harvested, Value_seed, Value_given, Value_lost, Area_ha, Derivation]
+  rule: >-
+    Only under crop_production(labels=X), X a label column of the country's food label
+    table.  Where the relabel gives two or more rows of distinct source crops
+    the same key (the served index, plus u where u is a column) and every
+    non-additive column agrees (a missing value against a recorded one does
+    not; Derivation is reconciled), the rows are served as one: each additive
+    column is the sum of the rows' values (NA where all are NA), every other
+    column the shared value, and Derivation the union of the rows' keys.
+    Rows that agree in every column are summed the same way (ruling
+    2026-12-22).  The row carries this key where some additive column summed
+    two or more recorded values.  A group whose non-additive columns disagree
+    is served as the relabel left it.  Both are counted in
+    attrs['labels_collisions'] (summed_identical counts the groups whose rows
+    agreed in every column).  The additive columns are those declared
+    additive in data_info.yml.
+  function: lsms_library._relabel_sum:sum_relabel_collisions
+  inputs: lsms_library._relabel_sum:crop_production_inputs
+  raw_variables:
+    - the served crop_production rows of the summed group before the relabel, namely Quantity, Quantity_kg, Quantity_sold, Quantity_sold_kg, Value_sold, Value_harvested, Value_seed, Value_given, Value_lost and Area_ha as each country serves them,
+      the crop level holding each row's own source crop
+  assumptions:
+    - text: >-
+        two source crops that one label column groups together (two forms of
+        one crop, or crops the column buckets) are distinct records of the
+        household, so their quantities, values and areas add; a group whose
+        unit factors, units or flags differ is not one quantity and is left
+        unsummed
+      basis: modelling-choice
+      evidence: "maintainer rulings on GH #1964, 2026-12-21 (sum the additive columns; sum only when the non-additive columns agree; identical unit label) and 2026-12-22 (Area_ha additive)"
+    - text: >-
+        two source crops recorded with the same values in every column are two
+        records that happen to agree, not one record entered twice
+      basis: modelling-choice
+      evidence: "maintainer ruling on GH #1964, 2026-12-22 (identical groups are summed; relabel-dedup retired), on EthiopiaRHS's source check: equal rows are about as common between harvested cereals that never share a label (2.00%) as between those that do (2.25%), and no file shows one harvest recorded on two lines"
+    - text: >-
+        a crop's Area_ha is that crop's own area, so the areas of two crops add;
+        areas that overlap (a mixed field reported on each of its crops'
+        lines) would be counted twice
+      basis: modelling-choice
+      evidence: "maintainer ruling on GH #1964, 2026-12-22; EthiopiaRHS's area_output is each crop's share of its plots (the protocol divides an intercropped plot equally). GhanaLSS 1987-88 and 1988-89 Q2 areas overlap where a household intercrops (its crop areas sum to a median 2.0 times its farmed acres where any line is intercropped, 1.0 where none is) and it has no relabel group under any label column (measured 2026-12-22)"
+    - text: >-
+        a row served under a placeholder unit (other specify, Unknown) is
+        summed with rows under the same placeholder, as core's food_acquired
+        sum does; the sum assumes the placeholder names one unit within the
+        household's key
+      basis: modelling-choice
+      evidence: "maintainer ruling on GH #1964, 2026-12-21, answer 2"
+
+::plot_inputs::relabel-sum:
+  columns: [Quantity, Quantity_purchased, Value_purchased, Derivation]
+  rule: >-
+    Only under plot_inputs(labels=X), X a label column of the country's food label
+    table.  Where the relabel gives two or more rows of distinct source crops
+    the same key (the served index, plus u where u is a column) and every
+    non-additive column agrees (a missing value against a recorded one does
+    not; Derivation is reconciled), the rows are served as one: each additive
+    column is the sum of the rows' values (NA where all are NA), every other
+    column the shared value, and Derivation the union of the rows' keys.
+    Rows that agree in every column are summed the same way (ruling
+    2026-12-22).  The row carries this key where some additive column summed
+    two or more recorded values.  A group whose non-additive columns disagree
+    is served as the relabel left it.  Both are counted in
+    attrs['labels_collisions'] (summed_identical counts the groups whose rows
+    agreed in every column).  The additive columns are those declared
+    additive in data_info.yml.
+  function: lsms_library._relabel_sum:sum_relabel_collisions
+  inputs: lsms_library._relabel_sum:plot_inputs_inputs
+  raw_variables:
+    - the served plot_inputs rows of the summed group before the relabel, namely Quantity, Quantity_purchased and Value_purchased as each country serves them,
+      the crop level holding each row's own source crop
+  assumptions:
+    - text: >-
+        two source crops that one label column groups together (two forms of
+        one crop, or crops the column buckets) are distinct records of the
+        household, so their quantities and values add; a group whose areas,
+        unit factors, units or flags differ is not one quantity and is left
+        unsummed
+      basis: modelling-choice
+      evidence: "maintainer rulings on GH #1964, 2026-12-21 (sum the additive columns; sum only when the non-additive columns agree; identical unit label)"
+    - text: >-
+        a row served under a placeholder unit (other specify, Unknown) is
+        summed with rows under the same placeholder, as core's food_acquired
+        sum does; the sum assumes the placeholder names one unit within the
+        household's key
+      basis: modelling-choice
+      evidence: "maintainer ruling on GH #1964, 2026-12-21, answer 2"
+
 ::interview_date::date-day-imputed:
   columns: [Int_t]
   rule: >-
