@@ -37,8 +37,10 @@ Base `7a6eb959f`, candidate `ec6ea9946` (Malawi again at `e7d9543bf`, with the V
 
 ## §5 Choices
 - Who was measured at Visit 2 comes from the roster's `interview_status` ("Panel B", two visits). Module V carries the same value for every measured person. The label is spelled differently
-  in the two rounds; a label that matches nobody stops the build. Combined visits (one sitting) keep the Visit 1 age.
-- Exactly 12 months beside a year or more is added: five measured people (2013-14: 2, 2015-16: 3). The manuals' rounding rule explains a 12. The other readings are that 12 is the whole
+  in the two rounds; a label that matches nobody stops the build. Combined visits (one sitting) keep the Visit 1 age where there is
+  one: 165 of 166 people in 2013-14, 2 of 132 in 2016-17.
+- Exactly 12 months beside a year or more is added: five measured people (2013-14: 2, 2015-16: 3). The manuals' rounding rule could explain a 12; that is a guess. By the birth dates
+  in the health module adding is nearer for two of the five and not adding for three (total error 37 months against 51). The other readings are that 12 is the whole
   age, or that it adds nothing; either gives years x 12, 12 months less for those five.
 - More than 12 beside a year or more is not added. Nobody measured has it, so this moves nothing today.
 - `transformations.py` changes in a docstring only, which is not part of a hash.

@@ -138,8 +138,8 @@ def test_niger_2021_22_agrees_with_the_surveys_own_age():
     served = served.reset_index()[['i', 'pid', 'Age']].astype({'i': str, 'pid': str})
     both = own.merge(served, on=['i', 'pid'])
     both = both.dropna(subset=['age', 'Age'])
-    assert len(both) == 38_749
+    assert len(both) == 38_750
     gap = both['Age'].astype(float) // 1 - both['age']
     # Without the birth month 14,578 differed.  Of the 594, 580 are one year
     # younger here than the producer has them, and 14 one year older.
-    assert gap.value_counts().to_dict() == {0: 38_155, -1: 580, 1: 14}
+    assert gap.value_counts().to_dict() == {0: 38_156, -1: 580, 1: 14}

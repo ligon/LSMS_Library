@@ -951,7 +951,7 @@
       "Price",
       "Quantity"
     ],
-    "content_hash": "917dae414e9a7939727393c7b9df688e233d7bde9b37d4b08436c2743bbff31d",
+    "content_hash": "2e2de2e5eaf5506e8994c35500009f97c75d1ab17a0b81ecb67b4e4ada6d826d",
     "dtypes": {
       "Expenditure": "float64",
       "Price": "float64",
@@ -1129,7 +1129,7 @@
       "Price",
       "Quantity"
     ],
-    "content_hash": "e37c99c72bdb5ec9c0925eef868dfcd13838116220b190ec4eb8651797d08acb",
+    "content_hash": "dbc65f26b38f3159da3ef7fbf5d4282623c10fcb1c4348fd904c25d5d7159598",
     "dtypes": {
       "Expenditure": "float64",
       "Price": "float64",
@@ -1266,7 +1266,7 @@
       "Region",
       "Rural"
     ],
-    "content_hash": "811081b76d5a3d0ffdf3ce2755f73dd4d0ffa6adeea11aeb4ba21dc452cd06d8",
+    "content_hash": "1fd9ee0cbbaecfdad47cb069dd7ad9325a0a13655460579ed139269f4ac9def2",
     "dtypes": {
       "Derivation": "string",
       "District": "str",
@@ -1576,7 +1576,7 @@
       "Price",
       "Quantity"
     ],
-    "content_hash": "926c394275c139ae37458b73fbb9811de3168a00023dbdb86e8f9c65b873e120",
+    "content_hash": "9dd749050ac33d3b1734bf86402aa709c59feffc090d7e77a0e7f5e8c762879f",
     "dtypes": {
       "Expenditure": "float64",
       "Price": "float64",
@@ -1594,6 +1594,64 @@
       3
     ]
   },
+  "var/household_geovariables.parquet": {
+    "columns": [
+      "OffsetBasis",
+      "PointStatus",
+      "SourceMember"
+    ],
+    "content_hash": "f6cc0063b36447cad6374b497d966bd2515abd9e0088b80a324d437cc4b274da",
+    "dtypes": {
+      "OffsetBasis": "string",
+      "PointStatus": "string",
+      "SourceMember": "string"
+    },
+    "index_names": [
+      "t",
+      "i"
+    ],
+    "shape": [
+      8541,
+      3
+    ]
+  },
+  "var/household_rainfall.parquet": {
+    "columns": [
+      "ClockStart",
+      "LocationBasis",
+      "NormalPeriod",
+      "Product",
+      "Rainfall",
+      "RainfallRegime",
+      "SearchWindow",
+      "SourceField",
+      "SourceMember",
+      "StartDekad"
+    ],
+    "content_hash": "0541cb06dacbd547b11758c13e773aa37c38d2b7e0a7c01806439af619d138eb",
+    "dtypes": {
+      "ClockStart": "string",
+      "LocationBasis": "string",
+      "NormalPeriod": "string",
+      "Product": "string",
+      "Rainfall": "Float64",
+      "RainfallRegime": "string",
+      "SearchWindow": "string",
+      "SourceField": "string",
+      "SourceMember": "string",
+      "StartDekad": "Float64"
+    },
+    "index_names": [
+      "t",
+      "i",
+      "Period",
+      "Window"
+    ],
+    "shape": [
+      46524,
+      10
+    ]
+  },
   "var/household_roster.parquet": {
     "columns": [
       "Age",
@@ -1602,7 +1660,7 @@
       "Relationship",
       "Sex"
     ],
-    "content_hash": "0bffd6a80ec65ec916843b8c9c2a8e7c457c6da90d342d103a02d0a4e8ddb6ee",
+    "content_hash": "b2bfead554e5fc88516f5efa7a4e2e31ef9f474c93d162a8eeda85e4dd4da566",
     "dtypes": {
       "Age": "float64",
       "Derivation": "string",

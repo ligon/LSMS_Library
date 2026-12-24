@@ -234,9 +234,11 @@ def test_only_nonempty_logical_table_wave_mapping_opts_in(monkeypatch, scope):
 def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, invented_leaves, table, first_reader,
                                               capfd):
     log, root = invented_leaves
-    assert countries(table) == ["Tanzania"]
+    # Uganda serves the household table since GH #2240.
+    serving = {"household_geovariables": ["Tanzania", "Uganda"], "plot_geovariables": ["Tanzania"]}[table]
+    assert countries(table) == serving
     f = Feature(table)
-    assert f.countries == ["Tanzania"]
+    assert f.countries == serving
     if first_reader == "country":
         cold = _table(table)
         _test_frame(table, cold)

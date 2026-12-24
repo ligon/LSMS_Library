@@ -625,8 +625,9 @@ Data Scheme:
     #   Height      (hh_v09, cm),
     #   Age_months  (roster years hh_b05a x 12 + the months beyond them,
     #                hh_b05b; the .do `cage` leaves the months out, GH #2355.
-    #                Months are asked under age 6, in 2019-20 under 5, so for
-    #                older people it is years x 12.  In 2013-14 and the
+    #                The data hold months under age 6, in 2019-20 too, where
+    #                the form says under 5; without months, as for nearly
+    #                everyone older, it is years x 12.  In 2013-14 and the
     #                2016-17 panel, people measured at Visit 2 have the Visit 2
     #                age, hh_b06_3a / hh_b06_3b, as do those without a Visit 1 age),
     #   Sex         (roster hh_b03, normalised to F/M).

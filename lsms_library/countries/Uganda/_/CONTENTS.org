@@ -2027,6 +2027,65 @@ is decision D2 of =slurm_logs/DESIGN_grain_collapse_sites_2026-07-13.org=
 they are now deleted *out loud*, with a count, at the place that knows
 why.
 
+** Household rainfall and the released points (GH #2242, #2240, #2236)
+
+Approved 2026-12-23; design and measurements in
+=SkunkWorks/household_geovariables.org=, ledger =2242-uganda-rainfall.md=.
+The 2009-10, 2010-11 and 2011-12 geovariables files hold more than a point.
+2013-14, 2015-16 and 2018-19 hold only a point, and 2019-20 has no file.
+
+*The idiosyncrasy.*  The rainfall belongs to the HOUSEHOLD and the released
+point usually to its ENUMERATION AREA.  The guides (2010-11 PDF p. 25,
+2011-12 PDF p. 33) say the geovariables were read at the unmodified GPS position
+and the coordinates displaced afterwards, so households sharing one released
+point have different rainfall: the survey year's total varies within about 60%
+of clusters in 2009-10 and more than 95% in each of the later two.  It cannot
+sit on =cluster_features=.
+
+=household_rainfall=, =(t, i, Period, Window)=, one row per producer amount:
+
+| wave    | households | bimodal | rows   |
+|---------+------------+---------+--------|
+| 2009-10 |      2,975 |   2,213 | 16,326 |
+| 2010-11 |      2,716 |   1,965 | 14,794 |
+| 2011-12 |      2,850 |   2,002 | 15,404 |
+
+- =t= is the survey wave.  =Period= is the weather year the file's label names
+  (2009, 2010, 2011, January to December) or =average=.
+- A household has four rows (year and wettest quarter, for the year and the
+  average) and a bimodal one two more for its second season.  A unimodal
+  district has no second season, so no row.  The few households with no
+  rainfall have no regime either: their four rows are served blank, with no second-season
+  row, and =SearchWindow= is blank on the quarter.
+- =RainfallRegime= is assigned by DISTRICT.  In a bimodal district the "wettest
+  quarter" is searched in January-June only, so it is not the wettest of the year.
+- =StartDekad= counts ten-day periods from January; the labels say "first week".
+  Uganda's are whole numbers; the column is a float because other producers
+  release fractional average starts.
+- Having a released point does not guarantee rainfall.
+- The guide to the 2009-10 file is not held: =LocationBasis= is =not stated= and
+  =Product= and =NormalPeriod= are blank.  The later two say NOAA CPC RFE, 0.1
+  degree, averages over 2001-2010.  Both guides' tables (2010-11 PDF p. 28,
+  2011-12 PDF p. 36) swap two periods: 2001-2010 for the start of the
+  survey year's own wettest quarter, and the survey year for the average start
+  of the second season.  The files' labels are right and are followed.
+
+=household_geovariables= gains Uganda, with =OffsetBasis= and =PointStatus=
+(household / enumeration area / no fix): 285 / 2,666 / 24, 247 / 2,424 / 45 and
+335 / 2,426 / 89, the counts of GH #2240.  =nogps= is flagged exactly where
+=source= is blank.  *It is not a residence status*: a household that moved less
+than 5 km keeps its original area's point.  Of 560 movers and split-offs in
+2009-10, 251 have an enumeration-area offset.
+
+*2005-06 has none of this, and its points are borrowed.*  Its
+=2009_UNPS_Geovars_0910.dta= is a copy of the 2009-10 file: =year= is 2009 on
+every row and all 2,951 points are equal.  Its rainfall and offset types describe
+2009-10, so they are not served under 2005-06: a request for 2005-06 alone returns
+no rows, as it does for 2013-14 and later, whose files hold no such fields.  The 251 clusters of 322 it gives a
+point carry =Uganda::cluster_features::point-from-2009-10=; all 2,016 households
+behind them have an enumeration-area offset.  Equal points in 2005-06 and
+2009-10 are therefore no evidence that anyone stayed put.
+
 * Harvest condition on =crop_production= (GH #323 / #637)
 
 ** The defect
@@ -8331,16 +8390,15 @@ file (=_/missing_codes.yml=):
   =enterprise_income.profits= 9,998 are arithmetic with no source cell.
 - =food_acquired.Expenditure= 999 (=CEB07=, the purchased value at home, 2018-19
   =GSEC15B.dta= and 2019-20 =HH/gsec15b.dta=, census ranks 216 and 217, 1 cell
-  each): decoded on the maintainer's ruling of 2026-12-21, which also approved
-  regenerating =tests/fixtures/uganda_baseline.json= (the food tables' pin).  The
-  purchase is =CEB07= + =CEB09= summed with =min_count=1=; =CEB09= is blank on both
-  rows, so the purchase =Expenditure= is NA and the row stays on its quantity (3).
-- The two =CEB07= 999s read as real values: both are item 124, unit 85, quantity
-  3, so 333 a unit, while the other households' purchases of that item and unit
-  run 350-500 (2018-19, 10th to 90th percentile, median 500, 321 rows) and
-  330-500 (2019-20, 333 rows).  By the rule the maintainer applied to Panama and
-  GhanaLSS (a 999 inside its peers' range is served as recorded) they would be
-  served.  Decoded as ruled, and flagged for confirmation.
+  each) is served as recorded.  PR #2248 decoded it on the ruling of 2026-12-21;
+  the maintainer reversed that on 2026-12-22 (GH #2161, "served as recorded, by
+  item 10's rule": a value inside its peers' range is served), and the two
+  decisions are removed.  Both cells are item 124, unit 85, quantity 3, so 333 a
+  unit, while the other households' purchases of that item and unit run 350-500
+  (2018-19, 10th to 90th percentile, median 500, 321 rows) and 330-500 (2019-20,
+  333 rows).  =tests/fixtures/uganda_baseline.json= returns to the content hashes
+  it held before the decode (=2018-19/_/food_acquired=, =2019-20/_/food_acquired=,
+  =var/food_acquired=).
 - NOT decoded: =nutrition= values and =shocks.Onset= are computed.
 - =tests/test_nonfood_expenditures_schema.py= pins the 2019-20 non-food total; it
   moves by the decoded 9,999.
@@ -9503,8 +9561,11 @@ count that parcel twice. It refuses no household today. =no_gsec1_link= means th
 *A blank size answer is not always a new parcel* (2026-12-23). The form asks
 "still own this parcel? / new parcel" (question 3.2) before the size question,
 and that answer is not released. So a blank on the size question has to be read
-from the other answers. Location, tenure, soil and topography are preloaded for
-a parcel held before and asked only of a new one. The 1,740 blanks are:
+from the other answers. The form preloads location, tenure, soil and topography for
+a parcel held before and asks them of a new one. (The release also holds a
+location on 179 parcels that grew or shrank; no blank is read as new on location
+alone.) An area counts if it is above 0 and at most 2,500 acres, an answer if it
+is a code of the form; every one recorded on a blank today is. The 1,740 blanks are:
 
 | recorded on the parcel                          | parcels | read as                          |
 |-------------------------------------------------+---------+----------------------------------|
@@ -9708,3 +9769,37 @@ The sold side (Q2138-1): =transformations.sold_kg_factors= shows the refused =Kg
 per row: 11, all 2015-16 and =above_max= (=Sack (100 kgs)= 5, =Sack (50 kgs)= 3, =Sack (120
 kgs)= 2, =Bunch (Big)= 1; 328 to 150,000). Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* household_roster: babies born in the year of the visit are 0 in 2013-14 and 2011-12 (2026-12-23)
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).
+Nine people in 2013-14 and one in 2011-12: born in 2014 (2012), in a household interviewed that year,
+and left without an age because the age step takes the interview to be in the nominal year, 2013
+(2011).
+
+=household_roster= now reads the interview year from GSEC1 (=year=) in these two waves, for this one
+step.  *Everybody else's age still uses the nominal year.*  In 2013-14 seven in ten households were
+interviewed in 2014, so an age worked out from a birth date can be a year low there.  Using the
+interview year for all is ruling 31(b), not decided.  In the other five waves with a birth date nobody born in the
+year of the interview, or later, is without a stated age.
+
+*Thirty more 2013-14 babies are 0 by a rule of their own* (ruled @ligon 2026-12-23;
+=Uganda::household_roster::age-joined-after-interview=, =joined_after_interview= in the wave's
+=mapping.py=).  All three must hold: the person has no age by any other route; the birth year is 2014;
+the household's recorded interview (GSEC1) is in 2013, which means September to December
+(October to December for these 30).
+
+- They were born after the recorded interview, so they joined the roster at a later visit.  *That visit is
+  not recorded*: GSEC1 keeps one date for a household.
+- 29 of the 30 are "New born" in =h2q6=; the other is blank.
+- =AGSEC1= dates a second agricultural visit in 2014 (=year_v2=) for 21 of them, and none for the other 9.
+  It dates agricultural contacts ("What each household cover's date is the date of" above), so it supports
+  the rule and is not used by it.
+- The last interview in GSEC1 is in October 2014, so all were under one at any visit.
+
+Who else it could reach: nobody.  The nearest cases in the raw file, all served as before:
+- born in 2014 with a stated age: 135, all in households interviewed in 2014;
+- born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
+- born in 2013 with no stated age: 10, already 0 by the nominal year;
+- no usable birth year (201 twice, 31, 1892): 4, still with no age.

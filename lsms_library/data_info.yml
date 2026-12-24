@@ -121,6 +121,9 @@ Index Info:
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
     plot_geovariables: (t, i, plot_id)
+    # GH #2242: producers' household rainfall.  `Period` is the weather year or
+    # `average`, never the survey wave.  No `v`, as for household_geovariables.
+    household_rainfall: (t, i, Period, Window)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -517,6 +520,95 @@ Columns:
     HouseholdSlope:
       type: float
       note: Source slope in percent, not degrees.
+    OffsetBasis:
+      type: str
+      optional: true
+      note: |
+        What the producer displaced to make the household's released point: its
+        own location, or its enumeration area's (GH #2240).  Blank where there
+        is no point.  Not a residence status: Uganda gives a household that
+        moved a short way its original area's point.
+      spellings:
+        household: []
+        enumeration area: []
+    PointStatus:
+      type: str
+      optional: true
+      note: Whether the release holds a point for the household.
+      spellings:
+        released: []
+        no GPS fix: []
+  household_rainfall:
+    # GH #2242; SkunkWorks/household_geovariables.org.  One row per household,
+    # weather period and window.  A blank in the file is a row with Rainfall
+    # missing; a season the household's regime does not have is no row; a
+    # household not in the file is no row.  Vocabularies:
+    # lsms_library/household_rainfall.py.  Index levels: `Period` is
+    # YYYY-MM/YYYY-MM or `average`; `Window` is `year`, `wettest quarter` or
+    # `second-season wettest quarter`.
+    Rainfall:
+      type: float
+      required: true
+      note: Millimetres over the Window, as the producer computed them.
+    StartDekad:
+      type: float
+      optional: true
+      note: |
+        The ten-day period, 1-36 counted from ClockStart, in which the quarter
+        starts.  Blank for `year`.  An average start can be fractional, and is
+        served as released.
+    ClockStart:
+      type: str
+      required: true
+      note: The month in which dekad 1 falls.
+      spellings:
+        January: []
+        July: []
+    SearchWindow:
+      type: str
+      required: true
+      note: |
+        The months the quarter was searched in, or the year summed.  Blank
+        where it depends on a rainfall regime the file leaves blank.
+      spellings:
+        Jan-Dec: []
+        Jul-Jun: []
+        Jan-Jun: []
+        Jul-Dec: []
+    RainfallRegime:
+      type: str
+      optional: true
+      note: |
+        bimodal or unimodal, the producer's assignment by DISTRICT, not a
+        property of the household's own rainfall (Uganda).
+    LocationBasis:
+      type: str
+      required: true
+      note: |
+        Where the producer's guide says the rainfall was read, never the
+        library's inference.  `not stated` where no guide held says.
+      spellings:
+        unmodified household location: []
+        anonymised location: []
+        not stated: []
+    Product:
+      type: str
+      optional: true
+      note: The rainfall product the guide names; blank where no guide held says.
+    NormalPeriod:
+      type: str
+      optional: true
+      note: |
+        The years the `average` covers, as the guide states them.  On average
+        rows only.
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name.
+    SourceField:
+      type: str
+      required: true
+      note: The producer's own name for Rainfall in that file.
   plot_geovariables:
     SourceMember:
       type: str
@@ -752,6 +844,8 @@ Columns:
         `Uganda::cluster_features::agriculture-cover` and
         `Uganda::cluster_features::unlocated-identity` already served the column
         undeclared, and this declaration covers them too.
+        `Uganda::cluster_features::point-from-2009-10` marks the 2005-06 rows
+        whose point was collected in 2009-10 (GH #2236).
   plot_features:
     # Lasting plot/parcel characteristics (GH #167).  Per-season detail
     # (which crop, who farmed it this season, season-specific inputs,
@@ -3002,17 +3096,26 @@ Columns:
       note: |
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
-        Rows exist only where the household reported the item.
+        Rows exist only where the household reported the item.  In Ethiopia
+        an item the household left unanswered is a row too, with NA (GH #2327).
     RecallWindow:
       type: str
       optional: true
       note: |
-        The recall window `Expenditure` was reported over, verbatim from the
-        instrument (Togo: '7 days', '30 days', '3 months', '6 months',
-        '12 months').  Optional because a survey whose non-food module uses a
+        The recall window `Expenditure` was reported over, from the instrument
+        (Togo: '7 days', '30 days', '3 months', '6 months', '12 months').  A
+        window of one month is spelled '30 days': Ethiopia's forms before
+        2021-22 say "one month".  Optional because a survey whose non-food module uses a
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Answer:
+      type: str
+      optional: true
+      note: |
+        The recorded answer to the item's Yes/No question, on the rows served:
+        'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
+        A plain No with no amount has no row.  Ethiopia only (GH #2327).
   consumption:
     # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
     # producer's OWN household consumption aggregate, served natively and long:

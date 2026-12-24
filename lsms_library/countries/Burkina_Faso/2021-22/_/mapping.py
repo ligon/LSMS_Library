@@ -494,7 +494,7 @@ def household_roster(df):
     s01q03b uses French month names (Janvier…Décembre) after categorical conversion;
     the Age() function above maps them to integers.  'Ne sait pas' maps to None, so
     age_handler falls back to year-only computation.
-    Negative results (birth year recorded after interview) are nulled out.
+    A birth year after the visit's leaves the age unknown.
 
     A leaver's row is blank but for the flag and the reason; without them the framework's
     all-null finalizer deleted it (country.py, _finalize_result).
@@ -514,8 +514,9 @@ def household_roster(df):
             age_val = None
         result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
                                    interview_date=x["interview_date"], interview_year=2021)
-        # Null out any negative result (e.g. DOB slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)); age_handler gives NaN,
+        # never a negative age, for a birth date after the visit.
+        return tools.infant_age(result, x["Age"][3], x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')

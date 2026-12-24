@@ -102,18 +102,29 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Age from the stated years, else from the birth date and the interview date.
 
     s01q04a is filled on 3,918 of 64,491 members and s01q03c on all of them.  One member
     has the year 1900 and no stated age; age_handler judges it.
     '''
-    def age(row):
-        stated, d, m, y = row['Age']
-        return tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                 interview_date=row['interview_date'], interview_year=2021)
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop('interview_date', axis='columns')
 
 
@@ -587,3 +598,88 @@ def inputs_harvest_from_dispositions(wave):
     src = _raw_crop_file(wave, 's16d_me_civ2021.dta', 's16dq01')
     columns = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     return src[['t', 'i', 'crop', 's16dq01'] + columns].set_index(['t', 'i', 'crop'])
+
+
+def _decoded(frame, path, columns):
+    '''``frame`` with each of ``columns`` NA where the read decodes a missing-value code, as
+    the build reads the file (_/missing_codes.yml), also inside ``derivation_inputs``, whose
+    reads are native (``missing_codes.native``).  ``frame`` is indexed by the file's row
+    labels.  On a frame the read already decoded it changes nothing.'''
+    from lsms_library import missing_codes
+    where = missing_codes.locate(path)
+    if where is None:
+        return frame
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    mask = missing_codes.decode(native, *where)[1]
+    if mask is None:
+        return frame
+    out = frame.copy()
+    for col in columns:
+        if col in mask.columns:
+            hit = mask[col].reindex(out.index, fill_value=False).to_numpy(dtype=bool)
+            out[col] = out[col].mask(hit)
+    return out
+
+
+def refused_harvest_pairs(wave):
+    '''The (i, crop) pairs whose harvest-from-dispositions total ``ehcvm.harvest_totals``
+    refuses for a decoded operand (maintainer ruling 2026-12-21, GH #2161): every other
+    rule keeps them, so they are in its result without the ``coded_operand`` column and
+    not with it.  Built as 2021-22/_/crop_production.py builds them, on the values it
+    reads, decoded: read natively, a 9999 would be a positive disposition (and an
+    s16cq16a of 9999 a recorded harvest), and a pair whose only disposition it was would
+    count as refused.'''
+    from pathlib import Path
+
+    from lsms_library import missing_codes
+    from lsms_library.ehcvm import CODED_OPERAND, harvest_totals
+    from lsms_library.paths import countries_root
+    data = Path(countries_root()) / 'CotedIvoire' / wave / 'Data'
+    operands = [f'{var}a' for var in DISPOSITIONS]
+
+    def read(name, columns):
+        path = str(data / name)
+        labels = tools.get_dataframe(path, convert_categoricals=True)
+        codes = _decoded(tools.get_dataframe(path, convert_categoricals=False), path, columns)
+        return labels, codes
+
+    labels, codes = read('s16c_me_civ2021.dta', ['s16cq16a'])
+    keep = codes['s16cq04'].notna().values
+    labels, codes = labels[keep], codes[keep]
+    lines = pd.DataFrame({
+        'i': household_ids(codes).astype('string').values,
+        'crop': crop_labels(labels['s16cq04']).values,
+        'Quantity': pd.to_numeric(codes['s16cq16a'], errors='coerce').values,
+        'finished': labels['s16cq11'].astype('string').values,
+    })
+    path = str(data / 's16d_me_civ2021.dta')
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    where = missing_codes.locate(path)
+    mask = None if where is None else missing_codes.decode(native, *where)[1]
+    coded = pd.Series(False, index=native.index)
+    if mask is not None:
+        present = [c for c in operands if c in mask.columns]
+        if present:
+            coded = mask[present].any(axis=1).reindex(native.index, fill_value=False)
+    labels, codes = read('s16d_me_civ2021.dta', operands)
+    keep = codes['s16dq01'].notna().values
+    labels, codes, coded = labels[keep], codes[keep], coded[keep]
+    flagged = pd.DataFrame({'i': household_ids(codes).astype('string').values,
+                            'crop': crop_labels(labels['s16dq01']).values})
+    for var in DISPOSITIONS:
+        flagged[f'{var}a'] = pd.to_numeric(codes[f'{var}a'], errors='coerce').values
+        flagged[f'{var}b'] = s16d_units(codes[f'{var}b']).values
+    flagged[CODED_OPERAND] = coded.to_numpy(dtype=bool)
+    kept = harvest_totals(lines, flagged.drop(columns=CODED_OPERAND)).index
+    return kept.difference(harvest_totals(lines, flagged).index)
+
+
+def inputs_harvest_from_dispositions_refused(wave):
+    '''Registry `inputs` of the deletion entry: the s16d records of the refused pairs as
+    recorded (the decoded operand reads as its stored code), at (t, i, crop).  2021-22: 3
+    records, each the pair's only s16c line.'''
+    refused = refused_harvest_pairs(wave)
+    src = _raw_crop_file(wave, 's16d_me_civ2021.dta', 's16dq01')
+    columns = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    out = src[src.set_index(['i', 'crop']).index.isin(refused)]
+    return out[['t', 'i', 'crop', 's16dq01'] + columns].set_index(['t', 'i', 'crop'])

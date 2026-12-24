@@ -725,7 +725,7 @@ def format_interval(interval, compact=True):
 
 def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
                               final_index=['t', 'v', 'i'],
-                              mover_sentinel='Mover'):
+                              mover_sentinel='Mover', on_members=None):
     """Collapse a household roster into household-level sex × age counts.
 
     Drives the derived ``household_characteristics`` table: takes a
@@ -769,6 +769,12 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
         this stage loses households we /can/ still assign to a
         market.  Callers who want the strict legacy drop pass
         ``mover_sentinel=None``.
+    on_members : callable, optional
+        Called with the members the residence filter keeps (column names in
+        lower case), just before those whose ``sex`` or ``age`` is NA are
+        dropped.  The Country method counts the unknown ages with it
+        (GH #2023, :mod:`lsms_library.unknown_age_audit`).  Its return value
+        is ignored.
 
     Returns
     -------
@@ -903,6 +909,8 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
             )
         keep = keep | ~wave_has_ms
         roster_df = roster_df[keep]
+    if on_members is not None:
+        on_members(roster_df)
     roster_df = roster_df.dropna(subset=['sex', 'age'])
     roster_df['age_interval'] = age_intervals(roster_df['age'], age_cuts)
     # All-integer breakpoints (including the 0 left edge and open inf) → compact
@@ -11832,7 +11840,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     interpolation between its tabulated ``x`` points (WHO tables are at
     integer months / 0.1 cm — we interpolate linearly in ``x``, as the WHO
     macro does).  Because the reference is an explicit input, results match
-    the WB exactly when fed the same WHO igrowup tables.  ``bmiz06`` uses
+    the WB exactly when fed the same WHO igrowup tables and the same ages.  The
+    ages differ for Malawi and Ethiopia (see ``age_col``).  ``bmiz06`` uses
     ``BMI = weight / (height/100) ** 2``.
     """
     df = anthropometry

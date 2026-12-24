@@ -9,8 +9,30 @@ calling it is how you ask for it.
 import lsms_library as ll
 
 away = ll.Country('Ethiopia').food_away()
-total = away['Value'].groupby(['t', 'i']).sum(min_count=1)   # Birr, 7 days
+
+# A household's total, in Birr for 7 days. A No spent nothing, so it counts as 0.
+said_no = away['Consumed'].eq(False).fillna(False)
+total = away['Value'].mask(said_no, 0).groupby(['t', 'i']).sum(min_count=1)
 ```
+
+The `mask` line matters. A No has no amount in the table, so summing `Value` alone
+gives NA, not 0, to a household that said No to all eight groups. That is 9,513
+household-waves, and the mean over the rest is far too high.
+
+| household | `total` |
+|---|---|
+| said No to all eight groups | 0 |
+| answered none of them | NA |
+| answered some of them | the sum over the groups it answered, so possibly too low |
+
+429 household-waves are of the last kind (33, 0, 311 and 85 by wave). Of these, 236
+answered only No, so their total is 0 although some groups are unknown. To make all 429
+NA, use `min_count=8`: every household has eight rows.
+
+| unweighted mean, Birr | 2013-14 | 2015-16 | 2018-19 | 2021-22 |
+|---|---|---|---|---|
+| `total` | 57.6 | 57.5 | 83.5 | 183.7 |
+| `Value` summed without the `mask` line | 90.9 | 95.8 | 182.4 | 326.8 |
 
 ## Which countries and waves
 
@@ -77,6 +99,12 @@ The library does not add the two. If you do, two things need a decision:
 - They may overlap. The main food section asks households to include food "eaten
   separately by individual household members", and no form says to leave out food
   eaten away from home.
+
+The survey's own consumption files do add them. In 2018-19 and 2021-22 the released
+household file (`cons_agg_w4`, `cons_agg_w5`) has a variable for food away from home,
+`fafh_cons_ann`, beside `food_cons_ann`. It is 52 times the household's total here, for
+every household, and `total_cons_ann` includes both. So the producer treats the two as
+separate. The files for 2011-12, 2013-14 and 2015-16 have no such variable.
 
 `numeraire=`, `currency=` and `market=` work as on other tables. `period=`
 raises an error here, and `labels=` has no variants of these groups to choose from.

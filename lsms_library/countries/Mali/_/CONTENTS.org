@@ -5020,8 +5020,11 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
 - Missing-value codes are recorded per LINE.  On the fertilizer lines read here, =s2dq09a=
   carries 9,999 on 71 (34 =Manquant=, 37 Oui), and the value =s2dq09c= has its own codes,
   999,999 on 50 and 99,999 on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or
-  beside a quantity it cannot have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg
-  of urea).  And 999,998 on 1 (=EACI14_127009=: 10 carts of manure, bought), read as missing
+  beside a recorded quantity.  What marks the last as a code is that the exact value 999,999
+  recurs on 66 lines of the file.  The price it implies does not always: for 10 kg of manure it
+  is 100,000 FCFA/kg and for 150 kg of urea 6,667, but for 700 kg of NPK (1,429 FCFA/kg) or
+  1,100 kg of other organic (909) some uncoded lines cost more (review of PR #2260, note 3).
+  And 999,998 on 1 (=EACI14_127009=: 10 carts of manure, bought), read as missing
   as =EACIS3B_p2.dta='s =s3bq14= 999,998 is under GH #2161; the matching line of
   =EACI14_150009= (10 carts of manure) records 999,999.  This line was missed until the round-3
   review of PR #2260 (R1), and the sentence here said the largest other value was 831,251.
@@ -6647,6 +6650,11 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
     state of the crop), and the rung offers the other 1,634 nothing.  Mali's valued frame does not change.
   - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
     F4 sales, and the rung serves no row here with or without them.
+- *A sale's two amounts* (#2263, 2026-12-23; =crop_valuation.sale_kg_check=, a report).
+  =s16dq05c= is the respondent's own total, so it can be checked against =Quantity=.  All 495
+  sales in =Kg= agree exactly.  Of 566 compared in a sack or other unit whose label states a
+  mass, 356 agree exactly and 440 are within two; 45 are under a tenth of the stated mass and
+  9 over ten times it.  Of 45 in a local unit with another seller, none has ten others.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest.  Of the 1,168
   multi-unit crops, 852 are fully valued, 261 partly and 55 not at all (854 / 259 / 55 before
@@ -6683,3 +6691,10 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali
   nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
   9,321, with a =ShippedFactorWarning= saying so).
+
+* 2026-12-23 -- babies born in the visit year are 0 (EHCVM waves)
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 51 people in 2018-19 and 16 in 2021-22.  Nobody
+else's age moves.  =people_last7days.working_age= is unchanged: it tests the stated age alone.
