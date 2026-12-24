@@ -3192,7 +3192,9 @@ Columns:
       note: |
         What the household paid for the purchased part of the input on this
         row, in local currency, as recorded on the same source record as the
-        row's quantities: NA where the survey records no payment, 0 where it
+        row's quantities, except where a registered derivation marks the row or
+        a missing-value decision decodes a code: NA where the survey records no
+        payment, 0 where it
         records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
         by nothing the survey pairs it with) only where both refer to one
         purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
