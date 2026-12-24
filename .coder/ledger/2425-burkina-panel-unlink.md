@@ -58,10 +58,13 @@ Issue 2401's new table (`planned_crop_sales`), built on a scratch merge with `2e
 has no conflict, 5 of the 14 appear under their `E2_` id, none under the raw one, and no 2021-22
 id outside the crosswalk equals a 2018-19 id.
 
-Mutants (each fails the new tests): an unlinked household left on its 2018-19 id, and a link
-missing from `panel_ids.json` (both caught by the served-table test alone); an own id of another
-form; an unlinked household linked again; "anybody gone" for "everybody gone"; the stray check
-removed from the generator.
+Mutants that fail the new tests: an unlinked household left on its 2018-19 id, and a link missing
+from `panel_ids.json` (both caught by the served-table test alone); an own id of another form; an
+unlinked household linked again; "anybody gone" for "everybody gone". One survives, and cannot
+fail: the generator's last check (no unlisted 2021-22 household on a 2018-19 id). Every panel
+household must be linked or carry an `E2_` id, and earlier checks refuse anything else, so the
+last one is never reached with a bad crosswalk (tried on all 1,000 assignments of a three-household
+example). It is kept because it states the rule.
 
 ## 5 Not done
 
