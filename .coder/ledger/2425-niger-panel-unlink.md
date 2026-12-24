@@ -141,7 +141,16 @@ Builds of `f3d00c2ee` against `98642e781` (2026-12-24); hashes at `7403059e0`, w
   rows (1), and `head_s01q00d` taken from any member: this one passed at first, and `7403059e0` compares
   the head's own code (2).
 
-(100-10: filled in after the runs.)
+With 100-10 (scratch commit `c3795679b`: this branch without its last text edits; base `98642e781`):
+
+- Cold, all 25 tables: after renaming the 34 ids in base's 2021-22 rows, every table is equal, row for
+  row and value for value. Warm, a second time in the process, with `assume_cache_fresh=True`, and cold
+  requests of 2021-22 alone: as above.
+- Tests with data: the new test file and four neighbours, 279 passed, 1 skipped (it says so).
+- Mutants, 4, each caught (failed tests): 100-10 left on its 2018-19 id (1, in the served tables alone), linked
+  again (4), 86-11 unlinked too (3), a household named without the panel flag or without members
+  allowed (1).
+- @@HASH@@
 
 One existing test changed. `test_gh1917_ehcvm_shocks_occurrence.py` invents a Niger household 7-1,
 one of the 27. Its expected frame did not have the crosswalk applied and the country read does, so

@@ -1215,9 +1215,10 @@ Niger::panel_ids::other-people-not-linked:
   assumptions:
     - text: >-
         the people are others.  2018-19: a man of 30 (head) and a woman of 20 (spouse), both
-        married; that round records only the ages, 30 and 20, and no birth year.  2021-22: a woman born 1965 (head, widowed or divorced) and her daughter born
-        2004, never married.  Nobody matches on sex and birth year (2018 less the age), not even within five years.
-        Neither fits another household of the grappe: at most one person does.
+        married; that round records only their ages, 30 and 20, and no birth year.  2021-22: a
+        woman born 1965 (head, widowed) and her daughter born 2004, never married.  Nobody
+        matches on sex and birth year (2018 less the age), not even within five years.  Neither
+        fits another household of the grappe: at most one person does.
       basis: derived-from-data
       evidence: >-
         s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q02, s01q03c, s01q04a, s01q07,
