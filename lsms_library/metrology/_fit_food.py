@@ -12,7 +12,7 @@ from ..currency import currency_for
 from ..transformations import (PURCHASE_GAP_NON_DONOR_CLASSES, _is_currency_denominated,
                                _purchase_gap_donors, _unit_sentinel_mask)
 from ._capeau_dercon import estimate
-from ._contract import UNIT_KEY, _raw_table, definitions, label
+from ._contract import PRICE_KEY, UNIT_KEY, _raw_table, definitions, fields, label, targets
 from ._frames import EXACT, _canonical, _numeric
 
 
@@ -264,6 +264,40 @@ def _locations(keys, market, hierarchy, *, joint=False):
     return levels, paths, names
 
 
+def _target_paths(frame, hierarchy, paths, *, joint, default_period):
+    """Extend the lookup paths without adding training children (ledger §§3–4)."""
+    if set(PRICE_KEY).intersection(hierarchy):
+        raise ValueError("Use distinct price key and hierarchy names for price_targets")
+    fields(frame, [*PRICE_KEY, *hierarchy])
+    targets(frame[PRICE_KEY], PRICE_KEY, catalog=True)
+    if not _numeric(frame.lot, "lot").eq(1.).all():
+        raise ValueError("Use lot=1 for price_targets")
+    if joint and not frame.stage.isin(["retail", "producer"]).all():
+        raise ValueError("Use retail or producer price_targets with sales")
+    # Compare observed labels even when categorical columns have different levels.
+    if default_period and not np.array_equal(frame.t.to_numpy(), frame.period.to_numpy()):
+        raise ValueError("Use period=t for price_targets with default periods")
+    places = frame[["country", *hierarchy, "market"]].drop_duplicates()
+    for country, *path in places.itertuples(index=False, name=None):
+        if not all(label(v) for v in path):
+            raise ValueError("Supply complete hierarchy labels in price_targets")
+        if paths.setdefault((country, path[-1]), tuple(path)) != tuple(path):
+            raise ValueError("Each market needs one stable geographic path within its country")
+
+
+def _validation_sizes(totals, food, records):
+    """Log of measured standard quantity per native unit, for scoring only."""
+    if not isinstance(totals, pd.Series):
+        raise TypeError("Supply validation_quantities as an aligned Series")
+    values = pd.Series(_aligned(totals, food.index, "validation_quantities"))
+    measured = _numeric(values, "validation_quantities")
+    if (measured <= 0).any() or np.isinf(measured).any():
+        raise ValueError("Use positive finite validation_quantities or missing values")
+    native = _numeric(records.Quantity, "Quantity")
+    measured = measured.reindex(records.index).mask(records.u.isin(definitions(records.u)))
+    return np.log(measured) - np.log(native.where(native > 0))
+
+
 @dataclass
 class _Source:
     """A role's native reports, normalized targets and admission flags."""
@@ -489,7 +523,8 @@ def _admission(src, held, *, sale, validate_non_donors):
 def fit_food(food, *, unit, country, currency, market, period, form, stage,
              scopes, eligible, holdout, groups, validate_non_donors=False,
              hierarchy=(), pooling=None,
-             sales=None, sale_targets=None, sale_gap=None):
+             sales=None, sale_targets=None, sale_gap=None, price_targets=None,
+             validation_quantities=None):
     """Prepare the records, feed the solver, and save the actual admission decisions."""
     from . import Metrology
 
@@ -541,12 +576,25 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     if pooling is not None:
         from ._hierarchical import Hierarchy
         levels, paths, names = _locations(keys, market, hierarchy, joint=joint)
+        if price_targets is not None:
+            if pooling.get("price_penalties") is None:
+                raise ValueError("Supply price_penalties with price_targets")
+            default_period = period is None and (not joint or "period" not in sale_targets)
+            _target_paths(price_targets, hierarchy, paths, joint=joint,
+                          default_period=default_period)
+        sizes = None
+        if validation_quantities is not None:
+            sizes = _validation_sizes(validation_quantities, food, records).mask(unchecked)
         model = Hierarchy(levels, paths, group.to_numpy(), unchecked=unchecked,
                           dimension_keys=_dimension_keys(joint) if unit is None else None,
-                          sale_gap=sale_gap, **pooling)
+                          sale_gap=sale_gap, **pooling,
+                          sizes=None if sizes is None else sizes.to_numpy())
         evidence_rows = pd.concat([records, names.add_prefix("geo_"), group.rename("group")],
                                   axis=1)
-    prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model)
+        if sizes is not None:
+            evidence_rows["validation_log_size"] = sizes
+    prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model,
+                                             price_targets=price_targets)
     evidence_mask = admitted
     if model is not None and model.tuning_only:
         evidence_mask = admitted.copy()
@@ -591,6 +639,13 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
             manifest["validation"] = (
                 "Hold out dependency groups across purchases and sales before tuning on "
                 f"the remaining purchases ({pooling['criterion']})")
+        if "price_penalties" in options:
+            options.update(solver="Constrained ridge with explicit period price intercepts",
+                           support="Local stage counts, block unit counts, component metric "
+                                   "anchors and training extents. Unseen increments are zero.")
+            manifest["validation"] += (
+                ". Select units with free prices. For each price fold, select units again "
+                f"using only its training groups. Price criterion is {options['price_criterion']}.")
     reports = {}
     start = 0
     for key, src in sources.items():

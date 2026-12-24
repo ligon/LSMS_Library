@@ -237,7 +237,7 @@ def _workflow():
     return yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
 
 
-def test_required_job_is_always_run_under_one_static_name():
+def test_required_job_always_runs_under_its_name_unless_the_pr_is_a_draft():
     workflow = _workflow()
     assert set(workflow['on']) == {'pull_request'}
     assert workflow['on']['pull_request']['branches'] == ['development']
@@ -249,12 +249,15 @@ def test_required_job_is_always_run_under_one_static_name():
     assert 'uses' not in classify_job['steps'][0]
     # A job skipped by a conditional counts as a passing required check, so the
     # required job must run even when the classifier fails, and then fail.
-    assert validation['if'] == '${{ always() }}' and validation['needs'] == ['classify', 'shard']
-    # GH #1714: no event renames the required job any more, and no other job
-    # may carry the name branch protection looks for.
-    assert validation['name'] == 'pr-data-validation'
+    # Only the draft flag skips it, and then renames it (test_ci_draft_prs.py).
+    assert validation['if'] == '${{ always() && github.event.pull_request.draft != true }}'
+    assert validation['needs'] == ['classify', 'shard']
+    # GH #1714: no event renames the required job, and no other job may carry
+    # the name branch protection looks for.
+    assert validation['name'] == ("${{ github.event.pull_request.draft == true && "
+                                  "'pr-data-validation (draft, not run)' || 'pr-data-validation' }}")
     assert [job for job, spec in workflow['jobs'].items()
-            if 'pr-data-validation' in (job, spec.get('name'))] == ['validation']
+            if 'pr-data-validation' in job + spec.get('name', '')] == ['validation']
     # A cancelled gate would leave the required check without a verdict.
     assert 'concurrency' not in validation
 
@@ -400,14 +403,15 @@ def test_exactly_the_selected_route_must_report_all_steps_successful(mode, shard
 def _render_job_field(field, result, mode, run_id, number=17, shard=2):
     """Evaluate this workflow's string/boolean subset, not arbitrary Actions syntax."""
     values = {'needs.classify.result': result, 'needs.classify.outputs.mode': mode,
-              'github.run_id': run_id, 'github.event.pull_request.number': number, 'matrix.shard': shard}
+              'github.run_id': run_id, 'github.event.pull_request.number': number, 'matrix.shard': shard,
+              'github.event.pull_request.draft': False}
     template = _workflow()['jobs']['validation'][field] if field == 'name' else (
         _workflow()['jobs']['shard']['concurrency']['group'])
 
     def expression(match):
         text = re.sub(r"(?:needs|github|matrix)\.[A-Za-z_.]+",
                       lambda key: repr(values[key.group()]), match.group(1))
-        text = text.replace('&&', ' and ').replace('||', ' or ')
+        text = text.replace('&&', ' and ').replace('||', ' or ').replace('== true', '== True')
         return str(eval(text, {'__builtins__': {},
                               'format': lambda template, *args: template.format(*args)}))
 
@@ -469,7 +473,7 @@ def test_the_shards_of_one_run_never_share_a_cancellation_group():
 @pytest.mark.parametrize('result,mode', [
     ('success', 'validate'), ('success', 'metadata'), ('failure', ''), (None, None),
 ])
-def test_every_run_reports_the_required_name(result, mode):
-    """GH #1714: no run of this workflow names its job anything else, so no
-    newer run on the same head can leave pr-data-validation 'Expected'."""
+def test_every_run_of_a_ready_pr_reports_the_required_name(result, mode):
+    """GH #1714: no run on a ready PR names its job anything else, so no newer
+    run on the same head can leave pr-data-validation 'Expected'."""
     assert _render_job_field('name', result, mode, 199) == 'pr-data-validation'
