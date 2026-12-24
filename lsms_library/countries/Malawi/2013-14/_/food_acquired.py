@@ -9,8 +9,8 @@ import pandas as pd
 import numpy as np
 import json
 from malawi import (published_food_factors, attach_food_factors,
-                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines, is_other_specify_code,
-                    other_specify_to_unknown)
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
+                    is_other_specify_code, other_specify_to_unknown)
 
 wave = "2013-14"
 

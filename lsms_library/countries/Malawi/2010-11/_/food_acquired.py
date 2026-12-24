@@ -21,8 +21,8 @@ sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
 from malawi import (published_food_factors, attach_food_factors,
-                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines, _clean_freetext_unit,
-                    is_other_specify_code, other_specify_to_unknown)
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
+                    _clean_freetext_unit, is_other_specify_code, other_specify_to_unknown)
 
 wave = "2010-11"
 
