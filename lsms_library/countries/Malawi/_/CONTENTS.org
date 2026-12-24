@@ -8467,29 +8467,32 @@ What is peculiar to this country:
 - /2013-14 pads its unit codes/ (='09'=, ='06B'=); no other wave and neither table does.  38,820 of its lines
   found no factor.  Do not rewrite the raw codes: =_IHPS13_UNPRINTED_CODES= and the =u= table are padded too.
 - /2016-17 and later number the fish by variety/ (5021, 5022, 5023 for dried fish, 502).  The IHS3 document prints a
-  variety beside some units (pp. 13-14).  Read: dried pieces 9A-9C and fresh pieces 9A-9C as the
-  large variety, fresh heaps 10A-10C as the small (2,449 lines).  Not read: dried heaps of the small variety
-  (6,187 lines), which the document numbers 10D-10F and the file 10A-10C, where the document's 10A is the
-  /large/ variety; heaps of the large variety; the medium variety and all smoked fish, for which the document
-  prints no variety.
+  variety beside some units (pp. 13-14).  A line reads a factor where the document prints its form, variety and
+  unit code: dried pieces 9A-9C and heaps 10A-10C of the large variety, fresh pieces 9A-9C of the large, fresh heaps
+  10A-10C of the small (2,904 lines).  Not read: dried heaps of the small variety (6,187 lines) and fresh heaps
+  of the large (259), which the document numbers 10D-10F and the file 10A-10C; the medium variety and all
+  smoked fish, for which the document prints no variety.
 - /2016-17 split groundnuts/ (304) into shelled, unshelled and fresh (311, 312, 313).  The document has one
   figure for 304, so the three have none.  Flour (305) has its own; until now it had the mean of the two.
 - /The IHS5 file keeps numbers its survey dropped/ (304 GROUND NUT (NUTS), 503 FRESH FISH), which
   the match gave to shelled groundnuts and to milk.  Its =SUGAR, WHITE= went to =Bean, white=, so sugar had none.
   Its =OTHER (SPECIFY)= is item 414 only; ten foods share that label.
-  Two entries with the right number are not used: =PORK, FILLET= (506) for pork and =CHICKEN BREAST WITHOUT
-  SKIN= (522) for chicken pieces.
+  Three entries with the right number are a cut, not the food asked about, and are not used: =BEEF, HAM= (504;
+  60 lines had it), =PORK, FILLET= (506) and =CHICKEN BREAST WITHOUT SKIN= (522).
 - /2024-25 is not part of this/: its approved rule asks for equal names, and so refuses 22,346 lines whose item
   number and unit the IHS5 file has (okra 6,759, sugar 5,702, buns 3,025, ...).
 
-Lines with a published factor, before and after: 2013-14 12,546 -> 51,366; 2016-17 99,904 -> 102,301; 2019-20
-181,301 -> 192,180; 2010-11 (126,089) and 2024-25 unchanged.  Payments and native quantities are unchanged,
+Lines with a published factor, before and after: 2013-14 12,546 -> 51,366; 2016-17 99,904 -> 102,756; 2019-20
+181,301 -> 192,120; 2010-11 (126,089) and 2024-25 unchanged.  Payments and native quantities are unchanged,
 except that 41 rice lines of 2019-20 in a five-litre bucket are now served in buckets with their published
 kilograms (5.3 to 5.7 kg), and 32 =Other= lines in =90 Gram= and the like as kilograms.  /Inferred/ kilograms move in
-every wave, because =food_kg_factors= pools its estimate (2004-05: -6.8%).
+every wave, because =food_kg_factors= pools its estimate (2004-05: -6.9%).
 
 The price per kilogram that 2013-14's published factors imply is 2.2 times 2010-11's for the median food (65 foods),
-as for food bought by the kilogram (2.1), with a spread in logs of 0.29; the inferred kilograms they replace had 0.99.
+as for food bought by the kilogram (2.1), with a spread in logs of 0.29; the inferred kilograms they replace had 0.99.  Beside the
+price of kilogram purchases in the same wave they are dearer, not closer (median ratio 1.6 in 2013-14, 2.0 in 2016-17, 1.4
+in 2019-20 and 2024-25; 1.05 in 2010-11).  Inferred kilograms are computed from that price, so
+being close to it is no evidence for them.  Rice (6.0 times 2010-11) and white beans (4.6) stand out in 2013-14.
 
 =recorded_food_lines= drops the Module G lines with no quantity and no payment before the text is decoded.  The
 files hold a line for every food in every household.  The table does not change; the build is shorter.

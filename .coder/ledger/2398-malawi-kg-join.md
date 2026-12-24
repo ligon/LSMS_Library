@@ -29,8 +29,8 @@ and unit are in the published table gets that factor; no line gets another food'
 | quantity | decision | reason |
 |---|---|---|
 | food names | written list | a cutoff on spelling cannot tell fish from milk |
-| fish by variety | only where form, variety and unit code all agree | the rest is the maintainer's choice |
+| fish by variety | only where the document prints the form, variety and unit code | the rest is the maintainer's choice |
 
 ## §6 Open questions
-For the maintainer: small dried heaps, the other fish, shelled groundnuts in 2016-17, chicken pieces and pork in 2019-20,
+For the maintainer: small dried and large fresh heaps, the other fish, shelled groundnuts in 2016-17, cuts of meat in 2019-20,
 and whether 2024-25's rule should read a written list as well. Numbers in the PR.
