@@ -960,7 +960,7 @@ class TestTheMeasurementRecord:
         ("Tanzania", "2019-20", 849, 849, None, ["clusters_renumbered"]),
         ("Uganda", "2009-10", 2601, 191, None, ["clusters_renumbered"]),
         ("Uganda", "2010-11", 2640, 433, None, ["clusters_renumbered"]),
-        ("Uganda", "2013-14", 1717, 1717, None, ["clusters_renumbered"]),
+        ("Uganda", "2013-14", 1735, 1735, None, ["clusters_renumbered"]),
         ("Uganda", "2018-19", 2973, 2973, None, ["clusters_renumbered"]),
         ("Nigeria", "2018Q3", 1454, 54, 1, None),
         ("Nigeria", "2023Q3", 4736, 267, None, None),
@@ -1149,7 +1149,7 @@ class TestTheFirstLine:
         _, msg = _shipped_message("Uganda", ["2011-12", "2013-14"])
         first = msg.splitlines()[0]
         ok = ("2011-12 -> 2013-14: cluster ids renumbered: not applicable; "
-              "1,717 of 1,717 linked households (100%) change `v` counting "
+              "1,735 of 1,735 linked households (100%) change `v` counting "
               "movers") in first
         assert ok, "line 1 lacks Uganda's not-applicable"
 

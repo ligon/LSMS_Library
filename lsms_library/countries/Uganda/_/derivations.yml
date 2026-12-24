@@ -462,7 +462,8 @@ Uganda::sample::ea-tracking-key:
         evidence: characters 2-4 of the household id are ea and the link is string
         identity between ids, so that result pins UBOS's encoding. Independent of
         the id's digits: ea pairs one-to-one with 2011-12 comm (212 pairs over 1,717
-        households linked by HHID_old); t0_hhid child and parent share a district
+        households linked by HHID_old, and the same 212 over 1,736 linked by person
+        number, issue 2425); t0_hhid child and parent share a district
         for 2,729 of 2,978 and hhidold for 2,977 of 2,986; for persons linked by
         pid_unps, sex agrees for 11,203 of 11,296 and the age gap is 1-5 years for
         99.8%, and the person's 2015-16 household is the one t0_hhid names for 13,166
@@ -492,7 +493,9 @@ Uganda::sample::ea-comm-link:
       evidence: >-
         Ruling @ligon, 2026-11-04 (GH #1459).  No document states it.  On the 1,717
         households linked 2011-12 -> 2013-14 by HHID_old, 212 comm and 212 ea pair
-        one-to-one (shuffled, 1,684 pairs).  ea is also the rank of comm among the 322
+        one-to-one (shuffled, 1,684 pairs).  HHID_old is positional and often names another
+        household of the family (issue 2425), but a family has one ea; by person number the
+        pairs are the same 212, over 1,736 households.  ea is also the rank of comm among the 322
         frame EAs of 2005-06, sorted, on all 212, which does not read a household.
   validated_against: >-
     tests/test_gh1459_uganda_early_ea.py re-derives the table from the raw covers
@@ -530,8 +533,9 @@ Uganda::sample::ea-same-household:
     A 2009-10 cover household whose own comm gives no ea (blank: movers, split-offs
     and five originals) takes the same household's ea in another wave: its comm in
     2005-06, 2010-11 or 2011-12 by HHID, which the survey keeps unchanged across
-    those waves, through the comm_ea table; else its 2013-14 GSEC1.ea, by HHID_old
-    (the 2011-12 HHID).  The labels a household holds must agree, or the build
+    those waves, through the comm_ea table; else the 2013-14 GSEC1.ea of the household
+    HHID_old names, which is one of the same family and not always the same household
+    (issue 2425); a family has one ea.  The labels a household holds must agree, or the build
     raises OriginEaError.  Raw source ids through format_id, never the walked
     household id.  A household with no label in those waves stays NA, and no ea
     that is already served changes.  v is not involved and does not change.
@@ -552,7 +556,9 @@ Uganda::sample::ea-same-household:
         2005-06 197, 2010-11 440, 2011-12 420, 2013-14 246, 2015-16 229, 2018-19 207,
         2019-20 197 (measured on the served sample by walked household id, 2026-11-12).
         The comm waves and 2013-14 reach all 514 by raw id: 492 through comm, 22 only
-        through HHID_old.
+        through HHID_old.  With the links of issue 2425 (2026-12-24) the four later waves hold
+        237, 220, 203 and 197, still with no conflict; 9 of the 22 have no 2013-14 household
+        of their own and take their family's ea.
     - text: >-
         when several waves hold a label, the comm waves' is used, and 2013-14's only
         for a household they do not record: the comm waves name the frame EA of the
