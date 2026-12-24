@@ -21,6 +21,10 @@ households where nobody remains are held for #2430."
   Niger and Burkina Faso branches of the same issue.
 - GitNexus unavailable here; call sites swept with `rg`: nothing imports `Mali/_/panel_ids.py` but
   `tests/test_gh1494_mali_2021_namespace.py`, which ran parts of it by syntax tree and now calls it.
+- Four tests pin the SHA-256 of `updated_ids.json`, so that nobody changes the approved map unreviewed
+  (`test_gh1528_mali_sold_namespace.py`, `test_gh824_mali_ehcvm_crop_production.py`,
+  `test_mali_crop_survey_kg.py`, `test_mali_namespace_oracle.py`). This change is the reviewed one: the
+  pins name the new map, and `test_gh1494_mali_eaci_namespace.py` counts 5,035.
 
 ## 3 What was done
 
@@ -71,6 +75,29 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 - No table is stopped by blank forms, as Niger's `subjective_well_being` was: no 2021-22 file of Mali
   has a household number that is not on the cover, and the prefix would keep it apart.
 - `panel_weight` unchanged; one ruling for the EHCVM countries together is pending.
+
+## 5b 97 linked households looked at by hand (no link changed)
+
+Asked for by the coordinator, 2026-12-24, for GH #2430: both rosters read side by side (member number, sex,
+birth year, relation to the head). "Same" = at least two people found again within two years of birth
+whatever their number, and the rest fits; "another" = head and couple do not fit at all, or children born
+before 2018 were not there in 2018-19; the rest is unclear. One reading, not a rule.
+
+- *73 where two or more are still members and half or fewer of them agree in sex.* Same family 49, another
+  1, unclear 23. Mostly the members are the same and numbered in another order, or the man is gone and his
+  wife is the head, with number 1.
+  - same: 29-4, 29-7, 42-5, 51-1, 64-2, 79-1, 79-2, 79-10, 112-12, 141-8, 157-8, 157-11, 179-2, 248-6,
+    263-11, 286-8, 370-2, 370-5, 382-9, 441-1, 441-4, 442-6, 469-9, 514-1, 514-5, 514-7, 542-6, 542-12,
+    550-1, 550-7, 633-11, 674-5, 743-7, 757-9, 757-11, 757-12, 797-8, 877-8, 878-8, 887-3, 905-7, 972-10,
+    1015-5, 1031-1, 1082-2, 1082-3, 1129-1, 1145-1, 1145-2 (442-6 counts one person of the same birth year
+    with the other sex)
+  - another: 45-2
+  - unclear: 43-5, 45-4, 57-12, 64-9, 120-9, 120-12, 164-10, 309-1, 335-1, 346-4, 582-6, 583-6, 608-12,
+    621-9, 624-12, 649-10, 675-11, 706-7, 853-2, 932-9, 1109-4, 1119-3, 1249-12
+- *24 of the 400 without a match in which nobody is recorded as still a member.* Same family 0, another 11,
+  unclear 13.
+  - another: 27-10, 95-4, 423-11, 630-12, 668-9, 688-5, 810-6, 810-9, 932-2, 1129-6, 1129-11
+  - unclear: 1-9, 60-1, 194-6, 221-9, 289-4, 335-10, 452-12, 461-4, 776-4, 843-2, 843-3, 859-12, 1099-9
 
 ## 6 Draft PR body
 

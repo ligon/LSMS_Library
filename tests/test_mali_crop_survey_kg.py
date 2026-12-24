@@ -30,7 +30,7 @@ ROOT = countries_root() / COUNTRY
 WAVE = "2021-22"
 FILE = "s16c_me_mli2021.dta"
 # Reviewed namespace transport at d47ff849; ledger 1687-mali-namespace-oracle §3.
-UPDATED_IDS_SHA256 = "7c17086a611c44bdd1f99b79305636feb67c8273cd349b3e81a580cdbe6649dd"
+UPDATED_IDS_SHA256 = "d5a2ab7c90c0f0ff11bc91a8286632a0c0666daabd6855f0a7570ffbf152d244"  # the map of GH #2425 (maintainer, 2026-12-24)
 
 
 def _stamp():
