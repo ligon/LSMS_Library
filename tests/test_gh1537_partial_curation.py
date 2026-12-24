@@ -17,7 +17,7 @@ from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
     curation as frozen_curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
-    gh2360_price_items, r16_ogbono_cell)
+    gh2360_price_items, gh2374_other_crop, r16_ogbono_cell)
 from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
 
 
@@ -29,8 +29,8 @@ W5 = ('2023Q3', '2024Q1')
 
 @pytest.fixture
 def curation(frozen_curation):
-    """The frozen table with GH #2360's four price-list items after code 4016."""
-    return gh2360_price_items(frozen_curation)
+    """The frozen table with GH #2360's four price-list items and GH #2374's code 9996."""
+    return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 
 def test_actual_parsers_only_add_two_label_rows(curation):

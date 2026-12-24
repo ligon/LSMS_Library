@@ -5404,7 +5404,7 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 Ogbono=, matching food code 142.
 
 *The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
-rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows) in one table.  66 crop rows
+rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows; 131 since GH #2374) in one table.  66 crop rows
 REUSE a food row's Preferred Label, 41 distinct labels between them
 (=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
 last-row-wins, and the crop rows come after the food rows.  So for a shared
@@ -7282,3 +7282,22 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- 2023-24 calls "other (specify)" 9996, not 9999 (GH #2374)
+
+*The idiosyncrasy.*  The crop list's "OTHER (SPECIFY)" is code 9999 in 2010-11 to 2018-19 and
+9996 in 2023-24.  9996 had no =harmonize_food= row, so its lines failed the crop gate.  It is now
+=Other crop=, the label 9999 already has: a crop the list lacks, *not* =unknown_crop=.
+
+- Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
+  seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
+  none.  No column holds the name of the crop; the =_os= texts belong to the units.
+- Served as =Other crop= before: 2012Q3 3, 2015Q3 10 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+
+*Codes still without a label* (all other crop codes the two builds read have one):
+- 2018-19 harvest codes 9001-9012, the crops people named (yellow pepper, sweet yam, moringa, ...):
+  15 annual and 7 tree lines are left out of =crop_production=.  Their sales are served under the
+  raw name (GH #843, above).
+- 2010-11 seed, 9 lines with a blank code.  Three name a tree in =s11eq1= and record seedlings
+  (=TICK TREE= 300 left over and 180 free, =MALAINA= 100, =TEAK TREE= 100).  The other six record
+  no seed, and four of them no name.

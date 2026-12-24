@@ -110,6 +110,17 @@ def gh2360_price_items(table):
     return out.astype(table.dtypes)
 
 
+def gh2374_other_crop(table):
+    """``table`` with GH #2374's 2023-24 code for "other (specify)", 9996, before 9999."""
+    at = table.index[table['Code'].map(format_id).eq('9999')]
+    assert len(at) == 1
+    row = table.loc[at[0]].replace('Other (Specify)', '')
+    row['Code'] = type(row['Code'])(9996)
+    out = pd.concat([table.loc[:at[0] - 1], pd.DataFrame([row]), table.loc[at[0]:]],
+                    ignore_index=True)
+    return out.astype(table.dtypes)
+
+
 def gh587_semovita(table):
     """``table`` with all of GH #587's harmonize_food change: the cell and the row."""
     row = pd.DataFrame([GH587_SEMOVITA_ROW]).reindex(columns=table.columns, fill_value='')
@@ -176,9 +187,10 @@ def test_proposed_rows_leave_complete_quarter_decoders_unchanged(curation, monke
                '2015Q3', '2016Q1', '2018Q3', '2019Q1']}
     from lsms_library import local_tools
     # The live table also carries GH #587's Semovita change (cell + row),
-    # made after this baseline, and GH #2360's four items; apply both so the
+    # made after this baseline, GH #2360's four items and GH #2374's code 9996;
+    # apply all so the
     # comparison stays exact.
-    proposed = gh587_semovita(proposal(gh2360_price_items(curation)))
+    proposed = gh587_semovita(proposal(gh2374_other_crop(gh2360_price_items(curation))))
     monkeypatch.setattr(local_tools, 'df_from_orgfile', lambda *a, **k: proposed.copy())
     for t, expected in before.items():
         assert nigeria.harmonized_food_labels(t) == expected
