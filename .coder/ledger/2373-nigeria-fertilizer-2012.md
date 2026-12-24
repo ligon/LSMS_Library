@@ -335,6 +335,16 @@ Per hectare of the plot (positive amount and positive area):
 | largest 2012Q3 nitrogen | 1,150 kg (210023, 2,500 kg of urea bought), 920 on both plots of 190134 |
 | other waves | unchanged (all rows outside the 52 frame-equal) |
 
+**Checks for the rulings** (scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-ngf/`):
+
+| check | result |
+|---|---|
+| hashes, `87cabf9d1` -> `22eda8936` | 24 of 570 country, 240 of 2,387 wave, Nigeria only; 0 of 50 build fingerprints, 0 of 38 framework-import fingerprints; a no-op in `fert_rows_long_typed` (`ctl2.patch`) moves the same keys. `derivations.yml` is not a build input |
+| tests with data, `22eda8936` | the 84 files of the first round (every file naming Nigeria, those reaching its `plot_inputs`, `nitrogen_kg` or `fertilizer_rate`, `test_derivations`, `test_gh866…`, `test_missing_codes`, `test_uganda_crop_markers`), after their declared builds: 2,218 passed, 17 skipped, 0 failed, 0 files over their declared skips. The merge base `87cabf9d1`: 2,210 passed, 18 skipped. The 7 new tests are this change's; the skip that went is `test_gh866…:256` ("Nigeria/plot_inputs not warm"), which depends on the order in which workers warm the shared root and passed where it ran |
+| the changed test files alone, `22eda8936` | `test_gh2373…` and `test_derivations`: 79 passed, 0 skipped, so the `requires_s3` test of `derivation_inputs` ran |
+| unit tier, credentials hidden, `22eda8936` | 22,781 passed, 7,322 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
+| mutants, `22eda8936` | 23 of 23 killed; the unmutated control passes 79 of 79. New for the rulings: divide by 1, by 10; the key dropped; the key dropped where a purchase is summed; the key on every row of the plot; the rule on W1's free channel; the rule on W2's left-over channel instead of the free one; the multiple-of-100 guard off; the untyped inputs read for one wave only; the recorded `s11dq8` overwritten by the corrected amount in the inputs. The 13 of the first round, re-anchored (the W2 channels now live in `nigeria.FERT_LONG_SOURCES`) |
+
 ## Draft PR body
 
 Addresses #2373.
