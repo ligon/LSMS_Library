@@ -63,8 +63,10 @@ Malawi serves it for 2013-14, 2016-17, 2019-20 and 2024-25:
 | 2024-25 | start of the food module | `consumption_date`: the start of the food module |
 
 In the 2016-17 panel the start of the food module was also recorded, and it
-differs from `consumption_date` for about 100 of 2,345 households. Those rows are the 2016-17
-households whose `i` does not begin with `cs-17-`.
+differs from `consumption_date` for about 100 of 2,345 households. For 14 of them the
+gap is more than 30 days, and for 11 of those 14 the module's start is the household's
+other visit, so the sources disagree about which visit asked. This panel is the
+2016-17 households whose `i` does not begin with `cs-17-`.
 
 The 2013-14 form has no box for the year. The rows it dates name the derivation
 `Malawi::interview_date::food-date-year-from-cover` in `Derivation`. That is
@@ -80,6 +82,9 @@ import pandas as pd
 dates = ll.Country('Malawi').interview_date()
 food = dates.groupby(['t', 'i'])['FoodInterviewDate'].first()
 ```
+
+A result has the column only if one of its waves records a food date. For 2004-05
+alone (`waves=['2004-05']`) there is none, and the lines above raise a `KeyError`.
 
 It need not equal any visit's date. Usually it is then one day later. A few are
 months away from every visit, probably a slip in one of the two dates, and are

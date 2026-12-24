@@ -37,12 +37,12 @@ def build(monkeypatch, tmp_path):
 
 
 def split_wave(wave, blank):
-    """A cross-section household and four panel ones."""
+    """Three cross-section households, one without a food row, and four panel ones."""
     y = wave[:4]
     name, key = PANEL[wave]
     return {
-        COVER: pd.DataFrame({'case_id': ['c1', 'c2'],
-                             'interviewDate': [f'{y}-08-13', f'{y}-08-20']}),
+        COVER: pd.DataFrame({'case_id': ['c1', 'c2', 'no food row'],
+                             'interviewDate': [f'{y}-08-13', f'{y}-08-20', f'{y}-08-27']}),
         name: pd.DataFrame({
             key: ['neither', 'second', 'blank', 'undated'],
             'interviewdate_v1': [f'{y}-06-01', '', f'{y}-06-03', ''],
@@ -60,13 +60,14 @@ def test_one_household_date_repeats_on_the_recorded_visits_only(build, wave, bla
     assert str(got[FOOD].dtype) == 'datetime64[us]'
     want = {('neither', 1): f'{y}-06-02', ('neither', 2): f'{y}-06-02',   # equals no visit
             ('second', 2): f'{y}-09-02', ('blank', 1): None,
-            (cs + 'c1', 1): None, (cs + 'c2', 1): f'{y}-08-21'}
+            (cs + 'c1', 1): None, (cs + 'c2', 1): f'{y}-08-21',
+            (cs + 'no food row', 1): None}   # its visit is served all the same
     # 'undated' has a food date and no visit date: no visit is invented for it.
     assert got.index.is_unique and set(got.index) == set(want)
     assert {k: (None if pd.isna(v) else str(v.date())) for k, v in got[FOOD].items()} == want
     assert got.loc[('neither', 1), 'Int_t'] == pd.Timestamp(f'{y}-06-01')
     report = {r['column']: r for r in datetime_parse.datetime_reports('Malawi', TABLE)}[FOOD]
-    assert (report['n'], report['parsed'], report['missing'] + report['sentinel']) == (6, 4, 2)
+    assert (report['n'], report['parsed'], report['missing'] + report['sentinel']) == (7, 4, 3)
 
 
 def test_the_visits_survive_an_unavailable_food_source(build):
@@ -74,18 +75,21 @@ def test_the_visits_survive_an_unavailable_food_source(build):
     providers[META['2019-20']] = FileNotFoundError('not held')
     with pytest.warns(UserWarning, match='food_module'):
         got = build('2019-20', providers)
-    assert FOOD not in got and len(got) == 6
+    assert FOOD not in got and len(got) == 7
 
 
 def modern(food='2024-03-03T23:59:59'):
     return {
-        COVER: pd.DataFrame({'case_id': ['11', '12'], 'interviewDate': ['2024-02-29', '2024-07-11']}),
+        COVER: pd.DataFrame({'case_id': ['11', '12', '13'],
+                             'interviewDate': ['2024-02-29', '2024-07-11', '2024-07-12']}),
         'Panel/hh_mod_a_filt_24.dta': pd.DataFrame({
             'case_id': ['11', '118'], 'y5_hhid': ['refresh', 'retained'], 'y4_hhid': ['', 'old'],
             'interviewDate': ['2024-02-29', '2024-08-15'],
             'consumption_date': [food, '2024-08-18T07:00:00']}),
-        META['2024-25']: pd.DataFrame({'case_id': ['11', '12'],
-                                       'moduleG_start_date': ['2024-03-03T23:59:59', '##N/A##']}),
+        # 13 has no food row, and 99 no cover row.
+        META['2024-25']: pd.DataFrame({
+            'case_id': ['11', '12', '99'],
+            'moduleG_start_date': ['2024-03-03T23:59:59', '##N/A##', '2024-07-13T08:00:00']}),
     }
 
 
@@ -101,7 +105,9 @@ def test_2024_serves_the_day_once_per_interview(build, no_release_digest):
     got = build('2024-25', modern()).droplevel(['t', 'visit'])[FOOD]
     assert got.dropna().to_dict() == {'cs-24-11': pd.Timestamp('2024-03-03'),
                                       'retained': pd.Timestamp('2024-08-18')}
-    assert got.index.tolist() == ['cs-24-11', 'cs-24-12', 'retained']
+    assert got.index.tolist() == ['cs-24-11', 'cs-24-12', 'cs-24-13', 'retained']
+    report = {r['column']: r for r in datetime_parse.datetime_reports('Malawi', TABLE)}[FOOD]
+    assert report['n'] == 4      # the food row without a cover row is not read as a household
 
 
 def test_2024_refuses_a_refresh_copy_with_another_food_date(build, no_release_digest):
@@ -117,11 +123,13 @@ def y13(file_year=2013, second_year=2013, first_year=2013):
     """2013-14 records the food module's day and month, and no year."""
     return {
         'HH_MOD_A_FILT_13.dta': pd.DataFrame({
-            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
-            'hh_a23a_1': [None, None, 3, 4, 5], 'hh_a23a_2': [None, 'MAY', 'MAY', 'MAY', 'MAY'],
-            'hh_a23a_3': [None, first_year, 2013, 2013, 2013],
-            'hh_a37a_1': [4, 9, None, None, None], 'hh_a37a_2': ['AUGUST', 'AUGUST', None, None, None],
-            'hh_a37a_3': [2013, second_year, None, None, None]}),
+            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none', 'no food row'],
+            'hh_a23a_1': [None, None, 3, 4, 5, 6],
+            'hh_a23a_2': [None, 'MAY', 'MAY', 'MAY', 'MAY', 'MAY'],
+            'hh_a23a_3': [None, first_year, 2013, 2013, 2013, 2013],
+            'hh_a37a_1': [4, 9, None, None, None, None],
+            'hh_a37a_2': ['AUGUST', 'AUGUST', None, None, None, None],
+            'hh_a37a_3': [2013, second_year, None, None, None, None]}),
         'HH_META_13.dta': pd.DataFrame({
             'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
             'hh_g_start_day': [4., 10., 1., 8., None], 'hh_g_start_month': [8., 5., None, 57., 6.],
@@ -139,7 +147,8 @@ def test_2013_takes_the_covers_year_and_says_so_on_each_row(build):
     # A blank month, an impossible one and a blank day are missing, never padded.
     assert got['Derivation'].fillna('').to_dict() == {
         ('late', 2): YEAR, ('padded', 1): f'{PADDED}+{YEAR}', ('padded', 2): YEAR,
-        ('half', 1): '', ('odd', 1): '', ('none', 1): ''}
+        ('half', 1): '', ('odd', 1): '', ('none', 1): '',
+        ('no food row', 1): ''}
 
 
 @pytest.mark.parametrize('years', [{'file_year': 2014}, {'second_year': 2014}, {'first_year': 2014}])
@@ -153,7 +162,12 @@ def test_2013_serves_no_food_date_when_its_year_cannot_be_checked(build):
     providers['Consumption Aggregate.dta'] = FileNotFoundError('not held')
     with pytest.warns(UserWarning, match='consumption_file'):
         got = build('2013-14', providers)
-    assert FOOD not in got and len(got) == 6
+    assert FOOD not in got and len(got) == 7
+
+
+def test_2013_inputs_refuse_another_wave():
+    with pytest.raises(ValueError, match='registered for 2013-14'):
+        Country('Malawi', preload_panel_ids=False).derivation_inputs(YEAR, wave='2016-17')
 
 
 @pytest.fixture(scope='module')

@@ -82,6 +82,8 @@ def inputs_food_date_year(wave='2013-14'):
     """The recorded parts of each food date, with the years that date and check it."""
     from lsms_library.local_tools import format_id, get_dataframe
 
+    if wave != '2013-14':
+        raise ValueError(f'The derived food-date year is registered for 2013-14, not {wave!r}')
     root = f'Malawi/{wave}/Data/'
     parts = {'HH_META_13.dta': ['hh_g_start_day', 'hh_g_start_month'],
              'HH_MOD_A_FILT_13.dta': ['hh_a23a_3', 'hh_a37a_3'],
