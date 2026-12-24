@@ -2248,7 +2248,7 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    therefore =rotating-panel= (1,567 of 6,622 households are "Ménage
    non-panel"), a judgement call that does not change whether the boundary
    warns.
-2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,029 =i=,
+2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,028 =i=,
    exactly the crosswalk's; see the entry of that date.)*
    *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
    crosswalk's 4,589.*  466 households flagged =PanelHH= = "Ménage panel"
@@ -3231,8 +3231,8 @@ in turn differs from the file by one household in Diffa (156/227 against 155/228
 so it tabulates the same two cover variables.  The match checks this reading of the cover and does
 not corroborate that the cells are strata.  The BID's sentence is what names the stratum.
 
-*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,029 households
-in both waves (recounted 2026-12-24, GH #2425; none of the 28 unlinked is among them) change
+*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,028 households
+in both waves (recounted 2026-12-24, GH #2425; none of the 29 unlinked is among them) change
 stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
 Urbain 12.
 
@@ -6759,15 +6759,16 @@ if the survey marks it as a repeat and at least one earlier member remains.
 
 | 2021-22 households | households | served id | in =panel_ids.json= |
 |-----------------------------------+------------+-----------+---------------------|
-| cover records the 2018-19 number | 4,564 | the 2018-19 id | yes |
+| cover records the 2018-19 number | 4,563 | the 2018-19 id | yes |
 | cover records none | 460 | the 2018-19 id | yes, since this date |
 | every pre-loaded 2018-19 member gone | 26 | =E2_= + the digits | no (22 were) |
 | no pre-loaded roster (476-8) | 1 | =E2_476008= | no (nor before) |
 | linked by the people, to another number: 95-11, 104-2, 479-11 | 3 | =E_95004=, =E_104010=, =E_479006= | yes |
 | number taken by its own household (104-10) | 1 | =E2_104010= | no |
+| other people, though recorded as still members (100-10) | 1 | =E2_100010= | no |
 | "Ménage non-panel", but the cover records the 2018-19 number | 2 | the 2018-19 id | yes, since this date |
 
-"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,029 households are in both waves and 28
+"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves and 29
 flagged ones are not linked.  No 2021-22 household outside =panel_ids.json= shares an id with a
 2018-19 one; =_/panel_ids.py= refuses to write a crosswalk that breaks this.  The grounds are
 registered in =_/derivations.yml=, and =Country('Niger').derivation_inputs(key)= returns the
@@ -6780,9 +6781,9 @@ within one year), against the next household of the grappe?  The 26: 7 of 92 (7.
 *What this does not show.*  A low match does not say that another family lives there.  Of a person
 not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=):
 
-| present head | the 26 | the 5,029 linked |
+| present head | the 26 | the 5,028 linked |
 |--------------+--------+------------------|
-| on the list, still a member | 0 | 4,856 |
+| on the list, still a member | 0 | 4,855 |
 | coded "forgotten in 2018-19" | 16 | 89 |
 | coded new | 8 | 75 |
 | no answer | 2 | 9 |
@@ -6810,6 +6811,11 @@ people are recorded as gone as the 2018-19 roster has, the head included.
     1956 with grown children.  It gets =E2_104010=.
   - 95-4 and 479-6 are not in 2021-22 under their own numbers.  No 2021-22 household has the ids
     =E_95011=, =E_104002= and =E_479011=.
+- *Household 100-10, by name (maintainer, 2026-12-24):* not linked, although the cover calls it panel,
+  in the same dwelling, under its own number, and the roster records both its people as "still a
+  member".  2018-19: a man of 30 (head) and his wife of 20.  2021-22: a woman born 1965 (head) and her
+  daughter born 2004, never married.  None matches, not even within five years, and at most one person
+  fits another household of the grappe.  =Niger::panel_ids::other-people-not-linked=.
 - *Household 476-8* is flagged panel, but no member was pre-loaded, so nobody is recorded as
   gone.  2018-19: women born 1949 (head), 1980 and 1990.  2021-22: a man born 1959 (head), his
   wife born 1968, and five girls and women born 1999 to 2014.  None matches.  Of the 466 without a
@@ -6825,7 +6831,7 @@ people are recorded as gone as the 2018-19 roster has, the head included.
   (born 1983, 1990, 2015, 2018).  The old numbers are not in use in 2021-22, nor the new ones in
   2018-19.  (So 4,591 covers record a 2018-19 number: 4,589 flagged panel, and these two.)
 
-*How the new id is applied.*  =updated_ids.json= renames the 28 (='E_7001'= -> ='E2_7001'=)
+*How the new id is applied.*  =updated_ids.json= renames the 29 (='E_7001'= -> ='E2_7001'=)
 and the five linked to another number (='E_456024'= -> ='E_456008'=), and =id_walk= applies that to
 every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
 =panel_ids.json=.  One wave's own frame (=Country('Niger')['2021-22'].housing()=) still carries the

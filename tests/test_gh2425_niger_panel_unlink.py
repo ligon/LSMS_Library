@@ -1,5 +1,5 @@
 """GH #2425: a Niger 2021-22 household with nobody left from the 2018-19 list has its
-own id, and four households go by their people and not by their number.
+own id, and five households go by their people and not by their number.
 
 EHCVM only.  Both waves build ``i`` = ``'E_...'`` from ``(grappe, menage)``, so a recurring
 number is one id string.  The 2021-22 cover flags 5,055 households "Ménage panel".
@@ -7,7 +7,8 @@ Maintainer, 2026-12-24: a household is linked if the survey marks it as a repeat
 least one earlier member remains.  The 26 whose whole pre-loaded roster is gone, and the one
 without a pre-loaded roster, get an ``E2_`` id in every 2021-22 table.  95-11, 104-2 and
 479-11 are linked to the 2018-19 household whose people they have, and 104-10, whose number
-that takes, gets an ``E2_`` id too.  The other 5,024 are listed in ``panel_ids.json`` under
+that takes, gets an ``E2_`` id too, and so does 100-10, whose two people are not those of
+2018-19 though recorded as "still a member".  The other 5,023 are listed in ``panel_ids.json`` under
 their own number, the 460 for which the cover records none included.  So are two unflagged
 households whose cover records their 2018-19 number; they get that id.  No 2021-22 household
 outside ``panel_ids.json`` may share an id with a 2018-19 household.
@@ -35,14 +36,16 @@ from lsms_library.paths import countries_root
 C_DIR = countries_root() / "Niger"
 OLD, NEW = "2018-19", "2021-22"
 PREFIX = "E2_"
-RECORDED, SAME_NUMBER, LEFT, BLANK = 4564, 460, 26, 1
+RECORDED, SAME_NUMBER, LEFT, BLANK = 4563, 460, 26, 1
 #: Linked by their people (maintainer, 2026-12-24); and the one whose number that takes.
 PEOPLE = {"E_95011": "E_95004", "E_104002": "E_104010", "E_479011": "E_479006"}
 DISPLACED = "E_104010"
+#: Not linked by name (maintainer, 2026-12-24): two other people, recorded as still members.
+OTHER = "E_100010"
 #: Against the flag, under a new number (maintainer, 2026-12-24).
 RENUMBERED = {"E_456024": "E_456008", "E_464023": "E_464007"}
 LINKED = RECORDED + SAME_NUMBER + len(RENUMBERED) + len(PEOPLE)
-OWN = LEFT + BLANK + 1
+OWN = LEFT + BLANK + 2
 KEYS = {"all-preloaded-left-not-linked": LEFT, "no-preloaded-roster-not-linked": BLANK,
         "panel-flag-same-number-linked": SAME_NUMBER,
         "recorded-number-against-flag-linked": len(RENUMBERED)}
@@ -108,8 +111,9 @@ class TestCommitted:
         updated, panel, links, own = _committed()
         assert set(updated) == {"2011-12", "2014-15", OLD, NEW}
         assert updated["2011-12"] == {} and updated[OLD] == {}
-        assert (len(links), len(own)) == (LINKED, OWN) == (5029, 28)
+        assert (len(links), len(own)) == (LINKED, OWN) == (5028, 29)
         assert own["E_476008"] == "E2_476008" and own[DISPLACED] == "E2_104010"
+        assert own[OTHER] == "E2_100010" and OTHER not in links.values()
         assert {k: v for k, v in links.items() if k != v} == {**RENUMBERED, **PEOPLE}
         assert not (set(PEOPLE) | set(RENUMBERED)) & set(links.values())
         assert all(i.startswith("E_") and i[2:].isdecimal() for kv in links.items() for i in kv)
@@ -179,7 +183,7 @@ class TestCommitted:
         assert own == {"E_2001": "E2_2001", "E_2002": "E2_2002", "E_3001": "E2_3001"}
         assert counts == {"by_people": 0, "recorded": 1, "same_number": 1, "against_flag": 1,
                           "all_preloaded_left": 2, "no_preloaded_roster": 1, "displaced": 0,
-                          "not_panel": 1, "linked": 3}
+                          "other_people": 0, "not_panel": 1, "linked": 3}
         gen.check(links, own, base, cur)
         assert gen.same_number_linked(self.COVER, self.ROSTER) == {(1, 2)}
         assert gen.no_preloaded_roster(self.COVER, self.ROSTER) == {(3, 1)}
@@ -209,6 +213,18 @@ class TestCommitted:
         with pytest.raises(AssertionError, match="lost its whole"):
             rule()
 
+    def test_a_household_unlinked_by_name_gets_its_own_id(self, gen, monkeypatch):
+        rule = lambda: gen.ehcvm_crosswalk(self.BASE, self.COVER, self.ROSTER)
+        monkeypatch.setattr(gen, "OTHER_PEOPLE", ((1, 1),))
+        links, own, base, cur, counts = rule()
+        assert own["E_1001"] == "E2_1001" and set(links) == {"E_1002", "E_1009"}
+        assert (counts["other_people"], counts["recorded"], counts["linked"]) == (1, 0, 2)
+        gen.check(links, own, base, cur)
+        for key in ((2, 1), (3, 1), (4, 1)):          # nobody left, no list, not flagged
+            monkeypatch.setattr(gen, "OTHER_PEOPLE", (key,))
+            with pytest.raises(AssertionError, match="not linked by name"):
+                rule()
+
     def test_the_rule_refuses_a_release_it_was_not_written_for(self, gen):
         with pytest.raises(AssertionError, match="s01q00aa codes"):
             gen.ehcvm_crosswalk(self.BASE, self.COVER, self.ROSTER.assign(s01q00aa=3))
@@ -236,14 +252,14 @@ class TestCommitted:
     def test_the_grounds_are_registered(self, gen):
         from lsms_library.derivations import derivation_records, resolve_callable
         records = derivation_records("Niger")
-        for name in [*KEYS, "linked-by-people-not-number"]:
+        for name in [*KEYS, "linked-by-people-not-number", "other-people-not-linked"]:
             rec = records[f"Niger::panel_ids::{name}"]
             assert rec.rows == 0 and list(rec.waves) == [NEW]
             assert callable(resolve_callable(rec.function)) and callable(resolve_callable(rec.inputs))
         assert gen.EXPECTED == {"by_people": len(PEOPLE), "recorded": RECORDED,
                                 "same_number": SAME_NUMBER, "against_flag": len(RENUMBERED),
                                 "all_preloaded_left": LEFT, "no_preloaded_roster": BLANK,
-                                "displaced": 1, "not_panel": 1565, "linked": LINKED}
+                                "displaced": 1, "other_people": 1, "not_panel": 1565, "linked": LINKED}
 
 
 def _ids(frame):
@@ -277,9 +293,9 @@ class TestAgainstTheFiles:
         assert flagged & stays - set(ids[recorded]) >= {"E_95011"}
         assert len(flagged & stays - set(ids[recorded])) == SAME_NUMBER + 1
         _, _, links, own = _committed()
-        # A repeat, and a member remains; 104-10 makes way for 104-2.
-        assert set(links) == flagged & stays - {DISPLACED} | set(RENUMBERED)
-        assert set(own) == flagged - stays | {DISPLACED}
+        # A repeat, and a member remains; 104-10 makes way for 104-2, and 100-10 is others.
+        assert set(links) == flagged & stays - {DISPLACED, OTHER} | set(RENUMBERED)
+        assert set(own) == flagged - stays | {DISPLACED, OTHER} and OTHER in stays
 
     def test_the_people_of_the_four(self, files):
         """The registered evidence: (matched within one year, exactly, people then)."""
@@ -309,11 +325,27 @@ class TestAgainstTheFiles:
         assert Counter(rows["s01q00d"]) == {2: 13, 1: 2}
         assert set(rows.loc[rows["s01q00d"].eq(1), "s01q03c"].astype(int)) == {2019}
 
+    def test_the_people_of_100_10_are_others(self, files):
+        """The registered evidence, against the survey's own word that both are still there."""
+        old = get_dataframe(C_DIR / OLD / "Data" / "s01_me_ner2018.dta", convert_categoricals=False)
+        new, own = files[2], (100, 10)
+        then, now = _people(old, own, 2018), _people(new, own, 2021)
+        assert then == [(1, 1988), (2, 1998)] and now == [(2, 1965), (2, 2004)]
+        assert _fits(then, now, 5) == 0
+        others = set(old.loc[old["grappe"].eq(100), "menage"].astype(int)) - {10}
+        assert max(_fits(_people(old, (100, m), 2018), now) for m in others) == 1
+        rows = lambda f: f[f["grappe"].eq(100) & f["menage"].eq(10)]
+        assert rows(new)["s01q00aa"].eq(1).all()                     # "still a member", both
+        assert rows(old)["s01q02"].tolist() == [1, 2] and rows(new)["s01q02"].tolist() == [1, 3]
+        cover = rows(files[1]).iloc[0]
+        assert (cover["s00q07d"], cover["s00q07e"], cover["s00q07f1"], cover["s00q07f2"]) == (
+            "Oui", "Oui", 100, 10)
+
     def test_who_is_there_now_is_mostly_coded_forgotten_in_2018_19(self, files):
         """The files do not show that another family moved in: s01q00d, 1 new, 2 forgotten."""
         roster, (_, _, links, own) = files[2], _committed()
         by, here = _ids(roster), roster["s01q00aa"].ne(2)
-        left = by.isin(set(own) - {DISPLACED, "E_476008"})
+        left = by.isin(set(own) - {DISPLACED, OTHER, "E_476008"})
         head, code = here & roster["s01q02"].eq(1), roster["s01q00d"].fillna(0).astype(int)
         assert Counter(code[head & left]) == {2: 16, 1: 8, 0: 2}
         assert Counter(code[head & by.eq("E_476008")]) == {0: 1}
@@ -388,6 +420,13 @@ class TestAgainstTheFiles:
         assert ids[NEW] == set(PEOPLE.values()) | {"E2_104010"}
         assert ids[OLD] == set(PEOPLE) | set(PEOPLE.values())
 
+    def test_derivation_inputs_of_100_10_hold_both_rounds(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            got = ll.Country("Niger").derivation_inputs("Niger::panel_ids::other-people-not-linked")
+        self._has_raw_variables("other-people-not-linked", got)
+        assert Counter(got.index) == {(OLD, OTHER): 2, (NEW, "E2_100010"): 2}
+
     @pytest.mark.parametrize("name", sorted(KEYS))
     def test_derivation_inputs_carry_the_served_ids(self, name):
         with warnings.catch_warnings():
@@ -403,7 +442,7 @@ class TestAgainstTheFiles:
         assert len(ids) == KEYS[name]
         assert (got["PanelHH"].astype(str) == ("Ménage non-panel" if against else "Ménage panel")).all()
         if name == "all-preloaded-left-not-linked":
-            assert ids == set(own.values()) - {"E2_476008", "E2_104010"} and set(got["s01q00aa"].dropna()) == {2}
+            assert ids == set(own.values()) - {"E2_476008", "E2_104010", "E2_100010"} and set(got["s01q00aa"].dropna()) == {2}
         elif name == "no-preloaded-roster-not-linked":
             assert ids == {"E2_476008"} and len(got) == 7 and got["s01q00aa"].isna().all()
         elif against:
@@ -428,7 +467,7 @@ class TestAgainstTheFiles:
         assert not s[NEW] & (s["2011-12"] | s["2014-15"])
         for t in ids:
             assert ids[t][NEW] <= s[NEW] and ids[t][OLD] <= s[OLD], t
-            assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 28
+            assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 29
         assert set(RENUMBERED.values()) | set(PEOPLE.values()) <= ids["housing"][NEW]
         flat = tables["sample"].reset_index()
         assert flat.loc[flat["t"] == NEW, "panel_weight"].notna().all()   # no ruling: unchanged

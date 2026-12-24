@@ -203,7 +203,7 @@ Niger::sample::region-milieu-stratum:
       evidence: Niger/_/CONTENTS.org, "the NPK slot's label, and strata by wave" (GH #812).
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 5,029 households in both waves 35 (3 clusters)
+        2018-19 label forward.  Of 5,028 households in both waves 35 (3 clusters)
         change stratum: Niamey Rural to Niamey Urbain, Diffa Rural to Diffa Urbain.  The
         files are not unanimous on this.  The 2021-22 cover and welfare files write those 2
         Niamey clusters Urbain, while ehcvm_ponderations_ner2021.dta still codes them Rural
@@ -1086,7 +1086,7 @@ Niger::panel_ids::all-preloaded-left-not-linked:
         the files do not show that another family lives there now.  Of a person not on the
         list the roster asks whether they are new or were forgotten in 2018-19 (s01q00d: 1
         new, 2 forgotten).  Of the 26 present heads 16 are coded forgotten, 8 new and 2 have
-        no answer, against 89 forgotten heads on the 5,029 linked households; of the 92 current
+        no answer, against 89 forgotten heads on the 5,028 linked households; of the 92 current
         members 47 are coded forgotten, and in 8 households everybody is.  A forgotten person
         is missing from the list by definition, so the low match above does not speak against
         them.  In 4 households the notes on the 16 people recorded as gone say that the list
@@ -1197,6 +1197,38 @@ Niger::panel_ids::linked-by-people-not-number:
       basis: modelling-choice
       evidence: >-
         maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_niger_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::other-people-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    One 2021-22 household flagged PanelHH = "Ménage panel" is NOT linked to the 2018-19
+    household of its number, although its roster records members of 2018-19 as still there:
+    100-10, served as E2_100010 in every 2021-22 table.  By name, not a rule.
+  function: lsms_library.countries.Niger._.panel_ids:other_people
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_other_people
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a, s01q07]
+  assumptions:
+    - text: >-
+        the people are others.  2018-19: a man of 30 (head) and a woman of 20 (spouse), both
+        married; that round records only the ages, 30 and 20, and no birth year.  2021-22: a woman born 1965 (head, widowed or divorced) and her daughter born
+        2004, never married.  Nobody matches on sex and birth year (2018 less the age), not even within five years.
+        Neither fits another household of the grappe: at most one person does.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q02, s01q03c, s01q04a, s01q07,
+        2026-12-24.
+    - text: >-
+        the survey says otherwise.  The cover calls it a panel household, interviewed in 2018/19
+        (s00q07d), in the same dwelling (s00q07e), and records the number 100-10; the roster
+        records both people as "still a member" (s01q00aa = 1).  These answers are taken to be
+        wrong here.
+      basis: modelling-choice
+      evidence: maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
   validated_against: >-
     tests/test_gh2425_niger_panel_unlink.py recounts the matches from the raw rosters.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
