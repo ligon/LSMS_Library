@@ -72,7 +72,7 @@ One person numbering for all rounds: people of 2019-20 and 2020-21 are looked up
 No household is in all six rounds: 2020-21 goes on from the 2014-15 Refresh sample, 2019-20 from the Extended one.
 
 **Links given up: 169 pairs of households that share a person and had one id** (`results/links_given_up.csv`: rounds, raw ids, ids, shared persons, sizes,
-and the rule that cut them). 39 by change 1 (27 from 2008-09 and 3 from 2010-11 within 2008-15; 9 from 2008-09 to 2019-20), 130 by this change: 106 within
+and the rule and variant that cut them). 39 by change 1 (27 from 2008-09 and 3 from 2010-11 within 2008-15; 9 from 2008-09 to 2019-20), 130 by this change: 106 within
 2008-15 (74, 20, 1, 10, 1 by pair of rounds) and 24 to 2019-20. 122 of the 130 follow from variant B, 8 from the four named households. None of the 39 comes back.
 
 **One id, nobody shared, over a round in between:** 106 pairs before, 24 after change 1, 42 now. 20 are new here. In all of them every step shares somebody, and
@@ -85,7 +85,8 @@ every step shares its head. That was wrong.) Example: the head of 09020160030115
 
 - **8 households with the same head number but another sex or age**: 2304-001, 2821-001, 0658-001, 2380-001, 2998-001, 3531-001 (2012-13), 0546-001, 0643-001
   (2014-15). In 2304-001, 2821-001, 0546-001 and 0643-001 nearly everybody else is there and fits: probably errors in the head's age. Table in `CONTENTS.org`. For
-  the maintainer.
+  the maintainer. **14 others have the same contradiction and do have the id of the household before** (13 in 2012-13, 0358-001 in 2014-15): `map_08_15` links them and somebody is
+  shared. In all 14 everybody of the household before is there, or all but one (in 4, the head lived alone). So the eight are treated more strictly than these. List: `results/not_linked.txt`.
 - **8 heads who come back after a missed round**, with another id: 1556-101, 3055-101, 3172-002, 3189-005, 3311-101; 0061-001, 0526-001, 0736-001.
 - **Former head still a member, but no longer head, and another id**: 47 households in 2012-13, 14 in 2014-15; 34 and 13 are the original household on their cover.
   (The plan's 41 counted only those with suffix 001 whose cover names a household with another id: 33 and 8.)
@@ -98,11 +99,12 @@ every step shares its head. That was wrong.) Example: the head of 09020160030115
 Base is change 1 (fe9f356b1). The two crosswalk files are the same in every commit named here.
 - **Crosswalk.** The 1,300 changed ids are exactly `results/changed_ids.csv` (`check_crosswalk.py`), and the generator writes both committed files again. No
   id is served twice in a round.
-- **Tables** (ff28db1fc plus the mutants file, against fe9f356b1; every table built cold in its own data root): 27 tables and 4 further calls (`market=`, `basis=`, `units=`). After giving the
-  listed households their new id, all 31 are equal: rows, values, columns and types (`results/tables_compared.txt`). Not built again after the later commits, which change
-  notes, tests, docstrings and `sampling.yml` only.
+- **Tables** (46bcbce61 against fe9f356b1; every table built cold in private data roots): 27 tables and 4 further calls (`market=`, `basis=`, `units=`). After giving the
+  listed households their new id, all 31 are equal: rows, values, columns and types (`results/tables_compared.txt`). Not built again after the later commits: under
+  `lsms_library/` they change `CONTENTS.org`, `sampling.yml` and four words of a docstring in `panel_ids.py`.
 - **Other ways to read** (fresh process, all 31): second read, `assume_cache_fresh=True`, one-round requests against slices, and `Feature()` give the same ids and rows.
-- **`id_walk`**: 11,435 households renamed, a second pass changes nothing. Every table's ids are those of the covers. `check_panel_consistency`: the same two warnings as before.
+- **`id_walk`**: 11,435 households renamed, a second pass changes nothing. Every table's ids are those of the covers, except six 2012-13 households of `farm_participation` that are on no cover, as
+  before (`outside_cover`). `check_panel_consistency`: the same two warnings as before.
 - **Hashes** (at b2003ae97): 28 of 588 table hashes and 168 of 2,495 wave hashes move, all Tanzania's; none of 53 build fingerprints. Control: a newline added to Uganda's
   crosswalk moves Uganda's 34 and 272 and nothing else.
 - **`v`**: 761 of 3,629 linked households change `v` into 2012-13 (588 of 2,893), still 82 pairs. Into 2014-15, 69 of 670 (58 of 468), all in the 12 clusters that go back to
@@ -112,8 +114,8 @@ Base is change 1 (fe9f356b1). The two crosswalk files are the same in every comm
 - **Issue 2428**: none of its six raw numbers is in the list.
 - **Mutants** (`mutants.py`, at b2003ae97): 31 faults put back one at a time, in both rules, the sources and the JSON; all 31 are caught, 28 of them without survey data. Two are the
   guards of change 1 that had no test.
-- **Tests**, with data, at b2003ae97: 8 files on ids, samples, population, dates and derivations: 1,429 passed, 95 skipped as declared, 4 expected failures. (The step reached its memory
-  limit and one child process was killed; no test failed.) TZLINE
+- **Tests**, with data, at b2003ae97: 52 Tanzania files, the two changed ones included: 1,131 passed, none skipped. 8 files on ids, samples, population, dates and derivations: 1,429 passed, 95 skipped, 4
+  expected failures. 16 of the 95 were not right: the step reached its memory limit and the build of GhanaAHIES `sample` was killed. SAMPLELINE
   Without data, whole suite: UNITLINE
 - **Merge** with development 555f16471: no conflict, and development has no Tanzania file that this branch lacks.
 

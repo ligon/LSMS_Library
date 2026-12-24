@@ -6319,7 +6319,10 @@ joined it.
   | 2014-15 | 2879-006         |  0643-001 | 7 of 7, 9   | M 65      | M 55       |
 
   In 2304-001, 2821-001, 0546-001 and 0643-001 nearly everybody else is there too and
-  fits, so these are probably errors in the head's age.  Not decided yet.
+  fits, so these are probably errors in the head's age.  Not decided yet.  14 other
+  households (13 of 2012-13, e.g. 0643-001, 1416-001 and 3375-001, and 0358-001 of 2014-15)
+  have the same contradiction and yet the id of the household before, because
+  =map_08_15= links them and somebody is shared.
 - *Heads who come back after a missed round, 8*: 1556-101, 3055-101, 3172-002, 3189-005
   and 3311-101 in 2012-13, and 0061-001, 0526-001 and 0736-001 in 2014-15.
 - *A former head who is still a member but no longer head.*  47 households of 2012-13 and

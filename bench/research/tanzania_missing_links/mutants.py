@@ -44,6 +44,7 @@ M={
 'json: a missing link into 2014-15 back':js(lambda u,p:put(u,p,'2014-15','0004-001',None)),
 'json: one of the eight linked':js(lambda u,p:put(u,p,'2012-13','2304-001','1401010022000903','2010-11')),
 'json: two linked 2012-13 households swapped':js(lambda u,p:swap(u,p,'2012-13',*[h for h,i in u['2012-13'].items() if len(i)==14][100:102])),
+'json: an id that is also a raw number of the same round':js(lambda u,p:put(u,p,'2014-15','0004-001','0011-001','2012-13')),
 'json: a prefixed number written as a link':js(lambda u,p:p.update({'2012-13,0072-003':'2010-11,Y3-0072-003'})),
 }
 def run(*a):
@@ -51,5 +52,6 @@ def run(*a):
     return re.findall(r'^\d+ (?:passed|failed).*$|^.*(?:passed|failed).* in .*$',o,re.M)[-1:], [re.sub('.*::','',l) for l in re.findall(r'^FAILED (.*?)(?: - .*)?$',o,re.M)]
 print('unchanged',run()[0],flush=True)
 for n,g in M.items():
+    if len(sys.argv)>1 and sys.argv[1] not in n: continue
     g(); a,fa=run('-m','not requires_s3'); b,fb=run('-m','requires_s3'); print(('KILLED ' if fa or fb else 'SURVIVED ')+n,'| no data:',len(fa),fa[:3],'| data:',len(fb),fb[:3],flush=True)
     subprocess.check_call(['git','checkout','-q','--',D])

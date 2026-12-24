@@ -32,16 +32,18 @@ def rule(a,k,step):
         e=[x for t,x in D['change 1'][M['change 1'][q]].items() if t<q[0] and t>a[0]]
         if not e: return 'change 2: the id went to another household with its head'
         q=max(e)
+NAMED={'0771-001','1604-001','1605-001','0414-001'}                 # variant C of the plan; all other cuts are variant B
+variant=lambda a,k,step:'' if step=='change 1' else 'C' if rule(a,k,step).split(' to ')[1].split(' ')[0] in NAMED else 'B'
 hp=[x for i in (1,2) for x in head_pairs(W[i],W[i+1])]
 with open(OUT+'/links_given_up.csv','w',newline='') as f:
-    w=csv.writer(f,lineterminator='\n'); w.writerow(['cut_by','rule','earlier_round','earlier_raw_id','later_round','later_raw_id','shared_id_before','earlier_id_now','later_id_now','persons_shared','persons_earlier','persons_later','shared_persons_UPI'])
+    w=csv.writer(f,lineterminator='\n'); w.writerow(['cut_by','variant','rule','earlier_round','earlier_raw_id','later_round','later_raw_id','shared_id_before','earlier_id_now','later_id_now','persons_shared','persons_earlier','persons_later','shared_persons_UPI'])
     n=collections.Counter()
     for old,step in (('before','change 1'),('change 1','change 2')):
         for a,k in sorted(pr[old]-pr[step]):
             c=common(a,k)
             if not c: n[step,a[0],k[0],'nobody shared']+=1; continue
             n[step,a[0],k[0],'SHARES']+=1; size=lambda x:len(P6[x])
-            w.writerow([step,rule(a,k,step),*a,*k,M[old][a],M['change 2'][a],M['change 2'][k],len(c),size(a),size(k),' '.join(map(str,sorted(c)))])
+            w.writerow([step,variant(a,k,step),rule(a,k,step),*a,*k,M[old][a],M['change 2'][a],M['change 2'][k],len(c),size(a),size(k),' '.join(map(str,sorted(c)))])
 for x,v in sorted(n.items()): print(v,x)
 back=[(a,k) for a,k in pr['before']-pr['change 1'] if (a,k) in pr['change 2']]; print('pairs cut by change 1 that have one id again',len(back))
 print('\nHOUSEHOLDS THAT CAN BE FOLLOWED: ids served in every one of the rounds (of these, somebody in common at each step)')

@@ -27,3 +27,7 @@ last=collections.defaultdict(dict)
 for k in COV: last[one(k)][k[0]]=k
 m=[(x[t0],x[t1],now[x[t0]],now[x[t1]]) for t0,t1,mid in ((W[0],W[2],W[1]),(W[1],W[3],W[2]),(W[0],W[3],None)) for u,x in last.items() if t0 in x and t1 in x and (mid is None and W[1] not in x and W[2] not in x or mid and mid not in x) and now[x[t0]]!=now[x[t1]]]
 print('\nhead of a household again after a round (or two) without heading one, with another id',len(m)); [print('  ',x,'head seen in between',[t for t in W if x[0][0]<t<x[1][0] and any(one(x[0]) in P[k] for k in COV if k[0]==t)],'fits',fit(P[x[0]][one(x[0])],P[x[1]][one(x[0])])) for x in m]
+print('\nsame head number, sex or age disagrees, and yet the same id (a link of map_08_15 with somebody shared)')
+for t0,t1 in ((W[0],W[1]),(W[1],W[2]),(W[2],W[3])):
+    hd={one(k):k for k in COV if k[0]==t0}; q=[(hd[one(k)],k) for k in sorted(COV) if k[0]==t1 and one(k) in hd and now[hd[one(k)]]==now[k] and not fit(P[hd[one(k)]][one(k)],P[k][one(k)])]
+    print(t0,t1,len(q),[(p[1],k[1],f'{share(p,k)} of {len(P[p])}, {len(P[k])}',P[p][one(k)][0]+'>'+P[k][one(k)][0],round(P[p][one(k)][1]-P[k][one(k)][1])) for p,k in q] if t0!=W[0] else '')

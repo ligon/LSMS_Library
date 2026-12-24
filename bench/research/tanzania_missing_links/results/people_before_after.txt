@@ -1,3 +1,5 @@
+For links into 2019-20 from 2012-13 and before, and for 2012-13 to 2020-21, use given_up.txt: this script does not look those people up.
+
        from       to base next served: links/none shared/no person file     base other head next served     head other
 0   2008-09  2010-11                                       3077 / 0 / 0      0 / 0 / 0     3077 / 0 / 0      0 / 0 / 0
 1   2008-09  2012-13                                         76 / 0 / 0   2893 / 3 / 0        4 / 0 / 0  2905 / 10 / 0
