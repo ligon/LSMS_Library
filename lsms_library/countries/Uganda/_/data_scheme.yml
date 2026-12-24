@@ -746,4 +746,7 @@ Data Scheme:
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    # Set on `Health Expenditure, Not Itemised` in 2018-19 and 2019-20: what the
+    # recorded health total (code 507) holds beyond its own items.
+    Derivation: {type: str, optional: true}
     materialize: make

@@ -4763,31 +4763,62 @@ a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amount
 A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
 value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-** TODO Health spending is counted twice in 2018-19 and 2019-20
+** The health total is not an item (2018-19 and 2019-20)
 
-/Found 2026-12-24, not changed./  Code 507 is a total of the other health codes, and it is served beside
-them.  It equals the sum of all the others (501--506) for 1,373 of the 1,600 households that
-have it in 2018-19 and 1,700 of 1,796 in 2019-20.  It adds UGX 87,126,250 to
-2018-19 (11.8% of the round) and 93,329,119 to 2019-20 (12.3%).
+/Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
+last is a total of the others.  The value labels do not say so correctly: they call both
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).
 
-The files' codes seem to be one ahead of the printed form.  The form (p. 21 in both rounds)
-ends its health list with "Transport to and From health facility" 504_1, "Others" 505 and
-"Total expenditure on health" 506.  The files have amounts under 505, 506 and 507, and none under
-5041.  So 505 is probably transport, 506 "Others" and 507 the total.  This is an
-inference: the files do not label their codes.  =nonfood_items.org= calls 505
-=Other Health/Medical Care=, and both 506 and 507 =Total Health Expenditure=, so a
-household's row of that label can hold a part, the total, or both added up.  Code 509,
-which has the same label, is "Others" on the 2005-06 form (485 rows, UGX 4,031,400).
+| code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
+|------+----------------------------------------+--------------------------------------+-------------------------------------|
+|  505 | others                                 | "other" in 287 of 325 households     | outpatient care                     |
+|  506 | transport to and from health facility  | "transport" in 547 of 570            | passenger transport by road         |
+|  507 | total                                  | "total" in 1,739 of 1,796            | inpatient care                      |
 
-Until this is settled, leave out =Total Health Expenditure= when you add up all items in
-2018-19 and 2019-20.  That also loses 506 (UGX 6,727,600 and 8,823,900).
+The illness module, =GSEC5= Q12 of 2019-20, asks the same 30-day amounts of each member.  507
+equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,700 of 1,796 in
+2019-20.  The households where it does not:
 
-** Item codes that are in the files and on no form
+|                                       | 2018-19 | 2019-20 |
+|---------------------------------------+---------+---------|
+| total above its items                 |     145 |      59 |
+| total and no item at all              |      33 |      14 |
+| total below its items                 |      49 |      23 |
+| items and no total (not in the 1,600) |     185 |      16 |
+
+In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
+the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
+
+What the table serves:
+- 507 is not served.  What it holds beyond the items is, as =Health Expenditure, Not Itemised=
+  (=Derivation= =Uganda::nonfood_expenditures::health-not-itemised=).  All totals can be read back with
+  =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
+- 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
+  gives it has no amounts.
+- In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
+  not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+  Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** Item codes that no form names
 
 Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
 rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
 is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
-UGX 10,500) have no label either.
+UGX 10,500) have no label and are not on the form either.
+
+** TODO In 2019-20 the item =Maintenance/Repair= is probably motorcycle taxi fares
+
+The 2019-20 form prints code 465_1 twice: "Maintenance and repair of vehicles" (p. 21) and
+"Public transport -- Bodaboda Motorcycle" (p. 22).  The file's 4651 (1,343 rows, UGX 21,638,500)
+has the product class "Passenger transport by road".  Repairs have a code of their own there, 4624
+(493 rows).  In 2018-19 the product class of 4651 is maintenance and repair, so that round is right.
+The label is served as it was.
+
+** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
+
+The 2018-19 form lists them (pp. 20--22: 463, 465, 465_1, 108, 109, 467_1, 467_2, 450_1, 451_1, 452_1).
+=GSEC15C= of that round has no amount for any.  In 2019-20 they are UGX 85 million.  So the round's
+total is too low by comparison with the others.
 
 ** =labels='Aggregate'= silently does nothing on this table
 

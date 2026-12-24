@@ -3552,6 +3552,13 @@ Columns:
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`.  First instance here:
+        `Uganda::nonfood_expenditures::health-not-itemised`, the part of a
+        recorded total that no item accounts for.
     Answer:
       type: str
       optional: true

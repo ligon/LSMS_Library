@@ -28,6 +28,7 @@ the change.
 """
 import re
 
+import pandas as pd
 import pytest
 import yaml
 
@@ -68,8 +69,10 @@ EXPECTED_TOTALS = {
     ('Uganda', '2011-12'): 439852688.7,
     ('Uganda', '2013-14'): 537600540.0,
     ('Uganda', '2015-16'): 579731192.0,
-    ('Uganda', '2018-19'): 740118640.0,
-    ('Uganda', '2019-20'): 757038419.0,  # GH #2161: CEC05 9,999 decoded (was 757,048,418)
+    # Without the health total (code 507), which counted its own items twice; it was
+    # 740,118,640 and 757,038,419.
+    ('Uganda', '2018-19'): 662481985.0,
+    ('Uganda', '2019-20'): 670112800.0,
     ('Nigeria', '2010Q3'): 124489779.1,  # GH #2161: s8q4 999 served as recorded (2026-12-22)
     ('Nigeria', '2011Q1'): 264207232.0,
     ('Nigeria', '2012Q3'): 308827687.0,
@@ -278,6 +281,56 @@ def test_every_uganda_row_is_30_days(built):
     windows = df.groupby(level='t')['RecallWindow'].agg(lambda w: w.unique().tolist())
     assert windows.to_dict() == {
         w: ['30 days'] for (c, w) in EXPECTED_TOTALS if c == 'Uganda'}
+
+
+def test_what_a_total_holds_beyond_its_items():
+    from lsms_library.countries.Uganda._.uganda import derive_not_itemised
+    rows = pd.DataFrame(
+        [('equal', 1, 30.), ('equal', 2, 12.), ('equal', 9, 42.),
+         ('above', 1, 30.), ('above', 9, 50.),
+         ('no-items', 9, 7.),
+         ('below', 1, 30.), ('below', 9, 10.),
+         ('no-total', 1, 30.), ('no-total', 9, None),
+         ('other-item', 5, 99.), ('other-item', 9, 4.)],
+        columns=['h', 'item', 'amount'])
+    got = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1, 2))
+    assert got.to_dict() == {'above': 20., 'no-items': 7., 'other-item': 4.}
+
+
+HEALTH_ITEMS = {'Consultation Fees', 'Medicines etc', 'Hospital/Clinic Charges',
+                'Traditional Doctors Fees/Medicines', 'Other Health/Medical Care',
+                'Transport to and From Health Facility', 'Health Expenditure, Not Itemised'}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', ['2018-19', '2019-20'])
+def test_uganda_health_spending_is_counted_once(built, wave):
+    """A household's health items add up to its recorded total, or to more, never to less."""
+    import lsms_library as ll
+    df = _frame(built, 'Uganda')
+    df = df[df.index.get_level_values('t') == wave]
+    uga = ll.Country('Uganda')
+    recorded = uga.derivation_inputs(
+        'Uganda::nonfood_expenditures::health-total-not-served', wave=wave)
+    assert (recorded['CEC02'] == 507).all()
+    total = (recorded[['CEC05', 'CEC07', 'CEC09']].sum(axis=1)
+             .groupby(level='i').sum().loc[lambda s: s > 0])
+
+    j = df.index.get_level_values('j')
+    assert HEALTH_ITEMS <= set(j)
+    served = df[j.isin(HEALTH_ITEMS)].groupby(level='i')['Expenditure'].sum()
+    assert not set(total.index) - set(served.index), 'a household lost its health spending'
+    assert (served.reindex(total.index) >= total - 0.5).all()
+
+    rest = df[j == 'Health Expenditure, Not Itemised']
+    key = 'Uganda::nonfood_expenditures::health-not-itemised'
+    assert (rest['Derivation'] == key).all()
+    assert df.loc[j != 'Health Expenditure, Not Itemised', 'Derivation'].isna().all()
+    households = rest.index.get_level_values('i')
+    assert (served[households] - total[households]).abs().max() < 0.5
+
+    inputs = uga.derivation_inputs(key, wave=wave)
+    assert set(inputs.index.get_level_values('i')) == set(households)
 
 
 @pytest.mark.requires_s3
