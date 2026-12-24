@@ -226,11 +226,14 @@ Data Scheme:
   # (self-weighting: each HH counts once -> unweighted means; does NOT
   # break weighted-aggregation code the way NaN would).  These are
   # explicitly NOT expansion factors; sourcing any constructed ERHS
-  # weights remains a documented follow-up.  is_this_feature_sane emits
+  # weights remains a documented follow-up.  Exception (GH #1883): 1994b and
+  # 1995 households that only the food file has get blank weights, because
+  # the 1.0 is ours and they have no roster members; so weighted results
+  # leave them out.  is_this_feature_sane emits
   # only a constant-column *warning* (weight/panel_weight = 1, Rural =
   # 'Rural' since every ERHS HH is rural -- a true survey property).
-  # v = peasant association (village).  Sources are per-person (1989-1999)
-  # or the HH-level aggregate file (2004/2009); the `sample`/
+  # v = peasant association (village).  Sources are per-person (1989-1999,
+  # with the food file added in 1994b and 1995) or the HH-level aggregate file (2004/2009); the `sample`/
   # `cluster_features` df_edit hooks in _/ethiopiarhs.py dedup to grain.
   sample:
     index: (i, t)
