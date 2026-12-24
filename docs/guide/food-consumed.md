@@ -27,7 +27,7 @@ total = food.groupby(['t', 'v', 'i', 'j', 'u'])[['Quantity', 'Quantity_kg']].sum
 - **Never add the two tables together.** Their own-production and gift rows are the same
   answers. `food_expenditures`, `food_quantities` and `food_prices` read
   `food_acquired` only.
-- Food eaten from purchases often has no purchase in `food_acquired`: 7,000 to 13,000 rows
+- Food eaten from purchases often has no purchase in `food_acquired`: 6,700 to 13,000 rows
   at each visit. Bought and eaten amounts differ too, because a purchase can last longer
   than a week.
 - For 2018Q3 and 2019Q1, `food_own_gift_7d` holds the same own-production and gift

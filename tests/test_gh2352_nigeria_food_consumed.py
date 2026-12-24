@@ -195,6 +195,14 @@ def test_a_food_without_a_line_is_refused_where_it_is_not_registered(monkeypatch
             hook(rows)
     else:
         assert hook(rows).empty
+        # A blank answer is allowed at this visit, but not beside an amount.
+        for amount in (NA, 1.0):
+            blank = rows.assign(Q1=[NA, 2, 2], purchased=[amount, NA, NA])
+            if amount is NA:
+                assert hook(blank).empty
+            else:
+                with pytest.raises(Exception, match='1 lines record an amount and do not answer'):
+                    hook(blank)
 
 
 def test_declarations():

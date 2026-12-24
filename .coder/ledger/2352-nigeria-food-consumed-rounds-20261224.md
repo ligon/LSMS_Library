@@ -45,5 +45,5 @@ Base is `a18f24368`, cold builds in private roots.
   `food_own_gift_7d` on all 18,489 of 2018Q3.
 - **No other Nigeria table moves.**
 - **Hashes.** Nigeria only: 26 tables and 260 wave tables; no build fingerprint.
-- **Mutants.** MUTN killed.
+- **Mutants.** 53 of 53 killed.
 - **Cost.** 602,615 rows, warm 2.7 s, 59 MB.
