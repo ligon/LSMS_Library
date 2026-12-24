@@ -980,7 +980,8 @@ def _cell_references(values: np.ndarray,
         for cols in (base + [k for k in ("u", "j") if k in keys],
                      base + [k for k in ("u",) if k in keys],
                      base):
-            name = ",".join(cols) if cols else "whole-frame"
+            # A country is a boundary, not a rung: the name stays the ladder's own.
+            name = ",".join(c for c in cols if c != "country") or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
 

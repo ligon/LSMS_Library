@@ -608,10 +608,6 @@ def test_site_q_reports_by_country(table, monkeypatch):
         want = [r for c in 'AB' for r in audit(f.xs(c, level='country'), 'Quantity',
                                                country=c, table=table)]
         assert want
-        for report in got:                                # the rung names the country now
-            for offender in report['offenders']:
-                assert offender['rung'].startswith('country,')
-                offender['rung'] = offender['rung'].removeprefix('country,')
         assert got == want
     monkeypatch.setenv('LSMS_QUANTITY_STRICT', '1')
     quantity_audit.check_quantities(frame.loc[['B']], country='B', table=table)
