@@ -24,7 +24,7 @@ SOURCES = ['purchased', 'produced', 'inkind']
 KEY = 'Nigeria::food_consumed::w3-no-source-stated'
 GUIDE = Path(__file__).resolve().parents[1] / 'docs' / 'guide' / 'food-consumed.md'
 #: Counted on the raw files: rows by source, foods eaten, rows without kilograms.
-COUNTS = {'2015Q3': ([70307, 10566, 4587], 85167, 1588),
+COUNTS = {'2015Q3': ([70307, 10566, 4587], 85167, 1589),
           '2018Q3': ([76779, 11912, 6577], 94609, 1796),
           '2023Q3': ([70031, 10579, 5808], 85958, 277),
           '2016Q1': ([67930, 8968, 4321], 80711, 1175),
@@ -101,8 +101,10 @@ def test_an_unusable_unit_is_unknown_and_a_contradicted_gram_has_no_kilograms(t)
 @pytest.mark.parametrize('t', ['2015Q3', '2016Q1'])
 def test_wave_3_reads_each_sources_own_unit_and_the_release_table(monkeypatch, t):
     zones = ['conv_NC_1', 'conv_NE_2', 'conv_NW_3', 'conv_SE_4', 'conv_SS_5', 'conv_SW_6']
-    table = pd.DataFrame([{'item_cd': 10, 'unit_cd': 20, 'unit_other': '', 'note': '',
-                           **dict(zip(zones, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]))}])
+    small = {'item_cd': 10, 'unit_cd': 20, 'unit_other': '', 'note': '',
+             **dict(zip(zones, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]))}
+    gram = small | {'unit_cd': 2} | dict.fromkeys(zones, 0.001)
+    table = pd.DataFrame([small, gram])
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda fn, **kw: {
         'food_conv_w3.dta': table}[Path(fn).name])
     row = dict.fromkeys(_source(t)[1], NA) | {'Q1': 1, 'purchased': 2.0, 'purchased_Unit': 20,
@@ -114,6 +116,9 @@ def test_wave_3_reads_each_sources_own_unit_and_the_release_table(monkeypatch, t
     assert out['Quantity_kg'].fillna(-1).to_dict() == {'purchased': 6.0, 'produced': 0.5, 'inkind': -1}
     assert out['KgFactorSource'].fillna('').to_dict() == {
         'purchased': 'conversion-table', 'produced': 'conversion-table', 'inkind': ''}
+    # A litre of this food is not in the table, so it has no released factor.
+    litre = _hook(t)(frame.assign(produced_Unit=3)).reset_index().set_index('s').loc['produced']
+    assert litre['u'] == 'l' and pd.isna(litre['Quantity_kg']) and pd.isna(litre['KgFactorSource'])
 
 
 GOOD = (NA, NA, NA, 1, NA, 1.0, None)
@@ -351,13 +356,15 @@ def test_the_wave_3_metric_factors_are_the_release_tables_own(served, t):
     scale = metric['unit_cd'].map({1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01})
     zones = metric.filter(regex=r'^conv_').astype(float)
     assert len(metric) == 224 and np.isclose(zones, scale.to_numpy()[:, None], rtol=1e-5).all()
-    # Every metric food served has a row there, so the label "conversion-table" is true.
+    # A metric factor is served exactly where the table has the row, so the label is true.
     lines = served.xs(t, level='t').reset_index()
     lines = lines[lines['u'].isin(['Kg', 'g', 'l', 'cl'])]
     codes = {name: int(code) for code, name in _labels(ll.Country('Nigeria'), t).items()}
-    asked = set(zip(lines['j'].map(codes), lines['u'].map({'Kg': 1, 'g': 2, 'l': 3, 'cl': 4})))
-    assert asked <= set(zip(metric['item_cd'].astype(int), metric['unit_cd'].astype(int)))
-    assert lines['KgFactorSource'].eq('conversion-table').all()
+    asked = pd.MultiIndex.from_arrays([lines['j'].map(codes),
+                                       lines['u'].map({'Kg': 1, 'g': 2, 'l': 3, 'cl': 4})])
+    listed = asked.isin(set(zip(metric['item_cd'].astype(int), metric['unit_cd'].astype(int))))
+    assert (lines['KgFactorSource'].eq('conversion-table').fillna(False) == listed).all()
+    assert int((~listed).sum()) == (1 if t == '2015Q3' else 0)
 
 
 @pytest.mark.requires_s3

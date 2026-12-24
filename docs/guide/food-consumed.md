@@ -178,7 +178,7 @@ is the factor of a purchase.
 
 - The factor is kilograms, or litres for a liquid measure, so `Quantity_kg` is a mix of
   the two. The files do not say which applies to a container.
-- `Quantity_kg` is NA on 1,588 rows in 2015Q3, 1,175 in 2016Q1, 1,796 in 2018Q3, 424 in
+- `Quantity_kg` is NA on 1,589 rows in 2015Q3, 1,175 in 2016Q1, 1,796 in 2018Q3, 424 in
   2019Q1, 277 in 2023Q3 and 212 in 2024Q1, almost always because no factor was released. A household's sum is not complete if it has one.
 - Some 2015Q3 and 2016Q1 factors rest on an assumption written in the table's `note`, for example
   "Used milk cup ratio, garri".

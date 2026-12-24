@@ -250,7 +250,7 @@ W5 PP pp. 77-97 and PH pp. 65-85.
 
 | round  |   lines |  eaten | from purchases |    own | gifts, other | rows without kg |
 |--------+---------+--------+----------------+--------+--------------+-----------------|
-| 2015Q3 | 532,555 | 85,167 |         70,307 | 10,566 |        4,587 |           1,588 |
+| 2015Q3 | 532,555 | 85,167 |         70,307 | 10,566 |        4,587 |           1,589 |
 | 2016Q1 | 531,280 | 80,711 |         67,930 |  8,968 |        4,321 |           1,175 |
 | 2018Q3 | 555,060 | 94,609 |         76,779 | 11,912 |        6,577 |           1,796 |
 | 2019Q1 | 547,360 | 95,400 |         75,919 | 12,703 |        7,206 |             424 |
@@ -294,7 +294,8 @@ W5 PP pp. 77-97 and PH pp. 65-85.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
 - =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
-  has no =Quantity_kg= on them.  The table has one for every metric food served here, at 1,
+  has no =Quantity_kg= on them.  The table has one for every metric food served here but one
+  (2015Q3, 140052, a litre of item 101, which gets no kilograms), at 1,
   0.001, 1 and 0.01 in every zone, and that is what =food_consumed= serves.
 - W4 and W5 also release =item_cd_alt= and =item_os_cd=, which recode foods written in under
   "other".  =food_consumed=, like =food_acquired=, serves the item the form lists.

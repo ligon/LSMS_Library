@@ -82,7 +82,10 @@ def _table_factor(t, item, unit, other, zone):
     table = get_dataframe(str(path), convert_categoricals=False)
     factor = pd.Series(food_conversion_kg_per_unit(table, t, item, unit, other, zone),
                        index=item.index)
-    return factor.fillna(unit.map(METRIC))
+    # The metric scale only where the table lists that food in that unit.
+    listed = pd.MultiIndex.from_arrays([_number(table['item_cd']), _number(table['unit_cd'])])
+    asked = pd.MultiIndex.from_arrays([_number(item), unit])
+    return factor.fillna(unit.map(METRIC).where(asked.isin(listed)))
 
 
 def _refuse(t, what, rows):
