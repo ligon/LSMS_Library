@@ -37,3 +37,13 @@
 - Malawi's Module R repeats the household answer on every animal line.
 - File labels can be cut short or reworded; the printed form decides the
   target (Nigeria 2010-11 `s11aq2`, Uganda 2009-10 `h19q2`).
+
+## Verification (2026-12-24)
+
+- Built from an empty cache before (`335022c64`) and after (`d2e6cd759`): 85 of 86 frames identical in values and metadata.
+  The 86th is Malawi's own `farm_participation`: 423,402 old rows unchanged, 61,391 added.
+  Uganda `cluster_features` showed other build-time warnings in one arm; both commits give the same ones on one node.
+- Build keys against `4594db1c9`: 203 of 586 country tables (Burkina Faso, Ethiopia, Malawi, Mali,
+  Nigeria, Tanzania, Uganda), 0 `build_transforms_fingerprint`.
+- 17 mutants of the builder, Uganda and Nigeria: 16 caught at once. The survivor (two copies of a
+  question, only one of which explains a missing row) has a test now.
