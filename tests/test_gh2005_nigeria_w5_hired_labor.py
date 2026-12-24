@@ -72,6 +72,11 @@ def test_a_repeated_plot_is_refused(hired, roster):
         ng.derive_w5_hired_labor(hired, pd.concat([roster, roster]))
 
 
+def test_the_reader_refuses_a_round_it_does_not_hold():
+    with pytest.raises(KeyError, match='no W5 labour'):
+        ng.plot_labor_inputs(wave='2018-19')
+
+
 def test_the_registry_names_both():
     records = records_for('Nigeria', 'plot_labor')
     assert records[KEY].rows == {'t': T, 'source': 'hired'}

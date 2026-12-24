@@ -3341,7 +3341,7 @@ def _w5_labor_source(wave, stem):
     """One W5 post-harvest agriculture file, codes as numbers."""
     from lsms_library.local_tools import get_dataframe
     if wave not in ('2023-24', PH_QUARTER['2023-24']):
-        raise ValueError(f'Nigeria plot_labor: no W5 labour answers for {wave!r}')
+        raise KeyError(f'Nigeria plot_labor: no W5 labour answers for {wave!r}')
     return get_dataframe(_data_path('2023-24', _W5_LABOR + stem + '.dta'),
                          convert_categoricals=False)
 
