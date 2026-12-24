@@ -895,10 +895,10 @@ Data Scheme:
     #               last phone call and not from the planting visit, so they
     #               are a lower bound for the season
     #               (w5-hired-since-last-phone-call).  NA on every other row.
+    #               Declared in lsms_library/data_info.yml, not here.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float
-    Derivation: {type: str, optional: true}
     materialize: make
 
   people_last7days:
