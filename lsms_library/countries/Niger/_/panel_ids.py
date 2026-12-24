@@ -59,19 +59,23 @@ three-column key are the ids of (1,11,0) / (2,11,0).  The other three
 guard-skipped households (prev_i ``10010``, ``20010``, ``20012``) were
 skipped under the old key too.
 
-**EHCVM linkage: the survey's panel flag, unless nobody is left (GH #2425).**
+**EHCVM linkage: the survey's panel flag, if a 2018-19 member remains (GH #2425).**
 Both EHCVM waves build ``i`` as ``niger.i(grappe, menage)`` = ``'E_...'``, so a
 recurring number is one id string.  The 2021-22 cover ``s00_me_ner2021`` flags
 5,055 households ``PanelHH = 'Ménage panel'``; each one's ``(grappe, menage)``
 is a 2018-19 household, and no unflagged household's is.  Maintainer,
-2026-12-24, following Benin's rule:
+2026-12-24, following Benin's rule: a household is linked if the survey marks it as a
+repeat AND at least one earlier member remains.
 
   - a flagged household whose whole pre-loaded 2018-19 roster is recorded as
     gone (``s01q00aa`` = 2 on every answered ``s01`` row) is NOT linked: 26.
     ``Niger::panel_ids::all-preloaded-left-not-linked``;
-  - every other flagged household is linked: 5,029.  Its 2018-19 number is the
+  - nor is a flagged household with no pre-loaded roster at all (``s01q00aa`` blank
+    on every row): 1, ``E_476008``, none of whose 7 people is among the 3 of 2018-19.
+    ``Niger::panel_ids::no-preloaded-roster-not-linked``;
+  - every other flagged household is linked: 5,028.  Its 2018-19 number is the
     one the cover records (``s00q07f1`` / ``s00q07f2``) on 4,567.  The other
-    462 record none and are linked by their own number.  Until 2026-12-24 they
+    461 record none and are linked by their own number.  Until 2026-12-24 they
     were not in the crosswalk and met their 2018-19 id only because the string
     is the same.  ``Niger::panel_ids::panel-flag-same-number-linked``.
 
@@ -80,11 +84,10 @@ the same dwelling (``s00q07e`` = Oui): 4,589 of 4,589, and on none of the 466
 others (330 Non, 136 blank).  Where recorded it always equals the current
 number.  So a missing number says "moved, or not answered", not "no link".
 
-*One doubtful link is kept:* ``E_476008`` is flagged panel, but its roster has
-no pre-loaded member and none of its 7 people resembles the 3 of 2018-19.  It
-does not meet the rule above (nobody is recorded as gone) and awaits a ruling.
+Two unflagged households also record a 2018-19 number, (456, 24) and (464, 23); see
+``_/CONTENTS.org``.  They are not linked.
 
-*The 26's own id.*  ``updated_ids['2021-22']`` renames each from the raw id it
+*The 27's own id.*  ``updated_ids['2021-22']`` renames each from the raw id it
 shares with a 2018-19 household to ``E2_`` + the digits (``'E_7001'`` ->
 ``'E2_7001'``), and ``id_walk`` applies that to every 2021-22 table.  So a key
 of ``updated_ids`` is not necessarily a link: the links are ``panel_ids.json``.
@@ -217,10 +220,12 @@ RAW_PREFIX, PREFIX = 'E_', 'E2_'
 PANEL = 'Ménage panel'
 #: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
 STILL_MEMBER, GONE = 1, 2
+#: The classes of flagged households that get an id of their own.
+UNLINKED = ('all_preloaded_left', 'no_preloaded_roster')
 
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
-EXPECTED = {'recorded': 4567, 'same_number': 462, 'all_preloaded_left': 26,
-            'not_panel': 1567, 'linked': 5029}
+EXPECTED = {'recorded': 4567, 'same_number': 461, 'all_preloaded_left': 26,
+            'no_preloaded_roster': 1, 'not_panel': 1567, 'linked': 5028}
 
 
 def _keys(frame, columns=('grappe', 'menage')):
@@ -247,15 +252,25 @@ def all_preloaded_left(roster_21):
     return set(gone.index[gone])
 
 
+def no_preloaded_roster(cover_21, roster_21):
+    """The keys of the 2021-22 cover with no pre-loaded member (``s01q00aa`` all blank).
+
+    Registered function of ``Niger::panel_ids::no-preloaded-roster-not-linked``, which
+    applies it to the households the cover flags as panel.
+    """
+    return set(_keys(cover_21)) - set(_keys(roster_21[roster_21['s01q00aa'].notna()]))
+
+
 def classify(baseline_keys, cover_21, roster_21):
     """``{class: {2021-22 key: its 2018-19 key, or None}}`` for the whole 2021-22 cover."""
     _require(cover_21[['grappe', 'menage']].notna().all(axis=None)
              and not cover_21.duplicated(['grappe', 'menage']).any(),
              '2021-22 cover: (grappe, menage) is not a household key')
     old, left = set(baseline_keys), all_preloaded_left(roster_21)
+    blank = no_preloaded_roster(cover_21, roster_21)
     recorded = cover_21['s00q07f1'].notna() & cover_21['s00q07f2'].notna()
     flag = cover_21['PanelHH'].astype(str).str.strip().eq(PANEL)
-    out = {c: {} for c in ('recorded', 'same_number', 'all_preloaded_left', 'not_panel')}
+    out = {c: {} for c in ('recorded', 'same_number', *UNLINKED, 'not_panel')}
     for key, prev, panel, has in zip(
             _keys(cover_21),
             _keys(cover_21.assign(f1=cover_21['s00q07f1'].where(recorded, cover_21['grappe']),
@@ -266,6 +281,8 @@ def classify(baseline_keys, cover_21, roster_21):
             out['not_panel'][key] = None
         elif key in left:
             out['all_preloaded_left'][key] = None
+        elif key in blank:
+            out['no_preloaded_roster'][key] = None
         else:
             _require(prev in old, f'{key} is flagged panel but {prev} is no 2018-19 household')
             out['recorded' if has else 'same_number'][key] = prev
@@ -282,12 +299,12 @@ def same_number_linked(cover_21, roster_21):
 
 def ehcvm_crosswalk(baseline_keys, cover_21, roster_21):
     """``(links, own, baseline, current, counts)``: ``{raw 2021-22 id: 2018-19 id}``,
-    ``{raw id: own id}`` of the 26, the raw ids of each wave, the counts per class."""
+    ``{raw id: own id}`` of the 27, the raw ids of each wave, the counts per class."""
     classes = classify(baseline_keys, cover_21, roster_21)
     to = {**classes['recorded'], **classes['same_number']}
     links = {_id(k): _id(to[k]) for k in _keys(cover_21) if k in to}
     own = {_id(k): PREFIX + _id(k)[len(RAW_PREFIX):] for k in _keys(cover_21)
-           if k in classes['all_preloaded_left']}
+           if any(k in classes[c] for c in UNLINKED)}
     counts = {c: len(v) for c, v in classes.items()}
     counts['linked'] = len(links)
     return (links, own, [_id(k) for k in baseline_keys],
@@ -343,15 +360,20 @@ def inputs_all_preloaded_left():
     return _inputs('all_preloaded_left')
 
 
+def inputs_no_preloaded_roster():
+    """Registered inputs: the ``s01`` rows of the one household with no pre-loaded roster."""
+    return _inputs('no_preloaded_roster')
+
+
 def inputs_same_number_linked():
-    """Registered inputs: the ``s01`` rows of the 462 linked by their own number."""
+    """Registered inputs: the ``s01`` rows of the 461 linked by their own number."""
     return _inputs('same_number')
 
 
 def write(ecvma_14_to_11, links, own):
     """Write the two committed sources beside this script (GH #914)."""
     # updated_ids: one map per wave.  Baseline waves get empty dicts so id_walk()
-    # leaves their ids alone.  2021-22's also holds the 26 own ids.
+    # leaves their ids alone.  2021-22's also holds the 27 own ids.
     updated_ids = {'2011-12': {}, '2014-15': ecvma_14_to_11, OLD: {}, NEW: {**links, **own}}
     # RecursiveDict: two disjoint chains, one per program.  Links only.
     recursive_D = RecursiveDict()
@@ -376,4 +398,4 @@ if __name__ == '__main__':
     print(f"ECVMA 2014-15 → 2011-12: {len(ecvma)} households linked")
     print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked "
           f"({counts['same_number']} by their own number), {len(own)} with nobody left "
-          f"given an id of their own")
+          f"given an id of their own ({counts['no_preloaded_roster']} without a pre-loaded roster)")
