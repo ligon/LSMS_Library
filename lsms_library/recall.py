@@ -119,7 +119,7 @@ ATTRS_KEY = "recall"
 #: record describes ``food_acquired``, with purchases (30 days from 2018Q3) beside own
 #: production and gifts (7 days).  The record has no table axis, so every other table still
 #: carries it, also where it is about another question: ``nonfood_expenditures`` states its
-#: own windows on its rows and carries the food record.
+#: own windows on its rows (Uganda's does not) and carries the food record.
 TABLES_WITHOUT_RECORD = frozenset({"food_consumed"})
 
 # A private, single Feature invocation may finish the unconverted result after
