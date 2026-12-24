@@ -122,9 +122,9 @@ def test_seed_used_keeps_a_line_with_nothing_else(nigeria):
 def test_the_seed_marker_rescues_no_empty_row_of_another_input(nigeria):
     """Only a seed line's own yes keeps it.  An empty fertilizer row has no
     marker; concatenated beside a marked seed line its marker is missing, and
-    a missing marker must read as no (review eaaa6774, finding 5).  W1-W3
-    build no such row today (the non-seed constructors keep a row only where
-    its quantity is recorded), so the row here is invented."""
+    a missing marker must read as no (review eaaa6774, finding 5).  No
+    non-seed row is empty today, because every one without a quantity still
+    carries a unit or another value, so the row here is invented."""
     from tests.test_gh1118_nigeria_retained_units import _finalize_invented
     seed = _hollow_lines(nigeria, [1])
     fert = pd.DataFrame({
