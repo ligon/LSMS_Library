@@ -6276,10 +6276,20 @@ ids on; it ranks nothing, and the build stops if two households of a round share
 than the one their head headed.  0104031001017402 is a split-off of 2010-11 of
 01040310010174 (2008-09).  In 2012-13 it is 0059-001, with the same head, and was served as
 01040310010174; now it is 0104031001017402 in both rounds.  The price is the link from 2008-09
-to 2012-13, although four people are in both households.  130 such pairs share a person and
-no longer an id, 106 of them within 2008-15 and 24 to 2019-20.  The first change had cut
-39 (30 and 9).  All 169 are listed with their ids, the persons and the reason in
+to 2012-13, although four people are in both households.
+
+*Links given up.*  169 pairs of households share a person and had one id, and have it no
+longer: 136 within 2008-15 (121 from 2008-09, 14 from 2010-11, 1 from 2012-13) and 33 to
+2019-20.  The first change cut 39 of them (30 and 9), the second 130 (106 and 24).  They are
+listed with their ids, the persons and the reason in
 =bench/research/tanzania_missing_links/results/links_given_up.csv=.
+
+*One id, nobody in common.*  Between a household and the next one with its id this no
+longer happens.  Over a round in between there are 42 such pairs (106 before, 24 after the
+first change): every step shares somebody, but no person is there at both ends.  20 of the
+42 came with the second change.  An example is 09020160030115.  In 2010-11 its head of
+2008-09 lived in the household of one of her children, as member 6, and that household has
+the id since.  In 2012-13 she had left it.
 
 *0771-001 (2012-13) is 0701008005002403.*  The first change kept its older id
 07010080050024 as an exception, on the ground that her three grandchildren seemed to be
