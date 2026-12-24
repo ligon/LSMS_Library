@@ -471,3 +471,40 @@ distort spending weights.
 - **2005-06: keying errors, not labels.** 24 entries above 20 million cedis hold 73% of the money in
   section 9B, food and non-food together; the median food entry is 3,000. Several repeat an ordinary amount inside a longer
   number. One entry makes up nearly all pork spending, and two make up nearly all tinned fish.
+
+## Weak points in the delivered lines
+
+These lines are kept. They are listed so that a user can drop or down-weight them.
+
+**Producer weights that look wrong.** For each food, unit and wave with ten lines on both sides,
+the median price through the producer's weight is compared with the median from stated units.
+Cells more than four times apart:
+
+| country | cells compared | lines | cells over 4x | lines over 4x |
+|---|---|---|---|---|
+| Burkina_Faso | 332 | 64,070 | 18 | 1,677 |
+| Guatemala | 36 | 22,480 | 1 | 852 |
+| Nigeria | 960 | 154,452 | 56 | 2,178 |
+| Senegal | 765 | 179,281 | 52 | 10,619 |
+
+The clearest cases are cassava heaps in Nigeria from 2015Q3 (about 10 to 33 kg a heap, a tenth of the
+stated price or less in 2015Q3), powdered milk packets in Nigeria, large pasta packets and cabbage heaps in Senegal, and
+large pasta packets in Burkina_Faso. Some gaps are probably real: instant coffee in small sachets costs more, and
+sachet water costs less than bottled water. They are not refused because price alone cannot
+separate the two.
+
+**Money entered as quantity.** In GhanaLSS 2016-17, 3.6% of kept lines have a quantity equal to the
+amount paid, among them 8% of vegetable oil and 17% of palm oil lines in litres. Fresh milk there
+(median exactly 1.00 per litre, 63 lines) should not be used. The same equality holds for 15% of
+EthiopiaRHS lines in 1995 and 1997, mostly salt, where a price of 1 birr per kg is plausible.
+
+**Odd prices, cause not found.** Red palm oil in Guinea-Bissau 2018-19 (99 FCFA per kg, 32 lines,
+against 700 to 1,200 in its neighbours) and honey by the gallon in Panama (a tenth or less of the price
+by the ounce).
+
+**Foods whose median jumps because the mix of packs changes.** Sweets in Senegal; bottled water
+in Burkina_Faso. Bottled water in Togo falls from 350 to 27 FCFA per litre with no change of unit.
+
+**Labels at the limit of rule 5.** The rule refuses a ratio above two, not equal to two. "Gramme" in
+Burkina_Faso 2014 sits at exactly 2.0 and is kept: 9,044 lines, 23% of that wave's kept lines.
+In Uganda "Basket (2 kg)", "Glass (125ml)" and "Jug (1 lt)" sit at the limit too.
