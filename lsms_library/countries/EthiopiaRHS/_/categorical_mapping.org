@@ -282,7 +282,7 @@ a second row (Tella, 1995).  "Zengada" is Millet.
 | Milk (sour)            | Dairy           | Dairy                  | 92   | ---   | ---   | ---  | ---  |
 | Millet                 | Cereals         | Cereals                | 7    | ---   | 7     | 7    | 7    |
 | Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | ---  |
-| Noug/Suf               | Oilseeds        | Oilseeds               | ---  | 222   | ---   | 48   | 48   |
+| Noug                   | Oilseeds        | Oilseeds               | ---  | 222   | ---   | 48   | 48   |
 | Oats                   | Cereals         | Cereals                | ---  | ---   | 8     | 8    | 8    |
 | Onion                  | Vegetables      | Vegetables             | 53   | 205   | 31    | 31   | 31   |
 | Orange                 | Fruit           | Fruit                  | ---  | ---   | 42    | 42   | 42   |

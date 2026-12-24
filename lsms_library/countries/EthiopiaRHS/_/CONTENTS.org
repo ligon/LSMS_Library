@@ -1881,7 +1881,7 @@ change.
 | 45   | Sweet Potato           | 118 (34)          | 162 (69)         | SWEET POTATOES                    | 253 SWEET POTATO         |
 | 46   | Tomato                 | 15 (3)            | 7 (7)            | TOMATO                            | 198 TOMATO               |
 | 47   | Vetch                  | 50 (14)           | 52 (21)          | GUAYA (Vetch)                     | none                     |
-| 48   | Noug/Suf               | -                 | 1 (1)            | NUEG                              | 222 (no label)           |
+| 48   | Noug                   | -                 | 1 (1)            | NUEG                              | 222 (no label)           |
 | 50   | Rice                   | 5 (5)             | 2 (2)            | PADDY,RICE                        | 128 RICE                 |
 | 51   | Sinnar                 | 3 (3)             | 7 (5)            | SINAR/GERIMA                      | none                     |
 | 52   | Haricot Beans          | 13 (3)            | 6 (2)            | HARICOT BEANS (Boloke)            | 129 H. BEANS             |
@@ -1905,7 +1905,7 @@ round-1 code 245, as in 1994b, whose own file labels 92 "Flour".
 - 1989, 31 (4 rows): Cow Peas, on the form's page E3.1.
 - 1994a, 245 (3 rows): Flour.  The form leaves 220-224 blank for write-ins and
   does not list 245.  The recode sends it to 92, and =q36_1bw1= sends 92 back.
-- 1994a, 222 (1 row): Noug/Suf.  The recode sends it to 48 (NUEG), and the 1995
+- 1994a, 222 (1 row): Noug.  The recode sends it to 48 (NUEG), and the 1995
   file sends 48 back.
 - 1994a, 151 (6 rows): Other.  The recode sends it to 95 (OTHER), and the 1994b
   file sends 95 back.
@@ -1959,8 +1959,14 @@ label in one round, so no two rows merged.
 - 1997, 91 (21 rows, one village, all own production): Cactus fruit (Beles),
   not Fruit.  The form prints CACTUS (beles fruit/leaves); the file's label is
   cut short, "fruit /".
-- 1994a, 126 "SUF" (11 rows): Sunflower, not Noug/Suf.  The recode sends 126 to
-  25 (SUNFLOWER).  1994a 222 stays Noug/Suf: the recode sends it to 48 (NUEG).
+- 1994a, 126 "SUF" (11 rows): Sunflower, not noug.  The recode sends 126 to 25
+  (SUNFLOWER) and 222 to 48 (NUEG).
+
+/Noug/ (3 rows, all in village 5) was served as "Noug/Suf" until 2026-12-24.
+That name came from putting 1994a 126 (SUF) and 1997 48 (nueg) in one row; no
+form prints it.  From 1994b on the forms print SUNFLOWER 25 and NUEG 48 as two
+items.  =community_prices= already said Noug.  Ethiopia's ESS serves the same
+crop as Niger Seed.
 
 Millet has no 1994a rows: round 1 has one code for both grains, 104
 "SORGHUM/MILLET", served as Sorghum.

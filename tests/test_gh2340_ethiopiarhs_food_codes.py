@@ -27,17 +27,17 @@ ON_BOTH_FORMS = {
 }
 RESOLVED = {
     '1989': {'7': 'Millet', '31': 'Cow Peas'},
-    '1994a': {'126': 'Sunflower', '151': 'Other', '222': 'Noug/Suf',
+    '1994a': {'126': 'Sunflower', '151': 'Other', '222': 'Noug',
               '245': 'Flour'},
     '1994b': {**ON_BOTH_FORMS, '12': 'Sesame', '22': 'Eucalyptus',
               '28': 'Tobacco', '29': 'Pineapple', '30': 'Avocado',
               '60': 'Pumpkin', '95': 'Other'},
     '1995': {**ON_BOTH_FORMS, '11': 'Groundnut', '20': 'Grass',
-             '48': 'Noug/Suf', '70': 'Tella', '88': 'Karibo/Keredo',
+             '48': 'Noug', '70': 'Tella', '88': 'Karibo/Keredo',
              '83': 'Spices', '85': 'Berbere',
              '89': 'Turmeric', '90': 'Coffee leaf/Tea',
              '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera'},
-    '1997': {'7': 'Millet', '36': 'Fruit', '47': 'Vetch', '48': 'Noug/Suf',
+    '1997': {'7': 'Millet', '36': 'Fruit', '47': 'Vetch', '48': 'Noug',
              '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
 }
 # No document of that round names these: {(wave, code): served rows}.
