@@ -30,7 +30,7 @@ Each amount and area has a `...Status` column that says why it is or is not ther
 parcel in the rains. A parcel that was planted and failed is `yes`, so it separates a
 failed parcel from an unused one. `RainySeasonArea` is the area the respondent says was
 used, in hectares. It is reported, not measured. It is larger than the reported parcel
-area on 760 parcels in 2011-12 and 899 in 2014-15 (of 5,717 and 4,688 with both), and is
+area on 758 parcels in 2011-12 and 899 in 2014-15 (of 5,721 and 4,688 with both), and is
 served as recorded.
 
 `CurrentUse` covers the dry season too, and `NonUseReason` says why a parcel is not used.

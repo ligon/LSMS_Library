@@ -852,6 +852,6 @@ decisions:
       - kind: impossible
         locator: "1 m2 is no farmed parcel: the farmer's estimates of the 8 are 200 to 37,000 m2, and the second visit's figure is 13,375 to 61,465 m2 on 7 of them and 999,999 on the eighth"
       - kind: mass-point
-        locator: "as01q09 holds 1 on 8 parcels, its third most frequent value after 0 (1,847) and the code 999,999 (1,610); 5 of the 8 are flagged not measured (as01q13 = 2).  The next values up, 2, 4 and 5, occur once each"
+        locator: "as01q09 holds 1 on 8 parcels, its third most frequent value after 0 (1,847) and the code 999,999 (1,610); 5 of the 8 are flagged not measured (as01q13 = 2).  The next values up, 2, 3, 4 and 5, occur once each"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
