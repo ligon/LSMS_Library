@@ -19,7 +19,7 @@ ROOT = countries_root() / 'CotedIvoire'
 
 #: code: (label, Generation, Distance, Affinity); the comment is what the form prints
 CODES = {
-    1: ('Head', 0, 0, 'consanguineal'),                     # chef de menage
+    1: ('Head', 0, 0, 'consanguineal'),                     # chef
     2: ('Spouse', 0, 0, 'affinal'),                         # epouse ou mari
     3: ('Son/Daughter', -1, 0, 'consanguineal'),            # enfant du chef
     4: ('Parent', 1, 0, 'consanguineal'),                   # pere ou mere

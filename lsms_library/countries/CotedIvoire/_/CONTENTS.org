@@ -121,7 +121,7 @@ All 1985-89 waves use =i = [CLUST, NH]= formatted via the =cotedivoire.i()= func
 REL codes (F01A / SEC01A), as question 3 of section 1A prints them in all four years:
 | Code | Questionnaire                             | Label                            | Kinship tuple          |
 |------+-------------------------------------------+----------------------------------+------------------------|
-|    1 | CHEF DE MENAGE                            | Head                             | [0, 0, consanguineal]  |
+|    1 | CHEF                                      | Head                             | [0, 0, consanguineal]  |
 |    2 | EPOUSE OU MARI                            | Spouse                           | [0, 0, affinal]        |
 |    3 | ENFANT DU CHEF                            | Son/Daughter                     | [-1, 0, consanguineal] |
 |    4 | PERE OU MERE                              | Parent                           | [1, 0, consanguineal]  |
@@ -158,6 +158,8 @@ The data follow the form in each wave, not only pooled:
 - *There is no code for a grandchild.*  They are in code 10: of its 3,187 people with a parent listed in the household, 2,122
   have one who is the head's child or child-in-law.  Code 10 also holds the spouse's relatives, so its tuple is blank by
   the rule of GH #698.  Do not read "no =Grandchild=" in these waves as "no grandchildren".
+- Code 7 also covers stepchildren: =beau-fils/belle-fille= means either.  54 of its 480 people are under 12 (28, 4, 10 and
+  12 by wave), and they are served as =Son/Daughter-In-Law= like the rest.
 - Code 11 covers the servant's relatives as well.  The label =Servant= is unchanged.
 
 ** Ages of babies, 1985-89 (2026-12-23, issue 2342)
