@@ -21,9 +21,10 @@ sys.path.append('../../_/')
 import pandas as pd
 
 import lsms_library.local_tools as tools
-from lsms_library.ehcvm import served_unit_labels
+from lsms_library.ehcvm import (derive_unknown_manure_total, served_unit_labels,
+                                stamp_unknown_manure_total)
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mapping import household_ids
+from mapping import UNKNOWN_MANURE_TOTAL_EXCEPTIONS, household_ids
 
 CROP_NA = '(not crop-specific)'
 UNIT_NA = 'Unknown'
@@ -44,9 +45,15 @@ def _units(series):
 
 src = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=False)
+s16a = get_dataframe('../Data/s16a_me_tgo2021.dta', convert_categoricals=False)
 
 applied = (codes['s16bq02'] == 1).values
 src, codes = src[applied], codes[applied]
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 is unknown where
+# one of the household's own 16A.24 amounts is the printed code 98 for corralling.  The
+# line and its unit stay; Quantity is NA and the row carries the registry key.
+blank = derive_unknown_manure_total(codes, s16a, exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
 
 label = src['s16bq01'].astype('string').str.strip()
 input_map = _table('harmonize_input')
@@ -69,6 +76,7 @@ df = pd.DataFrame({
     'Quantity_received_as_gift': pd.to_numeric(codes['s16bq07a'], errors='coerce').astype('Float64').values,
     'Unit_received_as_gift': _units(src['s16bq07b']).values,
 }).set_index(['t', 'i', 'input', 'crop', 'u'])
+df = stamp_unknown_manure_total(df, blank, 'Togo')
 
 assert len(df) > 0, 'plot_inputs 2021-22 produced no rows'
 duplicated = df.index[df.index.duplicated()]

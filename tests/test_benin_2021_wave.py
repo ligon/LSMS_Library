@@ -700,7 +700,15 @@ class TestServed:
         assert len(p) == len(s16b)
         assert p["Purchased"].astype("boolean").sum() == (s16b["s16bq08"] == 1).sum()
         assert p["Received_as_gift"].astype("boolean").sum() == (s16b["s16bq05"] == 1).sum()
-        assert p["Quantity"].astype(float).sum() == pytest.approx(s16b["s16bq03a"].astype(float).sum())
+        # GH #2343 (ruling 2026-12-23): the organic totals of 98 under corralling are
+        # served unknown, keyed; derivation_inputs returns the released values.
+        keyed = p["Derivation"].astype("string").str.contains(
+            "Benin::plot_inputs::organic-total-98-unknown", regex=False).fillna(False)
+        released = ll.Country("Benin").derivation_inputs(
+            "Benin::plot_inputs::organic-total-98-unknown", wave=WAVE)["s16bq03a"]
+        assert int(keyed.sum()) == len(released) == 2 and p.loc[keyed, "Quantity"].isna().all()
+        assert p["Quantity"].astype(float).sum() == pytest.approx(
+            s16b["s16bq03a"].astype(float).sum() - released.astype(float).sum())
         assert p["Quantity_purchased"].astype(float).sum() == pytest.approx(s16b["s16bq09a"].astype(float).sum())
         assert p["Quantity_received_as_gift"].astype(float).sum() == pytest.approx(s16b["s16bq07a"].astype(float).sum())
         # The two seed slots 2018-19's table did not name are not lost in a catch-all.
