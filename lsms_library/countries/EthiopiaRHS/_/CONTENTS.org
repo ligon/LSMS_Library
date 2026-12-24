@@ -557,8 +557,8 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   data_info maps its own code column via
   =mappings: ['harmonize_food','<wave>','Preferred Label']=).
   =labels='Aggregate'= works.  The codes with no value label (~5.5%
-  of rows) were named in 2026-12 from each round's own form; 15 rows
-  stay numeric (GH #2340, below).  Sex strays (1989 codes
+  of rows) were named in 2026-12 from each round's own form; 6 rows
+  stay numeric (1994a code 223; GH #2340, below).  Sex strays (1989 codes
   0/6) -> NA via =erhs_sex=.  (=_/bellemare_etal13.yml= is an
   unreferenced provenance stub -- the Bellemare-etal13 (2013) label
   scheme it documents already lives as the =Bellemare-etal13 Label=
