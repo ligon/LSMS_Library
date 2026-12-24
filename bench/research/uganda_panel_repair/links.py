@@ -95,7 +95,7 @@ B['id'] = C15.id.values
 
 def settle(T, order, missing):
     """``prev`` (household it descends from, or None) and ``rank`` (0 gets the plain id).  ``order``: 'kept' = a household whose recorded
-    link is right goes first, 'file' = cover order, as ``update_id`` does."""
+    link is right goes first, 'file' = cover order, as ``update_id`` does, 'most' = the one holding most of that household's people."""
     claimed = set(T.recorded[T.verdict == 'keep']) | set(T.true[T.verdict == 'relink']); prev, act = [], []
     for r in T.itertuples():
         if r.verdict == 'keep': prev.append(r.recorded); act.append('keep')
@@ -103,9 +103,12 @@ def settle(T, order, missing):
         elif r.verdict == 'new-with-people' and missing and r.true not in claimed: prev.append(r.true); act.append('missing link'); claimed.add(r.true)
         else: prev.append(None); act.append('none')
     T = T.assign(prev=prev, action=act)
-    return T.assign(rank=(T.action != 'keep').astype(int)).sort_values('rank', kind='stable') if order == 'kept' else T
+    n = T.from_recorded.where(T.action == 'keep', T.from_true)
+    if order == 'file': return T
+    return T.assign(rank=(T.action != 'keep').astype(int), n=-n).sort_values(['rank'] if order == 'kept' else ['n', 'rank'], kind='stable')
 
 
+PAIRS = []                                      # (panel_ids, updated_ids) of every call
 def crosswalk(steps='AB', order='kept', missing=True):
     today = lambda T: T.assign(prev=T.recorded.where(T.recorded != '', None), action='keep')
     a = settle(A, order, missing) if 'A' in steps else today(A); b = settle(B, order, missing) if 'B' in steps else today(B)
@@ -113,7 +116,7 @@ def crosswalk(steps='AB', order='kept', missing=True):
     f = [pd.DataFrame({'t': '2013-14', 'i': a.h, 'previous_i': a.prev}), pd.DataFrame({'t': '2015-16', 'i': b.id, 'previous_i': b.prev.where(b.prev.notna(), number)}),
          pd.DataFrame({'t': '2018-19', 'i': C18.hhid.map(lt.format_id), 'previous_i': C18.t0_hhid.map(lt.format_id)}),
          pd.DataFrame({'t': '2019-20', 'i': C19.hhid.map(lt.format_id), 'previous_i': C19.hhidold.map(lt.format_id)})]
-    _, ids = lt.panel_ids(pd.concat(f).set_index(['t', 'i'])); return ids, a, b
+    PAIRS.append(lt.panel_ids(pd.concat(f).set_index(['t', 'i']))); return PAIRS[-1][1], a, b
 
 
 RAW = {**{w: list(COVER[w].h) for w in EARLY}, '2013-14': list(C13.h), '2015-16': list(C15.id), '2018-19': list(text(C18.hhid)), '2019-20': list(text(C19.hhid))}
@@ -149,3 +152,5 @@ def right(l):
 
 ids0, _, _ = crosswalk(steps='')
 assert ids0 == COMMITTED, 'the committed crosswalk is not reproduced from the raw covers'
+COMMITTED_PAIRS = json.load(open(ROOT / '_/panel_ids.json')); flat = lambda D: {','.join(k): ','.join(v) for k, v in D.data.items()}
+assert flat(PAIRS[0][0]) == COMMITTED_PAIRS, 'the committed panel_ids.json is not reproduced'

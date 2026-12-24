@@ -47,3 +47,27 @@ nobody in 2011-12           79      14
 none of the recorded one     2     192
 kept though nobody or a minority in 2011-12 is from the recorded household [['H11501-04-01', '2031000401', '2031000401', 2, 1, 1], ['H30605-04-02', '411300040502', '411300040502', 4, 2, 2]]
 kept claimants with nobody still present there in 2011-12: [('H02601-04-01', '1021002501')]
+step B keep persons 14308 sex agrees 0.9985 age 0-4 years later 0.9811
+step B relink persons 248 sex agrees 1.0 age 0-4 years later 0.9749
+step B missing link persons 272 sex agrees 1.0 age 0-4 years later 0.9655
+step B parish code kept: right links (2812, 0.891) relinks where the two differ: recorded (28, 0.107) true (28, 0.643) | missing links (57, 0.807)
+step A missing links, parish name kept 30 0.5
+step A missing links, persons 134 sex agrees 0.9925 age 0-4 years later 0.9254
+missing links, step A 36 former head 29 half or more of the earlier household 29 either 31 one person or none 7 | neither: ['H04508-04-02', 'H22102-04-02', 'H30511-04-03', 'H30701-04-04', 'H31005-04-02']
+missing links, step B 57 former head 51 half or more of the earlier household 50 either 52 one person or none 11 | neither: ['H14109-05-02', 'H15509-05-02', 'H24502-05-02', 'H26502-05-04', 'H27106-05-04']
+step A people marked left or dead in the later round 0 | verdicts all listed (rows) against present only (columns)
+verdict_p        keep   new  new-with-people  relink
+verdict                                             
+keep             1618     0                0       0
+new                 0  1018                0       0
+new-with-people     0     0              268       0
+relink              0     0                0     215
+  differ: []
+step B people marked left or dead in the later round 803 | verdicts all listed (rows) against present only (columns)
+verdict_p        keep  new  new-with-people  relink
+verdict                                            
+keep             2811    0                0       1
+new                 0  138                0       0
+new-with-people     0    0              295       0
+relink              0    0                0      60
+  differ: [['H30605-05-01', 'H30605-04-01', 'H30605-04-01', 1, 1, 'keep', 'relink', 'H30605-04-02', 0, 1]]

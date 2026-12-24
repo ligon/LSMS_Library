@@ -4,15 +4,19 @@ import pandas as pd
 import links as L
 from links import A, B, COMMITTED as OLD, MEMBERS, RAW, right, served_links, shared
 pd.set_option('display.width', 220)
-SC = {'A only, kept first': ('A', 'kept', True), 'A+B, kept first': ('AB', 'kept', True), 'A+B, cover order': ('AB', 'file', True), 'A+B, kept first, no missing links': ('AB', 'kept', False)}
+SC = {'A only, kept first': ('A', 'kept', True), 'A+B, kept first': ('AB', 'kept', True), 'A+B, cover order': ('AB', 'file', True), 'A+B, most members first': ('AB', 'most', True), 'A+B, kept first, no missing links': ('AB', 'kept', False)}
 b_all, b_adj = served_links(OLD, False), served_links(OLD); was = {l for l in b_all if right(l)}
 line = lambda S: collections.Counter({True: 'right', False: 'wrong', None: 'no person known'}[right(l)] for l in S)
 print('served today, consecutive', dict(line(b_adj))); print('served today, all pairs of rounds', dict(line(b_all)))
-KEEP = {}
+KEEP, LOST = {}, []
 for n, (s, o, m) in SC.items():
     new, a, b = L.crosswalk(s, o, m); KEEP[n] = (new, a, b); aa, ad = served_links(new, False), served_links(new); lost = was - aa; strong = [l for l in lost if 2 * shared(l) >= len(MEMBERS[l[:2]])]
     print('\n##', n); print('  ids changed', {w: sum(OLD[w].get(i, i) != new[w].get(i, i) for i in RAW[w]) for w in L.LATE}, '| duplicate ids', {w: len(RAW[w]) - len({new[w].get(i, i) for i in RAW[w]}) for w in L.LATE}, '| suffixed', {w: sum('_' in new[w].get(i, i) for i in RAW[w]) for w in L.LATE})
-    print('  consecutive', dict(line(ad)), '| all pairs', dict(line(aa))); print('  right consecutive links lost', sum(l in b_adj for l in was & b_adj - ad), sorted(l for l in was & b_adj - ad if l[2] in ('2013-14', '2015-16') and l not in aa)[:0], '| right links lost over all pairs', len(lost), 'from 2011-12 on', sum(l[0] >= '2011-12' for l in lost), 'holding half the earlier household', len(strong), '| gained', len({l for l in aa if right(l)} - was))
+    print('  consecutive', dict(line(ad)), '| all pairs', dict(line(aa))); now_from = {}
+    for l in aa: now_from.setdefault(l[:3], l)
+    print('  panel_ids.json entries', len(L.PAIRS[-1][0].data), 'against', len(L.COMMITTED_PAIRS), 'changed, added or gone', len(set(L.flat(L.PAIRS[-1][0]).items()) ^ set(L.COMMITTED_PAIRS.items())))
+    for l in sorted(lost): x = now_from.get(l[:3]); LOST.append((n, *l, shared(l), len(MEMBERS[l[:2]]), len(MEMBERS[l[2:]]), l in b_adj, l in strong and l[0] >= '2011-12', x[3] if x else '', shared(x) if x else 0))
+    print('  right consecutive links lost', sum(l in b_adj for l in was & b_adj - ad), '| right links lost over all pairs', len(lost), 'from 2011-12 on', sum(l[0] >= '2011-12' for l in lost), 'holding half the earlier household', len(strong), '| gained', len({l for l in aa if right(l)} - was))
     print('   of the lost, by pair, half or more:', dict(collections.Counter((l[0], l[2]) for l in strong if l[0] >= '2011-12')))
     # one suffixed id, two lineages?
     par = {('2015-16', i): ('2013-14', p) for i, p in zip(b.id, b.prev)}; par.update({('2018-19', h): ('2015-16', t) for h, t in zip(L.text(L.C18.hhid), L.text(L.C18.t0_hhid))}); par.update({('2019-20', h): ('2018-19', t) for h, t in zip(L.text(L.C19.hhid), L.text(L.C19.hhidold))})
@@ -27,6 +31,8 @@ for n, (s, o, m) in SC.items():
     print('  suffixed ids', len(hold), 'used for two lineages', [(i, v) for i, v in hold.items() if any(not descends(v[k], v[k + 1]) for k in range(len(v) - 1))], '| the 8 suffixed today unchanged', all(new[w].get(h) == i for w in OLD for h, i in OLD[w].items() if '_' in i))
     parts = [L.lt._walk_partition(new[w]) for w in L.LATE]; print('  id_walk: ids on both sides', [len(p[2]) for p in parts], 'raw ids that are also targets', [len(set(RAW[w]) & p[1]) for w, p in zip(L.LATE, parts)])
 
+LOST = pd.DataFrame(LOST, columns='scenario earlier_round earlier_raw_id later_round later_raw_id shared_people earlier_people later_people neighbouring_rounds strong now_linked_to_raw_id now_shared'.split()); LOST.to_csv('results/lost_links.csv', index=False)
+print('\nlost under the proposal: strong, or between neighbouring rounds'); print(LOST[(LOST.scenario == 'A+B, kept first') & (LOST.strong | LOST.neighbouring_rounds)].drop(columns='scenario').to_string())
 # ---- who gets the plain id where two households descend from one
 last = {}
 for w in L.EARLY:
@@ -60,5 +66,5 @@ def changes(n):
             cl = {'relink': 'wrong link replaced', 'missing link': 'missing link added'}.get(act, 'follows its parent'); r = (ra if w == '2013-14' else rb).loc[i] if act in ('relink', 'missing link') else None
             out.append((w, i, o, x, cl + (', shares the household with another: suffix' if '_' in x and act != 'none' and act != 'keep' else ''), *((r.recorded, r.true, r['size'], r.found, r.from_recorded, r.from_true, r.seen) if r is not None else ('',) * 7)))
     return pd.DataFrame(out, columns='round raw_id old_served_id new_served_id class recorded_previous true_previous people people_found from_recorded from_true true_last_seen'.split())
-for n, f in (('A+B, kept first', 'changed_ids.csv'), ('A only, kept first', 'changed_ids_step_A_only.csv'), ('A+B, cover order', 'changed_ids_cover_order.csv')):
+for n, f in (('A+B, kept first', 'changed_ids.csv'), ('A only, kept first', 'changed_ids_step_A_only.csv'), ('A+B, cover order', 'changed_ids_cover_order.csv'), ('A+B, most members first', 'changed_ids_most_members.csv')):
     c = changes(n); c.to_csv('results/' + f, index=False); print('\n', f, len(c)); print(c.groupby(['round', 'class']).size().unstack(0, fill_value=0).to_string())

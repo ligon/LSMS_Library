@@ -43,7 +43,11 @@ The person numbers are right, on four checks that do not use them:
 | parish name kept from 2011-12, 131 relinked where the two differ | 8.4% | 43.5% (66.5% for right links) |
 | 2013-14 weight against the 2011-12 weight, median distance from the usual log ratio, 146 relinked | 2.005 | 0.717 |
 
-All four are printed by `evidence.py`.
+For step B (section 5) the same checks give: sex 100% of 248 persons, age 97.5%; parish code kept, 28 relinked where the two differ, 10.7% for the
+recorded household and 64.3% for the household of the people (89.1% for right links). For the missing links: step A sex 99.3% of 134 persons, age
+92.5%, parish name kept 50% of 30; step B sex 100% of 272, age 96.6%, parish code kept 80.7% of 57.
+These numbers are the independent support. The counts of right and wrong links in section 6 are not independent: they use the same person numbers
+that make the new links, so they show that the repair does what it says, not that the person numbers are right. All are printed by `evidence.py`.
 
 ## §5 Counts
 
@@ -52,7 +56,7 @@ All four are printed by `evidence.py`.
 | lookup | with a person in 2011-12 | nobody from the recorded household | fewer than half |
 |---|---|---|---|
 | any 2011-12 listing | 1,740 | 180 | 15 |
-| first listing in the file (the audit: 193 + 11) | 1,740 | 193 | 9 |
+| first listing in the file (the audit has 193 + 11; I get 9, not 11) | 1,740 | 193 | 9 |
 | residence status decides (used here) | 1,740 | 194 | 7 |
 
 The coordinator counted 191 + 5 of 1,732; I did not find what makes 1,732 rather than 1,740. 207 people are listed in two 2011-12 households.
@@ -77,6 +81,19 @@ the recorded link.
 - 36 links are missing today: a blank `HHID_old`, but the people of a household nobody else claims. Weak ones: H22102-04-02, H30701-04-04,
   H30511-04-03, H08307-04-02, H31005-04-02, H25903-04-05. A further 232 blank households hold people of a household that another household
   already carries; they keep the ids they have today.
+- Strength of the missing links (`results/missing_links.csv`; "earlier household" = the people present in it when last seen). One shared person is enough under
+  the rule as simulated.
+
+| | all | hold the former head | hold half or more of the earlier household | either | one shared person or none still present |
+|---|---|---|---|---|---|
+| step A | 36 | 29 | 29 | 31 | 7 |
+| step B | 57 | 51 | 50 | 52 | 11 |
+
+  A household that is neither (5 and 5) is a split-off taking its parent's id, which comes close to the question left to issue 2430. Requiring
+  "either" would add 31 + 52 and leave out H04508-04-02, H22102-04-02, H30511-04-03, H30701-04-04, H31005-04-02; H14109-05-02, H15509-05-02,
+  H24502-05-02, H26502-05-04, H27106-05-04.
+- Counting only people still in the later household: 2013-14 lists nobody as left or dead, so nothing moves; in 2015-16 (803 such people) all 60
+  replaced links stand and one more would be added (H30605-05-01).
 
 ### Step B, links from 2013-14 into 2015-16 (not in the brief; found by the same lookup)
 
@@ -95,21 +112,29 @@ links are wrong (55 share nobody, 5 a minority) and 57 are missing. 433 of the 3
 The committed `updated_ids.json` is reproduced exactly before anything is changed. "Right" = no other single household of the earlier round held more
 of the later household's people.
 
-| | today | A only | A + B, right link keeps the plain id (**proposed**) | A + B, cover order |
-|---|---|---|---|---|
-| ids changed 2013-14 / 15-16 / 18-19 / 19-20 | | 251 / 216 / 195 / 185 | **251 / 291 / 258 / 244** | 258 / 294 / 261 / 248 |
-| wrong links between neighbouring rounds | 256 | 61 | **1** | 1 |
-| right links gained, all pairs of rounds | | 1,518 | **2,224** | 2,303 |
-| right links lost, all pairs | | 231 | **198** | 251 |
-| of them, neighbouring rounds | | 3 | **3** | 12 |
-| of them, from 2011-12 on, sharing half the earlier household | | 35 | **6** | 8 |
+| | today | A only | A + B, right link first (**proposed**) | A + B, cover order | A + B, most members first |
+|---|---|---|---|---|---|
+| ids changed 2013-14 / 15-16 / 18-19 / 19-20 | | 251 / 216 / 195 / 185 | **251 / 291 / 258 / 244** | 258 / 294 / 261 / 248 | 257 / 292 / 259 / 246 |
+| wrong links between neighbouring rounds | 256 | 61 | **1** | 1 | 1 |
+| right links gained, all pairs of rounds | | 1,518 | **2,224** | 2,303 | 2,275 |
+| right links lost, all pairs | | 231 | **198** | 251 | 230 |
+| of them, neighbouring rounds | | 3 | **3** | 12 | 10 |
+| of them, from 2011-12 on, sharing half the earlier household | | 35 | **6** | 8 | 1 |
+
+`results/lost_links.csv` lists every lost link by scenario, with what the earlier household is linked to instead.
 
 - A alone leaves 61 wrong and breaks 35 strong links that today are right only because the two errors cancel. That is the case for doing B.
 - The 3 neighbouring links lost (H13310-04-04, H22110-04-01, H06104-04-03) give way to a household supplying more of the people.
+- The 6 strong links lost under the proposal: 302300030404 to H1810403 and its two later rounds (5 of 7 people); 220530013070302 to H1310703 and
+  2018-19 (3 of 4); 4023000703 to H2540301 (2 of 4). Today they are right by accident. The first two are lost only because a smaller household
+  with a right link comes first, and "most members first" saves them. The third is lost under every order.
+- "Most members first" loses 7 neighbouring links the proposal keeps. Each shares one or two people, and in each the id goes to the household holding
+  four to eight.
 - The one wrong link left is 105300330702, 2010-11 to 2011-12.
+- `panel_ids.json` was compared too: reproduced exactly today; after the repair the same 9,510 keys, 791 with another value.
 - No duplicate ids, no id on both sides of a round's map, no suffix used by two lineages, the 8 suffixed ids of today unchanged.
 - Changed ids, one line each with raw id, old and new served id: `bench/research/uganda_panel_repair/results/changed_ids.csv` (1,044 lines; also
-  `_step_A_only`, `_cover_order`).
+  `_step_A_only`, `_cover_order`, `_most_members`).
 
 ## §7 Two households descending from one
 
@@ -131,9 +156,9 @@ The coordinator counted 27; I have not reproduced that number.
 ## §8 Decisions wanted
 
 1. Step B: do it with A? (Recommended: yes.)
-2. Plain id: right link first (proposed), cover order, or most members? Cover order differs in nine cases, most members in nine (section 7).
-   And H02601: leave the id with the person who had left, or give it to the household?
-3. The 36 + 57 missing links: add? (Recommended: yes; `A + B` without them gains 617 fewer right links.)
+2. Plain id: right link first (proposed, the letter of the brief), cover order, or most members first? Cover order is the worst on every count
+   of loss. Most members first takes the plain id from eight households with a right link (six in step A, two in step B) and avoids `302300030404_1` and the H02601 case.
+3. Missing links: all (36 + 57), only those with the former head or half the people (31 + 52, recommended), or none?
 4. The 17 replaced links resting on one person who was not the head: replace (proposed), or give the household no earlier id.
 5. H22110-04-01: replace (proposed) or keep.
 
@@ -148,10 +173,11 @@ The coordinator counted 27; I have not reproduced that number.
 - `CONTENTS.org`: lines 95, 110, 240, 280, 1949 (counts), 7454 (H30701-04-04 is served as another id). `derivations.yml` 464, 493 and
   `categorical_mapping.org` 1683 describe links by raw `HHID_old`: still true as written; say that the column is positional.
 - Tests: `test_sampling.py` 963 and 1152 pin 1,717 and will move. `test_gh689_uganda_ea_psu.py` 285 and 306 and `test_gh1459_uganda_early_ea.py` 71
-  link on the raw columns and should not. Named household 4083000206 in tests is 2011-12 and does not change.
+  link on the raw columns and should not. Household 4083000206, named in two tests, becomes a served id in 2015-16 and
+  later; both tests read 2011-12 only, so they do not move.
 - Farm-only households (`AGSEC1` without `GSEC1`) are not in the crosswalk. Not traced table by table.
-- Open branches 2418, 2423, 2424 (c746bd87e), 2428 and `sync/uga365-20261224` merge cleanly with the development commit this branch starts
-  from; none touches the id files, `panel_ids.py` or `sampling.yml`. All five touch `CONTENTS.org`, so its lines will need care.
+- Open branches 2418, 2423, 2424 (c746bd87e), 2428 and `sync/uga365-20261224` merge cleanly today, but only because this branch has nothing
+  except new files. The real test comes after the edits. None touches the id files, `panel_ids.py` or `sampling.yml`. All five touch `CONTENTS.org`, so its lines will need care.
   `uga365` and 2424 edit `uganda.py` near `nonfood_expenditures`; the repair does not need `uganda.py`.
 
 ## §10 Not checked
@@ -167,4 +193,5 @@ Addresses #2425. (To be written after the build phase: links by person number fo
 ## Scripts
 
 `bench/research/uganda_panel_repair/`: `links.py` (reads, rule, simulation), `plan.py` (scenarios, collisions, changed ids), `evidence.py`, `notes.py`;
-logs in `results/`. Each runs in under a minute with a private `LSMS_DATA_DIR`.
+logs in `results/`. Run `plan.py` first (it writes the csv files the other two read), then `evidence.py`,
+`notes.py`. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.
