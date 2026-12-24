@@ -925,3 +925,96 @@ def test_coordinate_map_default_wave_is_wired_through_the_country_path():
         df, title, country, dropped = _cluster_frame(_NoGeoLatest(), None, None)
     assert set(df["t"]) == {"2019-20"}
     assert title == "Synthetic 2019-20" and dropped == 0
+
+
+# --- several recall windows in one total -----------------------------------
+
+from lsms_library.recall import RecallWindowHeterogeneityWarning  # noqa: E402
+
+
+def _windowed(windows=("30 days", "12 months", "30 days"), t="2020"):
+    """``_long()`` with a window per item, as ``nonfood_expenditures`` states it."""
+    x = _long(t=t)
+    x["RecallWindow"] = x.index.get_level_values("j").map(
+        dict(zip(("item0", "item1", "item2"), windows)))
+    return x
+
+
+def _mixed(call):
+    """``(axes, [recall-window warnings])`` of *call*."""
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        ax = call()
+    return ax, [w for w in seen if w.category is RecallWindowHeterogeneityWarning]
+
+
+def _draw(x, **kw):
+    return lambda: lorenz_curve(x, weights=False, per="household", **kw)
+
+
+def test_lorenz_warns_on_several_windows_and_draws_every_row():
+    x = _windowed()
+    before = x.copy(deep=True)
+    ax, seen = _mixed(_draw(x))
+    assert len(seen) == 1
+    text = str(seen[0].message)
+    assert "2020: 30 days, 12 months" in text and "nothing was dropped" in text
+    assert seen[0].filename == __file__, "the warning points at the caller"
+    plain, none = _mixed(_draw(x.drop(columns="RecallWindow")))
+    assert none == []
+    np.testing.assert_array_equal(_curve(ax).get_xydata(), _curve(plain).get_xydata())
+    pd.testing.assert_frame_equal(x, before)
+    assert x.attrs == before.attrs
+
+
+def test_lorenz_window_as_an_index_level_warns_too():
+    _, seen = _mixed(_draw(_windowed().set_index("RecallWindow", append=True)))
+    assert len(seen) == 1
+
+
+@pytest.mark.parametrize("windows", [("30 days",) * 3, (None,) * 3, ("30 days", None, "30 days")])
+def test_lorenz_one_known_window_is_silent(windows):
+    assert _mixed(_draw(_windowed(windows)))[1] == []
+
+
+def test_lorenz_windows_that_add_nothing_do_not_warn():
+    x = _windowed()
+    late = x["RecallWindow"] == "12 months"
+    for empty in (0.0, np.nan):
+        assert _mixed(_draw(x.assign(Expenditure=x["Expenditure"].mask(late, empty))))[1] == []
+
+
+def test_lorenz_only_the_drawn_waves_count():
+    one = _windowed(("30 days",) * 3, t="2015")
+    x = pd.concat([one, _windowed(t="2020")])
+    assert _mixed(_draw(x, wave="2015"))[1] == []
+    _, seen = _mixed(_draw(x, wave=["2015", "2020"]))
+    assert "2015: 30 days; 2020: 30 days, 12 months" in str(seen[0].message)
+
+
+def test_lorenz_names_each_country_and_still_refuses_to_merge_them():
+    """GH #2422: countries are never merged; split by country, each names its windows."""
+    both = pd.concat({"Togo": _windowed(), "Uganda": _windowed(("30 days",) * 3)},
+                     names=["country"])
+    with pytest.raises(ValueError, match="2 countries"):
+        _draw(both)()
+    h = _households(40).reset_index()
+    h["country"] = np.where(np.arange(40) % 2 == 0, "Togo", "Uganda")
+    h["RecallWindow"] = np.where(h["country"] == "Togo", "12 months", "30 days")
+    x = h.set_index(["country", "i", "t"])
+    _, seen = _mixed(_draw(x, value="value", by="country"))
+    assert "Togo 2020: 12 months; Uganda 2020: 30 days" in str(seen[0].message)
+
+
+def test_lorenz_country_table_warns_and_one_window_does_not(monkeypatch):
+    import lsms_library as ll
+
+    x = _windowed(t="2018")
+    country = ll.Country("Togo", preload_panel_ids=False)
+    monkeypatch.setattr(country, "nonfood_expenditures", lambda waves=None: x, raising=False)
+    monkeypatch.setattr(country, "sample", lambda: x.groupby(level=["i", "t"]).sum(numeric_only=True))
+    draw = lambda value: _mixed(lambda: lorenz_curve(  # noqa: E731
+        country, value=value, weights=False, per="household"))
+    _, seen = draw("nonfood_expenditures")
+    assert len(seen) == 1 and "2018: 30 days, 12 months" in str(seen[0].message)
+    assert draw(x.loc[x["RecallWindow"] == "30 days", "Expenditure"])[1] == []

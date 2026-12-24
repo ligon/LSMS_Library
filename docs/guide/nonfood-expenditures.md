@@ -10,7 +10,15 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 | `Answer` | Ethiopia and Nigeria: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
-before you add items together.
+before you add items together. `ll.lorenz_curve(country, value='nonfood_expenditures')` adds
+them all, and warns (`RecallWindowHeterogeneityWarning`) when their windows differ. To draw one
+window:
+
+```python
+x = ll.Country('Togo').nonfood_expenditures()
+x = x[x['RecallWindow'] == '30 days']
+ll.lorenz_curve('Togo', value=x['Expenditure'])
+```
 
 | country | `RecallWindow` |
 |---|---|
