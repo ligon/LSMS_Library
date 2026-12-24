@@ -172,7 +172,7 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.country._handed_wave_output",
     "lsms_library.country._publish_copy_exclusively",
     # GH #1944: Niger's ECVMA-only plot_features answer, called from that
-    # route beside the Nigeria W5 nonfood answer.  Listed for the same reason.
+    # route.  Listed for the same reason.
     "lsms_library.country.Country._niger_ecvma_plot_features_answer",
     # GH #675: the degraded-build record.  Filing a drop, grading a stamped
     # parquet at either read gate, probing whether a dropped source is readable
