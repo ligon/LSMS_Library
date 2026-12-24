@@ -39,6 +39,22 @@ Data Scheme:
     Latitude: float
     Longitude: float
 
+  # GH #2294: the producer's rainfall for each household.  `t` is the survey wave,
+  # `Period` the weather year or `average`.  Not 2013-14; no starts in 2011-12 or
+  # 2018-19 (ruling 2026-12-23), where a row carries its registry key.  See
+  # _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str
+
   shocks:
     # GH #875: ONE builder.  No `materialize:` here, so the YAML path
     # (`{wave}/_/data_info.yml`) is what serves every wave, W5 included.  The
@@ -665,22 +681,6 @@ Data Scheme:
     Price: float
     Quantity: float
     materialize: make
-
-  # GH #2294: the producer's rainfall for each household.  `t` is the survey wave,
-  # `Period` the weather year or `average`.  Not 2013-14; no starts in 2011-12 or
-  # 2018-19 (ruling 2026-12-23), where a row carries its registry key.  See
-  # _/CONTENTS.org.
-  household_rainfall:
-    index: (t, i, Period, Window)
-    Rainfall: float
-    StartDekad: {type: float, optional: true}
-    ClockStart: str
-    SearchWindow: str
-    LocationBasis: str
-    Product: {type: str, optional: true}
-    NormalPeriod: {type: str, optional: true}
-    SourceMember: str
-    SourceField: str
 
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.  Do

@@ -70,6 +70,19 @@ cluster_features:
         - v
         - i
 
+household_rainfall:
+    # GH #2294; hook in _/ethiopia_household_rainfall.py.
+    file: ETH_HouseholdGeovars_y3.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2015_tot: h2015_tot
+        h2015_wetQ: h2015_wetQ
+        h2015_wetQstart: h2015_wetQstart
+
 household_roster:
     file: sect1_hh_w3.dta
     idxvars:
@@ -249,16 +262,3 @@ crop_disposition:
         i: household_id2
     myvars:
         crop_code: crop_code
-
-household_rainfall:
-    # GH #2294; hook in _/ethiopia_household_rainfall.py.
-    file: ETH_HouseholdGeovars_y3.dta
-    idxvars:
-        i: household_id2
-    myvars:
-        anntot_avg: anntot_avg
-        wetQ_avg: wetQ_avg
-        wetQ_avgstart: wetQ_avgstart
-        h2015_tot: h2015_tot
-        h2015_wetQ: h2015_wetQ
-        h2015_wetQstart: h2015_wetQstart

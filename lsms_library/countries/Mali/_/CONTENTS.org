@@ -6647,6 +6647,11 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
     state of the crop), and the rung offers the other 1,634 nothing.  Mali's valued frame does not change.
   - The 41 F4 sales never inform the rung's price per kilogram.  Mali is the only country with
     F4 sales, and the rung serves no row here with or without them.
+- *A sale's two amounts* (#2263, 2026-12-23; =crop_valuation.sale_kg_check=, a report).
+  =s16dq05c= is the respondent's own total, so it can be checked against =Quantity=.  All 495
+  sales in =Kg= agree exactly.  Of 566 compared in a sack or other unit whose label states a
+  mass, 356 agree exactly and 440 are within two; 45 are under a tenth of the stated mass and
+  9 over ten times it.  Of 45 in a local unit with another seller, none has ten others.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,360 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest.  Of the 1,168
   multi-unit crops, 852 are fully valued, 261 partly and 55 not at all (854 / 259 / 55 before
@@ -6683,3 +6688,10 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   passes.  Through =Feature=, a table keyed on =country= that names no Mali row offers Mali
   nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
   9,321, with a =ShippedFactorWarning= saying so).
+
+* 2026-12-23 -- babies born in the visit year are 0 (EHCVM waves)
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 51 people in 2018-19 and 16 in 2021-22.  Nobody
+else's age moves.  =people_last7days.working_age= is unchanged: it tests the stated age alone.

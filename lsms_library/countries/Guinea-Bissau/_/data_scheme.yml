@@ -320,8 +320,7 @@ Data Scheme:
     #       as 12-month occupation codes (not the WB 7-day section ranges), so
     #       these are declared for cross-country schema parity but left NA.
     #   working_age -- member is of working age (Age >= 6, the survey
-    #       threshold).  Age prefers reported years (s01q04a) else
-    #       survey_year - birth_year (s01q03c), mirroring household_roster.
+    #       threshold).  Age as household_roster serves it (mapping.roster_age).
     # No categorical tables are needed (integer dummies + numeric age).
     # units: hours in hours.
     index: (t, i, pid)
