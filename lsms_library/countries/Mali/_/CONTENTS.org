@@ -6909,10 +6909,14 @@ Same good, checked on the labels, the units and the price in the same cluster an
   20 g (median 100 FCFA), and 6102, a Lipton box of 100 bags (about 1,300 FCFA).  Both can have the unit
   =Paquet=.  Households mostly buy the small one (median 120 FCFA a =Paquet=), so the box is 7.6
   times the household's unit price.  Use variety 6101, or divide by =Quantity= (kg), before
-  comparing.  Per kilogram the two are close: about 4,000 and 6,500 FCFA.
+  comparing.  Per kilogram the medians are 3,750 and 5,000 FCFA.
 - 2014-15 eggs stay =Oeufs= in both tables (=?ufs= in the file).
 - /Fresh fish, 2018-19, is not joined./  The market prices =Carpe=, =Capitaine= and =Chinchard=; the
-  household form asks for =Poisson frais type 1= to =type 4= and never names a species.  In the same
-  cluster and unit the dearest of the three costs 1.8 times the cheapest (median of 517 cells; more than twice in 39%).
+  household form asks for =Poisson frais type 1= to =type 4=, all served as =Poisson frais=.  Do not average the
+  three: in the same cluster and unit the dearest costs 1.8 times the cheapest (median of 517
+  cells; more than twice in 39%).  The types are probably carp, capitaine, chinchard and machoiron, in
+  that order: the 2018-19 market form lists the four so, and the 2021-22 household form names them.  In the same cluster and unit, carp
+  over type 1 is 1.00 (451 cells) and chinchard over type 3 is 1.00 (84 cells), but capitaine over type 2 is 1.39 (74
+  cells).  No document found states it.
 - In =harmonize_food= each market spelling stands above the household one: =labels='Code'= takes the
   last row of a name, so it still gives the household's label for a food.
