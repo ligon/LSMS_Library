@@ -176,11 +176,13 @@ Sampling:
         2018-19's maximum of 710, so the added keyspace is DISJOINT and no new
         id names an old cluster (why `stable`, not `mixed`); none holds a
         panel household.  28 of 2018-19's grappes do not recur (23 in
-        Tillaberi; cause not recorded).  Through sample() 5,030 `i` are
+        Tillaberi; cause not recorded).  Through sample() 5,029 `i` are
         shared, exactly those of panel_ids.json, and all keep `v`: of the 5,055
         flagged PanelHH == "Menage panel" (accent-folded here; the raw label is
-        accented, as panel_ids.py matches it), 27 have nobody left from 2018-19
-        and carry an id of their own since GH #2425 (2026-12-24), and 461 lack
+        accented, as panel_ids.py matches it), 27 have nobody left from the
+        2018-19 list and carry an id of their own since GH #2425 (2026-12-24),
+        4 go by their people and not by their number (3 linked to another
+        number, 1 with an id of its own), and 460 lack
         s00q07f1/f2 and are linked by their own number; two
         "Menage non-panel" households, (456, 24) and (464, 23), are linked
         under a new number.  `rotating-panel` (part retained, part replaced), not

@@ -67,15 +67,21 @@ is a 2018-19 household, and no unflagged household's is.  Maintainer,
 2026-12-24, following Benin's rule: a household is linked if the survey marks it as a
 repeat AND at least one earlier member remains.
 
+  - four flagged households go by their people and not by their number (maintainer,
+    2026-12-24): 95-11 is linked to 2018-19's (95, 4), 104-2 to (104, 10) and 479-11 to
+    (479, 6); today's 104-10 has none of (104, 10)'s people and gets an id of its own.
+    ``Niger::panel_ids::linked-by-people-not-number``.  Of the others,
   - a flagged household whose whole pre-loaded 2018-19 roster is recorded as
-    gone (``s01q00aa`` = 2 on every answered ``s01`` row) is NOT linked: 26.
+    gone (``s01q00aa`` = 2 on every answered ``s01`` row) is NOT linked: 26.  A rule
+    about the list, not a finding that another family lives there: 16 of the 26 present
+    heads are coded "forgotten in 2018-19" (``s01q00d`` = 2), 8 new, 2 blank.
     ``Niger::panel_ids::all-preloaded-left-not-linked``;
   - nor is a flagged household with no pre-loaded roster at all (``s01q00aa`` blank
     on every row): 1, ``E_476008``, none of whose 7 people is among the 3 of 2018-19.
     ``Niger::panel_ids::no-preloaded-roster-not-linked``;
-  - every other flagged household is linked: 5,028, under its own number.  On
-    4,567 the cover records that number (``s00q07f1`` / ``s00q07f2``).  The other
-    461 record none and are linked by their own number.  Until 2026-12-24 they
+  - every other flagged household is linked: 5,024, under its own number.  On
+    4,564 the cover records that number (``s00q07f1`` / ``s00q07f2``).  The other
+    460 record none and are linked by their own number.  Until 2026-12-24 they
     were not in the crosswalk and met their 2018-19 id only because the string
     is the same.  ``Niger::panel_ids::panel-flag-same-number-linked``;
   - two unflagged households are linked under a NEW number, against the flag
@@ -84,14 +90,15 @@ repeat AND at least one earlier member remains.
     (``s00q07e``) and names the old number, and every member matches.
     ``Niger::panel_ids::recorded-number-against-flag-linked``.
 
-So 5,030 households are linked.  The cover records the 2018-19 number exactly where the household says it is in
+So 5,029 households are linked and 28 are not.  The cover records the 2018-19 number exactly where the household says it is in
 the same dwelling (``s00q07e`` = Oui): 4,589 of 4,589, and on none of the 466
 others (330 Non, 136 blank).  Where a flagged household records it, it equals the
 current number.  So a missing number says "moved, or not answered", not "no link".
 
-*The 27's own id.*  ``updated_ids['2021-22']`` renames each from the raw id it
+*The 28's own id.*  ``updated_ids['2021-22']`` renames each from the raw id it
 shares with a 2018-19 household to ``E2_`` + the digits (``'E_7001'`` ->
-``'E2_7001'``), and ``id_walk`` applies that to every 2021-22 table.  So a key
+``'E2_7001'``), and ``id_walk`` applies that to every 2021-22 table.  Dropping an
+entry would not do: ``E_104010`` is the id 104-2 is linked to.  So a key
 of ``updated_ids`` is not necessarily a link: the links are ``panel_ids.json``.
 No raw id of any wave starts with ``E2_`` (2011-12 and 2014-15 are digits,
 2018-19 and 2021-22 start with ``E_``).
@@ -223,11 +230,16 @@ PANEL = 'Ménage panel'
 #: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
 STILL_MEMBER, GONE = 1, 2
 #: The classes of flagged households that get an id of their own.
-UNLINKED = ('all_preloaded_left', 'no_preloaded_roster')
+UNLINKED = ('all_preloaded_left', 'no_preloaded_roster', 'displaced')
+#: 2021-22 households whose 2018-19 household is not the one of the same number, by name
+#: (maintainer, 2026-12-24): the household its people are, or None for an id of its own.
+LINKED_BY_PEOPLE = {(95, 11): (95, 4), (104, 2): (104, 10), (104, 10): None,
+                    (479, 11): (479, 6)}
 
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
-EXPECTED = {'recorded': 4567, 'same_number': 461, 'all_preloaded_left': 26,
-            'no_preloaded_roster': 1, 'against_flag': 2, 'not_panel': 1565, 'linked': 5030}
+EXPECTED = {'by_people': 3, 'recorded': 4564, 'same_number': 460, 'against_flag': 2,
+            'all_preloaded_left': 26, 'no_preloaded_roster': 1, 'displaced': 1,
+            'not_panel': 1565, 'linked': 5029}
 
 
 def _keys(frame, columns=('grappe', 'menage')):
@@ -276,6 +288,15 @@ def recorded_against_flag(cover_21):
     return dict(zip(_keys(rows), _keys(rows, ('s00q07f1', 's00q07f2'))))
 
 
+def linked_by_people(cover_21):
+    """``{2021-22 key: 2018-19 key, or None}`` for the households linked by their people
+    and not by their number; None means an id of its own.
+
+    Registered function of ``Niger::panel_ids::linked-by-people-not-number``.
+    """
+    return {k: LINKED_BY_PEOPLE[k] for k in _keys(cover_21) if k in LINKED_BY_PEOPLE}
+
+
 def classify(baseline_keys, cover_21, roster_21):
     """``{class: {2021-22 key: its 2018-19 key, or None}}`` for the whole 2021-22 cover."""
     _require(cover_21[['grappe', 'menage']].notna().all(axis=None)
@@ -283,17 +304,22 @@ def classify(baseline_keys, cover_21, roster_21):
              '2021-22 cover: (grappe, menage) is not a household key')
     old, left = set(baseline_keys), all_preloaded_left(roster_21)
     blank = no_preloaded_roster(cover_21, roster_21)
-    renumbered = recorded_against_flag(cover_21)
+    renumbered, named = recorded_against_flag(cover_21), linked_by_people(cover_21)
     recorded = cover_21['s00q07f1'].notna() & cover_21['s00q07f2'].notna()
     flag = cover_21['PanelHH'].astype(str).str.strip().eq(PANEL)
-    out = {c: {} for c in ('recorded', 'same_number', 'against_flag', *UNLINKED, 'not_panel')}
+    out = {c: {} for c in ('by_people', 'recorded', 'same_number', 'against_flag', *UNLINKED,
+                           'not_panel')}
     for key, prev, panel, has in zip(
             _keys(cover_21),
             _keys(cover_21.assign(f1=cover_21['s00q07f1'].where(recorded, cover_21['grappe']),
                                   f2=cover_21['s00q07f2'].where(recorded, cover_21['menage'])),
                   ('f1', 'f2')),
             flag, recorded):
-        if key in renumbered:
+        if key in named:
+            _require(panel and key not in left | blank,
+                     f'{key}, linked by name, is not flagged panel or has lost its whole 2018-19 list')
+            out['by_people' if named[key] else 'displaced'][key] = named[key]
+        elif key in renumbered:
             _require(prev in old and key not in left | blank,
                      f'{key} records {prev}, which is no 2018-19 household, or keeps no member of it')
             out['against_flag'][key] = prev
@@ -320,9 +346,10 @@ def same_number_linked(cover_21, roster_21):
 
 def ehcvm_crosswalk(baseline_keys, cover_21, roster_21):
     """``(links, own, baseline, current, counts)``: ``{raw 2021-22 id: 2018-19 id}``,
-    ``{raw id: own id}`` of the 27, the raw ids of each wave, the counts per class."""
+    ``{raw id: own id}`` of the 28, the raw ids of each wave, the counts per class."""
     classes = classify(baseline_keys, cover_21, roster_21)
-    to = {**classes['recorded'], **classes['same_number'], **classes['against_flag']}
+    to = {k: v for c in ('by_people', 'recorded', 'same_number', 'against_flag')
+          for k, v in classes[c].items()}
     links = {_id(k): _id(to[k]) for k in _keys(cover_21) if k in to}
     own = {_id(k): PREFIX + _id(k)[len(RAW_PREFIX):] for k in _keys(cover_21)
            if any(k in classes[c] for c in UNLINKED)}
@@ -340,13 +367,15 @@ def check(links, own, baseline, current):
              'a raw id is not E_ and digits')
     _require(set(links) | set(own) <= cur and not set(links) & set(own),
              'a crosswalk key is no 2021-22 household, or is both linked and unlinked')
-    # So nothing chains, and id_walk can tell a raw frame from a walked one.
-    _require(all(k == v or v not in cur and k not in base for k, v in links.items()),
+    named = {_id(k): _id(v) for k, v in LINKED_BY_PEOPLE.items() if v and _id(k) in cur}
+    _require(named.items() <= links.items(), 'a household is not linked to the one its people are')
+    _require(all(k == v or k in named or v not in cur and k not in base for k, v in links.items()),
              'a link to another number: its target is a 2021-22 raw id, or its own number is a 2018-19 id')
     _require(set(links.values()) <= base, 'a target is not a 2018-19 household')
     _require(all(v == PREFIX + k[len(RAW_PREFIX):] for k, v in own.items()),
              'an own id is not the prefixed raw id')
-    served = {own.get(i, i) for i in cur}
+    rename = {**links, **own}
+    served = {rename.get(i, i) for i in cur}
     _require(len(served) == len(cur), 'two 2021-22 households are served under one id')
     stray = (served - set(links.values())) & base
     _require(not stray, f'{len(stray)} 2021-22 households outside the crosswalk are served '
@@ -364,7 +393,8 @@ def _sources():
 def _inputs(name):
     """Every 2021-22 ``s01`` row of one class of households, at ``(t, i)`` with the raw
     id (``Country.derivation_inputs`` re-keys it), beside the cover's panel answers.
-    Original variable names, codes as the file holds them."""
+    Original variable names, codes as the file holds them.  One computed column:
+    ``head_s01q00d``, the present head's own ``s01q00d``, on every row of the household."""
     baseline_keys, cover_21, roster_21 = _sources()
     wanted = classify(baseline_keys, cover_21, roster_21)[name]
     rows = roster_21[[k in wanted for k in _keys(roster_21)]].copy()
@@ -372,13 +402,17 @@ def _inputs(name):
     keys = _keys(rows)
     for col in ('PanelHH', 's00q07d', 's00q07e', 's00q07f1', 's00q07f2'):
         rows[col] = cover[col].reindex(pd.Index(keys, tupleize_cols=False)).to_numpy()
+    head = rows[rows['s01q02'].eq(1) & rows['s01q00aa'].ne(GONE)]
+    head = dict(zip(_keys(head), head['s01q00d']))
+    rows['head_s01q00d'] = [head.get(k, float('nan')) for k in keys]
     rows['t'] = NEW
     rows['i'] = [_id(k) for k in keys]
     return rows.set_index(['t', 'i'])
 
 
 def inputs_all_preloaded_left():
-    """Registered inputs: the ``s01`` rows of the 26 households with nobody left."""
+    """Registered inputs: the ``s01`` rows of the 26 households with nobody left from the
+    2018-19 list."""
     return _inputs('all_preloaded_left')
 
 
@@ -393,14 +427,26 @@ def inputs_recorded_against_flag():
 
 
 def inputs_same_number_linked():
-    """Registered inputs: the ``s01`` rows of the 461 linked by their own number."""
+    """Registered inputs: the ``s01`` rows of the 460 linked by their own number."""
     return _inputs('same_number')
+
+
+def inputs_linked_by_people():
+    """Registered inputs: the 2021-22 rosters of 95-11, 104-2, 104-10 and 479-11, and the
+    2018-19 rosters of the same numbers and of the households they are linked to."""
+    now = [_inputs('by_people'), _inputs('displaced')]
+    then = _read('2018-19/Data/s01_me_ner2018.dta', convert_categoricals=False)
+    wanted = set(LINKED_BY_PEOPLE) | set(LINKED_BY_PEOPLE.values())
+    then = then[[k in wanted for k in _keys(then)]].copy()
+    then['t'] = OLD
+    then['i'] = [_id(k) for k in _keys(then)]
+    return pd.concat([then.set_index(['t', 'i']), *now])
 
 
 def write(ecvma_14_to_11, links, own):
     """Write the two committed sources beside this script (GH #914)."""
     # updated_ids: one map per wave.  Baseline waves get empty dicts so id_walk()
-    # leaves their ids alone.  2021-22's also holds the 27 own ids.
+    # leaves their ids alone.  2021-22's also holds the 28 own ids.
     updated_ids = {'2011-12': {}, '2014-15': ecvma_14_to_11, OLD: {}, NEW: {**links, **own}}
     # RecursiveDict: two disjoint chains, one per program.  Links only.
     recursive_D = RecursiveDict()
@@ -424,6 +470,6 @@ if __name__ == '__main__':
     write(ecvma, links, own)
     print(f"ECVMA 2014-15 → 2011-12: {len(ecvma)} households linked")
     print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked "
-          f"({counts['same_number']} by their own number alone, {counts['against_flag']} against "
-          f"the panel flag), {len(own)} with nobody left "
-          f"given an id of their own ({counts['no_preloaded_roster']} without a pre-loaded roster)")
+          f"({counts['same_number']} by their own number alone, {counts['by_people']} by their "
+          f"people, {counts['against_flag']} against the panel flag), {len(own)} not linked and "
+          f"given an id of their own")
