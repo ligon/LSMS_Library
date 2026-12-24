@@ -222,52 +222,61 @@ accounting); =tests/test_962_unit_sentinel.py::MINTED_UNIT_SPELLINGS= recorded
 the site until #1041 retired it.  The three =individual_unit_values.py= wave scripts mint the same
 spelling but are in no =data_scheme.yml= or =Makefile=.
 
-* food_consumed: the seven-day total of each listed food (issue 2352, 2026-12-23)
+* food_consumed: food eaten in seven days, by source (issue 2352, 2026-12-23)
 
-=Country('Nigeria').food_consumed()= serves Q1 and Q2 of the post-harvest food section
-for 2016Q1, 2019Q1 and 2024Q1.  Guide: =docs/guide/food-consumed.md=.
-Code: =_/nigeria_food_consumed.py=, bound by each wave's =mapping.py=.
+=Country('Nigeria').food_consumed()= serves the seven-day amounts of the post-harvest food
+section for 2016Q1, 2019Q1 and 2024Q1, in the layout of =food_acquired=.
+Guide: =docs/guide/food-consumed.md=.  Code: =_/nigeria_food_consumed.py=, bound by each
+wave's =mapping.py=.
 
-*The idiosyncrasy.*  Q2 is the total eaten at home in seven days, from every source.
-=food_acquired= serves the parts, and from W4 its purchased row is another question: the
-latest purchase in 30 days, in its own unit.  So the total is not in =food_acquired=, is
-not the sum of its rows, and must not be added to it.
+*The idiosyncrasy.*  The section asks two different things about purchases, and only one is
+about eating.  =s='purchased'= here is what was EATEN FROM PURCHASES in seven days.  In
+=food_acquired= it is what was BOUGHT: the quantity purchased (W3), or the last purchase in
+30 days (W4, W5; GH #881).  =produced= and =inkind= are the same answers in both tables, so
+the two overlap and must never be added.  The total eaten is the sum of =food_consumed=
+over =s=.
 
-| round  | file (=.csv=; W5 =.dta=) | Q2 amount, unit, size                | kg factor            |
-|--------+--------------------------+--------------------------------------+----------------------|
-| 2016Q1 | =sect10b_harvestw3=      | =s10bq2a=, =s10bq2b= (size in unit)  | table =food_conv_w3= |
-| 2019Q1 | =sect10b_harvestw4=      | =s10bq2a=, =s10bq2b=, =s10bq2c=      | =s10bq2_cvn=         |
-| 2024Q1 | =sect5b_harvestw5=       | =s5bq2a=, =s5bq2b=, =s5bq2c=         | =s5bq2_cvn=          |
+| round  | file (=.csv=; W5 =.dta=) | from purchases, own, gifts        | unit and size          | kg factor            |
+|--------+--------------------------+-----------------------------------+------------------------+----------------------|
+| 2016Q1 | =sect10b_harvestw3=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | each source's own =b=  | table =food_conv_w3= |
+| 2019Q1 | =sect10b_harvestw4=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | Q2's, =s10bq2b=, =2c=  | Q2's, =s10bq2_cvn=   |
+| 2024Q1 | =sect5b_harvestw5=       | =s5bq3=, =s5bq4=, =s5bq5=         | Q2's, =s5bq2b=, =2c=   | Q2's, =s5bq2_cvn=    |
 
 Forms: W3 PH household PDF pp. 47-52, W4 PH pp. 45-51, W5 PH pp. 65-85.
 
-Counts on the raw files (the last two columns are among the Yes lines):
+| round  |   lines |  eaten | from purchases |    own | gifts, other | rows without kg |
+|--------+---------+--------+----------------+--------+--------------+-----------------|
+| 2016Q1 | 531,280 | 80,711 |         67,930 |  8,968 |        4,321 |           1,175 |
+| 2019Q1 | 547,360 | 95,400 |         75,919 | 12,703 |        7,206 |             424 |
+| 2024Q1 | 509,220 | 80,702 |         63,590 | 11,133 |        6,417 |             212 |
 
-| round  |   lines |    Yes |      No | repeated keys | Yes without a positive amount | no factor |
-|--------+---------+--------+---------+---------------+-------------------------------+-----------|
-| 2016Q1 | 531,280 | 80,711 | 450,569 |             0 |                             0 |     1,164 |
-| 2019Q1 | 547,360 | 95,400 | 451,960 |             0 |                             0 |       423 |
-| 2024Q1 | 509,220 | 80,702 | 428,518 |             0 |                             0 |       210 |
-
-- The source parts add up to Q2 on every line where they share its unit, except seven of
-  80,709 in 2016Q1, where they are below it.  Two more lines there have parts in other
-  units.
-- The amount 99 occurs 50 times in 2016Q1 and is not a missing-value code: all 50 are
-  centilitres of drinks, 42 of them item 152, and the parts sum to 99.
+- *No row means No.*  Every line has a Yes or a No, no No has an amount, and no household has
+  a food twice.  The three exceptions are in 2016Q1: households 90109 (item 75), 130008 (42)
+  and 360054 (28) state a total and record 0 from every source.  They have no row;
+  =derivation_inputs('Nigeria::food_consumed::w3-no-source-stated')= returns them.  Serving
+  them as =s='other'= was not chosen: there it means another recorded source.
+- Ten 2016Q1 households said No to every food, so they have no row at all.  They are exactly
+  the households with =InterviewResult= Completed and no row.
+- *The sources add up to the stated total* (Q2) except on those three and four more 2016Q1
+  lines, served as recorded: 10042 (item 52, 75 of 75.5 cl) and 320007 (items 51, 72, 146,
+  half the total each).
+- Two 2016Q1 amounts have a blank unit, served =Unknown=: 160028 (item 34, gift) and 330008
+  (item 140, from purchases).
+- The amount 99 occurs 50 times among the 2016Q1 totals and is not a missing-value code: all
+  50 are centilitres of drinks, 42 of them item 152, and the parts sum to 99.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
-- =nigeria.food_conversion_table= leaves out the W3 table's metric rows.  The table has one
-  for every metric line of 2016Q1 (22,289), at 1, 0.001, 1 and 0.01 in every zone, and
-  that is what is served.
-- One No line of 2016Q1 has a unit code and nothing else.  The unit is served as recorded.
+- =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
+  has no =Quantity_kg= on them.  The table has one for every metric food served here, at 1,
+  0.001, 1 and 0.01 in every zone, and that is what =food_consumed= serves.
 - W4 and W5 also release =item_cd_alt= and =item_os_cd=, which recode foods written in under
   "other".  =food_consumed=, like =food_acquired=, serves the item the form lists.
 
-*** TODO Serve Q2 of the other seven rounds
+*** TODO Serve the other seven rounds
 
-2015Q3, 2018Q3 and 2023Q3 ask it the same way.  There, 2015Q3 has five Yes lines with no
-positive amount (four blank, one zero).  2010Q3 and 2011Q1 release only the Yes lines, so
-no No can be served; 2012Q3 has 9,460 lines with a blank screen and 2013Q1 one.
+2015Q3, 2018Q3 and 2023Q3 ask the same questions.  There, 2015Q3 has five Yes lines with no
+positive total (four blank, one zero).  2010Q3 and 2011Q1 release only the Yes lines, so a
+missing row cannot mean No; 2012Q3 has 9,460 lines with a blank screen and 2013Q1 one.
 
 * food_acquired unit codes (GH #223 Layer 2)
 
