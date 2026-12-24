@@ -31,11 +31,12 @@ def test_long_fertilizer_provenance_keeps_channel_policy(nigeria):
     raw = pd.DataFrame({'hh': [1, 2], 'plot': [1, 1],
                         'type0': [1, 1], 'q0': [2., 0.],
                         'type1': [1, 1], 'q1': [3., 0.]})
+    dec = raw.assign(type0=['NPK', 'NPK'], type1=['NPK', 'NPK'])  # value labels
     rows = nigeria.fert_rows_long_typed(
-        raw, raw, 'hh', 'plot',
+        raw, dec, 'hh', 'plot',
         [{'type': 'type0', 'qty': 'q0', 'unit': None, 'purchased': False},
          {'type': 'type1', 'qty': 'q1', 'unit': None, 'purchased': True}],
-        {1: 'NPK'})
+        {'npk': 'NPK'})
     assert rows.crop.tolist() == ['n/a', 'n/a']
     assert rows._crop_label.tolist() == [nigeria.NO_CROP] * 2
     out = nigeria.assemble_plot_inputs('2010Q3', [rows])

@@ -1893,3 +1893,87 @@ Nigeria::plot_inputs::seed-named-crop-blank-code:
     FALLOW LAND.
   contents: Nigeria/_/CONTENTS.org, 2023-24 calls "other (specify)" 9996 (GH #2374)
   since: '2026-12-23'
+
+# GH #2373 (rulings 2026-12-23).  plot_inputs, W1-W3 fertilizer: one type answer
+# and one amount per acquisition channel (nigeria.FERT_LONG_SOURCES).
+Nigeria::plot_inputs::w2-free-fertilizer-hundredths:
+  waves: ['2012-13']
+  columns: [Quantity]
+  rows: {t: '2012Q3'}
+  rule: >-
+    2012-13's free fertilizer amount (s11dq8, Q8 "what was the quantity of
+    free fertilizer you used on [plot]?", asked in kilograms) is divided by
+    100.  The served row is one per (plot, type), so a row whose Quantity
+    takes a corrected free amount carries the key, whether it is the whole
+    Quantity or is summed with a left-over amount or a purchase; a row of the
+    same plot under another type does not.  Quantity_purchased is unchanged,
+    since a free amount is not a purchase.  The rule applies to every line:
+    household 310087 plot 1 ("COW DUNG ==>ONE TONE", 100 recorded) is served
+    1 kg.  A positive answer that is not a multiple of 100 stops the build.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w2_free_fertilizer_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w2_free_fertilizer_hundredths
+  raw_variables: [hhid, plotid, s11dq7, s11dq8, s11dq3, s11dq4, s11dq15, s11dq16,
+                  s11dq27, s11dq28]
+  assumptions:
+    - text: >-
+        s11dq8 records hundredths of a kilogram, so the answer / 100 is the
+        kilograms the form asks for.  No document says so.  The file shows it:
+        all 52 positive answers are multiples of 100 (against 7-65% on this
+        file's other three channels and 38% / 20% on the free channel of W1 /
+        W3), 20 are 5,000, and divided by 100 the median is 50 kg, one bag (W1
+        72.5, W3 25; the mode is 50 kg in all three).  Per hectare of the plot,
+        the free NPK and urea answers are 12,883 kg at the median as recorded
+        and 128.8 after the rule, against 127.5 for W1's free fertilizer, 94.6
+        for W3's and 244.6 for W2's first purchase.  Household 150019 plot 1
+        records 4,300 kg of left-over composite manure beside 430,000 of free
+        composite manure, the same digits.
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-23, relayed by the coordinator (GH
+        #2373); measured in Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is
+        read in hundredths of a kilogram".  The tree-crop harvest of the same
+        PP visit (sect11g_plantingw2 s11gq8a) shows the same pattern and is not
+        read by the library.
+  validated_against: >-
+    A cold build of plot_inputs: the key sits on exactly the 2012Q3 rows whose
+    Quantity includes a positive free amount (52 lines, each typed), and each
+    such row's Quantity is the sum of its type's channels on the line with the
+    free amount / 100, as derivation_inputs returns them.
+  contents: Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is read in hundredths of a kilogram"
+  since: '2026-12-23'
+
+Nigeria::plot_inputs::fertilizer-untyped-not-served:
+  waves: ['2010-11', '2012-13', '2015-16']
+  columns: [Quantity, Quantity_purchased, Purchased]
+  rows: 0
+  rule: >-
+    A DELETION.  A positive fertilizer amount whose channel has no type
+    answer is not served: plot_inputs rows are one per (plot, input), and the
+    line does not say which input.  The line answers yes to fertilizer use and
+    to its channel and records the amount; only the type is blank.  10 lines
+    in 2010-11, 5 in 2012-13 and 2 in 2015-16; fert_rows_long_typed warns with
+    each one named (FertilizerChannelWarning), and derivation_inputs returns
+    them, by the build's own predicate.
+  function: lsms_library.countries.Nigeria._.nigeria:fert_rows_long_typed
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_fertilizer_untyped_not_served
+  raw_variables:
+    - 2010-11 sect11d_plantingw1 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq14/s11dq15, s11dq25/s11dq26
+    - 2012-13 sect11d_plantingw2 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq15/s11dq16, s11dq27/s11dq28
+    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a
+  assumptions:
+    - text: >-
+        an amount whose type is not recorded is kept out rather than served
+        under a guessed input.  The 12 purchases among them cost 80-160 naira
+        per kg, the price of NPK and urea in these waves, so most are probably
+        inorganic fertilizer, but the line does not say which, and the
+        nitrogen share depends on it.
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-23 (GH #2373); the 17 lines and what
+        each records are listed in Nigeria/_/CONTENTS.org, "Amounts with no
+        type answer".
+  validated_against: >-
+    The lines derivation_inputs returns are the lines the build's warning
+    counts: 10 / 5 / 2 by wave.
+  contents: Nigeria/_/CONTENTS.org, "Amounts with no type answer"
+  since: '2026-12-23'
