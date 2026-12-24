@@ -224,7 +224,9 @@ def _labels(nga, t):
     """{item code: the food's name on the visit's own form}, from ``harmonize_food``."""
     table = nga.categorical_mapping['harmonize_food']
     code = _numbers(table['Code'])
-    return {str(int(c)): name for c, name in zip(code, table[t]) if c < 1000 and pd.notna(name)}
+    # The one reviewed alias: nigeria._food_item_labels, CONTENTS.org.
+    names = table[t].replace('Other Spices (e.g. Maggi)', 'Other Spices')
+    return {str(int(c)): name for c, name in zip(code, names) if c < 1000 and pd.notna(name)}
 
 
 @pytest.mark.requires_s3
