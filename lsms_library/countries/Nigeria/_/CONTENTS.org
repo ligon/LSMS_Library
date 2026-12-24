@@ -2559,17 +2559,92 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
   harmonize_food, so items resolve directly via Code (exactly like
   food_acquired / crop_production).  No extension needed.
 - W1/W2 use the community questionnaire's OWN (disjoint) item-code scheme.
-  The 4-digit data codes encode a size variant as base*10+size (1511 = item
-  151 size 1).  Mapped by NAME to canonical harmonize_food Preferred Labels
+  Most 4-digit data codes are a size or container variant, base*10+size (1511 =
+  item 151 size 1); eight on the W2 list are not (GH #2360, below).  Mapped by NAME to canonical harmonize_food Preferred Labels
   in nigeria.py (_W1W2_PRICE_ITEM, from the W1 Community_Questionnaire C8
-  item list), reusing existing food labels.  The 16 genuinely-new
-  prepared-food / drink price items (Moi moi, Akara, Kulikuli, the 6 soups,
-  Kunu, the 2 juices, Millet/Plantain flour, Fufu dough, Ice cream) are
-  registered in harmonize_food as codes 4001-4016.  Tobacco / cigarettes
+  item list), reusing existing food labels.  The 20 genuinely-new
+  price items (Moi moi, Akara, Kulikuli, the 6 soups, Kunu, the 2 juices,
+  Millet/Plantain flour, Fufu dough, Ice cream, fried fish, soya milk,
+  brown or white cowpeas, palm nuts) are registered in harmonize_food as codes
+  4001-4020.  Tobacco / cigarettes
   (non-food, community codes 951/952) are dropped.
 - 118 of the 139 community-price items match a food_acquired Preferred
   Label, 45 match a crop_production crop label -> j joins consumption and
   harvest on the canonical label.
+
+*** W1/W2 post-harvest items read against the printed lists (GH #2360, 2026-12-23)
+
+Read: Section C8 of both community questionnaires (W1 pp. 14-17, W2 pp. 15-18)
+and the value labels of =item_cd= in the Stata files we hold,
+=Data/Post Harvest Wave 1/Community/sectc8_harvestw1.dta= (2010-11) and
+=Data/Post Harvest Wave 2/Community/sectc8_harvestw2.dta= (2012-13).  The CSV
+files the table is built from carry no value labels; their item codes equal the
+Stata files' row by row.  Form and labels name the same good for every code.
+
+*What the last digit of a four-digit code means.*  Usually a size or container of
+the item before it.  The W1 form prints such an item once per size without the
+digit (151, not 1511), so for W1 this rests on the value labels.  On the W2 list
+four pairs are different goods instead, and each code needs an entry of its own:
+611 / 612 groundnuts shelled / unshelled (61 / 61b on the form), 1061 / 1062
+pepper fresh / dried, 1921 / 1922 ogbono ground / unground, 1931 / 1932 melon
+shelled / unshelled.  Never enter 192 or 193: each pair would get one label.
+Salt 1911 / 1912 is one good, by the wrap and by the container.  All ten codes
+have their own entry.
+
+Five items had another good's label.  Only =j= moved:
+
+| code | printed item           | was                                | now                    | 2011Q1 | 2013Q1 |
+|------+------------------------+------------------------------------+------------------------+--------+--------|
+|  144 | Fish - fried           | Fish--fresh                        | Fish--fried (new)      |    210 |    134 |
+|  154 | Soya milk              | Fresh milk                         | Soya milk (new)        |     64 |     87 |
+|  611 | Groundnuts (shelled)   | Other vegetables (fresh or canned) | Groundnuts (shelled)   |      - |    407 |
+|  612 | Groundnuts (unshelled) | Other vegetables (fresh or canned) | Groundnuts (unshelled) |      - |    245 |
+| 1062 | Dried Pepper           | Fresh Pepper                       | Dry Pepper             |      - |    234 |
+
+The new labels are =harmonize_food= codes 4017 and 4018.  No household card has
+either item.  Aggregate: Fish, and Soya milk.
+
+Approved follow-up, 2026-12-23: four labels said more or other than the list.
+106 "Pepper" was =Fresh Pepper=, now =Pepper= (441 / -).  61 "Groundnuts" was
+=Groundnuts (shelled)=, now =Groundnuts= (416 / -).  50 "Cow peas/brown/white" was
+=Brown beans=, now =Cowpeas (brown or white)=, code 4019, Aggregate Cowpea
+(188 / 232).  63 "Palm nuts" was =Palm kernel=, now =Palm nuts=, code 4020, own
+Aggregate (103 / 126).
+
+Also approved: six W2 items had no entry and were not served though priced.  Now
+served, 1,304 rows: salt by the wrap 1911 (403) and container 1912 (209), ground
+ogbono by the wrap 1921 (141), unground ogbono 1922 (206), shelled melon 1931
+(217) and unshelled melon 1932 (128) by the milk cup.
+
+*Open, not changed* (rows 2011Q1 / 2013Q1):
+- Broader labels, kept apart by =variety=: guinea fowl in =Other domestic
+  poultry=, game birds in =Wild game meat=, yoghurt in =Other milk products=,
+  stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
+  =Leaves=, butter 73 and margarine 78 in =Butter/Margarine=, white 3 and yellow 4
+  maize in =Maize=, "Cabbage lettuce" in =Cabbage=, and W2's "Condiments (spices,
+  etc)" in a label that also names salt, which W2 prices separately.
+- Codes 6 and 2004 are on neither list (one served row each).
+- *Units.*  Fixed under GH #2367, next section.
+
+*** W1/W2 post-harvest units are the printed ones (GH #2367, 2026-12-23)
+
+The released files have an item code, an availability answer and a price: no
+unit or size column.  The unit printed beside each item is the main source.  Some
+value labels state a size or container, and those agree with the form, with one
+exception: W2's sachet water is "CL" in the label and "50 CL" on the form, which
+is served.  The whole list is =tests/fixtures/nigeria_c8_printed_list.txt=.
+
+- The two rounds differ for seven items (W1 / W2): cocoyam, plantains, sweet
+  potatoes, Irish potatoes (PIECE / KG), cashew nuts (KG / BOTTLE), pineapple
+  juice (PIECE / LITRE), sachet water (CL / 50 CL).
+- New =u= labels, codes 1023-1029: =Small tray= (heading "1 SMALL TRAY"),
+  =Container=, =Plate=, =35 cl=, =50 cl=, =75 cl=, =cl (size not printed)=.  No
+  weight is assigned.  The library reads the three stated volumes off the label.
+- W1's sachet water prints a bare "CL".  Its median price is 5 naira, a sachet
+  and not a centilitre, so it is not served as =cl=.
+- BOTTLE and CAN both take the existing =Bottle/Can=.  The heading of butter,
+  cheese and fats says "1 MEDIUM CONTAINER"; the milk, condiment and salt
+  containers have no stated size.
 
 ** Units (u)
 
@@ -2577,7 +2652,7 @@ Native unit label normalized to the shared `u` table base Preferred Label
 via _canon_unit.  W3-W5 record the unit per row; W1/W2 carry NO unit column
 (the questionnaire fixes one unit per item) so the unit is the per-item
 fixed C8 unit (_W1W2_PRICE_UNIT).  All 30 units used already exist in `u`
-(no extension needed).
+(no extension needed; seven were added for W1/W2 by GH #2367, above).
 
 /Correction, measured 2026-10-19 (GH #1047 r1fix, not fixed here)./  "All 30
 units used" is true of the SERVED units only.  W4/W5 C8 record units
@@ -3760,7 +3835,8 @@ and Country attrs; only the 5,546 missing unit cells change to Unknown. The
 90 no-quantity recorded units remain exact. =seed_kg= (4,888 rows) and
 =nitrogen_kg= (4,359 rows) are exact before/after and between the aligned APIs.
 Feature values remain exact; its alignment report now says zero unit nulls
-filled rather than 5,546. =season= and =input_obs= are Feature-added axes.
+filled rather than 5,546. =season= and =input_obs= are Feature-added axes
+(=input_obs= is Nigeria's own level since GH #2351, 2026-12-23).
 Cold baseline and hash-triggered rebuild took 167 / 182 seconds including
 sample support and checks; a 17-second warm check changed no parquet mtimes.
 The shared country module moves all 24 measured Nigeria country-table hashes,
@@ -3772,7 +3848,8 @@ exception is superseded only for retained unit normalization by #1118.
 
 * plot_inputs: =u= is NaN only where no amount is recorded, and four units only the input modules use (GH #1047)
 
-=plot_inputs= carries =u= as a column (index =(t, i, plot_id, input, crop)=)
+=plot_inputs= carries =u= as a column (index =(t, i, plot_id, input, crop)=,
+plus =input_obs= since GH #2351)
 and served =u = NaN= on 6,742 of 96,620 rows (2010Q3 1,736 / 2012Q3 1,288 /
 2015Q3 1,122 / 2018Q3 1,618 / 2023Q3 978).  Census by cause, 2026-10-19
 (served rows; the raw-grain census, 6,784 rows before the module dedup, is
@@ -5141,7 +5218,7 @@ this coordinate. See =.coder/ledger/637-nigeria-w1w2-variety.md=.
 
 Guarded invented-source/real-Feature checks passed 101 tests, with four
 source-gated cases deliberately unrun. Independent raw-source expectations and
-two actual W1/W2 native writer CALL checks establish 30,628/31,239 rows; the
+two actual W1/W2 native writer CALL checks establish 30,628/31,239 rows (2013Q1 is 32,543 since GH #2360); the
 older 27,104/27,079 served counts describe first-selected rows. W3--W5 reuse
 authenticated, source-compatible helper RETURN/storage witnesses through an
 explicit constant-axis lift, not new raw builds. The compiler and composed
@@ -5447,6 +5524,7 @@ except:
 | Preferred                                               | Aggregate    | Demand                        | why                                                        |
 |---------------------------------------------------------+--------------+-------------------------------+------------------------------------------------------------|
 | Fish--fresh, Fish--frozen, Fish--smoked, Fish--dried    | Fish         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Fish--fried                                             | Fish         | the Preferred label           | kept by form; on the price lists only, no food card        |
 | Okra--fresh, Okra--dried                                | Okra         | the Preferred label           | fails the screen below; all ten food cards record the form |
 | Pepper (2010Q3, 2011Q1, 2012Q3), Fresh Pepper (2013Q1-) | Fresh Pepper | Pepper (fresh or unspecified) | the first cards say only "Pepper"; the name claims no form |
 
@@ -7324,6 +7402,97 @@ puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* 2026-12-23 -- Every seed line of =plot_inputs= is served, named by =input_obs= (GH #2351)
+
+*The idiosyncrasy.*  The seed roster asks one line per crop CODE on a plot, and
+=harmonize_food= folds several codes into one label: the five yams (1120-1124)
+are all =Yam--roots=.  =(t, i, plot_id, input, crop)= is therefore not a seed
+line.  The build kept the first line of each key and dropped the others without
+a word, as =crop_production= did until #1433.
+
+Maintainer ruling 2026-12-23: serve every source line, with =input_obs= to tell
+them apart.  The index is now =(t, i, plot_id, input, crop, input_obs)=:
+
+| rows | =input_obs= |
+|------+-------------|
+| =Seed=, W1-W3 (=sect11e=) | =reported:crop_id:<cropid>=, the roster's own line number |
+| =Seed=, W4/W5 (=sect11f=) | =reported:crop_code:<cropcode>=; these files carry no line number |
+| every other input | =unresolved_observation= |
+
+=cropid= is never blank and never repeats on a plot in W1-W3; =cropcode= never
+repeats on a plot in W4/W5.  In W1-W3 the code does repeat, so it cannot be the
+name.  The build raises on a seed line with no line id and on a repeated key.
+
+| round  | lines dropped | another crop code | same code, other answers | same code, same answers | served seed rows |
+|--------+---------------+-------------------+--------------------------+-------------------------+------------------|
+| 2010Q3 | 215           | 189               | 17                       | 9                       | 11,030 -> 11,245 |
+| 2012Q3 | 152           | 145               | 4                        | 3                       | 11,455 -> 11,607 |
+| 2015Q3 | 126           | 122               | 2                        | 2                       | 11,672 -> 11,798 |
+| 2018Q3 | 184           | 184               | 0                        | 0                       | 14,091 -> 14,275 |
+| 2023Q3 | 111           | 111               | 0                        | 0                       | 9,989 -> 10,100  |
+
+These are lines that record something; "answers" are the columns this table
+serves.  737 of the 788 are yams.  No other input lost a row: every fertilizer,
+chemical and traction file has one row per plot.  =plot_inputs= goes from 92,878
+to 93,666 rows, and the 92,878 are unchanged in every column (cold, base
+=c4b83391a=).
+
+*The 14 repeats are served.*  They match the served line in code and in every
+served column: 9 in 2010Q3, 3 in 2012Q3, 2 in 2015Q3.  Each has its own
+=cropid=.  Eleven of the 14 differ somewhere else in the file, nine of them in
+the crop name as written; seven of the nine are =MILLET= beside =LATE  MILLET=
+or =MAIWA=, two millets under one code.  Three differ in nothing but =cropid=:
+2010Q3 households 90038 and 190098 (plot 2) and 2012Q3 household 180086
+(plot 2).  No line in any of the 13 files repeats another in every column, which
+is the test Malawi and Ethiopia use before dropping a copy.
+
+*Do not join on =cropid= alone.*  The harvest roster has a =cropid= too.  Where
+planting and harvest hold the same crop code on the same plot the two agree on
+11,616 of 11,755 pairs in W1, 12,257 of 12,265 in W2 and 11,692 of 11,692 in W3.
+But 352 / 108 / 58 pairs that share a plot and a =cropid= name different crop
+codes.  =crop_production='s =production_obs= and this =input_obs= are names of
+lines, not one key.
+
+*What moves downstream.*  =seed_kg= sums the lines of a plot: 4,885 -> 4,889
+plots, 1,377,985 -> 1,381,949 kg (+0.29%), all in 2010Q3 (671,278 -> 674,063)
+and 2012Q3 (676,598 -> 677,776).  W3-W5 do not move, because their recovered
+yams are counted in tubers or pieces, which have no kilogram factor.  Seed in
+native units rises on 203 / 139 / 110 / 167 / 102 plots, by about a factor of
+two at the median, and falls on none.  =nitrogen_kg= and =fertilizer_rate= do
+not move.  An analyst who wants the old grain sums over =input_obs= within one
+=u=.
+
+*2015Q3 "no" lines.*  Seven more lines that answer no to =s11eq3= and no to
+=s11eq14= come back, so 899 rows say "no seed used, none bought", not 892.
+
+*Still lost, for another reason.*  Lines whose crop has no label fail the crop
+gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
+The second needs a =harmonize_food= row (GH #2374).  Not built.
+
+*Channels within one line are still collapsed.*  A W1-W3 line can record
+left-over, free and purchased seed separately; 766 / 409 / 653 lines record more
+than one.  Amounts in one unit are summed (695 / 354 / 600).  Where the units
+differ only the largest is served (71 / 55 / 53), the older rule of
+=_pick_channel=, unchanged here.
+
+*Found and NOT fixed here (GH #2373): 2012Q3 purchased fertilizer is missing.*
+=plot_inputs.py= reads the W2 purchase block of =sect11d_plantingw2.dta= one
+question too early.  It takes =s11dq14=, the supplier's institution, as the
+fertilizer type, and =s11dq15=, the type, as the quantity.  The file's labels
+put the type in =s11dq15= and the kilograms in =s11dq16= (2,014 positive
+amounts, median 100; 1,373 NPK and 562 urea).  The second source is misread
+too: =s11dq25a= (which household member paid) and =s11dq26= (the second
+institution) are read, while =s11dq27= / =s11dq28= hold the type and quantity
+(58 amounts).  So 2012Q3 serves 155 NPK and 46 urea rows against
+1,358 and 679 in 2010Q3, and =nitrogen_kg= covers 141 plots against 1,985.
+Do not use 2012Q3 fertilizer until this is fixed.  Fixing it changes served
+values, so it needs its own issue.
+
+*Cost.*  =nigeria.py= is in every Nigeria table's hash: 21 of 476 L2-country
+hashes and 210 of 2,018 wave hashes move, Nigeria only;
+=build_transforms_fingerprint= 0 of 46.  Tests:
+=tests/test_gh2351_nigeria_seed_lines.py=.
+
 * 2026-12-22 -- Seed =Purchased= reads the purchase screen (GH #2273)
 
 =seed_rows_for_wave= used to end =purchased.where(~(pq == 0), False)=, where
@@ -7421,8 +7590,8 @@ recorded no amount, purchase answer or variety, and no unit, except two lines
 that hold an unlabelled unit code with no amount (household 60026, 2012Q3,
 below).  No other row is served that way.  One of them is not "no amount" for
 the plot: on one 2010Q3 yam plot a second yam line, with another crop code,
-records a purchase and 14 units of seed, and the keep-first step below drops
-it (review eaaa6774; #2351).
+records a purchase and 14 units of seed.  The keep-first step dropped it
+(review eaaa6774); since GH #2351 it is served beside the empty line.
 39 such rows, all of them rows the 2026-12-22 entry above had dropped: 2010Q3
 35, 2012Q3 4, none later; 29 of the 39 say the seed was left over
 (=s11eq4= = 1).  =plot_inputs= goes from 92,839 to 92,878 rows.  Every other
@@ -7434,21 +7603,23 @@ so the canonical CONSUMER RULE counts 39 more unknown-unit rows.
 
 | wave   | =s11eq3= no | served | how |
 |--------+------------+--------+-----|
-| 2010Q3 | 847        | 0      | 845 record nothing; 2 lose the keep-first dedup to a yes line on their key |
+| 2010Q3 | 847        | 0      | none records anything the table reads |
 | 2012Q3 | 840        | 1      | =Purchased= False from =s11eq14= = 2, nothing else |
-| 2015Q3 | 934        | 892    | the same: =s11eq14= = 2, no quantity, no unit |
+| 2015Q3 | 934        | 892 (899 since GH #2351) | the same: =s11eq14= = 2, no quantity, no unit |
 
 In 2015Q3, 899 of the 934 lines also answer =s11eq14= = 2 (in 2010Q3 every
 no line leaves =s11eq14= blank), and the purchase rule serves that explicit no
-as =Purchased= False, as the old fill did; 892 rows result (7 lines lose the
-keep-first dedup).  So "a line that says no seed was used is not served" holds
+as =Purchased= False, as the old fill did; 892 rows resulted (7 lines lost the
+keep-first dedup, and GH #2351 serves them: 899).  So "a line that says no seed was used is not served" holds
 in W1 and W2, but for one 2012Q3 line, and not in W3.  Ruled 2026-12-23
 (maintainer): those 892 rows (no seed used, none bought) stay served as they
 are.  Blank =s11eq3=: 18 2015Q3 lines carry a payload and are
 served; the rest record nothing and leave, or fail the crop gate (6 in
 2010Q3).
 
-*Yes lines that are still not served.*  None is empty any more.  In 2010Q3, 3
+*Yes lines that were still not served (served since GH #2351; its
+entry is above).*
+None is empty any more.  In 2010Q3, 3
 have no crop code and fail the crop gate.  The rest lose the keep-first dedup:
 =assemble_plot_inputs= keeps the first line of each
 =(t, i, plot_id, input, crop)= key (=drop_duplicates(keep='first')=), and the
@@ -7460,7 +7631,7 @@ maize.  Only 37 repeat the served line's code.  479 carry a quantity (480 as
 stored; one is a decoded 999), and 393 differ from the line that is served.
 So the table keeps one kind of yam per plot and drops the others, as
 =crop_production= did until #1433.  Pre-existing, not introduced by #2273 or
-this ruling, and not built here: GH #2351 (review eaaa6774).
+this ruling, and not built here: GH #2351 (review eaaa6774; entry above).
 
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
