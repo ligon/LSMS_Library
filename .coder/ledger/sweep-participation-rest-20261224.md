@@ -38,6 +38,20 @@
 - File labels can be cut short or reworded; the printed form decides the
   target (Nigeria 2010-11 `s11aq2`, Uganda 2009-10 `h19q2`).
 
+- A blank gate can mean that the visit never happened.  Uganda 2018-19 releases
+  no visit status, but its files are split by visit: use the visit's own rows.
+- A printed skip is not evidence that a household was skipped; count the
+  answers given after it first, by both link answers and by round.
+- A manual can carry an earlier round's text (Uganda 2019-20's names 2004).
+
+## After review round 1 of PR #2428
+
+- `visit_record`, `if_visited` and `asked_after` in `uganda_participation.py`.
+- 1,082 Uganda rows change from `no-answer` to `unobserved`; no other cell of
+  Uganda's 135,202 rows changes.  972 are choice 15, 106 choice 16 (one of them
+  2005-06's), 4 have a blank or missing link answer.
+- Every `Season` of Uganda and Nigeria, and Malawi 2004-05's, is pinned.
+
 ## Verification (2026-12-24)
 
 - Built from an empty cache before (`335022c64`) and after (`d2e6cd759`): 85 of 86 frames identical in values and metadata.

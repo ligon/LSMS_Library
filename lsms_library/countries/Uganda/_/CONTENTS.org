@@ -9955,7 +9955,12 @@ gate says nothing about goats, and a No for one season nothing about the other.
   =livestock_or_fishing=, because 2005-06's question, three words the same, goes on "or fishery".
   Evidence against: 2013-14's label is also "raised livestock,po..." where its form prints
   "livestock or poultry"; and the 2011-12 form, whose Section 19 still prints the 2009
-  seasons, asks Q2 as "livestock or poultry" and fishery as a separate Q3.  If it is only
+  seasons, asks Q2 as "livestock or poultry" and fishery as a separate Q3.
+  Evidence for: the 2005-06 household form prints "raised livestock, poultry, or fishery?"; and the household
+  manuals of 2010-11 (PDF p. 127) and 2011-12 (p. 129) describe Q1 as "Jan-June 2009" and "July - Dec 2009", the
+  2009-10 round's seasons, and Q2 as "livestock, poultry, or fishery", though their own forms print "livestock or poultry".
+  The manual held for 2019-20 repeats 2005-06's text, 2004 seasons included, so a manual's wording can be older than
+  its round.  At most about 31 of the 1,974 Yes said No to all three animal gates.  If it is only
   "livestock or poultry", the 1,974 Yes are livestock, and the wider name understates what is known;
   the opposite error would claim livestock for a household that only fishes.  Neither label states a
   period, so both questions are =unstated=.
@@ -9991,8 +9996,31 @@ gate says nothing about goats, and a No for one season nothing about the other.
   used, and their gates are served as recorded.  The evidence is mixed: visit 2 is "Not done" too for 9, 4
   and 4 of them (blank for 0, 10 and 10), yet 4, 5 and 4 have first-season plots, in 2010-11 as many as
   answered Yes to =a4aq1=, so part of the form was asked.
-- *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank), =hh_crp2= (2,208 / 9 / 477) and =culcrp= (2,634 / 608).  No 2015-16
-  agriculture form is held and no label says what period or question they answer.
+- *2018-19: a blank gate is =no-answer= only with a record of its visit* (2026-12-24, issue 2211).  The form has a
+  response code for each visit and the release does not.  A record is a row in a section the form prints for that visit
+  alone (3A, 4A, 5A "FIRST VISIT"; 3B, 4B, 5B "SECOND VISIT"), or an answer to that visit's crop gate.
+  Blanks after a Yes to the link question:
+
+  | gate | visit | blank | with a record, =no-answer= | without, =unobserved= | what the release shows |
+  |------+-------+-------+---------------------------+----------------------+------------------------|
+  | =hh_crp1=, 2018 S1 | 2 | 448 | 0 | 448 | 435 have a first-visit row; 412 interviewed in Feb-Mar 2018 |
+  | =hh_crp2=, 2017 S2 | 1 | 212 | 8 | 204 | 210 have a second-visit row; 188 interviewed in Aug-Oct 2018 |
+  | =lvstck= | 1 | 139 | 32 | 107 | 133 have a second-visit row; all interviewed in Aug-Oct 2018 |
+  | =hh_anm= | 1 | 139 | 33 | 106 | the same |
+  | =hh_plty= | 1 | 140 | 33 | 107 | the same |
+
+  The form does not say at which visit the animal sections were asked.  The gates are served at visit 1 and follow its
+  record: of the 1,798 households with one that said Yes to livestock, 32 have a blank cattle gate; of the 210 without, 107.
+  Sections 2, 8, 9 and 10 are not tied to one visit and are no record.
+- The same test is not applied to 2019-20 or 2009-10: their blanks are not concentrated in any month (2019-20), and most have a row
+  of the gate's own visit.  2019-20: 29 of 63 (visit 2), 25 of 34 (visit 1), 21 of 28 on each animal gate.  2009-10, after a
+  Yes: 24 of 29 (visit 1) and 61 of 68 (visit 2).  The rest are =no-answer= on the link question's Yes alone.
+- *2010-11's blank gates* (46 at 4A, 49 at 4B with a visit 2, and 61, 76 and 60 animal gates) are =no-answer=.  The wave releases
+  only =AGhh=, crops or livestock, which sends a household to the form and not to a section; 28 of
+  them left all five gates blank.
+- *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank) and =hh_crp2= (2,208 / 9 / 477).  No 2015-16
+  agriculture form is held and no label says what period or question they answer.  Nor is 2018-19's =culcrp= ("cultivated
+  crops", 2,634 / 608, no blank), which matches no printed question.
 - *Not released:* the 4A and 4B gates of 2011-12 and 2013-14, which their forms print.
 
 ** The three animal gates, "Has any member of your household raised or owned ...?"
@@ -10029,9 +10057,20 @@ poultry, or other domestic birds" (from 2011-12).
   (40 with Yes to crops), about 40 per gate in 2005-06, and in 2009-10 the 18 whose link answers are blank.
 - *In 2018-19 every household has an =AGSEC1= row*, and after a No to the crop (livestock) question every
   crop (animal) gate is blank: 553 and 1,119 households.  There, and in 2019-20, a blank gate is
-  =not-asked= after that No, =no-answer= after a Yes, =unobserved= where the link answer is itself blank.  In
-  2009-10, 2013-14 and 2015-16 households answered an animal gate after a No to livestock (13 to 48 of them Yes), so
-  the skip was not followed and a blank gate is =no-answer=.
+  =not-asked= after that No, =no-answer= after a Yes (in 2018-19, only with a record of the visit, above), =unobserved=
+  where the link answer is itself blank.
+- *A blank gate after a No, where that skip was not followed, is =unobserved=* (built 2026-12-24 after ruling Q1 on Malawi
+  2016-17; put to the maintainer in PR #2428).  By round:
+  + 2009-10, crop gates.  No 2009-10 form is held.  The rule above skips the crop sections after a No to crops, but of the 86
+    such households on the form 48 answered 4A (5 Yes, 43 No) and 28 answered 4B (4 Yes, 24 No).  The other 38 and 58 are =unobserved=.
+  + 2013-14 and 2015-16, animal gates.  The forms print "only the crop farming questionnaire" after a Yes to crops alone;
+    665 of 667 and 731, 732 and 732 of 734 households answered all the same.  The blanks, 2 and 3, 2, 2, are =unobserved=.
+  + 2009-10, animal gates: 3, 3 and 4 blanks after a No to livestock are =no-answer=.  All these households said Yes to crops,
+    and the instructions that name the 2009 seasons (the 2010-11 and 2011-12 manuals) then administer the form "in its entirety".
+  + 2005-06, poultry: 9 blanks.  The manual gives the whole form after a Yes to crops, which 8 of the 9 said: =no-answer=.
+    The ninth said No to both questions and has the form: =unobserved=.
+  One blank first-season gate in 2009-10 and one on each animal gate in 2015-16 belong to households whose link answer is
+  blank or missing; they are =unobserved= too.
 - *2011-12* has no released link answer, so the 630 cover households with no =AGSEC1= row are =unobserved=, not
   =not-asked=.
 - *Households on the agriculture form and not on the cover* are served and counted (=outside_cover=): 57 in

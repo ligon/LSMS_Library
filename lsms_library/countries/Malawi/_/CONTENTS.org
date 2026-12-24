@@ -1131,6 +1131,11 @@ is outside this issue.
 
 * 2026-12-24 -- farm_participation: IHS2's gates, and the agriculture form's livestock gate (GH #2211)
 
+*The table now spans the 2004-05 to 2010-11 boundary*, where the two waves are separate samples with
+different cluster ids (=_/sampling.yml=).  =Country('Malawi').farm_participation()= therefore gives a
+=ClusterIdentityWarning= and fails under =LSMS_CLUSTER_STRICT=1=, as Malawi's other tables that hold =v= in both
+waves do.  A request that starts at 2010-11 does neither.
+
 *2004-05 is served* (11,280 households, the whole cover =sec_a=).  IHS2 has no Module X: its
 screens head the agriculture modules of the one household questionnaire and are released together
 in =Filters.dta= (11,252 households), =instrument= =agriculture-module=.

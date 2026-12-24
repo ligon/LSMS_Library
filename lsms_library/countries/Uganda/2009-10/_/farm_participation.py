@@ -7,9 +7,15 @@ livestock, poultry, ": the next word is not released, and 2005-06's question
 goes on "or fishery", so it is ``livestock_or_fishing`` (CONTENTS.org gives the
 evidence on each side).  The crop gates are the two crop visits, whose seasons
 are ruling U6's.
+
+Of the 86 households on the agriculture form that said No to crops, 48 answer
+the first crop gate and 28 the second, so that No does not show that a blank one
+was skipped: it is ``unobserved``.  A blank animal gate is ``no-answer``: every
+such household said Yes to a link question, and the form before (2005-06) and
+after (2010-11) asks the animal sections after either Yes.
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
-    animal_gates, build_wave, crop_gates, link_questions, no_to_both, raw, screen)
+    animal_gates, asked_after, build_wave, crop_gates, link_questions, no_to_both, raw, screen)
 from lsms_library.local_tools import to_parquet
 
 T, COVER, AG = '2009-10', 'GSEC1', 'AGSEC1'
@@ -24,7 +30,7 @@ if __name__ == '__main__':
     questions = [
         *link_questions(T, COVER, 'h19q1', 'h19q2', reference='unstated',
                         animal_activity='livestock_or_fishing', animal_reference='unstated'),
-        *crop_gates(T, AG, 'a4aq1', 'a4bq1', **routing),
+        *crop_gates(T, AG, 'a4aq1', 'a4bq1', **routing, **asked_after(COVER, 'h19q1')),
         *animal_gates([(AG, 'a6aq1'), (AG, 'a6bq1'), (AG, 'a6cq1')], ['unstated'] * 3, **routing),
     ]
     to_parquet(build_wave(T, cover, 'HHID', screens, questions, __file__),

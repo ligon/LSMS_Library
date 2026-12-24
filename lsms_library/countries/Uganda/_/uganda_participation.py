@@ -70,22 +70,49 @@ def routed_on(name, variable):
     """A blank gate is ``not-asked`` after a No to this link question,
     ``no-answer`` after a Yes, ``unobserved`` where the link answer is itself
     blank.  Only for the waves whose release shows the skip was followed."""
-    return dict(skip=route(((name, variable), [2])), ask=route(((name, variable), [1])))
+    return dict(skip=route(((name, variable), [2])), **asked_after(name, variable))
 
 
-def crop_gates(t, name, first, second, second_visited=None, **routing):
+def asked_after(name, variable):
+    """A blank gate is ``no-answer`` after a Yes to this link question and
+    ``unobserved`` otherwise.  For the waves where households answered the gate
+    after a No: a printed skip that was not followed does not show that a blank
+    one was not asked (ruling Q1 on Malawi 2016-17)."""
+    return dict(ask=route(((name, variable), [1])))
+
+
+def visit_record(t, form, id_column, files, gate=None):
+    """1 where the release shows that an agriculture visit reached the household, else 0.
+
+    ``files``: ``(path, id column)`` of the sections the form prints for that
+    visit alone; a row in one of them is a record of it.  So is an answer to
+    ``gate``, the visit's own crop gate in ``form``.
+    """
+    held = set()
+    for path, column in files:
+        held |= set(_format_agsec_hhid(raw(path)[column], t))
+    shown = _format_agsec_hhid(form[id_column], t).isin(held)
+    return (shown if gate is None else shown | form[gate].notna()).astype(int)
+
+
+def if_visited(routing, visited):
+    """``routing``, with a blank ``no-answer`` only where ``visited``, the
+    ``(variable, codes)`` of a visit's record, also holds; ``unobserved`` where not."""
+    return {**routing, 'ask': routing.get('ask', ()) + route(visited)}
+
+
+def crop_gates(t, name, first, second, visited=None, **routing):
     """4A Q1 (``first``, visit 1) and 4B Q1 (``second``, visit 2).
 
-    ``second_visited``: ``(variable, codes)`` of a visit-2 status; a blank 4B
-    gate of a household it does not show as visited is ``unobserved``.
+    ``visited``: ``{visit: (variable, codes)}``, the record of that visit; a
+    blank gate of a household without one is ``unobserved``.
     """
     out = []
     for variable, visit, label in ((first, 'A', 1), (second, 'B', 2)):
         reference, when = season(t, visit)
-        if label == 2 and second_visited:
-            routing = {**routing, 'ask': route(second_visited)}
+        asked = if_visited(routing, visited[label]) if label in (visited or {}) else routing
         out.append(Question('crops', reference, AG_FORM,
-                            (Source(name, variable, season=when, **routing),), visit=label))
+                            (Source(name, variable, season=when, **asked),), visit=label))
     return out
 
 

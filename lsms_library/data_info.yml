@@ -1323,7 +1323,8 @@ Columns:
       required: true
       note: |
         True for a recall question about earlier seasons (Malawi 2024-25 X09b /
-        X19b), served at the interview `t`, never moved to the recalled wave.
+        X19b; Nigeria 2023-24, the past 5 seasons), served at the interview
+        `t`, never moved to the recalled wave.
     Code:
       type: str
       optional: true
@@ -1367,6 +1368,9 @@ Columns:
         Uganda's three animal sections.  A No to one is not a No to livestock.
         They name what the question asks about, not a species of the
         `livestock` table's `animal`.
+        agriculture: one question about any farm activity: crops or livestock
+        (Uganda 2010-11), and fish farming too (Nigeria 2012-13 and 2015-16).
+        A Yes does not say which.
       spellings:
         crops: []
         crops_or_land: []

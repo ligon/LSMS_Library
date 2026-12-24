@@ -98,18 +98,21 @@ Settled on the plan for the panel countries; each is a choice the PR puts to the
 
 1. Malawi =ag_r00= is served for 2010-11 and 2013-14 only (section "Malawi, the rest").
 2. IHS2 N01 ("agricultural activities or do you own agricultural land") is not served.
-3. DEPARTS. Uganda 2005-06 (not in this note: its Section 18 is released) and 2009-10 Q2 are =livestock_or_fishing=.
+3. DEPARTS. Uganda 2005-06 (not in this note: its Section 18 is released) and 2009-10 Q2 are =livestock_or_fishing=.  Evidence on both sides for 2009-10: Uganda =CONTENTS.org=.
 4. DEPARTS. Uganda's three animal gates are served, each under an activity of its own (=cattle_and_pack_animals=, =small_animals=, =poultry=), with the reference =3_months= for poultry.
-5. Nigeria "land not cultivated" is served in every round.  DEPARTS in two ways: W1's =s11aq2= is served (the form asks about land not cultivated, the file label only "own any land"), and W4/W5, which ask "own or use", have the activity =land_not_cultivated_own_or_use=.
+5. Nigeria "land not cultivated" is served in every round.  DEPARTS in two ways: W1's =s11aq2= is served (the form asks about land not cultivated, the file label only "own any land"), and W4/W5, which ask "own or use", have the activity =land_not_cultivated_own_or_use=.  W2's =s11aq2= is served for the same reason: its form prints the same question (PDF p. 24).
 6. Nigeria "livestock not kept by members" is served as this note says.
 7. DEPARTS. The fishing gates of Nigeria's W1-W3 post-harvest agriculture form (Section A9a Q1, not in this note) are served; W1 released it for 166 households.
-8. DEPARTS. Uganda 2018-19 =hh_crp1= and =hh_crp2= are served: they match printed questions.  2015-16's stay withheld.
+8. DEPARTS. Uganda 2018-19 =hh_crp1= and =hh_crp2= are served: they match printed questions.  2015-16's stay withheld.  A blank one is =no-answer= only with a record of its visit (15).
 9. Nigeria W4/W5 post-harvest crop and land answers (open question 7) are withheld: the answers never change between visits, so they are read as carried over.
 10. Nigeria W3's two post-harvest copies, where they disagree, are =conflict=.
 11. New tokens: the activities and references above and =since_last_interview= (Nigeria W1 and W2 fishing).
 12. A Nigerian household its own round's cover records as not interviewed has no rows, although several covers hold answers for such households (all 113 in 2012-13 post-planting, nearly all No).  The note gives stage 1's rule for refusals and did not foresee answers beside one.
 13. Uganda 2010-11's second-season gate is =unobserved= for the 88 households whose second visit was "Not done" (34 No, 5 Yes), as ruling F1 of PR #2267 decided for Malawi.
 14. Nigeria W1 and W2 fishing: a household with no row is =unobserved=, never =not-asked=.  61 of W1's 166 fishing rows belong to households the agriculture form's own cover file lacks, and no routing answer is released.
+15. DEPARTS. Uganda 2018-19: of 1,078 blank gates after a Yes in Section 19, the 972 with no released record of the gate's visit are =unobserved= and the 106 with one =no-answer=, as in 13.  This note would serve all of them =no-answer=.
+16. DEPARTS. Uganda, a blank gate after a No in Section 19: =unobserved= where the release shows the skip was not followed (2009-10 crop gates 38 and 58; 2013-14 2; 2015-16 3, 2 and 2), as ruling Q1 decided for Malawi 2016-17.  This note says =not-asked=.  =no-answer= where the instructions send the household to the gate on its Yes to crops (2009-10 animal gates 3, 3 and 4; 2005-06 poultry 8).
+17. DEPARTS. Nigeria: =current_season= for W3's Section 11A (both questions) and the land item of W4 and W5, and =12_months= for the livestock and fishing items of W4 and W5, where this note says =unstated=.  The printed forms state them.
 
 Nigeria is built by one country script, not wave scripts: a Make rule would change its Makefile, whose text is pinned by reviewed digests.
 

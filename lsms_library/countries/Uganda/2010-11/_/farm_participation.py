@@ -32,7 +32,7 @@ if __name__ == '__main__':
     routing = dict(absent=route(((S19, 'AGhh'), [0])))
     questions = [
         Question('agriculture', 'unstated', 'cover', (Source(S19, 'AGhh', absent=()),)),
-        *crop_gates(T, AG, 'a4aq1', 'a4bq1', second_visited=(VISIT_2, [1, 2]), **routing),
+        *crop_gates(T, AG, 'a4aq1', 'a4bq1', visited={2: (VISIT_2, [1, 2])}, **routing),
         *animal_gates([(AG, 'a6aq1'), (AG, 'a6bq1'), (AG, 'a6cq1')],
                       ['12_months', '6_months', '3_months'], **routing),
     ]

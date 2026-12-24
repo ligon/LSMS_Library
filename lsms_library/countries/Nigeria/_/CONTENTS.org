@@ -7872,7 +7872,7 @@ A No to one question is never "does not farm".
 | | cover =ag4= | as 2018Q3 =ag5=, without its last sentence | livestock_not_kept / current / cover | 702 | 4,069 | | | |
 | | cover =ag1a= | "... cultivate any crops including tree crops in the past 5 agricultural seasons?" | crops / past_5_seasons / cover, =Retrospective= | 3,116 | 1,655 | | | |
 | | cover =ag1b__1= to =__5= | the seasons, 2022/23 back to 2018/19 | crops / retro_1 to retro_5 / cover, =Retrospective= | 2,911 / 2,862 / 2,856 / 2,801 / 2,764 | 205 / 254 / 260 / 315 / 352 | | 1,655 each | |
-| 2024Q1 | cover =ag5= | fishing, label only | fishing / 12_months / cover | 235 | 4,481 | 1 | | |
+| 2024Q1 | cover =ag5= | "... fishing activities, catching fish, raising fish, or hired fishers in the last 12 months?" | fishing / 12_months / cover | 235 | 4,481 | 1 | | |
 
 =ag3= and =ag4= change meaning: =ag3= is the interviewer's routing item in 2010Q3 to 2016Q1
 ("agricultural questionnaire required") and livestock in 2023Q3; =ag4= is livestock in 2018Q3,
@@ -7886,14 +7886,15 @@ fishing in 2019Q1, and livestock not kept in 2023Q3.
   and 2 of 54 in 2024Q1.  No such household has a roster (0 in every round), so these are not
   answers.  They are counted as =not_interviewed= in =attrs=.  Partly completed interviews
   are served.  Some agriculture files hold rows for such households: Section 11A has 1 in 2012Q3
-  (=180048=, "household not located", No and Yes) and 19 in 2018Q3 (one with answers, all No).
+  (=180048=, "household not located", No and Yes; it holds a whole agriculture questionnaire) and 19 in 2018Q3 (one with answers, all No).
   They are not served either.
 - *"Land not cultivated" is two questions.*  Until 2015Q3 the forms ask about land the household
   OWNS; from 2018Q3 about land it owns OR USES, naming dwelling plots, pasture, forest and business
   plots.  The share of Yes goes from 16-36% to 53% and 73%.  They are served as two activities.
 - *2010Q3's =s11aq2= has a misleading label*, "own any land?".  The printed question ends "that you
-  did not cultivate".  2012Q3 has the same label; the held 2012-13 form's text does not
-  include that page, so its wording is inferred from the label it shares with 2010Q3.
+  did not cultivate".  2012Q3 has the same label, and its form prints the same question: "Since the beginning of
+  the year, did you or any member of your household own any land that you did not cultivate?"
+  (=GHS_Panel_PP_Agriculture.pdf=, PDF p. 24).
 - *The land and livestock-not-kept answers against the rosters.*  Both questions are served as
   answered.  Their Yes is often not matched in the roster:
 
@@ -7941,4 +7942,9 @@ fishing in 2019Q1, and livestock not kept in 2023Q3.
 - *One answer released twice.*  2018Q3's and 2023Q3's =sect11a= repeats the cover, as do 2019Q1's and
   2024Q1's =sectaa= for fishing.  The cover is served, and the build refuses a contradiction
   between the copies (a cell blank in one and filled in the other is allowed).
-- *Recalled seasons* stay at =t= 2023Q3 with =Retrospective= True; they never fill 2018Q3 (GH #2177).
+- *Recalled seasons* stay at =t= 2023Q3 with =Retrospective= True; they never fill 2018Q3 (GH #2177).  The question
+  is "Please indicate in which of the past 5 agricultural seasons ...  SELECT ALL THAT APPLY", so a No to one season is a
+  box left unticked, not a spoken No.
+- *Periods the design note left =unstated=.*  The printed forms state them, so they are served: 2015Q3's Section 11A
+  ("since the beginning of the agricultural season", =current_season=, no year), 2018Q3's and 2023Q3's land item
+  (=current_season=) and the livestock and fishing items of those two waves (=12_months=).

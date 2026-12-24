@@ -1,11 +1,13 @@
 """farm_participation, Uganda 2015-16 (GH #2211).
 
 No 2015-16 agriculture form is held and AGSEC1's labels state no period, so
-the animal gates are ``unstated``.  Its hh_crp1, hh_crp2 and culcrp are not
-served: no held form or label says what they ask.
+the animal gates are ``unstated``.  Its hh_crp1 and hh_crp2 are not served: no
+held form or label says what they ask.  731 or 732 of the 734 households that
+said No to livestock and are on the form answer each animal gate, so that No
+does not show that a blank one was skipped: it is ``unobserved``.
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
-    animal_gates, build_wave, link_questions, no_to_both, raw, screen)
+    animal_gates, asked_after, build_wave, link_questions, no_to_both, raw, screen)
 from lsms_library.local_tools import to_parquet
 
 T, S19, AG = '2015-16', 'gsec19', 'AGSEC1'
@@ -18,7 +20,7 @@ if __name__ == '__main__':
     questions = [
         *link_questions(T, S19, 'h19q1', 'h19q2'),
         *animal_gates([(AG, 'lvstck'), (AG, 'hh_anm'), (AG, 'hh_plty')], ['unstated'] * 3,
-                      **no_to_both(S19, 'h19q1', 'h19q2')),
+                      **no_to_both(S19, 'h19q1', 'h19q2'), **asked_after(S19, 'h19q2')),
     ]
     to_parquet(build_wave(T, raw('../Data/gsec1.dta'), 'HHID', screens, questions, __file__),
                'farm_participation.parquet')
