@@ -1038,6 +1038,23 @@ def ehcvm_acquisition_units(frame, where):
     return out
 
 
+# GH #2343: the s16b lines the 2021-22 rule reads, beside the rows it stamps.
+def applied_s16b_lines(raw, household):
+    '''The applied lines of `raw` (s16bq02 = 1, file order) beside `household`, the frame
+    s16b_plot_inputs_for_wave built from them, with its `i` and `input` as columns.
+    Refuses when the two do not line up row for row (input code and total).'''
+    applied = raw.loc[raw['s16bq02'].eq(1).fillna(False).to_numpy(dtype=bool)].copy()
+    if len(applied) != len(household):
+        raise ValueError('Mali 2021-22 s16b: applied lines and plot_inputs rows differ in number')
+    pairs = (('input_code_native', 's16bq01'), ('Quantity', 's16bq03a'))
+    if not all(household[built].astype('float64').reset_index(drop=True).equals(
+            applied[source].astype('float64').reset_index(drop=True)) for built, source in pairs):
+        raise ValueError('Mali 2021-22 s16b: applied lines and plot_inputs rows do not line up')
+    applied['i'] = household.index.get_level_values('i').astype('string').to_numpy()
+    applied['input'] = household.index.get_level_values('input').astype('string').to_numpy()
+    return applied
+
+
 def ehcvm_intercropped(series):
     """s16cq07 -> True (Association de cultures) / False (Pure) / NA."""
     raw = series.astype('string').str.strip()

@@ -550,8 +550,30 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
         unit_calls.append(where)
         return household
 
+    # GH #2343 (2021-22): the organic-total rule reads the applied s16b lines and the s16a
+    # as read, after s16a is read and before the parcels are combined.  Its own tests are
+    # tests/test_gh2343_manure_total_98.py; this control checks the wiring only.
+    manure = []
+
+    def applied(got_raw, got_household):
+        assert events == ['scope enter', 'parcel read', 'scope exit']
+        manure.append('applied')
+        return got_household
+
+    def derive(lines, s16a):
+        assert s16a is parcel_source
+        manure.append('derive')
+        return 'blank'
+
+    def stamp(household, blank, country):
+        assert blank == 'blank' and country == 'Mali'
+        manure.append('stamp')
+        return household
+
     path = COUNTRY / wave / '_/plot_inputs.py'
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
+        'applied_s16b_lines': applied, 'derive_unknown_manure_total': derive,
+        'stamp_unknown_manure_total': stamp,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
         'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_2021_parcel_inputs': parcels,
         'ehcvm_plot_inputs_with_parcels': combine, 'ehcvm_acquisition_units': units,
@@ -571,6 +593,7 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
     assert parcel_reads == ([] if duplicate else [parcel_path])
     assert events == ([] if duplicate else ['scope enter', 'parcel read', 'scope exit', 'attach'])
     assert reads == ['../Data/s16b_me_mli' + year + '.dta']
+    assert manure == (['applied', 'derive', 'stamp'] if wave == '2021-22' and not duplicate else [])
 
 
 def test_full_dap_catchall_takes_the_ruled_dap_share_under_its_own_literal_key(adapter):
