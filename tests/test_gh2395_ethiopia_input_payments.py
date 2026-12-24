@@ -527,6 +527,21 @@ class TestReleased:
         assert named == {**{k: n for k, (n, _) in HUNDREDFOLD.items()},
                          ('2018-19', 'NPS'): 1, ('2021-22', 'NPS'): 1, ('2015-16', OTHER): 1}
 
+    @pytest.mark.parametrize('wave', WAVES[1:])
+    def test_the_other_fertilizer_rows_are_the_recorded_answers(self, served, wave):
+        # The rows are new, so their kilograms are held against the file too, not only the payment.
+        s3 = _raw(wave, 3)
+        used, kg, bought, _ = FERTILIZER[wave].get(OTHER, ('pp_s3q20a', None, None, None))
+        num = lambda c: pd.to_numeric(s3[c]).to_numpy(float) if c else np.full(len(s3), np.nan)
+        want = pd.DataFrame({'Applied': s3[used].map({1: 1.0, 2: 0.0}).to_numpy(float),
+                             'Quantity': num(kg), 'Quantity_purchased': num(bought)}, index=_plot(s3))
+        want = want[want['Applied'].eq(1) | want[['Quantity', 'Quantity_purchased']].notna().any(axis=1)]
+        want['Quantity'] = want['Quantity'].where(want['Quantity'] != 0)    # as for urea: 0 kg is no amount
+        got = served.xs((wave, OTHER), level=('t', 'input')).reset_index().set_index('plot_id')[list(want)]
+        pd.testing.assert_frame_equal(got.astype(float).sort_index(), want.sort_index(),
+                                      check_names=False, check_index_type=False)
+        assert len(want) == {'2013-14': 30, '2015-16': 8, '2018-19': 293, '2021-22': 1055}[wave]
+
     def test_the_other_fertilizer_payments_of_2013_are_the_dap_ones(self):
         # Why pp_s3q20c is not served: beside "did not use", each repeats the field's DAP payment.
         s3 = _raw('2013-14', 3)
