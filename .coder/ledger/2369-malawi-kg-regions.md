@@ -8,4 +8,6 @@
 - **Headings.** IHS5's factor file reuses IHS3 pairs: 32 as printed, 1 exchanged. Prices: no signal.
 - **Rebuild cost.** 27 of 579 country keys (all Malawi), 29 of 2,436 wave keys (27 for 2010-11, plus
   `food_acquired` in 2013-14 and 2016-17), 0 build or import fingerprints.
-- **Left.** Direct `make` does not name the CSV for 2013-14 and 2016-17 (1237, section 6).
+- **Left.** `Malawi/_/Makefile` names the CSV for none of the three waves (`make -n -W` on it: "up to date",
+  2010-11 included; ledger 1237 section 6 recorded two). Only a direct `make` is affected: the library forces the
+  build. Naming it would edit an executable line, so three `make:` proofs in `data_scheme.yml` need renewing.
