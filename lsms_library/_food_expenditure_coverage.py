@@ -587,6 +587,12 @@ def purchase_gap_inputs(wave=None) -> pd.DataFrame:
     ``food_expenditures(valuation='purchase_gap_median')``; it is empty
     before.  Household ids are the SERVED ids, already walked, so the frame
     is flagged ``id_converted`` and keeps ``i`` out of its index.
+
+    Amounts are for the recorded period, before any ``period='year'``
+    conversion.  After such a call they are therefore smaller than the yearly
+    ``Filled_*`` columns of the served table.  They stay as recorded because
+    this frame shows how each row was filled, and only the recorded amount is
+    the row's quantity times the donors' median price.
     """
     frames = [f for (_, w), f in sorted(_PURCHASE_GAP_FILLS.items())
               if wave is None or str(w) == str(wave)]

@@ -258,6 +258,10 @@ WARNING_TAXONOMY: list[tuple[str, str, bool]] = [
 # The warning itself gives counts only (GH #2354), so say which call has the rows.
 _SITE_Q_ROWS = ("For the rows, repeat the read and call "
                 "lsms_library.quantity_audit.quantity_reports() in the same process.")
+# No report is filed when the screen itself failed, so that call returns nothing.
+_SITE_Q_FAILED = ("This Site Q screen could not run, so quantity_reports() has no rows "
+                  "from it and nothing is known about the values it checks. For the "
+                  "full error, repeat the read with LSMS_QUANTITY_DETAIL=1.")
 _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
     # GH #1970: a subclass of SurveyKgPriceWarning (GH #1755), so it must sit
     # ahead of its parent or it is filed as survey_kg_price.
@@ -372,7 +376,7 @@ def _valuation_metrics(msg: str) -> dict[str, Any]:
         out["exception"] = m.group(1)
     return out
 
-#: Marker the Site I and Site C screens put in the warning they issue when
+#: Marker the Site I, Site C and Site Q screens put in the warning they issue when
 #: the audit itself failed (no report is filed then).
 _AUDIT_FAILED_MARKER = "could not run"
 
@@ -590,10 +594,12 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
     """
     for cls, check, detail in _SITE_Q_WARNING_TAXONOMY:
         if issubclass(category, cls):
+            failed = _AUDIT_FAILED_MARKER in msg
             return Finding(
                 phase=phase, feature=feature, country=who, check=check,
                 status="warn", kwargs=dict(kwargs), severity="C",
-                expected=False, detail=detail,
+                expected=False, detail=_SITE_Q_FAILED if failed else detail,
+                metrics={"audit_failed": True} if failed else {},
             )
     if issubclass(category, GrainCollapseWarning) and _GRAIN_BLANKED_PHRASE in msg:
         category = GrainConflictWarning         # GH #2039: a replayed blanked cell

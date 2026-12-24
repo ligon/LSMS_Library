@@ -6115,7 +6115,8 @@ class Country:
 
     def _finalize_result(self, df: Any, scheme_entry: dict[str, Any], method_name: str,
                          currency: str | None = None,
-                         labels: dict | None = None) -> pd.DataFrame | dict[str, Any]:
+                         labels: dict | None = None,
+                         units: str | None = None) -> pd.DataFrame | dict[str, Any]:
         """
         Apply final harmonization steps (index augmentation, normalization, id walk)
         before returning a dataset to callers.
@@ -6125,6 +6126,9 @@ class Country:
         :func:`lsms_library.currency.attach_currency`.  Applied last so it sits
         on the fully-finalized frame and is preserved by the downstream
         ``_relabel_j`` / ``_add_market_index`` steps in the caller.
+
+        ``units`` is the price basis of a ``food_prices`` frame.  It is only
+        recorded in that frame's Site Q reports.
 
         ``labels`` (GH #682) is the mapping-site label selection
         ``{target: variant}``, forwarded to
@@ -6565,7 +6569,8 @@ class Country:
             # this costs no cache invalidation.  MEASURED, not assumed: 0 of 12
             # probed table hashes and 0 of 5 build fingerprints moved.
             check_quantities(
-                audited, country=self.name, table=str(method_name or "?"))
+                audited, country=self.name, table=str(method_name or "?"),
+                units=units)
 
             # SITE I (GH #847): a NaN on a DECLARED INDEX LEVEL.  Site B asks
             # whether a declared column holds anything; this asks the same of
@@ -12036,9 +12041,11 @@ class Country:
                                 from ._food_expenditure_coverage import (
                                     _derivation_summary)
                                 gap_record['prior'] = _derivation_summary(derived, self.name)
-                            derived = self._finalize_result(derived, scheme_entry, name,
-                                                            currency=currency,
-                                                            labels=map_labels)
+                            derived = self._finalize_result(
+                                derived, scheme_entry, name, currency=currency,
+                                labels=map_labels,
+                                units=((units or 'kgvalue') if name == 'food_prices'
+                                       else None))
                     except UnitsUnavailableError as exc:
                         # GH #828: the requested units= basis needs a column
                         # this country's food_acquired does not carry.  Never

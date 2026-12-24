@@ -100,6 +100,21 @@ def test_a_valuation_that_raises_leaves_the_previous_rows(monkeypatch, breaks):
     agrees(first)
 
 
+def test_a_call_without_rows_that_raises_leaves_the_previous_rows(monkeypatch):
+    """The rows are replaced last on this route too, after `settle_derivations`."""
+    valued(table(W1, W2))
+    want = stored()
+
+    def fail(*a, **kw):
+        raise ZeroDivisionError('half-way')
+    with monkeypatch.context() as m:
+        m.setattr(V, 'settle_derivations', fail)
+        with pytest.raises(ZeroDivisionError):
+            valued(table(W1).iloc[0:0])
+    assert len(want)
+    pd.testing.assert_frame_equal(stored(), want)
+
+
 def test_two_countries_keep_their_own_rows():
     mali, ethiopia = valued(table(W1, W2), 'Mali'), valued(table(W1, W2, price=7.0))
     agrees(mali, 'Mali')

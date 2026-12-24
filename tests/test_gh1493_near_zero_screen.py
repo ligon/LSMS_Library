@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 import lsms_library.country as C
+from lsms_library import quantity_audit
 from lsms_library.local_tools import to_parquet
 from lsms_library.paths import data_root
 from lsms_library.quantity_audit import (
@@ -275,6 +276,22 @@ class TestTheFoodDispatch:
         monkeypatch.setenv('LSMS_QUANTITY_STRICT', '1')
         with pytest.raises(QuantityImplausibleError, match='food_prices'):
             C.Country('Malawi', preload_panel_ids=False).food_prices()
+
+    def test_a_price_report_names_the_units_of_its_call(self, country):
+        c, defects = country
+        defects['dear'] = True
+        quantity_audit._clear_quantity_reports()
+        with pytest.warns(QuantityImplausibleWarning, match='food_prices'):
+            c.food_prices()
+            c.food_prices(units='unitvalue')
+        try:
+            prices = quantity_reports('Malawi', 'food_prices')
+            waves = {r['wave'] for r in prices}
+            assert sorted((r['units'], r['wave']) for r in prices) == sorted(
+                (u, w) for u in ('kgvalue', 'unitvalue') for w in waves)
+            assert all('units' not in r for r in quantity_reports('Malawi', 'food_acquired'))
+        finally:
+            quantity_audit._clear_quantity_reports()
 
     def test_it_still_warns_and_serves_without_the_lever(self, country):
         c, defects = country
