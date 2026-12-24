@@ -4,7 +4,48 @@
 much local currency buys one common unit of food. No outside price, exchange rate, CPI or PPP is used, and `score.py` was not
 run. The levels are in `$S/pm`, not in git. This file has the method, the checks and what can move the result.
 
-## Method
+**To compare countries, use the second index** (`levels_between.parquet`, next section). The first index, described after it, is kept beside it.
+The regional index is unchanged.
+
+## Second index between countries
+
+**Chosen after outside checks, not before.** The first index was compared with market prices and with the ICP's food PPPs ("Price levels, checked" in
+RESULTS.md). Household prices held up; the first between-country index did not. This design was fixed from the reasons given there and run once, with
+no other setting tried. So those checks cannot confirm it.
+
+- **Waves**: `year_mid` from 2016.5 to 2022.99 only: 28 waves, 15 countries, 138 foods. The geometric mean of the 28 levels is 1.
+- **One basket**: the weight of a food is the mean over countries of its share of purchase spending (waves averaged within a country first; GhanaLSS and
+  GhanaSPS are one country). It is the same for every wave, on the foods that wave prices.
+- **Odd cells count less**: `robust`, with the scale and degrees of freedom it already had.
+- **Errors**: the same 300 draws as the first index, with the basket and the `robust` step redone in each. Median standard error 1.2% from clusters
+  alone, 5.6% with foods resampled. Foods missing in a wave are not filled in, so waves with short lists still rest on different foods.
+- **Split halves**: 96% inside the 90% range, median difference 0.015. As weak a test as before.
+- **Other waves have no level here.** Their change over time is left out. Several countries change from stated to weighed units before 2018 (Mali, Niger,
+  Malawi, Nigeria, Burkina Faso), and an index over time would take that for inflation.
+
+Against the first index the levels move by 7.6% (root mean square), most in Guinea-Bissau (+21%, log), Cambodia (+17%) and GhanaLSS (-15%).
+
+Countries that share the CFA franc; 1 is their geometric mean in that round.
+
+| | 2018-19 | 90% range | first index | 2021-22 | 90% range | first index |
+|---|---|---|---|---|---|---|
+| Benin | 0.87 | 0.77 to 0.97 | 0.90 | 0.92 | 0.84 to 1.02 | 0.95 |
+| Burkina Faso | 1.01 | 0.92 to 1.10 | 1.07 | 0.99 | 0.93 to 1.05 | 0.99 |
+| Cote d'Ivoire | 0.98 | 0.93 to 1.03 | 0.97 | 1.01 | 0.96 to 1.06 | 0.93 |
+| Guinea-Bissau | 1.05 | 0.90 to 1.22 | 0.86 | no usable wave | | |
+| Mali | 0.99 | 0.94 to 1.05 | 1.08 | 1.01 | 0.95 to 1.08 | 1.11 |
+| Niger | 1.11 | 1.04 to 1.19 | 1.13 | 1.08 | 1.01 to 1.15 | 1.07 |
+| Senegal | 1.05 | 0.95 to 1.16 | 1.09 | 1.10 | 0.98 to 1.22 | 1.10 |
+| Togo | 0.96 | 0.87 to 1.06 | 0.95 | 0.91 | 0.82 to 1.00 | 0.87 |
+
+- **Pairs that differ by more than their own 90% range**, 2018-19 (7 of 28): Benin below Burkina Faso, Niger, Senegal and Togo; Niger above
+  Cote d'Ivoire, Mali and Togo. 2021-22 (2 of 21): Niger above Benin and Togo.
+- About 5 of the 49 pairs would do so by chance if all were equal. Only Niger above Benin and above Togo shows in both rounds. Do not rank the rest.
+- **Benin and Togo have the weakest data in the zone**: nearly all stated units, 18 to 38 foods, 24% to 62% of purchase spending. Part of their gap
+  to Niger can be this.
+- Outside the zone, Cambodia (12 foods; range -32% to +47%) and Ethiopia 2021-22 (-31% to +45%) are too loose to use.
+
+## Method of the first index
 
 1. **Cell prices.** Steps 1 and 2 of `model.py`: household purchases only, no market price. Labels matched `exact` or `close`
    to a shared food are used. `mixed` labels, which pool unlike foods, are not. A food has a price in a country-wave
@@ -39,6 +80,7 @@ standard errors, in logs.
 | file in `$S/pm` | rows | content |
 |---|---|---|
 | `levels_country.parquet` | 68 | `spend_cover` is the share of all food purchase spending behind the level |
+| `levels_between.parquet` | 28 | the second index; `level_first` is the first index with the same base |
 | `levels_region.parquet` | 662 | `rel_national` with its own ranges; `rel_raw` uses plain regional medians. 4 small regions have no level |
 | `levels_class.parquet` | 2,132 | the index inside each food group and each `icp_class`; each has its own base. Compare only rows with one `component` |
 | `top_foods.parquet` | 8,088 | 25 main foods; `lo90`, `hi90` are `model.py`'s range for a market price; `hh_p25`, `hh_p75` are of household prices |
@@ -48,7 +90,7 @@ standard errors, in logs.
 20 surveys, 68 waves. Not covered: GhanaLSS before 2016-17 (no quantities), Guinea-Bissau 2021-22 (rounded quantities), EthiopiaRHS after 1997.
 Panama has a national level only. GhanaSPS 2013-14 and 2017-18 and Panama 1997 have no sample weights, so households count equally.
 
-## Mali against Niger, in francs
+## Mali against Niger, in francs (first index)
 
 Price of food in Mali over Niger, one currency, same waves.
 
@@ -144,7 +186,7 @@ pulls both halves to the nation, and step 1 is common to them. It cannot see a w
 ## Run
 
 From `$S/pm`: `levels.py prep --lines household_lines.parquet household_lines_rest.parquet`, `point`, `boot --seed 1` to `--seed 10` with
-`--draws 30`, `halves --splits 30`, `write`. One process, about 35 minutes, 5 GB. The summary it prints holds every figure above.
+`--draws 30`, `halves --splits 30`, `write`. Then, for the second index, `resample --seed 0` (halves) to `--seed 10` with `--draws 30 --splits 30`, and `between` (2 minutes). One process, about 35 minutes, 5 GB. The summary it prints holds every figure above.
 
 | input | sha256 |
 |---|---|

@@ -7,6 +7,8 @@ Run from $S/pm, in this order.  Household data stay in ./levels and the parquet 
     levels.py boot --seed K [--draws 50]                             # one chunk of bootstrap draws; run several
     levels.py halves [--splits 40]                                   # do two halves of the clusters agree?
     levels.py write                                                  # levels_*.parquet, top_foods.parquet, a summary
+    levels.py resample --seed K [--draws 30]                         # national prices and spending of the same draws; seed 0 = the halves
+    levels.py between                                                # the second index between countries: levels_between.parquet
 
 A level is local currency per common unit of food; its geometric mean over country-waves is 1, so only ratios mean
 anything.  No outside price, PPP, CPI or exchange rate is used, and no wave is deflated.
@@ -30,6 +32,7 @@ MATCHES = ('exact', 'close')                  # 'mixed' labels pool unlike foods
 FRANC = ('Mali', 'Niger')
 ZONE = ('Benin', 'Burkina_Faso', 'CotedIvoire', 'Guinea-Bissau', 'Mali', 'Niger', 'Senegal', 'Togo')       # one currency
 NOWHERE = '(whole country)'
+WINDOW = (2016.5, 2022.99)                    # year_mid of the waves in the second index
 
 
 # ------------------------------------------------------------------ prep
@@ -873,9 +876,87 @@ def write(a):
     print('\nfiles:', len(C), 'country-waves', len(R), 'region-waves', len(g), 'group rows', len(q), 'food price rows')
 
 
+# ------------------------------------------------------------------ second index between countries
+def resample(a):
+    """National prices P and spending S of the draws of `boot` (same seeds, same draws) or, with seed 0, of `halves`."""
+    st, out = pd.read_pickle(WORK / 'study.pkl'), []
+    if a.seed:
+        rng = np.random.default_rng([20261224, a.seed])
+        for _ in range(a.draws):
+            mult, mw = bootstrap(st, rng)
+            out.append((mult, mw, rng.exponential(size=st.F)))
+    else:
+        rng = np.random.default_rng(777)
+        out = [(m, m.astype(float), np.ones(st.F)) for _ in range(a.splits) for m in halves(st, rng)]
+    PS = [st.national(st.cells['region'].prices(m[st.L.cluster]), st.spending('region', w)) for m, w, _ in out]
+    np.savez(WORK / f'ps_{a.seed:03d}.npz', P=np.stack([p for p, _ in PS]), S=np.stack([s for _, s in PS]), ef=np.stack([o[2] for o in out]))
+    print('seed', a.seed, 'samples', len(out), flush=True)
+
+
+def common_basket(P, S, names, ef=1.):
+    """One weight per food, the same for every wave, on the foods a wave prices: the mean over countries of its spending share."""
+    many = pd.DataFrame(np.isfinite(P)).groupby(names).any().sum().to_numpy() >= 2
+    W = shares(np.where(np.isfinite(P) & many, S, 0.))
+    basket = pd.DataFrame(W).groupby(names).mean().mean().to_numpy()
+    return shares(np.where(W > 0, basket, 0.) * ef)
+
+
+def between_levels(P, S, names, ef=1.):
+    x = robust(P, common_basket(P, S, names, ef))
+    return x - x.mean()
+
+
+def between(a):
+    st, pt = pd.read_pickle(WORK / 'study.pkl'), pd.read_pickle(WORK / 'point.pkl')
+    base, mid = pt['V']['main'], year_mid(st.cts, st.D['date'])
+    k = np.nonzero((mid >= WINDOW[0]) & (mid <= WINDOW[1]))[0]
+    cts = st.cts[k]
+    names = cts.get_level_values(0).str.replace('GhanaLSS|GhanaSPS', 'Ghana', regex=True).to_numpy()      # two surveys, one country
+    P, S = base['P'][k], base['S'][k]
+    W, x = common_basket(P, S, names), between_levels(P, S, names)
+    first = base['country'][k] - base['country'][k].mean()
+    f = [np.load(p) for p in sorted(WORK.glob('ps_*.npz')) if p.stem != 'ps_000']
+    f = {n: np.concatenate([z[n] for z in f]) for n in ('P', 'S', 'ef')}
+    B = np.array([between_levels(p[k], s[k], names) for p, s in zip(f['P'], f['S'])])
+    BF = np.array([between_levels(p[k], s[k], names, e) for p, s, e in zip(f['P'], f['S'], f['ef'])])
+    lo, hi, se = basic(B, x)
+    lof, hif, sef = basic(BF, x)
+    out = cts.to_frame(index=False).assign(level=np.exp(x), lo90=np.exp(lof), hi90=np.exp(hif), lo90_sampling=np.exp(lo), hi90_sampling=np.exp(hi),
+        n_foods=(W > 0).sum(1), spend_cover=np.where(W > 0, S, 0).sum(1) / st.all_food[k], year_mid=mid[k], level_first=np.exp(first))
+    out.to_parquet(a.out / 'levels_between.parquet', index=False)
+
+    pd.set_option('display.width', 220, 'display.max_columns', 40, 'display.max_rows', 400)
+    print('draws', len(B), ' waves', len(k), ' countries', len(set(names)), ' foods', int((W > 0).any(0).sum()))
+    print(out.round(3).to_string())
+    print('median se: clusters', np.median(se).round(4), ' foods too', np.median(sef).round(4))
+    print('against the first index: rms', np.sqrt(np.mean((x - first) ** 2)).round(3), ' largest', np.abs(x - first).max().round(3))
+    z = np.load(WORK / 'ps_000.npz')
+    H = np.array([between_levels(p[k], s[k], names) for p, s in zip(z['P'], z['S'])]).reshape(-1, 2, len(k))
+    d = H[:, 0] - H[:, 1]
+    print('halves: splits', len(H), ' inside the 90% range', np.mean(np.abs(d) < 1.645 * 2 * se).round(3), ' median difference', np.median(np.abs(d)).round(4))
+    print('\n== franc zone, 1 = geometric mean of its countries in that round')
+    year = np.where(mid[k] < 2020.5, '2018-19', '2021-22')
+    for r in ('2018-19', '2021-22'):
+        j = np.nonzero(cts.get_level_values(0).isin(ZONE) & (year == r))[0]
+        rel = lambda v: v[..., j] - v[..., j].mean(-1, keepdims=True)
+        (l, h, _), (ls, hs, _) = basic(rel(BF), rel(x)), basic(rel(B), rel(x))
+        print(pd.DataFrame(dict(round=r, country=cts.get_level_values(0)[j], rel=rel(x), lo90=l, hi90=h, lo90_sampling=ls, hi90_sampling=hs, first=rel(first))
+              ).set_index(['round', 'country']).pipe(np.exp).round(3).to_string())
+        n, m = 0, 0
+        for u, p in enumerate(j):
+            for q in j[u + 1:]:
+                g, e, es = x[p] - x[q], *(np.std(b[:, p] - b[:, q], ddof=1) for b in (BF, B))
+                both = int(((W[p] > 0) & (W[q] > 0)).sum())
+                m += abs(g) > 1.645 * es
+                n += 1
+                if abs(g) > 1.645 * e:
+                    print(f'   {names[p]} / {names[q]}: {np.exp(g):.3f} [{np.exp(g - 1.645 * e):.3f}, {np.exp(g + 1.645 * e):.3f}], {both} shared foods')
+        print('   pairs', n, ' beyond the range from clusters alone', m)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('step', choices=['prep', 'point', 'boot', 'halves', 'write'])
+    p.add_argument('step', choices=['prep', 'point', 'boot', 'halves', 'write', 'resample', 'between'])
     p.add_argument('--lines', nargs='+', default=['household_lines.parquet'])
     p.add_argument('--raw', nargs='+', default=['.', 'rest'])
     p.add_argument('--seed', type=int, default=0)
@@ -887,7 +968,7 @@ def main():
     a = p.parse_args()
     globals()['WORK'] = a.work
     warnings.simplefilter('ignore')
-    dict(prep=prep, point=point, boot=boot, halves=split, write=write)[a.step](a)
+    dict(prep=prep, point=point, boot=boot, halves=split, write=write, resample=resample, between=between)[a.step](a)
 
 
 if __name__ == '__main__':
