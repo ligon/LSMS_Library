@@ -67,6 +67,7 @@ nav:
   - User Guide:
       - Country: guide/country.md
       - Data Methods & Kwargs: guide/data-methods.md
+      - Food Eaten in Seven Days: guide/food-consumed.md
       - Recall Windows & Periods: guide/recall.md
       - Meals Away from Home: guide/food-away.md
       - Planted Area by Crop: guide/plantings.md

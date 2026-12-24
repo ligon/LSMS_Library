@@ -159,6 +159,8 @@ Index Info:
     nonfood_expenditures: (t, v, i, j)
     # GH #2323: meals and drinks away from home, by household and item group.
     food_away: (t, v, i, j)
+    # Issue 2352: food eaten, in food_acquired's layout; `s` is where it came from.
+    food_consumed: (t, v, i, j, u, s)
     # GH #2212: producers' household consumption aggregates, one row per
     # household and producer series (`Variable`); see `Columns: consumption`.
     consumption: (t, v, i, Component, Basis, Variable)
@@ -3468,6 +3470,43 @@ Columns:
       type: str
       optional: true
       note: The item id as the wave stores it.
+  food_consumed:
+    # Issue 2352.  Food the household ATE over `RecallWindow`, in food_acquired's
+    # layout: one row per source `s` with a positive amount.  The sum over `s` is the
+    # total eaten.
+    #   s='purchased' is what was EATEN FROM PURCHASES.  In food_acquired the same
+    #   label can be what was BOUGHT, over another window (Nigeria from 2018-19: the
+    #   last purchase in 30 days).  `produced` and `inkind` mean the same in both, so
+    #   the two tables overlap and must never be added.
+    # A country belongs here once its instrument asks for the amount eaten by source.
+    # Contract: docs/guide/food-consumed.md.
+    Quantity:
+      type: float
+      required: true
+      note: The amount eaten that came from source `s`, in unit `u`, as recorded.
+    KgFactor:
+      type: float
+      optional: true
+      note: |
+        The survey producer's kilograms (litres, for a volume) per one `u`.  Never a
+        library estimate, and never the factor of a purchase.  NA where none is
+        released.
+    KgFactorSource:
+      type: str
+      optional: true
+      spellings:
+        food-file: []         # released on the same line as the amount
+        conversion-table: []  # the release's own table, by item, unit and place
+    Quantity_kg:
+      type: float
+      optional: true
+      note: |
+        `Quantity` times `KgFactor`: kilograms, or litres where the factor is per
+        litre.  NA without a factor, and where a metric unit's factor contradicts it.
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `food_away`.
   food_expenditures:
     # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
     # table any country declares, and `Expenditure` is registered as monetary
