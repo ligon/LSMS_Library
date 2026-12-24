@@ -16,6 +16,10 @@
   without a name, which is how a caller forgets.
 - **The test asks about food-sounding names only** (food, nutri, consum, diet, meal, calor).
   A new `bednets` table needs no entry; a new `school_meals` fails until it is classed.
-- **Not done:** no table was given a window it does not record. Uganda
-  `nonfood_expenditures`, `food_security`, `food_coping`, `months_food_inadequate`,
-  `people_last7days` and `shocks` have reference periods that no column states.
+- **Not done:** no table was given a window it does not record. `food_security`,
+  `food_coping`, `months_food_inadequate`, `people_last7days` and `shocks` have reference
+  periods that no column states. (Uganda `nonfood_expenditures` did too, until #2424.)
+- **Tables declared since the count** (development 06f9c9ddc to 555f16471): Malawi
+  `household_residence`, Uganda `crop_disposition` and Tanzania `farm_participation`. None is
+  about the food questions, so none has the record. Nigeria's five new `food_consumed` visits
+  have none either; the table states 7 days on every row.

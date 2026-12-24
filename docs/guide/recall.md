@@ -52,7 +52,7 @@ country's record is about its food questions and nothing else, so no other table
 it. `ll.recall()` gives the same records without a table.
 
 Some other tables state their own window on every row: `RecallWindow` in
-`food_consumed`, `food_away` and `nonfood_expenditures` (not in Uganda), and
+`food_consumed`, `food_away` and `nonfood_expenditures`, and
 `RecallDays` in `food_own_gift_7d`. For the rest, look in the country's
 `CONTENTS.org` or the table's guide.
 
