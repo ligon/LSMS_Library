@@ -1686,6 +1686,59 @@ Nigeria::food_consumed::w3-no-source-stated:
   contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
   since: '2026-12-23'
 
+Nigeria::food_consumed::w2-no-source-stated:
+  waves: ['2012-13']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  The rule of w3-no-source-stated, in 2013Q1: 22 foods answered Yes and
+    record 0 or nothing from purchases (Q5), own production (Q6) and gifts and other
+    sources (Q7).  They have no row.  derivation_inputs returns the released lines, with
+    the stated total and its unit; three have no total either.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
+  raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq5a, s10bq6a, s10bq7a]
+  assumptions:
+    - text: >-
+        No source is named for the food, and none is inferred from the quantity purchased
+        (Q3).
+      basis: modelling-choice
+      evidence: >-
+        The layout decided on 2026-12-23, "no source, no row" (issue 2352).
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods answered Yes and have
+    no row.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-24'
+
+Nigeria::food_consumed::answer-not-recorded:
+  waves: ['2012-13', '2015-16']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  A missing row means that the household did not eat the food.  For these
+    listed foods it does not: whether the household ate them is not recorded.  2013Q1 has 71:
+    70 in 28 households have no line in the released file, and one line (280064,
+    Other alcoholic beverages) has a blank answer.  2015Q3 has one (190071, the same
+    food), without a line.  derivation_inputs returns them, one row per household
+    and food; InFile is False where the file has no line.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:answer_not_recorded
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_answer_not_recorded
+  raw_variables: [hhid, item_cd, s7bq1, s10bq1]
+  assumptions:
+    - text: >-
+        Every food on the visit's list was to be asked of every household in the file, so
+        an absent line is an answer that was not recorded, not a No.
+      basis: derived-from-data
+      evidence: >-
+        4,731 of the 4,759 households of 2013Q1 have a line for all 104 foods, and 4,590
+        of the 4,591 of 2015Q3 for all 116, with an explicit No wherever nothing was eaten.
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods have no Yes or No, and
+    the build refuses such a line in every other visit.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-24'
+
 Nigeria::shocks::w1-rank-withheld:
   waves: ['2010-11']
   columns: [Rank]

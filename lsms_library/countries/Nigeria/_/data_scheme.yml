@@ -206,8 +206,8 @@ Data Scheme:
     ItemStatus: str
 
   food_consumed:
-    # Issue 2352: food EATEN in the last seven days, by source, at both visits
-    # of waves 3 to 5 (2015Q3 to 2024Q1).  The layout is food_acquired's, but
+    # Issue 2352: food EATEN in the last seven days, by source, at 2013Q1 and
+    # both visits of waves 3 to 5 (2015Q3 to 2024Q1).  The layout is food_acquired's, but
     # s='purchased' is what was eaten FROM purchases, not what was bought, and the
     # sum over s is the total eaten.  Never add it to food_acquired; no derived food
     # table reads it.  Contract: docs/guide/food-consumed.md.
