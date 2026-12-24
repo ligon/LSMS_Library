@@ -6549,3 +6549,64 @@ else's age moves.
 the birth year, and disagreed with the roster for 132 people.
 258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
 =working_age= False: only a known age or an answer earns a row.
+
+* 2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)
+
+21 optional columns on =plot_features=, ECVMA waves (2011-12, 2014-15) only, NA in the
+EHCVM waves.  Builder =niger.py:ecvma_parcel_answers=, after =plot_features_for_ecvma=,
+whose columns do not move.  User guide: =docs/guide/niger-parcels.md=.
+
+Units.
+- 2011-12: every area is printed in square metres (form, manual Q1.8, Q1.9, Q2A.5, labels).
+- 2014-15 first visit: the form prints no unit beside 1.06 (estimate) and 1.07 (GPS); the
+  variable labels and the second-visit form say square metres.  The area worked, 2A.05, is
+  printed "(en metres carres)" on the first-visit form, so its unit stands on its own.  The
+  worked area over the estimate has median 1 in both rounds.
+
+Routing.
+- 2A.04 (does the household use the parcel in the rains) is a use question, not a harvest
+  question.  No if fallow, lent, rented or pledged out (manual).  No skips the area.  2011-12
+  asks 2A on the Section 1 line; 2014-15 on lines of its own, and 208 roster parcels have none.
+  14 parcels of the 2014-15 Section 2A are not on the Section 1 roster and are not served.
+- Q1.20 (sale price) and Q1.21 (rent for one campaign, 12 months) are hypothetical and asked
+  of owners: tenure 1 in 2011-12, 1 and 2 (co-owned) in 2014-15.  Q1.22 (what was paid) is
+  asked of renters and pledge-holders: 2 and 3 in 2011-12, 3 and 4 in 2014-15.  Outside its
+  group each amount is blank on every parcel, both rounds.
+- 2014-15 Q1.21: the variable label says "hypotheque"; the form asks the rent.  The form is
+  followed.  2011-12's pledge amount is what is still owed when part is repaid (manual).
+
+Codes.  9999998 is the printed "ne sait pas" of Q1.20 and Q1.21.  Enumerators typed it one or
+two digits short or long, and used all nines for "manquant".  =ECVMA_ANSWER_CODES= says which
+code each is, =missing_codes.yml= carries the evidence, and the build raises if the two
+disagree.  Amounts that only look odd (1, 2, 4, 988888, 3000003 FCFA) stay as recorded.
+2014-15 area worked: 999 on 15 parcels is grappe 75's filler and 9999 household 71-13's, beside
+the known GPS 999; 2011-12's 9998 and 99998 (9 parcels) sit beside 999999 areas.
+
+The second visit is mostly a COPY.  Both second-visit forms tell the interviewer to copy the
+first visit's parcel columns, GPS area included, and to fill the GPS only where it was blank;
+new fields and parcels go at the end.  So an equal figure confirms nothing.
+
+| parcels | 2011-12 | 2014-15 |
+|-
+| first-visit roster | 6,664 | 5,634 |
+| on the second roster once | 6,661 | 4,794 |
+| on two second-visit rows (one all blank) | 0 | 10 |
+| household there, parcel not | 3 | 147 |
+| household not in the second file | 0 | 683 |
+| both positive, same figure | 2,661 | 3,061 |
+| both positive, different | 485 | 115 |
+| positive at the second visit only | 1,528 | 401 |
+| second-visit parcels not on the first roster (not served) | 1 | 140 |
+
+The first visit's "measured" flag does not describe the second figure: most of the
+second-only readings are on parcels flagged not measured at the first visit.  7 m2 on 46
+second-visit parcels (grappes 105, 119, 120) and 1 m2 on 5 in each round are fillers.
+
+GPS against the farmer's estimate, more than 1,000 times apart (GH #2364): 11 parcels in each
+round, checked against the forms and raw files.  No unit error holds for a round.
+- 2011-12: seven GPS figures cut to their thousands (69-13 one parcel; grappe 183, households
+  4, 6, 9, 10 and 18), all four parcels of 153-6 too large by 10, 100, 1,000 and 1,000, a
+  filler of 1 m2 (8 parcels), and parcels where the two figures look exchanged (181-18).
+- 2014-15: estimates of 1 to 5 in grappes 260, 270 and household 152-1, 50 in 209-6.  =Area=
+  uses the GPS there.  Hectares is supported for 152-1 only.
+=Area=, =MeasuredArea= and =AreaSelfReported= serve all of these as recorded.
