@@ -48,7 +48,7 @@ Serve `household_rainfall` for Ethiopia as ruled, and for Malawi's panel househo
 Whole-country cold builds: before the merge of development, against its base `4c6257649`.
 After them the `Derivation` line left Ethiopia's scheme, a comment line changed and the
 merge moved the Ethiopian blocks beside `cluster_features`. The hash probe and the tests
-below were repeated on the merged tree against development `74a1a3f92`.
+below were repeated on the merged tree, against development `490f2beb8`.
 
 - Ethiopia 26 tables (3,580,062 rows) and Malawi 26 (7,863,728 rows): frame-equal, with
   the same `attrs` and warning kinds.
