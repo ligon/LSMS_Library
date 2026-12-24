@@ -2359,7 +2359,8 @@ Columns:
         number as the quantity. `not_judged`: no usable median (few lines, or a
         unit that names none). A mark does not say which of the two is wrong.
         NA means not marked, NOT verified: a value that equals the quantity
-        without being low is NA, as is a zero or a very high value. The country's
+        without being low is NA, as is a zero or a very high value. The mark
+        depends on the other lines of the wave, never on another wave. The country's
         data_scheme.yml or CONTENTS.org gives its factor and minimum number of
         lines. First filled for Malawi 2019-20 and 2024-25 (GH #2034).
       spellings:

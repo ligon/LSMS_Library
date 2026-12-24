@@ -23,7 +23,7 @@
   "tests/test_gh2179_nigeria_percent_planted.py": ["Nigeria/crop_production"],
   "tests/test_gh805_cp1252_reader.py": ["Niger/2018-19/Data/s01_me_ner2018.dta", "Senegal/2018-19/Data/s01_me_sen2018.dta", "Benin/2018-19/Data/s01_me_ben2018.dta", "Togo/2018/Data1/s01_me_tgo2018.dta", "Albania/2004/Data/w3_hh_basic.dta"],
   "tests/test_gh809_hashless_country_parquet.py": ["China/cluster_features"],
-  "tests/test_gh844_nigeria_harvest_value.py": ["Nigeria/crop_production"],
+  "tests/test_gh844_nigeria_harvest_value.py": ["Nigeria/crop_production", "Malawi/crop_production"],
   "tests/test_gh866_stale_country_parquet_not_laundered.py": ["Nigeria/crop_production", "Togo/plot_features"],
   "tests/test_gh881_nigeria_w4_purchase_window.py": ["Nigeria/food_acquired"],
   "tests/test_guinea_bissau_cluster_features.py": ["Guinea-Bissau/cluster_features"],
