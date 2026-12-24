@@ -74,7 +74,7 @@ def test_a_cluster_whose_ten_sales_all_fail_comes_back():
     (3, 44.0, True), (3, 43.9, False),                    # within 10 times of them
     (3, 4400.0, True), (3, 4401.0, False)])
 def test_how_many_neighbours_and_how_close(neighbours, price, kept):
-    rows = (sellers(30, price=1.0) + chat(neighbours, price=price)
+    rows = (sellers(20, price=1.0) + chat(neighbours, price=price)
             + [row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'),
                row('h1', 'stored', 3.0, 'Tas', v='E')])
     out = valued(rows)
@@ -87,7 +87,7 @@ def test_how_many_neighbours_and_how_close(neighbours, price, kept):
 def test_support_is_from_the_same_cluster_state_and_unit(other):
     """h1 is alone in the country with its price in its own cluster, state and unit."""
     v = other.get('v', 'E')
-    rows = sellers(30, price=1.0) + [row('h1', 'sold', 1.0, 'Tas', value=440.0,
+    rows = sellers(20, price=1.0) + [row('h1', 'sold', 1.0, 'Tas', value=440.0,
                                          v=None if v is None else 'E'),
                                      row('h1', 'stored', 3.0, 'Tas', v=None if v is None else 'E')]
     rows += chat(3, **other)
@@ -95,7 +95,7 @@ def test_support_is_from_the_same_cluster_state_and_unit(other):
 
 
 def test_the_households_own_sales_are_no_neighbours():
-    rows = sellers(30, price=1.0) + chat(2)
+    rows = sellers(20, price=1.0) + chat(2)
     rows += [dict(row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'), source_variable=str(k),
                   production_obs=str(k)) for k in range(4)]
     out = valued(rows)
@@ -109,7 +109,7 @@ def test_support_is_on_the_basis_that_failed():
     def out(price):
         near = [r for k, size in enumerate((20, 30, 40)) for r in
                 chat(1, price=price * size, u=f'Sac ({size} Kg)', start=60 + k)]
-        return valued(sellers(30, price=1.0, u='Kg') + near + [
+        return valued(sellers(20, price=1.0, u='Kg') + near + [
             row('h1', 'sold', 1.0, 'Sac (50 Kg)', value=22000.0, v='E'),
             row('h1', 'stored', 1.0, 'Sac (50 Kg)', v='E')])
     assert value(out(440.0), 'h1', 'stored')['Value'] == 22000.0
@@ -117,7 +117,7 @@ def test_support_is_on_the_basis_that_failed():
 
 
 def test_a_withheld_neighbour_supports_nobody():
-    rows = (sellers(30, price=1.0) + chat(3)
+    rows = (sellers(20, price=1.0) + chat(3)
             + [row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'),
                row('h1', 'stored', 3.0, 'Tas', v='E')])
     assert value(valued(rows), 'h1', 'stored')['Value'] == 1320.0

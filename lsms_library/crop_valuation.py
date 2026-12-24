@@ -178,6 +178,12 @@ SALE_PRICE_BAND = SURVEY_KG_PRICE_BAND
 #: median price is marked (ruling, 2026-12-24).
 MIN_SELLERS = 3
 
+#: A sale outside the band is kept where at least :data:`MIN_NEIGHBOURS` other
+#: households of its cluster sold at a median price within :data:`NEIGHBOUR_BAND` of its
+#: own (ruling, 2026-12-24; the band is the one the question to the maintainer counted with).
+MIN_NEIGHBOURS = 3
+NEIGHBOUR_BAND = SALE_PRICE_BAND
+
 #: What a sale's price was compared with, in order.
 SALE_PRICE_COMPARISONS = ('unit_same_state', 'kg_same_state', 'kg_any_state')
 
@@ -872,13 +878,12 @@ def _median_ladder(geo, keys, donor, value, denominator, recipients):
 
 
 def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, votes,
-                       per_unit, per_kg, within=()):
+                       per_unit, per_kg, within=(), least=MIN_SELLERS):
     """``(ratio, compared_with)`` per sale: its price over the other sellers' median.
 
     *judged* are the sales to compare and *votes* those the medians are over;
     *per_unit* / *per_kg* say which prices a sale has.  The first of
-    :data:`SALE_PRICE_COMPARISONS` with :data:`MIN_SELLERS` other households is
-    used; None, and a NaN ratio, where none has.  *within* are further keys of every
+    :data:`SALE_PRICE_COMPARISONS` with *least* other households is used; None, and a NaN ratio, where none has.  *within* are further keys of every
     cell: the cluster, for the neighbours' median.
     """
     ratio = np.full(len(hh), np.nan)
@@ -892,7 +897,7 @@ def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, vo
             continue
         cells = pd.DataFrame({str(k): col[at] for k, col in enumerate((*within, *keys))})
         median, others = _other_sellers(cells, hh[at], votes[at], value[at], amount[at])
-        take = judged[at] & (by[at] == None) & (others >= MIN_SELLERS)   # noqa: E711
+        take = judged[at] & (by[at] == None) & (others >= least)   # noqa: E711
         ratio[at[take]] = value[at[take]] / amount[at[take]] / median[take]
         by[at[take]] = name
     return ratio, by
@@ -1221,8 +1226,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         # kept where the neighbours' median, on the basis that failed it, supports it
         local, local_by = _judge_sale_prices(
             hh, t, crop, state, u, value0, q, own_kg, judged=too_low | too_high,
-            within=(_tokens(v, 'v'),), **prices)
-        kept = ((local >= SALE_PRICE_BAND[0]) & (local <= SALE_PRICE_BAND[1])
+            within=(_tokens(v, 'v'),), least=MIN_NEIGHBOURS, **prices)
+        kept = ((local >= NEIGHBOUR_BAND[0]) & (local <= NEIGHBOUR_BAND[1])
                 & (local_by == compared))
     too_low, too_high = too_low & ~kept, too_high & ~kept
     caution = np.select([too_high, too_low, judged & (compared == None)],  # noqa: E711
@@ -1459,7 +1464,7 @@ def _warn_sale_prices(name: str, record: Mapping[str, Any]) -> None:
     if left_out:
         said.append(f"{left_out:,} sales whose price is more than {SALE_PRICE_BAND[1]:g}x above "
                     f"or below the median of at least {MIN_SELLERS} other households, and not "
-                    f"supported by {MIN_SELLERS} neighbours, price nothing ({' / '.join(SALE_PRICE_CAUTIONS[:2])} in valuation_caution)")
+                    f"supported by {MIN_NEIGHBOURS} neighbours, price nothing ({' / '.join(SALE_PRICE_CAUTIONS[:2])} in valuation_caution)")
     if blank:
         said.append(f"uses left blank for it: {', '.join(blank)} (valuation_withheld)")
     if few:
@@ -1595,9 +1600,10 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
         'sale_price_screen': {
             'rule': ('ruling 2026-12-24: a sale priced outside the band of the median of '
                      'min_sellers other households prices nothing, and its household\'s '
-                     'uses are left blank, unless it is within the band of the median of '
-                     'min_sellers other households of its own cluster'),
-            'band': list(SALE_PRICE_BAND), 'min_sellers': MIN_SELLERS},
+                     'uses are left blank, unless it is within neighbour_band of the median '
+                     'of min_neighbours other households of its own cluster'),
+            'band': list(SALE_PRICE_BAND), 'min_sellers': MIN_SELLERS,
+            'neighbour_band': list(NEIGHBOUR_BAND), 'min_neighbours': MIN_NEIGHBOURS},
         'geography': rungs + ['national'],
         'catch_all_units': (list(catch_labels) if catch_known
                             else 'not read: no PRICE_IMPLIED_CATCH_ALL_UNITS (#2261) here'),
