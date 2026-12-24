@@ -1034,11 +1034,11 @@ Data Scheme:
     Size:
       type: str
       optional: true
-    # GH #2176, 2016Q1 only (NA in every other round, not compared): the
-    # recorded unit number is another container in that round's household
-    # numbering.  `u` stays the recorded label.
-    UnitCodeConflict:
-      type: bool
+    # GH #2176, filled in 2016Q1 only: the label the price file gives the
+    # recorded unit number.  `u` there is the container of the HOUSEHOLD
+    # form's numbering (Derivation w3-c8-household-numbering where they differ).
+    u_native:
+      type: str
       optional: true
     materialize: make
 

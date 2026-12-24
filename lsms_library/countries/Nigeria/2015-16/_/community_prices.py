@@ -25,8 +25,9 @@ are normalised to per-g / per-cl and the blank g/cl package prices are dropped).
 The blank-size Kg / l rows are SERVED as recorded since GH #587's "Measure PH,
 then align" (2026-11-13): they price per kilogram / per litre, as PP's do.
 t = 2016Q1 (post-harvest quarter).
-`UnitCodeConflict` (GH #2176): the round's household numbering gives most of the C8
-unit numbers to other containers.  The recorded label is served and the row is marked.
+`u` (GH #2176): C8's own card and the round's household card give most unit numbers to
+different containers.  `u` follows the household numbering, `u_native` keeps the label
+printed for C8, and every row whose `u` that moved carries a derivation key.
 
 Post-planting round (GH #587, rulings 2026-11-12): the PP COMMUNITY
 questionnaire prices food too, in Section C2 (sectc2a_plantingw3.dta (1st location, obs 1) + sectc2b_plantingw3.dta (2nd, obs 2)), so

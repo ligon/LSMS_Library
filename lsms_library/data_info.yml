@@ -3470,19 +3470,16 @@ Columns:
         registered as the deletion entry
         `Nigeria::community_prices::c8-unrecorded-size-drop` (rows: 0;
         `derivation_inputs` returns the dropped source rows).
-    UnitCodeConflict:
-      type: bool
+    u_native:
+      type: str
       optional: true
       note: |
-        True where the HOUSEHOLD numbering of the same round (its printed unit
-        card, or the household file's label list) gives the number recorded for
-        the unit to another container.  `u` is the label the community file
-        gives the number.  The mark does not say which card the enumerators
-        followed, nor that `u` is wrong: do not match a True row to household
-        units, by label or by number.  False means only that both numberings
-        give the number a container of the same name; "other (specify)" names
-        none, and sizes are not compared.  NA: not compared.  Only Nigeria
-        2016Q1 is compared (GH #2176).
+        The unit as the price file labels it, size included, as
+        `crop_disposition.u_native` is.  Filled where `u` follows another
+        numbering of the units than the file's own: Nigeria 2016Q1, whose
+        household form gives most unit numbers to other containers
+        (`Nigeria::community_prices::w3-c8-household-numbering`, GH #2176).
+        NA elsewhere: `u` is there the file's own label, harmonized.
   market_prices:
     # GH #2297.  One row per price observation in the release: nothing averaged,
     # de-duplicated or selected.  Not `community_prices`: that table is a

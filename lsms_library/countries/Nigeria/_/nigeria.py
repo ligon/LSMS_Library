@@ -3744,7 +3744,8 @@ C8_NO_VARIETY = 'unknown_variety'
 #: The HOUSEHOLD unit numbers of the W3 post-harvest round: the printed card
 #: (PH_W3_Household_Quest.pdf, PDF p.53) and the value labels of sect10b_harvestw3's
 #: s10bq3b, which add 15, 22, 32 and 33.  C8 of the same round prints its own card,
-#: which gives most of the numbers 11-112 to other containers (GH #2176).
+#: which gives most of the numbers 11-112 to other containers; C8's `u` is read off
+#: this numbering (GH #2176).
 W3_PH_HOUSEHOLD_UNIT_CARD = {
     1: 'Kilogram (kg)', 2: 'Gram (g)', 3: 'Litre (l)', 4: 'Centilitre (cl)',
     10: 'Bin/basket', 11: 'Paint Rubber', 12: 'Milk cup', 13: 'Cigarette cup', 14: 'Tin',
@@ -3763,21 +3764,20 @@ W3_PH_HOUSEHOLD_UNIT_CARD = {
 }
 
 
-def unit_code_conflict(code, label, card):
-    """True where ``card`` gives the recorded unit number to another container than
-    ``label`` does (GH #2176).
+C8_HOUSEHOLD_NUMBERING_KEY = 'Nigeria::community_prices::w3-c8-household-numbering'
 
-    ``label`` is the recorded number's own printed label.  Sizes are not compared:
-    ``u`` carries none.  NA where the number or the label is missing, or ``card`` has
-    no such number.  The answer says that two cards disagree about a number, not which
-    of them the enumerator followed.
+
+def derive_c8_household_unit(code, card=None):
+    """The container that the household numbering gives a recorded C8 unit number
+    (GH #2176; ruling @ligon 2026-12-24).
+
+    ``card`` is ``{number: label}``, by default :data:`W3_PH_HOUSEHOLD_UNIT_CARD`.
+    Decoded as every C8 unit is, without its size, but a card's "Tin" is `tin`, as in
+    `food_acquired`, and not `Derica`.  NA where ``card`` has no such number.
     """
-    other = {k: _canon_community_unit(v) for k, v in card.items()}
-    own = label.map(_canon_community_unit)
-    code = pd.to_numeric(code, errors='coerce')
-    return pd.Series([pd.NA if pd.isna(c) or pd.isna(u) or int(c) not in other
-                      else other[int(c)] != u
-                      for c, u in zip(code, own)], index=code.index, dtype='boolean')
+    card = W3_PH_HOUSEHOLD_UNIT_CARD if card is None else card
+    units = {k: 'tin' if v == 'Tin' else _canon_community_unit(v) for k, v in card.items()}
+    return pd.to_numeric(code, errors='coerce').map(units).astype('string')
 
 
 def community_prices_for_wave(t, frames, mode, crop_labels=None):
@@ -3798,8 +3798,10 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
             price  reported-price column name
             unit   unit column name (W3-W5; None for W1/W2)
             household_card  the same round's household unit numbers, {code: label},
-                   where the two cards number the containers differently (W3);
-                   the frame then carries `UnitCodeConflict` (GH #2176)
+                   where the two cards number the containers differently (W3).
+                   `u` is then the household container, `u_native` the label the
+                   price file gives the number, and a row whose `u` the change moved
+                   carries C8_HOUSEHOLD_NUMBERING_KEY (GH #2176)
             size   coded size column (W4 c8q2c, W5 c8aq2_c; None otherwise)
             size_text  free-text size column (W3 c8q2b; None otherwise)
             obs    the form's reading slot this frame records (default 1).
@@ -3942,8 +3944,12 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
         }, index=df.index)
 
         if fr.get('household_card'):
-            piece['UnitCodeConflict'] = unit_code_conflict(
-                df[fr['unit']], unit_labels, fr['household_card'])
+            household = derive_c8_household_unit(df[fr['unit']], fr['household_card'])
+            moved = (piece['u'].notna() & household.notna()
+                     & household.ne(piece['u'])).fillna(False)
+            piece['u_native'] = unit_labels.astype('string').str.strip()
+            piece.loc[moved, 'u'] = household[moved]
+            piece.loc[moved, 'Derivation'] = C8_HOUSEHOLD_NUMBERING_KEY
 
         # GH #834 -- the C8 SIZE field.  A coded size carrying a metric
         # quantity means the row's Price is of that PACKAGE, not of one
@@ -4075,9 +4081,9 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
         "(GH #840 / #637)")
     # All groups are singletons after the source-key assertion. Retain the
     # existing grouping's dtype and ordering behavior, with no row selection.
-    flag = [c for c in ('UnitCodeConflict',) if c in out]
+    native = [c for c in ('u_native',) if c in out]
     out = (out.groupby(key, as_index=False)
-              .agg({c: 'first' for c in ['Price', 'Derivation', *flag]}))
+              .agg({c: 'first' for c in ['Price', 'Derivation', *native]}))
     if out['Derivation'].isna().all():
         out = out.drop(columns='Derivation')
 
@@ -4098,7 +4104,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
     out['obs'] = out['obs'].astype('int64')
     out['i'] = out['v']
     out = out.set_index(['t', 'v', 'i', 'j', 'u', 'variety', 'obs']).sort_index()
-    value_cols = ['Price'] + (['Derivation'] if 'Derivation' in out else []) + flag
+    value_cols = ['Price'] + (['Derivation'] if 'Derivation' in out else []) + native
     return out[value_cols]
 
 

@@ -281,6 +281,58 @@ Nigeria::community_prices::c8-metric-size:
   contents: Nigeria/_/CONTENTS.org, "The C8 SIZE field" (GH #834)
   since: '2026-09-13'
 
+# GH #2176 (ruling @ligon 2026-12-24, option A).
+Nigeria::community_prices::w3-c8-household-numbering:
+  waves: ['2015-16']
+  columns: [u]
+  rows: {t: ['2016Q1']}
+  rule: >-
+    `u` is the container that the HOUSEHOLD form of the same round gives the
+    recorded unit number c8q2, not the one printed for the community price
+    form.  The two forms number the containers differently: 11 is Congo on the
+    price form and Paint Rubber on the household form.  Price is the recorded
+    price, unchanged.  `u_native` keeps the label printed for the price form,
+    size included.  Only rows whose container differs carry this key: 20,447 of
+    26,586.  A number the two give the same container, such as 22 (Mudu) and 33
+    (Derica), keeps it.  Number 14 is "Tin" on the household form and is
+    served as `tin`, as in food_acquired; 2015Q3 and 2018Q3 serve their "TIN"
+    as Derica.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_c8_household_unit
+  inputs: lsms_library.countries.Nigeria.2015-16._.mapping:inputs_c8_household_numbering
+  raw_variables: [c8q2, c8q3, item_cd, state, lga, ea]
+  assumptions:
+    - text: >-
+        The enumerators recorded the numbers of the household numbering.  No
+        document states which list was in use.  This is inferred from the
+        prices, and it is not proven for any single row.
+      basis: modelling-choice
+      evidence: >-
+        Ledger .coder/ledger/2176-nigeria-unit-code-conflict.md.  Matched by
+        number, 88% of 13,912 household purchases are within a factor of two
+        of the cluster's price; matched by printed container, 58% of 1,031, and
+        an unrelated container does as well (55%).  The same place, food and
+        location repeats the number of the visit before in 9,301 of 14,526
+        pairs, the printed container in 409.  Against it: 8 of 20,455 records
+        use 22 or 33, which the printed household card lacks.
+    - text: >-
+        The rows that could not be tested follow the same numbering as the
+        others.  Only about one changed price in five could be tested by its
+        price per kilogram.
+      basis: modelling-choice
+      evidence: >-
+        Of the rows tested, the household container fits better in 77% (2,681,
+        against household purchases) and 82% (2,618, against 2015Q3).  Records
+        whose numbering is known give 73% and 83%.  It does not fit well in Osun
+        (30 of 70 and 20 of 63, because of number 20) or for dried fish (5 of 30
+        and 5 of 24).
+  validated_against: >-
+    Cold build: prices and rows equal those served before, only `u`, `u_native`
+    and this key differ, and no two rows share a key
+    (tests/test_gh637_nigeria_w3_obs.py).  Not a check of the choice itself:
+    only the survey's own choice list could settle that.
+  contents: Nigeria/_/CONTENTS.org, "W3 C8 container codes" (GH #2176)
+  since: '2026-12-24'
+
 # A DELETION: a metric-unit C8 row whose package size is unrecorded is DROPPED
 # by the build (a price of an unrecorded package is not a per-unit price;
 # serving it as g/cl would misprice by the package size, ~189x/~42x

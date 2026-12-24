@@ -204,23 +204,42 @@ class TestBuilt:
         assert len(both) == 2852
         assert int((both[1] != both[2]).sum()) == 1134
 
-    def test_unit_code_conflict_marks_2016q1_only(self, cp, nigeria_module):
+    def test_2016q1_units_follow_the_household_numbering(self, cp, nigeria_module):
         # GH #2176: the C8 numbers whose household container differs.
-        flag = cp['UnitCodeConflict']
+        key = 'Nigeria::community_prices::w3-c8-household-numbering'
+        marked = cp['Derivation'].str.contains(key, regex=False).fillna(False)
         w3 = cp.index.get_level_values('t') == '2016Q1'
-        assert flag[~w3].isna().all() and flag[w3].notna().all()
-        assert flag[w3].groupby(level='obs').sum().to_dict() == {1: 15162, 2: 5285}
-        # The labels of the household records agree with the numbering in the code.
+        assert not marked[~w3].any() and cp.loc[~w3, 'u_native'].isna().all()
+        assert cp.loc[w3, 'u_native'].notna().all()
+        assert marked[w3].groupby(level='obs').sum().to_dict() == {1: 15162, 2: 5285}
+        printed = cp['u_native'].map(nigeria_module._canon_community_unit, na_action='ignore')
+        u = pd.Series(cp.index.get_level_values('u').astype(str), index=cp.index)
+        assert (printed[w3].astype(str).ne(u[w3]) == marked[w3]).all()
+        # The registry's inputs: one row per marked price, which is the recorded one.
+        raw = cp.attrs['derivations']
+        assert key in str(raw)
+        path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'
+        spec = importlib.util.spec_from_file_location('_ng_w3_mapping_2176', path)
+        mapping = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mapping)
+        given = mapping.inputs_c8_household_numbering()
+        served = cp.loc[marked]
+        assert len(given) == len(served) and given.index.is_unique
+        pd.testing.assert_series_equal(
+            given['c8q3'].reindex(served.index), served['Price'],
+            check_names=False, check_dtype=False)
+
+    def test_household_records_agree_with_the_numbering(self, nigeria_module):
         from lsms_library.local_tools import get_dataframe
         path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
         code = get_dataframe(path, convert_categoricals=False)['s10bq3b']
         label = get_dataframe(path)['s10bq3b']
         pairs = pd.DataFrame({'code': code, 'label': label.astype('string')}).dropna().drop_duplicates()
         assert len(pairs) > 30
-        got = nigeria_module.unit_code_conflict(
-            pairs['code'], pairs['label'], nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD)
-        # NA would mean a recorded number that the code does not list.
-        assert got.notna().all() and not got.any()
+        got = nigeria_module.derive_c8_household_unit(pairs['code'])
+        want = pairs['label'].map(nigeria_module._canon_community_unit).astype('string')
+        want = want.mask(pairs['code'].isin([14, 15]), 'tin')
+        assert got.notna().all() and got.eq(want).all()
 
     def test_household_numbering_is_the_files_whole_label_list(self, nigeria_module):
         # GH #2176: numbers that no record uses too (62, 43).
