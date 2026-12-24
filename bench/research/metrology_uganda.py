@@ -114,12 +114,12 @@ def _median(d, train, keys):
     return d[keys].join(rates.rename("rate"), on=keys).rate
 
 
-def _deviations(d):
+def _deviations(d, packages=PACKAGES):
     """HCD terms for region, wave and their interaction, excluding the root."""
     columns, rows = {}, []
     for u, t, region in d[["u", "t", "Region"]].itertuples(index=False, name=None):
         terms = []
-        if u in PACKAGES:
+        if u in packages:
             terms.append((u, (), t))
             if pd.notna(region):
                 terms.extend([(u, (region,), None), (u, (region,), t)])
@@ -191,11 +191,11 @@ def _fwl(x, y, cell, train, deviations=None):
     return pred, contrast
 
 
-def _design(d, model):
-    """One product/form. Prices are always local to a single wave."""
-    sizes = {u: np.log(explicit_unit(u)[1]) for u in MASS}
+def _regressors(d, model, *, mass=MASS, packages=PACKAGES):
+    """Common non-price part of the local and spatial fits (prices ledger §5)."""
+    sizes = {u: np.log(explicit_unit(u)[1]) for u in mass}
     offset = d.u.map(sizes).fillna(0.).to_numpy(dtype=float)
-    units = pd.get_dummies(d.u.where(d.u.isin(PACKAGES)), dtype=float)
+    units = pd.get_dummies(d.u.where(d.u.isin(packages)), dtype=float)
     sale = d.role.eq("S").to_numpy(dtype=float)
     quote = d.role.eq("F").to_numpy(dtype=float)
     gaps = np.column_stack([sale, quote])
@@ -205,7 +205,13 @@ def _design(d, model):
         t = pd.get_dummies(d.t, dtype=float).to_numpy()
         gaps = np.column_stack([t * sale[:, None], t * quote[:, None]])
     x = np.column_stack([units, gaps])
-    dev = _deviations(d) if model.startswith("flex_") else None
+    dev = _deviations(d, packages) if model.startswith("flex_") else None
+    return offset, x, units.shape[1], dev
+
+
+def _design(d, model):
+    """One product/form. Prices are always local to a single wave."""
+    offset, x, n_units, dev = _regressors(d, model)
     cell = d.groupby(["t", "v"], observed=True, sort=False).ngroup().to_numpy(copy=True)
     cell[d.role.eq("K").to_numpy(dtype=bool)] = -1
     y = d.y.to_numpy()
@@ -219,10 +225,10 @@ def _design(d, model):
             # their national effect when a median is unavailable.
             rate = _median(d, train, ["j", "u", "Region", "t"])
             design = x.copy()
-            design[rate.notna(), :units.shape[1]] = 0.
+            design[rate.notna(), :n_units] = 0.
             adjustment = offset + rate.fillna(0.).to_numpy()
         pred, contrast = _fwl(design, y - adjustment, cell, train & allowed, dev)
-        return pred + adjustment, contrast, units.shape[1]
+        return pred + adjustment, contrast, n_units
 
     return fit
 

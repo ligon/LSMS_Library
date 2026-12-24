@@ -155,6 +155,14 @@ Data Scheme:
     # returned grain is (t, v, i, visit).
     index: (t, i, visit)
     Int_t: datetime
+    # GH #2234: the date the release gives for collecting the food module, one
+    # per household and repeated on its visits.  None in 2004-05.  In
+    # 2010-11 it is the cover date of the visit the food file names, and in
+    # 2013-14 the year is the cover's: both are registered derivations.  In a
+    # wave with two visits it can lie months after Int_t of the first.
+    FoodInterviewDate:
+      type: datetime
+      optional: true
     # Forward-looking grain-aggregation policy (nothing reads this yet -- it
     # documents the intended reduction).  Collapsing the `visit` level takes
     # the FIRST (Visit-1) date, reproducing the legacy single-date table:
@@ -381,6 +389,22 @@ Data Scheme:
     # 2026-12-21), a summed line group whose lines differ, and in 2010-11 and
     # 2013-14, whose P files do not ask.
     condition_native:
+      type: str
+      optional: true
+    # GH #2011: the household's estimate, in kwacha, of what the row's harvest is
+    # worth -- Module G ag_g13_1, "What is the estimated value of [CROP] harvested
+    # from [PLOT]?" (IHS5 form p. 28, IHS6 p. 24).  Not a receipt: never pool it
+    # with Value_sold.  2019-20 and 2024-25 only: no other wave, dry-season (M) or
+    # tree-crop (P) module asks.  As entered: 0 is a recorded zero.  NA beside a
+    # Quantity of 0 or NA was not asked (the form skips it at no harvest); NA beside
+    # a positive Quantity on a Module G row is a blank (11 rows, all 2019-20).
+    Value_harvested:
+      type: float
+      optional: true
+    # GH #2034: marks an amount that does not fit its Quantity, against the median
+    # value per unit of the same wave, crop and u.  malawi.harvest_value_check has the
+    # rule, CONTENTS.org the counts.  NA is not verified.
+    Value_harvested_check:
       type: str
       optional: true
     Quantity_sold: float
@@ -811,3 +835,13 @@ Data Scheme:
     NormalPeriod: {type: str, optional: true}
     SourceMember: str
     SourceField: str
+
+  # GH #2291: how far each IHPS panel household lives from its 2010 location, as a
+  # band, in 2013-14, 2016-17 and 2019-20.  Relative to 2010: not a move between two
+  # interviews, nor a change of farm.  Cross-section households are `not applicable`.
+  # 2019-20 has its own labels, because its file has nothing between 0 and 5 km.
+  household_residence:
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}
+    BaselineDistance: str

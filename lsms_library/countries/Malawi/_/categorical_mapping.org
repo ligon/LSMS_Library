@@ -1036,7 +1036,7 @@
 |   28 | Fansidar                          |
 |   29 | Chitenje Cloth                    |
 |   30 | Trousers (Second-Hand)            |
-|   31 | Soft Drink (Bottle)               |
+|   31 | Soft Drinks (Coca-Cola, Fanta, Sprite, Etc.) |
 |   32 | Bottled/ Canned Beer              |
 |   33 | Cigarettes                        |
 |   34 | Battery (Dry Cell)                |

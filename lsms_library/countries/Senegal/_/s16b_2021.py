@@ -113,7 +113,9 @@ def s16b_rows(raw):
         card = CARDS[name]
         dtype = 'boolean' if name in ('s16bq02', 's16bq05', 's16bq08') else 'string'
         out[alias] = out[name].map(card).astype(dtype)
-        out[alias + '_unlisted'] = (out[name].notna() & ~out[name].isin(card)).astype(bool)
+        # 'boolean', not bool: 2018-19 has no such column, and a bool column joined to a round
+        # without it becomes a mixed object, which the cache stores as the text 'False'.
+        out[alias + '_unlisted'] = (out[name].notna() & ~out[name].isin(card)).astype('boolean')
     out.attrs = deepcopy(raw.attrs)
     return out
 

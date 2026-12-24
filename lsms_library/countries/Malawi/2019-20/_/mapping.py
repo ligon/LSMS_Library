@@ -133,10 +133,12 @@ def food_security(df):
 # with 2013-14 and the other long-term panel wave).  The IHPS household
 # geovariables give each panel household its CURRENT, displaced location, and
 # IHPS tracks movers -- so a panel EA's households can sit hundreds of km
-# apart.  The households still at their baseline location
-# (Panel/hh_mod_a_filt_19.dta `dist_to_IHS3location` <= 1 km: 2,136 households,
-# at least one in each of the 102 panel EAs) share EXACTLY ONE coordinate per
-# EA: the EA's displaced fix.  It is the same coordinate in every IHPS round
+# apart.  The 2,136 households recorded 0 km from their baseline
+# (Panel/hh_mod_a_filt_19.dta `dist_to_IHS3location`) share EXACTLY ONE
+# coordinate per EA: the EA's displaced fix.  Here 0 means under about 5 km,
+# not within 1 km (GH #2291): the field is 0 or at least 5.  The 1,631 of them
+# that 2016-17 puts within 1 km, and that have not moved since, give the same
+# fix in all 102 EAs.  It is the same coordinate in every IHPS round
 # (2013-14, 2016-17, 2019-20: within 1 m for all 102 EAs) and equals the EA's
 # 2010-11 coordinate.  It is the IHPS fix only: an independent cross-section's
 # households in the same EA carry that survey's own displaced fix (IHS4 / IHS5
@@ -148,8 +150,8 @@ def food_security(df):
 # mover's location in 16 EAs, up to 608 km from the EA's fix.  1 km is the
 # threshold the 2013-14 measurement uses on the same variable
 # (tests/test_gh323_malawi_cluster_key.py, Malawi/_/CONTENTS.org "the GPS is
-# the proof"); any threshold that picks only households on the fix gives the
-# same result.  Coordinates are blanked, never rows dropped: Region / District
+# the proof"); in this wave it selects the zeros.  Any threshold that picks
+# only households on the fix gives the same result.  Coordinates are blanked, never rows dropped: Region / District
 # / Rural of every household still reach the cluster.
 #
 # Fails closed (see malawi.py).  Here the status is a file override on the
@@ -175,6 +177,8 @@ from _malawi_interview_dates import panel_date_source  # noqa: E402,F401
 
 
 def interview_date(df):
-    from _malawi_interview_dates import parsed_interview_dates
+    from _malawi_interview_dates import parsed_interview_dates, with_food_date
 
-    return parsed_interview_dates(df, '2019-20', panel_visit=True)
+    return with_food_date(
+        df, lambda wide: parsed_interview_dates(wide, '2019-20', panel_visit=True),
+        '2019-20', format='%Y-%m-%d')

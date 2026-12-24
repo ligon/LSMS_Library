@@ -48,8 +48,8 @@ Independent Wave Leaves:
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
       "2008-15": "92e8a9b4925a618e07eab9cfaae89b303fd1a106e7b6852da4a9acc35513da11"
-      "2019-20": "a06ffceb020316214c0d4492723a3cb0c7e18ee94feb54b5dadb1a9b355bd3dd"
-      "2020-21": "7080b6a738f3d9af97221a4d93d544992969d25543da19d8ce43a76c968e6560"
+      "2019-20": "7355b5164a853e93a881cf8d6b1573fa09b0ca9449dc50dfa424407210dff472"
+      "2020-21": "8f7b2dbc9feaf98e8263774b83219ed7bd221c0402e29b579e8c7a31e742784e"
 
 Data Scheme:
   sample:
@@ -299,6 +299,19 @@ Data Scheme:
     # where its answers conflict, and in 2019-20 and 2020-21 by ruling.
     season_year:
       type: int
+      optional: true
+    # GH #2427, long-rains rows only.  SeasonUse (ag3a_03): 2019-20 and
+    # 2020-21.  StillHeld (ag01_04) and NoLongerHeldReason (ag01_11): 2020-21
+    # only, asked of plots listed in an earlier interview; 2019-20 has no such
+    # question, and nothing is derived for it.
+    SeasonUse:
+      type: str
+      optional: true
+    StillHeld:
+      type: bool
+      optional: true
+    NoLongerHeldReason:
+      type: str
       optional: true
     materialize: make
 
