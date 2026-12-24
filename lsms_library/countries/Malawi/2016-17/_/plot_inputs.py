@@ -28,7 +28,8 @@ A Module G seed line coded 48 OTHER (SPECIFY) carries the label its
 crop_production harvest line carries: the plot's single Module D question-20
 "Other Crop" text, joined by ``malawi.attach_module_d_text`` (GH #1228), so
 COWPEAS is served ``Cowpea (Khobwe)``; the D20 columns join the restricted read.
-Module F purchases of fertilizer, manure and chemicals are Farm-level rows too (#2395).
+Purchases of fertilizer, manure and chemicals (Module F) and purchases with a coupon,
+seed included (Module E), are Farm-level rows too (#2395).
 See lsms_library/countries/Malawi/_/malawi.py.
 """
 from pathlib import Path
@@ -54,6 +55,8 @@ H_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_h.dta'
 H_PANEL_SOURCE = '../Data/Panel/ag_mod_h_16.dta'
 F_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_f.dta'
 F_PANEL_SOURCE = '../Data/Panel/ag_mod_f_16.dta'
+E_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_e2.dta'
+E_PANEL_SOURCE = '../Data/Panel/ag_mod_e2_16.dta'
 
 # Module D columns needed for the input blocks (avoid the latin-1 free-text
 # column by restricting the read).
@@ -164,12 +167,14 @@ df = _append_seed_acquisitions(df, [
 ])
 
 purchases = []
-for source, hhid, prefix in ((F_XS_SOURCE, 'case_id', 'cs-17-'),
-                             (F_PANEL_SOURCE, 'y3_hhid', '')):
+for source, hhid, prefix, code in ((F_XS_SOURCE, 'case_id', 'cs-17-', 'ag_f0c'),
+                                   (F_PANEL_SOURCE, 'y3_hhid', '', 'ag_f0c'),
+                                   (E_XS_SOURCE, 'case_id', 'cs-17-', 'ag_e07'),
+                                   (E_PANEL_SOURCE, 'y3_hhid', '', 'ag_e07')):
     f = get_dataframe(source, convert_categoricals=False)
     f['hhid'] = prefix + f[hhid].apply(format_id)
     purchases.append(_input_purchase_block(
-        f, t=WAVE, row_positions=range(len(f)), code=f['ag_f0c'],
+        f, t=WAVE, row_positions=range(len(f)), code=f[code], coupon=code == 'ag_e07',
         source_ref=_seed_source_reference(source, script_path=__file__)))
 df = _append_input_purchases(df, purchases)
 

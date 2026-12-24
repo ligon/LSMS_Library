@@ -467,9 +467,14 @@ if wave == '2024-25':
             # native H answers served as text in every wave, read only by
             # _seed_acquisition_block (already exempt above).
             '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
-    # GH #2395 (2026-12-24): the Module F purchase rows, appended after the seed rows.
+    # GH #2395 (2026-12-24): the Module F and E purchase rows, appended after the seed rows.
     added|={'INPUT_PURCHASE_ROLE','PURCHASE_AFTER_NO','_F_SLOTS','_F_2024_FIELDS',
-            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases'}
+            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases',
+            'COUPON_PURCHASE_ROLE','_E_SLOTS','_E_2024_FIELDS','_E_SEED_CROPS','_E_LISTED',
+            '_E_SEED_TEXTS','COUPON_SEED_FROM_TEXT','PURCHASE_LINE_NO_INPUT','_purchased_input',
+            'derive_coupon_seed_from_text','_purchase_amount','derive_purchase_line_no_input',
+            '_PURCHASE_SOURCES','_purchase_lines','inputs_purchase_line_no_input',
+            'inputs_coupon_seed_from_text'}
     # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
     # and the sidecar reference its production_obs names.  Read only by _harvest_block
     # (already exempt below) and the wave scripts.
@@ -536,7 +541,8 @@ def driver_inputs(wave,half):
     # GH #2395: one purchase, entered twice.
     f=pd.DataFrame({hh:['h','h'],'ag_f0b':102,'ag_f0c':4,'ag_f0d':4,'ag_f04':1,
                     'ag_f16a':50.,'ag_f16b':2,'ag_f19':900.})
-    return d,g,h,f
+    e=pd.DataFrame({hh:['h','h'],'ag_e06':1,'ag_e07':4,'ag_e08a':50.,'ag_e08b':2,'ag_e15':500.})
+    return d,g,h,f,e
 
 
 def run_driver(mw,monkeypatch,wave,baseline=False):
@@ -549,9 +555,9 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
     def invented_reader(path,**kwargs):
         assert kwargs=={'convert_categoricals':False}
         part='Cross_Sectional' if 'Cross_Sectional' in path else 'Panel' if 'Panel/' in path else 'Full_Sample' if wave=='2010-11' else 'single'
-        d,g,h,f=driver_inputs(wave,part)
-        kind=re.search('mod_([dghf])',path.lower())[1]
-        result={'d':d,'g':g,'h':h,'f':f}[kind]
+        d,g,h,f,e=driver_inputs(wave,part)
+        kind=re.search('mod_([dghfe])',path.lower())[1]
+        result={'d':d,'g':g,'h':h,'f':f,'e':e}[kind]
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
@@ -578,13 +584,15 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
 def test_actual_extracted_driver_assembly_and_write_boundary(mw,monkeypatch,wave):
     old,raw,reads=run_driver(mw,monkeypatch,wave,baseline=True)
     new,raw2,reads2=run_driver(mw,monkeypatch,wave)
-    assert reads==[x for x in reads2 if x[1]!='f']
-    # GH #2395: the Module F rows come last; 2010-11 drops the repeated record.
+    assert reads==[x for x in reads2 if x[1] not in ('f','e')]
+    # GH #2395: the Module F rows come after, then Module E's; 2010-11 drops the repeated record.
     halves=[x[0] for x in reads2 if x[1]=='f']
-    bought=new[new.Carrier_role.eq('reported_F_purchase').fillna(False)]
-    assert len(bought)==len(halves)*(1 if wave=='2010-11' else 2) and halves==list(raw2)
-    assert bought.Value_purchased.eq(900).all() and bought.index.equals(new.index[-len(bought):])
-    new=new.iloc[:-len(bought)]
+    assert halves==list(raw2)==[x[0] for x in reads2 if x[1]=='e']
+    for role,paid in (('reported_E_coupon_purchase',500),('reported_F_purchase',900)):
+        bought=new[new.Carrier_role.eq(role).fillna(False)]
+        assert len(bought)==len(halves)*(1 if wave=='2010-11' else 2)
+        assert bought.Value_purchased.eq(paid).all() and bought.index.equals(new.index[-len(bought):])
+        new=new.iloc[:-len(bought)]
     exact(new.loc[old.index,old.columns],old)
     extra=new.iloc[len(old):]
     assert extra[list(old)].isna().all().all()

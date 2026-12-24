@@ -19,10 +19,7 @@ bought, and not for which plot.  So each recorded purchase is one =Farm-level= r
 - The payment is the value of the input itself (F10; F19 and F29 for the panel's two sources).  The
   panel's third source has no value question (8 rows).  Transport and up-front payments are separate
   questions and are not served.
-- *Only purchases without a coupon.*  Module F asks for those.  Coupon purchases are in Module E (20,437
-  lines) at a subsidised price, 4 to 33 percent of the usual one.  They are left out until the
-  maintainer rules; they would be rows of their own with their own =Carrier_role=.  So a household
-  without a row here may have bought with a coupon.
+- Module F asks for purchases without a coupon.  Those with one are the next block.
 
 | Wave    |   Rows | With a payment | Payment of 0 | Kwacha      | "Yes", nothing recorded | After a "No" |
 |---------+--------+----------------+--------------+-------------+-------------------------+--------------|
@@ -40,7 +37,56 @@ bought, and not for which plot.  So each recorded purchase is one =Farm-level= r
   purchase has input code 17, which has no label, and makes no row.  In 2024-25 a household held by both
   files is served from the cross-section, as in the rest of the table.
 - 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
-  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  Not wired.
+  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  The maintainer ruled on
+  2026-12-24 that it is to be added, as its own change.
+
+*Bought with a coupon, seed included: Module E, 2010-11 to 2024-25, not served before.*
+
+Ruling of 2026-12-24: serve them on rows of their own, marked, with what the household paid.  The mark is
+=Carrier_role= =reported_E_coupon_purchase=.
+- *The payment is a subsidised price, not a market price.*  Per kilogram of fertilizer it is 10, 4, 18,
+  31 and 19 percent, by wave, of the price without a coupon.  Leave this =Carrier_role= out before
+  valuing inputs with these payments.
+- No coupon purchase shares a row with one without a coupon.  The columns are those of Module F's rows.
+  Seed has its crop.
+- The payment is E15, "how much did you pay to redeem this coupon".  The coupon's own price (E04), bribes
+  (E15_1) and transport are separate questions and are not served.  The 2024-25 release prints the
+  text of the bribes question as the label of E15.  Its questionnaire does not, and the usual answer,
+  15,000 kwacha a bag, is the programme's contribution.
+
+| Wave    |   Rows | Fertilizer | Chemicals |  Seed | With a payment | Payment of 0 | Kwacha     | After a "No" |
+|---------+--------+------------+-----------+-------+----------------+--------------+------------+--------------|
+| 2010-11 | 11,092 |      8,721 |         8 | 2,363 |         11,088 |          348 | 5,177,990  |            0 |
+| 2013-14 |  3,036 |      2,045 |         0 |   991 |          3,031 |          590 | 1,041,661  |            0 |
+| 2016-17 |  6,215 |      4,280 |         0 | 1,935 |          6,213 |          953 | 11,687,554 |           73 |
+| 2019-20 |  3,143 |      2,075 |         0 | 1,068 |          3,142 |        1,049 | 12,310,065 |            0 |
+| 2024-25 |  3,427 |      3,074 |         0 |   353 |          3,427 |          327 | 47,406,302 |            0 |
+| All     | 26,913 |     20,195 |         8 | 6,710 |         26,901 |        3,267 | 77,623,572 |           73 |
+
+- *Each wave has its own list of input codes*, and they are not Module F's.  Code 20 is rice seed here and
+  manure there.  In 2013-14, 16 lines have input code 10 or 11, which is the number of their coupon type
+  and not a chemical.
+- *Legume seed in 2010-11* has no code.  187 lines coded "Other chemical (specify)" say soya, groundnut,
+  beans or pigeon pea seed.  They are served as that seed, marked in =Derivation=
+  (=Malawi::plot_inputs::coupon-seed-from-text=).
+- *101 coupon lines have no row*, because they do not say what was bought: 34, 27, 1, 0 and 39 by wave.
+  In 2010-11, 23 of the 34 say only "flex voucher", and three have a word that may be Chichewa for
+  groundnut (=mtedza=, =ntedza=) or for cowpea (=nsewula=).  The 39 of 2024-25 are "Any other input".
+  With the Module F line above they are registered as a deletion
+  (=Malawi::plot_inputs::purchase-line-no-input=); =derivation_inputs= returns the 102 lines.
+- *Households in two files.*  Only 2024-25 has them.  The refreshment households are in both files, and
+  they are served from the cross-section, by the same list as every other table of the wave
+  (=ihps24_refreshed=, from the panel's cover page).  The 194 coupon lines of 98 households in
+  the panel file are the same lines, field by field, in the cross-section's.  In 2010-11, 17 exact repeats of a record are dropped.
+- A purchase after "No, did not redeem" (E06, 2016-17) is marked like Module F's.  In 2010-11 the same
+  question asks for a number of coupons, so its 2 is not a No.
+- *Is a coupon purchase also in Module F or H?*  No line of a release feeds two rows.  Modules F and H ask for
+  purchases without a coupon.  1,240 coupon seed lines are of households that also bought the crop's
+  seed without one, as the survey allows.  20 of them have the same kilograms and the same payment in Module H (4, 2,
+  6, 5 and 3 by wave), and so do 20 fertilizer lines in Module F (8, 0, 9, 1 and 2).  Those 40
+  may be one purchase told twice.  The release does not say, so both are served.
+- Doubtful payments are as recorded.  Per kilogram, 112 are 10 times the wave's usual coupon price for that
+  input or more, and 418 a tenth or less.  Two lines have a quantity of 0.
 
 *Seed: Module H.*  The seed rows (=reported_H_component=) held the payment already, as
 =Acquisition_value=.  =Value_purchased= now repeats it on the same row (40,670 rows), so that one column
@@ -54,10 +100,10 @@ holds payments in every country.
 
 *Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
 no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
-for a plot with no quantity: =plots_none= goes from 6,191 to 26,373.  Leave these rows out before
-reading it.
+for a plot with no quantity: =plots_none= goes from 6,191 to 35,077.  =attrs['seed_partial_plots']= does the same for coupon
+seed: from 3,282 to 8,455.  Leave these rows out before reading them.
 
-*Payments that look wrong are served as recorded.*  Of 34,000 fertilizer
+*Payments without a coupon that look wrong are served as recorded.*  Of 34,000 fertilizer
 purchases with a price per kilogram, 226 cost 10 times the wave's usual price for the input or more, and
 397 a tenth or less.  Three groups have one clear cause:
 - 117 fertilizer lines in grams cost what kilograms cost (50 "grams" for 5,500 kwacha): the unit is

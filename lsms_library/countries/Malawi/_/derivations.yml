@@ -819,6 +819,71 @@ Malawi::plot_inputs::seed-line-no-payload:
   contents: 'Malawi/_/CONTENTS.org, "The seed half, counted"'
   since: '2026-11-05'
 
+# GH #2395 (2026-12-24): purchases of inputs, Modules F and E.
+Malawi::plot_inputs::purchase-line-no-input:
+  waves: ['2010-11', '2013-14', '2016-17', '2024-25']
+  columns: [Purchased, Quantity_purchased, Unit_purchased, Value_purchased]
+  rows: 0
+  rule: >-
+    A DELETION.  A line of Module F (purchases without a coupon) or Module E (purchases
+    with one) that records a quantity or a payment but names no input makes no row: the
+    code is blank, is not on the wave's own list, is "Any other input" (2024-25, 24), or is
+    "Other chemical (specify)" (2010-11, 14) with a text that names no input.  No input is
+    guessed.  derivation_inputs returns the lines.
+  function: lsms_library.countries.Malawi._.malawi:derive_purchase_line_no_input
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_purchase_line_no_input
+  raw_variables:
+    - ag_mod_e.ag_e07, ag_e07_os (2010-11); ag_mod_e2.ag_e07 (2013-14 to 2019-20), input_id (2024-25) (the input)
+    - ag_mod_e.ag_e08a, ag_e08b, ag_e15 (quantity, unit and payment; the same in ag_mod_e2)
+    - ag_mod_f.ag_f0d (2013-14), ag_f0c (other waves) (the input)
+    - ag_mod_f.ag_f07a, ag_f10; ag_f16a, ag_f19; ag_f26a, ag_f29; ag_f36a (quantities and payments)
+  assumptions:
+    - text: >-
+        a purchase whose input is not known is left out rather than served under a label
+        that says so: plot_inputs has no such label, and the ruling asked for no row.
+      basis: config-comment
+      evidence: >-
+        Ruling of 2026-12-24 on #2395; Malawi/_/CONTENTS.org, 2026-12-24 entry.
+    - text: >-
+        16 lines of 2013-14 have the input code 10 or 11, which that wave's list does not
+        have.  Each repeats the number of the line's coupon type (10 maize seed, 11 flexi
+        voucher), so it is not read as the fumigant and pesticide of 2010-11.
+      basis: questionnaire
+      evidence: >-
+        IHPS 2013 agriculture questionnaire, Module E, "Codes for input type" and "Codes for
+        coupon types"; the value labels of ag_e07 and ag_e01_1 in AG_MOD_E2_13.dta.
+  validated_against: >-
+    An independent read of the purchase files in tests/test_malawi_input_payments.py finds
+    the same 102 lines: 101 of Module E (34 / 27 / 1 / 0 / 39 by wave) and one of Module F (2013-14, code 17).
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry'
+  since: '2026-12-24'
+
+Malawi::plot_inputs::coupon-seed-from-text:
+  waves: ['2010-11']
+  columns: [input, crop]
+  rule: >-
+    The 2010-11 list of coupon inputs has maize and cotton seed but no legume seed.  Lines
+    coded 14, "Other chemical (specify)", with one of four texts (SOY BEANS SEED, GROUNDNUTS
+    SEED, BEANS SEED, PIGEON PEAS SEED) are served as input = Seed with that crop.  Any other
+    text makes no row (Malawi::plot_inputs::purchase-line-no-input).
+  function: lsms_library.countries.Malawi._.malawi:derive_coupon_seed_from_text
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_coupon_seed_from_text
+  raw_variables:
+    - ag_mod_e.ag_e07 (14, "Other chemical (specify)")
+    - ag_mod_e.ag_e07_os (the text)
+    - ag_mod_e.ag_e0d (the coupon type, 11 "Flexi voucher" on every one of these lines)
+  assumptions:
+    - text: >-
+        the text names what was bought, and the code's printed name, a chemical, does not.
+      basis: modelling-choice
+      evidence: >-
+        The text is the answer to "specify"; 187 lines, all on flexi vouchers.
+        Malawi/_/CONTENTS.org, 2026-12-24 entry.
+  validated_against: >-
+    187 lines in the released file: soya 73, groundnut 63, beans 40, pigeon peas 11.
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry'
+  since: '2026-12-24'
+
 # Issue 1174: the nonseed residual of the same existing all-payload-NA gate.
 Malawi::plot_inputs::nonseed-group-no-payload:
   waves: ['2010-11']

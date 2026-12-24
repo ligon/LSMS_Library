@@ -11,16 +11,16 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: 4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b
+    make: 1c309a469515e1dc234c3ffde2392a6287e4adf917c7173d89cb7f03285edf82
     scripts:
-      2010-11: 72c928fb0d47ad8b3c9057c57a55d1aea38fda90093a7dea7b954bd1c7c072fc
-      2013-14: 8ccda5dd746b19d305017e0729692431199c763faa5668c4069c427b720dd07e
-      2016-17: a67c60c788e073c3b4fffa6252730e6e331cfa4779760ec008d2ac4077f07253
-      2019-20: e23d02b5a15e75a790c897f6fc154967425cc5f2abc6da34e2904388de8edfba
-      2024-25: 7b2536b05017c4ffa06064285036260b1b6b9f5079a3311254a5f11d434c126b
+      2010-11: adb8a68045962c63e7d9a744ebe01c1f92b0b15d231fc3159ee7bac28b80c9a1
+      2013-14: 470b2d84db9fd0ff4d59512dfe88d32b169aee50efe67c0066e6ade7490d1f73
+      2016-17: 8197bfae472fb953648b530ce20c96b2829f6b8d0d0ceb99dc483f20f9e7eb14
+      2019-20: 56c4afea5b2d0da0a93901349936502f534a7b3f67204e85a8cb66515530c144
+      2024-25: 3e81ad71ffa37146a09556a699b19f85979a1e62364a4441d6cfd39aec27980d
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b
+    make: 1c309a469515e1dc234c3ffde2392a6287e4adf917c7173d89cb7f03285edf82
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b"
+    make: "1c309a469515e1dc234c3ffde2392a6287e4adf917c7173d89cb7f03285edf82"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -405,7 +405,7 @@ Data Scheme:
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
     # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
     # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows, and
-    # Module F purchases of fertilizer, manure and chemicals (#2395), Farm-level too.
+    # purchases (#2395), Farm-level too: Module F without a coupon, Module E with one.
     # Module D (ag_mod_d) -- inorganic fertilizer in two slots (type +
     # applied quantity + unit), organic-fertilizer use/quantity/unit
     # (ag_d36/ag_d37a/ag_d37b),
@@ -456,11 +456,14 @@ Data Scheme:
     # #2395: what the household paid, in kwacha as recorded: blank is missing, 0 is 0.
     # On Farm-level rows, one per recorded purchase, with Quantity missing.
     #  - Carrier_role reported_F_purchase: fertilizer, manure and chemicals bought
-    #    WITHOUT A COUPON (Module F).  Coupon purchases (Module E) are left out.
-    #    Binding_status recorded_after_No_to_purchase marks one whose answer to "did
-    #    you buy" is No (Purchased False).
-    #  - reported_H_component: seed, the same money as Acquisition_value.  NEVER add
-    #    the two.  Its quantity is Acquisition_quantity.
+    #    WITHOUT A COUPON (Module F).
+    #  - reported_E_coupon_purchase: the same and seed, bought WITH A COUPON (Module E; in
+    #    2024-25 through the Affordable Inputs Programme).  The payment is a SUBSIDISED
+    #    price, NOT A MARKET PRICE: leave these rows out before valuing inputs.
+    #  - reported_H_component: seed without a coupon, the same money as Acquisition_value.
+    #    NEVER add the two.  Its quantity is Acquisition_quantity.
+    # Binding_status recorded_after_No_to_purchase marks a Module F or E purchase whose
+    # answer to "did you buy" / "did you redeem" is No (Purchased False).
     Value_purchased:
       type: float
       optional: true

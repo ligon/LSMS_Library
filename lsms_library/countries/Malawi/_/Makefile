@@ -120,7 +120,9 @@ inputs_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
     ../2024-25/Data/Cross_Sectional/ag_mod_h.dta.dvc \
     ../2024-25/Data/Panel/ag_mod_h_24.dta.dvc \
     ../2024-25/Data/Cross_Sectional/ag_mod_f.dta.dvc \
-    ../2024-25/Data/Panel/ag_mod_f_24.dta.dvc
+    ../2024-25/Data/Panel/ag_mod_f_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/ag_mod_e2.dta.dvc \
+    ../2024-25/Data/Panel/ag_mod_e2_24.dta.dvc
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/plot_inputs.parquet: $(inputs_2024_sidecars)
 
 $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py $(plot_inputs_parquet)

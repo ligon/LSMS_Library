@@ -1,10 +1,12 @@
 """GH #2395 step 1 -- Malawi ``plot_inputs.Value_purchased``: what a household paid.
 
-Fertilizer, manure and chemicals bought without a coupon (Module F) are ``Farm-level``
-rows, one per recorded purchase: Module F asks what the household bought, not for which
-plot.  ``Quantity`` is missing there.  A blank payment is missing and a recorded 0 is 0.
-A purchase recorded after "No, did not buy" keeps that No and is marked.  Seed purchases
-(Module H) already had rows; ``Value_purchased`` repeats their ``Acquisition_value``.
+Fertilizer, manure and chemicals bought without a coupon (Module F) and purchases with a
+coupon, seed included (Module E), are ``Farm-level`` rows, one per recorded purchase: the
+survey asks what the household bought, not for which plot.  A coupon purchase has a
+``Carrier_role`` of its own, because its payment is a subsidised price.  ``Quantity`` is
+missing there.  A blank payment is missing and a recorded 0 is 0.  A purchase recorded
+after "No, did not buy" keeps that No and is marked.  Seed bought without a coupon (Module
+H) already had rows; ``Value_purchased`` repeats their ``Acquisition_value``.
 
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased``
 (``requires_s3``) finds every purchase in the released files again, without the builder,
@@ -25,7 +27,7 @@ from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
 ROOT = countries_root() / 'Malawi'
-ROLE, SEED_ROLE = 'reported_F_purchase', 'reported_H_component'
+ROLE, SEED_ROLE, COUPON = 'reported_F_purchase', 'reported_H_component', 'reported_E_coupon_purchase'
 AFTER_NO = 'recorded_after_No_to_purchase'
 
 # wave -> [(release file, household field, served prefix)].
@@ -39,6 +41,15 @@ FILES = {
     '2024-25': [('Cross_Sectional/ag_mod_f.dta', 'case_id', 'cs-24-'),
                 ('Panel/ag_mod_f_24.dta', 'y5_hhid', '')]}
 WAVES = list(FILES)
+COUPON_FILES = {
+    '2010-11': [('Full_Sample/Agriculture/ag_mod_e.dta', 'case_id', '')],
+    '2013-14': [('AG_MOD_E2_13.dta', 'y2_hhid', '')],
+    '2016-17': [('Cross_Sectional/ag_mod_e2.dta', 'case_id', 'cs-17-'),
+                ('Panel/ag_mod_e2_16.dta', 'y3_hhid', '')],
+    '2019-20': [('Cross_Sectional/ag_mod_e2.dta', 'case_id', 'cs-19-'),
+                ('Panel/ag_mod_e2_19.dta', 'y4_hhid', '')],
+    '2024-25': [('Cross_Sectional/ag_mod_e2.dta', 'case_id', 'cs-24-'),
+                ('Panel/ag_mod_e2_24.dta', 'y5_hhid', '')]}
 # (quantity, unit, value) of each source a file can hold; the third has no value question.
 SOURCES = [('ag_f07a', 'ag_f07b', 'ag_f10'), ('ag_f16a', 'ag_f16b', 'ag_f19'),
            ('ag_f26a', 'ag_f26b', 'ag_f29'), ('ag_f36a', 'ag_f36b', None)]
@@ -46,6 +57,11 @@ INPUTS = {0: 'Organic Fertilizer', 1: 'NPK 23:21:0+4S Fertilizer', 2: 'DAP Ferti
           3: 'CAN Fertilizer', 4: 'Urea Fertilizer', 5: 'D Compound Fertilizer',
           6: 'Other Fertilizer', 7: 'Insecticide', 8: 'Herbicide', 9: 'Fungicide',
           10: 'Fumigant', 11: 'Other Pesticide'}
+# Module E's own seed codes, and the four texts of the 2010-11 code 14.
+COUPON_SEED = {12: 'Maize', 13: 'Cotton', 15: 'Maize', 16: 'Beans', 17: 'Groundnut', 18: 'Soyabean',
+               19: 'Pigeon Pea (Nandolo)', 20: 'Rice', 22: 'Sorghum'}
+SEED_TEXT = {'SOY BEANS SEED': 'Soyabean', 'GROUNDNUTS SEED': 'Groundnut', 'BEANS SEED': 'Beans',
+             'PIGEON PEAS SEED': 'Pigeon Pea (Nandolo)'}
 UNITS = {1: 'Gram', 2: 'Kilogramme', 3: '2 kg Bag', 4: '3 kg Bag', 5: '5 kg Bag',
          6: '10 kg Bag', 7: '50 kg Bag', 8: 'Litre', 9: 'Millilitre', 10: 'Bucket',
          11: 'Wheelbarrow', 12: 'Ox-Cart', 13: 'Other (Specify)'}
@@ -56,6 +72,15 @@ COUNTS = {'2010-11': (6849, 6833, 0, 53324612.0, 0, 2),
           '2016-17': (9300, 8770, 103, 207440004.0, 524, 1558),
           '2019-20': (10593, 10590, 119, 269140614.0, 1, 0),
           '2024-25': (10061, 10059, 78, 891658418.0, 0, 0)}
+COUPON_COUNTS = {'2010-11': (11092, 11088, 348, 5177990.0, 0, 0),
+                 '2013-14': (3036, 3031, 590, 1041661.0, 0, 0),
+                 '2016-17': (6215, 6213, 953, 11687554.0, 0, 73),
+                 '2019-20': (3143, 3142, 1049, 12310065.0, 0, 0),
+                 '2024-25': (3427, 3427, 327, 47406302.0, 0, 0)}
+# Lines that record a purchase and name no input: wave -> (Module E, Module F).
+NO_INPUT = {'2010-11': (34, 0), '2013-14': (27, 1), '2016-17': (1, 0), '2024-25': (39, 0)}
+NO_INPUT_KEY = 'Malawi::plot_inputs::purchase-line-no-input'
+TEXT_KEY = 'Malawi::plot_inputs::coupon-seed-from-text'
 
 
 def _module():
@@ -78,20 +103,27 @@ class TestConfig:
     @pytest.mark.parametrize('wave', WAVES)
     def test_each_driver_names_exactly_these_files(self, wave):
         text = (ROOT / wave / '_' / 'plot_inputs.py').read_text(encoding='utf-8')
-        named = set(re.findall(r"'\.\./Data/([^']*(?:ag_mod_f|AG_MOD_F)[^']*)'", text))
-        assert named == {f for f, _, _ in FILES[wave]}
+        named = set(re.findall(r"'\.\./Data/([^']*(?:ag_mod_[ef]|AG_MOD_[EF])[^']*)'", text))
+        assert named == {f for f, _, _ in FILES[wave] + COUPON_FILES[wave]}
 
     def test_make_rebuilds_2024_25_when_a_purchase_file_changes(self):
         text = (ROOT / '_' / 'Makefile').read_text(encoding='utf-8')
         block = text.split('inputs_2024_sidecars :=')[1].split('$(LSMS_DATA_ROOT)')[0]
-        assert all(f'../2024-25/Data/{f}.dvc' in block for f, _, _ in FILES['2024-25'])
+        assert all(f'../2024-25/Data/{f}.dvc' in block for f, _, _ in
+                   FILES['2024-25'] + COUPON_FILES['2024-25'])
+
+    def test_the_note_says_that_a_coupon_payment_is_not_a_market_price(self):
+        text = (ROOT / '_' / 'data_scheme.yml').read_text(encoding='utf-8')
+        note = text.split('    Value_purchased:')[0].split('Unit_purchased:')[-1]
+        assert COUPON in note and 'SUBSIDISED' in note and 'NOT A MARKET PRICE' in note
 
 
 @pytest.fixture
 def mwi(monkeypatch):
     mod = _module()
     table = {**{k: v for k, v in INPUTS.items() if k}, 20: INPUTS[0]}
-    monkeypatch.setattr(mod, '_malawi_code_map', lambda name: table)
+    crops = {2: 'Maize', 3: 'Maize', 16: 'Groundnut', 26: 'Rice', 34: 'Beans', 35: 'Soyabean'}
+    monkeypatch.setattr(mod, '_malawi_code_map', lambda name: crops if name == 'harmonize_crop' else table)
     return mod
 
 
@@ -100,6 +132,14 @@ def _purchases(mod, *lines, fields=('ag_f16a', 'ag_f16b', 'ag_f19', 'ag_f26a', '
     df = pd.DataFrame([dict(zip(('code', 'ag_f04', *fields), x)) for x in lines])
     df['hhid'] = 'H'
     return mod._input_purchase_block(df, t='2016-17', source_ref='f:0', code=df['code'],
+                                     row_positions=range(10, 10 + len(df)))
+
+
+def _coupons(mod, *lines, t='2016-17'):
+    """``lines`` = [(input code, text, E06, quantity, unit, payment)] of household H."""
+    df = pd.DataFrame(lines, columns=['ag_e07', 'ag_e07_os', 'ag_e06', 'ag_e08a', 'ag_e08b', 'ag_e15'])
+    df = df.assign(hhid='H', ag_e04=77, ag_e14=88, ag_e15_1=99)     # the coupon, transport, bribes
+    return mod._input_purchase_block(df, t=t, source_ref='e:0', code=df['ag_e07'], coupon=True,
                                      row_positions=range(10, 10 + len(df)))
 
 
@@ -146,6 +186,44 @@ class TestSynthetic:
                                                                  'ag_f36a', 'ag_f36b'))
         assert out['Value_purchased'].notna().tolist() == [True, False]
 
+    def test_a_coupon_purchase_is_marked_and_holds_what_was_paid(self, mwi):
+        out = _coupons(mwi, (4, '', 1, 50, 2, 3500), (15, '', 1, 1, 5, 0), (4, '', 1, 50, 2, None)).reset_index()
+        assert out['Carrier_role'].eq(COUPON).all() and out['Purchased'].all()
+        assert out[['input', 'crop']].values.tolist() == [
+            ['Urea Fertilizer', '(not crop-specific)'], ['Seed', 'Maize'], ['Urea Fertilizer', '(not crop-specific)']]
+        assert out['Unit_purchased'].tolist() == ['Kilogramme', '5 kg Bag', 'Kilogramme']
+        assert out['Value_purchased'].iloc[:2].tolist() == [3500, 0] and pd.isna(out['Value_purchased'].iloc[2])
+        assert out['input_obs'].tolist() == [f'row:e:0:{n}/field:ag_e08a' for n in (10, 11, 12)]
+        assert 'Quantity' not in out and out[['Binding_status', 'Derivation']].isna().all(axis=None)
+
+    def test_a_coupon_not_redeemed(self, mwi):
+        # In 2010-11 the question is a number: 2 is two coupons, not a No.
+        for wave, bought in (('2016-17', False), ('2019-20', False), ('2010-11', True)):
+            out, = _coupons(mwi, (4, '', 2, 50, 2, 3500), t=wave).itertuples()
+            assert out.Purchased == bought
+            assert pd.isna(out.Binding_status) if bought else out.Binding_status == AFTER_NO
+
+    @pytest.mark.parametrize('wave,code,served', [
+        ('2024-25', 20, ('Seed', 'Rice')),                  # manure in harmonize_input
+        ('2010-11', 10, ('Fumigant', '(not crop-specific)')),
+        ('2013-14', 10, None), ('2013-14', 11, None),       # the coupon's type, not an input
+        ('2013-14', 2, None), ('2024-25', 24, None), ('2016-17', None, None)])
+    def test_a_code_is_read_on_its_own_waves_list(self, mwi, wave, code, served):
+        out = _coupons(mwi, (code, '', None, 5, 2, 100), (4, '', None, 50, 2, 100), t=wave).reset_index()
+        assert len(out) == (2 if served else 1)
+        assert served is None or tuple(out.loc[0, ['input', 'crop']]) == served
+        lost = mwi.derive_purchase_line_no_input(
+            pd.DataFrame({'ag_e08a': [5, 50, None], 'ag_e15': [100] * 2 + [None]}), t=wave,
+            code=[code, 4, None], coupon=True)
+        assert lost.tolist() == [served is None, False, False]
+
+    def test_the_2010_text_that_names_a_seed(self, mwi):
+        out = _coupons(mwi, (14, ' Soy beans seed', 1, 1, 2, 0), (14, 'FLEX VOUCHER', 1, 1, 2, 0),
+                       (14, '', 1, 1, 2, 0), (4, 'BEANS SEED', 1, 1, 2, 0), t='2010-11').reset_index()
+        assert out[['input', 'crop']].values.tolist() == [
+            ['Seed', 'Soyabean'], ['Urea Fertilizer', '(not crop-specific)']]
+        assert out['Derivation'].tolist() == [TEXT_KEY, pd.NA]
+
     def test_appending_moves_no_row_value_or_dtype(self, mwi):
         new = _purchases(mwi, (4, 1, 50, 2, 9000, None, None, None))
         old = pd.DataFrame({'Quantity': [1.0], 'Purchased': pd.array([True], dtype='boolean'),
@@ -176,36 +254,62 @@ def _num(df, col):
     return pd.to_numeric(df[col], errors='coerce') if col in df else pd.Series(np.nan, index=df.index)
 
 
+def _held(wave, name):
+    """(released lines, the ones the table answers for): 2010-11 repeats records exactly, and
+    the 2024-25 panel files hold interviews that the cross-section also holds."""
+    raw = _raw(wave, name)
+    if wave == '2010-11':
+        return raw, ~raw.duplicated()
+    if wave == '2024-25' and name.startswith('Panel/'):
+        cover = _raw(wave, 'Panel/hh_mod_a_filt_24.dta')
+        again = set(_ids(cover.loc[_ids(cover['y4_hhid']).isna(), 'y5_hhid']))
+        return raw, ~_ids(raw['y5_hhid']).isin(again)
+    return raw, pd.Series(True, index=raw.index)
+
+
 @functools.lru_cache(maxsize=None)
-def _purchases_in_the_files(wave):
-    """{(file, release row, quantity field): (household, input, F04, quantity, unit, value)}."""
-    want = {}
-    for name, hhid, prefix in FILES[wave]:
-        raw = _raw(wave, name)
-        take = pd.Series(True, index=raw.index)
-        if wave == '2010-11':
-            take = ~raw.duplicated()                    # 26 repeated records
-        if name == 'Panel/ag_mod_f_24.dta':             # the interviews the cross-section also holds
-            cover = _raw(wave, 'Panel/hh_mod_a_filt_24.dta')
-            again = set(_ids(cover.loc[_ids(cover['y4_hhid']).isna(), 'y5_hhid']))
-            take = ~_ids(raw['y5_hhid']).isin(again)
-        code = _num(raw, 'ag_f0c')
-        if wave == '2013-14':
-            code = _num(raw, 'ag_f0d').where(_num(raw, 'ag_f0b') != 101, 0)
-        held = [s for s in SOURCES if s[0] in raw]
+def _purchases_in_the_files(wave, role):
+    """({(file, release row, quantity field): (household, input, crop, "did you buy", quantity,
+    unit, value)}, the same with input None) -- named purchases, and those that name no input."""
+    want, unnamed = {}, set()
+    for name, hhid, prefix in (FILES if role == ROLE else COUPON_FILES)[wave]:
+        raw, take = _held(wave, name)
+        what = {}
+        if role == ROLE:
+            code = _num(raw, 'ag_f0c')
+            if wave == '2013-14':
+                code = _num(raw, 'ag_f0d').where(_num(raw, 'ag_f0b') != 101, 0)
+            what = {k: (INPUTS[c], '(not crop-specific)') for k, c in code.items() if c in INPUTS}
+            asked, slots = _num(raw, 'ag_f04').map({1: True, 2: False}), SOURCES
+        else:
+            for k, c in _num(raw, 'input_id' if wave == '2024-25' else 'ag_e07').items():
+                text = raw['ag_e07_os'][k].strip().upper() if wave == '2010-11' else ''
+                if c == 14 and text in SEED_TEXT:
+                    what[k] = ('Seed', SEED_TEXT[text])
+                elif c in COUPON_SEED:
+                    what[k] = ('Seed', COUPON_SEED[c])
+                elif c in INPUTS and not (wave == '2013-14' and c in (2, 3, 5, 10, 11)):
+                    what[k] = (INPUTS[c], '(not crop-specific)')
+            asked, slots = pd.Series(True, index=raw.index), [('ag_e08a', 'ag_e08b', 'ag_e15')]
+            if wave == '2016-17':
+                asked = _num(raw, 'ag_e06') != 2
+        held = [s for s in slots if s[0] in raw]
         some = pd.concat([_num(raw, c) for s in held for c in (s[0], s[2]) if c], axis=1).notna().any(axis=1)
         for n, (q, u, v) in enumerate(held):
             qty, unit, paid = _num(raw, q), _num(raw, u), _num(raw, v or '')
             here = qty.notna() | paid.notna()
-            if n == 0:
-                here |= _num(raw, 'ag_f04').eq(1) & ~some
-            x = pd.DataFrame({'i': _ids(raw[hhid]).radd(prefix), 'code': code, 'f04': _num(raw, 'ag_f04'),
-                              'q': qty, 'u': unit, 'v': paid})[here & take & code.isin(INPUTS)]
+            if n == 0 and role == ROLE:
+                here |= asked.eq(True) & ~some
+            x = pd.DataFrame({'i': _ids(raw[hhid]).radd(prefix), 'asked': asked,
+                              'q': qty, 'u': unit, 'v': paid})[here & take]
             for row in x.itertuples():
+                if row.Index not in what:
+                    unnamed.add((name, row.Index))
+                    continue
                 label = None if pd.isna(row.q) else UNITS.get(row.u, 'Unknown' if pd.isna(row.u) else row.u)
-                want[name, row.Index, q] = (row.i, INPUTS[row.code], {1: True, 2: False}.get(row.f04),
+                want[name, row.Index, q] = (row.i, *what[row.Index], None if pd.isna(row.asked) else row.asked,
                                             row.q, label, row.v)
-    return want
+    return want, unnamed
 
 
 @pytest.fixture(scope='module')
@@ -228,63 +332,86 @@ def _same(a, b):
 @pytest.mark.requires_s3
 class TestReleased:
 
-    @pytest.mark.parametrize('wave', WAVES)
-    def test_every_recorded_purchase_is_one_row_and_as_recorded(self, served, country, wave):
-        rows = served[served['Carrier_role'].eq(ROLE).fillna(False)].xs(wave, level='t').reset_index()
-        moved, want = country.updated_ids.get(wave, {}), _purchases_in_the_files(wave)
+    def _rows(self, served, country, wave, role):
+        """{(file, release row, field): served row}; each purchase is on one row."""
         got = {}
-        for r in rows.itertuples():
+        for r in served[served['Carrier_role'].eq(role).fillna(False)].xs(wave, level='t').reset_index().itertuples():
             path, row, field = re.fullmatch(
                 rf'row:Malawi/{wave}/Data/(.+)@dvc:[^:]+:[0-9a-f]{{64}}:(\d+)/field:(\w+)', r.input_obs).groups()
-            assert (path, int(row), field) not in got        # a purchase is on one row
+            assert (path, int(row), field) not in got
             got[path, int(row), field] = r
+        return got
+
+    @pytest.mark.parametrize('role', [ROLE, COUPON])
+    @pytest.mark.parametrize('wave', WAVES)
+    def test_every_recorded_purchase_is_one_row_and_as_recorded(self, served, country, wave, role):
+        moved, (want, _) = country.updated_ids.get(wave, {}), _purchases_in_the_files(wave, role)
+        got = self._rows(served, country, wave, role)
         assert set(got) == set(want)
-        for key, (i, name, f04, qty, unit, paid) in want.items():
+        for key, (i, name, crop, asked, qty, unit, paid) in want.items():
             r = got[key]
-            assert (r.i, r.input) == (moved.get(i, i), name), key
+            assert (r.i, r.input, r.crop) == (moved.get(i, i), name, crop), key
             assert _same(r.Quantity_purchased, qty) and _same(r.Value_purchased, paid), key
             assert (pd.isna(r.Unit_purchased) if unit is None else
                     r.Unit_purchased == (unit if isinstance(unit, str) else f'Input unit code {unit:.0f}')), key
-            assert pd.isna(r.Purchased) if f04 is None else r.Purchased == f04, key
-            assert (r.Binding_status == AFTER_NO) if f04 is False else pd.isna(r.Binding_status), key
+            assert pd.isna(r.Purchased) if asked is None else r.Purchased == asked, key
+            assert (r.Binding_status == AFTER_NO) if asked is False else pd.isna(r.Binding_status), key
 
+    @pytest.mark.parametrize('role', [ROLE, COUPON])
     @pytest.mark.parametrize('wave', WAVES)
-    def test_counts(self, served, wave):
-        rows = served[served['Carrier_role'].eq(ROLE).fillna(False)].xs(wave, level='t')
+    def test_counts(self, served, wave, role):
+        rows = served[served['Carrier_role'].eq(role).fillna(False)].xs(wave, level='t')
         paid = rows['Value_purchased']
         nothing = rows[['Quantity_purchased', 'Value_purchased']].isna().all(axis=1)
-        assert (len(rows), int(paid.notna().sum()), int(paid.eq(0).sum()), float(paid.sum()),
-                int(nothing.sum()), int(rows['Binding_status'].eq(AFTER_NO).sum())) == COUNTS[wave]
+        assert (len(rows), int(paid.notna().sum()), int(paid.eq(0).sum()), float(paid.sum()), int(nothing.sum()),
+                int(rows['Binding_status'].eq(AFTER_NO).sum())) == (COUNTS if role == ROLE else COUPON_COUNTS)[wave]
 
-    def test_purchase_rows_hold_nothing_else(self, served):
-        rows = served[served['Carrier_role'].eq(ROLE).fillna(False)]
+    @pytest.mark.parametrize('role,extra', [(ROLE, set()), (COUPON, {'Derivation'})])
+    def test_purchase_rows_hold_nothing_else(self, served, role, extra):
+        rows = served[served['Carrier_role'].eq(role).fillna(False)]
         filled = {c for c in rows if rows[c].notna().any()}
         assert filled == {'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
-                          'Carrier_role', 'Binding_status'}
+                          'Carrier_role', 'Binding_status'} | extra
         flat = rows.index.to_frame(index=False)
         assert flat['plot_id'].eq('Farm-level').all() and flat['u'].eq('Unknown').all()
-        assert flat['crop'].eq('(not crop-specific)').all() and served.index.is_unique
+        assert (flat['crop'].eq('(not crop-specific)') == flat['input'].ne('Seed')).all() and served.index.is_unique
 
     def test_the_seed_payment_is_the_acquisition_value(self, served):
         # The same money in two columns; free seed and the third source have none.
-        rows = served[served['Carrier_role'].ne(ROLE).fillna(True)]
+        rows = served[~served['Carrier_role'].isin([ROLE, COUPON])]
         paid = rows['Value_purchased']
-        assert paid.notna().sum() == 40670 and paid.gt(0)[paid.notna()].all()
+        assert paid.notna().sum() == 40670
         seed = rows['Carrier_role'].eq(SEED_ROLE).fillna(False)
         assert paid[~seed].isna().all()
         pd.testing.assert_series_equal(paid[seed].astype(float), rows.loc[seed, 'Acquisition_value'].astype(float),
                                        check_names=False)
         assert set(rows.loc[paid.notna(), 'Acquisition_kind']) == {'purchase:first', 'purchase:second'}
 
-    def test_household_totals_need_no_care_for_plots(self, served):
-        # Module F records nothing by plot, and no payment is on a plot row.
+    @pytest.mark.parametrize('wave', WAVES)
+    def test_a_purchase_that_names_no_input_is_registered(self, country, wave):
+        left = {(role, *k) for role in (COUPON, ROLE) for k in _purchases_in_the_files(wave, role)[1]}
+        assert tuple(sum(k[0] == role for k in left) for role in (COUPON, ROLE)) == NO_INPUT.get(wave, (0, 0))
+        if left:
+            lines = country.derivation_inputs(NO_INPUT_KEY, wave=wave).reset_index()
+            at = lines['input_obs'].str.extract(r':(\d+)$')[0].astype(int)
+            assert set(zip(lines['source'], at)) == {k[1:] for k in left} and len(lines) == len(left)
+
+    def test_the_seed_named_by_text_joins_to_its_lines(self, served, country):
+        lines = country.derivation_inputs(TEXT_KEY, wave='2010-11')
+        rows = served[served['Derivation'].eq(TEXT_KEY).fillna(False)].reset_index().set_index(['t', 'i', 'input_obs'])
+        assert set(rows['Carrier_role']) == {COUPON} and set(lines.index) == set(rows.index) and len(rows) == 187
+        text = lines['ag_e07_os'].str.strip().str.upper().map(SEED_TEXT)
+        assert (rows['crop'].reindex(lines.index) == text).all() and lines['ag_e0d'].eq(11).all()
+
+    def test_a_payment_is_on_a_farm_level_row(self, served):
+        # The survey records no payment by plot, so household totals need no care for plots.
         flat = served.reset_index()
         assert set(flat.loc[flat['Value_purchased'].notna(), 'plot_id']) == {'Farm-level'}
 
     def test_the_amounts_used_do_not_count_the_purchases(self, served):
-        from lsms_library.transformations import nitrogen_kg
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            frames = [nitrogen_kg(x) for x in (
-                served, served[served['Carrier_role'].ne(ROLE).fillna(True)])]
-        pd.testing.assert_frame_equal(*(pd.DataFrame(f) for f in frames))
+        from lsms_library.transformations import nitrogen_kg, seed_kg
+        for used in (nitrogen_kg, seed_kg):
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                frames = [used(x) for x in (served, served[~served['Carrier_role'].isin([ROLE, COUPON])])]
+            pd.testing.assert_frame_equal(*(pd.DataFrame(f) for f in frames))

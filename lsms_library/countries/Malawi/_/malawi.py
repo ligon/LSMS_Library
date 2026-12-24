@@ -4910,9 +4910,14 @@ def _append_seed_acquisitions(legacy, components):
     return out
 
 
-#: ``Carrier_role`` of a Module F purchase row (#2395).  Coupon purchases (Module E) are
-#: not served; served one day, they need a role of their own.
+#: ``Carrier_role`` of a purchase of fertilizer, manure or chemicals without a coupon
+#: (Module F, #2395).
 INPUT_PURCHASE_ROLE = 'reported_F_purchase'
+
+#: ``Carrier_role`` of a purchase with a coupon (Module E; in 2024-25 through the
+#: Affordable Inputs Programme).  Its payment is a SUBSIDISED price, not a market price:
+#: leave this role out before valuing inputs (ruling 2026-12-24, #2395).
+COUPON_PURCHASE_ROLE = 'reported_E_coupon_purchase'
 
 #: ``Binding_status`` of a purchase recorded after "No, did not buy" (#2006's rule).
 PURCHASE_AFTER_NO = 'recorded_after_No_to_purchase'
@@ -4923,64 +4928,182 @@ _F_SLOTS = (('ag_f07a', 'ag_f07b', 'ag_f10'), ('ag_f16a', 'ag_f16b', 'ag_f19'),
             ('ag_f26a', 'ag_f26b', 'ag_f29'), ('ag_f36a', 'ag_f36b', None))
 _F_2024_FIELDS = ('ag_f0c', 'ag_f04', 'ag_f07a', 'ag_f07b', 'ag_f10')
 
-#: Module F units, in the spellings ``u`` is served in.
+#: Module E's.  E15 is what was paid to redeem the coupon; bribes (E15_1), transport and
+#: the price of the coupon itself are other questions.  In 2024-25 the release prints the
+#: bribes question as E15's label; its questionnaire does not.
+_E_SLOTS = (('ag_e08a', 'ag_e08b', 'ag_e15'),)
+_E_2024_FIELDS = ('input_id', 'ag_e08a', 'ag_e08b', 'ag_e15')
+
+#: Units of Modules E and F, in the spellings ``u`` is served in.
 _MWI_F_UNIT_LABELS = {**_MWI_FERT_UNIT_LABELS, **_MWI_ORGANIC_UNIT_LABELS,
                       8: 'Litre', 9: 'Millilitre'}
 
+#: Module E seed codes, each with a harmonize_crop code of its crop.  Its other codes are
+#: harmonize_input's, but NOT 20: rice seed here, manure there.
+_E_SEED_CROPS = {12: 2, 13: 37, 15: 3, 16: 34, 17: 16, 18: 35, 19: 36, 20: 26, 22: 32}
 
-def _input_purchase_block(df, *, t, source_ref, row_positions, code):
-    """Module F: fertilizer, manure and chemicals bought without a coupon (#2395).
+#: The input codes on each wave's own Module E list.  2013-14 has 19 lines with another
+#: number, 16 of them the coupon's type (10, 11), which is a chemical in 2010-11.
+_E_LISTED = {'2010-11': tuple(range(1, 14)), '2024-25': (1, 4, 12, 15, 20, 22),
+             **dict.fromkeys(('2013-14', '2016-17', '2019-20'), (1, 4, 6, 12, 15, 16, 17, 18, 19))}
+
+#: 2010-11 has no code for legume seed: 187 lines are 14, "Other chemical (specify)", with
+#: one of these texts.
+_E_SEED_TEXTS = {'SOY BEANS SEED': 35, 'GROUNDNUTS SEED': 16, 'BEANS SEED': 34,
+                 'PIGEON PEAS SEED': 36}
+
+COUPON_SEED_FROM_TEXT = 'Malawi::plot_inputs::coupon-seed-from-text'
+PURCHASE_LINE_NO_INPUT = 'Malawi::plot_inputs::purchase-line-no-input'
+
+
+def derive_coupon_seed_from_text(df):
+    """harmonize_crop code of a 2010-11 coupon line (E07 = 14) whose text names a seed."""
+    if 'ag_e07_os' not in df:
+        return pd.Series(pd.NA, index=df.index, dtype='Int64')
+    text = df['ag_e07_os'].astype('string').str.strip().str.upper()
+    return text.map(_E_SEED_TEXTS).astype('Int64').where(_int_codes(df['ag_e07']).eq(14))
+
+
+def _purchased_input(raw, code, *, t, coupon):
+    """(input, crop) labels of each line; the input is missing where the line names none."""
+    codes = _int_codes(pd.Series(code).reset_index(drop=True))
+    if not coupon:
+        return _input_labels(codes.replace(0, _MWI_INPUT_ORGANIC)), NOT_CROP_SPECIFIC
+    codes = codes.where(codes.isin(_E_LISTED[t]))
+    crop = codes.map(_E_SEED_CROPS).astype('Int64').fillna(derive_coupon_seed_from_text(raw))
+    label = _input_labels(codes.where(codes.lt(12))).mask(crop.notna(), 'Seed')
+    crop = crop.map(_malawi_code_map('harmonize_crop')).astype('string')
+    return label, crop.fillna(NOT_CROP_SPECIFIC)
+
+
+def _purchase_amount(raw, column):
+    if column not in raw:
+        return pd.Series(pd.NA, index=raw.index, dtype='Float64')
+    return pd.to_numeric(raw[column], errors='coerce').astype('Float64')
+
+
+def _input_purchase_block(df, *, t, source_ref, row_positions, code, coupon=False):
+    """Purchases of inputs: Module F without a coupon, Module E with one (#2395).
 
     One ``Farm-level`` row per recorded purchase (household, input, source), because the
     survey asks what the household bought and not for which plot.  Nothing is summed or
     split: the household's total is the sum of its rows.  ``Quantity`` is missing, since
-    the amount used is Module D's.  A blank payment is missing and a recorded 0 is 0.
+    the amount used is Module D's (seed: G's).  A blank payment is missing and a recorded
+    0 is 0.  A coupon purchase is never on a row with one without a coupon.
 
-    A source enters where it records a quantity or a value; a line that says "Yes" (F04)
-    and records nothing gives one row on its first source.  ``Purchased`` is F04 as
-    answered, and a purchase recorded after a "No" is marked :data:`PURCHASE_AFTER_NO`.
-    ``code`` is the input code, 0 for organic; one with no label (one line, 17, in
-    2013-14) makes no row.  ``input_obs`` names the release row and the quantity field.
+    A source enters where it records a quantity or a value; a Module F line that says
+    "Yes" (F04) and records nothing gives one row on its first source.  ``Purchased`` is
+    F04 as answered; for a coupon it is True, unless the household said it did not redeem
+    the coupon (E06, 2016-17).  A purchase after such a "No" is marked
+    :data:`PURCHASE_AFTER_NO`.  ``code`` is the input code, 0 for organic; a line that
+    names no input makes no row (:func:`derive_purchase_line_no_input`).  ``input_obs``
+    names the release row and the quantity field.
     """
     from lsms_library.transformations import U_UNKNOWN
 
     raw = df.reset_index(drop=True)
-    codes = _int_codes(pd.Series(code).reset_index(drop=True))
-    label = _input_labels(codes.replace(0, _MWI_INPUT_ORGANIC))
-    bought = _use_answer(raw, 'ag_f04')
-    slots = [s for s in _F_SLOTS if s[0] in raw]
-    number = lambda c: (pd.to_numeric(raw[c], errors='coerce').astype('Float64') if c in raw
-                        else pd.Series(pd.NA, index=raw.index, dtype='Float64'))
-    recorded = pd.DataFrame({q: number(q).notna() | number(v).notna() for q, _, v in slots})
-    recorded[slots[0][0]] |= bought.fillna(False).astype(bool) & ~recorded.any(axis=1)
+    label, crop = _purchased_input(raw, code, t=t, coupon=coupon)
+    slots = [s for s in (_E_SLOTS if coupon else _F_SLOTS) if s[0] in raw]
+    recorded = pd.DataFrame({q: _purchase_amount(raw, q).notna() | _purchase_amount(raw, v).notna()
+                             for q, _, v in slots})
+    if coupon:
+        # In 2010-11 E06 is a number of coupons, not a yes or no.
+        bought = _use_answer(raw, 'ag_e06' if t in ('2016-17', '2019-20') else None).fillna(True)
+    else:
+        bought = _use_answer(raw, 'ag_f04')
+        recorded[slots[0][0]] |= bought.fillna(False).astype(bool) & ~recorded.any(axis=1)
     pieces = []
     for q, u, v in slots:
         unit = _int_codes(raw[u])
         name = unit.map(_MWI_F_UNIT_LABELS).astype('string')
         name = name.fillna('Input unit code ' + unit.astype('string'))
-        name = name.fillna(U_UNKNOWN).where(number(q).notna())
+        name = name.fillna(U_UNKNOWN).where(_purchase_amount(raw, q).notna())
         piece = pd.DataFrame({
             't': t, 'i': raw['hhid'].astype('string'), 'plot_id': 'Farm-level',
-            'input': label, 'crop': NOT_CROP_SPECIFIC, 'u': U_UNKNOWN,
+            'input': label, 'crop': crop, 'u': U_UNKNOWN,
             'input_obs': [f'row:{source_ref}:{p}/field:{q}' for p in row_positions],
-            'Purchased': bought, 'Quantity_purchased': number(q), 'Unit_purchased': name,
-            'Value_purchased': number(v), 'Carrier_role': INPUT_PURCHASE_ROLE,
+            'Purchased': bought, 'Quantity_purchased': _purchase_amount(raw, q),
+            'Unit_purchased': name, 'Value_purchased': _purchase_amount(raw, v),
+            'Carrier_role': COUPON_PURCHASE_ROLE if coupon else INPUT_PURCHASE_ROLE,
             'Binding_status': pd.Series(PURCHASE_AFTER_NO, index=raw.index, dtype='string')
                                 .where(bought.eq(False).fillna(False).astype(bool)),
         })
+        if coupon:
+            piece['Derivation'] = pd.Series(COUPON_SEED_FROM_TEXT, index=raw.index, dtype='string') \
+                .where(derive_coupon_seed_from_text(raw).notna())
         pieces.append(piece[recorded[q] & label.notna()])
     out = pd.concat(pieces, ignore_index=True)
     keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
     if out['i'].isna().any():
-        raise ValueError('Malawi F purchase lacks household identity')
+        raise ValueError('Malawi input purchase lacks household identity')
     return out.astype({k: 'string' for k in keys}).set_index(keys)
 
 
+def derive_purchase_line_no_input(df, *, t, code, coupon):
+    """True where a Module E or F line records a purchase but names no input."""
+    raw = df.reset_index(drop=True)
+    label, _ = _purchased_input(raw, code, t=t, coupon=coupon)
+    amounts = [_purchase_amount(raw, c) for s in (_E_SLOTS if coupon else _F_SLOTS)
+               for c in (s[0], s[2]) if c in raw]
+    return pd.concat(amounts, axis=1).notna().any(axis=1) & label.isna()
+
+
+#: The purchase files, as the wave scripts read them: (household field, prefix, F, E).
+_PURCHASE_SOURCES = {
+    '2010-11': (('case_id', '', 'Full_Sample/Agriculture/ag_mod_f.dta',
+                 'Full_Sample/Agriculture/ag_mod_e.dta'),),
+    '2013-14': (('y2_hhid', '', 'AG_MOD_F_13.dta', 'AG_MOD_E2_13.dta'),),
+    '2016-17': (('case_id', 'cs-17-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
+                ('y3_hhid', '', 'Panel/ag_mod_f_16.dta', 'Panel/ag_mod_e2_16.dta')),
+    '2019-20': (('case_id', 'cs-19-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
+                ('y4_hhid', '', 'Panel/ag_mod_f_19.dta', 'Panel/ag_mod_e2_19.dta')),
+    '2024-25': (('case_id', 'cs-24-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
+                ('y5_hhid', '', 'Panel/ag_mod_f_24.dta', 'Panel/ag_mod_e2_24.dta')),
+}
+
+
+def _purchase_lines(wave):
+    """((t, i, input_obs)-indexed source lines, code, coupon) of each purchase file, without the
+    exact repeats of 2010-11 and the 2024-25 interviews that the cross-section also holds."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    data = countries_root() / 'Malawi' / wave / 'Data'
+    for hhid, prefix, *files in _PURCHASE_SOURCES[wave]:
+        for coupon, name in enumerate(files):
+            raw = get_dataframe(str(data / name), convert_categoricals=False)
+            ident = raw[hhid].map(format_id).astype('string')
+            keep = ~ident.isin(ihps24_refreshed() if hhid == 'y5_hhid' else ())
+            if wave == '2010-11':
+                keep &= ~raw.duplicated()
+            reference = _seed_source_reference(data / name)
+            raw = raw.assign(t=wave, i=prefix + ident, source=name,
+                             input_obs=[f'row:{reference}:{p}' for p in range(len(raw))])[keep]
+            code = raw[next(c for c in ('ag_f0d', 'ag_f0c', 'input_id', 'ag_e07') if c in raw)]
+            if wave == '2013-14' and not coupon:
+                code = code.mask(raw['ag_f0b'].eq(101), 0)
+            yield raw.set_index(['t', 'i', 'input_obs']), code.to_numpy(), bool(coupon)
+
+
+def inputs_purchase_line_no_input(wave):
+    """The source lines behind the deletion :data:`PURCHASE_LINE_NO_INPUT`."""
+    return pd.concat([raw[derive_purchase_line_no_input(raw, t=wave, code=code, coupon=coupon)
+                          .to_numpy()] for raw, code, coupon in _purchase_lines(wave)])
+
+
+def inputs_coupon_seed_from_text(wave):
+    """The source lines behind :data:`COUPON_SEED_FROM_TEXT`, under the served ``input_obs``."""
+    raw = pd.concat([raw for raw, _, coupon in _purchase_lines(wave) if coupon])
+    raw = raw[derive_coupon_seed_from_text(raw).notna().to_numpy()].reset_index('input_obs')
+    raw['input_obs'] += '/field:ag_e08a'
+    return raw.set_index('input_obs', append=True)
+
+
 def _append_input_purchases(frame, purchases):
-    """Append the Module F rows after the seed rows; no existing row or dtype moves."""
+    """Append the Module F and E rows after the seed rows; no existing row or dtype moves."""
     extra = pd.concat(purchases)
     if not extra.index.is_unique or extra.index.isin(frame.index).any():
-        raise ValueError('Malawi F purchase has colliding source keys')
+        raise ValueError('Malawi input purchase has colliding source keys')
     extra.index = extra.index.set_levels([
         level.astype(frame.index.levels[n].dtype) for n, level in enumerate(extra.index.levels)])
     typed = pd.DataFrame({

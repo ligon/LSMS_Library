@@ -25,7 +25,8 @@ crop_production harvest line carries: the plot's single Module D question-20
 COW PEAS is served ``Cowpea (Khobwe)``.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
 planted Quantity/Applied and all legacy attached fields remain NA on those rows.
-Module F purchases of fertilizer, manure and chemicals are Farm-level rows too (#2395).
+Purchases of fertilizer, manure and chemicals (Module F) and purchases with a coupon,
+seed included (Module E), are Farm-level rows too (#2395).
 See lsms_library/countries/Malawi/_/malawi.py.
 """
 import sys
@@ -50,6 +51,8 @@ H_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_h.dta'
 H_PANEL_SOURCE = '../Data/Panel/ag_mod_h_19.dta'
 F_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_f.dta'
 F_PANEL_SOURCE = '../Data/Panel/ag_mod_f_19.dta'
+E_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_e2.dta'
+E_PANEL_SOURCE = '../Data/Panel/ag_mod_e2_19.dta'
 
 
 def _plotkey(df):
@@ -142,12 +145,14 @@ df = _append_seed_acquisitions(df, [
 ])
 
 purchases = []
-for source, hhid, prefix in ((F_XS_SOURCE, 'case_id', 'cs-19-'),
-                             (F_PANEL_SOURCE, 'y4_hhid', '')):
+for source, hhid, prefix, code in ((F_XS_SOURCE, 'case_id', 'cs-19-', 'ag_f0c'),
+                                   (F_PANEL_SOURCE, 'y4_hhid', '', 'ag_f0c'),
+                                   (E_XS_SOURCE, 'case_id', 'cs-19-', 'ag_e07'),
+                                   (E_PANEL_SOURCE, 'y4_hhid', '', 'ag_e07')):
     f = get_dataframe(source, convert_categoricals=False)
     f['hhid'] = prefix + f[hhid].apply(format_id)
     purchases.append(_input_purchase_block(
-        f, t=WAVE, row_positions=range(len(f)), code=f['ag_f0c'],
+        f, t=WAVE, row_positions=range(len(f)), code=f[code], coupon=code == 'ag_e07',
         source_ref=_seed_source_reference(source, script_path=__file__)))
 df = _append_input_purchases(df, purchases)
 

@@ -16,6 +16,7 @@ Sources (flat Data/):
     in its own columns (GH #1190).
   * AG_MOD_F_13 -- fertilizer, manure and chemicals bought (hh, input):
     Farm-level rows (#2395).  The input is ag_f0d, or organic on line 101.
+  * AG_MOD_E2_13 -- purchases with a coupon (hh, input), seed included: the same.
 
 i = format_id(y2_hhid), aligning with plot_features / crop_production.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
@@ -40,6 +41,7 @@ WAVE = '2013-14'
 G_SOURCE = '../Data/AG_MOD_G_13.dta'
 H_SOURCE = '../Data/AG_MOD_H_13.dta'
 F_SOURCE = '../Data/AG_MOD_F_13.dta'
+E_SOURCE = '../Data/AG_MOD_E2_13.dta'
 
 d = get_dataframe('../Data/AG_MOD_D_13.dta', convert_categoricals=False)
 g = get_dataframe(G_SOURCE, convert_categoricals=False)
@@ -54,6 +56,8 @@ g['hhid'] = g['y2_hhid'].apply(format_id)
 g['plotkey'] = g['ag_g00'].apply(format_id)
 h['hhid'] = h['y2_hhid'].apply(format_id)
 f['hhid'] = f['y2_hhid'].apply(format_id)
+e = get_dataframe(E_SOURCE, convert_categoricals=False)
+e['hhid'] = e['y2_hhid'].apply(format_id)
 
 # Q39 (IHPS 2013 agriculture questionnaire, PDF/printed p.15) prints, per
 # application, TYPE / QUANTITY / UNIT / ENUMERATOR: TOTAL KGs / NUMBER OF
@@ -97,7 +101,9 @@ df = _append_seed_acquisitions(df, [_seed_acquisition_block(
     source_ref=_seed_source_reference(H_SOURCE, script_path=__file__))])
 df = _append_input_purchases(df, [_input_purchase_block(
     f, t=WAVE, row_positions=range(len(f)), code=f['ag_f0d'].mask(f['ag_f0b'].eq(101), 0),
-    source_ref=_seed_source_reference(F_SOURCE, script_path=__file__))])
+    source_ref=_seed_source_reference(F_SOURCE, script_path=__file__)), _input_purchase_block(
+    e, t=WAVE, row_positions=range(len(e)), code=e['ag_e07'], coupon=True,
+    source_ref=_seed_source_reference(E_SOURCE, script_path=__file__))])
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"
