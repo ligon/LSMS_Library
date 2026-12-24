@@ -66,40 +66,42 @@ calls) and the tests only.
 1. **W2 free fertilizer (`s11dq8`).** The form gives it in kilograms. Its 52
    answers run from 100 to 450,000, median 5,000; 20 are exactly 5,000. W1's
    106 positive answers have median 72.5 and none above 998. The 32 free NPK and urea answers carry 55,028 of 2012Q3's
-   128,462 kg of nitrogen. Served before and after this change, as recorded.
-   Should they be withheld, or kept with a caveat? A 50 kg bag cost about
-   5,300 naira in W2 (median purchase price 106 naira per kg), so 5,000 may be
-   a value in naira; that is a guess.
+   128,462 kg of nitrogen. Should they be withheld, or kept with a caveat?
+   *Ruled: divided by 100 (§6a.1).*
 2. **W2 left-over composite manure** (`s11dq4`): median 800 kg, max 4,300 (W1
-   200). Plausible for manure; listed only.
+   200). Plausible for manure; listed only. *Ruled: served as recorded (§6a.4).*
 3. **W1 second purchase `s11dq26`:** 16 of 85 answers are 99, the column's
    maximum. Their paid amounts (`s11dq29`, median 8,100 naira) look like real
-   purchases. Is 99 a cap or a code? Served as 99.
+   purchases. Is 99 a cap or a code? Served as 99. *GH #2390.*
 4. **W3 e-wallet subsidy channel** (`s11dq5b`, `s11dq5c1` / `s11dq5c2`; 65
    answers, 43 NPK, 21 urea, 1 untyped). Not read. The form excludes these from
    the second-purchase question, so reading them would not count twice; 18 of
    the 65 plots also report a first purchase. Add as a purchased channel?
+   *GH #2390.*
 5. **W3 purchased organic fertilizer** (`s11dq38a` / `b`, 239 positive). Not
-   read, so W3 organic rows serve `Purchased` NA. Add?
+   read, so W3 organic rows serve `Purchased` NA. Add? *GH #2390.*
 6. **"Other (specify)" purchases that name an NPK grade** (W2: about 8 of 43,
    e.g. 20:10:10, 27:13:13; about 6 name superphosphate). Served as Other
-   Inorganic Fertilizer, as recorded. Recode by the specify text?
+   Inorganic Fertilizer, as recorded. Recode by the specify text? *GH #2390*,
+   which also takes the three W2 free answers of that type that name something
+   else: 310087 "COW DUNG", 40095 "CHICKEN DROPPING" (organic) and 110113
+   "201010" (an NPK grade, by its look).
 7. **Untyped positive amounts** (10 in 2010Q3, 5 in 2012Q3, 2 in 2015Q3) are
    not served; the warning names each line, and `Nigeria/_/CONTENTS.org` (GH
    #2373 entry) lists all 17 with what each line records. Every one answers yes
    to fertilizer use and to its channel and gives the amount; only the type is
    blank. The 12 purchases cost 80-160 naira per kg, the price of NPK and urea
    in these waves. Serve them (under which input?), keep them out, or register
-   the loss as a `rows: 0` derivation?
+   the loss as a `rows: 0` derivation? *Ruled: kept out and registered (§6a.2).*
 8. **Cheap purchases:** 131 of 1,984 W2 first purchases cost under 10 naira per
    kg (W1 62 of 2,000, W3 92 of 1,950); the largest is 2,500 kg of NPK for
-   5,000 naira. Listed only.
+   5,000 naira. Listed only. *GH #2390.*
 9. Amounts paid (`s11dq19`, `s11dq29`) are not served: Nigeria's
-   `plot_inputs` has no `Value_purchased` column. Note only.
+   `plot_inputs` has no `Value_purchased` column. Note only. *GH #2390.*
 10. Not in scope, unchanged: 2015Q3 household 200056 plot 1 serves NPK
     `Quantity` 3,000 with `u` = `g` beside `Quantity_purchased` 1,000. Under the
     mixed-unit rule the larger number is kept, so the two columns may be in
-    different units.
+    different units. *GH #2390.*
 
 ## §6a Rulings (maintainer, 2026-12-23, relayed by the coordinator)
 
@@ -168,7 +170,7 @@ pp. 14-18, 11D pp. 19-23); W3 `PH_W3_Agriculture_Quest.pdf` (11C2 pp. 17-21,
 | W1 | | herbicide | | `s11cq11a` (`s11cq11b`) | right |
 | W1 | | animal traction | | own days `s11cq20` + rented `s11cq21` | right |
 | W2 | `sect11d_plantingw2` | left over | `s11dq3` | `s11dq4` (KGs) | right |
-| W2 | | free | `s11dq7` | `s11dq8` | right column; values doubtful (§6.1) |
+| W2 | | free | `s11dq7` | `s11dq8` | right column, read in hundredths of a kg (§6a.1) |
 | W2 | | purchase 1 | `s11dq14` -> `s11dq15` | `s11dq15` -> `s11dq16` (KGs) | **was wrong, fixed** (p. 20) |
 | W2 | | purchase 2 | `s11dq25a` -> `s11dq27` | `s11dq26` -> `s11dq28` (KGs) | **was wrong, fixed** (p. 22) |
 | W2 | `sect11c2_plantingw2` | pesticide | | `s11c2q2a` (`s11c2q2b`) | right |
@@ -274,6 +276,65 @@ column skipped; the error made a `ValueError`; composite manure served as Other
 Inorganic; a blank type counted as an answer; a repeated plot summed; the
 untyped lines not named; the seed refusals not naming their line.
 
+### Phase 3b — the rulings of 2026-12-23 (§6a)
+
+**Ruling 1, checked against the files before building it** (all at
+`7d99f38ef`; `scripts-ngf/hundred_probe.py`, `tone_probe.py`). The evidence
+held, so the rule was built.
+
+| channel | positive | multiples of 100 | median kg | commonest |
+|---|---|---|---|---|
+| W1 free `s11dq8` | 106 | 38% | 72.5 | 50 (32) |
+| **W2 free `s11dq8`** | **52** | **100%** | **5,000 (50 after)** | **5,000 (20)** |
+| W3 free `sect11dq8a` | 56 | 20% | 25 | 50 (14) |
+| W2 left over `s11dq4` | 216 | 65% | 400 | 50 (24) |
+| W2 purchase 1 `s11dq16` | 2,014 | 37% | 100 | 50 (560) |
+| W2 purchase 2 `s11dq28` | 58 | 7% | 50 | 50 (30) |
+
+Per hectare of the plot (positive amount and positive area):
+
+| | median kg/ha | p90 |
+|---|---|---|
+| W2 free NPK + urea, as recorded | 12,883 | 65,896 |
+| W2 free NPK + urea, / 100 | 128.8 | 659 |
+| W1 free NPK + urea | 127.5 | 816 |
+| W3 free NPK + urea | 94.6 | 1,302 |
+| W2 purchase 1 NPK + urea | 244.6 | 1,080 |
+| W2 free manure, as recorded / after | 118,737 / 1,187 | 295,577 / 2,956 |
+| W1 free manure | 772 | 6,604 |
+
+- Household 150019 plot 1: left-over composite manure 4,300, free composite
+  manure 430,000.
+- Household 310087 plot 1: "Other (specify)", `s11dq7b` "COW DUNG ==>ONE TONE",
+  100 recorded; served 1 kg, as the rule gives it (not special-cased).
+- The transport paid for free fertilizer (`s11dq10`) is not scaled: median 250
+  naira, 300 in W1.
+- **Other columns with the pattern.** Every numeric unlabelled column with 20 or
+  more positive answers in W2's 35 PP and PH agriculture files (271 columns), set
+  against W1's: 54 are at 80% or more multiples of 100. All but two are values in
+  naira, which are round in both waves. The two are `s11dq8` and
+  `sect11g_plantingw2.s11gq8a`, the tree and permanent crop harvest: 98% of 699
+  answers, near 100% in every unit; in kilograms 96% (170, median 15,000)
+  against W1's 36% (191, median 135). The library does not read `sect11g`;
+  recorded in CONTENTS.org for whoever wires it. Not built here.
+
+**Re-measured** (cold, private roots; merge base `87cabf9d1` = this branch at
+`7d99f38ef` merged with GitHub development `179d73893`; head `22eda8936`):
+
+| check | result |
+|---|---|
+| Nigeria tables | 24; 23 frame-equal; `plot_inputs` 95,584 -> 95,584 rows |
+| `plot_inputs`, unstamped rows | 95,532, frame-equal in the same order (index columns included), `Derivation` NA |
+| stamped rows | 52, all 2012Q3: NPK 27, Organic 17, Other Inorganic 3, Urea 5; same keys and order; only `Quantity` changes, by 99/100 of the free amount (1,928,520 kg in all); 12 also hold a purchase |
+| `Derivation` | a new `string` column, NA on 95,532 rows; columns and dtypes otherwise unchanged |
+| 2012Q3 kg, before -> after | NPK 402,427 -> 215,911; Urea 130,541 -> 81,041; Organic 1,801,170 -> 118,665; Other Inorganic 17,747 -> 7,748; bought kg unchanged |
+| `nitrogen_kg`, 2012Q3 | 1,986 plots; median 23 -> 23, p90 92 -> 85, p99 850 -> 258, max 8,568 -> 1,150; total 128,462 -> 73,984 kg |
+| `fertilizer_rate`, 2012Q3 | 1,963 plots; median 57.5 -> 56.8, p90 341 -> 303, p99 2,800 -> 1,481 kg N per ha (the same on `parcel` and `plot`) |
+| Site Q, `plot_inputs` | 59 -> 57 rows named; 2012Q3 14 -> 12, the two being the free-NPK plots 360014 and 360065 (now 900 and 550 kg); the 12 left are the seed rows named before this issue; no row newly named; other waves unchanged |
+| largest 2012Q3 amounts | 8,600 kg (150019, composite manure, 4,300 left over + 4,300 free), 4,500 (200013), NPK 3,500 bought (200158) |
+| largest 2012Q3 nitrogen | 1,150 kg (210023, 2,500 kg of urea bought), 920 on both plots of 190134 |
+| other waves | unchanged (all rows outside the 52 frame-equal) |
+
 ## Draft PR body
 
 Addresses #2373.
@@ -292,12 +353,24 @@ warning, so 2012Q3 served 155 NPK rows and no purchase.
 - 2012Q3 fertilizer goes from 326 to 2,244 rows: NPK 1,423, Urea 621, Organic
   150, Other Inorganic 50; 2,054 with `Purchased` True (none before). 7 rows
   that held only a payer's roster id leave. Nothing else in Nigeria changes.
-- `nitrogen_kg` in 2012Q3 covers 1,986 plots (141 before), median 23 kg, beside
-  17 in 2010Q3 and 2015Q3.
+- **W2's free fertilizer (`s11dq8`) is read in hundredths of a kilogram**, by
+  the maintainer's ruling, as the registered derivation
+  `Nigeria::plot_inputs::w2-free-fertilizer-hundredths` (basis
+  `modelling-choice`). All 52 answers are multiples of 100 (W1 38%, W3 20%); 20
+  are 5,000, a 50 kg bag after the rule; per hectare the free NPK and urea go
+  from 12,883 to 128.8 kg at the median, against 127.5 in W1. The key is on
+  every served row whose `Quantity` takes a corrected amount (52 rows, 12 of
+  them summed with a purchase); `derivation_inputs` returns the recorded
+  answers. A positive answer that is not a multiple of 100 stops the build.
+- `nitrogen_kg` in 2012Q3 covers 1,986 plots (141 before), median 23 kg, total
+  73,984 kg, beside 17 kg and 60,098 in 2010Q3 and 17 and 51,504 in 2015Q3.
+  Site Q names the 12 2012Q3 rows it named before.
 - A fertilizer type is matched by the file's value label, never the bare code.
   The build stops if a channel's columns are not, by their labels, a fertilizer
-  type and an amount. A positive amount with no type answer is not served and is
-  counted in a warning that names each line (17 across W1-W3; listed, with what
+  type and an amount. A positive amount with no type answer is not served,
+  by ruling, and is counted in a warning that names each line and in the
+  deletion `Nigeria::plot_inputs::fertilizer-untyped-not-served` (`rows: 0`),
+  whose `derivation_inputs` returns the 17 lines across W1-W3 (listed, with what
   each line records, in `Nigeria/_/CONTENTS.org`).
 - From the review of #2351: the seed-line refusals name the household, plot,
   crop and line; a W1-W3 fertilizer file with a plot on two rows is refused
@@ -308,12 +381,14 @@ Every fertilizer, pesticide, herbicide and animal traction channel of all five
 waves was checked against its variable label and questionnaire; only these two
 were wrong. Table in the ledger.
 
-**For a ruling (served as recorded, nothing clipped):** W2's free fertilizer
-amounts (median 5,000 kg, 20 of 52 exactly 5,000, against 72.5 in W1) carry 43% of
-2012Q3's nitrogen; W1's second purchase holds 16 answers of 99; W3's e-wallet
-and purchased-organic channels are not read; the 17 amounts with no type are
-not served. The amounts paid are not served,
-since Nigeria's `plot_inputs` has no `Value_purchased` column.
+**Served as recorded, by ruling:** W2's left-over amounts (`s11dq4`;
+composite manure median 800 kg). One free answer the rule serves too low is
+recorded in CONTENTS.org: household 310087's "COW DUNG ==>ONE TONE", 100
+recorded, served 1 kg.
+
+**Not here, filed as #2390:** W3's e-wallet and purchased-organic channels, the
+amounts paid, "other" answers that name a grade, W1's 99s, the cheap purchases
+and household 200056.
 
 Only Nigeria's caches rebuild. Tests: `tests/test_gh2373_nigeria_fertilizer_channels.py`;
 details in `.coder/ledger/2373-nigeria-fertilizer-2012.md`.
