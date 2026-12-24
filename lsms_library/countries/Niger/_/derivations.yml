@@ -975,11 +975,16 @@ Niger::plot_features::second-visit-gps-area:
   raw_variables: [hid, as01q03, as01q05, as01q08, as01q09, as01q13]
   assumptions:
     - text: >-
-        the second visit's list holds the figure first written: its form has the
-        interviewer copy the first visit's parcel columns, GPS area included.  It is
-        another entry of one reading, not a second measurement.
+        the second visit's form tells the interviewer to copy the first visit's parcel
+        columns, GPS area included, and to fill the GPS area only where it was blank.
       basis: questionnaire
       evidence: ECVMA_Quest_AGR_P2_V10_eng.pdf, Section 1, the instruction above the parcel columns.
+    - text: >-
+        the second figure is another entry of the first reading, not a second measurement.
+      basis: derived-from-data
+      evidence: >-
+        On all ten the two figures share their leading digits and differ only by digits
+        lost at the end.
     - text: >-
         the second figure is the right one of the two on these ten parcels.
       basis: derived-from-data

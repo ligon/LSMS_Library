@@ -214,6 +214,26 @@ def test_a_repeated_parcel_in_section_2a_raises(niger):
 # 1b. the GH #2364 rulings
 # --------------------------------------------------------------------------
 
+#: Written out here, not read from the module: the ruling names these parcels.
+TEN = {("18304", "1_1"), ("18304", "2_1"), ("18306", "1_1"), ("18309", "1_1"),
+       ("18310", "1_1"), ("18318", "1_1"),
+       ("15306", "1_1"), ("15306", "1_2"), ("15306", "2_1"), ("15306", "3_1")}
+FLAGGED = {
+    "2011-12": {("6913", "2_1"): "gps_suspect", ("7306", "2_1"): "gps_suspect",
+                ("7605", "2_1"): "gps_suspect"},
+    "2014-15": {("1520010", "1_1"): "report_suspect", ("2090060", "2_1"): "unclear",
+                **{key: "report_suspect" for key in (
+                    ("2600010", "2_1"), ("2600060", "2_1"), ("2600060", "3_1"),
+                    ("2600070", "1_1"), ("2600080", "2_1"), ("2700030", "1_1"),
+                    ("2700060", "2_1"), ("2700060", "3_1"), ("2700080", "1_1"))}},
+}
+
+
+def test_the_ruled_parcels_are_these(niger):
+    assert set(niger.ECVMA_SECOND_VISIT_AREA) == TEN and len(TEN) == 10
+    assert {t: {k: v[2] for k, v in m.items()} for t, m in niger.ECVMA_AREA_CHECK.items()} == FLAGGED
+
+
 def _ruled_frame(niger, t):
     """The parcels the rulings name, plus one they do not, at recorded values."""
     rows = {key: (est / 10000, gps / 10000, NAN)
@@ -337,9 +357,8 @@ def test_the_wave_script_on_the_held_files(wave, monkeypatch):
     for column in ("ParcelSalePrice", "ParcelRentalValue", "ParcelRentOrPledge", "RainySeasonArea"):
         served = df[f"{column}Status"].isin(["recorded", "zero"])
         assert (df[column].notna() == served).all(), column
-    flagged = {"2011-12": dict(gps_suspect=3), "2014-15": dict(report_suspect=10, unclear=1)}
-    assert df["AreaCheck"].value_counts().to_dict() == flagged[wave]
-    assert int(df["Derivation"].notna().sum()) == {"2011-12": 10, "2014-15": 0}[wave]
+    assert set(df.index[df["Derivation"].notna()].droplevel("t")) == (TEN if wave == "2011-12" else set())
+    assert df["AreaCheck"].dropna().droplevel("t").to_dict() == FLAGGED[wave]
     if wave == "2011-12":       # GPS = 1: no reading, so Area is the farmer's estimate
         for key, ha in ((("5814", "3_1"), 1.3375), (("6918", "3_1"), 1.0), (("18316", "2_1"), 1.4107)):
             row = df.loc[(wave, *key)]

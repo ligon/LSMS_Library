@@ -85,8 +85,9 @@ No unit error explains a whole round. What the table does:
 - A GPS reading of 1 square metre in 2011-12 is a filler. It is missing, and `Area` uses
   the farmer's report (three parcels).
 - Ten parcels of 2011-12 have a first figure that is a slip. Their `Area` is the second
-  visit's figure, and `Derivation` says so. `MeasuredArea` keeps the first figure, so the
-  two differ there.
+  visit's figure, and `Derivation` says so. `MeasuredArea` keeps the first figure,
+  slip included, and `AreaCheck` is blank there: a check that reads `MeasuredArea` should
+  leave these rows out by `Derivation`.
 - `AreaCheck` flags 14 other parcels. Their values are as recorded.
 
 | `AreaCheck` | meaning | 2011-12 | 2014-15 |
