@@ -8,7 +8,8 @@ import pandas as pd
 import numpy as np
 import json
 from malawi import (food_acquired_to_canonical, normalize_food_label,
-                    _extract_kg_conversion, other_specify_to_unknown)
+                    _extract_kg_conversion, other_specify_to_unknown,
+                    recorded_food_lines)
 
 wave = "2004-05"
 
@@ -30,6 +31,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 df = df.set_index(['j', 'i']).replace(r'^\s*$', pd.NA, regex=True)
 
