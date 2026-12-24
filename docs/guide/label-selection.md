@@ -416,13 +416,15 @@ Two crops of one key do occur. Measured cold in private roots under the
 `Aggregate`, all summed, 125 of them identical, so its 17,523 rows are
 served as 14,023 on a unique index. Under the 2026-12-21 rules 2,330 of them
 were left, all because `Area_ha` differed, and 125 were served once.
-Nigeria's `plot_inputs` has 2 groups. Seed
+On that build Nigeria's `plot_inputs` has 2 groups. Seed
 of `Maize` and `Maize (unshelled, on the cob)` on one plot differ in
 `Purchased` and are left; the two forms of groundnut on another are summed.
 `Feature` promotes Nigeria's `u` from a column into the index and collapses the
 left group with a `GrainCollapseWarning`, so under `LSMS_GRAIN_STRICT=1` it
-still drops Nigeria's `plot_inputs`, and keeps its `crop_production`, which
-repeats no key. Uganda's `plot_inputs` has 69 groups: 68 summed, 66 of them
+drops Nigeria's `plot_inputs` there, and keeps its `crop_production`, which
+repeats no key. Both groups are seed lines. The Nigeria seed-line change
+(issue 2351) gives each seed line a key of its own, so with it Nigeria's
+`plot_inputs` forms no group under `Aggregate`. Uganda's `plot_inputs` has 69 groups: 68 summed, 66 of them
 identical rows whose additive values are all blank, so they keep their
 values and carry no key, and 1 left. A group left on a table whose index
 `Feature` need not align is served on a repeated index, and `Feature` does

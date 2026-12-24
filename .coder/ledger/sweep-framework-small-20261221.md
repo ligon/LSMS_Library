@@ -1205,8 +1205,11 @@ for the ruling on Mali's `x` / `---` (§9), which also closes the
 > every line, and in 314 it now changes, to 2, 3 or 4 times the line's
 > value. Uganda `plot_inputs`: 68 of 69 summed, the 66 identical ones with
 > every additive value blank, so unchanged and carrying no key; 1 left.
-> Nigeria `plot_inputs`: 1 summed, 1 left (one 2010Q3 household, `Purchased`
-> differs), so under `LSMS_GRAIN_STRICT=1` Nigeria is still dropped there.
+> Nigeria `plot_inputs` on that build: 1 summed, 1 left (one 2010Q3
+> household, `Purchased` differs), so under `LSMS_GRAIN_STRICT=1` Nigeria is
+> still dropped there. Both groups are seed lines, which the Nigeria
+> seed-line change (issue 2351) gives keys of their own, so with it Nigeria's
+> `plot_inputs` forms no group.
 > Mali's wave columns now relabel nothing, so they form no group (next
 > section). Read path: 0 hashes (below).
 >
