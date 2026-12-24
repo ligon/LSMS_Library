@@ -317,3 +317,22 @@ crop_disposition:
         i: household_id
     myvars:
         crop_code: s11q01b
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect7a_hh_w5.dta:
+            j: item_cd_30day
+            MonthItem: item_cd_30day
+            Screen: s7q01
+            Expenditure: s7q02
+        - sect7b_hh_w5.dta:
+            j: item_cd_12months
+            YearItem: item_cd_12months
+            Screen: s7q03
+            Expenditure: s7q04
+    idxvars:
+        i: household_id
+        j: item_cd_30day
+    myvars: {}

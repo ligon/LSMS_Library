@@ -86,13 +86,15 @@ def test_seed_resolved_crop_gate_remains_before_markers(nigeria):
     assert rows.plot_id.tolist() == ['1']
     assert rows._crop_label.tolist() == ['Maize']
     out = nigeria.assemble_plot_inputs('2018Q3', [rows])
-    # The existing nullable where-chain yields False even with no purchased
-    # amount; preserve that current constructor behavior, not an assumed NA.
+    # GH #2273 (ruled 2026-12-22): with no purchased amount and no purchase
+    # question, Purchased is NA (the old where-chain served False).  The row
+    # then carries no payload at all, so no unit is filled and the
+    # finalizer's dropna(how='all') removes it.
     assert len(out) == 1 and out.Quantity.isna().all()
-    assert out.Purchased.tolist() == [False]
-    assert out.u.tolist() == ['Unknown']
+    assert out.Purchased.isna().all()
+    assert out.u.isna().all()
     assert out.index.get_level_values('crop').tolist() == ['Maize']
-    assert len(_finalize_invented(out)) == 1
+    assert len(_finalize_invented(out)) == 0
 
 
 def test_no_quantity_seed_with_observed_flag_is_not_deleted(nigeria):

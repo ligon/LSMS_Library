@@ -601,12 +601,17 @@ def plot_features(df):
     """
     flat = df.reset_index()
     area = pd.to_numeric(flat['Area'], errors='coerce')
-    attr_cols = [c for c in ('Tenure', 'SoilType', 'Irrigated')
+    # GH #2316: q21_7 is the intercrop question, not irrigation, so it is no
+    # longer served; 1994a still reads it as ``_intercrop_q21_7`` so that a
+    # row answering it is not taken for a placeholder, as when it was
+    # served as Irrigated.  Dropped below, before the frame is returned.
+    attr_cols = [c for c in ('Tenure', 'SoilType', 'Irrigated',
+                             '_intercrop_q21_7')
                  if c in flat.columns]
     attrs_all_nan = (flat[attr_cols].isna().all(axis=1)
                      if attr_cols else pd.Series(True, index=flat.index))
     placeholder = (area.isna() | (area == 0)) & attrs_all_nan
-    flat = flat[~placeholder].copy()
+    flat = flat[~placeholder].drop(columns=['_intercrop_q21_7'], errors='ignore')
 
     key = [c for c in ('i', 'plot_id') if c in flat.columns]
     if key and flat.duplicated(key, keep=False).any():
