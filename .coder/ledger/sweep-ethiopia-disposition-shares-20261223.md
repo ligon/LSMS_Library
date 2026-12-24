@@ -46,6 +46,7 @@ existing rows keep their values.
 2. The 2011-12 section 12 loss, asked in tenths, is served as a percentage (times 10, keyed).
    Read from the label ("Out of 10 units"), the manual ("in number 0 - 10 units") and the
    answers (510, all 0 to 10, median 3, against medians of 20 and 30 in the later waves).
+   The printed form and the label disagree: the English form says "Out of 100 %".
 3. Section 12's value of the loss (Q13) is not served: `Value` on this table is a sale's.
 4. Where a holder lists a crop in both sections (61 lines in 2013-14, 40 in 2015-16), both are
    served.  The forms do not say whether they are the same harvest.
@@ -63,8 +64,9 @@ ones.  Both forms ask what "was saved" for seed and what "was lost": they are `r
 Cold builds in private roots, base `4c6257649` against this branch.
 
 - `crop_disposition`: 310,184 rows -> 671,131.  Every earlier row is equal in every earlier
-  column, dtype and order: default, valued, and valued with the shipped factor table.  New rows: 188,386 section 11 share rows, 93,396
-  section 12 share rows and 79,165 section 12 use rows.
+  column, dtype and order: default, valued, and valued with the shipped factor table.  New
+  rows: 188,386 section 11 share rows, 93,396 section 12 share rows and 79,165 section 12 use
+  rows.
 - `use_timing` and `percent_of` are the only new columns; `use_timing` is on every row.
 - The other 25 Ethiopia tables, and Mali's and Burkina Faso's `crop_disposition` (default and
   valued): frames, attributes and warnings equal.
@@ -72,12 +74,17 @@ Cold builds in private roots, base `4c6257649` against this branch.
   0 of 38 framework fingerprints.  Ethiopia rebuilds once.
 - First build of the valued call moved 2 earlier rows of 2015-16 (consumption), because Site Q
   pooled the two sections.  Hence the question in `_screen_cells`; none move now.
+- Repeated after the rename with development `490f2beb8` merged, base that commit: the earlier
+  rows are equal in all three calls, and the rename moved no value.
+- In a `Feature` frame both columns are strings, and NA for Mali and Burkina Faso, which declare
+  `Percent` and serve it empty: nothing there lacks a denominator.
 - Mutants: 13 code changes undone, one at a time, each make a test fail.
 
 ## §7 With PR #2332 and PR #2298 (`50b4fa008`, `7aed80171`)
 
 Measured first in a scratch clone holding all three.  PR #2332 then merged, and development
-`74a1a3f92` is merged here; PR #2298 is still separate.
+`74a1a3f92`, then `490f2beb8`, is merged here; PR #2298 merges first, and its line and test
+follow here once it has.
 
 - Conflict with PR #2332: `crop_valuation.py`, two hunks, both sides kept.  None with PR #2298.
 - Valuation: as here.  Holdout: a withheld household's section 12 sale is counted once, under
@@ -89,7 +96,7 @@ Measured first in a scratch clone holding all three.  PR #2332 then merged, and 
   takes 2 of 8,860 compared household-crops out (both 2018-19).  One line that drops share
   rows restores them; the result for both waves then equals the one without the new rows
   (measured with the line).  Without it two of PR #2298's served tests fail, so the line and
-  its test belong to whichever of the two PRs lands second, although git merges them cleanly.
+  its test go in here after it merges, although git merges the two cleanly.
 - Its "not checked" list for the three earlier waves gains section 12's crops: 13,842 -> 15,521,
   16,674 -> 16,743 and 15,710 -> 15,723 household-crops, with the line.
 - With both edits the three PRs' tests pass together.
