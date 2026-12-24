@@ -171,8 +171,9 @@ def _released(t):
     parts = []
     for name in names:
         lines = get_dataframe(str(NIGERIA / wave / 'Data' / name))
+        # The Yes/No, then the amount.  2024Q1 puts the respondent, s6q0, before them.
         first = list(lines.columns).index('item_cd') + 1
-        questions = [c for c in lines.columns[first:] if re.fullmatch(r's\d+[a-e]?q\d+', c)][:2]
+        questions = [c for c in lines.columns[first:] if re.fullmatch(r's\d+[a-e]?q[1-9]\d*', c)][:2]
         parts.append(pd.DataFrame({
             'i': lines['hhid'].astype(int).astype(str),
             'code': lines['item_cd'].astype(str).str.extract(r'^(\d+)')[0],
