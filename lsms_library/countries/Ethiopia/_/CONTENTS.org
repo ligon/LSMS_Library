@@ -6309,14 +6309,8 @@ file (=_/missing_codes.yml=):
 | =2013-14/Data/sect10_hh_w2.dta= | =hh_s10q01= | 99 | =assets.Quantity= | 2013-14 | 5 |
 | =2011-12/Data/sect3_hh_w1.dta= | =hh_s3q22= | 97 | =anthropometry.Weight= | 2011-12 | 3 |
 | =2015-16/Data/sect3_hh_w3.dta= | =hh_s3q22= | 99 | =anthropometry.Weight= | 2015-16 | 1 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2011-12 | 1 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q05= | 98 | =people_last7days.SB_hrs= | 2011-12 | 3 |
-| =2011-12/Data/sect4_hh_w1.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2011-12 | 1 |
 | =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2013-14 | 2 |
-| =2013-14/Data/sect4_hh_w2.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2013-14 | 4 |
-| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q04= | 98 | =people_last7days.farm_hrs= | 2015-16 | 1 |
 | =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q05= | 99 | =people_last7days.SB_hrs= | 2015-16 | 1 |
-| =2015-16/Data/sect4_hh_w3.dta= | =hh_s4q07= | 98 | =people_last7days.wage_hrs= | 2015-16 | 4 |
 
 - =assets=: the 16 decoded =hh_s10q01= cells are not served as NA; their rows
   disappear (5 in 2013-14, 11 in 2015-16; e.g. household =01010300106028=,
@@ -6333,6 +6327,28 @@ file (=_/missing_codes.yml=):
 - =people_last7days= hours (W1-W3): each of =farm_hrs=, =SB_hrs=, =wage_hrs= reads
   one variable (=hh_s4q04=, =hh_s4q05=, =hh_s4q07=), so a decoded cell serves NA on
   that column.
+- *Hours of 98 are served as recorded* (maintainer ruling 2026-12-22, C/K,
+  after a re-check of each value).  The 2026-12-21 ruling decoded 98 in six
+  hours fields (14 cells: 2011-12 =hh_s4q04= 1, =hh_s4q05= 3, =hh_s4q07= 1;
+  2013-14 =hh_s4q07= 4; 2015-16 =hh_s4q04= 1, =hh_s4q07= 4), and the
+  re-check found the same value served in =SB_hrs= 2013-14 (10 cells) and
+  2015-16 (8).  98 is 14 hours times 7 days: the ESS3 field manual (p.34)
+  has the enumerator ask the hours in one day and the days, and multiply,
+  and the served hours heap at multiples of 7 (=SB_hrs= 2013-14: 70 on 79
+  people, 77 on 18, 84 on 54, 91 on 9, 98 on 10).  The questionnaire prints
+  no code (wave 2 p.14, ESS3 p.16).  So the six decisions are withdrawn and
+  98 is served in every hours field; 99 stays decoded.  Their six rows are
+  gone from the table above.  The 14 people's hours are served as 98 again,
+  and their work dummies read hours > 0 and serve True; the dummy table below
+  is the 2026-12-21 measurement, with those 14 cells NA (the follow-up
+  branch's cold arms, lane ledger §7, measure the change).
+- Silver held in grams (=hh_s10q01=, item 36 in 2013-14, 24b in 2015-16):
+  98 g, one cell in each wave, is served as recorded (C/K, 2026-12-22; no
+  decision).  2013-14: the next value below is 97 g, and the enumeration
+  area's nine holders include 60 and 84 g; the household holds 90 g in
+  2015-16.  2015-16: the next value below is 96 g, and the area's nine
+  holders include 60 and 80 g.  Grams in a continuum, nothing code-like.
+  99 stays decoded (the rows above).
 - Work dummies (=farm_work=, =SOB_work=, =wage_work=, W1-W3), maintainer ruling
   2026-12-21 (ledger §6 item 3): a blank hours answer serves the dummy NA; it
   serves False only where a gate or screen question says the person did no such
