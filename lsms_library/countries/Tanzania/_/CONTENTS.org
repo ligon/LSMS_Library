@@ -6251,11 +6251,13 @@ had taken the id from the 2010-11 holder.
 ** Kept on purpose
 
 - *0771-001 (2012-13) keeps 07010080050024*, the one link that shares no person number
-  (=SAME_PEOPLE_NEW_NUMBERS=).  It is a woman of 49, a former member of the 2010-11
-  holder 0701008005002401, with three grandchildren recorded as new members: boys of
-  13 and 9 and a girl of 7.  In 2010-11 the holder, in the same cluster, had boys of
-  11 and 7 and a girl of 4, and it was not interviewed in 2012-13.  They are taken to
-  be the same children under new numbers.
+  (=SAME_PEOPLE_NEW_NUMBERS=).  It is a woman of 49 with three grandchildren recorded
+  as new members: boys of 13 and 9 and a girl of 7.  In 2010-11 the holder of the id,
+  0701008005002401 in the same cluster, had boys of 11 and 7 and a girl of 4, and it
+  was not interviewed in 2012-13.  They are taken to be the same children under new
+  numbers.  Against it: the woman was in the household in 2008-09 only.  In 2010-11 she
+  lived alone as head of 0701008005002403, which the cover names as the previous
+  household.  An id that follows the head would be that one's.
 - *1605-001 (2012-13) and 0414-001 (2014-15) keep their ids.*  Each shares one person
   with the previous holder, though its cover names another household.
 

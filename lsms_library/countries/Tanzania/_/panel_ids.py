@@ -58,11 +58,13 @@ CORRECTED_ROUND_3 = {'1875-105': '1877-001', '2431-105': '2432-006'}
 REUSED_PREFIX = 'Y3-'
 
 #: Links kept although the two households share no person number: household -> the
-#: earlier holder of its id.  Ruling (@ligon, 2026-12-24, GH #2425).  0771-001 is a
-#: woman of 49, a former member of the holder's household, with three grandchildren
-#: recorded as new members: boys of 13 and 9 and a girl of 7.  In 2010-11 the holder,
-#: in the same cluster, had boys of 11 and 7 and a girl of 4, and was not interviewed
-#: in 2012-13.  They are taken to be the same children under new person numbers.
+#: earlier holder of its id.  Kept by the coordinator's answer of 2026-12-24 (GH #2425).
+#: 0771-001 is a woman of 49 with three grandchildren recorded as new members: boys of
+#: 13 and 9 and a girl of 7.  In 2010-11 the holder, in the same cluster, had boys of 11
+#: and 7 and a girl of 4, and was not interviewed in 2012-13.  They are taken to be the
+#: same children under new person numbers.  Against it: the woman was in the household
+#: in 2008-09 only.  In 2010-11 she lived alone as head of 0701008005002403, and the
+#: cover names that household as the previous one.
 SAME_PEOPLE_NEW_NUMBERS = {('2012-13', '0771-001'): ('2010-11', '0701008005002401')}
 
 #: The helper's own parameters, so its roster variables are the defaults here too.

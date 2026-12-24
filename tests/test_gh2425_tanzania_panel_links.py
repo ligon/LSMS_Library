@@ -236,7 +236,7 @@ def test_the_examples_of_the_ledger(updated):
     assert served(R3, "0936-001") == served(R4, "0228-001") == served("2019-20", "0228-001-005") == "0936-001"
     # The rightful continuation.
     assert served(R3, "2947-001") == "18030050020492" and served(R3, "2948-001") == "2948-001"
-    # Left alone by ruling.
+    # Left alone on purpose; CONTENTS.org says why.
     assert served(R3, "0771-001") == "07010080050024"
     assert served(R3, "1605-001") == "09020160030115" and served(R4, "0414-001") == "10020140040188"
     # The one 2020-21 family.

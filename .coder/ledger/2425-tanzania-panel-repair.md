@@ -1,7 +1,13 @@
-# Tanzania: wrong household links (issue 2425). Plan, no library change yet
+# Tanzania: wrong household links (issue 2425)
 
-Branch `sweep/tanzania-panel-repair-20261224`, base `726350aa9`. Scripts and results:
-`bench/research/tanzania_panel_repair/`. Step 1 (plan) only; step 2 waits for the coordinator.
+Branch `sweep/tanzania-panel-repair-20261224`, compared with development `48d407485`. Scripts and results:
+`bench/research/tanzania_panel_repair/`.
+
+**Built: the `cut` variant (the maintainer approved the repair on 2026-12-24; the coordinator answered the open questions
+the same day), with one exception: 0771-001 keeps its link.** So 128 ids change, not 129 (2012-13: 66). Sections 0 to 7 are the plan as it was
+approved, and count 0771-001 among the cut links; section 8 is what was built and measured. The missing links (section 4)
+are a second change.
+
 Household ids below are survey numbers or library ids. "Shares n" is n persons by the producer's own
 person number (UPI, or the 2019-20 and 2020-21 individual keys).
 
@@ -44,7 +50,7 @@ interviewed, or when its line starts after round 1 (2947-001: shares 6 with the 
 4. The Extended round 4 covers of 0419-001 and 0552-001 still name 1875-105 and 2431-105, which the Uniform
    Panel document corrects to 1877-001 and 2432-006.
 5. `sampling.yml` (2014-15): of 556 linked, 521 have `v` and "A further 35 link to refresh IDs", outside the 521.
-   `CONTENTS.org`: the 35 are "Among the latter", inside the 521. Not resolved here; settle when recounting.
+   `CONTENTS.org`: the 35 are "Among the latter", inside the 521. Recounted: inside (35 Refresh, 486 Extended).
 6. `panel_ids.py` says the split "containing the original head (hh_b06 == 1)" inherits in 2020-21. It never did:
    see 1c.
 
@@ -87,7 +93,10 @@ who agree, all but at most one, are known by number as members of the sibling th
 **For a ruling: 0771-001 (2012-13), id 07010080050024.** By person number it shares nobody with the 2010-11 holder
 0701008005002401. It is a woman of 49 with three grandchildren, recorded as new members: a boy of 13, a boy of 9, a girl
 of 7. The holder had a boy of 11, a boy of 7 and a girl of 4 in 2010-11, in the same cluster, and was not interviewed in
-2012-13. They are probably the same children under new numbers. Recommendation: leave this link as it is. It is in both
+2012-13. They are probably the same children under new numbers. Recommendation: leave this link as it is.
+**Left out when this was put for a ruling:** the woman was in that household in 2008-09 only. In 2010-11 she lived alone as
+head of 0701008005002403, and the cover names that one as the previous household. By person number and by head, 0771-001
+continues 0701008005002403; only the three children speak for the holder. It is in both
 change lists, marked in the column `for_ruling`; no other row depends on it. No other cut link inside a family has two
 or more new members who match (`results/new_members.txt`).
 
@@ -233,17 +242,106 @@ Household 1 was not in the 2014-15 sample, so household 2 moved up to rank 1.
 
 ## 7. Not checked
 
-- No table was built. Rows that collapsed or were dropped because of a wrong id, and every table that reads
-  `updated_ids` itself, are step 2.
+- (Tables: built in section 8.)
 - The 32 links 2012-13 to 2020-21 have no person key. They are called wrong because their 2014-15 end is a
   Refresh household with no earlier member.
 - The prefix `Y3-` is my choice. Any form works that no round uses.
 
+## 8. Built and measured
+
+- **The rule** is `repair_2008_15` in `Tanzania/_/panel_ids.py`, between `map_08_15` and `chain`. It reads three more
+  released files: `upd4_hh_b.dta`, the round 3 cover and the Extended round 4 cover. It refuses a household with two 001
+  continuations in one round, two households with one id, a cover household without a roster, and a changed exception.
+  `tanzania.py` is unchanged.
+- **The ids that change are exactly `changed_ids_cut.csv` less 0771-001**: 128, in `results/changed_ids.csv` (round, raw id,
+  old and new served id, reason, persons shared). 2012-13: 66 (49 reused numbers prefixed, 2 reused numbers that take
+  their previous household's id, 14 wrong holders, 1 rightful holder). 2014-15: 31. 2019-20: 29. 2020-21: 2.
+- **0771-001**: `SAME_PEOPLE_NEW_NUMBERS` names it with its reason. The generator stops if the two households ever share a
+  person number, or stop being linked, so that it is looked at again. See the note in section 2: the head rule of the
+  second change would give 0771-001 the id 0701008005002403, so the exception has to be confirmed or dropped there.
+- **Prefixed numbers** (52, among them 3 wrong holders whose own number 2014-15 also uses) are in `updated_ids.json` and
+  not in `panel_ids.json`, which holds links only: 8,108 entries, 8,129 before.
+- **2020-21 head label**: read in capitals, it moves one family of 3,042, 2450-001. 2019-20 spells it `HEAD`; nothing
+  moves there. Both are pinned by a test.
+
+**Every table, cold, base against head** (`compare_tables.py`, `results/tables_compared.txt`): all 27 tables, and 4 more
+calls (`market='Region'` twice, `basis='total'`, `units='units'`). Give the 128 households their new id in the base
+frame, and every row and value is equal, in all 31. No row collapsed or was dropped on either side, so none comes back or goes. Row counts, columns and types
+are the same. All rows of a household carry one id in all tables: each table's (round, id) pairs are ids of
+cover households under the crosswalk (`results/consistency.txt`), except the six 2012-13 households of
+`farm_participation` that are on no cover (known, #2211; none is in 2014-15 under the same number).
+
+**Person by person** (`people_before_after.py`, which does not import the generator):
+
+| household and the next with its id | before (nobody shared) | after |
+|---|---|---|
+| 2008-09 to 2010-11 | 3,077 (0) | 3,077 (0) |
+| 2010-11 to 2012-13 | 2,904 (15) | 2,893 (1: 0771-001) |
+| 2012-13 to 2014-15 | 556 (70) | 502 (0) |
+| 2010-11 to 2014-15 | 13 (1) | 12 (0) |
+| 2008-09 to 2012-13, to 2014-15 | 76, 2 (0) | 76, 2 (0) |
+| 2014-15 to 2019-20 | 907 (0) | 907 (0) |
+| 2014-15 to 2020-21 | 3,042 (1) | 3,042 (0) |
+
+86 links gone, all with nobody shared; 20 new, all with somebody shared. Over a round in between, 30 pairs that share a
+person no longer have the same id (27 from 2008-09, 3 from 2010-11); the other 10 of the 40 in section 3 end in 2019-20,
+through 2014-15. Three such pairs from 2008-09 to 2012-13 now have the same id and share nobody; each step between shares somebody.
+
+**Other checks**
+- `check_panel_consistency`: passes; its two warnings are on base too (2008-09 has no map; 764 of 8,108 entries name an
+  id that the previous round does not serve, 770 of 8,129 before).
+- `id_walk`: 11,237 cover households renamed once, a second pass changes none. A warm read, `assume_cache_fresh`,
+  `Feature()` and a request for one round give the same ids and rows as the cold build, for every table. The warm reads
+  of `crop_production`, `plot_features` and `food_quantities` enter `id_walk`; it finds the ids already new and changes
+  nothing.
+- Hashes: 28 of 587 table hashes and 168 of 2,489 wave hashes move, all Tanzania's; no build fingerprint. Control:
+  a newline added to Uganda's crosswalk moves Uganda's 34 and 272 and nothing else.
+- `v`: 588 of 2,893 linked households change `v` into 2012-13 (591 of 2,904), still 82 pairs. Into 2014-15, 58 of 468
+  (108 of 521), all in the 12 clusters that go back to their round 2 id. Every other change was a wrong link.
+  `sampling.yml`, `CONTENTS.org` and `test_sampling.py` carry the new counts. `v`, strata, weights and
+  `panel_weight` of a household do not change; 2019-20 and 2020-21 counts do not either.
+- Issue 1497: the chosen households are the same; two quoted ids follow their 2014-15 household.
+- Mutants (`mutants.py`): 18 faults put back one at a time, in the rule, the sources and the JSON; all 18 are caught, 17
+  of them without survey data.
+TESTS
+
+**Not checked.** The 32 former links from 2012-13 to 2020-21 have no common person key. `household_residence` (issue
+2290) is not on development; when both are, 32 becomes 31 and 1,722 becomes 1,723 in the places listed in section 6.
+
 ## Draft PR body
 
-> Addresses #2425 (Tanzania).
+> **Tanzania: household ids no longer join different households**
 >
-> Some Tanzania household ids joined two different households across rounds. 87 consecutive links shared no
-> person: 50 because the 2012-13 and 2014-15 rounds reuse household numbers, 36 because an id passed to a
-> split-off of the household that held it, and 1 from a roster label in 2020-21. (Counts, rule and changed ids to be
-> filled in after the build.)
+> Addresses #2425.
+>
+> 87 links between a household and the next one with its id joined two households with no person in common. This
+> corrects them. 128 household ids change: 66 in 2012-13, 31 in 2014-15, 29 in 2019-20 and 2 in 2020-21. 2008-09 and
+> 2010-11 stay as they are.
+>
+> There were three causes:
+> - 2012-13 and 2014-15 use the same household numbers for different households (50 links);
+> - when a household was missing from a round, its split-off moved up and took its id (36);
+> - the 2020-21 roster writes `head` in small letters, so former heads were not found (1).
+>
+> From 2012-13 on, an id now stays with a household only if somebody was also in the household that last held it.
+> Otherwise the id goes to the last holder's own continuation, if there is one. The household that gives it up takes the id
+> of its own previous household, or its own number. A 2012-13 number that 2014-15 gave to another household is served
+> with a prefix, for example `Y3-1062-001`.
+>
+> One link without a common person number is kept on purpose. 0771-001 is a woman with three grandchildren who fit the
+> children of the 2010-11 household with that id; they seem to have new person numbers. The woman herself lived alone in
+> 2010-11, as head of 0701008005002403. If ids are to follow the head, this link has to be looked at again.
+>
+> Checks:
+> - Every Tanzania table was built before and after. Apart from the 128 ids, no row or value changes.
+> - No link with a person in common was lost between a household and the next one with its id. 20 such links are new.
+> - Only Tanzania's cached tables rebuild.
+>
+> The counts of clusters that change their number are measured again. The notes no longer say that the suffix 001 means "original
+> household"; it means that member 1 of the previous household is there. The comments in `tanzania.py` still say so,
+> because a test fixes that file's content; `CONTENTS.org` explains it.
+>
+> Links that are missing, about 1,000, are not added here. They are the next change.
+>
+> Rule and measurements: `.coder/ledger/2425-tanzania-panel-repair.md`. Changed ids:
+> `bench/research/tanzania_panel_repair/results/changed_ids.csv`.
