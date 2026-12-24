@@ -372,6 +372,41 @@ Tanzania::crop_production::y3-hhid-upd-correction:
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)"'
   since: '2026-12-22'
 
+Tanzania::farm_participation::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    The original NPS round 3 release (WB 2252) records two households under keys the
+    NPS-UPD (WB 3814) later corrected: y3_hhid 1875-105 is 1877-001 and 2431-105 is
+    2432-006.  Their rows of FILTERS are served under the corrected key, which the UPD
+    cover carries; every farm_participation row of the two households carries this key.
+    Without it each would be two households, one of them in no cover.  The plot_features
+    and crop_production entries of the same name are the same correction.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_participation:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: >-
+        the corrected key names the same household the original key recorded.
+      basis: questionnaire
+      evidence: >-
+        NPS-UPD Basic Information Document (Tanzania/2008-15/Documentation/
+        NPS_UPD_Basic_Information_Document.pdf), p. 14, "Revisions to disseminated NPS
+        data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
+        CASE 2: y3_hhid = "2431-105" was corrected to y3_hhid = "2432-006"."
+    - text: >-
+        no other round-3 key needs the correction.
+      basis: derived-from-data
+      evidence: >-
+        FILTERS holds both old keys and neither new one.  Its six other households
+        outside the UPD cover (0842-002, 0886-009, 1308-107, 1624-004, 2706-104 and
+        3765-004) are in no correction the document lists, and are served as recorded
+        (measured 2026-12-23).
+  validated_against: >-
+    tests/test_farm_participation.py pins the four served rows.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-23 -- farm_participation: the filter questions (GH #2211)"'
+  since: '2026-12-23'
+
 Tanzania::crop_production::r1-short-sale-kg-hundredfold:
   waves: ['2008-09']
   columns: [Quantity_sold]
