@@ -8971,12 +8971,12 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
         plots and 9,905 of its 14,095 ``none`` plots omit only lines the
         household answered "No" (measured 2026-12-21, PR #2223 review), so
-        those totals omit nothing.  Nigeria has the same, smaller: about
-        2,600 of its no-quantity seed rows answer "no seed used" (``s11eq3``,
-        ``Nigeria/_/CONTENTS.org``), and at most 222 of its 926 partial
-        plots are named only for such lines (review bound).  A ``partial``
-        total is a lower bound only where an omitted line was an
-        application.
+        those totals omit nothing.  Nigeria has the same, much smaller: 900
+        of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
+        899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
+        its 25,693 ``none`` plots omit only such lines (measured 2026-12-23,
+        GH #2351).  A ``partial`` total is a lower bound only where an
+        omitted line was an application.
 
     Notes
     -----
