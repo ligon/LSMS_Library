@@ -65,7 +65,31 @@ label has been `(not crop-specific)` since #1119, so that sentence is out of dat
 
 Counts per wave and input, and the doubtful values: `Ethiopia/_/CONTENTS.org`, "what households paid".
 
-Checks: running when this was committed; results follow in the next commit.
+Checks:
+
+- **Cold builds**, base `d302d4a1f` against `b46a23c2f`, private data roots: 30 table names each.  All
+  28 other tables that return a frame are `assert_frame_equal` (exact); `panel_ids` is a property the
+  script cannot call, on either side.  `plot_inputs` is 180,526 rows on both sides and exactly equal on
+  every base column, and so are the five wave parquets.  `Feature('plot_inputs')` is equal on its base
+  columns.  `nitrogen_kg`, `seed_kg` and `fertilizer_rate` are equal.  Grain, Site Q and null reports are
+  the same.
+- `4f2b15ce5` adds the column to the organic and pesticide frames (the build raised on a frame holding
+  only those rows; two existing test files caught it, no survey wave is one).  Its cold `plot_inputs`
+  is exactly equal to `b46a23c2f`'s.
+- **Hashes**, base against `b46a23c2f`: `Country._table_cache_hash` 30 of 585 and `Wave._input_hash` 150
+  of 2,475, all Ethiopia; `build_transforms_fingerprint` 0 of 53, `framework_imports_fingerprint` 0 of
+  38.  Positive control (one no-op line in the 2018-19 driver): 30 and 30, all Ethiopia.
+- **Tests**: the two changed files through the CI shard wrapper at `4f2b15ce5`: 40 of 40, 0 skipped.
+  Twenty existing files that touch this table: green but for the two files above, fixed since.
+- **Mutants**, 11 of 11 caught: transport cost or up-front payment instead of the value, Urea's value on
+  DAP rows, blank as 0, payment blanked on a No, plain sum, payment copied to every plot, a payment that
+  admits a seed or a fertilizer row, letters in text amounts read as digits, 98 and 99 blanked.  The
+  data tests catch all but one: a payment that admits a seed row is caught by the synthetic test only
+  (no such line is in the files).
+- **Unit tier** with credentials hidden, `4f2b15ce5`: 23,163 passed, 7,443 skipped, 4 xfailed, 0 failed.  An
+  earlier run at `3b250409f` on an overloaded node lost two workers and failed one test on a git
+  timeout; neither recurred.
+- `git merge-tree` is clean against #2418 (`bdab86810`) and development (`e6b0f78b5`).
 
 ## Draft PR body
 
