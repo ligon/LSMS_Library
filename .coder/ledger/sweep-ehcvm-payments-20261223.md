@@ -317,7 +317,8 @@ would be keyed by the wave's `E2_` id (`2021-22/_/mapping.py`).  Wiring it is a 
 new wave: a script on the 2021-22 template, a `data_info.yml` / scheme entry, the unit and seed-crop
 maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 
-## §9 Checks (head `ae365a370` unless stated; the later commits are this ledger only)
+## §9 Checks (at `ae365a370` unless stated; the later commits are documentation only:
+`CONTENTS.org`, which is not a build input, and the ledgers)
 
 - Changed test files with data (`tests/test_gh1500_senegal_missing_food_unit.py`,
   `test_gh2214_value_purchased.py`, `test_gh2343_manure_total_98.py`, `test_senegal_1483_s16b.py`,
@@ -331,9 +332,13 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
   `test_benin_2021_wave.py`, `test_gnb_2018_input_labels.py`, `test_comparable_set_kinds.py`), through
   the same wrapper: junit 1,011 tests, 996 passed, 0 failures, 0 errors, 15 skipped, every skip
   within `.github/pr_data_shards.json`'s declared limits (wrapper exit 0; `out/pay-cand`).
-- Mutants, #2343 (review finding 1; `out/pay-mut2343`): blanking every served `Quantity` of 100 in
-  Senegal 2021-22 fails `test_every_other_line_is_served_as_released[Senegal]`; the same in Mali
-  fails `[Mali]`.  (Both runs predate `8bbccea43`, so `[Niger]` also failed in them.)
+- Mutants, #2343 (review finding 1; `out/pay-mut2343b`, at `ae365a370`): clean, all 56 tests of
+  `test_gh2343_manure_total_98.py` pass; blanking every served `Quantity` of 100 in Senegal 2021-22
+  fails exactly `test_every_other_line_is_served_as_released[Senegal]`, and the same in Mali fails
+  exactly `[Mali]`.  Before the commit, the old 98/99 count passed the Senegal mutant (the review).
+- `attrs`: `plot_inputs().attrs` of the five countries and of `Feature('plot_inputs')(five)` are
+  identical, base `f2ef7361` against `ae365a370`, every key (`missing_codes`, `derivations`,
+  `population`, `recall`, `sampling`, `unit_kg`, `canonical_alignment`, ...) (`out/pay-attrs-{b,h}`).
 - Mutants, #2214 (`out/pay-mut2214`; clean run 179 passed over `test_gh2214_value_purchased.py`,
   `test_senegal_1483_s16b.py`, `test_togo_2018_plot_inputs_acquisition.py`), each caught:
 
