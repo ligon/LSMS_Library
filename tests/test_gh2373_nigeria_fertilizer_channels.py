@@ -269,3 +269,60 @@ def test_untyped_amounts_by_channel(ng):
                 where, n = re.match(r'plot_inputs fertilizer (\S+): (\d+) ', str(w.message)).groups()
                 got[(wave, where)] = int(n)
     assert got == UNTYPED
+
+
+#: Served fertilizer rows and rows with Purchased True, by wave and input
+#: (cold build, 2026-12-23).  2012Q3 was NPK 155 / 0, Urea 46 / 0, Organic 117 / 0
+#: and Other Inorganic 8 / 0 when the purchases were read from s11dq14 / s11dq26.
+FERT_ROWS = {
+    ('2010Q3', 'NPK'): (1358, 1290), ('2010Q3', 'Urea'): (679, 652),
+    ('2010Q3', 'Organic Fertilizer'): (126, 51), ('2010Q3', 'Other Inorganic Fertilizer'): (66, 49),
+    ('2012Q3', 'NPK'): (1423, 1381), ('2012Q3', 'Urea'): (621, 596),
+    ('2012Q3', 'Organic Fertilizer'): (150, 35), ('2012Q3', 'Other Inorganic Fertilizer'): (50, 42),
+    ('2015Q3', 'NPK'): (1399, 1315), ('2015Q3', 'Urea'): (741, 690),
+    ('2015Q3', 'Organic Fertilizer'): (1285, 1), ('2015Q3', 'Other Inorganic Fertilizer'): (35, 35),
+    ('2018Q3', 'NPK'): (2125, 0), ('2018Q3', 'Urea'): (1538, 0),
+    ('2018Q3', 'Organic Fertilizer'): (1628, 0), ('2018Q3', 'Other Inorganic Fertilizer'): (36, 0),
+    ('2023Q3', 'NPK'): (1085, 0), ('2023Q3', 'Urea'): (888, 0),
+    ('2023Q3', 'Organic Fertilizer'): (993, 0), ('2023Q3', 'Other Inorganic Fertilizer'): (25, 0),
+}
+
+
+@pytest.mark.requires_s3
+def test_every_w2_amount_is_served_from_its_own_channel():
+    from lsms_library.country import Country
+    from lsms_library.local_tools import format_id
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        country = Country('Nigeria')
+        flat = country.plot_inputs().reset_index()
+    fert = flat[flat['input'].isin(LABELS.values())]
+    got = {(t, k): (len(g), int(g['Purchased'].eq(True).sum()))
+           for (t, k), g in fert.groupby(['t', 'input'])}
+    assert got == FERT_ROWS
+    # 2012Q3: every typed positive amount, by channel, from the file itself.
+    raw, dec = _w2()
+    ids = country.updated_ids.get('2012Q3', {})
+    parts = []
+    for n, (typ, qty) in enumerate(W2_CHANNELS):
+        part = pd.DataFrame({
+            'i': raw['hhid'].map(format_id).map(lambda x: ids.get(x, x)),
+            'plot_id': raw['plotid'].map(format_id),
+            'input': dec[typ].astype('string').str.casefold().map(LABELS),
+            'kg': pd.to_numeric(raw[qty], errors='coerce'),
+            'purchase': n >= 2})
+        parts.append(part[part['input'].notna() & (part['kg'] > 0)])
+    want = pd.concat(parts)
+    key = ['i', 'plot_id', 'input']
+    total = want.groupby(key)['kg'].sum()
+    bought = want[want['purchase']].groupby(key)['kg'].sum()
+    assert int(want['purchase'].sum()) == 2014 + 58
+    served = fert[fert['t'].eq('2012Q3')].astype({k: str for k in key}).set_index(key)
+    assert served.index.is_unique
+    has = served['Quantity'].notna()
+    assert set(served.index[has]) == set(total.index)
+    pd.testing.assert_series_equal(served.loc[total.index, 'Quantity'].astype('float64'),
+                                   total, check_names=False)
+    pd.testing.assert_series_equal(served.loc[bought.index, 'Quantity_purchased'].astype('float64'),
+                                   bought, check_names=False)
+    assert served.loc[bought.index, 'Purchased'].eq(True).all()
