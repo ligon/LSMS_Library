@@ -150,8 +150,8 @@ def food_security(df):
 # mover's location in 16 EAs, up to 608 km from the EA's fix.  1 km is the
 # threshold the 2013-14 measurement uses on the same variable
 # (tests/test_gh323_malawi_cluster_key.py, Malawi/_/CONTENTS.org "the GPS is
-# the proof"); in this wave it selects the zeros.  Any threshold that picks only households on the fix gives the
-# same result.  Coordinates are blanked, never rows dropped: Region / District
+# the proof"); in this wave it selects the zeros.  Any threshold that picks
+# only households on the fix gives the same result.  Coordinates are blanked, never rows dropped: Region / District
 # / Rural of every household still reach the cluster.
 #
 # Fails closed (see malawi.py).  Here the status is a file override on the

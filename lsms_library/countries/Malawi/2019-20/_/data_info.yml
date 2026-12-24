@@ -151,8 +151,8 @@ cluster_features:
         # per-file overrides.  Unlike the IHS5 file its coordinates are NOT
         # EA-constant: IHPS tracks movers, and each household carries its
         # CURRENT location.  The households recorded 0 km from their baseline
-        # EA (dist_to_IHS3location; under about 5 km, GH #2291) share exactly one coordinate per EA,
-        # the EA's fix; the `cluster_features` hook in this wave's mapping.py
+        # EA (dist_to_IHS3location; under about 5 km, GH #2291) share exactly
+        # one coordinate per EA, the EA's fix; the `cluster_features` hook in this wave's mapping.py
         # keeps panel coordinates equal to that fix and blanks the rest (see
         # Malawi/_/CONTENTS.org, GH #1260).
         #
