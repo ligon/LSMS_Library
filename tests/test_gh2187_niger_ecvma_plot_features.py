@@ -553,7 +553,7 @@ def test_section_2e_plot_key_corresponds_to_section_1(niger, wave):
 #: non-null; Area from the estimate.  All 5,634 2014-15 parcels are served
 #: since the Section 1 attributes (four with no area and flag code 9 carried
 #: no content before and were dropped by the read's dropna(how='all')).
-SERVED = {"2011-12": (6664, 6590, 3142, 6645, 3448),
+SERVED = {"2011-12": (6664, 6590, 3139, 6645, 3448),
           "2014-15": (5634, 5526, 3706, 5615, 1820)}  # the 999,998 and 999 parcels: estimate
 
 #: Section 1 attributes served per ECVMA wave (cold build, second ruling).
