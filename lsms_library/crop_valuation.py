@@ -1757,10 +1757,11 @@ _DERIVED_HARVEST = 'harvest-from-dispositions'
 GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
 #: Countries :func:`gross_output_check` returns no rows for, and why.  Its check is
-#: #2015's, on EHCVM's per-crop finished question, which Ethiopia does not ask.  GH
+#: #2015's, on EHCVM's per-crop finished question, which neither asks.  GH
 #: #2298 (rulings @ligon 2026-12-23) reports Ethiopia's 2018-19 and 2021-22 on its own
 #: population, "not known unfinished", in ``ethiopia_gross_output``; each reason states
-#: why another wave is not checked, with the ``waves`` it holds for.
+#: why another wave is not checked, with the ``waves`` it holds for.  Uganda (GH #2108)
+#: has no report of its own: ``reported_by`` is None.
 #: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
@@ -1867,7 +1868,7 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
     EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
-    for Ethiopia (below).
+    for Ethiopia and Uganda (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1901,12 +1902,12 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia) is not an error.  Its
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia, Uganda) is not an error.  Its
     rows are left out of the result, and ``attrs['crop_gross_output_not_built']`` =
     ``{country: {'built': False, 'status': 'reported separately', 'reported_by',
     'waves_reported', 'ruling', 'issue', 'reasons', 'waves', 'rows',
-    'summary_missing'}}`` says why, and which function reports its 2018-19 and
-    2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
+    'summary_missing'}}`` says why, and which function, if any, reports
+    it: Ethiopia's 2018-19 and 2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
     *crop_production* holds Ethiopia's rows, that report's counts are in
     ``attrs['crop_gross_output']['Ethiopia']``, per wave and in their own shape;
     otherwise ``summary_missing`` says why not.  *shipped_factors* is the table the

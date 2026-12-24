@@ -119,16 +119,16 @@ def test_a_country_named_and_not_read_is_refused(no_read):
     for call in (country, feature,
                  lambda h: valued(FakeCountry(geo=GEO), frame(sellers(1, price=1.0)), holdout=h)):
         for bad in ({'Ethiopia': ['SECRET-ID']}, {'Mali': ['SECRET-ID'], 'Ethiopia': ['h2']},
-                    {'Uganda': ['SECRET-ID']}):
+                    {'Malawi': ['SECRET-ID']}):
             said = _refusal(call, bad)
             assert (sorted(set(bad) - {'Mali'})[0] in said and 'does not read' in said
                     and 'It reads Mali;' in said and 'SECRET' not in said)
-    # asked for, but Uganda has no such table
-    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
-        ll.Feature('crop_disposition')(['Mali', 'Uganda'], valuation='sale_price',
-                                       holdout={'Uganda': ['h1']})
-    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
-        ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Uganda': ['h1']})
+    # asked for, but Malawi has no such table
+    with pytest.raises(V.CropValuationError, match='names Malawi, which'):
+        ll.Feature('crop_disposition')(['Mali', 'Malawi'], valuation='sale_price',
+                                       holdout={'Malawi': ['h1']})
+    with pytest.raises(V.CropValuationError, match='names Malawi, which'):
+        ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Malawi': ['h1']})
 
 
 def test_a_mapping_may_omit_a_country_that_is_read(monkeypatch):

@@ -417,7 +417,7 @@ Data Scheme:
     # AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to 2019-20: one row per
     # harvest record and use the file ships, for every record that answers a use.
     # The questions by wave: uganda.py CROP_USES; _/crop_disposition_uses.yml.
-    #   production_obs -- crop_production's coordinate for the same record.  267
+    #   production_obs -- crop_production's coordinate for the same record.  268
     #     records have no row there, and 6 records of 2019-20 carry a suffix here
     #     that they do not carry there (CONTENTS.org).
     #   given          -- Q12: gifts, and payments in kind for land, labour, oxen.

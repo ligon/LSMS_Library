@@ -9803,3 +9803,77 @@ Who else it could reach: nobody.  The nearest cases in the raw file, all served 
 - born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
 - born in 2013 with no stated age: 10, already 0 by the nominal year;
 - no usable birth year (201 twice, 31, 1892): 4, still with no age.
+
+* crop_disposition: the uses on the harvest record (GH #2108, 2026-12-23)
+
+Built by =uganda.crop_disposition_for_wave= from AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to
+2019-20.  Rulings @ligon 2026-12-21 (GH #2108; design =SkunkWorks/crop_disposition.org=).  One row per
+harvest record and use the file ships, for every record that answers a use: 130,180 records, 998,546 rows.
+Visits are not calendar seasons (GH #2151).
+
+| use                  | question                                                            |
+|----------------------+---------------------------------------------------------------------|
+| =sold=               | Q7a, value Q8; the sale's own unit and state                        |
+| =given=              | Q12, gifts and payments in kind                                     |
+| =consumed=           | Q13                                                                 |
+| =processed_for_sale= | Q14a                                                                |
+| =animal_feed=        | Q14b, =a5?q114b= in 2011-12 A and in 2015-16 A and B                |
+| =seed=               | Q15                                                                 |
+| =lost=               | Q16, a percentage of the harvest                                    |
+| =stored=             | Q22 in 2009-10 and 2010-11 (Q21 there is the purpose); Q21 from 2011-12 |
+
+Checked against the printed forms of 2010-11, 2011-12, 2013-14, 2018-19 and 2019-20 and the 2009-10
+data description.  The agriculture form of 2015-16 is not held here: that wave rests on its variable labels.
+
+*A record links to =crop_production= by its keys, but not every one does.*
+
+| wave    | records | in =crop_production= | harvest and sale all blank | crop not known |
+|---------+---------+----------------------+----------------------------+----------------|
+| 2009-10 |  20,519 |               20,461 |                         46 |             12 |
+| 2010-11 |  20,541 |               20,356 |                        185 |              0 |
+| 2011-12 |  19,525 |               19,524 |                          1 |              0 |
+| 2013-14 |  17,290 |               17,276 |                          0 |             14 |
+| 2015-16 |  19,649 |               19,639 |                          0 |             10 |
+| 2018-19 |  15,622 |               15,622 |                          0 |              0 |
+| 2019-20 |  17,034 |               17,034 |                          0 |              0 |
+| all     | 130,180 |              129,912 |                        232 |             36 |
+
+- The 268 without a row there are served here: =crop_production= has no row for a record with no harvest
+  and no sale, nor for one whose crop is blank or not in the crop table (=unknown_crop= here).
+- Six visit-B records of 2019-20 (two households, crop codes 811 and 812, both =Coffee=) share a plot, crop
+  and condition slot.  =crop_production= tells them apart by unit and state, which are columns here, so here
+  they take its suffix for a repeated identity, =/row:<file row>=.  Strip it to link them.
+- =sold= is the sale =crop_production= serves (=Quantity_sold=, =Value_sold=, =Unit_sold=,
+  =Condition_sold=).  Never add the two tables.
+
+*The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
+=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual says Q12
+is in the sale's unit ("6a and 7c"): of the 3,360 records there with a positive Q12, 1,187 have both units
+and 37 have two different ones (21 in visit A, 16 in visit B), served in the harvest's unit as ruled.
+Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
+
+*Blank is not zero.*  =Response= says =reported= or =blank=.  50 records linked to =crop_production= have a
+positive use and no harvest quantity, and 3 have one beside a harvest of 0.  50 sales have a value and no
+quantity (=blank=, with the =Value=).
+
+*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.
+
+*99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
+is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
+where there was no harvest and no loss, the visit-A form (p. 11) does not; 26 of the 28 have a blank harvest
+and no other use; the next largest seed answer is 210.  Not to be confused with Q6's 99999 in 2009-10 (GH #861).
+
+*2018-19 visit A ships only Q7, Q8 and Q12.*  Its form asks the other six uses (pp. 14-15), so they were
+asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs['crop_disposition_uses']=
+carries it.
+
+*The uses overlap*: Q12 includes gifts still expected and Q15 seed still in store (2010-11 manual, p. 20),
+so they need not add up to the harvest, and =gross_output_check= does not build Uganda.  =use_timing= is
+=realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
+four waves, for which none is held.
+
+*Large answers are served as recorded.*  2009-10 visit A has a =given= of 80,000 and a =processed_for_sale=
+of 12,000.  Site Q warns about them.
+
+Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
+(GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.

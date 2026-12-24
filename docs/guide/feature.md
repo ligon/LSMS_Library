@@ -182,6 +182,19 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+### Uganda's crop uses sit on the harvest record
+
+`crop_disposition` serves Uganda per plot, crop and visit, with the keys of
+`crop_production`, so the two join on `(t, i, plot_id, j, season,
+production_obs)`. Its `sold` rows are the sale `crop_production` already
+serves: use one or the other. The survey asks no unit for the other uses, so
+they carry the harvest's (`u_source` is `harvest-record`). Losses are a
+percentage in `Percent`; 33 answers in 2009-10 are above 100 and are kept as
+recorded. The uses can overlap (seed still in store, gifts still expected), so
+do not add them up to a harvest. 268 of the 130,180 records have no
+`crop_production` row, because the household reported a use but neither a
+harvest nor a sale, or no crop the library knows.
+
 ## Prices and international units
 
 `ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the
