@@ -54,12 +54,13 @@ tests only.
 | non-seed rows | sentinel | one row per plot in every file |
 | the 14 repeats | served | each has its own line id; none is a copy in every column |
 
-## §6 Open questions
+## §6 Questions, answered (maintainer, 2026-12-23)
 
-1. The 14 repeated seed lines: keep serving them (built), or drop some?
-2. 2012-13 purchased fertilizer is read from the wrong columns. Fix it?
-3. Crop code 9996 (2023-24, 14 lines) has no label. Add one?
-4. Seven more 2015Q3 "no seed used, none bought" rows are served. Confirm?
+1. The 14 repeated seed lines: keep all of them, as built.
+2. 2012-13 purchased fertilizer, read from the wrong columns: GH #2373, a separate PR.
+3. Crop code 9996 (2023-24, 14 lines), "other (specify)": GH #2374, not here.
+4. Seven more 2015Q3 "no seed used, none bought" rows are served. This follows the
+   2026-12-23 ruling that such rows stay (892 then, 899 now).
 
 ---
 ### Phase 3 — verification
@@ -128,16 +129,15 @@ something were lost.
 **Breaking:** code that indexes Nigeria's `plot_inputs` by the old five levels must allow
 for the sixth. To get one row per plot and crop, sum over `input_obs` within one unit.
 
-**Questions for the maintainer**
+**Rulings (maintainer, 2026-12-23)**
 
-1. Fourteen of the 788 repeat the served line's crop code and every served value. Each
-   has its own line number, and none is a copy in every column, so all are served.
-   Should any be dropped? Three differ from the served line in nothing but that number.
-2. Seven more 2015 rows say "no seed used, none bought", like the 892 already ruled to
-   stay. They are served, so there are now 899. Is that right?
+- Fourteen of the 788 repeat the served line's crop code and every served value. Each has
+  its own line number and none is a copy in every column, so all are served.
+- Seven more 2015 rows say "no seed used, none bought", like the 892 already ruled to
+  stay. They are served, so there are now 899.
 
-Not fixed here: purchased fertilizer in 2012-13 is read from the wrong columns (draft
-issue in the ledger), and 14 lines of crop code 9996 in 2023-24 have no crop label.
+Not fixed here: purchased fertilizer in 2012-13 is read from the wrong columns (#2373),
+and 14 lines of crop code 9996 in 2023-24 have no crop label (#2374).
 
 Only Nigeria's caches rebuild. Tests: `tests/test_gh2351_nigeria_seed_lines.py`; details
 in `.coder/ledger/2351-nigeria-seed-lines.md`.

@@ -7262,7 +7262,7 @@ not move.  An analyst who wants the old grain sums over =input_obs= within one
 
 *Still lost, for another reason.*  Lines whose crop has no label fail the crop
 gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
-The second needs a =harmonize_food= row.  Not built.
+The second needs a =harmonize_food= row (GH #2374).  Not built.
 
 *Channels within one line are still collapsed.*  A W1-W3 line can record
 left-over, free and purchased seed separately; 766 / 409 / 653 lines record more
@@ -7270,7 +7270,7 @@ than one.  Amounts in one unit are summed (695 / 354 / 600).  Where the units
 differ only the largest is served (71 / 55 / 53), the older rule of
 =_pick_channel=, unchanged here.
 
-*Found and NOT fixed: 2012Q3 purchased fertilizer is missing.*
+*Found and NOT fixed here (GH #2373): 2012Q3 purchased fertilizer is missing.*
 =plot_inputs.py= reads the W2 purchase block of =sect11d_plantingw2.dta= one
 question too early.  It takes =s11dq14=, the supplier's institution, as the
 fertilizer type, and =s11dq15=, the type, as the quantity.  The file's labels
