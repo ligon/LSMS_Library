@@ -1925,8 +1925,8 @@ def derive_unknown_manure_total(s16b: pd.DataFrame, s16a: pd.DataFrame, *,
     grappe, menage, code, total = (_manure_numbers(s16b, name, "s16b")
                                    for name in ("grappe", "menage", "s16bq01", "s16bq03a"))
     household = pd.MultiIndex.from_arrays([grappe, menage])
-    rule = (code.isin(ORGANIC_INPUT_CODES) & total.eq(UNKNOWN_MANURE_CODE)).to_numpy()
-    rule &= household.isin(coded_manure_households(s16a))
+    rule = ((code.isin(ORGANIC_INPUT_CODES) & total.eq(UNKNOWN_MANURE_CODE)).to_numpy()
+            & household.isin(coded_manure_households(s16a)))
     out = pd.Series(rule, index=s16b.index, dtype=bool)
     for named in exceptions:
         hit = (grappe.eq(named.grappe) & menage.eq(named.menage)
