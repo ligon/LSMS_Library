@@ -222,3 +222,10 @@ class TestAgainstTheFiles:
             assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 26
         flat = tables["sample"].reset_index()
         assert flat.loc[flat["t"] == NEW, "panel_weight"].notna().all()   # no ruling: unchanged
+
+    def test_check_panel_consistency(self):
+        from lsms_library.diagnostics import check_panel_consistency
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            report = check_panel_consistency(ll.Country("Niger"))
+        assert report.ok, report

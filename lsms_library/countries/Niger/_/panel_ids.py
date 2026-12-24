@@ -96,25 +96,10 @@ prev_id)) and ``updated_ids.json`` ({wave: {current_id: canonical_id}}).
 Baseline waves (2011-12, 2018-19) appear in ``updated_ids`` with empty
 maps so that ``id_walk()`` knows to leave their IDs alone.
 
-Known diagnostic false positives
---------------------------------
-``check_panel_consistency(Country('Niger'))`` emits two warnings
-that are benign for disjoint-program countries like Niger:
-
-1. ``updated_ids_cover_waves: No ID mappings for waves: ['2018-19']``
-   — the check assumes every wave after the first is a follow-up,
-   but 2018-19 is a fresh baseline of a second program (EHCVM), not
-   a follow-up of ECVMA-II.
-2. ``ids_self_consistent: 2021-22: 5029 self-referential ID(s)`` —
-   every linked EHCVM household has ``(cur_grappe, cur_menage) ==
-   (prev_grappe, prev_menage)``, so the rewrite is identity. The
-   check flags these as potential bugs, but they are factual.
-
-Do not try to "fix" these by inserting identity mappings into
-2011-12/2018-19 or by removing the 2021-22 entries — the current
-state is the correct one, and the 2021-22 entries are retained for
-auditability (they document which households are explicitly flagged
-as panel households by the survey's ``PanelHH`` variable).
+``check_panel_consistency(Country('Niger'))`` passes every check (2026-12-24).
+Do not insert identity mappings into 2011-12 / 2018-19, which are the
+baselines of two programs, and do not remove the identity entries of 2021-22:
+they state which households are linked.
 """
 import json
 from pathlib import Path as _Path
