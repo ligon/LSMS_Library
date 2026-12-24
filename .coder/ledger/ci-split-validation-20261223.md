@@ -106,7 +106,10 @@ dropped or weakened. Approved by the maintainer on 2026-12-23.
   passes the check a failure's name passes; the time is that of the slowest case, set-up
   included, which is what `--timeout` limits. `(unnamed)` stands for tests that do not pass it.
   A test killed by the timeout has no time in the results file: look for it under the failures.
-- `builds` gained the coverage-matrix file (GhanaLSS `food_acquired`), the Malawi cowpea file and
-  the Malawi sale-basis file. Alone and cold on a busy savio3 node their slowest tests took 498,
-  1,012 and 518 s against the 600 s limit. They joined groups that build the same tables. The
-  purchase-gap file joined too, only so that Malawi `food_acquired` is not built on two shards.
+- `builds` gained six files whose slowest test built a table itself. Each ran alone and cold on
+  a busy savio3 node, against the 600 s limit: Malawi cowpea 1,012 s; Burkina Faso older rows
+  531; Malawi 2019-20 ids 528; Malawi sale basis 518; the GhanaLSS case of the coverage matrix
+  498; currency-denominated units 414. Where another file needs the same table they share a
+  group, so it is built once. The purchase-gap file joined the Malawi group for that reason only.
+- The other files recorded above 400 s were left alone: they build in a private data root, or
+  spread many smaller builds over their cases.
