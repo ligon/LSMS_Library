@@ -6788,3 +6788,36 @@ A person whose age nothing gives, and whose birth year is the year the household
 served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
 age, because the birth date falls after the visit: 51 people in 2018-19 and 16 in 2021-22.  Nobody
 else's age moves.  =people_last7days.working_age= is unchanged: it tests the stated age alone.
+
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  *The skip*: where the purpose is a sale
+(code 2 or 3) it goes straight to the quantity, past the yes/no question.  A blank yes/no is
+therefore not a "no".  Where the stock is kept for sale and the yes/no and the whole forecast are
+blank, the row is =sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 211 | 355 |
+| =no= | 3,135 | 2,915 |
+| =no-stock= | 3,968 | 1,797 |
+| =sale-purpose-no-forecast= | 72 | 1 |
+| stock question blank, no row | 606 | 0 |
+| planned, quantity blank | 1 | 0 |
+| planned, price blank | 3 | 0 |
+
+- *2018-19's 72* are all in vague 2 and all have purpose 3 ("Vente pour d'autres besoins").
+- *2021-22*: 7 of the 355 plans have the yes/no blank and a full forecast (purpose 3, crop code 43,
+  kilograms at 250 to 280 FCFA).  That is the form's own skip.  The other 348 answered yes.
+- *The two 2018-19 vagues name different campaigns* (2017/18 and 2018/19), so "later" starts from
+  different dates.
+- *Prices that look like totals* are served as recorded, never divided.  Of the prices per =Kg=
+  (40 and 150), 1 and 12 are above 2,000 FCFA; divided by the quantity, 1 and 9 of them fall
+  between 50 and 2,000.  The reverse is commoner here: 26 and 13 prices for a sack, a cart or a
+  granary are 500 FCFA or less, which looks like a price per kilogram.
+- Crop code 55 is "Autre" in 2018-19 and "Anacarde" in 2021-22, so crops are read by label.
+- 26 of the 355 plans of 2021-22 cover two or more harvest lines and stay on one row.

@@ -6588,3 +6588,34 @@ else's age moves.
 the birth year, and disagreed with the roster for 132 people.
 258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
 =working_age= False: only a known age or an answer earns a row.
+
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  *The skip*: where the purpose is a sale
+(code 2 or 3) it goes straight to the quantity, past the yes/no question.  A blank yes/no is
+therefore not a "no".  Where the stock is kept for sale and the yes/no and the whole forecast are
+blank, the row is =sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 71 | 293 |
+| =no= | 2,756 | 4,114 |
+| =no-stock= | 10,435 | 4,284 |
+| =sale-purpose-no-forecast= | 78 | 0 |
+| stock question blank, no row | 379 | 0 |
+
+- Every plan has a quantity and a price.  2018-19's 78 all have purpose 3 ("Vente pour d'autres
+  besoins"): 65 in vague 2, 13 in vague 1.
+- *Repeated records, 2021-22*: =s16d= repeats a crop's record once per harvest line.  The 3,329 exact
+  copies are dropped.  Another 212 records (191 household-crops) differ from their twin only in the
+  amount consumed (=s16dq02a=).  All of them say no stock, so one of each is kept here.  The build
+  stops if one of them ever holds a stock, a plan or a forecast.
+- *Prices that look like totals* are served as recorded, never divided.  2021-22 has 16 prices per
+  =Kg=, of which 8 are above 2,000 FCFA; divided by the quantity, 7 of them fall between 50 and
+  2,000.  2018-19 has none per =Kg=.  In crops and units with ten or more prices, 6 and 27 are above
+  five times the median; 5 and 26 of these come near it once divided by the quantity.
+- 88 of the 293 plans of 2021-22 cover two or more harvest lines and stay on one row.

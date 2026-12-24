@@ -613,3 +613,36 @@ def market_prices(df):
     foods = tools.df_from_orgfile(str(root / '_' / 'categorical_mapping.org'), name='harmonize_food')
     foods = foods.dropna(subset=['Code', 'Preferred Label']).set_index('Code')['Preferred Label']
     return market_price_observations(lab, num, tools.source_fingerprint(path), foods.to_dict())
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (mali.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per s16d record (no plot: ``Farm-level``); *df* (the YAML read of the same
+    file) only checks that the hook read that file, row for row.  Seven records leave the
+    yes/no blank and give a forecast; one leaves both blank beside a sale purpose."""
+    from lsms_library.paths import countries_root
+    path = str(countries_root() / 'Mali' / '2021-22' / 'Data' / 's16d_me_mli2021.dta')
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Mali 2021-22: s16d read {len(lab)} rows, YAML {len(df)}')
+        keys = pd.DataFrame({
+            't': '2021-22',
+            'i': _MALI['ehcvm_household_ids'](lab, wave='2021-22').to_numpy(),
+            'plot_id': _planned_crop_sales.FARM_LEVEL,
+            'crop': _MALI['ehcvm_crop_labels'](lab['s16dq01']).to_numpy(),
+        })
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM2,
+            units=lambda f: _MALI['ehcvm_unit_labels'](lab[f]),
+            conditions=lambda f: _MALI['ehcvm_crop_sold_conditions'](num[f]),
+            condition_labels=lambda f: _MALI['ehcvm_crop_condition_labels'](lab[f]))

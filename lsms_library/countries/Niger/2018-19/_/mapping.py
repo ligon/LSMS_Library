@@ -992,3 +992,47 @@ def household_roster(df):
     df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (niger.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    from niger import (_crop_condition_labels, _crop_labels, _crop_maps,
+                       _crop_sold_conditions, _unit_labels, i as niger_i)
+    path = str(countries_root() / 'Niger' / '2018-19' / 'Data' / 's16c_me_ner2018.dta')
+    # niger.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Niger 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+        crop_map, unit_map = _crop_maps()
+        keys = pd.DataFrame({
+            't': '2018-19',
+            'i': [niger_i(pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(num['grappe'], num['menage'])],
+            'plot_id': (num['s16cq02'].map(tools.format_id).astype(str) + '_'
+                        + num['s16cq03'].map(tools.format_id).astype(str)).to_numpy(),
+            'crop': _crop_labels(num['s16cq04'], lab['s16cq04'], crop_map).to_numpy(),
+        })
+
+        def units(field):
+            u = _unit_labels(lab[field], unit_map)
+            return u.where(u.ne('Unknown'), pd.NA)
+
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
+            conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm1'),
+            condition_labels=lambda f: _crop_condition_labels(lab[f]))

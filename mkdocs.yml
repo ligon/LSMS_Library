@@ -72,6 +72,7 @@ nav:
       - Consumption Aggregates: guide/consumption.md
       - Non-Food Spending: guide/nonfood-expenditures.md
       - Market Prices: guide/market-prices.md
+      - Planned Crop Sales: guide/planned-crop-sales.md
       - Feature: guide/feature.md
       - Prices and international units: guide/metrology.md
       - Caching: guide/caching.md
