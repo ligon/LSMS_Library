@@ -1,7 +1,7 @@
 # Prior-Art Ledger: issue 2425, Uganda household links
 
-**State: PLAN. No library file is changed. The coordinator chose a variant on 2026-12-24 (section 12), subject to the maintainer. No build before her go.**
-Sections 5 to 8 describe the first proposal and its alternatives; section 12 is what would be built.
+**State: BUILT. The maintainer approved the repair on 2026-12-24, relayed by the coordinator: the variant of section 12 with both suggestions.**
+Sections 5 to 8 describe the first proposal and its alternatives; section 12 is what was built; section 13 answers the audit's 260 households.
 
 **Search tier used:** ripgrep and git (GitNexus not available on this machine).
 
@@ -225,7 +225,7 @@ The version with the suggestions: the same names with `_suggested`.
 - **Left out though they hold half the people:** H03605-04-02 (4 of 5), H10803-04-03 (2 of 4), H28506-05-02 (9 of 10).
 - **Dropped 17:** each keeps its own number, and only its own descendants carry that number later. No collision.
 
-### Two suggestions, not applied
+### Two suggestions, approved and applied
 
 a. **Point 3, the three left out.** Their former head is in no 2013-14 or 2015-16 household at all, so following the head can never link them, and nobody
    else claims the earlier household. Point 2 falls back on the people when the head is not found; point 3 has no fallback. H28506-05-02 is nine of ten
@@ -235,6 +235,33 @@ b. **Point 4 for step B.** Six replaced links there rest on one person who was n
    the six, and H30701-05-05 then gets the id. They must be served under the raw 2015-16 id (`H0840902`): the form used today (`H08409-04-02`) names a
    2013-14 household they do not come from.
 
+## §13 The audit's 260 households
+
+The panel-link audit (`research/panel-link-audit-20261224` at 0076fe927) lists 260 households whose former head heads the later household but which
+get a new id. After the repair **45 remain**. `reconcile.py`; `results/reconciliation_260.csv` has one line for each.
+
+| into | listed | one id after the repair | remain |
+|---|---|---|---|
+| 2009-10, 2010-11 | 2 | 2 (they already had one id; the audit had set the links aside) | 0 |
+| 2013-14 | 162 | 161 | 1 |
+| 2015-16 | 53 | 52 | 1 |
+| 2018-19 | 43 | 0 | 43 |
+
+- **H13205-04-02 (2013-14)** joins two earlier households, five known people from each. It keeps its right recorded link, 205300170503, whose former head it
+  also holds. The head of 2053001705 is there too, and that id has no later holder. Two former heads in one household: a question for issue 2430.
+- **H2560903 (2015-16)** holds both people of H25609-04-04, its head included. The link stays with H25609-05-04 because nobody in that household can be looked up,
+  and the approved rule keeps a recorded link when nobody is known. See the open suggestion below.
+- **The 43 of 2018-19** are on the farm cover `AGSEC1` and in the roster, but not on `GSEC1`, which is all the crosswalk reads. They look like true links:
+  `AGSEC1.t0_hhid` names the audit's household for 43 of 43; all 213 of their 281 people who can be found in 2015-16 were in that household;
+  its former head heads each of them; nobody else claims any of the 43; sex agrees for 98.9% of 182 people (99.2% for ordinary links) and age is 0 to 5 years later for all 177.
+  28 are followed in 2019-20. **Not added: the coordinator asked to see them first.** `results/agsec_only_2018_19.csv` lists them with the 23 other households only on `AGSEC1`,
+  66 in all: 58 name a 2015-16 household, 8 do not, and one of the 58 (H2620907) is also claimed on `GSEC1`.
+  A caveat: `AGSEC1.t0_hhid` is not followed for `ea` (ruling 2026-11-04) because it differs from `GSEC1.t0_hhid` on 86 of the 3,176 households on both. Those 86 values are short numbers, never a 2015-16 id.
+
+**Open suggestion, not applied.** Nine recorded links into 2015-16 are kept with nobody known (four into 2013-14). In five of the nine the former head is found in another household of
+the family: H12905-05-02 (in -05-03), H19504-05-02 (-05-01), H25609-05-04 (-05-03), H26206-05-02 (-05-03), H32104-05-02 (-05-01). Giving the link to the household with the
+head would change the approved list, so it is left for a decision. In step A there is no such case.
+
 ## §11 Draft PR body
 
 Addresses #2425. (To be written after the build phase: links by person number for 2013-14 and 2015-16, counts before and after, changed ids.)
@@ -243,4 +270,4 @@ Addresses #2425. (To be written after the build phase: links by person number fo
 
 `bench/research/uganda_panel_repair/`: `links.py` (reads, rule, simulation), `plan.py` (scenarios, collisions, changed ids), `evidence.py`, `notes.py`;
 logs in `results/`. Run `plan.py` first (it writes the csv files the others read), then `evidence.py`,
-`notes.py`, `final.py` and `final.py head+`. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.
+`notes.py`, `final.py` and `final.py head+`. `reconcile.py` is section 13. They compare with the crosswalk of 726350aa9, before the repair. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.

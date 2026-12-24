@@ -1070,7 +1070,9 @@ _EA_SAME_HOUSEHOLD_KEY = 'Uganda::sample::ea-same-household'
 _EA_COMM_WAVES_COL = '_ea_comm_waves'
 _EA_2013_14_COL = '_ea_2013_14'
 #: The covers they read, by original id: the ``comm`` waves by ``HHID``, which is
-#: unchanged 2005-06 .. 2011-12, and 2013-14 by ``HHID_old``, the 2011-12 ``HHID``.
+#: unchanged 2005-06 .. 2011-12, and 2013-14 by ``HHID_old``.  That column is positional
+#: and must not be used as a household link (issue 2425).  It is safe here because it always
+#: names a household of the same family, and ``ea`` is one per family.
 _EA_COMM_COVERS = ('2005-06/Data/GSEC1.dta', '2010-11/Data/GSEC1.dta',
                    '2011-12/Data/GSEC1.dta')
 _EA_2013_14_COVER = '2013-14/Data/GSEC1.dta'

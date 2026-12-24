@@ -231,23 +231,25 @@ def check(updated_ids, households):
         _require(not (set(ids) & {v for k, v in ids.items() if k != v}), f'{wave}: an id is both renamed and a target')
 
 
-def inputs_links_by_person_number():
+def inputs_links_by_person_number(wave=None):
     """Registered inputs of ``Uganda::panel_ids::links-by-person-number``: every 2013-14 and 2015-16 roster row of a household whose link is not
-    the recorded one, at ``(t, i)`` with its raw id; original variable names, beside the link chosen and the person's home."""
+    the recorded one (one round with ``wave``), at ``(t, i)`` with its raw id; original variable names, beside the link chosen and the
+    person's home."""
     out = []
     early = homes(early_listings(), '2011-12')
     old = _read('2013-14', 'GSEC2.dta')
     late = pd.Series(list(_text(old['HHID'])), index=_text(old['PID'])).loc[lambda s: ~s.index.duplicated(keep=False)]
-    for wave, name, hh, person, table, home in (('2013-14', 'GSEC2.dta', 'HHID', 'PID_Old', links_2013_14(), early),
-                                                ('2015-16', 'gsec2.dta', 'hh', 'pid', links_2015_16(), late)):
+    for t1, name, hh, person, table, home in (('2013-14', 'GSEC2.dta', 'HHID', 'PID_Old', links_2013_14(), early),
+                                              ('2015-16', 'gsec2.dta', 'hh', 'pid', links_2015_16(), late)):
         t = table[table['decision'].isin([REPLACED, DROPPED, ADDED])].set_index('household')
-        r = _read(wave, name)
+        r = _read(t1, name)
         r = r[_text(r[hh]).isin(t.index)]
         key = _text(r[hh])
         r = r.assign(recorded=key.map(t['recorded']), linked_to=key.map(t['linked_to']), decision=key.map(t['decision']),
-                     home=_text(r[person]).map(home), t=wave, i=key.map(t['i']) if 'i' in t else key)
+                     home=_text(r[person]).map(home), t=t1, i=key.map(t['i']) if 'i' in t else key)
         out.append(r[['t', 'i', hh, person, 'h2q3', 'h2q4', 'h2q7', 'h2q8', 'home', 'recorded', 'linked_to', 'decision']])
-    return pd.concat(out, ignore_index=True).set_index(['t', 'i'])
+    out = pd.concat(out, ignore_index=True).set_index(['t', 'i'])
+    return out if wave is None else out.xs(wave, level='t', drop_level=False).dropna(axis=1, how='all')
 
 
 COLUMNS = ['round', 'household', 'recorded', 'linked_to', 'decision', 'last_round', 'people', 'known', 'from_linked', 'from_recorded',

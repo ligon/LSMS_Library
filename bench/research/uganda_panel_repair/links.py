@@ -41,7 +41,12 @@ C15, R15 = read('2015-16/Data/gsec1.dta'), read('2015-16/Data/gsec2.dta')
 C15['id'], C15['h'], R15['h'], R15['p'] = text(C15.HHID), text(C15.hh), text(R15.hh), text(R15.pid)
 C18, R18 = read('2018-19/Data/GSEC1.dta'), read('2018-19/Data/GSEC2.dta')
 C19, R19 = read('2019-20/Data/HH/gsec1.dta'), read('2019-20/Data/HH/gsec2.dta')
-COMMITTED = json.load(open(ROOT / '_/updated_ids.json'))
+#: The crosswalk BEFORE the repair, whatever the checkout now holds.
+BASE = '726350aa9'
+def before(name):
+    import subprocess
+    return json.loads(subprocess.check_output(['git', 'show', f'{BASE}:lsms_library/countries/Uganda/_/{name}'], cwd=ROOT))
+COMMITTED = before('updated_ids.json')
 
 # ---- families of the ids used before 2013-14 ('', one digit or '30' before a ten-digit family number)
 BASES = {h for w in EARLY for h in COVER[w].h if len(h) == 10}
@@ -188,5 +193,5 @@ def right(l):
 
 ids0, _, _ = crosswalk(steps='')
 assert ids0 == COMMITTED, 'the committed crosswalk is not reproduced from the raw covers'
-COMMITTED_PAIRS = json.load(open(ROOT / '_/panel_ids.json')); flat = lambda D: {','.join(k): ','.join(v) for k, v in D.data.items()}
+COMMITTED_PAIRS = before('panel_ids.json'); flat = lambda D: {','.join(k): ','.join(v) for k, v in D.data.items()}
 assert flat(PAIRS[0][0]) == COMMITTED_PAIRS, 'the committed panel_ids.json is not reproduced'
