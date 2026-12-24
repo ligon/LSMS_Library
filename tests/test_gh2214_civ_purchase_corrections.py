@@ -109,10 +109,12 @@ def _codes(rows):
 
 
 def _frame(codes, index=None):
+    # Two dtypes, as the scripts hold them when the corrections run: 2018-19's columns are
+    # float64 (its tail makes them Float64), 2021-22's payment is already Float64.
     frame = pd.DataFrame({
         "Quantity": [10.0] * len(codes),
-        "Quantity_purchased": codes["s16bq09a"].astype("Float64").to_numpy(),
-        "Value_purchased": codes["s16bq09c"].astype("Float64").to_numpy()})
+        "Quantity_purchased": codes["s16bq09a"].astype("float64").to_numpy(),
+        "Value_purchased": pd.array(codes["s16bq09c"], dtype="Float64")})
     if index is not None:
         frame.index = pd.MultiIndex.from_tuples(index, names=["t", "i", "input", "crop", "u"])
     return frame
@@ -137,7 +139,7 @@ class TestDerive:
         pd.testing.assert_frame_equal(out.drop(columns="Derivation").iloc[[0, 2]],
                                       frame.iloc[[0, 2]])
         pd.testing.assert_frame_equal(out["Quantity"].to_frame(), frame["Quantity"].to_frame())
-        assert str(out["Value_purchased"].dtype) == "Float64"
+        assert out.dtypes.drop("Derivation").equals(frame.dtypes)
         out = names["derive_fertilizer_payment_at_sack_price"](out, codes, "2018-19")
         assert out["Value_purchased"].tolist() == [7500.0, 280000.0, 170000.0]
         assert out["Quantity_purchased"].tolist() == [3.0, 140.0, 500.0]

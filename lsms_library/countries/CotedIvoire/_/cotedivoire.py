@@ -118,8 +118,8 @@ def _corrected(frame, mask, divisors, key):
     from lsms_library.derivations import COLUMN, union_keys
     out = frame.copy()
     for column, divisor in divisors.items():
-        values = pd.to_numeric(out[column], errors='coerce').astype('Float64')
-        out[column] = values.mask(mask, values / divisor).array
+        values = out[column]   # its dtype is kept: the scripts' own tails set it
+        out[column] = values.mask(mask, values / divisor)
     if COLUMN in out.columns:
         derivation = out[COLUMN].astype('string')
     else:
