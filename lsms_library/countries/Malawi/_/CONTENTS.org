@@ -555,6 +555,7 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
 
 | Wave    | Sample        | Source                                                         |
 |---------+---------------+----------------------------------------------------------------|
+| 2013-14 | IHPS          | Module G's start day and month (=HH_META_13.dta=); the year is derived |
 | 2016-17 | cross-section | Module G's start date (=hh_metadata.dta=, =moduleG_start_date=) |
 | 2016-17 | IHPS          | =consumption_date= on the cover, the date of one cover visit   |
 | 2019-20 | cross-section | Module G's start date (=HH_MOD_META.dta=)                      |
@@ -578,6 +579,7 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
 
 | Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
 |-----------------------+------------+----------------+-------------+------------------------------------+---------|
+| 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 27 |       3 |
 | 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
 | 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |
 | 2019-20 cross-section |     11,434 |         10,620 |         814 |                                  5 |       0 |
@@ -590,6 +592,17 @@ on the cover's date and Module G on the next.  Those more than 30 days away are 
 slips in one of the two dates; they are served as recorded.  =docs/guide/recall.md=
 shows how to list them.
 
+- *2013-14: the form has no year box* for the start of Module G (=hh_g_start_day=,
+  =hh_g_start_month=).  The year is the household's own cover year, the registered
+  derivation =Malawi::interview_date::food-date-year-from-cover=, named on every row it
+  dates.  Every cover year is 2013, and so is =intyear=, "Year of interview (for
+  consumption)", for all 4,000 households of the published consumption file; the build
+  stops if the two ever differ.  =hh_g_start= is not used: it is the data-entry clock, a
+  median 10 days later, and some of its dates are in 2014.
+- *2013-14, the three households with no date*: 1333-001 is blank, 1691-001 has month 57,
+  2887-001 has a day and no month.
+- *2013-14, three dates before fieldwork*, which began on 13 April 2013.  They are served
+  as recorded.
 - *2024-25, one household not served.*  1,948 households are retained.  =0301-001= has a
   food date (25 July 2024) and a blank cover date, so it has no visit row, and none is made.
 - *2024-25, the 815 refreshed IHPS households* are served under their IHS6 ids.  Both files

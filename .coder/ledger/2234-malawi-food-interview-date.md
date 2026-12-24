@@ -31,3 +31,7 @@ No visit is added. Blank stays missing. A date far from every visit is served as
 - A date per visit row, or an assignment to one visit: the food date can equal neither visit.
 - A new table: the date is a fact about the interview.
 - A per-row source flag: the source is fixed by wave and sample, and the 2016-17 panel is recognisable by its ids.
+
+## 6 2013-14
+
+The form records the module's day and month and has no year box. The year is the household's cover year, registered as `Malawi::interview_date::food-date-year-from-cover` and joined to any key the row already has with `derivations.union_keys`. The published consumption file's year of interview is read only to check it; the build stops where they differ. Alternatives: leave the wave out, or take the year from the consumption file.

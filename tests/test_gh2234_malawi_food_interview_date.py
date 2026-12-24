@@ -109,6 +109,53 @@ def test_2024_refuses_a_refresh_copy_with_another_food_date(build, no_release_di
         build('2024-25', modern(food='2024-03-04T08:00:00'))
 
 
+YEAR = 'Malawi::interview_date::food-date-year-from-cover'
+PADDED = '::interview_date::date-day-imputed'
+
+
+def y13(file_year=2013, second_year=2013):
+    """2013-14 records the food module's day and month, and no year."""
+    return {
+        'HH_MOD_A_FILT_13.dta': pd.DataFrame({
+            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
+            'hh_a23a_1': [None, None, 3, 4, 5], 'hh_a23a_2': [None, 'MAY', 'MAY', 'MAY', 'MAY'],
+            'hh_a23a_3': [None, 2013, 2013, 2013, 2013],
+            'hh_a37a_1': [4, 9, None, None, None], 'hh_a37a_2': ['AUGUST', 'AUGUST', None, None, None],
+            'hh_a37a_3': [2013, second_year, None, None, None]}),
+        'HH_META_13.dta': pd.DataFrame({
+            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
+            'hh_g_start_day': [4., 10., 1., 8., None], 'hh_g_start_month': [8., 5., None, 57., None],
+            'hh_g_start': ['09/01/14 10:00:00'] * 5}),
+        'Consumption Aggregate.dta': pd.DataFrame({
+            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'], 'intyear': [file_year] * 5}),
+    }
+
+
+def test_2013_takes_the_covers_year_and_says_so_on_each_row(build):
+    got = build('2013-14', y13()).droplevel('t')
+    assert got[FOOD].dropna().to_dict() == {
+        ('late', 2): pd.Timestamp('2013-08-04'),                       # only Visit 2 has a year
+        ('padded', 1): pd.Timestamp('2013-05-10'), ('padded', 2): pd.Timestamp('2013-05-10')}
+    # A blank month, an impossible one and a blank date are missing, never padded.
+    assert got['Derivation'].fillna('').to_dict() == {
+        ('late', 2): YEAR, ('padded', 1): f'{PADDED}+{YEAR}', ('padded', 2): YEAR,
+        ('half', 1): '', ('odd', 1): '', ('none', 1): ''}
+
+
+@pytest.mark.parametrize('years', [{'file_year': 2014}, {'second_year': 2014}])
+def test_2013_stops_where_the_years_disagree(build, years):
+    with pytest.raises(ValueError, match='differs from the cover year'):
+        build('2013-14', y13(**years))
+
+
+def test_2013_serves_no_food_date_when_its_year_cannot_be_checked(build):
+    providers = y13()
+    providers['Consumption Aggregate.dta'] = FileNotFoundError('not held')
+    with pytest.warns(UserWarning, match='consumption_file'):
+        got = build('2013-14', providers)
+    assert FOOD not in got and len(got) == 6
+
+
 @pytest.fixture(scope='module')
 def served():
     from lsms_library.data_access import get_data_file
@@ -132,6 +179,7 @@ def _against_visits(frame):
 @pytest.mark.slow
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave,want', [
+    ('2013-14', {'households': 4000, 'dated': 3997, 'equal': 3844, 'over_30': 27}),
     ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': 4}),
     ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': 11}),
     ('2024-25', {'households': 14835, 'dated': 14829, 'equal': 13385, 'over_30': 4}),
@@ -148,3 +196,15 @@ def test_waves_without_a_food_module_date_are_missing(served):
     first = served.groupby(level=['t', 'i'])[FOOD]
     assert (first.nunique() <= 1).all()          # one date per household
     assert (first.count().isin([0]) | first.count().eq(first.size())).all()
+
+
+@pytest.mark.slow
+@pytest.mark.requires_s3
+def test_the_2013_year_is_registered_and_its_inputs_join(served):
+    keyed = served[served['Derivation'].fillna('').str.contains(YEAR, regex=False)]
+    assert set(keyed.index.get_level_values('t')) == {'2013-14'}
+    assert keyed[FOOD].notna().all() and served.xs('2013-14', level='t')[FOOD].notna().sum() == len(keyed)
+    raw = Country('Malawi').derivation_inputs(YEAR)
+    ids = pd.MultiIndex.from_frame(keyed.reset_index()[raw.index.names]).unique()
+    assert ids.isin(raw.index).all()
+    assert raw['intyear'].eq(2013).all()

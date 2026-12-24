@@ -46,6 +46,37 @@
 # summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
 # key: it is the survey's "did not sell", not a sale.
 
+Malawi::interview_date::food-date-year-from-cover:
+  waves: ['2013-14']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2013-14's form records the day and month Module G (food consumption) was
+    started and has no box for the year.  The year is the household's own
+    cover year, Visit 1's or, where that is blank, Visit 2's.  The build stops
+    if the two visits' years differ, or if the published consumption file's
+    year of interview differs.  A date whose day or month is blank or
+    impossible is missing, not padded.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_date_year
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_date_year
+  raw_variables: [hh_g_start_day, hh_g_start_month, hh_a23a_3, hh_a37a_3, intyear]
+  assumptions:
+    - text: The food module was started in the year the household was visited.
+      basis: derived-from-data
+      evidence: >-
+        Every recorded cover year is 2013, at both visits.  The published
+        consumption file (Round 2 (2013) Consumption Aggregate.dta) has
+        intyear, "Year of interview (for consumption)", 2013 for all 4,000
+        households, and its intmonth equals the Module G month for 3,958.
+    - text: Take the year from the cover and state it, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-23. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    3,844 of the 3,997 dates equal one of the household's two recorded visit
+    dates (79 more are one day from one).
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-23'
+
 Malawi::plot_features::blank-area-unit-acres:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [AreaSelfReported, Area, AreaUnit]

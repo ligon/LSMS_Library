@@ -4,12 +4,14 @@ import numpy as np
 import pandas as pd
 
 from lsms_library.datetime_parse import parse_datetime
-from lsms_library.derivations import COLUMN
+from lsms_library.derivations import COLUMN, union_keys
 from lsms_library.local_tools import melt_visit_intervals
 
 # The served column, and the wave YAMLs' name for its unparsed source.
 FOOD_DATE = 'FoodInterviewDate'
 FOOD_SOURCE = 'food_date'
+FOOD_YEAR_KEY = 'Malawi::interview_date::food-date-year-from-cover'
+_FOOD_PARTS = ['food_day', 'food_month', 'food_file_year']
 
 
 def panel_date_source(_row):
@@ -33,6 +35,62 @@ def with_food_date(frame, melt, wave, *, format, sentinels=()):
                             column=FOOD_DATE)
     return _repeat_on_visits(frame.drop(columns=FOOD_SOURCE), melt,
                              {FOOD_DATE: result.values.to_numpy(dtype='datetime64[us]')})
+
+
+def derive_food_date_year(visit_1_year, visit_2_year, file_year):
+    """The year of 2013-14's food date, which records only a day and a month.
+
+    It is the year on the household's own cover, Visit 1's or, where that is
+    blank, Visit 2's. The build stops where the two visits' years differ, or
+    where the published consumption file's year of interview differs.
+    """
+    years = [pd.to_numeric(s, errors='coerce') for s in (visit_1_year, visit_2_year, file_year)]
+    year = years[0].fillna(years[1])
+    for other, name in ((years[1], "Visit 2's cover year"),
+                        (years[2], "the consumption file's interview year")):
+        differs = year.notna() & other.notna() & year.ne(other)
+        if differs.any():
+            raise ValueError(f'Malawi/2013-14: {name} differs from the cover year on '
+                             f'{int(differs.sum())} household(s); the food date has no year')
+    return year
+
+
+def with_food_day_and_month(frame, melt, wave):
+    """As :func:`with_food_date`, for a day and a month under the cover's year."""
+    # No date without its parts, nor without the file that checks its year.
+    if not set(_FOOD_PARTS) <= set(frame):
+        return melt(frame.drop(columns=_FOOD_PARTS, errors='ignore'))
+    day, month = frame['food_day'], frame['food_month']
+    # A date with a blank part stays missing: never padded to the first.
+    whole = day.notna() & month.notna()
+    year = derive_food_date_year(frame['int_t_y'], frame['int_t_v2_y'], frame['food_file_year'])
+    result = parse_datetime(pd.DataFrame({'y': year.where(whole), 'm': month, 'd': day}),
+                            calendar='gregorian', resolution='day', country='Malawi',
+                            table='interview_date', wave=wave, wave_folder=wave,
+                            column=FOOD_DATE)
+    if result.derivation.notna().any():
+        raise ValueError(f'Malawi/{wave}: a partial food date was padded')
+    dates = result.values.to_numpy(dtype='datetime64[us]')
+    out = _repeat_on_visits(frame.drop(columns=_FOOD_PARTS), melt, {FOOD_DATE: dates})
+    held = out[COLUMN] if COLUMN in out else pd.Series(pd.NA, index=out.index, dtype=object)
+    out[COLUMN] = [union_keys((key, FOOD_YEAR_KEY)) if dated else key
+                   for key, dated in zip(held, out[FOOD_DATE].notna())]
+    return out
+
+
+def inputs_food_date_year(wave='2013-14'):
+    """The recorded parts of each food date, with the years that date and check it."""
+    from lsms_library.local_tools import format_id, get_dataframe
+
+    root = f'Malawi/{wave}/Data/'
+    parts = {'HH_META_13.dta': ['hh_g_start_day', 'hh_g_start_month'],
+             'HH_MOD_A_FILT_13.dta': ['hh_a23a_3', 'hh_a37a_3'],
+             'Round 2 (2013) Consumption Aggregate.dta': ['intyear']}
+    raw = pd.concat([get_dataframe(root + name).set_index('y2_hhid')[columns]
+                     for name, columns in parts.items()], axis=1, verify_integrity=True)
+    raw.index = pd.MultiIndex.from_arrays(
+        [[wave] * len(raw), [format_id(i) for i in raw.index]], names=['t', 'i'])
+    return raw
 
 
 def _repeat_on_visits(frame, melt, columns):

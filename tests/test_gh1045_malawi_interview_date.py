@@ -67,9 +67,13 @@ def test_ihps_keeps_attempt_one_of_two_visits_and_tags_only_the_padded_visit(wav
         'hh_a37a_1': [4, None], 'hh_a37a_2': pd.Categorical(['AUGUST', 'OCTOBER']),
         'hh_a37a_3': [2013, 2013],
     })
-    obj, reads = wave('2013-14', {'HH_MOD_A_FILT_13.dta': cover})
+    food = pd.DataFrame({'y2_hhid': ['a', 'b'], 'hh_g_start_day': [None, None],
+                         'hh_g_start_month': [None, None]}, dtype=object)
+    spent = pd.DataFrame({'y2_hhid': ['a', 'b'], 'intyear': [2013, 2013]})
+    obj, reads = wave('2013-14', {'HH_MOD_A_FILT_13.dta': cover, 'HH_META_13.dta': food,
+                                  'Consumption Aggregate.dta': spent})
     result = obj.grab_data(TABLE).reset_index().set_index(['i', 'visit'])
-    assert len(reads) == 1
+    assert len(reads) == 3
     assert result['Int_t'].to_dict() == {
         ('a', 1): pd.Timestamp('2013-05-01'), ('b', 1): pd.Timestamp('2013-06-03'),
         ('a', 2): pd.Timestamp('2013-08-04'), ('b', 2): pd.Timestamp('2013-10-01'),
