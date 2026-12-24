@@ -1482,4 +1482,5 @@ each country's `CONTENTS.org` entry of 2026-12-24.
 - Hashes: 357 of 582 tables and 1,307 of 2,452 waves moved (5 and 35 keys are new), 0 of 51 `build_transforms_fingerprint`,
   1 of 38 `framework_imports_fingerprint` (EthiopiaRHS).  The component names alone: 216,
   518, 0, 1.
-- Mutants: 10, all caught (one after a check was added).
+- Mutants: 9; 8 caught at once, the ninth (`durables` dropped from the component list)
+  after a check was added to `test_stage2_totals_conventions`.
