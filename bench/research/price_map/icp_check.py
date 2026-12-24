@@ -17,8 +17,12 @@ SERIES = {'food': '1101100', 'food and drinks': '1101000', 'bread and cereals': 
 
 a = argparse.ArgumentParser()
 a.add_argument('--root', type=Path, required=True)
-root = a.parse_args().root
-d = pd.read_parquet(root / 'pm' / 'levels_country.parquet')
+a.add_argument('--index', default='levels_country', help='levels_country (the first index) or levels_between (common basket)')
+a = a.parse_args()
+root = a.root
+d = pd.read_parquet(root / 'pm' / f'{a.index}.parquet')
+if 'se_log' not in d:
+    d['se_log'] = np.log(d.hi90_sampling / d.lo90_sampling) / 3.29
 d = d[d.year_mid.between(2016.5, 2022.99) & d.country.isin(ISO)].copy()
 icp = pd.read_csv(root / 'sealed' / 'icp' / 'icp2021_food_ppp.csv', dtype={'series': str})
 icp = np.log(icp.pivot_table(index=['series', 'iso3'], columns='year', values='ppp'))

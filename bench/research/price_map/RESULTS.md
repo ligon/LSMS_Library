@@ -36,3 +36,6 @@ These checks read the sealed market prices and the ICP's food PPPs outside `scor
 - **Regions (`REGIONAL_CHECK.md`, declared before running, run once).** 265 regions, 28 waves. Typical error 0.047 against 0.055 for "no regional
   difference"; the 95% interval of the difference is -0.021 to +0.003, so **the declared rule is not met**. Reported beside it: market on household regional
   levels has slope 0.93 and correlation 0.61 (plain medians: 0.16 and 0.34). The regional index was not changed afterwards.
+- **The second index (`levels_between`, common basket), same comparisons.** Typical gap to the ICP 8% (first index 13%), largest 44% (Cambodia, with 42% of food spending covered).
+  Gap to market prices in the referee's 11 countries: standard deviation 0.087, against 0.085 for the ICP and 0.123 for the first index. So it is about
+  as good as the official figure there, not better, and its design was chosen after the referee was seen. The franc-zone rankings still do not agree (correlation -0.02).
