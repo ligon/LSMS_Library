@@ -1,59 +1,52 @@
-"""One small Metrology fit on the purchase view of Burkina Faso (GH #2395).   python fit.py DIR
+"""Fit Metrology on the purchase view and hand the fit back to crop_expenditures (GH #2395).
 
-The fit takes the purchase view as it stands, under a role of its own.  It uses the shared solver
-(``_capeau_dercon.estimate``) and the public ``Metrology.from_tables``, as ``_fit_sales.fit_sales``
-does; nothing is renamed to look like food.  The same purchases passed through
-``Metrology.capeau_dercon`` in the trial's food costume are the check: the prices must agree.
+    python fit.py [COUNTRY [ROUND]]
+
+``fit_purchases`` is the recipe: it reads ``crop_expenditures(view='purchases')`` as it stands, uses
+the shared solver and the public ``Metrology.from_tables``, as ``_fit_sales.fit_sales`` does.
+Nothing is renamed to look like food.  Run as a script it compares the table with and without the
+fits, and tests both on hidden purchases.
 """
 import sys
+import time
+import warnings
 from hashlib import sha256
 
 import numpy as np
 import pandas as pd
 
 import lsms_library as ll
-import prototype as pt
+from lsms_library import crop_expenditures as X
 from lsms_library._food_iu import explicit_unit
 from lsms_library.metrology._capeau_dercon import estimate
-from lsms_library.metrology._contract import PRICE_KEY, UNIT_KEY, _raw_table
+from lsms_library.metrology._contract import UNIT_KEY, _raw_table
 from lsms_library.metrology._frames import _canonical
 
-pd.set_option("display.width", 200, "display.max_rows", 200, "display.max_columns", 30)
-COUNTRY, CURRENCY, STAGE = "Burkina_Faso", "XOF", "farm_input"
 ROLE = ("crop_expenditures", "purchase")
 
 
-def good(d):
-    """One label per input, and per crop for seed."""
-    return np.where(d.input.eq("Seed"), d.input + ": " + d.crop, d.input)
+def fit_purchases(view, country, level, scopes=None, without=()):
+    """One fit per kilogram (or litre) of every input, with *level* as its market.
 
-
-def request(d, level, dimension):
-    """UNIT_KEY for each line of a purchase view (or of a table to be priced)."""
-    size = [explicit_unit(u) for u in d.u]
-    return pd.DataFrame({
-        "country": COUNTRY, "t": d.t.to_numpy(), "period": d.t.to_numpy(), "market": d[level].to_numpy(),
-        "good": good(d), "form": np.where(d.grade.eq(""), "as_reported", d.grade), "stage": STAGE,
-        "unit": [s[0] if s else dimension for s in size], "currency": CURRENCY, "u": d.u.to_numpy()},
-        index=d.index).astype("string")
-
-
-def fit_purchases(view, level, dimension="kg", scopes=None):
-    """What a public ``capeau_dercon_purchases(view)`` would do."""
-    d = view[view[level].ne("")]
-    keys = ["country", "t", "i", "input", "crop", "u"]
-    d = d.assign(country=COUNTRY).set_index(keys)[["v", "District", "Region", "grade", "Quantity_purchased", "Value_purchased"]]
-    flat = d.reset_index()
-    flat.index = d.index
-    if level == "country":
-        flat = flat.assign(country="all")
-    want = request(flat, level, dimension)
-    records = want[UNIT_KEY].assign(Quantity=d.Quantity_purchased, Expenditure=d.Value_purchased, eligible=True)
+    *view* is ``Country(country).crop_expenditures(view='purchases')``; households in *without* are
+    left out.  *scopes* ``{unit: 'country'}`` shares a unit's size over the whole country.
+    """
+    d = view.reset_index()
+    d = d[d.pair.eq("complete") & ~d.i.isin(without)].drop(columns=["purchase_obs", "pair", "Derivation"])
+    d[["Region", "District"]] = d[["Region", "District"]].fillna("")
+    # purchases the table itself lets nobody be priced by
+    low, high = X._far_from_country(d.assign(paid=d.Expenditure, q=d.Quantity_purchased, unit=d.u), ["t", *X.GOOD, "unit"])
+    d = d[~(low | high) & (d[level].ne("") if level in d else True)].assign(country=country)
+    d = d[["country", "t", "i", *X.GOOD, "u", "v", "Region", "District", "Expenditure", "Quantity_purchased"]]
+    d = d.astype({c: "string" for c in d.columns if c not in ("Expenditure", "Quantity_purchased")})
+    want = X.fit_targets(d, country, level)
+    keys = ["country", "t", "i", *X.GOOD, "u"]
+    d, want = d.set_index(keys), want.set_axis(pd.MultiIndex.from_frame(d[keys]))
+    records = want[UNIT_KEY].assign(Quantity=d.Quantity_purchased.astype(float), Expenditure=d.Expenditure.astype(float), eligible=True)
     prices, conversions, admitted = estimate(records, scopes=scopes)
     raw = pd.concat([d.index.to_frame(index=False), d.reset_index(drop=True)], axis=1)
-    group = (d.index.get_level_values("country") + ":" + d.index.get_level_values("i")).astype("string")
-    target = want.drop(columns=["country", "t"]).assign(
-        lot=1, group=pd.array(group, dtype="string"), evaluation=np.where(admitted, "in_fit", "unknown"))
+    group = pd.array(d.index.get_level_values("country") + ":" + d.index.get_level_values("i"), dtype="string")
+    target = want.drop(columns=["country", "t"]).assign(lot=1, group=group, evaluation=np.where(admitted, "in_fit", "unknown"))
     manifest = dict(
         method="capeau_dercon", version="1", lot_rule="constant", native_rule="constant",
         evidence_id=sha256(_canonical(_raw_table(records.reset_index(drop=True)))).hexdigest(),
@@ -61,78 +54,53 @@ def fit_purchases(view, level, dimension="kg", scopes=None):
                     currency="currency per report", lot="standard units", form="grade", stage="input purchase"),
         options=dict(role="crop_expenditures purchase", scopes=dict(scopes or {}), observations=int(admitted.sum())),
         uncertainty="Classical log standard errors", validation="none held out")
-    report = dict(rows=d, targets=target, quantity="Quantity_purchased", value="Value_purchased",
+    report = dict(rows=d, targets=target, quantity="Quantity_purchased", value="Expenditure",
                   source_id=sha256(_canonical(_raw_table(raw))).hexdigest())
     return ll.Metrology.from_tables(manifest, prices=prices, conversions=conversions, reports={ROLE: report})
 
 
-def as_food(view, level, dimension, scopes=None):
-    """The trial's costume, for the check."""
-    d = view[view[level].ne("")]
-    f = d.assign(t=d.t, s="purchased", j=good(d), Quantity=d.Quantity_purchased, Expenditure=d.Value_purchased,
-                 line=[str(k) for k in range(len(d))])
-    f = f.rename(columns={level: "place"}).set_index(["t", "i", "place", "j", "u", "s", "line"])[["Quantity", "Expenditure"]]
-    unit = pd.Series([(explicit_unit(u) or (dimension,))[0] for u in d.u], index=f.index, dtype="string")
-    return ll.Metrology.capeau_dercon(f, country=COUNTRY, currency=CURRENCY, market="place", unit=unit, scopes=scopes,
-                                      eligible=pd.Series(True, index=f.index))
+def without_size(view):
+    """``{unit: 'country'}`` for the units that state no size."""
+    return {u: "country" for u in view.index.unique("u") if explicit_unit(u) is None}
 
 
-class FitPrices:
-    """The adapter: answers the internal price step from fits, narrowest place first."""
-
-    def __init__(self, fits, dimension="kg", floor=pt.FLOOR):
-        self.fits, self.dimension, self.floor = fits, dimension, floor
-
-    def __call__(self, lines):
-        out = pd.DataFrame({"Price": np.nan, "Price_source": "", "Price_level": "", "reports": 0,
-                            "status": "unsupported"}, index=lines.index).astype(
-                                {"Price_source": object, "Price_level": object, "status": object})
-        for level, fit in self.fits.items():
-            want = request(lines.assign(country="all") if level == "country" else lines, level, self.dimension)
-            got = fit.conversions(want[UNIT_KEY])
-            take = out.Price.isna() & got.native_price.notna() & got.native_n.ge(self.floor)
-            out["Price"] = out.Price.where(~take, got.native_price.astype(float))
-            out["reports"] = out.reports.where(~take, got.native_n)
-            out["Price_level"] = out.Price_level.where(~take, level)
-            out["status"] = out.status.where(~take, got.native_status)
-            out["Price_source"] = out.Price_source.where(~take, f"metrology {fit.fit_id[:12]}")
-        return out
+def hidden(call, view, ids):
+    """Log error of the price given to each purchase of *ids* when the household is withheld."""
+    p = view[view.pair.eq("complete") & view.index.get_level_values("i").isin(ids)]
+    p = p.groupby([k for k in view.index.names if k != "purchase_obs"])[["Expenditure", "Quantity_purchased"]].sum()
+    got = call(ids).Price.reindex(p.index).astype(float)
+    return np.log(got / (p.Expenditure / p.Quantity_purchased).astype(float)).abs()
 
 
 if __name__ == "__main__":
-    flat, place = pt.read(sys.argv[1], COUNTRY)
-    view = pt.places(pt.purchases(flat, COUNTRY), place)
-    view = view[view.pair.eq("complete") & ~view.buy_flag].drop(columns="u").rename(columns={"bought_u": "u"})
-    for wave, name in (("2018-19", "Urea"), ("2021-22", "Urea"), ("2018-19", "Organic manure")):
-        d = view[view.t.eq(wave) & view.input.eq(name)].reset_index(drop=True)
-        print(f"\n#### {name} {wave}: {len(d)} purchases by {d.i.nunique()} households; units {d.u.value_counts().to_dict()}")
-        fits = {level: fit_purchases(d, level) for level in pt.LEVELS}
-        for level, fit in fits.items():
-            p, food = fit.prices(), as_food(d, level, "kg").prices()
-            a = p.set_index("market").price.astype(float).sort_index()
-            b = food.set_index("market").price.astype(float).sort_index()
-            same = len(a) == len(b) and bool(np.allclose(a, b, rtol=1e-9, equal_nan=True))
-            print(f"{level:9s} fit_id {fit.fit_id[:16]}  price cells {len(p)}  {p.price_status.value_counts().to_dict()}  same as food costume: {same}")
-        shared = fit_purchases(d, "v", scopes={u: "country" for u in d.u.unique() if explicit_unit(u) is None})
-        k = shared.conversions()
-        k = k[~k.factor_status.eq("exact")]
-        if len(k):
-            print("sizes shared over the country, from the cluster fit:")
-            print(k.groupby("u").agg(kg_per_unit=("price_equivalent", "median"), status=("factor_status", "first"),
-                                     factor_n=("factor_n", "max"), factor_anchor_n=("factor_anchor_n", "max")).to_string())
-        # the lookup, on lines the household table must price
-        use = pt.places(pt.household(flat, COUNTRY), place)
-        use = use[use.t.eq(wave) & use.input.eq(name) & use.Quantity.gt(0)].reset_index(drop=True)
-        got = FitPrices(fits)(use)
-        same, _ = pt.evidence(pt.purchases(flat, COUNTRY), place)
-        med, level, n = pt.ladder(same, use, "u")
-        print("lines to price", len(use), "; fit answers", int(got.Price.notna().sum()), "; local medians answer", int(np.isfinite(med).sum()))
-        r = pd.Series(got.Price.astype(float).to_numpy() / med).dropna()
-        print("fit price / local median, quantiles 5 25 50 75 95:", r.quantile([.05, .25, .5, .75, .95]).round(3).tolist())
-        show = use[["v", "u", "Quantity"]].assign(fit=got.Price, fit_level=got.Price_level, reports=got.reports, median=med, median_level=level, households=n)
-        print(show.drop_duplicates(["u", "fit_level"]).head(10).to_string())
-        target = request(use, "v", "kg")[UNIT_KEY].drop_duplicates()
-        answer = fits["v"].conversions(target)
-        print("cluster fit asked about every use line's cluster and unit:", answer.native_status.value_counts(dropna=False).to_dict())
-        print(answer[answer.native_status.eq("unsupported")][["market", "u", "native_price", "native_status", "native_n"]].head(1).to_string())
-        print(fits["v"].measurements(*ROLE[:1], role=ROLE[1]).head(2)[["native_quantity", "native_value", "native_unit", "check_status"]].to_string())
+    warnings.simplefilter("ignore")
+    name = sys.argv[1] if len(sys.argv) > 1 else "Burkina_Faso"
+    c = ll.Country(name)
+    w = sys.argv[2] if len(sys.argv) > 2 else c.crop_expenditures().index.unique("t")[-1]
+    view, plain = c.crop_expenditures(waves=[w], view="purchases"), c.crop_expenditures(waves=[w])
+    t0 = time.time()
+    fits = [fit_purchases(view, name, level) for level, _ in X.LEVELS]
+    sizes = fit_purchases(view, name, "v", scopes=without_size(view))
+    print(name, w, "purchases", len(view), "; five fits in", round(time.time() - t0), "s")
+    print("cells with a price, by place:", {f.manifest["domain"]["market"]: int(f.prices().price.notna().sum()) for f in fits})
+    runs = {"local medians": {}, "fitted prices": {"metrology": fits}, "fitted sizes": {"metrology": {"sizes": sizes}},
+            "both": {"metrology": {"prices": fits, "sizes": sizes}}}
+    for label, kw in runs.items():
+        d = c.crop_expenditures(waves=[w], **kw)
+        used = d[d.Quantity.gt(0)]
+        print(f"{label:14s} valued {used.Value.notna().sum():6d} of {len(used)}  million {float(used.Value.sum()) / 1e6:8.1f}",
+              used.Price_source.value_counts().to_dict())
+        assert d.Expenditure.equals(plain.Expenditure), "a fit may not touch what was recorded"
+    ids = np.random.default_rng(2395).permutation(view.index.unique("i").to_numpy())
+    kept = ids[len(ids) // 5:]
+    ids = list(ids[: len(ids) // 5])
+    try:
+        c.crop_expenditures(waves=[w], metrology=fits, holdout=ids)
+        raise SystemExit("a fit that used the withheld households was not refused")
+    except X.CropExpendituresError as exc:
+        print("refused, as it must be:", exc)
+    honest = [fit_purchases(view, name, level, without=ids) for level, _ in X.LEVELS]
+    for label, kw in {"local medians": {}, "fitted prices": {"metrology": honest}}.items():
+        err = hidden(lambda h, kw=kw: c.crop_expenditures(waves=[w], holdout=h, **kw), view, ids)
+        print(f"hidden purchases, {label:14s} priced {err.notna().sum()} of {len(err)}; median error {err.median():.3f}; "
+              f"90th percentile {err.quantile(.9):.3f}")

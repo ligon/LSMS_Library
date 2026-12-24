@@ -135,8 +135,8 @@ PLOTS_HIGH = 'plots disagree, total too high'
 PLOTS_LOW = 'plots disagree, total too low'
 ROUNDS = 'price unlike other rounds'
 #: Every note, in the order in which a row's notes are written, joined by :data:`NOTE_SEP`.
-NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FEW_OTHERS, SMALLER, OTHER_UNITS, NOT_SEED,
-         NOBODY, NO_FIT, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL, PLOTS_PAID,
+NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, SMALLER, NO_FIT, FEW_OTHERS, OTHER_UNITS,
+         NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL, PLOTS_PAID,
          PLOTS_HIGH, PLOTS_LOW, ROUNDS)
 NOTE_SEP = '; '
 
@@ -645,7 +645,8 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     seed, mixed = x.input.eq(SEED).to_numpy(), _mixed_rows(x, rules)
     others = evidence[~evidence.own_only]
     own, local = _own_prices(x, evidence), price_step(x, others)
-    local.loc[_only_smaller(x, others), 'Price'] = np.nan
+    # Whatever the price step: no price up a size band, and none from others for a mixed category.
+    local.loc[_only_smaller(x, others) | mixed, 'Price'] = np.nan
     sold = _sale_prices(x, sales)
     sold.loc[~seed | mixed, 'Price'] = np.nan
 
@@ -719,8 +720,8 @@ def _reasons(x, evidence, named, mixed, seed, fitted):
     def seen(by, e=evidence):
         return pd.MultiIndex.from_frame(x[by]).isin(pd.MultiIndex.from_frame(e[by].drop_duplicates()))
     good = ['t', *GOOD]
-    return ((NO_UNIT, ~named), (MIXED, mixed), (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])),
-            (SMALLER, _only_smaller(x, evidence)), (OTHER_UNITS, seen(good)), (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
+    return ((NO_UNIT, ~named), (MIXED, mixed), (SMALLER, _only_smaller(x, evidence)),
+            (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])), (OTHER_UNITS, seen(good)), (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
             (NOBODY, np.ones(len(x), dtype=bool)))
 
 

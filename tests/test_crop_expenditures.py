@@ -436,14 +436,18 @@ class Fit:
 
 
 def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
-    rows = [line('h', 5), line('o', 5, 600, 5), line('u', 2, u='Unknown'), line('n', 1, input='Urea'), *buyers(3, 100)]
+    rows = [line('h', 5), line('o', 5, 600, 5), line('u', 2, u='Unknown'), line('n', 1, input='Urea'), *buyers(3, 100),
+            line('m', 1, input='Other organic'), line('t', 1, u='Tonne')]
+    more = [dict(good=g, u=u, market='R1', native_price=9., native_n=9) for g, u in (('Other organic', 'Kg'), ('NPK', 'Tonne'), ('NPK', 'Unknown'))]
     fits = [Fit('v', [dict(good='NPK', u='Kg', market='v1', native_price=70., native_n=2)]),
-            Fit('Region', [dict(good='NPK', u='Kg', market='R1', native_price=80., native_n=3)])]
+            Fit('Region', [dict(good='NPK', u='Kg', market='R1', native_price=80., native_n=3), *more])]
     out = table(rows, price_step=X.FittedPrices(fits, COUNTRY))
     row = of(out, 'h')                                                    # the cluster fit has two reports
     assert (row.Price, row.Price_source, row.Price_level) == (80, X.FITTED, 'Region') and pd.isna(row.Price_households)
     assert of(out, 'o').Price_source == X.OWN and notes(of(out, 'u')) == [X.NO_UNIT]
     assert notes(of(out, 'n')) == [X.NO_FIT]
+    assert notes(of(out, 'm')) == [X.MIXED] and pd.isna(of(out, 'm').Price)
+    assert notes(of(out, 't')) == [X.SMALLER] and pd.isna(of(out, 't').Price)
 
 
 def test_a_fitted_size_needs_ten_purchases_on_each_side():
