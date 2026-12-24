@@ -236,10 +236,10 @@ def test_unsweetened_tinned_milk_has_one_name():
 
     country = table('.', 'harmonize_food').set_index('Preferred Label')
     evaporated, condensed = country.loc['Milk (evaporated)'], country.loc['Milk (tinned, condensed/unsweetened)']
-    for wave, item in (('1991-92', '45'), ('1998-99', '48')):
+    for wave, item in (('1991-92', 45), ('1998-99', 48)):
         food, price = table(wave, 'harmonize_food'), table(wave, 'harmonize_price_item')
-        assert set(food.loc[food['Code_9b'] == '69', 'Preferred Label']) == {'Milk (evaporated)'}
-        assert set(price.loc[price['Code'] == item, 'Preferred Label']) == {'Milk (evaporated)'}
+        assert set(food.loc[pd.to_numeric(food['Code_9b'], errors='coerce') == 69, 'Preferred Label']) == {'Milk (evaporated)'}
+        assert set(price.loc[pd.to_numeric(price['Code']) == item, 'Preferred Label']) == {'Milk (evaporated)'}
         assert evaporated[wave] == 'Milk (evaporated)'
     assert condensed['1998-99'] == 'Milk (tinned, sweetened)'
     assert condensed['1991-92'] in ('', 'nan', 'None')
@@ -335,4 +335,4 @@ class TestServed:
         assert n['Milk (evaporated)'] == 4252
         assert 'Milk (tinned, condensed/unsweetened)' not in n
         p = c.community_prices(waves=['1991-92']).index.get_level_values('j')
-        assert (p == 'Milk (evaporated)').sum() == 742
+        assert list(p).count('Milk (evaporated)') == 742
