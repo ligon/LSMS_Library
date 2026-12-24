@@ -33,6 +33,9 @@ FILES = {'Niger': 'ner2021', 'Senegal': 'sen2021', 'Togo': 'tgo2021', 'Benin': '
 #: Lines blanked by the rule (ruling item 1), and by name (item 2, Togo only).
 RULE = {'Niger': 23, 'Senegal': 28, 'Togo': 7, 'Benin': 2, 'Mali': 3}
 NAMED = {'Togo': [(310, 2, 1, 99.0)]}
+#: Released s16bq03a values a country's script serves missing for another, documented reason:
+#: Niger 2021-22's "don't know" 9999 (GH #865, Niger/_/CONTENTS.org; one Organic manure line).
+SENTINELS = {'Niger': (9999.0,)}
 KEY = '{}::plot_inputs::organic-total-98-unknown'
 
 
@@ -306,8 +309,9 @@ class TestServed:
         ``Quantity_purchased``, ``Quantity_received_as_gift``) served.  The ruled lines are
         restated from the released files, not from the library's rule: an organic line (16B.01
         code 1 or 2) of 98 in a household with a 16A.24 code 98, and Togo's named line; their
-        used quantity is missing.  A line with none of the three amounts is left out on both
-        sides, because a line whose payload is all missing is not served.
+        used quantity is missing, as is a ``SENTINELS`` value.  A line with none of the three
+        amounts is left out on both sides, because a line whose payload is all missing is not
+        served.
         """
         from collections import Counter
         frame, _ = _served(country)
@@ -324,8 +328,10 @@ class TestServed:
         assert int(ruled.sum()) == RULE[country] + len(NAMED.get(country, ()))
         hh = (b['grappe'].astype('Int64').astype('string') + '/'
               + b['menage'].astype('Int64').astype('string'))
+        sentinel = used.isin(SENTINELS.get(country, ()))
+        assert int(sentinel.sum()) == len(SENTINELS.get(country, ()))
         released = pd.DataFrame({'hh': hh, 'line': _triples(
-            used.mask(ruled), b['s16bq09a'], b['s16bq07a'])})
+            used.mask(ruled | sentinel), b['s16bq09a'], b['s16bq07a'])})
         served = frame.reset_index()
         served['line'] = _triples(served['Quantity'], served['Quantity_purchased'],
                                   served['Quantity_received_as_gift'])
