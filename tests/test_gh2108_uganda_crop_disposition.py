@@ -71,9 +71,9 @@ def test_the_stored_and_feed_questions_move():
 def test_the_new_columns_use_the_shared_names():
     """``percent_of`` and ``use_timing`` mean what they mean on Ethiopia's rows."""
     assert U.PERCENT_OF_PRODUCTION == 'production'
-    both = {w for w in WAVES if ug._use_timing(w, 'given') == U.TIMING_BOTH}
-    assert both == {'2010-11', '2011-12', '2019-20'}      # an interviewer manual is held
-    assert all(pd.isna(ug._use_timing(w, 'given')) for w in set(WAVES) - both)
+    given = {w: ug._use_timing(w, 'given') for w in WAVES}
+    stated = {w: x for w, x in given.items() if not pd.isna(x)}     # a manual is held
+    assert stated == dict.fromkeys(['2010-11', '2011-12', '2019-20'], U.TIMING_BOTH)
     assert {ug._use_timing(w, x) for w in WAVES for x in cd.USES if x != 'given'} \
         == {U.TIMING_REALISED}
     with pytest.raises(ug.CropColmapError):

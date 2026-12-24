@@ -306,6 +306,7 @@
   "tests/test_gh2097_tanzania_nps_agriculture.py": 38,
   "tests/test_gh2097_tanzania_nps_crop_production.py": 63,
   "tests/test_gh2097_tanzania_nps_plot_features.py": 17,
+  "tests/test_gh2108_uganda_crop_disposition.py": 124,
   "tests/test_gh2123_uganda_value_purchased.py": 28,
   "tests/test_gh2156_ethiopia_district_zone.py": 34,
   "tests/test_gh2159_manquant_is_missing.py": 39,

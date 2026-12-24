@@ -165,6 +165,8 @@ def test_the_served_frame_asks_what_the_record_says(country):
     assert sorted(record) == sorted(served)
     for wave, uses in served.items():
         rec = record[wave]
-        assert sorted(uses) == sorted(rec['shipped']), wave
+        sections = [rec, *rec.get('also', ())]
+        assert set(uses) == {u for s in sections for u in s['shipped']}, wave
         for use, stems in uses.items():
-            assert stems == {rec['questions'][use]}, (wave, use, stems)
+            assert stems == {s['questions'][use] for s in sections if use in s['shipped']}, \
+                (wave, use, stems)
