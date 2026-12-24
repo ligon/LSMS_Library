@@ -3761,7 +3761,8 @@ builder now maps through =_canon_units=, which raises an
 - 2024Q1 counts quoted in older entries of this file predate these 14 lines: annual lines and
   =planting_month= go from 10,057 to 10,071, =intercropped= from 7,041 / 3,016 to 7,049 / 3,022,
   =harvest_start_month= and =Value_harvested= from 8,619 to 8,627.
-- Served as =Other crop= before: 2012Q3 3, 2015Q3 10 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+- Served as =Other crop= before: 2015Q3 7 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+  (2012Q3 had 3 and 2015Q3 had 10 until GH #2273 dropped seed lines that record nothing.)
 
 *Codes still without a label* (all other crop codes the two builds read have one):
 - 2018-19 harvest codes 9001-9012, the crops people named (yellow pepper, sweet yam, moringa, ...):
