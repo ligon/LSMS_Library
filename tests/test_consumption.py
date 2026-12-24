@@ -587,6 +587,57 @@ def test_country_declares_the_long_table(country):
     assert "v" not in t["index"]
 
 
+_ST = "spatially and temporally adjusted"
+_HY = ("household", "year")
+_NG = ("per capita", "year", None, None)
+_AEQ = ("per adult equivalent", "year", "spatially adjusted", None)
+
+#: Every stage-2 total, written out here a second time so that a changed word in
+#: a wave module is a changed test: (Basis, Period, Prices, PriceBase).
+TOTALS = {
+    "Ethiopia": {
+        **{w: {"total_cons_ann": (*_HY, "nominal", None)}
+           for w in ("2011-12", "2013-14", "2015-16")},
+        **{w: {"total_cons_ann": (*_HY, "nominal", None), "spat_totcons_aeq": _AEQ}
+           for w in ("2018-19", "2021-22")}},
+    "Malawi": {
+        "2004-05": {"rexpagg": (*_HY, _ST, "national February/March 2004")},
+        "2010-11": {"expagg": (*_HY, "nominal", None),
+                    "rexpagg": (*_HY, _ST, "national Feb/Mar 2010")},
+        "2013-14": {"rexpagg": (*_HY, _ST, "national March 2013")},
+        "2016-17": {"expagg": (*_HY, "nominal", None), "rexpagg": (*_HY, _ST, "April 2016")},
+        "2019-20": {"expagg": (*_HY, "nominal", None),
+                    "rexpagg": (*_HY, _ST, "national April 2019")},
+        "2024-25": {"expagg": (*_HY, "nominal", None), "rexpagg": (*_HY, _ST, "July 2024")}},
+    "Nigeria": {
+        **{w: {"totcons": _NG} for w in ("2010-11", "2012-13", "2015-16")},
+        "2018-19": {"totcons_pc": ("per capita", "year", "nominal", None),
+                    "totcons_adj": ("per capita", "year", _ST, "2018-19")},
+        "2023-24": {"totcons_adj": ("per capita", "year", _ST, "2023")}},
+    "Tanzania": {
+        "2008-15_REFRESH_CONSUMPTION": {"expm": (*_HY, "nominal", None)},
+        "2008-15_EXTENDED_CONSUMPTION": {"expm": (*_HY, "nominal", None),
+                                         "expmR": (*_HY, _ST, "NPS round 4 (2014-15)")},
+        "2019-20": {"expm": (*_HY, "nominal", None), "expmR": (*_HY, _ST, "NPS-SDD 2019-20")},
+        "2020-21": {"expm": (*_HY, "nominal", None)}},
+    "Uganda": {
+        w: {"nrrexp30": ("household", "month", "spatially adjusted", None),
+            "cpexp30": ("household", "month", "real", base),
+            "welfare": ("per adult equivalent", "month", "real", base)}
+        for w, base in (("2013-14", "2005/06"), ("2019-20", "2009/10"))},
+}
+
+
+@pytest.mark.parametrize("country", STAGE2)
+def test_stage2_totals_conventions(country):
+    got = {}
+    for wave, path in _wave_modules(country).items():
+        for name, spec in _specs(path).items():
+            got[wave if name == "_CONSUMPTION" else wave + name] = {
+                v: tuple(c[1:]) for v, c in spec["series"].items() if c[0] == "total"}
+    assert got == TOTALS[country]
+
+
 @pytest.mark.parametrize("country", STAGE2)
 def test_stage2_block_names_the_specs_columns(country):
     """A wave's `consumption:` block reads exactly the columns its spec names."""
