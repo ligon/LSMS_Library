@@ -116,6 +116,13 @@ def test_rows_and_columns():
     assert out["Reason_not_selling"].fillna("-").tolist() == ["-", "-", "seed", "-"]
 
 
+@pytest.mark.parametrize("left", ["s16dq17a", "s16dq17b", "s16dq17c", "s16dq18"])
+def test_any_part_of_a_forecast_makes_a_blank_answer_a_plan(left):
+    blank = {c: [np.nan] * 4 for c in ("s16dq17a", "s16dq17b", "s16dq17c", "s16dq18") if c != left}
+    lab, num = _records(**blank)
+    assert _serve(lab, num)["Response"].iloc[0] == "planned"
+
+
 def test_a_code_is_a_price_where_the_round_declares_none():
     out = _serve(*_records())
     assert out["Price_expected"].iloc[1] == 9999 and out["Price_response"].iloc[1] == "reported"
