@@ -272,14 +272,52 @@ The rule is registered as `Uganda::panel_ids::links-by-person-number`. `make pan
 **The list.** The built crosswalk changes 252 / 285 / 252 / 239 ids, and the changed ids are exactly `changed_ids_final_suggested.csv` (1,028 lines), in the json and in the served `sample()`.
 `panel_ids.json` and `updated_ids.json` equal the simulation of section 12, so its counts of links before and after hold for the build.
 
-**Cold builds, base 48d407485 against this branch** (`compare_builds.py`, `results/log_compare_builds.txt`). 38 calls: every declared Uganda table, the derived tables, and the
-other modes of the food tables. After the approved renaming every row and every value is equal in all 38. No row was dropped or collapsed, before or after. No table serves an id the crosswalk renames,
+**Cold builds, base 48d407485 against this branch** (`compare_builds.py`, `results/log_compare_builds.txt`). 39 calls: every declared Uganda table, the derived tables, and the
+other modes of the food tables. After the approved renaming every row and every value is equal in all 39 (5.7 million rows). No row was dropped or collapsed, before or after. No table serves an id the crosswalk renames,
 including the 13 whose scripts read `updated_ids.json` themselves.
 
 | table | rows | households renamed 2013-14 / 15-16 / 18-19 / 19-20 |
 |---|---|---|
-TABLE
+| `anthropometry` | 29,553 | 115 / 108 / 246 / 233 |
+| `assets` | 116,808 | 250 / 284 / 232 / 218 |
+| `cluster_features` | 4,964 | none |
+| `crop_disposition` | 998,546 | 178 / 222 / 212 / 191 |
+| `crop_production` | 156,351 | 178 / 222 / 212 / 191 |
+| `earnings` | 21,719 | 240 / 280 / 249 / 218 |
+| `enterprise_income` | 13,935 | 252 / 147 / 50 / 96 |
+| `fct` | 15 | none |
+| `food_acquired` | 356,836 | 252 / 284 / 252 / 236 |
+| `food_expenditures` | 247,730 | 251 / 281 / 249 / 233 |
+| `food_prices` | 348,621 | 246 / 279 / 249 / 232 |
+| `food_quantities` | 356,752 | 252 / 284 / 252 / 236 |
+| `household_characteristics` | 24,364 | 252 / 285 / 252 / 237 |
+| `household_geovariables` | 8,541 | none |
+| `household_rainfall` | 46,524 | none |
+| `household_roster` | 144,704 | 252 / 285 / 252 / 237 |
+| `housing` | 24,210 | 252 / 284 / 252 / 237 |
+| `income` | 15,375 | 172 / 197 / 126 / 143 |
+| `individual_education` | 46,526 | 240 / 270 / 233 / 222 |
+| `interview_date` | 24,275 | 252 / 284 / 252 / 238 |
+| `labor` | 14,561 | 0 / 0 / 242 / 232 |
+| `livestock` | 27,073 | 132 / 147 / 138 / 150 |
+| `members_present_last7days` | 15,382 | 251 / 0 / 252 / 237 |
+| `months_food_inadequate` | 14,796 | 252 / 284 / 0 / 0 |
+| `nonfood_expenditures` | 251,587 | 252 / 284 / 252 / 237 |
+| `nutrition` | 23,777 | 246 / 279 / 249 / 232 |
+| `people_last7days` | 99,578 | 252 / 285 / 252 / 236 |
+| `plantings` | 33,624 | 0 / 0 / 213 / 194 |
+| `plot_features` | 43,439 | 185 / 230 / 218 / 197 |
+| `plot_inputs` | 149,278 | 183 / 228 / 213 / 194 |
+| `plot_labor` | 177,023 | 183 / 228 / 178 / 194 |
+| `sample` | 24,561 | 252 / 285 / 252 / 239 |
+| `shocks` | 14,557 | 74 / 75 / 106 / 91 |
+
+A table lists fewer households than 252 / 285 / 252 / 239 where it does not record them all. `cluster_features` has no household; `household_geovariables` and `household_rainfall` stop at 2011-12.
+
 **Other reads.** WARMLINE
+
+**Pinned files.** `tests/fixtures/uganda_baseline.json`: the content hash of 14 of the 17 country files moves, and no shape, column or dtype. A cold build of 48d407485 reproduces all 17 old pins, nutrition under
+both CPU kernels. `fct` moves though it holds no household: its food columns come in order of first appearance, and its values are identical.
 
 **Cache keys.** All 34 Uganda table keys and all 272 Uganda wave keys move, and no key of another country (587 tables, 2,489 waves, 53 build and 38 import fingerprints).
 Control: one line added to `uganda.py` moves the same 34 and 272.
