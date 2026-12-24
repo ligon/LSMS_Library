@@ -2010,11 +2010,14 @@ def _finish_plot_inputs(df, t):
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
-    # The amount paid (GH #2395), only where the caller has it: the ECVMA leaves.  The
-    # EHCVM leaves attach theirs with the other acquisition columns, and parcels have none.
-    paid = [col for col in ['Value_purchased'] if col in df.columns]
-    for col in paid:
-        df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
+    # The amount paid and the purchase's own unit (GH #2395), only where the caller has them:
+    # the ECVMA leaves (2011-12 records no purchase unit).  The EHCVM leaves attach theirs with
+    # the other acquisition columns, and parcels have none.
+    if 'Value_purchased' in df.columns:
+        df['Value_purchased'] = pd.to_numeric(df['Value_purchased'], errors='coerce').astype('Float64')
+    if 'Unit_purchased' in df.columns:
+        df['Unit_purchased'] = df['Unit_purchased'].astype('string')
+    bought = [col for col in ['Unit_purchased', 'Value_purchased'] if col in df.columns]
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
@@ -2041,7 +2044,7 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + paid + ['Applied']
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + bought + ['Applied']
     return df[keep].set_index(_PLOT_INPUT_KEYS)
 
 

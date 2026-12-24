@@ -20,8 +20,8 @@ VISITS = ['2011-12', OLD, MODERN, '2021-22']
 COMMON = ['Quantity', 'Purchased', 'Quantity_purchased']
 ACQUISITION = ['Unit_purchased', 'Value_purchased', 'Received_as_gift',
                'Quantity_received_as_gift', 'Unit_received_as_gift']
-# GH #2395: the ECVMA leaves emit the amount paid, and none of the other four.
-COLUMNS = {OLD: COMMON + ['Value_purchased', 'Applied'], MODERN: COMMON + ACQUISITION + ['Applied']}
+# GH #2395: 2014-15 emits the purchase unit and the amount paid, and no gift.
+COLUMNS = {OLD: COMMON + ['Unit_purchased', 'Value_purchased', 'Applied'], MODERN: COMMON + ACQUISITION + ['Applied']}
 
 
 def setup(root):
@@ -61,7 +61,8 @@ def setup(root):
         AS02CQ03=[1], AS02CQ04=[1], AS02CQ05A=[2.], AS02CQ05B=[1], AS02CQ07=[1], AS02CQ08A=[1.25],
         AS02CQ08B=[3], AS02CQ08C=[750.]))
     stage(OLD, 'NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta', old,
-          labels={'AS02CQ02': {1: 'engrais organique'}, 'AS02CQ04': {1: 'mil'}, 'AS02CQ05B': {1: 'kg'}})
+          labels={'AS02CQ02': {1: 'engrais organique'}, 'AS02CQ04': {1: 'mil'}, 'AS02CQ05B': {1: 'kg'},
+                  'AS02CQ08B': {3: 'Kilogramme'}})
     numeric, labelled = _household_sources(MODERN)
     labels = {col: dict(zip(numeric.loc[labelled[col].notna(), col], labelled[col].dropna()))
               for col in ('s16bq01', 's16bq03b', 's16bq05', 's16bq07b', 's16bq08', 's16bq09b')}
@@ -124,7 +125,7 @@ def child(mode, data):
         assert warm.Applied.dtype == pd.BooleanDtype()
         if wave == OLD:
             assert warm.Applied.isna().all() and warm.Quantity_purchased.item() == 1.25
-            assert warm.Value_purchased.item() == 750.
+            assert warm.Value_purchased.item() == 750. and warm.Unit_purchased.item() == 'Kg'
         else:
             household = warm.xs('Farm-level', level='plot_id')
             parcel = warm[warm.index.get_level_values('plot_id') != 'Farm-level']

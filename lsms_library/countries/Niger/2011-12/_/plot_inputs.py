@@ -10,7 +10,8 @@ unit/factor. See ledger1529-niger-native3c §§2–5 and NigerCONTENTS.
 paiements en nature"), is Value_purchased on the row of its own line (GH #2395):
 as recorded, blank missing, zero zero, never a reason to serve a row. The code
 999,999 of 2C is decoded at the read (_/missing_codes.yml). 08a has no unit of
-its own: the form asks for the unit of use, 05b. Section 3D is other costs
+its own: the form asks for the unit of use, 05b, and records nothing, so this
+wave serves no Unit_purchased. Section 3D is other costs
 (farm_cost_operands.py), not these payments.
 """
 from pathlib import Path

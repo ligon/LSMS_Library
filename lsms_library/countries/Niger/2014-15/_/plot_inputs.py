@@ -9,8 +9,10 @@ amount in 2011-12 and the unit here:
   AS02CQ04  crop (same crop codes as the harvest module)
   AS02CQ05A / AS02CQ05B   quantity used + native unit
   AS02CQ07  purchased? (1=Oui / 2=Non)
-  AS02CQ08A quantity purchased, in the purchase's own unit AS02CQ08B (not
-            served; on 143 lines it is not the unit of use `u`)
+  AS02CQ08A quantity purchased, in the purchase's own unit
+  AS02CQ08B = Unit_purchased, in the vocabulary of `u` as in the EHCVM waves
+            (ehcvm.served_unit_labels); on 143 of 2,872 purchases it is not
+            the unit of use `u`
   AS02CQ08C amount paid, FCFA ("valeur totale des intrants achetés, y compris
             les paiements en nature") = Value_purchased (GH #2395), as
             recorded: blank missing, zero zero, never a reason to serve a row.
@@ -26,6 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
 
 # Bind the country helper named by this Wave's cache key (ledger GH #1742).
@@ -39,6 +42,15 @@ _finish_plot_inputs = _country['_finish_plot_inputs']
 _ecvma_input_observations = _country['_ecvma_input_observations']
 _crop_maps = _country['_crop_maps']
 _crop_labels = _country['_crop_labels']
+
+
+def _served_units(series):
+    """The purchase unit as the API serves `u` (Kilogramme -> Kg); NA stays NA.
+    Same helper as the EHCVM waves."""
+    raw = series.astype('string').str.strip()
+    known = raw.dropna().unique()
+    served = dict(zip(known, served_unit_labels('Niger', known)))
+    return raw.map(served).astype('string')
 
 
 base = '../Data/NER_2014_ECVMA-II_v02_M_STATA8/'
@@ -72,6 +84,7 @@ df = pd.DataFrame({
     'Quantity':           pd.to_numeric(srcn['AS02CQ05A'], errors='coerce').values,
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['AS02CQ08A'], errors='coerce').values,
+    'Unit_purchased':     _served_units(src['AS02CQ08B']).values,
     # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
     'Value_purchased':    pd.to_numeric(srcn['AS02CQ08C'], errors='coerce').values,
 })

@@ -1,9 +1,11 @@
-"""GH #2395 step 1 -- Niger ``plot_inputs.Value_purchased`` in the two ECVMA rounds.
+"""GH #2395 step 1 -- Niger ``plot_inputs.Value_purchased`` in the two ECVMA rounds, and the
+2014-15 purchase's own unit, ``Unit_purchased``.
 
 What the household paid for the input bought, FCFA, on the row of the line it was recorded
 on: as02cq08b (2011-12, rainy season, section 2C), as03cq08b (2011-12, dry season, 3C) and
 AS02CQ08C (2014-15).  In 2014-15 the 08B is the *unit* of the purchase.  A blank is NA, a
-recorded 0 is 0, each round's all-nines code is NA, and a payment admits no row.
+recorded 0 is 0, each round's all-nines code is NA, and a payment admits no row.  2011-12
+records no unit for the quantity bought, so it serves no ``Unit_purchased``.
 
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased`` (``requires_s3``)
 recomputes every served line of both rounds from the released files, read natively and
@@ -46,20 +48,26 @@ CODE_ON_A_PURCHASE = {('2C', '11410', s) for s in (5, 8, 13, 14)} | {
     ('2014-15', '1520180', s) for s in (13, 14)}
 
 
+# The 2014-15 unit codes as `u` serves them (AS02CQ05B, AS02CQ08B: the same nine labels).
+UNITS = {1: 'Kg', 2: 'Gramme', 3: 'Tiya', 4: 'Tas', 5: 'Litre', 6: 'Sachet',
+         7: 'Charrette asine', 8: 'Charrette bovine', 9: 'Sac'}
+
+
 def _leaf(wave):
     return ROOT / wave / '_' / 'plot_inputs.py'
 
 
 class TestConfig:
 
-    @pytest.mark.parametrize('wave,want', [('2011-12', "p + '08b'"), ('2014-15', "'AS02CQ08C'")])
-    def test_each_leaf_reads_the_amount_and_not_the_unit(self, wave, want):
+    @pytest.mark.parametrize('wave,column,want', [
+        ('2011-12', 'Value_purchased', ["p + '08b'"]), ('2014-15', 'Value_purchased', ["'AS02CQ08C'"]),
+        ('2011-12', 'Unit_purchased', None), ('2014-15', 'Unit_purchased', ["'AS02CQ08B'"])])
+    def test_each_leaf_reads_the_amount_and_the_unit_from_their_own_variables(self, wave, column, want):
         value = [v for n in ast.walk(ast.parse(_leaf(wave).read_text(encoding='utf-8')))
                  if isinstance(n, ast.Dict) for k, v in zip(n.keys, n.values)
-                 if getattr(k, 'value', None) == 'Value_purchased']
-        assert len(value) == 1
-        assert [ast.unparse(n.slice) for n in ast.walk(value[0])
-                if isinstance(n, ast.Subscript)] == [want]
+                 if getattr(k, 'value', None) == column]
+        assert [[ast.unparse(n.slice) for n in ast.walk(v) if isinstance(n, ast.Subscript)]
+                for v in value] == ([want] if want else [])
 
     def test_the_build_keys_are_the_scripts(self):
         entry = load_yaml(ROOT / '_' / 'data_scheme.yml')['Independent Wave Leaves']['plot_inputs']
@@ -107,12 +115,14 @@ class TestSynthetic:
                               qb: [2.0, 2.0, 2.0, 2.0, None, None],
                               paid: [300.0, 0.0, 1250.0, 99.0, None, None]})
             if not early:
-                n['AS02CQ08B'] = 3.0
+                n['AS02CQ08B'] = [1.0, 3.0, 2.0, 3.0, None, None]
             if section == '3C':
                 n[paid] = n[paid] + 5
             c = n.astype(object)
             c[slot] = ['semences'] * 4 + ['urée', 'semences']
             c[crop], c[unit] = 'mil', 'kg'
+            if not early:
+                c['AS02CQ08B'] = ['Kilogramme', 'Tiya', 'Gramme', 'Tiya', None, None]
             return n, c
 
         def read(path, convert_categoricals=True, **kw):
@@ -142,10 +152,21 @@ class TestSynthetic:
         assert {k for k, v in got.items() if pd.isna(v)} == blank   # the unused line 14 has no row
 
     def test_type_and_place(self, built):
-        out = built[1]
+        wave, out = built
         assert out['Value_purchased'].dtype == pd.Float64Dtype()
-        assert list(out) == ['Quantity', 'Purchased', 'Quantity_purchased', 'Value_purchased',
-                             'Applied']
+        unit = [] if wave == '2011-12' else ['Unit_purchased']
+        assert list(out) == ['Quantity', 'Purchased', 'Quantity_purchased', *unit,
+                             'Value_purchased', 'Applied']
+
+    def test_the_purchase_unit_is_its_own_in_the_words_of_u(self, built):
+        wave, out = built
+        if wave == '2011-12':
+            assert 'Unit_purchased' not in out
+            return
+        got = dict(zip(out.index.get_level_values('input_obs').str.rsplit('=', n=1).str[1].astype(int),
+                       out['Unit_purchased']))
+        assert {k: v for k, v in got.items() if pd.notna(v)} == {13: 'Kg', 11: 'Tiya', 12: 'Gramme'}
+        assert out['Unit_purchased'].dtype == 'string' and set(got) == {11, 12, 13, 6, 15}
 
     def test_a_frame_without_a_payment_keeps_its_columns(self, monkeypatch):
         # The EHCVM leaves attach theirs after this tail; their parcels have none.
@@ -249,6 +270,28 @@ class TestReleased:
             k for k in CODE_ON_A_PURCHASE if k[0] == section}
         rows = out.set_index(['i', 'slot']).loc[list(zip(coded['i'], coded['slot']))]
         assert rows['Value_purchased'].isna().all() and rows['Quantity_purchased'].gt(0).all()
+
+    def test_the_unit_of_the_2014_purchase(self):
+        """Line by line AS02CQ08B, in the labels of `u`; every purchase has one."""
+        from lsms_library.local_tools import get_dataframe
+        raw = get_dataframe(str(ROOT / '2014-15' / 'Data' / _DATA['2014-15'] / 'ECVMA2_AS02CP1.dta'),
+                            convert_categoricals=False, missing_codes=False)
+        raw = raw[raw['AS02CQ03'].eq(1)]
+        served, ids = _served('2014-15')
+        want = {(ids.get(h, h), int(s)): (UNITS.get(u, 'Unknown'), UNITS.get(b)) for h, s, u, b in zip(
+            _household(raw, '2014-15'), raw['AS02CQ02'], raw['AS02CQ05B'], raw['AS02CQ08B'])}
+        out = served.reset_index()
+        got = {(r.i, int(r.input_obs.rsplit('=', 1)[1])):
+               (r.u, None if pd.isna(r.Unit_purchased) else r.Unit_purchased) for r in out.itertuples()}
+        assert {k for k in got if got[k] != want[k]} == set()
+        bought = out[out['Purchased'].eq(True)]
+        assert len(bought) == 2872 and bought['Unit_purchased'].notna().all()
+        assert out.loc[~out['Purchased'].eq(True), 'Unit_purchased'].isna().all()
+        assert int((bought['Unit_purchased'] != bought['u']).sum()) == 143
+        assert set(bought['Unit_purchased']) == set(UNITS.values()) == set(out['u']) - {'Unknown'}
+
+    def test_2011_has_no_purchase_unit(self):
+        assert 'Unit_purchased' not in _served('2011-12')[0]
 
     @pytest.mark.parametrize('wave', ['2011-12', '2014-15'])
     def test_the_payment_carries_its_currency(self, wave):

@@ -66,6 +66,7 @@ def test_actual_driver_preserves_slots_payload_and_eligibility(monkeypatch, wave
     assert result.Quantity_purchased.iloc[3] == 1.25
     assert result.Value_purchased.isna().tolist() == [True, True, True, False]
     assert result.Value_purchased.iloc[3] == 1500
+    assert ('Unit_purchased' in result) == (not early)      # 2011-12 records no purchase unit
     assert result.Purchased.isna().tolist() == [False, False, True, False]
     assert result.index.get_level_values('i').tolist() == (['703']*4 if early else ['70032']*4)
     tokens = result.index.get_level_values('input_obs')
