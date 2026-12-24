@@ -7845,6 +7845,78 @@ Withheld starts carry =Ethiopia::household_rainfall::start-dekad-withheld= in =D
 - =Data/ETH_HouseholdGeovars_y38.dta= (2015-16) holds the same rainfall as the =_y3= file
   read here.
 
+* farm_participation 2021-22: the household cropping screen, section 12C Q1 (GH #2347, 2026-12-23)
+
+*What is served.*  One row per household of the household cover: =crops= / =12_months= /
+=cover=, from =sect12c_q1_hh_w5.s12cq01=.  The form (sheet =Sect12C Basic Ag (Crop)=, A2):
+"Over the past 12 months has anyone in this household engaged in croping activity like
+farming crops, grain, root, vegetable, aromatic and medicinal herbs and fruit crops,
+horticulture, and smaller number deal with other plants using land that your household
+owned, or rented/share-cropped-in, or received as a gift from others who non-household
+members?"  Asked at the post-harvest visit.  The instrument is =cover=, not =plot-roster=,
+because =data_info.yml= defines =cover= as a screen in the household questionnaire.
+
+| Response    | households | rural | urban | meaning                                                  |
+|-------------+------------+-------+-------+----------------------------------------------------------|
+| =yes=       |        363 |    98 |   265 | cropped in the last 12 months                            |
+| =no=        |      2,507 |    99 | 2,408 | did not crop in the last 12 months                       |
+| =no-answer= |          5 |     4 |     1 | in the screen file, answer blank                         |
+| =not-asked= |      2,084 | 2,084 |     0 | sent to the agriculture questionnaire (cover Q13 is Yes) |
+
+*A No is about cropping only.*  461 of the 2,507 report holding livestock in section 12D.  It
+does not say the household does not farm, or never cropped before.
+
+*A Yes has no crops in the library.*  None of the 363 =yes= households has a row in
+=crop_production=: their crop roster (=sect12c_hh_w5=) is not served.  Nor is the livestock of
+the 461 =no= households (section 12D): none of them has a row in =livestock=.
+
+*The share of =yes= is not a national cropping rate.*  It is 13 percent of the answers (30
+weighted), but most rural households were =not-asked=: 1,541 of those 2,084 have rows in
+=crop_production=.
+
+*Who was asked.*  The form's title says "all Urban EAs and rural EAs that are not part of the
+main agriculture survey".  The release splits by household, not by EA: the file holds exactly
+the 2,875 households with a No to cover Q13 (=saq13=, "Did this household complete a
+post-planting questionnaire?"), and none of the 2,084 with a Yes.  Four rural EAs have some
+of each.  The information document (section 5.3) says the same: urban households, and rural
+households "not visited during the post planting visit".  The hook refuses a release that
+splits otherwise.
+
+*A not-asked household is not a farm household by that fact.*  Its evidence is the
+holder-level agriculture tables, which this table does not read.
+- 55 households with a Yes to Q13, all rural, are in no released agriculture cover.  They may
+  have been missed at post-planting: the information document (section 7) says 248 rural
+  households were not accessible then and were interviewed later.  They stay =not-asked=: the
+  cover says Yes, and they are not in the screen file.
+- 10 with a No to Q13 are on the post-planting cover and were also screened.  The two agree
+  where both answer: 2 Yes, holder type "crop"; 5 No, holder type "livestock".  The other 3
+  are blank here.
+- The 40 households =sample()= adds from the post-planting cover have no household
+  questionnaire, and no row.
+
+*The five blanks* have no answer in section 12D either, so the section may not have been put
+to them.  Nothing released says so.
+
+*Weights.*  Use =sample()='s.  The screen file and section 12D carry a =pw_w5= that differs
+from the cover's (ratio 0.1 to 10.7, unexplained).  =sample()='s weight gives 19.0 percent of urban
+households cropping, 31.3 holding livestock and 35.5 (35.549) either; the survey report (chapter IX)
+prints 19, 31 and 36.  The file's own gives 18.2, 28.5 and 34.2.
+
+*The livestock screen is not released.*  The form's 12D Q1 asks "engaged in livestock farming
+regardless of size?", but =sect12d_hh_w5= starts at Q2, the number held now, for 16 kinds of
+animal.  It is not served here: Q2 answers a different question.
+
+*Earlier waves have no such screen*, from a word search of the four household questionnaires
+and of the variable labels of every household file.  The nearest items, none served:
+- the cover's Q13 also exists in 2018-19 (2,774 Yes, 3,996 No), but nothing asks the No
+  households whether they crop;
+- 2018-19 section 10D asks whether a member owns each kind of livestock "at present", and
+  section 10B whether a listed parcel was used for agriculture in the last 12 months;
+- the post-planting cover of every wave gives a holder's farm type (crop, livestock, both and,
+  except on the 2011-12 cover, none), and the livestock cover of 2011-12 and 2013-14 asks
+  whether there was livestock.  Both are holders' answers, inside the agriculture sample;
+- section 4 asks each person's hours of farm work in the last 7 days.
+
 * 2026-12-23 -- anthropometry: =Age_months= is years times 12 plus months (GH #2355)
 
 =Age_months= was years times 12, copied from the World Bank's code (=cage=), which uses the
