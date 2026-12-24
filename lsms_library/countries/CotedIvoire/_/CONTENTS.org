@@ -304,9 +304,9 @@ two *different* instrument designs correlate at r=0.79 (log r=0.77), with
 several exact agreements (4056↔4056, 500↔500).
 
 *That is evidence, and it is not proof.*  C4 — the questionnaire — is
-*unrunnable* here: all twelve CILSS questionnaire PDFs are image-only scans
-with no text layer and no OCR available (see /Where the statements live/
-below).  There is no =.DCT= label layer either: the dictionaries carry
+not done yet: the twelve CILSS questionnaire PDFs are scans with no text
+layer, so they cannot be searched, but they can be read once rendered as
+images (see /Where the statements live/ below).  There is no =.DCT= label layer either: the dictionaries carry
 variable names and nothing else.  The #704 sweep's own hard-won lesson
 applies directly — /"a questionnaire question number is not evidence that
 the shipped variable is what you think it is.  Open the column."/ — and it
@@ -386,8 +386,9 @@ What is in the repo instead, per wave =Documentation/=:
   =cot17.pdf=, =cot24A_V2.pdf=, =cot24B.pdf=, =cot08.pdf=, =cot23_V2.pdf=,
   =cot23B.pdf=, =cot25A_V2.pdf=, =cot25B.pdf=, =cot30A_V2.pdf=,
   =cot30B.pdf=) plus =SOURCE.org= and =LICENSE.org=.  *All twelve PDFs are
-  image-only scans with no text layer*, and no OCR tool was available on
-  the extraction host, so they could not be searched textually.  They are
+  image-only scans with no text layer*, so they cannot be searched as text.
+  They can be read once rendered as images: section 1 was, in all four
+  years (2026-12-23; page numbers under "Ages of babies").  They are
   questionnaires, not reports; a universe statement would not normally
   live in them.  No Basic Information Document is DVC-tracked here.
 - 2018-19 :: questionnaires and code nomenclatures only
@@ -750,11 +751,11 @@ rule.  =sample.strata= is wired from the cover-page region code
 - 1985-86, 1986-87, 1987-88, 1988-89 :: *no universe statement exists.*
   Not in the catalog (=study_info.universe= is =null= in all four API
   records, checked 2026-07-21), not in the 1996 Basic Information
-  Document's sample-design chapter, and not searchable in the twelve
-  local questionnaire PDFs because they are image-only scans with no text
-  layer and no OCR tool was available.  The GH #601 survey tags all four
+  Document's sample-design chapter.  The twelve local questionnaire PDFs
+  are scans with no text layer: they can be read once rendered, but only
+  section 1 and a few other pages have been.  The GH #601 survey tags all four
   =national-claimed=: a coverage claim exists, a population statement does
-  not.  *If OCR becomes available, the twelve scans are the one unsearched
+  not.  *The rest of the twelve scans is the one unread
   local source* -- though a universe statement would be unusual in a
   questionnaire.
 - 2018-19 :: a universe statement exists but is template text (2.2), and
