@@ -1,0 +1,53 @@
+"""Faults put into panel_ids.py and the committed JSON, one at a time; run from the top of a scratch clone."""
+import subprocess,sys,json,os,re
+D='lsms_library/countries/Tanzania/_/'; T='tests/test_gh2425_tanzania_panel_links.py'
+def src(a,b,f='panel_ids.py'):
+    def g():
+        s=open(D+f).read(); assert s.count(a)==1,(s.count(a),a); open(D+f,'w').write(s.replace(a,b))
+    return g
+def js(fn):
+    def g():
+        u=json.load(open(D+'updated_ids.json')); p=json.load(open(D+'panel_ids.json')); fn(u,p); json.dump(u,open(D+'updated_ids.json','w')); json.dump(p,open(D+'panel_ids.json','w'))
+    return g
+def put(u,p,t,h,i,prev=None):
+    if i is None: u[t].pop(h,None); p.pop(f'{t},{h}',None)
+    else: u[t][h]=i; p[f'{t},{h}']=(p.get(f'{t},{h}') or f'{prev},').split(',')[0]+','+i
+def swap(u,p,t,a,b): x,y=u[t][a],u[t][b]; put(u,p,t,a,y); put(u,p,t,b,x)
+M={
+'repair: 2012-13 households that share a 2014-15 id are left':src("if other is not None and not share(k, other):","if False:"),
+'repair: the rightful continuation does not get the id back':src("if heir is not None and heir[0] == wave:","if False:"),
+'repair: households with nobody in common keep the id':src("if before is not None and not share(before, k):","if False:"),
+'repair: a link needs two shared persons':src("return bool(persons[a] & persons[b])","return len(persons[a] & persons[b]) > 1"),
+'repair: 2014-15 is not repaired':src("enumerate(ROUNDS[2:], start=2):\n        last = {}                                    # id -> the household that last held it\n        for t in ROUNDS[:n]:\n            last.update({served[k]: k for k in persons if k[0] == t})\n        todo","enumerate(ROUNDS[2:3], start=2):\n        last = {}\n        for t in ROUNDS[:n]:\n            last.update({served[k]: k for k in persons if k[0] == t})\n        todo"),
+'head: not applied':src("served = follow_head(repair_2008_15(linkage_08, persons, previous), heads_2008_15(roster_08, persons))","served = repair_2008_15(linkage_08, persons, previous)"),
+'head: only where no older household is linked (variant A)':src("if k and same_person(heads[p], heads[k]):","if k and same_person(heads[p], heads[k]) and before[k] is None:"),
+'head: sex and age not looked at':src("return a == b and not (sex_a and sex_b and sex_a != sex_b) and not abs(age_b - age_a - 2) > 10","return a == b"),
+'head: age not moved on by two years':src("abs(age_b - age_a - 2) > 10","abs(age_b - age_a) > 10"),
+'head: a missing sex counts against it':src("(sex_a and sex_b and sex_a != sex_b)","(sex_a != sex_b)"),
+'head: a missing age counts against it':src("not abs(age_b - age_a - 2) > 10","abs(age_b - age_a - 2) <= 10"),
+'head: not into 2014-15':src("k = headed.get(heads[p][0])","k = headed.get(heads[p][0]) if n == 2 else None"),
+'head: a later household does not follow the one before':src("out.update({k: out[p] for k, p in before.items() if p})","out.update({k: served[p] for k, p in before.items() if p})"),
+'head: label as released':src("head = roster[text(roster['hb_05']) == 'HEAD']","head = roster[roster['hb_05'] == 'HEAD']"),
+'head: two heads accepted':src("if k in out or (k[0], person) in seen:","if False:"),
+'head: a household without head accepted':src("if out.keys() != persons.keys():","if False:"),
+'link: two households with one id accepted':src("if len(ids) != len(set(ids)):","if False:"),
+'link: a prefixed id passed on is no link':src("if t == ROUNDS[2] and i == REUSED_PREFIX + h}","if i.startswith(REUSED_PREFIX)}"),
+'link: a 2014-15 household with a prefixed number is left out':src("if served[(t, h)] != h and not (t == ROUNDS[2] and h in prefixed)]","if served[(t, h)] != h and h not in prefixed]"),
+'source: corrected round 3 numbers ignored':src("{'1875-105': '1877-001', '2431-105': '2432-006'}","{}"),
+'source: 2020-21 head label as released':src("return roster.assign(**{head_var: label})","return roster"),
+'json: one reused number back':js(lambda u,p:put(u,p,'2012-13','0072-003',None)),
+'json: 0771-001 back to the exception':js(lambda u,p:put(u,p,'2012-13','0771-001','07010080050024','2010-11')),
+'json: 0059-001 back to its 2008-09 id':js(lambda u,p:put(u,p,'2012-13','0059-001','01040310010174','2010-11')),
+'json: a missing link back':js(lambda u,p:put(u,p,'2012-13','3923-001','55020180210068-s02','2010-11')),
+'json: a missing link into 2014-15 back':js(lambda u,p:put(u,p,'2014-15','0004-001',None)),
+'json: one of the eight linked':js(lambda u,p:put(u,p,'2012-13','2304-001','1401010022000903','2010-11')),
+'json: two linked 2012-13 households swapped':js(lambda u,p:swap(u,p,'2012-13',*[h for h,i in u['2012-13'].items() if len(i)==14][100:102])),
+'json: a prefixed number written as a link':js(lambda u,p:p.update({'2012-13,0072-003':'2010-11,Y3-0072-003'})),
+}
+def run(*a):
+    o=subprocess.run([sys.executable,'-m','pytest','-q','--tb=no','-p','no:cacheprovider',T,*a],capture_output=True,text=True).stdout
+    return re.findall(r'^\d+ (?:passed|failed).*$|^.*(?:passed|failed).* in .*$',o,re.M)[-1:], [re.sub('.*::','',l) for l in re.findall(r'^FAILED (.*?)(?: - .*)?$',o,re.M)]
+print('unchanged',run()[0],flush=True)
+for n,g in M.items():
+    g(); a,fa=run('-m','not requires_s3'); b,fb=run('-m','requires_s3'); print(('KILLED ' if fa or fb else 'SURVIVED ')+n,'| no data:',len(fa),fa[:3],'| data:',len(fb),fb[:3],flush=True)
+    subprocess.check_call(['git','checkout','-q','--',D])
