@@ -6027,3 +6027,51 @@ lacks a =Unit_sold= with a harvest unit to borrow (22 have neither). The majorit
 kg for =Beans and Peas= =unknown_condition=, whose sized sales stated both a mass and a
 volume: 530 sales, so priced sales go 13,053 -> 13,576 and admitted 12,910 -> 13,426.
 Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- GLSS4 Section 9B: the file's food codes are not the form's (GH #2376)
+
+=1998-99/Data/SEC9B.DTA= (food purchases) does not use the numbers printed on the
+household questionnaire.  The two agree up to 069.  Then:
+
+| =fdexpcd= in the file | item                                                          |
+|-----------------------+---------------------------------------------------------------|
+| 070                   | sweetened tinned milk, which the questionnaire does not print |
+| 071-108               | the questionnaire's 070-107, one higher (smoked fish is 072)  |
+| 109-125               | the 17 meat and vegetable items the questionnaire leaves out  |
+
+109 beef, 110 goat, 111 mutton, 112 pork, 113 bushmeat, 114 snail, 115 corned beef,
+116 other meat, 117 cocoyam leaves, 118 garden eggs, 119 okro, 120 onions and
+shallots, 121 green pepper, 122 tomato, 123 other vegetables, 124 tomato puree,
+125 other canned vegetables.  The printed form skips 043-059, where GLSS3 has these
+items, and GLSS4 does not keep GLSS3's order.
+
+*Sources.*  The Data User Guide's =FDEXPCD= list (p. 159) has 070 "Milk tinned
+(Sweetened)" to 081 Salt, and stops there.  For the rest it is Table A9.14 of the
+GLSS4 Report (pp. 160-162), which prints six figures of average yearly cash spending
+per named item (household and per person; urban, rural, Ghana).  GSS's own yearly
+file =EXP10.DTA=, weighted with =POV_GH.DTA=, gives all six for every code it holds
+(1-42, 60-105, 109-125), one code to one name.  Tobacco, 106-108, is in =EXP9.DTA=
+and matches the same way.  One printed figure of 648 disagrees: avocado, urban
+household, 4,961 against 4,693.  *Do not use the table's printed code column*: it
+follows the questionnaire and prints 079 twice.
+=tests/test_ghanalss_1998_food_codes.py= repeats the comparison for 29 items.
+
+*What was wrong.*  =Code_9b= followed the questionnaire, so every label from 070 to
+107 was one item off, and the script dropped 108-125 without a word: 14.7% of the
+money in the section.  A code without a label now stops the build
+(=ghanalss.decode_food_codes=), as 2005-06 already did.  No code lacks one today.
+
+*Choices.*  Sweetened tinned milk is served as =Milk (tinned, condensed/unsweetened)=
+together with 069, because that is the name 2005-06's "tinned milk (condensed)" has.
+Bushmeat is =Other Meat=, as in 1991-92.
+
+*Not affected.*  Section 8H (own production) has its own code list, =Code_8h=, which
+agrees with the questionnaire and the guide.  The price survey has its own list too.
+Section 9C (=SEC9C.DTA=, not served) uses the file's numbering: sugar is 079.
+
+*Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
+1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
+
+*Older results.*  The =Aggregate Label= checks on 1998-99 purchases (=ghana_gate.py=,
+"The gate" above) were run on the shifted labels and have not been run again: what
+they call Beer was soft drinks, and what they call Pito was palm wine.
