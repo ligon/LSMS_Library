@@ -205,6 +205,19 @@ Data Scheme:
     TotalStatus: str
     ItemStatus: str
 
+  food_consumed:
+    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
+    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # s='purchased' is what was eaten FROM purchases, not what was bought, and the
+    # sum over s is the total eaten.  Never add it to food_acquired; no derived food
+    # table reads it.  Contract: docs/guide/food-consumed.md.
+    index: (t, i, j, u, s)
+    Quantity: float
+    KgFactor: float
+    KgFactorSource: str
+    Quantity_kg: float
+    RecallWindow: str
+
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register
   # them here.  Explicit declarations with a non-canonical index spec
@@ -993,9 +1006,8 @@ Data Scheme:
     # re-units the row to 'g'/'cl', stamping `Derivation =
     # Nigeria::community_prices::c8-metric-size` (see _/derivations.yml).
     # A metric-unit row with an UNRECORDED package size (all of W3's g/cl
-    # rows but one, and all 3,433 of W3's Kg/l rows; W5's 133 'GRAMS (G)'
-    # and 49 'CENTLITRES (CL)'
-    # rows) is DROPPED, not served mis-scaled by ~189x/~42x -- registered
+    # rows but one; W5's 133 'GRAMS (G)' and 49 'CENTLITRES (CL)' rows; W3's
+    # 3,433 Kg/l rows are served since 2026-11-13) is DROPPED, not served mis-scaled by ~189x/~42x -- registered
     # as the deletion entry
     # Nigeria::community_prices::c8-unrecorded-size-drop.  W4 drops nothing
     # under this rule: its 1,191 rows on raw unit code 1 read
