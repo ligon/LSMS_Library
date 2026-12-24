@@ -163,6 +163,7 @@ accented cover labels pass through unchanged.
 | Charettée asine              | Cart (donkey)   | ---     | x       | ---     |
 | Charretée bovine             | Cart (ox)       | ---     | x       | x       |
 | Charettée bovine             | Cart (ox)       | ---     | x       | ---     |
+| Charrette                    | Charretée       | ---     | x       | x       |
 | Baignoire                    | Baignoire       | ---     | x       | x       |
 | Gerbes                       | Gerbe           | ---     | x       | x       |
 | Botte                        | Botte           | ---     | x       | x       |

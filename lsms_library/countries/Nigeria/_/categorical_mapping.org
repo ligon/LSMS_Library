@@ -17,7 +17,7 @@
   community-price use the community questionnaire's OWN (disjoint) item-code
   scheme, mapped by NAME to these Preferred Labels in nigeria.py
   (_W1W2_PRICE_ITEM), reusing existing food labels where the priced good is
-  a consumption-module food.  Codes 4001-4016 below register the only
+  a consumption-module food.  Codes 4001-4020 below register the only
   genuinely NEW price-questionnaire items (prepared foods / drinks the
   consumption module does not list: Moi moi, Akara, Kulikuli, the soups,
   Kunu, juices, flours, Ice cream); they appear only in the W1/W2 community
@@ -328,6 +328,10 @@
 | 4014 | Pounded yam and soup                   | Pounded yam and soup           | Pounded yam and soup           | ---                                    | Pounded yam and soup                   | ---                                    | Pounded yam and soup                   | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
 | 4015 | Ice cream                              | Ice cream                      | Ice cream                      | ---                                    | Ice cream                              | ---                                    | Ice cream                              | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
 | 4016 | Kunu                                   | Kunu                           | Kunu                           | ---                                    | Kunu                                   | ---                                    | Kunu                                   | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
+| 4017 | Fish--fried                            | Fish                           | Fish--fried                    | ---                                    | Fish--fried                            | ---                                    | Fish--fried                            | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
+| 4018 | Soya milk                              | Soya milk                      | Soya milk                      | ---                                    | Soya milk                              | ---                                    | Soya milk                              | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
+| 4019 | Cowpeas (brown or white)               | Cowpea                         | Cowpea                         | ---                                    | Cowpeas (brown or white)               | ---                                    | Cowpeas (brown or white)               | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
+| 4020 | Palm nuts                              | Palm nuts                      | Palm nuts                      | ---                                    | Palm nuts                              | ---                                    | Palm nuts                              | ---                                    | ---                                    | ---                                  | ---                                  | ---                                  | ---                                  |
 |      | Groundnuts                             | Groundnuts                     | Groundnuts                     |                                        |                                        |                                        |                                        |                                        |                                        |                                      |                                      | ---                                  | ---                                  |
 |      | Maize (shelled)                        | Maize                          | Maize                          |                                        |                                        |                                        |                                        |                                        |                                        |                                      |                                      | ---                                  | ---                                  |
 |      | Semovita                               | Other grains and flour         | Other grains and flour         |                                        |                                        |                                        |                                        |                                        |                                        |                                      |                                      | ---                                  | ---                                  |
@@ -377,6 +381,10 @@
   code 1; weightless -- the card's stated 0.087 kg stays out of u, GH
   #1035).  Like 1001-1019 they carry no per-wave column, so no food or
   harvest decode reads them.
+
+  Codes 1023-1029 register units printed beside the items of the W1/W2
+  post-harvest community price lists (GH #2367; nigeria.py
+  _W1W2_PRICE_UNIT).  No per-wave column and no weight, as above.
 
 #+NAME: u
 | Code | Preferred Label              | 2010-11                      | 2012-13                      | 2015-16                      | 2018Q3                       | 2019Q1                       | 2023Q3               | 2024Q1               |
@@ -490,6 +498,13 @@
 | 1020 | Congo/Mudu | --- | --- | --- | --- | --- | ---                  | ---                  |
 | 1021 | ml | --- | --- | --- | --- | --- | ---                  | ---                  |
 | 1022 | Tomatoes cup | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1023 | Small tray | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1024 | Container | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1025 | Plate | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1026 | 35 cl | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1027 | 50 cl | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1028 | 75 cl | --- | --- | --- | --- | --- | ---                  | ---                  |
+| 1029 | cl (size not printed) | --- | --- | --- | --- | --- | ---                  | ---                  |
 | 160  | ---                          | ---                          | ---                          | ---                          | ---                          | ---                          | Bundle               | Bundle               |
 | 180  | ---                          | ---                          | ---                          | ---                          | ---                          | ---                          | Pick-up              | Pick-up              |
 | 190  | ---                          | ---                          | ---                          | ---                          | ---                          | ---                          | Jerry Can/Rubber     | Jerry Can/Rubber     |

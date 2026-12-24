@@ -609,6 +609,13 @@ Columns:
       type: str
       required: true
       note: The producer's own name for Rainfall in that file.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of a withheld
+        field on this row (its `columns` entry names which one).  First
+        instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
   plot_geovariables:
     SourceMember:
       type: str
@@ -3248,6 +3255,11 @@ Feature Vocabulary:
   - food_acquired
   - food_coping
   - food_security
+  # `household_rainfall` (GH #2242, #2294, #2292): rainfall the survey producer
+  # computed for each household.  Uganda, Ethiopia and Malawi declare it.  Other
+  # releases hold such fields unwired (Tanzania, Nigeria, Mali, Niger); a country
+  # whose files hold none grades `undeclared` too.
+  - household_rainfall
   - household_roster
   - housing
   - individual_education

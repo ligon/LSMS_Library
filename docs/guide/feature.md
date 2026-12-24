@@ -68,9 +68,9 @@ was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
 roster and does not carry the answer to "Did you use any seed or seedlings
 for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
 plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
-household answered "No". Nigeria has the same, smaller: at most 222 of its
-926 partial seed plots are named only for lines the household said used no
-seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
+household answered "No". Nigeria has the same, much smaller: 2 of its 789
+partial seed plots, and 230 of its 25,693 `none` seed plots, omit only lines
+the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
 A "plot" is the transform's own key. Where a country has no plot level
 (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo) it is a household,
