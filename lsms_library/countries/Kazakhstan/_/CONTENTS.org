@@ -330,6 +330,41 @@ the household reports owning (=b37_NN_1 == 1=) are emitted.  Canonical index
 =(t, i, j)=, i = rn.  ~11k rows, 16 items, 1979 households.  Built via
 =1996/_/assets.py= (materialize: make).
 
+* household_roster: relationship to the head (2026-12-23, issue 2383)
+
+=Relationship= is each person's answer to question 9 of the family questionnaire (form page 4; page 9 of =hhq01.pdf=,
+a scan without text, read by eye).  The question is a matrix: every person's relation to every person listed before them.
+=KZ96INF_PUF.dta= releases it with labels, and repeats the whole household's matrix on every person's line: =a09_01NN= is
+what person NN is to person 1.  Person 1 is the head (=relhead= 1, =head= 1) in all 1,996 households.
+
+*Do not use =relhead= (=KZ96REL.dta=) for this.*  It is a recode with numbers of its own and no value labels.  Until
+2026-12-23 its codes 5 and up were served under the list printed on the form, which is a different list, so 577 people had
+the wrong label, =Generation=, =Distance= or =Affinity=.
+
+| =relhead= | served until 2026-12-23 | question 9 (printed code), people                      |
+|-----------+-------------------------+--------------------------------------------------------|
+|         1 | Head                    | person 1: 1,996                                        |
+|         2 | Spouse                  | husband/wife (1): 1,419                                |
+|         3 | Father/Mother           | father/mother (2): 140; stepfather/stepmother (3): 10  |
+|         4 | Son/Daughter            | son/daughter (4): 3,027; stepson/stepdaughter (5): 43  |
+|         5 | Stepson/Stepdaughter    | brother/sister (6): 40; stepbrother/stepsister (7): 2  |
+|         6 | Brother/Sister          | grandfather/grandmother (8): 16                        |
+|         7 | Stepbrother/Stepsister  | grandson/granddaughter (9): 309                        |
+|         8 | Grandfather/Grandmother | nephew/niece (10): 16                                  |
+|         9 | Grandson/Granddaughter  | son/daughter-in-law (12): 137; parent-in-law (11): 36  |
+|        10 | Nephew/Niece            | other relatives (13): 17                               |
+|        12 | Son/Daughter-In-Law     | other people, not relatives (15): 4                    |
+|         0 | (blank)                 | no answer: 8                                           |
+
+The counts are people served.  The files have four more lines: three people of household 805 are entered twice, and one
+line of household 26 is blank.  =respond= is unique in both files, so they are joined on it.
+
+- *Some answers look reversed, and are served as recorded.*  46 of the 140 fathers and mothers, 9 of the 10 step-parents,
+  11 of the 16 grandparents and 5 of the 36 parents-in-law are more than 12 years younger than the head.  Probably the
+  interviewer wrote what the head is to them.  Check the ages before using these four labels.
+- The 43 stepchildren hold up: all are 12 or more years younger than the head, and =stdad= or =stmom= in =KZ96REL.dta= names
+  the head for each.
+
 * Known data issues
 
 ** interview_date — not available at household level (2026-06-06)

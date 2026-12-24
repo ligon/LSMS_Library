@@ -8,7 +8,7 @@ Cache Dependencies:
 # outputs from this reviewed direct GNU Make leaf plan, not the Country compiler.
 Independent Wave Leaves:
   plot_features:
-    make: '9d96cb75c062a0e4300430c70c82919280066e82ba192c8118ff085ebbb4c9cb'
+    make: '1e380ab93fc843fc50b76c068b49e006baf96c858750ef37d60d305074a0e14e'
     scripts:
       '2005-06': '1c4a28d27258f2ffb177169bde77f0c1b1871136b533721f379e7cce838767eb'
       '2009-10': '1b3a38bbd7263ff82bbd9ad358d9406d89b8c9bc651792ed2ccbf859fb4bbc2a'
@@ -459,6 +459,21 @@ Data Scheme:
       optional: true
     Response: str
     source_variable: str
+  plantings:
+    # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
+    # 2018-19 and 2019-20.  One row per crop listed on a plot at a visit,
+    # harvested or not.  PlotAreaPlanted is the whole PLOT's planted area in
+    # HECTARES (asked in acres, AreaUnit), repeated on each of its crops:
+    # never sum it over crops.  planting_obs is `reported:crop_code:<n>`, the
+    # roster's crop code.  Join to crop_production
+    # on (t, i, plot_id, j, season).  See uganda.plantings_for_wave, CONTENTS.org
+    # and docs/guide/plantings.md.
+    index: (t, i, plot_id, j, season, planting_obs)
+    PlotAreaPlanted: float
+    AreaUnit: str
+    intercropped: bool
+    percent_planted: float
+    materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row
     # per REPORTED input applied to a plot.  Source: AGSEC3A (visit A) +
