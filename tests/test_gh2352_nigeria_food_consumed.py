@@ -205,6 +205,17 @@ def test_a_food_without_a_line_is_refused_where_it_is_not_registered(monkeypatch
                     hook(blank)
 
 
+@pytest.mark.parametrize('key, visits', [
+    ('w2-no-source-stated', ['2013Q1']), ('w3-no-source-stated', ['2015Q3', '2016Q1']),
+    ('answer-not-recorded', ['2013Q1', '2015Q3'])])
+def test_a_key_refuses_a_visit_that_is_not_its_own(key, visits):
+    nga = ll.Country('Nigeria', preload_panel_ids=False)
+    own = {*visits, *(ROUNDS[t] for t in visits)}
+    for wave in {*nga.waves, *ROUNDS.values(), '2010-11'} - own:
+        with pytest.raises(ValueError, match=f"{key} is about {', '.join(visits)}, not '{wave}'"):
+            nga.derivation_inputs(f'Nigeria::food_consumed::{key}', wave=wave)
+
+
 def test_declarations():
     declared = {path.parent.parent.name for path in NGA.glob('*/_/data_info.yml')
                 if 'food_consumed' in load_yaml(path)}

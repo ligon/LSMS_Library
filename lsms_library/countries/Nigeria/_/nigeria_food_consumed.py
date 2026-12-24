@@ -195,16 +195,17 @@ def food_consumed(df):
             .set_index(['t', 'i', 'j', 'u', 's']).sort_index())
 
 
-def _released(wave):
-    """``(t, question prefix, lines)`` of each visit of :data:`NO_SOURCE_FILES` that
-    *wave* names: the folder, or one visit."""
+def _released(wave, key, visits):
+    """``(t, question prefix, lines)`` of each of the *visits* that *wave* names: the
+    folder, or one visit.  A wave that is not the entry's own is refused."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
 
-    visits = [t for t, (folder, _, _) in NO_SOURCE_FILES.items() if wave in (folder, t)]
-    if not visits:
-        raise ValueError(f'food_consumed: every food of {wave!r} has an answer and a source')
-    for t in visits:
+    asked = [t for t in visits if wave in (NO_SOURCE_FILES[t][0], t)]
+    if not asked:
+        raise ValueError(f'Nigeria::food_consumed::{key} is about {", ".join(visits)}, '
+                         f'not {wave!r}')
+    for t in asked:
         folder, file, q = NO_SOURCE_FILES[t]
         yield t, q, get_dataframe(str(countries_root() / 'Nigeria' / folder / 'Data' / file))
 
@@ -216,12 +217,11 @@ def _keys(t, hhid, item):
         names=['t', 'i', 'j'])
 
 
-def inputs_no_source_stated(wave):
-    """Registry ``inputs`` of ``w2-no-source-stated`` and ``w3-no-source-stated``: the
-    released lines, with the stated total and its unit.  Each visit's lines fill the
-    columns of its own file."""
+def _no_source_lines(wave, key, visits):
+    """The released lines, with the stated total and its unit.  Each visit's lines fill
+    the columns of its own file."""
     out = []
-    for t, q, raw in _released(wave):
+    for t, q, raw in _released(wave, key, visits):
         amounts = [f'{q}5a', f'{q}6a', f'{q}7a']
         raw = raw[no_source_stated(raw[f'{q}1'], raw[amounts])]
         names = ['hhid', 'item_cd', f'{q}1', f'{q}2a', f'{q}2b', f'{q}2b_os', *amounts]
@@ -230,11 +230,21 @@ def inputs_no_source_stated(wave):
     return pd.concat(out)
 
 
+def inputs_w2_no_source_stated(wave):
+    """Registry ``inputs`` of ``w2-no-source-stated``."""
+    return _no_source_lines(wave, 'w2-no-source-stated', ['2013Q1'])
+
+
+def inputs_w3_no_source_stated(wave):
+    """Registry ``inputs`` of ``w3-no-source-stated``."""
+    return _no_source_lines(wave, 'w3-no-source-stated', ['2015Q3', '2016Q1'])
+
+
 def inputs_answer_not_recorded(wave):
     """Registry ``inputs`` of ``answer-not-recorded``: one row per listed food that a
     household has no Yes or No for.  ``InFile`` is False where the file has no line."""
     out = []
-    for t, q, raw in _released(wave):
+    for t, q, raw in _released(wave, 'answer-not-recorded', sorted(NOT_RECORDED)):
         answers = raw.set_index(['hhid', 'item_cd'])[f'{q}1']
         lines = answer_not_recorded(answers)
         frame = lines.to_frame(index=False).assign(InFile=lines.isin(answers.index))

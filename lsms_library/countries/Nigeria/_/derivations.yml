@@ -1668,7 +1668,7 @@ Nigeria::food_consumed::w3-no-source-stated:
     released lines, with the stated total and its unit; five of 2015Q3 have no positive
     total either.
   function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
-  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_w3_no_source_stated
   raw_variables: [hhid, item_cd, s7bq1, s7bq2a, s7bq2b, s7bq2b_os, s7bq5a, s7bq6a, s7bq7a,
     s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
   assumptions:
@@ -1696,7 +1696,7 @@ Nigeria::food_consumed::w2-no-source-stated:
     sources (Q7).  They have no row.  derivation_inputs returns the released lines, with
     the stated total and its unit; three have no total either.
   function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
-  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_w2_no_source_stated
   raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq5a, s10bq6a, s10bq7a]
   assumptions:
     - text: >-
