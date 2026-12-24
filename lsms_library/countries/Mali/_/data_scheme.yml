@@ -762,6 +762,3 @@ Data Scheme:
     Stock_purpose: str
     Reason_not_selling: str
     source_variable: str
-    Derivation:           # empty here; Burkina Faso is the country with keys
-      type: str
-      optional: true

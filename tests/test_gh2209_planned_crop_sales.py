@@ -103,7 +103,8 @@ def _serve(lab, num, **kw):
 
 def test_rows_and_columns():
     out = _serve(*_records(), quantity_codes=(9999,), price_codes=(9999,))
-    assert list(out.columns) == list(ps.COLUMNS)
+    # No key on any record, so no Derivation column.
+    assert list(out.columns) == [c for c in ps.COLUMNS if c != "Derivation"]
     assert out["Response"].tolist() == ["planned", "planned", "no", "no-stock"]
     # A No and a missing stock carry no quantity: never 0.
     assert out["Quantity_planned"].isna().tolist() == [False, True, True, True]
@@ -308,9 +309,7 @@ def test_scheme(country):
     scheme = _yaml(ROOT / "countries" / country / "_" / "data_scheme.yml")["Data Scheme"]
     entry = dict(scheme["planned_crop_sales"])
     assert entry.pop("index") == "(t, i, plot_id, crop)"
-    # Mali and Niger serve an empty Derivation; Burkina Faso's holds keys.
-    if country != "Burkina_Faso":
-        assert entry.pop("Derivation") == {"type": "str", "optional": True}
+    # Derivation is never declared here (tests/test_derivations.py); only Burkina Faso serves it.
     assert set(entry) == set(ps.COLUMNS) - {"Derivation"} == set(COLUMNS) - {"Derivation"}
     assert INFO["Index Info"]["index_info"]["planned_crop_sales"] == "(t, v, i, plot_id, j)"
 

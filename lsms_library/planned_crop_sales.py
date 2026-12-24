@@ -224,12 +224,12 @@ def planned_sales(keys, lab, num, questions, *, units, conditions, condition_lab
     if (quantity <= 0).any():
         raise PlannedCropSalesError('planned_crop_sales: a planned quantity of zero or less')
     out['source_variable'] = q.forecast
-    if 'Derivation' not in out:
-        out['Derivation'] = pd.NA
+    # Derivation is served only where a round's records carry a key.
+    columns = [c for c in COLUMNS if c in out]
     out = out[out['Response'].notna()]
     for col in ('Quantity_planned', 'Price_expected'):
         out[col] = out[col].astype('Float64')
-    for col in set(COLUMNS) - {'Quantity_planned', 'Price_expected'} | set(INDEX):
+    for col in set(columns) - {'Quantity_planned', 'Price_expected'} | set(INDEX):
         out[col] = out[col].astype('string')
     if out[list(INDEX)].isna().any().any():
         raise PlannedCropSalesError('planned_crop_sales: a record with a blank key')
@@ -237,7 +237,7 @@ def planned_sales(keys, lab, num, questions, *, units, conditions, condition_lab
     if not out.index.is_unique:
         twice = out.index[out.index.duplicated()].unique()[:5]
         raise PlannedCropSalesError(f'planned_crop_sales: a record twice, e.g. {list(twice)}')
-    return out[list(COLUMNS)]
+    return out[columns]
 
 
 def one_record_per_crop(num, questions, crop):
