@@ -4770,11 +4770,14 @@ them.  It equals the sum of all the others (501--506) for 1,373 of the 1,600 hou
 have it in 2018-19 and 1,700 of 1,796 in 2019-20.  It adds UGX 87,126,250 to
 2018-19 (11.8% of the round) and 93,329,119 to 2019-20 (12.3%).
 
-Code 506 is labelled "Total expenditure on health" too, but in these two rounds it is one of the
-parts: 507 matches only when 506 is included.  What 506 is, no document we hold
-says.  =nonfood_items.org= gives 506 and 507 one label, =Total Health Expenditure=, so a
-row of that label can be a part, the total, or both added up.  Code 509, which has the
-same label, is "Others" on the 2005-06 form (485 rows, UGX 4,031,400).
+The files' codes seem to be one ahead of the printed form.  The form (p. 21 in both rounds)
+ends its health list with "Transport to and From health facility" 504_1, "Others" 505 and
+"Total expenditure on health" 506.  The files have amounts under 505, 506 and 507, and none under
+5041.  So 505 is probably transport, 506 "Others" and 507 the total.  This is an
+inference: the files do not label their codes.  =nonfood_items.org= calls 505
+=Other Health/Medical Care=, and both 506 and 507 =Total Health Expenditure=, so a
+household's row of that label can hold a part, the total, or both added up.  Code 509,
+which has the same label, is "Others" on the 2005-06 form (485 rows, UGX 4,031,400).
 
 Until this is settled, leave out =Total Health Expenditure= when you add up all items in
 2018-19 and 2019-20.  That also loses 506 (UGX 6,727,600 and 8,823,900).
