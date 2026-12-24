@@ -112,7 +112,8 @@ def _check_record(value, labels, name, what):
             warnings.warn(
                 f"{what}: {name}= names {', '.join(map(repr, absent))}, but the frame has no "
                 f"rows for that name (it holds {', '.join(labels)}).  "
-                "Such an entry declares nothing; check the spelling.", UnmatchedCountryWarning, stacklevel=4)
+                "Such an entry declares nothing; check the spelling.",
+                UnmatchedCountryWarning, stacklevel=4)
     elif value and len(labels) > 1:
         raise ValueError(_whose(labels, name, what))
 

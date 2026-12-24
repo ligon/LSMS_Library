@@ -423,10 +423,10 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   frame with a `country` level, from the food functions, `nb_plots` and `sale_kg_check`:
 
   ```python
-  one = ll.Country('Malawi').food_acquired()
-  food_quantities_from_acquired(one).attrs['kg_factor_sources']['metric']            # Malawi's count
-  food = ll.Feature('food_acquired')(['Ethiopia', 'Malawi'])
-  food_quantities_from_acquired(food).attrs['kg_factor_sources']['Malawi']['metric']  # the same count
+  one = ll.Country('Mali').food_acquired()
+  food_quantities_from_acquired(one).attrs['kg_factor_sources']['metric']          # Mali's count
+  food = ll.Feature('food_acquired')(['Mali', 'Niger'])
+  food_quantities_from_acquired(food).attrs['kg_factor_sources']['Mali']['metric']  # the same count
   ```
 
   One exception: `food_kg_factors` on a frame with a `country` level but only one country gives the
