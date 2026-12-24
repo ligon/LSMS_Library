@@ -131,9 +131,10 @@ def y13(file_year=2013, second_year=2013, first_year=2013):
             'hh_a37a_2': ['AUGUST', 'AUGUST', None, None, None, None],
             'hh_a37a_3': [2013, second_year, None, None, None, None]}),
         'HH_META_13.dta': pd.DataFrame({
-            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
-            'hh_g_start_day': [4., 10., 1., 8., None], 'hh_g_start_month': [8., 5., None, 57., 6.],
-            'hh_g_start': ['09/01/14 10:00:00'] * 5}),
+            'y2_hhid': ['late', 'padded', 'half', 'odd', 'none', 'not on the cover'],
+            'hh_g_start_day': [4., 10., 1., 8., None, 2.],
+            'hh_g_start_month': [8., 5., None, 57., 6., 6.],
+            'hh_g_start': ['09/01/14 10:00:00'] * 6}),
         'Consumption Aggregate.dta': pd.DataFrame({
             'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'], 'intyear': [file_year] * 5}),
     }
@@ -149,6 +150,8 @@ def test_2013_takes_the_covers_year_and_says_so_on_each_row(build):
         ('late', 2): YEAR, ('padded', 1): f'{PADDED}+{YEAR}', ('padded', 2): YEAR,
         ('half', 1): '', ('odd', 1): '', ('none', 1): '',
         ('no food row', 1): ''}
+    report = {r['column']: r for r in datetime_parse.datetime_reports('Malawi', TABLE)}[FOOD]
+    assert report['n'] == 6      # the food row without a cover row is not read as a household
 
 
 @pytest.mark.parametrize('years', [{'file_year': 2014}, {'second_year': 2014}, {'first_year': 2014}])
