@@ -717,6 +717,16 @@ def plot_control(history, roster, detail, household='y5_hhid', plot='plot_id'):
     return out
 
 
+def certificate_unknown(detail, colmap):
+    """Rows of a 2019-20 or 2020-21 detail member (3A or 3B) on which nothing
+    says whether there is a certificate: how the plot was acquired and both
+    title questions are blank.  ``plot_features_for_wave`` codes a blank
+    acquisition as Certificate False; the WB code leaves it missing (GH #2427).
+    """
+    asked = pd.concat([_num(detail[colmap[c]]) for c in ('acquire', 'legal_cert', 'cert_other')], axis=1)
+    return asked.isna().all(axis=1)
+
+
 def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gates,
                          plot_features_for_wave, members, history=None):
     """Both seasons' rows for 2019-20 or 2020-21.
@@ -742,8 +752,8 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
 
     Long rows also carry ``SeasonUse`` (3A), and ``StillHeld`` and
     ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given;
-    ``Certificate`` is then NA, not False, on a plot given up.
-    Short rows leave all three NA (GH #2427).  Returns ``(frame, report)``.
+    short rows leave all three NA (GH #2427).  ``Certificate`` is NA, not
+    False, where :func:`certificate_unknown`.  Returns ``(frame, report)``.
     """
     from lsms_library.local_tools import format_id
 
@@ -774,14 +784,9 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
         control = plot_control(history, sec02, sec3a, hh, pl).reindex(joined.index)
         for column in control:
             long[column] = control[column].array
-        # plot_features_for_wave serves Certificate False where the acquisition
-        # answer is blank.  A plot given up was asked nothing in 3A, so its
-        # Certificate is unknown (GH #2427).  Other blank plots keep False.
-        blank = pd.Series(
-            pd.concat([_num(sec3a[colmap[c]]) for c in ('acquire', 'legal_cert', 'cert_other')],
-                      axis=1).isna().all(axis=1).to_numpy(), index=use.index)
-        gone = long['StillHeld'].eq(False).fillna(False).to_numpy(dtype=bool)
-        long.loc[gone & blank.reindex(joined.index).eq(True).to_numpy(), 'Certificate'] = pd.NA
+    # Includes every plot given up: 3A asked nothing about those.
+    unknown = use.index[certificate_unknown(sec3a, colmap).to_numpy()]
+    long.loc[joined.index.isin(unknown), 'Certificate'] = pd.NA
     long = _finish(long.reset_index(level='t', drop=True), t, LONG)
 
     b_keys = _keys(zip(sec3b[colmap3b['hhid']].apply(format_id),
@@ -815,6 +820,8 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     # sets Certificate False wherever the acquisition answer is blank.
     unasked = ~short.index.isin(answered)
     short.loc[unasked, [c for c in ATTRIBUTES if c in short]] = pd.NA
+    unknown = b_keys[certificate_unknown(sec3b, colmap3b).to_numpy()]
+    short.loc[short.index.isin(unknown), 'Certificate'] = pd.NA
     said_yes = {(False, True): f'{catalog}/{members[2]}',
                 (True, True): f'{catalog}/{members[0]}{MULTI_SEP}{catalog}/{members[2]}'}
     short['SourceMember'] = [said_yes[(k in by_roster, k in by_module)] for k in short.index]

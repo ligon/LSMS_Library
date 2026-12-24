@@ -352,20 +352,20 @@ def test_control_answers_reach_their_own_long_row(plot_features_for_wave):
                    "3": ["fallow", None, None], "4": ["cultivated", None, None]}
     assert out.xs("short rains", level="season")[CONTROL].isna().all().all()
     # The plot given up was asked no title question: NA there, not False.
-    base = T.modern_plot_features("2020-21", 5639, sec02, sec3a.iloc[::-1], sec3b, COLMAP, COLMAP3B,
-                                  ("ag2a_05a", None), plot_features_for_wave, MEMBERS)[0]
-    want = base["Certificate"].copy()
-    key = ("2020-21", "s1", "2", "long rains")
-    assert not want[key]
-    want[key] = pd.NA
+    # Plot 1 has a title, plot 3 is rented and plot 4 answers "no certificate".
+    want = pd.Series([True, pd.NA, False, False, False, False], index=out.index, dtype="boolean",
+                     name="Certificate")
     pd.testing.assert_series_equal(out["Certificate"], want)
-    # A blank plot that was not given up keeps False.
+    # A plot with no title answer that was not given up is NA too, with or
+    # without the plot history (2019-20 has none); every other value is kept.
     blank = sec3a.copy()
     blank.loc[blank["plotnum"].eq(4), [c for c in blank if c.startswith("ag3a_")]] = float("nan")
-    kept, _ = T.modern_plot_features("2020-21", 5639, sec02, blank, sec3b, COLMAP, COLMAP3B,
-                                     ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
-    assert pd.isna(kept.loc[("2020-21", "s1", "4", "long rains"), "StillHeld"])
-    assert not kept.loc[("2020-21", "s1", "4", "long rains"), "Certificate"]
+    want[("2020-21", "s1", "4", "long rains")] = pd.NA
+    for past in (history, None):
+        kept, _ = T.modern_plot_features("2020-21", 5639, sec02, blank, sec3b, COLMAP, COLMAP3B,
+                                         ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=past)
+        assert pd.isna(kept.loc[("2020-21", "s1", "4", "long rains"), "StillHeld"])
+        pd.testing.assert_series_equal(kept["Certificate"], want)
 
 
 def test_use_and_reason_words_are_declared():
@@ -500,6 +500,33 @@ def test_served_flags_and_rented_out_by_round_sample_and_season(served):
     assert got == SERVED_FLAGS
 
 
+# Certificate True / False / NA.  Rounds 1-4 are as before issue 2427.  2019-20
+# has 275 long rows NA that were False (acquisition and title questions blank);
+# 2020-21 has 961 (951 plots given up and 10 others).
+SERVED_CERTIFICATE = {
+    ("2008-09", "long rains"): (377, 4749, 2), ("2008-09", "short rains"): (3, 82, 1322),
+    ("2010-11", "long rains"): (639, 5399, 0), ("2010-11", "short rains"): (2, 29, 1377),
+    ("2012-13", "long rains"): (1034, 6411, 2), ("2012-13", "short rains"): (0, 26, 1666),
+    ("2014-15", "long rains"): (921, 4701, 12), ("2014-15", "short rains"): (1, 21, 2052),
+    ("2019-20", "long rains"): (315, 1638, 352), ("2019-20", "short rains"): (19, 194, 2),
+    ("2020-21", "long rains"): (1123, 4427, 1010), ("2020-21", "short rains"): (139, 701, 5),
+}
+
+
+@pytest.mark.requires_s3
+def test_served_certificate(served):
+    _, f = served
+    c = f["Certificate"].astype("boolean")
+    got = {k: (int(g.eq(True).sum()), int(g.eq(False).sum()), int(g.isna().sum()))
+           for k, g in c.groupby([f["t"], f["season"]])}
+    assert got == SERVED_CERTIFICATE
+    # No acquisition answer (Owned and Tenure are blank with it): never False.
+    blank = f["t"].isin(["2019-20", "2020-21"]) & f["Owned"].isna() & f["Tenure"].isna()
+    assert f[blank & (f["season"] == "long rains")].groupby("t").size().to_dict() == {
+        "2019-20": 275, "2020-21": 961}
+    assert c[blank].isna().all()
+
+
 # Issue 2427, long-rains rows: SeasonUse, then StillHeld and its reasons.
 SEASON_USE = {
     "2019-20": {"cultivated": 1031, "other": 719, "fallow": 216, "rented_out": 25, "forest": 23,
@@ -530,12 +557,7 @@ def test_served_use_and_control(served):
     assert y5.loc[~gone, "NoLongerHeldReason"].isna().all()
     # A plot given up has neither an area nor a use; it keeps its row.
     assert y5.loc[gone, ["Area", "SelfReportedArea", "SeasonUse"]].isna().all().all()
-    # No title question was asked of them, so Certificate is NA.  Two other groups
-    # still read False from a blank (kept): 275 plots of 2019-20 and 10 of 2020-21.
     assert y5.loc[gone, "Certificate"].isna().all()
-    no_answer = f["Owned"].isna() & f["Certificate"].astype("boolean").eq(False).fillna(False)
-    assert f[no_answer & f["t"].isin(SEASON_USE)].groupby("t").size().to_dict() == {
-        "2019-20": 275, "2020-21": 10}
     # The same question as Fallow and as Tenure's rented_out override.
     modern = f[long & f["t"].isin(SEASON_USE)]
     assert (modern["SeasonUse"].eq("fallow").fillna(False)
