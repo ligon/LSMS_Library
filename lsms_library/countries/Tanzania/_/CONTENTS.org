@@ -2591,6 +2591,55 @@ On those rows =Quantity_purchased= and =Quantity= are in different units; no con
 Where the 6-level collapse sums two lumped codes' purchased quantities, it requires their purchase units to agree and raises otherwise.  No group in either wave disagrees (0 of 11 / 86 lumped Seed groups).
 Served rows are unchanged otherwise: index identical and every other column frame-equal to =5239daecd=.
 
+** What households paid: =Value_purchased= (GH #2395, step 1, 2026-12-24)
+
+=Value_purchased= is what the household paid for the purchased part of the input, in shillings as
+recorded: a blank is missing, a 0 is 0.  Nothing is imputed, and no row or other column changes.
+
+*The idiosyncrasy: the payment is asked per plot.*  Malawi, and Ethiopia for seed, ask it per household, so there it
+needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51=, =58=, =63=, =65c= per plot;
+=ag4a_12= per plot and crop), so it goes on the row that is already served.
+=_/tanzania_input_payments.py= does it.  It refuses a payment that has no row or two rows.
+
+| Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings   |
+|---------+----------------------+--------------+--------------+------------------------+-------------|
+| 2019-20 | Seed                 |          494 |           29 |                    494 | 12,647,301  |
+| 2019-20 | Organic fertilizer   |           14 |            0 |                     14 | 1,046,000   |
+| 2019-20 | Inorganic fertilizer |          159 |            0 |              not asked | 10,920,930  |
+| 2019-20 | Herbicide            |           33 |            0 |              not asked | 1,602,500   |
+| 2019-20 | Pesticide            |          119 |            0 |              not asked | 6,519,800   |
+| 2020-21 | Seed                 |        2,141 |           30 |                  2,141 | 62,477,249  |
+| 2020-21 | Organic fertilizer   |           96 |            0 |                     96 | 5,200,000   |
+| 2020-21 | Inorganic fertilizer |          901 |            9 |              not asked | 60,255,829  |
+| 2020-21 | Herbicide            |          286 |            1 |              not asked | 8,818,600   |
+| 2020-21 | Pesticide            |          605 |            6 |              not asked | 13,831,900  |
+
+- Every purchase has a payment.  The survey asks the payment of everyone who used a chemical or an
+  inorganic fertilizer, so a 0 there means that none of it was bought (=Purchased= is False).  A 0 for seed
+  (59 rows) is a purchase of a recorded amount for nothing.
+- *The amount bought is asked for seed and organic fertilizer only.*  For the others the row's =Quantity= is
+  the amount used on the plot.  Payment divided by it is a price only if all of it was bought.
+- On the 7 plots with one product in both fertilizer slots the two payments are added, as the two amounts
+  are (ruling of 2026-10-23 above).  Four of the seven pairs have the same amount and the same payment.
+- *Possibly one payment written on several plots.*  Of the household-inputs paid for on two or more plots
+  (108 / 575), 21 / 153 have the same payment on each.  Mostly the amounts are the same too.  In 1 / 15 the
+  amounts differ, for example 5 and 15 kg of urea at 7,500 each.  The form asks per plot, so all are served.
+
+*Payments that look wrong are served as recorded.*  Against the usual price of the same input, crop
+and unit in the same wave (at least 5 purchases), 10 / 74 payments are 10 times too high or more and
+19 / 118 are a tenth or less.
+- *18 purchases in kilograms are about 1,000 times too low*, such as 50 kg of DAP for 70 shillings:
+  7 in 2019-20 and 11 in 2020-21.  Most of them become ordinary prices when multiplied by 1,000, so they were
+  probably entered in thousands.  Malawi has the same pattern.
+- Many of the others are herbicide and pesticide whose unit looks wrong (500 "litres" for 13,000 shillings, 10
+  "millilitres" for 5,000), and seed whose unit is =Unknown=.
+
+*Not served, and asked by the survey:*
+- The short rains (=AG_SEC_3B= / =4B=): 122 / 676 payments, 1.4 / 20.2 million shillings.  =plot_inputs= holds
+  the long rains only.  So a household's total here is not its total for the year.
+- The four rounds of 2008-15 (=NPS-R1= to =NPS-R4=), which =plot_inputs= does not build.  Payments above 0 in the
+  long rains: 2,683 / 2,858 / 4,025 / 3,031; in the short rains 906 / 799 / 1,056 / 671.
+
 ** Crop markers (GH #1119, source implementation 2026-10-30)
 
 The preceding statement, "non-seed inputs deliberately have no crop value",
