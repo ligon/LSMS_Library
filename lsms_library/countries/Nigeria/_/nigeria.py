@@ -3499,8 +3499,8 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 #   u  -> the SHARED `u` table base Preferred Label via _canon_unit.  W3-W5
 #         record the unit per row (sc8q2/c8q2/c8aq2); W1/W2 do NOT carry a
 #         unit column -- the questionnaire fixes one unit per item, so the
-#         per-item unit is supplied from _W1W2_PRICE_UNIT (Section C8's
-#         column heads: KG / PIECE / BUNCH / LITRE / TIN / BOTTLE / ...).
+#         unit printed beside the item in that round is supplied from
+#         _W1W2_PRICE_UNIT / _W2_PRICE_UNIT (GH #2367).
 #
 # t = PH_QUARTER[wave] for the post-harvest C8 rows built here.  The
 # post-planting round prices food too (Section C2, not C8; GH #587): its rows
@@ -3562,9 +3562,13 @@ _W1W2_PRICE_ITEM = {
     906: 'Gin',
 }
 
-# W1/W2 Section C8 per-item fixed unit (the column head on the printed
-# questionnaire -- W1/W2 record no unit column, so the unit is the item's
-# canonical sale unit).  Normalized to the shared `u` table base label.
+# W1/W2 Section C8 unit, as printed beside each item (GH #2367).  The released
+# files carry no unit or size column, so the form is the only source.  A code
+# whose last digit changes the unit (1602 coffee TIN, 2033 soft drink CAN) has
+# its own entry; other sized codes take the entry of `code // 10`.  Labels are
+# the `u` table's: BOTTLE and CAN are its Bottle/Can, SATCHET its Sachet.
+# TRAY is headed "1 SMALL TRAY".  'Small tray', 'Container', 'Plate' and the
+# stated volumes are codes 1023-1029 there and carry no weight.
 _W1W2_PRICE_UNIT = {
     1: 'Kg', 2: 'Kg', 3: 'Kg', 4: 'Kg', 5: 'Kg', 6: 'Kg', 7: 'Kg',
     8: 'Piece', 9: 'Piece', 10: 'Piece', 11: 'Kg', 20: 'Kg', 21: 'Kg',
@@ -3572,36 +3576,45 @@ _W1W2_PRICE_UNIT = {
     33: 'Kg', 34: 'Piece', 35: 'Piece', 36: 'Piece', 37: 'Piece', 38: 'Kg',
     50: 'Kg', 51: 'Kg', 52: 'Piece', 53: 'Piece', 54: 'Kg', 55: 'Kg',
     60: 'Kg', 61: 'Kg', 62: 'Kg', 63: 'Kg', 64: 'Kg', 65: 'Piece',
-    70: 'l', 71: 'l', 72: 'Kg', 73: 'Kg', 74: 'Kg', 75: 'Kg', 76: 'l',
-    78: 'Kg', 80: 'Bunch', 81: 'Piece', 82: 'Piece', 83: 'Piece',
-    84: 'Piece', 85: 'Piece', 86: 'Piece', 87: 'Piece', 88: 'Piece',
-    90: 'Piece', 91: 'Piece', 101: 'Kg', 102: 'Kg', 103: 'Kg', 104: 'Kg',
-    105: 'Kg', 106: 'Kg', 107: 'Piece', 108: 'Piece', 109: 'Bunch',
-    111: 'Piece', 120: 'Kg', 121: 'Kg', 122: 'Kg', 123: 'Kg',
-    125: 'Crate', 126: 'Piece', 130: 'Kg', 131: 'Kg', 132: 'Kg',
+    70: 'l', 71: 'l', 72: 'Container', 73: 'Container', 74: 'Container',
+    75: 'Container', 76: 'l', 78: 'Container', 80: 'Bunch', 81: 'Piece',
+    82: 'Piece', 83: 'Piece', 84: 'Piece', 85: 'Piece', 86: 'Piece',
+    87: 'Piece', 88: 'l', 90: 'Bottle/Can', 91: 'Bottle/Can',
+    101: 'Small tray', 102: 'Piece', 103: 'Piece', 104: 'Small tray',
+    105: 'Small tray', 106: 'Small tray', 107: 'Bundle', 108: 'Piece',
+    109: 'Bundle', 111: 'Bottle/Can', 120: 'Kg', 121: 'Kg', 122: 'Kg',
+    123: 'Kg', 125: 'Crate', 126: 'Piece', 130: 'Kg', 131: 'Kg', 132: 'Kg',
     133: 'Kg', 134: 'Kg', 136: 'Bottle/Can', 140: 'Kg', 141: 'Kg',
     142: 'Kg', 143: 'Kg', 144: 'Kg', 145: 'Kg', 146: 'Kg',
-    147: 'Bottle/Can', 150: 'l', 151: 'tin', 152: 'tin', 153: 'tin',
-    154: 'Bottle/Can', 155: 'Bottle/Can', 160: 'Sachet', 161: 'tin',
-    162: 'Piece', 170: 'Piece', 171: 'Piece', 172: 'Piece', 173: 'Piece',
-    174: 'Piece', 175: 'Piece', 180: 'Wrap', 181: 'Bottle/Can',
-    182: 'Bottle/Can', 183: 'Bowl', 184: 'l', 190: 'Wrap',
-    200: 'Bottle/Can', 201: 'cl', 202: 'cl', 203: 'cl', 204: 'cl',
-    611: 'Kg', 612: 'Kg', 1061: 'Kg', 1062: 'Kg', 900: 'Bottle/Can', 901: 'Bottle/Can',
-    903: 'Bottle/Can', 904: 'Bottle/Can', 905: 'Bottle/Can',
-    906: 'Bottle/Can',
+    147: 'Bottle/Can', 150: 'Container', 151: 'tin', 152: 'tin', 153: 'tin',
+    154: 'Bottle/Can', 155: 'Bottle/Can', 1601: 'Sachet', 1602: 'tin',
+    161: 'tin', 1621: 'Piece', 1622: 'Packet', 170: 'Plate', 171: 'Plate',
+    172: 'Plate', 173: 'Plate', 174: 'Plate', 175: 'Plate', 1801: 'Wrap',
+    1802: 'Packet', 181: 'Bottle/Can', 182: 'Bottle/Can', 183: 'Bowl',
+    184: 'l', 1901: 'Wrap', 1902: 'Container', 200: 'Bottle/Can',
+    # W1 prints a bare "CL" for sachet water: no volume, so not a price per cl.
+    201: 'cl (size not printed)', 202: '75 cl', 2031: '35 cl', 2032: '50 cl',
+    2033: 'Bottle/Can', 204: 'Bottle/Can',
+    611: 'Kg', 612: 'Kg', 1061: 'Small tray', 1062: 'Small tray',
+    900: 'Bottle/Can', 901: 'Bottle/Can', 903: 'Bottle/Can',
+    904: 'Bottle/Can', 905: 'Bottle/Can', 906: 'Bottle/Can',
 }
 
+# The seven items whose printed unit differs in W2.
+_W2_PRICE_UNIT = {34: 'Kg', 35: 'Kg', 36: 'Kg', 37: 'Kg', 64: 'Bottle/Can',
+                  87: 'l', 201: '50 cl'}
 
-def _resolve_w1w2_price_item(code):
-    """W1/W2 community item code -> (Preferred Label, base unit).  Tries the
-    code itself, then ``code // 10`` (4-digit codes are ``base*10+size``).
-    Returns (None, None) for unmapped / non-food codes."""
+
+def _resolve_w1w2_price_item(code, t='2011Q1'):
+    """W1/W2 community item code -> (Preferred Label, unit printed in round t).
+    Item and unit are each looked up by the code itself, then by ``code // 10``
+    (4-digit codes are ``base*10+size``).  Returns (None, None) for unmapped /
+    non-food codes."""
     code = int(code)
-    for c in (code, code // 10):
-        if c in _W1W2_PRICE_ITEM:
-            return _W1W2_PRICE_ITEM[c], _W1W2_PRICE_UNIT.get(c)
-    return None, None
+    units = {**_W1W2_PRICE_UNIT, **(_W2_PRICE_UNIT if t == '2013Q1' else {})}
+    item, unit = (next((table[c] for c in (code, code // 10) if c in table), None)
+                  for table in (_W1W2_PRICE_ITEM, units))
+    return (item, unit) if item is not None else (None, None)
 
 
 # W3-W5 have no finer variety than their priced item; preserve the canonical
@@ -3745,7 +3758,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
                     labs.append(pd.NA)
                     units.append(pd.NA)
                     continue
-                lab, un = _resolve_w1w2_price_item(c)
+                lab, un = _resolve_w1w2_price_item(c, t)
                 labs.append(lab if lab is not None else pd.NA)
                 units.append(un if un is not None else pd.NA)
             j = pd.Series(labs, index=df.index, dtype='string')

@@ -51,11 +51,6 @@ def test_the_relabelled_items_and_their_neighbours(nigeria, code, label):
     assert nigeria._resolve_w1w2_price_item(code)[0] == label
 
 
-def test_units_do_not_move(nigeria):
-    units = {c: nigeria._resolve_w1w2_price_item(c)[1] for c in (144, 154, *OTHER_GOOD)}
-    assert units == {144: 'Kg', 154: 'Bottle/Can', **dict.fromkeys(OTHER_GOOD, 'Kg')}
-
-
 def test_only_a_size_digit_falls_back_to_the_item_before_it(nigeria):
     own = nigeria._W1W2_PRICE_ITEM
     for base, sizes in SIZED.items():

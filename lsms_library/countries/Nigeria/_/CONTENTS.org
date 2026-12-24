@@ -2546,11 +2546,26 @@ either item.  Aggregate: Fish, and Soya milk.
   stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
   =Leaves=.
 - Codes 6 and 2004 are on neither list (one served row each).
-- *Units.*  =_W1W2_PRICE_UNIT= is not always the printed unit.  Tomatoes, okra and
-  pepper are priced per small TRAY, onions and garden eggs per PIECE, butter,
-  cheese and fats per CONTAINER: all served as =Kg= (2,698 / 2,819).  Do not read
-  those prices as per kilogram.  W2 prints KG for cocoyam, plantains and
-  potatoes, served as =Piece= (810).
+- *Units.*  Fixed under GH #2367, next section.
+
+*** W1/W2 post-harvest units are the printed ones (GH #2367, 2026-12-23)
+
+The released files have an item code, an availability answer and a price: no
+unit or size column.  The unit printed beside each item is the only source; the
+code's value label repeats the size or container and agrees with it.  The whole
+list is =tests/fixtures/nigeria_c8_printed_list.csv=.
+
+- The two rounds differ for seven items (W1 / W2): cocoyam, plantains, sweet
+  potatoes, Irish potatoes (PIECE / KG), cashew nuts (KG / BOTTLE), pineapple
+  juice (PIECE / LITRE), sachet water (CL / 50 CL).
+- New =u= labels, codes 1023-1029: =Small tray= (heading "1 SMALL TRAY"),
+  =Container=, =Plate=, =35 cl=, =50 cl=, =75 cl=, =cl (size not printed)=.  No
+  weight is assigned.  The library reads the three stated volumes off the label.
+- W1's sachet water prints a bare "CL".  Its median price is 5 naira, a sachet
+  and not a centilitre, so it is not served as =cl=.
+- BOTTLE and CAN both take the existing =Bottle/Can=.  The heading of butter,
+  cheese and fats says "1 MEDIUM CONTAINER"; the milk, condiment and salt
+  containers have no stated size.
 
 ** Units (u)
 
@@ -2558,7 +2573,7 @@ Native unit label normalized to the shared `u` table base Preferred Label
 via _canon_unit.  W3-W5 record the unit per row; W1/W2 carry NO unit column
 (the questionnaire fixes one unit per item) so the unit is the per-item
 fixed C8 unit (_W1W2_PRICE_UNIT).  All 30 units used already exist in `u`
-(no extension needed).
+(no extension needed; seven were added for W1/W2 by GH #2367, above).
 
 /Correction, measured 2026-10-19 (GH #1047 r1fix, not fixed here)./  "All 30
 units used" is true of the SERVED units only.  W4/W5 C8 record units
