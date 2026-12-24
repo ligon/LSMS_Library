@@ -6254,11 +6254,17 @@ entered them.
 | 2019-20 | 534 / 52                      | 275 / 0               |
 | 2020-21 | 1,538 / 200                   | 10 / 0                |
 
-The first column is right by the routing: the certificate question is put to
-owners only.  In 2019-20 and 2020-21 =ag3a_28a= is answered on plots
-inherited, given, bought or owned in shares (codes 1, 2, 5, 9) and on none
-of the others, which got the documents question (=ag3a_28d=) instead.  The
-second column is not supported by any routing: how the plot was acquired is
+The first column follows the World Bank's rule that a certificate needs
+ownership.  In the released answers the certificate question is filled in on
+owned plots only: in rounds 1-4 (two exceptions in 2008-09; the forms were
+not read), and in 2019-20 and 2020-21, where =ag3a_28a= is answered for
+acquisition codes 1, 2, 5 and 9 and the others got the documents question
+(=ag3a_28d=) instead.  The printed forms of those two rounds send codes 3, 6, 7, 8
+and 10 past =28a=.  Code 4, land allocated by the village council, skips it
+on the 2019-20 form but is sent TO it on the 2020-21 form, where the release
+has no answer on any such plot (187 / 33 rows).
+
+The second column is not supported by any routing: how the plot was acquired is
 not known, so neither is whether the question applied.  Those 285 rows are
 unchanged (the World Bank's code leaves them missing).  The 275 are the plots
 of 2019-20 with no use; the 10 are 9 new plots and =3018-001-02= plot 1.
