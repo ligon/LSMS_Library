@@ -324,7 +324,7 @@ def test_uganda_health_spending_is_counted_once(built, wave):
 
     rest = df[j == 'Health Expenditure, Not Itemised']
     key = 'Uganda::nonfood_expenditures::health-not-itemised'
-    assert (rest['Derivation'] == key).all()
+    assert len(rest) and rest['Derivation'].eq(key).fillna(False).all()
     assert df.loc[j != 'Health Expenditure, Not Itemised', 'Derivation'].isna().all()
     households = rest.index.get_level_values('i')
     assert (served[households] - total[households]).abs().max() < 0.5
