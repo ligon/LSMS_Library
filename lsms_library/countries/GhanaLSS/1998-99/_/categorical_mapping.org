@@ -173,6 +173,14 @@ The following tables are mapping of numerical codes to categorical labels for 19
 
 * SEC9B
 
+The codes below are the ones in =SEC9B.DTA=, NOT the ones printed on the
+household questionnaire (GH #2376).  The two agree up to 069.  The file then has
+070 "Milk tinned (Sweetened)", which the questionnaire does not print, and every
+later printed item sits one higher: smoked fish is 071 on the form and 072 in
+the file.  Sources: the Data User Guide's =FDEXPCD= list (070-081), and the GLSS4
+Report's Table A9.14 for every code; see =_/CONTENTS.org=, "GLSS4 Section 9B".
+Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
+
 #+name: fdexpcd
 | Code | Label                                           |
 |------+-------------------------------------------------|
@@ -228,44 +236,45 @@ The following tables are mapping of numerical codes to categorical labels for 19
 |   67 | Milk powder                                     |
 |   68 | Baby milk                                       |
 |   69 | Milk tinned (unsweetened)                       |
-|   70 | Other milk products (Including butter & cheese) |
-|   71 | Smoked fish                                     |
-|   72 | Crustaceans (Lobster, crab Prawns etc)          |
-|   73 | Fish (fresh and frozen)                         |
-|   74 | Fish (dried)                                    |
-|   75 | Fish (fried)                                    |
-|   76 | Canned fish                                     |
-|   77 | Other fish                                      |
-|   78 | Sugar                                           |
-|   79 | Pepper (dry)                                    |
-|   80 | Salt                                            |
-|   81 | Other Condiments & Spices                       |
-|   82 | Coffee                                          |
-|   83 | Chocolate Drinks                                |
-|   84 | Tea                                             |
-|   85 | Other (not beverage)                            |
-|   86 | Cooked Rice and Stew                            |
-|   87 | Fufu and Soup                                   |
-|   88 | Tuo and Soup                                    |
-|   89 | Banku and Stew                                  |
-|   90 | Kenkey                                          |
-|   91 | Koko                                            |
-|   92 | Other Prepared Meals                            |
-|   93 | Jams                                            |
-|   94 | Honey                                           |
-|   95 | Confectionary not Frozen                        |
-|   96 | Ice Cream, Ice Lollics                          |
-|   97 | Other Miscellaneous Food Items                  |
-|   98 | Soft Drinks and Minerals                        |
-|   99 | Local and Imported Beer and Guinness            |
-|  100 | Palm Wine                                       |
-|  101 | Pito                                            |
-|  102 | Akpeteshie and Other Local Spirits              |
-|  103 | Gin                                             |
-|  104 | Other Alcoholic Beverages                       |
-|  105 | Cigarette                                       |
-|  106 | Tobacco                                         |
-|  107 | Other Tobacco Products                          |
+|   70 | Milk tinned (Sweetened)                         |
+|   71 | Other milk products (Including butter & cheese) |
+|   72 | Smoked fish                                     |
+|   73 | Crustaceans (Lobster, crab Prawns etc)          |
+|   74 | Fish (fresh and frozen)                         |
+|   75 | Fish (dried)                                    |
+|   76 | Fish (fried)                                    |
+|   77 | Canned fish                                     |
+|   78 | Other fish                                      |
+|   79 | Sugar                                           |
+|   80 | Pepper (dry)                                    |
+|   81 | Salt                                            |
+|   82 | Other Condiments & Spices                       |
+|   83 | Coffee                                          |
+|   84 | Chocolate Drinks                                |
+|   85 | Tea                                             |
+|   86 | Other (not beverage)                            |
+|   87 | Cooked Rice and Stew                            |
+|   88 | Fufu and Soup                                   |
+|   89 | Tuo and Soup                                    |
+|   90 | Banku and Stew                                  |
+|   91 | Kenkey                                          |
+|   92 | Koko                                            |
+|   93 | Other Prepared Meals                            |
+|   94 | Jams                                            |
+|   95 | Honey                                           |
+|   96 | Confectionary not Frozen                        |
+|   97 | Ice Cream, Ice Lollics                          |
+|   98 | Other Miscellaneous Food Items                  |
+|   99 | Soft Drinks and Minerals                        |
+|  100 | Local and Imported Beer and Guinness            |
+|  101 | Palm Wine                                       |
+|  102 | Pito                                            |
+|  103 | Akpeteshie and Other Local Spirits              |
+|  104 | Gin                                             |
+|  105 | Other Alcoholic Beverages                       |
+|  106 | Cigarette                                       |
+|  107 | Tobacco                                         |
+|  108 | Other Tobacco Products                          |
 
 
 
@@ -352,45 +361,46 @@ The following tables are mapping of numerical codes to categorical labels for 19
 | Milk (powder)                  | Milk                           |      67 | Milk powder                                     |         |                                |
 | Baby Milk                      | Milk                           |      68 | Baby milk                                       |         |                                |
 | Milk (tinned, unsweetened)     | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
-| Other Milk Products            | Milk                           |      70 | Other milk products (Including butter & cheese) |         |                                |
-| Fish (smoked)                  | Fish                           |      71 | Smoked fish                                     |         |                                |
-| Crustaceans                    | Fish                           |      72 | Crustaceans (Lobster, crab Prawns etc)          |         |                                |
-| Fish (fresh and frozen)        | Fish                           |      73 | Fish (fresh and frozen)                         |      69 | Fish & Shellfish               |
-| Fish (dried)                   | Fish                           |      74 | Fish (dried)                                    |         |                                |
-| Fish (fried)                   | Fish                           |      75 | Fish (fried)                                    |         |                                |
-| Fish (canned)                  | Fish                           |      76 | Canned fish                                     |         |                                |
-| Other Fish                     | Other Fish                     |      77 | Other fish                                      |         |                                |
-| Sugar                          | Sugar                          |      78 | Sugar                                           |         |                                |
-| Pepper (dry)                   | Pepper                         |      79 | Pepper (dry)                                    |         |                                |
-| Salt                           | Salt                           |      80 | Salt                                            |         |                                |
-| Other Condiments & Spices      | Other Condiments & Spices      |      81 | Other Condiments & Spices                       |         |                                |
-| Coffee                         | Coffee                         |      82 | Coffee                                          |         |                                |
-| Chocolate Drink                | Chocolate Drink                |      83 | Chocolate Drinks                                |         |                                |
-| Tea                            | Tea                            |      84 | Tea                                             |         |                                |
-| Other Drink                    | Other Drink                    |      85 | Other (not beverage)                            |         |                                |
+| Milk (tinned, sweetened)       | Milk                           |      70 | Milk tinned (Sweetened)                         |         |                                |
+| Other Milk Products            | Milk                           |      71 | Other milk products (Including butter & cheese) |         |                                |
+| Fish (smoked)                  | Fish                           |      72 | Smoked fish                                     |         |                                |
+| Crustaceans                    | Fish                           |      73 | Crustaceans (Lobster, crab Prawns etc)          |         |                                |
+| Fish (fresh and frozen)        | Fish                           |      74 | Fish (fresh and frozen)                         |      69 | Fish & Shellfish               |
+| Fish (dried)                   | Fish                           |      75 | Fish (dried)                                    |         |                                |
+| Fish (fried)                   | Fish                           |      76 | Fish (fried)                                    |         |                                |
+| Fish (canned)                  | Fish                           |      77 | Canned fish                                     |         |                                |
+| Other Fish                     | Other Fish                     |      78 | Other fish                                      |         |                                |
+| Sugar                          | Sugar                          |      79 | Sugar                                           |         |                                |
+| Pepper (dry)                   | Pepper                         |      80 | Pepper (dry)                                    |         |                                |
+| Salt                           | Salt                           |      81 | Salt                                            |         |                                |
+| Other Condiments & Spices      | Other Condiments & Spices      |      82 | Other Condiments & Spices                       |         |                                |
+| Coffee                         | Coffee                         |      83 | Coffee                                          |         |                                |
+| Chocolate Drink                | Chocolate Drink                |      84 | Chocolate Drinks                                |         |                                |
+| Tea                            | Tea                            |      85 | Tea                                             |         |                                |
+| Other Drink                    | Other Drink                    |      86 | Other (not beverage)                            |         |                                |
 | Other Beverages                | Other Beverages                |         |                                                 |      91 | Non-alcoholic beverages        |
-| Cooked Rice and Stew           | Cooked Rice and Stew           |      86 | Cooked Rice and Stew                            |         |                                |
-| Soup                           | Soup                           |      87 | Fufu and Soup                                   |         |                                |
-| Soup                           | Soup                           |      88 | Tuo and Soup                                    |         |                                |
-| Banku                          | Banku                          |      89 | Banku and Stew                                  |         |                                |
-| Kenkey                         | Kenkey                         |      90 | Kenkey                                          |         |                                |
-| Koko                           | Koko                           |      91 | Koko                                            |         |                                |
-| Other Prepared Meals           | Other Prepared Meals           |      92 | Other Prepared Meals                            |         |                                |
-| Jam                            | Jam                            |      93 | Jam                                             |         |                                |
-| Honey                          | Honey                          |      94 | Honey                                           |         |                                |
-| Confectionary (not frozen)     | Confectionary (not frozen)     |      95 | Confectionary not Frozen                        |         |                                |
-| Ice Cream                      | Ice Cream                      |      96 | Ice Cream, Ice Lollics                          |         |                                |
-| Other Miscellaneous Food Items | Other Miscellaneous Food Items |      97 | Other Miscellaneous Food Items                  |         |                                |
-| Soft Drinks                    | Soft Drinks                    |      98 | Soft Drinks and Minerals                        |         |                                |
-| Beer                           | Beer                           |      99 | Local and Imported Beer and Guinness            |         |                                |
-| Wine                           | Wine                           |     100 | Palm Wine                                       |         |                                |
-| Pito                           | Pito                           |     101 | Pito                                            |         |                                |
-| Akpeteshie                     | Spirits                        |     102 | Akpeteshie and Other Local Spirits              |         |                                |
-| Gin                            | Spirits                        |     103 | Gin                                             |         |                                |
-| Other Alcoholic Beverages      | Other Alcoholic Beverages      |     104 | Other Alcoholic Beverages                       |      90 | Alcoholic beverages            |
-| Cigarette                      | Cigarette                      |     105 | Cigarette                                       |         |                                |
-| Tobacco                        | Tobacco                        |     106 | Tobacco                                         |         |                                |
-| Other Tobacco                  | Other Tobacco                  |     107 | Other Tobacco Products                          |         |                                |
+| Cooked Rice and Stew           | Cooked Rice and Stew           |      87 | Cooked Rice and Stew                            |         |                                |
+| Soup                           | Soup                           |      88 | Fufu and Soup                                   |         |                                |
+| Soup                           | Soup                           |      89 | Tuo and Soup                                    |         |                                |
+| Banku                          | Banku                          |      90 | Banku and Stew                                  |         |                                |
+| Kenkey                         | Kenkey                         |      91 | Kenkey                                          |         |                                |
+| Koko                           | Koko                           |      92 | Koko                                            |         |                                |
+| Other Prepared Meals           | Other Prepared Meals           |      93 | Other Prepared Meals                            |         |                                |
+| Jam                            | Jam                            |      94 | Jam                                             |         |                                |
+| Honey                          | Honey                          |      95 | Honey                                           |         |                                |
+| Confectionary (not frozen)     | Confectionary (not frozen)     |      96 | Confectionary not Frozen                        |         |                                |
+| Ice Cream                      | Ice Cream                      |      97 | Ice Cream, Ice Lollics                          |         |                                |
+| Other Miscellaneous Food Items | Other Miscellaneous Food Items |      98 | Other Miscellaneous Food Items                  |         |                                |
+| Soft Drinks                    | Soft Drinks                    |      99 | Soft Drinks and Minerals                        |         |                                |
+| Beer                           | Beer                           |     100 | Local and Imported Beer and Guinness            |         |                                |
+| Wine                           | Wine                           |     101 | Palm Wine                                       |         |                                |
+| Pito                           | Pito                           |     102 | Pito                                            |         |                                |
+| Akpeteshie                     | Spirits                        |     103 | Akpeteshie and Other Local Spirits              |         |                                |
+| Gin                            | Spirits                        |     104 | Gin                                             |         |                                |
+| Other Alcoholic Beverages      | Other Alcoholic Beverages      |     105 | Other Alcoholic Beverages                       |      90 | Alcoholic beverages            |
+| Cigarette                      | Cigarette                      |     106 | Cigarette                                       |         |                                |
+| Tobacco                        | Tobacco                        |     107 | Tobacco                                         |         |                                |
+| Other Tobacco                  | Other Tobacco                  |     108 | Other Tobacco Products                          |         |                                |
 
 
 
