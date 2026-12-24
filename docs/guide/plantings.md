@@ -54,9 +54,13 @@ pasture, bush and natural forest. Those 1,678 lines are left out, and
 returns them. Plantation trees stay, and so does the code "Other forest trees"
 (`j = 'Other Forest'`, 48 lines), though its wording does not say that the trees were planted.
 
-Uganda 2005-06 is not served. There the question is another one: the total
-area of the plot, fallow included, and not the area planted. A wave without rows was not
-left blank by the households, so do not fill it with zeros.
+Uganda 2005-06 is not served, though the survey has a roster of the same kind. Its form asks
+"What is the total area of this plot?", where the later forms ask for the area planted. At
+visit B it records two areas, one by GPS and one estimated by the farmer. Its harvest is
+recorded by household and crop, so it cannot be joined by plot. The difference in meaning may be
+small: the interviewer manuals of 2005-06, 2009-10, 2010-11, 2011-12 and 2019-20 all describe
+the area in the same words, as "the holder's estimates of the size of the plots". A wave without
+rows was not left blank by the households, so do not fill it with zeros.
 
 **Match rounds by season, not by visit letter.** The visits changed places between rounds:
 

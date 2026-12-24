@@ -924,7 +924,7 @@ Uganda::plantings::land-use-lines-left-out:
     - text: >-
         Codes 960 "Plantation trees" and 990 "Other forest trees" are planted trees.  The code list
         names natural forest trees apart (950), so 990 is read as other trees that a
-        household grows.  Its wording does not say "planted".  48 lines; 37 of the
+        household grows.  Its wording does not say "planted".  48 lines; 45 of the
         47 with an area are of an acre or less.
       basis: modelling-choice
       evidence: >-

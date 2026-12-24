@@ -4112,8 +4112,8 @@ PLANTING_COLMAPS['2010-11'] = {
     for visit, v in (('A', 'a'), ('B', 'b'))}
 
 #: Codes of the crop list that name a use of land and not a crop: natural and
-#: improved pasture, fallow, bush, natural forest.  Only the rosters of 2009-10 and
-#: 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
+#: improved pasture, fallow, bush, natural forest.  Of the rounds served, only
+#: 2009-10 and 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
 _PLANTING_LAND_USE = (910, 920, 930, 940, 950)
 #: The one roster that holds codes its crop list does not have.
 _PLANTING_UNLISTED_CODES = {('2009-10', 'B')}
