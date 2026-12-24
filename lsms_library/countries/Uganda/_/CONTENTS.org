@@ -3122,15 +3122,15 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
-=plantings= serves the plot-crop roster in 2011-12, 2013-14, 2015-16, 2018-19 and
-2019-20 (the three earlier rounds since 2026-12-24):
-=AGSEC4A= for visit A, =AGSEC4B= for visit B.  Question 7 is asked in acres and served
+=plantings= serves the plot-crop roster in every round from 2009-10 to 2019-20 (those
+before 2018-19 since 2026-12-24):
+=AGSEC4A= for visit A, =AGSEC4B= for visit B.  The planted area (Q7; Q8 in 2009-10 and 2010-11) is asked in acres and served
 in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
-Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
+The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recorded.  Guide: =docs/guide/plantings.md=.
 
 *What to know before using it.*
 
-- *Visit A is not one season.*  It is the first season of the year in 2011-12 and
+- *Visit A is not one season.*  It is the first season of the year from 2009-10 to
   2013-14 and the second season of the year before from 2015-16 on
   (=CROP_VISIT_REFERENCE=).  Match rounds by season, not by visit letter.
 - *Q7 is the plot's area, repeated on every crop of the plot.*  The
@@ -3139,7 +3139,9 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
   of [PLOT] planted?" in acres, and add "ANSWER SHOULD NOT VARY ACROSS CROPS ON THE
   SAME PLOT".  So do the 2011-12 form (PDF pp. 11 and 19) and the 2015-16 form (World
   Bank catalogue 3460, not held here).  It never does in 2018-19 and 2019-20.  In the
-  three earlier rounds it does on 231 plots; see /Uneven plots/ below.  A sum over crops
+  three rounds before it does on 231 plots.  The forms of 2009-10 and 2010-11 say that
+  "the total plot area should be entered in column 8 for each crop", and there it varies
+  on 717 plots; see /Uneven plots/ below.  A sum over crops
   double counts.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
   116 plots of 2018-19 visit A list more than one of them.  =planting_obs= holds the code
@@ -3152,16 +3154,58 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
   (the printed skip is ">> 9.1", but ">>9" on p. 23 of the 2019-20 form).  Visit
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
   it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
-  2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  The other seven visits
-  record no share on a pure stand.
-- *A pure stand can list several crops.*  280 plots do, 133 of them in 2011-12 and 111 in
-  2018-19.  On 62 plots (43 in 2011-12) the stand itself differs between crops of the
+  2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  2009-10 and 2010-11
+  record a share on 90 pure-stand lines, 3 of them 100.  The other seven visits record none.
+- *A pure stand can list several crops.*  426 plots do, 146 of them in 2009-10 and
+  2010-11, 133 in 2011-12 and 111 in 2018-19.  On 137 plots the stand itself differs between crops of the
   plot.  Served as recorded.
 - *Shares are not renormalised.*  See the last two rows below.
 - *Not land held.*  =plot_features= describes parcels, in hectares, and does not
   change.  =plot_id= here is household-parcel-plot, as in =crop_production=.
 
-The three earlier rounds:
+The rounds of 2009-10 and 2010-11:
+
+| | 2009-10 A | 2009-10 B | 2010-11 A | 2010-11 B |
+|-+-----------+-----------+-----------+-----------|
+| roster lines in the file | 13,987 | 13,422 | 12,191 | 9,878 |
+| left out: no crop and no answer | 1,493 | 2,196 | 0 | 0 |
+| left out: pasture, fallow, bush, natural forest | 319 | 373 | 529 | 457 |
+| lines served | 12,175 | 10,853 | 11,662 | 9,421 |
+| lines with an area | 11,951 | 10,707 | 11,631 | 9,368 |
+| lines on =unknown_plot= | 124 | 234 | 0 | 0 |
+| plots with an area | 7,974 | 7,350 | 7,554 | 6,386 |
+| uneven plots (largest over twice the smallest) | 235 (122) | 216 (116) | 178 (100) | 88 (37) |
+| hectares, one value per even plot, areas under 20 | 2,462 | 2,005 | 2,132 | 1,731 |
+| even plots at 20 hectares or more | 21 | 4 | 6 | 8 |
+| largest area recorded, acres | 200 | 100 | 100 | 260 |
+| mixed-stand lines without a share | 236 | 179 | 83 | 131 |
+| shares above 100 | 1 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,433 | 1,670 | 1,770 | 1,605 |
+| harvested plots with a planted area, percent | 99.2 | 99.2 | 99.1 | 98.7 |
+
+*Land without a crop.*  These two rosters also list pasture (910, 920), fallow (930), bush
+(940) and natural forest trees (950); both forms ask for "fallow land" in the section's
+header.  =plantings= holds land under crops, so the 1,678 lines are left out
+(=Uganda::plantings::land-use-lines-left-out=; =derivation_inputs= returns them).  With one
+area per plot, and plots of 20 hectares or more set aside, they hold 239 and 230 hectares in 2009-10
+and 417 and 311 in 2010-11.  Two codes stay.  960 is "Plantation trees" (139 lines).  990 is "Other
+forest trees" on the code list (2010 manual, Annex 2, PDF p. 31; 48 lines, label =Other
+Forest=).  The list has natural forest trees on their own line, so 990 is read as trees
+the household grows, but the wording does not say that they were planted.
+
+*2009-10 has lines without a plot and codes without a label.*  The 358 lines on
+=unknown_plot= carry a crop code.  They are served even without an area, a stand or a
+share: 253 lines of 2009-10 have a crop and no answer, and =crop_production= has a harvest of
+the same crop and visit for 222 of them.  Two answered lines
+of visit B hold the codes 20 and 621, which no list has: =unknown_crop= here and in
+=crop_disposition=, but =plot_inputs= serves the code itself as =j=.  Visit B has 219 more
+lines with such codes (42 on most) and no answer; they are left out as empty.
+
+*The share is of the plot.*  Q9 in these two rounds asks "what percentage of intercropped
+area was under this crop?".  The header and the manuals show that it is the share of the plot and adds up to 100
+(2010 manual, PDF p. 19), so it is the same quantity as later.
+
+The rounds of 2011-12, 2013-14 and 2015-16:
 
 | | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
 |-+-----------+-----------+-----------+-----------+-----------+-----------|
@@ -3180,19 +3224,19 @@ The three earlier rounds:
 *Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
 the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
 =quantity_audit=) counts the plots on every read.  Taking the largest, as EPAR does,
-would give the 67 plots of 2013-14 visit B 141 hectares, where their smallest answers add
-up to 10.
+would give the 178 plots of 2010-11 visit A 415 hectares, where their smallest answers
+add up to 43.
 
 *Lines that are hard to key.*
-- Without a parcel or plot number: 14 lines (5 in 2011-12, 4 in 2013-14, 5 in 2015-16),
-  on =unknown_plot= as in =crop_production=.
+- Without a parcel or plot number: 372 lines (358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
+  5 in 2015-16), on =unknown_plot= as in =crop_production=.
 - Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
   code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
   =plot_inputs= too.
-- A crop listed twice on a plot: 54 lines.  Seven of the 26 groups are code 890,
-  Other Crop, with the name in a text column.  Every one of them has its file row in
+- A crop listed twice on a plot, or twice by one household without a plot: 98 lines, 40 of them in 2009-10.
+  Seven groups of 2011-12 are code 890, Other Crop, with the name in a text column.  Every one of them has its file row in
   =planting_obs= (=reported:crop_code:890/row:<file>:<row>=).
-- No crop and no answer: 2 lines of 2013-14 visit B, left out
+- No crop and no answer: 3,689 lines of 2009-10 and 2 of 2013-14 visit B, left out
   (=Uganda::plantings::empty-lines-left-out=).
 
 *Crop code 790 is Watermelon.*  The value labels of AGSEC4A and AGSEC4B say so in
@@ -3231,8 +3275,6 @@ in it.  That is another quantity than the planted area.  Visit B holds two of th
 plot, so the roster would not join =crop_production= either.  The reasons that
 =Country.farm_participation= gives for a wave it does not serve are that table's own;
 =plantings= has no such report, so the reason is here and in the guide.
-
-*2009-10 and 2010-11 are not served.*  They also list fallow, pasture, bush and forest.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of
 this table.

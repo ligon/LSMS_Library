@@ -95,3 +95,15 @@ Built as planned for the coordinator; the three choices are the maintainer's to 
 - `plot_inputs.j` moves on 11 seed rows, `790` to `Watermelon`. That is the one change to another table.
 - The registry has no "not served" route for this table: `load_not_served` belongs to
   `farm_participation`. 2005-06's reason is in `CONTENTS.org` and the guide.
+
+## 2009-10 and 2010-11 (2026-12-24, a commit of its own)
+
+| quantity | decision | reason |
+|---|---|---|
+| codes 910 to 950 | left out, 1,678 lines, `Uganda::plantings::land-use-lines-left-out` | no crop; no later round lists them |
+| codes 960, 990 | served | planted or other trees; the code list names natural forest trees apart |
+| line with a crop and no answer | served, answers NA | 2018-19 and 2019-20 serve theirs; in 2009-10, 222 of the 253 have a harvest line. The plan had left them out |
+| line with no crop and no answer | left out, 3,689 lines of 2009-10 | says nothing about a planting |
+| codes no list has (2009-10 visit B only) | `unknown_crop`, code kept in `planting_obs` | as `crop_disposition`; `plot_inputs` serves the code itself |
+
+`git revert` of this commit alone gives back the three-round table.

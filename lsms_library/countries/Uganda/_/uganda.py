@@ -4102,6 +4102,21 @@ PLANTING_COLMAPS.update({
                        area=f'a4{v}q7', stand=f'a4{v}q8', share=f'a4{v}q9')
            for visit, v in (('A', 'a'), ('B', 'b'))}
     for wave in ('2011-12', '2013-14', '2015-16')})
+PLANTING_COLMAPS['2009-10'] = {
+    visit: dict(hhid='HHID', parcel=f'a4{v}q2', plot=f'a4{v}q4', crop=f'a4{v}q6',
+                area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
+    for visit, v in (('A', 'a'), ('B', 'b'))}
+PLANTING_COLMAPS['2010-11'] = {
+    visit: dict(hhid='HHID', parcel='prcid', plot='pltid', crop='cropID',
+                area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
+    for visit, v in (('A', 'a'), ('B', 'b'))}
+
+#: Codes of the crop list that name a use of land and not a crop: natural and
+#: improved pasture, fallow, bush, natural forest.  Only the rosters of 2009-10 and
+#: 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
+_PLANTING_LAND_USE = (910, 920, 930, 940, 950)
+#: The one roster that holds codes its crop list does not have.
+_PLANTING_UNLISTED_CODES = {('2009-10', 'B')}
 
 #: "What type of crop stand was on the plot?"
 _PLANTING_STAND = {1: False, 2: True}
@@ -4117,12 +4132,19 @@ def _planting_lines(t, season, df, cm):
         **{k: pd.to_numeric(column[k], errors='coerce') for k in ('area', 'stand', 'share')}})
 
 
-def planting_lines_left_out(lines):
+def planting_lines_left_out(t, season, lines):
     """The lines ``plantings`` does not serve: ``{derivation name: mask}``.
 
-    ``empty-lines-left-out``: no crop code, area, stand or share.
+    ``empty-lines-left-out``: no area, stand or share, and no crop; in 2009-10
+    visit B a code outside the crop list names no crop either.
+    ``land-use-lines-left-out``: ``_PLANTING_LAND_USE``.
     """
-    return {'empty-lines-left-out': lines[['code', 'area', 'stand', 'share']].isna().all(axis=1)}
+    crop = lines['code'].notna()
+    if (t, season) in _PLANTING_UNLISTED_CODES:
+        crop = lines['code'].isin(list(_crop_label_map()))
+    return {'empty-lines-left-out':
+                ~crop & lines[['area', 'stand', 'share']].isna().all(axis=1),
+            'land-use-lines-left-out': lines['code'].isin(_PLANTING_LAND_USE)}
 
 
 def plantings_for_wave(t, rosters, colmap, source_refs=None):
@@ -4139,7 +4161,8 @@ def plantings_for_wave(t, rosters, colmap, source_refs=None):
     ``unknown_plot``, as in ``crop_production``.  One without a crop, or with
     code 0, is ``unknown_crop``, as in ``crop_disposition``.  A repeated
     identity takes its file row, in each of its members.  A missing household
-    or a code outside its list always stops the build; messages give counts only.
+    or a code outside its list always stops the build, except the crop codes of
+    ``_PLANTING_UNLISTED_CODES``, which are ``unknown_crop``; messages give counts only.
     """
     crop_map = _crop_label_map()
     pieces = []
@@ -4147,11 +4170,14 @@ def plantings_for_wave(t, rosters, colmap, source_refs=None):
         lines = _planting_lines(t, season, rosters[season].reset_index(drop=True), cm)
         ref = (source_refs or {}).get(season)
         row = 'row:' + str(ref) + ':' + pd.Series(range(len(lines)), dtype='string')
-        left_out = np.logical_or.reduce(list(planting_lines_left_out(lines).values()))
+        left_out = np.logical_or.reduce(list(
+            planting_lines_left_out(t, season, lines).values()))
         lines, row = lines[~left_out], row[~left_out]
         code = lines['code']
         j = code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
         no_crop = code.isna() | code.eq(0).fillna(False)
+        if (t, season) in _PLANTING_UNLISTED_CODES:
+            no_crop = j.isna()
         bad = {'an unknown crop stand code':
                    lines['stand'].notna() & ~lines['stand'].isin(list(_PLANTING_STAND))}
         if ref is None:
@@ -4196,7 +4222,7 @@ def _planting_lines_not_served(wave, name):
         for (season, cm), path in zip(PLANTING_COLMAPS[w].items(), _seed_roster_paths(w)):
             raw = get_dataframe(str(path), convert_categoricals=False).reset_index(drop=True)
             lines = _planting_lines(w, season, raw, cm)
-            out = planting_lines_left_out(lines)[name]
+            out = planting_lines_left_out(w, season, lines)[name]
             frames.append(raw[out].assign(t=w, i=lines.loc[out, 'i'], season=season,
                                           source=path.name))
     return pd.concat([f for f in frames if len(f)] or frames[:1]).set_index(['t', 'i'])
@@ -4205,6 +4231,11 @@ def _planting_lines_not_served(wave, name):
 def inputs_plantings_empty(wave=None):
     """The roster lines with no crop and no answer, which ``plantings`` leaves out."""
     return _planting_lines_not_served(wave, 'empty-lines-left-out')
+
+
+def inputs_plantings_land_use(wave=None):
+    """The roster lines of pasture, fallow, bush and natural forest, left out."""
+    return _planting_lines_not_served(wave, 'land-use-lines-left-out')
 
 
 # ---------------------------------------------------------------------------
