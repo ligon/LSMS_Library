@@ -278,6 +278,7 @@ accented cover labels pass through unchanged.
 | Farine de blé local                                                                                  | Farine de blé                                | x       | ---     | ---     |
 | Farine de blé local ou importé                                                                       | Farine de blé                                | ---     | x       | x       |
 | Farine de manioc (attiéke, gari,etc.)                                                                | Farine de manioc                             | x       | ---     | ---     |
+| Farine de Maïs                                                                                       | Farine de maïs                               | ---     | x       | ---     |
 | Farine de maïs                                                                                       | Farine de maïs                               | x       | x       | x       |
 | Farine de mil                                                                                        | Farine de mil                                | x       | x       | x       |
 | Farines de manioc                                                                                    | Farine de manioc                             | ---     | x       | x       |
@@ -404,6 +405,7 @@ accented cover labels pass through unchanged.
 | Taro, macabo                                                                                         | Taro, macabo                                 | x       | x       | x       |
 | Thé                                                                                                  | Thé                                          | ---     | x       | x       |
 | Thé en boisson chaude pris hors du domicile                                                          | Thé en boisson chaude pris hors du domicile  | x       | ---     | ---     |
+| Thé en paquet ou sachet                                                                              | Thé en paquet ou en sachet                   | x       | ---     | ---     |
 | Thé en paquet ou en sachet                                                                           | Thé en paquet ou en sachet                   | x       | ---     | ---     |
 | Tomate fraîche                                                                                       | Tomate fraîche                               | x       | x       | x       |
 | Tomate sechée                                                                                        | Tomate séchée                                | x       | ---     | ---     |
@@ -422,6 +424,7 @@ accented cover labels pass through unchanged.
 | Vinaigre de citron                                                                                   | Vinaigre de citron                           | ---     | ---     | x       |
 | Yaourt                                                                                               | Yaourt                                       | x       | ---     | ---     |
 | Zaban                                                                                                | Zaban                                        | x       | ---     | ---     |
+| Oeufs                                                                                                | Œufs                                         | ---     | x       | ---     |
 | Œufs                                                                                                 | Œufs                                         | ---     | x       | x       |
 |------------------------------------------------------------------------------------------------------+----------------------------------------------+---------+---------+---------|
 | # crop_production (GAP 1) crops — EACI 2014-15 & 2017-18 harvest/perennial; food crops REUSE the consumed-food |                                              |         |         |         |
@@ -506,7 +509,6 @@ accented cover labels pass through unchanged.
 | # community_prices items (EACI 2014-15 s04q01) — price-questionnaire item labels not already covered by the food_acquired/crop_production codes above; each REUSES the consumed-food Preferred Label so community_prices.j joins food_acquired.j / crop_production.j |                                              |         |         |         |
 | Cube alimentaire (Maggi)                                                                             | Cube alimentaire                             | x       | ---     | ---     |
 | Pâtes almentaires                                                                                    | Pâtes alimentaires                           | x       | ---     | ---     |
-| Thé en paquet ou sachet                                                                              | Thé                                          | x       | ---     | ---     |
 | Tomate fraiche                                                                                       | Tomate fraîche                               | x       | ---     | ---     |
 | Viande mouton                                                                                        | Viande de mouton                             | x       | ---     | ---     |
 

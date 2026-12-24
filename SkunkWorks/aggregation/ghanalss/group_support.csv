@@ -7,14 +7,16 @@ wave,basis,aggregate,members,n_members,n_positive_sample,largest_member_support,
 1991-92,total,Goat/Mutton,Goat; Mutton,2,550,350,200,1.1236363636363635,68,0.12160070749502543
 1991-92,total,Millet/Sorghum,Guinea Corn/Sorghum; Millet; Millet (flour),3,302,200,102,1.3112582781456954,94,0.06676984302454124
 1991-92,total,Oil (palm)/Shea Butter,Oil (palm); Shea Butter,2,3350,2602,748,1.211641791044776,709,0.7406588547424275
-1998-99,purchased,Beer/Pito,Beer; Pito,2,2138,1926,212,1.047708138447147,102,0.3803578739889148
-1998-99,purchased,Goat/Mutton,Goat; Mutton,2,0,0,0,,0,0.0
+1998-99,purchased,Beer/Pito,Beer; Pito,2,1281,711,570,1.0936768149882905,120,0.22464586060565095
+1998-99,purchased,Goat/Mutton,Goat; Mutton,2,959,664,295,1.1543274244004171,148,0.17143592943206712
 1998-99,purchased,Millet/Sorghum,Guinea Corn/Sorghum; Millet; Millet (flour),3,314,210,104,1.2261146496815287,71,0.06224052046665432
+1998-99,purchased,Milk (evaporated/condensed),"Milk (evaporated); Milk (tinned, condensed/unsweetened)",2,2028,1856,172,1.0290927021696252,59,0.35040018619792945
 1998-99,purchased,Oil (palm)/Shea Butter,Oil (palm); Shea Butter,2,4887,4112,775,1.2529158993247391,1236,0.8053852317571586
-1998-99,total,Beer/Pito,Beer; Pito,2,2138,1926,212,1.047708138447147,102,0.3803578739889148
-1998-99,total,Goat/Mutton,Goat; Mutton,2,83,68,15,1.0240963855421688,2,0.013782617772436383
+1998-99,total,Beer/Pito,Beer; Pito,2,1281,711,570,1.0936768149882905,120,0.22464586060565095
+1998-99,total,Goat/Mutton,Goat; Mutton,2,1023,717,306,1.1495601173020529,153,0.1820211640666669
 1998-99,total,Millet/Sorghum,Guinea Corn/Sorghum; Millet; Millet (flour),3,650,434,216,1.54,286,0.11805180957537156
-1998-99,total,Oil (palm)/Shea Butter,Oil (palm); Shea Butter,2,4929,4112,817,1.2509636843173058,1237,0.8162573962173922
+1998-99,total,Milk (evaporated/condensed),"Milk (evaporated); Milk (tinned, condensed/unsweetened)",2,2028,1856,172,1.0290927021696252,59,0.35040018619792945
+1998-99,total,Oil (palm)/Shea Butter,Oil (palm); Shea Butter,2,5059,4342,717,1.2642814785530738,1337,0.835349558371546
 2005-06,purchased,Beer/Pito,Beer; Pito,2,1839,1121,718,1.068515497553018,126,0.1751022670645353
 2005-06,purchased,Bread (including sugar bread),Bread; Sugar Bread,2,7129,5627,1502,1.292607658858185,2086,0.8597095979208906
 2005-06,purchased,Goat/Mutton,Goat; Mutton,2,1847,1437,410,1.1689225771521385,312,0.21479712401042564

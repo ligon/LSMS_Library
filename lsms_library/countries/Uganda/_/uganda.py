@@ -1624,17 +1624,56 @@ def food_acquired_to_canonical(df):
     return out
 
 
+#: Totals the 30-day section records beside their own parts.  ``total`` is the code of the
+#: total, ``parts`` the codes it adds up, ``source`` where the wave script reads them.
+HEALTH_TOTAL = {
+    '2018-19': {'source': ('GSEC15C.dta',), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+    '2019-20': {'source': ('HH', 'gsec15c.dta'), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+}
+
+
+def derive_not_itemised(rows, hhid, item, value, total, parts):
+    """What a recorded total holds beyond its own parts, per household.
+
+    ``rows`` has one amount per (household, item).  Returns total minus the sum of ``parts``
+    where that is positive.  A total equal to its parts, or below them, leaves nothing: the
+    parts are served as they are."""
+    amount = rows.groupby([hhid, item])[value].sum(min_count=1).reset_index()
+    whole = amount[amount[item] == total].set_index(hhid)[value]
+    itemised = amount[amount[item].isin(parts)].groupby(hhid)[value].sum()
+    rest = whole - itemised.reindex(whole.index).fillna(0)
+    return rest[rest > 0]
+
+
 def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
-                         given=None, item='item', HHID='HHID'):
+                         given=None, item='item', HHID='HHID',
+                         recode=None, total=None):
     """Uganda non-food expenditures from a single .dta file, LONG.
 
     Aggregates across three or four source columns (purchased, away,
     produced, given) at the (household, item) level and returns the
     canonical long frame: index ``(i, j)`` -- ``i`` the household id,
-    ``j`` the ``nonfood_items.org`` Preferred Label -- and one column
-    ``Expenditure``.  The caller (the wave script) stamps ``t`` and sets
+    ``j`` the ``nonfood_items.org`` Preferred Label -- and the columns
+    ``Expenditure`` and ``RecallWindow``.  The caller (the wave script) stamps ``t`` and sets
     the ``(t, i, j)`` index, exactly as the sibling ``food_acquired``
     path does (``Uganda/2013-14/_/food_acquired.py``).
+
+    ``RecallWindow`` is '30 days' on every row: *fn* is always the section
+    headed "Non-Durable Goods and Frequently Purchased Services (During the
+    last 30 days)", GSEC14B in 2005-06 and GSEC15C later.  The 365-day
+    section (GSEC14C / GSEC15D) must not be read through this function.
+    Sources by round: CONTENTS.org, "RecallWindow is 30 days".
+
+    ``recode`` maps a round's own item codes to the codes of ``nonfood_items.org`` where the
+    round uses a number for something else.  ``total`` (an entry of ``HEALTH_TOTAL``) names a
+    code that is a total of other codes: only the part no item accounts for is served, with
+    its ``Derivation`` key, so that adding up a household's items counts nothing twice.
 
     SPARSITY (GH #817).  A household that did not report an item has NO
     ROW.  This used to return a wide HHID x item matrix built with
@@ -1698,6 +1737,18 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     except (ValueError, AttributeError, IndexError):
         pass
 
+    active_sources = list(source_cols.keys())
+    df['total'] = df[active_sources].sum(axis=1, min_count=1)
+
+    if total is not None:
+        rest = derive_not_itemised(df, 'HHID', 'itmcd', 'total', total['total'], total['parts'])
+        rest = rest.rename('total').rename_axis('HHID').reset_index().assign(
+            itmcd=total['total'], Derivation=total['key'])
+        df = df[df['itmcd'] != total['total']].assign(Derivation=None)
+        df = pd.concat([df, rest], ignore_index=True)
+    if recode:
+        df['itmcd'] = df['itmcd'].replace(recode)
+
     # Replace itmcd codes with preferred labels BEFORE groupby so that
     # items sharing a label are merged naturally by the groupby.
     # Keep only rows with a recognized item code.
@@ -1709,8 +1760,6 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     # stays NaN, and so does a (household, item) group made only of such
     # rows.  Without it pandas returns 0.0 for an all-NaN group and the
     # sparsity distinction is lost before it can be used.
-    active_sources = list(source_cols.keys())
-    df['total'] = df[active_sources].sum(axis=1, min_count=1)
     long = df.groupby(['HHID', 'itmcd'])['total'].sum(min_count=1)
 
     # Keep reported, positive expenditures only (GH #817).  NaN is "not
@@ -1723,6 +1772,10 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     out = long.rename('Expenditure').reset_index()
     out = out.rename(columns={'HHID': 'i', 'itmcd': 'j'})
     out = out.set_index(['i', 'j'])[['Expenditure']]
+    out['RecallWindow'] = '30 days'
+    if total is not None:
+        keyed = df.dropna(subset=['Derivation']).set_index(['HHID', 'itmcd'])['Derivation']
+        out['Derivation'] = keyed.reindex(out.index).astype('string')
 
     # `j` is an index level, so two items sharing a Preferred Label would be
     # silently pooled by the framework collapse (GH #323, harmonize_seed_crop).
@@ -1732,6 +1785,53 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     assert out.index.is_unique, (
         f'{fn}: non-unique (i, j) in nonfood_expenditures')
     return out
+
+
+def _health_total_rows(wave, which):
+    """GSEC15C's health rows, as the file holds them, indexed ``(t, i)``.
+
+    ``which`` is ``'not-itemised'`` (every health row of the households with a served
+    remainder) or ``'total'`` (every recorded total).  Households are chosen on the read the
+    build makes, with the missing codes decoded."""
+    from lsms_library import missing_codes as _mc
+    from lsms_library.paths import countries_root
+    if wave is not None and wave not in HEALTH_TOTAL:
+        raise ValueError(f'the health total is recorded in {sorted(HEALTH_TOTAL)}, not {wave!r}')
+    frames = []
+    for w in ([wave] if wave else HEALTH_TOTAL):
+        spec = HEALTH_TOTAL[w]
+        path = str(countries_root().joinpath('Uganda', w, 'Data', *spec['source']))
+        hhid, item, values = spec['hhid'], spec['item'], list(spec['values'])
+        rows = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        code = pd.to_numeric(rows[item], errors='coerce')
+        recorded = rows[values].fillna(0).ne(0).any(axis=1)
+        if which == 'total':
+            rows = rows[code.eq(spec['total']) & recorded]
+        else:
+            token = _mc._NATIVE.set(False)
+            try:
+                read = get_dataframe(path, convert_categoricals=False)
+            finally:
+                _mc._NATIVE.reset(token)
+            read = read.assign(amount=read[values].sum(axis=1, min_count=1))
+            rest = derive_not_itemised(read, hhid, item, 'amount', spec['total'], spec['parts'])
+            rows = rows[code.isin([spec['total'], *spec['parts']]) & recorded
+                        & rows[hhid].isin(rest.index)]
+        rows = rows.copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[hhid].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames)
+
+
+def inputs_health_not_itemised(wave=None):
+    """The health rows, total included, of each household with a served remainder."""
+    return _health_total_rows(wave, 'not-itemised')
+
+
+def inputs_health_total(wave=None):
+    """Every recorded health total (code 507), as the file holds it."""
+    return _health_total_rows(wave, 'total')
 
 
 def id_walk(df, updated_ids, hh_index='i'):
@@ -3106,12 +3206,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                                 ``KgFactor`` column; a value of 0 is read as
                                 "not recorded" and becomes NaN, because 0 kg
                                 per unit is not a weight.
-                kg_factor_raw — the same question in a wave whose reports
-                                the kg ladder must NOT read (2009-10, U8,
-                                GH #2129; 2005-06's Q3d, ruling
-                                2026-12-21, GH #2216).  Emitted as ``KgFactor_raw``,
-                                with the same 0 -> NaN rule; never copied
-                                into ``KgFactor``.
     intercrop_map : (passed via ``colmap['intercrop']`` for season A and
         ``colmap['intercrop_B']`` for season B) optional dicts
             hhid, parcel, plot, flag, [crop], [perennial], [planting_month]
@@ -3153,10 +3247,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
         column or the household reported none), ``KgFactor_sold`` (Float64,
         the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
-        NaN elsewhere and where 0 or blank), ``KgFactor_raw`` (Float64,
-        the harvest Q6d / Q3d of a wave whose reports the kg ladder does not
-        read; 2009-10, GH #2129, and 2005-06, ruling 2026-12-21; NaN
-        elsewhere and where 0 or blank) and
+        NaN elsewhere and where 0 or blank) and
         ``harvest_status``
         (string: ``immature`` / ``mature`` / ``fully_harvested`` /
         ``partially_harvested`` / ``not_harvested``, the record's own
@@ -3289,18 +3380,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 kgfs = kgfs.where(kgfs > 0, np.nan)
             else:
                 kgfs = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
-            # The harvest Q6d of a wave whose reports the kg ladder does not
-            # read (U8, GH #2129, ruling 2026-12-20, 2009-10; 2005-06's Q3d,
-            # ruling 2026-12-21, until GH #2216's rule lands).  Served
-            # raw under its own name so that no `harvest_kg` rung sees it;
-            # never copied into KgFactor.  0 is not a weight -> NaN, as above.
-            if cond.get('kg_factor_raw'):
-                kgfr = pd.to_numeric(
-                    _require(df5, cond['kg_factor_raw'], ws, 'unread kg conversion factor'),
-                    errors='coerce')
-                kgfr = kgfr.where(kgfr > 0, np.nan)
-            else:
-                kgfr = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
 
             piece = pd.DataFrame({
                 't':             t,
@@ -3322,7 +3401,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'harvest_year':  hy.values,
                 'KgFactor':      kgf.values,
                 'KgFactor_sold': kgfs.values,
-                'KgFactor_raw':  kgfr.values,
                 'harvest_status': hstatus.values,
             })
             # intercropped flag (plot-level) joined from THIS SEASON's crop
@@ -3342,7 +3420,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
             'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
-            'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
+            'KgFactor', 'KgFactor_sold', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -3373,7 +3451,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
     df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
-    df['KgFactor_raw'] = pd.to_numeric(df['KgFactor_raw'], errors='coerce').astype('Float64')
     # `string` (not object): the values are label strings from the same two
     # org tables `u` and `condition` draw on, and a declared StringDtype
     # round-trips through `to_parquet` without entering its object-column
@@ -3502,14 +3579,11 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # it is the only kg basis available for 2018-19 season A (no unit column).
 # GH #849 adds the twelve source bindings for 2010-11, 2011-12, 2013-14,
 # 2015-16 and 2019-20 after GH #1198 preserves native observations. The three
-# 2018-19 bindings are unchanged. 2009-10's q6d is NOT `kg_factor`: it is
-# served as `KgFactor_raw` (`kg_factor_raw`), a column no kg rung reads
-# (U8, GH #2129, ruling 2026-12-20): wired as `KgFactor`, 46 of its 138
-# reports more than 10x from their unit's stated mass pass the reported-factor
-# screen (16 say 1 kg per 100 kg sack).  2005-06's Q3d is served the same way
-# (FARM_CROP_COLMAPS; ruling 2026-12-21, PR #2206 review): wired as `KgFactor`,
-# 23 of its 62 such reports passed.  Both waves are to be wired as `KgFactor`
-# when the corpus-wide stated-mass screen rule (GH #2216) lands. Reports use
+# 2018-19 bindings are unchanged. 2009-10's q6d and 2005-06's Q3d
+# (FARM_CROP_COLMAPS) were kept from the kg ladder until its screen refused a
+# report more than 10x from the mass its unit's label states (rulings
+# 2026-12-20 and 2026-12-21, GH #2129); that rule is GH #2216's, and both are
+# `kg_factor` since it landed. Reports use
 # the existing builder normalization and downstream screen. Earlier measured
 # non-null / rows: 2009-10 10 137/15 403 + 9 756/15 273; 2010-11 10 934/13 873
 # + 9 403/9 413; 2011-12 7 963/12 361 + 7 125/10 348; 2013-14 6 603/10 774 +
@@ -3641,9 +3715,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # unique within a household in both files), crop code (Q2b; Q2a is the written
 # name), unit (Q3a), quantity (Q3b; "IF NONE, WRITE 0"), condition/state
 # (Q3c), kg per ONE unit (Q3d; the factor equals the stated weight of a
-# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor_raw,
-# which no kg rung reads, like 2009-10's Q6d: ruling 2026-12-21 until GH
-# #2216's stated-mass rule lands), quantity sold (Q4a) and
+# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor
+# since GH #2216's stated-mass rule), quantity sold (Q4a) and
 # its condition (Q4b), and the sale value (Q5, UShs).  The sale has no unit of
 # its own on the form: Unit_sold is NA, and a sold-unit consumer falls back to
 # `u`.  No harvest month, crop stand or status is asked.  The files carry no
@@ -3656,7 +3729,7 @@ FARM_CROP_COLMAPS = {
         s: {'farm_level': True, 'production_id': f'a7{x}q1', 'hhid': 'HHID',
             'parcel': None, 'plot': None, 'crop': f'a7{x}q2b',
             'conditions': [{'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a',
-                            'condition': f'a7{x}q3c', 'kg_factor_raw': f'a7{x}q3d',
+                            'condition': f'a7{x}q3c', 'kg_factor': f'a7{x}q3d',
                             'qty_sold': f'a7{x}q4a', 'unit_sold': None,
                             'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5',
                             'month': None}]}
@@ -3675,13 +3748,13 @@ CROP_COLMAPS = {
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
                               'month': None, 'qty_sentinel': 99999,
-                              'kg_factor_raw': 'a5aq6d'}]},
+                              'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'a5bq1', 'plot': 'a5bq3', 'crop': 'a5bq5',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
                               'month': None, 'qty_sentinel': 99999,
-                              'kg_factor_raw': 'a5bq6d'}]},
+                              'kg_factor': 'a5bq6d'}]},
         # 2009-10 AGSEC4A is the one wave with question-numbered id columns
         # (`a4aq2` Parcel ID, `a4aq4` Plot ID, `a4aq6` Crop Code) instead of
         # parcelID/plotID/cropID.  A comment here used to claim they were

@@ -71,7 +71,7 @@ A closed set; =use= is never NA.
 | =animal_feed= | Q14b =a5?q14b= (=a5?q114b= in 2011-12 A and 2015-16 A and B) | not asked | not asked |
 | =processed_for_sale= | Q14a =a5?q14a= | not asked | not asked |
 
-Out of scope, as not dispositions of the harvest: planned sales (=s16cq26=, =s16dq17=), residue sales (=s16dq09/10=), a stock's purpose (=s16cq23=, =s16dq14=),
+Out of scope, as not dispositions of the harvest: planned sales (=s16cq26=, =s16dq17=; served by =planned_crop_sales=, GH #2209), residue sales (=s16dq09/10=), a stock's purpose (=s16cq23=, =s16dq14=),
 UNPS storage method (Q18-Q20), loss reason (Q17) and residue (Q23), and Mali 2021-22's seed applied (=s16cq10a=, an input for =plot_inputs=).
 UNPS 2019-20's PART slots (=_11=, =_21=) stay out, following the =crop_production= default
 (GH #647; ruling of 2026-11-04, Uganda =CONTENTS.org=).
