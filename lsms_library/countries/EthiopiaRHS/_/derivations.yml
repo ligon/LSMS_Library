@@ -28,6 +28,8 @@ EthiopiaRHS::food_acquired::household-number-of-raw-module:
     All 44 rows of the five have the item, quantity and value of the raw module's
     rows (three unit codes of 10_86 differ).  Compared both ways, no other raw
     household shares more than 4 rows with any of the five, and no other 1995
-    household matches another number better than its own.
+    household needs a new number.  15_20 matches raw 15_77 on 6 rows and its own
+    on 5 only because the raw row of 15_20 lost its first entry (item 5, 21, unit
+    26, 7 was punched as item 21, 26, unit 7).
   contents: 'EthiopiaRHS/_/CONTENTS.org, 2026-12-24 (GH #1883)'
   since: '2026-12-24'
