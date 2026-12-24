@@ -202,7 +202,9 @@ need the unit as well, because two records there share the key.
 ask for it. **Do not use a total of these values yet.** A few households recorded
 their own sale in grams or a few kilograms, which gives an absurd price: 100 of
 the 133,202 valued uses hold 73% of the UGX 31.7 billion. Ethiopia's table has the
-same problem: one use holds 79% of its total. Medians are usable. Three more
+same problem: one use holds 79% of its total. A median from only one or two sellers
+can be absurd too: 17 millet uses of 2013-14 are priced at UGX 200,000 per kilogram.
+Medians over many uses are usable. Three more
 cautions: uses are priced in the harvest's unit, which the
 survey does not state; overlapping uses are each valued, so their values should
 not be added up; and kilograms come from units that state a mass or from

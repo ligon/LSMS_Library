@@ -387,8 +387,8 @@ So a real `Feature` call keeps several countries that pass labels through,
 and the pass-through report, keyed by country, carries all of them:
 `Feature('crop_production')(labels='Aggregate')` kept GhanaLSS and Uganda
 with unmatched labels before this change (at `5b50bfdea`), and keeps Malawi
-and Nigeria beside them since (measured 2026-12-21, under
-`LSMS_GRAIN_STRICT=1`).
+beside them since. Nigeria is kept too, but since GH #2374 it passes no crop
+label through (measured 2026-12-24).
 
 `Area_ha` is additive only where it is each crop's own area. EthiopiaRHS's is
 each crop's share of its plots: its land roster divides an intercropped
@@ -413,7 +413,9 @@ Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
 with no null crop on either side). Since GH #2374 named the last raw crop
 codes, Nigeria relabels 25,591 of 66,120 `crop_production` rows (76 crop
 values become 72) and none pass through, so that table has no pass-through
-report for Nigeria (measured 2026-12-24). Benin, Burkina Faso, Cote d'Ivoire,
+report for Nigeria (measured 2026-12-24). It relabels 24,214 of 93,683
+`plot_inputs` rows (69 values become 65); only the 34,641 `(not crop-specific)`
+rows pass through. Benin, Burkina Faso, Cote d'Ivoire,
 Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
 have no Aggregate column and now raise, where they used to be served their
 Preferred labels.

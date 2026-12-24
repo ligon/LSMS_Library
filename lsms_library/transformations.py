@@ -7804,9 +7804,10 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         off ``plot_features.AreaUnit``, which describes the source unit.
         For example, Malawi labels GPS readings as ``acres`` and estimates
         according to their recorded or assumed unit.  ``attrs`` carries
-        ``survey_kg_rows_by_wave``, ``survey_kg_off_label`` and ``derivations`` from
-        :func:`harvest_kg`: what the kilograms are, which no ``Yield_kg`` value can say
-        (GH #1436).
+        ``survey_kg_rows_by_wave``, ``survey_kg_off_label``, ``kg_used_off_label``
+        and ``derivations`` from :func:`harvest_kg`: what the kilograms are, which
+        no ``Yield_kg`` value can say (GH #1436).  The counts cover every harvest row
+        passed in, including rows with no matching area, which have no yield.
 
     Notes
     -----
