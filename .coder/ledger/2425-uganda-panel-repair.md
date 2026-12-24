@@ -168,7 +168,7 @@ The coordinator counted 27; I have not reproduced that number.
   follows the people (section 4).
 - Enumeration area: one per family, so no relinked household's area changes (0 of 215). The 2009-10 fill from 2013-14 (`ea_2013_14`) keys on
   the raw `HHID_old`; any household of the family gives the same area. Leave it. Through the repaired links it would name 58 different households.
-- `sampling.yml`, 2013-14: 1,717 linked becomes 1,737; still none keeps `v`. 2015-16: 2,537 of 2,872 becomes 2,594 of 2,919.
+- `sampling.yml`, 2013-14: 1,717 linked becomes 1,737; none keeps `v` today, and I expect none after (parish against enumeration area), not measured. 2015-16: 2,537 of 2,872 becomes 2,594 of 2,919.
   212 and 316 area pairs stay one to one.
 - `CONTENTS.org`: lines 95, 110, 240, 280, 1949 (counts), 7454 (H30701-04-04 is served as another id). `derivations.yml` 464, 493 and
   `categorical_mapping.org` 1683 describe links by raw `HHID_old`: still true as written; say that the column is positional.
