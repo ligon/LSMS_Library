@@ -68,9 +68,9 @@ was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
 roster and does not carry the answer to "Did you use any seed or seedlings
 for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
 plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
-household answered "No". Nigeria has the same, smaller: at most 222 of its
-926 partial seed plots are named only for lines the household said used no
-seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
+household answered "No". Nigeria has the same, much smaller: 2 of its 789
+partial seed plots, and 230 of its 25,693 `none` seed plots, omit only lines
+the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
 A "plot" is the transform's own key. Where a country has no plot level
 (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo) it is a household,
@@ -294,6 +294,12 @@ The checks run in a fixed order: an unknown table name first (with a
 suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
 `Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
 warning.
+
+A table is monetary for every country once one of its columns is declared monetary.
+`plot_features` became so with Niger's parcel values and rents, so its pooled frame has
+a `currency` index level everywhere; `currency=None` leaves it out
+([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly

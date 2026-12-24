@@ -114,6 +114,27 @@ def test_uganda_uses_the_visit_year_for_babies_only(wave, other):
     assert keyed == [n == 1 and wave == '2013-14' for n in range(len(people))]
 
 
+@pytest.mark.parametrize('wave', ['2011-12', '2013-14'])
+def test_uganda_keeps_a_household_the_cover_does_not_list(monkeypatch, tmp_path, request, wave):
+    """``merge_how: left``: the roster decides who is served, GSEC1 only adds the year."""
+    year = int(wave[:4])
+    files = {
+        'GSEC2.dta': pd.DataFrame({
+            'HHID': ['listed', 'unlisted'], 'PID': ['1', '1'], 'h2q3': 'Female',
+            'h2q4': 'Head', 'h2q8': [NONE, 30.0], 'h2q9a': NONE, 'h2q9b': NONE,
+            'h2q9c': [year, NONE], 'h2q5': 12.0}),
+        'GSEC1.dta': pd.DataFrame({'HHID': ['listed', 'cover only'], 'year': [year, year]}),
+    }
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
+    data_root.cache_clear()
+    request.addfinalizer(data_root.cache_clear)
+    monkeypatch.setattr(local_tools, 'get_dataframe',
+                        lambda path, *_, **__: files[Path(path).name].copy())
+    roster = Country('Uganda', preload_panel_ids=False)[wave].grab_data('household_roster')
+    ages = roster['Age'].astype(float)
+    assert ages.groupby(level='i').first().to_dict() == {'listed': 0.0, 'unlisted': 30.0}
+
+
 JOINED_LATER = 'Uganda::household_roster::age-joined-after-interview'
 
 
@@ -152,7 +173,8 @@ def test_the_thirty_who_joined_later_and_who_else_could_match():
     assert keyed.sum() == 30 and served['Age'][keyed].eq(0).all()
     assert served['Age'].isna().sum() == 4
     inputs = uganda.derivation_inputs(JOINED_LATER)
-    assert set(inputs.index.droplevel('t')) == set(served.index[keyed]) and len(inputs) == 30
+    unmatched = len(set(inputs.index.droplevel('t')) ^ set(served.index[keyed]))
+    assert (unmatched, len(inputs)) == (0, 30)
     assert inputs['h2q6'].astype(str).eq('New born').sum() == 29
     assert set(inputs['month'].astype(int)) <= {10, 11, 12}
 
@@ -247,6 +269,12 @@ def test_the_flag_uses_the_birthday_and_the_households_own_visit(
     assert flags == [p[4] for p in people]
 
 
+#: Rows of people_last7days, with the under-ones who gained one on 2026-12-23
+#: (391, 270 and 258).  Burkina Faso, Cote d'Ivoire and Niger 2021-22 are pinned elsewhere.
+PEOPLE_ROWS = {('Senegal', '2018-19'): 66_114, ('Guinea-Bissau', '2018-19'): 42_839,
+               ('Niger', '2018-19'): 35_406}
+
+
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('country, wave', SCRIPTS)
 def test_every_served_flag_agrees_with_the_served_age(country, wave):
@@ -255,6 +283,8 @@ def test_every_served_flag_agrees_with_the_served_age(country, wave):
     roster = c.household_roster(waves=[wave]).reset_index()[['i', 'pid', 'Age']]
     both = roster.merge(people, on=['i', 'pid'], validate='one_to_one')
     assert len(both) > 0.7 * len(roster)
+    rows = len(people)
+    assert rows == PEOPLE_ROWS.get((country, wave), rows)
     age = both['Age'].astype('Float64')
     known = age.notna().to_numpy()
     flag = both['working_age'].astype('boolean')

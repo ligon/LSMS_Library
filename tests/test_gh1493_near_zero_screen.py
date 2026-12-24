@@ -110,6 +110,7 @@ class TestCheckQuantities:
         got = quantity_reports('T', table)
         assert [r['direction'] for r in got] == ['low']
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_a_small_plot_is_retained_and_compared_within_its_wave(self):
         # GH #1518. In hectares, the first plot is tiny by w1 standards.
         # The same area is ordinary in w2. Zero never sets the reference.
@@ -173,6 +174,7 @@ class TestCheckQuantities:
             check_quantities(_frame([4e-19] + _typical()), country='T',
                              table='food_acquired')
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_the_low_tail_message_does_not_blame_one_cause(self):
         """The cause of Senegal's three historical flags remains unknown."""
         with pytest.warns(QuantityImplausibleWarning) as caught:
@@ -183,6 +185,7 @@ class TestCheckQuantities:
         assert 'may be real' in message
         assert 'have each been the answer' not in message
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_the_upper_tail_message_keeps_its_causes(self):
         with pytest.warns(QuantityImplausibleWarning) as caught:
             check_quantities(_frame([1e6] + _typical()), country='T', table='food_acquired')

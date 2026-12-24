@@ -53,6 +53,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .crop_disposition_uses import is_share
+
 COUNTRY = 'Ethiopia'
 
 #: ``status`` values.
@@ -448,6 +450,7 @@ def household_crop_check(crop_disposition: pd.DataFrame, crop_production: pd.Dat
     _check_valued_alike(crop_disposition.attrs.get(V.ATTRS_KEY), shipped_factors)
     cd = _flat(crop_disposition, 'crop_disposition', 'use', 'Response', 'Quantity_kg', 'KgSource',
                'Value')
+    cd = cd[~is_share(cd['use'])].reset_index(drop=True)   # a proportion is no amount (issue 2125)
     cp = _flat(crop_production, 'crop_production', 'plot_id')
     waves = sorted(cd['t'].unique())
     unread = [w for w in waves if w not in CHECKED_WAVES and w not in UNCHECKED_WAVES]
