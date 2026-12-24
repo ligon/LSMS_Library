@@ -8490,6 +8490,11 @@ file (=_/missing_codes.yml=):
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
 
+* 2026-12-23 -- the food scripts drop empty Module G lines first (GH #2398)
+
+The Module G files hold a line for every food in every household.  =recorded_food_lines= drops the lines with
+no quantity and no payment before the text is decoded.  The table does not change; the build is shorter.
+
 * 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
 
 =HH_MOD_B_13= and =HH_MOD_C_13= hold two person numbers: the line number (=hh_b01=, =hh_c01=) and =PID=,
@@ -8498,8 +8503,3 @@ line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met 
 It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
 20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
 Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
-
-* 2026-12-23 -- the food scripts drop empty Module G lines first (GH #2398)
-
-The Module G files hold a line for every food in every household.  =recorded_food_lines= drops the lines with
-no quantity and no payment before the text is decoded.  The table does not change; the build is shorter.
