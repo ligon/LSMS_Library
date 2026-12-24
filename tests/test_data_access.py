@@ -472,6 +472,30 @@ class TestCanReadWrite:
 # ---------------------------------------------------------------------------
 
 class TestPushToCache:
+    @pytest.fixture(autouse=True)
+    def _patch_creds_path(self, dvc_dir, monkeypatch):
+        """Hermetic creds paths, as in TestCanReadWrite.  Since GH #1064 the
+        in-tree ``<dvc_dir>/s3_creds`` is not read access; only
+        ``config.s3_creds_path()`` is.  Without this redirect these tests
+        passed only where a real ``~/.config/lsms_library/s3_creds`` exists,
+        and failed on CI's fresh runner (``LSMS_SKIP_AUTH=1``, no
+        credentials).  The writer path keeps its ``$LSMS_S3_WRITE_CREDS``
+        precedence, which one test sets; the writer env rungs are cleared so
+        a developer's own keys cannot pass a test that sets none."""
+        import os
+        import lsms_library.config as _cfg
+        monkeypatch.setattr(_cfg, "s3_creds_path",
+                            lambda: dvc_dir / "s3_creds")
+        monkeypatch.setattr(
+            _cfg, "s3_write_creds_path",
+            lambda: Path(os.environ["LSMS_S3_WRITE_CREDS"])
+            if os.environ.get("LSMS_S3_WRITE_CREDS")
+            else dvc_dir / "user_s3_write_creds")
+        for var in ("LSMS_S3_WRITE_KEY", "LSMS_S3_WRITE_KEY_ID",
+                    "LSMS_S3_WRITE_CREDS",
+                    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+            monkeypatch.delenv(var, raising=False)
+
     def test_rejects_nonexistent_file(self, dvc_dir, monkeypatch):
         from lsms_library import data_access
 
@@ -678,3 +702,77 @@ class TestConfig:
 
         monkeypatch.setenv("LSMS_DATA_DIR", "/custom/path")
         assert cfg.data_dir() == "/custom/path"
+
+
+# ---------------------------------------------------------------------------
+# GH #1064 (ruling 2026-12-21): the in-tree reader rung is gone; the in-tree
+# writer rungs stay, as the acquisition exception.
+# ---------------------------------------------------------------------------
+
+class TestGH1064CredentialMatrix:
+    """Every combination of reader and writer credential locations.
+
+    ``user`` is ``config.s3_creds_path()``, the file ``DVCFileSystem`` is
+    handed; ``intree`` is ``<dvc_dir>/s3_creds``, named by the remote's own
+    ``credentialpath``, which no read opens.  Write is reported only beside
+    read (``"write"`` also answers ``can_read``)."""
+
+    CFG = {"url": "s3://dvcbucket0/LSMS", "credentialpath": "s3_creds"}
+
+    @pytest.fixture(autouse=True)
+    def _paths(self, dvc_dir, tmp_path, monkeypatch):
+        import lsms_library.config as _cfg
+        user = tmp_path / "user_config"
+        user.mkdir()
+        monkeypatch.setattr(_cfg, "s3_creds_path", lambda: user / "s3_creds")
+        monkeypatch.setattr(_cfg, "s3_write_creds_path", lambda: user / "s3_write_creds")
+        for var in ("LSMS_S3_WRITE_KEY", "LSMS_S3_WRITE_KEY_ID",
+                    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+            monkeypatch.delenv(var, raising=False)
+        self.user, self.dvc = user, dvc_dir
+
+    def _write(self, reader, writer, env=False, monkeypatch=None):
+        creds = "[default]\naws_access_key_id = k\naws_secret_access_key = s\n"
+        if reader:
+            (self.user if reader == "user" else self.dvc).joinpath("s3_creds").write_text(creds)
+        if writer:
+            (self.user if writer == "user" else self.dvc).joinpath("s3_write_creds").write_text(creds)
+        if env:
+            monkeypatch.setenv("LSMS_S3_WRITE_KEY", "secret")
+
+    @pytest.mark.parametrize("reader,writer,env,expected", [
+        (None, None, False, None),
+        ("intree", None, False, None),        # was "read" before #1064
+        ("user", None, False, "read"),
+        ("user", "user", False, "write"),
+        ("user", "intree", False, "write"),   # the in-tree writer rung, kept
+        ("user", None, True, "write"),
+        ("intree", "intree", False, None),    # a writer alone reports nothing
+        ("intree", None, True, None),
+        (None, "user", True, None),
+    ])
+    def test_access_level(self, reader, writer, env, expected, monkeypatch):
+        from lsms_library.data_access import _check_remote_access
+        self._write(reader, writer, env, monkeypatch)
+        assert _check_remote_access("ligonresearch_s3", self.CFG, self.dvc) == expected
+
+    def test_permissions_agree_with_the_reader(self, monkeypatch):
+        """permissions() / can_read() report no S3 access on in-tree creds alone."""
+        from lsms_library import data_access
+        self._write("intree", None)
+        monkeypatch.setattr(data_access, "_COUNTRIES_DIR", self.dvc.parent)
+        monkeypatch.setattr("lsms_library.config.microdata_api_key", lambda: None)
+        assert "ligonresearch_s3" not in data_access.permissions()
+        assert not data_access.can_read("ligonresearch_s3")
+        data_access.reset_permissions_cache()
+        self._write("user", None)
+        assert data_access.permissions()["ligonresearch_s3"] == "read"
+
+    def test_the_intree_writer_rung_still_resolves_a_push_credential(self):
+        from lsms_library.data_access import _resolve_write_credentialpath
+        self._write(None, "intree")
+        path, is_temp = _resolve_write_credentialpath(self.dvc)
+        assert path == self.dvc / "s3_write_creds" and is_temp is False
+        self._write(None, "user")
+        path, _ = _resolve_write_credentialpath(self.dvc)
+        assert path == self.user / "s3_write_creds"      # the user file wins

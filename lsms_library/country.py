@@ -1037,6 +1037,81 @@ def _split_labels_arg(labels) -> tuple:
         f"{{target: variant}} dict; got {type(labels).__name__}")
 
 
+#: Cells of a label column that name no label (maintainer ruling, 2026-12-23).
+#: Mali's wave columns hold ``x`` where an item occurs in that wave and
+#: ``---`` where it does not.  The org reader already turns ``---`` into NaN;
+#: it is listed for a table built some other way.  Case-sensitive.
+_MISSING_LABEL_MARKERS = frozenset({'x', '---'})
+
+
+def _is_missing_label(value) -> bool:
+    """True when a label cell names no label: NA, blank, or a marker."""
+    if not isinstance(value, str) and pd.isna(value):
+        return True
+    text = str(value).strip()
+    return text == '' or text in _MISSING_LABEL_MARKERS
+
+
+def _keep_preferred_where_label_missing(df: pd.DataFrame, preferred: pd.DataFrame,
+                                        labels: dict | None) -> pd.DataFrame:
+    """Serve the Preferred Label where a ``labels={target: variant}`` cell is missing.
+
+    *df* is the mapper's output under *labels*; *preferred* is its output for
+    the same input under the Preferred Label.  Both come from one input by
+    elementwise maps, so their rows line up.  Where the selected variant gave a
+    marker (``x`` / ``---``, maintainer ruling 2026-12-23) or a null, the
+    Preferred value is served instead: the mapper keeps null targets, so a
+    ``---`` cell would otherwise serve NaN.  Any other null target is repaired
+    too: a blank numeric cell (Niger's ``u`` ``Code``) and a key the global
+    table adds to a merged one (Tanzania's ``Kg`` under its wave columns); a
+    blank read as ``''`` is served as ``''``.  Here, after the mapper, because
+    the mapper is in the EHCVM build closure (GH #1454) and this is read-path
+    only.
+    """
+    wanted = {str(k).lower() for k, v in (labels or {}).items()
+              if isinstance(v, str) and v.removesuffix(' Label') != 'Preferred'}
+    if not wanted:
+        return df
+
+    def missing(values) -> np.ndarray:
+        values = pd.Series(np.asarray(values, dtype=object))
+        text = values.where(values.isna(), values.astype(str).str.strip())
+        return (values.isna() | text.isin(_MISSING_LABEL_MARKERS)).to_numpy(dtype=bool)
+
+    for col in df.columns:
+        if str(col).lower() in wanted and col in preferred.columns:
+            mask = missing(df[col])
+            if mask.any():
+                # Positional: a relabelled index level makes the indexes differ.
+                df[col] = df[col].mask(mask, preferred[col].array)
+    if isinstance(df.index, pd.MultiIndex):
+        levels = [n for n in df.index.names
+                  if n is not None and str(n).lower() in wanted]
+        arrays = []
+        changed = False
+        for k, name in enumerate(df.index.names):
+            values = df.index.get_level_values(k)
+            if name in levels:
+                mask = missing(values)
+                if mask.any():
+                    fallback = preferred.index.get_level_values(k)
+                    if mask.all():
+                        values = fallback
+                    else:
+                        merged = np.where(mask, np.asarray(fallback, dtype=object),
+                                          np.asarray(values, dtype=object))
+                        # Keep the level's dtype when both views share it, as
+                        # the unrepaired level had it (a 'string' u stays one).
+                        same = values.dtype == fallback.dtype
+                        values = pd.Index(merged, name=name,
+                                          dtype=values.dtype if same else None)
+                    changed = True
+            arrays.append(values)
+        if changed:
+            df = df.set_axis(pd.MultiIndex.from_arrays(arrays, names=df.index.names), axis=0)
+    return df
+
+
 def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
     """Keep distinct Mali 2018-19 products in a non-Preferred j view (#1226).
 
@@ -3692,10 +3767,11 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # Renewed for GH #1275 (R22/R25 added 2024-25 to the livestock and
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
-# _has_country_builder).  Any executable Makefile edit must renew it, after
+# _has_country_builder).  Renewed again for GH #2369 (food_acquired lists the
+# IHS3 factor file) after the same recheck.  Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
@@ -3812,6 +3888,11 @@ def _attach_table_derivations(df, country, method_name):
     if method_name == 'food_expenditures':
         from ._food_expenditure_coverage import _unlist_purchase_gap_entry
         _unlist_purchase_gap_entry(df, country, prior)
+    elif method_name in ('crop_production', 'plot_inputs'):
+        # GH #1964: the relabel-sum entries are stated only
+        # by a labels= call that stamped a row (_relabel_sum._restate_derivations).
+        from ._relabel_sum import unlist_relabel_sum_entry
+        unlist_relabel_sum_entry(df, country, method_name, prior)
     elif method_name == 'crop_disposition':
         # GH #2015 stage 2: the valuation entries are stated only by a call
         # that ran them (crop_valuation.settle_derivations).
@@ -3824,28 +3905,53 @@ class DerivationPointerWarning(UserWarning):
 
     The table's rows are unaffected.  The dependency's registered keys are
     still listed in ``attrs['derivations']``, each with ``rows: None`` (the
-    count was not read) and ``'in'`` naming the dependency, so the failure
-    cannot read as "nothing here is derived".  ``rows: 0`` means the
-    dependency was read and carries no row with that key.
+    count was not read) and ``'in'`` naming the dependency.  ``rows: 0``
+    means the dependency was read and carries no row with that key.  A
+    dependency that registers no key has nothing to list, so for it the
+    warning is the only sign; the keys of a failed dependency's own
+    dependencies are not listed either.
     """
 
 
-#: GH #2182: dependency reads that failed in this process, by
-#: :func:`_dependency_read_key`, each with the failure's class and text.  A
-#: repeat call with the same key does not try again: it warns, saying the
-#: failure is remembered, and lists the keys unread.  A different wave
+#: GH #2182: dependency reads that failed in this process.  Keyed by the
+#: request (all of :func:`_dependency_read_key` but its last element); each
+#: value is the state of the dependency's country parquet as the failed read
+#: left it, and the failure's class and text.  A repeat call with the same
+#: request and the same parquet state does not try again: it warns, saying
+#: the failure is remembered, and lists the keys unread.  A different wave
 #: request, data root, config root, ``assume_cache_fresh`` or ``LSMS_*``
-#: setting is a different key and tries.  Process state, never a build input
-#: (the only reader is the pointer, which is in ``_EXCLUDED_CALLABLES``).
-_FAILED_DEPENDENCY_READS: dict[tuple, str] = {}
+#: setting is a different request and tries.  A parquet state that differs
+#: (written, rewritten or removed since) drops the entry and tries, so a
+#: failure remembered while the parquet was absent does not come back when it
+#: is absent again (review e0bf26cc of ``f639e989c``, R-1).  Process
+#: state, never a build input (the only reader is the pointer, which is in
+#: ``_EXCLUDED_CALLABLES``).
+_FAILED_DEPENDENCY_READS: dict[tuple, tuple] = {}
 
 
 def _dependency_read_key(country, dep, waves):
-    """What could change the outcome of the pointer's read of *dep*."""
+    """What could change the outcome of the pointer's read of *dep*.
+
+    All but the last element name the request.  The last is the state of
+    *dep*'s country parquet, ``data_root()/<country>/var/<dep>.parquet``:
+    ``(st_mtime_ns, st_size, st_ino)``, or ``None`` while it cannot be
+    stat'ed (absent).  The memo stores it beside a failure, and a different
+    state retries the read (review of PR #2318, F-A).  The mtime alone
+    misses a rewrite inside one step of the filesystem's clock (about 1 ms on
+    ``/local``, a whole second on Lustre) and an ``os.replace`` that keeps
+    the mtime; size and inode catch those that change either.  A rewrite in
+    place that keeps all three is not seen.
+    """
+    try:
+        st = (data_root() / country.name / 'var' / f'{dep}.parquet').stat()
+        built = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        built = None
     return (country.name, dep, None if waves is None else tuple(waves),
             str(data_root()), str(countries_root()),
             bool(getattr(country, 'assume_cache_fresh', False)),
-            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))))
+            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))),
+            built)
 
 
 def _point_at_upstream_derivations(country, df, method_name):
@@ -3868,11 +3974,18 @@ def _point_at_upstream_derivations(country, df, method_name):
     has its registered entries listed, at ``rows: None`` ("count unread", as
     opposed to ``rows: 0``, "read, and none"), and a
     :class:`DerivationPointerWarning` names the exception's class.  The
-    failure is remembered for the life of the process
-    (``_FAILED_DEPENDENCY_READS``), so a repeat call does not pay for it
-    again: it warns that the failure is remembered and lists the keys unread
-    again.  A different wave request, data root, config root,
-    ``assume_cache_fresh`` or ``LSMS_*`` setting tries again.
+    failure is remembered in this process (``_FAILED_DEPENDENCY_READS``), so
+    a repeat call does not pay for it again: it warns that the failure is
+    remembered and lists the keys unread again.  A different wave request,
+    data root, config root, ``assume_cache_fresh`` or ``LSMS_*`` setting
+    tries again, and so does the next call that finds the dependency's
+    country parquet in a different state from the one stored with the
+    failure (written, rewritten or removed since); that call drops the entry.
+    The state is stored as the failed read left it, so a read that removed or
+    wrote that parquet before failing is still remembered on the repeat.  A
+    later read that succeeds without writing the parquet (a warm one) does
+    not retry, and neither does a write and a removal that both fall between
+    two calls, since the state is then the one stored.
 
     This runs after the table's own summary and never writes over it.
     ``derivations.attach`` replaces a country's whole summary, but this step
@@ -3909,7 +4022,12 @@ def _point_at_upstream_derivations(country, df, method_name):
                 summary = summary_for_frame(pd.DataFrame(), country.name, dep)
             else:
                 key = _dependency_read_key(country, dep, waves)
-                remembered = _FAILED_DEPENDENCY_READS.get(key)
+                held = _FAILED_DEPENDENCY_READS.get(key[:-1])
+                if held is not None:
+                    if held[0] == key[-1]:
+                        remembered = held[1]
+                    else:               # the parquet changed since: try again
+                        _FAILED_DEPENDENCY_READS.pop(key[:-1], None)
                 if remembered is None:
                     upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
                     record = upstream.attrs.get('derivations')
@@ -3917,7 +4035,11 @@ def _point_at_upstream_derivations(country, df, method_name):
         except Exception as exc:
             failure = f"{type(exc).__name__}: {exc}"
             if key is not None:
-                _FAILED_DEPENDENCY_READS[key] = failure
+                try:        # as the failed read left the dependency's parquet
+                    key = _dependency_read_key(country, dep, waves)
+                except Exception:
+                    pass
+                _FAILED_DEPENDENCY_READS[key[:-1]] = (key[-1], failure)
         if failure is not None or remembered is not None:
             try:
                 registered = summary_for_frame(pd.DataFrame(), country.name, dep)
@@ -3926,8 +4048,9 @@ def _point_at_upstream_derivations(country, df, method_name):
             summary = {k: {**entry, 'rows': None} for k, entry in registered.items()}
             how = (f"({failure})" if failure is not None else
                    f"({remembered}; remembered from an earlier call in this process and "
-                   f"not retried: a different wave request, data root or LSMS_* setting "
-                   f"retries)")
+                   f"not retried until the country parquet of {dep!r} is written or removed, "
+                   f"or the wave request, data root, config root, assume_cache_fresh or an "
+                   f"LSMS_* setting changes)")
             warnings.warn(DerivationPointerWarning(
                 f"{country.name}/{method_name}: could not read {dep!r} to point at "
                 f"its derivations {how}; attrs['derivations'] lists its "
@@ -4019,21 +4142,22 @@ class Country:
                  'fct', 'nutrition','name','_panel_ids_cache', 'panel_ids']
 
     def __init__(self, country_name: str, preload_panel_ids: bool = False, verbose: bool = False, assume_cache_fresh: bool = False, trust_cache: bool = False, allow_unregistered: bool = False) -> None:
-        # Validate country name: reject path traversal attempts.  Compare
-        # resolved with resolved: countries_root() returns an override as
-        # given, so a relative or symlinked LSMS_COUNTRIES_ROOT used to refuse
-        # every country here while countries() listed them all (GH #915).  An
-        # ENTRY symlinked out of the root is still refused (#915-a, undecided).
+        # Validate country name: reject path traversal attempts, with the
+        # containment predicate countries() lists by (catalog._resolves_within).
+        # It compares resolved with resolved: countries_root() returns an
+        # override as given, so a relative or symlinked LSMS_COUNTRIES_ROOT
+        # used to refuse every country here while countries() listed them all
+        # (GH #915).  An ENTRY symlinked out of the root is refused here and
+        # omitted from countries() (GH #1085, ruling (a), 2026-12-21).
+        from .catalog import _has_data_scheme, _is_country_entry, _resolves_within  # lazy: catalog imports from here
         countries_dir = countries_root()
-        country_dir = (countries_dir / country_name).resolve()
-        if not country_dir.is_relative_to(countries_dir.resolve()):
+        if not _resolves_within(countries_dir, country_name):
             raise ValueError(f"Invalid country name {country_name!r}: path traversal not allowed")
         # GH #915: accept exactly lsms_library.countries() -- the SAME
         # predicate (catalog._is_registered), read from the filesystem rather
         # than the lru_cached list.  A name that is not a directory entry
         # directly under the root ('Ghana', 'Uganda/2019-20', '.dvc') is "no
         # such country"; an entry without _/data_scheme.yml is unregistered.
-        from .catalog import _has_data_scheme, _is_country_entry   # lazy: catalog imports from here
         if not _is_country_entry(countries_dir, country_name):
             raise ValueError(_no_such_country_message(country_name))
         if not allow_unregistered and not _has_data_scheme(countries_dir, country_name):
@@ -5662,8 +5786,15 @@ class Country:
         df.attrs = attrs
         return df
 
-    def _relabel_j(self, df: pd.DataFrame, labels: str | None, *, reaggregate: bool) -> pd.DataFrame:
+    def _relabel_j(self, df: pd.DataFrame, labels: str | None, *, reaggregate: bool,
+                   level: str = 'j') -> pd.DataFrame:
         """Rename the ``j`` index level using a column of the country's food label table.
+
+        *level* names the level to relabel when a table spells ``j``
+        differently: ``crop`` on ``crop_production`` / ``plot_inputs``, the
+        country spelling ``Index Info: level_aliases`` maps to ``j`` (GH #1964,
+        ruling 2026-12-21).  The contract below is unchanged; only the level
+        it is applied to moves, and the reports still speak of ``j`` values.
 
         **Accepted values** (GH #787).  A trailing ``' Label'`` is stripped
         first, so ``'Aggregate Label'`` and ``'Aggregate'`` are one request
@@ -5696,6 +5827,10 @@ class Country:
         served foods unrenamed, carrying 46.6% of expenditure, with row
         count and total identical to the default read.  The report is taken
         BEFORE the ``reaggregate`` sum, which is the irreversible step.
+        A cell holding ``x`` or ``---`` is a missing label, like a blank cell
+        (maintainer ruling, 2026-12-23): Mali's wave columns mark with them the
+        waves an item does or does not occur in, so ``labels='2018-19'`` on
+        Mali serves the Preferred view with every food reported unrenamed.
 
         **A Preferred Label with MORE THAN ONE distinct target** in the
         column is still served last-row-wins -- the crosswalk's last
@@ -5717,7 +5852,7 @@ class Country:
             labels = labels.removesuffix(' Label')
         if labels in (None, 'Preferred'):
             return df
-        if not isinstance(df, pd.DataFrame) or 'j' not in (df.index.names or []):
+        if not isinstance(df, pd.DataFrame) or level not in (df.index.names or []):
             # Stays a PLAIN KeyError while the dict form's absent-target case
             # degrades (see _assert_label_targets_present).  The two look alike
             # and are not:
@@ -5740,7 +5875,7 @@ class Country:
             # `j` by construction.  It is a defensive guard, and weakening a
             # defensive guard to match an unrelated case buys nothing.
             raise KeyError(
-                f"Cannot apply labels={labels!r}: result has no 'j' index level"
+                f"Cannot apply labels={labels!r}: result has no {level!r} index level"
             )
         cat_maps = self.categorical_mapping or {}
         table = cat_maps.get('food_items')
@@ -5844,8 +5979,10 @@ class Country:
         # passing through unrenamed); this is a `j` PRESENT in it and mapped to
         # nothing.  Reproducer: slurm_logs/relabel_j_empty_string/.
         pairs = table[['Preferred Label', target]].dropna()
+        # A marker (`x`, `---`) is a missing label like a blank (ruling
+        # 2026-12-23): the food keeps its Preferred Label and is reported.
         kept_pairs = [(k, v) for k, v in zip(pairs['Preferred Label'], pairs[target])
-                      if str(k).strip() != '' and str(v).strip() != '']
+                      if str(k).strip() != '' and not _is_missing_label(v)]
         # dict() of the pairs is last-row-wins, exactly as the comprehension
         # it replaces; the pairs are kept so the ambiguity audit below sees
         # every target, not only the winner (GH #787 item 1).
@@ -5860,7 +5997,7 @@ class Country:
         # crosswalk cell (filtered above, GH #925) now shows up here as
         # unmatched, which is the right place for it to show.
         unmatched_report = _audit_label_pass_through(
-            df.index.get_level_values('j'), rdict,
+            df.index.get_level_values(level), rdict,
             country=self.name, labels=labels, column=target)
         # GH #787 item 1 / #926 (ruling R15 (a), @ligon 2026-12-11): a
         # Preferred Label with more than one target is still served
@@ -5868,10 +6005,10 @@ class Country:
         # here, before the sum, like the pass-through.  Read path: no
         # `@build_transform` references `_relabel_j` (see the cache note above).
         ambiguous_report = _audit_label_ambiguity(
-            df.index.get_level_values('j'),
+            df.index.get_level_values(level),
             [k for k, _ in kept_pairs], [v for _, v in kept_pairs], rdict,
             country=self.name, labels=labels, column=target)
-        result = df.rename(index=rdict, level='j')
+        result = df.rename(index=rdict, level=level)
         if reaggregate:
             numeric = result.select_dtypes(include='number')
             if not numeric.empty:
@@ -5932,7 +6069,7 @@ class Country:
         rdict: dict[str, str] = {}
         for preferred, aggregate in table[['Preferred Label', target]].dropna().itertuples(
                 index=False, name=None):
-            if not str(preferred).strip() or not str(aggregate).strip():
+            if not str(preferred).strip() or _is_missing_label(aggregate):
                 continue
             if not isinstance(preferred, str) or not isinstance(aggregate, str):
                 raise ValueError(f"Asset label table on {self.name!r} requires text labels")
@@ -6117,11 +6254,21 @@ class Country:
             iu = method_name == 'food_quantities' and 'iu_coverage' in df.attrs
             if iu:
                 df = df.rename_axis(index={'u': '_iu'})
+            protect = method_name in _U_SENTINEL_PROTECTED_METHODS
+            # A missing label (marker or null) keeps its Preferred Label
+            # (maintainer ruling 2026-12-23).  The mapper mutates its input.
+            preferred = (self._apply_categorical_mappings(
+                df.copy(), protect_u_sentinels=protect)
+                if labels and any(isinstance(v, str)
+                                  and v.removesuffix(' Label') != 'Preferred'
+                                  for v in labels.values()) else None)
             df = self._apply_categorical_mappings(
                 df,
-                protect_u_sentinels=method_name in _U_SENTINEL_PROTECTED_METHODS,
+                protect_u_sentinels=protect,
                 labels=labels,
             )
+            if preferred is not None:
+                df = _keep_preferred_where_label_missing(df, preferred, labels)
             if iu:
                 df = df.rename_axis(index={'_iu': 'u'})
 
@@ -8393,15 +8540,15 @@ class Country:
         try:
             source = compiler.read_bytes()
             if (hashlib.sha256(source).hexdigest()
-                    != '9d400aad9b349acc7bc2203c1a4c1319f7d642e64941f8a53eb4d5c19f9ab3c8'):
+                    != '5c8393d0ad3410d7380a4027ac360626f165c319fe0a5b73b74fd30460030cd3'):
                 return None
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', 'd118772ff598bca1a3f6dbf9b1b0eb7819acd7b0c8f3517340263fca91b88387'),
-                ('2012-13', '337d752975e5d45eacb50addf89b14272315a5f1ae95c073bda942c41f965442'),
-                ('2015-16', '335c765c7eff2c80a119dfe8359965aef408631b18bd284f0cf1cdfd32be3274'),
-                ('2018-19', '7cb094610400e30a5e43869b5fdd18ad1ce255e5365d22b5b1a1b8b3f1cd4cb2'),
+                ('2010-11', '36da046d5d0e1401d84ef0950bf432766dad9d17d97708a925b1b51351a9f9f7'),
+                ('2012-13', '07045a226e496245fb4ead593a9727e23f0a6df0a5245cbc5b1fc257dc8f021b'),
+                ('2015-16', '561c5af33243b5943cb51f8f91e2faf6e06908d80bf3e12f1112977e91b524d2'),
+                ('2018-19', '5a6b9b7d80a5b061d72e554d1168bbfcafea3eaa72c5200640f428fa16dc00cf'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name
@@ -12195,9 +12342,28 @@ class Country:
                     if isinstance(value, pd.DataFrame):
                         if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
                             value = self._aggregate_asset_labels(value)
+                        elif (j_labels is not None and not value.empty
+                              and (crop := _j_alias_level(name, value))):
+                            # GH #1964 (ruling 2026-12-21): a table whose `j` is
+                            # spelled by a declared alias (`crop` on crop_production
+                            # / plot_inputs) is relabelled on that level, under the
+                            # same contract; Feature renames it to `j` afterwards.
+                            # Disjoint from the `j` branch below: the alias is found
+                            # only where `j` is not an index level.  Read path: no
+                            # @build_transform references this.
+                            relabelled = self._relabel_j(value, j_labels, reaggregate=False,
+                                                         level=crop)
+                            value = _sum_relabel_collisions(
+                                value, relabelled, country=self.name, table=name,
+                                level=crop, labels=j_labels)
                         elif not value.empty and 'j' in (value.index.names or []):
                             reagg = name in {'food_expenditures', 'food_quantities'}
-                            value = self._relabel_j(value, j_labels, reaggregate=reagg)
+                            relabelled = self._relabel_j(value, j_labels, reaggregate=reagg)
+                            # GH #1964 (rulings 2026-12-21): serve as one the rows the
+                            # relabel put on one key, crop_production / plot_inputs only.
+                            value = _sum_relabel_collisions(
+                                value, relabelled, country=self.name, table=name,
+                                level='j', labels=j_labels)
                             if name == 'community_prices' and self.name == 'Mali':
                                 # An all-wave parquet also has the s05-only column
                                 # on older rows, where it is entirely missing.
@@ -13635,6 +13801,34 @@ def _labels_strict() -> bool:
     (``{1, true, yes}``), so knowing one lever is knowing all of them.
     """
     return os.environ.get(_LABELS_STRICT_ENV, "").lower() in {"1", "true", "yes"}
+
+
+# GH #1964: beside the other label warnings, for callers that filter on it.
+from ._relabel_sum import LabelCollisionWarning  # noqa: E402,F401
+
+
+def _sum_relabel_collisions(before, after, **kwargs):
+    """GH #1964: :func:`._relabel_sum.sum_relabel_collisions`.
+
+    Returns *after* unchanged outside ``crop_production`` / ``plot_inputs``.
+    Read path: no ``@build_transform`` callable references it."""
+    from ._relabel_sum import sum_relabel_collisions
+    return sum_relabel_collisions(before, after, **kwargs)
+
+
+def _j_alias_level(table: str, df: pd.DataFrame) -> str | None:
+    """The index level of *df* that ``Index Info: level_aliases`` maps to
+    ``j`` for *table* (``crop`` on ``crop_production`` / ``plot_inputs``), or
+    ``None``.  GH #1964: ``labels=`` relabels it as it relabels ``j``.
+
+    Runs on every table call, ``labels=`` or not (the default is
+    ``'Preferred'``), so it reads the cached
+    :func:`_canonical_index_level_aliases`, never ``data_info.yml`` itself."""
+    names = list(df.index.names or [])
+    for alias, canonical in _canonical_index_level_aliases().get(table, {}).items():
+        if canonical == 'j' and alias in names and 'j' not in names:
+            return alias
+    return None
 
 
 def _audit_label_pass_through(j_values, rdict: dict, *, country: str,

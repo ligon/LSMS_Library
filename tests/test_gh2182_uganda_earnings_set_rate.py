@@ -29,7 +29,7 @@ import pytest
 import yaml
 
 from lsms_library.countries.Uganda._ import uganda as ug
-from lsms_library.paths import countries_root
+from lsms_library.paths import countries_root, data_root
 
 NA = np.nan
 GATE = 'Uganda::earnings::gate-zero'
@@ -642,7 +642,7 @@ def _keys_of(frame, levels):
 
 @pytest.mark.requires_s3
 @needs_data
-def test_held_inputs_join_the_served_rows():
+def test_held_inputs_join_the_served_rows(tmp_path, monkeypatch):
     """Each key's inputs are exactly the served rows that carry it, after the
     framework re-keys ``i`` through ``updated_ids`` on both sides."""
     from lsms_library import Country
@@ -653,7 +653,13 @@ def test_held_inputs_join_the_served_rows():
     for key in (EST, PART):
         served = _keys_of(earn[deriv.str.split('+').map(lambda ks: key in ks).to_numpy()], ['t', 'i'])
         assert served and _keys_of(uga.derivation_inputs(key, wave='2019-20'), ['t', 'i']) == served
+    # A cold ``labor()`` deletes and rewrites two wave files that
+    # test_uganda_invariance.py compares, perhaps on another worker at that moment.
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
+    data_root.cache_clear()
+    uga = Country('Uganda', preload_panel_ids=False)
     lab = uga.labor()
+    assert (tmp_path / 'Uganda' / '2019-20' / '_' / 'labor.parquet').exists()
     keyed = lab[(lab['Derivation'] == HOURS).fillna(False).to_numpy()]
     assert set(keyed.index.get_level_values('job')) == {'main'}
     assert _keys_of(uga.derivation_inputs(HOURS), ['t', 'i', 'pid']) == _keys_of(keyed, ['t', 'i', 'pid'])
