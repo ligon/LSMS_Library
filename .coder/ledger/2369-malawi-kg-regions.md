@@ -28,12 +28,13 @@ and check that the two later waves rebuild when a file in another wave's folder 
 | cross-wave rebuild | nothing new | the wave key already moves (measured) |
 
 ## §6 Open questions
-- `Malawi/_/Makefile` names the CSV for none of the three waves (ledger 1237 §6 recorded two), so a direct `make`
-  calls an existing wave table current. The library is not affected. Naming it edits an executable line: three
-  `make:` proofs in `data_scheme.yml` would need renewing, and every Malawi script-path wave table would rebuild.
+None. `Malawi/_/Makefile` now lists the CSV for the three waves that read it (ledger 1237 §6). It adds one prerequisite
+line for `food_acquired` and changes no recipe, so the four recorded checksums of that Makefile (three in
+`data_scheme.yml`, one in `country.py`) were renewed after rechecking the targets they vouch for.
 
 ---
 ### Phase 3 (verification)
 - CSV: OK (§3). 277 item-units, 831 cells equal to the PDF; Central and Southern differ in 205.
-- Rebuild: OK (§2). 27 of 579 country keys and 29 of 2,436 wave keys move, all Malawi. Tables cached before the fix
+- Rebuild: OK (§2). HASHLINE
+  Tables cached before the fix
   and read after it equal a cold build, for all waves, for one wave, and with `LSMS_BUILD_BACKEND=make`.

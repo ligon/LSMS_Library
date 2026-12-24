@@ -8436,12 +8436,13 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
 
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
   2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
-  Lilongwe =Lilongewe= and =Lilonge Non-City=).  After the fix,
-  277 of the 278 served (wave, item, unit) factors that differ by region follow the PDF; before, none did.
-  The other is 2013-14 salt by the satchet, where movers mix the regions (below).
+  Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
+  factor that was exchanged now has the right region.  One food still does not serve the PDF's value: 2016-17
+  groundnut flour, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
+  the two (unit 6A, Central 0.085 and Southern 0.065, against 0.08 and 0.05 in the PDF).
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
-  its own regions and still carries some IHS3 pairs.  Of those more than 0.02 kg apart, 27 are as the PDF
-  prints them and none is exchanged.
+  its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
+  factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
   Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
 - /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
   baseline EA, so 152 rows of 57 households in Northern clusters moved too.
@@ -8449,7 +8450,6 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
   the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
   because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
 - The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
-  key).  A direct =make= in this directory names the CSV for none of the three, and calls
-  an existing table current; delete the table or use =make -B=.
+  key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
 
 Pinned by =tests/test_gh2369_malawi_kg_regions.py=.

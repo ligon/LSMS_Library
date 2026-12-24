@@ -10,6 +10,7 @@ Config only: no microdata is read.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 
 import pandas as pd
@@ -41,6 +42,9 @@ PDF = {
 }
 # Each printed column added up over the 277 item-unit rows of pp. 17-21.
 PDF_COLUMN_SUMS = {"North": 472.75, "Central": 480.41, "Southern": 465.59}
+# SHA-256 of the 831 printed cells, one sorted line each: item|unit|region|value.
+# Computed from the PDF's text, not from the CSV.
+PDF_SHA256 = "4d884086972c2a7b16bc2f7defff4d8f44612c616199217c85be97f121d3faa1"
 
 
 @pytest.fixture(scope="module")
@@ -58,6 +62,15 @@ def test_named_cells_match_the_pdf(factors):
 def test_every_column_adds_up_to_the_pdf(factors):
     assert len(factors) == 277 and factors.notna().all().all()
     assert factors.sum().round(2).to_dict() == PDF_COLUMN_SUMS
+
+
+def test_all_831_cells_are_the_pdfs(factors):
+    """Catches what the sums cannot: errors that cancel within a column, such
+    as powdered milk's two units with their regions exchanged."""
+    cells = sorted(f"{item}|{unit}|{region}|{value:.2f}"
+                   for (item, unit, region), value in factors.stack().items())
+    assert len(cells) == 831
+    assert hashlib.sha256("\n".join(cells).encode()).hexdigest() == PDF_SHA256
 
 
 @pytest.mark.parametrize("wave, reads", [
