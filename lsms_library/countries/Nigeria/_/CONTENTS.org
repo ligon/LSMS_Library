@@ -4623,6 +4623,10 @@ the rest of its block, so 30 days is served.
   holds the amounts (=s11aq1= is coded 1/2).
 - The 2010-11 files list only the items the household reported; later files
   list every item asked, with its yes or no.
+- Only amounts above 0 are served.  382 items answered yes have a blank or 0
+  amount (244 in 2010-11, 123 in 2012-13, 15 in 2018-19) and 11,079 have a
+  blank yes/no (10,762 in 2012-13, 17 in 2015-16, 300 in 2018-19).  None has a
+  row.  Ethiopia serves such items as rows (GH #2327).
 - The W4 post-harvest manual counts "three sub sections" and does not mention
   the 12-month one (501-517), which the questionnaire (page 56) and the variable
   labels do.  An omission, not a competing window: served as 12 months.

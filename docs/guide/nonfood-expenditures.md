@@ -119,3 +119,16 @@ two contribution items of the last row in 2018-19.
 
 `df.attrs['recall']` on an Ethiopia table describes the food questions (7 days). It
 says nothing about this table; use `RecallWindow`.
+
+## Nigeria
+
+`t` is the visit: two per wave, after planting and after harvest. The 6-month and
+12-month windows of the later visit reach back past the earlier one, so do not add a
+household's two visits for those items.
+
+Only amounts above 0 are served, so there is no NA and no 0. **A missing row does not
+always mean the household said No.** In the released files 382 items were answered Yes
+with the amount blank or 0, and 11,079 have the Yes/No question blank, nearly all in
+2012-13. These have no row. In Ethiopia the same cases are rows, with NA or 0.
+
+For poles and for thatch the amount is the value of what the household gathered or bought.
