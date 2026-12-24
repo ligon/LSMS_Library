@@ -1,6 +1,52 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-23 -- Distance from the 2010 location (GH #2291)
+
+=household_residence=, =(t, i)=: how far each household lives from its 2010 (IHS3)
+location, as a band.  Code =_/malawi_household_residence.py=; ledger
+=2291-malawi-residence.md=.  The panel covers' =dist_to_IHS3location=, in kilometres, is
+read with =Country('Malawi').derivation_inputs(key, wave=...)=, where =key= is
+=Malawi::household_residence::baseline-distance-band=.
+
+| wave    | at most 1 km | over 1 to 5 km | over 5 km | under 5 km | 5 km or more | unrecorded | not applicable |
+|---------+--------------+----------------+-----------+------------+--------------+------------+----------------|
+| 2013-14 |        2,660 |            511 |       829 |            |              |          0 |              0 |
+| 2016-17 |        1,443 |            366 |       697 |            |              |          2 |         12,447 |
+| 2019-20 |              |                |           |      2,136 |        1,040 |          2 |         11,434 |
+
+*What it is not.*
+- Not a move between two interviews.  A household that moved before 2013 and stayed put is
+  =over 5 km= in every later wave; one that came back can read =at most 1 km=.
+- Not a statement that the household stayed: 453 of the 1,443 within 1 km in 2016-17 are
+  flagged =mover= ("moved in 2013 or 2016").
+- Not a change of farm.  Nothing here says where the household's plots are.
+- Not a cluster attribute.  A mover keeps the =v= of the area it was drawn in, and 203 of
+  204 areas in 2013-14 and all 102 in the later waves hold households on both sides of the
+  nearest line.
+
+*The idiosyncrasy: 2019-20 cannot say "within 1 km".*  In 2013-14 and 2016-17 the field has
+two decimals.  In 2019-20 it is whole kilometres, 0 or at least 5, and its label says
+"baseline EA", not "location".  Take the households whose 2019-20 cover puts them 0 km from
+their 2016 location.  Of the 381 that were over 1 and up to 5 km from baseline in 2016-17,
+362 read 0 in 2019-20.  So a 0 there is served =under 5 km=, and the waves compare at 5 km
+only.  Two warnings:
+- 29 households are recorded at exactly 5, and are =5 km or more=.  In 2016-17 some were a
+  little nearer and some a little farther.
+- 72 households that were over 5 km away in 2016-17 read 0 in 2019-20 although the cover
+  also says they had not moved since 2016.  The covers contradict each other; the band
+  follows the 2019-20 one.
+
+*Reading the rest.*  Exactly 1 km (4 households in 2013-14, 2 in 2016-17) is =at most 1 km=,
+and exactly 5 km (2 in 2013-14) is =over 1 to 5 km=.  =unrecorded= is a panel household whose
+distance is blank (=y3_hhid= =0457-007=, =0845-001=; =y4_hhid= =0171-001=, =0903-003=); =not applicable= is a
+cross-section household, told by its source file and never by a blank.  =Arm= is
+=sample()='s =SampleComponent= in words shared with other countries.  The 2016 document's own
+table (p. 7) gives 53.9 percent at 0-1 km and its text 51; the file gives 57.5.
+
+The 2024-25 panel cover has the same variable and is not served: it is blank for 815 of
+2,763 households, which nobody has studied.
+
 * 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
 
 =household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
@@ -4455,19 +4501,38 @@ household its *current* location, displaced -- the 2013-14 pattern above
 indicator 2013-14's measurement uses, =dist_to_IHS3location= ("Household
 Distance to IHS3 2010 Location" in 2016-17, "Distance in KMs to baseline EA"
 in 2019-20; 2019-20's geo file repeats it as =d_ihs3=, identical on all 3,175
-households with both).  Restrict to households within 1 km and every panel EA
+households with both).  Restrict to households recorded within 1 km and every panel EA
 collapses to EXACTLY ONE coordinate -- the EA's displaced fix:
 
-| wave    | stayers (<= 1 km, with a coordinate) | EAs covered | EAs with >1 stayer coordinate | stayers per EA   |
-|---------+--------------------------------------+-------------+-------------------------------+------------------|
-| 2016-17 | 1,442 of 2,503                       | 102 of 102  | 0                             | min 4, median 14 |
-| 2019-20 | 2,136 of 3,175                       | 102 of 102  | 0                             | min 9, median 20 |
+| wave    | stayers (recorded <= 1 km, with a coordinate) | EAs covered | EAs with >1 stayer coordinate | stayers per EA   |
+|---------+-----------------------------------------------+-------------+-------------------------------+------------------|
+| 2016-17 | 1,442 of 2,503                                | 102 of 102  | 0                             | min 4, median 14 |
+| 2019-20 | 2,136 of 3,175 (recorded as 0)                | 102 of 102  | 0                             | min 9, median 20 |
 
 (It holds at 2 km too; at 5 km one 2016-17 EA and twelve 2019-20 EAs split.
 2019-20's distance is 0 for every stayer and its smallest positive value is
 5.0 km.)  2016-17's own geo variable =distY1Y3= is populated for only 641
 households, and the cover's =mover= flag ("moved in 2013 or 2016") is not a
 stayer flag: 453 of the 1,443 households within 1 km have =mover= = 1.
+
+/Corrected 2026-12-23 (GH #2291):/ *in 2019-20 a stayer is not a household within 1 km.*
+The field is 0 or at least 5 there, and a 0 means under about 5 km.  By the 2016-17 cover,
+the 2,136 stayers of 2019-20 are 1,631 households at most 1 km away and not moved since,
+362 over 1 to 5 km, 72 over 5 km, and 71 that moved after 2016 and cannot be told.
+- The coordinates stand: the 1,631 alone cover all 102 EAs, at least 4 in each, and give
+  the same fix in every one.
+- =Region= / =District= / =Rural= come from an EA's first stayer.  In 17 EAs that household
+  is not one of the 1,631 (14 farther away, 3 cannot be told).  In four of them the first of
+  the 1,631 would give another value; all four supplying households were farther away.
+
+| EA       | column   | served        | supplier's 2016-17 distance | first of the 1,631 | most common of the 1,631 |
+|----------+----------+---------------+-----------------------------+--------------------+--------------------------|
+| 21066096 | District | Lilongwe City | 2.1 km                      | Lilongwe           | Lilongwe City            |
+| 21066339 | District | Lilongwe      | 2.0 km                      | Lilongwe City      | Lilongwe City            |
+| 31532674 | District | Blantyre      | 41 km                       | Blantyre City      | Blantyre City            |
+| 30620196 | Rural    | Rural         | 1.2 km                      | Urban              | Urban                    |
+
+No served value was changed for this.
 
 *One coordinate per EA, across the IHPS rounds.*  The stayers' fix is the
 same coordinate in every IHPS round -- 2013-14, 2016-17 and 2019-20 agree

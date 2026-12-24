@@ -2,8 +2,8 @@
 
 The [guide to prices and international units](../guide/metrology.md)
 covers the live ladder, the two food views and two price estimators.
-Both fit a separate price in each observed market and period. HCD can
-also use producer sales to estimate retail prices and unit equivalents.
+Both default to a separate price in each observed market and period.
+HCD can also pool prices within periods and include producer sales.
 
 | Specification | `Metrology` method and saved `method` identifier | Unit equivalents |
 | --- | --- | --- |
@@ -12,6 +12,27 @@ also use producer sales to estimate retail prices and unit equivalents.
 
 To compare saved results, pass the same target DataFrame to each fit
 or call `Metrology.compare`.
+
+## Spatial prices and validation
+
+The following optional arguments to `Metrology.hierarchical_capeau_dercon`
+are illustrated in the [guide](../guide/metrology.md#pooling-prices-within-periods).
+
+| Argument | Meaning |
+| --- | --- |
+| `price_penalties` | `None` keeps prices free. Supply a positive scalar or one vector below country through market for a fixed schedule. In a vector, `None` omits that increment. Nest vectors to tune. |
+| `price_criterion` | Default `"metric_prices"` for one log error per held-out metric purchase. Choose `"masked_prices"` for one per masked cell. |
+| `price_loss` | Same choices as `loss`, which it inherits by default. |
+| `price_targets` | Optional additional cells when pooling. Supply a DataFrame of unique complete `PRICE_KEY` columns plus the intermediate `hierarchy` columns. Use `lot=1` and string labels for every other field. Use `period=t` with the default period. The same market must have one stable path in a country. |
+| `validation_quantities` | Required with `criterion="physical_quantities"`. Use an aligned Series of independent kg or L totals per purchase to tune unit penalties. Missing measurements and defined metric sizes are skipped. |
+
+For pooled prices, each block in `manifest["options"]["selection"]` has
+the unit decision and a nested `price_selection`. Each is zero-based.
+For a grid of price schedules, `price_selection["unit_choices"]` records
+the unit candidate chosen on each price fold's training groups. Read
+`price_n` as the number of local reports at this stage and `price_anchor_n`
+as the number of metric reports supporting the component. Requests add
+no evidence. They affect the catalogue, leaving the source reports intact.
 
 ## Adding producer sales
 

@@ -291,3 +291,12 @@ food_security:
             - hh_t19
             - hh_t20
             - mapping: fies_score
+
+household_residence:
+    # GH #2291: km from the 2010 location, banded by the hook
+    # (_/malawi_household_residence.py).  Every household here is a panel household.
+    file: HH_MOD_A_FILT_13.dta
+    idxvars:
+        i: y2_hhid
+    myvars:
+        _dist_to_IHS3location: dist_to_IHS3location

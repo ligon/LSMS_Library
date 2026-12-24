@@ -30,6 +30,7 @@ def modern(tmp_path, monkeypatch):
         ('', ('data_scheme.yml', 'categorical_mapping.org', 'mapping.py', 'malawi.py',
               '_malawi_interview_dates.py',
               'malawi_shocks.py', 'malawi_household_rainfall.py',
+              'malawi_household_residence.py',
               'malawi_sample_component.py')),
         (WAVE, ('data_info.yml', 'mapping.py')),
     ):

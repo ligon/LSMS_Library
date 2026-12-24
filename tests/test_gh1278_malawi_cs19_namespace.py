@@ -62,7 +62,8 @@ def test_every_case_id_goes_through_cs_i(info):
                 assert entry[1:] == [{'mapping': 'cs_i'}], (table, entry)
                 seen += 1
     # 7 formerly dead declarations (cluster_features has two) + 4 formerly bare.
-    assert seen == 12
+    # + household_residence (GH #2291).
+    assert seen == 13
 
 
 def test_the_panel_block_is_untouched(info):

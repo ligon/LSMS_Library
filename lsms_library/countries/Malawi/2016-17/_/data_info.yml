@@ -440,3 +440,20 @@ household_rainfall:
         h2016_tot: h2016_tot
         h2016_wetQ: h2016_wetQ
         h2016_wetQstart: h2016_wetQstart
+
+household_residence:
+    # GH #2291: km from the 2010 location, banded by the hook
+    # (_/malawi_household_residence.py).  Only the Panel cover has the distance; the
+    # component tells a cross-section household from a panel household with a blank.
+    file:
+        - Cross_Sectional/hh_mod_a_filt.dta
+        - Panel/hh_mod_a_filt_16.dta:
+            i: y3_hhid
+            _component: [y3_hhid, {mapping: ihps_component}]
+            _dist_to_IHS3location: dist_to_IHS3location
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        _component: [case_id, {mapping: ihs_component}]
