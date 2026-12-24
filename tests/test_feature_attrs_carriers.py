@@ -163,7 +163,7 @@ class TestTheRegistry:
                 f"{carrier.name} does not call its module's merge_attrs"
         # The valuation records are defined by `transformations`
         # (`food_acquired_valued`), so their union rule lives there too.
-        assert F._ATTRS_CARRIERS[12].attach is F._attach_valuation
+        assert F._ATTRS_CARRIERS[18].attach is F._attach_valuation
         assert F._valuation_merge_attrs is T.merge_valuation_attrs
 
     def test_an_empty_union_writes_no_key(self):

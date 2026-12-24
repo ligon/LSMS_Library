@@ -1776,17 +1776,6 @@ first.  At this lane's development merge after that:
 
 The double GhanaLSS re-warm is accepted.
 
-## Slips (for the coordinator)
-
-- **Closing keywords in two published commit messages**, against the "(issue
-  N)" rule: `67d1018da` ("PR body resolves #2084") and `21c7c7172`
-  ("(Resolves #2104, Resolves #2084 (the Site Q half))").  Both quote the
-  draft PR body.  GitHub reads them when the commits reach `development`,
-  so merging the group-4 PR closes #2084 and #2104 by the commits as well
-  as by the PR body; the group-4 PR is meant to resolve both, so the
-  effect matches, but it is not under the PR's control.  Not amended
-  (published).  Every later message was checked for the pattern.
-
 ### PR #2213 round 3 (2026-12-21): development's #2222 test pinned rounded ages
 
 Review `4502ebb9` (REQUEST_CHANGES): development gained PR #2222 (GH #2204),
@@ -1845,6 +1834,61 @@ served unrounded.  `unit-tests` skips the test (`requires_s3`);
   "is unavailable" in `_valuation_geo`'s docstring and two other places,
   "Only where" in `data-methods.md`) are not addressed here: not blocking,
   and not in this round's brief.
+
+### Refresh of 2026-12-24: development `d302d4a1f` merged (`16bbf8c9e`)
+
+Branch `sweep/framework-refresh-20261224`; merge base `ac1e8a881d`, 1,496
+commits of development.  Nine conflicts, both sides kept in each.  AGENTS.md:
+the purchase-gap paragraph (this branch's Site Q donor text, development's
+note that GH #2156 has since fixed Ethiopia's bare District codes) and the
+GH #1042 paragraph (the text approved on 2026-12-21).  `feature.py`: the
+`valuation` carrier is last in `_ATTRS_CARRIERS`.
+
+*Hash probe* (`fr-hash`, `d302d4a1f` against the merge): 585 of 585 country
+tables, 2,445 of 2,475 wave tables (30 `None` on both sides), 53 of 53
+`build_transforms_fingerprint`, 21 of 38 `framework_imports_fingerprint`.
+
+*Tables that did not exist when this branch was written.*  Cold and warm, both
+arms in private roots on one node (`fr-newb` / `fr-newh`, scripts
+`scripts-prt/newt.py`, `newc.py`): 44 tables of
+14 countries (every table added since the merge base, 26, and 18 that gained
+columns or share their scripts), values, index, dtypes, `attrs` and warnings.
+One differs: Senegal `plot_inputs` returns its seven `*_unlisted` flags as
+`boolean` on a warm read, where development returns the text `'False'`
+(9,368 rows each).
+An instrumented writer in the base arm (`census2012_patch.py`) found no new
+table that hands `to_parquet` an all-bool or all-number object column.  Two
+tables that already existed do: Cote d'Ivoire `shocks` (five `Affected*`
+columns per wave, whose `Country` result is equal: the canonical bool cast
+already undid the text) and Senegal `plot_inputs` (the seven flags above).
+`v` in the `sample` of Burkina Faso, Cote d'Ivoire and Niger mixes strings and
+integers and stays text under either writer.
+
+*GH #2030, reach grown.*  Curated `missing_codes.yml` files went from 3
+countries to 20, and `get_dataframe(columns=)` refuses a listed file unless
+every curated variable is among the columns.  No caller in the library passes
+`columns=`.  Reading those variables internally and dropping them after the
+decode is a choice for the reviewer (PR text).
+
+*GH #2104 beside `_relabel_sum`.*  Development's crop relabel sum keeps a
+non-additive value on which the merged rows agree; ruling Q-2104 (c) blanks a
+summed food row's `Price` even where the quotes agree.  No code is shared.
+
+*Tests at the merge:* @@TST@@
+
+**Every served count above this entry was measured on 2026-12-20 / 21, before
+this merge, and none is current** until the corpus comparison is run again.
+
+## Slips (for the coordinator)
+
+- **Closing keywords in two published commit messages**, against the "(issue
+  N)" rule: `67d1018da` ("PR body resolves #2084") and `21c7c7172`
+  ("(Resolves #2104, Resolves #2084 (the Site Q half))").  Both quote the
+  draft PR body.  GitHub reads them when the commits reach `development`,
+  so merging the group-4 PR closes #2084 and #2104 by the commits as well
+  as by the PR body; the group-4 PR is meant to resolve both, so the
+  effect matches, but it is not under the PR's control.  Not amended
+  (published).  Every later message was checked for the pattern.
 
 ## Drafts for GitHub (not posted; GitHub is read-only for this lane)
 
