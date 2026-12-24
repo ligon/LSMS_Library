@@ -8,8 +8,8 @@ and changes no other column.
 
 A separate module because ``tanzania.py`` is held by the whole-file digests of
 ``tests/tanzania_crop_marker_oracle.py``.  The price is that the lines are
-paired back to the rows by their keys; a payment without exactly one row is an
-error, never a silent drop.
+paired back to the rows by their keys; a payment above 0 with no row, or any
+payment with two, is an error, never a silent drop.
 """
 import pandas as pd
 
@@ -65,8 +65,9 @@ def with_payments(table, t, sec3a, sec4a, colmap):
     rows = pd.MultiIndex.from_frame(table.index.to_frame(index=False)[KEYS].astype('string'))
     if rows[rows.isin(paid.index)].duplicated().any():
         raise ValueError(f'plot_inputs {t}: a payment matches more than one row')
-    if not paid.index.isin(rows).all():
-        lost = paid.index[~paid.index.isin(rows)]
+    # A 0 for an input the plot did not use has no row and says nothing.
+    lost = paid.index[~paid.index.isin(rows) & paid.gt(0).to_numpy(dtype=bool)]
+    if len(lost):
         raise ValueError(f'plot_inputs {t}: {len(lost)} payments have no row, e.g. {lost[0]!r}')
     out = table.copy()
     out['Value_purchased'] = paid.reindex(rows).array

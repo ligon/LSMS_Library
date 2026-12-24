@@ -2599,7 +2599,7 @@ recorded: a blank is missing, a 0 is 0.  Nothing is imputed, and no row or other
 *The idiosyncrasy: the payment is asked per plot.*  Malawi, and Ethiopia for seed, ask it per household, so there it
 needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51=, =58=, =63=, =65c= per plot;
 =ag4a_12= per plot and crop), so it goes on the row that is already served.
-=_/tanzania_input_payments.py= does it.  It refuses a payment that has no row or two rows.
+=_/tanzania_input_payments.py= does it.  It refuses a payment above 0 that has no row, and any payment that has two.
 
 | Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings   |
 |---------+----------------------+--------------+--------------+------------------------+-------------|

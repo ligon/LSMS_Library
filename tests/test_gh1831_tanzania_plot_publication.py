@@ -79,6 +79,7 @@ def stock(tmp_path, monkeypatch):
         a = {
             native_i: [raw_i, raw_i], native_plot: [plot, plot + 10],
             "ag3a_41": [2, 2], "ag3a_42": [0, 0], "ag3a_43": [2, 2], "ag3a_44": [0, 0],
+            "ag3a_45": [0, 0],
             "ag3a_47": [1, 2], "ag3a_48": [2, 0], "ag3a_49": [2 + k, 0], "ag3a_51": [0, 0],
             "ag3a_54": [1, 2], "ag3a_55": [2, 0], "ag3a_56": [5 + k, 0], "ag3a_58": [51, 0],
             "ag3a_60": [2, 1], "ag3a_62_1": [0, 250 + k], "ag3a_62_2": [1, 3],
@@ -191,15 +192,16 @@ def _answer(frame, table, waves):
         other = str(17 + k)
         prefix = (f"fixture-panel-{suffix}", wave, f"cluster-{suffix}")
         if table == "plot_inputs":
-            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved"]
+            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved",
+                       "Value_purchased"]
             names_tail = ["input", "crop", "u", "input_obs"]
             rows = [
-                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True)),
-                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False)),
+                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True, 11.)),
+                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False, None)),
                 ((plot, "Urea", "(not crop-specific)", "Kg", "unresolved_observation"),
-                 (7. + 2 * k, True, None, None, None)),
+                 (7. + 2 * k, True, None, None, None, 51.)),
                 ((other, "Herbicide", "(not crop-specific)", "Millilitre", "unresolved_observation"),
-                 (250. + k, False, None, None, None)),
+                 (250. + k, False, None, None, None, 0.)),
             ]
         else:
             # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
