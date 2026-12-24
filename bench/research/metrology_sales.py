@@ -149,11 +149,13 @@ def _earlier():
     return _earlier_targets(quotes, geo, weights)
 
 
-def _fit(food, sales, gap, holdout=None, penalties=None, *, shared_tiya=True):
+def _fit(food, sales, gap, holdout=None, penalties=None, *, shared_tiya=True,
+         price_penalties=None, price_targets=None):
     extra = ({} if gap is None else
              dict(sales=sales, sale_targets=_targets(sales, shared_tiya=shared_tiya),
                   sale_gap=gap))
-    fit = _niger_fit(food, "hierarchy", holdout=holdout, penalties=penalties, **extra)
+    fit = _niger_fit(food, "hierarchy", holdout=holdout, penalties=penalties,
+                     price_penalties=price_penalties, price_targets=price_targets, **extra)
     expected = len(food) + (len(sales) if gap is not None else 0)
     if holdout is None:
         assert fit.manifest["options"]["observations"] == expected
@@ -169,6 +171,16 @@ def _buyer_prices(fit, year):
     return np.exp(unit_price.groupby([rows.good, rows.market], observed=True).mean())
 
 
+def _retail(fit, year):
+    """Keep supported native whole-tiya prices even when kg is unidentified."""
+    p = fit.prices(waves=[year])
+    u = fit.conversions(waves=[year])
+    keys = ["good", "market"]
+    retail = p[p.stage.eq("retail")].set_index(keys)
+    whole = u[u.stage.eq("retail") & u.u.eq(WHOLE)].set_index(keys)
+    return retail.price, whole.price_equivalent, whole.native_price
+
+
 def _predictions(food, sales, penalties=None, *, shared_tiya=True, year=YEAR, refit=False):
     price, mass, native = {}, {}, {}
     for method, gap in GAPS.items():
@@ -178,15 +190,9 @@ def _predictions(food, sales, penalties=None, *, shared_tiya=True, year=YEAR, re
             detail = choice.get("gap", {})
             print(choice["good"], choice["selected"], choice["reports"],
                   detail.get("status"), detail.get("log_gap"))
-        p = fit.prices(waves=[year])
-        u = fit.conversions(waves=[year])
-        keys = ["good", "market"]
-        price[method] = p[p.stage.eq("retail")].set_index(keys).price
+        price[method], mass[method], native[method] = _retail(fit, year)
         if refit and method == "constant":
             price["buyer_refit"] = _buyer_prices(fit, year)
-        whole = u[u.stage.eq("retail") & u.u.eq(WHOLE)].set_index(keys)
-        mass[method] = whole.price_equivalent
-        native[method] = whole.native_price
     return dict(price=pd.DataFrame(price, dtype=float), mass=pd.DataFrame(mass, dtype=float),
                 native=pd.DataFrame(native, dtype=float))
 
