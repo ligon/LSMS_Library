@@ -184,6 +184,7 @@ GOOD = (NA, NA, NA, 1, NA, 1.0, None)
     ('no Yes or No', [('10', NA, *GOOD)]), ('no Yes or No', [('10', 3, *GOOD)]),
     ('do not answer Yes', [('10', 2, 1.0, *GOOD[1:])]),
     ('negative', [('10', 1, 1.0, -1.0, *GOOD[2:])]),
+    ('not finite', [('10', 1, 1.0, np.inf, *GOOD[2:])]),
     ('no amount from any source', [('10', 1, 0.0, *GOOD[1:])]),
     ('repeated', [('10', 1, 1.0, *GOOD[1:]), ('10', 2, *GOOD)]),
     ('blank', [(None, 2, *GOOD)])])
@@ -508,6 +509,14 @@ def test_the_guides_averages_leave_out_the_households_that_answered_nothing(nga,
     # These ate something and have no row, because none of it has a source.
     eaters = set(lines['i'][lines['Q1'].eq(1)])
     assert eaters - set(served.xs('2012Q3', level='t').index.get_level_values('i')) == NO_ROW_2012Q3
+
+
+@pytest.mark.requires_s3
+def test_the_guides_example_refuses_a_visit_that_is_not_served(nga):
+    scope = {'nga': nga, 'pd': pd}
+    exec(_guide_example(), scope)
+    with pytest.raises(ValueError, match='food_consumed does not serve 2010Q3'):
+        scope['ate']('2010Q3')
 
 
 #: The guide's example as a user runs it: a new process, everything already built.

@@ -197,8 +197,8 @@ def food_consumed(df):
     """One row per household, item and source with a positive amount.
 
     Raises on a line without a Yes or No, a food with no line, an amount on a No, a
-    negative amount, a Yes without a source, and a blank or repeated ``(t, i, j)`` key:
-    with any of these a missing row would no longer mean No.  :data:`NO_SOURCE_FILES` and
+    negative or infinite amount, a Yes without a source, and a blank or repeated
+    ``(t, i, j)`` key: with any of these a missing row would no longer mean No.  :data:`NO_SOURCE_FILES` and
     :data:`NOT_RECORDED` name the rounds where the registry returns such lines instead.
     """
     flat = df.reset_index()

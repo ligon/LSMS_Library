@@ -103,6 +103,8 @@ NO_SOURCE = {'2012Q3': 'w2-no-source-stated', '2013Q1': 'w2-no-source-stated',
 def ate(t):
     """One row per household, one column per listed food; True where it was eaten."""
     table = nga.food_consumed(waves=[t]).groupby(['i', 'j']).size().unstack(fill_value=0) > 0
+    if table.empty:
+        raise ValueError(f'food_consumed does not serve {t}')
     table = table.reindex(table.index.union(NO_FOOD.get(t, [])), fill_value=False)
     if t in NO_SOURCE:
         no_source = nga.derivation_inputs('Nigeria::food_consumed::' + NO_SOURCE[t])
