@@ -5825,6 +5825,8 @@ No EHCVM survey weight or metric conversion changes.
 
 ** Cube maggi (735) by the unit or sachet (GH #2029 and #2033)
 
+[Since 2026-12-24 this food is served as =Cube alimentaire (Maggi, Jumbo, )=.]
+
 In both 2011 passages the median purchase unit value is 25 XOF per =Unité=.
 The median for =Gramme= is 3.125 XOF/g in each passage (485 and 810
 purchases). The 12 and 5 purchases labelled =Kg= have medians of
@@ -6784,3 +6786,53 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
    (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
    parcels 2_2, 2_3 and 2_4.
+
+* 2026-12-24 -- 2011-12 and 2014-15: one name for a food and its market price
+
+Nine foods had one name in =food_acquired= and another in =community_prices=, so no
+household purchase of them found a price in its cluster.  Maintainer ruling: six foods take the
+name the prices and the 2018-19 and 2021-22 surveys use (table =ecvma_food=), and three prices
+take the household name of these two waves (=niger._CS07_VARIETY_J=).
+
+| Code | Household form                                  | Market form (CS07)               | Name now                          | Changed |
+|------+-------------------------------------------------+----------------------------------+-----------------------------------+---------|
+|  701 | Maïs                                            | white, yellow; by sack, by tiya  | Maïs en grain                     | food    |
+|  709 | Farine de manioc (attiéke, gari, tapioca, etc.) | gari, tapioca                    | Farines de manioc                 | food    |
+|  735 | Cube maggi                                      | "Maggi" cube                     | Cube alimentaire (Maggi, Jumbo, ) | food    |
+|  740 | Soumbala (base d'oseille ou de niéré)           | made of niéré, of oseille        | Soumbala (moutarde africaine)     | food    |
+|  787 | Lait caillé                                     | traditional, industrial          | Lait caillé, yaourt               | food    |
+|  801 | Thé en paquet ou en sachet                      | green tea; Lipton, 100 bags      | Thé                               | food    |
+|  711 | Pain                                            | baguette; local bread            | Pain                              | price   |
+|  746 | Piment                                          | fresh, by heap; dried, by tiya   | Piment                            | price   |
+|  779 | Huile de palme                                  | refined, unrefined; by litre     | Huile de palme                    | price   |
+
+2018-19 and 2021-22 are unchanged.  Pepper, palm oil and bread keep the household name by the
+ruling: the later forms split them (=Piment frais= / =Piment séché=, =Huile de palme rouge= / =raffinée=, =Pain
+traditionnel= / =moderne=), and no one later name covers the item.
+
+Purchases with a price for the food in the cluster: 2011-12 46,261 -> 73,656 of 154,611; 2014-15 33,168 ->
+52,261 of 130,369.  With the same unit too: 9,709 -> 15,653 and 3,609 -> 4,177 (the market weighed
+most goods in grams).  Nothing else moves: 558,385 food rows, unique keys, quantity and
+spending of each household, prices, and every kilogram factor (the later waves have at most
+2 purchases by the kg of the six foods, too few to enter the estimate).
+
+- /Same good/, checked by the price of the container the market form names against what households paid for it
+  (median FCFA, 2011-12 / 2014-15): maize by tiya 550 / 500 against 550 / 500; gari by tiya 650 / 750 against
+  600 / 750; palm oil by litre 938 / 900 against 1,000 / 900; baguette 200 / 200 against 200 / 200; cube 15 / 15
+  against 25 / 25; green tea 100 / 100 against 100 / 100; oseille soumbala 30 / 25 against 25 / 25; dried pepper by tiya
+  700 / 750 against 600 / 600.
+- /Varieties that cost something else/: fresh pepper by heap 25 / 50 against 100 / 100, local bread 100 / 100
+  against 200 / 200, tapioca by tiya 1,000 / 1,000 against 600 / 750.  The Lipton box was not compared: households do not
+  report that container.
+- /Curdled milk is the weakest./  Traditional 400 / 500 a litre against 250 / 350; industrial 750 / 1,100.  Few
+  prices (131 and 117).  The form asks for =Yaourt/solani= apart, so in these two waves =Lait caillé, yaourt= holds
+  no yoghurt.
+- /Cassava flour across waves./  In 2018-19 the form splits it: =Farines de manioc= has only 48 rows there,
+  =Gari, tapioca= 1,732 and =Attiéké= 10; 2021-22 has =Gari, tapioca= (2,060) and =Attiéke= (7).  To follow the good over time, pool
+  those names; =Farines de manioc= alone falls from 3,205 rows (2011-12) to 48.
+- /A name can cover varieties with very different prices/ (fresh and dried pepper, green tea and a box of
+  100 bags, gari and tapioca).  Use =variety= before averaging.
+- =crop_production= calls pepper =Piment frais= (24 rows in 2011-12, 8 in 2014-15), so the pepper price no longer
+  has the crop's name in these waves.  Maize now has one name in crops, foods and prices.
+- The =no_kg_factor.yml= entry for cubes follows the new name.  It covers only the units =Unité= and =Sachet= without a
+  size, which the later waves do not use for cubes.
