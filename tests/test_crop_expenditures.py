@@ -13,7 +13,7 @@ import pytest
 from lsms_library import crop_expenditures as X
 from lsms_library import transformations as T
 from lsms_library.country import _check_table_kwargs
-from lsms_library.derivations import derivation_records, records_for, resolve_callable
+from lsms_library.derivations import derivation_records, records_for, resolve_callable, union_keys
 from tests.served_data import held
 
 W = '2018-19'
@@ -459,6 +459,15 @@ def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
     assert notes(of(out, 'n')) == [X.NO_FIT]
     assert notes(of(out, 'm')) == [X.MIXED] and pd.isna(of(out, 'm').Price)
     assert notes(of(out, 't')) == [X.SMALLER] and pd.isna(of(out, 't').Price)
+
+
+def test_the_keys_of_the_use_and_of_the_purchase_both_arrive():
+    use, buy = 'Mali::plot_inputs::a-use', 'Mali::plot_inputs::a-purchase'
+    rows = [line('h', 4, plot='a', Derivation=use), line('h', 6, plot='b'), line('h', np.nan, 1000, 10, Derivation=buy),
+            line('n', 4, plot='a'), line('n', np.nan, 1000, 10, Derivation=buy), line('m', 4, plot='a', Derivation=use)]
+    out = table(rows, rules=X.Rules(use_from_plots=(W,)))
+    assert of(out, 'h').Derivation == union_keys([use, buy]) and of(out, 'h').Quantity == 10
+    assert of(out, 'n').Derivation == buy and of(out, 'm').Derivation == use
 
 
 def test_a_fit_is_asked_for_the_label_purchases_carry():

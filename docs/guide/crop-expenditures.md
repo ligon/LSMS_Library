@@ -15,8 +15,9 @@ costs = ll.Country('Mali').crop_expenditures()
 and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
 payment and its answers per plot. Of the 63 that could be judged, 39 were wrong
-or doubtful, most by 5 times or more. The one percent of rows with the largest values holds
-12 to 28% of a round's total. So use medians, or look at the largest rows yourself.
+or doubtful, most by 5 times or more. The one percent of rows with the largest
+values holds 12 to 28% of a round's total. So use medians, or look at the largest
+rows yourself.
 
 Rows with something to know about them carry a `Price_note`. To leave them all out:
 
@@ -24,8 +25,9 @@ Rows with something to know about them carry a `Price_note`. To leave them all o
 clean = costs[costs.Price_note.isna()]
 ```
 
-This does not catch every error. The best of the marks, `plots disagree`, found
-11 of the 38 largest errors we had read by hand.
+This does not catch every error. The most useful mark, `plots disagree`, compares a
+household's total with its answers per plot. In an earlier reading it found 11 of 38
+errors. Of the 39 above, only two carry it.
 
 ## Which countries and rounds
 

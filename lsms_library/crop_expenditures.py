@@ -503,7 +503,7 @@ def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_st
     s['j'], s['u'] = _labels(c, 'crop' if 'crop' in c else 'j'), _labels(c, 'Unit_sold', UNKNOWN_UNIT)
     s['q'], s['paid'], kg = _numbers(c, 'Quantity_sold'), _numbers(c, 'Value_sold'), _numbers(c, 'Quantity_sold_kg')
     s['kg'] = kg.where(kg.gt(0), s.q * _numbers(c, 'KgFactor_sold'))
-    s = s[s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country) 
+    s = s[s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country)
           & ~s.j.str.contains(HARVEST_NOT_SEED, regex=True)]
     s = _placed(s.assign(input=SEED, grade=AS_REPORTED, own_cluster_only=False), geo, country).reset_index(drop=True)
     s['unit'] = s.u
