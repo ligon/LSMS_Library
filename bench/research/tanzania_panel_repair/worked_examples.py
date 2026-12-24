@@ -7,7 +7,7 @@ def show(*hh):
         print(f"{t} {h:>16} UPHI {sorted(map(int,L[k]))[:8]} prev {par.get(k,('',''))[1]:>16} {ORIG.get(k,'')} | now {old[k]}; cut {NW['cut'][k]}; add {NW['add'][k]} |", ' '.join(f"{u}:{s[0]}{'' if pd.isna(a) else int(a)}{'*' if r=='HEAD' else ''}({m})" for u,s,a,r,m in zip(b.UPI,b.hb_02,b.hb_04,b.hb_05,b.hb_06)))
 ORIG={(W[2],h):s for h,s in zip(r3.y3_hhid.replace(FIX),r3.hh_a10)}; ORIG.update({(W[3],h):s for h,s in zip(X['exta'].y4_hhid,X['exta'].hh_a10)}); ORIG.update({(t,h):s for t,h,s in zip(A.t,A.r_hhid,A.ha_10) if t==W[1]})
 def fam(r1):  # every household of the family of a 2008-09 number
-    out=[(W[0],r1)]; 
+    out=[(W[0],r1)];
     for k in out: out+= [q for q in kids[k] if q not in out and q[0] in W[:4]]
     return out
 if __name__=='__main__':

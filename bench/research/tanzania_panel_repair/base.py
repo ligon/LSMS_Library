@@ -6,7 +6,7 @@ W=['2008-09','2010-11','2012-13','2014-15','2019-20','2020-21']; RW={'1':W[0],'2
 X={k[:-8]:pd.read_parquet(D+k) for k in os.listdir(D) if k.endswith('.parquet')}
 U=json.load(open(T+'updated_ids.json')); PJ=json.load(open(T+'panel_ids.json'))
 A,B=X['a'],X['b']; A['t']=A['round'].map(RW); B['t']=B['round'].map(RW)
-B=B[B.r_hhid!='']; 
+B=B[B.r_hhid!=''];
 # persons: (t,raw) -> set of person numbers, UPD numbering for rounds 1-4; NPS-SDD key for 1-4 and 2019-20; NPSY5 key for 2014-15 and 2020-21
 P={k:set(g) for k,g in B.groupby(['t','r_hhid']).UPI}
 K=X['s19k']; PS={}

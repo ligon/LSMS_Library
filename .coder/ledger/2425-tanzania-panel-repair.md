@@ -301,9 +301,17 @@ through 2014-15. Three such pairs from 2008-09 to 2012-13 now have the same id a
   `sampling.yml`, `CONTENTS.org` and `test_sampling.py` carry the new counts. `v`, strata, weights and
   `panel_weight` of a household do not change; 2019-20 and 2020-21 counts do not either.
 - Issue 1497: the chosen households are the same; two quoted ids follow their 2014-15 household.
-- Mutants (`mutants.py`): 18 faults put back one at a time, in the rule, the sources and the JSON; all 18 are caught, 17
+- Mutants (`mutants.py`): 18 faults put back one at a time, in the rule, the sources and the JSON; all 18 are caught, 16
   of them without survey data.
-TESTS
+- Tests. The two crosswalk files are the same in every commit named here.
+  - With data, at be8968f0e: 16 files on ids, samples and derivations, 1,427 passed, 97 skipped as declared, 1 failed (a GhanaLSS build
+    killed for lack of memory; its file passes when run alone, at 4d9d95985). 50 Tanzania files: 1,071 passed, none skipped.
+  - With data, after merging development 98642e781 (d221ed058): 8 files, 965 passed, none skipped.
+  - Without data, whole suite, at be8968f0e: 23,225 passed, 7,492 skipped, 1 failed
+    (`test_country_cache_dependencies.py`, stage-consolidation, on Uganda: its 180 seconds ran out on a busy node; passes when run alone).
+    Not run again after the merge.
+- The table builds, hashes and persons above were measured at c9621e3e9 and be8968f0e against development 48d407485. The merge of
+  98642e781 changes no Tanzania file; the tables were not built again after it.
 
 **Not checked.** The 32 former links from 2012-13 to 2020-21 have no common person key. `household_residence` (issue
 2290) is not on development; when both are, 32 becomes 31 and 1,722 becomes 1,723 in the places listed in section 6.
@@ -315,10 +323,10 @@ TESTS
 > Addresses #2425.
 >
 > 87 links between a household and the next one with its id joined two households with no person in common. This
-> corrects them. 128 household ids change: 66 in 2012-13, 31 in 2014-15, 29 in 2019-20 and 2 in 2020-21. 2008-09 and
+> corrects 86 of them and keeps one on purpose (below). 128 household ids change: 66 in 2012-13, 31 in 2014-15, 29 in 2019-20 and 2 in 2020-21. 2008-09 and
 > 2010-11 stay as they are.
 >
-> There were three causes:
+> The 87 had three causes:
 > - 2012-13 and 2014-15 use the same household numbers for different households (50 links);
 > - when a household was missing from a round, its split-off moved up and took its id (36);
 > - the 2020-21 roster writes `head` in small letters, so former heads were not found (1).

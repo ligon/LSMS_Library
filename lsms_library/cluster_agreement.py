@@ -28,6 +28,8 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from ._pooled import refuse_pooled
+
 if TYPE_CHECKING:
     from .country import Country
 
@@ -109,6 +111,7 @@ def count_agreement(frame: pd.DataFrame) -> pd.DataFrame:
     the frame it is given and cannot tell whether those pairs are the released
     ones; :data:`COUNTABLE` records where they are.
     """
+    refuse_pooled(frame, "count_agreement", "cluster and household ids are local to one")
     levels = [n for n in frame.index.names if n is not None and n not in frame.columns]
     flat = frame.reset_index(levels) if levels else frame
     missing = [c for c in ("t", "v", "i", *_PAIR) if c not in flat.columns]

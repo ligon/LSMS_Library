@@ -10,7 +10,7 @@ q=pd.DataFrame([dict(raw=h,par=r3.hh_a09[h],st=r3.hh_a10[h],minL=min(L[(W[2],h)]
 print(q.groupby(['st','r1','anyr1','coll']).size()); print(q[q.coll].head(8))
 print('R2 parent suffix of those', q.par.str[-2:].value_counts().to_dict())
 r1=[(t,h) for t,h in H if t==W[1]]; print('R2 households without R1 line at min UPHI',sum(min(L[k],key=int) not in r1all for k in r1),'unmapped R2',sum(h not in U[W[1]] for t,h in r1),'of which 01',sum(h not in U[W[1]] and h.endswith('01') for t,h in r1))
-print(q.head(4)); 
+print(q.head(4));
 for h in q[q.coll].raw.head(2): print(h,A[A.UPHI.isin(L[(W[2],h)])][['UPHI','t','r_hhid','ha_10','ha_09']].to_string())
 # where the 50 go on
 for t in (W[4],W[5]): print(t,'served id among the 50',len({served(U)[(a,h)] for a,h in H if a==t}&set(f1.i)))

@@ -30,8 +30,8 @@ for name,add in (('cut',False),('add',True)):
     L0=m[m._merge=='left_only']; L1=m[m._merge=='right_only']
     f=lambda x,s:x.assign(kind=x['common_'+s].map(lambda c:'no key' if pd.isna(c) else 'nobody' if c==0 else 'shares'),adj=x['adj_'+s].astype(bool)).groupby(['t0','t1','adj','kind']).size().unstack(fill_value=0)
     print('links removed\n',f(L0,'0').to_string()); print('links added\n',f(L1,'1').to_string() if len(L1) else 'none')
-    x=L0[L0.common_0.gt(0)]; x.to_csv(OUT+f'right_links_lost_{name}.csv',index=False); print('right links lost',len(x),'adjacent',int(x.adj_0.astype(bool).sum())); 
+    x=L0[L0.common_0.gt(0)]; x.to_csv(OUT+f'right_links_lost_{name}.csv',index=False); print('right links lost',len(x),'adjacent',int(x.adj_0.astype(bool).sum()));
     if name=='cut': print(x[['t0','t1','i_0','raw0','raw1','common_0']].to_string())
-    z=a1[a1.common.eq(0)]; z.to_csv(OUT+f'nobody_left_{name}.csv',index=False); print('links with nobody shared that stay, adjacent',int(z.adj.sum())); 
+    z=a1[a1.common.eq(0)]; z.to_csv(OUT+f'nobody_left_{name}.csv',index=False); print('links with nobody shared that stay, adjacent',int(z.adj.sum()));
     y=L1[L1.common_1.eq(0)]; print('NEW links with nobody shared\n',y[['t0','t1','i_1','raw0','raw1']].to_string() if len(y) else 'none')
 print(pd.concat(res,axis=1).fillna(0).astype(int).to_string())
