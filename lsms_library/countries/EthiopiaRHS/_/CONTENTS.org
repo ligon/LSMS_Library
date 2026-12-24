@@ -1998,3 +1998,10 @@ These codes keep two names, or have a question open:
   71" and the 1994b and 1995 files label 71 "Tella/tej".  Not settled.
 - Price rows whose code is not in =harmonize_community_food= are dropped, among
   them 58 Lettuce (1997 and 2004) and 70 Tella/Tej (1994a to 1997).
+- 62 is Mutton/Goat, in every round and in the prices.  The household forms print
+  "MUTTON (Yebeg)/GOAT MEAT(Yefiyel Siga) 62", the 1997 form over two lines.
+  Until 2026-12-24 the 1997 rows (41) were served as Meat, from the file's
+  cut-off label "meat (ye", and the prices as Goat Meat.  The 2004 price form
+  prints 62 beside Mutton and nothing beside Goat Meat.  =price2009.tab= has a
+  line for each in all 18 villages, both coded 62; =community_prices= serves
+  their mean.

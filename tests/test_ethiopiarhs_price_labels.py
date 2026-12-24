@@ -43,7 +43,10 @@ def test_one_code_has_two_names_only_where_contents_org_says_why(food, price):
         '1': {'1994b': teff, '1995': teff},
         '28': {'1994b': tobacco, '1997': tobacco},
         '71': {'1994b': tella, '1995': tella},
-        '62': {'1994b': ('Mutton/Goat', 'Goat Meat'),
-               '1995': ('Mutton/Goat', 'Goat Meat'),
-               '1997': ('Meat', 'Goat Meat')},
     }
+
+
+def test_code_62_is_mutton_or_goat_in_every_round(food, price):
+    row = food.set_index('Preferred Label').loc['Mutton/Goat']
+    assert {row[w] for w in ROUNDS} == {'62'}
+    assert price['62'] == 'Mutton/Goat'

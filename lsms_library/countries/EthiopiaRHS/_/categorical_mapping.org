@@ -276,12 +276,12 @@ a second row (Tella, 1995).  "Zengada" is Millet.
 | Macaroni/Spaghetti     | Cereals         | Cereals                | 96   | 192   | 87    | 87   | 87   |
 | Maize                  | Cereals         | Maize                  | 5    | 103   | 5     | 5    | 5    |
 | Mango                  | Fruit           | Fruit                  | ---  | ---   | 37    | 37   | 37   |
-| Meat                   | Meat            | Meat                   | 48   | ---   | ---   | ---  | 62   |
+| Meat                   | Meat            | Meat                   | 48   | ---   | ---   | ---  | ---  |
 | Merara                 | Other           | Other                  | ---  | ---   | ---   | ---  | 97   |
 | Milk                   | Dairy           | Dairy                  | 45   | 141   | 65    | 65   | 65   |
 | Milk (sour)            | Dairy           | Dairy                  | 92   | ---   | ---   | ---  | ---  |
 | Millet                 | Cereals         | Cereals                | 7    | ---   | 7     | 7    | 7    |
-| Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | ---  |
+| Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | 62   |
 | Noug                   | Oilseeds        | Oilseeds               | ---  | 222   | ---   | 48   | 48   |
 | Oats                   | Cereals         | Cereals                | ---  | ---   | 8     | 8    | 8    |
 | Onion                  | Vegetables      | Vegetables             | 53   | 205   | 31    | 31   | 31   |
@@ -513,7 +513,7 @@ rows) are dropped by the community_prices script with a logged count.
 |   57 | Jinjibel (ginger)          | Ginger                |
 |   59 | Tikl Gommen (cabbage)      | Cabbage               |
 |   61 | Beef (yekebit siga)        | Beef                  |
-|   62 | Goat Meat (yefiyel siga)   | Goat Meat             |
+|   62 | Goat Meat (yefiyel siga)   | Mutton/Goat           |
 |   64 | Butter                     | Butter                |
 |   65 | Milk                       | Milk                  |
 |   67 | Chicken                    | Chicken               |
