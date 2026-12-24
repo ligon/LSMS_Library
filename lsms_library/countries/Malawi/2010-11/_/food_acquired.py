@@ -21,7 +21,7 @@ sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
 from malawi import (published_food_factors, attach_food_factors,
-                    food_acquired_to_canonical, normalize_food_label, _clean_freetext_unit,
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines, _clean_freetext_unit,
                     is_other_specify_code, other_specify_to_unknown)
 
 wave = "2010-11"
@@ -81,6 +81,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 
 df = df.set_index(['j', 'i'])

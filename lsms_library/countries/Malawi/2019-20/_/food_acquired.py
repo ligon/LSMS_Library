@@ -8,7 +8,7 @@ import pandas as pd
 import numpy as np
 import json
 from malawi import (handling_unusual_units, published_food_factors, attach_food_factors,
-                    food_acquired_to_canonical, normalize_food_label,
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
                     is_other_specify_code)
 from lsms_library.transformations import U_UNKNOWN
 
@@ -60,6 +60,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 df = df.set_index(['j', 'i'])
 df = df.join(regions).replace(r'^\s*$', pd.NA, regex=True)

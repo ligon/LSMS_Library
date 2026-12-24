@@ -8491,4 +8491,7 @@ every wave, because =food_kg_factors= pools its estimate (2004-05: -6.8%).
 The price per kilogram that 2013-14's published factors imply is 2.2 times 2010-11's for the median food (65 foods),
 as for food bought by the kilogram (2.1), with a spread in logs of 0.29; the inferred kilograms they replace had 0.99.
 
+=recorded_food_lines= drops the Module G lines with no quantity and no payment before the text is decoded.  The
+files hold a line for every food in every household.  The table does not change; the build is shorter.
+
 Pinned by =tests/test_gh2398_malawi_kg_join.py=.
