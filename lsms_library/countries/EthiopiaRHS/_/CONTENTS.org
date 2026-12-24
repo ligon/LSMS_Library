@@ -1838,9 +1838,15 @@ Until this change 46 codes were served as bare numbers on 1,663 positive
 purchases of 1994a-1997.  This file said they could not be named without
 outside documents.  The archived questionnaires name nearly all of them.
 
-- *Rule.* ERHS has no single food code list.  A cell of =harmonize_food= is
-  filled only from that round's own form, value labels, or =q36_1bw1=.  Do not
-  copy a code from another round's column.
+- *Rule.* A cell of =harmonize_food= is filled from that round's own form,
+  value labels or =q36_1bw1=, or from the all-rounds list below.  Do not copy a
+  code from another round's column.
+- *The all-rounds list.* =item1234= in =1994a/Data/price1234_rev.tab= is labelled
+  "item code (products and crops) for all rounds" and names 1-98, 100 and more in
+  the numbering of 1994b on.  The file is dated 2004.  It agrees with every name
+  given here, among them 7 millet, 25 sunflower, 47 guaya, 83 spices, 84 karia,
+  85 berbere, 91 cactus, 92 flour, 93 injera and 95 others.  It differs from a
+  served name only at 71, "tej", and it has no row for tella/tej together.
 - *The forms.* The 1994b form (PDF pp. 77, 79) and the 1995 form (pp. 62, 64)
   print the same code list beside question 6.  The 1997 list is on pp. 79, 82
   and 86.  The 1989 form is a scan; weekly food is on pp. 38-40.
@@ -1899,7 +1905,14 @@ change.
 | 95   | Other                  | 7 (5)             | -                | OTHER (Specify)                   | 151 (no label)           |
 
 92 and 93 are not on the 1995 form.  93 has the round-1 code of INJERA.  92 has
-round-1 code 245, as in 1994b, whose own file labels 92 "Flour".
+round-1 code 245, as in 1994b, whose own file labels 92 "Flour".  The all-rounds
+list has both names.
+
+94 Juice (4 rows), 96 Wine (2) and 98 Kiba-Nueg (2) are in the 1995 data but on
+no 1995 form, label or round-1 code.  The all-rounds list names them
+"juice/berze/kenoto", "wine" and "kibaneug", as the 1997 file does.  The
+purchases fit: juice by the glass (birchiko), as in 1997, the others by the
+bottle.
 
 ** The other rounds
 - 1989, 31 (4 rows): Cow Peas, on the form's page E3.1.
@@ -1918,11 +1931,7 @@ round-1 code 245, as in 1994b, whose own file labels 92 "Flour".
 |-------+------+------+--------------------+------|
 | 1994a |  223 |    6 |                  5 |  7.5 |
 | 1994a |  251 |    1 |                  1 |  3.0 |
-| 1995  |   94 |    4 |                  4 | 24.0 |
-| 1995  |   96 |    2 |                  2 | 28.0 |
-| 1995  |   98 |    2 |                  2 |  6.5 |
-1997 calls 94, 96 and 98 juice, wine and kiba-nueg, but nothing in the 1995
-form or file says its codes agree.
+223 is a blank write-in line on the form.  No label, recode or list names it.
 
 ** 1995 code 83 is Spices, not Berbere
 The 1995 file labels 83 "Berbere" and leaves 85 unlabelled.  Both lists on the

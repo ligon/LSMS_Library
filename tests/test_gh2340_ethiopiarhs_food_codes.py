@@ -3,7 +3,8 @@
 ERHS has no single food code list, so each round has its own column in the
 country's ``harmonize_food`` table.  A cell may be filled only from that round's
 own questionnaire, value labels or round-1 crosswalk (``q36_1bw1``, "code as in
-round 1").  The evidence for every code is in ``EthiopiaRHS/_/CONTENTS.org``.
+round 1"), or from the survey's list for all rounds (``item1234`` in
+``price1234_rev.tab``).  The evidence for every code is in ``EthiopiaRHS/_/CONTENTS.org``.
 """
 import pytest
 import yaml
@@ -36,13 +37,13 @@ RESOLVED = {
              '48': 'Noug', '70': 'Tella', '88': 'Karibo/Keredo',
              '83': 'Spices', '85': 'Berbere',
              '89': 'Turmeric', '90': 'Coffee leaf/Tea',
-             '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera'},
+             '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera',
+             '94': 'Juice', '96': 'Wine', '98': 'Kiba-Nueg'},
     '1997': {'7': 'Millet', '36': 'Fruit', '47': 'Vetch', '48': 'Noug',
              '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
 }
-# No document of that round names these: {(wave, code): served rows}.
-UNRESOLVED = {('1994a', '223'): 6, ('1994a', '251'): 1,
-              ('1995', '94'): 4, ('1995', '96'): 2, ('1995', '98'): 2}
+# Served as numbers: {(wave, code): served rows}.
+UNRESOLVED = {('1994a', '223'): 6, ('1994a', '251'): 1}
 
 # Served rows and recorded purchases (birr), measured cold at 179d73893, when
 # the codes above were still bare numbers or had another food's name.
@@ -72,11 +73,9 @@ def test_wave_specific_codes(table, wave):
 
 
 def test_a_code_without_evidence_stays_numeric(table):
-    """1997 names 94, 96 and 98 (juice, wine, kiba-nueg).  Nothing says the
-    1995 list agreed, so the name must not be carried back."""
+    """CONTENTS.org says what was checked for each."""
     for wave, code in UNRESOLVED:
         assert code not in set(_codes(table, wave)[wave]), (wave, code)
-    assert {'94', '96', '98'} <= set(_codes(table, '1997')['1997'])
 
 
 def test_a_label_has_one_aggregate(table):
