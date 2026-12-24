@@ -32,7 +32,8 @@ by design, not a data error.  `panel_attrition()` will show 0 in the
 ## Split-off detection
 
 The suffix of a 2008-15 `r_hhid` (`01` in round 2, `001` in rounds 3-4)
-says that the household holds **member 1 of the household it came from**.
+says, with 16 exceptions in 2012-13, that the household holds **member 1
+of the household it came from**.
 It does **not** say that it is the original household: a split-off that
 took member 1 along has it, and an original household that lost member 1
 does not. (`_is_primary_hhid` in `tanzania.py` calls it "primary"; that
@@ -41,16 +42,18 @@ original / split-off status are on the round's own cover (`hh_a09`,
 `hh_a10`).
 
 `map_08_15()` links the `01` / `001` households to their 2008-09
-household, split-offs among them (`...-s02`). Others start as new
-households, and so do the later rounds of a split-off that is served
-under its own number, although their people were interviewed before.
+household, split-offs among them (`...-s02`). It ranks households afresh
+in every round, and rounds 3 and 4 reuse 1,857 numbers, so its links from
+2012-13 on are corrected in `panel_ids.py` (GH #2425):
 
-`map_08_15()` ranks households afresh in every round, and rounds 3 and 4
-reuse 1,857 numbers, so its links from 2012-13 on are corrected by
-`repair_2008_15()` in `panel_ids.py` (GH #2425): an id stays with a
-household only if it shares a person with the last holder. A 2012-13
-number that 2014-15 gave to an unrelated household is served as
-`Y3-NNNN-NNN`. Details: `Tanzania/_/CONTENTS.org`, `#panel-links-2425`.
+- `follow_head()`: a household has the id of the household its head headed
+  in the round before. This comes before a link to an older household.
+- `repair_2008_15()`: any other id stays with a household only if it
+  shares a person with the last holder. A 2012-13 number that 2014-15 gave
+  to an unrelated household is served as `Y3-NNNN-NNN`.
+
+An original household whose head changed can still be without a link.
+Details: `Tanzania/_/CONTENTS.org`, `#panel-links-2425`.
 
 ## ID chain through updated_ids
 

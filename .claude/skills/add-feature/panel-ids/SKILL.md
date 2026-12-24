@@ -90,11 +90,12 @@ location, `1` = same household moved, `2` = split-off.
 Tanzania 2008-15: within the multi-round UPD4 data, multiple UPHIs
 can share the same `r_hhid` in early rounds and diverge later.  The
 suffix of an `r_hhid` (`01` in round 2, `001` in rounds 3-4) means
-"holds member 1 of the household it came from", **not** "is the
+"holds member 1 of the household it came from" (almost always), **not** "is the
 original household".  `map_08_15()` links those households, some of
-them split-offs, and `repair_2008_15()` in `Tanzania/_/panel_ids.py`
-then removes links between households with no person in common
-(GH #2425).
+them split-offs.  In `Tanzania/_/panel_ids.py`, `repair_2008_15()`
+then removes links between households with no person in common, and
+`follow_head()` gives every household the id of the one its head headed
+in the round before (GH #2425).
 
 **Check a new crosswalk person by person.**  Count, for every pair of
 rounds, the links in which nobody appears on both rosters.  A

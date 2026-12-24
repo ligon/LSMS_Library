@@ -19,6 +19,8 @@ M={
 'repair: households with nobody in common keep the id':src("if before is not None and not share(before, k):","if False:"),
 'repair: a link needs two shared persons':src("return bool(persons[a] & persons[b])","return len(persons[a] & persons[b]) > 1"),
 'repair: 2014-15 is not repaired':src("enumerate(ROUNDS[2:], start=2):\n        last = {}                                    # id -> the household that last held it\n        for t in ROUNDS[:n]:\n            last.update({served[k]: k for k in persons if k[0] == t})\n        todo","enumerate(ROUNDS[2:3], start=2):\n        last = {}\n        for t in ROUNDS[:n]:\n            last.update({served[k]: k for k in persons if k[0] == t})\n        todo"),
+'repair: a held id is taken by a reused number':src("new if new and new not in in_2012 else","new if new else"),
+'repair: a finished round is reopened':src("if heir is not None and heir[0] == wave:","if heir is not None:"),
 'head: not applied':src("served = follow_head(repair_2008_15(linkage_08, persons, previous), heads_2008_15(roster_08, persons))","served = repair_2008_15(linkage_08, persons, previous)"),
 'head: only where no older household is linked (variant A)':src("if k and same_person(heads[p], heads[k]):","if k and same_person(heads[p], heads[k]) and before[k] is None:"),
 'head: sex and age not looked at':src("return a == b and not (sex_a and sex_b and sex_a != sex_b) and not abs(age_b - age_a - 2) > 10","return a == b"),

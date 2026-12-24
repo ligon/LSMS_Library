@@ -7,8 +7,8 @@ Tanzania needs bespoke handling:
 1. Households split in every round of the 2008-15 UPD, and a UPHI is a line of
    descent, not a household: several can share one r_hhid.  ``map_08_15``
    (``tanzania.py``) links the households whose number ends in 01 / 001 by their
-   lowest UPHI, ranked afresh in every round.  That suffix means "holds member 1
-   of the household it came from", NOT "is the original household": a split-off
+   lowest UPHI, ranked afresh in every round.  That suffix (almost always) means "holds
+   member 1 of the household it came from", NOT "is the original household": a split-off
    that kept its own member 1 has it too.  So when a household is missing from a
    round's ranking, its split-off moves up and takes its id.  Rounds 3 and 4 also
    use the same number format for unrelated households.  ``repair_2008_15``

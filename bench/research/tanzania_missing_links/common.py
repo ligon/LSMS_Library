@@ -1,6 +1,6 @@
-"""People, heads, covers and the crosswalk of the checkout (change 1).  Usage of the scripts here: PYTHONPATH and LSMS_COUNTRIES_ROOT on the
+"""People, heads, covers and the crosswalk of change 1 (fe9f356b1), read from git.  Usage of the scripts here: PYTHONPATH and LSMS_COUNTRIES_ROOT on the
 checkout, then `python SCRIPT.py`."""
-import os,json,warnings,collections,pandas as pd; warnings.simplefilter('ignore')
+import os,json,subprocess,warnings,collections,pandas as pd; warnings.simplefilter('ignore')
 from lsms_library.local_tools import get_dataframe
 T=os.environ['LSMS_COUNTRIES_ROOT']+'/Tanzania/'; W=['2008-09','2010-11','2012-13','2014-15']; ALL=W+['2019-20','2020-21']; YR=dict(zip(W,(2008.8,2010.8,2012.8,2014.8)))
 rd=lambda n:get_dataframe(T+n); tx=lambda s:s.astype('string').str.strip()
@@ -11,7 +11,8 @@ for r,h,u,s,a,rel in zip(b['round'],tx(b.r_hhid),b.UPI,b.hb_02.astype(str).str.u
     t=W[int(r)-1]; o=P[(t,h)].get(int(u)); P[(t,h)][int(u)]=(s if s in 'MF' else '',YR[t]-a,rel=='HEAD' or bool(o and o[2]))
 P=dict(P)
 a=rd('2008-15/Data/upd4_hh_a.dta'); COV={(W[int(r)-1],h) for r,h in zip(a['round'],tx(a.r_hhid))}
-U=json.load(open(T+'_/updated_ids.json')); ser={k:U.get(k[0],{}).get(k[1],k[1]) for k in COV}
+crosswalk=lambda r:json.loads(subprocess.check_output(['git','-C',T+'../../..','show',f'{r}:lsms_library/countries/Tanzania/_/updated_ids.json']))
+U=crosswalk('fe9f356b1'); ser={k:U.get(k[0],{}).get(k[1],k[1]) for k in COV}
 FIX={'1875-105':'1877-001','2431-105':'2432-006'}
 prev={}; status={}
 for f,c,t in (('2008-15/Data/NPS-R3/HH_SEC_A.dta','y3_hhid',2),('2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_a.dta','y4_hhid',3)):

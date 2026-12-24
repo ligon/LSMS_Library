@@ -16,7 +16,7 @@ def pairs(u):
         s=[m[t] for t in ALL if t in m]
         for x,y in itertools.combinations(s,2): out[(x,y)]=(share(x,y),s.index(y)-s.index(x)==1)
     return out
-base=json.loads(subprocess.check_output(['git','-C',T+'../../..','show','48d407485:lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
+base=json.loads(subprocess.check_output(['git','-C',T+'../../..','show',os.environ.get('BASE_REF','48d407485')+':lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
 B,Hd=pairs(base),pairs(head)
 rows=[]
 for x,y in itertools.combinations(ALL,2):

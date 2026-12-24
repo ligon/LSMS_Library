@@ -955,8 +955,8 @@ class TestTheMeasurementRecord:
         # GH #1264 crosswalk notes, not the superseded Oct23 cover oracle.
         ("GhanaLSS", "1988-89", 712, 712, 79, None),
         ("Ethiopia", "2013-14", 3776, 3776, 333, None),
-        ("Tanzania", "2012-13", 2893, 588, 82, None),
-        ("Tanzania", "2014-15", 468, 58, 12, None),
+        ("Tanzania", "2012-13", 3629, 761, 82, None),
+        ("Tanzania", "2014-15", 670, 69, 7, None),
         ("Tanzania", "2019-20", 849, 849, None, ["clusters_renumbered"]),
         ("Uganda", "2009-10", 2601, 191, None, ["clusters_renumbered"]),
         ("Uganda", "2010-11", 2640, 433, None, ["clusters_renumbered"]),

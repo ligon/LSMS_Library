@@ -9,7 +9,7 @@ the committed JSON follows.
 
 The second change of 2026-12-24 makes the id follow the head from 2012-13 on
 (``follow_head``): a household whose head headed a household of the round before has
-that household's id.  957 such links were missing.
+that household's id.  960 such links were missing.
 
 The invented-frame tests need no data.  ``TestAgainstTheReleasedPersons``
 (``requires_s3``) reads the producer's person numbers itself and imports nothing
@@ -148,6 +148,19 @@ class TestRule:
         persons = {(R1, A): "a", (R2, A1): "ab", (R3, "0001-001"): "b", (R4, "0001-001"): "yz"}
         served, prefixed = repair(gen, persons, {(R2, A1): A}, {(R3, "0001-001"): (R2, A1)})
         assert served[(R3, "0001-001")] == A and not prefixed
+
+    def test_a_reused_number_does_not_take_an_id_that_is_held(self, gen):
+        # 0001-001 comes from A1, but 0002-001 has A1's id and shares person a.
+        persons = SPLIT | {(R3, "0001-001"): "b", (R3, "0002-001"): "cxa", (R4, "0001-001"): "yz"}
+        served, prefixed = repair(gen, persons, {(R2, A1): A, (R3, "0002-001"): A}, TREE)
+        assert served[(R3, "0002-001")] == A and prefixed == {"0001-001": "Y3-0001-001"}
+
+    def test_a_round_that_is_done_is_not_reopened(self, gen):
+        # The id was last held in 2010-11.  Its holder's continuation is in 2012-13, not in
+        # 2014-15 where the id is given up, and keeps the number it has.
+        persons = SPLIT | {(R3, "0001-001"): "ab", (R4, "0012-001"): "cx"}
+        served, _ = repair(gen, persons, {(R2, A1): A, (R4, "0012-001"): A}, TREE)
+        assert served[(R4, "0012-001")] == "0012-001" and served[(R3, "0001-001")] == "0001-001"
 
     def test_a_household_sent_back_to_a_reused_number_is_prefixed(self, gen):
         # 1021-001: a wrong holder whose own number 2014-15 also uses.

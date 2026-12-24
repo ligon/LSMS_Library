@@ -6,7 +6,7 @@ a=get_dataframe(T+'2008-15/Data/upd4_hh_a.dta'); a['h']=a.r_hhid.astype(str).str
 r3=get_dataframe(T+'2008-15/Data/NPS-R3/HH_SEC_A.dta'); r3['h']=r3.y3_hhid.astype(str).str.strip().replace({'1875-105':'1877-001','2431-105':'2432-006'}); loc=r3.set_index('h').hh_a11.astype(str)
 ext=set(get_dataframe(T+'2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_a.dta').y4_hhid.astype(str).str.strip())
 import subprocess
-R=T+'../../..'; base=json.loads(subprocess.check_output(['git','-C',R,'show','48d407485:lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
+R=T+'../../..'; base=json.loads(subprocess.check_output(['git','-C',R,'show',os.environ.get('BASE_REF','48d407485')+':lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
 W=['2008-09','2010-11','2012-13','2014-15']; up={(W[int(n)-1],h):set(g) for (n,h),g in a.groupby(['round','h']).UPHI}
 for nm,u,p in (('base',base,'base'),('head',head,'head')):
     d=pickle.load(open(glob.glob(S+p+'*/sample.pkl')[0],'rb')).reset_index(); d=d[d.t.isin(W)]; v={(t,i):x for t,i,x in d[['t','i','v']].itertuples(index=False)}

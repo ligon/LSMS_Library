@@ -2734,12 +2734,13 @@ the rest go to =10207004=, which already exists in round 2), no renumbered
 round-2 id occurs in round 3 and no new round-3 id occurs in round 2; through
 the API, which sees linked households only, both counts are 0.  The affected
 clusters are in region codes 17--21 and 51--55 (Zanzibar).  Through the API
-(=Country('Tanzania').sample()=, which reads =clusterid= verbatim): 588 of the
-2,893 households linked across 2010-11 -> 2012-13 change =v=, in 82 one-to-one
+(=Country('Tanzania').sample()=, which reads =clusterid= verbatim): 761 of the
+3,629 households linked across 2010-11 -> 2012-13 change =v=, in 82 one-to-one
 pairs.  At round 4 (2014-15) the change is partly undone: 12 of the 82 return
-to their round-2 id (58 households).  6 of the 82 round-3 ids still occur in
-2014-15, but no linked household keeps one.  Of the 468 linked households with
-=v= in both rounds, those 58 are the only ones whose =v= changes.
+to their round-2 id (69 households).  6 of the 82 round-3 ids still occur in
+2014-15, and 9 linked households keep one of five of them, 8 of which are
+split-offs of 2012-13.  Of the 670 linked households with =v= in both rounds,
+those 69 are the only ones whose =v= changes.
 (Re-measured 2026-12-24 after [[#panel-links-2425][GH #2425]].  Before, it was 591 of 2,904, and 10
 households in 8 clusters seemed to take new-format ids in 2014-15: those links
 joined different households.)  (Corrected 2026-10-19 after red team r1 R3; this
@@ -2765,7 +2766,7 @@ For R3 to R4, 556 served keys match; 521 carry =v= at both endpoints.
 Among the latter, all 35 apparent matches to R4 Refresh use identical native household-ID text across rounds but share no UPD4 tracking line.
 The independent R4 frame field classifies these endpoints as Refresh, not Extended.
 The 486 complete-v Extended matches have 73 changed IDs, with 55 changes and 398 unchanged IDs supported by a common UPHI line.
-*After [[#panel-links-2425][GH #2425]] (2026-12-24)* the same check gives: R2 to R3, 2,893 matched keys, 588 with changed =v= (524 same location, 49 local tracking, 15 distance tracking) and 2,305 unchanged (353 local or distance tracking), still 82 pairs of which 81 differ in the last digit; R3 to R4, 502 matched keys, 468 with =v= at both ends (410 unchanged, 58 changed), none to R4 Refresh, and every one of the 468 with a common UPHI line.  The 35 Refresh matches, and the 33 Extended ones without a common line, were links between different households.  The figures above are those of December 7.
+*After [[#panel-links-2425][GH #2425]] (2026-12-24)* the same check gives: R2 to R3, 3,629 matched keys, 761 with changed =v= (655 same location, 77 local tracking, 29 distance tracking) and 2,868 unchanged (512 local or distance tracking), still 82 pairs of which 81 differ in the last digit; R3 to R4, 723 matched keys, 670 with =v= at both ends (601 unchanged, 69 changed), none to R4 Refresh, and every one of the 670 with a common UPHI line.  The 35 Refresh matches, and the 33 Extended ones without a common line, were links between different households.  The figures above are those of December 7.
 This is a check of source support, not a new panel-link acceptance rule: the remaining Extended matches need the appropriate fielded linkage evidence, and a shared UPHI does not verify physical EA continuity.
 The current typed measurements, served data, household mapping and warning rules are unchanged.
 
@@ -3016,7 +3017,7 @@ before =_finalize_result= re-keys =i= through =updated_ids=.  In =sample()=,
 #1497 only relabels 16 households in 2019-20: the 8 moved canonical ids now
 name the ORIGINAL households, and the 8 split-offs keep their own =sdd_hhid=.
 Each household row keeps its own =v=, =Rural=, strata and weight, so per
-canonical id =04060190020673-s02= now reads =Urban= (was =Rural=).  The
+canonical id =04060190020673-s02= (=0456-003= since GH #2425) now reads =Urban= (was =Rural=).  The
 household-grain counts are unchanged.  Clusters whose =sample().Rural= is
 mixed: 0 / 177 / 247 / 47 / 88 / 76 of 409 / 409 / 409 / 494 / 179 / 515
 (2008-09 to 2020-21).  These include movers and split-offs, which
@@ -3911,7 +3912,7 @@ The existing =v= ruling remains separate from which household inherits canonical
 
 The exact native parent-cluster derivation identifies 238 pairs across 175 previous
 households. Full-cover/roster replay reproduces all 907 committed SDD links; the
-UPD R4 chain reproduces all 636 committed entries (626 since GH #2425). Independent person keys confirm
+UPD R4 chain reproduces all 636 committed entries (734 since GH #2425). Independent person keys confirm
 previous-head locations: frame210, this split7, another sibling4, not observed17.
 The pair-specific continuation counts are frame218, split13, other sibling7.
 All 221 occurrences with an observed previous head select that person's household.
@@ -4382,7 +4383,7 @@ absent, or present but no longer head, the canonical =i= goes to the ORIGINAL
 fallback (native label =head=, lowercase) is the separate follow-up recorded on
 the issue on 2026-11-25.  (Since [[#panel-links-2425][GH #2425]] the label is read whatever its case, which
 moved one 2020-21 family; which household takes the fallback there is still not
-ruled on.  The two canonical ids marked * below were corrected by the same change;
+ruled on.  The three canonical ids marked * below were changed by GH #2425 too;
 the households are the same.)
 
 - ORIGINAL means =hh_a10= =ORIGINAL HOUSEHOLD=: 858 households, exactly the frame
@@ -4406,7 +4407,7 @@ the households are the same.)
     panel key places the same three people in the same households.
     | family   | canonical id        | holder       | why                                         |
     |----------+---------------------+--------------+---------------------------------------------|
-    | 0627-001 | 17040230010020-s04* | 0627-001-001 | former head there (SPOUSE)                  |
+    | 0627-001 | 1704023001002008*   | 0627-001-001 | former head there (SPOUSE)                  |
     | 0684-005 | 0684-005            | 0684-005-001 | former head there (SON/DAUGHTER)            |
     | 0687-006 | 0687-006            | 0687-006-001 | former head there (SPOUSE)                  |
     | 0129-004 | 0129-004            | 0129-004-003 | no former head observed; first cover row    |
@@ -4435,7 +4436,7 @@ the households are the same.)
   | family   | canonical id       | was (split-off) | now (ORIGINAL) |
   |----------+--------------------+-----------------+----------------|
   | 0067-001 | 03020073010086     | 0067-001-001    | 0067-001-002   |
-  | 0106-001 | 04060190020673-s02 | 0106-001-002    | 0106-001-003   |
+  | 0106-001 | 0456-003*          | 0106-001-002    | 0106-001-003   |
   | 0175-008 | 0175-008           | 0175-008-002    | 0175-008-003   |
   | 0218-001 | 07010163570091     | 0218-001-001    | 0218-001-003   |
   | 0228-001 | 0936-001*          | 0228-001-003    | 0228-001-005   |
@@ -6185,20 +6186,34 @@ cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
 
 Pinned: =tests/test_farm_participation.py=.
 
-* 2026-12-24 -- household links that joined different households are cut (GH #2425)
+* 2026-12-24 -- household links from 2012-13 on: wrong ones cut, missing ones added (GH #2425)
 :PROPERTIES:
 :CUSTOM_ID: panel-links-2425
 :END:
 
-Approved by the maintainer (@ligon, 2026-12-24).  Until then, 87 of the links between
-a household and the household that next holds its id joined two households with no
-person in common.  86 of them are cut and one is kept on purpose (0771-001, below).
-128 served ids changed (2012-13: 66, 2014-15: 31, 2019-20: 29,
-2020-21: 2).  2008-09 and 2010-11 are as before.  In every table the rows of those
-households carry the new id and nothing else moved.  The rule is in =panel_ids.py=
-(=repair_2008_15=); =tanzania.py= is unchanged, because its digest is pinned.
+Approved by the maintainer (@ligon, 2026-12-24): *the household id follows the head*
+(GH #2430).  There were two changes on that day.
+1. *Wrong links are cut.*  87 links between a household and the next one with its id joined
+   two households with no person in common.
+2. *Missing links are added.*  960 households had another id than the household their head
+   headed in the round before.
 
-** The three faults
+Together 1,324 served ids changed (2012-13: 758, 2014-15: 298, 2019-20: 266, 2020-21: 2);
+the first change moved 128, the second 1,300, and 104 of these a second time.  2008-09 and
+2010-11 are as before.  In every table the rows of those households carry the new id and
+nothing else moved.  The rules are in =panel_ids.py= (=repair_2008_15=, then
+=follow_head=); =tanzania.py= is unchanged, because its digest is pinned.
+
+| link                 | before (nobody in common) | after the first change | now (nobody in common) |
+|----------------------+---------------------------+------------------------+------------------------|
+| 2008-09 to 2010-11   | 3,077 (0)                 |                  3,077 | 3,077 (0)              |
+| 2010-11 to 2012-13   | 2,904 (15)                |                  2,893 | 3,629 (0)              |
+| 2012-13 to 2014-15   | 556 (70)                  |                    502 | 723 (0)                |
+| over a missed round  | 91 (1)                    |                     90 | 8 (0)                  |
+| 2014-15 to 2019-20   | 907 (0)                   |                    907 | 907 (0)                |
+| 2014-15 to 2020-21   | 3,042 (1)                 |                  3,042 | 3,042 (0)              |
+
+** What was wrong
 
 - *Reused numbers, 50 links.*  Rounds 3 and 4 number households in the same format
   and share 1,857 numbers.  A 2012-13 household with no earlier link is served under
@@ -6206,71 +6221,117 @@ households carry the new id and nothing else moved.  The rule is in =panel_ids.p
   Refresh, 15 Extended).
 - *Ranks that slip, 36 links.*  =map_08_15= ranks the 001 households that descend from
   one 2008-09 household by lowest =UPHI=, afresh in every round.  When the first one is
-  not in a round, the next moves up and takes its id.  0771-001 is one of the 36.
+  not in a round, the next moves up and takes its id.
 - *2020-21, 1 link.*  The 2020-21 roster spells the head's label =head=.
   =_map_with_head_tracking= compares it with =HEAD=, found nobody, and gave every split
   family to its first cover row.  With the label read, one family changes: the id
   2450-001 goes from 2446-001-03 (nobody in common) to 2450-001-01 (six people).
+- *Missing links, 960.*  =map_08_15= serves a split-off of 2010-11 or 2012-13 under its
+  own number.  When it was interviewed again, it got a new rank (=...-s02=) or its new
+  number.  For example 5502018021006807 of 2010-11 is 3923-001 of 2012-13, with the same
+  three people, and was served there as =55020180210068-s02=.
 
 ** What the suffix 01 / 001 means
 
-*It means that the household holds member 1 of the household it came from.  It does
-not mean "the original household".*  A split-off that takes member 1 with it has it,
-and an original household that lost its member 1 does not.  The docstrings of
-=_is_primary_hhid= ("represents a primary (non-split-off) household") and =map_08_15=
-("the continuation household (lowest UPHI) keeps the bare R1 r_hhid") in =tanzania.py=
-say otherwise.  They cannot be corrected there, because the file's digest is pinned
-(=tests/test_tanzania_labor_singletons_20261109.py=).  Which household a number came
-from is on its cover (=hh_a09=), and whether it is the original is =hh_a10=.
+*It almost always means that the household holds member 1 of the household it came from.
+It does not mean "the original household".*  A split-off that takes member 1 with it has
+it, and an original household that lost its member 1 usually does not.  16 of the 5,010
+households of 2012-13 are exceptions: 11 have 001 without member 1 (e.g. 0802-001,
+1149-001), and 5 hold member 1 without 001 (e.g. 3354-002); in 2014-15 there is none.
+Which household a number came from is on its cover (=hh_a09=), and whether it is the
+original is =hh_a10=.
+
+The docstrings of =_is_primary_hhid= ("represents a primary (non-split-off) household")
+and =map_08_15= ("the continuation household (lowest UPHI) keeps the bare R1 r_hhid") in
+=tanzania.py= say otherwise.  They cannot be corrected there, because the file's digest is
+pinned (=tests/test_tanzania_labor_singletons_20261109.py=).
+
+=follow_head= does not use the suffix.  =map_08_15= does, and so do the links that stay
+with it when the head changed.  The 16 exceptions, one by one:
+- six take the id of the household their head headed, which the suffix would not have
+  given them: 0951-007, 1226-001, 1877-001, 2725-002, 2760-002, 3895-003;
+- nine keep the id of the household on their cover, although its head has left: 0197-001,
+  0802-001, 1149-001, 1337-001, 1417-001, 1781-001, 2183-001, 2489-001, 3438-001.  They
+  share 1 to 9 people with it.  Eight of the nine former heads are in no later household;
+  that of 0802-001 has moved to 0803-001, where he is not the head;
+- 3354-002 has no link.  The former head is still there, as the spouse of a new head.
 
 ** The rule
 
-From 2012-13 on, an id stays with a household only if it shares a person (=UPI=) with
-the household that last held the id.  Otherwise:
-1. the last holder's own 01 / 001 household takes the id, if there is one;
-2. the household that gave it up takes the id of its own previous household, if that
-   one already has a panel id or is linked to it today, and otherwise its own number;
-3. a 2012-13 number that an unrelated 2014-15 household also uses is served with a
-   prefix, e.g. =Y3-1062-001= (52 households).  These are in =updated_ids.json= only:
+From 2012-13 on:
+1. *A household whose head headed a household of the round before has that household's id.*
+   The same head means the same person number (=UPI=), with no other sex and a birth year
+   within ten years.
+2. Any other household keeps the id =map_08_15= gave it only if it shares a person with
+   the household that last held the id.  Otherwise the last holder's own 01 / 001
+   household takes the id, if there is one, and the household that gave it up takes the id
+   of its own previous household, or its own number.
+3. A 2012-13 number that an unrelated 2014-15 household also uses is served with a
+   prefix, e.g. =Y3-0072-003= (16 households).  These are in =updated_ids.json= only:
    they are renamed, not linked, and so not in =panel_ids.json=.
-2019-20 and 2020-21 follow their 2014-15 household, as before.
+2019-20 and 2020-21 follow their 2014-15 household, as before.  =follow_head= only passes
+ids on; it ranks nothing, and the build stops if two households of a round share an id.
 
-| link                 | before (nobody in common) | after (nobody in common) |
-|----------------------+---------------------------+--------------------------|
-| 2008-09 to 2010-11   | 3,077 (0)                 | 3,077 (0)                |
-| 2010-11 to 2012-13   | 2,904 (15)                | 2,893 (1, see below)     |
-| 2012-13 to 2014-15   | 556 (70)                  | 502 (0)                  |
-| 2010-11 to 2014-15   | 13 (1)                    | 12 (0)                   |
-| 2014-15 to 2019-20   | 907 (0)                   | 907 (0)                  |
-| 2014-15 to 2020-21   | 3,042 (1)                 | 3,042 (0)                |
+*The head comes before an older link.*  81 households had the id of an older household
+than the one their head headed.  0104031001017402 is a split-off of 2010-11 of
+01040310010174 (2008-09).  In 2012-13 it is 0059-001, with the same head, and was served as
+01040310010174; now it is 0104031001017402 in both rounds.  The price is the link from 2008-09
+to 2012-13, although four people are in both households.  130 such pairs share a person and
+no longer an id, 106 of them within 2008-15 and 24 to 2019-20.  The first change had cut
+39 (30 and 9).  All 169 are listed with their ids, the persons and the reason in
+=bench/research/tanzania_missing_links/results/links_given_up.csv=.
 
-No link with a person in common between a household and the next one with its id was
-lost, and 20 were gained.  Between rounds that are not consecutive, 30 pairs with a
-person in common no longer share an id: a 2008-09 household and a split-off of it that
-had taken the id from the 2010-11 holder.
+*0771-001 (2012-13) is 0701008005002403.*  The first change kept its older id
+07010080050024 as an exception, on the ground that her three grandchildren seemed to be
+the children of the 2010-11 household with that id.  That rested on a wrong description:
+she was not a member of that household in 2010-11.  She lived alone, as head of
+0701008005002403, and her 2012-13 cover names it as the previous household.
 
-** Kept on purpose
+*1604-001 and 1605-001 (2012-13) changed places*, each with its own head; and
+0414-001 (2014-15) follows its head to 1832-005 instead of the former head who has
+joined it.
 
-- *0771-001 (2012-13) keeps 07010080050024*, the one link that shares no person number
-  (=SAME_PEOPLE_NEW_NUMBERS=).  It is a woman of 49 with three grandchildren recorded
-  as new members: boys of 13 and 9 and a girl of 7.  In 2010-11 the holder of the id,
-  0701008005002401 in the same cluster, had boys of 11 and 7 and a girl of 4, and it
-  was not interviewed in 2012-13.  They are taken to be the same children under new
-  numbers.  Against it: the woman was in the household in 2008-09 only.  In 2010-11 she
-  lived alone as head of 0701008005002403, which the cover names as the previous
-  household.  An id that follows the head would be that one's.
-- *1605-001 (2012-13) and 0414-001 (2014-15) keep their ids.*  Each shares one person
-  with the previous holder, though its cover names another household.
+** Not linked, on purpose
 
-** Still missing
+- *Eight households with the same head number but another sex or age.*  Their covers name
+  the household before, and it has no other continuation.  Persons in common, of those
+  before and after:
 
-Links that =map_08_15= never makes are not added here.  A 001 household whose previous
-household is a split-off served under its own number is not linked to it: 771 from
-2010-11 to 2012-13 and 231 to 2014-15.  An original household without member 1 is not
-linked either.  So a household served under a number of its own in 2012-13 or 2014-15
-is not always a new household.
+  | round   | before           | household | in common | head before | head after |
+  |---------+------------------+-----------+-----------+-------------+------------|
+  | 2012-13 | 1401010022000903 |  2304-001 | 9 of 11, 11 | M 68      | M 53       |
+  | 2012-13 | 1707012001001603 |  2821-001 | 9 of 10, 9  | M 42      | M 58       |
+  | 2012-13 | 0605012004003902 |  0658-001 | 4 of 5, 6   | M 52      | M 71       |
+  | 2012-13 | 1403016002032906 |  2380-001 | 2 of 4, 4   | M 30      | M 44       |
+  | 2012-13 | 1805007004040306 |  2998-001 | 2 of 5, 3   | F 40      | F 53       |
+  | 2012-13 | 5301013012008408 |  3531-001 | 2 of 2, 2   | M 67      | F 69       |
+  | 2014-15 | 2428-006         |  0546-001 | 4 of 4, 5   | M 59      | M 31       |
+  | 2014-15 | 2879-006         |  0643-001 | 7 of 7, 9   | M 65      | M 55       |
 
-The person numbers used are =UPI= in =upd4_hh_b.dta= and in the two individual panel
-keys.  The lists and scripts are in =bench/research/tanzania_panel_repair/=, the plan
-in =.coder/ledger/2425-tanzania-panel-repair.md=, the tests in
-=tests/test_gh2425_tanzania_panel_links.py=.
+  In 2304-001, 2821-001, 0546-001 and 0643-001 nearly everybody else is there too and
+  fits, so these are probably errors in the head's age.  Not decided yet.
+- *Heads who come back after a missed round, 8*: 1556-101, 3055-101, 3172-002, 3189-005
+  and 3311-101 in 2012-13, and 0061-001, 0526-001 and 0736-001 in 2014-15.
+- *A former head who is still a member but no longer head.*  47 households of 2012-13 and
+  14 of 2014-15 have another id than the household that person headed.  34 and 13 of them
+  are the original household on their cover.
+- *A new head in an original household.*  139 households of 2012-13 and 34 of 2014-15 are
+  original on their cover, but their head did not head a household in the round before,
+  and they have no link (24 and 7 of the households above are among them).  On the other
+  hand, 64 and 7 households have a link of =map_08_15= although their head changed.
+  Neither is changed here.
+
+So a household served under a number of its own in 2012-13 or 2014-15 is not always a
+new household.
+
+The person numbers used are =UPI= of =upd4_hh_b.dta=.  *The two individual panel keys have
+other numbers*: =UPI= of the 2019-20 key agrees up to 27884, the last person first seen in
+2012-13, and not for people first seen in 2014-15; =upi= of the 2020-21 key never agrees.  Look
+a person of 2019-20 or 2020-21 up in the 2008-15 roster by household and member number
+(=y4_hhid=, =indidy4= in the key; =r_hhid=, =r_id= in the roster).  Compared by the key's
+own numbers, 46 good links into 2019-20 look empty.  The scripts and lists are in
+=bench/research/tanzania_panel_repair/= (first change) and
+=bench/research/tanzania_missing_links/= (second), with every changed id in
+=results/changed_ids.csv= of each; the measurements are in
+=.coder/ledger/2425-tanzania-panel-repair.md= and =2425-tanzania-missing-links.md=, the
+tests in =tests/test_gh2425_tanzania_panel_links.py=.
