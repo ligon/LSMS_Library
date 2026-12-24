@@ -3890,8 +3890,9 @@ For items that have such unit conversions already done, they were scaled by the 
 - IHS2 (2004-05) has no conversion information :: The earliest wave
   lacks any unit-to-kg conversion factors entirely.
 - Item name mismatches :: Food item names in the conversion tables do
-  not perfectly align with labels in =food_acquired=. A fuzzy-matching
-  approach (similar to =food_items.org= construction) is needed.
+  not perfectly align with labels in =food_acquired=.  *DONE 2026-12-24
+  (GH #2398)*: each wave lists the published food every household food
+  reads, in =<wave>/_/kg_factor_items.csv=.  Do not match names by spelling.
 - Incomplete quantity coverage :: Only consumption and expenditure
   quantities were converted; production and in-kind receipt quantities
   are not yet handled.
@@ -3916,8 +3917,8 @@ For items that have such unit conversions already done, they were scaled by the 
   1. Build =conversion_to_kgs.json= by reading the wave-specific
      conversion factor =.dta= files and computing median factors per
      unit, similar to the Ethiopia and Tanzania approach.
-  2. Harmonize item names between conversion tables and =food_items.org=
-     using fuzzy matching.
+  2. (Done, GH #2398.)  Item names: the written lists
+     =<wave>/_/kg_factor_items.csv=, not a match on spelling.
   3. For IHS2, consider using IHS3 factors as a proxy, or use FAO
      standard conversion factors.
   4. Extend conversion to cover all quantity columns (production,

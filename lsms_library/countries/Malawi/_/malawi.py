@@ -27,7 +27,7 @@ import sys
 import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
-from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import format_id, melt_visit_intervals
 
 
 class SaleAttachmentWarning(UserWarning):
@@ -575,9 +575,64 @@ def harmonize_food_labels(df, level='i'):
 
     return df.rename(index=unify, level=level)
 
-def conversion_table_matching(df, conversions, conversion_label_name, num_matches=3, cutoff=0.6):
-    return conversion_table_matching_global(df, conversions, conversion_label_name,
-                                            num_matches=num_matches, cutoff=cutoff)
+def published_food_factors(factors, items, by='item'):
+    """Published kilograms per unit, keyed as the household file asks for them.
+
+    ``factors`` is the published table (columns ``region``, ``item_name``,
+    ``unit_code``, ``factor``).  ``items`` is the wave's written list,
+    ``<wave>/_/kg_factor_items.csv``: one row per household food and the
+    published food it reads (GH #2398).  A row with an empty ``factor_item``
+    says the food has none; a row with an empty ``item`` says no household
+    food reads that published entry.  ``units``, where given, restricts the
+    row to those unit codes.
+
+    Returns a Series indexed ``(region, <by>, unit)``, with unit codes in the
+    one form :func:`_norm_unit_code` gives.  Raises if the list and the
+    published table name different foods, or if two published cells would
+    answer one household line.
+    """
+    items = items.astype('string')
+    named = set(items['factor_item'].dropna())
+    published = set(factors['item_name'].astype('string'))
+    if named != published:
+        raise ValueError('kg_factor_items.csv and the published factors differ on '
+                         f'{sorted(named ^ published)}')
+    rows = []
+    for row in items.dropna(subset=['item', 'factor_item']).itertuples(index=False):
+        cells = factors[factors['item_name'].astype('string') == row.factor_item]
+        unit = cells['unit_code'].map(_norm_unit_code)
+        if pd.notna(row.units):
+            unit = unit.where(unit.isin([_norm_unit_code(u) for u in row.units.split()]))
+        rows.append(pd.DataFrame({'region': cells['region'].astype('string'),
+                                  by: getattr(row, by), 'unit': unit,
+                                  'factor': cells['factor']}))
+    out = (pd.concat(rows).dropna(subset=['unit'])
+           .set_index(['region', by, 'unit'])['factor'])
+    if out.index.has_duplicates:
+        raise ValueError('two published factors for one food, region and unit: '
+                         f'{sorted(set(out.index[out.index.duplicated()]))[:5]}')
+    return out
+
+
+def attach_food_factors(df, table, items, by='item', food='i'):
+    """Add ``cfactor_<source>``: the published kilograms per unit of each line.
+
+    ``table`` comes from :func:`published_food_factors`; ``food`` names the
+    column of ``df`` its ``by`` level is compared with, ``m`` the region.  The
+    raw ``unitcode_<source>`` columns are read, never rewritten: 2013-14 pads
+    its codes ('09', '06B'), the other waves and the published tables do not.
+    Raises on a household food the wave's list does not name.
+    """
+    foods = df[food].astype('string')
+    unlisted = set(foods.dropna()) - set(items[by].astype('string').dropna()) - {'Nan'}
+    if unlisted:
+        raise ValueError(f'foods missing from kg_factor_items.csv: {sorted(unlisted)}')
+    region = df['m'].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        unit = df[f'unitcode_{src}'].map(_norm_unit_code).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, unit], names=table.index.names)
+        df[f'cfactor_{src}'] = table.reindex(key).to_numpy()
+    return df
 
 
 # ---- Food-label normalization & harmonize_food application ----------------
