@@ -4033,7 +4033,9 @@ def crop_disposition_for_wave(t, df5a, df5b, colmap, uses, *, source_refs, label
     pieces = []
     for b, (keys, row, rows) in enumerate(blocks):
         at = np.array([k for c, k in every.index[repeated.to_numpy()] if c == b], dtype=int)
-        keys.loc[at, 'production_obs'] = keys.loc[at, 'production_obs'] + '/' + row[at]
+        if len(at):
+            keys.loc[at, 'production_obs'] = [
+                f'{obs}/{where}' for obs, where in zip(keys.loc[at, 'production_obs'], row[at])]
         pieces.append(_cd.assemble(keys, rows, _DISPOSITION_INDEX))
     # No use is asked in grams, and nothing here is constructed.
     df = pd.concat(pieces).drop(columns=['Quantity_g', 'Derivation'])
