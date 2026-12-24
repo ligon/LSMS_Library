@@ -5670,14 +5670,14 @@ and the WAITING pooled-recall-window question remain separate.
 Amounts are naira per PERSON and per year; size is =hhsize=.  Each wave's =mapping.py= names
 the series and their evidence; =tests/test_consumption_stage2.py= checks them on the files.
 
-| wave    | file                             | served at | households | in the cover | series                      | prices                                  |
+| wave    | file                             | served at | households | in sample() | series                      | prices                                  |
 |---------+----------------------------------+-----------+------------+--------------+-----------------------------+-----------------------------------------|
 | 2010-11 | =cons_agg_wave1_visit1.csv=      | 2010Q3    |      4,933 |        5,000 | =totcons=                   | not stated                              |
 | 2010-11 | =cons_agg_wave1_visit2.csv=      | 2011Q1    |      4,839 |        4,939 | =totcons=                   | not stated                              |
-| 2012-13 | =cons_agg_wave2_visit1.csv=      | 2012Q3    |      4,600 |        4,859 | =totcons=                   | not stated                              |
+| 2012-13 | =cons_agg_wave2_visit1.csv=      | 2012Q3    |      4,600 |        4,880 | =totcons=                   | not stated                              |
 | 2012-13 | =cons_agg_wave2_visit2.csv=      | 2013Q1    |      4,738 |        4,854 | =totcons=                   | not stated                              |
 | 2015-16 | =cons_agg_wave3_visit1.dta=      | 2015Q3    |      4,590 |        4,696 | =totcons=                   | not stated                              |
-| 2015-16 | =cons_agg_wave3_visit2.dta=      | 2016Q1    |      4,579 |        4,592 | =totcons=                   | not stated                              |
+| 2015-16 | =cons_agg_wave3_visit2.dta=      | 2016Q1    |      4,579 |        4,594 | =totcons=                   | not stated                              |
 | 2018-19 | =totcons_final.dta=              | 2019Q1    |      4,976 |        5,025 | =totcons_pc=, =totcons_adj= | nominal; spatially and temporally adjusted |
 | 2023-24 | =totcons_final.dta=              | 2024Q1    |      4,715 |        4,771 | =totcons_adj=               | spatially and temporally adjusted (2023) |
 

@@ -4,6 +4,8 @@ Country: Tanzania
 Logical Table Waves:
   household_geovariables: ['2008-09', '2010-11', '2012-13']
   plot_geovariables: ['2008-09', '2010-11', '2012-13']
+  # GH #2212: of the rounds in 2008-15, only round 4 has a released aggregate.
+  consumption: ['2014-15', '2019-20', '2020-21']
 
 # The ordinary crop route has one reviewed Python recipe per physical Wave.
 # GH #2097: the shared 2008-15 folder produces crop_production too (one

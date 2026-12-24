@@ -633,6 +633,7 @@ def test_stage2_totals_conventions(country):
     got = {}
     for wave, path in _wave_modules(country).items():
         for name, spec in _specs(path).items():
+            K._check_series(spec["series"])     # every word is in the vocabularies
             got[wave if name == "_CONSUMPTION" else wave + name] = {
                 v: tuple(c[1:]) for v, c in spec["series"].items() if c[0] == "total"}
     assert got == TOTALS[country]

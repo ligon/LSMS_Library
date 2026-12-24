@@ -330,6 +330,23 @@ def test_tanzania_harmonised(served):
         "2014-15": ("expm", 4340), "2019-20": ("expm", 1184), "2020-21": ("expm", 4709)})
 
 
+@pytest.mark.parametrize("backend", ["", "make"])
+def test_tanzania_a_round_without_an_aggregate_serves_no_other_round(
+        backend, served, monkeypatch):
+    """The four rounds share a folder and one script, which writes round 4 only.
+
+    Under the make backend a request for round 1 used to come back as the whole
+    table; `Logical Table Waves` says which round the script builds.
+    """
+    assert len(served("Tanzania"))      # the country parquet is there to be mis-served
+    if backend:
+        monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    tanzania = ll.Country("Tanzania")
+    for wave in ("2008-09", "2010-11", "2012-13"):
+        assert len(tanzania.consumption(waves=[wave])) == 0, wave
+    assert set(tanzania.consumption(waves=["2014-15"]).index.unique("t")) == {"2014-15"}
+
+
 # ---------------------------------------------------------------------------
 # Uganda
 # ---------------------------------------------------------------------------
