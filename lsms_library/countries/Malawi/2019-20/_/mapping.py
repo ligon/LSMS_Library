@@ -178,3 +178,49 @@ def interview_date(df):
     from _malawi_interview_dates import parsed_interview_dates
 
     return parsed_interview_dates(df, '2019-20', panel_visit=True)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expagg': ('total', 'household', 'year', 'nominal', None),
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'national April 2019'),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'national April 2019'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expagg': {
+        'Basis, Period, Prices': ('variable-label', 'Total nominal annual consumption per household'),
+    },
+    'rexpagg': {
+        'Basis, Period': ('variable-label', 'Total real annual consumption per household'),
+        'Prices': ('derived-from-data',
+             'rexpagg = expagg / (price_indexL / 100) exactly; the index is '
+             'labelled spatial and temporal'),
+        'PriceBase': ('variable-label',
+             'price_indexL: Laspeyres monthly Spatial and Temporal Price Index '
+             '(Base National April 2019)'),
+    },
+    'rexp_cat01': {
+        'Period': ('variable-label',
+             'Food/Bev, real(April 2019 price) annual consumption'),
+        'Prices, PriceBase': ('derived-from-data',
+             'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly, so it is in the '
+             'prices of rexpagg'),
+        'Basis': ('derived-from-data', 'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

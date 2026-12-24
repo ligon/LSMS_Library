@@ -285,3 +285,59 @@ def household_roster(df):
         raise ValueError('Malawi 2024-25 refresh and IHS6 rosters disagree on '
                          'roster answers within their shared interviews')
     return df.loc[~copy].drop(columns=cover)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expagg': ('total', 'household', 'year', 'nominal', None),
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+        'exp_cat01': ('food', 'household', 'year', 'nominal', None),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expagg': {
+        'Basis, Period, Prices': ('variable-label', 'Total nominal annual consumption per household'),
+    },
+    'rexpagg': {
+        'Basis, Period': ('variable-label', 'Total real annual consumption per household'),
+        'Prices': ('derived-from-data',
+             'rexpagg = expagg / (price_indexL / 100) exactly; the index is '
+             'labelled spatial and temporal'),
+        'PriceBase': ('variable-label',
+             'rexp_cat01: Food/Bev, real(July 2024 price) annual consumption; '
+             'price_indexL: Combined spatial-temporal price index (IHS6 '
+             'weights)'),
+    },
+    'exp_cat01': {
+        'Period, Prices': ('variable-label', 'Food/Bev, nominal annual consumption'),
+        'Basis': ('inequality',
+             'exp_cat01 <= expagg for every household. The twelve groups miss '
+             'the total by up to 11% for 405 households'),
+    },
+    'rexp_cat01': {
+        'Period': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
+        'Prices, PriceBase': ('derived-from-data',
+             'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly, so it is in the '
+             'prices of rexpagg'),
+        'Basis': ('inequality', 'rexp_cat01 <= rexpagg for every household'),
+        'Period, PriceBase': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
+        'Prices': ('derived-from-data',
+             'rexp_cat01 = exp_cat01 / (price_indexL / 100) exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

@@ -34,7 +34,9 @@ K = sys.modules["lsms_library.consumption"]
 
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
-WIRED = sorted(EHCVM + ["EthiopiaRHS"])
+#: Stage 2: each wired wave's module names its own series and their evidence.
+STAGE2 = ["Malawi"]
+WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 
 def _wide(rows, index=("t", "i")):
@@ -80,6 +82,13 @@ def test_melt_serves_one_row_per_household_and_series():
     assert pd.isna(tot["Prices"]) and pd.isna(tot["PriceBase"]) and tot["Period"] == "year"
     for col in ("Period", "Prices", "PriceBase"):
         assert str(out[col].dtype).startswith("string")
+
+
+def test_melt_without_a_household_size_serves_the_column_empty():
+    """Malawi 2010-11: the file has none, and the declared column must still be there."""
+    out = K.melt_aggregates(pd.DataFrame({"x": [1.0, 2.0]}, index=pd.Index(["a", "b"], name="i")),
+                            {"x": ("total", "household", "year", None, None)})
+    assert out["HouseholdSize"].isna().all() and out["HouseholdSize"].dtype == "float64"
 
 
 def test_melt_carries_columns_onto_each_row():
@@ -465,6 +474,12 @@ def _spec_cases():
     evidence = _module_literal(erhs, "_CONSUMPTION_EVIDENCE")
     for wave, spec in _module_literal(erhs, "_CONSUMPTION").items():
         yield f"EthiopiaRHS-{wave}", spec["series"], evidence
+    for country in STAGE2:
+        for path in sorted((Path(countries_root()) / country).glob("*/_/*.py")):
+            if "\n_CONSUMPTION = " in path.read_text():
+                yield (f"{country}-{path.parent.parent.name}",
+                       _module_literal(path, "_CONSUMPTION")["series"],
+                       _module_literal(path, "_CONSUMPTION_EVIDENCE"))
 
 
 @pytest.mark.parametrize("name,series,evidence", list(_spec_cases()),
@@ -557,6 +572,26 @@ def test_country_declares_the_long_table(country):
     t = _scheme(country)["consumption"]
     assert t["index"] == "(t, i, Component, Basis, Variable)"
     assert "v" not in t["index"]
+
+
+def _wave_modules(country):
+    return {p.parent.parent.name: p
+            for p in sorted((Path(countries_root()) / country).glob("*/_/*.py"))
+            if "\n_CONSUMPTION = " in p.read_text()}
+
+
+@pytest.mark.parametrize("country", STAGE2)
+def test_stage2_block_names_the_specs_columns(country):
+    """A wave's `consumption:` block reads exactly the columns its spec names."""
+    blocks = {w: b["consumption"] for w, b in _wave_blocks(country) if "consumption" in b}
+    modules = _wave_modules(country)
+    assert modules and set(blocks) <= set(modules)
+    for wave, block in blocks.items():
+        spec = _module_literal(modules[wave], "_CONSUMPTION")
+        named = list(spec["series"])
+        if spec.get("household_size"):
+            named.append(spec["household_size"])
+        assert block["myvars"] == {v: v for v in named}, wave
 
 
 def _wave_blocks(country):

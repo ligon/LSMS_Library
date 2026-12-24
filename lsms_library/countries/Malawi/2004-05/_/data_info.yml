@@ -95,6 +95,18 @@ individual_education:
             - c13
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in 2004-05.py.  `i` is `sample`'s own key for these households.
+consumption:
+    file: ihs2_pov.dta
+    idxvars:
+        i: case_id
+    myvars:
+        rexpagg: rexpagg
+        rexpfood: rexpfood
+        rexpnfd: rexpnfd
+        hhsize: hhsize
+
 housing:
     file: sec_g.dta
     idxvars:

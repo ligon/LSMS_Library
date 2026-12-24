@@ -184,3 +184,54 @@ def interview_date(df):
 def household_roster(df):
     """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
     return _fill_visit_2_age(df, wave='2016-17')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expagg': ('total', 'household', 'year', 'nominal', None),
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'April 2016'),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'April 2016'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expagg': {
+        'Basis, Period, Prices': ('variable-label', 'Total nominal annual consumption per household'),
+    },
+    'rexpagg': {
+        'Basis, Period': ('derived-from-data',
+             'rexpagg = expagg / (price_index / 100) exactly, and rexpagg = '
+             'rexpaggpc x hhsize exactly, and poor = (rexpaggpc < pline_2016) '
+             'for every household. The label of rexpagg says "per capita" and '
+             'is wrong'),
+        'Prices': ('derived-from-data',
+             'rexpagg = expagg / (price_index / 100) exactly; the index is '
+             'labelled spatial and temporal'),
+        'PriceBase': ('variable-label',
+             'rexp_cat01: Food/Bev, real(April 2016 price) annual consumption; '
+             'rexpagg is the sum of these. The label of price_index still names'
+             ' Feb/Mar 2010'),
+    },
+    'rexp_cat01': {
+        'Period': ('variable-label',
+             'Food/Bev, real(April 2016 price) annual consumption'),
+        'Prices, PriceBase': ('derived-from-data',
+             'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly, so it is in the '
+             'prices of rexpagg'),
+        'Basis': ('derived-from-data', 'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

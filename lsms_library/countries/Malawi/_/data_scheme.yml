@@ -122,6 +122,16 @@ Data Scheme:
   panel_ids:
     index: (t, i)
     previous_i: str
+  # GH #2212: the household consumption aggregates released with each wave,
+  # served long (lsms_library/consumption.py; each wave's mapping.py names its
+  # series).  The unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float  # NA in 2010-11, whose file has none
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   housing:
     index: (t, i)
     Roof: str
