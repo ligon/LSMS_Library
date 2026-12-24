@@ -29,7 +29,10 @@ a 2018-19 household is
   4. NOT LINKED if it is a ``Nouveau Ménage`` whose roster has no pre-loaded member
      at all (``s01q00aa`` blank on every row): nothing in the survey says that
      anybody from 2018-19 remains.
-     ``Senegal::panel_ids::no-preloaded-roster-not-linked``.
+     ``Senegal::panel_ids::no-preloaded-roster-not-linked``.  One household is LINKED
+     by name all the same, 495005: its people are the 2018-19 household's (maintainer,
+     2026-12-24, after seeing the ten).
+     ``Senegal::panel_ids::no-preloaded-roster-495005-linked``.
 
 Counts (``__main__`` refuses a release that gives others):
 
@@ -37,22 +40,23 @@ Counts (``__main__`` refuses a release that gives others):
   Nouveau Ménage, key recurs                          305
     some pre-loaded member still there                  225  -> linked
     every pre-loaded member gone                         70  -> own id
-    no pre-loaded member                                 10  -> own id
+    no pre-loaded member                                  9  -> own id
+    no pre-loaded member, linked by name (495005)         1  -> linked
   Nouveau Ménage, new key                             688  -> already an id of its own
 
-THE UNLINKED HOUSEHOLDS' ID.  ``updated_ids['2021-22']`` renames each of the 80
+THE UNLINKED HOUSEHOLDS' ID.  ``updated_ids['2021-22']`` renames each of the 79
 from the raw id it shares with a 2018-19 household to ``E2_`` + that id
 (``'4007'`` -> ``'E2_4007'``).  ``id_walk`` applies that map to every table of the
 wave, YAML and script alike, so the new id cannot differ between tables; no
 formatter changes.  Two consequences:
 
   - **A key of ``updated_ids`` is not a link.**  The links are ``panel_ids.json``,
-    which has 6,352 entries; the 80 are not in it.
+    which has 6,353 entries; the 79 are not in it.
   - A single wave's own frame (``Country('Senegal')['2021-22'].housing()``) carries
     raw ids, before the walk, as in every panel country.
 
 ``id_walk`` (single pass, GH #1245) can always tell a raw frame from a walked one
-here: the only ids that move are the 80 raw ones, they are nobody's target, and no
+here: the only ids that move are the 79 raw ones, they are nobody's target, and no
 raw id starts with ``E2_``.  ``check`` asserts it, and that no 2021-22 household
 outside ``panel_ids.json`` is served under a 2018-19 id.
 """
@@ -78,10 +82,12 @@ PREFIX = 'E2_'
 PANEL, NOUVEAU = 'Menage Panel', 'Nouveau Ménage'
 #: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
 STILL_MEMBER, GONE = 1, 2
+#: The household without a pre-loaded roster that is linked by name (maintainer, 2026-12-24).
+LINKED_BY_NAME = frozenset({(495, 5)})
 
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
 EXPECTED = {'panel': 6127, 'members_remain': 225, 'all_preloaded_left': 70,
-            'no_preloaded_roster': 10, 'new_key': 688, 'linked': 6352}
+            'no_preloaded_roster': 9, 'linked_by_name': 1, 'new_key': 688, 'linked': 6353}
 
 
 def _require(condition, message):
@@ -132,10 +138,19 @@ def members_remain(roster_21):
 def no_preloaded_roster(cover_21, roster_21):
     """The keys of the 2021-22 cover with no pre-loaded member (``s01q00aa`` all blank).
 
-    Registered function of ``Senegal::panel_ids::no-preloaded-roster-not-linked``.
+    Registered function of ``Senegal::panel_ids::no-preloaded-roster-not-linked``, which
+    leaves out ``LINKED_BY_NAME``.
     """
     n = _members(roster_21)
     return set(_keys(cover_21)) - set(n.index[n['preloaded'] > 0])
+
+
+def linked_by_name(cover_21, roster_21):
+    """The households without a pre-loaded roster that are linked by name: 495005.
+
+    Registered function of ``Senegal::panel_ids::no-preloaded-roster-495005-linked``.
+    """
+    return no_preloaded_roster(cover_21, roster_21) & LINKED_BY_NAME
 
 
 def classify(cover_18, cover_21, roster_21):
@@ -150,7 +165,7 @@ def classify(cover_18, cover_21, roster_21):
     old = set(_keys(cover_18))
     left, remain = all_preloaded_left(roster_21), members_remain(roster_21)
     out = {c: [] for c in ('panel', 'members_remain', 'all_preloaded_left',
-                           'no_preloaded_roster', 'new_key')}
+                           'no_preloaded_roster', 'linked_by_name', 'new_key')}
     for key, f in zip(_keys(cover_21), flag):
         if key not in old:
             _require(f == NOUVEAU, f'{key} is flagged {PANEL} but is no 2018-19 household')
@@ -162,7 +177,7 @@ def classify(cover_18, cover_21, roster_21):
         elif key in remain:
             out['members_remain'].append(key)
         else:
-            out['no_preloaded_roster'].append(key)
+            out['linked_by_name' if key in LINKED_BY_NAME else 'no_preloaded_roster'].append(key)
     return out
 
 
@@ -171,7 +186,7 @@ def crosswalk(cover_18, cover_21, roster_21):
     the linked households, ``{raw id: own id}`` of the unlinked ones on a 2018-19 key,
     the raw ids of each cover, and the counts of each class."""
     classes = classify(cover_18, cover_21, roster_21)
-    linked = set(classes['panel']) | set(classes['members_remain'])
+    linked = {k for c in ('panel', 'members_remain', 'linked_by_name') for k in classes[c]}
     unlinked = set(classes['all_preloaded_left']) | set(classes['no_preloaded_roster'])
     links = {_id(k): _id(k) for k in _keys(cover_21) if k in linked}
     own = {_id(k): PREFIX + _id(k) for k in _keys(cover_21) if k in unlinked}
@@ -230,8 +245,13 @@ def inputs_all_preloaded_left():
 
 
 def inputs_no_preloaded_roster():
-    """Registered inputs: the ``s01`` rows of the 10 households with no pre-loaded roster."""
+    """Registered inputs: the ``s01`` rows of the 9 unlinked households with no pre-loaded roster."""
     return _inputs('no_preloaded_roster')
+
+
+def inputs_linked_by_name():
+    """Registered inputs: the ``s01`` rows of 495005."""
+    return _inputs('linked_by_name')
 
 
 def inputs_members_remain():

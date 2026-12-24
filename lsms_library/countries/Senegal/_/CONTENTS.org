@@ -1038,8 +1038,8 @@ two milieu labels, so the region part of =strata= is =cluster_features.Region=.
 | 2021-22 |      596 |      7,120 |             28 | no column |
 
 BID Table 1a (held since GH #1084, =sen_ehcvm2_information_de_base_eng.pdf= p.12) equals
-2018-19 in all 28 cells; =tests/test_gh812_ehcvm_strata.py= transcribes it.  0 of the 6,352
-households in both waves change stratum (recounted 2026-12-24, GH #2425; 6,432 before, 80 of
+2018-19 in all 28 cells; =tests/test_gh812_ehcvm_strata.py= transcribes it.  0 of the 6,353
+households in both waves change stratum (recounted 2026-12-24, GH #2425; 6,432 before, 79 of
 them different households under one id).  The source's =thies=, =kedougou= and =sedhiou= stay
 unaccented, as =Region= does.
 
@@ -1928,10 +1928,11 @@ household's id all the same.  Maintainer, 2026-12-24: do what Benin does.
 | "Menage Panel"                         |      6,127 | the 2018-19 id | yes |
 | "Nouveau Ménage", some pre-loaded member still there | 225 | the 2018-19 id | yes, since this date |
 | "Nouveau Ménage", every pre-loaded member gone | 70 | =E2_= + the number | no |
-| "Nouveau Ménage", no pre-loaded member | 10 | =E2_= + the number | no |
+| "Nouveau Ménage", no pre-loaded member | 9 | =E2_= + the number | no |
+| the same, linked by name: 495005 | 1 | the 2018-19 id | yes, since this date |
 
 "Still there" is =s01q00aa= in =s01_me_sen2021.dta=.  The other 688 "Nouveau Ménage" have
-numbers 2018-19 does not use.  So 6,352 households are in both waves, and no 2021-22
+numbers 2018-19 does not use.  So 6,353 households are in both waves, and no 2021-22
 household outside =panel_ids.json= shares an id with a 2018-19 one; =_/panel_ids.py= refuses
 to write a crosswalk that breaks this.  Each ground is registered in =_/derivations.yml=,
 and =Country('Senegal').derivation_inputs(key)= returns the rosters.
@@ -1948,19 +1949,22 @@ within one year), against the next household of the grappe?
 
 - *The 225 stay linked for now.*  The flag follows the head; other members stayed, and 206
   of the 225 say it is the same dwelling.  GH #2430 will set one policy for all countries.
-- *The 10 are a mixture.*  495005 looks like the 2018-19 household (10 of 18 members match);
-  41008, 116011 and 533006 match nobody.
+- *The 10 are a mixture; one is linked by name (maintainer, 2026-12-24).*  495005 is the 2018-19
+  household: the same head (a man born 1971), and matched on sex, birth year and relationship to
+  the head 9 members, a brother and all five daughters among them, against 3 in the best other
+  household of the grappe.  The other nine stay unlinked: 41008, 116011 and 533006 match nobody,
+  and in 29003, 539010 and 400012, one person each, the match could be chance.
 - *Not changed:* 404003, 585003 / 585010 and 276005, where another 2018-19 household of the
   grappe fits far better (GH #2425's audit).  All but 585003, one of the 70, are linked as
   the cover says.
 
-*How the new id is applied.*  =updated_ids.json= renames the 80 (='4007'= -> ='E2_4007'=), and
+*How the new id is applied.*  =updated_ids.json= renames the 79 (='4007'= -> ='E2_4007'=), and
 =id_walk= applies that to every 2021-22 table.  So a key of =updated_ids= is not
 necessarily a link; the links are =panel_ids.json=.  One wave's own frame
 (=Country('Senegal')['2021-22'].housing()=) still carries the raw number, as everywhere.
 
 *=panel_weight= is unchanged.*  It is =poids= for all 7,120 households of 2021-22, the
-unlinked ones included, because no ruling covers Senegal (Benin's "NA for unlinked" is
-Benin's).  The caveat under "Sub-samples" above stands.
+unlinked ones included.  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
+countries together is pending.  The caveat under "Sub-samples" above stands.
 
 Cost: a Senegal re-warm.  Ledger: =.coder/ledger/2425-senegal-panel-unlink.md=.

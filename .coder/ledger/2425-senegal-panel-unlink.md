@@ -7,7 +7,8 @@ Per-task ledger; inherits `STANDING.md`. Search: `rg` and git (GitNexus did not 
 Maintainer, 2026-12-24: do in Senegal what Benin does. 305 households the 2021-22 cover flags
 "Nouveau Ménage" sit on a 2018-19 `(grappe, menage)` and were served under that household's id
 without being in the crosswalk. Unlink the 70 whose whole pre-loaded roster has left and the 10
-with no pre-loaded roster; state the other 225 in the crosswalk. No 2021-22 household outside
+with no pre-loaded roster, except 495005 (ruled the same day, after the ten were seen); state the
+other 225 in the crosswalk. No 2021-22 household outside
 the crosswalk may share an id with a 2018-19 household. The audit is issue 2425; issue 2430
 will set one policy for every country.
 
@@ -22,14 +23,14 @@ will set one policy for every country.
 ## 3 Decision: the new id is an `updated_ids` rename
 
 Benin can leave its households out of the crosswalk because every 2021-22 id there is prefixed
-when built. Senegal's two waves share one id form. The 80 therefore get a moving entry in
+when built. Senegal's two waves share one id form. The 79 therefore get a moving entry in
 `updated_ids['2021-22']` (`'4007'` -> `'E2_4007'`) and no entry in `panel_ids.json`.
 
 - One edit reaches every table, script or YAML, present or future. A prefix in the build would
   mean editing `senegal.i` (which 2018-19 shares), each wave script and each inputs function;
   `Senegal/_/s16b_2021.py` also refuses a raw id that is not digits.
-- `id_walk` can always tell a raw frame from a walked one here: 80 ids exist only before the
-  walk, 80 only after it, none on both sides.
+- `id_walk` can always tell a raw frame from a walked one here: 79 ids exist only before the
+  walk, 79 only after it, none on both sides.
 - Consequence: a key of `updated_ids` is not necessarily a link. The links are
   `panel_ids.json`. Nothing in the library reads `updated_ids` keys as links (`rg` sweep).
 
@@ -53,10 +54,10 @@ The 10, as members now / matched / matched with the next household / members in 
 29003 1/1/0/1; 41008 1/0/0/1; 116011 4/0/1/1; 368003 11/4/3/9; 368006 7/1/0/3; 400012 1/1/0/1;
 495005 18/10/4/33; 533006 4/0/0/1; 539008 4/1/0/2; 539010 1/1/0/1.
 
-Cold builds, base against head, all 23 tables: after renaming the 80 ids in base's 2021-22 rows,
+Cold builds, base against head, all 23 tables: after renaming the 79 ids in base's 2021-22 rows,
 every table is equal, row for row and value for value; `Feature()` serves the same number of rows.
 
-The 80 appear in 17 of the 23 tables, all 80 in `sample`. Four of the others hold 2018-19 only
+The 79 appear in 17 of the 23 tables, all 79 in `sample`. Four of the others hold 2018-19 only
 and two (`cluster_features`, `community_prices`) have no household.
 
 Cache hashes (every country, base against head, config only): 24 of 587 country-table hashes and
@@ -71,7 +72,9 @@ missing from `panel_ids.json` (both caught by the served-table test alone); an o
 form; an unlinked household linked again; "anybody gone" for "everybody gone"; the stray check
 removed from the generator.
 
-`check_panel_consistency` passes every check; households in both EHCVM waves: 6,352.
+`check_panel_consistency` passes every check; households in both EHCVM waves: 6,353.
+
+Stratum changes across the boundary: 0 of 6,353 (495005 is Kaffrine Urbain in both).
 
 ## 5 Not done
 
@@ -80,14 +83,15 @@ removed from the generator.
 - 404003, 585010 and 276005 (another 2018-19 household of the grappe fits far better) are
   linked as before.
 
-### Open: link three of the 10 again?
+### The ten without a pre-loaded roster (maintainer, 2026-12-24)
 
-Before the maintainer (asked by the coordinator, 2026-12-24). Head of 2018-19 and head of 2021-22,
+Ruled: link 495005 again, by name; the others stay unlinked, the one-person households included,
+because a match on one person's sex and birth year could be chance. Head of 2018-19 and of 2021-22,
 sex and birth year, `s01q02` = 1 in both rosters; "members" is current members matched / all:
 
 | household | head 2018-19 | head 2021-22 | members | best other household of the grappe |
 |---|---|---|---|---|
-| 495005 | man 1971 | man 1971 | 10/18 | 7 |
+| **495005** | man 1971 | man 1971 | 10/18 | 7 |
 | 29003 | man 1973 | man 1973 | 1/1 | 1 |
 | 539010 | man 1985 | man 1985 | 1/1 | 0 |
 | 400012 | man 1987 | man 1986 | 1/1 | 0 |
@@ -98,18 +102,13 @@ sex and birth year, `s01q02` = 1 in both rosters; "members" is current members m
 | 116011 | man 1925 | man 2003 | 0/4 | 2 |
 | 533006 | woman 1999 | man 1988 | 0/4 | 3 |
 
-"Same sex and same birth year of the head" picks exactly the first three, so it can be written as
-a rule rather than a list. The result would be 77 unlinked and 6,355 linked. One commit, touching:
-
-- `Senegal/_/panel_ids.py`: the class, `EXPECTED`, the docstring; the 2018-19 roster becomes a source;
-- `Senegal/_/panel_ids.json`, `updated_ids.json`: regenerated (3 entries each);
-- `Senegal/_/derivations.yml`: the no-pre-loaded-roster entry (10 to 7), an entry for the 3, and
-  "0 of the 6,352" (0 of 6,355: none of the 10 changes stratum);
-- `Senegal/_/sampling.yml`: the same sentence;
-- `Senegal/_/CONTENTS.org`: the table, the counts and the paragraph on the 10;
-- `tests/test_gh2425_senegal_panel_unlink.py`: the constants and the oracle; this ledger.
-
-Then a cold Senegal build and the new tests again.
+495005 in detail. Of 17 current members with a birth year, 9 match its own 2018-19 roster (33
+people) and 7 that of 495-10 (15 people), the best other one. The question put to the maintainer
+said 5 for the best other; the files give 7 (495-6 has 5). The count alone is therefore weak. With
+the relationship to the head matched as well (codes 1 to 7, which mean the same in both rounds), it
+is 9 against 3 (495-6): the head, a brother born 1978, two sons, and all five daughters (1997, 2002,
+2006, 2012, 2017, then 1998, 2002, 2006, 2013, 2017). 495-10 matches nobody that way, and in
+2021-22 it is interviewed itself, with 15 members all recorded as still there.
 
 ## 6 Draft PR body
 
@@ -121,14 +120,16 @@ Then a cold Senegal build and the new tests again.
 > 2018-19 household, so they were served under its id although the crosswalk did not list them.
 >
 > - 70 have nobody left from 2018-19 (the roster records every pre-loaded member as gone), and
->   10 have no pre-loaded member. These 80 now have an id of their own, `E2_` and the number,
+>   9 have no pre-loaded member. These 79 now have an id of their own, `E2_` and the number,
 >   in every 2021-22 table.
+> - A tenth household without a pre-loaded member, 495005, is linked by name: it has the same
+>   head and the same five daughters as in 2018-19.
 > - The other 225 keep some 2018-19 members. They stay linked, and `panel_ids.json` now says so
->   (6,127 links become 6,352).
+>   (6,127 links become 6,353).
 > - The script that writes the crosswalk refuses one that leaves a 2021-22 household outside it
 >   on a 2018-19 id.
 >
-> In a cold build only those 80 ids change: 23 tables, no row or value moves, 2018-19 untouched.
+> In a cold build only those 79 ids change: 23 tables, no row or value moves, 2018-19 untouched.
 > `panel_weight` is unchanged; one ruling for the EHCVM countries together is pending.
 > Every Senegal cache rebuilds once; no other country's does.
 >
