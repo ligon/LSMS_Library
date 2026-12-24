@@ -1120,12 +1120,12 @@ class TestServedEthiopia:
         assert no[cls == "positive"].isin(cd_pos).all()
 
 
-FEATURE_ROWS = {"Mali": 20272, "Burkina_Faso": 26412, "Ethiopia": 671131}
+FEATURE_ROWS = {"Mali": 20272, "Burkina_Faso": 26412, "Ethiopia": 671131, "Uganda": 998546}
 
 
 @pytest.mark.requires_s3
 class TestFeature:
-    """#2015's acceptance: both EHCVM-2 countries, and Ethiopia, through the Feature
+    """#2015's acceptance: both EHCVM-2 countries, Ethiopia and Uganda, through the Feature
     stack, and through a parquet file."""
 
     @pytest.fixture(scope="class")
@@ -1141,11 +1141,14 @@ class TestFeature:
         assert df.groupby(level="country").size().to_dict() == FEATURE_ROWS
         currency = df.index.to_frame(index=False).groupby("country")["currency"].unique()
         assert {c: sorted(u) for c, u in currency.items()} == {
-            "Burkina_Faso": ["XOF"], "Ethiopia": ["ETB"], "Mali": ["XOF"]}
+            "Burkina_Faso": ["XOF"], "Ethiopia": ["ETB"], "Mali": ["XOF"], "Uganda": ["UGX"]}
         assert df.index.is_unique
         for name in df.index.names:
             assert not df.index.get_level_values(name).isna().any(), name
-        assert set(df.index.get_level_values("plot_id")) == {"Farm-level"}
+        plots = df.index.get_level_values("plot_id")
+        uganda = df.index.get_level_values("country") == "Uganda"      # asked per plot
+        assert set(plots[~uganda]) == {"Farm-level"}
+        assert "Farm-level" not in set(plots[uganda])
         assert df["Response"].isin(cd.RESPONSES).all()
         assert df.index.get_level_values("use").isin(cd.USES + cdu.SHARE_USES).all()
         unknown = df["Response"].isin(["coded", "gate-yes-blank", "blank"])
@@ -1160,7 +1163,7 @@ class TestFeature:
         units = df.groupby(level=crop)["u"].nunique()
         assert all(units.loc[c].gt(1).any() for c in FEATURE_ROWS)
         states = df.groupby(level=crop)["condition"].nunique()
-        assert all(states.loc[c].gt(1).any() for c in ("Mali", "Burkina_Faso"))
+        assert all(states.loc[c].gt(1).any() for c in ("Mali", "Burkina_Faso", "Uganda"))
         assert df.loc["Ethiopia", "condition"].isna().all()
 
     def test_parquet_round_trip(self, assembled, tmp_path):

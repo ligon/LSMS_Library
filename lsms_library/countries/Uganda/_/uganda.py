@@ -1624,17 +1624,56 @@ def food_acquired_to_canonical(df):
     return out
 
 
+#: Totals the 30-day section records beside their own parts.  ``total`` is the code of the
+#: total, ``parts`` the codes it adds up, ``source`` where the wave script reads them.
+HEALTH_TOTAL = {
+    '2018-19': {'source': ('GSEC15C.dta',), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+    '2019-20': {'source': ('HH', 'gsec15c.dta'), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+}
+
+
+def derive_not_itemised(rows, hhid, item, value, total, parts):
+    """What a recorded total holds beyond its own parts, per household.
+
+    ``rows`` has one amount per (household, item).  Returns total minus the sum of ``parts``
+    where that is positive.  A total equal to its parts, or below them, leaves nothing: the
+    parts are served as they are."""
+    amount = rows.groupby([hhid, item])[value].sum(min_count=1).reset_index()
+    whole = amount[amount[item] == total].set_index(hhid)[value]
+    itemised = amount[amount[item].isin(parts)].groupby(hhid)[value].sum()
+    rest = whole - itemised.reindex(whole.index).fillna(0)
+    return rest[rest > 0]
+
+
 def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
-                         given=None, item='item', HHID='HHID'):
+                         given=None, item='item', HHID='HHID',
+                         recode=None, total=None):
     """Uganda non-food expenditures from a single .dta file, LONG.
 
     Aggregates across three or four source columns (purchased, away,
     produced, given) at the (household, item) level and returns the
     canonical long frame: index ``(i, j)`` -- ``i`` the household id,
-    ``j`` the ``nonfood_items.org`` Preferred Label -- and one column
-    ``Expenditure``.  The caller (the wave script) stamps ``t`` and sets
+    ``j`` the ``nonfood_items.org`` Preferred Label -- and the columns
+    ``Expenditure`` and ``RecallWindow``.  The caller (the wave script) stamps ``t`` and sets
     the ``(t, i, j)`` index, exactly as the sibling ``food_acquired``
     path does (``Uganda/2013-14/_/food_acquired.py``).
+
+    ``RecallWindow`` is '30 days' on every row: *fn* is always the section
+    headed "Non-Durable Goods and Frequently Purchased Services (During the
+    last 30 days)", GSEC14B in 2005-06 and GSEC15C later.  The 365-day
+    section (GSEC14C / GSEC15D) must not be read through this function.
+    Sources by round: CONTENTS.org, "RecallWindow is 30 days".
+
+    ``recode`` maps a round's own item codes to the codes of ``nonfood_items.org`` where the
+    round uses a number for something else.  ``total`` (an entry of ``HEALTH_TOTAL``) names a
+    code that is a total of other codes: only the part no item accounts for is served, with
+    its ``Derivation`` key, so that adding up a household's items counts nothing twice.
 
     SPARSITY (GH #817).  A household that did not report an item has NO
     ROW.  This used to return a wide HHID x item matrix built with
@@ -1698,6 +1737,18 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     except (ValueError, AttributeError, IndexError):
         pass
 
+    active_sources = list(source_cols.keys())
+    df['total'] = df[active_sources].sum(axis=1, min_count=1)
+
+    if total is not None:
+        rest = derive_not_itemised(df, 'HHID', 'itmcd', 'total', total['total'], total['parts'])
+        rest = rest.rename('total').rename_axis('HHID').reset_index().assign(
+            itmcd=total['total'], Derivation=total['key'])
+        df = df[df['itmcd'] != total['total']].assign(Derivation=None)
+        df = pd.concat([df, rest], ignore_index=True)
+    if recode:
+        df['itmcd'] = df['itmcd'].replace(recode)
+
     # Replace itmcd codes with preferred labels BEFORE groupby so that
     # items sharing a label are merged naturally by the groupby.
     # Keep only rows with a recognized item code.
@@ -1709,8 +1760,6 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     # stays NaN, and so does a (household, item) group made only of such
     # rows.  Without it pandas returns 0.0 for an all-NaN group and the
     # sparsity distinction is lost before it can be used.
-    active_sources = list(source_cols.keys())
-    df['total'] = df[active_sources].sum(axis=1, min_count=1)
     long = df.groupby(['HHID', 'itmcd'])['total'].sum(min_count=1)
 
     # Keep reported, positive expenditures only (GH #817).  NaN is "not
@@ -1723,6 +1772,10 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     out = long.rename('Expenditure').reset_index()
     out = out.rename(columns={'HHID': 'i', 'itmcd': 'j'})
     out = out.set_index(['i', 'j'])[['Expenditure']]
+    out['RecallWindow'] = '30 days'
+    if total is not None:
+        keyed = df.dropna(subset=['Derivation']).set_index(['HHID', 'itmcd'])['Derivation']
+        out['Derivation'] = keyed.reindex(out.index).astype('string')
 
     # `j` is an index level, so two items sharing a Preferred Label would be
     # silently pooled by the framework collapse (GH #323, harmonize_seed_crop).
@@ -1732,6 +1785,53 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     assert out.index.is_unique, (
         f'{fn}: non-unique (i, j) in nonfood_expenditures')
     return out
+
+
+def _health_total_rows(wave, which):
+    """GSEC15C's health rows, as the file holds them, indexed ``(t, i)``.
+
+    ``which`` is ``'not-itemised'`` (every health row of the households with a served
+    remainder) or ``'total'`` (every recorded total).  Households are chosen on the read the
+    build makes, with the missing codes decoded."""
+    from lsms_library import missing_codes as _mc
+    from lsms_library.paths import countries_root
+    if wave is not None and wave not in HEALTH_TOTAL:
+        raise ValueError(f'the health total is recorded in {sorted(HEALTH_TOTAL)}, not {wave!r}')
+    frames = []
+    for w in ([wave] if wave else HEALTH_TOTAL):
+        spec = HEALTH_TOTAL[w]
+        path = str(countries_root().joinpath('Uganda', w, 'Data', *spec['source']))
+        hhid, item, values = spec['hhid'], spec['item'], list(spec['values'])
+        rows = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        code = pd.to_numeric(rows[item], errors='coerce')
+        recorded = rows[values].fillna(0).ne(0).any(axis=1)
+        if which == 'total':
+            rows = rows[code.eq(spec['total']) & recorded]
+        else:
+            token = _mc._NATIVE.set(False)
+            try:
+                read = get_dataframe(path, convert_categoricals=False)
+            finally:
+                _mc._NATIVE.reset(token)
+            read = read.assign(amount=read[values].sum(axis=1, min_count=1))
+            rest = derive_not_itemised(read, hhid, item, 'amount', spec['total'], spec['parts'])
+            rows = rows[code.isin([spec['total'], *spec['parts']]) & recorded
+                        & rows[hhid].isin(rest.index)]
+        rows = rows.copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[hhid].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames)
+
+
+def inputs_health_not_itemised(wave=None):
+    """The health rows, total included, of each household with a served remainder."""
+    return _health_total_rows(wave, 'not-itemised')
+
+
+def inputs_health_total(wave=None):
+    """Every recorded health total (code 507), as the file holds it."""
+    return _health_total_rows(wave, 'total')
 
 
 def id_walk(df, updated_ids, hh_index='i'):
@@ -2873,6 +2973,172 @@ def _harvest_status(df5, sc, where):
     return out
 
 
+def _harvest_record_keys(df5, cm, t, w, crop_map):
+    """``(hh, parcel, plot, plot_id, j)`` of every AGSEC5 row, for the two tables
+    that serve its records (``crop_production``, ``crop_disposition``)."""
+    hh = _format_agsec_hhid(_require(df5, cm['hhid'], w, 'household id'), t)
+    farm_level = bool(cm.get('farm_level'))
+    if farm_level:
+        # A household-by-crop module (2005-06 AGSEC7A / 7B, GH #2152):
+        # no parcel, no plot.  Every record is ONE Farm-level row; it is
+        # never looked up in, or joined to, a plot roster.
+        if cm.get('parcel') or cm.get('plot'):
+            raise CropColmapError(
+                f"CROP colmap [{w}]: a farm_level module names no parcel or plot")
+        parcel = plot = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+        plot_id = pd.Series(_FARM_LEVEL, index=df5.index, dtype='object')
+    else:
+        parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
+        plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
+                if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
+        plot_id = _plot_key(hh, parcel, plot)
+    crop_code = _to_int_code(_require(df5, cm['crop'], w, 'crop code'))
+    j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    return hh, parcel, plot, plot_id, j
+
+
+def _harvest_answers(df5, cond, ws, unit_map, condition_map):
+    """One slot's harvest and sale answers (Q6a-c, Q7a-c, Q8), decoded and
+    NA-bearing, for the two tables that serve them.  No sentinel is filled here."""
+    qty = pd.to_numeric(_require(df5, cond['qty'], ws, 'quantity'), errors='coerce')
+    # SURVEY-REPORTED missing-value sentinel on the harvest quantity
+    # (UNPS q6a).  2009-10's a5aq6a/a5bq6a use `99999` for "no
+    # information reported" -- an EXACT-VALUE strip, never a range
+    # (99998 / 100000 are real quantities and must survive).  EPAR's
+    # own pipeline (EPAR_UW_Uganda_UNPS_W1.do:558,
+    # `replace quantity_harv=. if quantity_harv==99999`) applies the
+    # same unconditional rule to the coalesced A/B column; GH #861.
+    # Declared per-condition via `qty_sentinel` in CROP_COLMAPS so it
+    # stays wave-scoped -- only 2009-10 sets it (measured: no other
+    # wave's Quantity carries this value as a sentinel).
+    qty_sentinel = cond.get('qty_sentinel')
+    if qty_sentinel is not None:
+        qty = qty.where(qty != qty_sentinel, np.nan)
+
+    # reported native unit
+    if cond.get('unit'):
+        ucode = _to_int_code(_require(df5, cond['unit'], ws, 'unit'))
+        u = ucode.map(lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    else:
+        u = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+
+    # reported harvest CONDITION (UNPS q6c).
+    if cond.get('condition'):
+        ccode = _to_int_code(_require(df5, cond['condition'], ws, 'condition'))
+        condition = ccode.map(
+            lambda c: condition_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    else:
+        condition = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+    qsold = (pd.to_numeric(_require(df5, cond['qty_sold'], ws, 'quantity sold'),
+                           errors='coerce') if cond.get('qty_sold')
+             else pd.Series([pd.NA]*len(df5), index=df5.index))
+    vsold = (pd.to_numeric(_require(df5, cond['value_sold'], ws, 'value sold'),
+                           errors='coerce') if cond.get('value_sold')
+             else pd.Series([pd.NA]*len(df5), index=df5.index))
+
+    # THE SALE HAS ITS OWN UNIT AND ITS OWN CONDITION (GH #824).
+    # UNPS question 7 is compound -- "how much of the harvest was
+    # sold, IN WHAT CONDITION and IN WHAT UNIT" -- so q7c is a
+    # second unit code, on the SAME `harvest_units` scheme as the
+    # harvest unit q6c but not the same answer: they disagree on
+    # 2.0-10.4% of sale rows by wave.  `Value_sold / Quantity_sold`
+    # is a price per ONE q7c unit; stamping it on a row whose `u`
+    # advertises the harvest unit is what this wires away.
+    # Mapped through the identical `unit_map` / `condition_map`, so
+    # the vocabulary is the same one `u` and `condition` use.
+    #
+    # A code the scheme does not know becomes NA and is NOT
+    # sentinel-filled: unlike `u` and `condition` these are plain
+    # COLUMNS, so no `groupby(dropna=True)` can delete their rows,
+    # and NA correctly says "the survey did not record a unit for
+    # this sale" rather than inventing an 'Unknown' category.
+    if cond.get('unit_sold'):
+        uscode = _to_int_code(_require(df5, cond['unit_sold'], ws, 'unit sold'))
+        usold = uscode.map(
+            lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    else:
+        usold = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+
+    if cond.get('condition_sold'):
+        cscode = _to_int_code(_require(df5, cond['condition_sold'], ws,
+                                       'condition sold'))
+        csold = cscode.map(
+            lambda c: condition_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+    else:
+        csold = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+    return dict(qty=qty, u=u, condition=condition, qty_sold=qsold, value_sold=vsold,
+                unit_sold=usold, condition_sold=csold)
+
+
+# GH #829: the sale value of 2015-16 in shillings.
+#
+# `a5aq8` / `a5bq8` ("What was the value?") are shipped DIVIDED BY 100 in
+# this wave, and in this wave only.  This is a defect in the distributed
+# file, not a survey convention: the 2015-16 Agriculture & Livestock
+# questionnaire (World Bank catalogue entry 3460; not held in this repository)
+# asks "What was the value?  UShs" on p.13 (SECTION 5A CONT'D)
+# and p.21 (SECTION 5B CONT'D) in words identical to the 2013-14
+# questionnaire's pp.13/21 -- no "in '000", no "in hundreds", no changed
+# answer box; and the DDI ships no variable codebook and an empty
+# data-processing section.  The divisor is MEASURED, not assumed:
+#
+#   1. Storage type.  Of the 432 variables carried by the same name in both
+#      2013-14 and 2015-16 across 16 AGSEC files, 38 change Stata storage
+#      type and `a5aq8` / `a5bq8` are the ONLY two that go int32 -> double.
+#      A currency answer key is not a double.
+#   2. `a5aq8 x 100` is an exact integer on 100.00% of the 6 906 sale rows
+#      (3 898 season A + 3 008 season B), and the roundness ladder of the
+#      reconstruction matches 2013-14's raw column: divisible by
+#      100 / 1 000 / 10 000 in 0.9949 / 0.9510 / 0.6690 of rows against
+#      0.9988 / 0.9561 / 0.6701.  The non-integer share left behind
+#      (0.51% / 0.30%) is exactly the neighbouring waves' share of values
+#      that are not multiples of 100.
+#   3. On rows whose SOLD unit is literally Kg -- no conversion factor in
+#      the arithmetic at all -- the median implied price is 10 UGX/kg
+#      against 1 000 (2011-12), 1 000 (2013-14) and 1 300 (2019-20).  It is
+#      not a mixture: 99.25% of those rows imply under 100 UGX/kg.
+#
+# There is no fixed re-release to acquire: this repo's AGSEC5A.dta is
+# byte-identical (md5 3117b28c356a480a896701efd7779b47) to
+# agriculture/AGSEC5A.dta inside the World Bank's current live
+# UGA_2015_UNPS_v02_M_STATA14.zip.  REMOVE THIS FUNCTION if the World Bank
+# re-releases the wave with the column at its proper scale.
+#
+# See `Uganda/_/CONTENTS.org` (#829) for the full evidence.
+#
+# The revert instruction above is prose, and prose is not enforcement: if the
+# World Bank re-releases this wave at the proper scale and someone re-acquires
+# the data, an unremoved x100 makes 2015-16 a hundred times too LARGE -- same
+# shape, so the coverage grader cannot see it.  So the guard below asserts the
+# defect is STILL THERE before correcting it.  The median of positive
+# `a5aq8` / `a5bq8` is ~855 / ~1000 in the defective file against 70 000 -
+# 150 000 in every neighbouring wave; 10 000 sits in that gap.
+_VALUE_SOLD_SCALE = 100
+_DEFECT_MEDIAN_CEILING = 10_000
+
+
+def restore_sale_value_2015_16(df5a, df5b):
+    """``(df5a, df5b)`` of 2015-16 with Q8 (``a5aq8`` / ``a5bq8``) in shillings
+    (GH #829).  ``crop_production`` and ``crop_disposition`` both read the sale
+    through this, so the two serve one value."""
+    out = []
+    for df, col in ((df5a, 'a5aq8'), (df5b, 'a5bq8')):
+        if df is not None:
+            assert col in df.columns, (
+                f"{col} absent from 2015-16 AGSEC5; #829 rescale would be silent")
+            v = pd.to_numeric(df[col], errors='coerce')
+            med = v[v > 0].median()
+            assert med < _DEFECT_MEDIAN_CEILING, (
+                f"GH #829: {col} median of positive values is {med:,.0f}, at or above "
+                f"{_DEFECT_MEDIAN_CEILING:,} -- the divide-by-100 defect this function "
+                f"corrects is NOT present.  The World Bank has most likely re-released the "
+                f"wave; REMOVE the x100 rather than relaxing this assertion."
+            )
+            df = df.assign(**{col: v * _VALUE_SOLD_SCALE})
+        out.append(df)
+    return tuple(out)
+
+
 def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                              *, source_refs, status=None):
     """Build canonical ``crop_production`` for one Uganda UNPS wave.
@@ -2940,12 +3206,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                                 ``KgFactor`` column; a value of 0 is read as
                                 "not recorded" and becomes NaN, because 0 kg
                                 per unit is not a weight.
-                kg_factor_raw — the same question in a wave whose reports
-                                the kg ladder must NOT read (2009-10, U8,
-                                GH #2129; 2005-06's Q3d, ruling
-                                2026-12-21, GH #2216).  Emitted as ``KgFactor_raw``,
-                                with the same 0 -> NaN rule; never copied
-                                into ``KgFactor``.
     intercrop_map : (passed via ``colmap['intercrop']`` for season A and
         ``colmap['intercrop_B']`` for season B) optional dicts
             hhid, parcel, plot, flag, [crop], [perennial], [planting_month]
@@ -2987,10 +3247,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
         ``KgFactor`` (Float64, NaN where the wave declares no ``kg_factor``
         column or the household reported none), ``KgFactor_sold`` (Float64,
         the sold unit's reported kg per unit, Q7d; 2015-16 only, GH #2146;
-        NaN elsewhere and where 0 or blank), ``KgFactor_raw`` (Float64,
-        the harvest Q6d / Q3d of a wave whose reports the kg ladder does not
-        read; 2009-10, GH #2129, and 2005-06, ruling 2026-12-21; NaN
-        elsewhere and where 0 or blank) and
+        NaN elsewhere and where 0 or blank) and
         ``harvest_status``
         (string: ``immature`` / ``mature`` / ``fully_harvested`` /
         ``partially_harvested`` / ``not_harvested``, the record's own
@@ -3068,24 +3325,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 
         w = f"{t!r}][{season!r}"
         hstatus = _harvest_status(df5, (status or {}).get(season), w)
-        hh = _format_agsec_hhid(_require(df5, cm['hhid'], w, 'household id'), t)
-        farm_level = bool(cm.get('farm_level'))
-        if farm_level:
-            # A household-by-crop module (2005-06 AGSEC7A / 7B, GH #2152):
-            # no parcel, no plot.  Every record is ONE Farm-level row; it is
-            # never looked up in, or joined to, a plot roster.
-            if cm.get('parcel') or cm.get('plot'):
-                raise CropColmapError(
-                    f"CROP colmap [{w}]: a farm_level module names no parcel or plot")
-            parcel = plot = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
-            plot_id = pd.Series(_FARM_LEVEL, index=df5.index, dtype='object')
-        else:
-            parcel = _require(df5, cm['parcel'], w, 'parcel id').apply(format_id)
-            plot = (_require(df5, cm['plot'], w, 'plot id').apply(format_id)
-                    if cm.get('plot') else pd.Series(['']*len(df5), index=df5.index))
-            plot_id = _plot_key(hh, parcel, plot)
-        crop_code = _to_int_code(_require(df5, cm['crop'], w, 'crop code'))
-        j = crop_code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
+        hh, parcel, plot, plot_id, j = _harvest_record_keys(df5, cm, t, w, crop_map)
 
         for n, cond in enumerate(cm['conditions']):
             ws = f"{w}]['conditions'][{n}"
@@ -3094,76 +3334,14 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 continue
             observation, row_locator, slot_locator = _production_observations(
                 df5, cm, cond, source_refs.get(season), n + 1, w)
-            qty = pd.to_numeric(_require(df5, qcol, ws, 'quantity'), errors='coerce')
-            # SURVEY-REPORTED missing-value sentinel on the harvest quantity
-            # (UNPS q6a).  2009-10's a5aq6a/a5bq6a use `99999` for "no
-            # information reported" -- an EXACT-VALUE strip, never a range
-            # (99998 / 100000 are real quantities and must survive).  EPAR's
-            # own pipeline (EPAR_UW_Uganda_UNPS_W1.do:558,
-            # `replace quantity_harv=. if quantity_harv==99999`) applies the
-            # same unconditional rule to the coalesced A/B column; GH #861.
-            # Declared per-condition via `qty_sentinel` in CROP_COLMAPS so it
-            # stays wave-scoped -- only 2009-10 sets it (measured: no other
-            # wave's Quantity carries this value as a sentinel).
-            qty_sentinel = cond.get('qty_sentinel')
-            if qty_sentinel is not None:
-                qty = qty.where(qty != qty_sentinel, np.nan)
-
-            # reported native unit
-            if cond.get('unit'):
-                ucode = _to_int_code(_require(df5, cond['unit'], ws, 'unit'))
-                u = ucode.map(lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
-            else:
-                u = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
-
-            # reported harvest CONDITION (UNPS q6c).  Sentinel-filled here
-            # rather than left NA -- see _CONDITION_UNKNOWN.
-            if cond.get('condition'):
-                ccode = _to_int_code(_require(df5, cond['condition'], ws, 'condition'))
-                condition = ccode.map(
-                    lambda c: condition_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
-            else:
-                condition = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
+            ans = _harvest_answers(df5, cond, ws, unit_map, condition_map)
+            qty, u, condition = ans['qty'], ans['u'], ans['condition']
+            qsold, vsold = ans['qty_sold'], ans['value_sold']
+            usold, csold = ans['unit_sold'], ans['condition_sold']
+            # `condition` is an index level here: sentinel-filled rather than
+            # left NA -- see _CONDITION_UNKNOWN.
             condition = condition.astype('object').where(
                 condition.notna(), _CONDITION_UNKNOWN)
-
-            qsold = (pd.to_numeric(_require(df5, cond['qty_sold'], ws, 'quantity sold'),
-                                   errors='coerce') if cond.get('qty_sold')
-                     else pd.Series([pd.NA]*len(df5), index=df5.index))
-            vsold = (pd.to_numeric(_require(df5, cond['value_sold'], ws, 'value sold'),
-                                   errors='coerce') if cond.get('value_sold')
-                     else pd.Series([pd.NA]*len(df5), index=df5.index))
-
-            # THE SALE HAS ITS OWN UNIT AND ITS OWN CONDITION (GH #824).
-            # UNPS question 7 is compound -- "how much of the harvest was
-            # sold, IN WHAT CONDITION and IN WHAT UNIT" -- so q7c is a
-            # second unit code, on the SAME `harvest_units` scheme as the
-            # harvest unit q6c but not the same answer: they disagree on
-            # 2.0-10.4% of sale rows by wave.  `Value_sold / Quantity_sold`
-            # is a price per ONE q7c unit; stamping it on a row whose `u`
-            # advertises the harvest unit is what this wires away.
-            # Mapped through the identical `unit_map` / `condition_map`, so
-            # the vocabulary is the same one `u` and `condition` use.
-            #
-            # A code the scheme does not know becomes NA and is NOT
-            # sentinel-filled: unlike `u` and `condition` these are plain
-            # COLUMNS, so no `groupby(dropna=True)` can delete their rows,
-            # and NA correctly says "the survey did not record a unit for
-            # this sale" rather than inventing an 'Unknown' category.
-            if cond.get('unit_sold'):
-                uscode = _to_int_code(_require(df5, cond['unit_sold'], ws, 'unit sold'))
-                usold = uscode.map(
-                    lambda c: unit_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
-            else:
-                usold = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
-
-            if cond.get('condition_sold'):
-                cscode = _to_int_code(_require(df5, cond['condition_sold'], ws,
-                                               'condition sold'))
-                csold = cscode.map(
-                    lambda c: condition_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
-            else:
-                csold = pd.Series([pd.NA]*len(df5), index=df5.index, dtype='object')
 
             if cond.get('month'):
                 hm = _to_int_code(_require(df5, cond['month'], ws, 'harvest month'))
@@ -3202,18 +3380,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 kgfs = kgfs.where(kgfs > 0, np.nan)
             else:
                 kgfs = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
-            # The harvest Q6d of a wave whose reports the kg ladder does not
-            # read (U8, GH #2129, ruling 2026-12-20, 2009-10; 2005-06's Q3d,
-            # ruling 2026-12-21, until GH #2216's rule lands).  Served
-            # raw under its own name so that no `harvest_kg` rung sees it;
-            # never copied into KgFactor.  0 is not a weight -> NaN, as above.
-            if cond.get('kg_factor_raw'):
-                kgfr = pd.to_numeric(
-                    _require(df5, cond['kg_factor_raw'], ws, 'unread kg conversion factor'),
-                    errors='coerce')
-                kgfr = kgfr.where(kgfr > 0, np.nan)
-            else:
-                kgfr = pd.Series([np.nan]*len(df5), index=df5.index, dtype='float64')
 
             piece = pd.DataFrame({
                 't':             t,
@@ -3235,7 +3401,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
                 'harvest_year':  hy.values,
                 'KgFactor':      kgf.values,
                 'KgFactor_sold': kgfs.values,
-                'KgFactor_raw':  kgfr.values,
                 'harvest_status': hstatus.values,
             })
             # intercropped flag (plot-level) joined from THIS SEASON's crop
@@ -3245,7 +3410,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             # perennial_lookup / planting_lookup hooks exist for future
             # waves but no current Uganda wave populates them cleanly, so
             # those columns are not emitted (they would be all-null).
-            if farm_level:
+            if cm.get('farm_level'):
                 piece['intercropped'] = pd.NA
             else:
                 k3 = list(zip(hh.values, parcel.values, plot.values))
@@ -3255,7 +3420,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 
     cols = ['Quantity', 'Quantity_sold', 'Value_sold', 'Unit_sold',
             'Condition_sold', 'harvest_month', 'harvest_year', 'intercropped',
-            'KgFactor', 'KgFactor_sold', 'KgFactor_raw', 'harvest_status']
+            'KgFactor', 'KgFactor_sold', 'harvest_status']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -3286,7 +3451,6 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     df['intercropped'] = df['intercropped'].astype('boolean')
     df['KgFactor'] = pd.to_numeric(df['KgFactor'], errors='coerce').astype('Float64')
     df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'], errors='coerce').astype('Float64')
-    df['KgFactor_raw'] = pd.to_numeric(df['KgFactor_raw'], errors='coerce').astype('Float64')
     # `string` (not object): the values are label strings from the same two
     # org tables `u` and `condition` draw on, and a declared StringDtype
     # round-trips through `to_parquet` without entering its object-column
@@ -3415,14 +3579,11 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # it is the only kg basis available for 2018-19 season A (no unit column).
 # GH #849 adds the twelve source bindings for 2010-11, 2011-12, 2013-14,
 # 2015-16 and 2019-20 after GH #1198 preserves native observations. The three
-# 2018-19 bindings are unchanged. 2009-10's q6d is NOT `kg_factor`: it is
-# served as `KgFactor_raw` (`kg_factor_raw`), a column no kg rung reads
-# (U8, GH #2129, ruling 2026-12-20): wired as `KgFactor`, 46 of its 138
-# reports more than 10x from their unit's stated mass pass the reported-factor
-# screen (16 say 1 kg per 100 kg sack).  2005-06's Q3d is served the same way
-# (FARM_CROP_COLMAPS; ruling 2026-12-21, PR #2206 review): wired as `KgFactor`,
-# 23 of its 62 such reports passed.  Both waves are to be wired as `KgFactor`
-# when the corpus-wide stated-mass screen rule (GH #2216) lands. Reports use
+# 2018-19 bindings are unchanged. 2009-10's q6d and 2005-06's Q3d
+# (FARM_CROP_COLMAPS) were kept from the kg ladder until its screen refused a
+# report more than 10x from the mass its unit's label states (rulings
+# 2026-12-20 and 2026-12-21, GH #2129); that rule is GH #2216's, and both are
+# `kg_factor` since it landed. Reports use
 # the existing builder normalization and downstream screen. Earlier measured
 # non-null / rows: 2009-10 10 137/15 403 + 9 756/15 273; 2010-11 10 934/13 873
 # + 9 403/9 413; 2011-12 7 963/12 361 + 7 125/10 348; 2013-14 6 603/10 774 +
@@ -3554,9 +3715,8 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
 # unique within a household in both files), crop code (Q2b; Q2a is the written
 # name), unit (Q3a), quantity (Q3b; "IF NONE, WRITE 0"), condition/state
 # (Q3c), kg per ONE unit (Q3d; the factor equals the stated weight of a
-# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor_raw,
-# which no kg rung reads, like 2009-10's Q6d: ruling 2026-12-21 until GH
-# #2216's stated-mass rule lands), quantity sold (Q4a) and
+# labelled container, e.g. Sack (100 kgs) median 100; served as KgFactor
+# since GH #2216's stated-mass rule), quantity sold (Q4a) and
 # its condition (Q4b), and the sale value (Q5, UShs).  The sale has no unit of
 # its own on the form: Unit_sold is NA, and a sold-unit consumer falls back to
 # `u`.  No harvest month, crop stand or status is asked.  The files carry no
@@ -3569,7 +3729,7 @@ FARM_CROP_COLMAPS = {
         s: {'farm_level': True, 'production_id': f'a7{x}q1', 'hhid': 'HHID',
             'parcel': None, 'plot': None, 'crop': f'a7{x}q2b',
             'conditions': [{'qty': f'a7{x}q3b', 'unit': f'a7{x}q3a',
-                            'condition': f'a7{x}q3c', 'kg_factor_raw': f'a7{x}q3d',
+                            'condition': f'a7{x}q3c', 'kg_factor': f'a7{x}q3d',
                             'qty_sold': f'a7{x}q4a', 'unit_sold': None,
                             'condition_sold': f'a7{x}q4b', 'value_sold': f'a7{x}q5',
                             'month': None}]}
@@ -3588,13 +3748,13 @@ CROP_COLMAPS = {
                               'qty_sold': 'a5aq7a', 'unit_sold': 'a5aq7c',
                               'condition_sold': 'a5aq7b', 'value_sold': 'a5aq8',
                               'month': None, 'qty_sentinel': 99999,
-                              'kg_factor_raw': 'a5aq6d'}]},
+                              'kg_factor': 'a5aq6d'}]},
         'B': {'production_id': None, 'hhid': 'HHID', 'parcel': 'a5bq1', 'plot': 'a5bq3', 'crop': 'a5bq5',
               'conditions': [{'qty': 'a5bq6a', 'unit': 'a5bq6c', 'condition': 'a5bq6b',
                               'qty_sold': 'a5bq7a', 'unit_sold': 'a5bq7c',
                               'condition_sold': 'a5bq7b', 'value_sold': 'a5bq8',
                               'month': None, 'qty_sentinel': 99999,
-                              'kg_factor_raw': 'a5bq6d'}]},
+                              'kg_factor': 'a5bq6d'}]},
         # 2009-10 AGSEC4A is the one wave with question-numbered id columns
         # (`a4aq2` Parcel ID, `a4aq4` Plot ID, `a4aq6` Crop Code) instead of
         # parcelID/plotID/cropID.  A comment here used to claim they were
@@ -3793,6 +3953,204 @@ CROP_COLMAPS = {
                         'flag': 's4bq08', 'crop': 'cropID'},
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# crop_disposition  (GH #2108; design SkunkWorks/crop_disposition.org)
+# ---------------------------------------------------------------------------
+
+def _uses(stem, stored, *, feed='14b'):
+    """``{use: question stem}`` of one AGSEC5 file, every use the UNPS form asks."""
+    return {'given': f'{stem}12', 'consumed': f'{stem}13',
+            'processed_for_sale': f'{stem}14a', 'animal_feed': f'{stem}{feed}',
+            'seed': f'{stem}15', 'lost': f'{stem}16', 'stored': f'{stem}{stored}'}
+
+
+#: The uses of the harvest, by wave and visit: ``uses`` maps each shipped use to its
+#: question, ``sold`` names question 7.  A wave with condition slots (CROP_COLMAPS
+#: ``production_slot``) spells the column ``<question>_<slot>``.  ``lost`` (Q16) is a
+#: percentage.  The amount in store is Q22 in 2009-10 and 2010-11 (Q21 there is the
+#: PURPOSE of storing) and Q21 from 2011-12 (Q22 there is why nothing was harvested).
+#: 2018-19's first-visit file ships Q12 only, although its form asks them all.
+#: ``coded``: an answer that is no amount.  99999 in the 2010-11 first-visit seed
+#: question (28 records) is UNEXPLAINED: that file's form does not define it, the
+#: second visit's prints "IF NO HARVEST & NO LOSS WRITE 99999" beside the harvest.
+CROP_USES = {
+    '2009-10': {'A': {'sold': 'a5aq7', 'uses': _uses('a5aq', 22)},
+                'B': {'sold': 'a5bq7', 'uses': _uses('a5bq', 22)}},
+    '2010-11': {'A': {'sold': 'a5aq7', 'uses': _uses('a5aq', 22), 'coded': {'seed': 99999}},
+                'B': {'sold': 'a5bq7', 'uses': _uses('a5bq', 22)}},
+    '2011-12': {'A': {'sold': 'a5aq7', 'uses': _uses('a5aq', 21, feed='114b')},
+                'B': {'sold': 'a5bq7', 'uses': _uses('a5bq', 21)}},
+    '2013-14': {'A': {'sold': 'a5aq7', 'uses': _uses('a5aq', 21)},
+                'B': {'sold': 'a5bq7', 'uses': _uses('a5bq', 21)}},
+    '2015-16': {'A': {'sold': 'a5aq7', 'uses': _uses('a5aq', 21, feed='114b')},
+                'B': {'sold': 'a5bq7', 'uses': _uses('a5bq', 21, feed='114b')}},
+    '2018-19': {'A': {'sold': 's5aq07', 'uses': {'given': 's5aq12'}},
+                'B': {'sold': 's5bq07', 'uses': _uses('s5bq', 21)}},
+    '2019-20': {'A': {'sold': 's5aq07', 'uses': _uses('s5aq', 21)},
+                'B': {'sold': 's5bq07', 'uses': _uses('s5bq', 21)}},
+}
+
+#: Waves whose interviewer manual tells the enumerator to count under Q12 what the
+#: household still expects to give.  No manual is held for the other four; the
+#: catalogue has 2009-10's (entry 1001), which reads the same way, so that wave could
+#: be added here.
+_GIVEN_MAY_BE_PLANNED = ('2010-11', '2011-12', '2019-20')
+_NO_MANUAL = ('2009-10', '2013-14', '2015-16', '2018-19')
+
+_DISPOSITION_INDEX = ['t', 'i', 'plot_id', 'j', 'season', 'production_obs', 'use']
+
+
+def _use_timing(t, use):
+    """``use_timing`` (crop_disposition_uses.USE_TIMINGS) of one use in one wave."""
+    if use != 'given':
+        return 'realised'
+    if t in _GIVEN_MAY_BE_PLANNED:
+        return 'realised-or-planned'
+    if t in _NO_MANUAL:
+        return pd.NA
+    raise CropColmapError(f'crop_disposition: no use_timing decided for {t!r}')
+
+
+def crop_disposition_for_wave(t, df5a, df5b, colmap, uses, *, source_refs, labelled=None):
+    """What was done with each AGSEC5 harvest record (GH #2108; rulings 2026-12-21).
+
+    One row per harvest record and use the file ships, for every record that answers
+    a use.  ``i``, ``plot_id``, ``j``, ``season``, ``production_obs`` and the sale are
+    decoded by crop_production's own functions, so a record links to the
+    crop_production row with the same keys.  Three classes do not link: a record whose
+    harvest and sale are all blank (crop_production has no row for it), a record with
+    no crop the crop table knows (``unknown_crop``), and records that repeat the index
+    here because it has no ``u`` / ``condition`` level.  The last take
+    crop_production's own suffix, ``/row:<file row>``, for a repeated identity.
+
+    The form gives the uses no unit: an answered use takes the harvest record's unit
+    and condition (``u_source = 'harvest-record'``), NA where the harvest has none.
+    ``sold`` keeps the sale's own (``recorded``).  ``lost`` is ``Percent`` only, as
+    recorded.  Blank and 0 stay apart.
+
+    ``labelled``: the two files read with value labels, for ``u_native`` /
+    ``condition_native``; without them the codes are served.
+    """
+    import lsms_library.crop_disposition as _cd
+
+    crop_map, unit_map = _crop_label_map(), _harvest_unit_map()
+    condition_map = _harvest_condition_map()
+    blocks = []
+    for season, df5 in (('A', df5a), ('B', df5b)):
+        cm, spec = colmap.get(season), uses.get(season)
+        if df5 is None or len(df5) == 0 or cm is None:
+            continue
+        df5 = df5.reset_index(drop=True)
+        lab = (labelled or {}).get(season)
+        lab = df5 if lab is None else lab.reset_index(drop=True)
+        if len(lab) != len(df5):
+            raise CropColmapError(f'crop_disposition [{t}][{season}]: the labelled and '
+                                  f'coded reads differ in length')
+        w = f"{t!r}][{season!r}"
+        hh, _, _, plot_id, j = _harvest_record_keys(df5, cm, t, w, crop_map)
+
+        def native(name):
+            return None if not name else _cd.native_units(lab[name], df5[name])
+
+        for n, cond in enumerate(cm['conditions']):
+            ws = f"{w}]['conditions'][{n}"
+            token, row, _ = _production_observations(
+                df5, cm, cond, source_refs.get(season), n + 1, w)
+            ans = _harvest_answers(df5, cond, ws, unit_map, condition_map)
+            slot = cond.get('production_slot')
+            u_native, c_native = native(cond.get('unit')), native(cond.get('condition'))
+            rows = [_cd.UseAnswers(
+                use='sold', source_variable=spec['sold'], quantity=ans['qty_sold'],
+                unit=ans['unit_sold'], unit_native=native(cond.get('unit_sold')),
+                condition=ans['condition_sold'],
+                condition_native=native(cond.get('condition_sold')),
+                value=ans['value_sold'])]
+            for use, stem in spec['uses'].items():
+                name = stem if slot is None else f'{stem}_{slot}'
+                amount = pd.to_numeric(_require(df5, name, ws, f'use {use}'), errors='coerce')
+                if use == 'lost':
+                    rows.append(_cd.UseAnswers(use=use, source_variable=stem,
+                                               quantity=None, percent=amount))
+                    continue
+                code = (spec.get('coded') or {}).get(use)
+                coded = None if code is None else amount.eq(code)
+                blank = amount.isna().to_numpy()
+
+                def of_harvest(values):
+                    return (None if values is None else
+                            pd.Series(np.asarray(values, dtype=object)).mask(blank, pd.NA))
+
+                rows.append(_cd.UseAnswers(
+                    use=use, source_variable=stem,
+                    quantity=amount if coded is None else amount.mask(coded),
+                    coded=coded, unit=of_harvest(ans['u']), unit_native=of_harvest(u_native),
+                    condition=of_harvest(ans['condition']),
+                    condition_native=of_harvest(c_native), unit_source='harvest-record'))
+            keys = pd.DataFrame({
+                't': t, 'i': hh.to_numpy(), 'plot_id': plot_id.to_numpy(),
+                'j': j.astype('object').where(j.notna(), 'unknown_crop').to_numpy(),
+                'season': season, 'production_obs': token.to_numpy(dtype=object)})
+            blocks.append((keys, row.to_numpy(dtype=object), rows))
+
+    # A record is answered where any use is.  Among those, a repeated identity takes
+    # its file row, in both of its members (crop_production's rule).
+    answered = [~np.logical_and.reduce(
+        [_cd.use_rows(keys, a)['Response'].eq(_cd.BLANK).to_numpy() for a in rows])
+        for keys, _, rows in blocks]
+    every = pd.concat([k.assign(_row=r)[a] for (k, r, _), a in zip(blocks, answered)],
+                      keys=range(len(blocks)))
+    if every[['i', 'plot_id', 'season', 'production_obs']].isna().any(axis=None):
+        raise ValueError(f'Uganda crop_disposition {t}: an answering record has no key')
+    repeated = every.duplicated(_DISPOSITION_INDEX[:-1], keep=False)
+    if every.loc[repeated, '_row'].str.startswith('row:missing:').any():
+        raise ValueError('Uganda crop_disposition repeated identity has no verified source')
+    pieces = []
+    for b, (keys, row, rows) in enumerate(blocks):
+        at = np.array([k for c, k in every.index[repeated.to_numpy()] if c == b], dtype=int)
+        if len(at):
+            keys.loc[at, 'production_obs'] = [
+                f'{obs}/{where}' for obs, where in zip(keys.loc[at, 'production_obs'], row[at])]
+        pieces.append(_cd.assemble(keys, rows, _DISPOSITION_INDEX))
+    # No use is asked in grams, and nothing here is constructed.
+    df = pd.concat(pieces).drop(columns=['Quantity_g', 'Derivation'])
+    if not df.index.is_unique:
+        raise ValueError(f'Uganda crop_disposition {t}: observation identity is not unique')
+    df['percent_of'] = pd.array(np.where(df['Percent'].notna(), 'production', None),
+                                dtype='string')
+    use = df.index.get_level_values('use')
+    df['use_timing'] = pd.array(use.map({x: _use_timing(t, x) for x in set(use)}),
+                                dtype='string')
+    return df
+
+
+def _agsec5_paths(t):
+    """``{visit: path}`` of the wave's two harvest files."""
+    from lsms_library.paths import countries_root
+    data = countries_root() / 'Uganda' / t / 'Data'
+    if t == '2019-20':
+        return {'A': data / 'Agric' / 'agsec5a.dta', 'B': data / 'Agric' / 'agsec5b.dta'}
+    return {'A': data / 'AGSEC5A.dta', 'B': data / 'AGSEC5B.dta'}
+
+
+def crop_disposition(df):
+    """df_edit hook of every wave's ``crop_disposition`` block: the block names the two
+    files so that the wave hash covers them; they are read here, coded and labelled."""
+    from lsms_library.local_tools import source_fingerprint
+    t = df.index.get_level_values('t') if 't' in df.index.names else df['t']
+    waves = sorted(set(pd.Series(t).astype(str)))
+    if len(waves) != 1:
+        raise ValueError(f'Uganda crop_disposition: one wave per frame, got {waves}')
+    t = waves[0]
+    paths = _agsec5_paths(t)
+    num = {s: get_dataframe(str(p), convert_categoricals=False) for s, p in paths.items()}
+    labelled = {s: get_dataframe(str(p), convert_categoricals=True) for s, p in paths.items()}
+    if t == '2015-16':
+        num['A'], num['B'] = restore_sale_value_2015_16(num['A'], num['B'])
+    return crop_disposition_for_wave(
+        t, num['A'], num['B'], CROP_COLMAPS[t], CROP_USES[t], labelled=labelled,
+        source_refs={s: source_fingerprint(p) for s, p in paths.items()})
 
 
 # ---------------------------------------------------------------------------

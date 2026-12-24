@@ -7,8 +7,8 @@ import pandas as pd
 import numpy as np
 import json
 from lsms_library.local_tools import format_id
-from malawi import (handling_unusual_units, conversion_table_matching,
-                    food_acquired_to_canonical, normalize_food_label)
+from malawi import (handling_unusual_units, published_food_factors, attach_food_factors,
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines)
 
 wave = '2016-17'
 
@@ -16,6 +16,9 @@ df = get_dataframe('../Data/Cross_Sectional/hh_mod_g1.dta', convert_categoricals
 
 panel_df = get_dataframe('../Data/Panel/hh_mod_g1_16.dta',convert_categoricals=True)
 conversions = pd.read_csv('../../2010-11/_/ihs3_conversions.csv')
+# Which published food, and for fish which unit, each household food reads
+# (GH #2398).  IHS4 numbers the fish by variety; see CONTENTS.org.
+factor_items = pd.read_csv('kg_factor_items.csv', dtype='string')
 
 # Read region directly from household modules for conversion table merge
 hh_cs = get_dataframe('../Data/Cross_Sectional/hh_mod_a_filt.dta', convert_categoricals=True)
@@ -55,17 +58,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
-
-match_df, D = conversion_table_matching(df, conversions, conversion_label_name = 'item_name')
-conversions['item_name'] = conversions['item_name'].map(D)
-# conversion_table_matching is non-injective for 2016-17 (e.g. two
-# distinct ihs3 entries both fuzzy-match to 'Groundnut flour'); after
-# map(D) the conversions table acquires duplicate (region, item_name,
-# unit_code) triples that would multiply rows in each per-source merge
-# below.  Collapse to one factor per triple before the merge.
-conversions = (conversions.dropna(subset=['item_name'])
-               .groupby(['region', 'item_name', 'unit_code'], as_index=False)['factor']
-               .mean())
+df = recorded_food_lines(df)
 
 df = df.set_index(['j', 'i'])
 df = df.join(regions).replace(r'^\s*$', pd.NA, regex=True)
@@ -75,16 +68,10 @@ for src in ('consumed', 'bought', 'produced', 'gifted'):
     df[f'units_{src}'] = df[f'units_{src}'].astype(str).str.upper()
     df[f'unitcode_{src}'] = df[f'unitcode_{src}'].astype(str).str.upper()
 
-# handling conversion table
-conversions = conversions.set_index(['region', 'item_name', 'unit_code'])
-df = df.reset_index()
-for src in ('consumed', 'bought', 'produced', 'gifted'):
-    df = df.merge(
-        conversions, how='left',
-        left_on=['i', 'm', f'unitcode_{src}'],
-        right_on=['item_name', 'region', 'unit_code'],
-    ).rename({'factor': f'cfactor_{src}'}, axis=1)
-df = df.set_index(['j', 'i'])
+# Published kilograms per unit, by region, food and unit; once per source.
+df = attach_food_factors(df.reset_index(),
+                         published_food_factors(conversions, factor_items),
+                         factor_items).set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed', 'bought', 'produced', 'gifted'])
 
 df['t'] = wave

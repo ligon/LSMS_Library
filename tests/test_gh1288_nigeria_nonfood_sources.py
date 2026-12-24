@@ -1,7 +1,7 @@
-"""Nigeria W1-W4 nonfood sources: metadata checks only.
+"""Nigeria W1-W5 nonfood sources: metadata checks only.
 
 No native producer, survey source, Country constructor or cache is used.
-Every older wave reads its sources through ``../Data/`` (2010-11 since the
+Every wave reads its sources through ``../Data/`` (2010-11 since the
 GH #2161 ruling of 2026-12-21, the other three since that of 2026-12-22), so
 that a missing-value decision on a source file reaches the read.  The
 countries-root reader arguments and their checked declarations (GH #1288)
@@ -45,6 +45,10 @@ CASES = [
       'sect11c_harvestw4.csv', 'sect11d_harvestw4.csv'),
      ('sect8a_plantingw4.csv', 'sect8b_plantingw4.csv',
       'sect8c_plantingw4.csv')),
+    # GH #2346.  The planting visit is read first, so it takes the `ph` slot.
+    ('2023-24', '2023Q3', '2024Q1',
+     tuple(f'Post Planting Wave 5/Household/sect7{s}_plantingw5.dta' for s in 'abc'),
+     tuple(f'Post Harvest Wave 5/Household/sect6{s}_harvestw5.dta' for s in 'abc')),
 ]
 PARAMETERS = 'wave,ph,pp,harvest,planting'
 
@@ -52,7 +56,7 @@ PARAMETERS = 'wave,ph,pp,harvest,planting'
 @pytest.mark.parametrize(PARAMETERS, CASES)
 def test_scanner_resolves_all_original_sources(wave, ph, pp, harvest, planting):
     script = COUNTRY / wave / '_/nonfood_expenditures.py'
-    refs = {ref for ref in scan_script_data_refs(script) if ref.endswith('.csv')}
+    refs = {ref for ref in scan_script_data_refs(script) if ref.endswith(('.csv', '.dta'))}
     names = harvest + planting
     declared_refs = {f'../Data/{name}' for name in names}
     assert refs == declared_refs

@@ -975,12 +975,13 @@ def _cell_references(values: np.ndarray,
     axis_width = {a: int(len(keys[a][1])) + 1 for a in keys}
 
     if rungs is None:
-        base = [k for k in ("t",) if k in keys]
+        base = [k for k in ("country", "t") if k in keys]
         rungs = []
         for cols in (base + [k for k in ("u", "j") if k in keys],
                      base + [k for k in ("u",) if k in keys],
                      base):
-            name = ",".join(cols) if cols else "whole-frame"
+            # A country is a boundary, not a rung: the name stays the ladder's own.
+            name = ",".join(c for c in cols if c != "country") or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
 
@@ -1173,7 +1174,7 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
         return None
     q = _numeric(df[column])
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    named = {axis: _axis(df, axis) for axis in ("country", "t", "i", "plot", "j", "u")}
     if table == "plot_features" and column == "Area" and named["plot"] is not None:
         # A ``plot_id == 'Farm-level'`` row is a household's area allocated to
         # no plot (Uganda 2018-19's carried 2015-16 total, GH #2126).  It is
@@ -1186,7 +1187,8 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not np.isfinite(q).any():
         return None
 
-    keys = {axis: named[axis] for axis in ("t", "u", "j")
+    # A frame of several countries (Feature) is judged country by country.
+    keys = {axis: named[axis] for axis in ("country", "t", "u", "j")
             if named[axis] is not None}
     rungs = None
     if table == "people_last7days" or (table == "plot_features" and column == "Area"):
@@ -1986,7 +1988,8 @@ def reported_kg_factor_price_factors(df: Any) -> pd.DataFrame | None:
         on every candidate row, ``'accepted'`` or ``'rejected'`` by the existing
         reported-factor rules (``transformations._screen_reported_factors``: the
         kilogram unit at 1, the :data:`~lsms_library.transformations.KG_FACTOR_MAX`
-        ceiling, the year signature), which this screen READS and never applies:
+        ceiling, the year signature, and GH #2216's 10x band around the mass a
+        label states, which no JUDGED row can trip), which this screen READS and never applies:
         an accepted factor may serve ``harvest_kg``'s ``reported`` rung, a
         rejected one falls through to the rungs below it.
     ``survey_kg_on_row``

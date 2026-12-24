@@ -725,7 +725,10 @@ def combine_rounds(ph, pp):
         out[column] = out[column].astype('string')
     out['Price'] = out['Price'].astype('float64')
     out.attrs = {}
-    return out[['Price', 'Derivation', 'Size']]
+    # W3's PH rows only (GH #2176); NA on the PP rows, whose `u` is the file's own.
+    native = [c for c in ('u_native',) if c in out]
+    out[native] = out[native].astype('string')
+    return out[['Price', 'Derivation', 'Size', *native]]
 
 
 # -------------------------------------------------------- registry inputs ---

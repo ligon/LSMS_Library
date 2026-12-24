@@ -27,6 +27,7 @@ COLUMNS = [
     "Area", "AreaUnit", "SelfReportedArea", "Tenure", "TenureSystem", "SoilType",
     "Irrigated", "Owned", "Certificate", "ErosionProtection", "Fallow",
     "SourceMember", "Derivation", "season_year",
+    "SeasonUse", "StillHeld", "NoLongerHeldReason",
 ]
 INDEX = ["t", "i", "plot_id", "season"]
 AREA_KEY = "Tanzania::plot_features::area-farmer-estimate"
@@ -80,6 +81,7 @@ def stock(tmp_path, monkeypatch):
             "ag2a_09": [2. + k, 2501. if k else float("nan"), -2. if k else 0.],
             # The roster's short-rains question (GH #2097).
             "ag2a_05a": [1, 2, 2],
+            **({"ag2a_05": ["M1", "", "M3"]} if k else {}),
         })
         # One short-rains plot per wave, which both instruments name (GH #2097).
         _stata(tz, wave, short, {
@@ -94,7 +96,13 @@ def stock(tmp_path, monkeypatch):
             "ag3a_18": [2, 9, 1], "ag3a_15": [2, 9, 1],
             "ag3a_25": [5, 7, 1], "ag3a_28a": [3, 2, 1],
             "ag3a_28d": [5, 1, 0],
+            **({"prevplot_id": ["M3", "", "M1"]} if k else {}),
         })
+    # 2020-21's plot history (GH #2427): two earlier plots still held, one new.
+    _stata(tz, "2020-21", "ag_sec_01.dta", {
+        "y5_hhid": ["fixture-y5"] * 3, "plot_id": [8, 18, 28], "ag01_01": ["M1", "", "M3"],
+        "ag01_04": [1., float("nan"), 1.], "ag01_11": [float("nan")] * 3,
+    })
     (tz / "_/panel_ids.json").write_text("{}")
     (tz / "_/updated_ids.json").write_text(json.dumps(crosswalk))
     for name in ("LSMS_NO_CACHE", "MAKEFILES", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS",
@@ -126,6 +134,7 @@ def _answer(frame, waves):
     assert [str(dtype) for dtype in frame.dtypes] == [
         "Float64", "string", "Float64", "string", "string", "string",
         "boolean", "boolean", "boolean", "boolean", "boolean", "string", "string", "Int64",
+        "string", "boolean", "string",
     ]
     assert frame.attrs.get("id_converted") is True
     ha_per_acre = 1.0 / 2.471053814671653
@@ -138,21 +147,21 @@ def _answer(frame, waves):
         expected[prefix + (str(7 + k), "long rains")] = (
             (2. + k) * ha_per_acre, "acres", (4. + k) * ha_per_acre,
             "inherited", "granted_right_of_occupancy", "sandy", True, True, True, True, False,
-            f"{catalog}/{roster}", None, None,
+            f"{catalog}/{roster}", None, None, "cultivated", (None, True)[k], None,
         )
         expected[prefix + (str(17 + k), "long rains")] = (
             (6. + k) * ha_per_acre, "acres", (6. + k) * ha_per_acre,
             "rented_out", "customary", "loam", None, False, False, None, False,
-            f"{catalog}/{roster}", AREA_KEY, None,
+            f"{catalog}/{roster}", AREA_KEY, None, ("rented_out", "given_out")[k], None, None,
         )
         expected[prefix + (str(27 + k), "long rains")] = (
             None, None, None, "owned", None, "clay", False, True, True, False, True,
-            f"{catalog}/{roster}", None, None,
+            f"{catalog}/{roster}", None, None, "fallow", (None, True)[k], None,
         )
         # Short rains: 3B's answers, no area (the roster measured it once).
         expected[prefix + (str(7 + k), "short rains")] = (
             None, None, None, "rented_in", None, "loam", False, False, False, True, False,
-            f"{catalog}/{roster}+{catalog}/{short}", None, None,
+            f"{catalog}/{roster}+{catalog}/{short}", None, None, None, None, None,
         )
     assert set(frame.index) == set(expected)
     for key, values in expected.items():
@@ -353,7 +362,8 @@ def test_direct_make_keeps_stock_country_collector(stock, tmp_path, monkeypatch)
 # 2008-15 leaf reads checksum-pinned release members, so these tests pin a
 # generated stand-in for it in place of the real script's digest.
 DTYPES = dict(zip(COLUMNS, ["Float64", "string", "Float64", "string", "string", "string", "boolean",
-                            "boolean", "boolean", "boolean", "boolean", "string", "string", "Int64"]))
+                            "boolean", "boolean", "boolean", "boolean", "string", "string", "Int64",
+                            "string", "boolean", "string"]))
 UPD_LEAF = f'''"""Generated stand-in for the four-round 2008-15 plot_features leaf."""
 import pandas as pd
 from lsms_library.local_tools import to_parquet
@@ -363,7 +373,7 @@ keys = [(t, f"fixture-upd-{{k}}", "1", s) for k, t in enumerate({OLD!r}, 1)
 values = dict(Area=1.0, AreaUnit="acres", SelfReportedArea=1.0, Tenure="owned", TenureSystem=None,
               SoilType="loam", Irrigated=False, Owned=True, Certificate=False,
               ErosionProtection=False, Fallow=False, SourceMember="3814/fixture.dta", Derivation=None,
-              season_year=None)
+              season_year=None, SeasonUse=None, StillHeld=None, NoLongerHeldReason=None)
 df = pd.DataFrame({{c: [values[c]] * len(keys) for c in {COLUMNS!r}}},
                   index=pd.MultiIndex.from_tuples(keys, names={INDEX!r})).astype({DTYPES!r})
 to_parquet(df, "{TABLE}.parquet")

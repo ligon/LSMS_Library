@@ -22,6 +22,10 @@ Every method estimates a free log price $\pi$ in each observed market
 and round. A known size contributes its log as a fixed offset. Only the
 treatment of unknown units changes.
 
+The [follow-up comparison](metrology_prices.md) holds the unit
+specification fixed and varies how much prices can differ across
+markets within a round. It reserves the 1997 ERHS quotes for evaluation.
+
 | Method | How much of a log unit equivalent is shared? |
 |---|---|
 | Local CD, library default | None across markets or rounds |

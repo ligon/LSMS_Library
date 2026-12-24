@@ -6089,3 +6089,136 @@ alias routes are dead code for this table and were not removed.  2019-20's
 Pinned: =tests/test_gh2097_tanzania_nps_crop_production.py=; the three
 #1831 crop test files, reworked as stage 1 reworked the =plot_features=
 one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle).
+
+* 2026-12-23 -- farm_participation: the filter questions (GH #2211)
+
+*What is served.*  One row per household and filter question, 95,743 rows in
+five waves.  Every household form ends with a page of filter questions
+(section T-2 in round 1, V-2 in round 2, U-2 from Year 4), but each release
+holds something different:
+
+| wave | household form's page | gates of the other forms |
+|------+-----------------------+--------------------------|
+| 2008-09 | =SEC_A_T= Q1-Q6, all 3,265 households | |
+| 2010-11 | printed, not released | =AG_FILTERS=: =ag2a_01= (long-rains plots), =ag10a_01= (animals) |
+| 2012-13 | not released; form not held | =FILTERS=: =ag2a_01=, =lf08_09= (fishing) |
+| 2014-15 Refresh | printed, not released | =ag_filters=: =ag2a_01= |
+| 2014-15 Extended | =hh_sec_u2= Q1-Q4, Q6-Q8, all 989 | =ag_filters=: =ag2a_01= |
+| 2019-20 | printed (Q1-Q4, Q6), not released | none that asks about participation |
+| 2020-21 | =hh_sec_u2= Q1-Q4, Q6, all 4,709; Q7 and Q8 printed, not released | |
+
+A No is about its own activity only: 134 households of 2010-11 with no
+long-rains plot own animals.  =unobserved=, =not-asked= and an absent row are
+not a No.
+
+*2019-20 has no rows.*  Ruling 14 asks for its agriculture-form answers; there
+is none to serve.  =ag_filters= =hh_b1b14= (822 yes / 362 no) asks about
+parcels "in addition to any listed above".  A request that names 2019-20 gets
+0 rows and a =WaveNotServedWarning= with the reason, which is also in
+=attrs['farm_participation']['Tanzania']['2019-20']['not_served']=.  The
+reason is kept in =farm_participation_spine.json=.
+
+*=ag2a_12= is not a short-rains screen, in any round.*  From round 3 its label
+begins "In addition to the plots above".  Round 2's label does not, and the
+design note first read it as "own or cultivate in the short rains".  The data
+say otherwise: its 33 Yes are exactly the 33 households of roster
+=AG_SEC2B= (the additional short-rains plots), and 655 of its 2,735 No record
+short-rains crops in =AG_SEC4B=.  In the Extended sample, whose household form
+asks the short-rains question itself, 1 of 422 No does.  Round 2's
+agriculture form is not held, so this rests on the data.  =ag2b_22= ("...in
+the long or short") is an enumerator's check and is not served.
+
+*Round 3 fishing.*  =lf08_09= (127 / 1,986 / 2,732 blank) opens "REFER TO PAGE
+2 Q23": the enumerator's copy of the household form's fishing and fish-trading
+answers, which are not released for this round.  The label is cut off before
+any period and the form is not held, so the reference is =unstated=.  The Year
+4 livestock and fishery form prints the same item with "in the last 12 months".
+In the Extended sample almost only livestock owners reach it: 375 of the 376
+answers.  All 353 No agree with the household form there, 22 of the 23 Yes do,
+and 23 households that fish or trade fish, and own no livestock, are blank.
+So a blank is =unobserved=, and round 3's Yes miss fishing households that
+keep no animals.
+
+Not served: =lf12_01= (caught fish, 117 / 130; no value labels) and =lf13_01=
+(fish trading, 139 / 109) come from inside round 3's fishery section.  Of the
+households that answered them, 121 have =lf08_09= blank.  In Extended,
+=lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
+
+*Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
+those with Q5 "PROCEED TO AGRICULTURE MODULE" = No: =not-asked=.  Three of them
+(=0491-004=, =0789-001=, =0840-001=) said Yes to "currently cultivate" and were
+still sent past the form, so =not-asked= does not mean "no farm".  Rounds 2, 3
+and Refresh release no such routing (1,156, 1,604 and 1,256 blanks, and 171
+round-3 cover households with no row): =unobserved=.  The 3,352 Refresh
+households are =unobserved= on the seven U-2 questions (23,464 rows): the wave
+asks them and releases only the Extended answers (ruling 2).
+
+*Codes.*  Round 1's =SEC_A_T= has no value labels.  1 = Yes and 2 = No come
+from the Year 1 household form (=NPS-R1/NPS Household Qx - English (Year
+1).xls=, sheet "T CONTACT DETAILS").  Five answers of four households hold
+another code (4, 3, 7, 3, 5) and are =no-answer= with that =Code=.
+
+*Seasons.*  The Year 5 form prints "long rainy season 2014" at Q3, copied from
+Year 4, so 2020-21's long-rains rows have no =Season=.  Its short-rains
+=Season= is the household's =ag2a_11= (971 "OCT-DEC 2019", 1,856 "OCT-DEC
+2020", 1,882 blank).  Extended's Q4 names no year and has none.
+
+*Households.*  The four rounds' covers are the distinct =(round, r_hhid)= of
+=upd4_hh_a=, and each round is built on its own because rounds 3 and 4 share
+1,857 id strings.  Two round-3 households are served under the UPD's corrected
+key (=1875-105= is =1877-001=, =2431-105= is =2432-006=;
+=Tanzania::farm_participation::y3-hhid-upd-correction=, the correction of
+=plot_features= and =crop_production=).  Six =FILTERS= households are in no
+cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
+=3765-004=): served, counted as =outside_cover=, with no =v=.
+
+*Two answers that differ.*  Extended asks about long-rains plots on both forms;
+2 households said Yes on one and No on the other.  Both rows are kept (ruling
+6).
+
+Pinned: =tests/test_farm_participation.py=.
+
+* 2026-12-24 -- plot_features: plots given up, and how a plot was used (GH #2427)
+
+=plot_features= serves three recorded answers on =long rains= rows.  No row is
+removed and no area is filled in.
+
+- =StillHeld= (=ag01_04= of =ag_sec_01=), 2020-21 only: 2,834 yes, 951 no,
+  2,775 blank.  2,774 of the blanks are plots new in the round, which are not
+  asked; one is a plot listed before with no answer (=3018-001-02=, plot 1).
+- =NoLongerHeldReason= (=ag01_11=), asked of the 951: taken 303, given away
+  208, stopped renting or sharecropping 185, sold 170, abandoned 71,
+  redistributed by village 11, blank 3.
+- =SeasonUse= (=ag3a_03=), 2019-20 and 2020-21.  It is not called =LandUse=:
+  Cambodia's =LandUse= is the kind of land.
+
+*The 2020-21 roster is not a list of current plots.*  =ag_sec_01= starts from
+the plots of an earlier interview and the household may answer that it no
+longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
+=ag_sec_3a=, blank in the last two.  The three files are 1:1 on (=y5_hhid=,
+=plot_id=), 6,560 plots, and agree on the earlier number (=ag01_01=,
+=ag2a_05=, =prevplot_id=).  =plot_id= is this round's number and differs from
+the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
+of this stops being true.
+
+The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
+=plot_inputs=.  They are in 694 households, 100 of which list no other plot.
+=transformations.nb_plots= counts them (6,560 plots; 5,609 without them).
+Their =Certificate= is False because the build sets False where the question
+is blank, as it did before; it is not an answer.
+
+*2019-20 has no such question.*  270 plots from the earlier roster have
+neither an area nor a use.  It is the same pattern as the 951, so giving them
+up is likely, but it is NOT recorded, and nothing is derived for them.  Two
+sets have 275 plots: no use (the 270, 4 new plots, and 1 earlier plot that has
+an area) and no area (the 270, the same 4, and 1 new plot that has a use).
+"Other" is 719 of the 2,305 answers, 651 of them on new plots; the release's
+text for it was not read.
+
+*Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
+history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
+=ag3b_03= asks the use in the short rains: 845 answers in 2020-21, exactly the
+plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
+the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
+
+Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.
