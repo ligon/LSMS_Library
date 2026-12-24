@@ -83,6 +83,10 @@ tests only.
 | hashes | 21 of 476 country, 210 of 2,018 wave, Nigeria only; 0 of 46 build fingerprints |
 | positive control | 476 of 476, 2,000 of 2,018, 46 of 46 |
 | mutants | 8 of 8 killed |
+| Nigeria test files, with data | 1,665 passed, 3 declared skips; 2 failures, both passing on the re-run (a test that read labels outside a wave folder, fixed; `make` found no `python` on the shell's path) |
+| unit tier, credentials hidden | 22,497 passed, 7,165 skipped, 4 xfailed; 10 failures from the same missing `python`, all passing on the re-run |
+| trial merges | clean: development `490f2beb8`, the #2352 branch, the demand-labels branch, the framework branch |
+| merged with those branches | `plot_inputs` equal; `labels='Demand'` and `'Aggregate'` keep every row, a unique index and the total |
 
 **Mutants:** keep-first restored; crop code used for `cropid`; level missing from the
 scheme; row position as the name; one repeat selected; a blank line id turned into
