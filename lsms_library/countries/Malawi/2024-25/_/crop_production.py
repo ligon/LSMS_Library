@@ -3,6 +3,7 @@
 Use the IHS6 interview for shared refreshment households and keep the
 distinct retained IHPS interviews. Dry season is not served. Only Q sales
 enter the same-unit wildcard ladder; I sales remain Farm-level.
+Module G's ag_g13_1 is served as Value_harvested, as entered (GH #2011).
 See ledger 1724-malawi-2024-perennial-reconstruction, secs. 2-5.
 """
 import sys
@@ -45,6 +46,7 @@ def _harvest(frame):
         frame, hhid='hhid', plotkey='plotkey', cropcode='crop_code',
         qty='ag_g13a', unit='ag_g13b', condition='ag_g13c', plant_m='ag_g05a',
         plant_y='ag_g05b', harv_m='ag_g12b', intercrop='ag_g01', t=WAVE,
+        value='ag_g13_1',
     )
     out = _label_modern_crops(out)
     if len(out) != len(frame) or out['crop'].isna().any():
