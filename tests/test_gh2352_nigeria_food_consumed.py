@@ -191,8 +191,9 @@ def released(nga):
 
 def _labels(nga, t):
     """{item code: the food's name on the visit's own form}, from ``harmonize_food``."""
-    table = nga.categorical_mapping['harmonize_food'].reset_index()
-    return dict(zip(table['Code'].astype('string').str.strip(), table[t]))
+    table = nga.categorical_mapping['harmonize_food']
+    code = _numbers(table['Code'])
+    return {str(int(c)): name for c, name in zip(code, table[t]) if c < 1000 and pd.notna(name)}
 
 
 @pytest.mark.requires_s3
@@ -297,8 +298,7 @@ def test_the_2016_metric_factors_are_the_release_tables_own(served):
     # Every metric food served has a row there, so the label "conversion-table" is true.
     lines = served.xs('2016Q1', level='t').reset_index()
     lines = lines[lines['u'].isin(['Kg', 'g', 'l', 'cl'])]
-    codes = {v: int(k) for k, v in _labels(ll.Country('Nigeria'), '2016Q1').items()
-             if pd.notna(k) and k.isdigit() and int(k) < 1000}
+    codes = {name: int(code) for code, name in _labels(ll.Country('Nigeria'), '2016Q1').items()}
     asked = set(zip(lines['j'].map(codes), lines['u'].map({'Kg': 1, 'g': 2, 'l': 3, 'cl': 4})))
     assert asked <= set(zip(metric['item_cd'].astype(int), metric['unit_cd'].astype(int)))
     assert lines['KgFactorSource'].eq('conversion-table').all()

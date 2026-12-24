@@ -145,8 +145,8 @@ match, the sources add up to the stated total for this share of foods:
 
 | country | wave | share |
 |---|---|---|
-| Ethiopia | 2015-16 | 99.9% |
-| Ethiopia | 2018-19 | 100% |
+| Ethiopia | 2015-16 | 100% |
+| Ethiopia | 2018-19 | 99.9% |
 | Malawi | 2019-20 | 99.6% |
 | Tanzania | 2019-20 | 99.0% |
 
