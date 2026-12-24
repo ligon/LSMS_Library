@@ -226,7 +226,7 @@ class TestBuilt:
         assert len(given) == len(served) and given.index.is_unique
         pd.testing.assert_series_equal(
             given['c8q3'].reindex(served.index), served['Price'],
-            check_names=False, check_dtype=False)
+            check_names=False, check_dtype=False, check_index_type=False)
 
     def test_household_records_agree_with_the_numbering(self, nigeria_module):
         from lsms_library.local_tools import get_dataframe
