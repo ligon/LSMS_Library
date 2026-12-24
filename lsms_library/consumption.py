@@ -74,9 +74,15 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 #: ``Component`` values.  Extended per producer as a series needs one (ruling
-#: S3: education, food away from home, utilities, COICOP groups); stage 1 needs
-#: only these three.
-COMPONENTS = ("total", "food", "nonfood")
+#: S3).  ``total``, ``food`` and ``nonfood`` are stage 1's.  Stage 2 adds the
+#: parts the Ethiopia ESS and the Tanzania NPS ship as series of their own:
+#: ``rent`` is what a dwelling costs or would cost, paid or imputed, and
+#: ``durables`` the yearly use value of durable goods, not their purchase.  The
+#: EHCVM producers name the same two in ``ehcvm_conso`` ("Loyer imputee",
+#: "Valeur usage BD").  What each producer's ``total`` contains differs: see
+#: docs/guide/consumption.md.
+COMPONENTS = ("total", "food", "nonfood",
+              "food away from home", "education", "utilities", "rent", "durables")
 BASES = ("household", "per capita", "per adult equivalent")
 #: The keys of ``recall.PERIOD_DAYS`` (a test keeps the two equal; the build
 #: does not import ``recall``, so a change there moves no build hash).
