@@ -416,8 +416,9 @@ class TestAgainstTheFiles:
         assert {gen._id(k) for k in (*gen.LINKED_BY_PEOPLE, *gen.OTHER_PEOPLE)} <= set(cur)
         assert (links, own) == _committed()[2:]
         assert gen.ecvma_links() == _committed()[0]["2014-15"]
-        monkeypatch.setattr(gen, "_HERE", tmp_path)
-        gen.write(gen.ecvma_links(), links, own)
+        older = gen.ecvma_links()
+        monkeypatch.setattr(gen, "_HERE", tmp_path)      # only write() may use it from here on
+        gen.write(older, links, own)
         for name in ("panel_ids.json", "updated_ids.json"):
             assert (tmp_path / name).read_bytes() == (C_DIR / "_" / name).read_bytes()
 
