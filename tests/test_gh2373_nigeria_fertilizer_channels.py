@@ -316,7 +316,8 @@ def test_every_w2_amount_is_served_from_its_own_channel():
     key = ['i', 'plot_id', 'input']
     total = want.groupby(key)['kg'].sum()
     bought = want[want['purchase']].groupby(key)['kg'].sum()
-    assert int(want['purchase'].sum()) == 2014 + 58
+    # 2,014 + 58 positive purchase amounts, of which 5 have no type answer.
+    assert int(want['purchase'].sum()) == 2014 + 58 - 5
     served = fert[fert['t'].eq('2012Q3')].astype({k: str for k in key}).set_index(key)
     assert served.index.is_unique
     has = served['Quantity'].notna()
