@@ -7393,3 +7393,60 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
+
+* 2026-12-23 -- Household rainfall (GH #2294)
+
+=household_rainfall=, =(t, i, Period, Window)=: the rainfall the ESS geovariables files
+give for each household.  Ruling 23 of 2026-12-23: 2015-16 and 2021-22 in full, 2011-12
+and 2018-19 without start dates, 2013-14 not served.  Code
+=_/ethiopia_household_rainfall.py=; design =SkunkWorks/household_geovariables.org=; ledger
+=2294-ethiopia-malawi-rainfall.md=.
+
+*The idiosyncrasy.*  All five files use the same field names, but three of them do not hold
+what the names say.
+
+| wave    | households | rows   | weather years | starts   | location the guide states     | product, years averaged |
+|---------+------------+--------+---------------+----------+-------------------------------+-------------------------|
+| 2011-12 |      3,917 | 15,668 | 2011          | withheld | no guide held                 | not stated              |
+| 2013-14 |          - |      0 | not served    |          |                               |                         |
+| 2015-16 |      4,954 | 19,816 | 2015          | served   | unmodified household location | NOAA CPC RFE, 2001-2015 |
+| 2018-19 |      6,804 | 40,824 | 2018, 2019    | withheld | unmodified household location | not stated              |
+| 2021-22 |      4,890 | 19,560 | 2021          | served   | anonymised location           | NOAA CPC RFE, 2001-2021 |
+
+=t= is the survey wave.  =Period= is the calendar year of the weather
+(=2015-01/2015-12=) or =average=, the producer's long-run average, which is never the
+rain of a year.  Amounts are millimetres; none is zero.  Start dekads count from January.
+
+*Why 2013-14 is not served.*  The 2013 total is above the long-run average for every
+household (median 1.86 times), and one wettest-quarter value, 704 mm, covers 70 percent of
+them.  The averages in that file show no such defect, but are left out with it until the
+producer explains the 2013 fields.  Registered with 0 rows as
+=Ethiopia::household_rainfall::2013-14-not-served=; its =derivation_inputs= returns the
+file's fields.
+
+*Why 2011-12 has no start dates.*  The 2011 start is dekad 18 for every household, while
+the average start runs from 7 to 20.  The 2011 amounts do not share the defect: the
+quarter's share of the year has the same median as the average's (0.55), also where the
+average quarter starts in spring.  No defect was found in the average start itself: it
+equals 2015-16's for 62 percent of the 3,667 households in both.
+
+*Why 2018-19 has no start dates.*  A quarter is nine dekads, so inside January-December it
+starts by dekad 28.  In 2018-19 the starts run from 12 to 36, and 24 percent of households
+have a 2019 start above 28.  The average start is typically 7 to 8 dekads later than
+2021-22's for the same households.  This fits the quarter's /last/ dekad (start + 8), but
+no document we hold says so, and no start is computed from it.
+
+Withheld starts carry =Ethiopia::household_rainfall::start-dekad-withheld= in =Derivation=
+(28,246 rows); =derivation_inputs= returns the released numbers.
+
+*Read before comparing waves.*
+- *2018-19 has one value per enumeration area* (0 of 535 areas vary).  The guide (p. 27)
+  says "produced using the unmodified GPS data", and =LocationBasis= repeats it, but the
+  data do not look like household locations.  In 2011-12 and 2015-16 almost every area has
+  several values.  In 2021-22, 72 of 438 do.
+- *Averages move between waves.*  For the same households the average annual total
+  differs by a median 103 mm between 2018-19 and 2021-22, against 26 mm between 2011-12
+  and 2015-16.  The 2018-19 product is not documented.  Compare a year with the average
+  of its own wave.
+- =Data/ETH_HouseholdGeovars_y38.dta= (2015-16) holds the same rainfall as the =_y3= file
+  read here.

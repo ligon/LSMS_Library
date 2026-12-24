@@ -1,6 +1,43 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
+
+=household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
+give for each household.  Code =_/malawi_household_rainfall.py=; design
+=SkunkWorks/household_geovariables.org=; ledger =2294-ethiopia-malawi-rainfall.md=.
+
+*The idiosyncrasy.*  The weather year runs July to June, and the year in a field's name is
+the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010-11 file
+(not served) the year in the name is the one it starts.  The labels decide.
+
+| wave    | file (catalogue 3819)               | households | rows   | weather years                        |
+|---------+-------------------------------------+------------+--------+--------------------------------------|
+| 2016-17 | =Panel/HouseholdGeovariablesIHPSY3= |      2,508 | 15,048 | =2014-07/2015-06=, =2015-07/2016-06= |
+| 2019-20 | =Panel/householdgeovariables_y4=    |      3,178 | 19,068 | =2017-07/2018-06=, =2018-07/2019-06= |
+
+- =t= is the survey wave, =Period= the weather year or =average=, the producer's long-run
+  average.  Amounts are millimetres; none is zero.  A household the file leaves blank has
+  its six rows with =Rainfall= missing.
+- Start dekads count from July (labels: "first week of July =1").  The median start is
+  17 in all four years: mid-December, in the rains.  Counted from January it would be
+  mid-June, in the dry season.
+- *By household, not by =v=.*  A mover keeps its baseline area's =v= (2026-12-11 entry
+  below), so rainfall differs between households in every one of the 102 areas, in every
+  year.  It cannot sit on =cluster_features=.
+- *Panel households only.*  The cross-section files (=Cross_Sectional/=), 2010-11 and
+  2013-14 hold the same fields and are not served yet; no cross-section household has a row.
+- =LocationBasis=: the IHPS 2016 guide (p. 29) says "unmodified GPS data".  No guide to the
+  2019 panel file is held, so 2019-20 is =not stated=; the IHS5 guide's "anonymized
+  location data" describes the cross-section's file.  =Product= and =NormalPeriod= are
+  blank: the guides point to a =Geovariables.Description.pdf= we do not hold.
+- *Checked against the cross-section files.*  District medians of the four yearly totals
+  agree with those of the same wave's cross-section file (correlation above 0.9).
+  2014-07/2015-06 is nearly uncorrelated with the average (0.02) because the South had a
+  very wet year and the rest did not; the cross-section file shows the same.
+- The average moves between waves: the same household's average annual total differs by a
+  median 40 mm.  Compare a year with the average of its own wave.
+
 * 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
 
 Sue (AgW docs owner).  Documentation only; no served value changes.  No

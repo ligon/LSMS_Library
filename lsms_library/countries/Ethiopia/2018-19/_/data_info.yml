@@ -253,3 +253,19 @@ crop_disposition:
         i: household_id
     myvars:
         crop_code: s11q01
+
+household_rainfall:
+    # GH #2294.  Starts are read, checked and withheld (_/ethiopia_household_rainfall.py).
+    file: ETH_HouseholdGeovariables_Y4.dta
+    idxvars:
+        i: household_id
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2018_tot: h2018_tot
+        h2018_wetQ: h2018_wetQ
+        h2018_wetQstart: h2018_wetQstart
+        h2019_tot: h2019_tot
+        h2019_wetQ: h2019_wetQ
+        h2019_wetQstart: h2019_wetQstart

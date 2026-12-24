@@ -317,3 +317,16 @@ crop_disposition:
         i: household_id
     myvars:
         crop_code: s11q01b
+
+household_rainfall:
+    # GH #2294; hook in _/ethiopia_household_rainfall.py.
+    file: eth_householdgeovariables_y5.dta
+    idxvars:
+        i: household_id
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2021_tot: h2021_tot
+        h2021_wetQ: h2021_wetQ
+        h2021_wetQstart: h2021_wetQstart
