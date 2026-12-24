@@ -96,8 +96,10 @@ Each cell: lines served / FCFA / of them zero.  In brackets, lines not served be
 
 ## §7 Measurements
 
-Base `98642e781` against `caa8119a1`; the later commits edit tests, CI weights and this file, and the
-merge of development `555f16471` leaves the change to the library the same.
+Base `98642e781` against `caa8119a1`; the later commits edit tests, CI weights and this file.  The merges
+of development `555f16471` and `dc34b5ec0` leave the change to the library the same: a cold build of
+`plot_inputs` at the merged head `bb03a7d8a` equals the one at `caa8119a1`, and against `dc34b5ec0` only
+`Value_purchased` changes (`crop_production` is equal).
 
 - **Payments served**, summed from the served table, equal the raw files line by line, input by input
   (table in §6): 2011-12 3,366 lines, 40,759,255 FCFA; 2014-15 2,870 lines, 28,706,000 FCFA.
@@ -117,19 +119,22 @@ merge of development `555f16471` leaves the change to the library the same.
 - **Hashes**, base against head: 26 of 588 tables and 104 of 2,495 waves move, all Niger; 0 of 53 build
   fingerprints, 0 of 38 framework ones.  Positive control, a no-op in `df_data_grabber`: 588 tables, 2,465
   waves, 53 fingerprints.
-- **Tests that changed, with data**, through the CI shard plugin at `459f9ff70`: 6 files, 105 passed, 0 skipped.
-- **Other test files that read Niger, with data**, none failed: 66 files at `efcae89a0`, 1,690 passed,
-  5 skipped; `test_benin_2021_wave.py`, `test_feature_canonical_index.py` and one of the 66 again at
-  `a53e7b106`, 244 passed, 5 skipped.  Each skip needs a warm table that a private root does not have.
+- **Tests that changed, with data**, through the CI shard plugin at `459f9ff70` and again
+  at `bb03a7d8a`: 6 files, 105 passed, 0 skipped.
+- **Other test files that read Niger, with data**, at `bb03a7d8a`: 69 files, 1,939 passed, 7 skipped, none
+  failed.  Each skip needs a warm table that a private root does not have.
 - **Mutants**: 16, 15 killed.  The survivor takes the column out of the currency module only, and
   `data_info.yml` still says it is money, so nothing changes.  With both taken out the test first passed too,
   because `Cost` keeps the table monetary; `test_the_payment_is_money` was added and kills it.
-- **Unit tier**, whole suite with no credentials, at `efcae89a0`, in three parts: running.
-- **`git merge-tree`**: clean against development `555f16471` and `sweep/crop-expenditures-20261224`.
-  `sweep/niger-panel-unlink-20261224`: both add a last section to `CONTENTS.org`; keep both.
-  `sweep/ethiopia-input-payments-20261224`: neighbouring lines in `.github/pr_data_shards.json`; keep both.
-  `sweep/ehcvm-payments-20261223`: nothing beyond its conflicts with development, one of them the count of
-  code decisions in `test_gh1983_review_fixes.py`, now `164 + 32 + 1 + 2`; add the counts, do not pick a side.
+- **Unit tier**, whole suite with no credentials, at `12841fec3`: 23,659 passed, 7,579 skipped (they need
+  data), 4 expected failures, none failed.
+- **`git merge-tree`** at `bb03a7d8a`: development `dc34b5ec0` is merged in; both sides had added a last
+  section to `CONTENTS.org`, and both are kept.
+  - Development `76ab97eab`, newer: clean.  Not merged and not built.
+  - `sweep/niger-panel-unlink-20261224`: the last section of `CONTENTS.org` again; keep both.
+  - `sweep/ethiopia-input-payments-20261224`: neighbouring lines in `.github/pr_data_shards.json`; keep both.
+  - `sweep/ehcvm-payments-20261223` and `sweep/crop-expenditures-20261224`: the count of code decisions in
+    `test_gh1983_review_fixes.py`, now `164 + 32 + 1 + 2`; add the counts, do not pick a side.
 
 Not checked: the World Bank panel and EPAR for the same payments; the paper questionnaires of single
 households, which are not released, so the six code lines on real purchases rest on the evidence above.
