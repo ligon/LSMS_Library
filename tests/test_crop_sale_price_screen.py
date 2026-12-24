@@ -1,0 +1,206 @@
+"""The sale-price comparison of ``crop_disposition(valuation='sale_price')``.
+
+Maintainer ruling, 2026-12-24 (issue 2015): a sale priced more than 10 times above or
+below the median of at least three other households prices nothing, neither its own
+household's uses (left blank, not given the median) nor anybody else's; a use priced
+from fewer than three sellers keeps its value and is marked.
+"""
+import json
+
+import pandas as pd
+import pytest
+
+from lsms_library import crop_valuation as V
+from tests.test_gh2015_crop_valuation import (
+    E1, S12, W, EthiopiaLike, FakeCountry, eth_row, frame, row, sellers, value)
+
+HIGH, LOW, UNSEEN = V.SALE_PRICE_CAUTIONS
+FEW, OWN_UNSEEN = V.USE_CAUTIONS
+
+
+def valued(rows, country=None, **kw):
+    return V.value_disposition(country or FakeCountry(), frame(rows), **kw)
+
+
+def counts(out, name='Mali', wave=W):
+    return out.attrs[V.ATTRS_KEY][name]['waves'][wave]
+
+
+@pytest.mark.parametrize('price,caution', [(1001.0, HIGH), (1000.0, None), (10.0, None), (9.9, LOW)])
+def test_a_sale_outside_the_band_prices_none_of_its_households_uses(price, caution):
+    rows = sellers(12, price=100.0) + [row('h1', 'sold', 1.0, 'Tas', value=price),
+                                       row('h1', 'stored', 3.0, 'Tas')]
+    out = valued(rows)
+    sale, use = value(out, 'h1', 'sold'), value(out, 'h1', 'stored')
+    assert sale['Value'] == price and sale['ValuationSource'] == 'reported'   # as recorded
+    if caution is None:
+        assert pd.isna(sale['valuation_caution'])
+        assert use['Value'] == pytest.approx(3 * price) and use['ValuationSource'] == 'own_sale_unit'
+        return
+    assert sale['valuation_caution'] == caution
+    assert pd.isna(use['Value'])                       # blank, not the 12 sellers' median
+    assert use['ValuationSource'] == 'none'
+    assert use['valuation_withheld'] == 'own_sale_price_implausible'
+    got = counts(out)
+    assert got['donors']['excluded_sale_price'] == 1 and got['donors']['excluded_site_q'] == 0
+    assert got['donors']['sales_priced'] == 13 and got['donors']['per_unit'] == 12
+    assert got['caution'][caution] == {'rows': 1, 'value': price}
+
+
+def test_another_own_sale_still_prices_the_use():
+    rows = sellers(12, price=100.0) + [
+        row('h1', 'sold', 1.0, 'Tas', value=5000.0),
+        dict(row('h1', 'sold', 2.0, 'Tas', value=300.0), v='B'),
+        row('h1', 'stored', 3.0, 'Tas')]
+    use = value(valued(rows), 'h1', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('own_sale_unit', 450.0)
+
+
+def test_an_implausible_sale_leaves_the_medians():
+    """Three sellers at 1, 2 and 3 and one at 1,000: the median is 2, not 2.5."""
+    rows = [row(f's{k}', 'sold', 1.0, 'Tas', value=p) for k, p in enumerate((1.0, 2.0, 3.0, 1000.0))]
+    use = value(valued(rows + [row('h1', 'stored', 1.0, 'Tas')]), 'h1', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('median_sale_unit_thin', 2.0)
+    assert pd.isna(use['valuation_caution'])           # three sellers
+
+
+def test_a_use_only_implausible_sales_could_price_is_blank():
+    """The 17 millet uses of Uganda 2013-14: one sale in a unit nobody else sold in,
+    200 times the price per kilogram of the crop in another state."""
+    rows = (sellers(4, price=10.0, u='Kg', condition='Epis')
+            + [row('s9', 'sold', 2.0, 'Sac (50 Kg)', value=200000.0),
+               row('h1', 'stored', 3.0, 'Sac (50 Kg)')])
+    out = valued(rows)
+    use = value(out, 'h1', 'stored')
+    assert pd.isna(use['Value']) and use['valuation_withheld'] == 'only_implausible_sale_prices'
+    assert value(out, 's9', 'sold')['valuation_caution'] == HIGH
+    assert counts(out)['sale_prices_compared'] == {'kg_same_state': 4, 'kg_any_state': 1}
+
+
+def test_the_other_state_judges_a_price_and_never_supplies_one():
+    rows = sellers(12, price=10.0, u='Kg', condition='Epis') + [row('h1', 'stored', 3.0, 'Kg')]
+    use = value(valued(rows), 'h1', 'stored')
+    assert pd.isna(use['Value']) and use['valuation_withheld'] == 'no_sale_in_state'
+
+
+def test_too_few_other_sellers_leave_the_price_and_say_so():
+    """Two others are not three; the seller's own second sale is no other seller."""
+    rows = sellers(2, price=100.0) + [
+        row('h1', 'sold', 1.0, 'Tas', value=5000.0),
+        dict(row('h1', 'sold', 1.0, 'Tas', value=5000.0), v='B'),
+        row('h1', 'stored', 3.0, 'Tas')]
+    out = valued(rows)
+    use = value(out, 'h1', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('own_sale_unit', 15000.0)
+    assert use['valuation_caution'] == OWN_UNSEEN
+    got = counts(out)
+    assert got['caution'][UNSEEN]['rows'] == 4 and got['caution'][OWN_UNSEEN]['rows'] == 1
+    assert got['donors']['excluded_sale_price'] == 0
+
+
+def test_one_vote_per_household():
+    """Five sales of one household are one seller."""
+    many = [dict(row('s0', 'sold', 1.0, 'Tas', value=1.0), v=f'C{k}') for k in range(5)]
+    rows = many + sellers(1, price=1.0, start=1) + [row('h1', 'sold', 1.0, 'Tas', value=500.0),
+                                                    row('h1', 'stored', 1.0, 'Tas')]
+    assert value(valued(rows), 'h1', 'stored')['Value'] == 500.0
+
+
+@pytest.mark.parametrize('n,caution', [(1, FEW), (2, FEW), (3, None)])
+def test_a_price_from_fewer_than_three_sellers_is_kept_and_marked(n, caution):
+    out = valued(sellers(n, price=100.0) + [row('h1', 'stored', 3.0, 'Tas')])
+    use = value(out, 'h1', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('median_sale_unit_thin', 300.0)
+    assert (use['valuation_caution'] == caution) if caution else pd.isna(use['valuation_caution'])
+    inputs = V.valuation_inputs(country='Mali')
+    assert inputs.set_index('i').loc['h1', 'valuation_sellers'] == n
+    assert counts(out)['caution'].get(FEW) == ({'rows': 1, 'value': 300.0} if caution else None)
+
+
+def test_ten_sales_of_two_households_are_two_sellers():
+    rows = [dict(row(f's{k % 2}', 'sold', 1.0, 'Tas', value=100.0, crop='Mais'), use='sold',
+                 v='A', source_variable=str(k)) for k in range(10)]
+    df = frame(rows + [row('h1', 'stored', 3.0, 'Tas')])
+    out = V.value_disposition(FakeCountry(), df)
+    use = value(out, 'h1', 'stored')
+    assert (use['ValuationSource'], use['valuation_level']) == ('median_sale_unit', 'v')
+    assert use['valuation_caution'] == FEW
+
+
+def test_a_withheld_household_neither_votes_nor_is_judged():
+    rows = sellers(3, price=100.0) + [row('h1', 'sold', 1.0, 'Tas', value=5000.0),
+                                      row('h1', 'stored', 3.0, 'Tas')]
+    out = valued(rows, holdout=['h1'])
+    assert pd.isna(value(out, 'h1', 'sold')['valuation_caution'])
+    assert value(out, 'h1', 'stored')['Value'] == 300.0      # predicted, not left blank
+    donors = counts(out)['donors']
+    assert donors['excluded_holdout'] == 1 and donors['excluded_sale_price'] == 0
+    # A withheld seller is no vote: two others remain, so h1's price stands.
+    out = valued(rows, holdout=['s0'])
+    assert value(out, 'h1', 'stored')['ValuationSource'] == 'own_sale_unit'
+
+
+def test_a_shipped_factor_moves_no_verdict():
+    rows = (sellers(4, price=10.0, u='Kg') + [row('h1', 'sold', 1.0, 'Tas', value=5000.0),
+                                              row('h1', 'stored', 3.0, 'Tas')])
+    table = pd.DataFrame({'u': ['Tas'], 'KgFactor': [1.0]}).set_index('u')
+    plain, passed = valued(rows), valued(rows, shipped_factors=table)
+    for out in (plain, passed):
+        assert value(out, 'h1', 'sold')['valuation_caution'] == UNSEEN
+        assert value(out, 'h1', 'stored')['Value'] == 15000.0
+
+
+def test_the_implied_weight_reads_no_implausible_sale():
+    """A use whose only weight came from implausible sales has none."""
+    kilos, use = sellers(6, price=2.0, u='Kg'), [row('h1', 'stored', 3.0, 'Tas')]
+    out = valued(kilos + sellers(6, price=50.0, start=20) + use)
+    assert value(out, 'h1', 'stored')['KgSource'] == 'price_implied'
+    out = valued(kilos + sellers(4, price=50.0, start=20) + sellers(2, price=9000.0, start=60) + use)
+    assert counts(out)['donors']['excluded_sale_price'] == 2
+    assert value(out, 'h1', 'stored')['KgSource'] == 'none'      # four sales, not five
+
+
+def test_ethiopias_section_12_sales_are_compared_once():
+    cp = pd.DataFrame([dict(t=E1, v='A', i=f's{k}', j='Avocado', production_obs='reported:s12:1:1',
+                            Quantity_sold=1.0, Unit_sold='Kg', Value_sold=p, Derivation=S12)
+                       for k, p in enumerate((5.0, 5.0, 5.0, 900.0))]).set_index(['t', 'v', 'i', 'j'])
+    rows = [eth_row('s3', 'consumed', 2.0), eth_row('h1', 'consumed', 2.0)]
+    with pytest.warns(V.SalePriceScreenWarning, match='^Ethiopia/.*: 1 sales'):
+        out = V.value_disposition(EthiopiaLike(cp), frame(rows))
+    got = out.reset_index().set_index('i')
+    assert got.loc['s3', 'valuation_withheld'] == 'own_sale_price_implausible'
+    assert got.loc['h1', 'Value'] == 10.0
+    extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']['waves'][E1]
+    assert extra['sales_priced'] == 4 and extra['per_unit'] == 3
+    assert extra['excluded_sale_price'] == extra[HIGH] == 1 and extra['excluded_site_q'] == 0
+
+
+def test_the_warning_uses_the_columns_names_and_is_silent_when_nothing_is_found():
+    import warnings
+    rows = sellers(12, price=100.0) + [row('h1', 'sold', 1.0, 'Tas', value=5000.0),
+                                       row('h1', 'stored', 3.0, 'Tas'),
+                                       row('h2', 'stored', 3.0, 'Tas', condition='Epis'),
+                                       row('s90', 'sold', 1.0, 'Tas', value=90.0, condition='Epis')]
+    with pytest.warns(V.SalePriceScreenWarning) as caught:
+        out = valued(rows)
+    said = str(caught[0].message)
+    for label in (HIGH, LOW, 'own_sale_price_implausible', FEW, V.ATTRS_KEY):
+        assert label in said
+    json.dumps(out.attrs[V.ATTRS_KEY])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', V.SalePriceScreenWarning)
+        valued(sellers(12, price=100.0) + [row('h1', 'stored', 3.0, 'Tas')])
+
+
+def test_the_labels_are_documented():
+    from lsms_library.paths import countries_root
+    package = countries_root().parent
+    info = (package / 'data_info.yml').read_text()
+    for label in (*V.VALUATION_CAUTIONS, *V.WITHHELD_REASONS):
+        assert f'`{label}`' in info, label
+    guide = package.parent / 'docs' / 'guide' / 'feature.md'
+    if guide.exists():
+        text = guide.read_text()
+        for label in (HIGH, LOW, FEW, OWN_UNSEEN, UNSEEN, 'own_sale_price_implausible',
+                      'only_implausible_sale_prices'):
+            assert f'`{label}`' in text, label

@@ -3117,11 +3117,29 @@ Columns:
         kilograms), `no_quantity`, `sale_value_missing`,
         `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q
         flags its Quantity or Quantity_kg, ruling Q6 (a)),
+        `own_sale_price_implausible` (the household's own sale that would
+        have priced it is more than 10x above or below the median price of
+        at least three other households; ruling of 2026-12-24),
+        `only_implausible_sale_prices` (only such sales, of other
+        households, could price it),
         `no_sale_of_crop` (no priced sale of the crop in the wave),
         `no_sale_in_state` (none in its state; no state conversion is
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+    valuation_caution:
+      type: str
+      optional: true
+      note: |
+        Valued calls only; ruling of 2026-12-24.  On a `sold` row, what
+        comparing its price with the median of at least three other
+        households found: `sale_price_implausibly_high` /
+        `sale_price_implausibly_low` (more than 10x away: the sale is served
+        as recorded and prices nothing), or `sale_price_not_compared` (too
+        few other sellers: it keeps its price).  On a use that has a value,
+        a weakness of the price: `priced_from_fewer_than_three_sellers` (a
+        median over one or two households) or `own_sale_price_not_compared`
+        (priced only by own sales that could not be compared).  NA otherwise.
   plantings:
     # GH #2293; guide: docs/guide/plantings.md.
     PlotAreaPlanted:
