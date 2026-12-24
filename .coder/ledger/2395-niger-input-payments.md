@@ -75,7 +75,8 @@ Each cell: lines served / FCFA / of them zero.  In brackets, lines not served be
 | Other phytosanitary | 19 / 352,200 / 0 | 19 / 281,950 / 0 | 24 / 223,850 / 0 |
 | All | 2,693 / 23,380,105 / 5 (15) | 673 / 17,379,150 / 7 | 2,870 / 28,706,000 / 14 (3) |
 
-- **Not served:** the 18 code lines.  12 are "Manquant" throughout; 8 of those (2011-12) have no other answer
+- **Not served:** the 18 code lines.  If the 6 on real purchases should be served as recorded, one
+  line on each entry does it (`when: {variable: as02cq07, equals: 9}`, and `AS02CQ07`); the totals grow by 3,999,996 and 199,999,998 FCFA.  12 are "Manquant" throughout; 8 of those (2011-12) have no other answer
   either and, as before, no row in the country table.  6 say the input was bought, with
   a quantity: 2011-12 hid 11410 (slots 5, 8, 13, 14) and 2014-15 152-18-0 (slots 13, 14).
 - **Rows:** every payment is on a used line, so none lacks a row and none was added.
@@ -100,9 +101,10 @@ merge of development `555f16471` leaves the change to the library the same.
 
 - **Payments served**, summed from the served table, equal the raw files line by line, input by input
   (table in §6): 2011-12 3,366 lines, 40,759,255 FCFA; 2014-15 2,870 lines, 28,706,000 FCFA.
-- **Cold builds** in private roots, all 26 Niger tables and `panel_ids` / `updated_ids`: 25 are equal.
-  `plot_inputs` has the same 97,345 rows, and only `Value_purchased` changes: 3,366 values in 2011-12 and
-  2,870 in 2014-15, all NA before.  In the all-rounds table the column now comes before `Applied`.
+- **Cold builds** in private roots, all 25 Niger tables, `panel_ids` and `updated_ids`: all equal but
+  `plot_inputs`.  It has the same 97,345 rows, and only `Value_purchased` changes: 3,366 values in 2011-12 and
+  2,870 in 2014-15, all NA before.  In the all-rounds table and in `Feature` the column now comes before
+  `Applied` instead of after `Unit_purchased`.
 - **One round alone**, cold, warm, and after an all-rounds request: equal to each other and to the slice of
   the whole table.  They gain the column.
 - **`Feature('plot_inputs')`**, for Niger and for Niger with Burkina Faso: the same change and no other.
@@ -116,9 +118,9 @@ merge of development `555f16471` leaves the change to the library the same.
   fingerprints, 0 of 38 framework ones.  Positive control, a no-op in `df_data_grabber`: 588 tables, 2,465
   waves, 53 fingerprints.
 - **Tests that changed, with data**, through the CI shard plugin at `459f9ff70`: 6 files, 105 passed, 0 skipped.
-- **Other test files that read Niger, with data**: 66 files, 1,690 passed, 5 skipped (each needs a warm table of
-  Ethiopia, Malawi or Niger `plot_features` that is not in a private root), none failed.  Two long files
-  were left to CI: `test_benin_2021_wave.py` and `test_feature_canonical_index.py`.
+- **Other test files that read Niger, with data**, none failed: 66 files at `efcae89a0`, 1,690 passed,
+  5 skipped; `test_benin_2021_wave.py`, `test_feature_canonical_index.py` and one of the 66 again at
+  `a53e7b106`, 244 passed, 5 skipped.  Each skip needs a warm table that a private root does not have.
 - **Mutants**: 16, 15 killed.  The survivor takes the column out of the currency module only, and
   `data_info.yml` still says it is money, so nothing changes.  With both taken out the test first passed too,
   because `Cost` keeps the table monetary; `test_the_payment_is_money` was added and kills it.
@@ -126,7 +128,8 @@ merge of development `555f16471` leaves the change to the library the same.
 - **`git merge-tree`**: clean against development `555f16471` and `sweep/crop-expenditures-20261224`.
   `sweep/niger-panel-unlink-20261224`: both add a last section to `CONTENTS.org`; keep both.
   `sweep/ethiopia-input-payments-20261224`: neighbouring lines in `.github/pr_data_shards.json`; keep both.
-  `sweep/ehcvm-payments-20261223`: nothing beyond its conflicts with development.
+  `sweep/ehcvm-payments-20261223`: nothing beyond its conflicts with development, one of them the count of
+  code decisions in `test_gh1983_review_fixes.py`, now `164 + 32 + 1 + 2`; add the counts, do not pick a side.
 
 Not checked: the World Bank panel and EPAR for the same payments; the paper questionnaires of single
 households, which are not released, so the six code lines on real purchases rest on the evidence above.
@@ -149,9 +152,10 @@ households, which are not released, so the six code lines on real purchases rest
 >
 > - **Not served: 18 lines whose amount is a code**, 999,999 in 2011-12 and 99,999,999 in 2014-15.  Both are
 >   all nines, far above the next amount (486,000 and 1,200,000).  On 12 of the 18 the whole purchase is
->   "missing".  The other 6 say the input was bought and give a quantity (2011-12 household 11410, four lines;
->   2014-15 household 152-18-0, two lines); there one million or 100 million FCFA for a few sacks or
->   measures of seed is not possible.
+>   "missing".  The other 6 say the input was bought and give a quantity: 2011-12 household 11410, one
+>   million FCFA each for 10 kg of NPK, 18 sachets of fungicide, 5 tiya of cowpea seed and 3 tiya of
+>   groundnut seed; 2014-15 household 152-18-0, 100 million FCFA each for 4 and 5 tiya of seed.  Their rows
+>   and quantities stay; only the amount is missing.
 > - **Question 8 changes its letters.**  In 2011-12, 8b is the amount; in 2014-15, 8B is the unit and 8C the
 >   amount.  The tests check that each script reads the amount.
 > - No row is added or lost: every payment is on a line whose input was used.
@@ -166,8 +170,9 @@ households, which are not released, so the six code lines on real purchases rest
 >   not recorded whether one purchase was written twice, so a total for the round counts both.
 > - 191 purchases are ten or more times off the usual price per unit (list in the ledger folder).
 >
-> Every other column, row and Niger table is unchanged, and so is every other country.  A request for one of
-> these two rounds alone now has the column too, and with `currency='column'` its currency (XOF).
+> Every other value, row and Niger table is unchanged, and so is every other country.  Two changes of shape:
+> a request for one of these two rounds alone now has the column, and in the table of all rounds
+> `Value_purchased` now comes before `Applied` instead of after `Unit_purchased`.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
