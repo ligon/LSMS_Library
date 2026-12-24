@@ -78,6 +78,9 @@ on the row.
   98 there beside `Quantity` NA.  Kept on purpose (lossless contract, GH #1483); say if the
   served frame should drop it instead.
 - The parcel 98 masks in Niger and Mali stay silent (no key).  Out of this ruling's scope.
+- `unknown_manure_total_inputs` (reached only through `derivation_inputs`) raises pandas'
+  `PerformanceWarning` ("highly fragmented") on the wide `s16a` frame it assigns to.
+  Cosmetic; building the three helper columns as their own frame would remove it.
 
 ---
 ### Phase 3 — verification
@@ -165,31 +168,49 @@ merged Niger script hashes to the pin this branch writes (`0a88843a…`).
 
 **Every other table.**  All declared and derived tables of the five countries except
 `plot_inputs` and `panel_ids`, for 2021-22, built at base (`42e15c5de`) and head
-(`b69ebfea9`) in private roots: **116 of 116 frame-equal** (13 are empty on both sides:
+(`b69ebfea9`) in private roots (the base in two steps): **116 of 116 frame-equal** (13 are empty on both sides:
 the `community_prices` of four countries, Mali `food_coping`, `livestock` and
 `people_last7days`, Niger `cultivation_records` and `farm_cost_operands`, Senegal
 `crop_production`, `livestock`, `people_last7days` and `plot_labor`).  Mali's other waves
 were not built table by table; `mali.py` gains one function only 2021-22 calls, and the
 `plot_inputs` comparison above covers every Mali wave.
 
-**Tests with data** (`21a4fbd64`, private root, `-n 5 --dist=loadfile`):
-`tests/test_gh2343_manure_total_98.py` (new) and the six files it changes
-(`test_benin_2021_wave.py`, `test_togo_2021_wave.py`, `test_ehcvm_plot_inputs_identity.py`,
-`test_gh2214_value_purchased.py`, `test_senegal_1483_s16b.py`,
-`test_mali_1483_header_adapter_20261110.py`): 345 passed.  Through the CI wrapper
-(`scripts/private_ci_check.py --stage data-tests` with `-p scripts.pr_data_shards
---data-shard 1/1`): 345 executed of 345, 0 failures, 0 skips, 0 marked skips, so no
-undeclared skip.  The related files besides (`test_gh1742_niger_plot_inputs_owner.py`,
-`test_derivations.py`, `test_gh2299_mali_purchase_units.py`, `test_niger_value_sentinels.py`,
-`test_niger_npk_grade.py`, `test_niger_u_sentinel.py`, the two `test_gh1696_mali_s16a_*`)
-passed at `8fa1a3637`, where the one failure was the identity oracle fixed in `21a4fbd64`.
-The new file's weight in `.github/pr_data_shards.json` is the 136 s measured here.
+**Tests with data.**  The branch changes ten test files: the new
+`tests/test_gh2343_manure_total_98.py` and nine existing ones whose oracles or drivers had
+to state the ruling (`test_benin_2021_wave.py`, `test_togo_2021_wave.py`,
+`test_ehcvm_plot_inputs_identity.py`, `test_gh2214_value_purchased.py`,
+`test_senegal_1483_s16b.py`, `test_mali_1483_header_adapter_20261110.py`,
+`test_gh1751_niger_acquisition_position.py`, `test_gh1696_mali_s16a_2021.py`, and the
+Senegal `2021-22/_/mapping.py` pin in `test_gh1500_senegal_missing_food_unit.py`).
+- At the branch head (`16aa232f2`; only the ledger and the shard file differ at the
+  tip), private root, `-n 5 --dist=loadfile`: 438 passed.  Through the CI wrapper
+  (`scripts/private_ci_check.py --stage data-tests`, `-p scripts.pr_data_shards
+  --data-shard 1/1`): 438 executed of 438, 0 failures, 0 skips, 0 marked skips: no
+  undeclared skip.
+- On the merge with development (`ead9c1d5a`, which holds #2328), then #2380
+  (`e744de2d2`) and #2365 (`c1236b781`), committed in a throwaway node clone: the same ten
+  files, 438 passed.  So the count is 63 (+1) under development's missing-code files too.
+- The related files besides (`test_gh1742_niger_plot_inputs_owner.py`, `test_derivations.py`,
+  `test_gh2299_mali_purchase_units.py`, `test_niger_value_sentinels.py`,
+  `test_niger_npk_grade.py`, `test_niger_u_sentinel.py`, the two other
+  `test_gh1696_mali_s16a_*`) passed at `8fa1a3637`.
+- Every other data test that reads `plot_inputs` or its transforms for an EHCVM country
+  (grep of `tests/`, 47 files not run above), through the CI wrapper at `16aa232f2`: 1,654
+  tests, 1,639 passed, 0 failures, 15 skipped, every skip within its declared `skips`
+  allowance (`test_863_transforms.py` 2, `test_867_nitrogen_content.py` 1,
+  `test_comparable_set_kinds.py` 1, `test_feature_canonical_index.py` 1,
+  `test_gh323_benin_togo.py` 2, `test_gh866_stale_country_parquet_not_laundered.py` 8).
+- No shard weight is added for the new file (about 90-136 s here): development adds
+  `tests/test_gh2325_nigeria_demand_labels.py` on the same sorted line, so an entry
+  conflicts on merge, and a missing weight costs balance, never coverage.
 
 **Unit tier** (credentials hidden: `LSMS_SKIP_AUTH=1`, no AWS variables, a missing
-creds file, empty config): at `8fa1a3637`, 12 failures, all drivers of the three changed
-scripts (Niger `test_gh1751_niger_acquisition_position.py` x10, Mali
-`test_gh1696_mali_s16a_2021.py`, the Senegal `mapping.py` pin in
-`test_gh1500_senegal_missing_food_unit.py`); fixed in `b0fcdd273`.  UNIT_TIER_FINAL
+creds file, empty config; all of `tests/`, `-n 5 --dist=loadfile`):
+- at `8fa1a3637`: 12 failures, all drivers of the three changed scripts (Niger
+  `test_gh1751_niger_acquisition_position.py` x10, Mali `test_gh1696_mali_s16a_2021.py`,
+  the Senegal `mapping.py` pin in `test_gh1500_senegal_missing_food_unit.py`);
+- at `b0fcdd273` (the final code and tests): **22,670 passed, 7,237 skipped, 4 xfailed,
+  0 failed**.
 
 No "terminate called without an active exception" in any run.
 
