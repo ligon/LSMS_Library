@@ -2248,7 +2248,7 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    therefore =rotating-panel= (1,567 of 6,622 households are "Ménage
    non-panel"), a judgement call that does not change whether the boundary
    warns.
-2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,028 =i=,
+2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,030 =i=,
    exactly the crosswalk's; see the entry of that date.)*
    *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
    crosswalk's 4,589.*  466 households flagged =PanelHH= = "Ménage panel"
@@ -3231,7 +3231,7 @@ in turn differs from the file by one household in Diffa (156/227 against 155/228
 so it tabulates the same two cover variables.  The match checks this reading of the cover and does
 not corroborate that the cells are strata.  The BID's sentence is what names the stratum.
 
-*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,028 households
+*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,030 households
 in both waves (recounted 2026-12-24, GH #2425; none of the 27 unlinked is among them) change
 stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
 Urbain 12.
@@ -6757,16 +6757,17 @@ from =(grappe, menage)=, so a number that recurs is one id string.  The 2021-22 
 "Ménage non-panel" does.  Maintainer, 2026-12-24: do what Benin does.  A household is linked
 if the survey marks it as a repeat and at least one earlier member remains.
 
-| 2021-22 "Ménage panel" households | households | served id | in =panel_ids.json= |
+| 2021-22 households | households | served id | in =panel_ids.json= |
 |-----------------------------------+------------+-----------+---------------------|
 | cover records the 2018-19 number | 4,567 | the 2018-19 id | yes |
 | cover records none | 461 | the 2018-19 id | yes, since this date |
 | every pre-loaded 2018-19 member gone | 26 | =E2_= + the digits | no (22 were) |
 | no pre-loaded roster (476-8) | 1 | =E2_476008= | no (nor before) |
+| "Ménage non-panel", but the cover records the 2018-19 number | 2 | the 2018-19 id | yes, since this date |
 
-"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves, and
+"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,030 households are in both waves, and
 no 2021-22 household outside =panel_ids.json= shares an id with a 2018-19 one; =_/panel_ids.py=
-refuses to write a crosswalk that breaks this.  The three grounds are registered in
+refuses to write a crosswalk that breaks this.  The four grounds are registered in
 =_/derivations.yml=, and =Country('Niger').derivation_inputs(key)= returns the rosters.
 
 Do the current members match the 2018-19 roster of the same number (sex, and birth year
@@ -6781,16 +6782,16 @@ within one year), against the next household of the grappe?  The 26: 7 of 92 (7.
   gone.  2018-19: women born 1949 (head), 1980 and 1990.  2021-22: a man born 1959 (head), his
   wife born 1968, and five girls and women born 1999 to 2014.  None matches.  Of the 466 without a
   recorded number, 461 are linked; the other five are this one and 4 of the 26.
-- *Two unflagged households record a 2018-19 number* (so 4,591 record one that exists, of which
-  4,589 are flagged panel): (456, 24) names (456, 8) and (464, 23) names (464, 7).  The numbers
-  they name were not interviewed again under the old number.  Both say they were interviewed in
-  2018/19 (=s00q07d=) and are in the same dwelling (=s00q07e=); the only two of the 1,567
-  "Ménage non-panel" that do.  Every member matches: a man born 1981, alone both times; and the
-  same four people (born 1983, 1990, 2015, 2018).  They look like the 2018-19 households under a
-  new number, against the flag.  Not linked, as before; a question for the maintainer.
+- *Two unflagged households are linked under a new number (maintainer, 2026-12-24):* (456, 24)
+  is 2018-19's (456, 8), served as =E_456008=, and (464, 23) is (464, 7), served as =E_464007=.
+  The flag says "Ménage non-panel", but the cover also says interviewed in 2018/19 (=s00q07d=)
+  and same dwelling (=s00q07e=), the only two of the 1,567 "non-panel" that do, and records the
+  old number.  Every member matches: a man born 1981, alone both times; and the same four people
+  (born 1983, 1990, 2015, 2018).  The old numbers are not in use in 2021-22, nor the new ones in
+  2018-19.  (So 4,591 covers record a 2018-19 number: 4,589 flagged panel, and these two.)
 
-*How the new id is applied.*  =updated_ids.json= renames the 27 (='E_7001'= -> ='E2_7001'=),
-and =id_walk= applies that to every 2021-22 table.  So a key of =updated_ids= is not
+*How the new id is applied.*  =updated_ids.json= renames the 27 (='E_7001'= -> ='E2_7001'=)
+and these two (='E_456024'= -> ='E_456008'=), and =id_walk= applies that to every 2021-22 table.  So a key of =updated_ids= is not
 necessarily a link; the links are =panel_ids.json=.  One wave's own frame
 (=Country('Niger')['2021-22'].housing()=) still carries the raw number, as everywhere.
 
