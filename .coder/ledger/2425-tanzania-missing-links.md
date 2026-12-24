@@ -98,7 +98,7 @@ every step shares its head. That was wrong.) Example: the head of 09020160030115
 
 Base is change 1 (fe9f356b1). The two crosswalk files are the same in every commit named here.
 - **Lists.** `results/changed_ids.csv` is the final list. `changed_ids_A.csv`, `_B` and `_C` were written by `simulate.py` for the plan, and other scripts read them; `_C`
-  names the same 1,300 ids.
+  names the same 1,300 ids. Their columns of shared persons are superseded: they still say "no common key" for 2019-20.
 - **Crosswalk.** The 1,300 changed ids are exactly `results/changed_ids.csv` (`check_crosswalk.py`), and the generator writes both committed files again. No
   id is served twice in a round.
 - **Tables** (46bcbce61 against fe9f356b1; every table built cold in private data roots): 27 tables and 4 further calls (`market=`, `basis=`, `units=`). After giving the
@@ -119,8 +119,8 @@ Base is change 1 (fe9f356b1). The two crosswalk files are the same in every comm
 - **Mutants** (`mutants.py`, at b2003ae97, the last one later): 32 faults put back one at a time, in both rules, the sources and the JSON; all 32 are caught, 29 of them without survey data. Two are the
   guards of change 1 that had no test.
 - **Tests**, with data, at b2003ae97: 52 Tanzania files, the two changed ones included: 1,131 passed, none skipped. 8 files on ids, samples, population, dates and derivations: 1,429 passed, 95 skipped, 4
-  expected failures. 16 of the 95 are not declared skips: they are GhanaAHIES tests, whose `sample` does not build in my 12 GB steps (also not alone). The
-  review of PR #2447 ran them. This change moves nothing of that country.
+  expected failures. 16 of the 95 are GhanaAHIES tests, whose `sample` does not build in my 12 GB steps (out of memory, also alone). In the
+  review of PR #2447 15 of them ran and passed, and one is a declared skip. This change moves nothing of that country.
   Without data, whole suite, at b2003ae97: 23,603 passed, 7,510 skipped, 4 expected failures, none failed. The five test files that read these notes: again after the last edit of them, 144 passed.
 - **Merge** with development 555f16471: no conflict (`git merge-tree`); no Tanzania file has changed there since the merge in change 1.
 

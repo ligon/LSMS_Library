@@ -306,7 +306,7 @@ through 2014-15, and the tenth is 0771-001, whose link this change keeps. So 39 
   of them without survey data.
 - Tests. The two crosswalk files are the same in every commit named here.
   - With data, at be8968f0e: 16 files on ids, samples and derivations, 1,427 passed, 97 skipped (corrected later: 16 of
-    these were not as declared, but GhanaAHIES tests whose build ran out of memory; the review of PR #2447 ran them, and they passed), 1 failed (a GhanaLSS build
+    these are GhanaAHIES tests whose build ran out of memory; in the review of PR #2447 15 of them ran and passed), 1 failed (a GhanaLSS build
     killed for lack of memory; its file passes when run alone, at 4d9d95985). 50 Tanzania files: 1,071 passed, none skipped.
   - With data, after merging development 98642e781 (d221ed058): 8 files, 965 passed, none skipped.
   - Without data, whole suite, at be8968f0e: 23,225 passed, 7,492 skipped, 1 failed
