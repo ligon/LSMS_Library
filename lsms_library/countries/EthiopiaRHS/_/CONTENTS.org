@@ -2050,12 +2050,15 @@ as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
 - In the 1997 price survey tej costs 1.16 birr on average, tella 0.60.
 - 202 of the 290 households with 71 in 1997 had it in 1994b or 1995.
 - Only 2 rows have code 70.  No household has both, so no two rows merge.
-- A tassa cost 0.94 of the village's price for a kilogram of tella (median), as in
-  1994a and 1994b (0.83 in 1995), but 0.46 of its price for a kilogram of tej.
+- A tassa cost 0.94 of the village's price for a kilogram of tella (median), but
+  0.46 of its price for a kilogram of tej.  A tassa of milk cost 0.86 of the
+  kilogram price in the same round, so a tassa holds about a kilogram.  Village by
+  village the prices do not move together (7 villages), so this is weak evidence.
 - 99 of the 312 rows are in 5 villages where the price survey found no tej.  It
   found tella in all 18.
-- The price survey of 1994a to 1995 had one code for both, 161 TELLA/TEJ.  The
-  survey team recoded it to 70, tella.
+- The prices of 1994a, 1994b and 1995 carry one older code for both drinks, 161
+  TELLA/TEJ, which the survey team recoded to 70, tella.  They cannot tell the two
+  apart.  Only the 1997 prices can.
 Some of the 312 may be tej; nothing marks them.  In the price file 70 and 71 are
 two items, so there 71 stays Tej, and it prices no household food from 1994a on.
 70 is served as Tella (72 village prices, 1994a to 1997).  It prices the household
