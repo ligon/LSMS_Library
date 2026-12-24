@@ -47,15 +47,17 @@ layout as 2011-12 but UPPERCASE columns:
 """),
     ("""quantity purchased, in the purchase's own unit
   AS02CQ08B = Unit_purchased, in the vocabulary of `u` as in the EHCVM waves
-            (ehcvm.served_unit_labels); on 143 of 2,872 purchases it is not
-            the unit of use `u`
+            (ehcvm.served_unit_labels), on purchases only: on 270-8-0 slot 12
+            every purchase answer is the missing code (9, 999, 9, 99,999,999),
+            and 9 would read as Sac.  On 143 of 2,872 purchases it is not the
+            unit of use `u`
   AS02CQ08C amount paid, FCFA ("valeur totale des intrants achetés, y compris
             les paiements en nature") = Value_purchased (GH #2395), as
             recorded: blank missing, zero zero, never a reason to serve a row.
             The code 99,999,999 is decoded at the read (_/missing_codes.yml).
 """, """quantity purchased (native purchased-unit, AS02CQ08B)
 """),
-    ("""    'Unit_purchased':     _served_units(src['AS02CQ08B']).values,
+    ("""    'Unit_purchased':     _served_units(src['AS02CQ08B'].where(purchased.eq(True))).values,
     # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
     'Value_purchased':    pd.to_numeric(srcn['AS02CQ08C'], errors='coerce').values,
 """, ""),

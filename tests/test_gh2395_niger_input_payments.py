@@ -115,14 +115,14 @@ class TestSynthetic:
                               qb: [2.0, 2.0, 2.0, 2.0, None, None],
                               paid: [300.0, 0.0, 1250.0, 99.0, None, None]})
             if not early:
-                n['AS02CQ08B'] = [1.0, 3.0, 2.0, 3.0, None, None]
+                n['AS02CQ08B'] = [1.0, 3.0, 2.0, 3.0, None, 9.0]
             if section == '3C':
                 n[paid] = n[paid] + 5
             c = n.astype(object)
             c[slot] = ['semences'] * 4 + ['urée', 'semences']
             c[crop], c[unit] = 'mil', 'kg'
             if not early:
-                c['AS02CQ08B'] = ['Kilogramme', 'Tiya', 'Gramme', 'Tiya', None, None]
+                c['AS02CQ08B'] = ['Kilogramme', 'Tiya', 'Gramme', 'Tiya', None, 'Sac']
             return n, c
 
         def read(path, convert_categoricals=True, **kw):
@@ -165,6 +165,7 @@ class TestSynthetic:
             return
         got = dict(zip(out.index.get_level_values('input_obs').str.rsplit('=', n=1).str[1].astype(int),
                        out['Unit_purchased']))
+        # Line 15: the purchase is "Manquant", so its unit code 9 is not Sac.
         assert {k: v for k, v in got.items() if pd.notna(v)} == {13: 'Kg', 11: 'Tiya', 12: 'Gramme'}
         assert out['Unit_purchased'].dtype == 'string' and set(got) == {11, 12, 13, 6, 15}
 
@@ -272,14 +273,19 @@ class TestReleased:
         assert rows['Value_purchased'].isna().all() and rows['Quantity_purchased'].gt(0).all()
 
     def test_the_unit_of_the_2014_purchase(self):
-        """Line by line AS02CQ08B, in the labels of `u`; every purchase has one."""
+        """Line by line AS02CQ08B, in the labels of `u`; every purchase has one, and no other
+        line.  270-8-0 slot 12 has the missing code in every purchase answer, its unit's 9 too."""
         from lsms_library.local_tools import get_dataframe
         raw = get_dataframe(str(ROOT / '2014-15' / 'Data' / _DATA['2014-15'] / 'ECVMA2_AS02CP1.dta'),
                             convert_categoricals=False, missing_codes=False)
         raw = raw[raw['AS02CQ03'].eq(1)]
         served, ids = _served('2014-15')
-        want = {(ids.get(h, h), int(s)): (UNITS.get(u, 'Unknown'), UNITS.get(b)) for h, s, u, b in zip(
-            _household(raw, '2014-15'), raw['AS02CQ02'], raw['AS02CQ05B'], raw['AS02CQ08B'])}
+        coded = raw['AS02CQ07'].eq(9)
+        assert list(zip(_household(raw, '2014-15')[coded], raw.loc[coded, 'AS02CQ02'],
+                        raw.loc[coded, 'AS02CQ08B'])) == [('270080', 12, 9)]
+        want = {(ids.get(h, h), int(s)): (UNITS.get(u, 'Unknown'), None if c else UNITS.get(b))
+                for h, s, u, b, c in zip(_household(raw, '2014-15'), raw['AS02CQ02'],
+                                         raw['AS02CQ05B'], raw['AS02CQ08B'], coded)}
         out = served.reset_index()
         got = {(r.i, int(r.input_obs.rsplit('=', 1)[1])):
                (r.u, None if pd.isna(r.Unit_purchased) else r.Unit_purchased) for r in out.itertuples()}
