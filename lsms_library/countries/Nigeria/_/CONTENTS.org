@@ -4790,6 +4790,9 @@ Codes 105 (2018-19), 330 and 431-441 (2015-16 on) were added later.
 twice).  So no served amount pools two windows.  The wave scripts assert one
 window per =(t, j)=.
 
+Item 316 is =Vitamin= in every round.  2010Q3 used to say =Vitamins=, but all eight
+W1-W4 forms print the same words, "Vitamin suplements".
+
 *Sources.*  Questionnaires are the PDFs in each wave's =Documentation/=; pages
 are PDF pages.  Every one prints the filter question as "Over the past 7 days
 ...", "Over the past 30 days ...", "Over the past 6 months ..." ("six months"

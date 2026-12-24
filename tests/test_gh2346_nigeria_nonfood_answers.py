@@ -3,6 +3,7 @@
 Synthetic: the rule on made-up lines, beside Ethiopia's own.  Data-gated: the served
 table against a recount of the released files that uses none of the module's code.
 """
+import json
 import re
 from pathlib import Path
 
@@ -120,6 +121,13 @@ def test_a_release_of_another_shape_is_refused(leaf, rows, message):
         _serve(leaf, _lines(*rows))
 
 
+def test_the_first_four_waves_name_a_code_one_way():
+    """Their forms share one code list; 2010Q3 called item 316 `Vitamins`, the others `Vitamin`."""
+    labels = pd.DataFrame(json.loads((NIGERIA / '_/nonfood_items.json').read_text()))
+    names = labels[[t for t in FILES if t < '2019Q2']].replace('', None)
+    assert names.nunique(axis=1).max() == 1 and names.loc['316'].eq('Vitamin').all()
+
+
 def test_one_label_in_two_lists_is_refused(leaf):
     other = _lines((2, 1, 1.0)).rename(columns={'s8q3': 's8q5', 's8q4': 's8q6'}).assign(hhid=2)
     with pytest.raises(leaf['NigeriaNonfoodError'], match='two lists'):
@@ -194,7 +202,6 @@ def test_every_row_against_the_released_files(served, t):
     counts = kept.groupby([answer.rename('Answer'), kind.rename('amount')]).size().to_dict()
     assert counts == COUNTS[t]
 
-    import json
     labels = json.loads((NIGERIA / '_/nonfood_items.json').read_text())[t]
     want = {(i, labels[code]): (a, x) for i, code, a, x in
             zip(kept['i'], kept['code'], answer, kept['amount'].fillna(-1))}
@@ -235,7 +242,6 @@ def _likeness(name, released):
 @pytest.mark.parametrize('t', ['2023Q3', '2024Q1'])
 def test_wave_5_names_are_those_of_the_released_codes(t):
     """Each name is closest to the released label of its own code, so two swapped names fail."""
-    import json
     names = {c: n for c, n in json.loads((NIGERIA / '_/nonfood_items.json').read_text())[t].items() if n}
     wave, files = FILES[t]
     released = {}
