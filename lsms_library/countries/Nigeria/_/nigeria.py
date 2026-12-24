@@ -1928,7 +1928,8 @@ def _pick_channel(channels):
 
 
 def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
-                       purchased_idx=None, improved=None):
+                       purchased_idx=None, improved=None, purchase_screen=None,
+                       seed_used=None):
     """Build item-level seed rows (input='Seed') for one wave.
 
     Parameters
@@ -1944,10 +1945,24 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         their summed quantity is Quantity_purchased and Purchased=True when
         positive.  None -> infer from channel['purchased'].
     improved : Series aligned to df (nullable boolean) | None.
+    purchase_screen : Series aligned to df | None
+        The plot's purchase question (W1-W3 ``s11eq14``, 1 yes / 2 no).
+        Purchased is True on yes or a positive purchased quantity, False on
+        an explicit no, NA on a blank (GH #2273, ruled 2026-12-22, the
+        #1183 rule).  None (W4/W5, no purchase question at this grain):
+        True on a positive purchased quantity, False on a recorded zero, NA
+        where none is recorded.
+    seed_used : Series aligned to df | None
+        The line's seed-use question (W1-W3 ``s11eq3``, 1 yes / 2 no).  A
+        line answered yes is kept by ``assemble_plot_inputs`` even when it
+        records nothing else: "seed used, amount unknown" (maintainer ruling
+        2026-12-23, after the GH #2273 review).  It rides in the private
+        ``_seed_used`` column and is never served.  None (W4/W5): no such
+        question at this grain.
 
     Returns a DataFrame with columns
         [i, plot, input, crop, Quantity, u, Purchased, Quantity_purchased,
-         Improved].
+         Improved], plus the private ``_crop_label`` (and ``_seed_used``).
     """
     i = df[hhid].apply(format_id)
     plot_id = df[plot].apply(format_id)
@@ -1978,9 +1993,17 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         pq = pd.Series(pq.values, index=df.index, dtype='Float64')
     else:
         pq = pd.Series(pd.NA, index=df.index, dtype='Float64')
+    # GH #2273: a missing purchased quantity is not an observed "no".  The
+    # old where-chain read an NA condition as False and served False there.
     purchased = pd.Series(pd.NA, index=df.index, dtype='boolean')
-    purchased = purchased.where(~(pq > 0), True)
-    purchased = purchased.where(~(pq == 0), False)
+    if purchase_screen is None:
+        purchased = purchased.mask((pq == 0).fillna(False).astype(bool), False)
+    else:
+        screen = pd.to_numeric(pd.Series(purchase_screen).reindex(df.index),
+                               errors='coerce')
+        purchased = purchased.mask(screen.eq(2).fillna(False).astype(bool), False)
+        purchased = purchased.mask(screen.eq(1).fillna(False).astype(bool), True)
+    purchased = purchased.mask((pq > 0).fillna(False).astype(bool), True)
 
     out = pd.DataFrame({
         'i': i.values,
@@ -1997,6 +2020,9 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
                                     dtype='boolean')
     else:
         out['Improved'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
+    if seed_used is not None:
+        used = pd.to_numeric(pd.Series(seed_used).reindex(df.index), errors='coerce')
+        out['_seed_used'] = used.eq(1).fillna(False).astype(bool).values
     # Keep only rows with a household, a plot, and a resolved crop.
     out = out[out['i'].notna() & out['plot_id'].notna() & out['crop'].notna()]
     # Crop-specific provenance is attached only AFTER the old eligibility gate.
@@ -2224,6 +2250,14 @@ def assemble_plot_inputs(t, parts):
     # must not make an otherwise hollow record eligible (ledger #1118 §8).
     # False/zero and recorded unit strings remain observed payloads.
     retained_payload = out[payload].notna().any(axis=1)
+    # The one exception, by ruling (maintainer, 2026-12-23): a W1-W3 seed line
+    # whose seed-use question (s11eq3) says yes is kept even when it records
+    # nothing else -- "seed used, amount unknown".  Only seed_rows_for_wave's
+    # private _seed_used marker does this; no other column rescues a hollow
+    # record.  A line with nothing else is served u = Unknown, all else NA.
+    if '_seed_used' in out:
+        seed_used = out.pop('_seed_used').astype('boolean').fillna(False).astype(bool)
+        retained_payload = retained_payload | seed_used
     # Every RETAINED missing unit is U_UNKNOWN (#1041/#1118), including
     # no-channel/tree-crop rows. This does not decide their eligibility.
     # Fill only after channel collapse: a per-channel sentinel would change
