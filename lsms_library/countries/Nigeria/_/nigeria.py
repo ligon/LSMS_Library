@@ -3601,7 +3601,9 @@ _W1W2_PRICE_ITEM = {
 }
 
 # W1/W2 Section C8 unit, as printed beside each item (GH #2367).  The released
-# files carry no unit or size column, so the form is the only source.  A code
+# files carry no unit or size column, so the form is the main source; some value
+# labels also state a size or container and agree, except W2's sachet water
+# ("CL" there, "50 CL" on the form, which is served).  A code
 # whose last digit changes the unit (1602 coffee TIN, 2033 soft drink CAN) has
 # its own entry; other sized codes take the entry of `code // 10`.  Labels are
 # the `u` table's: BOTTLE and CAN are its Bottle/Can, SATCHET its Sachet.
@@ -3648,8 +3650,10 @@ _W2_PRICE_UNIT = {34: 'Kg', 35: 'Kg', 36: 'Kg', 37: 'Kg', 64: 'Bottle/Can',
 def _resolve_w1w2_price_item(code, t='2011Q1'):
     """W1/W2 community item code -> (Preferred Label, unit printed in round t).
     Item and unit are each looked up by the code itself, then by ``code // 10``
-    (4-digit codes are ``base*10+size``).  Returns (None, None) for unmapped /
-    non-food codes."""
+    (most 4-digit codes are ``base*10+size``).  Eight 2013Q1 codes are different
+    goods instead (611 / 612, 1061 / 1062, 1921 / 1922, 1931 / 1932) and are
+    found by the code itself; see the comment above ``_W1W2_PRICE_ITEM``.
+    Returns (None, None) for unmapped / non-food codes."""
     code = int(code)
     units = {**_W1W2_PRICE_UNIT, **(_W2_PRICE_UNIT if t == '2013Q1' else {})}
     item, unit = (next((table[c] for c in (code, code // 10) if c in table), None)
