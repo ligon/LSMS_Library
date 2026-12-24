@@ -2012,11 +2012,11 @@ their own (Onions / Onion, Potatoes / Potato, ...); they now take the name in
 1994a to 2009, the 2004 price form, and the item names typed in =price2009.tab=.
 
 These codes keep two names, or have a question open:
-- 28 is Tobacco for households and Lettuce in the 2009 prices.  Both are right.
-  Every household form from 1994b on prints TOBACCO 28 and SELATA (Lettuce) 58.
-  In =price2009.tab= two villages have "Salata" typed beside 28.  The 2004 price
-  form prints no code beside Selata, and the 2004 price file has 58.  No other
-  price row has code 28.
+- 28 is Tobacco for households and Lettuce in the 2009 prices.  Every household
+  form from 1994b on and the all-rounds list have tobacco at 28 and selata
+  (lettuce) at 58, and the 2004 price file uses 58.  But in =price2009.tab= two
+  villages have "Salata" typed beside 28, the only price rows with that code.  So
+  they are lettuce, probably under a wrong code, and the typed item is served.
 - 1 is Teff for households in 1994b and 1995 and Teff (white) in the prices.
   The food row of those forms prints only "Teff 1"; their code list prints WHITE
   TEFF 1.  1994a has one code for teff, 100.
@@ -2042,9 +2042,10 @@ Also in =price2009.tab=: 65 has a Milk line and a Yoghourt line in each village.
 =community_prices= serves their mean as Milk.
 
 ** 1997 code 71 is Tella, not Tej
-Until 2026-12-24 its 312 rows were served as Tej, from the file's label "tej" and
-the code list, which prints TELLA 70 and TEJ 71.  But the food row the interviewer
-filled in reads "tella/tej 71" (p. 84), as in 1994b and 1995, where 71 is served
+Three documents say tej: the file's label, the form's code list (TELLA 70, TEJ
+71) and the all-rounds list.  Until 2026-12-24 the 312 rows were served so.  Tella
+is a judgement, from the data and from the food row the interviewer filled in.
+It reads "tella/tej 71" (p. 84), as in 1994b and 1995, where 71 is served
 as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
 - They cost 0.5 birr a tassa and 0.5 a birchiko.  71 cost 0.5 and 0.33 in 1994b
   and 1995.

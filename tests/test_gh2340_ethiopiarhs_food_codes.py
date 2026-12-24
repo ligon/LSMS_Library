@@ -1,7 +1,7 @@
 """EthiopiaRHS food codes are decoded round by round (GH #2340).
 
-ERHS has no single food code list, so each round has its own column in the
-country's ``harmonize_food`` table.  A cell may be filled only from that round's
+1989 and 1994a have code lists of their own, and the later files label only some
+codes, so each round has its own column in the country's ``harmonize_food`` table.  A cell may be filled only from that round's
 own questionnaire, value labels or round-1 crosswalk (``q36_1bw1``, "code as in
 round 1"), or from the survey's list for all rounds (``item1234`` in
 ``price1234_rev.tab``).  The evidence for every code is in ``EthiopiaRHS/_/CONTENTS.org``.
