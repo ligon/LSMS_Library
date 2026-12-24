@@ -125,13 +125,21 @@ purchases with a price per kilogram, 226 cost 10 times the wave's usual price fo
   half to twice the usual price after multiplying.
 - On 49 more lines the payment repeats the quantity.
 - *No payment error of 100 or 1,000 times upwards was found*, unlike Ethiopia's 2015-16.  Checked on
-  2026-12-24 by wave, input and unit, with and without a coupon.  222 fertilizer lines in kg or grams cost
+  2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon.  222 fertilizer lines in kg or grams cost
   30 times the usual price per kilogram or more, and the quantity explains 221.  On 161 the "grams" are
   kilograms.  On 60 the "kilograms" count 50 kg bags: 1 "kg" for 23,500 kwacha, where a bag cost 22,000.
   The one left is 68,400 kwacha for 1 kg of NPK (2016-17).
 - The largest of the 60 are 400 "kg" of NPK and of Urea for 6.6 and 6.2 million (one household, 2016-17)
   and 100 "kg" of NPK for 2.3 million (2013-14).  The last would also be usual if the payment were 100
   times too large.
+- Seed bought without a coupon: 157 of the 40,016 lines with a usual price cost 30 times it or more.  137 are
+  in grams, 136 of them 50 "grams" or fewer, and 74 cost what kilograms cost: the quantity is wrong.  Of the
+  other 20, five have a payment that is itself 6 to 100 times the usual one and would cost 0.4 to 1.8 times the
+  usual price after a division by 100: maize 81,500 kwacha for a 3 kg bag and "Other" 5,000 for 1 kg
+  (2010-11); maize 180,000 for 12 kg, Irish potato 48,000 for 5 kg and "Other" 20,000 for 1 kg (2019-20).
+  They are single lines in three crops and two waves, so they stay as recorded.  429 lines have no usual
+  price (fewer than five purchases of the crop in the unit).
+- The largest seed payment is 3,500,000 kwacha for maize with a quantity of 0 and no unit (2024-25).
 - For chemicals a price per litre says nothing: many lines in "litres" are millilitres.
 
 * 2026-12-23 -- Distance from the 2010 location (GH #2291)
