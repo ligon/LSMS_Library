@@ -174,12 +174,11 @@ Three things to know about that frame:
   `validate='1:1'`.
 - **Nothing is cached.** It is slow and exact, every time.
 
-**Entries that belong to a call.** Some entries describe what one call
-computed, not something stored in the table: for example the
-`::crop_disposition::...` entries of `crop_disposition(valuation='sale_price')`.
-For those, `derivation_inputs` re-reads nothing. It returns the rows of the
-**latest valued call** for that country in this Python session, and none
-before the first:
+**Crop valuation entries belong to a call.** The `::crop_disposition::...`
+entries of `crop_disposition(valuation='sale_price')` describe what one call
+computed, not something stored in the table. For them, `derivation_inputs`
+re-reads nothing. It returns the rows of the **latest valued call** for that
+country in this Python session, and none before the first:
 
 - A new valued call replaces all of the country's rows. After a call for one
   wave, only that wave's rows are returned; to get every wave, value every
@@ -190,6 +189,10 @@ before the first:
   another country.
 
 The number of rows a key served is in that call's `attrs['derivations']`.
+
+The other entries filled by a call, `purchase-gap-median` and `relabel-sum`,
+work differently: they also return rows from earlier calls in the session,
+for every country, so filter on `country`.
 
 For an index-valued derivation, household rekeying alone does not identify
 the contributing source records. GhanaLSS visit-date inputs retain their
