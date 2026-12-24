@@ -171,10 +171,17 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
 | 1987-88 |              59 |                 59 |                      0 |                  0 |            0 |
 | 1988-89 |              35 |                 34 |                      0 |                  0 |            1 |
 
-- The blank record has no answer at all, so the library has never served it: 239 people had no age, not 240.
+- The blank record has no answer at all, so the library has never served it: 239 people had no age, not 240.  It is a
+  real person: =SEC16A= measures a boy of 8 on the same line (cluster 137, household 6, line 12).  The roster serves that
+  household one person short.
 - Are the blanks really under one?  135 of the 236 also have a birth date.  Set against the household's first visit
   (=F00A= / =SEC00A=), it gives the recorded months to within one for 134; the other's birth date falls after
-  the visit.  For the 101 with no birth date nothing else in the roster file can confirm it.
+  the visit.  The other 101 have no birth date.
+- The anthropometry files (=F16=, =F16A=, =SEC16A=) give an age in years, =AGEA=, taken separately.  They list 178 of
+  the 236: the age is 0 for 169 and blank for 9.  Of the 101 with no birth date they list 65: 0 for 62, blank for 3.  No
+  one is given another age, and none of the 5,435 children listed there whose roster age is 1 to 4 is given 0.
+- Marital status (=MAR=) is asked from age 12.  It is blank for all 236, and filled for all but 78 of the 30,911 people
+  aged 12 or more.  So nothing contradicts an age under one for the 36 of the 101 who are not listed.
 - The birth year (=YB=, two digits) is used only where both =AGEY= and =AGEM= are blank, against the survey's first year.
 - The questionnaires have no text layer, but the scans can be read once rendered.  Section 1A is on pages 5-6 of
   =cot24A_V2.pdf= (1985), 3-4 of =cot23B.pdf= (1986), 6-7 of =cot25B.pdf= (1987) and 3-4 of =cot30B.pdf= (1988).
@@ -196,9 +203,10 @@ latest) list 109 / 114 / 112 / 110 data files and document 1,670 / 1,774 /
 file (name and label searched for gps / latitude / longitude / coord /
 offset).  The only place-flavoured file, =COTERAIN= (rainfall by weather
 station), carries a station code, a year and monthly totals -- no
-coordinates.  The questionnaire check (C4) could NOT be run: every held
+coordinates.  The questionnaire check (C4) was not run: every held
 =Documentation/cot*.pdf= in the four waves is an image scan (211-913 bytes
-of extractable text each).  So the verdict is *not released*, on catalog
+of extractable text each).  They can be read once rendered (see "Ages of
+babies" above), but nobody has yet read them for a location question.  So the verdict is *not released*, on catalog
 evidence; whether the 1985-88 instrument recorded any location is
 unverified.  Measured on =development= =9a0ed5f3c=, cold: 0 of 100 clusters
 with coordinates in each of the four waves.  The columns are now PRESENT
