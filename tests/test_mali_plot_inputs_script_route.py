@@ -146,6 +146,12 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
     monkeypatch.setattr(L, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_read_parquet_with_index_policy', reader)
     monkeypatch.setattr(C, '_replay_wave_stamp', stamp)
+    # GH #2079: the invented bytes carry no launch stamp; the check itself is
+    # pinned in test_gh2079_script_wave_stamp.py.  Here: it runs once, on the
+    # path the reader opened, before the replay.
+    checks = []
+    monkeypatch.setattr(C, '_require_wave_stamp',
+                        lambda w, t, p, footer: checks.append((p, t, len(stamps))))
     if mode == 'warm-script':
         output.parent.mkdir(parents=True)
         output.write_bytes(b'invented warm script selection')
@@ -162,6 +168,7 @@ def test_actual_wave_uses_script_route_and_preserves_boundaries(year, mode, monk
         # supplies the footer along with the decoded producer output.
         assert stamps == ([] if mode == 'warm-script' else [(output, 'Mali', TABLE, year)])
         assert reads == ([] if mode == 'warm-script' else [str(output)])
+        assert checks == ([] if mode == 'warm-script' else [(output, TABLE, 0)])
     assert builds == ([] if mode == 'warm-script' else [(
         wave.file_path.parent / '_', Path(year) / '_' / 'plot_inputs.parquet', False)])
     _exact(frame, before)

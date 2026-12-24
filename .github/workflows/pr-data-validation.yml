@@ -112,24 +112,43 @@ jobs:
           PY
           # END_PR_DATA_EVENT_GATE
 
-  validation:
-    # Classifier failure must run a failing required check, never skip it:
-    # GitHub counts a job skipped by a conditional as a passing required check.
-    if: ${{ always() }}
+  shard:
+    # The work, in four equal legs.  Each leg has its own runner, so its own
+    # checkout, credentials file, data root and cache, and each one repeats the
+    # guard and the exact-merge check before it installs or reads anything.
+    # Not a required check: `validation` below is, and decides.
     needs: classify
-    # One static name (GH #1714).  The metadata mode that renamed this job to
-    # pr-data-metadata-edit for title/body edits is gone with the trigger.
-    name: pr-data-validation
+    name: Data shard ${{ matrix.shard }} of 4
     runs-on: ubuntu-latest
+    strategy:
+      # One failing shard must not hide what the others would have reported.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     concurrency:
       # Refused/uncertain classifiers must not cancel an eligible request.
-      group: pr-data-${{ github.event.pull_request.number }}-${{ needs.classify.result == 'success' && needs.classify.outputs.mode == 'validate' && 'validation' || format('refused-{0}', github.run_id) }}
+      # The shard number keeps the legs of one run from cancelling each other.
+      group: pr-data-${{ github.event.pull_request.number }}-${{ needs.classify.result == 'success' && needs.classify.outputs.mode == 'validate' && 'validation' || format('refused-{0}', github.run_id) }}-shard-${{ matrix.shard }}
       cancel-in-progress: true
-    # The credentialed acceptance run exceeded two hours before pytest finished.
-    # Allow the hosted runner's full budget; keep every test and its own timeout.
-    timeout-minutes: 360
+    # A leg took 44 to 50 minutes on PR #2317.  The slowest of 22 unsplit runs
+    # took 1.8 times as long as the fastest, which makes a slow leg about 90.
+    # The other 60 are for six tests that each run into their own ten-minute
+    # limit.  More than that is a hang.
+    timeout-minutes: 150
+    # Each leg sets only its own two names, so no leg can overwrite another's.
+    # All are public: a route word, and file names, counts and SHAs that
+    # scripts/private_ci_check.py validated.
+    outputs:
+      route_1: ${{ steps.verdict.outputs.route_1 }}
+      route_2: ${{ steps.verdict.outputs.route_2 }}
+      route_3: ${{ steps.verdict.outputs.route_3 }}
+      route_4: ${{ steps.verdict.outputs.route_4 }}
+      receipt_1: ${{ steps.native_recipe.outputs.receipt_1 }}
+      receipt_2: ${{ steps.native_recipe.outputs.receipt_2 }}
+      receipt_3: ${{ steps.native_recipe.outputs.receipt_3 }}
+      receipt_4: ${{ steps.native_recipe.outputs.receipt_4 }}
     env:
       LSMS_BUILD_WORKERS: "1"
       OPENBLAS_NUM_THREADS: "1"
@@ -179,12 +198,46 @@ jobs:
         env:
           EXPECTED_MERGE: ${{ github.sha }}
           EXPECTED_HEAD: ${{ needs.classify.outputs.head }}
-          EXPECTED_BASE: ${{ needs.classify.outputs.base }}
+          EVENT_BASE: ${{ needs.classify.outputs.base }}
         run: |
-          # Only the event base can authorize the lighter lane. The first
-          # rollout therefore takes the existing full native route.
+          # What this step guards (GH #932): the tree tested is GitHub's merge
+          # of exactly the event's head onto a DEVELOPMENT commit, and both
+          # policy scripts are read from that development commit, never from
+          # the pull request.  Only that base can authorize the lighter lane;
+          # a base without the lane script takes the full native route.
+          #
+          # The base is the merge's first parent.  The event's own base sha
+          # can be stale: GitHub does not refresh pull_request.base.sha when
+          # development moves, but recomputes the merge (github.sha) onto the
+          # new tip.  On 2026-12-21 runs for #2196, #2200 and #2208 carried
+          # base 04325397a, 14 hours after development had moved past it,
+          # while their merges sat on 9b1978096 / 2772e8a67; the depth-2
+          # checkout did not hold 04325397a, so `git show` exited 128, and
+          # pr_data_checkout.py would have refused the parent mismatch anyway.
+          # A first parent other than the event's base is therefore accepted
+          # only after an explicit fetch of development shows it is a
+          # development commit.  The fetch is bounded to one day before that
+          # parent's commit date: a plain fetch into this shallow clone would
+          # pull the whole history, and nothing older is needed to connect
+          # the parent to the tip (development is fast-forward only).
           umask 077
+          [[ "$EXPECTED_MERGE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EVENT_BASE" =~ ^[0-9a-f]{40}$ ]]
+          read -r -a parents <<< "$(git --no-replace-objects show -s --format=%P HEAD)"
+          [ "${#parents[@]}" -eq 2 ]
+          EXPECTED_BASE=${parents[0]}
           [[ "$EXPECTED_BASE" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$EXPECTED_BASE" != "$EVENT_BASE" ]; then
+            since="$(( $(git --no-replace-objects show -s --format=%ct "$EXPECTED_BASE") - 86400 )) +0000"
+            git -c protocol.version=2 fetch --quiet --no-tags --no-recurse-submodules \
+              --shallow-since="$since" origin +refs/heads/development:refs/remotes/origin/development
+            if ! git --no-replace-objects merge-base --is-ancestor "$EXPECTED_BASE" refs/remotes/origin/development; then
+              printf '::error::Merge parent %s is not on development (event base %s)\n' "$EXPECTED_BASE" "$EVENT_BASE"
+              exit 1
+            fi
+            printf 'Event base %s is stale; the merge is onto development commit %s\n' "$EVENT_BASE" "$EXPECTED_BASE"
+          fi
+          export EXPECTED_BASE
           policy=$(mktemp -d "$RUNNER_TEMP/pr-data-policy.XXXXXXXX")
           git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_data_checkout.py" > "$policy/pr_data_checkout.py"
           python3 -I -S -B "$policy/pr_data_checkout.py"
@@ -212,13 +265,15 @@ jobs:
           python-version: '3.11'
       - name: Install Poetry
         run: pip install poetry
+      # The docs route is short and runs whole on leg 1; the other legs only
+      # confirm the route.
       - name: Install locked docs and test dependencies
         id: docs_dependencies
-        if: ${{ steps.route.outputs.mode == 'docs' }}
+        if: ${{ steps.route.outputs.mode == 'docs' && matrix.shard == 1 }}
         run: poetry install --no-root --with docs
       - name: Run credential-free strict documentation recipe
         id: docs_recipe
-        if: ${{ steps.route.outputs.mode == 'docs' }}
+        if: ${{ steps.route.outputs.mode == 'docs' && matrix.shard == 1 }}
         shell: bash
         timeout-minutes: 10
         run: |
@@ -318,15 +373,21 @@ jobs:
         # test file/function locators, then removes the runner-local output/XML.
         # Parameter IDs and traces stay private. Do not upload private artifacts.
         # Plain assertions and warning-summary suppression remain defense in depth.
+        # Every leg collects the whole suite and runs the files it owns; the
+        # receipt (file names and counts only) is what the gate adds up.
         run: >-
-          python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures --
-          poetry run pytest -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
+          python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures
+          --public-shard-receipt --
+          poetry run pytest -p scripts.pr_data_shards --data-shard ${{ matrix.shard }}/4
+          --data-shard-receipt={receipt} -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
           --durations=25 --junitxml={junit}
       - name: Require the selected validation route to have succeeded
+        id: verdict
         if: ${{ always() }}
         shell: bash
         env:
+          SHARD: ${{ matrix.shard }}
           ELIGIBILITY: ${{ steps.guard.outcome }}
           EXACT_ROUTE: ${{ steps.route.outcome }}
           ROUTE: ${{ steps.route.outputs.mode }}
@@ -344,10 +405,11 @@ jobs:
           import os
 
 
-          def require_route(eligibility, exact_route, mode, docs, native):
+          def require_route(eligibility, exact_route, mode, docs, native, shard):
               if eligibility != 'success' or exact_route != 'success':
                   raise ValueError('PR validation did not establish an eligible exact checkout')
-              if (mode == 'docs' and docs == ('success',) * 2 and native == ('skipped',) * 6
+              ran_docs = ('success' if shard == '1' else 'skipped',) * 2
+              if (mode == 'docs' and docs == ran_docs and native == ('skipped',) * 6
                       or mode == 'full' and native == ('success',) * 6 and docs == ('skipped',) * 2):
                   return True
               raise ValueError('The selected PR validation route did not complete exactly')
@@ -359,9 +421,114 @@ jobs:
                   require_route(e.get('ELIGIBILITY'), e.get('EXACT_ROUTE'), e.get('ROUTE'),
                                 tuple(e.get(k) for k in ('DOC_DEPENDENCIES', 'DOC_RECIPE')),
                                 tuple(e.get(k) for k in ('DATA_DEPENDENCIES', 'DATA_CREDENTIALS', 'DATA_READER',
-                                                         'DATA_PREBUILD', 'DATA_FINALIZE', 'DATA_RECIPE')))
-              except ValueError as error:
+                                                         'DATA_PREBUILD', 'DATA_FINALIZE', 'DATA_RECIPE')),
+                                e.get('SHARD'))
+                  with open(e['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
+                      stream.write(f"route_{e['SHARD']}={e['ROUTE']}\n")
+              except (KeyError, OSError, ValueError) as error:
                   raise SystemExit(str(error))
               print('Exact PR validation route completed: ' + e['ROUTE'])
           PY
           # END_PR_DATA_ROUTE_VERDICT
+
+  validation:
+    # The required check.  Branch protection names it, so the name is fixed
+    # (GH #1714), and it must RUN whatever happened above: GitHub counts a job
+    # skipped by a conditional as a passing required check.
+    #
+    # It has no checkout, no secret and no token permission.  It passes only if
+    # the classifier accepted the event, all four legs finished with success,
+    # and their receipts add up to pytest's own full collection.
+    #
+    # No concurrency group: a later event cancels the legs, and this job then
+    # reports the cancellation as a failure of the older run.
+    if: ${{ always() }}
+    needs: [classify, shard]
+    name: pr-data-validation
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 10
+    steps:
+      - name: Require every shard, and the whole collection
+        env:
+          CLASSIFICATION_RESULT: ${{ needs.classify.result }}
+          REQUEST_MODE: ${{ needs.classify.outputs.mode }}
+          SHARDS_RESULT: ${{ needs.shard.result }}
+          MERGE: ${{ github.sha }}
+          ROUTE_1: ${{ needs.shard.outputs.route_1 }}
+          ROUTE_2: ${{ needs.shard.outputs.route_2 }}
+          ROUTE_3: ${{ needs.shard.outputs.route_3 }}
+          ROUTE_4: ${{ needs.shard.outputs.route_4 }}
+          RECEIPT_1: ${{ needs.shard.outputs.receipt_1 }}
+          RECEIPT_2: ${{ needs.shard.outputs.receipt_2 }}
+          RECEIPT_3: ${{ needs.shard.outputs.receipt_3 }}
+          RECEIPT_4: ${{ needs.shard.outputs.receipt_4 }}
+        run: |
+          # BEGIN_PR_DATA_SHARD_GATE
+          python3 -I -S -B - <<'PY'
+          import hashlib
+          import json
+          import os
+
+          SHARDS = 4
+
+
+          def require_shards(classification, request, result, merge, routes, receipts):
+              """Every leg succeeded and, together, they ran the whole suite once."""
+              if classification != 'success' or request != 'validate':
+                  raise ValueError('Event classification failed; no data validation claimed')
+              # Skipped, cancelled, timed out and missing are all "not success".
+              if result != 'success':
+                  raise ValueError(f'The data shards did not all succeed: {result or "missing"}')
+              if len(routes) != SHARDS or len(receipts) != SHARDS:
+                  raise ValueError(f'Expected {SHARDS} shards')
+              if routes == ['docs'] * SHARDS:
+                  if any(receipts):
+                      raise ValueError('A docs-only run cannot carry a test receipt')
+                  return 'docs-only route, on every shard'
+              if routes != ['full'] * SHARDS:
+                  raise ValueError('The shards did not all report one route: ' + repr(routes))
+              records = [json.loads(receipt) for receipt in receipts]
+              whole = {(r['all_files'], r['all_tests'], r['all_names']) for r in records}
+              if len(whole) != 1:
+                  raise ValueError('The shards collected different suites')
+              all_files, all_tests, all_names = whole.pop()
+              for number, r in enumerate(records, 1):
+                  if (r['shard'], r['shards'], r['merge']) != (number, SHARDS, merge):
+                      raise ValueError(f'Receipt {number} belongs to another shard or commit')
+                  if not r['tests'] or r['executed'] != r['tests']:
+                      raise ValueError(f'Shard {number} ran {r["executed"]} of its {r["tests"]} tests')
+              files = sorted(name for r in records for name in r['files'])
+              if len(files) != len(set(files)):
+                  raise ValueError('A test file ran in more than one shard')
+              digest = hashlib.sha256('\n'.join(files).encode()).hexdigest()
+              if len(files) != all_files or digest != all_names:
+                  raise ValueError(f'The shards ran {len(files)} of {all_files} test files')
+              # A file skipped at collection has no tests; every shard saw the skip.
+              if len({tuple(r['collection_skips']) for r in records}) != 1:
+                  raise ValueError('The shards skipped different files at collection')
+              skipped = records[0]['collection_skips']
+              if set(skipped) & set(files):
+                  raise ValueError('A file skipped at collection is also reported as run')
+              total = sum(r['tests'] for r in records)
+              skips = [pair[0] for r in records for pair in r['skips'].values()]
+              marked = sum(r['marked_skips'] for r in records)
+              if total != all_tests:
+                  raise ValueError(f'The shards ran {total} of {all_tests} tests')
+              return (f'{total} tests in {len(files)} files, each in exactly one of {SHARDS} shards; '
+                      f'{sum(skips)} tests skipped, as declared, in {len(skips)} files, and {marked} by a mark; '
+                      f'{len(skipped)} files skipped at collection, not run: {" ".join(skipped) or "none"}')
+
+
+          if __name__ == '__main__':
+              e = os.environ
+              try:
+                  print('PR data validation complete: ' + require_shards(
+                      e.get('CLASSIFICATION_RESULT'), e.get('REQUEST_MODE'),
+                      e.get('SHARDS_RESULT'), e.get('MERGE'),
+                      [e.get(f'ROUTE_{k}') for k in range(1, SHARDS + 1)],
+                      [e.get(f'RECEIPT_{k}') for k in range(1, SHARDS + 1)]))
+              except (ValueError, KeyError, TypeError, AttributeError) as error:
+                  raise SystemExit('PR data validation refused: ' + (str(error) or type(error).__name__))
+          PY
+          # END_PR_DATA_SHARD_GATE

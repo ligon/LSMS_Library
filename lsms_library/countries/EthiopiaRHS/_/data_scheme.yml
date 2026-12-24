@@ -86,24 +86,31 @@ Data Scheme:
     OffFarmIncome: float    # non-farm income
     WageIncome: float       # wage/labour income
 
-  # consumption (#277): HH-level pre-aggregated consumption scalars for
-  # 2004 (R6) and 2009 (R7).  The IFPRI archive has NO person roster and
-  # NO item-level food for R6/R7 -- only these CONSTRUCTED aggregates --
-  # so this is a documented HH-level (t,i) variant (cf. assets/livestock/
-  # income), NOT food_acquired.  Source: the R6 *6-suffixed slice of
-  # consumptionaggregates_123456.tab (R6-population = cons6 non-null,
-  # 1368 HH) and consumptionAggrgates_r7.tab (2009, 1357 HH).  i =
-  # composite (paid|pa, hhid) via the shared ethiopiarhs.i formatter
-  # (hhid is NOT unique within a wave -> composite mandatory).  aeu* is
-  # all-NaN in the 2004 source, so no AEU column.  Added to _no_v_join.
+  # consumption (#277; long since GH #2212, maintainer rulings 2026-12-21):
+  # the producer's HH-level consumption aggregates for 2004 (R6) and 2009
+  # (R7).  The IFPRI archive has NO person roster and NO item-level food for
+  # R6/R7 -- only these CONSTRUCTED aggregates -- so this is not
+  # food_acquired.  Source: the R6 *6-suffixed slice of
+  # consumptionaggregates_123456.tab (R6-population = cons6 non-null, 1368
+  # HH) and consumptionAggrgates_r7.tab (2009, 1357 HH).  i = composite
+  # (paid|pa, hhid) via the shared ethiopiarhs.i formatter (hhid is NOT
+  # unique within a wave -> composite mandatory).  aeu* is all-NaN in the
+  # 2004 source, so no adult-equivalent row.  v is joined from sample() as
+  # for any household table.  One row per household and producer series:
+  # cons (total, household; NOMINAL -- the undeflated amount the producer's
+  # rconspc deflates, so the old comment "total real consumption" was
+  # wrong), food (food, household), rconspc (total, per capita, deflated by
+  # the village food price index fpi).  Conventions and their evidence:
+  # ethiopiarhs._CONSUMPTION and _/CONTENTS.org (2026-12-21).
   consumption:
-    index: (t, i)
-    HouseholdSize: float    # hhsize6 / hhsize
-    TotalConsumption: float # cons6 / cons7 (total real consumption, Birr)
-    FoodConsumption: float  # food6 / food7
-    RealConsumptionPC: float # rconspc6 / rconspc7 (real consumption per capita)
-    FoodPriceIndex: float   # fpi6 / fpi7
-    Poor: float             # poor6 / poorpc7 (poverty indicator)
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float      # hhsize6 / hhsize
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
+    FoodPriceIndex: float     # fpi6 / fpi7, repeated on each of the household's rows
+    Poor: float               # poor6 / poorpc7 (poverty indicator), likewise
 
   # hhsize (#277): 2009 (R7) HH-size summary from hhsize_round7.tab.
   # Documented HH-level (t,i) variant.  i = (pa, hhid).  Added to _no_v_join.
@@ -210,7 +217,8 @@ Data Scheme:
     AreaUnit: str
     Tenure: str
     SoilType: str
-    Irrigated: bool
+    # No Irrigated (GH #2316): 1994a, the one wired wave, asks no plot
+    # irrigation question; q21_7 is the intercrop question.
 
   # Sampling design.  ERHS is a PURPOSIVE 15-village longitudinal
   # panel, not a weighted national sample -- there are no survey *design*

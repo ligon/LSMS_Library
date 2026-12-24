@@ -41,6 +41,7 @@ def _rows():
         'Purchased': [True, True, pd.NA],
         'Quantity_purchased': [0, 99, pd.NA],
         'Unit_purchased': ['Charrette Bovine', 'not kept', pd.NA],
+        'Value_purchased': ['1500', '99', pd.NA],
         'Received_as_gift': [False, False, True],
         'Quantity_received_as_gift': [pd.NA, '99', '2.5'],
         'Unit_received_as_gift': [pd.NA, 'not kept', 'charrette asine'],
@@ -49,10 +50,20 @@ def _rows():
     return frame
 
 
+def _frame(namespace):
+    # GH #2343: 2021-22 carries the organic-total key beside the acquisition answers,
+    # through the same positional reattachment; row 3 stands in for a keyed line.
+    frame = _rows()
+    if 'Derivation' in namespace['ACQUISITION']:
+        frame['Derivation'] = pd.array(
+            [pd.NA, pd.NA, 'Niger::plot_inputs::organic-total-98-unknown'], dtype='string')
+    return frame
+
+
 @pytest.mark.parametrize('keep_rows', ['mixed', 'all_filtered', 'no_input_rows', 'many'])
 def test_same_order_is_frame_exact_and_internal_positions_do_not_escape(driver, keep_rows):
     wave, tail, namespace = driver
-    frame = _rows()
+    frame = _frame(namespace)
     if keep_rows == 'all_filtered':
         frame.loc[:, 'input'] = pd.NA
     elif keep_rows == 'no_input_rows':
@@ -67,12 +78,12 @@ def test_same_order_is_frame_exact_and_internal_positions_do_not_escape(driver, 
     expected = tail(filtered.drop(columns=list(acquisitions)), wave)
     for col, dtype in acquisitions.items():
         values = filtered[col]
-        if col == 'Quantity_received_as_gift':
+        if col in ('Quantity_received_as_gift', 'Value_purchased'):
             values = pd.to_numeric(values, errors='coerce')
         expected[col] = values.astype(dtype).array
     expected = expected[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
-                         'Applied']]
+                         'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                         'Applied', *(['Derivation'] if 'Derivation' in acquisitions else [])]]
 
     got = namespace['_finish_with_acquisition'](frame, wave)
     assert_frame_equal(got, expected, check_exact=True, check_index_type=True)
@@ -88,7 +99,7 @@ def test_same_order_is_frame_exact_and_internal_positions_do_not_escape(driver, 
 def test_same_count_bad_order_fails_even_when_rows_share_identity(
         driver, permutation, same_normalized_payload):
     wave, tail, namespace = driver
-    frame = _rows()
+    frame = _frame(namespace)
     if same_normalized_payload:
         # Make the two surviving rows indistinguishable by the full public
         # tail identity and shared payload, while acquisition answers differ.
@@ -104,11 +115,11 @@ def test_shorter_output_keeps_the_existing_count_error(driver):
     wave, tail, namespace = driver
     namespace['_finish_plot_inputs'] = lambda data, t: tail(data, t).iloc[:1]
     with pytest.raises(AssertionError, match=f'plot_inputs {wave}: shared tail changed the line count'):
-        namespace['_finish_with_acquisition'](_rows(), wave)
+        namespace['_finish_with_acquisition'](_frame(namespace), wave)
 
 
 def test_reported_observation_identity_is_never_overwritten(driver):
     wave, _, namespace = driver
-    frame = _rows().assign(input_obs='reported')
+    frame = _frame(namespace).assign(input_obs='reported')
     with pytest.raises(AssertionError, match=f'plot_inputs {wave}: expected no reported input_obs'):
         namespace['_finish_with_acquisition'](frame, wave)

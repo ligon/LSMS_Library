@@ -11,6 +11,8 @@ livestock hh_e07b, fishing hh_e07c), SOB = hh_e08 (+ hh_e09), wage = hh_e11
 (+ ganyu hh_e10); industry hh_e20b.  IHS4/IHS5 drop the within-module
 working-age marker, so working_age = (roster age hh_b05a >= 5), reproducing
 the WB MWI_IHPS3.do:1315 definition, joined from the roster half.
+The panel's Visit 2 age hh_b06_3a is used where hh_b05a is blank, as
+household_roster serves it.
 
 This is the SAME Module E the WB code (MWI_IHPS3.do:1294-1343) reads; we
 keep the per-individual reported record (industry as one harmonize_industry
@@ -44,6 +46,7 @@ b_pn = get_dataframe('../Data/Panel/hh_mod_b_16.dta', convert_categoricals=False
 pieces.append(_people_last7days_block(
     e_pn, t=WAVE, hhid='y3_hhid', pid='id_code', layout='modern',
     roster=b_pn, roster_hhid='y3_hhid', roster_pid='id_code',
+    roster_age_visit2='hh_b06_3a',
 ))
 
 df = assemble_people_last7days(WAVE, pieces)

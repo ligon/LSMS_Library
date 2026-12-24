@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level as _add_visit_level
 
 # The country module holds the shared `u` sentinel (GH #842).  Wave modules
@@ -289,43 +292,71 @@ def shocks(df):
     return _experienced_shocks(df)
 
 
+_MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 6,
+          'Juillet': 7, 'Août': 8, 'Septembre': 9, 'Octobre': 10, 'Novembre': 11,
+          'Décembre': 12}
+
+
+def _birth_month(value):
+    '''s01q03b as a number, from its label or its code.  Anything else raises.'''
+    if pd.isna(value) or value in ('.', 'Ne sait pas'):
+        return np.nan
+    try:
+        month = float(_MONTH.get(value, value))
+    except ValueError:
+        month = np.nan
+    if month not in range(1, 13):
+        raise ValueError(f'Niger 2021-22 s01q03b: expected a month of birth, got {value!r}')
+    return month
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
+    the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
+    is missing) and s00q23a as a date.  The month may be its label or its code.
+    Until 2026-12-22 the label was lost, so each age was 2021 minus the birth year.
+    '''
+    stated, day, year = (pd.to_numeric(x, errors='coerce') for x in (stated, day, year))
+    age = tools.age_handler(
+        age=None if pd.isna(stated) else stated,
+        d=day, m=_birth_month(month), y=year,
+        interview_date=visit, interview_year=2021)
+    # A baby born in the year of the visit is 0 (ruling 31(a)).
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
-    '''
-    Compute Age from birth-date components and interview_date.
-
-    Niger 2021-22 uses s01_me_ner2021.dta where:
-      - Age[0] = s01q04a  (stated age in years; object dtype, all valid or NaN)
-      - Age[1] = s01q03a  (birth day;  string with "." as missing sentinel)
-      - Age[2] = s01q03b  (birth month; numeric strings, no "." sentinel)
-      - Age[3] = s01q03c  (birth year; string with "." as missing sentinel)
-
-    "." sentinels are coerced to NaN via pd.to_numeric(errors='coerce')
-    before passing to the canonical tools.age_handler.
-    '''
-
-    def _age_from_row(x):
-        age_list = x["Age"]
-        # age_list is [stated_age, birth_day, birth_month, birth_year]
-        # Coerce string "." sentinels to NaN for day and year columns
-        age_raw  = pd.to_numeric(age_list[0], errors='coerce')
-        birth_d  = pd.to_numeric(age_list[1], errors='coerce')
-        birth_m  = pd.to_numeric(age_list[2], errors='coerce')
-        birth_y  = pd.to_numeric(age_list[3], errors='coerce')
-
-        # Pass None for age if it is NaN so age_handler falls through to dob columns
-        age_val = None if pd.isna(age_raw) else age_raw
-
-        result = tools.age_handler(
-            age=age_val,
-            d=birth_d,
-            m=birth_m,
-            y=birth_y,
-            interview_date=x["interview_date"],
-            interview_year=2021,
-        )
-        # Null out any negative result (dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    '''Serve ``roster_age``.  ``Age`` arrives as [s01q04a, s01q03a, s01q03b, s01q03c].'''
+    df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Niger::plot_inputs::organic-total-98-unknown).
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).
+
+    `i` and `input` as plot_inputs.py builds them (niger.i, harmonize_input).'''
+    from lsms_library.ehcvm import unknown_manure_total_inputs
+    from lsms_library.paths import countries_root
+    here = _Path(countries_root()) / 'Niger'
+    country = tools.get_formatting_functions(here / '_' / 'niger.py', 'niger')
+    input_map = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    data = here / wave / 'Data'
+    labels = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=True)
+    codes = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=False)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ner2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    codes['i'] = [country['i'](pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(labels['grappe'], labels['menage'])]
+    codes['input'] = country['_input_labels'](labels['s16bq01'], input_map).to_numpy()
+    return unknown_manure_total_inputs(codes, s16a, wave)

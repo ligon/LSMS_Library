@@ -10,7 +10,8 @@ import numpy as np
 import json
 from malawi import (conversion_table_matching, food_acquired_to_canonical,
                     normalize_food_label, is_other_specify_code,
-                    other_specify_to_unknown)
+                    other_specify_to_unknown,
+                    recorded_food_lines)
 
 wave = "2013-14"
 
@@ -51,6 +52,7 @@ df['unitsdetail_gifted'] = df['unitcode_gifted'].astype(str).str.lower().map(uni
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 
 match_df, D = conversion_table_matching(df, conversions, conversion_label_name = 'item_name')

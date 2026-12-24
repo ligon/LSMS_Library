@@ -47,7 +47,8 @@ consistent. Heterogeneity blocks it (and naive registration can make it worse):
   **The plot axis is `plot_id`** (@ligon, 2026-09-10) — the spelling used by
   `plot_features` — and `plot` is the alias, not the target. Read the current
   full shapes from `index_info`: crop, labor and input registrations also keep
-  `production_obs`, `labor_obs` and `input_obs`, respectively. Labor keeps
+  `production_obs`, `labor_obs` and `input_obs`, respectively (and `plantings`
+  keeps `planting_obs`). Labor keeps
   `stage` and `worker`; inputs keep `u` and `season`, so registration preserves
   those distinctions. Every `transformations.py` plot-grain transform (`harvest_kg`,
   `nitrogen_kg`, `seed_kg`, `yield_kg`, `fertilizer_rate`) EMITS `plot_id`

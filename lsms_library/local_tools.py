@@ -3884,6 +3884,35 @@ LSMS_CACHE_SCHEMA = 5
 # atomically with the parquet via os.replace, can never desync from its
 # data, and is removed together with the parquet by ``cache clear``.
 _CACHE_HASH_KEY = b"lsms_cache_hash"
+# GH #2079 (ruling 2026-12-20): a script-path wave parquet carries the input
+# key its LAUNCHING parent computed, so a direct Wave read can refuse output
+# built before an upgrade.  Its own key, not ``lsms_cache_hash``: that one
+# decides what the Country descent evicts (#479) and must keep doing so.
+_WAVE_STAMP_KEY = b"lsms_wave_stamp"
+# Parent -> child: JSON ``{"<Country>/<folder>/<table>": {"visits": {visit:
+# key}, ...}}``.  ``to_parquet`` stamps only a write whose resolved path ends
+# in one of those names, so a prerequisite or nested build is never mislabelled.
+_WAVE_STAMP_ENV = "_LSMS_WAVE_STAMP"
+# The same map for an in-process producer inside a launch (a test double of
+# the launcher); a child process reads the environment instead.
+_WAVE_STAMP_SCOPE = contextvars.ContextVar("lsms_wave_stamp_scope", default=None)
+
+
+def _wave_stamp_for(fn) -> bytes | None:
+    """The stamp a write to *fn* carries, or ``None`` (GH #2079)."""
+    raw = _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
+    if not raw:
+        return None
+    try:
+        stamps = json.loads(raw)
+    except ValueError:
+        return None
+    path = Path(fn)
+    if (not isinstance(stamps, dict) or len(path.parts) < 4 or path.parent.name != "_"
+            or path.suffix != ".parquet"):
+        return None
+    entry = stamps.get(f"{path.parts[-4]}/{path.parts[-3]}/{path.stem}")
+    return None if not isinstance(entry, dict) else json.dumps(entry, sort_keys=True).encode()
 
 # GH #323.  Schema-metadata key under which the grain-collapse audit is
 # embedded, alongside the content hash and by the same argument (rotates
@@ -4166,6 +4195,15 @@ class _CountryCacheFooter:
 
     def _country_datetime_stamp(self):
         return self._country_metadata_list(_DATETIME_AUDIT_KEY)
+
+    def _wave_stamp(self):
+        """The GH #2079 launch stamp as a dict, or ``None``."""
+        raw = self.metadata.get(_WAVE_STAMP_KEY)
+        try:
+            stamp = json.loads(raw) if raw is not None else None
+        except (ValueError, TypeError):
+            return None
+        return stamp if isinstance(stamp, dict) else None
 
 
 def read_parquet_cache_hash(path: str | Path) -> str | None:
@@ -4638,14 +4676,17 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         # GH #1983: a write collects the reports of the reads behind it.  A
         # wave script in a make child has no other way to hand them over.
         missing_code_audit = _missing_code_audit_for(fn)
+    wave_stamp = _wave_stamp_for(fn)
     if (cache_hash is not None or grain_audit or cache_waves is not None
             or datetime_audit or build_drops or _food_acquired_direct_empty_waves
-            or missing_code_audit):
+            or missing_code_audit or wave_stamp):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
         if cache_hash is not None:
             md[_CACHE_HASH_KEY] = cache_hash.encode()
+        if wave_stamp:
+            md[_WAVE_STAMP_KEY] = wave_stamp
         if grain_audit:
             # GH #323: carry the collapse report with the data it describes,
             # so the warm read can re-emit it (the pre-collapse frame that
@@ -5658,6 +5699,31 @@ def age_handler(age = None, interview_date = None, interview_year = None, format
     else:
         return np.nan
 
+def infant_age(age, birth_year, visit):
+    """``age``, or 0 where it is unknown and the person was born in the year of the visit.
+
+    A second step after :func:`age_handler`, for a baby it leaves without an age: a
+    wave's fieldwork can run into a second year, and with no month of birth, or a
+    stand-in date of birth that falls after the visit, age_handler subtracts the birth
+    year from the wave's ONE nominal year and gets -1.  Such a baby is under one,
+    whatever the month (ruling 31(a), @ligon 2026-12-22).  A known age is returned
+    unchanged, so nobody else's age can move.  Kept apart from age_handler so that only
+    the waves which call it rebuild.
+
+    ``visit`` is the household's own visit date, or just its year as a number; never
+    the wave's nominal year.
+    """
+    if pd.notna(age):
+        return age
+    born = pd.to_numeric(birth_year, errors='coerce')
+    if isinstance(visit, (int, float, np.number)):
+        year = visit
+    else:
+        date_of_visit = pd.to_datetime(visit, errors='coerce')
+        year = np.nan if pd.isna(date_of_visit) else date_of_visit.year
+    # A missing year equals nothing, itself included.
+    return 0 if pd.notna(born) and born == year else age
+
 def age_handler_wrapper(df, interview_date = None, interview_year = None, format_interv = None, age = None, dob = None, format_dob = None, m = None, d = None, y = None):
     '''
     a function that calculates ages for rows in a dataframe by calling age_handler 
@@ -5690,6 +5756,24 @@ def age_handler_wrapper(df, interview_date = None, interview_year = None, format
         return age_handler(age = r_age, interview_date = r_interview_date, interview_year = iy, format_interv = format_interv, dob = r_dob, format_dob  = format_dob, m = r_m, d = r_d, y = r_y)
 
     return df.apply(row_funct, axis=1)
+
+
+def age_in_months(years, months):
+    """Age in months from a stated age in completed years and further months.
+
+    ``years`` and ``months`` are Series on one index.  Where both are given, the
+    age is years x 12 + months (GH #2355).  Where one is blank, the other stands
+    alone: years x 12, or a months answer that holds the whole age.
+
+    Twelve months beside a year or more is added like any other answer: a choice,
+    since the survey manuals round to the nearest month.  More than twelve beside a
+    year or more cannot be the months beyond completed years, and is not added.
+    Beside 0 years it is taken as the whole age: 0 years and 14 months is 14.
+    """
+    years, months = (pd.to_numeric(x, errors='coerce').astype('float64')
+                     for x in (years, months))
+    beyond = months.mask((years >= 1) & (months > 12))
+    return (years * 12).add(beyond, fill_value=0)
 
 
 

@@ -289,3 +289,10 @@ are implemented for Timor-Leste; plot_features is implementable 2007-08.)
 TLSLS-2 Section 9 A Q6 assigns owner and part owner different codes, and also offers separate rented-in, rented-out, public-land and private-land responses.
 Part ownership remains distinct in =Tenure=.
 Public and private land are reported in =TenureSystem=, with household tenure missing on these rows.
+
+** 2007-08 roster ages: two arrive as labels (2026-12-22)
+
+=q01a05y= is a number except at 0, labelled =Less than 1 year= (736 people), and at 98, labelled
+=98 years and more= (1 person).  Until 2026-12-22 both labels became a missing age, so the roster had
+nobody under one year and =household_characteristics= left these 737 people out.  They are now served
+as 0 and 98.  98 is a lower bound.

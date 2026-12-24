@@ -5,6 +5,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 # GH #1575's construction, extended to this wave as the 2026-11-12 ruling extends it
 # to Togo / Benin / Cote d'Ivoire ("Same rule as #1575"): `strata` is the cover's
@@ -76,7 +79,7 @@ def household_roster(df):
     MonthsSpent is NA (ruling 2026-11-13, "Exclude from HH size"), so
     household_characteristics counts the survey's household; the 12 rows whose s01q12 is
     withheld carry KEY_DEPARTED_MONTHS_WITHHELD in `Derivation`.  Ages as 2018-19's hook:
-    9999 is no answer, and a birth date after the interview gives NA.
+    9999 is no answer, and a baby born in the year of the visit is 0.
     '''
     still = df['StillMember'].astype('string').str.strip().str.lower()
     unknown = sorted(set(still.dropna()) - set(_STILL))
@@ -102,7 +105,8 @@ def household_roster(df):
         stated, d, m, y = row['Age']
         result = tools.age_handler(age=_known(stated), d=_known(d), m=m, y=_known(y),
                                    interview_date=row['interview_date'], interview_year=2021)
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, _known(y), row['interview_date'])
 
     df['Age'] = df.apply(age, axis=1)
     return df.drop(columns=['interview_date', 'StillMember'])

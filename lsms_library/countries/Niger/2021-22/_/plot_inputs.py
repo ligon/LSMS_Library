@@ -19,7 +19,9 @@ now ride in Received_as_gift / Quantity_received_as_gift, and each
 acquisition unit, decoded from its OWN value labels, in Unit_purchased /
 Unit_received_as_gift, served in the vocabulary of `u`
 (ehcvm.served_unit_labels).  `u` still describes the quantity USED.
-s16bq09c (purchase value) is not read.  See _/CONTENTS.org.
+s16bq09c, "16B.09c", the CFA paid for the quantity bought, is Value_purchased
+(GH #2214, ruling U11 2026-12-21; Uganda's column since PR #2206), as recorded:
+monetary, never masked, and never a reason to serve a row.  See _/CONTENTS.org.
 
 The 2021-22 release is not a complete input-type grid for every household.
 Of 73,006 released rows, 12,439 have s16bq02 == 1, the application gate.
@@ -30,12 +32,16 @@ and resolved via harmonize_seed_crop (2021-22 adds 'Semences de coton',
 i is the EHCVM composite id via niger.i. These rows have
 plot_id='Farm-level'. The own s16a source contributes separate parcel
 use answers and amounts (GH #1696); no s16b payload is moved to a plot.
+An organic total of 98 in a household with a parcel amount of 98 (the
+16A.24 corralling code) is served with Quantity NA and the key
+Niger::plot_inputs::organic-total-98-unknown (GH #2343).
 """
 from pathlib import Path
 
 import pandas as pd
 
-from lsms_library.ehcvm import served_unit_labels
+from lsms_library.ehcvm import (derive_unknown_manure_total, served_unit_labels,
+                                stamp_unknown_manure_total)
 from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
 
@@ -60,8 +66,10 @@ QTY_SENTINELS = (9999,)
 
 #: The acquisition columns niger._finish_plot_inputs does not keep.  They are
 #: attached here, row for row, without adding EHCVM payload to ECVMA.
-ACQUISITION = {'Unit_purchased': 'string', 'Received_as_gift': 'boolean',
-               'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string'}
+ACQUISITION = {'Unit_purchased': 'string', 'Value_purchased': 'Float64',
+               'Received_as_gift': 'boolean',
+               'Quantity_received_as_gift': 'Float64', 'Unit_received_as_gift': 'string',
+               'Derivation': 'string'}
 
 
 def _served_units(series):
@@ -84,6 +92,7 @@ def _finish_with_acquisition(df, t):
     df = df[df['input'].astype('string').notna()].reset_index(drop=True)
     acq = df[list(ACQUISITION)].copy()
     acq['Quantity_received_as_gift'] = pd.to_numeric(acq['Quantity_received_as_gift'], errors='coerce')
+    acq['Value_purchased'] = pd.to_numeric(acq['Value_purchased'], errors='coerce')
     # GH #1751: the tail already carries input_obs into the index. Use it
     # only here to distinguish lines even when normalized keys/payloads match.
     tail_input = df.drop(columns=list(ACQUISITION))
@@ -104,8 +113,8 @@ def _finish_with_acquisition(df, t):
     for col, dtype in ACQUISITION.items():
         out[col] = acq[col].astype(dtype).array
     return out[['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
-                'Applied']]
+                'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift',
+                'Applied', 'Derivation']]
 
 
 src = get_dataframe('../Data/s16b_me_ner2021.dta', convert_categoricals=True)
@@ -117,6 +126,16 @@ input_map, unit_map, seed_crop_map = _input_maps()
 applied = srcn['s16bq02'] == 1
 src = src[applied.values]
 srcn = srcn[applied.values]
+
+# The parcel file is read here because GH #2343's rule needs it before the household lines
+# are finished; its parcel rows are appended at the end, as before.
+with capture_wave('../Data/s16a_me_ner2021.dta', country='Niger',
+                  wave='2021-22', table='plot_inputs') as source_evidence:
+    parcel_source = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic total of 98 is unknown where one of the
+# household's own 16A.24 amounts is the corralling code 98.  The line and its unit stay.
+blank = derive_unknown_manure_total(srcn, parcel_source)
 
 hh = src.apply(lambda r: niger_i(pd.Series([r['grappe'], r['menage']],
                                            index=['grappe', 'menage'])), axis=1)
@@ -136,12 +155,19 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: the amount paid, CFA, as recorded (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,
 })
+df = stamp_unknown_manure_total(df, blank, 'Niger')
+if df.loc[blank.to_numpy(), 'input'].isna().any():
+    raise AssertionError('plot_inputs 2021-22: an unknown organic total has no input')
 
 df = _finish_with_acquisition(df, '2021-22')
+if int(df['Derivation'].notna().sum()) != int(blank.sum()):
+    raise AssertionError('plot_inputs 2021-22: the unknown organic totals did not all survive')
 
 assert len(df) > 0, 'plot_inputs 2021-22 produced no rows'
 # GH #1123: distinct native input slots must keep distinct declared keys,
@@ -155,9 +181,6 @@ assert dups.empty, (
     f"Niger plot_inputs 2021-22: {len(dups)} duplicate tuple(s) on "
     "the household input key; distinct reported input identities collide"
 )
-with capture_wave('../Data/s16a_me_ner2021.dta', country='Niger',
-                  wave='2021-22', table='plot_inputs') as source_evidence:
-    parcel_source = get_dataframe('../Data/s16a_me_ner2021.dta', convert_categoricals=False)
 parcels = ehcvm_parcel_plot_inputs(parcel_source, '2021-22')
 df = ehcvm_plot_inputs_with_parcels(df, parcels)
 attach_wave(df, source_evidence, country='Niger',

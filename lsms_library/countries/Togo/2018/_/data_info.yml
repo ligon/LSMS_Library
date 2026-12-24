@@ -39,6 +39,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ../Data1/ehcvm_welfare_tgo2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     dfs:
         - df_main
@@ -123,7 +139,11 @@ individual_education:
         i:
             - grappe
             - menage
-        pid: numind
+        # The roster's composite: numind is s01q00a (GH #2295).
+        pid:
+            - grappe
+            - menage
+            - numind
     myvars:
         Educational Attainment:
             - educ_hi

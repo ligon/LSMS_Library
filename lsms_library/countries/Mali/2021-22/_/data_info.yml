@@ -114,6 +114,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     # GH #323 (site 4) / GH #627.  This block USED to be a two-sub-frame
     # `dfs:` merge: Region/Rural from `ehcvm_conso_mli2021.dta` and the GPS
@@ -418,6 +434,64 @@ shocks:
 
 
 
+# GH #2211 stage 1, ruling Q10 (d) (2026-12-22): farm_participation on the
+# YAML path, so Mali's Makefile and its reviewed digest pins stay untouched.
+# Two files, stacked (a file list, not a `dfs:` merge):
+#   s00   the cover; s00q08 (1 or 2 'Rempli', 3 'Non rempli') makes the spine.
+#   s16a  the parcel roster; 16A.00 (s16aq00, cultivated land in the 2021/22
+#         campaign) heads it and so repeats on every parcel row.
+# Under a file list a column a file lacks arrives NaN, so which file a row
+# came from is not inferable from blanks: `_fp_file` marks it, by a constant
+# function per file (the Burkina Faso 2014 `visit_p1` pattern), and the hook
+# mapping.py:farm_participation refuses any row it cannot place, then calls
+# the shared builder lsms_library/farm_participation.py.  Codes, not labels:
+# the builder reads 16A.00's value labels itself.  `i` is the raw EHCVM21_ id
+# (GH #1494), the formatter every 2021-22 table uses; the framework walks it.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - s00_me_mli2021.dta
+        - s16a_me_mli2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_screen_row
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover_row
+        s00q08: s00q08
+        s16aq00: s16aq00
+
+
 # GH #1483 and #1696: own s16b household inputs and s16a parcel inputs.
 # Household reports are never allocated to or summed with parcel reports.
 plot_inputs:
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of
+# s16d.  Built by mapping.py's crop_disposition hook, which reads s16d itself (with
+# and without value labels) through crop_production's own decoders; the read below
+# declares the file, so its DVC sidecar is in this table's input hash, and the hook
+# checks it read the same number of rows.
+crop_disposition:
+    file: s16d_me_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01
+
+# GH #2297: prices collected at sales points, independently of the households.
+# Built by mapping.py's market_prices hook, which reads the file itself with and
+# without value labels; the read below declares the file, so its DVC sidecar is in
+# this table's input hash, and the hook checks it read the same rows.
+market_prices:
+    file: ehcvm_prix_mli2021.dta
+    idxvars:
+        Region: region
+    myvars:
+        Price: prix

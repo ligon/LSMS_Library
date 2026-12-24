@@ -1,0 +1,113 @@
+# Comparable sets for the report-only screens of ruling A5 (@ligon 2026-12-20):
+# "sale above harvest" (GH #2144, #2146) and "purchase above use" (GH #2123,
+# ruling U11).  Read at READ time by lsms_library/comparable_sets.py and
+# reported on Site Q's channels (quantity_reports(), SaleAboveHarvestWarning,
+# PurchaseAboveUseWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2144)" and
+# "2026-12-23 -- Comparable sets: purchase above use, and 2015-16 sales".
+sale-above-harvest:
+  - name: unps-2019-20-agsec5-q6-q7
+    waves: ['2019-20']
+    units: all
+    exclude_units: [Others specify]
+    conditions: all
+    crops: all
+    obs: ['slot:[12]']
+    require_value: true
+    evidence: >-
+      GH #2144's comparison: AGSEC5A / 5B Q6 (quantity 6a, unit 6b, condition
+      6c) against Q7 (quantity sold 7a, condition 7b, unit 7c) on the same
+      source row and slot, where both codes agree and the sale value (Q8) is
+      positive.  Visit A is the 2018 second season and B the 2019 first
+      (#2151).  Both sides are canonicalised through the same harvest_units
+      and harvest_conditions tables, so an equal served label is an equal
+      code.  Condition code 99 is Not Applicable in 2018-20 (other_condition,
+      CONTENTS.org "Code 99 is merged across vintages"), so a 99 / 99 pair is
+      like with like; an Others specify unit is not.  The follow-up PART
+      slots (_11 / _21) are not served (#647).
+  - name: unps-2015-16-agsec5-q6-q7
+    waves: ['2015-16']
+    units: all
+    exclude_units: [Others specify]
+    conditions: all
+    exclude_conditions: [other_condition]
+    crops: all
+    obs: ['reported:\d+']
+    require_value: true
+    evidence: >-
+      GH #2146's comparison: AGSEC5A / 5B Q6 against Q7 on the same source
+      row, where the native unit and condition codes agree and the sale value
+      is positive.  Visits A and B are two seasons, each on its own rows, so no
+      pair crosses seasons.  Both sides go through the same harvest_units and
+      harvest_conditions tables as in 2019-20, and the judged pairs are the
+      issue's own code-for-code pairs (3,634 in A, 2,802 in B).  Condition
+      code 99 has no value label in this wave, so a 99 / 99 pair is not known
+      to be like with like and is excluded; no sale pair carries one.  Q7d
+      (KgFactor_sold) plays no part, because the set compares native units.
+      Other waves are not declared: no issue has measured them.
+purchase-above-use:
+  # AGSEC3A / 3B.  plot_inputs serves one unit, u, for the use and the purchase
+  # (ruling U5(i)), so each set says why the purchase is in that unit.  Seed is
+  # in no set: AGSEC4 records no purchased quantity.  A fertilizer or pesticide
+  # whose type is "other" or blank is in no set either (GH #2123 counts types
+  # 1 to 6), and u = Unknown is never judged.
+  - name: unps-agsec3-pesticide
+    waves: ['2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+    units: [Kg, Litre]
+    part_unit: same-as-whole
+    conditions: not-recorded
+    crops:
+      - Insecticide
+      - Miticide/Acaricide
+      - Fungicide
+      - Growth Regulator
+      - Nematicide/Molluscicide
+      - Rodenticide
+    obs: all
+    require_value: true
+    evidence: >-
+      The purchase question sends the interviewer to the unit of use, 1=Kg
+      2=Lts.  2010-11 form PDF pp. 8 and 14, Q30: "What quantity was
+      purchased? (Should relate to unit of qty in Col. 28a)".  2011-12
+      pp. 9 and 17, 2013-14 pp. 9 and 17, 2018-19 pp. 10 and 21, 2019-20
+      pp. 10 and 21, Q26: "Use unit of qty from 24a. Should relate to qty
+      reported in 24b".  No 2015-16 agriculture form is held; its file has the
+      same Q24a, Q24b and Q26 as the forms before and after it.
+  - name: unps-2009-10-agsec3-pesticide
+    waves: ['2009-10']
+    units: [Kg, Litre]
+    part_unit: same-as-whole
+    conditions: not-recorded
+    # No 2009-10 record has the type Rodenticide.
+    crops: [Insecticide, Miticide/Acaricide, Fungicide, Growth Regulator, Nematicide/Molluscicide]
+    obs: all
+    require_value: true
+    evidence: >-
+      As above, by the 2010-11 form.  No 2009-10 agriculture form is held.
+      The DDI (catalog 1001, PDF pp. 102 and 104) lists the same questions
+      with the same numbers, Q28a the unit, Q28b the quantity used and Q30 the
+      quantity purchased, and no unit of the purchase.  GH #2123 reads the
+      form at the catalog the same way.
+  - name: unps-agsec3-fertilizer-kg
+    waves: ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+    units: [Kg]
+    part_unit: same-as-whole
+    conditions: not-recorded
+    crops:
+      - Organic Fertilizer
+      - Nitrate Fertilizer
+      - Phosphate Fertilizer
+      - Potash Fertilizer
+      - Mixed Fertilizer
+    obs: all
+    require_value: true
+    evidence: >-
+      The purchase questions Q7 (organic) and Q17 or Q18 (inorganic) are
+      printed in KGS on every held form (2010-11, 2011-12, 2013-14, 2018-19,
+      2019-20), and so is the use, except in 2019-20, which asks its unit
+      (1 Kg, 2 Lts).  Only a use in Kg is therefore judged.  A 2019-20 use
+      in litres is counted and not judged: no source says what unit its
+      purchase answer is in (CONTENTS.org, "the 2019-20 purchase quantity and
+      litres").  2009-10 and 2015-16 rest on the forms beside them, as above.

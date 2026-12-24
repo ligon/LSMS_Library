@@ -374,10 +374,10 @@ CotedIvoire,food_acquired,1988-89,absent,absent,,source not declared for wave
 CotedIvoire,food_acquired,2018-19,sane,declared,296945,all checks pass
 CotedIvoire,food_acquired,2021-22,sane,declared,305482,all checks pass
 CotedIvoire,food_coping,,undeclared,absent,,not declared by this country for any wave
-CotedIvoire,food_expenditures,1985-86,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1986-87,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1987-88,dropped,declared,,declared for wave but absent from built t-index
-CotedIvoire,food_expenditures,1988-89,dropped,declared,,declared for wave but absent from built t-index
+CotedIvoire,food_expenditures,1985-86,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1986-87,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1987-88,absent,absent,,source not declared for wave
+CotedIvoire,food_expenditures,1988-89,absent,absent,,source not declared for wave
 CotedIvoire,food_expenditures,2018-19,sane,declared,182891,all checks pass
 CotedIvoire,food_expenditures,2021-22,sane,declared,178975,all checks pass
 CotedIvoire,food_prices,1985-86,absent,absent,,source not declared for wave
@@ -1591,8 +1591,8 @@ Mali,plot_inputs,2018-19,sane,declared,12507,"warn: index_levels_match_scheme,no
 Mali,plot_inputs,2021-22,sane,declared,12416,"warn: index_levels_match_scheme,no_constant_columns"
 Mali,plot_labor,2014-15,sane,declared,14843,warn: index_levels_match_scheme
 Mali,plot_labor,2017-18,sane,declared,37214,warn: index_levels_match_scheme
-Mali,plot_labor,2018-19,absent,absent,,source not declared for wave
-Mali,plot_labor,2021-22,absent,absent,,source not declared for wave
+Mali,plot_labor,2018-19,sane,declared,11570,warn: index_levels_match_scheme
+Mali,plot_labor,2021-22,sane,declared,9838,warn: index_levels_match_scheme
 Mali,sample,2014-15,sane,declared,3804,warn: no_constant_columns
 Mali,sample,2017-18,sane,declared,8390,all checks pass
 Mali,sample,2018-19,sane,declared,6602,all checks pass

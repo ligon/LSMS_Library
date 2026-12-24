@@ -69,8 +69,8 @@ EXPECTED_TOTALS = {
     ('Uganda', '2013-14'): 537600540.0,
     ('Uganda', '2015-16'): 579731192.0,
     ('Uganda', '2018-19'): 740118640.0,
-    ('Uganda', '2019-20'): 757048418.0,
-    ('Nigeria', '2010Q3'): 124489779.1,
+    ('Uganda', '2019-20'): 757038419.0,  # GH #2161: CEC05 9,999 decoded (was 757,048,418)
+    ('Nigeria', '2010Q3'): 124489779.1,  # GH #2161: s8q4 999 served as recorded (2026-12-22)
     ('Nigeria', '2011Q1'): 264207232.0,
     ('Nigeria', '2012Q3'): 308827687.0,
     ('Nigeria', '2013Q1'): 144483313.0,
@@ -78,9 +78,20 @@ EXPECTED_TOTALS = {
     ('Nigeria', '2016Q1'): 133478140.0,
     ('Nigeria', '2018Q3'): 208182611.0,
     ('Nigeria', '2019Q1'): 248757023.0,
-    ('Togo', '2018'): 716006884.0,
+    ('Togo', '2018'): 715996885.0,  # GH #2161: s09cq03 9,999 decoded (was 716,006,884)
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
+    ('Ethiopia', '2011-12'): 9090589.0,  # GH #2327: summed on the ten released files
+    ('Ethiopia', '2013-14'): 27413041.0,
+    ('Ethiopia', '2015-16'): 22820638.73,
+    ('Ethiopia', '2018-19'): 39282363.55,
+    ('Ethiopia', '2021-22'): 55903214.0,
 }
+
+#: (country, wave) -> rows whose recorded amount is 0.  Every other cell must have
+#: none.  Ethiopia (GH #2327): the released files hold these zeros, 24 beside a Yes
+#: and 7 beside an undocumented answer code.  They were not filled in by a reshape,
+#: so the exact count is pinned: one more is a fabricated zero, one fewer a lost row.
+RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23}
 
 
 # ---------------------------------------------------------------------------
@@ -103,8 +114,8 @@ def test_canonical_schema_exists():
     assert cols['Expenditure'].get('monetary') is True
     assert cols['Expenditure'].get('type') == 'float'
     # RecallWindow is optional: a survey with one window has nothing to
-    # disambiguate.  It must NOT become required -- that would break Uganda
-    # and Nigeria, whose modules do not record it.
+    # disambiguate.  It must NOT become required -- that would break Uganda,
+    # which does not record it.
     assert cols['RecallWindow'].get('optional') is True
     assert not cols['RecallWindow'].get('required')
 
@@ -166,13 +177,13 @@ def built():
             out[country] = Country(country).nonfood_expenditures()
         except Exception as exc:                               # pragma: no cover
             out[country] = exc
-    return out
+    return out.get
 
 
 def _frame(built, country):
-    got = built.get(country)
+    got = built(country)
     if got is None or isinstance(got, Exception):               # pragma: no cover
-        pytest.skip(f'{country}/{TABLE} could not be built: {got!r}')
+        pytest.skip(f'{country}/{TABLE} could not be built: {type(got).__name__}')
     return got
 
 
@@ -180,19 +191,21 @@ def _frame(built, country):
 @pytest.mark.requires_s3
 def test_delivered_shape_is_long(built, country):
     df = _frame(built, country)
-    assert 'j' in (df.index.names or []), (
-        f'{country}/{TABLE} has no `j` level: {df.index.names}.  A wide '
+    levels = list(df.index.names or [])
+    columns = sorted(df.columns)
+    assert 'j' in levels, (
+        f'{country}/{TABLE} has no `j` level: {levels}.  A wide '
         f'item-by-household matrix cannot take labels=, cannot be currency-'
         f'converted per item, and cannot be stacked with the other '
         f'declarers (GH #817).')
-    assert 'm' not in (df.index.names or []), (
+    assert 'm' not in levels, (
         f'{country}/{TABLE} bakes `m` into the index; it is added on demand '
         f'by `market=`.')
-    assert 'Expenditure' in df.columns, sorted(df.columns)
-    extra = set(df.columns) - {'Expenditure', 'RecallWindow'}
+    assert 'Expenditure' in columns
+    extra = set(columns) - {'Expenditure', 'RecallWindow', 'Answer'}
     assert not extra, (
         f'{country}/{TABLE} carries {len(extra)} column(s) beyond the '
-        f'canonical two: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
+        f'canonical ones: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
         f'wide shape coming back.')
 
 
@@ -212,18 +225,26 @@ def test_no_fabricated_zeros(built, country):
     row of s09b..s09f passes the gate `q02 == 1`, and
     `tests/test_togo_nonfood_expenditures.py` pins that all 108,445 of them
     reach the API.  Collapsing those to 0 would be the same mistake in the
-    other direction.
+    other direction.  In Ethiopia a NaN row can also be an unanswered item
+    (`Ethiopia/_/data_scheme.yml`), which is no more a 0 than Togo's is.
+
+    A zero the survey itself recorded is allowed where `RECORDED_ZEROS` counts it.
     """
     df = _frame(built, country)
     e = df['Expenditure']
-    assert e.notna().any(), (
+    any_amount = bool(e.notna().any())
+    assert any_amount, (
         f'{country}/{TABLE}: Expenditure is 100% NaN.')
-    assert not (e == 0).any(), (
-        f'{country}/{TABLE}: {int((e == 0).sum())} rows have an Expenditure '
-        f'of exactly 0.  Those are the zeros the pivot used to fabricate for '
-        f'every (household, item) pair the survey never recorded.')
-    assert not (e < 0).any(), (
-        f'{country}/{TABLE}: {int((e < 0).sum())} rows have a negative '
+    zeros = e[(e == 0).fillna(False)].groupby(level='t').size().to_dict()
+    recorded = {w: n for (c, w), n in RECORDED_ZEROS.items() if c == country}
+    assert zeros == recorded, (
+        f'{country}/{TABLE}: rows with an Expenditure of exactly 0, by wave: '
+        f'{zeros}; the survey recorded {recorded}.  Any other zero is what the '
+        f'pivot used to fabricate for every (household, item) pair the survey '
+        f'never recorded.')
+    negative = int((e < 0).sum())
+    assert negative == 0, (
+        f'{country}/{TABLE}: {negative} rows have a negative '
         f'Expenditure.')
 
 
@@ -252,14 +273,15 @@ def test_feature_assembles_across_declarers():
     try:
         f = ll.Feature(TABLE)(sorted(DECLARERS))
     except Exception as exc:                                    # pragma: no cover
-        pytest.skip(f'Feature({TABLE!r}) could not be built: {exc!r}')
-    assert 'country' in (f.index.names or []), f.index.names
-    for level in ('t', 'i', 'j'):
-        assert level in f.index.names, (level, f.index.names)
-    assert 'Expenditure' in f.columns
+        pytest.skip(f'Feature({TABLE!r}) could not be built: {type(exc).__name__}')
+    levels, columns = list(f.index.names or []), list(f.columns)
+    for level in ('country', 't', 'i', 'j'):
+        assert level in levels, (level, levels)
+    assert 'Expenditure' in columns
     got = set(f.index.get_level_values('country'))
     assert got == set(DECLARERS), sorted(got)
     # Every country contributes real numbers -- the pre-#817 union-of-columns
     # assembly gave Expenditure entirely NaN for the two wide countries.
     per_country = f.groupby('country')['Expenditure'].count()
-    assert (per_country > 0).all(), per_country.to_dict()
+    counts = per_country.to_dict()
+    assert all(n > 0 for n in counts.values()), counts

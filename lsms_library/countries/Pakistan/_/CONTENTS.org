@@ -354,6 +354,24 @@ cluster where it would actually be needed — so applying it there would be a
 guess.  Honestly missing beats silently wrong.  ~sample~ likewise carries
 =Rural = NaN= for the 204 households with no REGIONS.DTA row.
 
+** The build is guarded, not only right (2026-12-21, issue 740)
+
+There is no =Pakistan/_/Makefile=, so =materialize: make= is served by
+=run_make_target='s =try_script= fallback, which runs =1991/_/cluster_features.py=
+and writes the wave parquet.  The test that checks that parquet's grain
+(=tests/test_pakistan_cluster_features.py::test_extraction_is_cluster_grain=)
+carried an =xfail(strict=False)= and XPASSed silently; it is now a plain test.
+Two checks were added.  A fresh read files no grain report: since GH #323
+site 2 the cluster-grain collapse in ~Wave.cluster_features()~ is audited
+(=GrainCollapseWarning=, stamped and replayed warm), so the check holds cold and
+warm.  And the one YAML path that reads REGIONS.DTA, ~sample~ (F00A.DTA merged
+with REGIONS.DTA on the household id), reduced to clusters gives the same 300
+clusters with region data, with the same =Rural= and the same province per
+cluster (its =strata= is the =province= code).  Measured in a private root: 10
+of 10 tests pass cold and warm.  A script mutant that duplicates one cluster with
+a conflicting =Rural= fails the no-collapse check rebuilt, warm and cold; a
+mutant that swaps two province labels fails only the =sample= cross-check.
+
 ** religion / langint
 
 These remain in F00A.DTA and are legitimate *household* attributes.  They are not

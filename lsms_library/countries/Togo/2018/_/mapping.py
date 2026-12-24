@@ -1,7 +1,9 @@
 # Formatting Functions for Togo 2018
 import pandas as pd
-import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -270,6 +272,23 @@ def food_security(df):
     return df
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # -1 in the stated age is no answer; age_handler then uses the birth date.
+    if pd.notna(stated) and int(float(stated)) < 0:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Recover Age from date-of-birth components when s01q04a is null.
@@ -283,14 +302,7 @@ def household_roster(df):
     Togo s01q03b is a numeric integer month (1-12), not French text — no month_map needed.
     DOB columns use true NaN (no 9999 sentinel), so no additional sentinel handling required.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # -1 is a sentinel for missing age; pass None so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
-        return tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-                                 interview_date=x["interview_date"], interview_year=2018)
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 

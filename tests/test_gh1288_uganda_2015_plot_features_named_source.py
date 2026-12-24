@@ -296,7 +296,10 @@ def test_uganda_2015_plot_features_executes_current_hash_named_source(tmp_path):
         rows = checks(frame, public=True)
         assert rows.Area.tolist() == pytest.approx([2 / float(factor), 3 / float(factor)])
         assert rows.SelfReportedArea.tolist() == pytest.approx([1.5 / float(factor), 3 / float(factor)])
-    unchanged = a.columns.difference(['Area', 'SelfReportedArea'])
+        # GH #2101: the GPS reading alone; 1_B has none, so no fallback to 3.
+        assert rows.loc['1_A', 'MeasuredArea'] == pytest.approx(2 / float(factor))
+        assert pd.isna(rows.loc['1_B', 'MeasuredArea'])
+    unchanged = a.columns.difference(['Area', 'SelfReportedArea', 'MeasuredArea'])
     pd.testing.assert_frame_equal(a[unchanged], clean[unchanged])
     for frame in (b, warm):
         pd.testing.assert_frame_equal(frame, clean)

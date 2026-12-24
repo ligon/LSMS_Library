@@ -55,6 +55,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_civ2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     # One file: the cover carries the GPS 2018-19 kept in grappe_gps_CIV2018.dta, and
     # one point per grappe.  Projected to (t, v) by mapping.cluster_features.
@@ -115,17 +131,51 @@ household_roster:
         - pid
 
 individual_education:
-    file: ehcvm_individu_civ2021.dta
-    idxvars:
-        v: grappe
-        i:
-            - grappe
-            - menage
-        pid: numind
-    myvars:
-        Educational Attainment:
-            - educ_hi
-            - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+    # The education file numbers people by numind, the roster by membres__id.  They are one
+    # number but for the head of 86 households, whom mapping.individual_education links from
+    # the Line* and Member* columns; it drops those columns and the unpaired members.
+    dfs:
+        - df_main
+        - df_roster
+    df_main:
+        file: ehcvm_individu_civ2021.dta
+        idxvars:
+            v: grappe
+            i:
+                - grappe
+                - menage
+            pid: numind
+        myvars:
+            Educational Attainment:
+                - educ_hi
+                - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+            LineNumber: numind
+            LineHousehold: menage
+            LineRelationship: lien
+            LineSex: sexe
+            LineAge: age
+    df_roster:
+        file: s01_me_civ2021.dta
+        idxvars:
+            v: grappe
+            i:
+                - grappe
+                - menage
+            pid: membres__id
+        myvars:
+            MemberNumber: membres__id
+            MemberRelationship: s01q02
+            MemberSex: s01q01
+            MemberAge: s01q04a
+            MemberBirthYear: s01q03c
+    merge_on:
+        - v
+        - i
+        - pid
+    final_index:
+        - v
+        - i
+        - pid
 
 subjective_well_being:
     # 2018-19's s20q05 is s20aq05 here, on the same code list (1 = Riche).  The mapping is
@@ -164,10 +214,11 @@ assets:
 shocks:
     # s14a is the COVID-19 module; s14b is the module 2018-19 called s14.  The coping
     # columns hold ranks here, not 2018-19's indicators, except Cope25: see mapping.shocks.
-    # The framework drops the rows with no follow-up: the instrument asks follow-ups only
+    # The hook serves the rows with a follow-up only: the instrument asks follow-ups only
     # of the last 12 months, so 7,588 of 15,473 reported shocks have one.  2018-19 serves
-    # 13,778 of its 15,762, so a cross-wave incidence reads as a false fall.  This file's
-    # keys are damaged: _/CONTENTS.org, "2021-22 wired".
+    # all 15,762 of its reported shocks (GH #1958), so a cross-wave incidence reads as a
+    # false fall.  This file's keys are damaged, and the GH #1917 rule refuses the rows it
+    # would add: _/CONTENTS.org, "2021-22 wired" and the GH #1958 entry.
     file: s14b_me_civ2021.dta
     idxvars:
         i:
@@ -241,6 +292,22 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1958 (GH #1917's rule): s14bq02 is the occurrence answer, an UNLABELLED 0/1,
+        # and s14bq03 (one YYYY-MM-DD string) the date of the shock; effects and coping
+        # follow only shocks of the last 12 months.  The rule is ../../_/cotedivoire_shocks.py.
+        # It runs on the followed-up rows only, until the key question is ruled (mapping.shocks).
+        Experienced:
+            - s14bq02
+            # Unlabelled in the release: 1 on all 7,588 followed-up rows (yes), 0 otherwise.
+            - mapping:
+                1: Oui
+                0: Non
+        ShockDate: s14bq03
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a shock of the last 12 months and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 housing:
     # The section shifted by one: roof and floor are s11q19 and s11q20 here,

@@ -4,9 +4,10 @@ Wave: 2021-22
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on household_id (1:1 -- unique and blank-free in BOTH frames:
 # 4,959 cover rows / 4,890 geo rows, 0 keys duplicated in both) and reduced to
-# the (t, v) EA grain by Wave.cluster_features' existing GH #161 collapse --
-# mean() for Latitude/Longitude (the cluster centroid), first() for
-# Region/District/Rural.  That is why `i` is in `final_index`: the collapse
+# the (t, v) EA grain by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
+# That is why `i` is in `final_index`: the collapse
 # only fires when `i` is an index level.
 #
 # The W5 geo file has NO ea_id column AT ALL -- it is keyed on household_id
@@ -62,6 +63,19 @@ cluster_features:
         - t
         - v
         - i
+
+household_rainfall:
+    # GH #2294; hook in _/ethiopia_household_rainfall.py.
+    file: eth_householdgeovariables_y5.dta
+    idxvars:
+        i: household_id
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2021_tot: h2021_tot
+        h2021_wetQ: h2021_wetQ
+        h2021_wetQstart: h2021_wetQstart
 
 household_roster:
     file: sect1_hh_w5.dta
@@ -164,6 +178,18 @@ shocks:
         # hook drops the text. The separate shock_type_os names the shock
         # and does not count (GH #1917 item 4, confirmed in GH #1957).
         _fu_s9q04_os: s9q04_os
+
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    # Q8 (s6bq07b_1.._4, who consumed) is not read.
+    file: sect6b4_hh_w5.dta
+    idxvars:
+        i: household_id
+        j: meal_id
+    myvars:
+        Consumed: s6bq06
+        Value: s6bq07
 
 assets:
     file: sect11_hh_w5.dta
@@ -294,3 +320,53 @@ food_security:
             - mapping:
                 '1. YES': true
                 '2. NO': false
+
+crop_disposition:
+    # GH #2125: the section 11 uses.  The country hook (_/mapping.py ->
+    # _/ethiopia_crop_disposition.py) reads this file itself; the block names it
+    # so the wave hash covers it.
+    file: sect11_ph_w5.dta
+    idxvars:
+        i: household_id
+    myvars:
+        crop_code: s11q01b
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect7a_hh_w5.dta:
+            j: item_cd_30day
+            MonthItem: item_cd_30day
+            Screen: s7q01
+            Expenditure: s7q02
+        - sect7b_hh_w5.dta:
+            j: item_cd_12months
+            YearItem: item_cd_12months
+            Screen: s7q03
+            Expenditure: s7q04
+    idxvars:
+        i: household_id
+        j: item_cd_30day
+    myvars: {}
+
+farm_participation:
+    # GH #2347: section 12C Q1, the household cropping screen, and the cover's Q13,
+    # which says who was asked it.  Stacked, one row per household and file; the hook
+    # mapping.py:farm_participation tells the files apart by `_fp_file` and calls
+    # lsms_library/farm_participation.py.  Codes, not labels: the builder reads them.
+    converted_categoricals: false
+    file:
+        - sect_cover_hh_w5.dta
+        - sect12c_q1_hh_w5.dta:
+            _fp_file:
+                - household_id
+                - mappings: _fp_screen_row
+    idxvars:
+        i: household_id
+    myvars:
+        _fp_file:
+            - household_id
+            - mappings: _fp_cover_row
+        saq13: saq13
+        s12cq01: s12cq01

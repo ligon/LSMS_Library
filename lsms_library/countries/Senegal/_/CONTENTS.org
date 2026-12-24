@@ -49,6 +49,58 @@ yes/no answer. Of the 7,120 later forms, five are wholly refused, five are
 wholly unknown and one is blank. Those 11 have no score or country row.
 Of the 2,686 later zero scores, 79 come from partial batteries.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_sen2018.dta= | 7,156 | 7,156 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_sen2021.dta= | 7,120 | 7,120 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 14,276 of 14,276
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- The 7B salt rule (2026-11-12, below) stopped =food_acquired= from reading
+  the welfare file, because a welfare file that could not be fetched made
+  the food tables raise.  =consumption= reads the file for itself, and no
+  other table's build depends on it.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 and 2021-22 waves) does
@@ -1809,3 +1861,97 @@ recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14
 - *Cost:* =_/senegal_shocks.py= is a new country module and =_/data_scheme.yml= changes, so every
   Senegal table's =Country._table_cache_hash= and every Senegal =Wave._input_hash= move
   (measured in the PR); no other country's.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq07a= | 9,999 | =plot_inputs.Quantity_received_as_gift= | 2021-22 | 4 |
+| =2021-22/Data/s16b_me_sen2021.dta= | =s16bq09c= | 9,999 | =plot_inputs.s16bq09c= | 2021-22 | 16 |
+| =2018-19/Data/s16b_me_sen2018.dta= | =s16bq03a= | 9,999 | =plot_inputs.Quantity= | 2018-19 | 1 |
+| =2018-19/Data/s16c_me_sen2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 9 |
+
+- 2021-22 =s16bq07a= is the gift quantity; its unit =s16bq07b= 1 is grams for
+  some of the four cells.  9,999 g is a plausible quantity; the ruling decides it.
+- =s16bq09c= is the purchase value; 16 cells.
+
+* 2026-12-20 -- =shocks=: =Non-concerné= is kept, and the generated table is its record (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17) keeps =Non-concerné= on the shock-effect questions: it means "not affected", a
+substantive answer, and every =Affected*= mapping serves it =False=.  Ruled 2026-12-20 (GH #2159, option (a)): the
+written record of that decision is the generated tier-A table.  =_/missing_codes_tier_a.yml= lists code 4 of
+=s14q04a= .. =f= (2018-19) and =s14bq04a= .. =f= (2021-22) as =skip= with =role: keep=, so the decode leaves the code to the mapping.  No curated
+=_/missing_codes.yml= entry is written: the curated schema has no keep decision, and the loader refuses a curated
+entry on a code the generated table holds.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build
+input).
+
+* 2026-12-21 -- Crop sale prices in Metrology: the 2018-19 sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 3,479
+sales; 3,472 borrow their row's harvest unit (no sale has a =Unit_sold=) and 3,457 are
+admitted, so the sale fit prices 0 -> 3,463 sales. 7 have no unit to borrow. The file
+records the sold unit =s16cq16b= on all 3,470 sales with =s16cq16a= > 0, and this script
+does not read it. Its code list is not the harvest unit's (=s16cq12b=): code 2 is =Unité=
+for the harvest and =Sac (25 Kg)= for the sale, and the sale list names sized sacks where
+the harvest list has =Sac moyen= and =Sac gros=. So whether a borrowed unit is the one the
+seller used is not established. The labels coincide on 12 of the 3,463 sales that carry
+both; the largest pairs are =Sac gros= sold as =Sac (100 Kg)= (793), =Sac moyen= as
+=Sac (50 Kg)= (538), =Sac gros= as =Sac (50 Kg)= (235), =Sac gros= as =Autre (à préciser)=
+(193) and =Sac gros= as =Kg= (113) (read at =ec910d112=). Reading =s16cq16b= as =Unit_sold=
+is the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
+47.8% of 251 held-out borrowed sales within 1.25x. Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  82 people in
+2018-19 had no age, because the birth date falls after the visit.  2021-22 has none to change.
+Nobody else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 284 people.
+391 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
+
+Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
+parcel question 16A.24, "[Inscrire 98 pour les cas de parcage diect ou indirect où le
+répondant ne peut déterminer la quantité]" (PDF p. 74), and prints no such code at the
+household total 16B.03 (PDF p. 83-84).  So a household organic-fertilizer total =s16bq03a=
+of exactly 98 (input =s16bq01= 1 animal waste or 2 household refuse) is now served with
+=Quantity= NA where at least one of the household's own =s16aq24a= is 98: the code carried
+up from the plot.  The line stays, with its unit and every other column; it carries
+=Derivation= =Senegal::plot_inputs::organic-total-98-unknown=, and
+=Country('Senegal').derivation_inputs(...)= returns the released 98 with the household's
+16A.24 amounts.  One rule for the five EHCVM-2 countries,
+=lsms_library.ehcvm.derive_unknown_manure_total=, applied in =2021-22/_/plot_inputs.py=
+(registry: =_/derivations.yml=; method and alternatives: =.coder/ledger/2343-manure-total-98.md=).
+
+28 animal-waste lines, all in the unit "Autre (à spécifier)" (their =s16bq03b_autre= texts
+name corralling 20 times, "don't know" 6, a gift 2).  That cell's household total goes
+3,401 -> 657 (45 lines -> 17 with a quantity).  =nitrogen_kg= and =seed_kg= are
+frame-equal; =fertilizer_rate= raises the same error before and after (no =plot_id=); every
+other row and the Site Q reports are unchanged.  The raw transport columns of =_/s16b_2021.py=
+are not touched, so a blanked row still shows =s16bq03a= 98 beside =Quantity= NA, as that
+module's lossless contract (GH #1483) requires.
+
+Looked at and kept (ruling item 3): 2021-22 grappe 441 menage 8, groundnut seed, 98 "Sac
+Gros" used and 98 kg bought for 78,400 FCFA; 2018-19 grappe 184 menage 5, herbicide, 98 L;
+grappe 280 menage 1's gift of 98 Charrettée (=s16bq07a=; its =Quantity= 98 is blanked).
+Every purchase and gift quantity is served as recorded.

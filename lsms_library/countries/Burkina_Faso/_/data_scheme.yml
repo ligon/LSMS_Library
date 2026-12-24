@@ -7,8 +7,8 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': 9794f7855636c9f6babd4fd827db775f765d6db92dc26518a27874b29499575c
-      '2021-22': 94c0763d6cb08c6dc2aa0af774717b869e66077623c4b196c9c2322203ccf674
+      '2018-19': 49f5d944b38aa46e19e769abac6a8dffd9874a013eeb883be61d888a4efa7a2d
+      '2021-22': 2ca79249b4f4655d724302912ba626f9765fa0af047558ee27cc82b16aafae92
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
     make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
@@ -24,6 +24,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
 
   cluster_features:
     index: (t, v)
@@ -370,6 +382,52 @@ Data Scheme:
 
     materialize: make
 
+  crop_disposition:
+    # GH #2015 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # 2021-22 panel only: s16d, one record per (household, crop CODE) and no plot, and
+    # one row per record and per use it asks: consumed (s16dq02), given (s16dq03),
+    # sold (s16dq05, gate s16dq04) and stored (s16dq13, gate s16dq12).  `u` and
+    # `condition` are COLUMNS.  Response says what the file holds: `reported`,
+    # `gate-no` (served as Quantity 0), `gate-yes-blank`, `coded` (9999, NA), `blank`,
+    # `contradicts-gate`.  The sold rows are crop_production's sales; never add the two
+    # tables.  Feature() puts the rows on plot_id = 'Farm-level'.  crop_production's
+    # harvest-from-dispositions skips a crop with a 9999 use; 3 of its totals sum past
+    # a stock answered Yes with a blank amount (GH #2202; ruling 2026-12-21: withhold
+    # them, a crop_production fix in another lane).  Here that stock is served as
+    # recorded, `gate-yes-blank` with Quantity NA, never 0.  The 2021-22 cross-section
+    # is not wired, as crop_production's is not; 2018-19 is the third PR.
+    index: (t, i, crop, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # The sale's own kilograms, s16dq05c, as recorded bar the 9999 code (a total).
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_g:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    Percent:
+      type: float
+      optional: true
+    Response: str
+    source_variable: str
+    # Record-level harvest flags from s16c (#2015's filter; ruling Q7 (a), 2026-12-22).
+    harvest_finished: bool
+    harvest_recorded: bool
+    # Derivation (not declared here: tests/test_derivations.py) carries
+    # Burkina_Faso::crop_disposition::crop-code-from-roster-text on codes 55, 58, 64.
+
   plot_inputs:
     # Item-level agricultural inputs (GAP 2; EHCVM parity loop 2026-06-15,
     # cloned self-contained from Niger).  One row per REPORTED input
@@ -405,6 +463,12 @@ Data Scheme:
     # these optional unit columns do not imply a conversion to that unit.
     Unit_purchased:
       type: str
+      optional: true
+    # GH #2214: s16bq09c, the amount paid for the quantity bought (CFA), as
+    # recorded, on the s16b Farm-level row that holds the purchase (2018-19
+    # and the 2021-22 Panel).  NA where no amount was recorded, never 0.
+    Value_purchased:
+      type: float
       optional: true
     Received_as_gift:
       type: bool
@@ -460,6 +524,29 @@ Data Scheme:
       optional: true
     materialize: make
 
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household and screen question.  2021-22 only, and only
+    # 16A.00 (crops / campaign / plot-roster), from the Panel and
+    # Cross_Section s16a parcel rosters; 17.00 is not released (ruling 11)
+    # and 18.01 has no s18q01 in the cross-section and is blank on every
+    # panel household.  2018-19 is stage 2.  Shared builder
+    # lsms_library/farm_participation.py; reviewed spine counts
+    # _/farm_participation_spine.json.  `v` is joined from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
   livestock:
     # Item-level livestock roster (GAP 4; EHCVM parity loop 2026-06-15,
     # cloned self-contained from Niger).  One row per REPORTED (household,
@@ -509,11 +596,12 @@ Data Scheme:
     # 2026-06-15, cloned self-contained from Niger).  One row per
     # individual with the REPORTED last-7-days labor participation (this is
     # the (t, i, pid) per-individual feature, NOT Uganda's legacy HH-level
-    # count).  GRAIN (t, i, pid): pid = s01q00a (matches household_roster);
+    # count).  GRAIN (t, i, pid): pid = the roster's (grappe, menage,
+    # s01q00a) composite, by its own formatter (GH #2285);
     # i via burkina_faso.ehcvm_i (100% reconcile); v auto-joins from
     # sample().  COLUMNS: farm_work / SOB_work / wage_work (s04q06/07/08
-    # 1=Oui/2=Non -> bool) and working_age (roster Age >= 6, Age from
-    # s01q04a else 2018 - s01q03c birth year).  EHCVM's 7-day module
+    # 1=Oui/2=Non -> bool) and working_age (Age >= 6, Age as
+    # household_roster serves it, mapping.roster_age).  EHCVM's 7-day module
     # records no productive-work hours nor the WB 7-day industry section
     # code, so farm_hrs / SB_hrs / wage_hrs / Industry are NA (declared for
     # cross-country schema parity).  2018-19 only.

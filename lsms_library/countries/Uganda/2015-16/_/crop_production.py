@@ -25,7 +25,7 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
 from lsms_library.country import Country, grain_reports
 from lsms_library.errors import WaveInputGenerationError
-from uganda import crop_production_for_wave, CROP_COLMAPS
+from uganda import crop_production_for_wave, CROP_COLMAPS, CROP_STATUS
 
 t = '2015-16'
 
@@ -97,6 +97,7 @@ for _df, _col in ((df5a, 'a5aq8'), (df5b, 'a5bq8')):
         _df[_col] = _v * _VALUE_SOLD_SCALE
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
+    status=CROP_STATUS[t],
     source_refs={'A': source_fingerprint('../Data/AGSEC5A.dta'),
                  'B': source_fingerprint('../Data/AGSEC5B.dta')})
 assert len(df) > 0, f"crop_production produced no rows for {t}"

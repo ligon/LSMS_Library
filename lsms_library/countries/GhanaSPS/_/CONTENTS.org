@@ -2159,6 +2159,25 @@ M200 labels are a copy-paste of the communal ones); =hiredhowpay= (Cash 1,733
 person-days); 2009-10's A289 / A326 season months (=crop_production= already
 delivers the ending month as =harvest_month=).
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =purchasedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =producedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+
+- 2017-18 =purchasedquant= 999 (Plantain, unit Bundles; its value is Stata =.d=)
+  and =producedquant= 999 (other vegetables, valued at 10 cedis).  The wave's own
+  convention is negative (-999 "Don't know", -888, -777, -666); the ruling
+  decides the positive 999 regardless.
+
 * household_roster -- Relationship vocabulary shared with GhanaLSS (GH #797, 2026-09-07)
 
 GSPS's three waves ship the same relationship categories under three
@@ -2243,3 +2262,19 @@ donor rule repriced can then be left blank), so they do not add.
   total +2.75.
 - Recipients (cold private root, =ef6d7bbe4= against the same plus the
   rule): Site Q flags no candidate's quantity; nothing moves.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 10,344
+sales; 10,239 borrow their row's harvest unit (no sale has a =Unit_sold=; see "The usual
+sold-quantity and price diagnostics require an explicit =Unit_sold=" above). 2009-10's 6,739
+have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 admitted
+sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
+household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
+(2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.

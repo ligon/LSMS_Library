@@ -206,12 +206,17 @@ Mali::crop_production::tree-sale-window:
         total versus monthly-label contradiction.
     - text: >-
         retain quantity codes 99 / 9999 / 9999.9 and the baseline tree-only
-        value code 999999. Do not infer a 999998 mask or a field-value mask;
-        recorded 999998 and field values retain their existing treatment.
+        value code 999999. Do not infer a field-value mask here. The recorded
+        tree sale value 999998 (2014-15 s3bq14, 1 cell) is decoded upstream,
+        at the read, by a tier-B decision (Mali/_/missing_codes.yml,
+        2014-15/Data/EACIS3B_p2.dta s3bq14 [999998], GH #2161), so it reaches
+        this function as NA; this function masks nothing more.
       basis: modelling-choice
       evidence: >-
         baseline public d65/57d255585 mask and the scoped recovery ruling;
-        ordinary raw oracle verifies the retained 999998 tree value.
+        GH #2161 maintainer ruling 2026-12-21 (census rank 40) for the
+        upstream 999998 decode, which replaced "Do not infer a 999998 mask";
+        derivation_inputs reads natively and still returns the stored 999998.
   validated_against: >-
     independent pre-fold numeric/membership checks and the existing native
     duplicate fold on cached sources; 627 final tree rows, unchanged field
@@ -497,6 +502,36 @@ Mali::crop_production::sold-kg-estimate:
     to validate but its rows.
   contents: 'Mali/_/CONTENTS.org, "2026-11-12 -- crop_production: the sold kilograms are served (GH #1560)"'
   since: '2026-11-12'
+
+# GH #2015, ruling Q1 @ligon 2026-12-21 ("apply crop_production's rules"): crop_disposition
+# serves a sale's kilograms by sold-kg-estimate's function, under this sibling key (the key
+# grammar ties a key to one table).
+Mali::crop_disposition::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Mali::crop_production::sold-kg-estimate's rule on the 2021-22 sold row of an s16d record:
+    s16dq05c served as recorded as the TOTAL kilograms of the sale, with a 0 beside a
+    positive s16dq05a NA (4 rows), by the same function.  Every sold row with a Quantity_kg
+    carries the key, joined with any other key by sorted '+'.  No other use carries
+    kilograms.
+  function: lsms_library.countries.Mali._.mali:ehcvm_sold_kilograms
+  inputs: lsms_library.countries.Mali._.mali:inputs_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, as estimated, and not a factor per unit,
+        as under Mali::crop_production::sold-kg-estimate, whose evidence this entry shares.
+      basis: variable-label
+      evidence: >-
+        s16d_me_mli2021.dta s16dq05c "16D.05c. Estimation Quantite totale UML en kg"; see
+        Mali::crop_production::sold-kg-estimate.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every crop_production sale, the sold row's
+    Quantity_kg equals crop_production's Quantity_sold_kg, and the keyed rows are those
+    sales).
+  contents: 'Mali/_/CONTENTS.org, "2021-22 =crop_disposition=: the =s16d= uses"'
+  since: '2026-12-21'
 
 Mali::community_prices::gram-centilitre-poids:
   waves: ['2014-15']
@@ -918,3 +953,50 @@ Mali::plot_inputs::tonne-code-withheld:
     mlt-tonne-3/tonne_rows_tiers.csv (Mali/_/CONTENTS.org).
   contents: 'Mali/_/CONTENTS.org, "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)"'
   since: '2026-12-11'
+
+# GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
+# from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
+# 98 is in derivation_inputs.
+Mali::plot_inputs::organic-total-98-unknown:
+  waves: ['2021-22']
+  columns: [Quantity]
+  rule: >-
+    A household line of s16b_me_mli2021.dta whose input s16bq01 is an organic fertilizer (1
+    "Engrais organiques - déchets d'animaux", 2 "Engrais organiques - Ordures ménagères"),
+    used (s16bq02 = 1), with a total s16bq03a of exactly 98, is served with Quantity NA
+    when at least one of the same household's (grappe, menage) parcel amounts s16aq24a in
+    s16a_me_mli2021.dta is exactly 98 ('Parcage directe/Ne sait pas').  The unit u and
+    every other column are served as recorded.
+    3 rows (3 animal-waste lines).
+  function: lsms_library.ehcvm:derive_unknown_manure_total
+  inputs: lsms_library.countries.Mali.2021-22._.mapping:inputs_unknown_manure_total
+  raw_variables: [grappe, menage, s16aq24a, s16bq01, s16bq02, s16bq03a, s16bq03b]
+  assumptions:
+    - text: >-
+        98 at 16A.24 is the questionnaire's code for a manure quantity the respondent
+        cannot state under direct or indirect corralling, and 16B.03 prints no such code;
+        a household total of exactly 98 beside a coded plot is that code carried up from the
+        plot, not a quantity.  A household 98 with no coded plot is served as recorded.
+      basis: questionnaire
+      evidence: >-
+        the 2021-22 household questionnaire, PDF p. 76, 16A.24 "Quelle quantité de
+        fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour les cas de parcage
+        diect ou indirect où le répondant ne peut déterminer la quantité]"; PDF p.
+        85, 16B.03 "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée
+        durant la campagne 2021/2022 ?", with no code for an unknown quantity.
+    - text: >-
+        the line is kept with Quantity blank rather than dropped or decoded at the read:
+        the code is only identifiable through the household's s16a parcels, so a per-file
+        missing-value decision on s16bq03a would also blank real totals of 98 (Burkina Faso
+        2018-19 grappe 489 menage 81: its plots hold 20, 32 and 46) and the seed, NPK and
+        herbicide quantities of 98 and 99 that the ruling serves as recorded.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-23 on GH #2343 (items 1 and 3),
+        on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
+  validated_against: >-
+    tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
+    every keyed row, every other row equal to the released s16bq03a, and derivation_inputs
+    returning the released 98 on rows that join to the served index.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
+  since: '2026-12-23'

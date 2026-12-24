@@ -102,6 +102,8 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
         's16bq03a': [1.25] * n, 's16bq03b': [2] * n,
         's16bq05': [2] * n, 's16bq07a': [np.nan] * n, 's16bq07b': [np.nan] * n,
         's16bq08': [2] * n, 's16bq09a': [np.nan] * n, 's16bq09b': [np.nan] * n,
+        # Niger's EHCVM scripts read the amount paid too (GH #2214, ruling U11).
+        's16bq09c': [np.nan] * n,
     })
     labelled = numeric.copy()
     labelled['s16bq01'] = labelled['s16bq01'].map(case['labels'])
@@ -244,6 +246,18 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     qty = pd.to_numeric(raw['s16bq03a'], errors='coerce')
     if (country, wave) == ('Niger', '2021-22'):
         qty = qty.mask(qty == 9999)          # GH #865 sentinel, as the script does
+        # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the same
+        # household coded 98 at 16A.24 is unknown; stated here from the two raw files.
+        s16a = local_tools.get_dataframe(path.with_name('s16a_me_ner2021.dta'),
+                                         convert_categoricals=False)
+        coded = set(zip(s16a.loc[s16a['s16aq24a'] == 98, 'grappe'],
+                        s16a.loc[s16a['s16aq24a'] == 98, 'menage']))
+        unknown = (raw['s16bq01'].isin([1, 2]) & qty.eq(98)
+                   & pd.Series([k in coded for k in zip(raw['grappe'], raw['menage'])],
+                               index=raw.index))
+        assert int(unknown.sum()) == 23
+    else:
+        unknown = pd.Series(False, index=raw.index)
     purchased = raw['s16bq08'].map({1: True, 2: False})
     qpur = pd.to_numeric(raw['s16bq09a'], errors='coerce')
     gift = raw['s16bq05'].map({1: True, 2: False})
@@ -251,6 +265,7 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     keep = ~(qty.isna() & purchased.isna() & qpur.isna() & gift.isna() & qgift.isna()
              & raw['s16bq09b'].isna() & raw['s16bq07b'].isna())
     assert int((~keep).sum()) == HOLLOW.get((country, wave), 0)
+    qty = qty.mask(unknown)    # after the hollow test: a blanked line is still served
     ic = [_expected_input_crop(country, wave, c) for c in raw['s16bq01']]
     expected = collections.Counter(
         (_HHID[country](g, m), inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))

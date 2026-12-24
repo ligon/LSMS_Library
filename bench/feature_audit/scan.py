@@ -93,6 +93,7 @@ from lsms_library.country import (GrainCollapseError, GrainCollapseWarning, Labe
 from lsms_library.null_index_audit import NullIndexKeyWarning, null_index_reports
 from lsms_library.sampling import ClusterIdentityWarning, sampling_reports
 from lsms_library.transformations import VALUATION_GEO_LEVELS, ValuationLadderWarning
+from lsms_library.unknown_age_audit import UnknownAgeWarning
 
 # ---------------------------------------------------------------------------
 # Scope: which features, and which kwargs to vary per feature
@@ -254,16 +255,19 @@ WARNING_TAXONOMY: list[tuple[str, str, bool]] = [
 # Site Q messages can contain survey row identities. Do not pass their text to
 # Finding.detail, which cluster.py forwards as an example for issue filing.
 # Either class can also mean that its screen failed to run.
+# The warning itself gives counts only (GH #2354), so say which call has the rows.
+_SITE_Q_ROWS = ("For the rows, repeat the read and call "
+                "lsms_library.quantity_audit.quantity_reports() in the same process.")
 _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
     # GH #1970: a subclass of SurveyKgPriceWarning (GH #1755), so it must sit
     # ahead of its parent or it is filed as survey_kg_price.
     (ReportedKgFactorPriceWarning, "reported_kg_factor_price",
      "Site Q reported crop KgFactor versus sale-price screen warned (GH #1755). "
-     "Inspect the local warning for details."),
+     + _SITE_Q_ROWS),
     (SurveyKgPriceWarning, "survey_kg_price",
-     "Site Q survey-kilogram versus sale-price screen warned. Inspect the local warning for details."),
+     "Site Q survey-kilogram versus sale-price screen warned. " + _SITE_Q_ROWS),
     (QuantityImplausibleWarning, "quantity_implausible",
-     "Site Q quantity plausibility screen warned. Inspect the local warning for details."),
+     "Site Q quantity plausibility screen warned. " + _SITE_Q_ROWS),
 )
 
 # GH #1906: the other report-ledger guards' warnings, classified by TYPE the
@@ -333,6 +337,9 @@ _DISCLOSURE_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str, bool, str], .
      "food_expenditures(basis='total') served observed acquisitions that still "
      "have no value (GH #828; values unchanged). Counts by wave and role are in "
      "a food_expenditure_coverage_report record."),
+    (UnknownAgeWarning, "unknown_age_members", "C", True,
+     "household_characteristics left out members whose age is unknown (GH #2023; "
+     "no count changed). Counts by wave are in attrs['unknown_age_members']."),
     (LabelAmbiguousWarning, "labels_ambiguous", "C", True,
      "labels= renamed j values whose Preferred Label has more than one target in "
      "the crosswalk; each is served the last row's target (GH #787, ruling R15 "
@@ -606,6 +613,13 @@ def _typed_warning_finding(phase: str, feature: str, category: type, msg: str,
             )
     for cls, check, severity, expected, detail in _DISCLOSURE_WARNING_TAXONOMY:
         if issubclass(category, cls):
+            if _AUDIT_FAILED_MARKER in msg:     # not a disclosure: nothing was counted
+                return Finding(
+                    phase=phase, feature=feature, country=who, check=check,
+                    status="warn", kwargs=dict(kwargs), severity=severity,
+                    expected=False, metrics={"audit_failed": True},
+                    detail="The count this check reports could not run; nothing is "
+                           "known about it here. Inspect the local warning.")
             return Finding(
                 phase=phase, feature=feature, country=who, check=check,
                 status="warn", kwargs=dict(kwargs), severity=severity,

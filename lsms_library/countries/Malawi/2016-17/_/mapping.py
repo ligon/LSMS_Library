@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 import importlib.util
 from pathlib import Path
+import numbers
+import re
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as _tools
@@ -19,6 +21,7 @@ _tools._exec_declared_source_module(_spec, _ihps_country)
 ihps_baseline_status = _ihps_country.ihps_baseline_status
 _ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
 _carry_ihps_stratum = _ihps_country.carry_ihps_stratum
+_fill_visit_2_age = _ihps_country.fill_visit_2_age
 
 from malawi_sample_component import ihs_component, ihps_component
 
@@ -45,21 +48,59 @@ def sample(df):
     return _carry_ihps_stratum(df, country_dir=_COUNTRY_SOURCE.parents[1])
 
 # --- FAO FIES (food_security) -------------------------------------------
-# hh_mod_t carries the FAO Food Insecurity Experience Scale 8-item battery
-# in vars hh_t13..hh_t20 (FAO order).  Value labels: {no, yes, DON'T KNOW,
-# refused}.  Binarize yes->True, no->False; DON'T KNOW / refused / NaN -> NA.
-# Recall period: last 12 months.
+# Cross_Sectional/hh_mod_t.dta carries the FAO Food Insecurity Experience Scale
+# 8-item battery in vars hh_t13..hh_t20 (FAO order).  Recall period: last 12
+# months.  Binarize yes->True, no->False; DON'T KNOW / refused / NaN -> NA.
+#
+# The IHS4 codebook (GH #2078).  The released file's value labels are
+# {1: no, 2: yes, 3: DON'T KNOW, 4: refused}
+# on all eight items (md5 0382d918e9783960580006e9d6cc38b6, read 2026-12-20).  The
+# Wave path reads the labels, so the helper normally sees words.  An
+# UNLABELLED code (1, '1', 1.0, '1.0') is decoded by this codebook, and 1 is
+# NO here.  IHPS 2013 (2013-14/_/mapping.py) codes the same items 1 YES, 2 NO,
+# the reverse, so a digit is never read through the label words.  A real
+# number the codebook does not list raises FiesCodeError instead of reading as
+# a missing answer, and so does text spelling one in decimal digits
+# (_FIES_NUMERIC: '9', '-1', '0.5'; any Unicode digit).  Other numeric
+# spellings ('5e0', '.5', 'inf', '1,0') and a complex number read as missing.
+# No served path delivers text digits: the Wave path reads the labels.
+_FIES_CODES = {1: False, 2: True, 3: pd.NA, 4: pd.NA}
+_FIES_NUMERIC = re.compile(r'[+-]?\d+(?:\.\d*)?')
+
+
+class FiesCodeError(Exception):
+    """A numeric FIES answer that the IHS4 codebook does not list (GH #2078)."""
+
+
+def _fies_code(code, raw=None):
+    """Decode one unlabelled IHS4 code: 1 no, 2 yes, 3 / 4 missing.
+
+    ``raw`` is the value as read, quoted in the error ('9', not 9.0).
+    """
+    if float(code).is_integer() and int(code) in _FIES_CODES:
+        return _FIES_CODES[int(code)]
+    shown = code if raw is None else raw
+    raise FiesCodeError(
+        f"FIES answer {shown!r} is not an IHS4 code (1 no, 2 yes, 3 DON'T KNOW, "
+        f"4 refused); see Malawi/_/CONTENTS.org (GH #2077, #2078)")
+
 
 def _fies_yesno(x):
-    """Map a single FIES item (string label) to a nullable boolean."""
+    """Map a single FIES item (label or IHS4 code) to a nullable boolean."""
+    if isinstance(x, (bool, np.bool_)):
+        return bool(x)
     if pd.isna(x):
         return pd.NA
+    if isinstance(x, numbers.Real):
+        return _fies_code(x)
     s = str(x).strip().lower()
-    if s in ('yes', '1', 'true', 'oui'):
+    if s in ('yes', 'true', 'oui'):
         return True
-    if s in ('no', '2', 'false', 'non'):
+    if s in ('no', 'false', 'non'):
         return False
-    # "DON'T KNOW", "refused", and anything unexpected -> missing
+    if _FIES_NUMERIC.fullmatch(s):
+        return _fies_code(float(s), x)
+    # "DON'T KNOW", "refused", and any other text -> missing
     return pd.NA
 
 def fies_yesno(row):
@@ -138,3 +179,8 @@ def interview_date(df):
     from _malawi_interview_dates import parsed_interview_dates
 
     return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
+
+
+def household_roster(df):
+    """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
+    return _fill_visit_2_age(df, wave='2016-17')

@@ -8,9 +8,13 @@ the per-wave parquets and applies cross-wave id_walk so the household index
 uses the panel canonical id scheme.
 
 Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel) are
-buildable: the 2008-15 multi-round folder has no livestock source file on disk
-(only the household upd4_hh_* modules), so those four NPS rounds are deferred
--- exactly as for plot_features / crop_production / plot_inputs (GH #167).
+built.  The four NPS rounds of the 2008-15 folder are deferred, not sourceless
+-- exactly as for plot_features / crop_production / plot_inputs (GH #167):
+rounds 1 and 2 hold livestock rosters under 2008-15/Data/
+(NPS-R1/SEC_10A.dta, NPS-R2/AG_SEC10A.dta), not wired; rounds 3 and 4 hold
+none there (their Section 10 file is crop by-products), and the Extended
+Panel's round-4 roster (2014-15-EXT/.../lf_sec_02.DTA) is outside
+Country.waves (#2175 review, 2026-12-20).
 
 'livestock' is in the framework _no_v_join set, so the framework joins NO v
 cluster level: the API grain stays (t, i, animal).

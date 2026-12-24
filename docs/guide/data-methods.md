@@ -36,9 +36,12 @@ Use the dictionary form to target other mapped columns or index levels.
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
+| `holdout=` | `crop_disposition` with `valuation=` | households whose sales price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+| `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |
 
 `market=` depends on the table's unit. On a **household** table (one with an
 `i` level) `m` replaces `v`, inserted after `t`, and its label comes from
@@ -625,6 +628,14 @@ age_cuts : tuple of positive numbers, optional
     compact labels ``00-03``, ``04-08``, …, ``51+``.
     Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are
     allowed and trigger explicit ``[lo, hi)`` labels.
+
+A member whose age is unknown is in no bucket and not in
+``log HSize``.  ``attrs['unknown_age_members']`` counts them by
+country and wave, an ``UnknownAgeWarning`` says so, and
+:func:`lsms_library.unknown_age_audit.unknown_age_reports` lists
+the households (fatal under ``LSMS_AGE_STRICT=1``).  A member
+with an age and no sex is left out too, and is not counted
+there.  GH #2023.
 ```
 
 ## `household_roster()`

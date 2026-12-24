@@ -1,0 +1,735 @@
+"""farm_participation (GH #2211): the shared builder, its registration, and the
+delivered stage-1 cells.
+
+Three tiers:
+
+* synthetic -- ``lsms_library.farm_participation`` on hand-built screens:
+  every ``Response`` state, the spine rule (ruling 2), the twice-released
+  assertion (ruling 4), the id bridge (ruling 5), the disagreement count
+  (ruling 6) and the attrs a frame carries;
+* config -- the canonical registration in ``data_info.yml`` agrees with the
+  module's vocabularies in both directions, the four countries declare the
+  table on their route, the reviewed spine files name exactly the waves that
+  build it, the read side moves no build fingerprint, and the mapping.py
+  hooks of Mali and Ethiopia refuse a row they cannot place;
+* data-gated (``requires_s3``) -- every count the delivered attrs record, matched
+  exactly, and Malawi's visit-2 rows for households with no visit 2 (ruling F1
+  on PR #2267), cold or warm.  Only absent microdata skips.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from lsms_library import farm_participation as fp
+from lsms_library.paths import countries_root
+from tests.served_data import held
+
+COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Ethiopia')
+# How each country builds its waves: a wave script under `materialize: make`,
+# or (Mali, ruling Q10 (d) of 2026-12-22; Ethiopia, GH #2347) a data_info.yml
+# entry and a mapping.py hook, which leaves the Makefile and its digest pins alone.
+ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Ethiopia': 'yaml'}
+YES_NO = {'1': 'Yes', '2': 'No'}
+
+
+def _screen(name, rows, labels=None):
+    """``rows``: ``[(i, {var: code}), ...]``; repeated ``i`` is a roster."""
+    frame = pd.DataFrame([r for _, r in rows], index=pd.Index([i for i, _ in rows], name='i'))
+    return fp.Screen(name, frame, labels or {})
+
+
+def _rows(df, key):
+    return df.xs(key, level=['activity', 'reference', 'instrument', 'visit'])
+
+
+# ---------------------------------------------------------------------------
+# synthetic
+# ---------------------------------------------------------------------------
+
+class TestLabelsAndCodes:
+    @pytest.mark.parametrize('label,expected', [
+        ('Yes', 'yes'), ('YES', 'yes'), ('1. Oui', 'yes'), ('Sim', 'yes'),
+        ('No', 'no'), ('Non', 'no'), ('2. Non', 'no'), ('Não', 'no'),
+        ("Don't know", None), ('missing', None), (None, None), (np.nan, None),
+    ])
+    def test_label_class(self, label, expected):
+        assert fp.label_class(label) == expected
+
+    @pytest.mark.parametrize('value,expected', [
+        (1.0, '1'), (2, '2'), ('1', '1'), (' 2.0 ', '2'), (1.5, '1.5'),
+        (np.nan, None), (None, None), ('', None), (pd.NA, None),
+    ])
+    def test_code_str(self, value, expected):
+        assert fp.code_str(value) == expected
+
+    def test_a_blank_is_never_a_code_under_string_inference(self):
+        # pandas 3 infers a mapped str/None mix as `str` with NaN blanks; the
+        # first cold build counted that NaN as a code (TypeError on sort).
+        s = pd.Series([1.0, np.nan, 2.0], index=['a', 'b', 'c'])
+        assert fp._code_series(s).tolist() == ['1', None, '2']
+        screen = _screen('S', [('a', {'x': 1.0}), ('b', {'x': np.nan}), ('b', {'x': 1.0})])
+        assert fp._household_codes(screen, 'x') == {'a': ('1',), 'b': ('1',)}
+
+
+class TestResponses:
+    """One synthetic wave that produces all six states."""
+
+    def _wave(self):
+        s = _screen('S', [
+            ('yes', {'q': 1, 'r': 2}),
+            ('no', {'q': 2, 'r': 2}),
+            ('skipped', {'q': np.nan, 'r': 1}),       # routed past q
+            ('blank', {'q': np.nan, 'r': 2}),          # asked, blank
+            ('dk', {'q': 9, 'r': 2}),                  # a code not labelled Yes/No
+            ('twice', {'q': 1, 'r': 2}),
+            ('twice', {'q': 2, 'r': 2}),               # a roster that disagrees
+            ('outside', {'q': 1, 'r': 2}),             # not on the cover
+            ('routeless', {'q': np.nan, 'r': np.nan}), # q blank, routing blank
+        ], labels={'q': {**YES_NO, '9': "Don't know"}})
+        other = _screen('Other', [('elsewhere', {'z': 1})])
+        spine = ['yes', 'no', 'skipped', 'blank', 'dk', 'twice', 'routeless', 'elsewhere', 'absent']
+        q = fp.Question('crops', 'rainy', 'cover',
+                        (fp.Source('S', 'q', skip=fp.route(('r', [1])), ask=fp.route(('r', [2])),
+                                   season='2023/24'),))
+        return fp.build('2024-25', spine, {'S': s, 'Other': other}, [q])
+
+    def test_every_state(self):
+        df, counts = self._wave()
+        got = _rows(df, ('crops', 'rainy', 'cover', 1)).reset_index('t', drop=True)
+        expected = {
+            'yes': ('yes', '1', None), 'no': ('no', '2', None),
+            'skipped': ('not-asked', None, 'S.r = 1'), 'blank': ('no-answer', None, None),
+            'dk': ('no-answer', '9', None), 'twice': ('conflict', '1|2', None),
+            'outside': ('yes', '1', None), 'routeless': ('unobserved', None, None),
+            'elsewhere': ('not-asked', None, 'Other'), 'absent': ('unobserved', None, None),
+        }
+        for hh, (response, code, routing) in expected.items():
+            row = got.loc[hh]
+            assert row['Response'] == response, hh
+            assert (None if pd.isna(row['Code']) else row['Code']) == code, hh
+            assert (None if pd.isna(row['Routing']) else row['Routing']) == routing, hh
+        assert set(got['Response']) == set(fp.RESPONSES)
+        assert counts == {'cover': 9, 'outside_cover': 1}
+
+    def test_spine_rule(self):
+        df, _ = self._wave()
+        # every cover household has a row, and the outside one is served too
+        assert set(df.index.get_level_values('i')) == {
+            'yes', 'no', 'skipped', 'blank', 'dk', 'twice', 'routeless', 'elsewhere',
+            'absent', 'outside'}
+
+    def test_columns_and_dtypes(self):
+        df, _ = self._wave()
+        assert list(df.index.names) == fp.INDEX
+        assert list(df.columns) == fp.COLUMNS
+        assert df.index.is_unique
+        assert df['Question'].eq('S.q').all()
+        answered = df[df['Response'].isin(['yes', 'no', 'no-answer'])]
+        assert answered['Season'].eq('2023/24').all()
+        assert not df['Retrospective'].any()
+
+    def test_an_answer_is_served_whatever_the_routing(self):
+        s = _screen('S', [('h', {'q': 1, 'r': 1})], labels={'q': YES_NO})
+        q = fp.Question('crops', 'rainy', 'cover', (fp.Source('S', 'q', skip=fp.route(('r', [1]))),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Response'].tolist() == ['yes']
+
+    def test_two_sources_one_household_conflict(self):
+        # 2010-11's Full_Sample shape: one file, two blocks, one answer each.
+        s = _screen('S', [('h', {'a': 1, 'b': 2}), ('k', {'a': 1, 'b': np.nan})],
+                    labels={'a': YES_NO, 'b': YES_NO})
+        q = fp.Question('livestock', '12_months', 'cover', (fp.Source('S', 'a'), fp.Source('S', 'b')))
+        df, _ = fp.build('t', ['h', 'k'], {'S': s}, [q])
+        got = df.reset_index().set_index('i')
+        assert got.loc['h', 'Response'] == 'conflict' and got.loc['h', 'Question'] == 'S.a|S.b'
+        assert got.loc['k', 'Response'] == 'yes' and got.loc['k', 'Question'] == 'S.a'
+
+    def test_ask_unsettled_is_unobserved(self):
+        s = _screen('S', [('h', {'q': np.nan, 'r': 3})], labels={'q': YES_NO})
+        q = fp.Question('crops', 'rainy', 'cover',
+                        (fp.Source('S', 'q', skip=fp.route(('r', [1])), ask=fp.route(('r', [2]))),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Response'].tolist() == ['unobserved']
+
+    def test_ask_needs_every_listed_variable(self):
+        # X09b / X19b: asked only after a No to BOTH X03 and X05 (review F4, R1)
+        s = _screen('S', [('both', {'q': np.nan, 'a': 2, 'b': 2}),
+                          ('one', {'q': np.nan, 'a': 2, 'b': 1})], labels={'q': YES_NO})
+        q = fp.Question('crops_or_land', 'past_5_seasons', 'cover',
+                        (fp.Source('S', 'q', ask=fp.route(('a', [2]), ('b', [2]))),),
+                        retrospective=True)
+        df, _ = fp.build('t', ['both', 'one'], {'S': s}, [q])
+        got = df.reset_index().set_index('i')['Response']
+        assert got['both'] == 'no-answer'
+        assert got['one'] == 'unobserved'
+
+    def test_not_asked_only_when_every_source_routes_past(self):
+        # two sources hold the household, both blank: one routes it past, the
+        # other cannot say (review F4, R3)
+        s = _screen('S', [('mixed', {'a': np.nan, 'b': np.nan, 'r': 1, 'k': 3}),
+                          ('past', {'a': np.nan, 'b': np.nan, 'r': 1, 'k': 1})],
+                    labels={'a': YES_NO, 'b': YES_NO})
+        q = fp.Question('livestock', '12_months', 'cover',
+                        (fp.Source('S', 'a', skip=fp.route(('r', [1]))),
+                         fp.Source('S', 'b', skip=fp.route(('k', [1])), ask=fp.route(('k', [2])))))
+        df, _ = fp.build('t', ['mixed', 'past'], {'S': s}, [q])
+        got = df.reset_index().set_index('i')
+        assert got.loc['mixed', 'Response'] == 'unobserved'
+        assert pd.isna(got.loc['mixed', 'Routing'])
+        assert got.loc['past', 'Response'] == 'not-asked'
+        assert got.loc['past', 'Routing'] == 'S.r = 1'
+
+    def test_blank_unobserved_without_routing(self):
+        s = _screen('S', [('h', {'q': np.nan})])
+        q = fp.Question('crops', 'rainy', 'cover', (fp.Source('S', 'q', blank='unobserved'),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Response'].tolist() == ['unobserved']
+
+    def test_season_from_a_variable(self):
+        s = _screen('S', [('h', {'q': 1, 'when': 3})],
+                    labels={'q': YES_NO, 'when': {'3': '2018/2019'}})
+        q = fp.Question('crops_or_land', 'rainy', 'cover', (fp.Source('S', 'q', season_var='when'),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Season'].tolist() == ['2018/2019']
+
+    def test_two_seasons_give_no_season(self):
+        # a household whose rows name two periods has none (review F4, R4)
+        s = _screen('S', [('h', {'q': 1, 'when': 3}), ('h', {'q': 1, 'when': 4})],
+                    labels={'q': YES_NO, 'when': {'3': '2018/2019', '4': '2019/2020'}})
+        q = fp.Question('crops_or_land', 'rainy', 'cover', (fp.Source('S', 'q', season_var='when'),))
+        df, _ = fp.build('t', ['h'], {'S': s}, [q])
+        assert df['Response'].tolist() == ['yes']
+        assert df['Season'].isna().all()
+
+    def test_refusals(self):
+        s = _screen('S', [('h', {'q': 1})])
+        q = fp.Question('crops', 'rainy', 'cover', (fp.Source('S', 'q'),))
+        with pytest.raises(ValueError, match='share the index'):
+            fp.build('t', ['h'], {'S': s}, [q, q])
+        with pytest.raises(ValueError, match='lacks'):
+            fp.build('t', ['h'], {'S': s},
+                     [fp.Question('crops', 'rainy', 'cover', (fp.Source('S', 'nope'),))])
+        with pytest.raises(ValueError, match='no screen'):
+            fp.build('t', ['h'], {'S': s},
+                     [fp.Question('crops', 'rainy', 'cover', (fp.Source('T', 'q'),))])
+        with pytest.raises(ValueError, match='blank or repeated'):
+            fp.build('t', ['h', 'h'], {'S': s}, [q])
+        with pytest.raises(ValueError, match='unknown activity'):
+            fp.Question('farming', 'rainy', 'cover', (fp.Source('S', 'q'),))
+        with pytest.raises(ValueError, match='unknown reference'):
+            fp.Question('crops', 'monsoon', 'cover', (fp.Source('S', 'q'),))
+
+    def test_read_screen_refuses_a_blank_id(self):
+        raw = pd.DataFrame({'q': [1, 2]})
+        with pytest.raises(ValueError, match='no household id'):
+            fp.read_screen('S', 'unused.dta', ids=pd.Series(['a', None]), columns=['q'], frame=raw)
+
+
+class TestCopiesAndBridge:
+    def test_twice_released_equal(self):
+        a = _screen('A', [('h', {'x': 1}), ('k', {'x': np.nan})])
+        b = _screen('B', [('h', {'y': 1.0}), ('k', {'y': np.nan})])
+        assert fp.assert_copies_equal(a, b, [('x', 'y')]) == 2
+
+    def test_twice_released_differ(self):
+        a = _screen('A', [('h', {'x': 1}), ('k', {'x': np.nan})])
+        b = _screen('B', [('h', {'y': 2}), ('k', {'y': np.nan})])
+        with pytest.raises(ValueError, match='differ on 1 of 2'):
+            fp.assert_copies_equal(a, b, [('x', 'y')])
+
+    def test_twice_released_blank_against_answer(self):
+        a = _screen('A', [('h', {'x': np.nan})])
+        b = _screen('B', [('h', {'y': 2})])
+        with pytest.raises(ValueError, match='differ'):
+            fp.assert_copies_equal(a, b, [('x', 'y')])
+
+    def test_twice_released_missing_household(self):
+        a = _screen('A', [('h', {'x': 1})])
+        b = _screen('B', [('h', {'y': 1})])
+        with pytest.raises(ValueError, match='missing'):
+            fp.assert_copies_equal(a, b, [('x', 'y')], households=['h', 'k'])
+
+    def _bridge(self):
+        return {'H1': '101', 'H2': '102', 'H3': '103'}
+
+    def test_bridge_fills_blank_ids(self):
+        carried = pd.Series(['101', None, None])
+        key = pd.Series(['H1', 'H2', 'H3'])
+        assert fp.bridge_ids(carried, key, self._bridge()).tolist() == ['101', '102', '103']
+
+    def test_bridge_refuses_disagreement(self):
+        with pytest.raises(ValueError, match='disagrees'):
+            fp.bridge_ids(pd.Series(['999', None]), pd.Series(['H1', 'H2']), self._bridge())
+
+    def test_bridge_refuses_unreached_row(self):
+        with pytest.raises(ValueError, match='reaches no id for 1'):
+            fp.bridge_ids(pd.Series([None, None]), pd.Series(['H1', 'H9']), self._bridge())
+        with pytest.raises(ValueError, match='reaches no id'):
+            fp.bridge_ids(pd.Series([None]), pd.Series([np.nan]), self._bridge())
+
+    def test_bridge_refuses_a_shared_id(self):
+        with pytest.raises(ValueError, match='another row has'):
+            fp.bridge_ids(pd.Series([None, None]), pd.Series(['H1', 'H1']), self._bridge())
+
+
+class TestSpineAndAttrs:
+    def test_check_spine(self):
+        recorded = {'t': {'cover': 2, 'outside_cover': 0, 'not_interviewed': 1}}
+        fp.check_spine('t', {'cover': 2, 'outside_cover': 0}, 1, recorded)
+        with pytest.raises(ValueError, match='differ from the reviewed'):
+            fp.check_spine('t', {'cover': 3, 'outside_cover': 0}, 1, recorded)
+        with pytest.raises(ValueError, match='differ from the reviewed'):
+            fp.check_spine('u', {'cover': 2, 'outside_cover': 0}, 1, recorded)
+
+    def test_load_spine_skips_comments(self, tmp_path):
+        (tmp_path / '_').mkdir()
+        (tmp_path / '_' / fp.SPINE_FILE).write_text(json.dumps(
+            {'_comment': 'x', 't': {'cover': 1, 'outside_cover': 0, 'not_interviewed': 0}}))
+        assert fp.load_spine(tmp_path) == {'t': {'cover': 1, 'outside_cover': 0, 'not_interviewed': 0}}
+
+    def _frame(self):
+        s = _screen('S', [('h', {'a': 1, 'b': 2, 'c': 1}), ('k', {'a': 1, 'b': 1, 'c': 2}),
+                          ('m', {'a': 2, 'b': np.nan, 'c': 1})],
+                    labels={'a': YES_NO, 'b': YES_NO, 'c': YES_NO})
+        qs = [fp.Question('fishing_or_fish_trading', '12_months', 'cover', (fp.Source('S', 'a'),)),
+              fp.Question('fishing_or_fish_trading', '12_months', 'cover', (fp.Source('S', 'b'),), visit=2),
+              fp.Question('fishing_or_fish_trading', 'past_5_seasons', 'cover', (fp.Source('S', 'c'),),
+                          visit=2, retrospective=True)]
+        df, _ = fp.build('2016-17', ['h', 'k', 'm'], {'S': s}, qs)
+        return df
+
+    def test_disagreements_same_period_only(self):
+        got = fp.disagreements(self._frame())
+        # h: a Yes, b No -> counted; k agrees; m: b blank.  'c' is another period.
+        assert got == {'2016-17': {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 1}}}
+
+    def test_attrs_serialize(self, tmp_path):
+        df = self._frame()
+        (tmp_path / '_').mkdir()
+        (tmp_path / '_' / fp.SPINE_FILE).write_text(json.dumps(
+            {'2016-17': {'cover': 3, 'outside_cover': 0, 'not_interviewed': 0}}))
+        fp._load_spine.cache_clear()
+        fp.attach_attrs(df, 'Testland', tmp_path)
+        rec = df.attrs[fp.ATTRS_KEY]['Testland']['2016-17']
+        assert rec['households'] == 3 and rec['cover'] == 3
+        assert rec['responses']['fishing_or_fish_trading/12_months/cover/1'] == {'no': 1, 'yes': 2}
+        assert rec['disagreements'] == {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 1}}
+        json.dumps(df.attrs)
+        path = tmp_path / 'x.parquet'
+        df.to_parquet(path)
+        assert pd.read_parquet(path).attrs[fp.ATTRS_KEY] == df.attrs[fp.ATTRS_KEY]
+
+    def test_merge_attrs_is_a_union(self):
+        a = {fp.ATTRS_KEY: {'A': {'t': {}}}}
+        b = {fp.ATTRS_KEY: {'B': {'t': {}}}}
+        assert set(fp.merge_attrs([a, b, {}])) == {'A', 'B'}
+
+
+# ---------------------------------------------------------------------------
+# config
+# ---------------------------------------------------------------------------
+
+def _data_info():
+    return yaml.safe_load((Path(fp.__file__).parent / 'data_info.yml').read_text())
+
+
+def _wave_info(path):
+    loader = type('L', (yaml.SafeLoader,), {})
+    loader.add_multi_constructor('!', lambda l, s, n: None)
+    return yaml.load(Path(path).read_text(), Loader=loader)
+
+
+def _scheme(country):
+    text = (countries_root() / country / '_' / 'data_scheme.yml').read_text()
+    # data_scheme.yml may carry !make tags; the farm_participation block does not.
+    loader = type('L', (yaml.SafeLoader,), {})
+    loader.add_multi_constructor('!', lambda l, s, n: None)
+    return yaml.load(text, Loader=loader)
+
+
+class TestRegistration:
+    def test_canonical_vocabularies_match_the_module(self):
+        cols = _data_info()['Columns']['farm_participation']
+        assert set(cols['Response']['spellings']) == set(fp.RESPONSES)
+        assert set(cols['activity']['spellings']) == set(fp.ACTIVITIES)
+        assert set(cols['reference']['spellings']) == set(fp.REFERENCES)
+        assert set(cols['instrument']['spellings']) == set(fp.INSTRUMENTS)
+        assert {c for c, spec in cols.items() if spec.get('required')} == {
+            'Response', 'Question', 'Retrospective'}
+
+    def test_canonical_index(self):
+        info = _data_info()['Index Info']['index_info']['farm_participation']
+        assert info.replace(' ', '') == '(t,v,i,activity,reference,instrument,visit)'
+
+    @pytest.mark.parametrize('country', COUNTRIES)
+    def test_country_declares_the_table(self, country):
+        entry = _scheme(country)['Data Scheme']['farm_participation']
+        assert entry['index'].replace(' ', '') == '(t,i,activity,reference,instrument,visit)'
+        assert entry.get('materialize') == ('make' if ROUTE[country] == 'make' else None)
+        assert set(c for c in entry if c not in ('index', 'materialize')) == set(fp.COLUMNS)
+
+    @pytest.mark.parametrize('country', COUNTRIES)
+    def test_spine_names_exactly_the_waves_that_build(self, country):
+        root = countries_root() / country
+        scripts = {p.parent.parent.name for p in root.glob('*/_/farm_participation.py')}
+        entries = {p.parent.parent.name for p in root.glob('*/_/data_info.yml')
+                   if 'farm_participation' in (_wave_info(p) or {})}
+        # one route per country, never both
+        if ROUTE[country] == 'make':
+            assert entries == set()
+        else:
+            assert scripts == set()
+        spine = fp._load_spine.__wrapped__(str(root / '_' / fp.SPINE_FILE))
+        assert set(spine) == scripts | entries
+        for counts in spine.values():
+            assert set(counts) == {'cover', 'outside_cover', 'not_interviewed'}
+
+    def test_read_side_moves_no_fingerprint(self):
+        from lsms_library import _build_registry
+        for name in ('attach_attrs', 'merge_attrs', 'disagreements', 'load_spine', '_load_spine'):
+            assert f'lsms_library.farm_participation.{name}' in _build_registry._EXCLUDED_CALLABLES
+
+    def test_feature_carries_the_attrs(self):
+        from lsms_library import feature
+        assert any(c.name == 'farm_participation' for c in feature._ATTRS_CARRIERS)
+
+
+MALI_2021 = countries_root() / 'Mali' / '2021-22' / '_'
+
+
+@pytest.fixture(scope='module')
+def mali_hook():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        '_mali2211_mapping', MALI_2021 / 'mapping.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _mali_rows(cover=((1, 1, 1),), screen=((1, 1, 1),)):
+    """The frame grab_data hands the hook: ``(t, i)`` rows of both files."""
+    rows = [{'t': '2021-22', 'i': f'EHCVM21_{g}00{m}', '_fp_file': 'cover',
+             's00q08': q, 's16aq00': np.nan} for g, m, q in cover]
+    rows += [{'t': '2021-22', 'i': f'EHCVM21_{g}00{m}', '_fp_file': 'screen',
+              's00q08': np.nan, 's16aq00': a} for g, m, a in screen]
+    return pd.DataFrame(rows).set_index(['t', 'i'])
+
+
+class TestMaliYamlRoute:
+    """Ruling Q10 (d): Mali 2021-22 on the YAML path (no data is read here)."""
+
+    def test_the_entry_stacks_the_two_files_and_marks_each(self):
+        entry = _wave_info(MALI_2021 / 'data_info.yml')['farm_participation']
+        assert entry['converted_categoricals'] is False
+        assert 'dfs' not in entry
+        cover, screen = entry['file']
+        assert cover == 's00_me_mli2021.dta'
+        assert list(screen) == ['s16a_me_mli2021.dta']
+        assert screen['s16a_me_mli2021.dta']['_fp_file'][-1] == {'mappings': '_fp_screen_row'}
+        assert entry['myvars']['_fp_file'][-1] == {'mappings': '_fp_cover_row'}
+        assert entry['idxvars'] == {'i': ['grappe', 'menage']}
+        assert {k: v for k, v in entry['myvars'].items() if k != '_fp_file'} == {
+            's00q08': 's00q08', 's16aq00': 's16aq00'}
+
+    def test_markers_and_id(self, mali_hook):
+        row = pd.Series([12, 3])
+        assert mali_hook._fp_cover_row(row) == 'cover'
+        assert mali_hook._fp_screen_row(row) == 'screen'
+        # the raw EHCVM21_ id every 2021-22 table uses (GH #1494)
+        assert mali_hook.i(row) == 'EHCVM21_12003'
+
+    def test_the_builder_names_no_formatting_function(self, mali_hook):
+        import lsms_library.local_tools as tools
+        names = set(tools.get_formatting_functions(MALI_2021 / 'mapping.py', '_mali2211_ff'))
+        assert {'build', 'Question', 'Source', 'read_screen', 'check_spine'}.isdisjoint(names)
+
+    @pytest.mark.parametrize('frame,match', [
+        (lambda: _mali_rows().assign(_fp_file=['cover', 'other']), 'no known file'),
+        (lambda: _mali_rows(screen=()), 'no screen rows'),
+        (lambda: _mali_rows(cover=()), 'no cover rows'),
+        (lambda: _mali_rows().assign(s00q08=[1, 1]), 's00q08 on a screen row'),
+        (lambda: _mali_rows(cover=((1, 1, np.nan),)), 's00q08 blank'),
+        (lambda: _mali_rows(screen=((1, 1, np.nan),)), 's16aq00 blank on every'),
+        (lambda: _mali_rows().assign(s16aq00=[1, 1]), 's16aq00 on a cover row'),
+        (lambda: _mali_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
+    ])
+    def test_the_hook_refuses_a_row_it_cannot_place(self, mali_hook, frame, match):
+        with pytest.raises(ValueError, match=match):
+            mali_hook.farm_participation(frame())
+
+    def test_a_household_not_interviewed_has_no_row(self, mali_hook, monkeypatch):
+        # s00q08 = 3 ("Non rempli") is off the spine and counted as not
+        # interviewed (review F4, R6).  It has no s16a row: one would put it
+        # back as outside_cover.  Labels and the reviewed spine are stubbed, so
+        # no data is read; check_spine itself runs.
+        monkeypatch.setattr(fp, 'read_labels', lambda path: {'s16aq00': {'1': 'Oui', '2': 'Non'}})
+        monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
+            '2021-22': {'cover': 2, 'outside_cover': 0, 'not_interviewed': 1}})
+        out = mali_hook.farm_participation(
+            _mali_rows(cover=((1, 1, 1), (1, 2, 2), (1, 3, 3)), screen=((1, 1, 1), (1, 2, 2))))
+        assert set(out.index.get_level_values('i')) == {'EHCVM21_1001', 'EHCVM21_1002'}
+        assert sorted(out['Response']) == ['no', 'yes']
+
+
+ETHIOPIA_2021 = countries_root() / 'Ethiopia' / '2021-22' / '_'
+ETHIOPIA_LABELS = {'saq13': {'1': 'YES', '2': 'NO'}, 's12cq01': {'1': '1. YES', '2': '2. NO'}}
+
+
+@pytest.fixture
+def ethiopia_hook(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        '_ethiopia2347_mapping', ETHIOPIA_2021 / 'mapping.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(fp, 'read_labels', lambda path: ETHIOPIA_LABELS)
+    monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
+        '2021-22': {'cover': 4, 'outside_cover': 0, 'not_interviewed': 0}})
+    return module
+
+
+def _ethiopia_rows(cover=(('a', 1), ('b', 2), ('c', 2), ('d', 2)),
+                   screen=(('b', 1), ('c', 2), ('d', np.nan))):
+    rows = [{'t': '2021-22', 'i': i, '_fp_file': 'cover', 'saq13': q, 's12cq01': np.nan}
+            for i, q in cover]
+    rows += [{'t': '2021-22', 'i': i, '_fp_file': 'screen', 'saq13': np.nan, 's12cq01': a}
+             for i, a in screen]
+    return pd.DataFrame(rows).set_index(['t', 'i'])
+
+
+class TestEthiopiaHook:
+    """GH #2347: section 12C Q1, routed by cover Q13 (no data is read here)."""
+
+    def test_the_four_states_are_kept_apart(self, ethiopia_hook):
+        out = ethiopia_hook.farm_participation(_ethiopia_rows())
+        assert out['Response'].droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'not-asked', 'b': 'yes', 'c': 'no', 'd': 'no-answer'}
+        assert out['Routing'].dropna().droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'sect_cover_hh_w5.saq13 = 1'}
+        assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
+        # the form names no season, and asks about the last 12 months only
+        assert out['Season'].isna().all() and out['Retrospective'].eq(False).all()
+        # a cropping screen only: no row under another activity
+        assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
+
+    @pytest.mark.parametrize('frame,match', [
+        (lambda: _ethiopia_rows().assign(_fp_file='other'), 'no known file'),
+        (lambda: _ethiopia_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
+        (lambda: _ethiopia_rows().assign(saq13=2.0), 'saq13 on a screen row'),
+        (lambda: _ethiopia_rows().assign(s12cq01=np.nan), 'no s12cq01 on any'),
+        (lambda: _ethiopia_rows(cover=()), 'no saq13 on any'),
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('b', 1), ('c', 2), ('d', 2))), 'repeats a household'),
+        (lambda: _ethiopia_rows(cover=(('a', np.nan), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        (lambda: _ethiopia_rows(cover=(('a', 9), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        # a household sent to section 12C with no row, and one with a row it was not sent to
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('c', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(screen=(('a', 2), ('b', 1), ('c', 2), ('d', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(cover=(('b', 2), ('c', 2), ('d', 2))), 'spine counts'),
+    ])
+    def test_the_hook_refuses(self, ethiopia_hook, frame, match):
+        with pytest.raises(ValueError, match=match):
+            ethiopia_hook.farm_participation(frame())
+
+
+# ---------------------------------------------------------------------------
+# data-gated: every count the build serves
+# ---------------------------------------------------------------------------
+
+def _wave(cover, outside, not_interviewed, responses, disagreements=None):
+    return {'cover': cover, 'outside_cover': outside, 'not_interviewed': not_interviewed,
+            'households': cover + outside, 'responses': responses,
+            'disagreements': disagreements or {}}
+
+
+# Each wave's full attrs record: the spine counts, the Response count of every
+# question (only non-zero counts are recorded) and the disagreement counts.
+# Matched exactly, so a routing change that moves rows between two states fails
+# here (review of PR #2267, F3).  The counts are those of the cold build the
+# review re-derived from raw on every row, less the 144 visit-2 rows of the
+# interview_status 5 households, now unobserved (ruling F1, 2026-12-22).  Where
+# a count is the design note's (SkunkWorks/farm_participation.org, section 1),
+# the comment says so.
+DELIVERED = {
+    'Malawi': {
+        '2010-11': _wave(12271, 0, 0, {
+            'crops_or_land/dimba/cover/1': {
+                'no': 7857, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 1166},
+            # the note: X03 7,487 / 1,537 + Full_Sample X10 2,611 / 636
+            'crops_or_land/rainy/cover/1': {'no': 2173, 'yes': 10098},
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 12037, 'yes': 234},
+            'livestock/12_months/cover/1': {'no': 6704, 'yes': 5567},
+            'permanent_crops/12_months/cover/1': {
+                'no': 6752, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 2271},
+            'permanent_crops/6_months/cover/1': {
+                'no': 2799, 'not-asked': 9021, 'unobserved': 3, 'yes': 448},
+        }),
+        '2013-14': _wave(4000, 0, 0, {
+            # 17 interview_status 5 households (14 No, 3 blank) unobserved
+            'crops/dimba/cover/2': {'no': 3176, 'unobserved': 17, 'yes': 807},
+            'crops_or_land/rainy/cover/1': {'no': 939, 'yes': 3061},
+            # the note: X16 blank on Panel B, X22 blank on Panel A
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 2001, 'not-asked': 1967, 'yes': 32},
+            'fishing_or_fish_trading/12_months/cover/2': {'no': 1941, 'not-asked': 2033, 'yes': 26},
+            'livestock/12_months/cover/1': {'no': 2093, 'no-answer': 1, 'yes': 1906},
+            'permanent_crops/12_months/cover/2': {'no': 2532, 'unobserved': 17, 'yes': 1451},
+        }),
+        '2016-17': _wave(14955, 0, 0, {
+            'crops/dimba/cover/2': {'no': 2070, 'not-asked': 12447, 'unobserved': 22, 'yes': 416},
+            'crops_or_land/dimba/cover/1': {'no': 11371, 'not-asked': 2508, 'yes': 1076},
+            'crops_or_land/rainy/cover/1': {'no': 3391, 'yes': 11564},
+            # the note: IHS4 X09 415 / 12,032, panel X16 76 / 2,426; the 6
+            # blank Panel B X16 unobserved (ruling Q1 (b))
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 14458, 'unobserved': 6, 'yes': 491},
+            'fishing_or_fish_trading/12_months/cover/2': {
+                'no': 2420, 'not-asked': 12447, 'unobserved': 22, 'yes': 66},
+            'livestock/12_months/cover/1': {'no': 8744, 'yes': 6211},
+            'permanent_crops/12_months/cover/1': {'no': 9624, 'not-asked': 2508, 'yes': 2823},
+            'permanent_crops/12_months/cover/2': {
+                'no': 1780, 'not-asked': 12447, 'unobserved': 22, 'yes': 706},
+        }, {'fishing_or_fish_trading/12_months': {'cover@1|cover@2': 65}}),
+        '2019-20': _wave(14612, 0, 0, {
+            # 22 interview_status 5 households, X14 blank on all 22: unobserved
+            'crops/dimba/cover/2': {'no': 2811, 'not-asked': 11434, 'unobserved': 22, 'yes': 345},
+            'crops_or_land/dimba/cover/1': {'no': 9480, 'not-asked': 3178, 'yes': 1954},
+            'crops_or_land/rainy/cover/1': {'no': 3475, 'yes': 11137},
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 14142, 'yes': 470},
+            'livestock/12_months/cover/1': {'no': 8037, 'yes': 6575},
+            'permanent_crops/12_months/cover/1': {'no': 7298, 'not-asked': 3178, 'yes': 4136},
+            'permanent_crops/12_months/cover/2': {
+                'no': 2340, 'not-asked': 11434, 'unobserved': 22, 'yes': 816},
+        }),
+        # X19b follows a No to X10 by design: no disagreement (ruling 6)
+        # One visit in 2024 (ruling G1, 2026-12-22): every question at visit 1;
+        # X06 + X15 and X09b + X19b are one question each, two sources.
+        '2024-25': _wave(14836, 0, 0, {
+            'crops/dimba/cover/1': {'no': 2321, 'not-asked': 12073, 'yes': 442},
+            'crops_or_land/dimba/cover/1': {'no': 9919, 'not-asked': 2763, 'yes': 2154},
+            # the note: X09b 307 / 2,603, 68 routed and blank (9,095 routed past);
+            # X19b 95 / 557, 26 routed and blank (2,085 routed past)
+            'crops_or_land/past_5_seasons/cover/1': {
+                'no': 2603 + 557, 'no-answer': 68 + 26, 'not-asked': 9095 + 2085, 'yes': 307 + 95},
+            'crops_or_land/rainy/cover/1': {'no': 3818, 'yes': 11018},
+            'fishing/12_months/cover/1': {'no': 14423, 'yes': 413},
+            'livestock/12_months/cover/1': {'no': 8166, 'yes': 6670},
+            # X06 7,830 / 4,243 and X15 1,800 / 963
+            'permanent_crops/12_months/cover/1': {'no': 7830 + 1800, 'yes': 4243 + 963},
+        }),
+    },
+    # the explicit No of the e92cd6f77 table: 2,817 cross-section + 1,117 panel
+    'Burkina_Faso': {'2021-22': _wave(10403, 0, 0, {
+        'crops/campaign/plot-roster/1': {'no': 2817 + 1117, 'yes': 6469}})},
+    'Mali': {'2021-22': _wave(6143, 0, 0, {
+        'crops/campaign/plot-roster/1': {'no': 3286, 'yes': 2857}})},
+    # GH #2347: the catalogue's 363 Yes, 2,507 No and 5 blank; the 2,084 others
+    # completed a post-planting questionnaire (cover Q13) and were not asked.
+    'Ethiopia': {
+        '2021-22': _wave(4959, 0, 0, {
+            'crops/12_months/cover/1': {
+                'no': 2507, 'no-answer': 5, 'not-asked': 2084, 'yes': 363}}),
+    },
+}
+
+
+def _delivered(country):
+    """The served table.  Skip ONLY where the microdata is absent.
+
+    A refusal (a spine count, a copy or bridge check, a Mali marker) raises
+    ``ValueError`` and a failed wave script arrives as ``CalledProcessError``;
+    both must fail the test, never skip it (review of PR #2267, F2).
+    """
+    import lsms_library as ll
+    try:
+        return ll.Country(country).farm_participation()
+    except FileNotFoundError as e:               # pragma: no cover - no microdata
+        pytest.skip(f'{country} farm_participation: microdata not here: {e}')
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', COUNTRIES)
+def test_delivered(country):
+    df = _delivered(country)
+    rec = df.attrs[fp.ATTRS_KEY][country]
+    want = DELIVERED[country]
+    flat = df.reset_index()
+    assert flat['v'].notna().all()
+    assert set(flat['Response']) <= set(fp.RESPONSES)
+    assert set(rec) == set(want)
+    if country == 'Malawi':
+        # the 2024 IHPS made one visit: nothing in 2024-25 is visit 2 (ruling G1)
+        assert set(flat.loc[flat['t'].eq('2024-25'), 'visit']) == {1}
+    for t in want:
+        assert set(rec[t]['responses']) == set(want[t]['responses']), t
+        for question, counts in want[t]['responses'].items():
+            assert rec[t]['responses'][question] == counts, (t, question)
+        assert rec[t] == want[t], t
+
+
+# interview_status 5, "Panel A - Only Visit 1": no visit 2 took place, so
+# the visit-2 answers the release fills for these households are not served
+# (ruling F1 on PR #2267, 2026-12-22).  Read from each wave's cover, as the scripts do.
+ONLY_VISIT_1 = {'2013-14': ('HH_MOD_A_FILT_13.dta', 'y2_hhid'),
+                '2016-17': ('Panel/hh_mod_a_filt_16.dta', 'y3_hhid'),
+                '2019-20': ('Panel/hh_mod_a_filt_19.dta', 'y4_hhid')}
+
+
+@pytest.mark.requires_s3
+def test_malawi_serves_no_visit_2_answer_without_a_visit_2():
+    import lsms_library as ll
+    from lsms_library.local_tools import format_id, get_dataframe
+    df = _delivered('Malawi')
+    walk = ll.Country('Malawi').updated_ids
+    flat = df.reset_index()
+    visit2 = flat[flat['visit'].eq(2)]
+    served = {}
+    for t, (cover, key) in ONLY_VISIT_1.items():
+        raw = get_dataframe(str(countries_root() / 'Malawi' / t / 'Data' / cover),
+                            convert_categoricals=False, missing_codes=False)
+        ids = {format_id(h) for h in raw.loc[raw['interview_status'].eq(5), key]}
+        ids = {walk.get(t, {}).get(h, h) for h in ids}      # the served i (one pass)
+        rows = visit2[visit2['t'].eq(t) & visit2['i'].isin(ids)]
+        assert set(rows['i']) == ids, t                    # every one is served
+        answered = rows[~rows['Response'].isin(['unobserved', 'not-asked'])]
+        assert answered.empty, answered[['t', 'i', 'activity', 'Response']].head()
+        assert rows['Code'].isna().all(), t
+        # the only not-asked rows are 2013-14 X22, which Panel A is routed past
+        routed = rows[rows['Response'].eq('not-asked')]
+        assert set(zip(routed['activity'], routed['Routing'])) <= {
+            ('fishing_or_fish_trading', 'HH_MOD_X_13.qx_type = 1')}, t
+        served[t] = (len(ids), rows['Response'].value_counts().to_dict())
+    assert served == {
+        '2013-14': (17, {'unobserved': 34, 'not-asked': 17}),
+        '2016-17': (22, {'unobserved': 66}),
+        '2019-20': (22, {'unobserved': 44}),
+    }
+
+
+@pytest.mark.requires_s3
+def test_ethiopia_screen_joins_sample_one_to_one():
+    """GH #2347: ids and wave of ``sample()``; one row each; no agriculture evidence mixed in."""
+    from lsms_library import Country
+    df = _delivered('Ethiopia')
+    with held('Ethiopia sample'):
+        sample = Country('Ethiopia').sample(waves=['2021-22']).reset_index()
+    flat = df.reset_index()
+    merged = flat.merge(sample[['i', 't', 'v', 'Rural', 'weight']], on=['i', 't'], how='left',
+                        validate='one_to_one', suffixes=('', '_sample'), indicator=True)
+    assert merged['_merge'].eq('both').all() and merged['v'].eq(merged['v_sample']).all()
+    assert len(sample) - len(flat) == 40        # known from the post-planting cover only
+    by = merged.groupby(['Rural', 'Response']).size().to_dict()
+    assert by == {('Rural', 'yes'): 98, ('Rural', 'no'): 99, ('Rural', 'no-answer'): 4,
+                  ('Rural', 'not-asked'): 2084,
+                  ('Urban', 'yes'): 265, ('Urban', 'no'): 2408, ('Urban', 'no-answer'): 1}
+    assert flat['Routing'].notna().eq(flat['Response'].eq('not-asked')).all()
+    assert flat['Season'].isna().all() and flat['Retrospective'].eq(False).all()
+    # The survey report (chapter IX, figure 9.2a): 19% of urban households cropped.
+    # Reached with sample()'s weight; the screen file's own pw_w5 gives 18.2%.
+    urban = merged[merged['Rural'].eq('Urban') & merged['Response'].isin(['yes', 'no'])]
+    share = urban.loc[urban['Response'].eq('yes'), 'weight'].sum() / urban['weight'].sum()
+    assert share == pytest.approx(0.1904, abs=5e-4)

@@ -8,6 +8,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   # The panel crosswalk, 2021-22 -> 2018-19 (GH #1705; ruling @ligon 2026-11-12, "Make
   # Benin a panel country").  A COMMITTED SOURCE (_/panel_ids.json, _/updated_ids.json),
   # written by _/panel_ids.py from PanelHH and regenerated only by `make panel-ids`
@@ -384,8 +396,7 @@ Data Scheme:
     #       section ranges), so these are declared for cross-wave schema parity
     #       with Niger but left NA.
     #   working_age -- member is of working age (Age >= 6, the survey
-    #       threshold); Age from s01 (reported years, else survey_year minus
-    #       birth-year s01q03c).
+    #       threshold); Age as household_roster serves it (mapping.roster_age).
     # units: hours in hours.
     index: (t, i, pid)
     farm_work: bool

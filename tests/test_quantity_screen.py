@@ -455,6 +455,7 @@ def test_the_audit_ignores_zero_rows_entirely():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "Yes"])
+@pytest.mark.usefixtures("site_q_detail")
 def test_quantity_strict_spellings_are_fatal(monkeypatch, value):
     monkeypatch.setenv("LSMS_QUANTITY_STRICT", value)
     with pytest.raises(QuantityImplausibleError, match="Coconuts"):
@@ -513,6 +514,7 @@ def test_a_report_is_filed_once_not_once_per_emission():
     assert len(quantity_reports(country="Testland")) == 1
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_the_message_names_country_table_wave_and_the_lever():
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -524,6 +526,7 @@ def test_the_message_names_country_table_wave_and_the_lever():
         assert token in msg, f"{token!r} missing from the warning"
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_a_sold_kilogram_total_is_not_printed_as_a_count_of_the_harvest_unit():
     """GH #1560 red team F2.  ``Quantity_sold_kg`` is a kilogram TOTAL screened in
     the row's HARVEST-unit cell; ``u=Sac (100 Kg) 1,150,000`` read as 1,150,000
@@ -743,5 +746,7 @@ def test_tanzania_2020_21_coconut_and_timber_rows_fire():
     assert len(real) == 14, sorted((k[2], k[3]) for k in real)
     assert real <= named_all, "a positive-reference offender stopped firing"
     # GH #1457: a sale no plot holds adds a Farm-level row, which holds no harvest.
+    # GH #2097 (S2-Q2): the short rains add 2020-21's 1,129 4B records
+    # (12,676 -> 13,805); the 14 offenders above do not move.
     plots = df.reset_index()["plot_id"]
-    assert report["rows"] - int((plots == "Farm-level").sum()) == 12_676
+    assert report["rows"] - int((plots == "Farm-level").sum()) == 13_805

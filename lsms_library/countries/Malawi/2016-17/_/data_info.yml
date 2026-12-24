@@ -248,11 +248,16 @@ food_security:
             - mapping: fies_score
 
 household_roster:
+    # The panel asks the age at each of its two visits.  `Age` is the Visit 1
+    # answer.  Where it is blank, the `household_roster` hook (mapping.py) serves
+    # the Visit 2 answer; it drops `_age_visit2`.  CONTENTS.org, 2026-12-23.
     file:
         - Cross_Sectional/hh_mod_b.dta
         - Panel/hh_mod_b_16.dta:
             i: y3_hhid
             pid: id_code
+            # Panel only: the cross-section asks the age once.
+            _age_visit2: hh_b06_3a
     idxvars:
         i:
             - case_id
@@ -396,3 +401,20 @@ assets:
         Value: hh_l05
         Purchased Recently: hh_l06
         Purchase Price: hh_l07
+
+household_rainfall:
+    # GH #2292: the PANEL file alone, by the panel household's id.  A field's year is the
+    # year its July-June period ENDS (_/malawi_household_rainfall.py).
+    file: Panel/HouseholdGeovariablesIHPSY3.dta
+    idxvars:
+        i: y3_hhid
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2015_tot: h2015_tot
+        h2015_wetQ: h2015_wetQ
+        h2015_wetQstart: h2015_wetQstart
+        h2016_tot: h2016_tot
+        h2016_wetQ: h2016_wetQ
+        h2016_wetQstart: h2016_wetQstart

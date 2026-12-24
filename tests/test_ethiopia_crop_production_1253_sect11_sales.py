@@ -289,6 +289,8 @@ def test_served_zero_sale_counts_per_wave(cp):
     # recorded "No" now also reaches the holder-crop's one served row.
     assert v0 == {"2011-12": 3143, "2013-14": 8147, "2015-16": 7512,
                   "2018-19": 4725, "2021-22": 3158}, v0
-    assert q0 == {"2011-12": 3144, "2013-14": 2684, "2015-16": 0,
+    # GH #1959 (2026-12-21): W1 3,144 -> 3,143, a 0 kg sale whose grams are now read
+    # (0.7 kg of ground nuts); W2's two such rows are replaced by its two Q7 = 0 rows.
+    assert q0 == {"2011-12": 3143, "2013-14": 2684, "2015-16": 0,
                   "2018-19": 0, "2021-22": 0}, q0
     assert len(cp) == 86437

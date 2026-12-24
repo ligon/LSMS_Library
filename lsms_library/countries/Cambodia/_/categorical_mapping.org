@@ -2,7 +2,7 @@
 
 Row-additive delta over the global
 =lsms_library/categorical_mapping/harmonize_education.org= base (GH #493).
-Cambodia 2019-20, source s03q04 (hh_sec_3.dta). Cambodia uses a 6-3-3 ladder:
+Cambodia 2019-20, source s11q06 (hh_sec_11.dta). Cambodia uses a 6-3-3 ladder:
 primary = grades 1-6, lower secondary = grades 7-9 (leaving = the lower
 education certificate / diploma), upper secondary = grades 10-12 (leaving = the
 BacII / Baccalaureate II higher-education-entrance certificate).

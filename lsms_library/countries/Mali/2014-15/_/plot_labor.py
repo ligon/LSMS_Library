@@ -14,6 +14,9 @@ REPORTED person-days per source only:
   PersonDays = persons * days-each, summed over the man/woman/child
                demographic splits and the two passages (PP + PH).
   Wage       = reported cash paid to hired labor (FCFA); NA for family/other.
+  Derivation = ::plot_labor::workers-times-days on every row with days
+               (a coordinator extension of ruling G9 Q1, 2026-12-21;
+               mali.plot_labor_finalize carries the key).
 NO total_labor_days / total_*_labor_days / hired_labor_value — those are
 transformations over these rows.
 
@@ -37,6 +40,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.labor_days import WORKERS_TIMES_DAYS, line_keys
 from mali import eaci14_i as mali_i, plot_labor_finalize
 
 WAVE = '2014-15'
@@ -71,6 +75,15 @@ def _prod(df, persons_col, days_col):
     return _num(df, persons_col) * _num(df, days_col)
 
 
+def _keys(days):
+    """Each line's registry key, ::plot_labor::workers-times-days: persons x
+    the days column, which the non-family grids ask as "le nombre de jours
+    total effectue par ces personnes" (a coordinator extension of ruling G9
+    Q1, 2026-12-21: the questions are worded as 2017-18's; the column is
+    headed "Nbr jours" / "Jours", not 2017-18's "Pers-Jours")."""
+    return line_keys(days.notna().to_numpy(), {WORKERS_TIMES_DAYS: True}).to_numpy()
+
+
 pieces = []
 
 # ---------------- post-planting (PP) roster: s2b -------------------------
@@ -85,6 +98,7 @@ fam_days = (_prod(pp, 's2bq05a', 's2bq05b')
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'], 'source': 'family',
     'PersonDays': fam_days, 'Wage': pd.NA,
+    'Derivation': _keys(fam_days),
 }))
 
 # hired: person-days + reported cash wage
@@ -97,6 +111,7 @@ hir_wage = (_num(pp, 's2bq07c')
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'], 'source': 'hired',
     'PersonDays': hir_days, 'Wage': hir_wage,
+    'Derivation': _keys(hir_days),
 }))
 
 # other (free / exchange) labor
@@ -106,6 +121,7 @@ oth_days = (_prod(pp, 's2bq09a', 's2bq09b')
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': pp['i'], 'plot_id': pp['plot_id'], 'source': 'other',
     'PersonDays': oth_days, 'Wage': pd.NA,
+    'Derivation': _keys(oth_days),
 }))
 
 # ---------------- post-harvest (PH) roster: s2f --------------------------
@@ -123,6 +139,7 @@ ph_fam = (_prod(ph, 's2fq04a', 's2fq04b')
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'], 'source': 'family',
     'PersonDays': ph_fam, 'Wage': pd.NA,
+    'Derivation': _keys(ph_fam),
 }))
 
 # hired: two activity blocks (q06, q12) + wages (c/f/i)
@@ -140,6 +157,7 @@ ph_hir_wage = (_num(ph, 's2fq06c').add(_num(ph, 's2fq06f'), fill_value=0)
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'], 'source': 'hired',
     'PersonDays': ph_hir, 'Wage': ph_hir_wage,
+    'Derivation': _keys(ph_hir),
 }))
 
 # other: two activity blocks (q08, q14)
@@ -152,6 +170,7 @@ ph_oth = (_prod(ph, 's2fq08a', 's2fq08b')
 pieces.append(pd.DataFrame({
     't': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'], 'source': 'other',
     'PersonDays': ph_oth, 'Wage': pd.NA,
+    'Derivation': _keys(ph_oth),
 }))
 
 df = pd.concat(pieces, ignore_index=True)

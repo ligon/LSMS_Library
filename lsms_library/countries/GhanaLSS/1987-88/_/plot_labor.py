@@ -1,19 +1,20 @@
 #!/usr/bin/env python
 """GhanaLSS 1987-88 plot_labor -- Section 9 Part D, hired and exchange labour.
 
-Index ``(t, i, stage, source, worker)``.  NO plot level: Section 9 has no farm
-or plot roster anywhere, and ``plot_features`` carries a C4-validated
-``not-asked`` verdict for both panel waves.  Dropping the plot level has
-precedent in the EHCVM countries' ``plot_inputs`` and EthiopiaRHS's
-``crop_production``.
+Index ``(t, i, plot_id, stage, source, worker)`` with ``plot_id='Farm-level'``
+throughout: Section 9 has no farm or plot roster anywhere, and
+``plot_features`` carries a C4-validated ``not-asked`` verdict for both panel
+waves (see ``FARM_LEVEL`` below).
 
 This is NOT a bespoke table and NOT a new one.  Every country in the corpus
 already holds hired labour in ``plot_labor`` under ``source='hired'``, and
 GhanaSPS already declares a six-level ``plot_labor``
 ``(t, i, plot_id, season, stage, source)`` whose ``stage`` vocabulary is the
-one reused here.  ``plot_labor`` has no canonical ``index_info`` or ``Columns``
-entry (GH #569), so the corpus shape is convention, and that convention already
-runs from four index levels to six.
+one reused here.  GH #569 registered ``plot_labor`` in the canonical
+``index_info`` as ``(t, v, i, plot_id, stage, source, worker, season,
+labor_obs)``, with a sentinel where a country lacks a level, so ``Feature()``
+aligns country shapes that run from four index levels to six.  The measure
+columns are as each country declares them in its ``data_scheme.yml``.
 
 TWO SOURCES, both household-grain and both 12-month recall:
 

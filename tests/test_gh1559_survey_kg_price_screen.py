@@ -140,6 +140,7 @@ def test_ordinary_rows_and_the_systematic_offset_are_silent():
     assert len(judged) == 20 and judged.between(1.3, 1.5).all()
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_the_warning_is_site_q_s_and_the_lever_is_site_q_s(monkeypatch):
     assert issubclass(SurveyKgPriceWarning, QuantityImplausibleWarning)
     df = _frame(_market() + _harvests(extra=[_row("big", "Tiya", q=10.0, kg=500.0)]))
@@ -419,7 +420,9 @@ def mali():
 NIGER_FIRING = {("2011-12", "high"): 6, ("2011-12", "low"): 6,
                 ("2014-15", "high"): 89, ("2014-15", "low"): 26,
                 ("2021-22", "high"): 28, ("2021-22", "low"): 2}
-NIGER_JUDGED = {"2011-12": 1932, "2014-15": 6394, "2021-22": 9020}
+# 2021-22 9,020 -> 9,019 by GH #2161 (maintainer ruling 2026-12-21): the
+# reported kilograms s16cq16c = 999 of one crop line are decoded at the read.
+NIGER_JUDGED = {"2011-12": 1932, "2014-15": 6394, "2021-22": 9019}
 MALI_FIRING = {}
 MALI_JUDGED = 1
 

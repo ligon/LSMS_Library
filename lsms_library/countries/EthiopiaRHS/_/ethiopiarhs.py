@@ -13,6 +13,7 @@ import pandas as pd
 
 import lsms_library.local_tools as tools
 from lsms_library.transformations import S_VALUES, U_UNKNOWN
+from lsms_library.consumption import melt_aggregates
 
 
 # Explicit `waves` list (consumed by Country.waves, country.py:1054-1073).
@@ -451,15 +452,88 @@ def _drop_all_nan_value_rows(df):
     return flat.set_index(idx)
 
 
-def consumption(df):
-    """R6/R7 HH-level consumption aggregates: drop out-of-round rows.
+# GH #2212 (maintainer rulings S1-S6, 2026-12-21): the producer's own
+# consumption aggregates, served long.  Per wave, each served variable's
+# (Component, Basis, Period, Prices, PriceBase); None is a convention the
+# producer does not state.  The .tab files carry no labels, so every
+# convention rests on the data description or on an exact identity in the
+# producer's own file (ruling S5, basis derived-from-data), recorded in
+# _CONSUMPTION_EVIDENCE.  tests/test_consumption_data.py checks each identity
+# on the files; tests/test_consumption.py requires an entry for every stated
+# convention (lsms_library.consumption.EVIDENCE_KINDS).
+_CONSUMPTION = {
+    '2004': {
+        'series': {
+            'cons6': ('total', 'household', 'month', 'nominal', None),
+            'food6': ('food', 'household', 'month', None, None),
+            'rconspc6': ('total', 'per capita', 'month',
+                         'spatially and temporally adjusted', None),
+        },
+        'household_size': 'hhsize6',
+        'carry': {'FoodPriceIndex': 'fpi6', 'Poor': 'poor6'},
+    },
+    '2009': {
+        'series': {
+            'cons7': ('total', 'household', None, 'nominal', None),
+            'food7': ('food', 'household', None, None, None),
+            'rconspc7': ('total', 'per capita', None,
+                         'spatially and temporally adjusted', None),
+        },
+        'household_size': 'hhsize',
+        'carry': {'FoodPriceIndex': 'fpi7', 'Poor': 'poorpc7'},
+    },
+}
 
-    See _drop_all_nan_value_rows.  For 2004 this filters the 1598-row
-    pooled file down to the 1368 R6-population HH (cons6 non-null); for
-    2009 (consumptionAggrgates_r7.tab, already single-round) it is a
-    no-op.
+#: Where each convention above comes from (documentation; nothing reads it at
+#: build time).  "Overview" is "Overview and Acknowledgements and Data
+#: Description.pdf" (identical in 2004/ and 2009/Documentation), footnote 17.
+_CONSUMPTION_EVIDENCE = {
+    'cons6': {'Basis': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly: '
+                        'cons6 over the household size is the per-capita amount'),
+              'Period': ('documentation', 'Overview fn 17: last week scaled to a month (by 4.28)'),
+              'Prices': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
+                         'so cons6 is the undeflated amount the producer deflates')},
+    # food6 and food7: no exact identity exists in either file (R6 ships no
+    # non-food series; in R7 food7_all = food7 + purmeal fails by up to 77%),
+    # so their Basis rests on a bound.  Basis takes a value; it is served as
+    # 'household' (PR #2262 review, finding 5).
+    'food6': {'Basis': ('inequality', 'food6 <= cons6 on every household: a bound, not an '
+                        'identity'),
+              'Period': ('documentation', 'Overview fn 17: food in the last week scaled to a month')},
+    'rconspc6': {'Basis': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly'),
+                 'Period': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
+                            'and cons6 is monthly'),
+                 'Prices': ('derived-from-data', 'rconspc6 = cons6 / hhsize6 / (fpi6/100) exactly, '
+                            'and fpi1..fpi6 are constant within a village and differ across the '
+                            '18 villages and across rounds')},
+    'cons7': {'Basis': ('derived-from-data', 'conspc7 = cons7 / hhsize exactly: cons7 over the '
+                        'household size is the per-capita amount'),
+              'Prices': ('derived-from-data', 'rconspc7 = cons7 / hhsize / fpi7 exactly'),
+              'Period': ('not-stated', 'the R7 file is not described in any held document')},
+    'food7': {'Basis': ('inequality', 'food7 <= cons7 and food7 <= food7_all on every '
+                        'household: a bound, not an identity')},
+    'rconspc7': {'Basis': ('derived-from-data', 'rconspc7 = conspc7 / fpi7 and conspc7 = cons7 / hhsize exactly'),
+                 'Prices': ('derived-from-data', 'rconspc7 = cons7 / hhsize / fpi7 exactly, and '
+                            'fpi7 is constant within a village, differs across villages, and lies '
+                            'in 3.22-3.81 in every village, so it states prices relative to a '
+                            'base outside the round')},
+}
+
+
+def consumption(df):
+    """R6/R7 consumption aggregates, long by Component x Basis x Variable.
+
+    The out-of-round rows of the pooled R1-R6 file are dropped first
+    (_drop_all_nan_value_rows: 1598 -> the 1368 R6 households; a no-op for
+    2009), then lsms_library.consumption.melt_aggregates applies the
+    wave's spec and GH #2166's reader rules.
     """
-    return _drop_all_nan_value_rows(df)
+    waves = df.index.get_level_values('t').unique()
+    if len(waves) != 1 or str(waves[0]) not in _CONSUMPTION:
+        raise ValueError(f'EthiopiaRHS consumption: no spec for wave(s) {list(waves)}')
+    spec = _CONSUMPTION[str(waves[0])]
+    return melt_aggregates(_drop_all_nan_value_rows(df), spec['series'],
+                           household_size=spec['household_size'], carry=spec['carry'])
 
 
 def hhsize(df):
@@ -527,12 +601,17 @@ def plot_features(df):
     """
     flat = df.reset_index()
     area = pd.to_numeric(flat['Area'], errors='coerce')
-    attr_cols = [c for c in ('Tenure', 'SoilType', 'Irrigated')
+    # GH #2316: q21_7 is the intercrop question, not irrigation, so it is no
+    # longer served; 1994a still reads it as ``_intercrop_q21_7`` so that a
+    # row answering it is not taken for a placeholder, as when it was
+    # served as Irrigated.  Dropped below, before the frame is returned.
+    attr_cols = [c for c in ('Tenure', 'SoilType', 'Irrigated',
+                             '_intercrop_q21_7')
                  if c in flat.columns]
     attrs_all_nan = (flat[attr_cols].isna().all(axis=1)
                      if attr_cols else pd.Series(True, index=flat.index))
     placeholder = (area.isna() | (area == 0)) & attrs_all_nan
-    flat = flat[~placeholder].copy()
+    flat = flat[~placeholder].drop(columns=['_intercrop_q21_7'], errors='ignore')
 
     key = [c for c in ('i', 'plot_id') if c in flat.columns]
     if key and flat.duplicated(key, keep=False).any():

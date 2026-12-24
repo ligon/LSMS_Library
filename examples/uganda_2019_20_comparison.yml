@@ -10,7 +10,7 @@ CURRENT:
   Country: Uganda
   Wave: 2019-20
 
-  people_last7days:
+  members_present_last7days:
       file: HH/gsec15a.dta
       idxvars:
           i: hhid
@@ -41,7 +41,7 @@ PROPOSED:
   Country: Uganda
   Wave: 2019-20
 
-  people_last7days:
+  members_present_last7days:
       file: HH/gsec15a.dta
       idxvars:
           i: hhid

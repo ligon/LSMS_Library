@@ -43,7 +43,8 @@ import pandas as pd
 # `../Data/...` read in this file already assumes.
 sys.path.append('../../_')
 from ghanalss import (reduce_duplicate_food_rows, derive_produced_farmgate_value,
-                      to_country_food_labels, reconcile_after_crosswalk)
+                      to_country_food_labels, reconcile_after_crosswalk,
+                      decode_food_codes)
 
 t = '1998-99'
 
@@ -79,11 +80,12 @@ def _hhid(df):
 # ---------------------------------------------------------------------------
 pur = get_dataframe('../Data/SEC9B.DTA', convert_categoricals=True)
 pur['i'] = _hhid(pur)
-pur['j'] = pur['fdexpcd'].replace(food_9b)
-# Keep only rows that decoded to a harmonized food label (drop the
-# non-food expenditure codes recorded in section 9B, and any unmapped
-# codes), so no '' / NA `j` leaks into the canonical output.
-pur = pur[pur['j'].isin(set(food_9b.values()))]
+# `Code_9b` is the FILE's numbering, one above the printed form's from 070 on
+# (GH #2376; CONTENTS.org "GLSS4 Section 9B").  Every code in SEC9B is food,
+# drink or tobacco, so a code without a label stops the build.  Until #2376
+# such rows were dropped here without a word: codes 108-125, every purchase of
+# meat and vegetables, 14.7% of the money in the section.
+pur['j'] = decode_food_codes(pur['fdexpcd'], food_9b, '1998-99 Code_9b')
 
 # Source question numbers are NOT visit numbers.  This wave's own Stata
 # variable labels give the mapping:
@@ -109,8 +111,7 @@ pur_long['Price'] = np.nan
 prod = get_dataframe('../Data/SEC8H.DTA', convert_categoricals=True)
 prod = prod[prod['s8hq1'] == 1]  # only HHs that consumed own produce in past 12mo
 prod['i'] = _hhid(prod)
-prod['j'] = prod['homagrcd'].replace(food_8h)
-prod = prod[prod['j'].isin(set(food_8h.values()))]
+prod['j'] = decode_food_codes(prod['homagrcd'], food_8h, '1998-99 Code_8h')
 prod['u'] = prod['s8hq9'].replace(unitsd)
 prod['Price'] = prod['s8hq10'].replace({'': np.nan, 0: np.nan})
 

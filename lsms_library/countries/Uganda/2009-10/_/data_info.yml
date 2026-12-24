@@ -31,7 +31,7 @@ individual_education:
             - h4q7
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
-people_last7days:
+members_present_last7days:
     file: GSEC15A.dta
     idxvars:
         i: HHID
@@ -147,6 +147,33 @@ sample:
     drop:
         - _lat
         - _lon
+
+# GH #2240 / #2242: decoded and reshaped by uganda.household_geovariables and
+# uganda.household_rainfall.  No coordinate is read here.
+household_geovariables:
+    file: ../Data/UNPS_Geovars_0910.dta
+    idxvars:
+        i: HHID
+    myvars:
+        source: source
+        nogps: nogps
+
+household_rainfall:
+    file: ../Data/UNPS_Geovars_0910.dta
+    idxvars:
+        i: HHID
+    myvars:
+        rf_regime: rf_regime
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        wetQ2_avg: wetQ2_avg
+        wetQ2_avgstart: wetQ2_avgstart
+        anntot_2009: anntot_2009
+        wetQ_2009: wetQ_2009
+        wetQstart_2009: wetQstart_2009
+        wetQ2_2009: wetQ2_2009
+        wetQ2start_2009: wetQ2start_2009
 
 cluster_features:
     # GH #323.  2009-10 is a panel-refresh wave, so `comm` in GSEC1 is the

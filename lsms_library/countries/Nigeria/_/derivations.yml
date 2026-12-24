@@ -28,8 +28,13 @@ Nigeria::sample::ph-same-location: &ph_same_location
     - text: >-
         The approved labelled PH same-location answer permits reuse of this
         household's known PP EA, including its PP state/lga components even
-        where PH's state/lga differ. The answer alone cannot supply a missing
-        PP identity. Raw codes without their labelled meaning do not qualify.
+        where PH's state, lga or zone differ. The household keeps its own PH
+        zone (Region), state (District) and other attributes, so where its
+        zone or state differs from that of the other households in the
+        reused EA, the cluster's Region or District (cluster_features,
+        market='Region' or market='District') is not the household's own
+        (GH #2022). The answer alone cannot supply a missing PP identity. Raw
+        codes without their labelled meaning do not qualify.
       basis: modelling-choice
       evidence: >-
         Owner ruling GH1120 comment6380186741, 2026-10-24. Named label evidence
@@ -1649,6 +1654,33 @@ Nigeria::plot_features::gps-floor-withheld:
 # told from a shock the household did not rank: both read Rank NA otherwise.
 # The 1,975 served ranks carry no key (each is the recorded label of every
 # non-empty cell of its row), nor do the 217 rows with no rank recorded.
+# Issue 2352: a food with no row has nowhere to carry a key, so this entry and its
+# `inputs` are the disclosure.
+Nigeria::food_consumed::w3-no-source-stated:
+  waves: ['2015-16']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  food_consumed has one row per source with a positive amount.  In
+    2016Q1 three foods answered Yes, with a stated total (Q2), record 0 from purchases
+    (Q5), own production (Q6) and gifts and other sources (Q7).  They have no row.
+    derivation_inputs returns the three released lines, with the total and its unit.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
+  raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
+  assumptions:
+    - text: >-
+        No source is named for the stated total.  s='other' is another recorded source
+        in food_acquired, not a source that nobody stated.
+      basis: modelling-choice
+      evidence: >-
+        The layout decided on 2026-12-23, "no source, no row" (issue 2352).
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these three foods answered Yes
+    and have no row; 2019Q1 and 2024Q1 have none, and the build refuses one there.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-23'
+
 Nigeria::shocks::w1-rank-withheld:
   waves: ['2010-11']
   columns: [Rank]
@@ -1771,3 +1803,28 @@ Nigeria::food_acquired::w5-metric-conflict:
     conflicting factors on served acquisition rows.
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
+
+Nigeria::plot_inputs::seed-named-crop-blank-code:
+  waves: ['2010-11']
+  columns: [crop]
+  rows: {t: '2010Q3', input: Seed}
+  rule: >-
+    A 2010-11 seed line whose crop code (s11eq2) is blank is served with crop = 'Other Crop',
+    the label of code 9999 "OTHER (SPECIFY)", where the line names its crop (s11eq1) and says
+    that seed was used (s11eq3 = 1). Its recorded quantities are served unchanged. Other
+    blank-code lines are not served.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_seed_named_crop
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_seed_named_crop
+  raw_variables: [s11eq1, s11eq2, s11eq3, s11eq6a, s11eq6b, s11eq10a, s11eq10b, s11eq14]
+  assumptions:
+    - text: >-
+        A named crop with no code is a crop the printed list lacks. The three names are TICK TREE,
+        MALAINA and TEAK TREE; the list has no timber tree.
+      basis: modelling-choice
+      evidence: Maintainer's decision on GH #2374, 2026-12-23.
+  validated_against: >-
+    Nine lines of sect11e_plantingw1.dta have a blank code. Three name a crop and record
+    seedlings. The other six answer no question; two of them carry a name, RAFFIA PALM and
+    FALLOW LAND.
+  contents: Nigeria/_/CONTENTS.org, 2023-24 calls "other (specify)" 9996 (GH #2374)
+  since: '2026-12-23'
