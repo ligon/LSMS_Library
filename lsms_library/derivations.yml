@@ -864,3 +864,179 @@
         so a user can drop it
       basis: modelling-choice
       evidence: "maintainer ruling Q4 (a), 2026-12-22"
+
+# GH #2395: crop_expenditures, calculated from plot_inputs when asked for.  `Price_source` and
+# `Price_note` say per row which entry applies (crop_expenditures.DERIVATION_KEYS,
+# .derivation_counts); attrs['derivations'] lists the ones a call used.  The table's own
+# `Derivation` column speaks only for payments and quantities plot_inputs had already corrected.
+::crop_expenditures::own-price:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Quantity used times the household's own price: its payments over its quantities, summed over
+    its complete purchase lines of the same input, crop, grade and unit in the round, or through
+    stated sizes where it bought in another unit.  A price more than 10 times off the local median
+    gives way to the local median, except one that is too high while the household used at most
+    twice what it bought in that unit.
+  function: lsms_library.crop_expenditures:household_table
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: &input_purchases
+    - the served plot_inputs Quantity, u, Quantity_purchased, Unit_purchased, Value_purchased, Purchased and Improved
+    - Region and District of the cluster, from the served cluster_features
+  assumptions:
+    - text: >-
+        what a household paid for part of an input is the worth of all it used of it.  Where the
+        price is too high and use matches purchase, the same wrong unit stands on both sides and
+        the value is the payment
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; .coder/ledger/2395-crop-expenditures.md §4.2"
+
+::crop_expenditures::local-median:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Quantity used times the median price that at least three OTHER households paid for the same
+    input, crop, grade and unit in the same round, in the narrowest of cluster, District (with its
+    Region), Region and country.  A household counts once, at its payments over its quantities.  A
+    purchase more than 10 times off its country median (5 purchases or more) prices nobody else,
+    but one that is too low may price its own cluster.  Quantities Site Q names price nothing.
+  function: lsms_library.crop_expenditures:local_medians
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        an input that was not bought, or whose own purchase cannot be priced, is worth what
+        neighbours paid.  Categories that pool products ("other ...") are priced by others only in
+        the rounds countries/{C}/_/crop_expenditures.yml lists, on 30 or more hidden purchases of
+        which half came within a factor of 1.5
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; the three-household floor and the District key are GH #2147's"
+
+::crop_expenditures::price-through-size:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A price per kilogram or litre, from purchases or sales in units that state their size (or, for
+    crop sales, with the survey's own kilograms), times the size of the row's unit.  Sizes fall in
+    three bands: under 50 g or ml, up to 200 kg or L, and above.  A price is carried within a band
+    or to a smaller one, never to a larger one.
+  function: lsms_library.crop_expenditures:stated_sizes
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        a kilogram costs the same in any package.  Not going up a band keeps a price per gram off
+        a tonne: the same number was often recorded for use and purchase in units 1,000 times apart
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; ledger §4.2, household 3210130 (1250 Tonne of NPK)"
+
+::crop_expenditures::crop-sale-price:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Seed no purchase prices is worth the median price at least three other households got for the
+    same crop, in the same places as local-median.  A sale more than 10 times off its country
+    median per container, or per kilogram, prices nothing.  Sales of cotton, vegetables and melons
+    never price their seed, and mixed categories are left out.
+  function: lsms_library.crop_expenditures:_sale_prices
+  inputs: lsms_library.crop_expenditures:sale_inputs
+  raw_variables:
+    - the served crop_production Quantity_sold, Unit_sold, Value_sold, Quantity_sold_kg and KgFactor_sold
+    - the served plot_inputs Quantity and u of seed
+  assumptions:
+    - text: >-
+        seed is worth what the harvest of the crop sells for.  Where both can be compared it is
+        about a third too low.  For cotton, vegetables and melons the thing sold is another good
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; ledger §4.5"
+
+::crop_expenditures::metrology-fit:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Only under metrology=.  The price of one recorded unit from the caller's Metrology fit, in the
+    place of the local median (Price_source fitted; three reports or more), or the size the fit
+    gives a unit that states none, on ten purchases in that unit and ten in the anchor unit or
+    more (Price_source ending in _fitted_size).  Every other rule of the table applies unchanged.
+  function: lsms_library.crop_expenditures:FittedPrices
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        the fit's own assumptions, stated in its manifest.  It counts reports, the asking
+        household's among them.  Ten is a choice: below it a cart of manure came out at 60 kg on
+        one anchor
+      basis: modelling-choice
+      evidence: "GH #2395, ledger §6"
+
+::crop_expenditures::no-value:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A use whose price or size cannot be right keeps its recorded quantity and unit and has no
+    value; Price_note says why.  Besides uses nobody can price: a quantity Site Q names; a use over
+    100 times the 90th percentile of the input's uses in the round, in kg or L (30 uses or more,
+    floor 1); a price from outside a cluster where at least half of three or more purchases by
+    others in that unit are over 10 times below their country median (unit doubtful); a
+    household total more than 10 times above its own plot answers at another household's price
+    (plots-disagree); and a price unlike the country's other rounds where those agree
+    (price-unlike-other-rounds).
+  function: lsms_library.crop_expenditures:household_table
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        a blank with its reason is better than a number many times too large.  "Unit doubtful"
+        finds Mali 2017-18 clusters that wrote kilograms as sacks; it ends when plot_inputs is
+        corrected
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; ledger §4.2, §4.6 and §4.9"
+
+::crop_expenditures::plots-disagree:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Value]
+  rule: >-
+    Only a note, except where stated.  In EHCVM the household gives a total per input and, on
+    another form, an amount per plot.  Where both can be measured alike and lie more than 10 times
+    apart, Price_note says "plots disagree": "value is the payment" where the price is the
+    household's own and it used at most twice what it bought, so the value stands; "total too
+    high" elsewhere, and such a row has no value; "total too low" where the plots are above.  The
+    plot answers never replace the total.  A bare Sac counts as 25 to 50 kg of mineral fertilizer
+    and 25 to 100 kg of anything else, and the smallest ratio that allows is used.
+  function: lsms_library.crop_expenditures:plot_answers
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables:
+    - the served plot_inputs Quantity and u of the Farm-level rows and of the plot rows
+  assumptions:
+    - text: >-
+        a sack of mineral fertilizer holds 25 to 50 kg: 2,056 of the 2,066 purchases in a sack of
+        stated size are of 25 or 50 kg.  Household 3290160 (Burkina Faso 2018-19, 40,000 kg of
+        NPK) is marked only because of this
+      basis: derived-from-data
+      evidence: "measured 2026-12-24 on the served purchases of the six EHCVM rounds; bench/research/crop_expenditures/disagree.py"
+    - text: >-
+        the mark finds only part of the errors: 11 of the 38 largest rows read one by one and
+        judged wrong
+      basis: derived-from-data
+      evidence: "ledger §4.7 and §4.9"
+
+::crop_expenditures::price-unlike-other-rounds:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A median of five purchases or more, over 10 times off the median of the same country's other
+    rounds for the same input, crop, grade and unit (or per kg or L).  Rows priced from such a
+    cell are noted.  They lose price and value only where two or more other rounds agree with each
+    other within 10 times, since between two rounds nothing says which is off.  Today that is one
+    case: manure in Kg, Mali 2014-15, at 250 CFA (26 purchases) against 10 (9), 12 (17) and 7 (5).
+    The cells and their figures are in countries/{C}/_/crop_expenditures.yml.
+  function: lsms_library.crop_expenditures:compare_rounds
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        the price of an input does not change more than tenfold between rounds of one country, so
+        such a cell has a unit or a digit wrong, and its purchases agree with each other only
+        because they share the error
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; bench/research/crop_expenditures/rounds.py: 7 of 175 comparable cells marked"

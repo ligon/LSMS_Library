@@ -23,8 +23,9 @@ mixed:
       '2018-19': {priced: 10, error: 0.294, others: false}
       '2021-22': {priced: 20, error: 0.168, others: false}
 
-# Medians (5 or more purchases) over ten times off those of the country's other rounds.  With two
-# rounds the comparison cannot say which is off.  Recalculated by tests/test_crop_expenditures.py.
+# Medians (5 or more purchases) over ten times off those of the country's other rounds, as
+# crop_expenditures.compare_rounds finds them; tests/test_crop_expenditures.py recalculates them.
+# Between two rounds nothing says which is off, so the rows keep their values and are noted.
 unlike_rounds:
   - {t: '2018-19', input: Seed, j: Autre crop, grade: as_reported, u: Boîte, median: 3333.33, purchases: 21, others: 300}
   - {t: '2021-22', input: Seed, j: Autre crop, grade: as_reported, u: Boîte, median: 300, purchases: 5, others: 3333.33}

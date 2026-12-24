@@ -123,12 +123,13 @@ def _all_features() -> tuple[str, ...]:
     """
     # Lazy imports avoid an import cycle (country/feature import the package).
     from .country import JSON_CACHE_METHODS
+    from .crop_expenditures import TABLE
     from .feature import _DERIVED_SOURCE
 
     tables: set[str] = set()
     for c in _country_dirs():
         tables |= _declared_tables(c)
-    tables |= set(_DERIVED_SOURCE)        # derived features (household_characteristics, food_*)
+    tables |= {*_DERIVED_SOURCE, TABLE}   # derived features (household_characteristics, food_*)
     tables -= set(JSON_CACHE_METHODS)     # panel_ids / updated_ids: not Feature-able
     return tuple(sorted(tables))
 
@@ -216,5 +217,6 @@ def features(country: str | None = None) -> list[str]:
             f"Unknown country {country!r}; choose from {list(valid)}"
         )
     from .country import Country, JSON_CACHE_METHODS
+    from . import crop_expenditures
     scheme = Country(country, preload_panel_ids=False).data_scheme
-    return sorted(set(scheme) - set(JSON_CACHE_METHODS))
+    return sorted({*scheme, *crop_expenditures.listed(country)} - set(JSON_CACHE_METHODS))

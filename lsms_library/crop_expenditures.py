@@ -85,10 +85,9 @@ MINERAL = r'Urea|NPK|DAP|hosphate|[Ii]norgani|Mixed fertilizer'
 #: Labels that pool several products.  Others price one only where the country's rules say so.
 MIXED_LABEL = r'\b[Oo]ther\b|\b[Aa]utres?\b'
 #: Crops whose harvest is not what is sown, so their sales never price their seed.
-HARVEST_NOT_SEED = ('Coton', 'Cotton')
-#: The same of vegetables and melons: proposed, see ``Switches.vegetable_sales``.
-VEGETABLES = (r'Pastèque|Melon|Gombo|Tomate|Oignon|Piment|Poivron|Courge|Carotte|Chou|Salade'
-              r'|Aubergine|Jaxatu|Oseille|Betterave')
+#: (cotton, vegetables and melons).
+HARVEST_NOT_SEED = (r'Coton|Cotton|Pastèque|Melon|Gombo|Tomate|Oignon|Piment|Poivron|Courge|Carotte|Chou|Salade'
+                    r'|Aubergine|Jaxatu|Oseille|Betterave')
 #: A fitted size rests on at least this many purchases, and as many in the anchor unit.
 FIT_FLOOR = 10
 
@@ -96,18 +95,21 @@ OWN, OWN_SIZE = 'own', 'own_stated_size'
 FOR_USE = 'payment_for_use'
 LOCAL, LOCAL_SIZE = 'local_median', 'local_median_stated_size'
 SALES, SALES_SIZE = 'crop_sales', 'crop_sales_stated_size'
+#: What ``_stated_size`` becomes where a size came from a fit.
+STATED, FITTED_SIZE = '_stated_size', '_fitted_size'
 FITTED = 'fitted'
-#: ``Price_source`` -> the registry entries behind it.
+#: ``Price_source`` -> the registry entries behind it; ``payment_for_use`` has its country's own.
 DERIVATION_KEYS = {
     OWN: ('::crop_expenditures::own-price',),
     OWN_SIZE: ('::crop_expenditures::own-price', '::crop_expenditures::price-through-size'),
-    FOR_USE: ('::crop_expenditures::payment-for-use',),
     LOCAL: ('::crop_expenditures::local-median',),
     LOCAL_SIZE: ('::crop_expenditures::local-median', '::crop_expenditures::price-through-size'),
     SALES: ('::crop_expenditures::crop-sale-price',),
     SALES_SIZE: ('::crop_expenditures::crop-sale-price', '::crop_expenditures::price-through-size'),
-    FITTED: ('::crop_expenditures::fitted-price',),
+    FITTED: ('::crop_expenditures::metrology-fit',),
 }
+DERIVATION_KEYS |= {k.replace(STATED, FITTED_SIZE): (*v[:1], '::crop_expenditures::metrology-fit')
+                    for k, v in list(DERIVATION_KEYS.items()) if k.endswith(STATED)}
 
 # Why a row has no value -----------------------------------------------------
 NOT_USED = 'no use in this unit'
@@ -155,28 +157,6 @@ class CropExpendituresError(ValueError):
     """An argument of ``crop_expenditures()`` that cannot be honoured."""
 
 
-@dataclass(frozen=True)
-class Switches:
-    """Rules proposed to the maintainer and not approved, all off (GH #2395).
-
-    Module-level on purpose, not arguments of the public call: each goes away when it is ruled on.
-    """
-
-    #: Rows noted ``unit doubtful`` have no value.
-    blank_doubtful: bool = False
-    #: A crop sale more than ten times off its country median prices nobody.
-    screen_sales: bool = False
-    #: Sales of vegetables and melons price their seed.  Off means they stop.
-    vegetable_sales: bool = True
-    #: Rows noted ``plots disagree, total too high`` have no value.
-    blank_plots_high: bool = False
-    #: Rows priced from a cell marked ``proposed_blank`` in the country's rules have no value.
-    blank_unlike_rounds: bool = False
-
-
-SWITCHES = Switches()
-
-
 # ---------------------------------------------------------------------------
 # what a country says about its rounds
 # ---------------------------------------------------------------------------
@@ -187,13 +167,13 @@ class Rules:
 
     #: Rounds whose use is asked per plot; elsewhere the ``Farm-level`` row is the total.
     use_from_plots: tuple = ()
-    #: Rounds, input: the payment on a plot line is for the quantity used on that line.
+    #: ``{t, input, derivation}``: the payment on a plot line is for the quantity used on that line.
     payment_for_use: tuple = ()
-    #: ``{t, input, used, bought[, note]}``: two labels of one form code that price each other.
+    #: ``{t, input, used, bought, derivation[, note]}``: two labels of one form code that price each other.
     units_alike: tuple = ()
     #: ``{input, j, scores: {t: {priced, error, others}}}``: categories that pool products.
     mixed: tuple = ()
-    #: ``{t, input, j, grade, u | per, median, purchases, others[, proposed_blank]}``.
+    #: ``{t, input, j, grade, u | per, median, purchases, others[, blank]}``.
     unlike_rounds: tuple = ()
 
 
@@ -220,6 +200,11 @@ def rules_for(country: str) -> Rules:
 def supports(country: str) -> bool:
     """Whether *country* serves this table."""
     return _rules_path(country).is_file()
+
+
+def listed(country: str) -> list[str]:
+    """``[TABLE]`` where *country* serves it, for the places that list a country's tables."""
+    return [TABLE] if supports(country) else []
 
 
 def countries() -> list[str]:
@@ -258,7 +243,7 @@ def _usable(units: Iterable[Any], country: str) -> np.ndarray:
     return np.asarray(_usable_units(units), dtype=bool) & ~units.isin(_catch_all_units(country)[0]).to_numpy()
 
 
-def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None) -> pd.DataFrame:
+def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str) -> pd.DataFrame:
     """One line per served row, as text and floats, with its place."""
     from .quantity_audit import implausible_purchases, implausible_quantities
     d = plot_inputs.reset_index()
@@ -274,10 +259,10 @@ def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None) -> pd.DataFrame:
     flat['farm'] = flat.plot_id.eq(FARM)
     flat['used_bad'] = np.asarray(implausible_quantities(plot_inputs, 'Quantity', table='plot_inputs'), dtype=bool)
     flat['bought_bad'] = np.asarray(implausible_purchases(plot_inputs), dtype=bool)
-    return _placed(flat, geo)
+    return _placed(flat, geo, country)
 
 
-def _placed(rows: pd.DataFrame, geo: pd.DataFrame | None) -> pd.DataFrame:
+def _placed(rows: pd.DataFrame, geo: pd.DataFrame | None, country: str) -> pd.DataFrame:
     """Join Region and District on ``(t, v)``; a District is keyed with its Region."""
     place = pd.DataFrame(columns=['t', 'v', 'Region', 'District'], dtype=object)
     if geo is not None and len(geo):
@@ -286,7 +271,7 @@ def _placed(rows: pd.DataFrame, geo: pd.DataFrame | None) -> pd.DataFrame:
     out = rows.merge(place, on=['t', 'v'], how='left')
     out[['Region', 'District']] = out[['Region', 'District']].fillna('')
     known = out.District.ne('') & out.Region.ne('')
-    return out.assign(_district=np.where(known, out.Region + '|' + out.District, ''), country='all')
+    return out.assign(_district=np.where(known, out.Region + '|' + out.District, ''), country=country)
 
 
 def _payment_may_price(derivation: pd.Series) -> np.ndarray:
@@ -405,6 +390,15 @@ def _ladder(rows: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({'Price': price, 'Price_level': level, 'Price_households': count}, index=rows.index)
 
 
+def _only_smaller(rows: pd.DataFrame, evidence: pd.DataFrame) -> np.ndarray:
+    """Rows with a size whose input was bought only in smaller size bands."""
+    key = ['t', *GOOD, 'dimension']
+    given = evidence[evidence['size'].notna()]
+    top = given.assign(_band=_band(given['size'])).groupby(key)._band.max()
+    top = top.reindex(pd.MultiIndex.from_frame(rows[key])).to_numpy(dtype=float, na_value=np.nan)
+    return rows['size'].notna().to_numpy() & (top < _band(rows['size']))
+
+
 def _through_size(find: Callable, rows: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     """``find`` per kg or L, times the size of the row's unit; a price never goes up a band."""
     out = pd.DataFrame({'Price': np.nan, 'Price_level': '', 'Price_households': 0}, index=rows.index)
@@ -481,8 +475,7 @@ def _priced_as(rows: pd.DataFrame, rules: Rules, side: str) -> pd.Series:
     return unit
 
 
-def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_step: Callable,
-                switches: Switches) -> pd.DataFrame:
+def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_step: Callable) -> pd.DataFrame:
     """Household crop sales as evidence for seed, ``kg`` being the survey's own kilograms of a sale."""
     if crop_production is None or not len(crop_production):
         crop_production = pd.DataFrame(columns=['t', 'v', 'i', 'crop', 'Unit_sold', 'Quantity_sold', 'Value_sold'])
@@ -491,21 +484,18 @@ def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_st
     s['j'], s['u'] = _labels(c, 'crop' if 'crop' in c else 'j'), _labels(c, 'Unit_sold', UNKNOWN_UNIT)
     s['q'], s['paid'], kg = _numbers(c, 'Quantity_sold'), _numbers(c, 'Value_sold'), _numbers(c, 'Quantity_sold_kg')
     s['kg'] = kg.where(kg.gt(0), s.q * _numbers(c, 'KgFactor_sold'))
-    s = s[s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country) & ~s.j.isin(HARVEST_NOT_SEED)]
-    if not switches.vegetable_sales:
-        s = s[~s.j.str.contains(VEGETABLES, regex=True)]
-    s = _placed(s.assign(input=SEED, grade=AS_REPORTED, own_cluster_only=False), geo).reset_index(drop=True)
+    s = s[s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country) 
+          & ~s.j.str.contains(HARVEST_NOT_SEED, regex=True)]
+    s = _placed(s.assign(input=SEED, grade=AS_REPORTED, own_cluster_only=False), geo, country).reset_index(drop=True)
     s['unit'] = s.u
     s[['size', 'dimension', 'size_source']] = size_step(s, s)
-    if switches.screen_sales and len(s):
-        # A sale off its country median, per container or per kilogram, prices nothing in any form.
-        off = np.zeros(len(s), dtype=bool)
-        sized = s['size'].notna()
-        for rows, q, unit in ((s.q.gt(0), s.q * s['size'].fillna(1.), s.dimension.where(sized, s.u)),
-                              (s.kg.gt(0) & ~sized, s.kg, pd.Series('kg', index=s.index))):
-            low, high = _far_from_country(s[rows].assign(q=q[rows], unit=unit[rows]), ['t', 'j', 'unit'])
-            off[np.flatnonzero(rows)] |= low | high
-        s = s[~off].reset_index(drop=True)
+    # A sale far off its country median per container, or per kilogram or litre, prices nothing at all.
+    sized, off = s['size'].notna(), np.zeros(len(s), dtype=bool)
+    for q, unit in ((s.q.where(~sized), s.u), ((s.q * s['size']).where(sized, s.kg), s.dimension.where(sized, 'kg'))):
+        rows = np.flatnonzero(q.gt(0))
+        low, high = _far_from_country(s.assign(q=q, unit=unit).iloc[rows], ['t', 'j', 'unit'])
+        off[rows] |= low | high
+    s = s[~off].reset_index(drop=True)
     return s
 
 
@@ -588,14 +578,42 @@ def plot_answers(flat: pd.DataFrame, rows: pd.DataFrame, rules: Rules) -> pd.Ser
     return pd.Series(times, index=c.index, dtype=float).reindex(pd.MultiIndex.from_frame(rows[key])).set_axis(rows.index)
 
 
-def _unlike_rounds(rows: pd.DataFrame, rules: Rules, proposed: bool = False) -> np.ndarray:
+def compare_rounds(evidence: pd.DataFrame) -> pd.DataFrame:
+    """The purchase prices that are unlike the same country's other rounds.
+
+    A cell is one input, crop, grade and unit (``u``), or all stated sizes together (``per``), in
+    one round, with five purchases or more.  It is listed where its median is over ten times off
+    the median of the other rounds' medians.  Between two rounds that lists both, since nothing
+    says which is off.  Only where two or more other rounds agree with each other, within ten
+    times, does the cell lose its values: ``blank``.
+
+    ``countries/{C}/_/crop_expenditures.yml`` holds the result, so that a request for one round
+    need not read the others; a test compares the two.
+    """
+    e = evidence.assign(price=evidence.paid / evidence.q, per='')
+    sized = e[e['size'].notna()]
+    e = pd.concat([e, sized.assign(price=sized.price / sized['size'], per=sized.dimension, u='')])
+    cell = [*GOOD, 'u', 'per']
+    m = e.groupby([*cell, 't']).price.agg(median='median', purchases='size').reset_index()
+    m = m[m.purchases.ge(YARDSTICK)].reset_index(drop=True)
+    out = []
+    for _, g in m.groupby(cell):
+        for k, row in g.iterrows() if len(g) > 1 else ():
+            rest = g['median'].drop(k)
+            if abs(np.log(row['median'] / rest.median())) > np.log(FAR):
+                out.append({**row, 'others': rest.median(), 'rounds': len(g),
+                            'blank': len(rest) > 1 and rest.max() <= FAR * rest.min()})
+    return pd.DataFrame(out, columns=['t', *cell, 'median', 'purchases', 'others', 'rounds', 'blank'])
+
+
+def _unlike_rounds(rows: pd.DataFrame, rules: Rules, blank: bool = False) -> np.ndarray:
     """Rows priced by other households in a cell listed as unlike the country's other rounds.
 
     A cell names the unit bought (``u``), or ``per: kg`` / ``per: L`` for prices taken through a size.
     """
     out = np.zeros(len(rows), dtype=bool)
     for c in rules.unlike_rounds:
-        if proposed and not c.get('proposed_blank'):
+        if blank and not c.get('blank'):
             continue
         cell = rows.t.eq(str(c['t'])) & rows.input.eq(c['input']) & rows.j.eq(c['j']) & rows.grade.eq(c['grade'])
         cell &= (rows.dimension.eq(c['per']) & rows.Price_source.eq(LOCAL_SIZE) if 'per' in c
@@ -605,8 +623,8 @@ def _unlike_rounds(rows: pd.DataFrame, rules: Rules, proposed: bool = False) -> 
 
 
 def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFrame, sales: pd.DataFrame,
-                    country: str, rules: Rules, *, price_step: Callable = local_medians,
-                    size_step: Callable = stated_sizes, switches: Switches = SWITCHES) -> pd.DataFrame:
+                    held_out: frozenset, country: str, rules: Rules, *, price_step: Callable = local_medians,
+                    size_step: Callable = stated_sizes) -> pd.DataFrame:
     """The household rows with a price, a value and the notes; flat, every rule of the module applied."""
     x = _households(flat, lines, rules)
     place = flat.drop_duplicates(['t', 'v'])[['t', 'v', 'Region', 'District', '_district', 'country']]
@@ -620,6 +638,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     seed, mixed = x.input.eq(SEED).to_numpy(), _mixed_rows(x, rules)
     others = evidence[~evidence.own_only]
     own, local = _own_prices(x, evidence), price_step(x, others)
+    local.loc[_only_smaller(x, others), 'Price'] = np.nan
     sold = _sale_prices(x, sales)
     sold.loc[~seed | mixed, 'Price'] = np.nan
 
@@ -643,7 +662,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     note[UNCHECKED] = ours & local.Price.isna().to_numpy()
     got.loc[~named, ['Price', 'Price_source']] = [np.nan, '']
 
-    paid, covers = _payments_for_use(flat, x, rules)
+    paid, covers = _payments_for_use(flat[~flat.i.isin(held_out)], x, rules)
     pays = paid.notna().to_numpy() & named
     rest = (x.Quantity - covers).where(x.Quantity > covers, 0.)
     note[PART] = pays & rest.gt(0).to_numpy() & got.Price.isna().to_numpy()
@@ -667,10 +686,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     note[PLOTS_PAID] = apart & payment
     note[PLOTS_HIGH], note[PLOTS_LOW] = (apart & ~payment & side.to_numpy() for side in (times.gt(0), times.lt(0)))
 
-    no_value = note[QUANTITY] | note[HUNDRED]
-    no_value |= note[DOUBTFUL] & switches.blank_doubtful
-    no_value |= note[PLOTS_HIGH] & switches.blank_plots_high
-    no_value |= _unlike_rounds(x, rules, proposed=True) & switches.blank_unlike_rounds
+    no_value = note[QUANTITY] | note[HUNDRED] | note[DOUBTFUL] | note[PLOTS_HIGH] | _unlike_rounds(x, rules, blank=True)
     x.loc[no_value, ['Price', 'Value', 'Price_source', 'Price_level', 'Price_households']] = [np.nan, np.nan, '', '', 0]
     for n in (REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS):
         note[n] &= x.Price.notna().to_numpy()
@@ -684,6 +700,9 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     for n in NOTES:
         hit = note[n]
         text[hit] = [f'{old}{NOTE_SEP}{n}' if old else n for old in text[hit]]
+    fitted = pd.MultiIndex.from_frame(evidence[evidence.size_source.eq(FITTED)][['t', *GOOD]].drop_duplicates())
+    fitted = x.size_source.eq(FITTED) | pd.MultiIndex.from_frame(x[['t', *GOOD]]).isin(fitted)
+    x['Price_source'] = x.Price_source.mask(fitted, x.Price_source.str.replace(STATED, FITTED_SIZE))
     return x.assign(Price_note=text, plot_times=times)
 
 
@@ -692,20 +711,129 @@ def _reasons(x, evidence, named, mixed, seed, fitted):
     def seen(by, e=evidence):
         return pd.MultiIndex.from_frame(x[by]).isin(pd.MultiIndex.from_frame(e[by].drop_duplicates()))
     good = ['t', *GOOD]
-    smaller = np.zeros(len(x), dtype=bool)
-    band, given = _band(x['size']), evidence[evidence.dimension.ne('')]
-    for b in range(1, len(BANDS) + 1):
-        smaller |= (band == b) & seen([*good, 'dimension'], given[_band(given['size']) < b])
     return ((NO_UNIT, ~named), (MIXED, mixed), (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])),
-            (SMALLER, smaller), (OTHER_UNITS, seen(good)), (NOT_SEED, seed & x.j.isin(HARVEST_NOT_SEED).to_numpy()),
+            (SMALLER, _only_smaller(x, evidence)), (OTHER_UNITS, seen(good)), (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
             (NOBODY, np.ones(len(x), dtype=bool)))
+
+
+# ---------------------------------------------------------------------------
+# a Metrology fit in the place of a step
+# ---------------------------------------------------------------------------
+
+STAGE, KINDS = 'farm_input', ('prices', 'sizes')
+
+
+def fit_targets(rows: pd.DataFrame, country: str, level: str, dimension: str = 'kg') -> pd.DataFrame:
+    """The Metrology ``UNIT_KEY`` of each row, for a fit whose ``domain['market']`` is *level*.
+
+    ``good`` is the input, for seed ``Seed: <crop>``; ``form`` the grade; ``stage`` ``farm_input``;
+    ``period`` the round.  ``market`` is the cluster ``v``, the ``Region``, ``Region|District``, or
+    the country's name.  ``unit`` is what the label states, else *dimension*.  A fit made with these
+    labels answers here; *rows* may be a purchase view with its index reset.
+    """
+    from .currency import currency_for
+    if level not in dict(LEVELS):
+        raise CropExpendituresError(f"The fit's domain has market={level!r}; use one of {[k for k, _ in LEVELS]}")
+    market = (country if level == 'country' else rows.Region + '|' + rows.District if level == 'District' else rows[level])
+    money = {t: currency_for(country, t) for t in rows.t.unique()}
+    stated = stated_sizes(rows).dimension
+    return pd.DataFrame({
+        'country': country, 't': rows.t, 'period': rows.t, 'market': market,
+        'good': rows.input.where(rows.input.ne(SEED), rows.input + ': ' + rows.j), 'form': rows.grade, 'stage': STAGE,
+        'unit': stated.where(stated.ne(''), dimension), 'currency': rows.t.map(money), 'u': rows.u},
+        index=rows.index).astype('string')
+
+
+class _Fits:
+    """One fit or several, narrowest place first, asked for one row at a time."""
+
+    def __init__(self, fits, country: str):
+        self.country = country
+        self.fits = [(f, f.manifest['domain'].get('market')) for f in fits]
+
+    def ask(self, rows: pd.DataFrame, good_enough: Callable) -> pd.DataFrame:
+        """The first answer that is good enough, per row, with the ``level`` of its fit."""
+        out = None
+        for fit, level in self.fits:
+            for dimension in ('kg', 'L'):
+                want = fit_targets(rows, self.country, level, dimension)
+                each = want.drop_duplicates().reset_index(drop=True)
+                got = fit.conversions(each).assign(level=level)
+                got = want.merge(got[good_enough(got)], how='left', on=list(want)).set_axis(rows.index)
+                out = got if out is None else out.where(out.level.notna(), got)
+        return out
+
+
+class FittedPrices(_Fits):
+    """The price step from fits: the fit's price for one recorded unit.
+
+    A cell answers from three reports on, as many as the local medians ask of households.  The fit
+    counts reports, the asking household's own among them, so ``Price_households`` stays missing.
+    """
+
+    def __call__(self, rows: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
+        got = self.ask(rows, lambda k: k.native_price.notna() & k.native_n.ge(OTHERS))
+        price = pd.to_numeric(got.native_price, errors='coerce').to_numpy(dtype=float, na_value=np.nan)
+        return pd.DataFrame({'Price': price, 'Price_source': np.where(np.isnan(price), '', FITTED),
+                             'Price_level': got.level.astype(object).where(got.level.notna(), ''),
+                             'Price_households': 0}, index=rows.index)
+
+
+class FittedSizes(_Fits):
+    """The size step with fits: a stated size stays; any other unit has the size the fit implies.
+
+    Refused below ten purchases in the unit or ten in the anchor unit.  Ten is a choice, not a
+    finding: with fewer, a cart of manure came out at 60 kg on one anchor, and a cart of urea at 1.5
+    kg on seven purchases.
+    """
+
+    def __call__(self, rows: pd.DataFrame, evidence: pd.DataFrame | None = None) -> pd.DataFrame:
+        out = stated_sizes(rows)
+        ask = rows[out['size'].isna() & _usable(rows.u, self.country)]
+        if len(ask):
+            got = self.ask(ask, lambda k: (k.price_equivalent.notna() & k.factor_n.ge(FIT_FLOOR)
+                                           & k.factor_anchor_n.fillna(0).ge(FIT_FLOOR)))
+            hit = got[got.level.notna()]
+            out.loc[hit.index, 'size'] = hit.price_equivalent.astype(float)
+            out.loc[hit.index, 'dimension'], out.loc[hit.index, 'size_source'] = hit.unit.astype(object), FITTED
+        return out
+
+
+def read_metrology(metrology: Any) -> dict[str, list]:
+    """``metrology=`` as ``{'prices': fits, 'sizes': fits}``; a bare fit or list gives prices."""
+    from .metrology import Metrology
+    if metrology is None:
+        return {}
+    given = metrology if isinstance(metrology, Mapping) else {'prices': metrology}
+    out = {k: [f] if isinstance(f, Metrology) else list(f) if isinstance(f, (list, tuple)) else [] for k, f in given.items()}
+    if not out or set(out) - set(KINDS) or not all(f and all(isinstance(x, Metrology) for x in f) for f in out.values()):
+        raise CropExpendituresError(
+            f"{TABLE}() metrology= takes a Metrology fit, a list of fits with the narrowest place first, or "
+            "{'prices': ..., 'sizes': ...} to say which step they replace")
+    return out
+
+
+def _refuse_trained(fits: Mapping[str, list], country: str, held_out: frozenset) -> None:
+    """Refuse a fit that used a withheld household: ``holdout=`` cannot take it out again."""
+    for fit in {f.fit_id: f for group in fits.values() for f in group}.values():
+        reports = fit.manifest['reports']
+        if not reports:
+            raise CropExpendituresError(f"{TABLE}() holdout=: the fit {fit.fit_id[:12]} carries no reports, so nothing "
+                                        "says whether it used the withheld households")
+        for r in reports:
+            rows = fit.measurements(r['table'], role=r['role']).evaluation.reset_index()
+            used = rows.country.eq(country) & rows.i.isin(held_out) & ~rows.evaluation.isin(['held_out', 'external'])
+            if used.any():
+                raise CropExpendituresError(
+                    f"{TABLE}() holdout=: the fit {fit.fit_id[:12]} was made with purchases of {rows.i[used].nunique()} "
+                    "of the withheld households; fit it again without them")
 
 
 # ---------------------------------------------------------------------------
 # from served frames to a served frame
 # ---------------------------------------------------------------------------
 
-def _record(x: pd.DataFrame, flat: pd.DataFrame, rules: Rules, switches: Switches) -> dict[str, Any]:
+def _record(x: pd.DataFrame, flat: pd.DataFrame, rules: Rules) -> dict[str, Any]:
     """Counts per round, for ``attrs``.  Plain numbers and strings, so a parquet can carry them."""
     out: dict[str, Any] = {}
     key = ['t', 'i', 'input']
@@ -726,47 +854,177 @@ def _record(x: pd.DataFrame, flat: pd.DataFrame, rules: Rules, switches: Switche
             'price_source': {k: int(v) for k, v in used.Price_source[used.Value.notna()].value_counts().items()},
             'price_level': {k: int(v) for k, v in used.Price_level[used.Price_level.ne('')].value_counts().items()},
             'notes': notes, 'inputs_on_plots_only': int(alone.get(t, 0)), 'use_without_quantity': int(unsaid.get(t, 0))}
-    return {'waves': out, 'proposals': {f.name: getattr(switches, f.name) for f in fields(Switches)}}
+    return {'waves': out}
 
 
 def _blank_to_na(s: pd.Series) -> pd.Series:
     return s.astype(object).where(s.ne(''), pd.NA).astype('string')
 
 
+def _with_iu(x: pd.DataFrame, out: pd.DataFrame) -> pd.DataFrame:
+    """``Quantity`` in kg or L in ``food_acquired``'s five columns; a unit with no size stays missing."""
+    from ._food_iu import IU_COLUMNS
+    known = (x.Quantity.notna() & x['size'].notna()).to_numpy()
+    stated = known & x.size_source.eq('stated').to_numpy()
+    columns = (np.where(known, x.Quantity * x['size'], np.nan), pd.array(np.where(known, x.dimension, None), dtype='string'),
+               np.where(stated, 0., np.nan),
+               pd.array(np.select([stated, known], ['exact', 'price_equivalent'], 'unsupported'), dtype='string'),
+               pd.array(np.select([stated, known], ['metric', 'metrology'], 'none'), dtype='string'))
+    return out.assign(**dict(zip(IU_COLUMNS, columns)))
+
+
 def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: pd.DataFrame | None, country: str, *,
-          view: str = 'households', rules: Rules | None = None, held_out: Iterable[str] = (),
-          price_step: Callable = local_medians, size_step: Callable = stated_sizes,
-          switches: Switches | None = None) -> pd.DataFrame:
+          view: str = 'households', units: str | None = None, rules: Rules | None = None,
+          held_out: Iterable[str] = (), price_step: Callable = local_medians,
+          size_step: Callable = stated_sizes) -> pd.DataFrame:
     """Either view, from the served ``plot_inputs`` and ``crop_production`` of one country.
 
     *geo* has ``Region`` and ``District`` on ``(t, v)``.  The purchases and sales of the households
     in *held_out* price nothing, their own rows included; their rows are served all the same.
     """
-    rules, switches = rules if rules is not None else rules_for(country), switches or SWITCHES
-    flat = _flat(plot_inputs, geo)
+    rules, held = rules if rules is not None else rules_for(country), frozenset(held_out)
+    flat = _flat(plot_inputs, geo, country)
     lines = _purchase_lines(flat, country)
     if view == 'purchases':
-        p = lines.drop(columns='u').rename(columns={'bought_u': 'u', 'paid': 'Expenditure', 'bought': 'Quantity_purchased'})
-        out = p.set_index(PURCHASE_LEVELS)[['Expenditure', 'Quantity_purchased', 'Region', 'District', 'pair', 'Derivation']]
-        for c in ('Region', 'District', 'pair', 'Derivation'):
-            out[c] = _blank_to_na(out[c])
-        record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in p.groupby('t').pair}}
+        x = lines.drop(columns='u').rename(columns={'bought_u': 'u', 'paid': 'Expenditure', 'bought': 'Quantity_purchased'})
+        levels, columns = PURCHASE_LEVELS, ['Expenditure', 'Quantity_purchased', 'Region', 'District', 'pair', 'Derivation']
+        record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in x.groupby('t').pair}}
     else:
-        held = set(held_out)
         evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
-        sales = _sale_lines(crop_production, geo, country, size_step, switches)
-        x = household_table(flat, lines, evidence, sales[~sales.i.isin(held)], country, rules, price_step=price_step,
-                            size_step=size_step, switches=switches)
-        record = _record(x, flat, rules, switches)
-        out = x.set_index(HOUSEHOLD_LEVELS)[['Expenditure', 'Quantity_purchased', 'Quantity', 'Price', 'Value', 'Price_source',
-                                             'Price_level', 'Price_households', 'Price_note', 'Derivation']]
-        out['Price_households'] = out.Price_households.astype('Int64').where(out.Price_households.gt(0))
-        for c in ('Price_source', 'Price_level', 'Price_note', 'Derivation'):
-            out[c] = _blank_to_na(out[c])
-    if out.Derivation.isna().all():
-        out = out.drop(columns='Derivation')
+        sales = _sale_lines(crop_production, geo, country, size_step)
+        x = household_table(flat, lines, evidence, sales[~sales.i.isin(held)], held, country, rules,
+                            price_step=price_step, size_step=size_step)
+        levels, columns = HOUSEHOLD_LEVELS, ['Expenditure', 'Quantity_purchased', 'Quantity', 'Price', 'Value', 'Price_source',
+                                             'Price_level', 'Price_households', 'Price_note', 'Derivation']
+        x['Price_households'] = x.Price_households.astype('Int64').where(x.Price_households.gt(0))
+        record = _record(x, flat, rules)
+    out = x[columns].set_axis(pd.MultiIndex.from_frame(x[levels]))
+    for c in out.columns.intersection(['Region', 'District', 'pair', 'Price_source', 'Price_level', 'Price_note', 'Derivation']):
+        out[c] = _blank_to_na(out[c])
+    if units == 'iu':
+        out = _with_iu(x, out)
     out = out.sort_index()
     out.attrs[ATTRS_KEY] = {country: record}
+    return out
+
+
+# ---------------------------------------------------------------------------
+# the public call
+# ---------------------------------------------------------------------------
+
+def check_request(*, view: Any, labels: Any, units: Any, metrology: Any, holdout: Any, allow_inferred: Any = True) -> str:
+    """Refuse, before anything is read, what this table cannot do; returns the view."""
+    view = VIEWS[0] if view is None else view
+    if view not in VIEWS:
+        raise CropExpendituresError(f"{TABLE}() view= must be one of {list(VIEWS)}; got {view!r}")
+    if labels not in (None, 'Preferred', 'Preferred Label'):
+        raise TypeError(f"{TABLE}() serves the crops as plot_inputs labels them and does not accept labels=")
+    if units not in (None, 'iu'):
+        raise CropExpendituresError(f"{TABLE}() units= must be 'iu' or left out; got {units!r}")
+    if view == 'purchases' and not (units is None and metrology is None and holdout is None):
+        raise TypeError(f"{TABLE}(view='purchases') serves purchases as recorded; units=, metrology= and holdout= "
+                        "belong to the household table")
+    if allow_inferred is not True:
+        raise TypeError(f"{TABLE}() does not accept allow_inferred=: units='iu' converts by the sizes the labels state, and "
+                        "by a fit only where metrology={'sizes': fit} asks for it")
+    read_metrology(metrology)
+    return view
+
+
+def serve(country: Any, *, waves=None, view: str = 'households', units=None, metrology=None, holdout=None,
+          market=None, currency=None, numeraire=None) -> pd.DataFrame:
+    """``Country(c).crop_expenditures(...)``; every argument already checked."""
+    fits, held = read_metrology(metrology), holdout.of(country.name) if holdout is not None else frozenset()
+    if fits and held:
+        _refuse_trained(fits, country.name, held)
+    plots = country.plot_inputs(waves=waves)
+    geo = country.cluster_features(waves=waves)
+    crops = country.crop_production(waves=waves) if view == 'households' and 'crop_production' in country.data_scheme else None
+    if held:
+        _warn_not_matched(held, plots, country.name)
+    out = build(plots, crops, geo, country.name, view=view, units=units, held_out=held,
+                price_step=FittedPrices(fits['prices'], country.name) if 'prices' in fits else local_medians,
+                size_step=FittedSizes(fits['sizes'], country.name) if 'sizes' in fits else stated_sizes)
+    record = out.attrs[ATTRS_KEY]
+    if held:
+        record[country.name]['holdout'] = {'households': len(held), 'found': len(held & set(plots.index.unique('i')))}
+    if fits:
+        record[country.name]['metrology'] = {k: [f.fit_id for f in v] for k, v in fits.items()}
+    # The ids of plot_inputs are final; without the flag they would be walked a second time.
+    out.attrs.update({k: plots.attrs[k] for k in ('id_converted', 'missing_codes') if k in plots.attrs})
+    out = country._finalize_result(out, country._materialization_entry(TABLE), TABLE, currency=currency)
+    if view == 'households':
+        _state_derivations(out, country.name)
+    if market is not None and len(out):
+        out = country._add_market_index(out, column=market, table=TABLE)
+    if numeraire is not None and len(out):
+        from .conversion import convert
+        out = convert(out, to=numeraire, country=country.name)
+    out.attrs[ATTRS_KEY] = record
+    return out
+
+
+def _warn_not_matched(held: frozenset, plots: pd.DataFrame, country: str) -> None:
+    import warnings
+    from .crop_valuation import HoldoutNotMatchedWarning
+    missing = len(held - set(plots.index.unique('i')))
+    if missing:
+        warnings.warn(f"{country}/{TABLE}: {missing} of the {len(held)} households in holdout= have no plot_inputs row in "
+                      "the waves read, so nothing of theirs was withheld", HoldoutNotMatchedWarning, stacklevel=4)
+
+
+def derivation_counts(df: pd.DataFrame, country: str) -> dict[str, int]:
+    """``{registry key: rows of df it speaks for}``, from the served columns."""
+    source, note = (df[c].astype(object).fillna('') for c in ('Price_source', 'Price_note'))
+    counts: dict[str, int] = {}
+    for name, n in source.value_counts().items():
+        for key in DERIVATION_KEYS.get(name, ()):
+            counts[key] = counts.get(key, 0) + int(n)
+    counts['::crop_expenditures::no-value'] = int((df.Quantity.notna() & df.Value.isna()).sum())
+    counts['::crop_expenditures::plots-disagree'] = int(note.str.contains('plots disagree').sum())
+    counts['::crop_expenditures::price-unlike-other-rounds'] = int(note.str.contains(ROUNDS).sum())
+    rules, at = rules_for(country), {k: df.index.get_level_values(k) for k in ('t', 'input', 'u')}
+    for a in rules.units_alike:
+        cell = (at['t'] == str(a['t'])) & (at['input'] == a['input']) & at['u'].isin([a['used'], a['bought']])
+        counts[a['derivation']] = int((cell & source.ne('').to_numpy()).sum())
+    for r in rules.payment_for_use:
+        counts[r['derivation']] = counts.get(r['derivation'], 0) + int(((at['t'] == str(r['t'])) & source.eq(FOR_USE)).sum())
+    return {k: n for k, n in counts.items() if n}
+
+
+def _state_derivations(df: pd.DataFrame, country: str) -> None:
+    """List in ``attrs['derivations']`` the entries behind this frame's prices, with their rows."""
+    from .derivations import ATTRS_KEY as KEY
+    from .derivations import records_for
+    listed = records_for(country, TABLE)
+    summary = {k: v for k, v in ((df.attrs.get(KEY) or {}).get(country) or {}).items() if k not in listed}
+    for key, rows in derivation_counts(df, country).items():
+        summary[key] = {'rows': rows, 'columns': list(listed[key].columns), 'in': TABLE}
+    df.attrs[KEY] = {**(df.attrs.get(KEY) or {}), country: summary}
+
+
+def purchase_inputs(wave=None, country=None) -> pd.DataFrame:
+    """``inputs`` of the registry entries on purchases: the purchase view, which joins to the table."""
+    return _served('crop_expenditures', wave, country, view='purchases')
+
+
+def use_inputs(wave=None, country=None) -> pd.DataFrame:
+    """``inputs`` of the entries on use, payment and plots: the served ``plot_inputs``."""
+    return _served('plot_inputs', wave, country)
+
+
+def sale_inputs(wave=None, country=None) -> pd.DataFrame:
+    """``inputs`` of the crop-sale entry: the served ``crop_production`` rows with a sale."""
+    d = _served('crop_production', wave, country)
+    return d[pd.to_numeric(d.Value_sold, errors='coerce').gt(0)]
+
+
+def _served(table: str, wave, country, **kw) -> pd.DataFrame:
+    from .country import Country
+    got = {c: getattr(Country(c), table)(waves=None if wave is None else [wave], **kw)
+           for c in ([country] if country else countries())}
+    out = got[country] if country else pd.concat(got, names=['country'])
+    out.attrs['id_converted'] = True
     return out
 
 

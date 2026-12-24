@@ -8,7 +8,7 @@ use_from_plots: ['2014-15', '2017-18']
 # EAC-I 2017-18, s11cq12: what was paid for "ces semences", the seed used on that line.  No quantity
 # bought is asked, so the payment prices that line and never another household's.
 payment_for_use:
-  - {t: '2017-18', input: Seed}
+  - {t: '2017-18', input: Seed, derivation: 'Mali::crop_expenditures::seed-payment-for-use'}
 
 # Categories that pool several products ("other ...").  Other households price one only in the rounds
 # with `others: true`: 30 or more hidden purchases priced, half of them within a factor of 1.5
@@ -53,13 +53,13 @@ mixed:
       '2018-19': {priced: 67, error: 0.615, others: false}
       '2021-22': {priced: 35, error: 0.803, others: false}
 
-# Medians (5 or more purchases) over ten times off those of the country's other rounds.  With two
-# rounds the comparison cannot say which is off.  `proposed_blank`: whether the rows priced from
-# the cell should keep their value is before the maintainer (GH #2395).  Recalculated by
-# tests/test_crop_expenditures.py.
+# Medians (5 or more purchases) over ten times off those of the country's other rounds, as
+# crop_expenditures.compare_rounds finds them; tests/test_crop_expenditures.py recalculates them.
+# Between two rounds nothing says which is off.  `blank`: two or more other rounds agree with each
+# other (here 10, 12 and 7 CFA), so the rows priced from the cell have no value.  Approved 2026-12-24.
 unlike_rounds:
-  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, u: Kg, median: 250, purchases: 26, others: 10, proposed_blank: true}
-  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, per: kg, median: 250, purchases: 29, others: 10, proposed_blank: true}
+  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, u: Kg, median: 250, purchases: 26, others: 10, blank: true}
+  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, per: kg, median: 250, purchases: 29, others: 10, blank: true}
   - {t: '2018-19', input: Herbicide, j: (not crop-specific), grade: as_reported, u: Gramme, median: 40, purchases: 28, others: 1000}
   - {t: '2021-22', input: Herbicide, j: (not crop-specific), grade: as_reported, u: Gramme, median: 1000, purchases: 27, others: 40}
   - {t: '2018-19', input: Seed, j: Autres semences, grade: as_reported, u: Gramme, median: 1070, purchases: 10, others: 40}

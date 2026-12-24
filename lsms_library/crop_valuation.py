@@ -288,12 +288,13 @@ class Holdout:
     call reads, once :meth:`require_read` has passed them.
     """
 
-    __slots__ = ('by_country', 'ids', 'read')
+    __slots__ = ('by_country', 'ids', 'read', 'table')
 
-    def __init__(self, by_country=None, ids=None):
+    def __init__(self, by_country=None, ids=None, table='crop_disposition'):
         self.by_country = by_country
         self.ids = ids
         self.read = frozenset()
+        self.table = table
 
     def of(self, country: str) -> frozenset:
         """The ids withheld in *country*; empty where a mapping omits it."""
@@ -305,7 +306,7 @@ class Holdout:
         """Refuse ids alone where more than one country could read them."""
         if self.by_country is None:
             raise CropValuationError(
-                "Feature('crop_disposition')(holdout=...) needs {country: households}: "
+                f"Feature('{self.table}')(holdout=...) needs {{country: households}}: "
                 "household ids repeat across countries, so ids alone would withhold "
                 "unrelated households")
 
@@ -324,24 +325,24 @@ class Holdout:
         unread = sorted(set(self.by_country) - countries)
         if unread:
             raise CropValuationError(
-                f"crop_disposition() holdout= names {', '.join(unread)}, which this call "
+                f"{self.table}() holdout= names {', '.join(unread)}, which this call "
                 f"does not read, so nothing would be withheld there.  It reads "
                 f"{', '.join(sorted(countries)) or 'no country'}; name only countries it reads")
         self.read = countries
 
 
-def _household_ids(households: Any) -> frozenset:
+def _household_ids(households: Any, table: str = 'crop_disposition') -> frozenset:
     if isinstance(households, (str, bytes, Mapping, pd.DataFrame)) or not isinstance(
             households, Iterable):
         raise CropValuationError(
-            "crop_disposition() holdout= must be a collection of household ids (index "
+            f"{table}() holdout= must be a collection of household ids (index "
             f"level i), or {{country: such a collection}}; got {type(households).__name__}")
     ids = list(households)
     bad = next((x for x in ids if not isinstance(x, str) or not x.strip()), None)
     if bad is not None or any(x is None for x in ids):
         got = 'blank string' if isinstance(bad, str) else type(bad).__name__
         raise CropValuationError(
-            "crop_disposition() holdout= holds household ids as the table serves them, "
+            f"{table}() holdout= holds household ids as the table serves them, "
             f"non-empty strings; got a {got}.  For a boolean flag on a "
             "served frame pass df.index.get_level_values('i')[flag].")
     return frozenset(ids)
@@ -363,7 +364,7 @@ def _meant_countries(keys: Iterable[Any], known: Iterable[str]) -> list[str]:
     return sorted(folded[k] for k in got)
 
 
-def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
+def read_holdout(holdout: Any, valuation: Any, table: str = 'crop_disposition') -> Holdout | None:
     """``holdout=`` as a :class:`Holdout`, refusing what cannot name households.
 
     Before any read.  No refusal prints an id, nor a mapping key it does not
@@ -373,26 +374,26 @@ def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
     """
     if holdout is None:
         return None
-    if valuation is None:
+    if valuation is None and table == 'crop_disposition':
         raise TypeError(
             "crop_disposition() holdout= withholds households' sales from the prices of "
             "valuation=; pass valuation='sale_price' as well")
     if isinstance(holdout, Holdout):
         return holdout
     if not isinstance(holdout, Mapping):
-        return Holdout(ids=_household_ids(holdout))
+        return Holdout(ids=_household_ids(holdout, table), table=table)
     from .paths import countries_root
     known = {p.parent.parent.name for p in countries_root().glob('*/_/data_scheme.yml')}
     unknown = [c for c in holdout if not isinstance(c, str) or c not in known]
     if unknown:
         meant = _meant_countries(unknown, known)
         raise CropValuationError(
-            "crop_disposition() holdout= takes a mapping as {country: households}, and "
+            f"{table}() holdout= takes a mapping as {{country: households}}, and "
             f"{len(unknown)} of its {len(holdout)} keys are no country of the library."
             + (f"  Did you mean {', '.join(meant)}?" if meant else '')
             + "  Household ids go in a list, or in {country: list}; for a flag per "
             "household pass the ids it flags, never {household: flag}.")
-    return Holdout(by_country={c: _household_ids(x) for c, x in holdout.items()})
+    return Holdout(by_country={c: _household_ids(x, table) for c, x in holdout.items()}, table=table)
 
 
 def check_shipped_factors(shipped_factors: Any, valuation: Any) -> None:

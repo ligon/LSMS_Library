@@ -1000,3 +1000,29 @@ Mali::plot_inputs::organic-total-98-unknown:
     returning the released 98 on rows that join to the served index.
   contents: 'Mali/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
   since: '2026-12-23'
+
+Mali::crop_expenditures::seed-payment-for-use:
+  waves: ['2017-18']
+  columns: [Price, Value]
+  rule: >-
+    crop_expenditures() is calculated from the served plot_inputs (GH #2395).  In this round the
+    payment on a seed line prices the seed used on that line, for that household only: Value is
+    the payment, and Price the payment over the quantity.  Seed the household used on lines
+    without a payment is priced by the next step, and the row says so where none serves it.  The
+    payment never prices another household.
+  function: lsms_library.crop_expenditures:_payments_for_use
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables: [Quantity, u and Value_purchased of the served plot_inputs seed rows]
+  assumptions:
+    - text: >-
+        the payment is for the quantity used: the question asks what was paid for "ces semences"
+        and no quantity bought is asked
+      basis: questionnaire
+      evidence: "EAC-I 2017-18, s11cq12; Mali/_/CONTENTS.org; ledger 2395 §4.2"
+    - text: >-
+        a low payment may be a subsidised one, which is why it prices nobody else.  1,119 seed
+        lines supplied by an institution and 83 gifts (eaci17_s11dp1, a file plot_inputs does not
+        serve) keep the payment recorded for them
+      basis: modelling-choice
+      evidence: "GH #2395, settled 2026-12-24; bench/research/crop_expenditures/mali_seed.py"
+  since: '2026-12-24'
