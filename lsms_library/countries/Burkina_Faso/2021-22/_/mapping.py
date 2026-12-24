@@ -1318,3 +1318,51 @@ def inputs_crop_disposition_crop_code_from_text(wave):
     out = recs[['t', 'i', 'crop', 'crop_code', 's16dq01']].copy()
     out['s16cq03b'] = out['crop_code'].map(text)
     return out.set_index(['t', 'i', 'crop'])
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (the panel's s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_disposition's (_raw_crop_frames), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+KEY_PLANNED_CROP_FROM_TEXT = 'Burkina_Faso::planned_crop_sales::crop-code-from-roster-text'
+#: An expected price of 9999 is served NA, `coded` (decided on GH #2209, 2026-12-24).  No
+#: code is printed at 16D.18: the reading rests on the manual's use of 9999 for "does not
+#: know" elsewhere and on 13 of the 16 records leaving the quantity blank.
+PLANNED_PRICE_CODES = (9999,)
+
+
+def planned_crop_sales(df):
+    """One row per panel s16d record with a crop (no plot: ``Farm-level``); *df* (the YAML
+    read of the same file) only checks that the hook read no more records than it holds.
+    The cross-section's s16d is left out, as crop_production leaves it out (R34)."""
+    from lsms_library.ehcvm import crop_condition_labels
+    _, _, lab, num, unit_table = _raw_crop_frames()
+    if len(num) > len(df):
+        raise _planned_crop_sales.PlannedCropSalesError(
+            f'Burkina_Faso 2021-22: {len(num)} s16d records, YAML {len(df)} rows')
+    from_text = lab['crop_code'].isin(list(CROP_CODES_FROM_TEXT)).to_numpy()
+    keys = pd.DataFrame({
+        't': lab['t'].to_numpy(),
+        'i': lab['i'].to_numpy(),
+        'plot_id': _planned_crop_sales.FARM_LEVEL,
+        'crop': lab['crop'].to_numpy(),
+        'Derivation': pd.array(np.where(from_text, KEY_PLANNED_CROP_FROM_TEXT, None),
+                               dtype='string'),
+    })
+    return _planned_crop_sales.planned_sales(
+        keys, lab, num, _planned_crop_sales.EHCVM2,
+        units=lambda f: _served_units(num[f], unit_table),
+        conditions=lambda f: _disposition_states(num[f], f),
+        condition_labels=lambda f: crop_condition_labels(lab[f]),
+        quantity_codes=S16D_CODES, price_codes=PLANNED_PRICE_CODES)
+
+
+def inputs_planned_crop_sales_crop_code_from_text(wave):
+    """Registry `inputs` of KEY_PLANNED_CROP_FROM_TEXT: crop_disposition's inputs for the
+    same codes, at (t, i, plot_id, crop), this table's grain."""
+    out = inputs_crop_disposition_crop_code_from_text(wave)
+    out = out.assign(plot_id=_planned_crop_sales.FARM_LEVEL)
+    return out.set_index('plot_id', append=True).reorder_levels(['t', 'i', 'plot_id', 'crop'])

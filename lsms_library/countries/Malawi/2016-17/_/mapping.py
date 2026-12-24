@@ -176,9 +176,12 @@ from _malawi_interview_dates import panel_date_source  # noqa: E402,F401
 
 
 def interview_date(df):
-    from _malawi_interview_dates import parsed_interview_dates
+    from _malawi_interview_dates import parsed_interview_dates, with_food_date
 
-    return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
+    return with_food_date(
+        df, lambda wide: parsed_interview_dates(wide, '2016-17', panel_visit=True,
+                                                sentinels=('##N/A##',)),
+        '2016-17', format='%Y-%m-%d', sentinels=('##N/A##',))
 
 
 def household_roster(df):
