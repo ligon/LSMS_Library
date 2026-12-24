@@ -64,8 +64,8 @@ calls) and the tests only.
 ## §6 Questions for the maintainer
 
 1. **W2 free fertilizer (`s11dq8`).** The form gives it in kilograms. Its 52
-   answers run from 100 to 450,000, median 5,000; 21 are exactly 5,000. W1's
-   median is 70. The 32 free NPK and urea answers carry 55,028 of 2012Q3's
+   answers run from 100 to 450,000, median 5,000; 20 are exactly 5,000. W1's
+   106 positive answers have median 72.5 and none above 998. The 32 free NPK and urea answers carry 55,028 of 2012Q3's
    128,462 kg of nitrogen. Served before and after this change, as recorded.
    Should they be withheld, or kept with a caveat? A 50 kg bag cost about
    5,300 naira in W2 (median purchase price 106 naira per kg), so 5,000 may be
@@ -241,7 +241,7 @@ unchanged (24, 1, 10, 10).
 | mutants, at `bffffbbf7` | 13 of 13 killed (below); the unmutated control passes 72 of 72 |
 | tests with data, at `bffffbbf7` | every test file that names Nigeria in its file name (72), with the files that reach Nigeria's `plot_inputs`, `nitrogen_kg` or `fertilizer_rate` (`test_867_nitrogen_content`, `test_962_unit_sentinel`, `test_comparable_set_kinds`, `test_a5_sale_above_harvest`, `test_gh1460_crop_level`, `test_feature_canonical_index`, `test_build_transform_hash`), after the builds `.github/pr_data_shards.json` declares for them: 2,052 passed, 10 skipped, 0 failed; 0 files over their declared skips |
 | unit tier, credentials hidden, at `bffffbbf7` | 22,517 passed, 7,180 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
-| trial merges (`git merge-tree`) | clean against development `ead9c1d5a`, every open PR head and every other sweep branch, in every file this branch touches. The one conflict in these files is with `sweep/missing-code-followup-20261223b`, the abandoned branch the coordinator said to leave where it is. Other conflicts (9 branches) are in files this branch does not touch. |
+| trial merges (`git merge-tree`, at `044dce780`) | 166 of 176 refs clean (development `179d73893`, the open PR heads, the other sweep branches). Of the 10 conflicts, 8 are in files this branch does not touch (`refs/pr/2324` and 7 sweep branches). `sweep/missing-code-followup-20261223b` conflicts in `Nigeria/_/CONTENTS.org`, `nigeria.py` and `plot_inputs.py`; that is the abandoned branch the coordinator said to leave where it is. `sweep/nigeria-crop-9996-20261223` conflicts in `tests/test_gh2273_nigeria_seed_purchased.py`, a file this branch does not change: the base `4a7d444f2` (the approved seed branch) conflicts with it in the same file, so the conflict comes with the base and is for the coordinator to sequence. |
 
 **Mutants** (each against `tests/test_gh2373_nigeria_fertilizer_channels.py`, the
 last against `test_gh2351_nigeria_seed_lines.py`): the W2 columns put back;
@@ -287,7 +287,7 @@ waves was checked against its variable label and questionnaire; only these two
 were wrong. Table in the ledger.
 
 **For a ruling (served as recorded, nothing clipped):** W2's free fertilizer
-amounts (median 5,000 kg, 21 of 52 exactly 5,000, against 70 in W1) carry 43% of
+amounts (median 5,000 kg, 20 of 52 exactly 5,000, against 72.5 in W1) carry 43% of
 2012Q3's nitrogen; W1's second purchase holds 16 answers of 99; W3's e-wallet
 and purchased-organic channels are not read; the 17 amounts with no type are
 not served. The amounts paid are not served,

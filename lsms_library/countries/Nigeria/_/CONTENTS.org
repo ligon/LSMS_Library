@@ -7506,8 +7506,8 @@ and 360065 plot 1, 40,000 and 150.
 
 *The W2 free amounts look wrong, and are served as recorded.*  The form
 gives Q8 (=s11dq8=) in kilograms, as it does for every other amount.  Its 52
-answers run from 100 to 450,000, median 5,000, and 21 of them are exactly
-5,000; W1's median is 70.  The 32 free NPK and urea answers carry 55,028 of
+answers run from 100 to 450,000, median 5,000, and 20 of them are exactly
+5,000; W1's 106 positive answers have median 72.5 and none above 998.  The 32 free NPK and urea answers carry 55,028 of
 2012Q3's 128,462 kg of nitrogen.  Do not use 2012Q3 free fertilizer amounts
 until this is ruled on.
 
