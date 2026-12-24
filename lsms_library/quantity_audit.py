@@ -1986,7 +1986,8 @@ def reported_kg_factor_price_factors(df: Any) -> pd.DataFrame | None:
         on every candidate row, ``'accepted'`` or ``'rejected'`` by the existing
         reported-factor rules (``transformations._screen_reported_factors``: the
         kilogram unit at 1, the :data:`~lsms_library.transformations.KG_FACTOR_MAX`
-        ceiling, the year signature), which this screen READS and never applies:
+        ceiling, the year signature, and GH #2216's 10x band around the mass a
+        label states, which no JUDGED row can trip), which this screen READS and never applies:
         an accepted factor may serve ``harvest_kg``'s ``reported`` rung, a
         rejected one falls through to the rungs below it.
     ``survey_kg_on_row``
