@@ -141,12 +141,13 @@ rows with an amount above 0, not all rows.**
 One more NA row, in 2016Q1, has an answer no document explains (`undocumented`). 37 of the
 amounts are beside a No (2 in 2011Q1, 34 in 2012Q3, 1 in 2013Q1); `Answer` is `no` there.
 
-Nearly all the blank questions of 2012-13 are whole lists left blank, and 126 households
-have every list blank. All their rows are NA. This differs from Ethiopia, where most such
-households were not interviewed: here most are marked as completed interviews, so the
-reason is not known.
+Nearly all the blank questions of 2012-13 are whole lists left blank. 95 households in 2012Q3
+and 31 in 2013Q1 have every list blank, so all their rows are NA. Most
+are marked as completed interviews, so the reason is not known.
 
 ### Did the household say No, or not answer?
+
+For an item the round asked about:
 
 | the household has | a missing row means |
 |---|---|
@@ -165,7 +166,8 @@ import lsms_library as ll
 nonfood = ll.Country('Nigeria').nonfood_expenditures().droplevel('v')
 kerosene = nonfood.xs('Kerosene', level='j')['Expenditure'].reorder_levels(['t', 'i'])
 
-# Every household with a row in the round.  A No becomes 0; an NA stays NA.
+# Kerosene was asked in every round.
+# Every household with a row in the round: a No becomes 0, an NA stays NA.
 households = nonfood.reset_index()[['t', 'i']].drop_duplicates()
 kerosene = kerosene.reindex(households.set_index(['t', 'i']).index, fill_value=0)
 ```
