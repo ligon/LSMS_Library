@@ -37,6 +37,7 @@ def _g(id_field, records):
         'ag_g13a': qty, 'ag_g13b': unit, 'ag_g13c': 2,
         'ag_g13b_oth': '90 KG BAG', 'ag_g08a': 12345, 'ag_g07': 2,
         'ag_g01': 1, 'ag_g05a': 10, 'ag_g05b': 2024, 'ag_g12b': 2,
+        'ag_g13_1': 7000 if qty else None,      # GH #2011: skipped at no harvest
     } for hh, plot, code, qty, unit in records])
 
 
@@ -128,6 +129,10 @@ def test_rainy_harvest_and_unallocated_native_sales(modern_crop):
     assert g.loc[('cs-24-xs', 'reported:G:49'), 'crop'] == 'Other (Specify) 2'
     assert g.loc[('cs-24-xs', 'reported:G:48'), 'Quantity'] == 0
     assert pd.isna(g.loc[('cs-24-xs', 'reported:G:49'), 'Quantity'])
+    # GH #2011: the value stays on its harvest line, and no sale line has one.
+    assert g['Value_harvested'].dropna().to_dict() == {
+        ('cs-24-shared', 'reported:G:50'): 7000, ('retained', 'reported:G:50'): 7000}
+    assert i['Value_harvested'].isna().all()
     # G07 says not complete and G08 says 12345. Only the IHS6 G13 is served.
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'Quantity'] == 3
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'u'] == 'Other (Specify)'
