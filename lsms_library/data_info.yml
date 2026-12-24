@@ -154,8 +154,8 @@ Index Info:
     nonfood_expenditures: (t, v, i, j)
     # GH #2323: meals and drinks away from home, by household and item group.
     food_away: (t, v, i, j)
-    # Issue 2352: quantity eaten, all sources together, by household and listed item.
-    food_consumed: (t, v, i, j)
+    # Issue 2352: food eaten, in food_acquired's layout; `s` is where it came from.
+    food_consumed: (t, v, i, j, u, s)
     # GH #2212: producers' household consumption aggregates, one row per
     # household and producer series (`Variable`); see `Columns: consumption`.
     consumption: (t, v, i, Component, Basis, Variable)
@@ -2959,54 +2959,19 @@ Columns:
       optional: true
       note: The item id as the wave stores it.
   food_consumed:
-    # Issue 2352.  How much of each listed food the household ate over
-    # `RecallWindow`, from purchases, own production and gifts together, as the
-    # respondent stated it.  A total over sources, so it is not an `s` value of
-    # food_acquired and nothing adds the two.  `u` is a COLUMN: a No has no unit.
+    # Issue 2352.  Food the household ATE over `RecallWindow`, in food_acquired's
+    # layout: one row per source `s` with a positive amount.  The sum over `s` is the
+    # total eaten.
+    #   s='purchased' is what was EATEN FROM PURCHASES.  In food_acquired the same
+    #   label can be what was BOUGHT, over another window (Nigeria from 2018-19: the
+    #   last purchase in 30 days).  `produced` and `inkind` mean the same in both, so
+    #   the two tables overlap and must never be added.
+    # A country belongs here once its instrument asks for the amount eaten by source.
     # Contract: docs/guide/food-consumed.md.
-    Consumed:
-      type: bool
-      required: true
-      note: The screen; False for a recorded No, NA where the released answer is blank.
     Quantity:
       type: float
       required: true
-      note: The stated total in unit `u`, as recorded.  NA, never 0, on a No.
-    QuantityStatus:
-      type: str
-      required: true
-      note: What the release holds for the amount.
-      spellings:
-        positive: []
-        zero: []
-        blank: []      # a Yes, or an unanswered screen, with no amount
-        invalid: []    # recorded and unusable; Quantity is NA
-        not-asked: []  # the household said No
-    u:
-      type: str
-      required: true
-      note: The unit of the total, never of a purchase; `Unknown` where it is unusable.
-    UnitStatus:
-      type: str
-      optional: true
-      spellings:
-        decoded: []
-        other-specify: []    # the "other" code; see `UnitOther`
-        blank: []
-        unmapped: []         # a code the survey does not define; see `UnitCode`
-        metric-conflict: []  # a metric unit whose factor contradicts it
-    UnitCode:
-      type: str
-      optional: true
-      note: The unit code as recorded.
-    UnitOther:
-      type: str
-      optional: true
-      note: The respondent's own words for an "other" unit.
-    Size:
-      type: str
-      optional: true
-      note: The size answered for the unit, where the survey asks it separately.
+      note: The amount eaten that came from source `s`, in unit `u`, as recorded.
     KgFactor:
       type: float
       optional: true
@@ -3025,19 +2990,11 @@ Columns:
       optional: true
       note: |
         `Quantity` times `KgFactor`: kilograms, or litres where the factor is per
-        litre.  NA without a factor and on a `metric-conflict`.
+        litre.  NA without a factor, and where a metric unit's factor contradicts it.
     RecallWindow:
       type: str
       required: true
       note: The question's window, spelled as in `food_away`.
-    Question:
-      type: str
-      required: true
-      note: The released `file.variable` of the amount.
-    Code:
-      type: str
-      required: true
-      note: The survey's item code.
   food_expenditures:
     # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
     # table any country declares, and `Expenditure` is registered as monetary

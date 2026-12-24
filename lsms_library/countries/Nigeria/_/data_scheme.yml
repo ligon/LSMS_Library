@@ -206,30 +206,17 @@ Data Scheme:
     ItemStatus: str
 
   food_consumed:
-    # Issue 2352: how much of each listed food the household ate in the last seven
-    # days, all sources together (Q2), at the post-harvest visits 2016Q1, 2019Q1 and
-    # 2024Q1.  Every released line is served, a No included.  It is a TOTAL over
-    # sources, so it has no `s` level and must never be added to food_acquired: the
-    # same food would count twice.  No derived food table reads it.
-    # Contract: docs/guide/food-consumed.md.
-    index: (t, i, j)
-    Consumed: bool
+    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
+    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # s='purchased' is what was eaten FROM purchases, not what was bought, and the
+    # sum over s is the total eaten.  Never add it to food_acquired; no derived food
+    # table reads it.  Contract: docs/guide/food-consumed.md.
+    index: (t, i, j, u, s)
     Quantity: float
-    QuantityStatus: str
-    u: str
-    UnitStatus: str
-    UnitCode: str
-    UnitOther: str
-    # 2016Q1 prints the size in the unit itself ("small congo").
-    Size:
-      type: str
-      optional: true
     KgFactor: float
     KgFactorSource: str
     Quantity_kg: float
     RecallWindow: str
-    Question: str
-    Code: str
 
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register

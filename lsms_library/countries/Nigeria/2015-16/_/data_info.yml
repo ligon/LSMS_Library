@@ -78,10 +78,11 @@ individual_education:
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
 food_consumed:
-    # Issue 2352: Q2, the seven-day total from all sources; see
-    # ../../_/nigeria_food_consumed.py.  The file has no kg factor, so the hook reads
-    # the release's own table, named under `conversion` so that it enters this
-    # table's cache hash.
+    # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
+    # gifts and other sources (Q7), each with its own unit; see
+    # ../../_/nigeria_food_consumed.py.  Not Q3, the quantity purchased.  The file has
+    # no kg factor, so the hook reads the release's own table, named under
+    # `conversion` so that it enters this table's cache hash.
     file:
         - sect10b_harvestw3.csv:
             t: '2016Q1'
@@ -92,8 +93,14 @@ food_consumed:
         i: hhid
         j: item_cd
     myvars:
-        Consumed: s10bq1
-        Quantity: s10bq2a
-        UnitCode: s10bq2b
-        UnitOther: s10bq2b_os
+        Q1: s10bq1
+        purchased: s10bq5a
+        purchased_Unit: s10bq5b
+        purchased_Other: s10bq5b_os
+        produced: s10bq6a
+        produced_Unit: s10bq6b
+        produced_Other: s10bq6b_os
+        inkind: s10bq7a
+        inkind_Unit: s10bq7b
+        inkind_Other: s10bq7b_os
         Zone: zone

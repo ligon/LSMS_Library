@@ -75,9 +75,9 @@ individual_education:
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
 food_consumed:
-    # Issue 2352: Q2, the seven-day total from all sources, with its own unit, size
-    # and kg factor (not Q9's, the last purchase); see
-    # ../../_/nigeria_food_consumed.py.
+    # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
+    # gifts and other sources (Q7), in the unit, size and kg factor of the total (Q2);
+    # see ../../_/nigeria_food_consumed.py.  Not Q9, the last purchase.
     file:
         - sect10b_harvestw4.csv:
             t: '2019Q1'
@@ -86,9 +86,11 @@ food_consumed:
         i: hhid
         j: item_cd
     myvars:
-        Consumed: s10bq1
-        Quantity: s10bq2a
-        UnitCode: s10bq2b
-        UnitOther: s10bq2b_os
-        SizeCode: s10bq2c
-        KgFactor: s10bq2_cvn
+        Q1: s10bq1
+        purchased: s10bq5a
+        produced: s10bq6a
+        inkind: s10bq7a
+        Unit: s10bq2b
+        Other: s10bq2b_os
+        Size: s10bq2c
+        Factor: s10bq2_cvn
