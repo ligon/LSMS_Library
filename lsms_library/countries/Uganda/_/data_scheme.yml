@@ -746,7 +746,4 @@ Data Scheme:
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
-    # Set on `Health Expenditure, Not Itemised` (2018-19, 2019-20) and `Education
-    # Expenses, Not Itemised` (2015-16 on): what a recorded total holds beyond its items.
-    Derivation: {type: str, optional: true}
     materialize: make
