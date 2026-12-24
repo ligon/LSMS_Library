@@ -86,7 +86,7 @@ def inputs_c8_household_numbering(wave='2015-16'):
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     folder = _folder(wave)
-    foods, pieces = ng._crop_labels(), []
+    foods, pieces = ng._crop_labels_from_anywhere(), []
     for sp in ng._C8_SOURCE[folder]:
         fn = str(countries_root() / 'Nigeria' / folder / sp['fn'])
         raw = get_dataframe(fn, convert_categoricals=False)

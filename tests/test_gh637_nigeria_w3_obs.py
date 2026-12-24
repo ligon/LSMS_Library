@@ -219,11 +219,9 @@ class TestBuilt:
         # The registry's inputs: one row per marked price, which is the recorded one.
         raw = cp.attrs['derivations']
         assert key in str(raw)
-        path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'
-        spec = importlib.util.spec_from_file_location('_ng_w3_mapping_2176', path)
-        mapping = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mapping)
-        given = mapping.inputs_c8_household_numbering()
+        # Through the user's call, whose working directory is not the wave's.
+        from lsms_library.country import Country
+        given = Country('Nigeria').derivation_inputs(key)
         served = cp.loc[marked]
         assert len(given) == len(served) and given.index.is_unique
         pd.testing.assert_series_equal(
