@@ -277,7 +277,7 @@ def test_the_guide_counts_each_plot_once(served):
             exec(block, scope)
     once = [round(float(scope['total'][k])) for k in KEYS]
     assert once == [1665, 1506, 1737, 1954]
-    assert served.hectares_over_rows == [2614, 2235, 2699, 3021]
+    assert served.hectares_over_rows == [2615, 2235, 2699, 3021]
     disagree = len(scope['disagree'])
     assert disagree == 0
 

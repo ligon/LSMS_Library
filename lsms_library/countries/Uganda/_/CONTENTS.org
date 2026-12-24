@@ -3156,7 +3156,7 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 | lines with an area | 8,715 | 6,981 | | |
 | plots with several areas recorded that disagree | 0 | 0 | 0 | 0 |
 | hectares, one value per plot, areas under 20 | 1,665 | 1,506 | 1,737 | 1,954 |
-| hectares summed over crops, which is wrong | 2,614 | 2,235 | 2,699 | 3,021 |
+| hectares summed over crops, which is wrong | 2,615 | 2,235 | 2,699 | 3,021 |
 | mixed-stand lines without a share | 7 | 23 | 0 | 3 |
 | mixed plots with every share recorded | 1,875 | 1,560 | | |
 | of these, shares add to 100 | 1,804 | 1,213 | | |

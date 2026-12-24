@@ -22,7 +22,7 @@ total = plot_area[plot_area < 20].groupby(['t', 'season']).sum()
 | unweighted hectares, plots under 20 hectares | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
 |---|---|---|---|---|
 | one value per plot (`total`) | 1,665 | 1,506 | 1,737 | 1,954 |
-| summed over crops, which is wrong | 2,614 | 2,235 | 2,699 | 3,021 |
+| summed over crops, which is wrong | 2,615 | 2,235 | 2,699 | 3,021 |
 
 ## Which countries and waves
 
