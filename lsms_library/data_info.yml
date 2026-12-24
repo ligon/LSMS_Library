@@ -998,8 +998,9 @@ Columns:
       note: >-
         Whether the household still holds a plot it listed in an earlier
         interview, as of the day of this interview and not for the season of
-        the row; crops, labour and inputs were then not asked. False rows describe a plot given up: they have no area and
-        are not part of the current farm. NA is a plot not listed before, no
+        the row. False rows describe a plot given up: they have no area and
+        are not part of the current farm, and the interview did not ask about
+        their crops, labour or inputs. NA is a plot not listed before, no
         answer, or a round that does not ask, so NA does not mean held.
         Tanzania 2020-21 `long rains` rows only.
     NoLongerHeldReason:
@@ -1007,8 +1008,8 @@ Columns:
       optional: true
       note: >-
         Why the household no longer holds the plot; asked where `StillHeld` is
-        False. `stopped_renting` is "STOPPED RENTING/SHARECROPPING". The survey does not
-        say who took a plot that was `taken`.
+        False. `stopped_renting` is "STOPPED RENTING/SHARECROPPING". The
+        survey does not say who took a plot that was `taken`.
       spellings:
         sold: []
         abandoned: []

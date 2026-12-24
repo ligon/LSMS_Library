@@ -70,6 +70,7 @@ not record it. `StillHeld` stays NA for them and nothing is derived.
 | NA | 275 | 957 |
 
 `other` does not mean land outside the farm. The release has no text for it, but in 2020-21
-households gave agricultural as the current use of 432 of the 617 `other` plots. `Fallow` and the
-`rented_out` value of `Tenure` come from the same question: `Tenure` reads both
+households gave agricultural as the current use of 432 of the 617 `other` plots.
+
+`Fallow` and the `rented_out` value of `Tenure` come from the same question: `Tenure` reads both
 `rented_out` and `given_out` as `rented_out`, and `SeasonUse` keeps them apart.
