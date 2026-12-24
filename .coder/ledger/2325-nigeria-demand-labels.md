@@ -48,6 +48,9 @@ Since #2360 and #2367: 186 labels, 173 groups. `Fish--fried` (Aggregate `Fish`) 
 form, `Soya milk` and `Palm nuts` are their own groups, and `Cowpeas (brown or white)` is in
 `Cowpea`, as in the Aggregate. Only the price lists have them.
 
+Since #2374: 190 labels, 177 groups. `Baka`, `Moringa`, `Sweet melon` and `Turmeric` are crops
+people named in 2018-19, each its own group. No food table has them.
+
 | Preferred Label | Demand Label | why |
 |---|---|---|
 | Full Breakfast (Away) | Full Breakfast | as Aggregate; a shorter name for one label |
@@ -215,7 +218,7 @@ form, `Soya milk` and `Palm nuts` are their own groups, and `Cowpeas (brown or w
 | Cherry (Agbalumo) | Cherry (Agbalumo) | its own group, as Aggregate |
 | Eru | Eru | its own group, as Aggregate |
 | Iyere | Iyere | its own group, as Aggregate |
-| Other crop | Other crop | its own group, as Aggregate |
+| Other Crop | Other Crop | its own group, as Aggregate |
 | Millet flour | Millet flour | its own group, as Aggregate |
 | Plantain flour | Plantain flour | its own group, as Aggregate |
 | Fufu/Cassava dough (akpu) | Fufu/Cassava dough (akpu) | its own group, as Aggregate |
