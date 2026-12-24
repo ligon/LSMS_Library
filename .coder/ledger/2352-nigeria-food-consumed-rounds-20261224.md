@@ -20,6 +20,7 @@ rounds of waves 1 and 2, only write down what a missing row could mean.
 | 2015Q3's 129 foods without a source have no row | the rule decided for 2016Q1; the same registry entry returns both visits' lines |
 | not read as purchases, though 122 of them bought exactly the total | nobody stated the source; it would be an inference |
 | 59 more 2015Q3 foods that differ from the total are served as recorded | a correction would be a guess; `CONTENTS.org` lists them |
+| a metric amount gets a factor only where the World Bank's table lists that food in that unit | the label says `conversion-table`. One row has none: 2015Q3, household 140052, a litre of item 101. No 2016Q1 row changes |
 | the guide names the households that said No to every food | `InterviewResult` cannot find them in 2015Q3: 20 other completed interviews are not in the food file |
 | the one line missing from the 2015Q3 file is `NA` in the guide's Yes/No table | the answer is not known |
 | waves 1 and 2 are not served | the task; reasons and recommendations are in `CONTENTS.org` |
