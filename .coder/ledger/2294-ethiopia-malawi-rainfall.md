@@ -45,7 +45,10 @@ Serve `household_rainfall` for Ethiopia as ruled, and for Malawi's panel househo
 
 ## §5 Measured
 
-This tree against development `4c6257649`, cold builds in private data roots.
+Whole-country cold builds: before the merge of development, against its base `4c6257649`.
+After them the `Derivation` line left Ethiopia's scheme, a comment line changed and the
+merge moved the Ethiopian blocks beside `cluster_features`. The hash probe and the tests
+below were repeated on the merged tree against development `74a1a3f92`.
 
 - Ethiopia 26 tables (3,580,062 rows) and Malawi 26 (7,863,728 rows): frame-equal, with
   the same `attrs` and warning kinds.
@@ -55,19 +58,23 @@ This tree against development `4c6257649`, cold builds in private data roots.
   and Uganda's and Tanzania's `household_geovariables`: frame-equal, columns and `attrs`
   included.
 - Hashes: 56 of 581 country-table (Ethiopia 28, Malawi 28), 308 of 2,447 wave (140, 168),
-  2 of 38 framework-import, 0 of 51 `build_transforms_fingerprint`. No other country.
+  2 of 38 framework-import, 0 of 51 `build_transforms_fingerprint`. No other country. The
+  same counts before and after the merge.
 - `Feature('household_rainfall')()`: 176,508 rows, three countries. It drops Malawi's
   all-blank `Product` and `NormalPeriod` before the join, with the usual warning.
 - Malawi's yearly totals against the same wave's cross-section file, district medians:
   correlation 0.92, 0.96, 0.98 and 0.97; median gap 6 to 20 mm.
-- Mutants on the hooks and the declarations: 19 of 21 caught at first; one more needed a
-  new check (the rule for the wave not served); the last only reorders two series, which
-  the melt sorts.
-- 15,547 tests that name either country or read a schema. The new table broke three kinds
-  of pin, now updated: Uganda's column list, the feature vocabulary (required from three
-  countries on) and two Malawi fixtures that copy the country's hook files. The two
-  failures left, in `test_gh1062_uganda_sibling_writes.py`, also fail on the base in this
-  environment.
+- Mutants on the hooks and the declarations: 20 of 21 caught, one of them (the 2013-14
+  rule serving rows) only after a check was added. The last reorders two series, which the
+  melt sorts.
+- Tests: 558 files that name either country or read a schema, before the merge: 15,532
+  passed, 15 failed. Twelve were pins the new table broke, now updated: Uganda's column
+  list, the feature vocabulary (required from three countries on), the rule that no scheme
+  names a derivation, and two Malawi files whose fixtures copy the hook files. One, in
+  `test_gh1906_feature_audit_harness.py`, passed on rerun. Two, in
+  `test_gh1062_uganda_sibling_writes.py`, fail on the base too in this environment.
+- `test_table_structure.py` has one check that needs a warm cache; it fails on an empty
+  data root.
 
 ## §6 For the maintainer
 
