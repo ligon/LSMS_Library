@@ -579,7 +579,7 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
 
 | Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
 |-----------------------+------------+----------------+-------------+------------------------------------+---------|
-| 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 27 |       3 |
+| 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 26 |       3 |
 | 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
 | 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |
 | 2019-20 cross-section |     11,434 |         10,620 |         814 |                                  5 |       0 |
@@ -589,7 +589,8 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
 
 Most of the dates that equal no visit are the day after one: the questionnaire was begun
 on the cover's date and Module G on the next.  Those more than 30 days away are probably
-slips in one of the two dates; they are served as recorded.  =docs/guide/recall.md=
+slips in one of the two dates (18 of the 26 in 2013-14 are exactly 31 days off, as a
+wrong month would be); they are served as recorded.  =docs/guide/recall.md=
 shows how to list them.
 
 - *2013-14: the form has no year box* for the start of Module G (=hh_g_start_day=,
@@ -601,8 +602,8 @@ shows how to list them.
   median 10 days later, and some of its dates are in 2014.
 - *2013-14, the three households with no date*: 1333-001 is blank, 1691-001 has month 57,
   2887-001 has a day and no month.
-- *2013-14, three dates before fieldwork*, which began on 13 April 2013.  They are served
-  as recorded.
+- *2013-14, five dates before the first recorded visit*, 13 April 2013: one in February,
+  two in March and two on 3 April.  They are served as recorded.
 - *2024-25, one household not served.*  1,948 households are retained.  =0301-001= has a
   food date (25 July 2024) and a blank cover date, so it has no visit row, and none is made.
 - *2024-25, the 815 refreshed IHPS households* are served under their IHS6 ids.  Both files
