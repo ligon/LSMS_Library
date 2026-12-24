@@ -359,7 +359,13 @@ At 591476b49, after CI's own Uganda prebuild and through the shard plugin: 426 p
 The other Uganda data tests at 618ffd8b8: 480 and 573 passed, no failure, every listed file ran. `test_sampling.py`: 453 passed. Unit tier without credentials: at 591476b49, 1,037 files and 31,245 cases: 23,663 passed, 7,573 skipped, 4 expected failures, 5 failed.
 All 5 ran out of a fixed time limit on busy nodes, and none concerns the links: two `git` calls over 10 s (`test_pr_docs_lane.py`), two Mali builds over 75 s, and one cache test over 180 s (`test_country_cache_dependencies.py`, which development fails too, in two cases).
 Each passes on this branch in a rerun; the Mali and cache cases with the limit raised (96 and 111 s; 120 s).
+The 46 other data test files that mention Uganda, at 6620f053c, and four `test_gh637*` files at the last merge: no failure (three of the 46, 197 tests, in a second run, because the first ran out of memory in them).
+Some tests skip when a table is not built. Those for Uganda were run again at the last merge with their tables built, `test_panel_attrition.py` among them, and pass.
+Not run: `test_uganda_api_vs_replication.py` (15 tests), which needs a replication package that is not on this machine.
 Two larger runs were killed for memory partway and are not counted; what they left out was run again in smaller parts.
+
+**Last merge, development dc34b5ec0 (#2401, #2409, #2417, #2438, #2440, #2445).** It touches no Uganda file, and `data_info.yml` only gains lines (a new table, and optional columns). None of Uganda's 30 declared tables or their 240 wave keys moves
+between 591476b49 and the merge, so the cold builds above stand. At the merge, after CI's Uganda prebuild: 859 passed, 5 skips, all declared (the 11 files above, the schema tests and the shard tests).
 
 ## §11 Draft PR body
 
@@ -394,7 +400,7 @@ Addresses #2425.
 
 - Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming, to the last bit. No row is lost or added.
 - `fct` has no household. Its values are the same, but its food columns come in another order, because they follow the order of the households.
-- The tables were built again after merging #2424. The nonfood table equals development's after the renaming, and the others did not move.
+- The tables were built again after merging #2424. The nonfood table equals development's after the renaming, and the others did not move. The last merge of development (dc34b5ec0) changes no Uganda cache key.
 - A household keeps its weights and its cluster `v` in every round. More of them can now be compared: `panel_weight` is there on both sides for 1,631 households from 2011-12 to 2013-14 (was 1,614), and for 1,842 from 2013-14 to 2015-16 (was 1,817).
 - `sampling.yml`: still no linked household keeps `v` into 2013-14, and 88.9% keep it into 2015-16 (was 88.3%). No boundary changes its kind.
 
@@ -414,7 +420,7 @@ The csv files are in `bench/research/uganda_panel_repair/results/`; `household_l
 - Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
 - `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
 - `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
-- The tests that read Uganda data pass. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
+- The tests that read Uganda data pass, except `test_uganda_api_vs_replication.py`, which was not run: it needs a replication package that is not on this machine. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
