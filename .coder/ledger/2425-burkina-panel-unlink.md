@@ -50,7 +50,7 @@ one year), against the next household of the grappe:
 |---|---|---|---|---|
 | the 14 | 14 | 81 | 9 (11.1%) | 16 (19.8%) |
 | no pre-loaded member | 8 | 67 | 26 (38.8%) | 9 (13.4%) |
-| the others | 3,205 | 22,214 | 13,298 (59.9%) | 3,566 (16.1%) |
+| the others | 3,205 | 22,214 | 13,370 (60.2%) | 3,583 (16.1%) |
 
 (Under the cover's number; the three by name are among the others.)
 
@@ -68,7 +68,12 @@ By name (then / matched on sex and birth year within one year):
 |---|---|---|
 | 457-40 | 457-85: 1 of 6 | 457-96: 4 of 4, all exact, same relationships |
 | 166-41 | 166-19: 0 of 2 | 166-96: 3 of 5, the wife within two years, same relationships |
-| 457-42 | 457-96: 0 of 4 | none; possibly 457-85: 2 of 6, 4 within four years, another head |
+| 457-42 | 457-96: 0 of 4 | none; possibly 457-36: 3 of 7, 4 within four years, all with their relationships, or 457-85: 2 of 6, 4 within four years, none with its relationship |
+
+For and against each is in the registry entry. 166-41 is less sure than 457-40: its religion changed (4
+Christians and 1 Muslim, now 5 Muslims; 27 of the 743 Christian heads found again changed so), and
+304 of the 3,227 households have at least three people and 60% of the list of a household their cover does
+not name (sex, birth year within one year, relationship).
 
 Stratum changes across the boundary: 42 households, none among the 15, so 42 of 3,212.
 
@@ -92,13 +97,21 @@ Builds and tests of `a545e8983` against `98642e781` (2026-12-24):
   of another form; an unlinked household linked again; "anybody gone" for "everybody gone"; 457-40 and
   457-42, or 166-41, back on the cover's number; a fourth household by name; 457-42 linked to 457-85.
   Two survive. Without the generator's last check on stray ids nothing changes, as no input reaches
-  it. `head_s01q00d` taken from the last member instead of the head gives the same values: only three of
-  the 14 households have mixed codes, and in those the last member has the head's.
+  it. `head_s01q00d` taken from the last member instead of the head gives the same values for the 14: only
+  three of them have mixed codes, and in those the last member has the head's. In the inputs of the entry
+  by name it does not: 166-41 and 457-40 go from blank to 2, which is wrong, as both heads are on the
+  list. The second review found this; the test now pins that column for the three.
 
 ## 5 Not done
 
-- 457-42's possible earlier household 457-85 is named in the registry entry for the later
-  household-lineage table; not linked (maintainer).
+- 457-42's possible earlier households, 457-36 and 457-85, are named in the registry entry for the
+  later household-lineage table; not linked (maintainer).
+- In 7 linked households with two or more people still there, half or fewer have the sex of 2018-19.
+  Read one by one, 72-128, 179-110, 269-19, 515-103 and 27-7 are the same families; 216-1 (`216019`) and 314-92
+  (`3140160`) are unclear and keep their link.
+- A search by people over all households. The reviews found more of the kind: 575-101 has all six
+  people of 575-31, which nobody has in 2021-22, and is linked to 575-29. It follows for the four
+  EHCVM panel countries together.
 - Doubtful, left as they are: 405-64 (`4050112`: 5 of 7 of 405-110 against 2 of 9 of its own), 27-7
   and 115-55 below.
 - The 8 with no pre-loaded member stay linked: nobody is recorded as gone. All 8 keep their
@@ -139,7 +152,7 @@ Builds and tests of `a545e8983` against `98642e781` (2026-12-24):
 > household.
 >
 > Three households are corrected by name, by their people: 457-40 is now `457096` (all four people
-> match; its cover names 457-85), 166-41 is `166096` (its cover names an elderly couple), and
+> match; its cover names 457-85), 166-41 is `166096` (its cover names a couple born 1936 and 1970), and
 > today's 457-42, which had `457096`, has an id of its own. 3,212 households are linked, 15 are not.
 >
 > They need a new id, not only a missing link: 467019 and 457042 are other households' 2018-19 ids,

@@ -297,6 +297,9 @@ class TestAgainstTheFiles:
         ids = got[PEOPLE].reset_index()[["t", "i"]].groupby("t")["i"].agg(set)
         assert ids[NEW] == {"457096", "166096", "E2_457042"}
         assert ids[OLD] == {"457085", "457096", "166019", "166096"}
+        # The head's own code, not another member's: two heads are on the list, so blank.
+        heads = got[PEOPLE].xs(NEW, level="t")["head_s01q00d"].fillna(0).groupby(level="i").agg(set)
+        assert heads.to_dict() == {"457096": {0}, "166096": {0}, "E2_457042": {2}}
 
     def test_no_served_id_outside_the_crosswalk_is_a_2018_19_id(self):
         """`sample`, a YAML table, and two 2021-22 script tables."""

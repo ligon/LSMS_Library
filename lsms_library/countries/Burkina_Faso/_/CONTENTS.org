@@ -6403,7 +6403,7 @@ returns the rosters.  The cross-section (=CS_=) is not concerned.
 *What the files show, and what they do not.*  On all 14 the people recorded as gone are the whole
 2018-19 roster, head included.  Hardly any current member resembles somebody on it (sex, and
 birth year within one year): 9 of 81 (11.1%), against 19.8% for the next household of the grappe;
-on the other panel households 59.9% of 22,214, against 16.1%.  That does not show that another
+on the other panel households 60.2% of 22,214, against 16.1%.  That does not show that another
 family lives there.  Of a person not on the list the roster asks whether they are new or were
 forgotten in 2018-19 (=s01q00d=):
 
@@ -6432,11 +6432,19 @@ d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The m
     daughters 2016 and 2018), and one of the six of 457-85, which its cover names.  Served as =457096=.
   - 166-41 has the family of 166-96: a couple born 1989 and 1994 with children born 2012, 2014 and
     2018, then 1990 and 1996 with 2015, 2018 and 2018 (3 of 5 match within one year, the wife within
-    two).  Its cover names 166-19, a couple born 1936 and 1970: 0 of 2.  Served as =166096=.
+    two).  Its cover names 166-19, a couple born 1936 and 1970: 0 of 2.  Served as =166096=.  Less
+    sure than 457-40: the man and the children were Christian then, and all five are Muslim now (27
+    of the 743 Christian heads found again changed so); and 304 of the 3,227 households have a fit of
+    this size (three people and 60% of the list) with some household their cover does not name.
   - Today's 457-42, linked to 457-96 by its cover, has none of those four people and gets
-    =E2_457042=.  Its possible earlier household is 457-85 (=457085=), which nobody else has: 2 of the
-    6 match within one year (a man born 1994, a woman born 2004), 4 within four.  But the head (born
-    1965) was not listed then, and the mother (1970) and a sister (2009) are not there now.
+    =E2_457042=.  (The roster does code that list's first person, a head born 1990, as "still a
+    member"; he is recorded now as a son born 1998.)  Two earlier households are possible, and
+    nobody has the id of either.  457-36 (=457036=): the head (1969, now 1965) and three sons fit with
+    their relationships, 3 of 7 within one year and 4 within four; but it was Christian and is Muslim now,
+    and the wife and two sons are missing.  457-85 (=457085=): a man born 1994 and a woman born
+    2004 fit within one year, 4 of 6 within four, mostly Muslim then too, and its number is on 457-40's
+    cover, so the covers may have been exchanged; but nobody has the same relationship, and the
+    present head was not listed.  Linked to neither.
   - No 2021-22 household has the ids =457085= and =166019=.
 - *Eight panel households have no pre-loaded member* (27-7, 27-34, 115-10, -23, -30, -55, -59,
   -90).  Nobody is recorded as gone, and the survey marks them as repeats, so they stay linked.
@@ -6449,6 +6457,10 @@ d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The m
 - *Doubtful too, and left as it is:* 405-64 (=4050112=) has 5 of the 7 people of 405-110, which is
   not in 2021-22, against 2 of the 9 of its own household 405-112; but three of its own are recorded
   as still there.
+- *Unclear, and they keep their link:* 216-1 (=216019=) and 314-92 (=3140160=), where half or fewer
+  of the people recorded as still there have the sex of 2018-19.
+- These are the households noticed, not all there are.  Nobody has yet compared every household with
+  every list of its grappe.
 
 =updated_ids.json= does the renaming (='467019'= -> ='E2_467019'=), and =id_walk= applies it to
 every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are

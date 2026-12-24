@@ -472,7 +472,7 @@ Burkina_Faso::panel_ids::all-preloaded-left-not-linked:
         recorded as gone (pid) are exactly the 2018-19 roster (s01q00a), the head included.
         Hardly any current member resembles somebody on it: matched one to one on sex and
         birth year within one year, 9 of the 81 (11.1%), against 16 (19.8%) in the next
-        household of the grappe; on the other panel households it is 59.9% against 16.1%.
+        household of the grappe; on the other panel households it is 60.2% against 16.1%.
       basis: derived-from-data
       evidence: >-
         s01_me_bfa2018.dta and Data/Panel/s01_me_bfa2021.dta, 2026-12-24
@@ -520,7 +520,7 @@ Burkina_Faso::panel_ids::linked-by-people-not-number:
     2021-22 household has the ids 457085 and 166019.
   function: lsms_library.countries.Burkina_Faso._.panel_ids:linked_by_people
   inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_linked_by_people
-  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c]
+  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c, s01q14]
   assumptions:
     - text: >-
         457-40 is 2018-19's (457, 96).  All four people of (457, 96) are there, each with the
@@ -540,18 +540,32 @@ Burkina_Faso::panel_ids::linked-by-people-not-number:
         are the same; three of the five match on sex and birth year within one year, the wife
         within two, the daughter not (six years).  Of (166, 19), a couple born 1936 and 1970,
         nobody matches.  The roster keeps the head of (166, 19) as "still a member" and codes the
-        four others "forgotten in 2018-19".
+        four others "forgotten in 2018-19".  Weaker evidence than for 457-40, for two reasons.
+        The religion changed: the man and the three children were recorded as Christian and the
+        wife as Muslim, and now all five are Muslim (s01q14); of the heads found again who were
+        Christian, 27 of 743 are Muslim now.  And such a fit is not rare: 304 of the 3,227
+        households have at least three people, and 60% of the list, of some household other than
+        the one on their cover (sex, birth year within one year, relationship).
       basis: derived-from-data
-      evidence: the same files and variables, 2026-12-24.
+      evidence: the same files and variables, and s01q14, 2026-12-24.
     - text: >-
         457-42 is not 2018-19's (457, 96): none of its seven people matches one of the four.
-        The possible earlier household is (457, 85), id 457085, which no 2021-22 household has.
-        For it: a man born 1994 (head then, a son now) and a woman born 2004 (his sister then,
-        "not related" to the head now) match within one year, and two sons (1995, 1998) match
-        his brothers (1991, 2001) within four and three years.  Against it: the present head, a
-        man born 1965, was not listed then, nor were two sons (2014, 2016); the mother (1970) and
-        a sister (2009) are not there now.  Not enough to link it by name; and even if it is the
-        same family, its head has changed.
+        Against this, the roster codes the first person of that list, the head, born 1990, as
+        "still a member" (s01q00aa = 1): he is recorded now as a son born 1998.  Two other
+        households are possible, and no 2021-22 household has the id of either.
+        (457, 36), id 457036.  For it: sons born 1998, 2014 and 2015 (now 1998, 2014 and 2016)
+        and a man born 1969 as head (now 1965), 3 of 7 within one year and 4 within four, all with
+        the same relationship.  Against it: the family was Christian and is Muslim now (s01q14);
+        his wife (1979) and the sons born 2007 and 2012 are not there now, and the sons born 1994
+        and 1995 were not listed then.
+        (457, 85), id 457085.  For it: a man born 1994 (head then, a son now) and a woman born
+        2004 (his sister then, "not related" to the head now) match within one year, and two sons
+        (1995, 1998) match his brothers (1991, 2001) within four and three years; five of its six
+        people were Muslim; and its number is on the cover of 457-40, so the two covers may have
+        been exchanged.  Against it: nobody has the same relationship; the present head was not
+        listed then, nor were two sons (2014, 2016); the mother (1970) and a sister (2009) are not
+        there now.
+        Not enough to link it to either by name.
       basis: derived-from-data
       evidence: the same files and variables, 2026-12-24.
     - text: >-
