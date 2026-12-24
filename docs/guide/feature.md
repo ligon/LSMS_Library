@@ -379,7 +379,9 @@ days.xs('Malawi', level='country')         # the same as from Malawi's rows alon
   `{country: definition}`.
 - **`attrs` a function writes** (its counts) come back as `{country: record}`.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
-  function that would raise for that country alone returns no rows for it, or missing values.
+  function that would raise for that country alone returns no rows for it, or missing values:
+  `livestock_sales_value()` on Ethiopia and Malawi has no Ethiopian rows, because Ethiopia records no
+  value per animal.
 - To use a refused function, select a country first: `frame.xs('Malawi', level='country')`.
 
 `tests/test_pooled_country_transforms.py` classifies every public function of these modules.
