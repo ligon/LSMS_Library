@@ -7252,8 +7252,10 @@ lines, not one key.
 plots, 1,377,985 -> 1,381,949 kg (+0.29%), all in 2010Q3 (671,278 -> 674,063)
 and 2012Q3 (676,598 -> 677,776).  W3-W5 do not move, because their recovered
 yams are counted in tubers or pieces, which have no kilogram factor.  Seed in
-native units rises on 203 / 139 / 110 / 167 / 102 plots, by about a factor of
-two at the median, and falls on none.  =nitrogen_kg= and =fertilizer_rate= do
+native units rises on 206 / 143 / 116 / 174 / 109 plots, and falls on none.
+On 203 / 139 / 110 / 167 / 102 of them a unit the plot already served rises, by
+about a factor of two at the median; on the rest the recovered line is in a unit
+the plot did not have (3 / 5 / 6 / 9 / 7 plot-and-unit pairs).  =nitrogen_kg= and =fertilizer_rate= do
 not move.  An analyst who wants the old grain sums over =input_obs= within one
 =u=.
 
@@ -7263,6 +7265,8 @@ not move.  An analyst who wants the old grain sums over =input_obs= within one
 *Still lost, for another reason.*  Lines whose crop has no label fail the crop
 gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
 The second needs a =harmonize_food= row (GH #2374).  Not built.
+Fertilizer amounts with no type answer are lost too (10 / 5 / 2 in 2010Q3 /
+2012Q3 / 2015Q3); they are listed in the GH #2373 entry below.
 
 *Channels within one line are still collapsed.*  A W1-W3 line can record
 left-over, free and purchased seed separately; 766 / 409 / 653 lines record more
@@ -7282,6 +7286,7 @@ institution) are read, while =s11dq27= / =s11dq28= hold the type and quantity
 1,358 and 679 in 2010Q3, and =nitrogen_kg= covers 141 plots against 1,985.
 Do not use 2012Q3 fertilizer until this is fixed.  Fixing it changes served
 values, so it needs its own issue.
+Fixed under GH #2373 (entry of 2026-12-23, below).
 
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 21 of 476 L2-country
 hashes and 210 of 2,018 wave hashes move, Nigeria only;
@@ -7431,3 +7436,94 @@ this ruling, and not built here: GH #2351 (review eaaa6774; entry above).
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
 0 of 47 and =framework_imports_fingerprint= 0 of 38.
+
+* 2026-12-23 -- 2012-13 purchased fertilizer is read from its own columns (GH #2373)
+
+The W2 form (=GHS_Panel_PP_Agriculture.pdf=, Section 11D) asks who in the
+household paid before each purchase (Q13, Q25), and W1's form does not.  So
+the W2 purchase questions come later than W1's, and =plot_inputs.py= had used
+W1's numbers for them:
+
+| purchase      | W1 type / kg          | W2 type / kg                    | W2 read until this fix              |
+|---------------+-----------------------+---------------------------------+-------------------------------------|
+| first source  | =s11dq14= / =s11dq15= | =s11dq15= / =s11dq16= (p. 20)   | =s11dq14= (supplier), =s11dq15= (type) |
+| second source | =s11dq25= / =s11dq26= | =s11dq27= / =s11dq28= (p. 22)   | =s11dq25a= (who paid), =s11dq26= (2nd supplier) |
+
+Every other fertilizer, pesticide, herbicide and animal traction channel of
+all five waves matches its variable label and the questionnaire; the table is
+in =.coder/ledger/2373-nigeria-fertilizer-2012.md=.
+
+*Types are read by label.*  =fert_rows_long_typed= maps a type answer by the
+value label the file gives it (=FERT_TYPE_LABELS=), never by the bare code.
+In W1-W3 the labels are 1 NPK, 2 Urea, 3 Composite Manure (served as Organic
+Fertilizer) and 4 Other (specify) (served as Other Inorganic Fertilizer, which
+has no nitrogen share, GH #867).  The build stops (=FertilizerChannelError=)
+when a channel's columns are missing, when a type answer's label names none
+of the four, or when the quantity column is not an unlabelled number.  Either
+check alone stops the old W2 columns.  It also stops when a plot appears on two
+rows of the file, which the grouping by plot and type would sum (no file has
+one).  The refusals name the household and plot.
+
+*Amounts with no type answer are not served* and are counted, each line named,
+in a =FertilizerChannelWarning=.  Every one of the 17 answers yes to fertilizer
+use and to its channel, and records the amount; only the type is blank.  The
+purchases cost 80 to 160 naira per kg, the price of NPK and urea in these waves
+(medians 84, 106 and 112), so most are probably inorganic fertilizer, but the
+line does not say which.  Not served until a ruling:
+
+| wave   | household | plot | channel   | kg  | what else the line records                         |
+|--------+-----------+------+-----------+-----+----------------------------------------------------|
+| 2010Q3 | 190027    | 1    | left over | 3   | 150 kg of NPK bought for 9,000 naira               |
+| 2010Q3 | 200093    | 1    | left over | 3   | 100 kg of urea bought for 3,800                    |
+| 2010Q3 | 240165    | 1    | free      | 100 | from N1, transport 1,500; 200 kg NPK left over     |
+| 2010Q3 | 240165    | 2    | free      | 100 | from N1, transport 1,000; 50 kg NPK left over      |
+| 2010Q3 | 260161    | 1    | free      | 100 | from N1, transport 800                             |
+| 2010Q3 | 150030    | 1    | bought    | 150 | from N1 for 18,000                                 |
+| 2010Q3 | 150030    | 2    | bought    | 100 | from N1 for 9,000                                  |
+| 2010Q3 | 210064    | 2    | bought    | 200 | from N1 for 16,000                                 |
+| 2010Q3 | 330014    | 1    | bought    | 50  | from N2 for 8,000                                  |
+| 2010Q3 | 330014    | 2    | bought    | 50  | from N2 for 8,000                                  |
+| 2012Q3 | 180117    | 1    | bought    | 150 | for 16,500; no supplier recorded                   |
+| 2012Q3 | 340075    | 1    | bought    | 100 | from N2 for 12,000                                 |
+| 2012Q3 | 340075    | 2    | bought    | 100 | from N2 for 12,000                                 |
+| 2012Q3 | 360031    | 1    | bought    | 500 | from N1 for 50,000                                 |
+| 2012Q3 | 360037    | 1    | bought    | 800 | from N2 for 80,000                                 |
+| 2015Q3 | 190109    | 2    | bought    | 50  | from N01 for 5,000; 1,000 kg organic fertilizer    |
+| 2015Q3 | 310081    | 1    | bought    | 50  | from N01 for 6,000                                 |
+
+*What changes* (cold, base =4a7d444f2=, head =4bf436714=).  2012Q3
+fertilizer rows go from 326 to 2,244: NPK 155 to 1,423, Urea 46 to 621,
+Organic 117 to 150, Other Inorganic 8 to 50.  Rows with =Purchased= True go
+from 0 to 2,054.  Seven rows leave: they held a payer's roster id read as a
+type, with no amount.  130 rows add a purchase to left-over or free amounts.
+Every other =plot_inputs= row and the other 23 Nigeria tables are
+frame-equal.  =nitrogen_kg= in 2012Q3 covers 1,986 plots (141 before),
+median 23 kg (2010Q3 17, 2015Q3 17).  =fertilizer_rate= covers 1,963
+(136), median 57.5 kg N per ha (2010Q3 60.1, 2015Q3 38.8).  Site Q names 14
+2012Q3 rows (12 before).  The two new ones are NPK plots whose amount is
+mostly free fertilizer: household 360014 plot 1, 50,000 free and 400 bought,
+and 360065 plot 1, 40,000 and 150.
+
+*The W2 free amounts look wrong, and are served as recorded.*  The form
+gives Q8 (=s11dq8=) in kilograms, as it does for every other amount.  Its 52
+answers run from 100 to 450,000, median 5,000, and 21 of them are exactly
+5,000; W1's median is 70.  The 32 free NPK and urea answers carry 55,028 of
+2012Q3's 128,462 kg of nitrogen.  Do not use 2012Q3 free fertilizer amounts
+until this is ruled on.
+
+*Other-specify.*  Of W2's 43 first-source "Other (specify)" purchases, about 8
+name an NPK grade (20:10:10, 27:13:13) and about 6 superphosphate.  They are
+served as Other Inorganic Fertilizer, as recorded.
+
+*Not served.*  The amounts paid (=s11dq19=, =s11dq29=): Nigeria's
+=plot_inputs= has no =Value_purchased= column.  W3's e-wallet subsidy channel
+(=s11dq5b= type, =s11dq5c1= / =s11dq5c2= quantity and unit; 65 answers, 43
+NPK and 21 urea) and W3's purchased organic fertilizer (=s11dq38a= / =b=, 239
+positive) are not read, so W3 organic rows serve =Purchased= NA.  Both wait
+for a ruling.
+
+*Cost.*  =nigeria.py= and =plot_inputs.py= are in every Nigeria table's hash:
+24 of 567 L2-country hashes and 240 of 2,371 wave hashes move, Nigeria only,
+the same set as a no-op edit; =build_transforms_fingerprint= 0 of 50 and
+=framework_imports_fingerprint= 0 of 38.  Tests:
+=tests/test_gh2373_nigeria_fertilizer_channels.py=.
