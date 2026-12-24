@@ -34,6 +34,6 @@ Sampling:
       confidence: high
       locator: '_/derivations.yml, Senegal::sample::region-milieu-stratum (waves 2018-19, 2021-22); 2021-22/_/data_info.yml `sample.df_cover.strata` = [s00q01, s00q04, {mapping: strata_label}], stamped by 2021-22/_/mapping.py `sample`; CONTENTS.org, "2026-11-04 -- EHCVM strata are region x milieu labels (GH #812)": 28 cells'
       note: |-
-        Each wave's label is its own cover's; 0 of the 6,432 households in both
+        Each wave's label is its own cover's; 0 of the 6,352 households in both
         waves change stratum.  The source's thies, kedougou and sedhiou stay
         unaccented, as `Region` does.
