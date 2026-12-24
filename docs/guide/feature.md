@@ -354,3 +354,32 @@ Most tables declared in a country's `data_scheme.yml` can be used with
     cross-country assembly: `Feature('panel_ids')(['Malawi'])` returns an empty
     DataFrame rather than raising. They are graded `n/a` in the coverage matrix
     and are reached per country, as `Country(...).panel_ids`.
+
+## Calling a transform on a pooled frame
+
+Household ids, wave labels, units and prices are local to a country. `lsms_library.transformations`
+treats a frame that has a `country` index level (or column) accordingly: the result for each country
+is what that country's rows alone would give, with `country` in the index.
+
+```python
+labour = ll.Feature('plot_labor')(['Ethiopia', 'Malawi', 'Nigeria'])
+days = total_labor_days(labour)            # indexed (country, t, i)
+days.xs('Malawi', level='country')         # the same as from Malawi's rows alone
+```
+
+| On a frame of several countries | Functions |
+|---|---|
+| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `lorenz_curve` and `population_pyramid` (unless `by='country'`), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
+| **Not yet**: countries are merged | `conversion_to_kgs`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired`. Use `Feature('food_quantities')` and `Feature('food_prices')`, which work country by country |
+
+- **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
+  or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
+  Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
+  `{country: definition}`.
+- **`attrs` a function writes** (its counts) come back as `{country: record}`.
+- **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
+  function that would raise for that country alone returns no rows for it, or missing values.
+- To use a refused function, select a country first: `frame.xs('Malawi', level='country')`.
+
+`tests/test_pooled_country_transforms.py` classifies every public function of these modules.
