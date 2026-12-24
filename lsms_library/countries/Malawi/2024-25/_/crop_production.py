@@ -74,7 +74,8 @@ def _sales(frame):
     if len(farm) != len(frame):
         raise ValueError('Malawi 2024-25 crop_production lost a positive I record')
     farm = _label_modern_crops(farm)
-    return farm.assign(t=WAVE, Derivation=pd.Series(pd.NA, index=farm.index, dtype='string'))
+    none = pd.Series(pd.NA, index=farm.index, dtype='string')
+    return farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none)
 
 
 def build_crop_production():
