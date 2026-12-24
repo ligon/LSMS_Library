@@ -7,6 +7,7 @@ Only averages over 30 or more households. EthiopiaRHS is left out: it is a villa
 import argparse
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -30,6 +31,26 @@ def doubtful(d):
             | at('Senegal', ['Salt'], ['2021-22']) | at('Mali', ['Cooking oil, refined'], ['2014-15']))
 
 
+def note(country, t, level):
+    """The warning a row carries. `level`: the row is a price level, not one food's price."""
+    n = []
+    if country == 'Nigeria' and not level:
+        n.append('range too narrow: caught 79% of market prices, not 90%')
+    if country == 'GhanaLSS':
+        n.append('rough: few purchases have a usable quantity')
+    if country in ('Benin', 'Guinea-Bissau') and not level:
+        n.append('no better in the test than the median household price')
+    if country == 'Malawi':
+        n.append('weighed units look too dear beside stated kilograms')
+    if (country, t) == ('Niger', '2014-15'):
+        n.append('grain prices look too high; do not compare with other waves')
+    if country == 'Panama':
+        n.append('one price for the whole country')
+    if level and (country in ('Cambodia', 'GhanaSPS', 'Togo') or (country, t) == ('Burkina_Faso', '2014')):
+        n.append('basket covers less than half of food purchases')
+    return '; '.join(n)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('--root', type=Path, required=True)
@@ -49,7 +70,9 @@ def main():
     (HERE / 'tables').mkdir(exist_ok=True)
     for name, x, by in (('region_food_prices', d, KEY + ['food']), ('region_levels', r, KEY)):
         assert not x.duplicated(by).any() and x.notna().all().all() and x.n_households.min() >= MIN_HOUSEHOLDS, name
-        x.sort_values(by).to_csv(HERE / f'tables/{name}.csv', index=False, float_format='%.4g')
+        x = x.assign(note=[note(c, t, name == 'region_levels') for c, t in zip(x.country, x.t)])
+        x.sort_values(by).to_csv(HERE / f'tables/{name}.csv', index=False,
+                                 float_format=lambda v: np.format_float_positional(float(f'{v:.4g}'), trim='-'))
         print(name, len(x), 'rows,', x.country.nunique(), 'countries,', len(x[['country', 't']].drop_duplicates()), 'waves')
 
 
