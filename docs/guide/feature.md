@@ -220,7 +220,10 @@ recorded but prices nothing. The exception is a true local price: a sale is kept
 when its price is within 3 times of the median of at least three other households
 in its cluster, on the same basis (per unit or per kilogram) as the comparison it
 failed. The neighbours are compared within one round, and count even
-if their own sales failed the comparison too. Nothing changes unless you ask for the valuation.
+if their own sales failed the comparison too. Ethiopia's section 12 sales follow
+the same rule. The maintainer approved this exception on 2026-12-24. The limit is
+3 and not 10 because at 10 it would also keep 26 sales in Uganda that no
+neighbours' price comes near. Nothing changes unless you ask for the valuation.
 
 Each case has a name, the same in the columns, in the counts by wave
 (`df.attrs['crop_disposition_valuation']`) and in the warning:
