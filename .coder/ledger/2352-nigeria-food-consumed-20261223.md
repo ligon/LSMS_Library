@@ -56,6 +56,7 @@ Cold builds in private roots; base `74a1a3f92`.
 - **`food_acquired` and its derived tables do not move.** With this table's module replaced by
   one that raises, `food_acquired`, `food_expenditures`, `food_quantities`, `food_prices` and
   `food_own_gift_7d` build and are frame-equal to base.
+- **Every other Nigeria table is frame-equal to base**: 25 tables, 5,573,879 rows.
 - **Against `food_acquired`** (own production and gift rows whose amount equals the total):
   same unit on 49,229 of 49,230 lines and the same kilograms on all 47,141 where both have
   them. 1,570 of the 2016Q1 lines have kilograms here and none there, nearly all metric
