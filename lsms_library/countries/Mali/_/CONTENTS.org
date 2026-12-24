@@ -6858,10 +6858,9 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 * 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
 
 The form asks, of a crop still in stock, its main purpose, then whether the household plans to
-sell part of it later, how much, and at what unit price.  *The skip*: where the purpose is a sale
-(code 2 or 3) it goes straight to the quantity, past the yes/no question.  A blank yes/no is
-therefore not a "no".  Where the stock is kept for sale and the yes/no and the whole forecast are
-blank, the row is =sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
 one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 =lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
 
@@ -6876,9 +6875,17 @@ one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 | planned, quantity blank | 1 | 0 |
 | planned, price blank | 3 | 0 |
 
-- *2018-19's 72* are all in vague 2 and all have purpose 3 ("Vente pour d'autres besoins").
+- *2018-19's 72* are every stock of vague 2 kept with purpose 3 ("Vente pour d'autres besoins"):
+  none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside them, all 35
+  purpose-2 stocks of vague 2 have a yes or a no, and so have all 38 and 36 purpose-2 and -3 stocks
+  of vague 1 (27 of those 36 say yes).  Both vagues' forms print a skip from a sale purpose to the
+  quantity (16C.26); it would leave the quantity filled, so it does not explain blanks throughout.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted there, and shares planning to sell are not comparable
+  between vagues, or with 2021-22.
 - *2021-22*: 7 of the 355 plans have the yes/no blank and a full forecast (purpose 3, crop code 43,
-  kilograms at 250 to 280 FCFA).  That is the form's own skip.  The other 348 answered yes.
+  kilograms at 250 to 280 FCFA).  That is the skip the form prints.  The other 348 answered yes.
+  The one =sale-purpose-no-forecast= is 1 of the 157 purpose-3 stocks of vague 1.
 - *The two 2018-19 vagues name different campaigns* (2017/18 and 2018/19), so "later" starts from
   different dates.
 - *Prices that look like totals* are served as recorded, never divided.  Of the prices per =Kg=

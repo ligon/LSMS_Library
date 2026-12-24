@@ -41,9 +41,8 @@ served yet.
 
 ## A blank yes/no is not a "no"
 
-The form asks the main purpose of the stock first. If the purpose is a sale, it sends the
-interviewer straight to the planned quantity, past the yes/no question. `Response`
-therefore has four values:
+Some stocks are kept for sale and yet have no answer to any of the plan questions, so
+`Response` has four values:
 
 | `Response` | meaning |
 |---|---|
@@ -52,9 +51,37 @@ therefore has four values:
 | `no-stock` | it holds no stock of the crop, so it was not asked |
 | `sale-purpose-no-forecast` | the stock is kept for sale, and the yes/no and the whole forecast are blank |
 
-The last group is large in 2018-19: 412 records, against 802 plans. The household means to
-sell, and the file does not say how much. Do not count these records as "no".
-`Response` in `crop_disposition` and `farm_participation` has other values.
+The last group has 412 records in 2018-19, against 802 plans. Do not count them as "no".
+They are not spread over the sample. The form asks the main purpose of the stock, and two
+of the purposes are a sale: at a higher price, or for other needs. The table counts the
+stocks of each kind that have an answer to the plan questions:
+
+| 2018-19 | kept for a higher price | kept to sell for other needs |
+|---|---|---|
+| Burkina Faso, vague 1 | 40 of 40 answered | 66 of 66 answered |
+| Burkina Faso, vague 2 | 245 of 245 answered | **none of 262** |
+| Mali, vague 1 | 38 of 38 answered | 36 of 36 answered |
+| Mali, vague 2 | 35 of 35 answered | **none of 72** |
+| Niger, vague 1 | 3 of 3 answered | **none of 13** |
+| Niger, vague 2 | 24 of 24 answered | **none of 65** |
+
+In 2021-22 every stock kept for sale has an answer, except one in Mali.
+
+Our inference is that the interview program passed over the questions for these stocks. No
+document we hold says so. The questionnaire does not explain it. After a sale purpose, the
+forms of Mali and Niger 2018-19 and of all three countries in 2021-22 print a skip from the
+yes/no question to the quantity, but only 7 records follow it (Mali 2021-22, a blank
+yes/no with a full forecast). Burkina Faso's 2018-19 form prints no skip.
+
+**What this means for you.** In those four vagues, `planned` is probably undercounted: where
+stocks kept for other needs were asked, most households said they would sell (52 of 66 in
+Burkina Faso's vague 1, 27 of 36 in Mali's). So do not compare the share of households, or
+of stocks, that plan to sell between vagues of 2018-19, or between 2018-19 and 2021-22. The
+vague is not a column of this table; `Stock_purpose` is, and leaving out
+`sale-for-other-needs` in every wave removes this difference between them.
+
+`Response` in `crop_disposition` and `farm_participation` is another list. `no` is also a
+value of `farm_participation`, with another meaning.
 
 ## Columns
 
@@ -77,11 +104,13 @@ know" elsewhere, and on 13 of the 16 records having no quantity.
 
 | round | one record per | join to `crop_production` on |
 |---|---|---|
-| 2018-19 | plot and crop | `t, i, plot_id, j` |
-| 2021-22 | household and crop, on `plot_id = 'Farm-level'` | `t, i, j` |
+| 2018-19 | plot and crop | `t, i, plot_id` and the crop |
+| 2021-22 | household and crop, on `plot_id = 'Farm-level'` | `t, i` and the crop |
+
+`Country(...)` frames name the crop level `crop`; `Feature(...)` names it `j`, in both tables.
 
 In 2021-22 one forecast can cover several harvest lines: 145 of 888 plans in Burkina Faso,
-26 of 355 in Mali, 88 of 293 in Niger. A join on `t, i, j` repeats such a forecast on each
+26 of 355 in Mali, 88 of 293 in Niger. A join on household and crop repeats such a forecast on each
 line, so do not sum it after the join.
 
 The planned unit can differ from the unit of an actual sale of the same crop. Among
@@ -108,6 +137,10 @@ looks_total = (kg['Price_expected'] > 2000) & per_unit.between(50, 2000)
 | Mali 2021-22 | 150 | 12 | 9 |
 | Niger 2018-19 | 0 | 0 | 0 |
 | Niger 2021-22 | 16 | 8 | 7 |
+
+The table counts the 407 plans per `Kg` that give a price. The code's `kg` has 412 rows,
+because five plans per `Kg` have no usable price. (These 412 have nothing to do with the
+412 records of 2018-19 without a forecast, above.)
 
 For other units, compare a price with the median price of the same crop and unit. In crops
 and units with ten or more prices, this many prices are above five times the median, and

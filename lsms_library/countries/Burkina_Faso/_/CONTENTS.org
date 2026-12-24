@@ -6362,10 +6362,9 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 * 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
 
 The form asks, of a crop still in stock, its main purpose, then whether the household plans to
-sell part of it later, how much, and at what unit price.  *The skip*: where the purpose is a sale
-(code 2 or 3) it goes straight to the quantity, past the yes/no question.  A blank yes/no is
-therefore not a "no".  Where the stock is kept for sale and the yes/no and the whole forecast are
-blank, the row is =sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
 one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 =lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
 
@@ -6380,7 +6379,15 @@ one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 | planned, quantity blank | 0 | 14 |
 | planned, price blank / 9999 | 0 / 0 | 1 / 16 |
 
-- *2018-19's 262* are all in vague 2 and all have purpose 3 ("Vente pour d'autres besoins").
+- *2018-19's 262* are every stock of vague 2 kept with purpose 3 ("Vente pour d'autres besoins"):
+  none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside them, all 245
+  purpose-2 stocks of vague 2 have a yes or a no, and so have all 40 and 66 purpose-2 and -3 stocks
+  of vague 1 (52 of those 66 say yes).  This round's form prints no skip after the purpose, in either vague.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted there, and shares planning to sell are not comparable
+  between vagues, or with 2021-22.
+- 2021-22's form does print a skip from a sale purpose to the quantity, but no record follows it: every
+  stock kept for sale has a yes or a no.
 - *9999 as an expected price, 2021-22*: 16 records of 9 households in 7 clusters, served blank,
   =Price_response= =coded=.  No code is printed at 16D.18.  The reading rests on the manual's use
   of 9999 for "ne sait pas" elsewhere (pp. 56-57, 109) and on 13 of the 16 having no quantity.

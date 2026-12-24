@@ -1,7 +1,7 @@
 """``planned_crop_sales`` (GH #2209): the EHCVM's planned sale and expected price.
 
-The first classes need no microdata: the ``Response`` rules (the form skips the yes/no
-question for a stock kept for sale), what is refused, and the registration.  The
+The first classes need no microdata: the ``Response`` rules (a stock kept for sale can have
+no answer at all), what is refused, the build hash, and the registration.  The
 ``requires_s3`` classes build Burkina Faso, Mali and Niger, pin the counts of the guide and
 of each ``CONTENTS.org``, compare the served amounts with a separate read of the raw files,
 and take the issue's two cases through ``Feature()``: a planned sale with no actual sale,
@@ -50,7 +50,7 @@ def _yaml(path):
     (True, False, "sale-for-other-needs", False, "no"),      # a No is a No
     (True, True, "own-consumption", True, "planned"),
     (True, True, "own-consumption", False, "planned"),       # Yes, amounts blank
-    (True, None, "sale-for-other-needs", True, "planned"),   # the form's own skip
+    (True, None, "sale-for-other-needs", True, "planned"),   # the skip the form prints
     (True, None, "sale-at-higher-price", False, "sale-purpose-no-forecast"),
     (None, None, None, False, None),                         # says nothing: no row
 ])
@@ -150,6 +150,99 @@ def test_a_release_can_word_its_answers_differently():
         _serve(lab, num)
     lab["s16dq15"] = lab["s16dq15"].map({"Oui": "Sim", "Non": "Não"})
     assert len(_serve(lab, num, yes_no={"Sim": True, "Não": False})) == 4
+
+
+def _keys(num, **over):
+    keys = pd.DataFrame({"t": "2021-22", "i": num["grappe"].astype(str), "plot_id": ps.FARM_LEVEL,
+                         "crop": num["s16dq01"].astype(str)})
+    return keys.assign(**over)
+
+
+def _plain(keys, lab, num, questions=ps.EHCVM2):
+    def column(field):
+        return lab[field]
+    return ps.planned_sales(keys, lab, num, questions, units=column, conditions=column,
+                            condition_labels=column)
+
+
+@pytest.mark.parametrize("level", ["t", "i", "crop"])
+def test_a_blank_key_is_refused(level):
+    lab, num = _records()
+    keys = _keys(num)
+    assert len(_plain(keys, lab, num)) == 4
+    keys.loc[2, level] = None
+    with pytest.raises(ps.PlannedCropSalesError, match="blank key"):
+        _plain(keys, lab, num)
+
+
+def test_keys_and_reads_that_do_not_line_up_are_refused():
+    lab, num = _records()
+    for keys, a, b in ((_keys(num).iloc[:3], lab, num),               # a key short
+                       (_keys(num), lab.iloc[:3], num),               # a labelled row short
+                       (_keys(num), lab, num.iloc[[1, 0, 2, 3]])):    # same rows, another order
+        with pytest.raises(ps.PlannedCropSalesError, match="two reads differ"):
+            _plain(keys, a, b)
+
+
+@pytest.mark.parametrize("over, match", [
+    ({"s16dq16": [1, np.nan, 3, np.nan]}, "reason"),          # a reason on a plan
+    ({"s16dq16": [np.nan, np.nan, 3, 1]}, "reason"),          # a reason with no stock
+    ({"s16dq17a": [0, np.nan, np.nan, np.nan]}, "zero or less"),
+    ({"s16dq17a": [-5, np.nan, np.nan, np.nan]}, "zero or less"),
+    ({"s16dq18": ["250 F", 9999, None, None]}, "not a number"),
+])
+def test_an_answer_no_file_holds_today_is_refused(over, match):
+    lab, num = _records(**over)
+    with pytest.raises(ps.PlannedCropSalesError, match=match):
+        _plain(_keys(num), lab, num)
+
+
+def test_other_questions_and_a_plot_in_2021_22_are_refused():
+    lab, num = _records()
+    with pytest.raises(ps.PlannedCropSalesError, match="unknown questions"):
+        _plain(_keys(num), lab, num, ps.EHCVM2._replace(price="s16dq17a"))
+    with pytest.raises(ps.PlannedCropSalesError, match="household and crop"):
+        _plain(_keys(num, plot_id="1_1"), lab, num)
+
+
+#: Module constants no build reads: the closed lists the schema tests compare.
+LISTS_ONLY = {"RESPONSES", "AMOUNT_RESPONSES"}
+CONSTANTS = sorted(n for n in vars(ps) if n.isupper() and n not in LISTS_ONLY)
+
+
+def _edited(value):
+    if isinstance(value, ps.Questions):
+        return value._replace(price=value.price + "x")
+    if isinstance(value, dict):
+        first = next(iter(value))
+        return {**value, first: not value[first] if isinstance(value[first], bool) else "edited"}
+    return value + (("edited",) if isinstance(value, tuple) else "x")
+
+
+class TestBuildHash:
+    """A correction to a constant reaches a cached copy only if it moves the build hash
+    (review of PR #2401, B2)."""
+
+    HOOKS = {cell: ROOT / "countries" / cell[0] / cell[1] / "_" / "mapping.py" for cell in FILES}
+
+    def _hashes(self):
+        from lsms_library import _build_registry
+        _build_registry.clear_caches()
+        return {cell: _build_registry.framework_imports_fingerprint((str(path),))
+                for cell, path in self.HOOKS.items()}
+
+    def test_the_constants_are_all_here(self):
+        assert {"EHCVM1", "EHCVM2", "YES_NO", "PURPOSES", "REASONS", "SALE_PURPOSES",
+                "FARM_LEVEL"} <= set(CONSTANTS)
+
+    @pytest.mark.parametrize("name", CONSTANTS)
+    def test_an_edit_to_a_constant_moves_every_hook(self, name):
+        before = self._hashes()
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(ps, name, _edited(getattr(ps, name)))
+            after = self._hashes()
+        assert [cell for cell in FILES if before[cell] == after[cell]] == []
+        assert self._hashes() == before
 
 
 class TestRepeats:
@@ -338,6 +431,42 @@ def test_mali_2021_22_forecasts_behind_a_blank_answer(served):
     """Seven households, one crop: the yes/no is blank, the forecast is there."""
     d = served("Mali").xs("2021-22", level="t").reset_index()
     assert int((d["Response"].eq("planned")).sum()) == 348 + 7
+
+
+#: 2018-19 stocks kept for sale, from the raw file: (vague, purpose) ->
+#: (with any answer to a plan question, with none).  Purpose 2 is a higher price, 3 other needs.
+KEPT_FOR_SALE = {
+    "Burkina_Faso": {(1, 2): (40, 0), (1, 3): (66, 0), (2, 2): (245, 0), (2, 3): (0, 262)},
+    "Mali": {(1, 2): (38, 0), (1, 3): (36, 0), (2, 2): (35, 0), (2, 3): (0, 72)},
+    "Niger": {(1, 2): (3, 0), (1, 3): (0, 13), (2, 2): (24, 0), (2, 3): (0, 65)},
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("country", COUNTRIES)
+def test_the_unanswered_stocks_are_whole_vagues_of_one_purpose(country):
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    raw = _quiet(lambda: get_dataframe(
+        str(countries_root() / country / "2018-19" / "Data" / FILES[country, "2018-19"]),
+        convert_categoricals=False, missing_codes=False))
+    kept = raw[raw["s16cq21"].eq(1) & raw["s16cq23"].isin([2, 3])]
+    answered = kept[["s16cq24", "s16cq25", "s16cq26a", "s16cq26b", "s16cq26c", "s16cq27"]
+                    ].notna().any(axis=1)
+    got = {(int(v), int(p)): (int(a.sum()), int((~a).sum()))
+           for (v, p), a in answered.groupby([kept["vague"], kept["s16cq23"]])}
+    assert got == KEPT_FOR_SALE[country]
+    assert sum(none for _, none in got.values()) == COUNTS[country, "2018-19"][3]
+
+
+@pytest.mark.requires_s3
+def test_niger_2021_22_reads_the_states_of_its_own_round(served):
+    """The two rounds number the crop states differently, and one plan shows it."""
+    d = served("Niger").xs("2021-22", level="t")
+    states = d.groupby("condition_native")["condition"].agg(set).to_dict()
+    # code 3 is "na" here and "Décortiqué" (shelled) in 2018-19
+    assert states["na"] == {"shell_not_applicable"}
+    assert int(d["condition_native"].eq("na").sum()) == 1
 
 
 @pytest.mark.requires_s3

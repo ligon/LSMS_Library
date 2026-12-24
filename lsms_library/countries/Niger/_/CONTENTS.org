@@ -3822,6 +3822,8 @@ campaign's production is in stock (16D.12, =s16dq12=), how much (16D.13a,
 =s16dq13a=), in which unit (16D.13b, =s16dq13b=) and in what state (16D.13c,
 =s16dq13c=).  No Niger table reads these columns (=rg -i 's16dq1[23]'= over
 =lsms_library/= at =5b50bfdea=), so the codes below reach nothing served.
+Since 2026-12-24 =planned_crop_sales= reads =s16dq12= (whether there is a stock), but not the
+quantity, unit or state of the stock, so the codes below still reach nothing served.
 
 Reproduced on 2026-12-21 as GH #2137 counts them: numeric read, then exact
 duplicates dropped on all columns (the sale-repeat rule of the section
@@ -6458,10 +6460,9 @@ ECVMA codes (GH #2060) are not carried here, nor is this one carried to
 * 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
 
 The form asks, of a crop still in stock, its main purpose, then whether the household plans to
-sell part of it later, how much, and at what unit price.  *The skip*: where the purpose is a sale
-(code 2 or 3) it goes straight to the quantity, past the yes/no question.  A blank yes/no is
-therefore not a "no".  Where the stock is kept for sale and the yes/no and the whole forecast are
-blank, the row is =sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
 one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 =lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
 
@@ -6474,8 +6475,15 @@ one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
 | =sale-purpose-no-forecast= | 78 | 0 |
 | stock question blank, no row | 379 | 0 |
 
-- Every plan has a quantity and a price.  2018-19's 78 all have purpose 3 ("Vente pour d'autres
-  besoins"): 65 in vague 2, 13 in vague 1.
+- Every plan has a quantity and a price.
+- *2018-19's 78* are every stock kept with purpose 3 ("Vente pour d'autres besoins"), 13 in vague 1 and
+  65 in vague 2: none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside
+  them, all 3 and 24 purpose-2 stocks have a yes or a no.  Both vagues' forms print a skip from a sale
+  purpose to the quantity (16C.26); it would leave the quantity filled, so it does not explain blanks
+  throughout.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted in 2018-19, and shares planning to sell are not comparable
+  with 2021-22, or with another country's vagues.
 - *Repeated records, 2021-22*: =s16d= repeats a crop's record once per harvest line.  The 3,329 exact
   copies are dropped.  Another 212 records (191 household-crops) differ from their twin only in the
   amount consumed (=s16dq02a=).  All of them say no stock, so one of each is kept here.  The build

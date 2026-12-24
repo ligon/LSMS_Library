@@ -3409,17 +3409,22 @@ Columns:
       required: true
       note: |
         What the record says about a planned sale.  THIS TABLE'S OWN LIST:
-        `Response` in `crop_disposition` and `farm_participation` has other
-        values, so never compare or merge them by name.
+        `Response` in `crop_disposition` and `farm_participation` is another
+        list (`no` is also a value of `farm_participation`, with another
+        meaning), so never compare or merge them by name.
           planned  -- the household plans to sell part of the stock: the
                       yes/no is Yes, or it is blank and a forecast is given;
           no       -- it does not plan to; no quantity, never 0;
           no-stock -- it holds no stock of the crop, so it was not asked;
           sale-purpose-no-forecast -- the stock is kept for sale
                       (`Stock_purpose`), and the yes/no, quantity, unit, state
-                      and price are all blank.  The form sends a stock kept for
-                      sale past the yes/no question to the quantity, so this is
-                      neither a No nor an ordinary missing amount.
+                      and price are all blank.  Not a No.  In 2018-19 these
+                      are every stock kept to sell "for other needs" in
+                      Burkina Faso's and Mali's vague 2 and in Niger, 412
+                      records, so `planned` is probably undercounted there and
+                      shares planning to sell are not comparable between
+                      vagues, or between 2018-19 and 2021-22.  That the
+                      interview program passed over them is an inference.
         A record whose stock question is blank has no row.
       spellings:
         planned: []

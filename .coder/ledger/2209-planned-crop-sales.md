@@ -54,4 +54,24 @@ Its last rung pools units, and 291 prices would be judged there.
   warnings. Only `planned_crop_sales` is new.
 - Hashes moved: 82 country tables and 164 wave tables, all in the six edited waves; 0 elsewhere.
 - An edit to `planned_crop_sales.py`, or to `crop_disposition.native_units`, moves the same six waves.
-- Every rule of the shared module was broken once; the tests caught each.
+- The rules of `responses`, the amount codes and the repeats were each broken once and the tests
+  caught them. Section 8 has what they did not catch.
+
+## 8 After the review of PR #2401 (2026-12-24)
+
+- **The 412 blanks.** The first text put them down to a skip on the form. That was wrong: Burkina
+  Faso's 2018-19 form prints none, and 262 of them are there. Counted again in the raw files,
+  they are every purpose-3 stock of Burkina Faso vague 2 (262), Mali vague 2 (72) and Niger
+  vagues 1 and 2 (13, 65), and no purpose-2 stock. That the interview program passed over them is
+  an inference.
+- **Constants outside the build hash.** `EHCVM1`, `EHCVM2` and `FARM_LEVEL` were read by the hooks
+  as attributes, and `YES_NO`, `PURPOSES` and `REASONS` were default arguments; the fingerprint sees
+  neither. All six are now read by name in `planned_sales`. `TestBuildHash` edits every constant
+  of the module and requires all six hooks to move. Only `RESPONSES` and `AMOUNT_RESPONSES` are
+  exempt: no build reads them.
+- **Refusals the tests did not hold:** a blank key, and keys or reads that do not line up. Both are
+  tested now, and so is Niger 2021-22's own state table.
+- **New refusals**, for answers no file holds today: a reason for not selling without a No, a planned
+  quantity of zero or less, and an amount that is not a number.
+- **Served without a word, by choice:** a plan with an amount and no unit. None occurs. The row shows
+  a blank `u`, and any part of a forecast counts as a plan.

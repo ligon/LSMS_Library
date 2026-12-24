@@ -10,9 +10,15 @@ household's guess, in nominal FCFA per ONE ``u``; it is neither a price received
 (``crop_production.Value_sold``) nor a market price (``market_prices``).  The horizon is
 only "plus tard" ("later"); the form names no date.
 
-WHAT THE FORM SKIPS.  Where the stock's main purpose is a sale (codes 2 and 3) the form
-sends the interviewer past the yes/no question straight to the quantity.  So a blank
-yes/no does not mean "no", and:
+A BLANK YES/NO IS NOT A NO.  Of the stocks kept for sale (purposes 2 and 3), 413 have no
+answer at all: no yes/no, quantity, unit, state, price or reason.  In 2018-19 they are 412,
+and they are every purpose-3 stock ("other needs") of Burkina Faso's vague 2 (262), Mali's
+vague 2 (72) and Niger's vagues 1 and 2 (13, 65); the purpose-2 stocks of the same vagues
+all have an answer.  Mali 2021-22 has one more.  That the interview program passed over
+them is an INFERENCE; no document says so.  The skip some forms print after purposes 2 and
+3, from the yes/no straight to the quantity, does not explain them: Burkina Faso's 2018-19
+form prints none, and where it is printed only 7 records (Mali 2021-22) follow it.
+Guide: ``docs/guide/planned-crop-sales.md``.
 
 ========================== ==================================================
 ``planned``                the yes/no is Yes, or it is blank and a forecast
@@ -26,13 +32,20 @@ yes/no does not mean "no", and:
 ========================== ==================================================
 
 Anything else is refused (:class:`PlannedCropSalesError`): a forecast behind a No or
-without a stock, a blank yes/no beside another purpose, a label outside the vocabulary.
+without a stock, a blank yes/no beside another purpose, a reason for not selling without a
+No, a planned quantity of zero or less, an amount that is not a number, a label outside
+the vocabulary.
 A record whose stock question is blank says nothing and gets no row.
 
 A country hook binds its own crop_production decoders and calls :func:`planned_sales`
 with :data:`EHCVM1` (2018-19, ``s16c``, plot and crop) or :data:`EHCVM2` (2021-22,
 ``s16d``, household and crop).  Burkina Faso, Mali and Niger are built; the module holds
 nothing specific to them.
+
+A constant the build depends on is read BY NAME inside a function here.  The build hash
+follows the functions a hook uses and the constants those read; it sees neither a default
+argument nor a constant a hook reads off this module, so a correction to such a one would
+leave cached copies as they were.
 """
 from __future__ import annotations
 
@@ -119,7 +132,10 @@ def _by_label(labels, table, where):
 
 def _amount(values, codes):
     """An amount and its response: NA and ``coded`` on a code, never a number."""
-    x = pd.to_numeric(pd.Series(np.asarray(values, dtype=object)), errors='coerce').astype('float64')
+    raw = pd.Series(np.asarray(values, dtype=object))
+    x = pd.to_numeric(raw, errors='coerce').astype('float64')
+    if (raw.notna() & x.isna()).any():
+        raise PlannedCropSalesError('planned_crop_sales: an amount that is not a number')
     coded = x.isin(list(codes))
     response = pd.Series(np.where(coded, CODED, np.where(x.notna(), REPORTED, BLANK)))
     return x.mask(coded), response
@@ -157,19 +173,29 @@ def responses(stock, plan, purpose, forecast):
 
 
 def planned_sales(keys, lab, num, questions, *, units, conditions, condition_labels,
-                  quantity_codes=(), price_codes=(), yes_no=YES_NO, purposes=PURPOSES,
-                  reasons=REASONS):
+                  quantity_codes=(), price_codes=(), yes_no=None, purposes=None,
+                  reasons=None):
     """The table's rows for one round of one country.
 
     ``keys`` holds the :data:`INDEX` columns of each record, and optionally ``Derivation``
-    (a registry key on the record); ``lab`` / ``num`` are the file read with and without
+    (a registry key on the record); ``questions`` is :data:`EHCVM1` or :data:`EHCVM2`; ``lab`` / ``num`` are the file read with and without
     value labels, row for row.  ``units(field)`` (the served ``u``), ``conditions(field)``
     (the state fold, NA-bearing) and ``condition_labels(field)`` (the state as recorded)
     are the decoders the country's ``crop_production`` uses.  ``quantity_codes`` /
     ``price_codes`` are the round's unknown-amount codes: NA and ``coded``.  ``yes_no``,
     ``purposes`` and ``reasons`` are the file's answer labels, for a release that words
-    them differently; their values stay those of the module's tables.
+    them differently (default: :data:`YES_NO`, :data:`PURPOSES`, :data:`REASONS`); their
+    values stay those of the module's tables.
     """
+    # Read here, by name, so that an edit to any of them moves the build hash.
+    yes_no = YES_NO if yes_no is None else yes_no
+    purposes = PURPOSES if purposes is None else purposes
+    reasons = REASONS if reasons is None else reasons
+    if questions not in (EHCVM1, EHCVM2):
+        raise PlannedCropSalesError(f'planned_crop_sales: unknown questions {questions}')
+    if questions == EHCVM2 and not keys['plot_id'].eq(FARM_LEVEL).all():
+        raise PlannedCropSalesError('planned_crop_sales: EHCVM2 asks per household and crop, '
+                                    f'so every plot_id is {FARM_LEVEL!r}')
     if not (len(keys) == len(lab) == len(num)) or not lab.index.equals(num.index):
         raise PlannedCropSalesError('planned_crop_sales: the keys and the two reads differ')
     q = questions
@@ -193,6 +219,10 @@ def planned_sales(keys, lab, num, questions, *, units, conditions, condition_lab
     out['Price_response'] = price_response.where(planned)
     out['Stock_purpose'] = purpose
     out['Reason_not_selling'] = _by_label(lab[q.reason], reasons, q.reason)
+    if (out['Reason_not_selling'].notna() & out['Response'].ne(NO).fillna(True)).any():
+        raise PlannedCropSalesError('planned_crop_sales: a reason for not selling without a No')
+    if (quantity <= 0).any():
+        raise PlannedCropSalesError('planned_crop_sales: a planned quantity of zero or less')
     out['source_variable'] = q.forecast
     if 'Derivation' not in out:
         out['Derivation'] = pd.NA
