@@ -2486,7 +2486,8 @@ no crosswalk is constructed. There are 84 served unit-size labels and 55
 harmonized item labels from 57 observed product codes. The full dictionary
 has six many-to-one j groups; only bread and okra have multiple members in
 the held observations. Of 54,669 source rows, 53,479 item labels map and
-1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais). Both quote
+1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais) [2026-12-24: now mapped, see
+"community_prices: eggs, maize flour and tea" below]. Both quote
 slots of all of these rows survive. 43,939 source rows have equal quote pairs;
 equality does not justify deleting a slot. Each grappe has exactly one vague,
 so visit identifies its fielding period, not a claim of repeat cluster visits.
@@ -6888,3 +6889,34 @@ parcel mask of =s16aq24a= 98 in =ehcvm_2021_parcel_inputs= is unchanged.
 Looked at and kept (ruling item 3): grappe 853 menage 6, rice seed, 98 kg, and grappe 313
 menage 9, pesticide, 99 L (neither bought; no parcel amount to compare).  Every purchase
 and gift quantity is served as recorded.
+
+* 2026-12-24 -- community_prices: eggs, maize flour and tea have the household name
+
+Three market prices had another name than the same food in =food_acquired=, so no
+household purchase found them.  =harmonize_food= now gives one name:
+
+| Wave    | Market form label         | Was              | Now                          | Price rows |
+|---------+---------------------------+------------------+------------------------------+------------|
+| 2018-19 | =Oeufs=                   | =Oeufs=          | =Œufs=                       |      2,042 |
+| 2018-19 | =Farine de Maïs=          | =Farine de Maïs= | =Farine de maïs=             |        338 |
+| 2014-15 | =Thé en paquet ou sachet= | =Thé=            | =Thé en paquet ou en sachet= |      6,102 |
+
+Same good, checked on the labels, the units and the price in the same cluster and unit
+(market over household, median): eggs 1.00 (221 cells), maize flour 1.00 (15 cells), green tea
+1.00 (386 cells).  Prices, units and quantities do not change.
+
+- /Tea is two goods in very different packs/, kept apart by =variety=: 6101, green tea sold by a heap of about
+  20 g (median 100 FCFA), and 6102, a Lipton box of 100 bags (about 1,300 FCFA).  Both can have the unit
+  =Paquet=.  Households mostly buy the small one (median 120 FCFA a =Paquet=), so the box is 7.6
+  times the household's unit price.  Use variety 6101, or divide by =Quantity= (kg), before
+  comparing.  Per kilogram the medians are 3,750 and 5,000 FCFA.
+- 2014-15 eggs stay =Oeufs= in both tables (=?ufs= in the file).
+- /Fresh fish, 2018-19, is not joined./  The market prices =Carpe=, =Capitaine= and =Chinchard=; the
+  household form asks for =Poisson frais type 1= to =type 4=, all served as =Poisson frais=.  Do not average the
+  three: in the same cluster and unit the dearest costs 1.8 times the cheapest (median of 517
+  cells; more than twice in 39%).  The types are probably carp, capitaine, chinchard and machoiron, in
+  that order: the 2018-19 market form lists the four so, and the 2021-22 household form names them.  In the same cluster and unit, carp
+  over type 1 is 1.00 (451 cells) and chinchard over type 3 is 1.00 (84 cells), but capitaine over type 2 is 1.39 (74
+  cells).  No document found states it.
+- In =harmonize_food= each market spelling stands above the household one: =labels='Code'= takes the
+  last row of a name, so it still gives the household's label for a food.
