@@ -427,18 +427,6 @@ def food_expenditures(fn='',purchased=None,away=None,produced=None,given=None,it
     return expenditures
 
 
-def nonfood_expenditures(fn='',purchased=None,away=None,produced=None,given=None,item='item',HHID='HHID'):
-    nonfood_items = harmonized_food_labels(fn='../../_/nonfood_items.org',key='Code',value='Preferred Label')
-
-    expenditures = _sum_expenditures_from_file(fn, purchased, away, produced, given,
-                                                itmcd=item, HHID=HHID, itemlabels=nonfood_items)
-
-    expenditures.index.name = 'j'
-    expenditures.columns.name = 'i'
-    expenditures = expenditures[expenditures.columns.intersection(nonfood_items.values())]
-
-    return expenditures
-
 def food_quantities(fn='',item='item',HHID='HHID',
                     purchased=None,away=None,produced=None,given=None,units=None):
     food_items = harmonized_food_labels(fn='../../_/categorical_mapping.org')
@@ -2104,9 +2092,10 @@ def inputs_sect12_sale(wave):
 
 #: The registry key stamped on ``crop_production.Derivation`` for every W4/W5
 #: row whose crop the post-planting roster flags PERMANENT (GH #1256).  Entry:
-#: ``Ethiopia/_/derivations.yml``.  What is derived is the WINDOW: ESS4 puts a
-#: permanent crop's harvest (§9 Q4/Q5) and sales (§11) on the fixed 12 months
-#: March 10, 2018 - March 9, 2019, while the season rows beside it are this
+#: ``Ethiopia/_/derivations.yml``.  What is derived is the WINDOW: the form puts a
+#: permanent crop's harvest (§9 Q4/Q5) and sales (§11) on a fixed 12 months, March
+#: 10, 2018 - March 9, 2019 (ESS4) or March 10, 2021 - March 9, 2022 (ESPS-5),
+#: while the season rows beside it are this
 #: agricultural season.  The W1-W3 analogue is SECT12_SALE_DERIVATION.
 PERMANENT_CROP_WINDOW_DERIVATION = 'Ethiopia::crop_production::permanent-crop-12-month-window'
 
@@ -2141,8 +2130,8 @@ def derive_permanent_crop_window(quantity, quantity_sold, value_sold):
     (``Ethiopia::crop_production::permanent-crop-12-month-window``) records is
     the WINDOW: for a permanent crop the ESS4 post-harvest questionnaire asks
     for the crop "harvested between March 10, 2018 to March 9, 2019" (§9 Q4;
-    §11 Q1's header), a fixed 12 months, while every other row beside it is
-    this agricultural season -- CLAUDE.md "Derived Values": "a value served
+    §11 Q1's header; ESPS-5: March 10, 2021 to March 9, 2022), a
+    fixed 12 months, while every other row beside it is this agricultural season -- CLAUDE.md "Derived Values": "a value served
     under a name implying a different window -- the function is the identity
     and the registry is the point".  No options, by rule; the build does not
     call it, because there is nothing to compute.
@@ -3889,7 +3878,8 @@ def crop_production_for_wave(t, harvest, planting, sale, colmap,
         _report_sect12_sales(t, rep12, out)
     if '_permanent' in out.columns:
         # GH #1256: W4/W5 put a PERMANENT crop's harvest (§9 Q4/Q5, "for
-        # permanent crop harvested between March 10, 2018 to March 9, 2019")
+        # permanent crop harvested between March 10, 2018 to March 9, 2019";
+        # ESPS-5: March 10, 2021 to March 9, 2022)
         # and its sales (§11, "FOR PERMANENT CROPS PLEASE INCLUDE CROP
         # HARVESTED BETWEEN ...") on a fixed 12-month window, served beside
         # season rows.  Stamped on every row the §4 roster flags permanent

@@ -16,8 +16,8 @@ lbls = json.load(open('../../_/nonfood_items.json'))
 # (missing_codes.yml) are keyed to the source file and reach the read, and Make
 # discovery sees the same literals.  Until GH #2161 (maintainer ruling
 # 2026-12-21) this wave read countries-root paths, which the decode keyed beside
-# this script rather than to the source file, so no decision could reach them;
-# the other three waves still read that way, with checked declarations (GH #1288).
+# this script rather than to the source file, so no decision could reach them.
+# The other three waves read ../Data/ too since the ruling of 2026-12-22.
 files = {'2011Q1':['../Data/sect11a_harvestw1.csv',
                    '../Data/sect11b_harvestw1.csv',
                    '../Data/sect11c_harvestw1.csv',

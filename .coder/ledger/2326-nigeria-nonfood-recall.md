@@ -59,10 +59,3 @@ Base ae2415eb1 against f512b167d, cold, private data roots.
   No released row has one.
 - Hashes: 25 of 576 country tables and 250 of 2,415 wave tables move, all
   Nigeria. 0 build-transform and 0 framework-import fingerprints.
-
-## §7 Merging with PR #2328
-
-It rewrites the same four pinned digests in `country.py`. Keep both sides'
-script edits, then recompute the digests. For #2328 at b5dd306b0 (4b115122a has
-the same four scripts) the merged digests begin 89f6c9e6, d6ccbe5c, 9a4d12d0,
-2590e5be; the compiler's, 5c8393d0, does not change.

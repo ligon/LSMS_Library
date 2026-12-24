@@ -72,6 +72,33 @@ sample:
     merge_on: [i]
     final_index: [t, i]
 
+# GH #2240 / #2242: decoded and reshaped by uganda.household_geovariables and
+# uganda.household_rainfall.  No coordinate is read here.
+household_geovariables:
+    file: ../Data/UNPS_Geovars_1011.dta
+    idxvars:
+        i: HHID
+    myvars:
+        source: source
+        nogps: nogps
+
+household_rainfall:
+    file: ../Data/UNPS_Geovars_1011.dta
+    idxvars:
+        i: HHID
+    myvars:
+        rf_regime: rf_regime
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        wetQ2_avg: wetQ2_avg
+        wetQ2_avgstart: wetQ2_avgstart
+        anntot_2010: anntot_2010
+        wetQ_2010: wetQ_2010
+        wetQstart_2010: wetQstart_2010
+        wetQ2_2010: wetQ2_2010
+        wetQ2start_2010: wetQ2start_2010
+
 cluster_features:
     dfs:
         - locating_cover

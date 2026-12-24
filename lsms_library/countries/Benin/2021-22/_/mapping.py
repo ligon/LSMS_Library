@@ -87,6 +87,22 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Members only, with Age from the stated years, else the birth date.
 
@@ -104,13 +120,7 @@ def household_roster(df):
     # 2018-19's, so the concat does not widen that wave's column.
     df['MonthsSpent'] = df['MonthsSpent'].astype('int64')
 
-    def age(row):
-        stated, d, m, y = row['Age']
-        result = tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                   interview_date=row['interview_date'], interview_year=2021)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop(columns=['interview_date', 'StillMember'])
 
 
@@ -476,4 +486,59 @@ def inputs_harvest_from_dispositions(wave):
     totals = harvest_totals(lines, dispositions(records))
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     out = records[records.set_index(['i', 'crop']).index.isin(totals.index)]
+    return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])
+
+
+def _decoded(frame, path, columns):
+    '''``frame`` with each of ``columns`` NA where the read decodes a missing-value code, as
+    the build reads the file (_/missing_codes.yml), also inside ``derivation_inputs``, whose
+    reads are native (``missing_codes.native``).  ``frame`` is indexed by the file's row
+    labels.  On a frame the read already decoded it changes nothing.'''
+    from lsms_library import missing_codes
+    where = missing_codes.locate(path)
+    if where is None:
+        return frame
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    mask = missing_codes.decode(native, *where)[1]
+    if mask is None:
+        return frame
+    out = frame.copy()
+    for col in columns:
+        if col in mask.columns:
+            hit = mask[col].reindex(out.index, fill_value=False).to_numpy(dtype=bool)
+            out[col] = out[col].mask(hit)
+    return out
+
+
+def refused_harvest_pairs(wave):
+    '''The (i, crop) pairs whose harvest-from-dispositions total ``ehcvm.harvest_totals``
+    refuses for a decoded operand (maintainer ruling 2026-12-21, GH #2161): every other
+    rule keeps them, so they are in its result without the ``coded_operand`` column and
+    not with it.  On the values the build reads, decoded: read natively, a 9999 would be
+    a positive disposition, and a pair whose only one it was would count as refused.'''
+    from pathlib import Path
+
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS, harvest_totals
+    from lsms_library.paths import countries_root
+    data = Path(countries_root()) / 'Benin' / wave / 'Data'
+    harvest = _decoded(_raw_crop_file(wave, 's16c_me_ben2021.dta', 's16cq04'),
+                       str(data / 's16c_me_ben2021.dta'), ['s16cq16a'])
+    records = _decoded(sale_records(wave), str(data / 's16d_me_ben2021.dta'),
+                       [f'{var}a' for var in DISPOSITIONS])
+    lines = harvest.assign(Quantity=pd.to_numeric(harvest['s16cq16a'], errors='coerce'),
+                           finished=harvest['s16cq11'])
+    flagged = dispositions(records)
+    kept = harvest_totals(lines, flagged.drop(columns=CODED_OPERAND)).index
+    return kept.difference(harvest_totals(lines, flagged).index)
+
+
+def inputs_harvest_from_dispositions_refused(wave):
+    '''Registry `inputs` of the deletion entry: the s16d records of the refused pairs as
+    recorded (the decoded operand reads as its stored code), at (t, i, crop).  Empty when
+    no pair is refused, as in 2021-22 (2 records with a decoded operand, 0 refused).'''
+    from lsms_library.ehcvm import DISPOSITIONS
+    refused = refused_harvest_pairs(wave)
+    records = sale_records(wave)
+    raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    out = records[records.set_index(['i', 'crop']).index.isin(refused)]
     return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])

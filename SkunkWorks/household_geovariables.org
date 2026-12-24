@@ -1,0 +1,264 @@
+#+TITLE: Household location facts and producer rainfall: one table or three? (Design note)
+#+DATE: 2026-12-22
+#+AUTHOR: Sue
+
+* Status
+
+*Approved by the maintainer on 2026-12-23* (rulings 21 to 26 of that day's list). Stage 1, Uganda, is built (ledger =.coder/ledger/2242-uganda-rainfall.md=). The other stages are not.
+
+| decision | ruling | built? |
+|---+---+---|
+| 1. residence and move facts | (a): =household_residence= for Tanzania and Malawi; Uganda's offset type in =household_geovariables= | Uganda's columns only |
+| 2. =household_rainfall= | yes, shape A, Uganda first | Uganda only |
+| 3. Ethiopia's suspect fields | as recommended | no |
+| 4. Malawi's distance | the three bands | no |
+| 5. Uganda 2005-06 | no rainfall and no offset type | yes |
+| 6. issue 2236 | the row key for Uganda now | key yes; =sampling.yml= record no |
+| 7. household point against cluster point | deferred, as recommended | no |
+| 8. recover blank Uganda cluster points | a separate issue | no |
+
+Four readings were settled while building stage 1:
+- =StartDekad= is a number, not a whole number. In Malawi 2010-11 and in Tanzania 2010-11 and 2012-13 most households' /average/ start is a fraction.
+- A household whose file has no regime has no rainfall at all. It gets its year and wettest-quarter rows, blank, and no second-season rows, because nothing says it has a second season. That makes 46,524 rows for Uganda.
+- =SearchWindow= is blank on that household's quarter rows, since the window depends on the regime.
+- =NormalPeriod= is given on =average= rows only.
+
+The rest is the note of 2026-12-22, written before approval. It covers issues 2240, 2242, 2292, 2294, 2291 and 2236, and is written to fit the Tanzania residence study (issue 2290, =.coder/ledger/2290-tanzania-residence.md= on =sweep/tanzania-residence-2290-20261222=, commit =19246c37d=).
+
+Counts were measured on 2026-12-22 at =48660b937=, from the held files read natively, in a private data root.
+"Guide" means a producer document we hold. No coordinate or household id appears here.
+Evidence by file is in =.coder/ledger/household-geovariables-design-20261222.md=.
+
+* The answer in brief
+
+The six issues ask for three kinds of fact, and they do not share a grain or a source file.
+
+| kind of fact | example | proposed home |
+|---+---+---|
+| how the producer built a household's geovariables record | Uganda offset type, no GPS fix | =household_geovariables= (exists), new optional columns |
+| dated or long-run weather | rainfall, July 2015 to June 2016 | =household_rainfall= (new) |
+| where the household lives relative to a baseline wave | Malawi distance class, Tanzania tracking status | =household_residence= (new, shared with issue 2290) |
+
+Which wave a /cluster's/ point comes from (issue 2236) is none of these. It belongs on =cluster_features=.
+
+The smallest useful first stage is Uganda alone. It answers 2242, the core of 2240 (offset type and missing fix) and the Uganda part of 2236, at the cost of rebuilding one country. Only its offset columns wait on decision 1, and only if option (c) is chosen.
+
+* What the files hold
+
+** Coverage and the clock
+
+| country, wave | households in file | weather periods | clock starts |
+|---+---+---+---|
+| Uganda 2009-10 | 2,975 | 2009 | January |
+| Uganda 2010-11 | 2,716 | 2010 | January |
+| Uganda 2011-12 | 2,850 | 2011 | January |
+| Malawi 2010-11 | 12,271 | Jul 2009 - Jun 2010, Jul 2010 - Jun 2011 | July |
+| Malawi 2013-14 | 4,000 | Jul 2011 - Jun 2012, Jul 2012 - Jun 2013 | July |
+| Malawi 2016-17 | 12,447 cross-section, and the panel | Jul 2014 - Jun 2015, Jul 2015 - Jun 2016 | July |
+| Malawi 2019-20 | 11,434 cross-section, and the panel | Jul 2017 - Jun 2018, Jul 2018 - Jun 2019 | July |
+| Ethiopia 2011-12 | 3,917 | 2011 | January |
+| Ethiopia 2013-14 | 5,287 | 2013 | January |
+| Ethiopia 2015-16 | 4,954 | 2015 | January |
+| Ethiopia 2018-19 | 6,804 | 2018, 2019 | January (but see below) |
+| Ethiopia 2021-22 | 4,890 | 2021 | January |
+
+- Every household in these files is in =sample()=, one row each, before and after id mapping.
+- Each period has an annual total (mm), the wettest quarter's total (mm) and its starting dekad (1-36, sometimes a fraction). Each file also has a long-run average of all three.
+- No rainfall amount is zero in any file. Missing is blank, and rare.
+- Uganda 2013-14, 2015-16 and 2018-19 hold only a modified point. Uganda 2019-20 and Malawi 2004-05 and 2024-25 hold no geovariables file.
+- Uganda adds a district-level rainfall regime. In bimodal districts the main quarter is searched in January-June only, and a second one in July-December. The second-season fields are filled for exactly the bimodal households (2,213, 1,965 and 2,002) and are structurally absent for the rest.
+
+*Trap: the year in a Malawi field name is not one thing.* By the labels, =h2009= (2010-11 file) /starts/ in July 2009, but =h2012= (2013 file) starts in July 2011 and =h2018= ends in June 2018. Periods must come from the label, never from the name.
+
+** Which location the rainfall describes
+
+This changes between releases, and it matters most for AgWelfare's comparison.
+
+| release | guide says | varies within an EA |
+|---+---+---|
+| Uganda 2010-11, 2011-12 | unmodified GPS | yes (more than 95% of EAs in each) |
+| Uganda 2009-10 | guide not held | yes (about 60%) |
+| Malawi 2016-17 panel | unmodified GPS | yes (102 of 102) |
+| Malawi 2016-17 cross-section | nothing found | yes (746 of 779) |
+| Malawi 2010-11, 2013-14 | description file not held | yes |
+| Malawi 2019-20 cross-section | *anonymised* locations | *no* (0 of 717) |
+| Malawi 2019-20 panel | same file family; panel guide not held | yes, but constant at each released point |
+| Ethiopia 2013-14, 2015-16 | unmodified GPS | yes |
+| Ethiopia 2018-19 | unmodified GPS | *no* (0 of 535) |
+| Ethiopia 2021-22 | *anonymised* locations | 72 of 438, constant at each released point |
+
+So a user who matches a rainfall grid to the released point is running a real check against the "unmodified" releases. In 2019-20 and 2021-22 the producer did the same thing the user did, so agreement there proves little.
+
+** Product and normal period
+
+- Uganda 2010-11 and 2011-12: NOAA CPC RFE, 0.1 degree; the average covers 2001-2010 in both guides.
+- Ethiopia 2013-14, 2015-16, 2021-22: the same product; averages for 2001-2013, 2001-2015 and 2001-2021.
+- *Not documented in what we hold:* Uganda 2009-10, all of Malawi, Ethiopia 2011-12 and 2018-19. Two Malawi guides point to a separate =Geovariables.Description.pdf= we do not hold.
+
+** Three Ethiopian waves have suspect fields
+
+- *2018-19 starting dekads.* They run 12 to 36, and none is below 9. A nine-dekad quarter inside January-December cannot start after 28, yet 1,653 households have a 2019 start above 28. For 4,736 households also in 2021-22, the average start is typically 7 to 8 dekads later than in 2021-22, while the average totals differ by about 12 percent. The pattern fits an /ending/ dekad (start + 8). That is an inference; the held guide has no variable table.
+- *2013-14.* The 2013 total is above the long-run average for every household (median 1.86 times), and one wettest-quarter value, 704 mm, covers 70 percent of them.
+- *2011-12.* The start is dekad 18 for all 3,917 households. The amounts look ordinary.
+
+* Recommended schema
+
+** =household_rainfall=, index =(t, i, Period, Window)=
+
+| level or column | content |
+|---+---|
+| =Period= | =2015-07/2016-06=, =2010-01/2010-12=, or =average= |
+| =Window= | =year=, =wettest quarter=, =second-season wettest quarter= |
+| =Rainfall= | mm |
+| =StartDekad= | 1-36 from =ClockStart=, not necessarily whole; blank for =year= |
+| =ClockStart= | =January= or =July= |
+| =SearchWindow= | =Jan-Dec=, =Jul-Jun=, =Jan-Jun=, =Jul-Dec= |
+| =RainfallRegime= | Uganda only, optional; a district-level assignment |
+| =LocationBasis= | what the producer's guide says, never our inference: =unmodified household location=, =anonymised location=, =not stated= |
+| =Product=, =NormalPeriod= | as the guide states; blank where it does not (all of Malawi today) |
+| =SourceMember=, =SourceField= | catalogue/file and the producer's field for =Rainfall= |
+
+- The survey wave is =t=; the weather year is =Period=. Two weather years on one interview are two rows.
+- An average can only appear under =Period = 'average'=, so it cannot be read as realised rain.
+- Three kinds of absence stay apart. A blank in the file is a row with =Rainfall= missing. A season that does not exist (unimodal Uganda) is no row. A household not in the file is no row.
+- No =v=, as for =household_geovariables=: a user joins =sample()= explicitly.
+- =StartDekad=, =Product=, =NormalPeriod= and =RainfallRegime= are optional, or the library's empty-column check would warn on every read.
+- Ethiopia 2018-19 is served as =unmodified household location=, the guide's words, although its data show one value per EA. The country notes should say so.
+- This shape is for rainfall only. The same files hold vegetation series with the same periods. They would need their own table or a new value column, and nobody has asked for them.
+- Size: about 46,000 rows for Uganda, 275,000 for Malawi and 117,000 for Ethiopia.
+
+** =household_geovariables=, new optional columns
+
+=OffsetBasis= (=household=, =enumeration area=, blank) and =PointStatus= (=released=, =no GPS fix=). Tanzania's table is unchanged: it already fits, because these are undated facts with one record per interview.
+
+The counts reproduce the issue exactly and survive linking to =sample()= unchanged:
+
+| Uganda | household | enumeration area | blank = no fix |
+|---+---+---+---|
+| 2009-10 | 285 | 2,666 | 24 |
+| 2010-11 | 247 | 2,424 | 45 |
+| 2011-12 | 335 | 2,426 | 89 |
+
+=loc_type= (2010-11 only) agrees with =source= on every row.
+
+** Alternatives
+
+| option | for | against |
+|---+---+---|
+| *A. As above* | units never mix; two weather years fit; no empty columns | a new table |
+| *B. Long by producer field*, as =consumption= does: =(t, i, Variable)= with a =Value= column | nearest precedent; keeps native names in the index | mm and dekads share one column; Malawi's misleading year names become the key |
+| *C. Wide columns on =household_geovariables=* | no new table | =(t, i)= cannot hold two weather years without years in column names; seasonal columns are empty elsewhere |
+| *D. One long table for everything*, Tanzania included | one place to look | text and numbers mix; breaks a table released in v0.17.0 (11,893 rows) and its two test files, for no new information |
+
+* Residence: the same question in four countries
+
+The issue 2290 study recommends a separate =household_residence= table. I checked that independently and agree, but for a broader reason than the one it gives. Its argument (Tanzania requires four distances in =household_geovariables=) is a Tanzanian declaration that could be relaxed. The better test is: *does the fact need a baseline wave to make sense?*
+
+| country | fact | source file | relative to a baseline? |
+|---+---+---+---|
+| Tanzania 2014-15 on | arm, tracking and residence status, region, district | household cover; no geovariables record exists | yes |
+| Malawi 2013-14, 2016-17, 2019-20 | distance from the 2010 location | household cover (repeated in the geovariables file, but only above 5 km) | yes |
+| Uganda 2009-10 to 2011-12 | =source=, =nogps= | geovariables | *no*: how the released point was made |
+| Uganda 2009-10 to 2011-12 | distance from the 2005-06 location; mover / split-off status (first two waves) | geovariables | yes |
+| Tanzania 2010-11, 2012-13; Nigeria 2012-13, 2015-16 | distance from the first-wave location | geovariables | yes (not requested; could join later) |
+| Ethiopia | none released that I found; the guides only state a rule (new offset beyond 10 km, later 5 km) | - | nothing to serve |
+
+Uganda shows why the two must not share a column. Of the 560 movers and split-offs in 2009-10, 251 carry an /enumeration-area/ offset. In 2010-11 nearly all household offsets are coded "non-mover original". Offset type is not a residence status.
+
+The table can be shared, but the overlap is thin. Issue 2290's columns were written for Tanzania:
+
+| column in the 2290 proposal | Tanzania | Malawi | must be optional? |
+|---+---+---+---|
+| =BaselineWave= | 2014-15 or 2012-13 | 2010-11 for panel households | yes: blank for baseline and cross-section rows |
+| =ResidenceStatus= | same / new location, unknown, not applicable | =unknown= for panel, =not applicable= for cross-section | no |
+| =ResidenceBasis= | the recorded answers that decided it | "distance only, no residence statement" | no |
+| =Arm= | refresh, extended, booster | panel, cross-section (new values) | no |
+| =HouseholdStatus= | original, split-off, booster, conflicting | not studied | yes |
+| region, district (codes), area source and vintage | recorded | not proposed | yes |
+| =BaselineDistance= (new) | blank | the bands below, =unrecorded=, =not applicable= | yes |
+
+Malawi's =ResidenceStatus= says =unknown= rather than "same location" because a short distance is not a recorded statement that the household stayed. The files agree with that caution: in 2016-17 about 31 percent of the households within 1 km are flagged =mover=.
+
+So Malawi would really fill three columns: arm, baseline wave and distance band. The table is still the right home, because the key, the meaning and the user's question ("does this household still live where the EA is?") are the same.
+
+** Malawi's classes
+
+Panel households with a recorded distance, percent, rounded:
+
+| wave | at most 1 km | over 1, to 5 km | over 5 km |
+|---+---+---+---|
+| 2013-14 | 67 | 13 | 21 |
+| 2016-17 | 58 | 15 | 28 |
+| 2019-20 | 67 | 1 | 32 |
+
+The distance is very rarely unrecorded, but the class is needed.
+
+The 1 km line is the library's (=ihps_baseline_status=), so the band is a derived value and needs a registry key. The producer uses 5 km when deciding whether to give a household a new offset (2016 guide). In 2019-20 the field is either 0 or at least 5 km, so the 1 km line does no work there. Nearly every panel EA holds households on both sides, so the class cannot be a cluster attribute.
+
+* Source wave of released points (issue 2236)
+
+Uganda 2005-06 is the only wave I found that borrows a later wave's points without saying so. Its file is a copy of the 2009-10 geovariables; all 2,951 points are equal, and 251 of 322 clusters are served from it.
+
+- Burkina Faso 2021-22 also borrows (516 clusters from 2018-19) and already says so, with a =Derivation= key on each row. Uganda 2005-06 has no such key. By the library's own rule that is a defect.
+- Nigeria serves two rounds a wave from one file. All 500 shared clusters have equal points in 2010Q3 and 2011Q1.
+- *Equal points across waves are normal, even when each wave has its own file:* every shared cluster is identical from 2018-19 to 2021-22 in Benin (670), Côte d'Ivoire (965), Mali (507), Niger (465), Senegal (570) and Togo (535), and across all four Malawi rounds. The producer re-released the earlier point. Equality is therefore never evidence that anyone stayed put.
+
+Recommended: stamp the 251 Uganda rows with a registered key, following Burkina Faso; later, add a wave-level record (donor wave, shared within a wave, location concept) in =sampling.yml=, which moves no cache.
+
+The census compared file names, checksums, cross-wave paths in the configuration, and served points. It would miss a donor file that was edited, renamed to its new wave and slightly moved.
+
+* Cross-section rows
+
+- Rainfall: serve each component from its own file under its own id. Malawi's cross-section ids are already distinct, so a cross-section household cannot inherit panel rainfall.
+- Baseline distance: =not applicable= for a cross-section household, =unrecorded= for a panel household with no answer. Both are explicit values, never a blank.
+
+* Cache cost (measured)
+
+| change | tables rebuilt |
+|---+---|
+| register tables and columns in =lsms_library/data_info.yml= | 0 of 572 |
+| declare a table in a country's =data_scheme.yml= | every table of that country: Uganda 30, Malawi 26, Ethiopia 26, Tanzania 27 |
+
+So each country should be rebuilt once, with all its fields in one PR. A shared reader imported by wave code has the =consumption= property: later edits to it rebuild every country that uses it.
+
+* Staged plan
+
+1. *Uganda* (30 tables). Register both table shapes. =household_rainfall= and the two =household_geovariables= columns for 2009-10 to 2011-12; the source key on 2005-06 points. Answers 2242, 2240 except the comparison deferred in decision 7, and the Uganda part of 2236.
+2. *Malawi* (26). Rainfall for every held component; =household_residence= with the distance class. Answers 2292 and 2291.
+3. *Ethiopia* (26). Rainfall, with the suspect fields handled as ruled. Answers 2294.
+4. *Tanzania* (27). =household_residence= per issue 2290. It can go before stage 2; whichever is first registers the table. Tanzanian rainfall waits for issue 2098, where two copies of one file date the same values two years apart.
+5. *Location record* in =sampling.yml= for all countries (0 tables). Answers the rest of 2236.
+
+Tests, per stage:
+- row counts per wave, before and after id mapping, against the tables above;
+- existing =cluster_features= and =sample()= frames unchanged, except the new Uganda key;
+- period and clock read from the file's own label, including Malawi's start-year / end-year flip;
+- two weather years on one interview; two households in one EA with different values; a blank beside a filled neighbour;
+- no second-season row in a unimodal district; start dekads within 1-36;
+- a cross-section household never carries a panel value;
+- distance exactly 1 km, two sides of the line in one EA, =unrecorded= against =not applicable=;
+- the same through =Feature()=; no coordinate column in any of the three tables.
+
+* Decisions for the maintainer
+
+1. *Where do residence and move facts go, for all four countries?*
+   (a) Split by the baseline test: Tanzania's status and Malawi's distance class in a new =household_residence=; Uganda's offset type and missing-fix flag in =household_geovariables=; nothing for Ethiopia. Malawi would fill only the arm, the baseline wave and the distance band.
+   (b) Everything in =household_geovariables=, with Tanzania's four required distances made optional and rows that have no geovariables record.
+   (c) Everything in =household_residence=, Uganda's offset type included.
+   *Recommend (a).* Option (b) saves a table but weakens the empty-column check on Tanzania's real records. Option (c) files a fact about a displaced point as a fact about where people live.
+2. *Add =household_rainfall= in shape A?* *Recommend yes*, rather than the =consumption= pattern (B) or wide columns (C).
+3. *Ethiopia's suspect fields.* *Recommend* serving 2015-16 and 2021-22 in full, serving 2018-19 and 2011-12 amounts with =StartDekad= withheld and registered as withheld, and leaving 2013-14 out until the producer explains it. The alternative is to serve everything as released, with a warning.
+4. *Malawi's distance: which form?* *Recommend* the three bands above. They contain the 1 km class the issue asks for and the producer's own 5 km line. Alternatives: the two-way 1 km class alone, or the distance in km, which is already public.
+5. *Uganda 2005-06.* *Recommend* serving no rainfall and no offset type under 2005-06, because the file describes 2009-10.
+6. *Issue 2236.* *Recommend* the row key for Uganda now and the =sampling.yml= record later. The record needs new vocabulary, which is yours to approve.
+7. *Household point against cluster point (asked for in 2240).* *Recommend* deferring it. In 2010-11, 1,326 of 2,716 households would read "cluster has no point", and decision 8 would change that.
+8. *A separate follow-up: recover Uganda cluster points?* Clusters whose households disagree are served with no point. In many, all the enumeration-area offsets agree on one point: nearly all the blank clusters of 2005-06 and 2010-11, 22 of 79 in 2009-10 and 160 of 217 in 2011-12. Taking that point would follow the Malawi precedent (issue 1260), but it changes served values. *Recommend* its own issue.
+
+* Not verified
+
+- Product and normal period for the waves listed above; which location the undocumented releases used.
+- The end-of-quarter reading of Ethiopia 2018-19, and the cause of the 2011-12 and 2013-14 patterns.
+- Whether Ethiopia's household covers hold a usable tracking field; I searched only the geovariables files, and the guides by keyword.
+- What Uganda's 2010-11 mover status is relative to (2005-06 or 2009-10).
+- A few released values look wrong and are not explained: a few Uganda distances above 1,000 km from the 2005-06 location.
+- Nigeria, Mali 2014-15 and 2017-18, and Niger 2011-12 hold similar rainfall fields and could join later. In Mali 2017-18 the labels of the quarter's amount and start are swapped.

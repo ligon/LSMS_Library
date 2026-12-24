@@ -1097,7 +1097,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        shipped_factors=None, harmonised=False) -> dict:
+                        shipped_factors=None, holdout=None, harmonised=False) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1106,7 +1106,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     fires before anything is read.
 
     Returns the kwargs as they are to be passed on, ``{parameter: value}``
-    for every parameter.  They are the values given, except that a ONE-SHOT
+    for every parameter.  They are the values given, except that ``holdout=``
+    comes back read into sets of household ids, and that a ONE-SHOT
     iterator given as ``valuation=`` or ``age_cuts=`` comes back as a tuple:
     the ``valuation=`` check below reads it, and so does every country
     ``Feature`` forwards it to, so a generator passed through untouched would
@@ -1224,6 +1225,17 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             )
         from .crop_valuation import check_shipped_factors
         check_shipped_factors(shipped_factors, valuation)
+    if holdout is not None:
+        # GH #2289: households whose sales price nothing.  Read once here, so
+        # a one-shot iterator is not spent by the first country.
+        if name != 'crop_disposition':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'holdout'; only "
+                "'crop_disposition' accepts it, with valuation=.  For a "
+                "Metrology fit pass it to Metrology.capeau_dercon_sales()."
+            )
+        from .crop_valuation import read_holdout
+        holdout = read_holdout(holdout, valuation)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1251,7 +1263,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
                 volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
-                harmonised=harmonised)
+                holdout=holdout, harmonised=harmonised)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -8386,10 +8398,10 @@ class Country:
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', '97d86932905f51cf6abb77f9335152cb3895c3ba27c8c1cffff3a47fa94e5578'),
-                ('2012-13', '97a7620cf2f02676b31a444d53ffb2ffb2b868c6c1d1be9d369ab0101e863419'),
-                ('2015-16', '4bcc91d1d2d5fdb0f0f8a32258a018e62cdb7ccece525d977cf093f3df51dd8e'),
-                ('2018-19', 'cd866c5c210f4d89f9664004cf804fdac45fac16ae57bee8831f0af13ae5cc41'),
+                ('2010-11', '36da046d5d0e1401d84ef0950bf432766dad9d17d97708a925b1b51351a9f9f7'),
+                ('2012-13', '07045a226e496245fb4ead593a9727e23f0a6df0a5245cbc5b1fc257dc8f021b'),
+                ('2015-16', '561c5af33243b5943cb51f8f91e2faf6e06908d80bf3e12f1112977e91b524d2'),
+                ('2018-19', '5a6b9b7d80a5b061d72e554d1168bbfcafea3eaa72c5200640f428fa16dc00cf'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name
@@ -11689,7 +11701,7 @@ class Country:
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
                        metrology=None, allow_inferred=True, shipped_factors=None,
-                       harmonised=False):
+                       holdout=None, harmonised=False):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11700,8 +11712,12 @@ class Country:
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
                     allow_inferred=allow_inferred, shipped_factors=shipped_factors,
-                    harmonised=harmonised)
+                    holdout=holdout, harmonised=harmonised)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
+                if checked['holdout'] is not None:
+                    # GH #2289: a mapping naming a country this call does not
+                    # read is refused here, before anything is read.
+                    checked['holdout'].require_read((self.name,))
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
                 # `j` level); `map_labels` is the {target: variant} selection
@@ -12034,7 +12050,9 @@ class Country:
                 if (name in self._ROSTER_DERIVED
                         and 'household_roster' in self.data_scheme):
                     from .transformations import roster_to_characteristics
+                    from .unknown_age_audit import collect_unknown_ages, report_unknown_ages
                     derived = None
+                    ages: dict[str, Any] = {}
                     try:
                         roster = self._aggregate_wave_data(waves, 'household_roster')
                         if isinstance(roster, pd.DataFrame) and not roster.empty:
@@ -12046,7 +12064,9 @@ class Country:
                             rc_kwargs = {'drop': 'pid', 'final_index': final_index}
                             if age_cuts is not None:
                                 rc_kwargs['age_cuts'] = tuple(age_cuts)
-                            derived = roster_to_characteristics(roster, **rc_kwargs)
+                            derived = roster_to_characteristics(
+                                roster, on_members=collect_unknown_ages(ages),
+                                **rc_kwargs)
                     except (FileNotFoundError, KeyError, ValueError, RuntimeError) as exc:
                         # GH #1532: a named class is never a failed build.
                         # GH #1516: no country has a legacy route for this
@@ -12108,7 +12128,11 @@ class Country:
                         # path above.
                         if market is not None:
                             derived = self._add_market_index(derived, column=market, table=name)
-                        return derived
+                        # GH #2023: outside the except too, so the strict
+                        # lever's refusal is never read as a failed build.
+                        # stacklevel 5: past the two decorators, at the user's line.
+                        return report_unknown_ages(derived, ages, country=self.name,
+                                                   stacklevel=5)
 
                 # The selection is carried to _finalize_result out of band (see
                 # _LABEL_SELECTION): _aggregate_wave_data is @build_transform()-
@@ -12219,7 +12243,8 @@ class Country:
                     from .crop_valuation import value_disposition
                     result = value_disposition(self, result, valuation=valuation,
                                                waves=waves,
-                                               shipped_factors=shipped_factors)
+                                               shipped_factors=shipped_factors,
+                                               holdout=checked['holdout'])
                 return _finish_legacy_result(result)
             doc_parts = [
                 f"Return {name} as a DataFrame, aggregated across *waves*.\n\n",
@@ -12323,6 +12348,16 @@ class Country:
                     "    served as KgSource='shipped'.  Never used by default.  A\n"
                     "    factor of 0 or below is no offer; one the plausibility\n"
                     "    screen refuses blocks the price-implied kilograms.\n"
+                    "holdout : households, or {country: households}, optional\n"
+                    "    With valuation=, households whose sales price nothing,\n"
+                    "    their own uses included: household ids as served in the\n"
+                    "    index level i.  Their rows, recorded sale amounts\n"
+                    "    included, are still served, and their uses are valued\n"
+                    "    from other households' sales.  Reaches sales read from\n"
+                    "    crop_production too (Ethiopia's section 12).  Counts\n"
+                    "    are in the valuation record under 'holdout'.  Feature\n"
+                    "    takes the {country: households} form only.  Every country\n"
+                    "    named must be one the call reads (GH #2289).\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(
@@ -12438,6 +12473,14 @@ class Country:
                     "    compact labels ``00-03``, ``04-08``, …, ``51+``.\n"
                     "    Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are\n"
                     "    allowed and trigger explicit ``[lo, hi)`` labels.\n"
+                    "\n"
+                    "A member whose age is unknown is in no bucket and not in\n"
+                    "``log HSize``.  ``attrs['unknown_age_members']`` counts them by\n"
+                    "country and wave, an ``UnknownAgeWarning`` says so, and\n"
+                    ":func:`lsms_library.unknown_age_audit.unknown_age_reports` lists\n"
+                    "the households (fatal under ``LSMS_AGE_STRICT=1``).  A member\n"
+                    "with an age and no sex is left out too, and is not counted\n"
+                    "there.  GH #2023.\n"
                 )
             if is_monetary_table(name, self.name):
                 doc_parts.append(

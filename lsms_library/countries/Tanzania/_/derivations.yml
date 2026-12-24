@@ -428,3 +428,87 @@ Tanzania::crop_production::r1-short-sale-kg-hundredfold:
     tanzania_nps_crops.round_crop_production.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)"'
   since: '2026-12-22'
+
+# GH #2284: a blank has nowhere to carry a key, so `rows: 0` in this entry and its
+# plot_features twin is where the withholding is disclosed.  One function serves both.
+Tanzania::crop_production::season-year-conflict-withheld:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  columns: [season_year]
+  rows: 0
+  rule: >-
+    season_year is NA on the short-rains rows of a household whose own answers to "What
+    year was the last completed short rainy season?" differ, between the filter file, 3A
+    and 3B or within one of them.  No answer is preferred.  44 rows of 23 households are
+    blank for this: 10 (5 households) in 2008-09, 6 (4) in
+    2010-11, 17 (8) in 2012-13, 11 (6) in the 2014-15 Refresh sample, none in Extended.  The rows stay, with
+    every other column, and carry no key for this.  A year that is served is the
+    household's own answer and is not a derivation.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:season_years
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_season_year_conflict
+  raw_variables:
+    - 2008-09 s3aq64 (3A), s3bq65 (3B); household hhid
+    - 2010-11 ag2a_11 (filter), ag3a_73 (3A), ag3b_74 (3B); household y2_hhid
+    - 2012-13 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B); household y3_hhid
+    - 2014-15 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B), in each sample; household y4_hhid
+  assumptions:
+    - text: >-
+        a household has one last completed short rains, so two years cannot both be
+        right, and nothing recorded says which one is.
+      basis: modelling-choice
+      evidence: >-
+        GH #2284, ruling 2026-12-23: NA where the household's answers conflict.
+    - text: >-
+        codes 1 and 2 are the earlier and later year printed on the round's form: 2007 /
+        2008, 2009 / 2010, 2011 / 2012 and, in both 2014-15 samples, 2013 / 2014.
+      basis: questionnaire
+      evidence: >-
+        plot roster and section 3 of the forms of WB 76, 1050, 2252, 2862 and 3455.  The
+        2014-15 3B value labels say 2011 / 2012; the form is followed.
+  validated_against: >-
+    tests/test_gh2284_tanzania_season_year.py pins the blank rows and households by
+    sample, and that derivation_inputs returns exactly the households blank here among
+    those with a short-rains row.  It returns 77 households in all, one row per answer;
+    54 have no short-rains row in this table.
+  contents: 'Tanzania/_/CONTENTS.org, "The short-rains year is served as =season_year= (GH #2284, 2026-12-23)"'
+  since: '2026-12-23'
+
+Tanzania::plot_features::season-year-conflict-withheld:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  columns: [season_year]
+  rows: 0
+  rule: >-
+    season_year is NA on the short-rains rows of a household whose own answers to "What
+    year was the last completed short rainy season?" differ, between the filter file, 3A
+    and 3B or within one of them.  No answer is preferred.  33 rows of 24 households are
+    blank for this: 5 (4 households) in 2008-09, 5 (4) in
+    2010-11, 10 (8) in 2012-13, 11 (7) in the 2014-15 Refresh sample, 2 (1) in Extended.  The rows stay, with
+    every other column, and carry no key for this.  A year that is served is the
+    household's own answer and is not a derivation.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:season_years
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_season_year_conflict
+  raw_variables:
+    - 2008-09 s3aq64 (3A), s3bq65 (3B); household hhid
+    - 2010-11 ag2a_11 (filter), ag3a_73 (3A), ag3b_74 (3B); household y2_hhid
+    - 2012-13 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B); household y3_hhid
+    - 2014-15 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B), in each sample; household y4_hhid
+  assumptions:
+    - text: >-
+        a household has one last completed short rains, so two years cannot both be
+        right, and nothing recorded says which one is.
+      basis: modelling-choice
+      evidence: >-
+        GH #2284, ruling 2026-12-23: NA where the household's answers conflict.
+    - text: >-
+        codes 1 and 2 are the earlier and later year printed on the round's form: 2007 /
+        2008, 2009 / 2010, 2011 / 2012 and, in both 2014-15 samples, 2013 / 2014.
+      basis: questionnaire
+      evidence: >-
+        plot roster and section 3 of the forms of WB 76, 1050, 2252, 2862 and 3455.  The
+        2014-15 3B value labels say 2011 / 2012; the form is followed.
+  validated_against: >-
+    tests/test_gh2284_tanzania_season_year.py pins the blank rows and households by
+    sample, and that derivation_inputs returns exactly the households blank here among
+    those with a short-rains row.  It returns 77 households in all, one row per answer;
+    53 have no short-rains row in this table.
+  contents: 'Tanzania/_/CONTENTS.org, "The short-rains year is served as =season_year= (GH #2284, 2026-12-23)"'
+  since: '2026-12-23'

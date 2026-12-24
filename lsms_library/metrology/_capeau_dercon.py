@@ -206,7 +206,9 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
 
 
 def _price_node(row):
-    return ("p", row.t, row.period, row.market)
+    # Keep sale and purchase counts distinct even when the unit coefficients
+    # are shared. In the original suppliers stage is constant within a block.
+    return ("p", row.t, row.period, row.market, row.stage)
 
 
 def _observation(row, scopes):
@@ -256,6 +258,14 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
         fits = _fit_components(edges, _solve)
     else:
         fits = hierarchy.fit(rows, edges, scopes)
+        if hierarchy.joint:
+            # A fitted gap can predict the other stage in a one-sided cell.
+            # A separate fit never supplies the missing stage.
+            for p, row in list(cells.items()):
+                other = "producer" if row.stage == "retail" else "retail"
+                target = (*p[:-1], other)
+                if target in fits and target not in cells:
+                    cells[target] = row._replace(stage=other)
 
     for p, row in cells.items():
         key = {name: getattr(row, name) for name in BASE}
@@ -297,7 +307,8 @@ def estimate(records, *, scopes=None, hierarchy=None):
     By default each native unit has a separate effect per market and period.
     A scope of "market" shares it over time, "wave" over space within a
     period and "country" over both. Countries, goods, forms, stages,
-    currencies and standard units always have separate fits.
+    currencies and standard units have separate fits. A joint hierarchy
+    explicitly links the retail and producer stages within each block.
 
     An optional hierarchy replaces these scopes and supplies its own
     penalized fit, without classical standard errors.
@@ -352,7 +363,8 @@ def estimate(records, *, scopes=None, hierarchy=None):
         hierarchy.index_candidates(rows.dropna(subset=["log_value"]))
 
     prices, conversions = [], []
-    for _, group in rows.dropna(subset=BASE).groupby(_BLOCK, observed=True, sort=True):
+    block = _BLOCK if hierarchy is None else hierarchy.block
+    for _, group in rows.dropna(subset=BASE).groupby(block, observed=True, sort=True):
         _estimate_block(group, scopes, prices, conversions, hierarchy)
     return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE + OPTIONAL["prices"]),
             pd.DataFrame(conversions, columns=UNIT_KEY + UNIT + OPTIONAL["conversions"]),

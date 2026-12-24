@@ -3678,7 +3678,9 @@ The fill must also preserve the existing finalizer's hollow-row boundary.
 Before normalizing =u=, assembly records whether any of its exact returned
 payload (=Quantity, u, Purchased, Quantity_purchased, Improved=) is nonmissing.
 Only those records receive =Unknown=; an entirely missing payload stays hollow
-for the existing =dropna(how='all')=. Observed False, zero and literal blank
+for the existing =dropna(how='all')=.  [One exception since 2026-12-23: a W1-W3
+seed line whose =s11eq3= says yes is retained through a private marker; see
+"2026-12-23 -- A seed line whose =s11eq3= says yes stays".] Observed False, zero and literal blank
 or string-marker units still count as existing payload. Keys or an ignored
 extra source column do not. The keep-first dedup remains before that finalizer
 drop, so a hollow first duplicate does not expose a later observed duplicate.
@@ -5072,7 +5074,11 @@ The existing seed gate still excludes missing/unmapped lookup results and can
 refuse fractional numeric codes. No new =unknown_crop= population or universal
 zero rule is introduced. The source still retains no-quantity/tree-crop seed
 rows despite the older reported-quantity prose; existing =Purchased=False=
-with absent purchase amounts remains unadjudicated. #1118/#1041 retained-unit,
+with absent purchase amounts remains unadjudicated.  [Adjudicated 2026-12-22,
+GH #2273: see "2026-12-22 -- Seed =Purchased= reads the purchase screen".
+The no-quantity seed rows whose only payload was that False now leave, except
+a W1-W3 line whose =s11eq3= says seed was used: "2026-12-23 -- A seed line
+whose =s11eq3= says yes stays".] #1118/#1041 retained-unit,
 #867 share, mixed-channel and WAITING recall caveats are separate.
 
 Seventy-six focused invented cases passed at =283cbe44= (35 marker plus 41
@@ -5455,6 +5461,45 @@ other country's hash moves, and neither do any of the 45
 cold, and because no build reads the Aggregate column, the rebuild serves the
 same default frames.  Only =labels='Aggregate'= output changes.
 
+** 2026-12-23 -- =Demand Label=, an opt-in food grouping by form (GH #2325)
+
+=harmonize_food= has a third label column, read by =labels='Demand'=.  Preferred
+and Aggregate labels, and every default, are unchanged.  It copies the Aggregate
+except:
+
+| Preferred                                               | Aggregate    | Demand                        | why                                                        |
+|---------------------------------------------------------+--------------+-------------------------------+------------------------------------------------------------|
+| Fish--fresh, Fish--frozen, Fish--smoked, Fish--dried    | Fish         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Okra--fresh, Okra--dried                                | Okra         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Pepper (2010Q3, 2011Q1, 2012Q3), Fresh Pepper (2013Q1-) | Fresh Pepper | Pepper (fresh or unspecified) | the first cards say only "Pepper"; the name claims no form |
+
+*The screen.*  CFE at =fb9bd84c=, purchased food, six visits 2010Q3-2016Q1,
+Preferred labels, region markets.  A group passes when the range of its members'
+elasticities is below 1.348 times the smallest standard error, so range / limit
+should be below 1.  "All" keeps only goods seen in every zone and visit.
+
+| Aggregate group | all     | available | members never bought together               | in Demand |
+|-----------------+---------+-----------+---------------------------------------------+-----------|
+| Fish            | 4.52    | 4.96      | none (fewest: 426 household-visits)         | split     |
+| Okra            | 1.20    | 1.24      | none (676)                                  | split     |
+| Gari            | 1.98    | 0.62      | none (376)                                  | pooled    |
+| Rice            | 0.20    | 0.005     | none (529)                                  | pooled    |
+| Fresh Pepper    | missing | missing   | Pepper with Fresh Pepper                    | pooled    |
+| Maize           | missing | missing   | 6 of 10 pairs                               | pooled    |
+| Groundnuts      | missing | missing   | Groundnuts with either shelled or unshelled | pooled    |
+| Melon           | missing | missing   | none, but at most 5 household-visits a pair | pooled    |
+
+"Missing" is not a pass: fewer than two members could be estimated.  Gari's
+result depends on the coverage rule, and yellow gari is imprecise.
+
+*Rules for the column.*  A label never gets a form more specific than the one
+reported.  Every Preferred Label needs a Demand Label
+(=tests/test_gh2325_nigeria_demand_labels.py= fails on a blank).
+
+*Use it on food tables.*  =labels= does not touch =crop_production=, whose level
+is =crop=.  Crop code 2120, "Okro", already has the Preferred Label
+=Okra--fresh=: do not read a form from it.
+
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
 Bounded diagnosis =6cfbaa73b43351eaae25c3e22e8b692a8957b81b=, independently
@@ -5568,6 +5613,11 @@ normal sample/ID/area/tenure policy and both held PH cells remain unchanged.
 A separately authorized actual backend retry is required after pure graph checks.
 
 * 2026-11-10 -- W1–W3 nonfood source declarations are anchored beside their scripts (GH #1288)
+
+[Superseded 2026-12-22 (GH #2161, item E): the three scripts read their
+sources through =../Data/= and the declarations and guards are gone, as in
+2010-11 since 2026-12-21; see "2026-12-21 -- Code-shaped values decoded under
+GH #2161".]
 
 The W1/W2/W3 =nonfood_expenditures.py= loops already contain all 10/10/8
 countries-root CSV path literals. A variable =get_dataframe(fn)= does not hide
@@ -6956,6 +7006,40 @@ Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
 (/2026-12-23:/ both checks are now report-only screens: quantities, "Sale above harvest" 2026-12-20; values, "Sale value above harvest value" 2026-12-23.)
 
+* 2026-12-23 -- Counting how far a cluster's households agree on its fix (GH #2241)
+
+Ruled by the maintainer, 2026-12-23: a separate helper, not a column.
+=lsms_library.cluster_agreement.cluster_coordinate_agreement('Nigeria')=
+returns, per =(t, v)=, the households, the households with a complete
+coordinate pair and the distinct pairs. It reads the household rows, before
+=cluster_features= selects one, and returns no coordinate. It serves nothing
+new and is on no build path.
+
+*The idiosyncrasy it shows.* Each wave has a planting and a harvest round, and
+they are counted apart: a cluster can disagree in one and not in the other.
+An =ea=0= household is normally its own =moved-= cluster of one, so it cannot
+disagree with anyone. The exception: 20 households in 2019Q1 and 31 in 2024Q1
+reuse their planting cluster ("Labelled same-location PH answers" above). In all,
+2,105 of the 7,128 cluster-rounds below have one household; =households > 1=
+leaves the rest. Cold at =23ac02291=:
+
+| round  | clusters | households | with a pair | clusters with 2+ distinct pairs | clusters mixing a pair with none | clusters with none |
+|--------+----------+------------+-------------+---------------------------------+----------------------------------+--------------------|
+| 2010Q3 |      500 |      5,000 |       5,000 |                               0 |                                0 |                  0 |
+| 2011Q1 |      500 |      4,939 |       4,939 |                               0 |                                0 |                  0 |
+| 2012Q3 |      649 |      4,880 |       4,783 |                               5 |                               65 |                  2 |
+| 2013Q1 |      662 |      4,854 |       4,787 |                               6 |                               39 |                  2 |
+| 2015Q3 |      792 |      4,696 |       4,612 |                              24 |                               57 |                  8 |
+| 2016Q1 |      823 |      4,594 |       4,594 |                               4 |                                0 |                  0 |
+| 2018Q3 |      685 |      5,263 |       5,116 |                              50 |                               92 |                 14 |
+| 2019Q1 |      706 |      5,025 |       5,025 |                              27 |                                0 |                  0 |
+| 2023Q3 |      911 |      5,067 |       4,883 |                              34 |                               70 |                 25 |
+| 2024Q1 |      900 |      4,771 |       4,771 |                              31 |                                0 |                  0 |
+The planting rounds 5 / 24 / 50 and the W5 rounds 34 / 31 are the counts given
+above. Two pairs are the same only if both numbers are equal as released: with
+a tolerance of a metre 2018Q3 is 49 and 2019Q1 is 26, and nothing else moves.
+A disagreement is not evidence of a move or of an error.
+
 * 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
 
 *Idiosyncrasy.*  Nigeria is post-planting/post-harvest, and the approved W4/W5
@@ -7035,7 +7119,8 @@ Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
 queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
 missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
 code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
-stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
+stay served (the asset ages were ruled separately on 2026-12-22, below, and
+decoded by the evening ruling of that day).  Decoded at the read, tier B, in this country's first curated
 file (=_/missing_codes.yml=):
 
 | source file | variable | code | served as | wave | cells |
@@ -7052,7 +7137,12 @@ file (=_/missing_codes.yml=):
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq3a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq6a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
 | =2012-13/Data/sect7b_plantingw2.csv= | =s7bq7a= | 999 | =food_acquired.Quantity= | 2012Q3 | 9 |
-| =2010-11/Data/sect82_plantingw1.csv= | =s8q4= | 999 | =nonfood_expenditures.Expenditure= | 2010Q3 | 1 |
+| =2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta= | =s5q3= | 99 | =assets.Age= | 2010Q3 | 3 |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta= | =s5q3= | 99 | =assets.Age= | 2012Q3 | 3 |
+| =2015-16/Data/sect5_plantingw3.dta= | =s5q3= | 99 | =assets.Age= | 2015Q3 | 6 |
+| =2010-11/Data/Post Planting Wave 1/Household/sect5b_plantingw1.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2010Q3 | 3 lines |
+| =2012-13/Data/Post Planting Wave 2/Household/sect5b_plantingw2.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2012Q3 | 28 lines |
+| =2015-16/Data/sect5_plantingw3.dta= | =s5q3= (=s5q2= = 98) | 98 | =assets.Age= | 2015Q3 | 1 line |
 
 - =plot_inputs= 2010Q3 =Quantity= reads two channels (=s11dq8= free, =s11dq15=
   purchased) and 2012Q3 two (=s11eq6a=, =s11eq18a=); each is decoded where it
@@ -7060,33 +7150,48 @@ file (=_/missing_codes.yml=):
 - =s4aq52= 99 is an infant's weight in kilograms; =s5q1= 99 an asset count.
 - The =cells= column is the census row's served cells, shared by the variables
   that feed it (2012Q3 =food_acquired.Quantity=: 5 + 2 + 2 = 9).
-- =plot_inputs.Purchased= follows its quantity: on the 10 rows whose purchased
-  quantity was 999 it is now NA (it was True).
+- =plot_inputs.Purchased= on the 10 rows whose purchased quantity was 999
+  (it was True): 9 are NA (2010Q3 fertilizer, whose path tests for an NA
+  quantity); one seed row (household 220066, 2012Q3, plot 1, =Yam--roots=,
+  =Tuber=) is False, through the older seed fill: =seed_rows_for_wave= runs
+  =purchased.where(~(pq == 0), False)=, which fills False wherever the
+  purchased quantity is NA.  The source line records a purchase (=s11eq14= =
+  1, =s11eq21= = 12,000).  Found by the review of PR #2248 (N1, 2026-12-22);
+  the fill itself is older and is GH #2273.  Since the ruling on GH #2273
+  (2026-12-22) the row is True: the seed rule reads that screen ("2026-12-22
+  -- Seed =Purchased= reads the purchase screen").
 - The kilogram factors move with the decoded food rows, which were evidence for
   the price-ratio inference: at head 1,271 =food_prices= and 1,296
   =food_quantities= rows change value (=Bread= per =piece=: 0.900 -> 0.905 kg).
 - 2010Q3 =nonfood_expenditures= 999 (=s8q4= of =sect82_plantingw1.csv=, rank
-  211; household 260004, item 312) was unreachable: =2010-11/_/nonfood_expenditures.py=
-  read its ten files through countries-root paths (=Nigeria/2010-11/Data/...=),
-  which the decode keys as =2010-11/_/Nigeria/2010-11/Data/...=, so no decision on
-  a source file reached the read.  On the maintainer's ruling of 2026-12-21 the
-  script reads them through =../Data/=, as other scripts do, and the decision
-  ships.  The decoded amount is NA, and this table is sparse (an NA amount has no
-  row: the script's =dropna()=), so the row (2010Q3, 260004, item 312) leaves the
-  table.  The other three waves' =nonfood_expenditures.py=
-  (2012-13, 2015-16, 2018-19) still read countries-root paths beside checked
-  =../Data/= declarations (GH #1288), so a decision on one of their source files
-  would not reach the table either; none is shipped.
-- The =s8q4= 999 reads as an amount: the other 1,019 positive =s8q4= amounts of
-  item 312 run 5 to 12,000 naira (median 350), and 20% of them are 999 or more.
-  Decoded as ruled.
+  211; household 260004, item 312 =Water=) is served as recorded.  It was
+  unreachable at first: =2010-11/_/nonfood_expenditures.py= read its ten files
+  through countries-root paths (=Nigeria/2010-11/Data/...=), which the decode
+  keys as =2010-11/_/Nigeria/2010-11/Data/...=, so no decision on a source file
+  reached the read.  On the maintainer's ruling of 2026-12-21 the script reads
+  them through =../Data/=, as other scripts do, and PR #2248 shipped a decision
+  that took the row out of the table (an NA amount has no row: the script's
+  =dropna()=).  On 2026-12-22 (evening) the maintainer ruled the value served as
+  recorded, by item 10's rule (a value inside its peers' range is served; GH
+  #2161), so the decision is removed and the row is back.  The =../Data/= read
+  stays.  The other 1,019 positive =s8q4= amounts of item 312 run 5 to 12,000
+  naira (median 350), and 20% of them are 999 or more.
+- The other three waves' =nonfood_expenditures.py= (2012-13, 2015-16, 2018-19)
+  read countries-root paths beside checked =../Data/= declarations (GH #1288),
+  so a decision on one of their source files would not have reached the table.
+  On the maintainer's ruling of 2026-12-22 (GH #2161, item E) they read
+  =../Data/= too; the declarations and their guards are gone, and the W5
+  non-food proof (=Country._nigeria_w5_nonfood_answer=) re-pins the four leaf
+  digests (2010-11's comment moved too).  No decision is shipped on those
+  files, so the table should not move; the follow-up PR's cold arms check it
+  frame-equal, base against head (ledger
+  =.coder/ledger/sweep-missing-code-decisions-20261221.md= §7).
 - Asset ages, =s5q3= = 99 (=assets.Age=; queue ranks 93, 92 and 68: 2010Q3 3
-  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6), are NOT decoded.
+  cells, 2012Q3 5 source cells of which 3 served, 2015Q3 6) were first kept.
   The asset ages of the queue were ruled separately on 2026-12-22 ("check
   each, decode if code": decode 99 where it is a code, an isolated maximum, a
   label or questionnaire wording; keep it where it is plausible in a
-  continuum).  Nigeria meets none of the three code tests, so 99 stays served,
-  and the question is raised with the maintainer (the ledger's open items):
+  continuum), and Nigeria met none of the three code tests:
   - not isolated: 98 lies directly below and is the larger heap in two waves
     (2010Q3: 97 3, 98 13, 99 3; 2012Q3: 98 31, 99 5; 2015Q3: 98 2, 99 6);
   - no label: =s5q3= carries no value labels;
@@ -7102,6 +7207,17 @@ file (=_/missing_codes.yml=):
   are consecutive lines of the file: computers, a microwave, satellite dishes).  So
   98 in =s5q3= looks like the owner code copied into the years column, and
   decoding 99 alone would leave that larger heap served.
+- *Decoded, 2026-12-22 (evening; GH #2161, item I).*  The maintainer ruled:
+  decode 99, and decode 98 where =s5q2= = 98.  Six decisions, two per file:
+  99 unconditionally, and 98 with =when: {variable: s5q2, equals: 98}=.  The
+  loader accepts that companion: =s5q2= carries no value labels in any of the
+  three files, so it reads as a number on the build's label read too (the
+  refusal in =missing_codes._when_hits= is for a labelled companion).  Source
+  lines: 2010-11 99 on 3, 98 beside =s5q2= = 98 on 3 (the other 10 98s are
+  served, as are the 3 97s); 2012-13 99 on 5, 98 on 28 (3 served); 2015-16 99
+  on 6, all six with =s5q2= = 98, and 98 on 1 (1 served).  The 2018-19 file
+  (=sect5_plantingw4.dta=) is not in the queue and gets no decision; it has no
+  single =s5q2= (its columns are =s5q2a= and =s5q2_1= ... =s5q2_10=).
 
 * 2026-12-20 -- The W5 date shape owner is hashed for =interview_date= only (GH #2037)
 
@@ -7181,6 +7297,34 @@ sales get no price at all, not even a price per reported unit.  Of the eight
 countries fitted, Uganda is the only other one this reaches.  A ruling question (Q2210-6 in the ledger).  Nothing served changes.
 Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* household_roster in 2012-13 and 2015-16 keeps people who have left, mostly with no age (GH #2023, 2026-12-23)
+
+In these two waves the roster lists the previous visit's members, asks whether each is still a member, and
+the served roster keeps those who are not.  Raw files, people with a blank age by that answer:
+
+| round  | question | blank age |    No |  Yes | unanswered |
+|--------+----------+-----------+-------+------+------------|
+| 2012Q3 | =s1q4=   |     2,664 | 2,168 |  494 |          2 |
+| 2013Q1 | =s1q14=  |     1,073 | 1,054 |    5 |         14 |
+| 2015Q3 | =s1q4=   |     5,268 | 5,268 |    0 |          0 |
+| 2016Q1 | =s1q4a=  |     6,651 | 6,651 |    0 |          0 |
+
+(=sect1_plantingw2=, =sect1_harvestw2=, =sect1_plantingw3=, =sect1_harvestw3=.  =s1q4= is the age in the two
+post-harvest files.)
+
+- *2012-13*: the answer is served as =in_housing= (Yes/No; from =s1q4= in 2012Q3 and =s1q14= in 2013Q1).  The
+  residence filter of =household_characteristics= does not read it.  A No does not always mean a blank age:
+  47 people with a No have an age in 2012Q3, and 1,863 in 2013Q1, where the question comes after the age.
+- *2015-16*: everybody with a No has a blank age and nobody with a Yes does.  The answer is not served, so
+  nothing in the served roster says who left.
+- *2018-19 and 2023-24 do not keep these people.*  Their sex, relationship and age are all blank, and the
+  wave scripts drop such rows with =dropna(how='all')=: 2,739 raw rows in 2018Q3 (=s1q4=), 3,780 in 2019Q1
+  (=s1q4a=), 4,588 in 2023Q3 and 2,594 in 2024Q1 (=s1q4= in both).  All of them answered No.
+
+=household_characteristics= leaves out anybody with no age, so a leaver without one is not counted in the
+household, which is right.  =UnknownAgeWarning= counts them all the same: it cannot tell a leaver from a
+resident whose age is missing.  Do not fill a leaver's blank age: it would count that person as a member.
+
 * 2026-12-21 (later) -- Crop sale prices in Metrology: the majority dimension decides (GH #2210)
 
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
@@ -7202,3 +7346,145 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-22 -- Seed =Purchased= reads the purchase screen (GH #2273)
+
+=seed_rows_for_wave= used to end =purchased.where(~(pq == 0), False)=, where
+=pq= is the summed quantity of the purchase channels.  A comparison with NA is
+False, so every seed row whose purchased quantity was NA was served =False=: a
+blank read as an observed "no".  That included the row PR #2248's review found
+(household 220066, 2012Q3, plot 1, =Yam--roots=), whose source line records a
+purchase (=s11eq14= = 1, 12,000 naira) beside a decoded 999 quantity.
+
+Maintainer ruling 2026-12-22 (GH #2273, option 3): read the purchase screen.
+W1-W3 (=sect11e=) ask =s11eq14= (1 yes, 2 no) before the purchase channels,
+and the rule is now
+
+| =s11eq14=   | purchased quantity NA | 0     | > 0  |
+|-------------+-----------------------+-------+------|
+| 1 (yes)     | True                  | True  | True |
+| 2 (no)      | False                 | False | True |
+| blank       | NA                    | NA    | True |
+
+W4 and W5 (=sect11f=) have no purchase channel and no screen, so their seed
+=Purchased= is NA on every row (it was False).  Without a screen the rule is
+True on a positive quantity, False on an exact 0 and NA otherwise.
+
+Served seed rows by wave, base (=dec18ef52=) -> head, cold.  The head here is
+the 2026-12-23 head, with the seed-use exception below (2010Q3 NA 97 -> 132 and
+2012Q3 NA 10 -> 14 are its 39 rows):
+
+| wave   | False          | True          | NA            | rows            |
+|--------+----------------+---------------+---------------+-----------------|
+| 2010Q3 | 9,800 -> 8,436 | 2,408 -> 2,462 | 0 -> 132     | 12,208 -> 11,030 |
+| 2012Q3 | 10,682 -> 9,707 | 1,718 -> 1,734 | 0 -> 14     | 12,400 -> 11,455 |
+| 2015Q3 | 9,905 -> 9,844 | 1,808 -> 1,812 | 0 -> 16      | 11,713 -> 11,672 |
+| 2018Q3 | 15,177 -> 0    | 0 -> 0        | 0 -> 14,091   | 15,177 -> 14,091 |
+| 2023Q3 | 10,481 -> 0    | 0 -> 0        | 0 -> 9,989    | 10,481 -> 9,989  |
+
+On the rows both serve, False -> True on 74 (54 / 16 / 4: a yes with no
+positive quantity, two of them W1 rows with a purchased quantity of exactly 0)
+and False -> NA on 24,242; no True moves and no other column changes.
+
+*3,742 seed rows leave the table* (1,178 / 945 / 41 / 1,086 / 492).  Each had
+no quantity, no unit and no improved flag; its only payload was the fabricated
+False, which also earned it =u= = =Unknown= through =assemble_plot_inputs='s
+payload rule (above, 2026-10-30 and the #1118/#1041 entry).  With =Purchased=
+NA the row is hollow and =_finalize_result='s =dropna(how='all')= removes it,
+as it removes any other all-NA row.  By source line: in W1-W3 each is a line
+whose seed-use question =s11eq3= ("have you used any seed on this plot?")
+answers no or is blank and that records nothing else (a few keys hold two such
+lines); in W4/W5 each is a tree-crop line (=s11fq0= / =s11fq2= = 2), whose
+planting quantity the roster does not ask.  Household 220066's =Cashew nut=,
+=Palm oil= and =Unground Ogbono= on plot 1 are three of them.  The older note
+that no-quantity seed rows "remain in place" no longer holds for these.
+
+An earlier version of this entry said 3,781 rows left and called them
+"plot-crop lines that record no seed at all".  Review 97cc294b showed that 37
+of them answer yes to =s11eq3=; the maintainer ruled on 2026-12-23 that such a
+line stays (next entry), and the build's own constructor finds 39 (35 / 4 / 0;
+the review counted 2 in 2012Q3).  The two others are household 60026's plots 1
+and 2 (cassava): each records a leftover-seed unit code (=s11eq6b= 60 and 40)
+and no quantity.  Neither code has a label in that file, so the build's unit
+reader returns NA for both, and the line holds nothing else the table reads;
+it is served with =u= = =Unknown=.  The review read the code itself as an
+answer.  (A unit the file does label is content without a quantity: 37 other
+seed rows, 11 in 2010Q3 and 26 in 2012Q3, are served with a unit and no
+quantity, as the #1118 entry's "no-quantity recorded units remain exact"
+says; review eaaa6774.)  Pinned in
+=tests/test_gh2273_nigeria_seed_purchased.py=.
+
+*What W4/W5 drop is not nothing.*  W4/W5 have no seed-use question at the
+plot-crop grain (=sect11f= is the planting roster; =sect11e1= asks about seed
+per household and crop, with no plot).  Of the dropped tree-crop lines, 289 of
+1,088 (W4, =s11fq7=) and 152 of 492 (W5, =s11fq17=) record trees planted this
+season, and =s11fq7a= / =s11fq18= (improved or traditional) are answered on
+exactly those lines.  =plot_inputs= does not read those columns, so these
+plantings are not in it.  Reported, not built (ruling 2026-12-23).
+
+* 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
+
+Maintainer ruling 2026-12-23, on review 97cc294b of PR #2328: a W1-W3 seed line
+that answers yes to =s11eq3= stays in =plot_inputs= even when it holds nothing
+else, meaning "seed used, amount unknown".  =Purchased= is NA unless =s11eq14=
+answers.  The other dropped lines still drop.
+
+=seed_rows_for_wave(seed_used=...)= reads =s11eq3= (1 yes, 2 no) in W1-W3 and
+carries it in a private =_seed_used= column.  =assemble_plot_inputs= treats that
+marker, and only that marker, as payload, so the line takes =u= = =Unknown=
+under the #1118 rule and passes =dropna(how='all')=.  The column is never
+served, and no other column rescues an empty record
+(=test_ignored_extra_payload_cannot_rescue_a_hollow_returned_record=).  W4/W5
+pass nothing.
+
+*What an all-missing seed row means.*  A =Seed= row with =Quantity=,
+=Purchased=, =Quantity_purchased= and =Improved= all NA and =u= = =Unknown= is a
+W1-W3 line whose household said it used seed on the plot and, on that line,
+recorded no amount, purchase answer or variety, and no unit, except two lines
+that hold an unlabelled unit code with no amount (household 60026, 2012Q3,
+below).  No other row is served that way.  One of them is not "no amount" for
+the plot: on one 2010Q3 yam plot a second yam line, with another crop code,
+records a purchase and 14 units of seed, and the keep-first step below drops
+it (review eaaa6774; #2351).
+39 such rows, all of them rows the 2026-12-22 entry above had dropped: 2010Q3
+35, 2012Q3 4, none later; 29 of the 39 say the seed was left over
+(=s11eq4= = 1).  =plot_inputs= goes from 92,839 to 92,878 rows.  Every other
+table, and every other =plot_inputs= row, is frame-equal (cold, base
+=e225c1110=, head =a14fc5d21=).  They are =u= = =Unknown= rows with no amount,
+so the canonical CONSUMER RULE counts 39 more unknown-unit rows.
+
+*Lines that answer no ARE served in 2015Q3.*  By source line:
+
+| wave   | =s11eq3= no | served | how |
+|--------+------------+--------+-----|
+| 2010Q3 | 847        | 0      | 845 record nothing; 2 lose the keep-first dedup to a yes line on their key |
+| 2012Q3 | 840        | 1      | =Purchased= False from =s11eq14= = 2, nothing else |
+| 2015Q3 | 934        | 892    | the same: =s11eq14= = 2, no quantity, no unit |
+
+In 2015Q3, 899 of the 934 lines also answer =s11eq14= = 2 (in 2010Q3 every
+no line leaves =s11eq14= blank), and the purchase rule serves that explicit no
+as =Purchased= False, as the old fill did; 892 rows result (7 lines lose the
+keep-first dedup).  So "a line that says no seed was used is not served" holds
+in W1 and W2, but for one 2012Q3 line, and not in W3.  Ruled 2026-12-23
+(maintainer): those 892 rows (no seed used, none bought) stay served as they
+are.  Blank =s11eq3=: 18 2015Q3 lines carry a payload and are
+served; the rest record nothing and leave, or fail the crop gate (6 in
+2010Q3).
+
+*Yes lines that are still not served.*  None is empty any more.  In 2010Q3, 3
+have no crop code and fail the crop gate.  The rest lose the keep-first dedup:
+=assemble_plot_inputs= keeps the first line of each
+=(t, i, plot_id, input, crop)= key (=drop_duplicates(keep='first')=), and the
+key carries the library's crop LABEL, not the survey's crop code.  Yes lines
+that lose: 2010Q3 215, 2012Q3 152, 2015Q3 119.  449 of the 486 have a
+different crop code from the line that is served under the same label: 443
+are kinds of yam (codes 1120-1124 are all =Yam--roots=), 5 pepper and 1
+maize.  Only 37 repeat the served line's code.  479 carry a quantity (480 as
+stored; one is a decoded 999), and 393 differ from the line that is served.
+So the table keeps one kind of yam per plot and drops the others, as
+=crop_production= did until #1433.  Pre-existing, not introduced by #2273 or
+this ruling, and not built here: GH #2351 (review eaaa6774).
+
+*Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
+hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
+0 of 47 and =framework_imports_fingerprint= 0 of 38.

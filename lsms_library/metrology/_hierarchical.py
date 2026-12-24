@@ -2,8 +2,9 @@
 
 Metrology-hierarchy ledger §§2–5. Each unit has one unpenalized country
 intercept. All other effects are either omitted or have positive penalties.
-Only the intercepts can pass an unidentified change of scale between cells,
-so the equation (8) component and anchor logic still applies.
+Only the intercepts can pass an unidentified change of scale between cells.
+With sales we check separately whether the stage intercept is identified
+(metrology-sales ledger §§3–5).
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ def _terms(k, p, paths):
         yield k, path[:depth], p[2]
 
 
-def _restrictions(columns, anchored):
+def _restrictions(columns, fixed):
     """Independent rows of C in C beta = 0 on the actual training support.
 
     A sibling-by-period interaction is an edge in a bipartite graph. Its
@@ -74,10 +75,10 @@ def _restrictions(columns, anchored):
                 if period != omit:
                     rows[period].append(col)
             yield from rows.values()
-    if not anchored:
-        # Fix one root only for computing gauge-invariant native prices.
-        first = next(iter(columns))[0]
-        yield [columns[first, (), None]]
+    # Fix one root per unanchored component. Only native contrasts
+    # survive this normalization.
+    for k in fixed:
+        yield [columns[k, (), None]]
 
 
 def _incidence(rows, size):
@@ -159,7 +160,7 @@ def _solve_system(gram, rhs, order, penalties):
     return scale * solution
 
 
-def _ridge(x, y, weights, means, cell, penalties, columns, anchored):
+def _ridge(x, y, weights, means, cell, penalties, columns, fixed):
     """Weighted FWL on observed price indicators, then constrained ridge.
 
     means = (D' W D)^(-1) D' W for the disjoint price indicators D.
@@ -169,7 +170,7 @@ def _ridge(x, y, weights, means, cell, penalties, columns, anchored):
     y = y - (means @ y)[cell]
     gram = x.T @ x.multiply(weights[:, None]) + sparse.diags(penalties)
     rhs = x.T @ (weights * y)
-    restrictions = list(_restrictions(columns, anchored))
+    restrictions = list(_restrictions(columns, fixed))
     if restrictions:
         c = _incidence(restrictions, len(columns))
         gram = sparse.bmat([[gram, c.T], [c, None]], format="csc")
@@ -222,27 +223,38 @@ class _Fit:
         return math.nan
 
 
-def _solve(edges, paths, space, time):
-    """One connected component, with one row per distinct purchase design."""
+_GAP = ("sale_gap",)  # distinct from any package node ("k", u)
+
+
+def _regress(edges, paths, space, time, fixed, gap=None):
+    """One row per observed price, stage and unit. Absorb price intercepts."""
     prices, columns = {}, {}
     cell, weights, y, design, penalties = [], [], [], [], []
-    anchors = 0
+    if gap is not None:
+        retail = {p[:-1] for p, _, _ in edges if p[-1] == "retail"}
+
+    def add(row, k, p, spatial, temporal):
+        for term in _terms(k, p, paths):
+            _, path, period = term
+            penalty = (spatial if period is None else temporal)[len(path)]
+            if penalty is not None:
+                if term not in columns:
+                    columns[term] = len(columns)
+                    penalties.append(penalty)
+                row.append(columns[term])
+
     for p, k, reports in edges:
-        cell.append(prices.setdefault(p, len(prices)))
+        key = p if gap is None else p[:-1]
+        cell.append(prices.setdefault(key, len(prices)))
         weights.append(reports.n)
         y.append(reports.mean)
         row = []
-        if k is None:
-            anchors += reports.n
-        else:
-            for term in _terms(k, p, paths):
-                _, path, period = term
-                penalty = (space if period is None else time)[len(path)]
-                if penalty is not None:
-                    if term not in columns:
-                        columns[term] = len(columns)
-                        penalties.append(penalty)
-                    row.append(columns[term])
+        if k is not None:
+            add(row, k, p, space, time)
+        # A sale-only cell contributes no gap contrast after FWL. Give
+        # deviations support on mixed cells only and predict elsewhere.
+        if gap is not None and p[-1] == "producer" and key in retail:
+            add(row, _GAP, p, *gap)
         design.append(row)
 
     cell = np.asarray(cell)
@@ -254,12 +266,92 @@ def _solve(edges, paths, space, time):
     effects = {}
     if columns:
         x = _incidence(design, len(columns))
-        beta = _ridge(x, y, weights, means, cell, penalties, columns, anchors)
+        beta = _ridge(x, y, weights, means, cell, penalties, columns, fixed)
         effects = dict(zip(columns, beta))
         y = y - x @ beta
-    # Recover only the unrestricted prices actually present in training.
-    extent = tuple(sorted({p[3] for p in prices})), tuple(sorted({p[2] for p in prices}))
-    return _Fit(dict(zip(prices, means @ y)), effects, paths, anchors, extent)
+    return dict(zip(prices, means @ y)), effects
+
+
+def _extent(prices):
+    return tuple(sorted({p[3] for p in prices})), tuple(sorted({p[2] for p in prices}))
+
+
+def _solve(edges, paths, space, time):
+    """Independent price cells, including separate stages when present."""
+    anchors = sum(r.n for p, k, r in edges if k is None)
+    fixed = [] if anchors else [edges[0][1]]
+    prices, effects = _regress(edges, paths, space, time, fixed)
+    return _Fit(prices, effects, paths, anchors, _extent(prices))
+
+
+def _gap_identified(edges):
+    """Does the sale dummy add rank to the unpenalized design?
+
+    It fails exactly when z = a[cell] - b[unit] on every observed edge.
+    A conflicting potential on a cycle identifies the gap. Parallel
+    purchase and sale edges of the same unit are the shortest such cycle.
+    All stated sizes share the metric node None after removing offsets.
+    """
+    neighbors = defaultdict(list)
+    for p, k in edges:
+        cell, z = p[:-1], int(p[-1] == "producer")
+        neighbors[k].append((cell, z))
+        neighbors[cell].append((k, -z))
+    values = {}
+    for start in neighbors:
+        if start in values:
+            continue
+        values[start] = 0
+        todo = [start]
+        while todo:
+            node = todo.pop()
+            for other, diff in neighbors[node]:
+                value = values[node] + diff
+                if other not in values:
+                    values[other] = value
+                    todo.append(other)
+                elif values[other] != value:
+                    return True
+    return False
+
+
+def _joint_fit(edges, paths, space, time, gap):
+    """Pool unit effects across stages without borrowing an arbitrary scale."""
+    retail = {p[:-1] for p, k in edges if p[-1] == "retail"}
+    producer = {p[:-1] for p, k in edges if p[-1] == "producer"}
+    mixed = len(retail & producer)
+    info = dict(mixed_cells=mixed, log_gap=None, status="separate")
+    if gap is None or not mixed or not _gap_identified(edges):
+        if gap is not None:
+            info["status"] = "unidentified"
+        return _fit_components(edges, lambda e: _solve(e, paths, space, time)), info
+
+    # The same gap links even otherwise disconnected components. Solve
+    # jointly, but keep their identifying metric reports and gauges separate.
+    paired = defaultdict(int)
+    for (p, k), reports in edges.items():
+        paired[p[:-1], k] += reports.n
+    pieces = _components(paired)
+    fixed = [piece[0][1] for piece in pieces if all(k is not None for _, k, _ in piece)]
+    rows = [(p, k, r) for (p, k), r in edges.items()]
+    base, effects = _regress(rows, paths, space, time, fixed, gap)
+    info.update(status="estimated", log_gap=float(effects[_GAP, (), None]))
+    fits = {}
+    for piece in pieces:
+        cells = {p for p, _, _ in piece}
+        anchors = sum(n for p, k, n in piece if k is None)
+        fit = _Fit({}, effects, paths, anchors, _extent(cells))
+        for p, k, _ in piece:
+            if k is not None:
+                fits[k] = fit
+        for p in cells:
+            delta = fit.log_equivalent(p, _GAP)
+            # A sale-only intercept still includes the extrapolated gap.
+            buyer = base[p] if p in retail else base[p] - delta
+            for stage, value in (("retail", buyer), ("producer", buyer + delta)):
+                fit.prices[(*p, stage)] = value
+                fits[(*p, stage)] = fit
+    return fits, info
 
 
 def _splits(rows, groups, folds, criterion, unchecked=None):
@@ -360,7 +452,7 @@ class Hierarchy:
     """Blockwise tuning and refitting, independent of the final holdout."""
 
     def __init__(self, levels, paths, groups, *, penalties, folds, criterion, loss,
-                 unchecked=None, dimension_keys=None):
+                 unchecked=None, dimension_keys=None, sale_gap=None):
         if not isinstance(penalties, (tuple, list)) or not penalties:
             raise ValueError("Supply one or more (space, time) penalty pairs")
         if type(folds) is not int or folds < 2:
@@ -385,6 +477,21 @@ class Hierarchy:
         self.tuning_only = set()
         self.options = dict(hierarchy=levels, penalties=grid, folds=folds,
                             criterion=criterion, loss=loss, selection=[])
+        self.joint = sale_gap is not None
+        self.block = [c for c in _BLOCK if not self.joint or c != "stage"]
+        self.gap = None
+        if self.joint:
+            if isinstance(sale_gap, str) and sale_gap == "separate":
+                self.options["sale_gap"] = "separate"
+            else:
+                if isinstance(sale_gap, str) and sale_gap == "constant":
+                    sale_gap = (None, None)
+                if not isinstance(sale_gap, (tuple, list)) or len(sale_gap) != 2:
+                    raise ValueError("Choose sale_gap='separate', 'constant' or (space, time)")
+                space = _penalties(sale_gap[0], len(levels) - 1)
+                time = _penalties(sale_gap[1], len(levels))
+                self.gap = ([0., *space], time)
+                self.options["sale_gap"] = dict(space=space, time=time)
 
     def index_candidates(self, rows):
         """Keep eligible bills by dimension cell, including unresolved packages."""
@@ -409,8 +516,8 @@ class Hierarchy:
         """Repeat the unique-dimension vote after removing held groups.
 
         A fold can lose the sole kg vote or lose the sole competing L
-        vote. Resolve this before splitting the bills by currency. The
-        only quantities that vote are stated sizes in eligible reports.
+        vote. Purchase-only fits use votes across currencies. Joint
+        fits use purchases and sales within a single currency.
         """
         if self.dimension_keys is None or remaining.empty:
             return remaining
@@ -423,31 +530,37 @@ class Hierarchy:
         return local[local.stated & local.unit.eq(dimension)]
 
     def fit(self, rows, edges, scopes):
-        block = {col: rows[col].iloc[0] for col in _BLOCK}
+        block = {col: rows[col].iloc[0] for col in self.block}
         train, source, scopes, locations = self._fold_data(block, rows, scopes)
         grid = self.options["penalties"]
         criterion = self.options["criterion"]
 
         def fit_one(data, candidate):
             space = [0., *candidate["space"]]  # unpenalized country intercept
+            if self.joint:
+                return _joint_fit(data, locations, space, candidate["time"], self.gap)
             return _fit_components(data, lambda piece: _solve(
-                piece, locations, space, candidate["time"]))
+                piece, locations, space, candidate["time"])), None
 
-        groups = self.groups[train.index]
+        # Choose buyer folds as in purchase-only HCD. Withhold their
+        # sales too, in every period (metrology-sales ledger §4).
+        purchases = train[train.stage.eq("retail")] if self.joint else train
+        groups = self.groups[purchases.index]
         errors = [[] for _ in grid]
         folds = reports = contrasts = 0
         if len(grid) > 1:
-            for held, check in _splits(train, groups, self.options["folds"], criterion,
+            for held, check in _splits(purchases, groups, self.options["folds"], criterion,
                                        self.unchecked):
                 folds += 1
                 remaining = source[~np.isin(self.groups[source.index], held)]
                 training = self._training(remaining, block)
                 _, _, fitting, _, _ = _collect(training, scopes)
-                validation = _validation(train.iloc[check], scopes)
+                validation = _validation(purchases.iloc[check], scopes)
                 # Common support: changing penalties cannot change the
                 # unpenalized roots or the metric links in a training fold.
                 for j, candidate in enumerate(grid):
-                    e, n, comparisons = _errors(validation, fit_one(fitting, candidate), criterion)
+                    fit, _ = fit_one(fitting, candidate)
+                    e, n, comparisons = _errors(validation, fit, criterion)
                     errors[j].extend(e)
                     if j == 0:
                         reports += n
@@ -461,7 +574,10 @@ class Hierarchy:
             values = np.array([score[self.options["loss"]] for score in scores])
             tied = np.isclose(values, values.min(), rtol=1e-12, atol=1e-14)
             best, reason = int(np.flatnonzero(tied)[0]), "cross_validation"
+        fit, gap = fit_one(edges, grid[best])
+        if self.joint:
+            block.update(gap=gap, purchases=len(purchases), sales=len(train) - len(purchases))
         self.options["selection"].append(dict(
             **block, selected=best, reason=reason, folds=folds, reports=reports,
             errors=len(errors[0]), contrasts=None if metric else contrasts, scores=scores))
-        return fit_one(edges, grid[best])
+        return fit

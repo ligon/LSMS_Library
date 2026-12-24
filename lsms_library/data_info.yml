@@ -121,6 +121,9 @@ Index Info:
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
     plot_geovariables: (t, i, plot_id)
+    # GH #2242: producers' household rainfall.  `Period` is the weather year or
+    # `average`, never the survey wave.  No `v`, as for household_geovariables.
+    household_rainfall: (t, i, Period, Window)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -149,6 +152,8 @@ Index Info:
     # `_join_v_from_sample` (the table is household-grain and must NOT emit v
     # itself); no `skip_extra` entry is therefore needed below.
     nonfood_expenditures: (t, v, i, j)
+    # GH #2323: meals and drinks away from home, by household and item group.
+    food_away: (t, v, i, j)
     # GH #2212: producers' household consumption aggregates, one row per
     # household and producer series (`Variable`); see `Columns: consumption`.
     consumption: (t, v, i, Component, Basis, Variable)
@@ -515,6 +520,95 @@ Columns:
     HouseholdSlope:
       type: float
       note: Source slope in percent, not degrees.
+    OffsetBasis:
+      type: str
+      optional: true
+      note: |
+        What the producer displaced to make the household's released point: its
+        own location, or its enumeration area's (GH #2240).  Blank where there
+        is no point.  Not a residence status: Uganda gives a household that
+        moved a short way its original area's point.
+      spellings:
+        household: []
+        enumeration area: []
+    PointStatus:
+      type: str
+      optional: true
+      note: Whether the release holds a point for the household.
+      spellings:
+        released: []
+        no GPS fix: []
+  household_rainfall:
+    # GH #2242; SkunkWorks/household_geovariables.org.  One row per household,
+    # weather period and window.  A blank in the file is a row with Rainfall
+    # missing; a season the household's regime does not have is no row; a
+    # household not in the file is no row.  Vocabularies:
+    # lsms_library/household_rainfall.py.  Index levels: `Period` is
+    # YYYY-MM/YYYY-MM or `average`; `Window` is `year`, `wettest quarter` or
+    # `second-season wettest quarter`.
+    Rainfall:
+      type: float
+      required: true
+      note: Millimetres over the Window, as the producer computed them.
+    StartDekad:
+      type: float
+      optional: true
+      note: |
+        The ten-day period, 1-36 counted from ClockStart, in which the quarter
+        starts.  Blank for `year`.  An average start can be fractional, and is
+        served as released.
+    ClockStart:
+      type: str
+      required: true
+      note: The month in which dekad 1 falls.
+      spellings:
+        January: []
+        July: []
+    SearchWindow:
+      type: str
+      required: true
+      note: |
+        The months the quarter was searched in, or the year summed.  Blank
+        where it depends on a rainfall regime the file leaves blank.
+      spellings:
+        Jan-Dec: []
+        Jul-Jun: []
+        Jan-Jun: []
+        Jul-Dec: []
+    RainfallRegime:
+      type: str
+      optional: true
+      note: |
+        bimodal or unimodal, the producer's assignment by DISTRICT, not a
+        property of the household's own rainfall (Uganda).
+    LocationBasis:
+      type: str
+      required: true
+      note: |
+        Where the producer's guide says the rainfall was read, never the
+        library's inference.  `not stated` where no guide held says.
+      spellings:
+        unmodified household location: []
+        anonymised location: []
+        not stated: []
+    Product:
+      type: str
+      optional: true
+      note: The rainfall product the guide names; blank where no guide held says.
+    NormalPeriod:
+      type: str
+      optional: true
+      note: |
+        The years the `average` covers, as the guide states them.  On average
+        rows only.
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name.
+    SourceField:
+      type: str
+      required: true
+      note: The producer's own name for Rainfall in that file.
   plot_geovariables:
     SourceMember:
       type: str
@@ -750,6 +844,8 @@ Columns:
         `Uganda::cluster_features::agriculture-cover` and
         `Uganda::cluster_features::unlocated-identity` already served the column
         undeclared, and this declaration covers them too.
+        `Uganda::cluster_features::point-from-2009-10` marks the 2005-06 rows
+        whose point was collected in 2009-10 (GH #2236).
   plot_features:
     # Lasting plot/parcel characteristics (GH #167).  Per-season detail
     # (which crop, who farmed it this season, season-specific inputs,
@@ -805,6 +901,14 @@ Columns:
         Catalogue number and member the row was read from, e.g.
         `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
         Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        As `crop_production.season_year`: the calendar year of the season this
+        row describes, as the survey records it.  Tanzania `short rains` rows of
+        2008-09 to 2014-15 only, as the household answered, not verified
+        (GH #2284).
     Derivation:
       type: str
       optional: true
@@ -1870,6 +1974,20 @@ Columns:
         `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
         Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
         one `t` with it (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the season this row describes, as the survey
+        records it: a year printed on the form or a household's answer; the
+        country's `CONTENTS.org` says which (GH #2284).  Tanzania, `short rains`
+        rows of 2008-09 to 2014-15 only, as the household answered, not verified
+        against dates or months: the answer to
+        "What year was the last completed short rainy season?".  It names the
+        season; `harvest_year` is another question.  NA where the household's
+        answers differ or it gave none, on every other season's rows (the long
+        rains have one year per round, set by the form), and in 2019-20 and
+        2020-21, where the answers are not served (Tanzania `CONTENTS.org`).
     Derivation:
       type: str
       optional: true
@@ -2798,6 +2916,46 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_away:
+    # GH #2323.  What households say they ate and drank away from home, one
+    # amount per household and item group.  Separate from food_acquired: no
+    # quantity or unit is recorded, and the amount can include meals nobody paid
+    # for.  Nothing adds it to food_expenditures.  Contract: docs/guide/food-away.md.
+    Consumed:
+      type: bool
+      required: true
+      note: The screen; False for a recorded No, NA where the released answer is blank.
+    Value:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The household's amount for the group over `RecallWindow`, in nominal local
+        currency, as recorded; read `Valuation` for what it covers.  NA, never 0, on
+        a No; a 0 is a recorded 0.  Stated once per household and group, never per
+        consumer.
+    Valuation:
+      type: str
+      required: true
+      note: |
+        What `Value` covers, from the question's wording; NA where `Value` is NA.
+        paid-or-estimated: what was paid, or for free meals the respondent's
+        estimate of what they would have cost, in one amount that cannot be split.
+        Add a token with the first instrument that needs it.
+      spellings:
+        paid-or-estimated: []
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `nonfood_expenditures`.
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` of the amount.
+    Code:
+      type: str
+      optional: true
+      note: The item id as the wave stores it.
   food_expenditures:
     # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
     # table any country declares, and `Expenditure` is registered as monetary
@@ -2938,17 +3096,26 @@ Columns:
       note: |
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
-        Rows exist only where the household reported the item.
+        Rows exist only where the household reported the item.  In Ethiopia
+        an item the household left unanswered is a row too, with NA (GH #2327).
     RecallWindow:
       type: str
       optional: true
       note: |
-        The recall window `Expenditure` was reported over, verbatim from the
-        instrument (Togo: '7 days', '30 days', '3 months', '6 months',
-        '12 months').  Optional because a survey whose non-food module uses a
+        The recall window `Expenditure` was reported over, from the instrument
+        (Togo: '7 days', '30 days', '3 months', '6 months', '12 months').  A
+        window of one month is spelled '30 days': Ethiopia's forms before
+        2021-22 say "one month".  Optional because a survey whose non-food module uses a
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Answer:
+      type: str
+      optional: true
+      note: |
+        The recorded answer to the item's Yes/No question, on the rows served:
+        'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
+        A plain No with no amount has no row.  Ethiopia only (GH #2327).
   consumption:
     # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
     # producer's OWN household consumption aggregate, served natively and long:

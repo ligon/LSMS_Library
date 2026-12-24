@@ -29,7 +29,7 @@
   "tests/test_guinea_bissau_cluster_features.py": ["Guinea-Bissau/cluster_features"],
   "tests/test_id_format_id_canonical.py": ["Uganda/crop_production"],
   "tests/test_nigeria_sold_unit.py": ["Nigeria/crop_production"],
-  "tests/test_uganda_invariance.py": ["Uganda/cluster_features", "Uganda/housing", "Uganda/household_roster"],
+  "tests/test_uganda_invariance.py": ["Uganda/cluster_features", "Uganda/housing", "Uganda/household_roster", "Uganda/household_geovariables", "Uganda/household_rainfall"],
   "tests/test_uganda_tables.py": ["Uganda/cluster_features", "Uganda/household_roster"]
  },
  "skips": {
@@ -89,6 +89,8 @@
   "Togo/plot_features": 90,
   "Uganda/cluster_features": 90,
   "Uganda/crop_production": 180,
+  "Uganda/household_geovariables": 30,
+  "Uganda/household_rainfall": 15,
   "Uganda/household_roster": 90,
   "Uganda/housing": 90
  },
@@ -315,6 +317,7 @@
   "tests/test_gh2184_work_flag_dtype.py": 93,
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
+  "tests/test_gh2325_nigeria_demand_labels.py": 142,
   "tests/test_gh2326_nigeria_nonfood_recall.py": 274,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,

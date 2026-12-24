@@ -1277,7 +1277,36 @@ attribute, and its =Latitude= is full here, where 2018-19's is null on 117 grapp
 - Section 9's codes moved as Togo's did: 51 of the 145 codes name another item than in 2018-19, 46 of them in part F (=415= is a mask here
   and =Parfums= there), and 10 are new.  Nothing reads them: this country declares no =nonfood_expenditures=, and its =nonfood_items.json= is empty.
 - =numind= differs from =membres__id= on 86 members, the head of 86 households with no member 1: =numind= is
-  1, =membres__id= 2 to 11.  So 86 =individual_education= rows do not join the roster on =pid=; not repaired.
+  1, =membres__id= 2 to 11.  So 86 =individual_education= rows did not join the roster on =pid=.
+  [2026-12-23: linked; see the section after this list.]
+
+** 2026-12-23 -- =individual_education=: the 86 heads carry the roster's =pid= (GH #2295)
+
+=ehcvm_individu_civ2021= numbers people by =numind= and =s01_me_civ2021= by =membres__id=.  They are the
+same number on 64,405 of 64,491 people.  The other 86 are the head of 86 households whose roster has no
+member 1: =numind= is 1, =membres__id= 2 (66 of them) to 11.  Ruled 2026-12-23: link them.
+
+The table reads both files (=dfs:=) and =mapping.individual_education= links a line only where it is its
+household's one line with no member, that household has one member with no line, both are the head, the
+sexes are equal and the ages are within a year.  A line that failed any test would keep its own number, with
+a warning; none does.  The roster does not move.
+
+That each link is the right person, read on the raw files:
+| answer                                        | the 86 | other members of the 86 households, as a control |
+|-----------------------------------------------+--------+--------------------------------------------------|
+| relationship to the head                      | 86/86  | 0/281                                            |
+| sex                                           | 86/86  | 158/281                                          |
+| age within a year                             | 86/86  | none passes with the two above                   |
+| marital status                                | 86/86  | 57/174                                           |
+| religion                                      | 86/86  | 243/281                                          |
+| nationality                                   | 86/86  | 272/281                                          |
+| diploma, in the education interview (=s02_me=)  | 34/34  | 90/174                                           |
+| highest level reached, same interview          | 32/32  | 9/49                                             |
+The last five are not used by the link.  =s02_me= is filed under =membres__id=, so
+the last two rows compare the file's education answers with the ones that member gave.
+
+All 64,487 served rows now match a roster member.  Four people have no =educ_hi= and are not served, as before.
+Pinned by =tests/test_gh2295_civ_heads.py= and =tests/test_civ_2021_wave.py=.
 
 ** =shocks=: this file's keys are damaged
 
@@ -2057,7 +2086,16 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   - 3 pairs refused, each on a single =s16c= row: they would have served
     E2_439011 =Maïs en grain= 1 =Sac moyen=, E2_996003 =Igname= 5 =Sac gros= and
     E2_996008 =Autre= 8 =Sac gros=, totals that leave out the decoded disposition.
-    No new partial total is served.
+    No new partial total is served.  Since 2026-12-22 (maintainer ruling, item D)
+    the refusal is registered as a deletion,
+    =CotedIvoire::crop_production::harvest-from-dispositions-refused= (=rows: 0=,
+    =_/derivations.yml=): =ll.derivations('CotedIvoire')= and
+    =crop_production().attrs['derivations']= name it, and =derivation_inputs= returns
+    these 3 =s16d= records as recorded.  The pairs are recomputed on the decoded
+    values (=2021-22/_/mapping.py= =refused_harvest_pairs=): =derivation_inputs= reads
+    natively, and with the s16d quantities read as stored the set would be the
+    cotton and rubber 9,999s below (E2_703007, E2_1006012) instead of these three
+    (measured: a mutant that skips the decode).
   - The 2 derived totals of exactly 9,999 at base (rank 48: E2_703007 =Coton=,
     E2_1006012 =Hévéa=) are gone; the code was their only positive disposition.
     Derived rows 8,932 -> 8,930, and no served =Quantity= is 9,999 (8 at base).
@@ -2150,8 +2188,21 @@ one, with the same sex on all 61,116 and an age or birth year that agrees on all
 Every served row now matches a roster member; only =pid= moves.
 Pinned by =tests/test_gh2295_person_keys.py=.
 
-*The 86 members on whom =numind= differs from =membres__id= are 2021-22, not this wave.*  They are
-still not repaired.  The roster serves =membres__id=; =individual_education= serves =numind=, the only
+*The 86 members on whom =numind= differs from =membres__id= are 2021-22, not this wave.*
+[2026-12-23: linked; see "2021-22 wired".]  The roster serves =membres__id=; =individual_education= served =numind=, the only
 person number in that file.  Measured 2026-12-22: in each of the 86 households exactly one line is
 left over on each side, both are the head, sex agrees on 86 of 86 and age on 86 of 86.  So the link
 is recoverable (=numind= 1 with no =membres__id= 1 is the head), but it is a rule, not a rename.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 21 people in 2018-19 and none in 2021-22.  Nobody
+else's age moves.
+
+=people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in each EHCVM wave's =mapping.py=).  Until this date it used the survey's nominal year
+minus the birth year, and disagreed with the roster for 502 people in 2018-19 and 797 in 2021-22.
+499 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.

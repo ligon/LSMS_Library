@@ -403,4 +403,8 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     # local_tools import binds the `consumption` hook
     # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no other
     # line of the protected text changed (measured against development 568143654).
-    assert hashlib.sha256(protected).hexdigest() == '692ec1a22b3069f02fe81543d0218a3889b6551e287f42e7d0db9e35fbcd4da1'
+    # Re-pinned 2026-12-23 for PR #2341 (ages of babies): a new function `roster_age`,
+    # and the `household_roster` hook calls it instead of its own `_age_from_row`.
+    # `food_acquired`, its helpers, the imports and every other line are unchanged
+    # (compared with development da7d36234).
+    assert hashlib.sha256(protected).hexdigest() == 'd04e1d4706ee6c2dd0a55771b9749202bf51d39eafae16d66619dbb8323ec3d4'

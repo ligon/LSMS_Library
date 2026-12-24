@@ -190,6 +190,17 @@ shocks:
         # hook reads it as evidence and drops it (the _fu_ prefix).
         _fu_hh_s8q06: hh_s8q06
 
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    file: sect5d_hh_w3.dta
+    idxvars:
+        i: household_id2
+        j: hh_s5cq0b
+    myvars:
+        Consumed: hh_s5cq06
+        Value: hh_s5cq07
+
 assets:
     file: sect10_hh_w3.dta
     idxvars:
@@ -238,3 +249,22 @@ crop_disposition:
         i: household_id2
     myvars:
         crop_code: crop_code
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect6a_hh_w3.dta:
+            j: hh_s6aq00
+            MonthItem: hh_s6aq00
+            Screen: hh_s6aq01
+            Expenditure: hh_s6aq02
+        - sect6b_hh_w3.dta:
+            j: hh_s6bq00
+            YearItem: hh_s6bq00
+            Screen: hh_s6bq03
+            Expenditure: hh_s6bq04
+    idxvars:
+        i: household_id2
+        j: hh_s6aq00
+    myvars: {}

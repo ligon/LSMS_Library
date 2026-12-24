@@ -73,9 +73,10 @@ def test_sources_match_the_release_member_manifest():
     literals = [n.value for n in sorted(nodes, key=lambda n: (n.lineno, n.col_offset))]
     expected = [m.path if s.folder == "2008-15" else f"../../{s.folder}/Data/{m.path}"
                 for s in T.SOURCES for m in s.members]
-    assert literals == expected + [T.COVER.path]
+    # The short-rains year answers (issue 2284) follow the cover member.
+    assert literals == expected + [T.COVER.path] + list(T.year_manifest())
     with pytest.raises(ValueError, match="sealed manifest"):
-        T.build_round_plot_features(tuple(expected[:-1]), T.COVER.path)
+        T.build_round_plot_features(tuple(expected[:-1]), T.COVER.path, T.year_manifest())
 
 
 def test_tenure_status_codes_map_to_canonical_spellings(codes):
@@ -263,12 +264,13 @@ def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
     long = out.xs("long rains", level="season").droplevel("t")
     short = out.xs("short rains", level="season").droplevel("t")
     base = plot_features_for_wave("2019-20", sec02, sec3a, COLMAP).droplevel("t")
-    pd.testing.assert_frame_equal(long.drop(columns=["SourceMember", "Derivation"]), base,
+    pd.testing.assert_frame_equal(long.drop(columns=["SourceMember", "Derivation", "season_year"]), base,
                                   check_dtype=False)
     assert long["Derivation"].tolist() == [pd.NA, AREA, AREA, AREA]
     # 3B decides (ruling S2-Q9, 2026-12-22): 3B answers on 1 and 3.  The roster's
     # yes on 2 and 4 serves nothing (it was the union of 2026-12-21).
     assert sorted(short.index) == [("s1", "1"), ("s1", "3")]
+    assert str(out["season_year"].dtype) == "Int64" and out["season_year"].isna().all()  # issue 2284
     assert short["Area"].isna().all() and short["SelfReportedArea"].isna().all()
     assert short["SourceMember"].to_dict() == {("s1", "1"): f"{RB}+{MB}", ("s1", "3"): MB}
     for plot in ("1", "3"):

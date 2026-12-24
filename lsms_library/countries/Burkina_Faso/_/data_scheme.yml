@@ -594,8 +594,8 @@ Data Scheme:
     # s01q00a) composite, by its own formatter (GH #2285);
     # i via burkina_faso.ehcvm_i (100% reconcile); v auto-joins from
     # sample().  COLUMNS: farm_work / SOB_work / wage_work (s04q06/07/08
-    # 1=Oui/2=Non -> bool) and working_age (roster Age >= 6, Age from
-    # s01q04a else 2018 - s01q03c birth year).  EHCVM's 7-day module
+    # 1=Oui/2=Non -> bool) and working_age (Age >= 6, Age as
+    # household_roster serves it, mapping.roster_age).  EHCVM's 7-day module
     # records no productive-work hours nor the WB 7-day industry section
     # code, so farm_hrs / SB_hrs / wage_hrs / Industry are NA (declared for
     # cross-country schema parity).  2018-19 only.
