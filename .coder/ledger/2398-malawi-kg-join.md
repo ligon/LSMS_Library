@@ -14,7 +14,8 @@ and unit are in the published table gets that factor; no line gets another food'
 | `local_tools.conversion_table_matching_global` | nearest-spelling match | yes | no longer called by any country; left in place |
 | `malawi.food_acquired_to_canonical` | `Quantity_kg` = quantity x `cfactor_{source}` | yes | reuse, unchanged |
 | `2024-25/_/food_borrowing.py` | approved 2024-25 rule: item number and equal names | yes | unchanged |
-| `malawi.published_food_factors`, `attach_food_factors`, `recorded_food_lines` | the join, and the lines worth reading | `tests/test_gh2398_malawi_kg_join.py` | new |
+| `malawi.published_food_factors`, `attach_food_factors` | the join | `tests/test_gh2398_malawi_kg_join.py` | new |
+| `malawi.recorded_food_lines` | drops empty Module G lines first | `tests/test_malawi_recorded_food_lines.py` | new, own branch |
 
 ## §3 Definitions in force
 - Published factors: `2010-11/_/ihs3_conversions.csv` (ledger 2369) and 2019-20's `ihs_foodconversion_factor_2020.dta`.
@@ -23,6 +24,7 @@ and unit are in the published table gets that factor; no line gets another food'
 ## §4 Invariants
 - The list and the published table name the same foods; two published cells never answer one line. Both raise.
 - Raw unit codes are never rewritten.
+- Cache cost, measured against 1b4aef8b2: 27 of 579 table keys and 162 of 2,436 wave keys move, all Malawi's.
 - A unit-23 factor of 2019-20 is still the mean over its specify texts (GH #1074); not this issue.
 
 ## §5 Reuse decision
