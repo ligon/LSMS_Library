@@ -143,7 +143,8 @@ include the rent an owner-occupier would have paid.
 In 2018-19 and 2019-20 the form also asks for the household's total health spending. The total
 is not in this table, because it would count the same spending twice. Where it is more than the
 health items add up to, the difference is `Health Expenditure, Not Itemised`, and `Derivation`
-says so on those rows. To see the recorded totals:
+says so on those rows. In 2005-06 the same item is an amount the form recorded as not split, so
+`Derivation` is empty. To see the recorded totals:
 
 ```python
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
