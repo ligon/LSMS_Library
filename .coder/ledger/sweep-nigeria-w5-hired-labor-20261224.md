@@ -1,0 +1,36 @@
+# Nigeria 2023-24 hired labour in `plot_labor` (GH #2005)
+
+Base 864f6fc01.  Ruling (adopted): serve the hired days alone, once the
+reference period is confirmed.
+
+## What was reused
+- `_mwc_days`, `_hired_cash` (`nigeria.py`): the workers x days and pay sums of
+  W1-W4.  W5 has the same questions under indexed names.
+- The derivation registry.  A value whose window is not what its name implies
+  carries a key; an answer that is not served is an entry with `rows: 0`.  No
+  new warning, attribute or index level.
+- `source` already says hired; no level says "partial".
+
+## What the documents say
+Quoted in `Nigeria/_/CONTENTS.org`, "2023-24 hired labour (GH #2005)" and in
+`Nigeria/_/derivations.yml`.  Read: both agriculture forms, both interviewer
+manuals, the BID (5.1 and its list of question changes), the 2010-11 to
+2018-19 forms.
+
+## Findings beyond the issue
+1. The window differs by plot: 712 of 3,434 are counted from the last phone
+   call (`mm_plot`, `last_interview_plot` in `secta1_harvestw5`).
+2. `secta2b_harvestw5` holds only plots that hired, so its exchange block lacks
+   the plots with exchange labour alone.  `other` is not served.
+3. The BID lists the family question as re-numbered, not re-worded, although
+   it changed from days in the period to days per week.
+
+## Refused
+- days per week x hours, or x an assumed number of weeks: no source for weeks.
+- scaling the 712 plots up to the longer window.
+- the planting visit (`sect11c1b_plantingw5`): no round serves it.
+
+## Left open (drafted for the coordinator)
+- family days per week under a name of their own;
+- a warning, or the sources summed, from `total_labor_days` (also Uganda 2018-19);
+- the planting visit's hired days.

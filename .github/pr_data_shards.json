@@ -300,6 +300,7 @@
   "tests/test_gh1994_mali_food_rice.py": 13,
   "tests/test_gh1995_niger_price_diagnostic.py": 14,
   "tests/test_gh2003_tanzania_sdd_family_days.py": 23,
+  "tests/test_gh2005_nigeria_w5_hired_labor.py": 232,
   "tests/test_gh2031_monthsspent_dtype.py": 23,
   "tests/test_gh2079_script_wave_stamp.py": 19,
   "tests/test_gh2085_current_area_support.py": 14,

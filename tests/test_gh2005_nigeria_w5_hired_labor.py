@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library import derivations
 from lsms_library.countries.Nigeria._ import nigeria as ng
+from lsms_library.derivations import records_for
 
 KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
 FAMILY_KEY = 'Nigeria::plot_labor::w5-family-days-per-week'
@@ -72,7 +72,7 @@ def test_a_repeated_plot_is_refused(hired, roster):
 
 
 def test_the_registry_names_both():
-    records = derivations.records_for('Nigeria', 'plot_labor')
+    records = records_for('Nigeria', 'plot_labor')
     assert records[KEY].rows == {'t': T, 'source': 'hired'}
     assert 'LOWER BOUND' in records[KEY].rule
     assert records[FAMILY_KEY].rows == 0
@@ -170,10 +170,11 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
 
     c = ll.Country('Nigeria')
     raw = c.derivation_inputs(KEY)
+    marked = marked.reorder_levels(raw.index.names).sort_index()
     assert raw.index.is_unique and set(raw.index) == set(marked.index)
     assert raw.mm_plot.eq(1).all() and raw.last_interview_plot.notna().all()
     days = sum((raw[f'sa2bq2_{k}'] * raw[f'sa2bq3_{k}']).fillna(0) for k in (1, 2, 3))
-    assert days.sort_index().tolist() == marked.sort_index().PersonDays.tolist()
+    assert days.sort_index().tolist() == marked.PersonDays.tolist()
 
     weekly = c.derivation_inputs(FAMILY_KEY)
     assert len(weekly) == 14005 and weekly.sa2aq2.between(1, 7).all()
