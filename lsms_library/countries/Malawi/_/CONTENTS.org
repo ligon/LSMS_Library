@@ -488,6 +488,17 @@ the table above:
 with a months answer it is the same to the month for 318 of 627, against 25 of 1,131 in
 2013-14.  Such an age can still be some months too low.
 
+*Idiosyncrasy: the 2019-20 panel has the same split, and only the Visit 1 age.*  Its roster has
+one age, taken at Visit 1 ("Panel B 2 Visits": =moduleB_start_date= in =hh_meta_19= is the
+Visit 1 date for 1,375 of 1,385 households).  Their measurement was at Visit 2: of the 2,503
+people measured in those households, =moduleV_start_date= is nearer to the Visit 2 date for 2,494
+and to the Visit 1 date for 3; it is blank for 3 and undecided for the rest.  The visits are
+93 days apart at the median.  840 of the 2,503 are under 5.  By their month and year of birth
+(=hh_b06a=, =hh_b06b=) the stated age is right at Visit 1 (median difference 0.2 months) and a
+median 3.1 months too low at Visit 2.  So =Age_months= is about 3 months below the age at the
+measurement for these children.  No stated answer can correct it, and no age is worked out from
+the birth date.
+
 *Check against Module V, 2013-14.*  Of the 1,135, 1,133 have an age in Module V, taken with the
 measurement.  It equals the Visit 2 age for 1,061 of them and the Visit 1 age for 29, and is
 within one month of the Visit 2 age for 1,093.
