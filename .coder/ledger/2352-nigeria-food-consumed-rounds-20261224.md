@@ -1,4 +1,4 @@
-# 2352: `food_consumed` at the post-planting visits
+# 2352: `food_consumed` at the post-planting visits and 2013Q1
 
 Branch `sweep/nigeria-food-consumed-rounds-20261224`, stacked on `a18f24368` (the first three
 visits). Contract: `docs/guide/food-consumed.md`. Counts and lists: `Nigeria/_/CONTENTS.org`,
@@ -9,8 +9,8 @@ visits). Contract: `docs/guide/food-consumed.md`. Counts and lists: `Nigeria/_/C
 
 ## §1 Task, restated
 
-Serve 2015Q3, 2018Q3 and 2023Q3 in the same layout, with the same refusals. For the four
-rounds of waves 1 and 2, only write down what a missing row could mean.
+Serve 2015Q3, 2018Q3, 2023Q3 and 2013Q1 in the same layout, with the same refusals. For
+2010Q3, 2011Q1 and 2012Q3, only write down what a missing row could mean.
 
 ## §3 Decisions
 
@@ -22,8 +22,11 @@ rounds of waves 1 and 2, only write down what a missing row could mean.
 | 59 more 2015Q3 foods that differ from the total are served as recorded | a correction would be a guess; `CONTENTS.org` lists them |
 | a metric amount gets a factor only where the World Bank's table lists that food in that unit | the label says `conversion-table`. One row has none: 2015Q3, household 140052, a litre of item 101. No 2016Q1 row changes |
 | the guide names the households that said No to every food | `InterviewResult` cannot find them in 2015Q3: 20 other completed interviews are not in the food file |
-| the one line missing from the 2015Q3 file is `NA` in the guide's Yes/No table | the answer is not known |
-| waves 1 and 2 are not served | the task; reasons and recommendations are in `CONTENTS.org` |
+| foods with no answer recorded (71 in 2013Q1, one in 2015Q3) come from a registry entry, `answer-not-recorded` | a missing row must not be read as No, and a list in a guide cannot be used by code |
+| a visit without that entry refuses a blank answer and an incomplete list of foods | otherwise a new hole would read as No |
+| 2013Q1's kg, g, l and cl get the unit's own scale, labelled `metric-unit` | its table has no metric rows, and 74% of the amounts are metric. They are not estimates. `food_acquired` leaves them blank |
+| 2013Q1 cells whose `g_cl` flag is read the other way are labelled `conversion-table-rescaled` | the number is the table's, the scale is the library's reading (issue 1502) |
+| 2010Q3, 2011Q1 and 2012Q3 are not served | the task; reasons and recommendations are in `CONTENTS.org` |
 
 ## §4 Invariants
 
@@ -35,12 +38,12 @@ rounds of waves 1 and 2, only write down what a missing row could mean.
 
 Base is `a18f24368`, cold builds in private roots.
 
-- **Every released amount is served once** at all six visits: 85,460, 95,268 and 86,418 new
-  rows; the three earlier visits are unchanged.
-- **The guide's Yes/No table equals the released answers** in every cell of all six visits.
-- **Own production and gifts equal `food_acquired`** on all 50,029 new rows, and
+- **Every released amount is served once** at all seven visits: 77,282, 85,460, 95,268 and
+  86,418 new rows; the three earlier visits are unchanged.
+- **The guide's Yes/No table equals the released answers** in every cell of all seven visits.
+- **Own production and gifts equal `food_acquired`** on all 63,652 new rows, and
   `food_own_gift_7d` on all 18,489 of 2018Q3.
 - **No other Nigeria table moves.**
 - **Hashes.** Nigeria only: 26 tables and 260 wave tables; no build fingerprint.
-- **Mutants.** 35 of 35 killed.
-- **Cost.** 525,333 rows, warm 2.6 s, 53 MB.
+- **Mutants.** MUTN killed.
+- **Cost.** 602,615 rows, warm 2.7 s, 59 MB.

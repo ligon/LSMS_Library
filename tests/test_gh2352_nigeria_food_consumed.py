@@ -305,8 +305,12 @@ def test_every_released_amount_is_served_once(served, released, t):
     assert got.index.is_unique and got.index.get_level_values('v').notna().all()
     assert got.index.get_level_values('s').value_counts()[SOURCES].tolist() == COUNTS[t][0]
     assert int(got['Quantity_kg'].isna().sum()) == COUNTS[t][2]
-    # One unit per household and food, so its sources can be added.
-    assert got.reset_index().groupby(['i', 'j'])['u'].nunique().max() == 1
+    # One unit per household and food, so its sources can be added.  In ten foods of
+    # 2013Q1 one source has no unit.
+    units = got.reset_index().groupby(['i', 'j'])['u'].agg(set)
+    mixed = units[units.map(len).gt(1)]
+    assert len(mixed) == (10 if t == '2013Q1' else 0)
+    assert all('Unknown' in u and len(u) == 2 for u in mixed)
     got = got['Quantity'].droplevel(['v', 'u']).reorder_levels(['i', 'j', 's']).sort_index()
     pd.testing.assert_series_equal(got.astype(float), want, check_index_type=False,
                                    check_exact=True)
@@ -317,7 +321,7 @@ def test_every_released_amount_is_served_once(served, released, t):
 def test_the_sources_add_up_to_the_stated_total(released, t):
     eaten = released[t].query('Q1 == 1')
     assert len(eaten) == COUNTS[t][1]
-    assert int((~eaten['Total'].gt(0)).sum()) == {'2013Q1': 3, '2015Q3': 5}.get(t, 0)
+    assert int((~eaten['Total'].gt(0)).sum()) == {'2013Q1': 8, '2015Q3': 5}.get(t, 0)
     parts = eaten[SOURCES].sum(axis=1)
     off = eaten[~((parts - eaten['Total']).abs() <= 1e-4 * eaten['Total'].clip(lower=1))]
     if t == '2015Q3':
@@ -325,7 +329,8 @@ def test_the_sources_add_up_to_the_stated_total(released, t):
         assert int(parts[off.index].gt(0).sum()) == 25 + 4 + 7
         return
     if t == '2013Q1':
-        assert int(parts[off.index].gt(0).sum()) == OFF_2013Q1
+        # 53 short, 14 over, 26 with another or no unit, one without a total.
+        assert int(parts[off.index].gt(0).sum()) == 53 + 14 + 26 + 1
         return
     keys = sorted(zip(off['i'], off['Code']))
     assert keys == (sorted(NO_SOURCE + SHORT) if t == '2016Q1' else [])
