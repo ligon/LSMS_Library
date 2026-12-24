@@ -973,6 +973,48 @@ Columns:
         row describes, as the survey records it.  Tanzania `short rains` rows of
         2008-09 to 2014-15 only, as the household answered, not verified
         (GH #2284).
+    # GH #2427.  First declared for Tanzania, 2019-20 and 2020-21.
+    SeasonUse:
+      type: str
+      optional: true
+      note: >-
+        How the plot was used in the season the row describes, as the household
+        answered: one of six answers, where Niger's `RainySeasonUse` is yes or
+        no. Not the kind of land (Cambodia's `LandUse`). `given_out` is held by
+        the household but used by others and recorded apart from `rented_out`;
+        the form does not say on what terms. Tanzania's `Tenure` reads both
+        as `rented_out`. NA is no answer or not asked. Tanzania `long rains` rows
+        of 2019-20 and 2020-21 only.
+      spellings:
+        cultivated: []
+        rented_out: []
+        given_out: []
+        fallow: []
+        forest: []
+        other: []
+    StillHeld:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household still holds a plot it listed in an earlier
+        interview. False rows describe a plot given up: they have no area and
+        are not part of the current farm. NA is a plot not listed before, no
+        answer, or a round that does not ask, so NA does not mean held.
+        Tanzania 2020-21 `long rains` rows only.
+    NoLongerHeldReason:
+      type: str
+      optional: true
+      note: >-
+        Why the household no longer holds the plot; asked where `StillHeld` is
+        False. `stopped_renting` covers sharecropping too. The survey does not
+        say who took a plot that was `taken`.
+      spellings:
+        sold: []
+        abandoned: []
+        taken: []
+        redistributed_by_village: []
+        given_away: []
+        stopped_renting: []
     Derivation:
       type: str
       optional: true
