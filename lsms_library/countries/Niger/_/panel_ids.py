@@ -73,8 +73,8 @@ repeat AND at least one earlier member remains.
   - nor is a flagged household with no pre-loaded roster at all (``s01q00aa`` blank
     on every row): 1, ``E_476008``, none of whose 7 people is among the 3 of 2018-19.
     ``Niger::panel_ids::no-preloaded-roster-not-linked``;
-  - every other flagged household is linked: 5,028, under its own number.  Its 2018-19 number is the
-    one the cover records (``s00q07f1`` / ``s00q07f2``) on 4,567.  The other
+  - every other flagged household is linked: 5,028, under its own number.  On
+    4,567 the cover records that number (``s00q07f1`` / ``s00q07f2``).  The other
     461 record none and are linked by their own number.  Until 2026-12-24 they
     were not in the crosswalk and met their 2018-19 id only because the string
     is the same.  ``Niger::panel_ids::panel-flag-same-number-linked``;
@@ -84,8 +84,7 @@ repeat AND at least one earlier member remains.
     (``s00q07e``) and names the old number, and every member matches.
     ``Niger::panel_ids::recorded-number-against-flag-linked``.
 
-So 5,030 households are linked.
-The cover records the 2018-19 number exactly where the household says it is in
+So 5,030 households are linked.  The cover records the 2018-19 number exactly where the household says it is in
 the same dwelling (``s00q07e`` = Oui): 4,589 of 4,589, and on none of the 466
 others (330 Non, 136 blank).  Where a flagged household records it, it equals the
 current number.  So a missing number says "moved, or not answered", not "no link".

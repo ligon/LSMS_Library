@@ -203,7 +203,7 @@ Niger::sample::region-milieu-stratum:
       evidence: Niger/_/CONTENTS.org, "the NPK slot's label, and strata by wave" (GH #812).
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 5,029 households in both waves 35 (3 clusters)
+        2018-19 label forward.  Of 5,030 households in both waves 35 (3 clusters)
         change stratum: Niamey Rural to Niamey Urbain, Diffa Rural to Diffa Urbain.  The
         files are not unanimous on this.  The 2021-22 cover and welfare files write those 2
         Niamey clusters Urbain, while ehcvm_ponderations_ner2021.dta still codes them Rural
