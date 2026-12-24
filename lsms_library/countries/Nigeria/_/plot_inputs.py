@@ -66,11 +66,15 @@ from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
 
 crop_labels = _crop_labels()
 
-# Fertilizer TYPE-code -> harmonized input label (W1-W3 one-type-per-channel).
-# Source value labels: 1=NPK, 2=UREA, 3=Composite Manure (organic),
-# 4=Other.  Composite manure is an organic fertilizer.
-FERT_TYPE_MAP = {1: INPUT_NPK, 2: INPUT_UREA, 3: INPUT_ORGANIC,
-                 4: INPUT_FERT_OTHER}
+# Fertilizer TYPE label -> harmonized input label (W1-W3 one-type-per-channel).
+# The W1-W3 type columns' own value labels, matched by label, never by code
+# (GH #2373): W1 {1 npk, 2 urea, 3 composite manure, 4 other (specify)}, W2 the
+# same capitalised, W3 with the code prefixed ('1. NPK').  Composite manure is
+# an organic fertilizer; harmonize_input names "other (specify)" Other Inorganic
+# Fertilizer.  A type answer whose label is not here stops the build.
+FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
+                    'composite manure': INPUT_ORGANIC,
+                    'other (specify)': INPUT_FERT_OTHER}
 
 
 def _read(f):
@@ -110,7 +114,7 @@ parts.append(fert_rows_long_typed(
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
         dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
         dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
-    ], type_map=FERT_TYPE_MAP))
+    ], type_labels=FERT_TYPE_LABELS))
 
 # -- pesticide / herbicide / traction (sect11c).
 praw, pdec = _read('../2010-11/Data/Post Planting Wave 1/Agriculture/'
@@ -140,14 +144,17 @@ parts.append(seed_rows_for_wave(
 
 fraw, fdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
                    'sect11d_plantingw2.dta')
+# W2 asks who paid before each purchase (Q13, Q25), so its purchase questions
+# sit one or two later than W1's: type/kg Q15/Q16 from the first source, Q27/Q28
+# from the second (questionnaire pp. 20 and 22; GH #2373).
 parts.append(fert_rows_long_typed(
     fraw, fdec, 'hhid', 'plotid',
     channels=[
         dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
-        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
-        dict(type='s11dq25a', qty='s11dq26', unit=None, purchased=True),
-    ], type_map=FERT_TYPE_MAP))
+        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
+        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
+    ], type_labels=FERT_TYPE_LABELS))
 
 praw, pdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
                    'sect11c2_plantingw2.dta')
@@ -189,7 +196,7 @@ parts.append(fert_rows_long_typed(
         dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
         dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
         dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
-    ], type_map=FERT_TYPE_MAP))
+    ], type_labels=FERT_TYPE_LABELS))
 # Organic fertilizer (separate qty/unit block, no type code).
 parts.append(fert_rows_wide_typed(
     fraw, fdec, 'hhid', 'plotid',

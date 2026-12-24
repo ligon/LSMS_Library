@@ -2044,18 +2044,45 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
     return out
 
 
-def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
+class FertilizerChannelError(Exception):
+    """A W1-W3 fertilizer channel whose columns are not, by the file's own
+    labels, a fertilizer type and a quantity (GH #2373).  An `Exception`, not a
+    `ValueError`: the build stops; it must never read as a failed build."""
+
+
+class FertilizerChannelWarning(UserWarning):
+    """Positive fertilizer amounts with no type answer: not served, counted."""
+
+
+def _fert_type_label(value):
+    """A type value label as `fert_rows_long_typed` matches it: the code prefix
+    dropped, case folded, spaces collapsed (W1 'npk', W2 'NPK', W3 '1. NPK')."""
+    if pd.isna(value):
+        return pd.NA
+    text = re.sub(r'^\s*\d+\s*\.\s*', '', str(value))
+    return re.sub(r'\s+', ' ', text).strip().casefold()
+
+
+def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     """Build fertilizer rows for waves where each acquisition channel
     records a fertilizer TYPE code + a single quantity/unit (W1/W2/W3).
 
-    For each channel (left-over/free/commercial), the row's type comes
-    from the channel's 'type' column mapped through `type_map`
-    ({code:label}); rows are grouped to ONE row per (plot, type),
-    summing same-unit quantities across the channels that resolved to
-    that type.
+    For each channel (left-over/free/commercial), the row's type is the
+    VALUE LABEL its 'type' column carries in this file, matched through
+    `type_labels` ({label: input}, labels as `_fert_type_label` spells
+    them), never the bare code (GH #2373); rows are grouped to ONE row per
+    (plot, type), summing same-unit quantities across the channels that
+    resolved to that type.
+
+    A channel the file does not label as a type and a quantity stops the
+    build (`FertilizerChannelError`): a missing column, a type answer whose
+    label names no fertilizer type, or a quantity column that is not an
+    unlabelled number.  So a channel read one question early cannot pass.
+    A positive amount with no type answer is not served and is counted in a
+    `FertilizerChannelWarning`.
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
-    dec : decoded frame (convert_categoricals=True; unit LABELS).
+    dec : decoded frame (convert_categoricals=True; type and unit LABELS).
     channels : list of dicts {qty, unit, type, purchased}.
     Returns DataFrame [i, plot, input, crop, Quantity, u, Purchased,
     Quantity_purchased, Improved].
@@ -2068,11 +2095,33 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
     # Build a per-channel long frame, then split by resolved type label.
     chan_frames = []
     for ch in channels:
-        if ch['qty'] not in df.columns or ch['type'] not in df.columns:
-            continue
-        typ = (pd.to_numeric(df[ch['type']], errors='coerce').astype('Int64')
-               .map(type_map).astype('string'))
+        where = f"plot_inputs fertilizer {ch['type']}/{ch['qty']}"
+        missing = [c for c in (ch['type'], ch['qty']) if c not in df.columns]
+        if missing:
+            raise FertilizerChannelError(f"{where}: no column {missing} in the file")
+        if not (pd.api.types.is_numeric_dtype(df[ch['qty']])
+                and pd.api.types.is_numeric_dtype(dec[ch['qty']])):
+            raise FertilizerChannelError(
+                f"{where}: {ch['qty']} is not an unlabelled number (raw "
+                f"{df[ch['qty']].dtype}, decoded {dec[ch['qty']].dtype}), so it "
+                "is not a quantity")
+        raw_type = df[ch['type']]
+        answered = (raw_type.notna()
+                    & raw_type.astype('string').str.strip().ne('').fillna(False))
+        typ = dec[ch['type']].map(_fert_type_label).map(type_labels).astype('string')
+        unmatched = answered & typ.isna()
+        if unmatched.any():
+            seen = dec.loc[unmatched, ch['type']].astype('string').value_counts()
+            raise FertilizerChannelError(
+                f"{where}: {int(unmatched.sum())} type answers name no fertilizer "
+                f"type in {sorted(type_labels)}: {dict(seen.head(8))}")
         q = pd.to_numeric(df[ch['qty']], errors='coerce').astype('Float64')
+        untyped = int(((q.fillna(0) > 0) & ~answered).sum())
+        if untyped:
+            import warnings
+            warnings.warn(FertilizerChannelWarning(
+                f"{where}: {untyped} positive amounts have no type answer and "
+                "are not served"), stacklevel=2)
         u = (_canon_units(dec[ch['unit']], canon=_canon_input_unit,
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
