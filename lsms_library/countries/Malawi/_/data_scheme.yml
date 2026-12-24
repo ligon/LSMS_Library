@@ -156,7 +156,8 @@ Data Scheme:
     index: (t, i, visit)
     Int_t: datetime
     # GH #2234: the date the release gives for collecting the food module, one
-    # per household and repeated on its visits.  None in 2004-05 and 2010-11.
+    # per household and repeated on its visits.  None in 2004-05.  2010-11 names
+    # the visit that collected food and dates it, and is not served (CONTENTS.org).
     # In 2013-14 the year is a registered derivation.
     FoodInterviewDate:
       type: datetime

@@ -636,8 +636,13 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
   own start date (=hh_meta_16.dta=) exists for 2,345 of them and differs on about 100 of
   its 2,348 rows, 14 by more than 30 days.  The rows need no flag: they are the
   2016-17 ids without the =cs-17-= prefix.
-- *2004-05 and 2010-11 have none.*  No held data file dates the food module.  The
-  2010-11 consumption file has only a month and year "of interview".
+- *2004-05 has none.*  It had one visit, and no field of its cover or food file
+  (=sec_i.dta=) dates the food module.
+- *2010-11: recorded and dated, not served.*  The food file (=hh_mod_g1.dta=) has
+  =visit=, "Panel Visit", one value for each of the 12,271 households; =hh_mod_g2.dta= and
+  =hh_mod_g3.dta= agree.  The cover dates that visit (=hh_a23_1= or =hh_a23_2=) for all of
+  them.  It is Visit 1 for the 10,656 households of the cross-section and Panel A, and
+  Visit 2 for the 1,615 of Panel B, a median 104 days after Visit 1.
 
 *Against the cover's visit dates* (households)
 

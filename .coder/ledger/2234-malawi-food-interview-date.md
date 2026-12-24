@@ -35,3 +35,7 @@ No visit is added. Blank stays missing. A date far from every visit is served as
 ## 6 2013-14
 
 The form records the module's day and month and has no year box. The year is the household's cover year, registered as `Malawi::interview_date::food-date-year-from-cover` and joined to any key the row already has with `derivations.union_keys`. The published consumption file's year of interview is read only to check it; the build stops where they differ. Alternatives: leave the wave out, or take the year from the consumption file.
+
+## 7 2010-11, corrected in review
+
+The first version said that 2010-11 has no date for the food module. The first pass listed the date and visit fields of the covers, the metadata files and the consumption files, and not those of the food files, so it missed `visit` in `hh_mod_g1.dta`. Looked for since in 2004-05: its food file, `sec_i.dta`, has no such field, and that wave had one visit.
