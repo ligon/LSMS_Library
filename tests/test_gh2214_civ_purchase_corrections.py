@@ -19,6 +19,13 @@ source file raises rather than correcting another line.
 
 ``TestPins`` and ``TestDerive`` read no survey file.  ``TestReleased`` (``requires_s3``) reads
 the released files and the served table.
+
+Mutants these tests kill, with the CIV tests of ``test_gh2214_value_purchased.py``,
+``test_ehcvm_plot_inputs_identity.py`` and ``test_derivations.py`` (measured, ledger
+``sweep-ehcvm-payments-20261223.md`` §9b): the 1062/10 pin dropped; the divisor 40; the
+herbicide's payment not divided; no mark; 1037/1's urea pinned as 1037/2's; the "pinned twice"
+guard off; the mark dropped by 2018-19's keep list; 2021-22 not calling the correction; the
+inputs keyed on the unit as filed instead of as served.
 """
 from __future__ import annotations
 

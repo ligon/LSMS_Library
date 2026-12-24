@@ -68,7 +68,7 @@ can be fetched through `get_dataframe` / `get_data_file`.
   and in the 2021-22 template (Togo, CIV, Benin: the frame literal).  Senegal 2021-22:
   `AMOUNTS['s16bq09c'] = 'Value_purchased'` in `_/s16b_2021.py`; the raw column stays (coordinator:
   keep both).  `data_scheme.yml` of the five declares `Value_purchased: float, optional`.
-  `lsms_library/data_info.yml` is untouched (its note stays true).
+  `lsms_library/data_info.yml`'s `Value_purchased` note was untouched until 2026-12-24 (below).
 - **Côte d'Ivoire 2021-22: the payment must not choose the kept row.**  Measured on the first head
   (`6bc314707`): of 14,648 keys, one kept a different row, E2_887008 (`Seed`, `Autre tubercule`,
   `Kg`), whose three filed lines are a 1 kg gift, a 50 kg purchase (1 `Sac(50kg)`, 16,000 CFA) and
@@ -89,6 +89,31 @@ can be fetched through `get_dataframe` / `get_data_file`.
   half the lines are at a plausible price (§7a).  `Burkina_Faso/_/CONTENTS.org`'s note on its four
   unserved cross-section lines says the same rule applies if that sample is served.  Commits
   `a0d160de5` (merge of GitHub development `d302d4a1f`) and `1e37f2494`.
+- **Côte d'Ivoire: sixteen purchase lines corrected (maintainer rulings 2026-12-24).**  Two
+  registered derivations in `CotedIvoire/_/derivations.yml`, two keys because the operations differ:
+  `herbicide-purchase-thousandfold` (2018-19 761/3: `Quantity_purchased` and `Value_purchased`
+  divided by 1,000) and `fertilizer-payment-at-sack-price` (11 lines of 2018-19 and 4 of 2021-22:
+  `Value_purchased` divided by 50).  A pinned list in `CotedIvoire/_/cotedivoire.py`
+  (`HERBICIDE_PURCHASES`, `SACK_PRICE_PAYMENTS`), each pin carrying the filed `s16bq08`,
+  `s16bq09a`, `s16bq09b`, `s16bq09c` it must find; `PurchaseCorrectionError` (an `Exception`,
+  GH #1546) on a pin that finds no line, several lines, other answers, a line already pinned, or a
+  repeated key.  A pinned list rather than a rule: the rule that found the 15 fertilizer lines
+  (inorganic, by the kilogram, 100 kg or more, 20 to 90 times the input's median price per kg)
+  moves with the medians and already takes in Mali 2018-19 414/4, which is ruled sacks and stays as
+  filed (§7b).  Applied in the wave scripts before the parquet: 2018-19 before the common tail,
+  2021-22 after the damaged households' masking.  `Derivation` marks each row;
+  `inputs_herbicide_purchase_thousandfold` / `inputs_fertilizer_payment_at_sack_price` return the
+  filed values (native read) on the served index.  `CotedIvoire/_/data_scheme.yml`'s comment and
+  canonical `data_info.yml`'s `Value_purchased` note now say where the column is not as recorded
+  (coordinator, 2026-12-24: "a contract that is no longer true should not stay"; note text only).
+- **Côte d'Ivoire 2018-19: the gram fillers decoded (GH #2426, ruling 2026-12-24, "Let's serve as
+  missing now, but file an issue").**  Two tier-B decisions in `CotedIvoire/_/missing_codes.yml`
+  for `2018-19/Data/Menage/s16b_me_CIV2018.dta`: `s16bq03a` 3,650 (109 lines) and `s16bq09a` 3,600
+  (73 lines).  Unconditional, because both values occur on gram lines only (`out/nn-units`: 3,650
+  in no unit but `Gramme`, in no column but `s16bq03a`; 3,600 likewise in `s16bq09a`); a `when:`
+  on the unit would be refused, since `plot_inputs.py` also reads the file with labels.  The
+  reason for the values is unknown (the maintainer suspects a standard package weight with the
+  unit wrong).  The gift quantity's 370 g, the same kind of floor, is not ruled and stays (§7b).
 - Tests: `tests/test_gh2214_value_purchased.py` extends #2371's config and oracle tests to the nine
   cells (no `plot_id` level; CIV 2021-22's damaged households compared on their own; E2_887008's
   kept row pinned; Senegal 2021-22's 9,999 NA in both columns).  `test_senegal_1483_s16b.py`,
@@ -107,6 +132,8 @@ equal them except where stated):
 | CIV 2018-19 | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 | 864,661,090 |
 | CIV 2021-22, filed | 9,112 | 9,093 | 9,106 | 9,112 | 9,087 | (655,535,265) |
 | CIV 2021-22, served | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 655,044,765 |
+| CIV 2018-19, served after 2026-12-24 | 8,134 | 8,133 | 8,061 | 8,134 | 8,060 | 490,070,965 |
+| CIV 2021-22, served after 2026-12-24 | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 608,102,765 |
 | Benin 2018-19 | 4,719 | 4,719 | 4,719 | 4,718 | 4,718 | 131,766,265 |
 | Benin 2021-22 | 5,175 | 5,173 (5,175 as filed) | 5,175 | 5,175 | 5,173 | 197,780,025 |
 | Senegal 2018-19 | 4,956 | 4,941 (4,950 as filed) | 4,951 | 4,956 | 4,938 | 171,541,260 |
@@ -116,7 +143,8 @@ equal them except where stated):
 
 No file has a zero, a negative, or a payment on a line that did not buy (16B.08 Non).  The CIV
 2021-22 shortfall (16 lines, 16 payments, CFA 490,500) is the damaged households' discarded rows.
-Per input: §6a below (from `out/pay-cmp{3,4,6,7}/cmp-<C>.txt`, the final head); e.g. CIV 2021-22 Seed 731 /
+Per input: §6a below (from `out/pay-cmp{3,4,6,7}/cmp-<C>.txt`; Côte d'Ivoire's rows from
+`out/civ-cmp4/cmp.txt`, at `282d1da0b`, after the sixteen corrections and the gram decode); e.g. CIV 2021-22 Seed 731 /
 726 / 729 / 731 / 724, Urea 929 / 924 / 927 / 929 / 922, NPK 1,295 / 1,290 / 1,295 / 1,295 / 1,290;
 Senegal 2021-22 Seed 1,816 / 1,808 / 1,812 / 1,815 / 1,804 (the 9,999s among them).
 
@@ -144,7 +172,7 @@ Hashes (`out/pay-hash1`), `f2ef7361` against the head: `Country._table_cache_has
 Positive control (one no-op line in `Togo/2018/_/plot_inputs.py`): 23 tables and 23 wave-tables,
 all Togo.
 
-### §6a Served, per country, wave and input (final head; one row per applied s16b line)
+### §6a Served, per country, wave and input (one row per applied s16b line; Côte d'Ivoire at `282d1da0b`)
 
 | country | wave | input | purchase lines | with a payment | a quantity | a unit | all three | CFA |
 |---|---|---|---|---|---|---|---|---|
@@ -170,28 +198,28 @@ all Togo.
 | Togo | 2021-22 | Phosphate | 4 | 4 | 4 | 4 | 4 | 53,750 |
 | Togo | 2021-22 | Seed | 1,765 | 1,765 | 1,765 | 1,765 | 1,765 | 18,063,610 |
 | Togo | 2021-22 | Urea | 2,129 | 2,129 | 2,129 | 2,129 | 2,129 | 53,260,830 |
-| Côte d'Ivoire | 2018-19 | DAP | 326 | 326 | 326 | 326 | 326 | 20,870,200 |
-| Côte d'Ivoire | 2018-19 | Fungicide | 284 | 284 | 284 | 284 | 284 | 7,427,400 |
-| Côte d'Ivoire | 2018-19 | Herbicide | 3,271 | 3,271 | 3,271 | 3,271 | 3,271 | 407,346,230 |
-| Côte d'Ivoire | 2018-19 | NPK | 1,122 | 1,122 | 1,122 | 1,122 | 1,122 | 236,523,065 |
+| Côte d'Ivoire | 2018-19 | DAP | 326 | 326 | 325 | 326 | 325 | 20,870,200 |
+| Côte d'Ivoire | 2018-19 | Fungicide | 284 | 284 | 274 | 284 | 274 | 7,427,400 |
+| Côte d'Ivoire | 2018-19 | Herbicide | 3,271 | 3,271 | 3,267 | 3,271 | 3,267 | 127,626,230 |
+| Côte d'Ivoire | 2018-19 | NPK | 1,122 | 1,122 | 1,116 | 1,122 | 1,116 | 186,523,465 |
 | Côte d'Ivoire | 2018-19 | Organic compost | 23 | 23 | 23 | 23 | 23 | 219,530 |
-| Côte d'Ivoire | 2018-19 | Organic manure | 164 | 164 | 164 | 164 | 164 | 11,785,400 |
-| Côte d'Ivoire | 2018-19 | Other phytosanitary | 124 | 124 | 124 | 124 | 124 | 2,438,750 |
-| Côte d'Ivoire | 2018-19 | Pesticide | 1,458 | 1,458 | 1,458 | 1,458 | 1,458 | 49,679,960 |
-| Côte d'Ivoire | 2018-19 | Phosphate | 80 | 80 | 80 | 80 | 80 | 4,787,100 |
-| Côte d'Ivoire | 2018-19 | Seed | 401 | 400 | 401 | 401 | 400 | 6,574,100 |
-| Côte d'Ivoire | 2018-19 | Urea | 881 | 881 | 881 | 881 | 881 | 117,009,355 |
+| Côte d'Ivoire | 2018-19 | Organic manure | 164 | 164 | 163 | 164 | 163 | 11,785,400 |
+| Côte d'Ivoire | 2018-19 | Other phytosanitary | 124 | 124 | 120 | 124 | 120 | 2,438,750 |
+| Côte d'Ivoire | 2018-19 | Pesticide | 1,458 | 1,458 | 1,440 | 1,458 | 1,440 | 49,679,960 |
+| Côte d'Ivoire | 2018-19 | Phosphate | 80 | 80 | 78 | 80 | 78 | 4,787,100 |
+| Côte d'Ivoire | 2018-19 | Seed | 401 | 400 | 381 | 401 | 380 | 6,574,100 |
+| Côte d'Ivoire | 2018-19 | Urea | 881 | 881 | 874 | 881 | 874 | 72,138,830 |
 | Côte d'Ivoire | 2021-22 | DAP | 174 | 174 | 173 | 174 | 173 | 8,617,750 |
 | Côte d'Ivoire | 2021-22 | Fungicide | 222 | 222 | 222 | 222 | 222 | 6,141,300 |
 | Côte d'Ivoire | 2021-22 | Herbicide | 3,547 | 3,545 | 3,546 | 3,547 | 3,544 | 164,662,395 |
-| Côte d'Ivoire | 2021-22 | NPK | 1,295 | 1,290 | 1,295 | 1,295 | 1,290 | 269,232,655 |
+| Côte d'Ivoire | 2021-22 | NPK | 1,295 | 1,290 | 1,295 | 1,295 | 1,290 | 230,277,655 |
 | Côte d'Ivoire | 2021-22 | Organic compost | 12 | 12 | 12 | 12 | 12 | 1,165,500 |
 | Côte d'Ivoire | 2021-22 | Organic manure | 202 | 202 | 202 | 202 | 202 | 22,294,400 |
 | Côte d'Ivoire | 2021-22 | Other phytosanitary | 211 | 210 | 211 | 211 | 210 | 5,237,365 |
 | Côte d'Ivoire | 2021-22 | Pesticide | 1,721 | 1,720 | 1,721 | 1,721 | 1,720 | 53,384,020 |
 | Côte d'Ivoire | 2021-22 | Phosphate | 52 | 52 | 52 | 52 | 52 | 2,340,750 |
 | Côte d'Ivoire | 2021-22 | Seed | 731 | 726 | 729 | 731 | 724 | 21,016,665 |
-| Côte d'Ivoire | 2021-22 | Urea | 929 | 924 | 927 | 929 | 922 | 100,951,965 |
+| Côte d'Ivoire | 2021-22 | Urea | 929 | 924 | 927 | 929 | 922 | 92,964,965 |
 | Benin | 2018-19 | DAP | 173 | 173 | 173 | 173 | 173 | 3,521,900 |
 | Benin | 2018-19 | Fungicide | 63 | 63 | 63 | 63 | 63 | 1,115,200 |
 | Benin | 2018-19 | Herbicide | 1,068 | 1,068 | 1,068 | 1,068 | 1,068 | 24,059,560 |
@@ -268,10 +296,15 @@ all Togo.
    census queue was built over served columns, and `s16bq09c` was served only there).  Burkina's
    unserved 2021-22 cross-section holds four more (`Burkina_Faso/_/CONTENTS.org`).  Each line
    against its input's usual price: §7a (sent to the coordinator 2026-12-23).  Decode all, or serve all as recorded?
-2. **Côte d'Ivoire's largest payments.**  2018-19 761/3: 280,000,000 CFA for 140,000 L of herbicide
+2. **Côte d'Ivoire's largest payments.  Ruled 2026-12-24 (maintainer): correct the sixteen lines,
+   marked, with the original available** (§5, §7b); 1062/10 by its own ruling ("correct it"); Mali
+   2018-19 414/4 left as filed.  The question as put:  2018-19 761/3: 280,000,000 CFA for 140,000 L of herbicide
    (a third of the wave's payments).  Inorganic fertilizer bought by the kilogram, 50 kg or more,
    at 25-75 times the median price per kg (a sack's price paid per kilogram?): 13 lines in 2018-19
-   (CFA 103,818,185), 5 in 2021-22 (52,017,700); 0 or 1 per wave elsewhere.
+   (CFA 103,818,185), 5 in 2021-22 (52,017,700); 0 or 1 per wave elsewhere.  [2026-12-24: re-measured,
+   13 and 5 lines again (`out/civ-ext`, `scripts-agwem/civpay/civ_extremes.py`; the
+   median is that of the same input in the same unit) total 98,812,125 and 48,525,000.  The first
+   totals could not be reproduced and are corrected in `CONTENTS.org`.]
 3. **Quantity bought equal to the amount paid** (the amount typed twice?), payment 500 or more:
    Togo 6 / 1, CIV 1 / 10, Benin 3 / 4, Senegal 6 / 5, GB 2 / 10 (2018-19 / 2021-22).  This is
    `Quantity_purchased`'s question, not the payment's; the payment looks right on those lines.
@@ -315,6 +348,65 @@ Evidence behind the Senegal 2021-22 decode: `Senegal/_/missing_codes.yml` (tier 
 "9,999 on 16 of 4,282 served cells (column maximum 2,520,000, next below 9,800, 0.09% of the
 column-wave total)").  `.coder/ledger/1983-missing-codes-census/tierb_queue.json` holds 230
 entries, one of them `s16bq09c` (Senegal 2021-22): the queue was built over served columns.
+
+### §7b Côte d'Ivoire's sixteen corrected lines, the evidence (stored values)
+
+From `get_dataframe(..., missing_codes=False)` on the released files (`out/nn-civpay2`,
+`out/nn-pins`; `scripts-agwem/civpay/civ_data2.py`, `civ_pins.py`).  Median = the median price per
+unit of the wave's purchases of the same input in the same unit.  Farm = the household's
+`s16aq09a` summed (hectares).  As sacks = the kilograms bought read as 50 kg sacks, per hectare.
+
+| wave | household | input | bought | CFA filed | CFA a unit | median | x median | x 50 median | farm ha | kg/ha | as sacks | CFA served |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2018-19 | 761/3 | herbicide | 140,000 L | 280,000,000 | 2,000 | 2,500 (2,809 lines; p99 of litres bought 144) | 0.8 | | 10.75 | | | 280,000 (140 L) |
+| 2018-19 | 761/3 | urea | 500 kg | 8,500,000 | 17,000 | 300 | 56.7 | 1.13 | 10.75 | 46.5 | 2,326 | 170,000 |
+| 2018-19 | 1037/2 | NPK | 1,000 kg | 13,450,000 | 13,450 | 310 | 43.4 | 0.87 | 6 | 166.7 | 8,333 | 269,000 |
+| 2018-19 | 1037/2 | urea | 300 kg | 3,615,000 | 12,050 | 300 | 40.2 | 0.80 | 6 | 50.0 | 2,500 | 72,300 |
+| 2018-19 | 789/1 | urea | 325 kg | 4,306,250 | 13,250 | 300 | 44.2 | 0.88 | 5.5 | 59.1 | 2,955 | 86,125 |
+| 2018-19 | 789/1 | NPK | 300 kg | 5,340,000 | 17,800 | 310 | 57.4 | 1.15 | 5.5 | 54.5 | 2,727 | 106,800 |
+| 2018-19 | 785/2 | urea | 516 kg | 6,900,000 | 13,372 | 300 | 44.6 | 0.89 | 12 | 43.0 | 2,150 | 138,000 |
+| 2018-19 | 785/2 | NPK | 152 kg | 2,280,000 | 15,000 | 310 | 48.4 | 0.97 | 12 | 12.7 | 633 | 45,600 |
+| 2018-19 | 1049/9 | urea | 1,450 kg | 18,850,000 | 13,000 | 300 | 43.3 | 0.87 | 13 | 111.5 | 5,577 | 377,000 |
+| 2018-19 | 1049/9 | NPK | 1,200 kg | 16,500,000 | 13,750 | 310 | 44.4 | 0.89 | 13 | 92.3 | 4,615 | 330,000 |
+| 2018-19 | 1037/1 | urea | 300 kg | 3,615,000 | 12,050 | 300 | 40.2 | 0.80 | 7.5 | 40.0 | 2,000 | 72,300 |
+| 2018-19 | 1037/1 | NPK | 1,000 kg | 13,450,000 | 13,450 | 310 | 43.4 | 0.87 | 7.5 | 133.3 | 6,667 | 269,000 |
+| 2021-22 | 620/10 | NPK | 500 kg | 8,500,000 | 17,000 | 340 | 50.0 | 1.00 | 8 | 62.5 | 3,125 | 170,000 |
+| 2021-22 | 1016/6 | NPK | 1,250 kg | 31,250,000 | 25,000 | 340 | 73.5 | 1.47 | 2.5 | 500 | 25,000 | 625,000 |
+| 2021-22 | 1031/10 | urea | 350 kg | 6,650,000 | 19,000 | 350 | 54.3 | 1.09 | 3.5 | 100 | 5,000 | 133,000 |
+| 2021-22 | 1062/10 | urea | 125 kg | 1,500,000 | 12,000 | 350 | 34.3 | 0.69 | 22 | 5.7 | 284 | 30,000 |
+
+Totals: 2018-19 CFA 376,806,250 filed on the twelve lines (herbicide 280,000,000, fertilizer
+96,806,250), served 2,216,125; 2021-22 47,900,000 filed, served 958,000.
+
+- *Herbicide.*  The quantity used on the same line is 140,000 g (140 kg), served as filed; the
+  CAPI's bound (bought at most used) applies only in one unit, and here the units differ (Litre,
+  Gramme).  280,000,000 CFA was a third of the wave's purchase payments.
+- *Fertilizer.*  Ordinary fertilizer lines by the kilogram: p10 / p50 / p90 / p99 kg a hectare 7 /
+  36 / 155 / 2,925 in 2018-19 (1,684 lines), p90 167 in 2021-22 (1,029).  As kilograms the 15 lines
+  sit at 5.7 to 500 kg a hectare; as sacks 14 of them would be 633 to 25,000.  2021-22's
+  fertilizer bought by the `Sac(50kg)` unit: median 16,000 a sack (`Sac(100kg)` 16,250); 2018-19's
+  card has no sack unit.  The 50 kg size is an assumption.
+- *1062/10 (2021-22)*, by its own ruling: 6 kg a hectare as kilograms, 284 as sacks.  22 ha of
+  cocoa giving about 1,065 kg, 781 kg of it sold for CFA 488,125: 1.5 million of urea is not
+  believable.  Of the 398 urea users with 10-50 ha, about 3% report 284 kg a hectare or more
+  (median 22).  It carries `PanelHH` = 1 in 2021-22, but the heads differ (2018-19 a man born
+  1987, alone; 2021-22 a man born 1963, household of 8): the household link is #2425's, not this
+  branch's.
+- *Not corrected:* Mali 2018-19 414/4, 105 "Kilogramme" of NPK bought for 1,260,000 (12,000 a
+  "kg"), the quantity used 5 Tonne; its urea, 23 "Tonne" bought for 276,000.  Ruled sacks, not an
+  inflated payment: served as filed.  It meets the search rule, which is why the list is pinned.
+- *Identical lines.*  1037/1 and 1037/2 (2018-19, both pinned) file the same urea line (used 350,
+  the decoded code; 300 kg bought for 3,615,000) and the same NPK line (1,000 kg used and bought
+  for 13,450,000).  Not acted on; `_pinned_lines` refuses a line pinned twice so a mistyped
+  household cannot take the other's.
+- *None of the 16* is in the 38 damaged 2021-22 households (each household's line is the only
+  applied line of its `s16bq01`), and none is on a repeated key.
+- *Gift quantity 370 (GH #2426 asks).*  `s16bq07a` = 370 on 16 lines of 2018-19, all in `Gramme`:
+  16 of the 22 gifts recorded in grams, and the smallest value (the others: 400, 500 three times,
+  700, 5,000).  13 grappes, 14 households, vagues 1 and 2 (7 and 9 lines), 10 kinds of input; all
+  16 have `s16bq05` = 1.  14 sit beside 3,650 g used, 2 beside 350 kg used; 2 of the 16 also have
+  3,600 g bought.  None in 2021-22.  Not ruled: served as filed (`out/civ-gift2`,
+  `scripts-agwem/civpay/gift370.py`).
 
 ## §8 Guinea-Bissau 2021-22: the start of a follow-up (coordinator: its own PR)
 
@@ -396,59 +488,181 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 - "terminate called without an active exception": 0 in every step above.
 - Step clones and data roots: removed at each step's end (`step_mem` under `/dev/shm`).
 
+### §9b Checks of the sixteen corrections and the gram decode (code at `282d1da0b`; later commits are tests and documentation)
+
+- Cold builds of Côte d'Ivoire, base `9e88bb898` against `282d1da0b`, private roots (`out/civ-b`,
+  `out/civ-h3`, compared in `out/civ-cmp4` by `scripts-agwem/civpay/civ_cmp.py`, which judges
+  each changed cell against the ruling, with its own copy of the pins):
+  - every other table equal (21 of 22);
+  - `plot_inputs`, in `Country` and `Feature('plot_inputs')`: 16 `Value_purchased` cells, exactly
+    the pins, each at its ruling's divisor (CFA 424,706,250 to 3,174,125); 74 `Quantity_purchased`
+    cells, 73 of 3,600 to NA and the herbicide's 140,000 to 140; 109 `Quantity` cells, all 3,650
+    in `Gramme`, to NA; `Derivation` new, on exactly the 16 rows (15 sack, 1 herbicide);
+  - the wave parquets the same, each wave's own pins only (2018-19 12, 2021-22 4);
+  - other columns of the 109 and 73 rows unchanged; 2018-19 keeps 11,259 rows;
+  - 2021-22's `most_complete_row` selection, with and without the payment, unchanged;
+  - grain (5) and null (0) reports the same; Site Q: one offender gone (2018-19 761/3's
+    `Quantity_purchased` 140,000 L), none new; 2018-19 `Quantity_purchased` 7 named to 6, so
+    `LSMS_QUANTITY_STRICT=1` still raises there;
+  - missing-code reports gain two (tier B, 3,650 on 109 cells, 3,600 on 73);
+    `attrs['missing_codes']` 4,444 cells to 4,626, 1 variable to 2;
+  - served CFA: 2018-19 864,661,090 to 490,070,965, 2021-22 655,044,765 to 608,102,765 (§6).
+- The Extremes lines (`out/civ-ext`, `scripts-agwem/civpay/civ_extremes.py`): with the CONTENTS
+  criterion (50 kg or more, 25-75 times the median of the same input in the same unit), 13 lines
+  in 2018-19 (CFA 98,812,125) and 5 in 2021-22 (48,525,000); 11 and 4 of them pinned; the other
+  three (2018-19 789/3 NPK 75 kg for 1,125,000 and 1044/12 NPK 67.5 kg for 880,875; 2021-22 473/28
+  urea 50 kg for 625,000) are below the ruling's 100 kg and stay as filed.  With the search
+  (100 kg or more, 20-90 times): 11 and 4, all pinned.  3,650 g used: 109 lines, 92 grappes,
+  103 households, vagues 46 / 63, 14 kinds of input; none in 2021-22.
+- Hash census, every country (`out/civ-hash3`, `scripts-agwem/civpay/civ_hash.sh`):
+
+  | comparison | `_table_cache_hash` | `Wave._input_hash` | btf | fwimp |
+  |---|---|---|---|---|
+  | `6a714dd86` against `8772f8460` (the `data_info.yml` note alone) | 0 of 585 | 0 of 2,475 | 0 of 53 | 0 of 38 |
+  | `9e88bb898` against `282d1da0b` (this work) | 22 (CIV) | 132 (CIV, all six waves) | 0 | 1 (CIV) |
+  | development `d302d4a1f` against `282d1da0b` (the branch) | 116 (Benin 24, CIV 22, GB 23, Senegal 24, Togo 23) | 297 (48, 132, 23, 48, 46) | 0 | 1 (CIV) |
+  | positive control (a no-op in `Togo/2018/_/plot_inputs.py`) | 23 (Togo) | 23 (Togo) | 0 | 0 |
+
+  CIV's `framework_imports_fingerprint` moves because `_/cotedivoire.py` now imports
+  `lsms_library.derivations.union_keys` and `lsms_library.ehcvm.served_unit_labels`; an edit to
+  either will re-warm the country.  The `data_info.yml` note moves nothing.
+- `git merge-tree` of `6a714dd86` (the note) against `sweep/monetary-columns-20261224`
+  (`f9e7c9d51`, which adds 37 lines to `data_info.yml`): clean.
+- Changed test files (`scripts-agwem/civpay/civ_wrap.sh`, at `03af64312`, `out/civ-wrap4`): config
+  tier (`-m "not requires_s3"`, the five changed files plus `test_derivations.py`) 152 passed;
+  plain, data included, 264 passed; through `scripts/private_ci_check.py` and the shard plugin
+  @@WRAP@@.
+- The related data test files (`scripts-agwem/civpay/civ_cand_files.txt`, 24 files, through the CI
+  wrapper, `out/civ-cand2`): @@CAND@@.
+- Unit tier as `ci.yml` runs it (`out/civ-unit`): @@UNIT@@.
+- Mutants (`out/civ-mut`, `scripts-agwem/civpay/civ_mut.py`, at `03af64312`; the CIV tests of five
+  files, 51 on the clean tree, all passing): every one killed.
+
+  | mutant | tests failing |
+  |---|---|
+  | 1062/10's pin dropped | 4 |
+  | the sack divisor 40 | 7 |
+  | the herbicide's payment not divided | 6 |
+  | no `Derivation` mark | 7 |
+  | 1037/1's urea pinned as 1037/2's | 8, and 14 errors (the build refuses the double pin) |
+  | the "pinned twice" guard off | 1 (`test_a_line_pinned_twice_raises`) |
+  | 2018-19's keep list drops `Derivation` | 5 |
+  | 2021-22 does not call the correction | 5 |
+  | the 3,600 decision's code changed | 3 |
+  | the 3,650 decision moved to the gift quantity `s16bq07a` | 3 |
+  | the inputs keyed on 2018-19's unit as filed (`Kilogramme`, not `Kg`) | 1 |
+- The gift quantity 370 (`out/civ-gift2`): §7b.
+- "terminate called without an active exception": 0 in every step above.  Step clones and data
+  roots removed at each step's end.
+
 ## §10 Draft PR body
 
-> Addresses #2214.  Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and
-> #2371's terms.
+> Addresses #2214 and #2426.  Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and
+> #2371's terms; maintainer rulings of 2026-12-24.
 >
 > **What changes.**  `plot_inputs` serves `s16bq09c`, the CFA paid for the quantity bought, as
 > `Value_purchased` in Togo (2018, 2021-22), Côte d'Ivoire, Benin and Senegal (2018-19, 2021-22)
-> and Guinea-Bissau 2018-19, beside `Quantity_purchased` (`s16bq09a`) and `Unit_purchased`
-> (`s16bq09b`).  As recorded: monetary, never masked with a quantity code, never a reason to serve
-> a row; a missing report is NA, and no file records a zero.  Each household's payment is served
-> once, on its own s16b line.  Every form asks 16B.09 "Quelles sont la quantité et la valeur totale
-> de [INTRANT] achetées?" (GB "Qual é a quantidade e o valor total de [INSUMO] comprados?"), columns
-> QUANTITÉ / UNITE / MONTANT.  `lsms_library/data_info.yml` is untouched.
+> and Guinea-Bissau 2018-19.  It sits beside `Quantity_purchased` (`s16bq09a`) and
+> `Unit_purchased` (`s16bq09b`).
+> - It is monetary.  It is never masked with a quantity code and is never a reason to serve a row.
+> - A missing report is NA, and no file records a zero.
+> - Each household's payment is served once, on its own s16b line.
 >
-> | cell | purchase lines | with a payment | a quantity | a unit | all three |
-> |---|---|---|---|---|---|
-> | Togo 2018 | 7,128 | 7,128 | 7,128 | 7,122 | 7,122 |
-> | Togo 2021-22 | 8,600 | 8,600 | 8,600 | 8,600 | 8,600 |
-> | Côte d'Ivoire 2018-19 | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 |
-> | Côte d'Ivoire 2021-22 (served) | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 |
-> | Benin 2018-19 | 4,719 | 4,719 | 4,719 | 4,718 | 4,718 |
-> | Benin 2021-22 | 5,175 | 5,175 | 5,175 | 5,175 | 5,175 |
-> | Senegal 2018-19 | 4,956 | 4,950 | 4,951 | 4,956 | 4,945 |
-> | Senegal 2021-22 | 4,282 | 4,266 | 4,277 | 4,281 | 4,261 |
-> | Guinea-Bissau 2018-19 | 1,231 | 1,231 | 1,231 | 1,231 | 1,231 |
+> Every form asks 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?" (GB:
+> "Qual é a quantidade e o valor total de [INSUMO] comprados?"), with columns QUANTITÉ / UNITE /
+> MONTANT.  It is served as recorded, with three exceptions, each ruled on 2026-12-24 and listed
+> below.  Canonical `data_info.yml`'s `Value_purchased` note now says where it is not as recorded
+> (note text only).
 >
-> **Per country.**  Senegal 2021-22 already served the raw `s16bq09c` through its s16b transport
-> (GH #1483); both columns are kept and equal, and its 16 payments of 9,999 are NA in both (tier B,
-> GH #2161).  Côte d'Ivoire 2021-22's 38 damaged households collide on the key and core keeps one row
-> per key; the payment would have made core keep a different row on one key (E2_887008), moving seven
-> columns, so the script serves a payment on a repeated key only on the row core keeps without it
-> (`country.most_complete_row`).  Their 16 discarded purchase lines carry CFA 490,500.
-> Guinea-Bissau 2021-22 declares no `plot_inputs`; wiring it is left to its own PR (the ledger has
-> the file's counts).  Each country's `CONTENTS.org` has the entry.
+> | cell | purchase lines | with a payment | a quantity | a unit | all three | CFA served |
+> |---|---|---|---|---|---|---|
+> | Togo 2018 | 7,128 | 7,126 | 7,128 | 7,122 | 7,120 | 176,900,945 |
+> | Togo 2021-22 | 8,600 | 8,600 | 8,600 | 8,600 | 8,600 | 208,449,900 |
+> | Côte d'Ivoire 2018-19 | 8,134 | 8,133 | 8,061 | 8,134 | 8,060 | 490,070,965 |
+> | Côte d'Ivoire 2021-22 | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 608,102,765 |
+> | Benin 2018-19 | 4,719 | 4,719 | 4,719 | 4,718 | 4,718 | 131,766,265 |
+> | Benin 2021-22 | 5,175 | 5,173 | 5,175 | 5,175 | 5,173 | 197,780,025 |
+> | Senegal 2018-19 | 4,956 | 4,941 | 4,951 | 4,956 | 4,938 | 171,541,260 |
+> | Senegal 2021-22 | 4,282 | 4,266 | 4,277 | 4,281 | 4,261 | 173,717,070 |
+> | Guinea-Bissau 2018-19 | 1,231 | 1,231 | 1,231 | 1,231 | 1,231 | 11,321,525 |
+>
+> **A payment of 9,999 is missing** (ruling 2026-12-24) in Togo 2018 (2 lines), Benin 2021-22 (2)
+> and Senegal 2018-19 (9), as Senegal 2021-22's 16 already were (GH #2161).  These are tier-B
+> decisions in each country's `missing_codes.yml`.  The purchase, quantity and unit are kept, and
+> `get_dataframe(..., missing_codes=False)` still returns 9,999.  The evidence is stated as it is:
+> - the multiple-of-5 rule was read only in Côte d'Ivoire's CAPI;
+> - at face value, about half the lines are at a plausible price (ledger §7a).
+>
+> **Côte d'Ivoire: sixteen purchase lines corrected, marked, with the original available** (ruling
+> 2026-12-24).  These are two registered derivations in `CotedIvoire/_/derivations.yml`:
+> - `herbicide-purchase-thousandfold`: 2018-19 761/3, filed as 140,000 L for 280,000,000 CFA, is
+>   served as 140 L for 280,000.  The quantity used, 140,000 g, stays as filed.
+> - `fertilizer-payment-at-sack-price`: eleven 2018-19 and four 2021-22 lines of urea or NPK bought
+>   by the kilogram at 12,000 to 25,000 CFA a kg (34 to 74 times the median).  Their payment is
+>   divided by 50.  Read as sacks, 14 of these lines would mean 633 to 25,000 kg a hectare.
+>   2021-22 1062/10 was corrected by its own ruling, on its cocoa income.
+>
+> `Derivation` marks each row, and `derivation_inputs` returns the filed values on the served
+> index.  The causes are inferred from prices and farm size, not documented, and the 50 kg sack is
+> an assumption.
+>
+> The list is pinned in `CotedIvoire/_/cotedivoire.py`, not chosen by a rule.  Each pin names its
+> line and the filed answers it must find, and the build raises `PurchaseCorrectionError` in four
+> cases:
+> - a line is missing;
+> - a line is repeated;
+> - a line holds other answers;
+> - a line is pinned twice, or sits on a repeated key.
+>
+> The rule that found the lines (100 kg or more, 20 to 90 times the median) would move with the
+> medians, and it already takes in Mali 2018-19 414/4, which is left as filed (its "kg" are
+> sacks).  Also left as filed, and listed for the maintainer: three smaller lines (2018-19 789/3
+> and 1044/12, 2021-22 473/28; 50 to 75 kg).  None of the 16 is in a damaged 2021-22 household.
+>
+> **Côte d'Ivoire 2018-19: the gram fillers are missing** (#2426, ruling 2026-12-24: "serve as
+> missing now, but file an issue").  `s16bq03a` 3,650 (109 lines) and `s16bq09a` 3,600 (73 lines)
+> are decoded as tier-B decisions.  Each is the smallest value of its column in grams, and neither
+> occurs in any other unit or column, so the decode reaches gram lines only.  The purchase, units
+> and payment stay.  The reason is unknown (a standard package weight with the unit wrong, the
+> maintainer suspects).  The gift quantity 370 g (16 lines, all in grams) is reported in the ledger
+> and is not decoded.
+>
+> **Per country.**
+> - Senegal 2021-22 already served the raw `s16bq09c` through its s16b transport (GH #1483).  Both
+>   columns are kept and equal.
+> - Côte d'Ivoire 2021-22's 38 damaged households collide on the key.  The payment would have made
+>   core keep a different row on one key (E2_887008), so a payment on a repeated key is served only
+>   on the row core keeps without it.  Their 16 discarded purchase lines carry CFA 490,500.
+> - Guinea-Bissau 2021-22 declares no `plot_inputs`, and is left to its own PR.
 >
 > **Also here: the review of #2394** (approved at `74adb7836`, findings 1, 4, 5).
-> `tests/test_gh2343_manure_total_98.py` now compares every served s16b line with the released file
-> in all five countries (blanking every served 100 in Senegal used to pass; now it fails, and so
-> does the same mutant in Mali); `ehcvm.UNKNOWN_MANURE_RAW_VARIABLES` and Benin's unused import are
-> gone; ledger 2343 is corrected.  This branch contains #2394 (`f2ef7361`).
+> `tests/test_gh2343_manure_total_98.py` now compares every served s16b line with the released
+> file in all five countries.  `ehcvm.UNKNOWN_MANURE_RAW_VARIABLES` and Benin's unused import are
+> gone.  This branch contains #2394 (`f2ef7361`).
 >
-> **Measured** (cold, private roots, base `f2ef7361` against the head): in all five countries every
-> other table is frame-equal, `plot_inputs` and `Feature('plot_inputs')` are equal on every other
-> column, and the grain, Site Q and null reports are unchanged.  Hashes move in the five countries
-> only: 116 `Country._table_cache_hash` (all of theirs), 209 `Wave._input_hash` (the waves whose
-> scripts changed), 0 `build_transforms_fingerprint`, 0 `framework_imports_fingerprint`; positive
-> control moves Togo's 23 and 23.  Against development `e73e1dfe1` #2343's Mali and Niger are added
-> (170, 347).  So merging re-warms those seven countries.
+> **Measured** (cold builds in private roots; ledger §6, §9, §9a, §9b):
+> - In all five countries every other table is frame-equal, and so are the grain and null reports.
+> - `plot_inputs` and `Feature('plot_inputs')` change only in the ruled cells:
+>   - the payment column;
+>   - the 13 payments of 9,999;
+>   - Côte d'Ivoire's 16 corrected payments (CFA 424,706,250 filed, 3,174,125 served), the
+>     herbicide's quantity bought, `Derivation` on those 16 rows, and the 109 + 73 gram fillers.
+> - Site Q names one row fewer (the 140,000 L herbicide purchase) and no new row.
+> - Hashes against development `d302d4a1f` move in the five countries only:
+>   - `Country._table_cache_hash` 116 (all of theirs) and `Wave._input_hash` 297;
+>   - `build_transforms_fingerprint` 0;
+>   - `framework_imports_fingerprint` 1 (Côte d'Ivoire, whose module now imports
+>     `derivations.union_keys` and `ehcvm.served_unit_labels`).
 >
-> **Open for the maintainer** (served as recorded meanwhile; details and counts in
-> `.coder/ledger/sweep-ehcvm-payments-20261223.md` §7): the 9,999 payments in Togo 2018 (2), Benin
-> 2021-22 (2) and Senegal 2018-19 (9), against Senegal 2021-22's decoded 16; Côte d'Ivoire's 280
-> million CFA herbicide line and fertilizer paid at about a sack's price per kilogram; quantities
-> bought equal to the amount paid.
+>   The positive control moves Togo's 23 and 23.  The `data_info.yml` note alone moves nothing.
+>   So merging re-warms those five countries.
+> - @@TESTS@@
+>
+> **Still open for the maintainer** (served as filed; ledger §7):
+> - quantities bought equal to the amount paid;
+> - tiny payments;
+> - the three smaller sack-price lines;
+> - Mali 414/4's sack units;
+> - Côte d'Ivoire's gift quantity 370 g.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)

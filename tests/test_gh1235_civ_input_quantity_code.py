@@ -17,7 +17,9 @@ not decoded.
 
 Mutants this file kills (measured, ledger ``sweep-ehcvm-a-20261220.md``): the
 decision removed; the code written as 351; the decision moved to s16bq09a; the
-decision copied to the 2021-22 file.
+decision copied to the 2021-22 file.  For GH #2426 (measured, ledger
+``sweep-ehcvm-payments-20261223.md`` §9b): the 3,600 decision's code changed; the
+3,650 decision moved to the gift quantity s16bq07a.
 """
 import numpy as np
 import pandas as pd
