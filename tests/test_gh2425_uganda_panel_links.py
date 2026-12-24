@@ -317,7 +317,10 @@ class TestServed:
                 assert ids[name][wave] <= ids["sample"][wave] | ids["household_roster"][wave], (name, wave)
 
     def test_a_repaired_household_is_followed(self, ids):
-        """H28506-05-02 is nine of the ten people of 4083000206, which had no 2013-14 or later record under that id."""
-        row = next(r for r in _table() if r["linked_to"] == "4083000206" or r["served_id"] == "4083000206")
-        assert row["round"] == "2015-16"
-        assert "4083000206" in ids["sample"]["2011-12"] and "4083000206" in ids["sample"]["2015-16"]
+        """4083000206 was cut off after 2013-14: nine of its ten people are H2850602 of 2015-16, which was served as H28506-04-02."""
+        row = next(r for r in _table() if r["round"] == "2015-16" and r["household"] == "H2850602")
+        assert (row["linked_to"], row["people"], row["from_linked"], row["earlier_people"]) == ("H28506-04-01", "9", "9", "10")
+        for table in ("sample", "household_roster"):
+            for wave in ("2005-06", "2009-10", "2011-12", "2013-14", "2015-16", "2018-19", "2019-20"):
+                assert "4083000206" in ids[table][wave], (table, wave)
+                assert "H28506-04-02" not in ids[table][wave], (table, wave)
