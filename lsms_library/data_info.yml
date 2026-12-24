@@ -52,6 +52,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
@@ -179,6 +181,10 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2293: one row per crop on the planting roster of a plot and visit,
+    # harvested or not.  `planting_obs` separates varieties that share `j`.
+    # `v` is kept for crop_production's reason.
+    plantings: (t, v, i, plot_id, j, season, planting_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
     # columns, not levels: each use carries its own unit and state.  `use` is a closed
@@ -434,6 +440,9 @@ Index Info:
       plot_id: Farm-level
       season: unknown_season
       production_obs: unresolved_observation
+    plantings:
+      season: unknown_season
+      planting_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -3119,6 +3128,37 @@ Columns:
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+  plantings:
+    # GH #2293; guide: docs/guide/plantings.md.
+    PlotAreaPlanted:
+      type: float
+      required: true
+      note: |
+        The planted area of the whole PLOT at this visit, in HECTARES, as
+        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
+        crops: take one value per plot and visit.  An implausible value is
+        served; the quantity screen flags only the largest.  NA where not recorded.
+    AreaUnit:
+      type: str
+      required: true
+      note: |
+        The original survey unit before conversion to hectares, as on
+        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
+    intercropped:
+      type: bool
+      optional: true
+      note: |
+        The plot's crop stand at this visit: True mixed, False pure, NA not
+        recorded.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot's area under this crop, as recorded and
+        never renormalised: a plot's answers need not sum to 100.  NA is no
+        answer.  On a pure stand the question is skipped, so `intercropped`
+        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        100 on most pure stands.
   plot_labor:
     Derivation:
       type: str
