@@ -8437,8 +8437,8 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
   2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
   Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
-  factor that was exchanged now has the right region.  One food still does not serve the PDF's value: 2016-17
-  groundnut flour, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
+  factor that was exchanged now has the right region.  That is not to say every
+  served factor equals the PDF's: 2016-17 groundnut flour does not, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
   the two (unit 6A, Central 0.085 and Southern 0.065, against 0.08 and 0.05 in the PDF).
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
   its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern

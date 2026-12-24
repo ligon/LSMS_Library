@@ -34,7 +34,10 @@ line for `food_acquired` and changes no recipe, so the four recorded checksums o
 
 ---
 ### Phase 3 (verification)
-- CSV: OK (§3). 277 item-units, 831 cells equal to the PDF; Central and Southern differ in 205.
-- Rebuild: OK (§2). HASHLINE
+- Makefile: `make -n` on 14 tables in every wave and at country level, and on `all`, prints the same before and after.
+- CSV: OK (§3). 277 item-units, 831 cells equal to the PDF (pinned by a digest); Central and Southern differ in 205.
+- Rebuild: OK (§2). Only Malawi keys move. The CSV moves 27 of 579 country keys and 29 of 2,436 wave keys. The Makefile
+  moves the same 27 country keys, no further wave key, and the launch key of all 56 Malawi wave scripts (the CSV: 14).
+  No build or import fingerprint moves, although `country.py` holds one of the renewed checksums.
   Tables cached before the fix
   and read after it equal a cold build, for all waves, for one wave, and with `LSMS_BUILD_BACKEND=make`.
