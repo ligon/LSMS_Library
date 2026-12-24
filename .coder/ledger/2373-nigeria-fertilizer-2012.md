@@ -177,7 +177,9 @@ label there.
 network code (text N1-N7), `s11dq25a` a roster id (1: 50, 2: 6), `s11dq26` the
 second supplier's code (text, empty).
 
-**Evidence** (base `4a7d444f2`, head `4bf436714`; cold, private data roots;
+**Evidence** (base `4a7d444f2`, head `4bf436714`, and the final head `bffffbbf7`,
+whose 24 Nigeria tables equal `4bf436714`'s and whose measurements are identical;
+cold, private data roots;
 scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-ngf/`):
 
 | check | result |
@@ -187,7 +189,7 @@ scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-ngf/`):
 | the other 23 Nigeria tables | frame-equal |
 | 2012Q3 fertilizer | 326 -> 2,244 rows; 130 rows change (a purchase added to left-over or free kg; `Quantity` minus the old `Quantity` equals `Quantity_purchased` on every one) |
 | each 2012Q3 amount | served `Quantity` is the sum of the four channels on 2,242 of 2,242 rows; 2 more rows have a type and no amount |
-| hashes | 24 of 567 country, 240 of 2,371 wave, Nigeria only; 0 of 50 build fingerprints, 0 of 38 framework-import fingerprints |
+| hashes (`4bf436714` and `bffffbbf7` alike) | 24 of 567 country, 240 of 2,371 wave, Nigeria only; 0 of 50 build fingerprints, 0 of 38 framework-import fingerprints |
 | positive control (no-op in `fert_rows_long_typed`) | the same 24 / 240 / 0 / 0 keys |
 
 Rows by input, 2012Q3, before -> after (rows; rows with `Purchased` True;
@@ -236,10 +238,19 @@ unchanged (24, 1, 10, 10).
 
 | check | result |
 |---|---|
-| mutants | filled in below |
-| tests with data | filled in below |
-| unit tier, credentials hidden | filled in below |
-| trial merges | filled in below |
+| mutants, at `bffffbbf7` | 13 of 13 killed (below); the unmutated control passes 72 of 72 |
+| tests with data, at `bffffbbf7` | every test file that names Nigeria in its file name (72), with the files that reach Nigeria's `plot_inputs`, `nitrogen_kg` or `fertilizer_rate` (`test_867_nitrogen_content`, `test_962_unit_sentinel`, `test_comparable_set_kinds`, `test_a5_sale_above_harvest`, `test_gh1460_crop_level`, `test_feature_canonical_index`, `test_build_transform_hash`), after the builds `.github/pr_data_shards.json` declares for them: 2,052 passed, 10 skipped, 0 failed; 0 files over their declared skips |
+| unit tier, credentials hidden, at `bffffbbf7` | 22,517 passed, 7,180 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
+| trial merges (`git merge-tree`) | clean against development `ead9c1d5a`, every open PR head and every other sweep branch, in every file this branch touches. The one conflict in these files is with `sweep/missing-code-followup-20261223b`, the abandoned branch the coordinator said to leave where it is. Other conflicts (9 branches) are in files this branch does not touch. |
+
+**Mutants** (each against `tests/test_gh2373_nigeria_fertilizer_channels.py`, the
+last against `test_gh2351_nigeria_seed_lines.py`): the W2 columns put back;
+the quantity-type check off (the old W2 columns still stop, on the label check);
+the label check off (they still stop, on the quantity check); both off (the
+old-column tests fail); types mapped by code; the untyped warning off; a missing
+column skipped; the error made a `ValueError`; composite manure served as Other
+Inorganic; a blank type counted as an answer; a repeated plot summed; the
+untyped lines not named; the seed refusals not naming their line.
 
 ## Draft PR body
 
@@ -264,7 +275,12 @@ warning, so 2012Q3 served 155 NPK rows and no purchase.
 - A fertilizer type is matched by the file's value label, never the bare code.
   The build stops if a channel's columns are not, by their labels, a fertilizer
   type and an amount. A positive amount with no type answer is not served and is
-  counted in a warning (17 across W1-W3).
+  counted in a warning that names each line (17 across W1-W3; listed, with what
+  each line records, in `Nigeria/_/CONTENTS.org`).
+- From the review of #2351: the seed-line refusals name the household, plot,
+  crop and line; a W1-W3 fertilizer file with a plot on two rows is refused
+  rather than summed (none has one); CONTENTS.org's count of plots whose seed
+  rises under #2351 is corrected (206 / 143 / 116 / 174 / 109).
 
 Every fertilizer, pesticide, herbicide and animal traction channel of all five
 waves was checked against its variable label and questionnaire; only these two
@@ -273,7 +289,8 @@ were wrong. Table in the ledger.
 **For a ruling (served as recorded, nothing clipped):** W2's free fertilizer
 amounts (median 5,000 kg, 21 of 52 exactly 5,000, against 70 in W1) carry 43% of
 2012Q3's nitrogen; W1's second purchase holds 16 answers of 99; W3's e-wallet
-and purchased-organic channels are not read. The amounts paid are not served,
+and purchased-organic channels are not read; the 17 amounts with no type are
+not served. The amounts paid are not served,
 since Nigeria's `plot_inputs` has no `Value_purchased` column.
 
 Only Nigeria's caches rebuild. Tests: `tests/test_gh2373_nigeria_fertilizer_channels.py`;
