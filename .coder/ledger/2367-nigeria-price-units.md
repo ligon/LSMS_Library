@@ -8,5 +8,7 @@
   the three stated volumes are read off the label.
 - No code in the library turns `community_prices` into prices per kilogram.
 - Prices are the recorded ones in every row.
-- In the fixture, the item names and units were typed from the form. The label column was filled
-  from `_W1W2_PRICE_ITEM` and read against the names, so it guards against later changes only.
+- In the fixture, the item names and units were typed from the form. Four names are shorter than
+  printed: chocolate drinks, condiments (W1 "salt, spices, pepper, etc", W2 "spices, etc"), soft
+  drinks, and 2013Q1's "Tuwo", entered as "Tuo".
+  The label column was filled from `_W1W2_PRICE_ITEM` and read against the names, so it guards against later changes only.

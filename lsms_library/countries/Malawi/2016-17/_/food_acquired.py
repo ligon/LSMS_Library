@@ -8,7 +8,8 @@ import numpy as np
 import json
 from lsms_library.local_tools import format_id
 from malawi import (handling_unusual_units, conversion_table_matching,
-                    food_acquired_to_canonical, normalize_food_label)
+                    food_acquired_to_canonical, normalize_food_label,
+                    recorded_food_lines)
 
 wave = '2016-17'
 
@@ -55,6 +56,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 match_df, D = conversion_table_matching(df, conversions, conversion_label_name = 'item_name')
 conversions['item_name'] = conversions['item_name'].map(D)
