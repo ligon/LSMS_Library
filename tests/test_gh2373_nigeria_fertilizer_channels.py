@@ -184,9 +184,9 @@ def test_every_row_taking_a_corrected_amount_carries_the_key(ng):
     assert out['Quantity'].to_dict() == {('a', 'NPK'): 900., ('b', 'NPK'): 100.,
                                          ('c', 'NPK'): 50., ('c', 'Urea'): 50.,
                                          ('d', 'NPK'): 25.}
-    assert out['Quantity_purchased'].to_dict() == {('a', 'NPK'): 400., ('b', 'NPK'): 100.,
-                                                   ('c', 'NPK'): 50., ('c', 'Urea'): pd.NA,
-                                                   ('d', 'NPK'): 25.}
+    assert out['Quantity_purchased'].dropna().to_dict() == {
+        ('a', 'NPK'): 400., ('b', 'NPK'): 100., ('c', 'NPK'): 50., ('d', 'NPK'): 25.}
+    assert pd.isna(out.loc[('c', 'Urea'), 'Quantity_purchased'])     # free is not bought
     stamped = out['Derivation'].eq(FREE_KEY).fillna(False)
     assert sorted(out.index[stamped]) == [('a', 'NPK'), ('c', 'Urea')]
     assert out.loc[~stamped, 'Derivation'].isna().all()
