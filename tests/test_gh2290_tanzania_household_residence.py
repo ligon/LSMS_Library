@@ -245,6 +245,35 @@ def test_each_key_and_its_inputs(country, served, name):
         assert not [c for c in got if "ward" in c.lower() or "name" in c.lower()]
 
 
+#: Every column a registered key may return.  A new one must be reviewed here: the covers
+#: also hold ward and place-name fields, which are not served.
+ROUND = {"r_hhid", "ha_09", "ha_10", "ha_11"}
+INPUTS = {
+    "status-from-several-answers": {
+        "2010-11": ROUND, "2012-13": ROUND, "2014-15": ROUND,
+        "2019-20": {"sdd_hhid", "y4_hhid", "hh_a10", "hh_tracking_status", "loc_info"},
+        "2020-21": {"y5_hhid", "y4_hhid", "hh_a10", "tracking_class",
+                    "hh_tracking_status", "loc_info"}},
+    "verified-2014-15-address": {
+        "2019-20": {"t0_region", "t0_district", "hh_a01_1", "hh_a02_1",
+                    "hh_tracking_status", "loc_info"}},
+    "district-name-from-round-3": {"2010-11": {"ha_01_1", "ha_02_1", "clusterid"}},
+    "baseline-distance-band": {"2010-11": {"dist_Y1Y2"}},
+}
+
+
+@pytest.mark.requires_s3
+def test_the_inputs_return_these_columns_and_no_others(country):
+    for key, record in records_for("Tanzania", "household_residence").items():
+        if not key.startswith("Tanzania::household_residence::"):
+            continue
+        expected = INPUTS[key.rsplit("::", 1)[1]]
+        assert set(record.waves) == set(expected)
+        for wave, columns in expected.items():
+            got = _quiet(lambda: country.derivation_inputs(key, wave=wave)).reset_index()
+            assert set(got) - {"t", "i"} == columns, (key, wave)
+
+
 @pytest.mark.requires_s3
 def test_feature_with_malawi(served):
     d = _quiet(lambda: ll.Feature("household_residence")(["Malawi", "Tanzania"]))

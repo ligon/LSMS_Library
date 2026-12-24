@@ -6144,8 +6144,8 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
 from =cluster_features= for 245 / 565 / 162 / 102 / 351 households on region and 446 /
 1,015 / 301 / 305 / 656 on district, by wave.  57 district names that only movers and
 split-offs report were added to the =District= table as recorded, with no names merged.
-Two mojibake names of 2020-21 (Kaskazini A and B) are served as the file has them, as
-=cluster_features= already does.
+Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
+=cluster_features= serves a third such form in that wave.
 
 *No coordinate or ward is served* (rulings: #449 of 2026-12-01; 16 of 2026-12-23).
 Weather therefore cannot be matched below the district through the library.  The ledger

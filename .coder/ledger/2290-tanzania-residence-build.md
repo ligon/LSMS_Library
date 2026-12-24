@@ -15,7 +15,8 @@ Base: development `7cb0322d0` plus Malawi's branch at `e1daeea66`. No source was
 The 57 names are title-cased as recorded. No two are merged, so spellings of one district
 stay apart (`Misenyi`, `Misenye`). `cluster_features` is identical before and after
 (2,387 rows, same content hash). Nine recorded names stay unmapped: seven that
-`cluster_features` also serves raw, and two mojibake forms of Kaskazini A and B.
+`cluster_features` also serves raw, and two mojibake forms of Kaskazini A and B
+in 2019-20.
 `Mjini/Magharibi Unguja` is unmapped in both tables as well.
 
 ## Measured on the build
@@ -48,6 +49,16 @@ Cold, private data root, no blob fetched by hand.
   `same location` households the district still differs for 27 to 290 a wave (measured
   before the 16 blanks above): variant spellings, renamed districts, and clusters whose
   label is not the household's address.
+
+## Checks
+
+- Cold, warm, `assume_cache_fresh`, `LSMS_NO_CACHE`, the make backend and all six strict
+  levers give the same frame. A one-wave request is the slice of the full one.
+- The columns `derivation_inputs` returns are pinned exactly: ids, answer codes, cluster
+  id, region and district, distance. No text field below the district.
+- `cluster_features` is the only other Tanzania table with a `District` column.
+- Malawi's own text says nothing that the wider `BaselineWave` contradicts. Only the
+  registry comment and one test assertion were changed.
 
 ## Rebuild
 
