@@ -39,3 +39,16 @@ These checks read the sealed market prices and the ICP's food PPPs outside `scor
 - **The second index (`levels_between`, common basket), same comparisons.** Typical gap to the ICP 8% (first index 13%), largest 44% (Cambodia, with 42% of food spending covered).
   Gap to market prices in the referee's 11 countries: standard deviation 0.087, against 0.085 for the ICP and 0.123 for the first index. So it is about
   as good as the official figure there, not better, and its design was chosen after the referee was seen. The franc-zone rankings still do not agree (correlation -0.02).
+
+# Independent review, 2026-12-24
+
+A reviewer who had not built any of this rebuilt all 11,713 truth cells and the B1 to B3 errors with separate code, and found no leaked cell and no undisclosed change. Qualifications:
+
+- **Most of the gain over the official level comes from having household purchases at all.** On the same transfer cells the national median household price scores 0.182 and the model 0.154.
+- **The main test's 0.126 also uses visible market prices from other places and foods.** From purchases alone (run after scoring, `--market ''`, version 2) the error is 0.150; on the cells of B3
+  it is 0.143 against 0.157, which is not a certain difference (-0.039 to +0.009).
+- **Without Ethiopia**, as PROTOCOL.md promised: main test 0.140 against B1 0.284, coverage 82.7%. From purchases alone 0.177, no longer certainly better than B2 (0.173 against 0.182).
+- **The transfer pass needed both changes made after the main score**: the wider ranges (version 1's cover 84.3%) and leaving out waves with no purchases. The pool mixes Nigeria at 79% with Burkina Faso at 99%.
+- **The regional comparison with plain medians rests on one wave.** Without Niger 2011-12 plain medians correlate 0.58 with market prices, the regional index 0.61. The slope of 0.93 has a 95% interval of 0.76 to 1.12.
+- **B1 is a fair opponent**: with the ICP's food PPPs it scores 0.302 (main) and 0.318 (transfer), with food-group PPPs 0.281 and 0.308.
+- **Malawi's weighed units are doubtful**: they price 0.39 (log) above purchases in stated kilograms.
