@@ -6405,6 +6405,81 @@ file (=_/missing_codes.yml=):
   tier C: no decision decodes them, and they are an exception in GH #2161's
   residual.
 
+* 2026-12-23 -- =nonfood_expenditures=: the last-month and last-12-months lists (GH #2327)
+
+Every wave's household form asks two lists of non-food items: a Yes/No screen, then "How
+much did your household pay in total?" in Birr.  Section 6 in W1-W3 (forms p. 25, 22 and
+31), section 7 in W4-W5 (W4 form p. 40, W5 sheet =Sect7-Nonfood=).  The files are
+=sect6a_hh_w1= to =w3= and =sect7a_hh_w4= / =w5= (month), =sect6b_hh_w1= to =w3=,
+=sect7b_hh_w4_v2= and =sect7b_hh_w5= (year).  All ten are held, the 2018-19 annual list
+included.  Hook: =_/ethiopia_nonfood.py=.  User guide: =docs/guide/nonfood-expenditures.md=.
+
+*The idiosyncrasies.*
+
+- *The item number names nothing by itself.*  Both lists count from 1.  Within the month
+  list 12 is house rent in W2 and W3 and the salary of servants in W4 and W5; within the
+  year list 12 is taxes and levies in W1-W3 and community development in W5.
+- *The released labels lag the forms.*  The files say "Hand Soap" and "Donations to the
+  church" in W1-W3; the W2 and W3 forms print "Hand/body soap" and "Donations to the
+  churches and mosques".  Served labels follow the forms.
+- *Four labels stay the same while the words in brackets change.*  "Other personal care
+  goods" adds insecticides, salon and barber from W4.  Laundry soap adds "(local and
+  imported)" from W4.  Clothes add an age limit of 18 from W2.  Furniture reads "Furniture
+  (Chair, table, closet etc.)" in the W3 form only.
+- *Furniture falls in W3 and stays low.*  Households saying Yes: 31, 27, 7, 8 and 9 percent;
+  rows 1,275, 1,439, 359, 512 and 448.  The W3 form's added words are the only change found
+  in the documents, and W4 drops them again.  Do not read the fall as spending.
+- *Payment in kind.*  The year list's amount question adds "(Estimate the cash value if
+  payment is made in kind)" in W4 and W5.  The month list never does.  The
+  manuals held (W1, W3 and W5) do not mention payment in kind for this section.
+- *Asked and not released:* W4 year items 12 and 13 (community development; social and
+  political activities) and W5 month item 13 (house rent).  The forms print them and the
+  files' value labels name them, but no line carries those codes.  Taxes left the list in
+  W4: the W4 form asks land and livestock tax apart (Q5-Q8, rural households only).  The
+  W4 BID (PDF p. 20) names its file, =Sect7c_hh_w4=; it is not held.
+- *The window is worded two ways, and the documents treat both as one window.*  Forms
+  W1-W4 ask "Over the past one month"; form W5 asks "Over the past 30 days" under a
+  heading "LAST ONE MONTH".  The W4 file's variable labels say "past 30 days", against its
+  form.  The W5 manual (PDF p. 42) says "the past one month (last 30 days)".
+  =RecallWindow= is =30 days= in every wave.  Year list: =12 months=.
+  No item is in both lists of a wave (the hook refuses it), so =(t, i, j)= is unique.
+
+*What is a row.*  A plain No has no row.  Everything else has one, with the amount as
+recorded.  An NA amount is NOT evidence of a purchase:
+
+| lines                              | 2011-12 | 2013-14 | 2015-16 | 2018-19 | 2021-22 |
+|------------------------------------+---------+---------+---------+---------+---------|
+| rows served                        |  42,656 |  59,652 |  54,092 |  60,237 |  49,282 |
+| NA: the screen is blank            |   1,368 |     116 |       0 |       0 |       0 |
+| NA: Yes, no amount                 |       0 |      32 |       0 |       0 |       3 |
+| 0 recorded, screen Yes             |       8 |      16 |       0 |       0 |       0 |
+| 0 recorded, screen coded 0         |       0 |       7 |       0 |       0 |       0 |
+| amount above 0, screen not Yes     |       0 |      31 |       0 |       0 |       0 |
+
+- *Most of the W1 blanks are households that were not interviewed.*  57 households have a
+  whole list blank (56 have both), which is 1,300 lines.  =hh_saq33_a= on the cover says
+  "Moved away" for 25, "Complete" for 4, another status for 6, and is blank for 22.  The
+  first interview's day and month are blank for 48 (the year is filled in for all 57), and
+  none has an answer in the housing section.  41 are not in =household_roster=, 16 are.
+  They keep their rows: without them the 16 would read as households that said No.  The
+  57 hold 1,305 of the 1,368 blank lines.  The other 63 in W1, and the 116 in W2, are
+  from households without a wholly blank list.
+- In W2 to W5 the files hold exactly the roster's households.
+  In-file households that said No to everything have no rows: 17, 18, 14, 2 and 5.
+- 7 lines of the W2 month list have 0 as the screen and 0 as the amount.  Neither the form
+  nor the file gives a screen of 0 a meaning.  Served as the 0 recorded.
+- The 31 amounts beside a screen that is not Yes (W2): 21 No, 3 coded 3, 5 coded 4, 1
+  coded 5, 1 blank.  Served.  =shocks= also keeps a row for an amount beside a No, and like it
+  this table serves the answer (=Answer=).
+- The files hold 35 recorded zeros, 31 served.  The other 4 (W2) are beside a No, and a No
+  has no row.
+- Amounts of 97, 98 and 99 occur among ordinary amounts in every wave (117 in all), and
+  W3 has two more amounts that look like codes.  No label names them, so =_/missing_codes.yml= has no entry.
+- Very large amounts are served as recorded.  A few of them carry much of the total for
+  taxes and levies in W1 and W2, and for kerosene in W1.
+
+=Answer= holds the screen: yes, no, blank or undocumented (codes 0, 3, 4 and 5 of W2).
+
 * 2026-12-11 -- food_expenditures(basis='total'): own production and gifts are disclosed as unvalued (GH #828, ruling R6)
 
 =Country('Ethiopia').food_expenditures(basis='total')= (and the =Feature=
