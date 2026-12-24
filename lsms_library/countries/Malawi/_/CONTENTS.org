@@ -39,7 +39,7 @@ only.  Two warnings:
 
 *Reading the rest.*  Exactly 1 km (4 households in 2013-14, 2 in 2016-17) is =at most 1 km=,
 and exactly 5 km (2 in 2013-14) is =over 1 to 5 km=.  =unrecorded= is a panel household whose
-distance is blank (=0457-007=, =0845-001=; =0171-001=, =0903-003=); =not applicable= is a
+distance is blank (=y3_hhid= =0457-007=, =0845-001=; =y4_hhid= =0171-001=, =0903-003=); =not applicable= is a
 cross-section household, told by its source file and never by a blank.  =Arm= is
 =sample()='s =SampleComponent= in words shared with other countries.  The 2016 document's own
 table (p. 7) gives 53.9 percent at 0-1 km and its text 51; the file gives 57.5.
