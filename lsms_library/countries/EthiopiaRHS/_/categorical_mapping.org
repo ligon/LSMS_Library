@@ -472,8 +472,9 @@ which is stable across R1-R7.  =Original Label= is the R7 (price2009)
 =foodtype= text (the cleanest in-data label).  =Preferred Label= is the
 harmonized j, ALIGNED with the existing =harmonize_food= vocabulary where
 the item overlaps (so a priced food joins food_acquired / crop_production
-on j) -- e.g. Teff (white)/(black), Barley, Coffee, Enset, Araqi/Katikala,
-Coffee leaf/Tea match harmonize_food exactly.
+on j).  Every Preferred Label here is also one there; a test holds this.
+Some codes still have another name in some household round, on purpose or
+unresolved: see "Price labels and household labels" in CONTENTS.org.
 
 DRAFT -- the items flagged below are judgement calls (local Amharic names);
 Preferred Labels are the maintainer's curation domain.  Items NOT in this
@@ -495,20 +496,20 @@ rows) are dropped by the community_prices script with a logged count.
 |   16 | Coffee                     | Coffee                |
 |   17 | Chat                       | Chat                  |
 |   18 | Enset                      | Enset                 |
-|   21 | Gesho                      | Gesho                 |
-|   26 | Potatoes                   | Potatoes              |
-|   28 | Salata                     | Lettuce (Salata)      |
-|   31 | Onions                     | Onions                |
+|   21 | Gesho                      | Gesho (hops)          |
+|   26 | Potatoes                   | Potato                |
+|   28 | Salata                     | Lettuce               |
+|   31 | Onions                     | Onion                 |
 |   33 | Nech Shinkuri (garlic)     | Garlic                |
-|   35 | Fasolia                    | Haricot Beans (Fasolia) |
+|   35 | Fasolia                    | Fasolia (haricot)     |
 |   40 | Chick Peas (Shimbra)       | Chick Peas            |
 |   41 | Cow Peas (Ater)            | Cow Peas              |
-|   46 | Tomatoes                   | Tomatoes              |
+|   46 | Tomatoes                   | Tomato                |
 |   47 | Vetch                      | Vetch                 |
 |   48 | Nueg                       | Noug                  |
 |   49 | Gommen                     | Kale (Gomen)          |
 |   53 | Field Peas                 | Field Peas            |
-|   54 | Fenugreek (abish)          | Fenugreek             |
+|   54 | Fenugreek (abish)          | Fenugreek (Abish)     |
 |   57 | Jinjibel (ginger)          | Ginger                |
 |   59 | Tikl Gommen (cabbage)      | Cabbage               |
 |   61 | Beef (yekebit siga)        | Beef                  |
@@ -522,7 +523,7 @@ rows) are dropped by the community_prices script with a logged count.
 |   75 | Sugar                      | Sugar                 |
 |   81 | Salt                       | Salt                  |
 |   82 | Cooking Oil                | Cooking Oil           |
-|   84 | Karia                      | Chili Pepper (Karia)  |
+|   84 | Karia                      | Karia (chilli)        |
 |   85 | Berbere                    | Berbere               |
-|   86 | Bread (dabo)               | Bread (Dabo)          |
+|   86 | Bread (dabo)               | Bread                 |
 |   90 | Coffee leag                | Coffee leaf/Tea       |
