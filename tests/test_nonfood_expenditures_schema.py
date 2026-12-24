@@ -78,6 +78,8 @@ EXPECTED_TOTALS = {
     ('Nigeria', '2016Q1'): 133478140.0,
     ('Nigeria', '2018Q3'): 208182611.0,
     ('Nigeria', '2019Q1'): 248757023.0,
+    ('Nigeria', '2023Q3'): 417956695.0,  # GH #2346: summed on the six released files
+    ('Nigeria', '2024Q1'): 502996856.0,
     ('Togo', '2018'): 715996885.0,  # GH #2161: s09cq03 9,999 decoded (was 716,006,884)
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
     ('Ethiopia', '2011-12'): 9090589.0,  # GH #2327: summed on the ten released files
@@ -91,7 +93,10 @@ EXPECTED_TOTALS = {
 #: none.  Ethiopia (GH #2327): the released files hold these zeros, 24 beside a Yes
 #: and 7 beside an undocumented answer code.  They were not filled in by a reshape,
 #: so the exact count is pinned: one more is a fabricated zero, one fewer a lost row.
-RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23}
+#: Nigeria (GH #2346): each is beside a Yes, as in Ethiopia.
+RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23,
+                  ('Nigeria', '2010Q3'): 22, ('Nigeria', '2011Q1'): 34,
+                  ('Nigeria', '2012Q3'): 12, ('Nigeria', '2013Q1'): 10}
 
 
 # ---------------------------------------------------------------------------
@@ -168,16 +173,33 @@ def test_no_market_level_declared(country):
 # Data tier -- skips when a country cannot be built
 # ---------------------------------------------------------------------------
 
+class _ByCountry(dict):
+    """``make(country)``, run when a test first asks for that country and kept.
+
+    A cold build counts against the time limit of the test that asks for it.
+    One fixture that builds every country puts them all in the first test's.
+    """
+
+    def __init__(self, make):
+        super().__init__()
+        self._make = make
+
+    def __missing__(self, country):
+        self[country] = made = self._make(country)
+        return made
+
+
 @pytest.fixture(scope='module')
 def built():
+    """``built(country)``: its table, or the error its build raised; built once."""
     from lsms_library.country import Country
-    out = {}
-    for country in sorted(DECLARERS):
+
+    def make(country):
         try:
-            out[country] = Country(country).nonfood_expenditures()
+            return Country(country).nonfood_expenditures()
         except Exception as exc:                               # pragma: no cover
-            out[country] = exc
-    return out.get
+            return exc
+    return _ByCountry(make).__getitem__
 
 
 def _frame(built, country):
@@ -225,8 +247,8 @@ def test_no_fabricated_zeros(built, country):
     row of s09b..s09f passes the gate `q02 == 1`, and
     `tests/test_togo_nonfood_expenditures.py` pins that all 108,445 of them
     reach the API.  Collapsing those to 0 would be the same mistake in the
-    other direction.  In Ethiopia a NaN row can also be an unanswered item
-    (`Ethiopia/_/data_scheme.yml`), which is no more a 0 than Togo's is.
+    other direction.  In Ethiopia and Nigeria a NaN row can also be an unanswered item
+    (their `_/data_scheme.yml`), which is no more a 0 than Togo's is.
 
     A zero the survey itself recorded is allowed where `RECORDED_ZEROS` counts it.
     """

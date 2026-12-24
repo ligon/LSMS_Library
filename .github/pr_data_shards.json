@@ -327,6 +327,7 @@
   "tests/test_gh2325_nigeria_demand_labels.py": 142,
   "tests/test_gh2326_nigeria_nonfood_recall.py": 274,
   "tests/test_gh2342_civ_baby_ages.py": 21,
+  "tests/test_gh2346_nigeria_nonfood_answers.py": 227,
   "tests/test_gh2352_nigeria_food_consumed.py": 235,
   "tests/test_gh2354_site_q_aggregate_text.py": 61,
   "tests/test_gh2355_age_in_months.py": 161,
