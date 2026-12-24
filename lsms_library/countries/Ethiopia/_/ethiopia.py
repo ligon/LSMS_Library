@@ -4593,8 +4593,10 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 pqty = pd.Series(pd.NA, index=ps.index, dtype='Float64')
             # purchased flag No -> 0 purchased quantity (mirrors the .do).
             # Only an EXPLICIT No: ``fillna(False)`` keeps a missing answer
-            # from being masked to a fabricated zero (GH #1183).
-            pqty = pqty.mask((purch == False).fillna(False), 0.0)
+            # from being masked to a fabricated zero (GH #1183).  An amount
+            # recorded beside a No is served, not zeroed (#2395, ruling
+            # 2026-12-24: 63 lines of 2013-14).
+            pqty = pqty.mask((purch == False).fillna(False) & ~pqty.gt(0).fillna(False), 0.0)
             pval = _purchase_value(ps, c.get('p_purch_value'))
             pkey = pd.Series(pd.NA, index=ps.index, dtype='string')
             if c.get('seed_hundredfold') is not None:

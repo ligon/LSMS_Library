@@ -1682,13 +1682,13 @@ plots, or no plot row) it is served once, on one row per household and crop with
   up over the household's lines for the crop.  =Quantity= is NA, because it is not a use.  The seed
   used stays on the plot rows, whose purchase columns stay NA.
 - =Quantity_purchased= had the same gap as the payment and is served the same way.
-- A line makes the row where the household bought, or where it records a payment above 0, or, unless
-  the answer is No, an amount above 0.  A plain "did not buy" makes none (3,282 to 3,932 lines a wave),
-  nor do the five recorded payments of 0 beside a No in 2013-14.
+- A line makes the row where the household bought, or where it records an amount or a payment above
+  0.  A plain "did not buy" makes none (3,282 to 3,932 lines a wave), nor do two recorded payments of 0
+  beside a No in 2013-14.
 - 31 household-crops have both a =Farm-level= row and a plot row with a purchase, for different
   holders or crop codes.  They are different purchases, so the household's total is the sum of all
-  its seed rows.  It equals section 5's total for every household and crop in Birr, and in kg once
-  the kg beside a No count as 0 (63 lines of 2013-14, below).
+  its seed rows.  It equals section 5's total for every household and crop, in Birr (after the
+  division by 100 below) and in kg.
 - Payment and quantity can be of different lines.  Where a crop has several lines and one has no
   payment, the row has all the kg and only the known Birr, so Birr per kg is too low.  Four
   household-crops of 2013-14 are like this, such as =040513088802405062=: 65 kg and 500 Birr, 15 kg of
@@ -1696,11 +1696,11 @@ plots, or no plot row) it is served once, on one row per household and crop with
 - 2011-12 has no such row.  Its form says to list each seed once, but the file has one line per field,
   and the payment differs between fields for 576 of the 725 holder-crops bought for two or more.
 - =seed_kg=, =nitrogen_kg= and =fertilizer_rate= are unchanged.  =attrs['seed_partial_plots']= counts
-  each =Farm-level= row as a plot with no seed quantity (3,825 lines).
+  each =Farm-level= row as a plot with no seed quantity (3,834 lines).
 
 | Wave    | On a plot row: rows with a payment |    Birr | On a =Farm-level= row |    Birr | =Farm-level= rows |
 |---------+------------------------------------+---------+-----------------------+---------+-------------------|
-| 2013-14 |                              2,077 | 251,216 |                 1,133 | 271,362 |             1,182 |
+| 2013-14 |                              2,077 | 251,216 |                 1,136 | 271,362 |             1,191 |
 | 2015-16 |                              1,826 | 332,789 |                   987 | 288,627 |               994 |
 | 2018-19 |                              1,323 | 284,679 |                   875 | 230,150 |               875 |
 | 2021-22 |                              1,301 | 590,431 |                   774 | 531,052 |               774 |
@@ -1793,7 +1793,7 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 | Wave    | Input | Lines bought in the file | with a payment | Rows served with a payment | and quantity |      Birr |
 |---------+-------+--------------------------+----------------+----------------------------+--------------+-----------|
 | 2011-12 | Seed  |                    4,166 |          4,030 |                      4,026 |        3,730 |   641,523 |
-| 2013-14 | Seed  |                    3,428 |          3,269 |                      3,210 |        3,025 |   522,578 |
+| 2013-14 | Seed  |                    3,428 |          3,269 |                      3,213 |        3,028 |   522,578 |
 | 2013-14 | Urea  |                    3,666 |          3,657 |                      3,679 |        3,675 |   880,073 |
 | 2013-14 | DAP   |                    4,947 |          4,920 |                      4,932 |        4,932 | 1,590,055 |
 | 2015-16 | Seed  |                    2,951 |          2,920 |                      2,813 |        2,813 |   621,416 |
@@ -1825,7 +1825,7 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
   and input), about 10 times on many.
 - Prices far below the usual one are in every wave, some because the quantity is absurd (12,000 kg
   of NPS for 20,400 Birr in 2021-22).
-- 987 seed rows have a payment above 0 beside a quantity of 0, mostly leafy greens and seedlings.
+- 949 seed rows have a payment above 0 beside a quantity of 0, mostly leafy greens and seedlings.
   Dividing one by the other gives infinity.
 - No payment is 9999 or 9998.  98 and 99 occur 108 times in seed, Urea, DAP and NPS, at ordinary prices
   but for one (98 Birr for 7,500 kg of Urea, 2015-16).  One DAP payment of 2015-16 is 999, for 56 kg,
@@ -1833,8 +1833,10 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 - Two payments of 2015-16 are for 0 kg of seed, so no price can be checked: 50,000 Birr
   (=0404100070114901=) and 25,000 Birr (=0414050190609301=).
 - 2013-14 has payments beside "did not buy" (56 seed, 21 Urea, 12 DAP).
-- *63 seed lines of 2013-14 say "did not buy" and record kilograms*, 2,367.5 in all.  They are served as
-  0 kg.  40 of them have a payment: 3,600 Birr beside 0 kg, where the file has 442.3 kg.
+- *63 seed lines of 2013-14 say "did not buy" and record kilograms*, 2,367.5 in all; 40 also have a payment.
+  Since 2026-12-24 (ruling, as for Malawi 2016-17) the kilograms are served as recorded, with =Purchased=
+  False.  Before, =Quantity_purchased= was 0 there.  60 rows hold them, 41 on a plot and 19 =Farm-level=.
+  A No without kilograms is still served as 0 kg.  The other waves have no such line.
 - =s3q21d= (Urea, 2018-19) is text.  Five answers are not numbers and are served NA: =21o=, =6o=,
   =15o=, =6,3= and =2o=.
 - *2011-12 seed purchases in grams look ten times too small* (GH #2432).  =pp_s5q05_b= is a tenth of the

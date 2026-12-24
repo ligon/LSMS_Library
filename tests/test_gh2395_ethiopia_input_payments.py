@@ -204,9 +204,11 @@ class TestSynthetic:
         assert row[['Quantity', 'Improved', 'Applied', 'Derivation']].isna().all()
 
     @pytest.mark.parametrize('line,served', [
-        ((2, None, None), None), ((2, 5.0, 0.0), None),     # did not buy: no row
+        ((2, None, None), None), ((2, None, 0.0), None), ((2, 0.0, 0.0), None),    # did not buy: no row
         ((None, None, None), None), ((None, 0.0, 0.0), None),
-        ((2, 5.0, 60.0), (False, 0.0, 60.0)),               # a payment beside a No is kept
+        ((2, None, 60.0), (False, 0.0, 60.0)),              # a payment beside a No is kept
+        ((2, 5.0, 60.0), (False, 5.0, 60.0)),               # and so are the kilograms
+        ((2, 5.0, None), (False, 5.0, None)), ((2, 5.0, 0.0), (False, 5.0, 0.0)),
         ((None, 5.0, None), (None, 5.0, None)),
         ((1, None, None), (True, None, None)),              # bought, amounts missing
         ((1, 0.0, 0.0), (True, 0.0, 0.0)),
@@ -221,6 +223,12 @@ class TestSynthetic:
     def test_a_yes_and_a_no_for_one_crop_are_a_yes(self, eth):
         out = _seed(eth, [(1, 5.0, 60.0), (2, None, 9.0)], fields=(1, 2)).xs('Farm-level', level='plot_id')
         assert out[['Purchased', 'Quantity_purchased', 'Value_purchased']].iloc[0].tolist() == [True, 5.0, 69.0]
+
+    @pytest.mark.parametrize('direct', [False, True])
+    @pytest.mark.parametrize('kg,served', [(5.0, 5.0), (0.0, 0.0), (None, 0.0)])
+    def test_kilograms_beside_a_no_are_served_on_a_plot_row_too(self, eth, kg, served, direct):
+        row = _seed(eth, [(2, kg, None)], direct=direct)
+        assert row[['Purchased', 'Quantity_purchased']].values.tolist() == [[False, served]]
 
     def test_two_holders_of_a_household_share_one_farm_level_row(self, eth):
         planting = pd.DataFrame({'hh': 'H', 'holder_id': [7, 7, 8, 8], 'parcel_id': 1,
@@ -429,7 +437,7 @@ def _seed_paid(wave, s5):
 
 
 def _seed_totals(wave, labels):
-    """{(household, crop label): (kg, Birr)} of the released section 5, kg of a No as 0."""
+    """{(household, crop label): (kg, Birr, any No)} of the released section 5, kg as recorded."""
     from lsms_library.local_tools import format_id
     hh, flag, kg, grams = SECTION5[wave]
     crop, paid, _ = SEED[wave]
@@ -439,8 +447,9 @@ def _seed_totals(wave, labels):
         q = q.add(pd.to_numeric(s5[grams]) / 1000, fill_value=0)
     x = pd.DataFrame({'i': [format_id(v) for v in s5[hh]],
                       'j': [None if pd.isna(c) else labels.get(int(c)) for c in s5[crop]],
-                      'kg': q.mask(s5[flag] == 2, 0.0), 'Birr': _seed_paid(wave, s5)})
-    return x.dropna(subset=['j']).groupby(['i', 'j']).agg(lambda v: v.sum(min_count=1))
+                      'kg': q, 'Birr': _seed_paid(wave, s5), 'no': s5[flag] == 2})
+    total = lambda v: v.sum(min_count=1)
+    return x.dropna(subset=['j']).groupby(['i', 'j']).agg({'kg': total, 'Birr': total, 'no': 'any'})
 
 
 def _expected(wave, labels):
@@ -579,18 +588,43 @@ class TestReleased:
         for col in ('kg', 'Birr'):
             a, b = both[f'{col}_file'], both[f'{col}_served']
             # A 0 of a household that did not buy, for a crop on several plots, makes no row.
-            bad = both[~(np.isclose(a, b) | (a.isna() & b.isna()) | (a.eq(0) & b.isna()))]
+            # A No without kilograms is served as 0 kg.
+            zero = (a.eq(0) & b.isna()) | (a.isna() & b.eq(0) & both['no'].eq(True) & (col == 'kg'))
+            bad = both[~(np.isclose(a, b) | (a.isna() & b.isna()) | zero)]
             off[col] = [(k, *v) for k, v in zip(bad.index, bad[[f'{col}_file', f'{col}_served']].values.tolist())]
         assert off['kg'] == []
         # 2011-12 asks per field; two crop codes share a label and a field, and one row is kept.
         assert off['Birr'] == ([(('04011600103030', 'Leafy Greens'), 12.0, 10.0)]
                                if wave == '2011-12' else [])
 
+    def test_the_kilograms_beside_a_no_are_the_recorded_ones(self, built, crop_labels):
+        from lsms_library.local_tools import format_id
+        counts = {}
+        for wave in WAVES:
+            hh, flag, kg, grams = SECTION5[wave]
+            s5 = _raw(wave, 5)
+            q = pd.to_numeric(s5[kg])
+            q = q.add(pd.to_numeric(s5[grams]) / 1000, fill_value=0) if grams else q
+            x = s5[(s5[flag] == 2) & (q > 0)]
+            counts[wave] = len(x), round(float(q[x.index].sum()), 1), int((_numbers(x[SEED[wave][1]]) > 0).sum())
+            rows = built[wave].xs('Seed', level='input')
+            rows = rows[rows['Purchased'].eq(False).fillna(False) & rows['Quantity_purchased'].gt(0).fillna(False)]
+            got = rows['Quantity_purchased'].astype(float).groupby(['i', 'j']).sum()
+            crop = s5[SEED[wave][0]].map(lambda c: None if pd.isna(c) else crop_labels[wave].get(int(c)))
+            keys = pd.Series(list(zip(s5[hh].map(format_id), crop)), index=s5.index)
+            want = q[x.index].groupby(keys[x.index]).sum()
+            # One household-crop also has a line that was bought: one row, and it says so.
+            mixed = want.index.isin(keys[s5[flag] == 1])
+            assert mixed.sum() == (1 if wave == '2013-14' else 0)
+            assert got.to_dict() == pytest.approx(want[~mixed].to_dict())
+        assert counts == {'2011-12': (0, 0.0, 0), '2013-14': (63, 2367.5, 40), '2015-16': (0, 0.0, 0),
+                          '2018-19': (0, 0.0, 0), '2021-22': (0, 0.0, 0)}
+
     def test_farm_level_rows(self, served):
         flat = served.reset_index()
         farm = flat[flat['plot_id'] == 'Farm-level']
         assert farm['t'].value_counts().to_dict() == {
-            '2013-14': 1182, '2015-16': 994, '2018-19': 875, '2021-22': 774}
+            '2013-14': 1191, '2015-16': 994, '2018-19': 875, '2021-22': 774}
         assert set(farm['input']) == {'Seed'} and set(farm['u']) == {'Kg'}
         assert farm[['Quantity', 'Improved', 'Applied']].isna().all(axis=None)
         assert farm['Derivation'].dropna().value_counts().to_dict() == {SEED_KEY: 11}
@@ -621,7 +655,8 @@ class TestReleased:
     def test_the_registry_gives_back_the_recorded_seed_payments(self, served):
         import lsms_library as ll
         lines = ll.Country('Ethiopia').derivation_inputs(SEED_KEY)
-        keyed = served[served['Derivation'].eq(SEED_KEY).fillna(False)]
+        keyed = served[served['Derivation'].eq(SEED_KEY).fillna(False)].reset_index()
+        keyed = keyed.set_index(list(lines.index.names))
         assert set(lines.index) == set(keyed.index) and lines.index.is_unique
         assert set(zip(lines['holder_id'], lines['crop_code'], lines['pp_s5q08'])) == SEED_HUNDREDFOLD
         assert np.allclose(lines['pp_s5q08'].astype(float), 100 * lines['Value_purchased'].astype(float))
