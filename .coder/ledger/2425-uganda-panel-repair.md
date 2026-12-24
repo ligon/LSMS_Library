@@ -1,6 +1,7 @@
 # Prior-Art Ledger: issue 2425, Uganda household links
 
-**State: PLAN. No library file is changed. Waiting for the coordinator's decisions (section 8).**
+**State: PLAN. No library file is changed. The coordinator chose a variant on 2026-12-24 (section 12), subject to the maintainer. No build before her go.**
+Sections 5 to 8 describe the first proposal and its alternatives; section 12 is what would be built.
 
 **Search tier used:** ripgrep and git (GitNexus not available on this machine).
 
@@ -186,6 +187,54 @@ The coordinator counted 27; I have not reproduced that number.
 - The 138 households of 2015-16 with nobody known, and whether some are returning households.
 - Uganda's cache keys: `updated_ids.json` is a build input, so every Uganda table will rebuild.
 
+## §12 The variant chosen (coordinator, 2026-12-24)
+
+1. Steps A and B together.
+2. Two households descending from one: the plain id goes to the one holding the **former head**; if the head is in neither or not found, to the one with
+   the right recorded link, then to the one with most members. **This overrides the brief's "a household whose link is genuine keeps its id"**, because the
+   maintainer has said the id must follow the head, and these ids would otherwise change twice. Only collisions this repair touches are treated so.
+3. Missing links are added only where the later household holds the former head.
+4. A replacement resting on one person who was not the head is dropped: no earlier id, the household keeps its own number (17, step A).
+5. H22110-04-01 keeps its recorded link.
+
+"Former head" = the head in the last round the earlier household was listed with someone present. In the later round the head must be present;
+marked as left or dead does not count.
+
+| | right link first (section 6) | **chosen variant** | with the two suggestions below |
+|---|---|---|---|
+| ids changed 2013-14 / 15-16 / 18-19 / 19-20 | 251 / 291 / 258 / 244 | **250 / 281 / 249 / 236** | 252 / 285 / 252 / 239 |
+| wrong links between neighbouring rounds (256 today) | 1 | **1** | 1 |
+| right links gained, all pairs of rounds | 2,224 | **2,194** | 2,217 |
+| right links lost, all pairs | 198 | **226** | 226 |
+| of them, neighbouring rounds | 3 | **9** | 9 |
+| of them, from 2011-12 on, sharing half the earlier household | 6 | **5** | 5 |
+| ids with a suffix, 2013-14 / 15-16 / 18-19 / 19-20 | 30 / 38 / 35 / 32 | **14 / 21 / 22 / 20** | 14 / 16 / 18 / 16 |
+
+Checks on both variants: no id given twice in a round; no id carried by a household that does not descend from its last holder (the same test finds
+274 such cases in the ids served today); no id on both sides of a round's map; the 8 suffixed ids of today unchanged.
+
+**Files.** `results/changed_ids_final.csv` (1,016 lines), `collisions_final.csv`, `log_final.txt`; the scenario `final: former head first` in `lost_links.csv`.
+The version with the suggestions: the same names with `_suggested`.
+
+- **Collisions:** 14 in step A, 9 in step B. The former head is found in all 23, so the fallback is never used. In 8 the head takes the plain id
+  from a right link: H02601-04-01, H18104-04-03, H18301-04-05, H22303-04-02, H25903-04-04, H30511-04-02; H13107-05-04, H30701-05-03.
+- **The case that costs most:** 3173001103. The head moved alone (among people known) to H22303-04-01; five of the six stay together in H22303-04-02 and become
+  `3173001103_1`, then in every later round. That is 4 of the 5 strong links lost. The fifth is 4023000703 to H2540301, lost under every order.
+- **Missing links:** 30 in step A and 50 in step B, against the 29 and 51 expected. H07502-04-06 is new: it holds the head of 3010830020020503, which
+  H07502-04-02 (one of the 17) had claimed. H22404-05-02 falls out: the head is on its list but marked "left permanently", and one of three people remains.
+- **Left out though they hold half the people:** H03605-04-02 (4 of 5), H10803-04-03 (2 of 4), H28506-05-02 (9 of 10).
+- **Dropped 17:** each keeps its own number, and only its own descendants carry that number later. No collision.
+
+### Two suggestions, not applied
+
+a. **Point 3, the three left out.** Their former head is in no 2013-14 or 2015-16 household at all, so following the head can never link them, and nobody
+   else claims the earlier household. Point 2 falls back on the people when the head is not found; point 3 has no fallback. H28506-05-02 is nine of ten
+   people of 4083000206 and would stay cut off from its earlier rounds, as it is today. I would add the three.
+b. **Point 4 for step B.** Six replaced links there rest on one person who was not the head (H08409-05-02, H25610-05-02, H25610-05-03, H25706-05-04,
+   H28207-05-02, H30701-05-04), the same class as the 17. One of them, H30701-05-04, takes the plain id 4113000601 although the head is in H30701-05-05. I would drop
+   the six, and H30701-05-05 then gets the id. They must be served under the raw 2015-16 id (`H0840902`): the form used today (`H08409-04-02`) names a
+   2013-14 household they do not come from.
+
 ## §11 Draft PR body
 
 Addresses #2425. (To be written after the build phase: links by person number for 2013-14 and 2015-16, counts before and after, changed ids.)
@@ -193,5 +242,5 @@ Addresses #2425. (To be written after the build phase: links by person number fo
 ## Scripts
 
 `bench/research/uganda_panel_repair/`: `links.py` (reads, rule, simulation), `plan.py` (scenarios, collisions, changed ids), `evidence.py`, `notes.py`;
-logs in `results/`. Run `plan.py` first (it writes the csv files the other two read), then `evidence.py`,
-`notes.py`. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.
+logs in `results/`. Run `plan.py` first (it writes the csv files the others read), then `evidence.py`,
+`notes.py`, `final.py` and `final.py head+`. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.

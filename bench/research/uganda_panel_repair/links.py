@@ -93,9 +93,45 @@ B = propose(R15, _p13.h, _p13.h.map(lambda _: '2013-14'), C15.h, [v if v in _in1
 B['id'] = C15.id.values
 
 
-def settle(T, order, missing):
+# ---- the variant the coordinator chose on 2026-12-24 (order = 'head'): see `settle_head`
+LAST = {h: w for w in EARLY for h in set(SEEN.h[(SEEN.w == w) & SEEN.here])}          # last round a household is listed with someone present
+_h11 = SEEN[SEEN.here & (SEEN.rel == 1)]; _h11 = _h11[_h11.w == _h11.h.map(LAST)].drop_duplicates('h').set_index('h').p
+_h13 = R13[R13.h2q4 == 1].drop_duplicates('h').set_index('h').p
+_at = {'A': R13[R13.pold != ''].groupby('pold').h.agg(set).to_dict(), 'B': R15[~R15.h2q7.isin(GONE)].groupby('p').h.agg(set).to_dict()}
+def head_in(x, step):
+    """Households of the later round where the last head of household ``x`` is present (left or dead does not count)."""
+    return _at[step].get((_h11 if step == 'A' else _h13).get(x, ''), set())
+def half(h, x, step):
+    was = set(SEEN.p[(SEEN.h == x) & (SEEN.w == LAST[x]) & SEEN.here]) if step == 'A' else set(R13.p[R13.h == x]); return 2 * sum(h in _at[step].get(p, ()) for p in was) >= len(was)
+KEEP_ANYWAY = {'H22110-04-01'}                  # one person seen in 2011-12 against three children last seen in 2009-10
+
+
+def settle_head(T, step, more=False):
+    """The plain id goes to the claimant holding the former head, then to the one with a right recorded link, then to the one with most members.
+
+    A replacement of step A resting on one person who was not the head is dropped (``no earlier id``).  A missing link is added only for the
+    household that holds the former head, and only where nobody else claims the earlier household.
+
+    ``more`` (a suggestion, not chosen): drop the same replacements in step B, where the household then keeps its raw 2015-16 id, and add a
+    missing link also when the former head is in no later household and half or more of the people present before are in this one."""
+    prev, act = [], []
+    for r in T.itertuples():
+        x = {'keep': r.recorded, 'relink': r.true}.get(r.verdict); a = {'keep': 'keep', 'relink': 'relink'}.get(r.verdict, 'none')
+        if r.h in KEEP_ANYWAY: x, a = r.recorded, 'keep'
+        elif (step == 'A' or more) and a == 'relink' and r.from_true == 1 and r.h not in head_in(x, step): x, a = None, 'no earlier id'
+        prev.append(x); act.append(a)
+    T = T.assign(prev=prev, action=act); claimed = set(T.prev.dropna()) - {''}
+    add = [r.verdict == 'new-with-people' and r.true not in claimed and r.h in head_in(r.true, step) for r in T.itertuples()]
+    if more: add = [v or (r.verdict == 'new-with-people' and r.true not in claimed and not head_in(r.true, step) and half(r.h, r.true, step)) for v, r in zip(add, T.itertuples())]
+    T.loc[add, 'prev'] = T.true[add]; T.loc[add, 'action'] = 'missing link'
+    n = T.from_recorded.where(T.action == 'keep', T.from_true); hd = [bool(x) and h in head_in(x, step) for h, x in zip(T.h, T.prev.fillna(''))]
+    return T.assign(head=hd, rank=(T.action != 'keep').astype(int), n=-n, nohead=[not v for v in hd]).sort_values(['nohead', 'rank', 'n'], kind='stable')
+
+
+def settle(T, order, missing, step=None):
     """``prev`` (household it descends from, or None) and ``rank`` (0 gets the plain id).  ``order``: 'kept' = a household whose recorded
     link is right goes first, 'file' = cover order, as ``update_id`` does, 'most' = the one holding most of that household's people."""
+    if order.startswith('head'): return settle_head(T, step, order == 'head+')
     claimed = set(T.recorded[T.verdict == 'keep']) | set(T.true[T.verdict == 'relink']); prev, act = [], []
     for r in T.itertuples():
         if r.verdict == 'keep': prev.append(r.recorded); act.append('keep')
@@ -111,9 +147,9 @@ def settle(T, order, missing):
 PAIRS = []                                      # (panel_ids, updated_ids) of every call
 def crosswalk(steps='AB', order='kept', missing=True):
     today = lambda T: T.assign(prev=T.recorded.where(T.recorded != '', None), action='keep')
-    a = settle(A, order, missing) if 'A' in steps else today(A); b = settle(B, order, missing) if 'B' in steps else today(B)
+    a = settle(A, order, missing, 'A') if 'A' in steps else today(A); b = settle(B, order, missing, 'B') if 'B' in steps else today(B)
     number = b.h.str.replace('-05-', '-04-')                 # served today when nothing else is known
-    f = [pd.DataFrame({'t': '2013-14', 'i': a.h, 'previous_i': a.prev}), pd.DataFrame({'t': '2015-16', 'i': b.id, 'previous_i': b.prev.where(b.prev.notna(), number)}),
+    f = [pd.DataFrame({'t': '2013-14', 'i': a.h, 'previous_i': a.prev}), pd.DataFrame({'t': '2015-16', 'i': b.id, 'previous_i': b.prev.where(b.prev.notna() | (b.action == 'no earlier id'), number)}),
          pd.DataFrame({'t': '2018-19', 'i': C18.hhid.map(lt.format_id), 'previous_i': C18.t0_hhid.map(lt.format_id)}),
          pd.DataFrame({'t': '2019-20', 'i': C19.hhid.map(lt.format_id), 'previous_i': C19.hhidold.map(lt.format_id)})]
     PAIRS.append(lt.panel_ids(pd.concat(f).set_index(['t', 'i']))); return PAIRS[-1][1], a, b

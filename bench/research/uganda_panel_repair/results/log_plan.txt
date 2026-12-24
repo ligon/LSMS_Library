@@ -1,12 +1,12 @@
-served today, consecutive {'right': 17904, 'wrong': 256, 'no person known': 431}
-served today, all pairs of rounds {'right': 51112, 'no person known': 3432, 'wrong': 1259}
+served today, consecutive {'right': 17904, 'no person known': 431, 'wrong': 256}
+served today, all pairs of rounds {'right': 51112, 'wrong': 1259, 'no person known': 3432}
 
 ## A only, kept first
   ids changed {'2013-14': 251, '2015-16': 216, '2018-19': 195, '2019-20': 185} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 28, '2018-19': 27, '2019-20': 25}
   consecutive {'right': 18121, 'no person known': 415, 'wrong': 61} | all pairs {'right': 52399, 'no person known': 3239, 'wrong': 343}
   panel_ids.json entries 9510 against 9510 changed, added or gone 1192
   right consecutive links lost 3 | right links lost over all pairs 231 from 2011-12 on 54 holding half the earlier household 76 | gained 1518
-   of the lost, by pair, half or more: {('2011-12', '2015-16'): 14, ('2011-12', '2019-20'): 8, ('2011-12', '2018-19'): 13}
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 13, ('2011-12', '2015-16'): 14, ('2011-12', '2019-20'): 8}
   suffixed ids 35 used for two lineages [] | the 8 suffixed today unchanged True
   id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
 
@@ -15,7 +15,7 @@ served today, all pairs of rounds {'right': 51112, 'no person known': 3432, 'wro
   consecutive {'right': 18228, 'no person known': 415, 'wrong': 1} | all pairs {'right': 53138, 'no person known': 3240, 'wrong': 21}
   panel_ids.json entries 9510 against 9510 changed, added or gone 1582
   right consecutive links lost 3 | right links lost over all pairs 198 from 2011-12 on 28 holding half the earlier household 26 | gained 2224
-   of the lost, by pair, half or more: {('2011-12', '2018-19'): 2, ('2011-12', '2019-20'): 1, ('2011-12', '2015-16'): 3}
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 2, ('2011-12', '2015-16'): 3, ('2011-12', '2019-20'): 1}
   suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
   id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
 
@@ -24,7 +24,7 @@ served today, all pairs of rounds {'right': 51112, 'no person known': 3432, 'wro
   consecutive {'right': 18228, 'no person known': 415, 'wrong': 1} | all pairs {'right': 53164, 'no person known': 3239, 'wrong': 18}
   panel_ids.json entries 9510 against 9510 changed, added or gone 1602
   right consecutive links lost 12 | right links lost over all pairs 251 from 2011-12 on 46 holding half the earlier household 38 | gained 2303
-   of the lost, by pair, half or more: {('2011-12', '2013-14'): 2, ('2011-12', '2015-16'): 3, ('2011-12', '2019-20'): 1, ('2011-12', '2018-19'): 2}
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 3, ('2011-12', '2013-14'): 2, ('2011-12', '2018-19'): 2, ('2011-12', '2019-20'): 1}
   suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
   id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
 
@@ -37,12 +37,30 @@ served today, all pairs of rounds {'right': 51112, 'no person known': 3432, 'wro
   suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
   id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
 
+## final: former head first
+  ids changed {'2013-14': 250, '2015-16': 281, '2018-19': 249, '2019-20': 236} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 14, '2015-16': 21, '2018-19': 22, '2019-20': 20}
+  consecutive {'right': 18216, 'no person known': 413, 'wrong': 1} | all pairs {'right': 53080, 'no person known': 3204, 'wrong': 21}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1528
+  right consecutive links lost 9 | right links lost over all pairs 226 from 2011-12 on 38 holding half the earlier household 23 | gained 2194
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 2, ('2011-12', '2013-14'): 1, ('2011-12', '2018-19'): 1, ('2011-12', '2019-20'): 1}
+  suffixed ids 29 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## final with two suggestions
+  ids changed {'2013-14': 252, '2015-16': 285, '2018-19': 252, '2019-20': 239} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 14, '2015-16': 16, '2018-19': 18, '2019-20': 16}
+  consecutive {'right': 18219, 'no person known': 413, 'wrong': 1} | all pairs {'right': 53103, 'no person known': 3199, 'wrong': 21}
+  panel_ids.json entries 9504 against 9510 changed, added or gone 1544
+  right consecutive links lost 9 | right links lost over all pairs 226 from 2011-12 on 38 holding half the earlier household 23 | gained 2217
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 2, ('2011-12', '2013-14'): 1, ('2011-12', '2018-19'): 1, ('2011-12', '2019-20'): 1}
+  suffixed ids 24 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
 ## A+B, kept first, no missing links
   ids changed {'2013-14': 215, '2015-16': 222, '2018-19': 196, '2019-20': 183} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 38, '2018-19': 35, '2019-20': 32}
   consecutive {'right': 18136, 'no person known': 414, 'wrong': 1} | all pairs {'right': 52512, 'no person known': 3165, 'wrong': 21}
   panel_ids.json entries 9510 against 9510 changed, added or gone 1198
   right consecutive links lost 3 | right links lost over all pairs 207 from 2011-12 on 33 holding half the earlier household 34 | gained 1607
-   of the lost, by pair, half or more: {('2011-12', '2015-16'): 5, ('2011-12', '2018-19'): 4, ('2011-12', '2019-20'): 1}
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 4, ('2011-12', '2015-16'): 5, ('2011-12', '2019-20'): 1}
   suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
   id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
 
@@ -121,15 +139,37 @@ wrong link replaced, shares the household with another: suffix       30        0
  changed_ids_cover_order.csv 1061
 round                                                           2013-14  2015-16  2018-19  2019-20
 class                                                                                             
-follows its parent                                                    7      192      261      248
+follows its parent                                                    0      190      261      248
 missing link added                                                   36       57        0        0
+right link kept, gives the plain id to another: suffix                7        2        0        0
 wrong link replaced                                                 192       34        0        0
 wrong link replaced, shares the household with another: suffix       23       11        0        0
 
  changed_ids_most_members.csv 1054
 round                                                           2013-14  2015-16  2018-19  2019-20
 class                                                                                             
-follows its parent                                                    6      190      259      246
+follows its parent                                                    0      188      259      246
 missing link added                                                   36       57        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
 wrong link replaced                                                 191       34        0        0
 wrong link replaced, shares the household with another: suffix       24       11        0        0
+
+ changed_ids_final.csv 1016
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      184      249      236
+missing link added                                                   30       50        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
+wrong link dropped, no earlier id                                    17        0        0        0
+wrong link replaced                                                 189       35        0        0
+wrong link replaced, shares the household with another: suffix        8       10        0        0
+
+ changed_ids_final_suggested.csv 1028
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      186      252      239
+missing link added                                                   32       52        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
+wrong link dropped, no earlier id                                    17        6        0        0
+wrong link replaced                                                 189       34        0        0
+wrong link replaced, shares the household with another: suffix        8        5        0        0

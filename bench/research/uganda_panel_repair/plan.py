@@ -4,7 +4,7 @@ import pandas as pd
 import links as L
 from links import A, B, COMMITTED as OLD, MEMBERS, RAW, right, served_links, shared
 pd.set_option('display.width', 220)
-SC = {'A only, kept first': ('A', 'kept', True), 'A+B, kept first': ('AB', 'kept', True), 'A+B, cover order': ('AB', 'file', True), 'A+B, most members first': ('AB', 'most', True), 'A+B, kept first, no missing links': ('AB', 'kept', False)}
+SC = {'A only, kept first': ('A', 'kept', True), 'A+B, kept first': ('AB', 'kept', True), 'A+B, cover order': ('AB', 'file', True), 'A+B, most members first': ('AB', 'most', True), 'final: former head first': ('AB', 'head', 'head'), 'final with two suggestions': ('AB', 'head+', 'head'), 'A+B, kept first, no missing links': ('AB', 'kept', False)}
 b_all, b_adj = served_links(OLD, False), served_links(OLD); was = {l for l in b_all if right(l)}
 line = lambda S: collections.Counter({True: 'right', False: 'wrong', None: 'no person known'}[right(l)] for l in S)
 print('served today, consecutive', dict(line(b_adj))); print('served today, all pairs of rounds', dict(line(b_all)))
@@ -57,14 +57,15 @@ for s in 'AB':
 # ---- changed ids
 inv = lambda T, k: dict(zip(T[k], T.action))
 def changes(n):
-    new, a, b = KEEP[n]; ia, ib = inv(a, 'h'), inv(b, 'id'); ra, rb = a.set_index('h'), b.set_index('id'); out = []
+    new, a, b = KEEP[n]; gives_way = {i for T, k in ((a, 'h'), (b, 'id')) for i in T[k][T.prev.duplicated() & T.prev.notna() & (T.prev != '') & (T.action == 'keep')]}; ia, ib = inv(a, 'h'), inv(b, 'id'); ra, rb = a.set_index('h'), b.set_index('id'); out = []
     for w in L.LATE:
         for i in RAW[w]:
             o, x = OLD[w].get(i, i), new[w].get(i, i)
             if o == x: continue
             act = ia[i] if w == '2013-14' else ib[i] if w == '2015-16' else 'none'
-            cl = {'relink': 'wrong link replaced', 'missing link': 'missing link added'}.get(act, 'follows its parent'); r = (ra if w == '2013-14' else rb).loc[i] if act in ('relink', 'missing link') else None
+            cl = {'relink': 'wrong link replaced', 'missing link': 'missing link added', 'no earlier id': 'wrong link dropped, no earlier id'}.get(act, 'follows its parent'); r = (ra if w == '2013-14' else rb).loc[i] if act in ('relink', 'missing link', 'no earlier id') else None
+            if i in gives_way: cl = 'right link kept, gives the plain id to another: suffix'
             out.append((w, i, o, x, cl + (', shares the household with another: suffix' if '_' in x and act != 'none' and act != 'keep' else ''), *((r.recorded, r.true, r['size'], r.found, r.from_recorded, r.from_true, r.seen) if r is not None else ('',) * 7)))
     return pd.DataFrame(out, columns='round raw_id old_served_id new_served_id class recorded_previous true_previous people people_found from_recorded from_true true_last_seen'.split())
-for n, f in (('A+B, kept first', 'changed_ids.csv'), ('A only, kept first', 'changed_ids_step_A_only.csv'), ('A+B, cover order', 'changed_ids_cover_order.csv'), ('A+B, most members first', 'changed_ids_most_members.csv')):
+for n, f in (('A+B, kept first', 'changed_ids.csv'), ('A only, kept first', 'changed_ids_step_A_only.csv'), ('A+B, cover order', 'changed_ids_cover_order.csv'), ('A+B, most members first', 'changed_ids_most_members.csv'), ('final: former head first', 'changed_ids_final.csv'), ('final with two suggestions', 'changed_ids_final_suggested.csv')):
     c = changes(n); c.to_csv('results/' + f, index=False); print('\n', f, len(c)); print(c.groupby(['round', 'class']).size().unstack(0, fill_value=0).to_string())
