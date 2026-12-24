@@ -383,6 +383,7 @@
   "tests/test_label_selection.py": 73,
   "tests/test_malawi_2010_plot_labor_branches.py": 15,
   "tests/test_malawi_anthropometry_visit2_age.py": 39,
+  "tests/test_malawi_food_interview_date.py": 60,
   "tests/test_malawi_plot_inputs_cached_reader.py": 13,
   "tests/test_malawi_sale_basis.py": 310,
   "tests/test_malawi_shipped_factors.py": 28,
