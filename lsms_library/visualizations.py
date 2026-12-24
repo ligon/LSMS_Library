@@ -32,9 +32,10 @@ multi-wave frame is not silently concatenated: the most recent wave is drawn
 and the choice is reported.
 
 **A Lorenz curve is scale-free, so its basis has to be said.**  Cumulative
-shares cancel every unit: currency, deflator, a recall period that all the
-amounts share and ``numeraire=`` all leave the curve exactly where it was.  That is what makes it comparable
-across waves -- and what lets a quiet choice move the answer with nothing in
+shares cancel every unit: currency, deflator, ``numeraire=`` and a recall
+period that all the amounts share leave the curve exactly where it was (items
+asked over different periods do not: ``lorenz_curve`` warns).  That is what
+makes it comparable across waves -- and what lets a quiet choice move the answer with nothing in
 the picture to betray it.  Uganda 2013-14, per person, person-weighted: Gini
 0.50 on cash food purchases, 0.34 on all recorded food acquisition, because
 rural households eat what they grow and cash-only counts none of it (ledger
@@ -614,10 +615,11 @@ def _warn_mixed_windows(windows, waves):
     warnings.warn(
         "lorenz_curve: the amounts were asked over different recall windows ("
         + "; ".join(per) + ").  They are added or compared as recorded: nothing was dropped "
-        "or rescaled, so the same spending weighs more when it is asked over a year "
-        "than over a week, and the curve and its Gini depend on that mix.  To draw one window, keep "
-        "its rows first, e.g. x = table[table['RecallWindow'] == '30 days'], and pass "
-        "value=x['Expenditure'] with the country, or x itself with per='household'.",
+        "or rescaled, so an item asked over 12 months counts a year of spending and one "
+        "asked over 7 days a week, and the curve and its Gini depend on that mix.  To draw "
+        "one window, keep its rows first, e.g. x = table[table['RecallWindow'] == '30 days'], "
+        "and pass value=x['Expenditure'] with the country, or x itself with "
+        "per='household'.",
         RecallWindowHeterogeneityWarning, stacklevel=3)
 
 
