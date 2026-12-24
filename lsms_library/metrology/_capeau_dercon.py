@@ -257,7 +257,7 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
     if hierarchy is None:
         fits = _fit_components(edges, _solve)
     else:
-        fits = hierarchy.fit(rows, edges, scopes)
+        fits = hierarchy.fit(rows, edges, scopes, cells)
         if hierarchy.joint:
             # A fitted gap can predict the other stage in a one-sided cell.
             # A separate fit never supplies the missing stage.
@@ -296,7 +296,7 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
             conversions.append(dict(**key, **values))
 
 
-def estimate(records, *, scopes=None, hierarchy=None):
+def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
     """Return v1 prices, conversions and the actual admission mask on the report index.
 
     Use complete normalized target labels, matched counts and bills, and a
@@ -325,9 +325,6 @@ def estimate(records, *, scopes=None, hierarchy=None):
     # Apply the v1 label and dimension checks on a positional copy.
     rows = records[UNIT_KEY].reset_index(drop=True)
     targets(rows, UNIT_KEY)
-    periods = rows[["country", "t", "period"]].dropna().drop_duplicates()
-    if periods.duplicated(["country", "period"]).any():
-        raise ValueError("Include the survey round in period IDs reused across t within a country")
 
     if hierarchy is not None and scopes is not None:
         raise ValueError("Choose either scopes or a hierarchy")
@@ -361,6 +358,13 @@ def estimate(records, *, scopes=None, hierarchy=None):
     rows.loc[candidates.to_numpy(), "log_value"] = log_value.to_numpy()
     if hierarchy is not None and hierarchy.dimension_keys is not None:
         hierarchy.index_candidates(rows.dropna(subset=["log_value"]))
+    # Requested cells have no unit, outcome or report ID. Keep training
+    # row positions unchanged for groups and external checks (ledger §4).
+    if price_targets is not None:
+        rows = pd.concat([rows, price_targets[BASE]], ignore_index=True)
+    periods = rows[["country", "t", "period"]].dropna().drop_duplicates()
+    if periods.duplicated(["country", "period"]).any():
+        raise ValueError("Include the survey round in period IDs reused across t within a country")
 
     prices, conversions = [], []
     block = _BLOCK if hierarchy is None else hierarchy.block
