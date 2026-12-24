@@ -1975,3 +1975,26 @@ Millet has no 1994a rows: round 1 has one code for both grains, 104
 beside ZENGADA 7, and round 1 has its own code for it, 110.  One thing on the
 forms disagrees: the printed food row 6 reads "Sorghum (Mashila; dagusa)", so
 some dagusa may be recorded under Sorghum.
+
+** Price labels and household labels
+=community_prices= names its items through =harmonize_community_food=, food
+tables through =harmonize_food=.  A price reaches a household's food only when
+both use the same name.  Until 2026-12-24 nine price items had a spelling of
+their own (Onions / Onion, Potatoes / Potato, ...); they now take the name in
+=harmonize_food=.  Prices did not change.  Forms read: the household forms of
+1994a to 2009, the 2004 price form, and the item names typed in =price2009.tab=.
+
+These codes keep two names, or have a question open:
+- 28 is Tobacco for households and Lettuce in the 2009 prices.  Both are right.
+  Every household form from 1994b on prints TOBACCO 28 and SELATA (Lettuce) 58.
+  In =price2009.tab= two villages have "Salata" typed beside 28.  The 2004 price
+  form prints no code beside Selata, and the 2004 price file has 58.  No other
+  price row has code 28.
+- 1 is Teff for households in 1994b and 1995 and Teff (white) in the prices.
+  The food row of those forms prints only "Teff 1"; their code list prints WHITE
+  TEFF 1.  1994a has one code for teff, 100.
+- 71 is served as Tella in 1994b and 1995 and as Tej in 1997 and in the prices.
+  The code lists print TELLA 70 and TEJ 71, but a printed row reads "tella/tej
+  71" and the 1994b and 1995 files label 71 "Tella/tej".  Not settled.
+- Price rows whose code is not in =harmonize_community_food= are dropped, among
+  them 58 Lettuce (1997 and 2004) and 70 Tella/Tej (1994a to 1997).
