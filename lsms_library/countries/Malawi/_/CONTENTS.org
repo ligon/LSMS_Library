@@ -8675,6 +8675,8 @@ What is peculiar here:
   text was probably picked by mistake.
 - The same average was attached to amounts consumed; those are not served.
 - 2010-11, 2013-14 and 2016-17 are not affected: their document has no code 23.  2024-25 already matches the exact text.
+  Their kilograms worked out from prices do move a little (2004-05: -1.4%), because such a weight is one per food and
+  unit for the whole country and learns from 2019-20 too.
 
 Published kilograms of 2019-20: 402,567 -> 297,110; =food_quantities= in kilograms 584,670 -> 480,185.  Pinned by
 =tests/test_malawi_other_unit_text.py=.
