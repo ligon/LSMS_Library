@@ -1,0 +1,179 @@
+# GH #2264 / #2108: the uses each wave's crop_disposition asks, and whether the
+# released file carries them.  A use the instrument does not ask has no row; this
+# record is how a user tells "not asked" from "nobody answered".  Served as
+# attrs['crop_disposition_uses'] (lsms_library/crop_disposition_uses.py).
+# question: the file's own variable stem (crop_disposition.source_variable), as
+# _/uganda.py CROP_USES reads it (a test holds the two equal); 2018-19 and 2019-20
+# spell the column <question>_<condition slot>.  The top level is the first visit
+# (season A, AGSEC5A); `also` is the second (season B, AGSEC5B).
+'2009-10':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: DDI, AGSEC5A and AGSEC5B, pp. 107-110; no agriculture form is held
+  note: 33 visit B answers to a5bq16 (lost) are above 100 percent, the largest 320; served as recorded
+  uses:
+    consumed: {question: a5aq13, shipped: true}
+    given: {question: a5aq12, shipped: true}
+    sold: {question: a5aq7, shipped: true}
+    stored: {question: a5aq22, shipped: true}
+    seed: {question: a5aq15, shipped: true}
+    lost: {question: a5aq16, shipped: true}
+    animal_feed: {question: a5aq14b, shipped: true}
+    processed_for_sale: {question: a5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: DDI, AGSEC5A and AGSEC5B, pp. 107-110; no agriculture form is held
+      uses:
+        consumed: {question: a5bq13, shipped: true}
+        given: {question: a5bq12, shipped: true}
+        sold: {question: a5bq7, shipped: true}
+        stored: {question: a5bq22, shipped: true}
+        seed: {question: a5bq15, shipped: true}
+        lost: {question: a5bq16, shipped: true}
+        animal_feed: {question: a5bq14b, shipped: true}
+        processed_for_sale: {question: a5bq14a, shipped: true}
+'2010-11':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: UNPS 2010-11 agriculture questionnaire, section 5A pp. 11-12, 5B pp. 17-18
+  note: 28 visit A answers to a5aq15 (seed) are 99999, which the visit A form does not explain; served as coded, with no amount
+  uses:
+    consumed: {question: a5aq13, shipped: true}
+    given: {question: a5aq12, shipped: true}
+    sold: {question: a5aq7, shipped: true}
+    stored: {question: a5aq22, shipped: true}
+    seed: {question: a5aq15, shipped: true}
+    lost: {question: a5aq16, shipped: true}
+    animal_feed: {question: a5aq14b, shipped: true}
+    processed_for_sale: {question: a5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: UNPS 2010-11 agriculture questionnaire, section 5A pp. 11-12, 5B pp. 17-18
+      uses:
+        consumed: {question: a5bq13, shipped: true}
+        given: {question: a5bq12, shipped: true}
+        sold: {question: a5bq7, shipped: true}
+        stored: {question: a5bq22, shipped: true}
+        seed: {question: a5bq15, shipped: true}
+        lost: {question: a5bq16, shipped: true}
+        animal_feed: {question: a5bq14b, shipped: true}
+        processed_for_sale: {question: a5bq14a, shipped: true}
+'2011-12':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: UNPS 2011-12 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+  uses:
+    consumed: {question: a5aq13, shipped: true}
+    given: {question: a5aq12, shipped: true}
+    sold: {question: a5aq7, shipped: true}
+    stored: {question: a5aq21, shipped: true}
+    seed: {question: a5aq15, shipped: true}
+    lost: {question: a5aq16, shipped: true}
+    animal_feed: {question: a5aq114b, shipped: true}
+    processed_for_sale: {question: a5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: UNPS 2011-12 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+      uses:
+        consumed: {question: a5bq13, shipped: true}
+        given: {question: a5bq12, shipped: true}
+        sold: {question: a5bq7, shipped: true}
+        stored: {question: a5bq21, shipped: true}
+        seed: {question: a5bq15, shipped: true}
+        lost: {question: a5bq16, shipped: true}
+        animal_feed: {question: a5bq14b, shipped: true}
+        processed_for_sale: {question: a5bq14a, shipped: true}
+'2013-14':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: UNPS 2013-14 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+  uses:
+    consumed: {question: a5aq13, shipped: true}
+    given: {question: a5aq12, shipped: true}
+    sold: {question: a5aq7, shipped: true}
+    stored: {question: a5aq21, shipped: true}
+    seed: {question: a5aq15, shipped: true}
+    lost: {question: a5aq16, shipped: true}
+    animal_feed: {question: a5aq14b, shipped: true}
+    processed_for_sale: {question: a5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: UNPS 2013-14 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+      uses:
+        consumed: {question: a5bq13, shipped: true}
+        given: {question: a5bq12, shipped: true}
+        sold: {question: a5bq7, shipped: true}
+        stored: {question: a5bq21, shipped: true}
+        seed: {question: a5bq15, shipped: true}
+        lost: {question: a5bq16, shipped: true}
+        animal_feed: {question: a5bq14b, shipped: true}
+        processed_for_sale: {question: a5bq14a, shipped: true}
+'2015-16':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: variable labels of AGSEC5A.dta and AGSEC5B.dta; no agriculture form is held
+  uses:
+    consumed: {question: a5aq13, shipped: true}
+    given: {question: a5aq12, shipped: true}
+    sold: {question: a5aq7, shipped: true}
+    stored: {question: a5aq21, shipped: true}
+    seed: {question: a5aq15, shipped: true}
+    lost: {question: a5aq16, shipped: true}
+    animal_feed: {question: a5aq114b, shipped: true}
+    processed_for_sale: {question: a5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: variable labels of AGSEC5A.dta and AGSEC5B.dta; no agriculture form is held
+      uses:
+        consumed: {question: a5bq13, shipped: true}
+        given: {question: a5bq12, shipped: true}
+        sold: {question: a5bq7, shipped: true}
+        stored: {question: a5bq21, shipped: true}
+        seed: {question: a5bq15, shipped: true}
+        lost: {question: a5bq16, shipped: true}
+        animal_feed: {question: a5bq114b, shipped: true}
+        processed_for_sale: {question: a5bq14a, shipped: true}
+'2018-19':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: UNPS 2018-19 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
+  note: the visit A form asks every use; the released AGSEC5A.dta carries only Q12 (given) and the sale
+  uses:
+    consumed: {question: s5aq13, shipped: false}
+    given: {question: s5aq12, shipped: true}
+    sold: {question: s5aq07, shipped: true}
+    stored: {question: s5aq21, shipped: false}
+    seed: {question: s5aq15, shipped: false}
+    lost: {question: s5aq16, shipped: false}
+    animal_feed: {question: s5aq14b, shipped: false}
+    processed_for_sale: {question: s5aq14a, shipped: false}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: UNPS 2018-19 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
+      uses:
+        consumed: {question: s5bq13, shipped: true}
+        given: {question: s5bq12, shipped: true}
+        sold: {question: s5bq07, shipped: true}
+        stored: {question: s5bq21, shipped: true}
+        seed: {question: s5bq15, shipped: true}
+        lost: {question: s5bq16, shipped: true}
+        animal_feed: {question: s5bq14b, shipped: true}
+        processed_for_sale: {question: s5bq14a, shipped: true}
+'2019-20':
+  instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
+  source: UNPS 2019-20 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
+  uses:
+    consumed: {question: s5aq13, shipped: true}
+    given: {question: s5aq12, shipped: true}
+    sold: {question: s5aq07, shipped: true}
+    stored: {question: s5aq21, shipped: true}
+    seed: {question: s5aq15, shipped: true}
+    lost: {question: s5aq16, shipped: true}
+    animal_feed: {question: s5aq14b, shipped: true}
+    processed_for_sale: {question: s5aq14a, shipped: true}
+  also:
+    - instrument: UNPS agriculture section 5B (visit B, season B), one record per harvest record of a crop on a plot
+      source: UNPS 2019-20 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
+      uses:
+        consumed: {question: s5bq13, shipped: true}
+        given: {question: s5bq12, shipped: true}
+        sold: {question: s5bq07, shipped: true}
+        stored: {question: s5bq21, shipped: true}
+        seed: {question: s5bq15, shipped: true}
+        lost: {question: s5bq16, shipped: true}
+        animal_feed: {question: s5bq14b, shipped: true}
+        processed_for_sale: {question: s5bq14a, shipped: true}
