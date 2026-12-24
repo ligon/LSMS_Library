@@ -150,7 +150,7 @@ With 100-10 (scratch commit `c3795679b`: this branch without its last text edits
 - Mutants, 4, each caught (failed tests): 100-10 left on its 2018-19 id (1, in the served tables alone), linked
   again (4), 86-11 unlinked too (3), a household named without the panel flag or without members
   allowed (1).
-- @@HASH@@
+- Cache hashes, at `b636b3f90`: the same 26 of 588, 104 of 2,495 and 0 of 53 move.
 
 One existing test changed. `test_gh1917_ehcvm_shocks_occurrence.py` invents a Niger household 7-1,
 one of the 27. Its expected frame did not have the crosswalk applied and the country read does, so
