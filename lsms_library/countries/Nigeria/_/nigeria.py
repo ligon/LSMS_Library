@@ -2054,6 +2054,17 @@ class FertilizerChannelWarning(UserWarning):
     """Positive fertilizer amounts with no type answer: not served, counted."""
 
 
+def _name_lines(frame, mask, cols, limit=5):
+    """'household 1; plot 2; crop X | ...' for the first `limit` rows under
+    `mask`, so a refusal or a count names the source lines it is about."""
+    cols = {c: label for c, label in cols.items() if c in frame.columns}
+    rows = frame.loc[mask, list(cols)].head(limit)
+    names = ['; '.join(f'{label} {value}' for label, value in zip(cols.values(), r)
+                       if not pd.isna(value)) for r in rows.itertuples(index=False)]
+    more = int(mask.sum()) - len(names)
+    return ' | '.join(names) + (f' | and {more} more' if more > 0 else '')
+
+
 def _fert_type_label(value):
     """A type value label as `fert_rows_long_typed` matches it: the code prefix
     dropped, case folded, spaces collapsed (W1 'npk', W2 'NPK', W3 '1. NPK')."""
@@ -2061,6 +2072,11 @@ def _fert_type_label(value):
         return pd.NA
     text = re.sub(r'^\s*\d+\s*\.\s*', '', str(value))
     return re.sub(r'\s+', ' ', text).strip().casefold()
+
+
+#: How a refusal names a plot_inputs line (GH #2351 review, note 2).
+_LINE_NAMES = {'i': 'household', 'plot_id': 'plot', 'input': 'input',
+               'crop': 'crop', 'input_obs': 'line'}
 
 
 def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
@@ -2078,8 +2094,10 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     build (`FertilizerChannelError`): a missing column, a type answer whose
     label names no fertilizer type, or a quantity column that is not an
     unlabelled number.  So a channel read one question early cannot pass.
-    A positive amount with no type answer is not served and is counted in a
-    `FertilizerChannelWarning`.
+    A plot that appears on two rows of the file stops the build too: rows are
+    grouped by (plot, type) below, which would sum the two silently.  A
+    positive amount with no type answer is not served and is counted, with
+    its lines named, in a `FertilizerChannelWarning`.
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
     dec : decoded frame (convert_categoricals=True; type and unit LABELS).
@@ -2091,6 +2109,13 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     plot_id = df[plot].apply(format_id)
     base = pd.DataFrame({'i': i.values, 'plot_id': plot_id.values},
                         index=df.index)
+    keyed = base.notna().all(axis=1)
+    repeated = keyed & base.duplicated(keep=False)
+    if repeated.any():
+        raise FertilizerChannelError(
+            f"plot_inputs fertilizer: {int((keyed & base.duplicated()).sum())} plots appear on "
+            "more than one row of the file, and would be summed: "
+            + _name_lines(base, repeated, {'i': 'household', 'plot_id': 'plot'}))
 
     # Build a per-channel long frame, then split by resolved type label.
     chan_frames = []
@@ -2116,12 +2141,15 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                 f"{where}: {int(unmatched.sum())} type answers name no fertilizer "
                 f"type in {sorted(type_labels)}: {dict(seen.head(8))}")
         q = pd.to_numeric(df[ch['qty']], errors='coerce').astype('Float64')
-        untyped = int(((q.fillna(0) > 0) & ~answered).sum())
-        if untyped:
+        untyped = (q.fillna(0) > 0) & ~answered
+        if untyped.any():
             import warnings
+            named = base.assign(amount=q)
             warnings.warn(FertilizerChannelWarning(
-                f"{where}: {untyped} positive amounts have no type answer and "
-                "are not served"), stacklevel=2)
+                f"{where}: {int(untyped.sum())} positive amounts have no type answer "
+                "and are not served: " + _name_lines(
+                    named, untyped, {'i': 'household', 'plot_id': 'plot',
+                                     'amount': 'amount'}, limit=10)), stacklevel=2)
         u = (_canon_units(dec[ch['unit']], canon=_canon_input_unit,
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
@@ -2306,7 +2334,9 @@ def assemble_plot_inputs(t, parts):
         if 'input_obs' not in part:
             part['input_obs'] = CROP_OBS_NA
         elif part['input_obs'].isna().any():
-            raise ValueError(f'Nigeria plot_inputs {t}: a source line has no line id (GH #2351)')
+            raise ValueError(
+                f'Nigeria plot_inputs {t}: a source line has no line id (GH #2351): '
+                + _name_lines(part, part['input_obs'].isna(), _LINE_NAMES))
         classified.append(part)
     out = pd.concat(classified, ignore_index=True)
     for c in cols:
@@ -2352,7 +2382,8 @@ def assemble_plot_inputs(t, parts):
     if repeated.any():
         raise ValueError(
             f'Nigeria plot_inputs {t}: input_obs does not identify every source '
-            f'line ({int(repeated.sum())} repeated, GH #2351)')
+            f'line ({int(repeated.sum())} repeated, GH #2351): '
+            + _name_lines(out, out.duplicated(keys, keep=False), _LINE_NAMES))
     out = out.set_index(keys).sort_index()
     # Relabel only AFTER the original ordering settles.
     # Replace only crop's dictionary/codes; preserve every other full axis.

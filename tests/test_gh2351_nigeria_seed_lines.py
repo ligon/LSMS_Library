@@ -11,6 +11,7 @@ reads the five seed files and builds the table (``requires_s3``).
 """
 import ast
 import importlib.util
+import re
 import warnings
 
 import numpy as np
@@ -78,12 +79,16 @@ def test_the_token_does_not_depend_on_row_order(ng):
 
 
 def test_a_repeated_line_is_refused_not_selected(ng):
-    with pytest.raises(ValueError, match='does not identify every source line'):
+    # The refusal names the line (review of 4a7d444f2, note 2).
+    line = 'household synthetic; plot 1; input Seed; crop Maize; line reported:crop_id:1'
+    with pytest.raises(ValueError, match=re.escape(
+            f'does not identify every source line (1 repeated, GH #2351): {line} | {line}')):
         ng.assemble_plot_inputs('2012Q3', [_seed(ng, [(1, 1010, 1, 5.), (1, 1010, 1, 6.)])])
 
 
 def test_a_line_with_no_id_is_refused(ng):
-    with pytest.raises(ValueError, match='has no line id'):
+    with pytest.raises(ValueError, match=re.escape(
+            'has no line id (GH #2351): household synthetic; plot 1; input Seed; crop Maize')):
         ng.assemble_plot_inputs('2012Q3', [_seed(ng, [(1, 1010, None, 5.)])])
 
 

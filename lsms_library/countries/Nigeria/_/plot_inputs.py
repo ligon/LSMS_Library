@@ -21,6 +21,9 @@ several codes onto one label (the yams) and the W1-W3 roster can repeat a code o
 a plot: the roster's `cropid` in W1-W3, the crop code in W4/W5, which ship no line
 id.  Other inputs have one row per plot and carry `unresolved_observation`.  A
 repeated key raises; no line is selected.  See nigeria._crop_line_observations.
+W1-W3 fertilizer is grouped by (plot, type) before that check, which would sum
+a plot that appeared twice in its file, so fert_rows_long_typed refuses such a
+file itself (GH #2351 review, note 3; no file has one).
 
 Every emitted row carries a REPORTED quantity (a recorded item), never a
 bare any-use flag: chemicals carry the reported quantity+unit; animal

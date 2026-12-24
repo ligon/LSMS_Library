@@ -124,8 +124,17 @@ def test_an_untyped_amount_is_counted_and_not_served(ng):
         out = build(ng, raw, dec)
     found = [str(w.message) for w in seen if issubclass(w.category, ng.FertilizerChannelWarning)]
     assert found == ['plot_inputs fertilizer type/q: 1 positive amounts have no type '
-                     'answer and are not served']
+                     'answer and are not served: household 1; plot 1; amount 7.0']
     assert out['i'].tolist() == ['0']
+
+
+def test_a_plot_on_two_rows_stops_the_build(ng):
+    # The rows are grouped by (plot, type), which would sum the two.
+    raw, dec = frames([1., 1.], ['NPK', 'NPK'], [10., 20.])
+    raw['hh'] = dec['hh'] = '7'
+    with pytest.raises(ng.FertilizerChannelError,
+                       match=r'1 plots appear on more than one row.*household 7; plot 1'):
+        build(ng, raw, dec)
 
 
 def test_the_error_is_never_read_as_a_failed_build(ng):
