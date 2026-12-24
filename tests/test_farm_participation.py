@@ -514,6 +514,8 @@ class TestEthiopiaHook:
         assert out['Routing'].dropna().droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
             'a': 'sect_cover_hh_w5.saq13 = 1'}
         assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
+        # the form names no season, and asks about the last 12 months only
+        assert out['Season'].isna().all() and out['Retrospective'].eq(False).all()
         # a cropping screen only: no row under another activity
         assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
 
@@ -725,6 +727,7 @@ def test_ethiopia_screen_joins_sample_one_to_one():
                   ('Rural', 'not-asked'): 2084,
                   ('Urban', 'yes'): 265, ('Urban', 'no'): 2408, ('Urban', 'no-answer'): 1}
     assert flat['Routing'].notna().eq(flat['Response'].eq('not-asked')).all()
+    assert flat['Season'].isna().all() and flat['Retrospective'].eq(False).all()
     # The survey report (chapter IX, figure 9.2a): 19% of urban households cropped.
     # Reached with sample()'s weight; the screen file's own pw_w5 gives 18.2%.
     urban = merged[merged['Rural'].eq('Urban') & merged['Response'].isin(['yes', 'no'])]

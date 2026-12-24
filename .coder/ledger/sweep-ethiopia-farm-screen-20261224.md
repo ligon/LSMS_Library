@@ -33,6 +33,7 @@ farm-status helper reads it, so no table takes a No as "does not farm".
 ## Checks
 - Cold build: 363 / 2,507 / 5 / 2,084; one row of `sample()` per row, same `v`.
 - 27 other Ethiopia tables cold before and after: 3,823,616 rows equal, attrs and warnings too.
-- Hashes: 30 of 582 tables (one new) and 150 of 2,452 table-waves (five new) move, all Ethiopia;
+- Hashes: 30 of 583 tables (one new) and 150 of 2,457 table-waves (five new) move, all Ethiopia;
   no build or framework fingerprint moves.
-- 15 mutants of the hook, all killed.
+- 15 mutants of the hook, all killed.  After the review the tests also fail on a `Season` value and on
+  `Retrospective` = True.
