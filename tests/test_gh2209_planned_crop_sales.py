@@ -298,7 +298,7 @@ class TestServed:
         assert farm.all() if wave == "2021-22" else not farm.any()
 
     def test_amounts_are_the_files_own(self, rows, country, wave):
-        """A read of the raw file that shares nothing with the hook: every household's
+        """A read of the raw file that shares nothing with the hook: each cluster's
         forecast amounts, with the 9999 prices blanked in Burkina Faso 2021-22 only."""
         from lsms_library.local_tools import get_dataframe
         from lsms_library.paths import countries_root
@@ -319,7 +319,10 @@ class TestServed:
         def triples(frame, *columns):
             values = frame[list(columns)].astype("float64").fillna(-1).to_numpy()
             return sorted(map(tuple, values))
-        assert triples(planned, "Quantity_planned", "Price_expected") == triples(raw, q + "a", p)
+        planned = planned.reset_index()
+        cluster = next(c for c in raw if c.lower() == "grappe")
+        assert (triples(planned, "v", "Quantity_planned", "Price_expected")
+                == triples(raw, cluster, q + "a", p))
 
     def test_totals_screen_of_the_guide(self, rows, country, wave):
         kg = rows[rows["Price_response"].eq("reported") & rows["u"].eq("Kg")]
@@ -339,13 +342,14 @@ def test_mali_2021_22_forecasts_behind_a_blank_answer(served):
 
 @pytest.mark.requires_s3
 def test_burkina_crop_label_key_joins_its_inputs(served):
-    from lsms_library import derivation_inputs
+    import lsms_library as ll
     key = "Burkina_Faso::planned_crop_sales::crop-code-from-roster-text"
     d = served("Burkina_Faso")
     keyed = d[d["Derivation"].notna()]
     assert set(keyed["Derivation"]) == {key} and len(keyed) == 105
     levels = ["t", "i", "plot_id", "crop"]
-    inputs = _quiet(lambda: derivation_inputs(key))
+    inputs = _quiet(lambda: ll.Country("Burkina_Faso").derivation_inputs(key))
+    assert len(inputs) == len(keyed)
     have = keyed.reset_index().set_index(levels).index
     assert have.sort_values().equals(inputs.reset_index().set_index(levels).index.sort_values())
 
