@@ -1,0 +1,24 @@
+"""farm_participation, Uganda 2015-16 (GH #2211).
+
+No 2015-16 agriculture form is held and AGSEC1's labels state no period, so
+the animal gates are ``unstated``.  Its hh_crp1, hh_crp2 and culcrp are not
+served: no held form or label says what they ask.
+"""
+from lsms_library.countries.Uganda._.uganda_participation import (
+    animal_gates, build_wave, link_questions, no_to_both, raw, screen)
+from lsms_library.local_tools import to_parquet
+
+T, S19, AG = '2015-16', 'gsec19', 'AGSEC1'
+
+if __name__ == '__main__':
+    screens = [
+        screen(T, S19, '../Data/gsec19.dta', 'hhid', ['h19q1', 'h19q2']),
+        screen(T, AG, '../Data/AGSEC1.dta', 'HHID', ['lvstck', 'hh_anm', 'hh_plty']),
+    ]
+    questions = [
+        *link_questions(T, S19, 'h19q1', 'h19q2'),
+        *animal_gates([(AG, 'lvstck'), (AG, 'hh_anm'), (AG, 'hh_plty')], ['unstated'] * 3,
+                      **no_to_both(S19, 'h19q1', 'h19q2')),
+    ]
+    to_parquet(build_wave(T, raw('../Data/gsec1.dta'), 'HHID', screens, questions, __file__),
+               'farm_participation.parquet')
