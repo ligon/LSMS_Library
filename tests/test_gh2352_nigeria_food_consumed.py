@@ -236,7 +236,8 @@ def test_the_total_is_the_sum_of_its_source_parts(t):
 
 
 @pytest.mark.requires_s3
-def test_the_2016_metric_factors_are_the_release_tables_own():
+@pytest.mark.filterwarnings('ignore')
+def test_the_2016_metric_factors_are_the_release_tables_own(served):
     table = get_dataframe(str(NGA / '2015-16' / 'Data' / 'food_conv_w3.dta'),
                           convert_categoricals=False)
     metric = table[table['unit_cd'].isin([1, 2, 3, 4])]
@@ -245,6 +246,12 @@ def test_the_2016_metric_factors_are_the_release_tables_own():
     zones = metric.filter(regex=r'^conv_').astype(float)
     on_scale = bool(np.isclose(zones, scale.to_numpy()[:, None], rtol=1e-5).all())
     assert on_scale and len(metric) == 224
+    # Every metric food line served has a row there, so the label "conversion-table" is true.
+    lines = served.xs('2016Q1', level='t')
+    lines = lines[lines['Consumed'] & lines['UnitCode'].isin(['1', '2', '3', '4'])]
+    asked = set(zip(lines['Code'].astype(int), lines['UnitCode'].astype(int)))
+    assert asked <= set(zip(metric['item_cd'].astype(int), metric['unit_cd'].astype(int)))
+    assert len(lines) == 22289 and lines['KgFactorSource'].eq('conversion-table').all()
 
 
 @pytest.mark.requires_s3
@@ -252,6 +259,7 @@ def test_the_2016_metric_factors_are_the_release_tables_own():
 def test_country_wave_and_feature_serve_the_same_lines(served):
     sizes = {t: len(ll.Country('Nigeria')[t].grab_data('food_consumed')) for t in ROUNDS}
     assert sizes == {t: COUNTS[t][0] for t in ROUNDS}
+    assert len(ll.Country('Nigeria')['2016Q1'].food_consumed()) == COUNTS['2016Q1'][0]
     feature = ll.Feature('food_consumed')(['Nigeria'], currency=None)
     names = list(feature.index.names)
     assert names == ['country', 't', 'v', 'i', 'j']
