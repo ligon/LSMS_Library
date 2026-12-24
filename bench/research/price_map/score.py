@@ -117,8 +117,11 @@ def baselines(t, hh, rtfp):
 def wmed(e, w):
     """Weighted median of e (n,) for weights w (draws, n); NaN for a draw with no weight."""
     i = np.argsort(e, kind='stable')
-    c = np.cumsum(w[:, i], axis=1)
-    return np.where(c[:, -1] > 0, e[i][(c >= c[:, -1:] / 2).argmax(axis=1)], np.nan)
+    out = []
+    for k in range(0, len(w), 100):     # blocks of draws, to stay in cache
+        c = np.cumsum(w[k:k + 100][:, i], axis=1)
+        out.append(np.where(c[:, -1] > 0, e[i][(c >= c[:, -1:] / 2).argmax(axis=1)], np.nan))
+    return np.concatenate(out)
 
 
 def interval(x):
@@ -169,9 +172,10 @@ def compare(t, m, err='err', transfer=False):
     w1 = wt(every, one)
     e = t[err].to_numpy(float)
     # resampling fewer than three countries says nothing about a new country
-    ci = interval if not transfer or t.country.nunique() > 2 else lambda x: (np.nan, np.nan)
-    lo, hi = ci(wmed(e, wt(every, m)))
-    cl, ch = ci(wmed(e, m.astype(float)))
+    draws = not transfer or t.country.nunique() > 2
+    none = (np.nan, np.nan)
+    lo, hi = interval(wmed(e, wt(every, m))) if draws else none
+    cl, ch = interval(wmed(e, m.astype(float))) if draws else none
     cov = t.cover.to_numpy(float)
     r = {'cells': len(t), 'places': t.groupby('country').place.nunique().sum(), 'waves': len(set(ct)),
          'smallest_wave': pd.Series(ct).value_counts().min(), 'median_error': wmed(e, w1)[0], 'lo': lo, 'hi': hi,
@@ -184,9 +188,12 @@ def compare(t, m, err='err', transfer=False):
         if i.sum() < SMALL:
             continue
         eb = t.loc[i, f'e{b}'].to_numpy(float)
-        for k, x, y in (('', wt(i, one[:, i]), wt(i, m[:, i])), ('cw_', one[:, i], m[:, i].astype(float))):
+        for k, x, y in (('', wt(i, one[:, i]), lambda: wt(i, m[:, i])), ('cw_', one[:, i], lambda: m[:, i].astype(float))):
             me, be = wmed(e[i], x)[0], wmed(eb, x)[0]
-            q = ci(wmed(e[i], y) - wmed(eb, y))
+            q = none
+            if draws:
+                y = y()
+                q = interval(wmed(e[i], y) - wmed(eb, y))
             r.update({f'{b}_{k}model': me, f'{b}_{k}base' if k else b: be, f'{b}_{k}diff_lo': q[0], f'{b}_{k}diff_hi': q[1],
                       f'{b}_{k}ratio': me / be if be else np.nan})
     return r
@@ -279,7 +286,8 @@ def main():
         seen = t.food.isin(pd.read_parquet(a.root / 'pm' / 'visible_market.parquet', columns=['food']).food)
         fcfa = t.country.isin(['Benin', 'Burkina_Faso', 'Senegal', 'Guinea-Bissau'])
         ok = hh[hh.food.notna() & hh.log_uv.notna()]
-        has = pd.Series([k in set(zip(ok.country, ok.t)) for k in zip(t.country, t.t)], t.index)
+        waves = set(zip(ok.country, ok.t))
+        has = pd.Series([k in waves for k in zip(t.country, t.t)], t.index)
         cuts += [('waves with purchases', has, 'err'), ('waves without', ~has, 'err')]
         cuts += [('without EthiopiaRHS', t.country.ne('EthiopiaRHS'), 'err'), ('EHCVM countries', fcfa, 'err'), ('other countries', ~fcfa, 'err'),
                  ('2008 or later', t.t.str[:4].astype(int).ge(2008), 'err'), ('foods with a visible price', seen, 'err'), ('foods without', ~seen, 'err')]
