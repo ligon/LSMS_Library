@@ -135,7 +135,7 @@ CODE_TO_FOOD = {
 }
 
 #: Section 8H (own production) has its own code list, which is not shifted.
-CODE_8H = {40: 'Tomato (fresh)', 41: 'Onion', 63: 'Beef', 66: 'Goat', 70: 'Egg'}
+CODE_8H = {21: 'Oil (palm)', 40: 'Tomato (fresh)', 41: 'Onion', 63: 'Beef', 66: 'Goat', 70: 'Egg'}
 
 #: Table A9.14 of the GLSS4 Report (pp. 160-162): the item's printed name and the
 #: average annual household cash spending on it (urban, rural, all Ghana), old cedis.
