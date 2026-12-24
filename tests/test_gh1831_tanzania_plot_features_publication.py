@@ -362,7 +362,8 @@ def test_direct_make_keeps_stock_country_collector(stock, tmp_path, monkeypatch)
 # 2008-15 leaf reads checksum-pinned release members, so these tests pin a
 # generated stand-in for it in place of the real script's digest.
 DTYPES = dict(zip(COLUMNS, ["Float64", "string", "Float64", "string", "string", "string", "boolean",
-                            "boolean", "boolean", "boolean", "boolean", "string", "string", "Int64"]))
+                            "boolean", "boolean", "boolean", "boolean", "string", "string", "Int64",
+                            "string", "boolean", "string"]))
 UPD_LEAF = f'''"""Generated stand-in for the four-round 2008-15 plot_features leaf."""
 import pandas as pd
 from lsms_library.local_tools import to_parquet
@@ -372,7 +373,7 @@ keys = [(t, f"fixture-upd-{{k}}", "1", s) for k, t in enumerate({OLD!r}, 1)
 values = dict(Area=1.0, AreaUnit="acres", SelfReportedArea=1.0, Tenure="owned", TenureSystem=None,
               SoilType="loam", Irrigated=False, Owned=True, Certificate=False,
               ErosionProtection=False, Fallow=False, SourceMember="3814/fixture.dta", Derivation=None,
-              season_year=None)
+              season_year=None, SeasonUse=None, StillHeld=None, NoLongerHeldReason=None)
 df = pd.DataFrame({{c: [values[c]] * len(keys) for c in {COLUMNS!r}}},
                   index=pd.MultiIndex.from_tuples(keys, names={INDEX!r})).astype({DTYPES!r})
 to_parquet(df, "{TABLE}.parquet")
