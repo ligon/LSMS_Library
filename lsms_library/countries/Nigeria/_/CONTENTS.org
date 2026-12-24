@@ -277,7 +277,13 @@ W5 PP pp. 77-97 and PH pp. 65-85.
   =derivation_inputs('Nigeria::food_consumed::answer-not-recorded')=.  A line that is not in
   the file: 70 in 2013Q1, in 28 households, and one in 2015Q3 (190071, item 164).  A blank
   answer: one in 2013Q1 (280064, item 164).  Every other household has a line for every food,
-  and the build refuses a file where that is not so.
+  and at the other five visits the build refuses a file where that is not so.
+  - The 70 of 2013Q1 (household/items):
+    30005/162; 30075/151; 40036/80; 40130/120, 121; 100075/53; 100077/51; 100078/146;
+    100092/164; 100093/122; 100094/164; 100112/34; 120047/33; 120072/80; 120079/34-38, 40,
+    41; 140100/146, 150-152; 140114/71; 140122/142-146, 150-155, 160-164; 160122/16, 17;
+    190003/66; 190082/35; 240075/161-164; 240083/150; 240125/152-155, 160-164; 300101/142;
+    300226/106; 310002/155, 160-164; 350098/111; 370015/78.
 - 13 households in 2013Q1, seven in 2015Q3 and ten in 2016Q1 said No to every food, so they have no row at
   all; the guide names them.  =InterviewResult= does not find them in 2015Q3: 20 more
   Completed households are not in the food file.

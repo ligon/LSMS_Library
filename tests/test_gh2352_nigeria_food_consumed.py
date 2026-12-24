@@ -307,11 +307,11 @@ def test_every_released_amount_is_served_once(served, released, t):
     assert int(got['Quantity_kg'].isna().sum()) == COUNTS[t][2]
     # One unit per household and food, so its sources can be added.  In nine foods of
     # 2013Q1 one source has no unit, and one food is in kg and in g.
-    units = got.reset_index().groupby(['i', 'j'])['u'].agg(set)
-    mixed = units[units.map(len).gt(1)]
+    units = got.reset_index().groupby(['i', 'j'])['u'].agg(lambda u: '|'.join(sorted(set(u))))
+    mixed = units[units.str.contains('|', regex=False)]
     assert len(mixed) == (10 if t == '2013Q1' else 0)
-    assert mixed[~mixed.map(lambda u: 'Unknown' in u)].to_dict() == (
-        {('230041', 'Bread'): {'Kg', 'g'}} if t == '2013Q1' else {})
+    assert mixed[~mixed.str.contains('Unknown')].to_dict() == (
+        {('230041', 'Bread'): 'Kg|g'} if t == '2013Q1' else {})
     got = got['Quantity'].droplevel(['v', 'u']).reorder_levels(['i', 'j', 's']).sort_index()
     pd.testing.assert_series_equal(got.astype(float), want, check_index_type=False,
                                    check_exact=True)
