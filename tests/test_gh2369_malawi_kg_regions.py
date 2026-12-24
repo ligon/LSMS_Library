@@ -24,9 +24,9 @@ CSV = "Malawi/2010-11/_/ihs3_conversions.csv"
 # (item as the CSV spells it, unit code): (North, Central, South), as printed.
 PDF = {
     # p. 17
-    ("Maize ufa mgaiwa (normal flour)", "21"): (2.95, 2.10, 3.81),
-    ("Maize ufa refined (fine flour)", "4"): (1.83, 5.02, 3.11),
-    ("Maize grain (not as ufa)", "4B"): (9.19, 8.41, 6.77),
+    ("Maize ufa mgaiwa normal flour", "21"): (2.95, 2.10, 3.81),
+    ("Maize ufa refined fine flour", "4"): (1.83, 5.02, 3.11),
+    ("Maize grain not as ufa", "4B"): (9.19, 8.41, 6.77),
     ("Rice", "21"): (4.20, 0.96, 1.78),
     # p. 18
     ("Cassava tubers", "9A"): (0.13, 0.18, 0.21),
