@@ -941,6 +941,8 @@ ECVMA_SECOND_VISIT_AREA_KEY = 'Niger::plot_features::second-visit-gps-area'
 #: areas differ more than 1,000 times and which stay as recorded.  Per wave,
 #: ``(i, plot_id): (estimate m^2, GPS m^2, word)``.  A parcel not listed is not
 #: flagged; it has not been checked.
+#: ``i`` is the wave script's id (:func:`i`), before the panel re-key: 2014-15's
+#: ``1520010`` is GRAPPE 152, MENAGE 1, EXTENSION 0, served as ``15201``.
 ECVMA_AREA_CHECK = {
     '2011-12': {
         ('6913', '2_1'): (3000, 2, 'gps_suspect'),
@@ -948,17 +950,17 @@ ECVMA_AREA_CHECK = {
         ('7605', '2_1'): (17888, 5, 'gps_suspect'),
     },
     '2014-15': {
-        ('15201', '1_1'): (4, 45747, 'report_suspect'),
-        ('20906', '2_1'): (50, 55643, 'unclear'),
-        ('26001', '2_1'): (2, 64387, 'report_suspect'),
-        ('26006', '2_1'): (4, 326244, 'report_suspect'),
-        ('26006', '3_1'): (5, 508503, 'report_suspect'),
-        ('26007', '1_1'): (1, 386969, 'report_suspect'),
-        ('26008', '2_1'): (2, 3270, 'report_suspect'),
-        ('27003', '1_1'): (1, 189438, 'report_suspect'),
-        ('27006', '2_1'): (2, 102691, 'report_suspect'),
-        ('27006', '3_1'): (1, 123584, 'report_suspect'),
-        ('27008', '1_1'): (2, 843169, 'report_suspect'),
+        ('1520010', '1_1'): (4, 45747, 'report_suspect'),
+        ('2090060', '2_1'): (50, 55643, 'unclear'),
+        ('2600010', '2_1'): (2, 64387, 'report_suspect'),
+        ('2600060', '2_1'): (4, 326244, 'report_suspect'),
+        ('2600060', '3_1'): (5, 508503, 'report_suspect'),
+        ('2600070', '1_1'): (1, 386969, 'report_suspect'),
+        ('2600080', '2_1'): (2, 3270, 'report_suspect'),
+        ('2700030', '1_1'): (1, 189438, 'report_suspect'),
+        ('2700060', '2_1'): (2, 102691, 'report_suspect'),
+        ('2700060', '3_1'): (1, 123584, 'report_suspect'),
+        ('2700080', '1_1'): (2, 843169, 'report_suspect'),
     },
 }
 
