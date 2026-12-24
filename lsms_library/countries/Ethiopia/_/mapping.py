@@ -15,6 +15,8 @@ binds the hooks and nothing else callable; helpers live in their own modules.
   block.
 - ``food_away``: meals and drinks away from home (GH #2323,
   ``ethiopia_food_away.py``), the hook of the W2-W5 food_away blocks.
+- ``household_rainfall``: the producer's household rainfall (GH #2294,
+  ``ethiopia_household_rainfall.py``), the hook of the W1 and W3-W5 blocks.
 """
 import pathlib as _pathlib
 
@@ -31,3 +33,6 @@ crop_disposition = _leaf.load_callable(
 
 food_away = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_food_away.py'), 'food_away')
+
+household_rainfall = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_household_rainfall.py'), 'household_rainfall')

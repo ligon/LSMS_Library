@@ -795,3 +795,19 @@ Data Scheme:
     NumberOfUnits: float
     Available: bool
     materialize: make
+
+  # GH #2292: the producer's rainfall for each IHPS panel household, 2016-17 and
+  # 2019-20.  `t` is the survey wave, `Period` the July-June weather year or
+  # `average`.  Product and NormalPeriod are blank: no guide we hold names the
+  # product or the years averaged.  See _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str

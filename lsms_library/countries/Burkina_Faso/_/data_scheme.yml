@@ -464,6 +464,12 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
+    # GH #2214: s16bq09c, the amount paid for the quantity bought (CFA), as
+    # recorded, on the s16b Farm-level row that holds the purchase (2018-19
+    # and the 2021-22 Panel).  NA where no amount was recorded, never 0.
+    Value_purchased:
+      type: float
+      optional: true
     Received_as_gift:
       type: bool
       optional: true

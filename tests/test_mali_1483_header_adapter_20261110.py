@@ -402,6 +402,8 @@ def test_exact_public_frame_preserves_yes_missing_quantity_and_own_acquisition_u
         'Improved': pd.array([pd.NA, pd.NA], dtype='boolean'),
         'Applied': pd.array([True, True], dtype='boolean'),
         'Unit_purchased': pd.array(['Kilogramme', 'Charrette'], dtype='string'),
+        # s16bq09c, the amount paid, as recorded (GH #2214): the fixture's -3 included.
+        'Value_purchased': [350., -3.],
         'Received_as_gift': pd.array([False, True], dtype='boolean'),
         'Quantity_received_as_gift': [np.nan, 1.],
         'Unit_received_as_gift': pd.array(['Charrette', 'Charrette'], dtype='string'),
@@ -538,20 +540,30 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
         assert got_parcels is parcel_rows
         return household
 
+    # GH #2299: the acquisition units go through Mali's u table between the adapter
+    # and the combiner (mali.ehcvm_acquisition_units, tested against the real table in
+    # tests/test_gh2299_mali_purchase_units.py).  This control isolates the producer.
+    unit_calls = []
+
+    def units(household, where):
+        assert where == wave and not events
+        unit_calls.append(where)
+        return household
+
     path = COUNTRY / wave / '_/plot_inputs.py'
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,
         'ehcvm_2018_parcel_inputs': parcels, 'ehcvm_2021_parcel_inputs': parcels,
-        'ehcvm_plot_inputs_with_parcels': combine,
+        'ehcvm_plot_inputs_with_parcels': combine, 'ehcvm_acquisition_units': units,
         '_capture_dvc_l1_stata': capture_l1, 'capture_wave': capture_bound,
         'attach_wave': attach})
     if duplicate:
         with pytest.raises(ValueError, match='repeats a native'):
             ns['build']()
-        assert not writes
+        assert not writes and not unit_calls
     else:
         ns['build']()
-        assert len(writes) == 1
+        assert len(writes) == 1 and unit_calls == [wave]
         expected = module.s16b_plot_inputs_for_wave(raw, wave, household_id=formatters[wave])
         pd.testing.assert_frame_equal(writes[0], expected, check_exact=True)
         assert writes[0].attrs == expected.attrs
