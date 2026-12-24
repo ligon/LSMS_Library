@@ -386,11 +386,19 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     exists, or has the ``.dvc`` sidecar ``get_dataframe`` fetches through, at
     exactly that spelling (a case variant is a different key)."""
     shipped = list(_shipped())
+    # (32 of them: Niger ECVMA parcels, GH #2361 to #2364, 2026-12-23.)
     # 44, plus 111 for GH #2161 (2026-12-21); less 5 where item 10 was applied
     # to Niger (2026-12-22: 9 removed, 4 added), plus 6 asset ages (2026-12-22);
     # plus 6 for GH #2187 (Niger ECVMA Section 1 areas, 2026-12-21, 2026-12-22);
+    # less 2 Uganda CEB07 decisions and Nigeria's s8q4, served as recorded
+    # (2026-12-22, evening); plus 6 Nigeria asset-age decisions (item I, the
+    # same evening: 99, and 98 beside the owner code, in three files).
+    # plus Niger as03bq05 98 (C/K, 2026-12-22).
+    # plus Niger as02cq05a 998 for hid 15312 (C/K, 2026-12-22).
+    # plus Niger ms07q04 98 (C/K, 2026-12-22).
+    # less 6 Ethiopia hours-98 decisions, served as recorded (C/K, 2026-12-22).
     # plus 2 for GH #2214 (Mali 2014-15 s2d quantity and value, 2026-12-22).
-    assert len(shipped) == 164
+    assert len(shipped) == 164 + 32
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)

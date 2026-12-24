@@ -146,6 +146,7 @@ def _aws_creds_available() -> bool:
 # 20,562: every location-1 row plus the 3,218 location-2-only rows).
 # W1/W2 are the authenticated1095 report's eligible PRE-first source counts
 # (30,628/31,239), not new measurements from this source-only implementation.
+# 2013Q1 gained the 1,304 salt, ogbono and melon seed rows (GH #2360): 32,543.
 # Full native-key uniqueness must now admit all those eligible source rows.
 # GH #587 (2026-11-12) moved this pin twice, both measured cold: the five
 # post-planting quarters are served (W3's PP C2 also prices two locations,
@@ -160,7 +161,7 @@ def _aws_creds_available() -> bool:
 # rows (Kg N 6-50: 208, non-metric N > 50: 241, g / ml N 2-5: 61 + 3);
 # 2012Q3 serves W2's 72 Semovita rows (code 15); 2023Q3 serves W5's 63
 # Bottle/Can rows with a coded metric size whose c2q2a is not 1.
-EXPECTED = {'2011Q1': {1: 30628}, '2013Q1': {1: 31239},
+EXPECTED = {'2011Q1': {1: 30628}, '2013Q1': {1: 32543},
             # GH #587 (ruling 2026-11-12, "Measure PH, then align"): PH W3's
             # blank-size Kg / l are served since 2026-11-13 -- 17,344 / 5,809
             # before, +2,969 / +464 (2,597 Kg + 836 l), measured cold.

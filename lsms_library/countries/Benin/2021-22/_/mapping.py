@@ -325,6 +325,41 @@ def plot_ids(frame, field, parcel):
             + frame[parcel].apply(tools.format_id).astype('string'))
 
 
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Benin::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    NamedUnknownTotal as _NamedUnknownTotal,
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: No line of this wave is unknown by name (GH #2343).
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = ()
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Benin'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ben2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(codes).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
+
+
 def members(frame):
     '''A (grappe, menage, membres__id) file without the people who have left (s01q00aa =
     non).  s01 and s04a still list them, and s04a's answers are blank on all of them, as
@@ -486,4 +521,59 @@ def inputs_harvest_from_dispositions(wave):
     totals = harvest_totals(lines, dispositions(records))
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     out = records[records.set_index(['i', 'crop']).index.isin(totals.index)]
+    return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])
+
+
+def _decoded(frame, path, columns):
+    '''``frame`` with each of ``columns`` NA where the read decodes a missing-value code, as
+    the build reads the file (_/missing_codes.yml), also inside ``derivation_inputs``, whose
+    reads are native (``missing_codes.native``).  ``frame`` is indexed by the file's row
+    labels.  On a frame the read already decoded it changes nothing.'''
+    from lsms_library import missing_codes
+    where = missing_codes.locate(path)
+    if where is None:
+        return frame
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    mask = missing_codes.decode(native, *where)[1]
+    if mask is None:
+        return frame
+    out = frame.copy()
+    for col in columns:
+        if col in mask.columns:
+            hit = mask[col].reindex(out.index, fill_value=False).to_numpy(dtype=bool)
+            out[col] = out[col].mask(hit)
+    return out
+
+
+def refused_harvest_pairs(wave):
+    '''The (i, crop) pairs whose harvest-from-dispositions total ``ehcvm.harvest_totals``
+    refuses for a decoded operand (maintainer ruling 2026-12-21, GH #2161): every other
+    rule keeps them, so they are in its result without the ``coded_operand`` column and
+    not with it.  On the values the build reads, decoded: read natively, a 9999 would be
+    a positive disposition, and a pair whose only one it was would count as refused.'''
+    from pathlib import Path
+
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS, harvest_totals
+    from lsms_library.paths import countries_root
+    data = Path(countries_root()) / 'Benin' / wave / 'Data'
+    harvest = _decoded(_raw_crop_file(wave, 's16c_me_ben2021.dta', 's16cq04'),
+                       str(data / 's16c_me_ben2021.dta'), ['s16cq16a'])
+    records = _decoded(sale_records(wave), str(data / 's16d_me_ben2021.dta'),
+                       [f'{var}a' for var in DISPOSITIONS])
+    lines = harvest.assign(Quantity=pd.to_numeric(harvest['s16cq16a'], errors='coerce'),
+                           finished=harvest['s16cq11'])
+    flagged = dispositions(records)
+    kept = harvest_totals(lines, flagged.drop(columns=CODED_OPERAND)).index
+    return kept.difference(harvest_totals(lines, flagged).index)
+
+
+def inputs_harvest_from_dispositions_refused(wave):
+    '''Registry `inputs` of the deletion entry: the s16d records of the refused pairs as
+    recorded (the decoded operand reads as its stored code), at (t, i, crop).  Empty when
+    no pair is refused, as in 2021-22 (2 records with a decoded operand, 0 refused).'''
+    from lsms_library.ehcvm import DISPOSITIONS
+    refused = refused_harvest_pairs(wave)
+    records = sale_records(wave)
+    raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    out = records[records.set_index(['i', 'crop']).index.isin(refused)]
     return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])

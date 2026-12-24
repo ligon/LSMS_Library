@@ -217,14 +217,16 @@ class TestDelivered:
         assert cells == set(cf[['Region', 'Rural']].itertuples(index=False, name=None))
         assert len(cells) == 17
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_implausible_prices_are_reported_and_kept(self, served):
         df, caught = served
         said = [str(w.message) for w in caught
                 if issubclass(w.category, quantity_audit.QuantityImplausibleWarning)]
         assert len(said) == 1 and '7 of 175,352' in said[0]
-        assert 'same wave, unit and item' in said[0]
-        assert 'a recorded unit that is not the one priced is the known case' in said[0]
         named, = quantity_audit.quantity_reports(country='Mali', table='market_prices')
+        detail = quantity_audit._format_quantity_report(named)
+        assert 'same wave, unit and item' in detail
+        assert 'a recorded unit that is not the one priced is the known case' in detail
         flat = df.reset_index()
         code = flat.drop_duplicates('j').set_index('j').SourceProductCode
         assert sorted(code[o['j']] for o in named['offenders']) == ['609'] * 5 + ['651'] * 2

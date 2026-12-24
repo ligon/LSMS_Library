@@ -298,6 +298,23 @@ decisions:
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta
+    variable: as02cq05a
+    codes: [998]
+    meaning: unknown
+    tier: B
+    when: {variable: hid, equals: 15312}
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (C/K): decode as02cq05a = 998 as unknown, keyed on the household (hid 15312).  It reads as a code (an implausible value with no peer near it, on a line of codes); the 2026-12-21 note that left it to tier C is superseded"
+      - kind: impossible
+        locator: "hid 15312, manure in donkey carts (as02cq05b = 10): 998 carts, 3.3 times the peers' maximum (manure in donkey carts, n = 212, p10 3, p50 10, p90 50, max 300); the field's next value is 900 (gap 98).  The same line's other answers are codes: purchased as02cq07 = 9 (manquant), purchased quantity as02cq08a = 999 (decoded) and amount 999999"
+      - kind: questionnaire
+        locator: "Niger/2011-12/Documentation/ECVMA_Quest_AGR_P1_V10_eng.pdf p.20, 2C.5a 'Can you remember the amount of the input used during the 2011/12 rainy season?': no code is printed; the instrument's don't-know codes end in 98 (9998 on pp.8 and 12, 9999998 on p.7)"
+      - kind: mass-point
+        locator: "998 occurs once in the field.  The when: confines the decode to that household, as the ruling directs: grappe 153's neighbours hid 15311 and 15313 report 98 carts each, inside the peers' range, and are served.  hid carries no value labels, so the companion reads as a number on both of the wave's reads"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (C/K, 2026-12-22)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta
     variable: as02cq08a
     codes: [999]
     meaning: missing
@@ -345,6 +362,20 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 16: cultivation_records.as03bq05 2011-12, 99 on 4 of 603 served cells (column maximum 99, next below 98, 24.54% of the column-wave total); 4 in the source variable"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta
+    variable: as03bq05
+    codes: [98]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (C/K): decode as03bq05 = 98 as missing.  It reads as a code (a printed code form beside the decoded 99); the 2026-12-21 note that left it to tier C is superseded"
+      - kind: field-maximum
+        locator: "98 is the field's maximum once 99 is decoded, on 1 cell: hid 6201, its only Section 3B line (field 1, parcel 1, manioc).  The next value below is 31 (gap 67), then 29, 17 and 15.  The field is an order number: 1 on 388 lines, 2 on 89, 3 on 55; no household has more than 12 lines"
+      - kind: questionnaire
+        locator: "Niger/2011-12/Documentation/ECVMA_Quest_AGR_P1_V10_eng.pdf p.23, 3B.5 'ID number of the sub-parcel (compared to rainy season plots)': no code is printed for 3B.5, but the same instrument prints 98 as a code (p.6 'Write 98 if the household has always been in possession of this land'; p.12 'If the parcel is worked by several members of the household, write 98'), and household 6201's Section 1 parcels carry it (as01q15 = 98)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (C/K, 2026-12-22)"
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta
     variable: as03dq04
     codes: [99]
@@ -386,10 +417,15 @@ decisions:
   # as recorded wherever the reading is in grams (item 10 of the maintainer's
   # 2026-12-21 rulings, applied here on 2026-12-22, as for Panama): the served gram readings run through 995-1003
   # with no gap at 999.  Two 2011-12 passage-1 reading-1 cells that are not
-  # in grams stay decoded, each named by a when: on an unlabelled column,
-  # because the unit cs07q05 is read as value labels by the wave script's
-  # second read and missing_codes._when_hits refuses a labelled companion
-  # whose code is not tier A.  CONTENTS.org, 2026-12-21 entry.
+  # in grams stay decoded (the Kg sugar of grappe 203, the Unite firewood of
+  # grappe 2), and since 2026-12-22 (item J (a)) grappe 2's gram petrol too,
+  # each named by a when: on an unlabelled column, because the unit cs07q05
+  # is read as value labels by the wave script's second read and
+  # missing_codes._when_hits refuses a labelled companion whose code is not
+  # tier A.  No unlabelled column names the petrol line alone among the 999s
+  # (its price, 500, is also grappe 109's rice, a gram reading beside 1,000),
+  # so grappe 2's three no-sibling 999s are one decision keyed on grappe.
+  # CONTENTS.org, 2026-12-21 entry.
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta
     variable: cs07q04
     codes: [9998]
@@ -420,14 +456,16 @@ decisions:
     codes: [999]
     meaning: missing
     tier: B
-    when: {variable: cs07q03, equals: 250}
+    when: {variable: grappe, equals: 2}
     evidence:
       - kind: issue
-        locator: "GH #2161, maintainer ruling 2026-12-21, item 10 (values that read as real are served), applied to the Niger 999 g community-price readings on 2026-12-22: serve them as recorded; keep the two non-gram 2011-12 passage-1 reading-1 cells decoded, the Kg sugar and the Unite firewood"
+        locator: "GH #2161, maintainer ruling 2026-12-22 (evening), item J (a): decode grappe 2's petrol 999 in the same when: form as its firewood, as the same fill value.  Until then the firewood alone was decoded, keyed on its price (cs07q03 = 250)"
+      - kind: mass-point
+        locator: "grappe 2 records reading-1 cs07q04 = 999 with no sibling reading on three passage-1 lines, and on no other: bois de chauffe vendu au tas (1021), 250 FCFA, unit Unite (cs07q05 = 7); essence ordinaire vendu en litre dans l'informel (2021), 500 FCFA, unit Gramme (cs07q05 = 2) although sold by the litre; electricite, prix du kwh (2271), 79 FCFA, unit missing (cs07q05 = 9).  One enumerator's fill value.  The electricity line is dropped by the wave script's missing-unit rule, so only the firewood and the petrol reach community_prices"
       - kind: impossible
-        locator: "the only passage-1 cs07q04 = 999 with price cs07q03 = 250: grappe 2, bois de chauffe vendu au tas (1021), unit Unite (cs07q05 = 7), no sibling reading; 999 heaps of firewood for 250 FCFA.  Keyed on the price because grappe 2 also holds a gram 999 (essence ordinaire, served) and cs07q05 is value labels on the label read"
+        locator: "999 heaps of firewood for 250 FCFA; 999 g of petrol for a litre price of 500 FCFA"
       - kind: documentation
-        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (the peer table)"
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (the peer table, and the 2026-12-22 J (a) note)"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
     variable: cs07q05
     codes: [9997]
@@ -467,7 +505,9 @@ decisions:
   # ECVMA asset age (years of possession of the newest piece): 99 is missing
   # in both waves (maintainer ruling 2026-12-22 on the asset ages of the
   # #1983 queue: check each, decode 99 where it is a code).  98 (2011-12, one
-  # simple bed) is not decided.  CONTENTS.org, 2026-12-21 entry.
+  # simple bed) was left undecided then; the C/K ruling of 2026-12-22 decodes
+  # it as unknown (the instrument's printed don't-know code, an isolated
+  # maximum).  CONTENTS.org, 2026-12-21 entry.
   - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
     variable: ms07q04
     codes: [99]
@@ -484,6 +524,22 @@ decisions:
         locator: "Niger/2011-12/Documentation/ECVMA_Quest_MEN_P1_V10_ENG.pdf, Section 7 (7.04) 'How long have you been in possession of [ARTICLE]? (IF SEVERAL, CONSIDER THE AGE OF THE NEWEST)', YEARS; no code is printed"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22)"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta
+    variable: ms07q04
+    codes: [98]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 (C/K): decode ms07q04 = 98 as unknown.  It reads as a code (an isolated maximum beside the decoded 99, and the instrument's printed don't-know code)"
+      - kind: field-maximum
+        locator: "98 is the field's maximum once 99 is decoded, on 1 cell: a simple bed (quantity 1, bought for 8,000 FCFA, worth 2,000), hid 15416.  The next value below is 60 (gap 38); no value from 61 to 97.  Simple beds: n = 1,918, p10 1, p50 5, p90 20, max 60"
+      - kind: impossible
+        locator: "98 years of possession in a household whose oldest member, the head, is 70"
+      - kind: questionnaire
+        locator: "Niger/2011-12/Documentation/ECVMA_Quest_MEN_P1_V10_ENG.pdf p.39, 7.04 'How long have you been in possession of [ARTICLE]? (IF SEVERAL, CONSIDER THE AGE OF THE NEWEST)', YEARS, no code printed; the same instrument's roster (p.6) prints '98 98 9998' for an unknown day, month and year of birth, and the enumerator manual (ECVMA_Manuel_Enqueteur_P1_V10.pdf p.20) says 'Si l'enquete ne connait pas le jour de sa naissance, il faut marquer 98 dans la case jour'.  This household's spouse has birth day and month 98 / 98"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages; C/K, 2026-12-22)"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta
     variable: MS07Q04
     codes: [99]
@@ -498,3 +554,360 @@ decisions:
         locator: "Niger/2014-15/Documentation/ecvma2_quest_men_p1.pdf, Section 7: 'Depuis combien d'annees etes-vous en possession de.. ? (SI PLUSIEURS, CONSIDERER L'AGE DU DERNIER)', ANS; no code is printed"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22): a moped, a refrigerator, a sewing machine (with quantity 99), two beds and other furniture"
+
+  # ECVMA parcel use, amounts and the second visit (GH #2361, #2362, #2363):
+  # read only by Niger/{2011-12,2014-15}/_/plot_features.py for columns that
+  # are new.  niger.py ECVMA_ANSWER_CODES names what each code stands for, and
+  # the builder raises if the two lists disagree.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q10
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999 km on 11 of 6,664 parcels, the maximum; next below 800; 7 of the 11 also hold 999 minutes"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q12
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999 minutes on 17 of 6,664 parcels, the maximum; next below 652"
+      - kind: documentation
+        locator: "the second-visit release of the same question labels 999 as missing (ecvmaas1_p2_en.dta as01q12)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q20
+    codes: [9998, 99998, 999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: questionnaire
+        locator: "ECVMA_Quest_AGR_P1_V10.pdf Q1.20 and Q1.21 and ecvma2_quest_agr_p1.pdf 1.20 and 1.21: 'Si la personne ne sait pas, mettre 9999998'"
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "9998, 99998 and 999998 on 1, 12 and 15 parcels beside 9999998 on 1,424: the printed code, typed short"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q20
+    codes: [999995, 9999989]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "999995 on 3 parcels and 9999989 on 1, beside 9999998 (1,424) and 9999999 (54); the largest other amount is 8,000,000"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q21
+    codes: [99995]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "99995 on 4 parcels, all in grappe 135 (menages 5 and 9), each beside a sale price of 99998 and an area estimate of 999999"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q21
+    codes: [999995, 9999990, 9999995]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "9999995 on 194 parcels, 9999990 on 66 and 999995 on 13, beside 9999999 (1,270) and 9999998 (226); the largest other amount is 1,000,000, on 5. All 66 parcels at 9999990 answer 9999998 (don't know) to the sale price"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q22
+    codes: [9999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "9999998 on 2 of 287 parcels; the largest other amount is 1,000,000"
+      - kind: documentation
+        locator: "the file labels 9999998 'ne sait pas' on the two amounts beside it, as01q20 and as01q21"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q22
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "9999999 on 4 of 287 parcels; the largest other amount is 1,000,000"
+      - kind: documentation
+        locator: "the file labels 9999999 'manquant' on as01q20 and as01q21"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as02aq05
+    codes: [9998, 99998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "99998 on 5 and 9998 on 4 parcels: 5 in grappe 43 (five menages), 4 beside an area estimate of 999999. 8 of the 9 also have 999999 as the GPS area; 999998 is the same code in full"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as02aq05
+    codes: [999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "999998 on 24 parcels beside 999999 on 40; the next value below, 983,989 m2, occurs once"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as02aq05
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999999 m2 on 40 parcels, the maximum of the field, as in as01q08 and as01q09 (GH #2187)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p2_en.dta
+    variable: as01q09
+    codes: [999998, 999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999999 m2 on 1,467 second-visit parcels and 999998 on 3; the form copies the first visit's GPS area, where 999999 is missing (GH #2187)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p2_en.dta
+    variable: as01q09
+    codes: [1]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "1 m2 on 5 parcels whose first-visit estimates are 1,000 to 5,000 m2; 4 of the 5 have no first-visit reading and the fifth read 2,510 m2 there"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q08
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999 km on 3 of 5,634 parcels, the maximum; next below 70; all three also hold 999 minutes and transport code 9 (manquant)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q10
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999 minutes on 5 of 5,634 parcels, the maximum; next below 840"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q20
+    codes: [99998, 999998, 9999998, 99999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: questionnaire
+        locator: "ECVMA_Quest_AGR_P1_V10.pdf Q1.20 and Q1.21 and ecvma2_quest_agr_p1.pdf 1.20 and 1.21: 'Si la personne ne sait pas, mettre 9999998'"
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "99998, 999998, 9999998 and 99999998 on 7, 70, 620 and 1,275 parcels: the printed code, typed short or long"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q20
+    codes: [9999, 999999, 9999999, 99999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "9999, 999999, 9999999 and 99999999 on 3, 1, 2 and 13 parcels; all nines, the release's 'manquant'"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q20
+    codes: [99999988, 99999989, 99999992]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "99999988, 99999989 and 99999992 on 2, 6 and 1 parcels, beside 99999998 on 1,275; the largest other amount is 30,000,000"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q21
+    codes: [9998, 99998, 999998, 9999998, 99999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: questionnaire
+        locator: "ECVMA_Quest_AGR_P1_V10.pdf Q1.20 and Q1.21 and ecvma2_quest_agr_p1.pdf 1.20 and 1.21: 'Si la personne ne sait pas, mettre 9999998'"
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "9998, 99998, 999998, 9999998 and 99999998 on 3, 3, 62, 650 and 1,412 parcels: the printed code, typed short or long"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q21
+    codes: [99999, 999999, 9999999, 99999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "99999, 999999, 9999999 and 99999999 on 2, 1, 3 and 11 parcels; all nines, the release's 'manquant'"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q21
+    codes: [79999998, 89999998, 98999998, 99999992]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "a real FCFA amount here is a multiple of 5: outside the codes only 1, 2, 4, 988888 and 3000003 (9 cells, kept as recorded) are not"
+      - kind: mass-point
+        locator: "one parcel each, a digit away from 99999998 (1,412 parcels); the largest other amount is 10,000,000"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta
+    variable: AS01Q22
+    codes: [99999990]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "99999990 on 2 of 164 parcels; the largest other amount is 750,000"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
+    variable: AS02AQ05
+    codes: [999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "999998 on 2 parcels beside 999999 on 72; the next value below the codes is 970,745 m2, once"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
+    variable: AS02AQ05
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999999 m2 on 72 parcels (70 of them on the first-visit roster), the maximum of the field, as in AS01Q06 and AS01Q07 (GH #2187)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
+    variable: AS02AQ05
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "999 m2 on 15 parcels, every one in grappe 75 (menages 1, 7, 10 and 11), where the enumerator also wrote 999 as the GPS area of 7 of them (GH #2187); their estimates are 2,000 to 30,000 m2 and their other positive GPS readings 1,240 to 22,067 m2"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
+    variable: AS02AQ05
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "9999 m2 on 4 parcels, all of one household (GRAPPE 71, MENAGE 13), whose GPS areas are the filler 999 (GH #2187)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
+    variable: AS02AQ05
+    codes: [999990]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "999990 on the two parcels of one household (GRAPPE 154, MENAGE 7), whose GPS areas are 33,704 and 18,735 m2"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P2.dta
+    variable: AS01Q07
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999999 m2 on 2 second-visit parcels; the form copies the first visit's GPS area, where 999999 is missing (GH #2187)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P2.dta
+    variable: AS01Q07
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: documentation
+        locator: "999 on 1 second-visit parcel not measured at the first visit; 999 is the first visit's filler (GH #2187, ruling 2026-12-22) and the form copies that column"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P2.dta
+    variable: AS01Q07
+    codes: [7]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: mass-point
+        locator: "7 m2 on 46 of 4,944 parcels, the most frequent value after 0 (the next, 5,000, occurs 9 times), all in grappes 105, 119 and 120; none has a first-visit reading and their estimates are 3,000 to 100,000 m2"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P2.dta
+    variable: AS01Q07
+    codes: [1]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: impossible
+        locator: "1 m2 on 5 parcels; none of the 4 on the first roster has a first-visit reading there"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+
+  # GH #2364: 1 m2 in 2011-12's first-visit GPS reading (maintainer ruling 2026-12-23).
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta
+    variable: as01q09
+    codes: [1]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2364, maintainer ruling 2026-12-23: GPS = 1 in 2011-12 is a missing code (8 parcels; the 3 flagged measured then take the farmer's estimate in Area)"
+      - kind: impossible
+        locator: "1 m2 is no farmed parcel: the farmer's estimates of the 8 are 200 to 37,000 m2, and the second visit's figure is 13,375 to 61,465 m2 on 7 of them and 999,999 on the eighth"
+      - kind: mass-point
+        locator: "as01q09 holds 1 on 8 parcels, its third most frequent value after 0 (1,847) and the code 999,999 (1,610); 5 of the 8 are flagged not measured (as01q13 = 2).  The next values up, 2, 3, 4 and 5, occur once each"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"

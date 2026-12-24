@@ -205,6 +205,19 @@ Data Scheme:
     TotalStatus: str
     ItemStatus: str
 
+  food_consumed:
+    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
+    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # s='purchased' is what was eaten FROM purchases, not what was bought, and the
+    # sum over s is the total eaten.  Never add it to food_acquired; no derived food
+    # table reads it.  Contract: docs/guide/food-consumed.md.
+    index: (t, i, j, u, s)
+    Quantity: float
+    KgFactor: float
+    KgFactorSource: str
+    Quantity_kg: float
+    RecallWindow: str
+
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register
   # them here.  Explicit declarations with a non-canonical index spec
@@ -710,7 +723,7 @@ Data Scheme:
 
   plot_inputs:
     # Item-level reported agricultural inputs (GAP 2) at natural grain
-    # (t, i, plot_id, input, crop).  Source: the post-planting / post-harvest
+    # (t, i, plot_id, input, crop, input_obs).  Source: the post-planting / post-harvest
     # input modules (seeds sect11e/sect11f, fertilizer sect11d/secta11c2,
     # pesticide sect11c/secta11c2).  Each wave maps to a single t = PP
     # quarter (2010Q3 / 2012Q3 / 2015Q3 / 2018Q3 / 2023Q3), matching
@@ -744,7 +757,13 @@ Data Scheme:
     # at this grain -> NaN).  Improved: seed rows only -- W3 s11eq3b
     # (hybrid/improved), W4/W5 s11fq3b/s11fq7 + certified flag; W1/W2 seed
     # modules have no improved-variety question -> NaN.
-    index: (t, i, plot_id, input, crop)
+    #
+    # input_obs (GH #2351) is the canonical input-observation level: the seed
+    # line.  Several crop codes share one label (yams 1120-1124) and the W1-W3
+    # roster can repeat a code on a plot.  reported:crop_id:<cropid> in W1-W3,
+    # reported:crop_code:<code> in W4/W5; other inputs have one row per plot
+    # and carry unresolved_observation.  Sum over it for a plot-crop total.
+    index: (t, i, plot_id, input, crop, input_obs)
     Quantity: float
     u: str
     Purchased: bool
@@ -967,11 +986,11 @@ Data Scheme:
     #        the consumption-module scheme already in harmonize_food (resolved
     #        via Code).  W1/W2 use the community questionnaire's OWN code
     #        scheme, mapped by NAME in nigeria.py (_W1W2_PRICE_ITEM), reusing
-    #        existing food labels; the 16 genuinely-new prepared-food/drink
-    #        price items are registered in harmonize_food (codes 4001-4016).
+    #        existing food labels; the 20 genuinely-new price-list items
+    #        are registered in harmonize_food (codes 4001-4020).
     #   u -> the SHARED `u` table base Preferred Label via _canon_unit.  W3-W5
     #        record the unit per row; W1/W2 carry no unit column, so the unit
-    #        is the questionnaire's per-item fixed unit (_W1W2_PRICE_UNIT).
+    #        is the one printed beside the item (_W1W2_PRICE_UNIT, GH #2367).
     #        The PP rows add 'Tomatoes cup', 'Congo/Mudu' and 'ml' (W1),
     #        registered in `u` as codes 1020-1022 (ruling 2026-11-12), and
     #        'Unknown' (a PP row with no unit recorded, the data_info.yml
@@ -1034,12 +1053,13 @@ Data Scheme:
     # unchanged.  `m` is gone -- a region level is added on demand by
     # `_add_market_index()` when the caller passes `market=`.
     #
-    # NO RecallWindow, and that is a KNOWN GAP rather than a statement about
-    # the survey: sect8a-e and sect11a-e are different recall windows (the
-    # instrument asks over 7 days for one sub-module and longer for the
-    # others), and this table pools them.  Togo carries `RecallWindow` for
-    # exactly this reason.  Populating it here needs the instrument read
-    # sub-module by sub-module; see GH #817's follow-up note.
+    # RecallWindow (GH #2326): the window the amount was asked over, by round
+    # and submodule, from the instrument (7 days / 30 days / 6 months /
+    # 12 months).  A column, not an index level: in every round each label has
+    # one item code in one submodule, so (t, j) determines both the submodule
+    # and the window.  `Expenditure` is NOT annualised.
+    # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
     index: (t, i, j)
     Expenditure: float
+    RecallWindow: str
     materialize: make

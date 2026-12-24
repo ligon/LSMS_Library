@@ -5,8 +5,10 @@ Bindings and limits: ledger 1483-burkina_faso-post-header-adapter-20261110,
 sections 2–6. Cards are transcribed in s16b_2021_cards.org. In particular,
 q09a names BOTH quantity and value; its own q09b is Unité and the separately
 authenticated q09c is Montant. That source structure binds purchased quantity
-to q09a, not q09c, under the existing #1188 wide-column contract. All raw
-admitted answers and the combined wording remain available. No2018 edit.
+to q09a, not q09c, under the existing #1188 wide-column contract. q09c, the
+amount paid for the quantity bought, is served as Value_purchased (GH #2214),
+as recorded. All raw admitted answers and the combined wording remain
+available. No2018 edit.
 """
 import pandas as pd
 
@@ -139,13 +141,14 @@ def adapt_s16b_2021(source, *, cards, input_map, seed_crop_map, unit_map,
         'Purchased': _flag(raw['s16bq08'], 's16bq08'),
         'Quantity_purchased': _amount(raw['s16bq09a'], 's16bq09a'),
         'Unit_purchased': units['s16bq09b'],
+        'Value_purchased': _amount(raw['s16bq09c'], 's16bq09c'),
         'Received_as_gift': _flag(raw['s16bq05'], 's16bq05'),
         'Quantity_received_as_gift': _amount(raw['s16bq07a'], 's16bq07a'),
         'Unit_received_as_gift': units['s16bq07b'],
     })
     # Preserve all admitted raw answers, including unclassified numeric codes
-    # and q09a's combined-worded answer. q09c is retained as a native amount;
-    # no canonical expenditure, unit price or monetary derivation is added.
+    # and q09a's combined-worded answer. q09c is also served, as recorded, as
+    # Value_purchased (GH #2214); no unit price or other derivation is added.
     for field in RAW_FIELDS:
         out[field] = source[field].reset_index(drop=True).loc[use].reset_index(drop=True)
     out = out.set_index(INDEX)

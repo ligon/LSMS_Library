@@ -5652,6 +5652,24 @@ def age_handler_wrapper(df, interview_date = None, interview_year = None, format
     return df.apply(row_funct, axis=1)
 
 
+def age_in_months(years, months):
+    """Age in months from a stated age in completed years and further months.
+
+    ``years`` and ``months`` are Series on one index.  Where both are given, the
+    age is years x 12 + months (GH #2355).  Where one is blank, the other stands
+    alone: years x 12, or a months answer that holds the whole age.
+
+    Twelve months beside a year or more is added like any other answer: a choice,
+    since the survey manuals round to the nearest month.  More than twelve beside a
+    year or more cannot be the months beyond completed years, and is not added.
+    Beside 0 years it is taken as the whole age: 0 years and 14 months is 14.
+    """
+    years, months = (pd.to_numeric(x, errors='coerce').astype('float64')
+                     for x in (years, months))
+    beyond = months.mask((years >= 1) & (months > 12))
+    return (years * 12).add(beyond, fill_value=0)
+
+
 
 
 def all_dfs_from_orgfile(orgfn: str | Path, set_columns: bool = True, to_numeric: bool = True, encoding: str | None = None) -> dict[str, pd.DataFrame]:
