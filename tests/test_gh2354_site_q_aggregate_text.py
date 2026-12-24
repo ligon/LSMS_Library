@@ -105,7 +105,7 @@ RULES = {
     "survey kilograms": _BAND,
     "reported factor": _BAND,
     "sale above harvest": "above its row's 'Quantity'",
-    "sale value": "above its row's 'Value_harvest'",
+    "sale value": "above its row's 'Value_harvested'",
     "purchase": "above its row's 'Quantity'",
 }
 
