@@ -2512,9 +2512,9 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
   brown or white cowpeas, palm nuts) are registered in harmonize_food as codes
   4001-4020.  Tobacco / cigarettes
   (non-food, community codes 951/952) are dropped.
-- 118 of the 139 community-price items match a food_acquired Preferred
-  Label, 45 match a crop_production crop label -> j joins consumption and
-  harvest on the canonical label.
+- 121 of the 146 community-price items match a food_acquired Preferred
+  Label, 44 match a crop_production crop label (served tables, 2026-12-23) ->
+  j joins consumption and harvest on the canonical label.
 
 *** W1/W2 post-harvest items read against the printed lists (GH #2360, 2026-12-23)
 
@@ -2571,7 +2571,9 @@ ogbono by the wrap 1921 (141), unground ogbono 1922 (206), shelled melon 1931
 - Cowpeas meet no household food label.  Household food has =Brown beans= and
   =White beans=; the price lists have one item for both, so its 420 rows meet
   only the crop =Cowpea=, and only under =labels='Aggregate'= or ='Demand'=.
-  Compare them with the two household beans taken together.
+  Compare them with the two household beans taken together: households report
+  white beans more often (4,868 rows against 2,050 in these two rounds), and the
+  price per kilogram of the two is close.
 - Codes 6 and 2004 are on neither list (one served row each).
 - *Units.*  Fixed under GH #2367, next section.
 
