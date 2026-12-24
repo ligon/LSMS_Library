@@ -8,6 +8,7 @@ A design note, not code.
 It answers GH #2211 and its feeders #2185 (Malawi), #2186 (EHCVM), #2167 and #2177 (Nigeria).
 The ruling it serves (maintainer, 2026-12-21): "Design note first, then build a new cross-country table, working name =farm_participation=."
 The maintainer accepted every recommendation on 2026-12-21 ([[*Rulings (2026-12-21)][Rulings]]); stage 1 builds Malawi, Burkina Faso 2021-22 and Mali 2021-22.  Mali's Makefile has no generic rule, and a rule of its own needs a renewal of =country._MALI_CROP_MAKE_DIGEST=, which moves every build fingerprint, so Mali is built on the YAML path: a =data_info.yml= entry and a =mapping.py= hook, no Makefile (ruling Q10 (d), 2026-12-22, [[*Rulings (2026-12-22)][below]]; ledger =sweep-agw-participation-20261221=, section 6).
+Ethiopia 2021-22 was added on 2026-12-23 (GH #2347), also on the YAML path, with no change to the vocabulary or the shared builder.
 
 Every count was measured cold on 2026-12-21 at =5b50bfdea=, in a private =LSMS_DATA_DIR= on n0226 (job 43588411).
 Sources were read through =get_dataframe(convert_categoricals=False, missing_codes=False)=, so an unlabelled or missing code stays visible.
@@ -474,6 +475,7 @@ Building this table per wave is also the uniqueness check: no two variables a ho
 | Nigeria | W4 PH =ag4=, W5 PH =ag5= | fishing / unstated / cover (PH forms not read) |
 | EHCVM | 16A.00 | crops / campaign / plot-roster |
 | EHCVM | 17.00; 18.01 | livestock; fishing / 12_months / agriculture-module |
+| Ethiopia | 2021-22 section 12C Q1 (=s12cq01=), routed by cover Q13 (=saq13=) | crops / 12_months / cover (GH #2347; not in the 2026-12-21 survey of instruments; Ethiopia =CONTENTS.org=) |
 
 =visit= is 2 for IHPS 2013-14's visit-2 items (=hh_x18=, =hh_x19=, =hh_x22=), 2016-17's =hh_x22= and UNPS 4B Q1 in 2009-10 and 2010-11, and 1 elsewhere.
 Checked at the build (2026-12-21) and extended: the IHPS forms print a PANEL VISIT 1 and a PANEL VISIT 2 column, and the visit-2 column ends with the item that gates the visit-2 agriculture questionnaire on X17-X23 (2013, 2016) or X13-X16 (2019, 2024), and 2024's X19b sits on the PANEL_VISIT 2 page.
