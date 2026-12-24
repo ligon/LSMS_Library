@@ -457,3 +457,16 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
+
+# GH #2209: what the household plans to sell from its stock, and the unit price it
+# expects (16C.21 to 16C.27, by plot and crop).  Built by mapping.py's planned_crop_sales hook, which
+# reads the file itself with and without value labels; the read below declares the file,
+# so its DVC sidecar is in this table's input hash, and the hook checks the row count.
+planned_crop_sales:
+    file: s16c_me_bfa2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16cq04

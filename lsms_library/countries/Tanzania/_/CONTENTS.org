@@ -6177,3 +6177,48 @@ cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
 6).
 
 Pinned: =tests/test_farm_participation.py=.
+
+* 2026-12-24 -- plot_features: plots given up, and how a plot was used (GH #2427)
+
+=plot_features= serves three recorded answers on =long rains= rows.  No row is
+removed and no area is filled in.
+
+- =StillHeld= (=ag01_04= of =ag_sec_01=), 2020-21 only: 2,834 yes, 951 no,
+  2,775 blank.  2,774 of the blanks are plots new in the round, which are not
+  asked; one is a plot listed before with no answer (=3018-001-02=, plot 1).
+- =NoLongerHeldReason= (=ag01_11=), asked of the 951: taken 303, given away
+  208, stopped renting or sharecropping 185, sold 170, abandoned 71,
+  redistributed by village 11, blank 3.
+- =SeasonUse= (=ag3a_03=), 2019-20 and 2020-21.  It is not called =LandUse=:
+  Cambodia's =LandUse= is the kind of land.
+
+*The 2020-21 roster is not a list of current plots.*  =ag_sec_01= starts from
+the plots of an earlier interview and the household may answer that it no
+longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
+=ag_sec_3a=, blank in the last two.  The three files are 1:1 on (=y5_hhid=,
+=plot_id=), 6,560 plots, and agree on the earlier number (=ag01_01=,
+=ag2a_05=, =prevplot_id=).  =plot_id= is this round's number and differs from
+the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
+of this stops being true.
+
+The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
+=plot_inputs=.  They are in 694 households, 100 of which list no other plot.
+=transformations.nb_plots= counts them (6,560 plots; 5,609 without them).
+Their =Certificate= is False because the build sets False where the question
+is blank, as it did before; it is not an answer.
+
+*2019-20 has no such question.*  270 plots from the earlier roster have
+neither an area nor a use.  It is the same pattern as the 951, so giving them
+up is likely, but it is NOT recorded, and nothing is derived for them.  Two
+sets have 275 plots: no use (the 270, 4 new plots, and 1 earlier plot that has
+an area) and no area (the 270, the same 4, and 1 new plot that has a use).
+"Other" is 719 of the 2,305 answers, 651 of them on new plots; the release's
+text for it was not read.
+
+*Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
+history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
+=ag3b_03= asks the use in the short rains: 845 answers in 2020-21, exactly the
+plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
+the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
+
+Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.

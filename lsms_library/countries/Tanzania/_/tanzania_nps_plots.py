@@ -35,6 +35,9 @@ this module carries out (maintainer, 2026-12-21; ledger
   recorded, not verified (:func:`season_years`); NA everywhere else.  A blank
   from conflicting answers is registered (``season-year-conflict-withheld``).
   ``crop_production`` uses the same functions.
+- ``SeasonUse``, ``StillHeld`` and ``NoLongerHeldReason`` (GH #2427): recorded
+  answers, on long-rains rows of 2019-20 and 2020-21 only
+  (:func:`season_use`, :func:`plot_control`); NA everywhere else.
 
 The functions down to :func:`modern_plot_features` take caller-supplied frames
 and do no IO.  :func:`build_round_plot_features` reads the pinned members for
@@ -61,13 +64,27 @@ HECTARES_PER_ACRE = 1.0 / 2.471053814671653
 ATTRIBUTES = ('Tenure', 'TenureSystem', 'SoilType', 'Irrigated', 'Owned',
               'Certificate', 'ErosionProtection', 'Fallow')
 COLUMNS = ('Area', 'AreaUnit', 'SelfReportedArea') + ATTRIBUTES + (
-    'SourceMember', 'Derivation', 'season_year')
+    'SourceMember', 'Derivation', 'season_year',
+    'SeasonUse', 'StillHeld', 'NoLongerHeldReason')
 INDEX = ('t', 'i', 'plot_id', 'season')
 _DTYPES = dict(Area='Float64', AreaUnit='string', SelfReportedArea='Float64',
                Tenure='string', TenureSystem='string', SoilType='string',
                Irrigated='boolean', Owned='boolean', Certificate='boolean',
                ErosionProtection='boolean', Fallow='boolean',
-               SourceMember='string', Derivation='string', season_year='Int64')
+               SourceMember='string', Derivation='string', season_year='Int64',
+               SeasonUse='string', StillHeld='boolean', NoLongerHeldReason='string')
+
+# GH #2427.  Codes read from the Stata value labels of the held members.
+# ag3a_03, "How did you use this plot during the long rainy season ...?"; the
+# six codes are the same in 2019-20 and 2020-21 (and in rounds 1-4).
+SEASON_USE = MappingProxyType({1: 'cultivated', 2: 'rented_out', 3: 'given_out',
+                               4: 'fallow', 5: 'forest', 6: 'other'})
+# ag01_04 (2020-21 only), asked of plots listed in an earlier interview.
+STILL_HELD = MappingProxyType({1: True, 2: False})
+# ag01_11 (2020-21 only), asked where ag01_04 is "no".
+NO_LONGER_HELD_REASON = MappingProxyType({
+    1: 'sold', 2: 'abandoned', 3: 'taken', 4: 'redistributed_by_village',
+    5: 'given_away', 6: 'stopped_renting'})
 
 # NPS-UPD Basic Information Document, PDF p. 14, "Revisions to disseminated NPS
 # data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
@@ -646,8 +663,62 @@ def inputs_season_year_conflict(wave):
 
 # --- the two modern waves ------------------------------------------------------
 
+# --- use and control of a plot (GH #2427) ----------------------------------------
+
+def _coded(series, labels, dtype):
+    """``series`` through ``labels``, blank as NA; any other code raises."""
+    code = _num(series)
+    unknown = sorted(set(code.dropna()) - set(labels))
+    if unknown:
+        raise ValueError(f'plot_features: {series.name} has codes {unknown} outside {sorted(labels)}')
+    return code.map(labels).astype(dtype)
+
+
+def season_use(use):
+    """``SeasonUse``: the recorded use of a plot in the long rains (3A)."""
+    return _coded(use, SEASON_USE, 'string')
+
+
+def plot_control(history, roster, detail, household='y5_hhid', plot='plot_id'):
+    """``StillHeld`` and ``NoLongerHeldReason`` of 2020-21, by (household, plot).
+
+    ``history`` (ag_sec_01) starts from the plots listed in an earlier
+    interview, asks whether the household still holds each (``ag01_04``) and,
+    if not, why (``ag01_11``).  A plot new in the round is not asked.
+
+    Refuses unless the three members hold the same plots, once each, and agree
+    on the plot's earlier number (``ag01_01``, ``ag2a_05``, ``prevplot_id``),
+    and unless each question was answered only where it was asked.
+    """
+    from lsms_library.local_tools import format_id
+
+    earlier = {}
+    for name, frame, number in (('ag_sec_01', history, 'ag01_01'), ('ag_sec_02', roster, 'ag2a_05'),
+                                ('ag_sec_3a', detail, 'prevplot_id')):
+        keys = _keys(zip(frame[household].apply(format_id), frame[plot].apply(format_id)))
+        if not keys.is_unique:
+            raise ValueError(f'plot_features: duplicate plots in {name}')
+        text = frame[number].astype('string').str.strip()
+        earlier[name] = pd.Series(text.mask(text == '').to_numpy(), index=keys, dtype='string')
+    first = earlier['ag_sec_01']
+    for name in ('ag_sec_02', 'ag_sec_3a'):
+        other = earlier[name]
+        if len(other) != len(first) or not other.index.isin(first.index).all():
+            raise ValueError(f'plot_features: ag_sec_01 and {name} hold different plots')
+        if not other.reindex(first.index).equals(first):
+            raise ValueError(f'plot_features: ag_sec_01 and {name} disagree on the earlier plot number')
+    out = pd.DataFrame({'StillHeld': _coded(history['ag01_04'], STILL_HELD, 'boolean').to_numpy(),
+                        'NoLongerHeldReason': _coded(history['ag01_11'], NO_LONGER_HELD_REASON,
+                                                     'string').to_numpy()}, index=first.index)
+    if bool((out['StillHeld'].notna() & first.isna()).any()):
+        raise ValueError('plot_features: ag01_04 answered for a plot with no earlier number')
+    if bool((out['NoLongerHeldReason'].notna() & ~out['StillHeld'].eq(False).fillna(False)).any()):
+        raise ValueError('plot_features: ag01_11 answered for a plot not reported as given up')
+    return out
+
+
 def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gates,
-                         plot_features_for_wave, members):
+                         plot_features_for_wave, members, history=None):
     """Both seasons' rows for 2019-20 or 2020-21.
 
     Long rows are ``plot_features_for_wave`` unchanged (one roster, AG_SEC_02,
@@ -667,7 +738,11 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     ``{catalog}/{3b}``, or ``{catalog}/{roster}`` and it joined by
     ``derivations.MULTI_SEP`` where the roster said yes as well (the stage-1
     spelling, kept so the rows served then are unchanged).  ``members`` is
-    ``(roster, 3a, 3b)`` member names.  Returns ``(frame, report)``.
+    ``(roster, 3a, 3b)`` member names.
+
+    Long rows also carry ``SeasonUse`` (3A), and ``StillHeld`` and
+    ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given.
+    Short rows leave all three NA (GH #2427).  Returns ``(frame, report)``.
     """
     from lsms_library.local_tools import format_id
 
@@ -688,6 +763,14 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     long['SourceMember'] = [f'{catalog}/{members[0]}' if k in area.index else f'{catalog}/{members[1]}'
                             for k in joined.index]
     long['Derivation'] = joined['Derivation'].to_numpy()
+    # By key: plot_features_for_wave merges the two members and may reorder them.
+    use = pd.Series(season_use(sec3a[colmap['use']]).to_numpy(), dtype='string',
+                    index=_keys(zip(sec3a[hh].apply(format_id), sec3a[pl].apply(format_id))))
+    long['SeasonUse'] = use.reindex(joined.index).to_numpy()
+    if history is not None:
+        control = plot_control(history, sec02, sec3a, hh, pl).reindex(joined.index)
+        for column in control:
+            long[column] = control[column].array
     long = _finish(long.reset_index(level='t', drop=True), t, LONG)
 
     b_keys = _keys(zip(sec3b[colmap3b['hhid']].apply(format_id),

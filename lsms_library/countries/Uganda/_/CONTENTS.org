@@ -4725,63 +4725,112 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** WAITING No =RecallWindow=, and the window is ITEM-SPECIFIC -- a real gap
+** =RecallWindow= is 30 days on every row, in every round
 
-*Do not read the absent column as "Uganda uses one window".*  An earlier draft
-of this section said exactly that and it is *false*.  The evidence is in the
-=.dta='s own variable labels (=pyreadstat.read_dta(..., metadataonly=True)=,
-2013-14 =GSEC15C.dta=, verbatim):
+/Recorded 2026-12-24.  Until then this section said the window varied by item and was
+unknown./  Every round reads one section, and its heading gives one window:
+"Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
-: h15cq2  In the past [RECALL] did household purchase any [ITEM]?
-: h15cq5  How much came from purchases in the past [RECALL]? VALUE
-: h15cq7  How much came from own-production in the past [RECALL]? VALUE
-: h15cq9  How much came from gifts\in-kind sources in the past [RECALL]? VALUE
+| round   | file      | source (PDF pages)                                                  |
+|---------+-----------+---------------------------------------------------------------------|
+| 2005-06 | =GSEC14B= | household questionnaire pp. 20--21; interviewer manual p. 34        |
+| 2009-10 | =GSEC15c= | no form is held; the catalogue's file description, DDI p. 45 (and p. 15) |
+| 2010-11 | =GSEC15c= | household questionnaire pp. 32--33; manual p. 121                   |
+| 2011-12 | =GSEC15C= | household questionnaire pp. 29--30; manual p. 123                   |
+| 2013-14 | =GSEC15C= | household questionnaire pp. 13--14                                  |
+| 2015-16 | =gsec15c= | household questionnaire pp. 15--16                                  |
+| 2018-19 | =GSEC15C= | household questionnaire pp. 20--22, heading and every question      |
+| 2019-20 | =gsec15c= | household questionnaire pp. 20--22; manual pp. 25--26; basic information document p. 16 |
 
-=[RECALL]= is a *CAPI fill*, exactly like =[ITEM]= beside it: the recall period
-*varies by item* and the label is the un-substituted template.  2011-12 carries
-the identical labels.  So Uganda's non-food module is the same shape as Togo's
-section 9 -- amounts reported over item-specific windows -- and this table sums
-them.
+*The "[RECALL]" in the labels of 2010-11 to 2015-16 is filled by section, not by item.*
+The food file =GSEC15B= has the same words, "How much came from own-production in the past
+[RECALL]?", and its form says 7 days for every food.  The 2010-11 and 2011-12 manuals
+call the two screens "Household Food Consumption in last 7 days" and "FREQUENT NON-FOOD
+EXPENDITURES (1 MONTH)".
 
-The window is *not in the shipped extract*: no wave's file carries a recall
-variable (2013-14 ships =HHID itmcd h15cq2..h15cq10 wgt_X= and nothing else),
-and =nonfood_items.org= has only =Code / Preferred Label / Aggregate Label=.
-2018-19 / 2019-20 dropped the placeholder from the labels entirely (=CEC05.
-Value purchased=), so those waves say even less.
+*Those two manuals contradict themselves on one point.*  Their notes for own production and
+gifts (T6nfQ3, T6nfQ4; pp. 122 and 124) say "during the past 7 days".  The words are the
+food section's, and the general rule one page earlier says 30 days for all three sources.
+The amounts agree with 30 days.  At 7 days, own-produced and free items should fall to about
+a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amounts):
 
-Recovering it means reading the questionnaire item list per wave and adding a
-recall column to =nonfood_items.org=.  =RecallWindow= is declared
-=optional: true= in =lsms_library/data_info.yml= precisely so that can be done
-later without a migration.  *Out of scope for GH #817, which was about shape.*
-Same gap, same class, as Nigeria's =sect8= / =sect11= pooling.
+|                          | 2009-10 | 2010-11 | 2011-12 | 2013-14 |
+|--------------------------+---------+---------+---------+---------|
+| firewood, own production |   8,000 |  10,000 |  12,000 |  12,000 |
+| firewood, free           |   9,000 |  10,000 |  10,000 |  12,000 |
+| washing soap, free       |   2,000 |   2,600 |   4,000 |   4,000 |
 
-*** The 2019-20 PRINTED form states one window for all of Part C -- evidence, not a verdict (2026-09-12)
+A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
+value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-The paragraph above rests on the =[RECALL]= CAPI fill in the 2011-12 /
-2013-14 variable labels.  The 2019-20 household questionnaire
-(=2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf=, pp. 20--22) prints a
-*single* window, on the banner of every Part C page and inside every Part C
-prompt:
+** The health total is not an item (2018-19 and 2019-20)
 
-#+begin_quote
-Part C: Non-Durable Goods and Frequently Purchased Services (During the last 30 days)
-#+end_quote
+/Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
+last is a total of the others.  The value labels do not say so correctly: they call both
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).
 
-#+begin_quote
-CECO 4  How many [CECO 3] of [ITEM] did your household purchased during the
-        last 30 days?
-#+end_quote
+| code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
+|------+----------------------------------------+--------------------------------------+-------------------------------------|
+|  505 | others                                 | "other" in 287 of 325 households     | outpatient care                     |
+|  506 | transport to and from health facility  | "transport" in 547 of 570            | passenger transport by road         |
+|  507 | total                                  | "total" in 1,739 of 1,796            | inpatient care                      |
 
-with Part D printing "(During the last 365 days)" the same way.
+The illness module, =GSEC5= Q12 of 2019-20, asks the same 30-day amounts of each member.  507
+equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,700 of 1,796 in
+2019-20.  The households where it does not:
 
-*This does not settle the question, and does not retire the entry above.*  Two
-readings survive it: the item-specific fill was replaced by a fixed 30-day
-window by 2019-20, or the printed paper form is the *un-substituted template*
-and CAPI still varied the window per item -- which is exactly what made
-=[RECALL]= a placeholder in the first place.  What would settle it is the
-2019-20 CAPI instrument (the item roster with its per-item recall attribute),
-which is not among the shipped documentation.  Until then the window for this
-table stays *recorded as unknown, with this evidence attached*.
+|                                       | 2018-19 | 2019-20 |
+|---------------------------------------+---------+---------|
+| total above its items                 |     145 |      59 |
+| total and no item at all              |      33 |      14 |
+| total below its items                 |      49 |      23 |
+| items and no total (not in the 1,600) |     185 |      16 |
+
+In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
+the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
+
+What the table serves:
+- 507 is not served.  What it holds beyond the items is, as =Health Expenditure, Not Itemised=
+  (=Derivation= =Uganda::nonfood_expenditures::health-not-itemised=).  All totals can be read back with
+  =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
+- 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
+  gives it has no amounts.
+- In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
+  not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+  Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** Item codes that no form names
+
+Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
+rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
+is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
+UGX 10,500) have no label and are not on the form either.
+
+** In 2019-20, code 4651 is motorcycle taxi fares
+
+The forms of 2018-19 and 2019-20 print code 465_1 twice: "Maintenance and repair of vehicles,
+motorcycles and bicycles" (p. 21) and "Public transport -- Bodaboda Motorcycle" (p. 22).  The
+file's label for 4651 is the repairs one in both rounds.  In 2019-20 that label is wrong:
+
+|                                        | 2018-19: 4651        | 2019-20: 4624        | 2019-20: 4651               |
+|----------------------------------------+----------------------+----------------------+-----------------------------|
+| rows                                   | 519                  | 493                  | 1,343                       |
+| UGX                                    | 16,355,600           | 15,839,900           | 21,638,500                  |
+| product class in the file              | repair of vehicles   | none                 | passenger transport by road |
+| payers owning a vehicle or bicycle     | 96%                  | 97%                  | 40%                         |
+| ... and all households                 | 40%                  | 39%                  | 39%                         |
+
+So repairs moved to 4624, and 4651 is fares.  Earlier rounds have the fares under 465: 1,183 rows
+and UGX 15,838,000 in 2013-14, 1,226 and 16,638,000 in 2015-16, median 8,000 (10,000 here).
+The wave script serves 4651 as 465, =Public Transport (Bodaboda/Bicycle)=, the name of those
+rounds.  465 itself (bicycle taxis, 47 rows, UGX 814,900) has the same name, as the older rounds do
+not separate the two.  2018-19 keeps 4651 as repairs.
+
+** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
+
+The 2018-19 form lists them (pp. 20--22: 463, 465, 465_1, 108, 109, 467_1, 467_2, 450_1, 451_1, 452_1).
+=GSEC15C= of that round has no amount for any.  In 2019-20 they are UGX 85 million.  So the round's
+total is too low by comparison with the others.
 
 ** =labels='Aggregate'= silently does nothing on this table
 
@@ -8942,8 +8991,8 @@ new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
 4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
 (the line number is unique within a household in both files, so the 187 / 186
 lines that repeat a household-crop-unit-condition stay separate records,
-GH #1198); =u=, =condition=, =Quantity=, =KgFactor_raw= (Q3d; it was
-=KgFactor= until the ruling of 2026-12-21, below), =Quantity_sold=,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor= (Q3d; held in
+=KgFactor_raw= from 2026-12-21 to 2026-12-24, see that entry), =Quantity_sold=,
 =Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
 asks the sold quantity with no unit of its own, and a sold-unit consumer falls
 back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
@@ -8986,7 +9035,8 @@ hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
 told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
 share of zeros (779 against 872).
 
-*Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
+*Q3d was served raw (ruling 2026-12-21).* SUPERSEDED on 2026-12-24 (GH #2216):
+it is =KgFactor= again, and =KgFactor_raw= is gone; see the entry of that date. The review of PR #2206 (finding 3)
 found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
 =KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
 positive Q3d and a unit label that states a mass (=volume_as_mass=False=),
@@ -9100,6 +9150,9 @@ script reads the roster.
 
 * crop_production: KgFactor_raw, 2009-10's harvest factor unread (GH #2129, U8, 2026-12-20)
 
+SUPERSEDED on 2026-12-24: the screen rule asked for below landed (GH #2216), Q6d
+is =KgFactor=, and =KgFactor_raw= is removed.  See the entry of that date.
+
 Ruled by the maintainer on 2026-12-20 (G5 of
 =.coder/ledger/uganda-rulings-20261219.md=), after the 2026-12-19 condition for
 wiring it failed. That condition was that the reported-factor screen reject the
@@ -9144,7 +9197,7 @@ Since the ruling of 2026-12-21 (PR #2206 review), 2005-06's Q3d is served in
 this column too (see the U13 entry); the rule is GH #2216, and both waves are
 to be wired as =KgFactor= when it lands.
 
-=tests/test_gh2129_uganda_kgfactor_raw.py=.
+=tests/test_gh2129_uganda_kgfactor.py=.
 
 * household_characteristics: an unknown age and household size -- not changed (GH #2068, U14, 2026-12-20)
 
@@ -10033,3 +10086,59 @@ within a factor of two; medians by wave are 1.00 to 1.04.
 
 Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
 (GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.
+
+* 2026-12-24 -- Reported kilograms per unit: 2009-10 and 2005-06 join the ladder, and a report far from its label is refused (GH #2216, #2129)
+
+*The rule* (=transformations._reported_factor_rules=, every country).  A reported
+=KgFactor= or =KgFactor_sold= is refused, with the reason =off_label=, when it is
+more than 10x above or below the mass its unit's label states ("Sack (100 kgs)",
+"Gram").  A label that states only a volume, or no size, is not judged.  A refused
+row goes on down the ladder unchanged: the wave's median report for the unit, then
+the label.  =KgFactor= itself is served as recorded.
+
+*A report of exactly 1 below the band is kept* (ruling @ligon
+2026-12-24, "Option B").  THE IDIOSYNCRASY: on a
+sized sack, a reported 1 usually means that the COUNT is already in kilograms:
+"540 Sack (100 kgs)" of maize at 1 kg a sack is 540 kg, not 54,000.  Of the 27
+such rows here with a count of 50 or more that also sold, 22 sold in =Kg=, against
+191 of 15,340 rows whose sack report agrees with the label.  Refusing them would
+add 1.0 million kg over the eight waves.  They stay named in
+=attrs['kg_used_off_label']= (109 rows here).  LIMIT: 66 of the exact-1 rows have
+a count under 50, where 1 may well be an error; they stay about 44,000 kg light.
+
+*Wiring.*  2009-10's Q6d (=a5aq6d= / =a5bq6d=) and 2005-06's Q3d (=a7aq3d= /
+=a7bq3d=) are =KgFactor=, as in the other six waves.  =KgFactor_raw=, added on
+2026-12-20 and in no release, is removed.
+
+*Measured cold* (against =6f641566f=): =harvest_kg= in million kg.
+
+| wave    | rows before | rows after | before | wired, no rule | wired, rule, 1 refused | served now |
+|---------+-------------+------------+--------+----------------+------------------------+------------|
+| 2005-06 |       8,945 |     11,689 |  3.895 |          7.126 |                  7.207 |      7.161 |
+| 2009-10 |      11,589 |     14,306 |  4.046 |          7.687 |                  7.979 |      7.683 |
+| 2010-11 |      13,888 |     13,888 |  6.914 |          6.914 |                  6.936 |      6.921 |
+| 2011-12 |      14,132 |     14,132 |  8.187 |          8.187 |                  8.313 |      8.189 |
+| 2013-14 |      12,237 |     12,237 |  5.268 |          5.268 |                  5.342 |      5.292 |
+| 2015-16 |      13,579 |     13,579 |  5.165 |          5.165 |                  5.170 |      5.169 |
+| 2018-19 |      12,329 |     12,329 |  6.155 |          6.155 |                  6.333 |      6.155 |
+| 2019-20 |      11,226 |     11,226 |  6.295 |          6.295 |                  6.644 |      6.319 |
+
+=harvest_kg= leaves out =unknown_plot= rows and reports them (GH #1460); that is
+why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
+GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
+exception).  =crop_disposition= reads no reported factor and does not move.
+
+Sold weights (=KgFactor_sold=, 2015-16 only): 6 more are refused (11 -> 17 rejected) and take the sold unit's
+label; the wave's sold kilograms go 2,601,647 -> 2,608,216, and =median_price_valuation='s default is unchanged.
+The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 high, 5 of them already refused;
+35 low); it judges none in 2005-06.
+
+*Some of the new weights are plainly wrong and are served* (2009-10): cabbage
+1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
+40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
+judge them, and neither Site Q nor the price screen of GH #1755 names them.  The
+2009-10 mean parcel yield nearly doubles (2,242 -> 4,435 kg/ha; median 890 ->
+1,458): use the median.
+
+=tests/test_gh2216_off_label_factor.py=, =tests/test_gh2129_uganda_kgfactor.py=.
+Ledger: =.coder/ledger/2216-2129-uganda-kgfactor.md=.
