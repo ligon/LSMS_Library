@@ -57,6 +57,25 @@ come from an earlier list and have neither an area nor a use. That is the patter
 951 plots above, so it is likely that the households had given them up, but the survey does
 not record it. `StillHeld` stays NA for them and nothing is derived.
 
+## `Certificate`: NA is not "no"
+
+`Certificate` False means the household answered that it has no certificate, or that the plot
+is coded as not owned. NA means the release does not say. Besides the 951 plots given up:
+
+| why the certificate is not known | 2019-20 | 2020-21 |
+|---|---|---|
+| how the plot was acquired is blank, and so are the title questions (long rains) | 275 | 10 |
+| land allocated by the village council (long rains / short rains) | not affected | 187 / 33 |
+
+The 2020-21 form asks for the certificate of land allocated by the village council, but the
+release has no answer to that question. It does have the answer about *other* documents: 48 of
+the 220 rows name a purchase agreement, inheritance letter, letter of allocation or other
+government document, 1 names official correspondence and 171 have none. That does not answer
+the certificate question, so these rows are NA.
+
+To compute the share of plots with a certificate, leave the NA rows out of the denominator, as
+`mean()` does: 16.1% of 1,953 plots in the long rains of 2019-20, and 20.9% of 5,363 in 2020-21.
+
 ## `SeasonUse`
 
 | answer | 2019-20 | 2020-21 |

@@ -1017,6 +1017,17 @@ Columns:
         redistributed_by_village: []
         given_away: []
         stopped_renting: []
+    Certificate:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household has a certificate or other title document for the
+        plot. False is a recorded "no", or a plot coded as not owned; NA is not
+        known, never "no". In Tanzania NA includes plots with no answer on how
+        they were acquired (`long rains`, 275 in 2019-20 and 961 in 2020-21, of
+        which 951 were given up) and land allocated by the village council in
+        2020-21 (187 `long rains` and 33 `short rains` rows), where the form
+        asks for the certificate and the release has no answer to that question.
     Derivation:
       type: str
       optional: true
