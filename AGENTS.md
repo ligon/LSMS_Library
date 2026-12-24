@@ -870,6 +870,16 @@ A served number that is a **construction** from survey answers, not a survey ans
 
 **Carriers.** The **column** rides concat, groupby, cache and parquet, and `Feature()`'s concat fills `NA` for a country without it. The **`attrs` summary** dies at that concat (attrs survive only when every input agrees) and is re-attached explicitly by `feature._ATTRS_CARRIERS` — `(name, keys, attach)` triples for population, recall and derivations, captured per country before `_harmonize_country_frame` / `pd.concat` and re-attached for the KEPT countries only (GH #873, 2026-09-12). A fourth carrier is one entry there and no other code.
 
+**A table built from cached tables points at their derivations (GH #2182).**
+A table named under `Cache Dependencies` in a country's `data_scheme.yml`
+also lists, after its own summary and never over it, every key its
+dependencies' frames report for the waves served. Each entry has its count
+and `'in'` naming the dependency
+(`country._point_at_upstream_derivations`, in `_EXCLUDED_CALLABLES`, 0
+hashes). `rows: None` means the dependency could not be read
+(`DerivationPointerWarning`, remembered for the process until that dependency's `var/` parquet is written or removed) and `rows: 0`
+means read, and none (`docs/guide/derivations.md`).
+
 **A derived value is a FIRST-CLASS value: no served table may exclude one for being derived** (@ligon, 2026-09-14; *"I've had to make this remark more than once"*). The derived food tables — `food_expenditures`, `food_prices`, `food_quantities` — consume `food_acquired` as it stands, registry-derived rows included. `food_prices` does **not** filter to survey-reported valuations, and a test that pins a row count is pinning *today's* derivations, not a policy.
 
 **The reason is the machinery, and it is what changed.** Before `Derivation`, a served construction was irreversible: a user handed a valued row could not recover what the survey actually said, so the conservative default — serve nothing rather than something constructed — was the honest one. It is no longer needed. `ll.derivations()` names every construction, `derivation_inputs` returns the raw rows **at the input grain with the original variable names**, and `rec.resolve()` hands back the function itself. Nothing is lost by valuing a row, because the original is one call away. **So the default parquets should carry sensible defaults, not minimal ones** — the flexibility the registry buys is spent on serving more, not on serving less.
