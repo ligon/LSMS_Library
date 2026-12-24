@@ -55,7 +55,23 @@ The 10, as members now / matched / matched with the next household / members in 
 
 Cold builds, base against head, all 23 tables: after renaming the 80 ids in base's 2021-22 rows,
 every table is equal, row for row and value for value; `Feature()` serves the same number of rows.
-@RESULTS@
+
+The 80 appear in 17 of the 23 tables, all 80 in `sample`. Four of the others hold 2018-19 only
+and two (`cluster_features`, `community_prices`) have no household.
+
+Cache hashes (every country, base against head, config only): 24 of 587 country-table hashes and
+48 of 2,489 wave-table hashes move, all Senegal's and all of Senegal's; 0 of 52 build
+fingerprints. Senegal moving is the positive control.
+
+Issue 2401's new table (`planned_crop_sales`): its branch merges without conflict; it has no
+Senegal rows to re-key.
+
+Mutants (each fails the new tests): an unlinked household left on its 2018-19 id, and a link
+missing from `panel_ids.json` (both caught by the served-table test alone); an own id of another
+form; an unlinked household linked again; "anybody gone" for "everybody gone"; the stray check
+removed from the generator.
+
+`check_panel_consistency` passes every check; households in both EHCVM waves: 6,352.
 
 ## 5 Not done
 
