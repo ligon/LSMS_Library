@@ -486,6 +486,8 @@ Measured in a scratch checkout, one edit at a time, over 484 country tables, 2,0
 
 (18 wave tables have no hash in any arm.)
 
+**The branch as built**, against its base `48d407485` (`hash_head.py`, at `f2211a6dc`; later commits change tests, documents and layout only): 0 of 484, 0 of 2,071 and 0 of 48. The control on top of the branch moves 484, 2,053 and 48.
+
 **Where the table is listed.** `crop_disposition` is listed because each country declares it in its `data_scheme.yml`. That way is closed here: a calculated table must not be declared there, and the entry would move all of that country's hashes. `Country.data_scheme` in `country.py`, where the derived food tables are listed, would move everything. So:
 - index and columns go in `lsms_library/data_info.yml`, as for `crop_disposition` (0 hashes);
 - one list of supported countries stands in the new module, and `dir(Country(...))` and `Feature('crop_expenditures').countries` read it. `feature._DERIVED_SOURCE` is not used: it would list every country with `plot_inputs`;
@@ -564,7 +566,7 @@ Then the hidden-purchase test through the public call in all three countries, wi
 >
 > On the Metrology trial's own folds in Burkina Faso, the prices are as close as the trial's local medians, within .02 for every input compared.
 >
-> **Caches:** HASHES
+> **Caches:** no hash moves: 0 of 484 country tables, 0 of 2,071 wave tables, 0 of 48 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 484, 2,053 and 48.
 >
 > **Tests:** TESTS
 >

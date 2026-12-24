@@ -731,7 +731,8 @@ def _reasons(x, evidence, named, mixed, seed, fitted):
         return pd.MultiIndex.from_frame(x[by]).isin(pd.MultiIndex.from_frame(e[by].drop_duplicates()))
     good = ['t', *GOOD]
     return ((NO_UNIT, ~named), (MIXED, mixed), (SMALLER, _only_smaller(x, evidence)),
-            (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])), (OTHER_UNITS, seen(good)), (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
+            (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])), (OTHER_UNITS, seen(good)),
+            (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
             (NOBODY, np.ones(len(x), dtype=bool)))
 
 

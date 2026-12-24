@@ -406,8 +406,8 @@ def test_units_iu_adds_kilograms_where_the_label_states_them():
 
 
 def test_every_note_is_counted_and_attrs_can_be_written_to_a_parquet(tmp_path):
-    rows = [line('h', 1001, 9900, 99), line('z', 5, u='Unknown'), line('m', 1, input='Other organic'), line('q', np.nan, 50, 1, input='Urea', u='Tas'),
-            *[line(f'b{k}', 10, 1000, 10) for k in range(30)]]
+    rows = [line('h', 1001, 9900, 99), line('z', 5, u='Unknown'), line('m', 1, input='Other organic'),
+            line('q', np.nan, 50, 1, input='Urea', u='Tas'), *[line(f'b{k}', 10, 1000, 10) for k in range(30)]]
     out = table(rows)
     counted = {n: c['rows'] for n, c in out.attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['notes'].items()}
     seen = out.Price_note.dropna().str.split(X.NOTE_SEP).explode().value_counts().to_dict()
@@ -449,7 +449,8 @@ class Fit:
 def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
     rows = [line('h', 5), line('o', 5, 600, 5), line('u', 2, u='Unknown'), line('n', 1, input='Urea'), *buyers(3, 100),
             line('m', 1, input='Other organic'), line('t', 1, u='Tonne')]
-    more = [dict(good=g, u=u, market='R1', native_price=9., native_n=9) for g, u in (('Other organic', 'Kg'), ('NPK', 'Tonne'), ('NPK', 'Unknown'))]
+    more = [dict(good=g, u=u, market='R1', native_price=9., native_n=9)
+            for g, u in (('Other organic', 'Kg'), ('NPK', 'Tonne'), ('NPK', 'Unknown'))]
     fits = [Fit('v', [dict(good='NPK', u='Kg', market='v1', native_price=70., native_n=2)]),
             Fit('Region', [dict(good='NPK', u='Kg', market='R1', native_price=80., native_n=3), *more])]
     out = table(rows, price_step=X.FittedPrices(fits, COUNTRY))
