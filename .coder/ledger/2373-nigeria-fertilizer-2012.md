@@ -367,6 +367,22 @@ finds all three.
 | unit tier, credentials hidden, `22eda8936` | 22,781 passed, 7,322 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
 | mutants, `22eda8936` | 23 of 23 killed; the unmutated control passes 79 of 79. New for the rulings: divide by 1, by 10; the key dropped; the key dropped where a purchase is summed; the key on every row of the plot; the rule on W1's free channel; the rule on W2's left-over channel instead of the free one; the multiple-of-100 guard off; the untyped inputs read for one wave only; the recorded `s11dq8` overwritten by the corrected amount in the inputs. The 13 of the first round, re-anchored (the W2 channels now live in `nigeria.FERT_LONG_SOURCES`) |
 
+**At the final head** (this branch merged with GitHub development `e73e1dfe1`,
+which holds #2381, #2386 and #2387; `9f45cf4a5`, and `01b1f7da2` for the
+literal-path test's message; the checks above at `22eda8936` are superseded
+where this table repeats them):
+
+| check | result |
+|---|---|
+| development `e73e1dfe1` -> `9f45cf4a5`, cold | 23 of 24 Nigeria tables frame-equal; `plot_inputs` 93,666 -> 95,584 rows (7 lost, 1,925 added, all 2012Q3 fertilizer: NPK 1,423, Urea 621, Organic 150, Other Inorganic 50; 2,054 `Purchased` True; 52 stamped); outside 2012Q3 fertilizer frame-equal, `Derivation` NA there |
+| `22eda8936` -> `9f45cf4a5`, `plot_inputs` | frame-equal (95,584 rows, same order and columns), and the measurement script prints the same output, so the re-measurement above stands |
+| hashes, `e73e1dfe1` -> `9f45cf4a5` | 24 of 570 country, 240 of 2,387 wave, Nigeria only; 0 of 50 build fingerprints, 0 of 38 framework-import fingerprints; the no-op control (`ctl4.patch`) moves the same keys |
+| sidecars | at `e73e1dfe1` and `9f45cf4a5`, editing the md5 of each W1-W3 fertilizer file's `.dvc` moves the table hash |
+| tests with data, `9f45cf4a5` | 88 files (the 84, the two new Nigeria files of development `test_gh2360…` and `test_gh2367…`, `test_gh2354_site_q_aggregate_text`, `test_gh2182_income_derivation_pointer`), after their declared builds: 2,320 passed, 17 skipped, 0 failed, 0 files over their declared skips |
+| unit tier, credentials hidden, `9f45cf4a5` | 22,848 passed, 7,326 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
+| mutants, `9f45cf4a5` | 25 of 25 killed; the unmutated control passes 81 of 81. The two new: the W3 file built from `FERT_LONG_SOURCES` in the script (the test module refuses to collect: "_fert_file must name its wave and file as string literals", re-run at `01b1f7da2`); `_fert_file`'s check off |
+| `01b1f7da2` (a test message and CONTENTS prose) | `test_gh2373…` unit run 18 passed; with data, with `test_derivations`: 81 passed, 0 skipped |
+
 ## Draft PR body
 
 Addresses #2373.
