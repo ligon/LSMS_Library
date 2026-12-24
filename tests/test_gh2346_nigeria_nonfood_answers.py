@@ -211,6 +211,48 @@ def test_every_row_against_the_released_files(served, t):
 
 
 @pytest.mark.requires_s3
+def test_the_two_visits_of_wave_5_asked_for_together(served):
+    both = ['2023Q3', '2024Q1']
+    got = ll.Country('Nigeria').nonfood_expenditures(waves=both)
+    want = served.frame[served.frame.index.get_level_values('t').isin(both)]
+    pd.testing.assert_frame_equal(got.sort_index(), want.sort_index(), check_dtype=False)
+    assert got.groupby(level='t', observed=True).size().to_dict() == {'2023Q3': 66482, '2024Q1': 67822}
+
+
+#: Our name -> the released words, for the three names a plain comparison cannot place.
+REWORDED = {'Landline cards': 'Landline charges', 'Polyester cloth': 'Polyester material',
+            'Health care (excl. pharmaceutical products)': 'Health expenditures'}
+
+
+def _likeness(name, released):
+    """Share of words in common, by their first four letters and without examples or exclusions."""
+    a, b = ({w[:4] for w in re.findall('[a-z]+', re.split(' [(]|, including| EXCLUDE', s)[0].lower())}
+            for s in (REWORDED.get(name, name), released))
+    return len(a & b) / len(a | b)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('t', ['2023Q3', '2024Q1'])
+def test_wave_5_names_are_those_of_the_released_codes(t):
+    """Each name is closest to the released label of its own code, so two swapped names fail."""
+    import json
+    names = {c: n for c, n in json.loads((NIGERIA / '_/nonfood_items.json').read_text())[t].items() if n}
+    wave, files = FILES[t]
+    released = {}
+    for name in files:
+        lines = get_dataframe(str(NIGERIA / wave / 'Data' / name))
+        released.update(x.split('. ', 1) for x in lines['item_cd'].astype(str).unique())
+    assert set(names) == set(released) and len(names) == 116
+    wrong = {}
+    for code, name in names.items():
+        own = _likeness(name, released[code])
+        rivals = [r for c, r in released.items() if c != code and _likeness(name, r) >= own]
+        if rivals:
+            wrong[code, name] = (released[code], rivals)
+    assert not wrong
+
+
+@pytest.mark.requires_s3
 def test_every_row_has_its_window_answer_and_cluster(served):
     missing = {c: int(served.rows[c].isna().sum()) for c in ('RecallWindow', 'Answer', 'v')}
     assert missing == {'RecallWindow': 0, 'Answer': 0, 'v': 0}

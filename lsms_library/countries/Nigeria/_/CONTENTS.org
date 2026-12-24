@@ -4939,10 +4939,12 @@ are new in this form (pp. 17, 24), but its overview of the post-harvest visit
 
 *Items.*  W5 has 116 items, under other codes: 301 is infant clothing here and
 kerosene before.  =nonfood_items.json= has its own map for each round.
-- 62 items keep the earlier label, because the forms print the same item.  In four
+- 62 items keep the earlier label, because the forms print the same item.  In five
   the words after the name differ: water (the W4 post-harvest form leaves out
   sachets and bottles), recreational (more examples), laundry (soap named as left
-  out) and vitamin supplements (spelling).
+  out), vitamin supplements (spelling) and public transport (the W4 post-planting
+  form alone says "for commuting (moto, okada, keke, bus, boat, etc)"; every other
+  form, W5 included, says "(bus, rail, boat, etc)").
 - 54 have a label of their own.  Some look like an earlier item and are not:
   | W1-W4                                            | W5                                                                            |
   |--------------------------------------------------+-------------------------------------------------------------------------------|

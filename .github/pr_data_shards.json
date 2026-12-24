@@ -397,7 +397,7 @@
   "tests/test_nigeria_cluster_identity.py": 370,
   "tests/test_nigeria_food_acquired_sources.py": 54,
   "tests/test_nigeria_safe_harvest.py": 12,
-  "tests/test_nonfood_expenditures_schema.py": 172,
+  "tests/test_nonfood_expenditures_schema.py": 566,
   "tests/test_own_production_valuation.py": 63,
   "tests/test_panel_id_collisions.py": 54,
   "tests/test_plot_labor_derivation_inputs.py": 101,
