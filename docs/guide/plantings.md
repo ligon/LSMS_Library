@@ -25,14 +25,14 @@ total = plot_area[plot_area < 20].groupby(['t', 'season']).sum()
 
 | unweighted hectares, plots under 20 hectares | one value per plot (`total`) | summed over crops, which is wrong | plots left out as uneven |
 |---|---|---|---|
-| 2005-06 A | 2,184 | 3,725 | 64 of 7,864 |
-| 2005-06 B | 2,379 | 4,209 | 129 of 9,164 |
+| 2005-06 A | 2,177 | 3,718 | 64 of 7,860 |
+| 2005-06 B | 2,373 | 4,203 | 129 of 9,162 |
 | 2009-10 A | 2,462 | 3,989 | 235 of 7,974 |
 | 2009-10 B | 2,005 | 3,226 | 216 of 7,350 |
 | 2010-11 A | 2,132 | 3,914 | 178 of 7,554 |
 | 2010-11 B | 1,731 | 3,057 | 88 of 6,386 |
-| 2011-12 A | 2,018 | 3,355 | 11 of 7,153 |
-| 2011-12 B | 1,676 | 2,620 | 49 of 6,222 |
+| 2011-12 A | 2,016 | 3,352 | 11 of 7,149 |
+| 2011-12 B | 1,676 | 2,620 | 49 of 6,221 |
 | 2013-14 A | 2,033 | 3,103 | 19 of 7,247 |
 | 2013-14 B | 1,751 | 2,643 | 67 of 6,586 |
 | 2015-16 A | 1,908 | 2,865 | 9 of 7,508 |
@@ -51,9 +51,10 @@ A household with a plot left out has an incomplete total. `uneven` finds those p
 | Uganda | 2005-06, 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B): the area, the crop stand and the share |
 
 The table holds land under crops. In 2005-06, 2009-10 and 2010-11 the survey also listed plots of fallow,
-pasture, bush and natural forest. Those 5,229 lines are left out, and
+pasture, bush and natural forest. Those 5,229 lines are left out, and so are 13 lines of 2005-06 and
+2011-12 that have no crop code and say in writing "fallow", "grass", "pasture" or "grazing land".
 `ll.Country('Uganda').derivation_inputs('Uganda::plantings::land-use-lines-left-out')`
-returns them. Plantation trees stay, and so does the code "Other forest trees"
+returns all of them. Plantation trees stay, and so does the code "Other forest trees"
 (`j = 'Other Forest'`, 53 lines), though its wording does not say that the trees were planted.
 
 **Uganda 2005-06 differs in four ways:**
@@ -62,7 +63,7 @@ returns them. Plantation trees stay, and so does the code "Other forest trees"
   planted. The interviewer manuals of 2005-06, 2009-10, 2010-11, 2011-12 and 2019-20 all
   describe the area in the same words, as "the holder's estimates of the size of the plots".
 * Visit B asked for the area twice. The table has the farmer's estimate, as in every other
-  round. The area by GPS is not served: it is on 12,668 of the 15,410 crop lines. On the plots
+  round. The area by GPS is not served: it is on 12,667 of the 15,408 crop lines. On the plots
   with both, half of the GPS areas are between 0.52 and 1.26 times the farmer's.
 * The harvest has no plot (see the join below).
 * On 558 lines of visit B the crop, the area, the stand and the share are all blank. They are
@@ -94,10 +95,10 @@ The index is `(t, v, i, plot_id, j, season, planting_obs)`.
   varieties that share a label: two kinds of coffee on one plot are two rows with
   `j = 'Coffee'`. A few plots list one code twice. Both lines are kept, and
   their `planting_obs` ends in the line's position in the file.
-* A line without a parcel or plot number has `plot_id = 'unknown_plot'` (426 lines, 358 of
+* A line without a parcel or plot number has `plot_id = 'unknown_plot'` (425 lines, 358 of
   them in 2009-10). `unknown_plot` is not one plot, so leave these lines out of totals per
   plot and out of joins. A line without a crop, or with a code
-  that the crop list does not have, has `j = 'unknown_crop'` (103 lines, 99 of them in 2005-06).
+  that the crop list does not have, has `j = 'unknown_crop'` (98 lines, 94 of them in 2005-06).
 
 To join `crop_production`, use `(t, i, plot_id, j, season)`. Both tables can have
 several rows for one of these keys, so group each side to one row per key first.

@@ -415,22 +415,22 @@ def served():
 @needs_data
 def test_rows_and_answers_by_wave_and_visit(served):
     assert served.unique and served.units == {'acres'}
-    assert served.n['rows'] == [12669, 15410, 12175, 10853, 11662, 9421, 10938, 9060, 10550, 9144, 10823, 9691, 8776, 7063, 8429, 9356]
-    assert served.n['areas'][:14] == [12574, 15353, 11951, 10707, 11631, 9368, 10938, 9032, 10550, 9133, 10823, 9678, 8715, 6981]
-    assert served.n['mixed'][:14] == [7982, 10361, 7046, 5672, 6845, 5020, 6380, 4835, 5789, 4495, 5728, 5189, 4388, 3564]
-    assert served.n['pure'][:14] == [4685, 5026, 4969, 5075, 4808, 4385, 4552, 4222, 4761, 4615, 5094, 4239, 4033, 3490]
+    assert served.n['rows'] == [12664, 15408, 12175, 10853, 11662, 9421, 10933, 9059, 10550, 9144, 10823, 9691, 8776, 7063, 8429, 9356]
+    assert served.n['areas'][:14] == [12570, 15351, 11951, 10707, 11631, 9368, 10933, 9031, 10550, 9133, 10823, 9678, 8715, 6981]
+    assert served.n['mixed'][:14] == [7981, 10360, 7046, 5672, 6845, 5020, 6379, 4835, 5789, 4495, 5728, 5189, 4388, 3564]
+    assert served.n['pure'][:14] == [4681, 5025, 4969, 5075, 4808, 4385, 4548, 4221, 4761, 4615, 5094, 4239, 4033, 3490]
 
 
 @needs_data
 def test_the_lines_that_are_hard_to_key(served):
-    assert served.n['unknown plot'] == [34, 20, 124, 234, 0, 0, 5, 0, 1, 3, 0, 5, 0, 0, 0, 0]
-    assert served.n['unknown crop'] == [44, 55, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+    assert served.n['unknown plot'] == [33, 20, 124, 234, 0, 0, 5, 0, 1, 3, 0, 5, 0, 0, 0, 0]
+    assert served.n['unknown crop'] == [40, 54, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
     assert served.n['file row'] == [47, 95, 22, 18, 2, 2, 17, 19, 0, 6, 0, 12, 0, 0, 0, 0]
     assert served.n['watermelon'] == [0, 0, 0, 0, 0, 0, 0, 0, 4, 3, 1, 3, 0, 0, 0, 0]
     assert served.seed_labels == {'Watermelon': 7, '790': 0}
     assert served.left_out == {
         'empty-lines-left-out': {'2005-06': 565, '2009-10': 3689, '2013-14': 2},
-        'land-use-lines-left-out': {'2005-06': 3551, '2009-10': 692, '2010-11': 986}}
+        'land-use-lines-left-out': {'2005-06': 3558, '2009-10': 692, '2010-11': 986, '2011-12': 6}}
 
 
 @needs_data
@@ -446,9 +446,9 @@ def test_served_hectares_are_the_files_acres(served):
 
 @needs_data
 def test_shares_as_recorded(served):
-    assert served.n['mixed without share'] == [8, 13, 236, 179, 83, 131, 0, 1, 0, 51, 0, 67, 7, 23, 0, 3]
-    assert served.n['pure with share'] == [4680, 5023, 8, 16, 57, 9, 0, 0, 4761, 0, 0, 4211, 0, 2958, 0, 0]
-    assert served.n['pure at 100'] == [4653, 4971, 1, 1, 1, 0, 0, 0, 4761, 0, 0, 4210, 0, 2958, 0, 0]
+    assert served.n['mixed without share'] == [7, 12, 236, 179, 83, 131, 0, 1, 0, 51, 0, 67, 7, 23, 0, 3]
+    assert served.n['pure with share'] == [4678, 5022, 8, 16, 57, 9, 0, 0, 4761, 0, 0, 4211, 0, 2958, 0, 0]
+    assert served.n['pure at 100'] == [4651, 4970, 1, 1, 1, 0, 0, 0, 4761, 0, 0, 4210, 0, 2958, 0, 0]
 
 
 @needs_data
@@ -461,8 +461,8 @@ def test_the_guide_counts_each_plot_once(served):
         for block in re.findall(r'```python\n(.*?)```', text, flags=re.S):
             exec(block, scope)
     once = [round(float(scope['total'][k])) for k in KEYS]
-    assert once == [2184, 2379, 2462, 2005, 2132, 1731, 2018, 1676, 2033, 1751, 1908, 1732, 1665, 1506, 1737, 1954]
-    assert served.hectares_over_rows == [3725, 4209, 3989, 3226, 3914, 3057, 3355, 2620, 3103, 2643, 2865, 2657, 2615, 2235, 2699, 3021]
+    assert once == [2177, 2373, 2462, 2005, 2132, 1731, 2016, 1676, 2033, 1751, 1908, 1732, 1665, 1506, 1737, 1954]
+    assert served.hectares_over_rows == [3718, 4203, 3989, 3226, 3914, 3057, 3352, 2620, 3103, 2643, 2865, 2657, 2615, 2235, 2699, 3021]
     left_out = scope['uneven'].groupby(['t', 'season']).sum()
     assert [int(left_out[k]) for k in KEYS] == [64, 129, 235, 216, 178, 88, 11, 49, 19, 67, 9, 76, 0, 0, 0, 0]
 

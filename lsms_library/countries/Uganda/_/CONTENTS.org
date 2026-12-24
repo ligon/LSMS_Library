@@ -3155,7 +3155,7 @@ The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recor
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
   it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
   2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  2009-10 and 2010-11
-  record a share on 90 pure-stand lines, 3 of them 100.  2005-06 does on 9,703 of 9,711, 9,624 of
+  record a share on 90 pure-stand lines, 3 of them 100.  2005-06 does on 9,700 of 9,706, 9,621 of
   them 100.  The other seven visits record none.
 - *A pure stand can list several crops.*  558 plots do, 132 of them in 2005-06, 146 of them in 2009-10 and
   2010-11, 133 in 2011-12 and 111 in 2018-19.  On 203 plots the stand itself differs between crops of the
@@ -3210,17 +3210,42 @@ The rounds of 2011-12, 2013-14 and 2015-16:
 
 | | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
 |-+-----------+-----------+-----------+-----------+-----------+-----------|
-| lines served | 10,938 | 9,060 | 10,550 | 9,144 | 10,823 | 9,691 |
-| lines with an area | 10,938 | 9,032 | 10,550 | 9,133 | 10,823 | 9,678 |
-| plots with an area | 7,153 | 6,222 | 7,247 | 6,586 | 7,508 | 6,628 |
+| left out: fallow, grass, pasture, grazing land, by text | 5 | 1 | 0 | 0 | 0 | 0 |
+| lines served | 10,933 | 9,059 | 10,550 | 9,144 | 10,823 | 9,691 |
+| lines with an area | 10,933 | 9,031 | 10,550 | 9,133 | 10,823 | 9,678 |
+| plots with an area | 7,149 | 6,221 | 7,247 | 6,586 | 7,508 | 6,628 |
 | uneven plots (largest over twice the smallest) | 11 (6) | 49 (18) | 19 (9) | 67 (28) | 9 (4) | 76 (34) |
-| hectares, one value per even plot, areas under 20 | 2,018 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
+| hectares, one value per even plot, areas under 20 | 2,016 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
 | even plots at 20 hectares or more | 0 | 2 | 4 | 3 | 0 | 1 |
 | largest area recorded, acres | 45 | 80 | 100 | 125 | 25 | 50 |
 | mixed-stand lines without a share | 0 | 1 | 0 | 51 | 0 | 67 |
 | shares above 100 | 0 | 0 | 0 | 2 | 0 | 0 |
-| lines without a row in =crop_production=, by label | 1,607 | 1,209 | 2,886 | 1,618 | 1,888 | 2,227 |
+| lines without a row in =crop_production=, by label | 1,602 | 1,208 | 2,886 | 1,618 | 1,888 | 2,227 |
 | harvested plots with a planted area, percent | 99.8 | 99.5 | 99.9 | 99.9 | 100 | 100 |
+
+*Land use written out.*  Some lines name a use of land in the text column and not in the
+code.  Where the code is missing, not in the list, 0 or 890 "Other Crop", and the text is
+"fallow", "under fallow", "grass", "pasture" or "grazing land", the line is left out with
+the coded ones and =derivation_inputs= returns it
+(=_PLANTING_LAND_USE_TEXTS=).  Whole texts are compared, so "lemon grass" would stay.
+
+| round | lines left out by text |
+|-+-----------|
+| 2005-06 A | 5: "FALLOW" 2, "UNDER FALLOW" 2, "GRAZING LAND" 1 |
+| 2005-06 B | 2: "FALLOW" 1, "GRAZING LAND" 1 |
+| 2011-12 A | 5: "fallow" 2, "grass" 1, "pasture" 1, "grazing land" 1 |
+| 2011-12 B | 1: "grass" |
+
+None has a recorded harvest: the five of 2011-12 visit A have a harvest line that says only
+that the crop is immature, and in 2005-06, whose harvest has no plot, those households have
+no harvest line without a crop or under 890.  The stands, shares and seed answers on them
+are also common on coded fallow lines.  Two lines of 2015-16 visit A read "forest" and stay
+as =Other Crop=:
+- H0450901, parcel 2, plot 2, 5 acres: 2,000 units were harvested from it, all sold for 22,000 shillings.
+- H0480401, parcel 3, plot 4, 7 acres: it has a year of planting, 2012, so its trees were probably planted.
+One line of 2005-06 visit A reads "ROCKY LAND" (=unknown_crop=) and one "BUSH" with the
+code of yam; both stay.  2009-10 visit A, 2013-14 and 2018-19 have no such text on a line
+without a crop.  2009-10 visit B, 2010-11 and 2019-20 have no text column.
 
 *Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
 the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
@@ -3229,7 +3254,7 @@ would give the 178 plots of 2010-11 visit A 415 hectares, where their smallest a
 add up to 43.
 
 *Lines that are hard to key.*
-- Without a parcel or plot number: 426 lines (54 in 2005-06, 358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
+- Without a parcel or plot number: 425 lines (53 in 2005-06, 358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
   5 in 2015-16), on =unknown_plot= as in =crop_production=.
 - Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
   code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
@@ -3277,30 +3302,31 @@ acres.  They are probably errors too, which is again an inference.
 |-+-----------+-----------|
 | roster lines in the file | 14,468 | 17,727 |
 | left out: no crop, and no area, stand or share | 7 | 558 |
-| left out: pasture, fallow, bush, natural forest | 1,792 | 1,759 |
-| lines served | 12,669 | 15,410 |
-| lines with an area | 12,574 | 15,353 |
-| lines on =unknown_plot= | 34 | 20 |
-| lines with =unknown_crop= | 44 | 55 |
-| plots with an area | 7,864 | 9,164 |
+| left out: pasture, fallow, bush, natural forest, by code | 1,792 | 1,759 |
+| left out: the same, by text | 5 | 2 |
+| lines served | 12,664 | 15,408 |
+| lines with an area | 12,570 | 15,351 |
+| lines on =unknown_plot= | 33 | 20 |
+| lines with =unknown_crop= | 40 | 54 |
+| plots with an area | 7,860 | 9,162 |
 | uneven plots (largest over twice the smallest) | 64 (37) | 129 (64) |
-| hectares, one value per even plot, areas under 20 | 2,184 | 2,379 |
+| hectares, one value per even plot, areas under 20 | 2,177 | 2,373 |
 | even plots at 20 hectares or more | 1 | 2 |
 | largest area recorded, acres | 50 | 150 |
-| mixed-stand lines without a share | 8 | 13 |
-| lines without a row in =crop_production=, by label | 759 | 1,902 |
+| mixed-stand lines without a share | 7 | 12 |
+| lines without a row in =crop_production=, by label | 754 | 1,900 |
 | parcels also in =plot_features=, percent | 98.8 | 98.9 |
 
 What differs from the rounds after it:
 - /The question./  "What is the total area of this plot? (in acres)" (Q3, questionnaire pp. 6
   and 10), against "Total area of plot planted" in 2009-10 and 2010-11.
 - /Two areas at visit B./  The farmer's estimate (=a4bq3b=) is served: the five manuals below
-  ask for the holder's estimate.  The GPS area (=a4bq3a=) is not served.  It is on 12,668 of the 15,410
-  crop lines, 25 of them without an estimate.  On the 7,233 plots with both, GPS over farmer has
+  ask for the holder's estimate.  The GPS area (=a4bq3a=) is not served.  It is on 12,667 of the 15,408
+  crop lines, 25 of them without an estimate.  On the 7,232 plots with both, GPS over farmer has
   a median of 0.83 and quartiles of 0.52 and 1.26.
 - /No plot in the harvest./  =crop_production= has the round on =plot_id = 'Farm-level'=, so
   =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.
-  11,910 of 12,669 lines find a harvest in visit A and 13,508 of 15,410 in visit B.  With the visits
+  11,910 of 12,664 lines find a harvest in visit A and 13,508 of 15,408 in visit B.  With the visits
   swapped only 9,032 and 10,776 do, so A and B mean the same visit in both tables.
 - /558 lines of visit B have lost their first half./  Crop, area, stand, share, crop manager and seed
   type are blank, but 534 answer whether manure, fertilizer and pesticide were used.  So
@@ -3317,10 +3343,9 @@ What does not differ:
   and 2010-11.  (This note first said that the 2005-06 area includes fallow.  It does not.)
 - /The size./  The median plot is 0.5 acre at both visits, as in 2009-10 and 2010-11.
 
-Crop codes: 56 lines have no code, and 43 hold one that the list does not have (=743= on 6, =1=, =30=,
-=180=, =220=, =740= ...).  All are =unknown_crop=, with the code in =planting_obs=.  Visit A has the crop's name in writing
-(=a4aq5a=) and it is not used, as in =crop_production=.  Five of these lines are written as
-fallow (four in visit A, one of them with code 90, and one in visit B); they are served, because the rule reads the code.
+Crop codes: 52 served lines have no code, and 42 hold one that the list does not have (=743= on 6, =1=, =30=,
+=180=, =220=, =740= ...).  All are =unknown_crop=, with the code in =planting_obs=.  The crop's name in
+writing (=a4aq5a=, =a4bq5a=) is used only to find land use (above), as =crop_production= does not use it either.
 The round has no =plot_inputs=, =plot_labor= or =crop_disposition=.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of

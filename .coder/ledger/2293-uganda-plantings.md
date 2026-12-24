@@ -121,9 +121,11 @@ are in `CONTENTS.org`.
 | quantity | decision | reason |
 |---|---|---|
 | area of visit B | `a4bq3b`, the farmer's estimate | the holder's estimate is what every other round asks for |
-| GPS area `a4bq3a` | not served | one visit of one round; on 12,668 of 15,410 crop lines |
-| land-use lines | left out by code, as in 2009-10 and 2010-11 | one rule for every round; five lines written as fallow have no such code and stay |
+| GPS area `a4bq3a` | not served | one visit of one round; on 12,667 of 15,408 crop lines |
+| land-use lines | left out by code, as in 2009-10 and 2010-11 | one rule for every round |
+| land use written out, code missing, not in the list, 0 or 890 | left out, 13 lines (7 of 2005-06, 6 of 2011-12), by a list of five texts | "Other Crop" says nothing against the text; none has a harvest |
+| "forest" under 890, 2015-16 | served, 2 lines | one has a sold harvest, the other a year of planting |
 | codes no list has | `unknown_crop`, both visits | as 2009-10 visit B |
 | 558 blank lines of visit B | left out and registered | no crop, area, stand or share to serve |
 
-The builder needed a column map and two entries in `_PLANTING_UNLISTED_CODES`; no new rule.
+The builder needed a column map and two entries in `_PLANTING_UNLISTED_CODES`. The text rule is new and also takes six rows of 2011-12.
