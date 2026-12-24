@@ -75,10 +75,41 @@ removed from the generator.
 
 ## 5 Not done
 
-- `panel_weight` stays `poids` for all 7,120 households: no ruling covers Senegal. Benin's
-  "NA for unlinked" was a separate ruling.
+- `panel_weight` stays `poids` for all 7,120 households. Benin's "NA for unlinked" was a separate
+  ruling; one for the EHCVM countries together is pending.
 - 404003, 585010 and 276005 (another 2018-19 household of the grappe fits far better) are
   linked as before.
+
+### Open: link three of the 10 again?
+
+Before the maintainer (asked by the coordinator, 2026-12-24). Head of 2018-19 and head of 2021-22,
+sex and birth year, `s01q02` = 1 in both rosters; "members" is current members matched / all:
+
+| household | head 2018-19 | head 2021-22 | members | best other household of the grappe |
+|---|---|---|---|---|
+| 495005 | man 1971 | man 1971 | 10/18 | 7 |
+| 29003 | man 1973 | man 1973 | 1/1 | 1 |
+| 539010 | man 1985 | man 1985 | 1/1 | 0 |
+| 400012 | man 1987 | man 1986 | 1/1 | 0 |
+| 539008 | man 1966 | man 1968 | 1/4 | 2 |
+| 368006 | man 1949 | man 1952 | 1/7 | 1 |
+| 368003 | woman 1952 | woman 1957 | 4/11 | 3 |
+| 41008 | man 1946 | man 1956 | 0/1 | 0 |
+| 116011 | man 1925 | man 2003 | 0/4 | 2 |
+| 533006 | woman 1999 | man 1988 | 0/4 | 3 |
+
+"Same sex and same birth year of the head" picks exactly the first three, so it can be written as
+a rule rather than a list. The result would be 77 unlinked and 6,355 linked. One commit, touching:
+
+- `Senegal/_/panel_ids.py`: the class, `EXPECTED`, the docstring; the 2018-19 roster becomes a source;
+- `Senegal/_/panel_ids.json`, `updated_ids.json`: regenerated (3 entries each);
+- `Senegal/_/derivations.yml`: the no-pre-loaded-roster entry (10 to 7), an entry for the 3, and
+  "0 of the 6,352" (0 of 6,355: none of the 10 changes stratum);
+- `Senegal/_/sampling.yml`: the same sentence;
+- `Senegal/_/CONTENTS.org`: the table, the counts and the paragraph on the 10;
+- `tests/test_gh2425_senegal_panel_unlink.py`: the constants and the oracle; this ledger.
+
+Then a cold Senegal build and the new tests again.
 
 ## 6 Draft PR body
 
@@ -98,7 +129,8 @@ removed from the generator.
 >   on a 2018-19 id.
 >
 > In a cold build only those 80 ids change: 23 tables, no row or value moves, 2018-19 untouched.
-> `panel_weight` is unchanged. Every Senegal cache rebuilds once; no other country's does.
+> `panel_weight` is unchanged; one ruling for the EHCVM countries together is pending.
+> Every Senegal cache rebuilds once; no other country's does.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
