@@ -8435,15 +8435,17 @@ the South and each Southern factor to the Centre.  Only the labels were exchange
 item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
 
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
-  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names.  After the fix,
+  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
+  Lilongwe =Lilongewe= and =Lilonge Non-City=).  After the fix,
   277 of the 278 served (wave, item, unit) factors that differ by region follow the PDF; before, none did.
   The other is 2013-14 salt by the satchet, where movers mix the regions (below).
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
-  its own regions, and still carries some IHS3 pairs: 32 are as the PDF prints them, 1 is exchanged.
+  its own regions and still carries some IHS3 pairs.  Of those more than 0.02 kg apart, 27 are as the PDF
+  prints them and none is exchanged.
   Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
 - /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
   baseline EA, so 152 rows of 57 households in Northern clusters moved too.
-- =Quantity_kg= changed on 84,334 / 7,745 / 64,249 rows (median 15-19%); the totals hardly move because
+- =Quantity_kg= changed on 84,334 / 7,745 / 64,248 rows (median 15-19%); the totals hardly move because
   the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
   because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
 - The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
