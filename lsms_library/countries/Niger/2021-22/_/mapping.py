@@ -297,45 +297,6 @@ _MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 
           'Décembre': 12}
 
 
-def _birth_month(value):
-    '''s01q03b as a number, from its label or its code.  Anything else raises.'''
-    if pd.isna(value) or value in ('.', 'Ne sait pas'):
-        return np.nan
-    try:
-        month = float(_MONTH.get(value, value))
-    except ValueError:
-        month = np.nan
-    if month not in range(1, 13):
-        raise ValueError(f'Niger 2021-22 s01q03b: expected a month of birth, got {value!r}')
-    return month
-
-
-def roster_age(stated, day, month, year, visit):
-    '''
-    One person's age: the stated age, else the birth date at the household's visit, else
-    0 for a baby born in the year of the visit (``infant_age``).
-
-    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
-    the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
-    is missing) and s00q23a as a date.  The month may be its label or its code.
-    Until 2026-12-22 the label was lost, so each age was 2021 minus the birth year.
-    '''
-    stated, day, year = (pd.to_numeric(x, errors='coerce') for x in (stated, day, year))
-    age = tools.age_handler(
-        age=None if pd.isna(stated) else stated,
-        d=day, m=_birth_month(month), y=year,
-        interview_date=visit, interview_year=2021)
-    # A baby born in the year of the visit is 0 (ruling 31(a)).
-    return tools.infant_age(age, year, visit)
-
-
-def household_roster(df):
-    '''Serve ``roster_age``.  ``Age`` arrives as [s01q04a, s01q03a, s01q03b, s01q03c].'''
-    df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
-    df = df.drop('interview_date', axis='columns')
-    return df
-
-
 # --- planned_crop_sales (GH #2209) ----------------------------------------------------
 # What the household expects to sell from its stock, and at what unit price
 # (s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the
@@ -383,3 +344,42 @@ def planned_crop_sales(df):
             keys, lab, num, _planned_crop_sales.EHCVM2, units=units,
             conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm2'),
             condition_labels=lambda f: _crop_condition_labels(lab[f]))
+
+
+def _birth_month(value):
+    '''s01q03b as a number, from its label or its code.  Anything else raises.'''
+    if pd.isna(value) or value in ('.', 'Ne sait pas'):
+        return np.nan
+    try:
+        month = float(_MONTH.get(value, value))
+    except ValueError:
+        month = np.nan
+    if month not in range(1, 13):
+        raise ValueError(f'Niger 2021-22 s01q03b: expected a month of birth, got {value!r}')
+    return month
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
+    the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
+    is missing) and s00q23a as a date.  The month may be its label or its code.
+    Until 2026-12-22 the label was lost, so each age was 2021 minus the birth year.
+    '''
+    stated, day, year = (pd.to_numeric(x, errors='coerce') for x in (stated, day, year))
+    age = tools.age_handler(
+        age=None if pd.isna(stated) else stated,
+        d=day, m=_birth_month(month), y=year,
+        interview_date=visit, interview_year=2021)
+    # A baby born in the year of the visit is 0 (ruling 31(a)).
+    return tools.infant_age(age, year, visit)
+
+
+def household_roster(df):
+    '''Serve ``roster_age``.  ``Age`` arrives as [s01q04a, s01q03a, s01q03b, s01q03c].'''
+    df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
+    df = df.drop('interview_date', axis='columns')
+    return df

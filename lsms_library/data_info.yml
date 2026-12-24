@@ -429,6 +429,8 @@ Index Info:
   #               wired Mali gains a native `obs` and that reading becomes
   #               `obs = 3` -- a served value that will move.
   missing_level_sentinels:
+    planned_crop_sales:
+      plot_id: Farm-level
     plot_features:
       season: unknown_season
     crop_production:
@@ -440,8 +442,6 @@ Index Info:
       plot_id: Farm-level
       season: unknown_season
       production_obs: unresolved_observation
-    planned_crop_sales:
-      plot_id: Farm-level
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level

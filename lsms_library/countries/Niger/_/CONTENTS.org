@@ -6576,19 +6576,6 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
   decodes them, and they are an exception in GH #2161's residual.
 
-* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
-
-A person whose age nothing gives, and whose birth year is the year the household was visited, is
-served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
-age, because the birth date falls after the visit: 92 people in 2018-19 and one in 2021-22.  Nobody
-else's age moves.
-
-2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
-(=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
-the birth year, and disagreed with the roster for 132 people.
-258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
-=working_age= False: only a known age or an answer earns a row.
-
 * 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
 
 The form asks, of a crop still in stock, its main purpose, then whether the household plans to
@@ -6619,3 +6606,16 @@ one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
   2,000.  2018-19 has none per =Kg=.  In crops and units with ten or more prices, 6 and 27 are above
   five times the median; 5 and 26 of these come near it once divided by the quantity.
 - 88 of the 293 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 92 people in 2018-19 and one in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
+the birth year, and disagreed with the roster for 132 people.
+258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
+=working_age= False: only a known age or an answer earns a row.

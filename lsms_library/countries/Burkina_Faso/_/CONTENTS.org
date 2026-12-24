@@ -6359,19 +6359,6 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.
 
-* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
-
-A person whose age nothing gives, and whose birth year is the year the household was visited, is
-served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
-age, because the birth date falls after the visit: 41 people in 2018-19 and 38 in 2021-22.  Nobody
-else's age moves.
-
-2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
-(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
-with the roster for 355 people.
-280 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
-unknown to the table, and only a known age or an answer earns a row.
-
 * 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
 
 The form asks, of a crop still in stock, its main purpose, then whether the household plans to
@@ -6409,3 +6396,16 @@ one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
   are dropped, and codes 55, 58 and 64 take the roster text's label (105 rows, keyed
   =Burkina_Faso::planned_crop_sales::crop-code-from-roster-text=).
 - 145 of the 888 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 41 people in 2018-19 and 38 in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 355 people.
+280 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.
