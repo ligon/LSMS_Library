@@ -357,7 +357,7 @@ def test_uganda_totals_are_counted_once(built, group, wave):
 
     rest = df[j == REST[group]]
     key = f'Uganda::nonfood_expenditures::{group}-not-itemised'
-    assert len(rest) and (rest['Derivation'] == key).all()
+    assert len(rest) and rest['Derivation'].eq(key).fillna(False).all()
     assert df.loc[~j.isin(REST.values()), 'Derivation'].isna().all()
     households = rest.index.get_level_values('i')
     assert (served[households] - total[households]).abs().max() < 0.5
