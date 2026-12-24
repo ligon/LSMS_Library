@@ -1839,8 +1839,8 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "and is served as crop_production.harvest_status"},
             {'code': 'uses_overlap', 'waves': 'all',
              'text': "the uses need not add up to the harvest: the manuals held "
-                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12 and "
-                     "seed still in store under Q15"},
+                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12, and "
+                     "those of 2010-11 and 2011-12 seed still in store under Q15"},
         ),
     },
 }

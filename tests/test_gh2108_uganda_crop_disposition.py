@@ -221,6 +221,19 @@ def test_the_2015_16_sale_correction_is_one_function():
 
 RECORDS = {'2009-10': 20519, '2010-11': 20541, '2011-12': 19525, '2013-14': 17290,
            '2015-16': 19649, '2018-19': 15622, '2019-20': 17034}
+#: Answers above zero per use, counted from the raw AGSEC5A / AGSEC5B columns by a script
+#: that does not read ``CROP_USES``.  They hold the builder and the uses record to the
+#: data: two uses swapped in both files change them.
+POSITIVE = pd.DataFrame(
+    [[7089, 5039, 16705, 372, 34, 3750, 761, 1914],
+     [6935, 4877, 16880, 567, 51, 3303, 188, 1720],
+     [6825, 4795, 16559, 384, 59, 3715, 357, 1542],
+     [6462, 4878, 14586, 180, 38, 3115, 419, 1999],
+     [6896, 4443, 16992, 137, 66, 3493, 288, 2255],
+     [6053, 3440, 7069, 81, 22, 1616, 31, 1434],
+     [6677, 3360, 13936, 160, 46, 2895, 49, 1673]],
+    index=WAVES, columns=['sold', 'given', 'consumed', 'processed_for_sale', 'animal_feed',
+                          'seed', 'lost', 'stored'])
 #: Answering records crop_production has no row for: (a crop the table knows, none).
 UNLINKED = {('2009-10', 'A'): (27, 8), ('2009-10', 'B'): (19, 4), ('2010-11', 'A'): (185, 0),
             ('2011-12', 'B'): (1, 0), ('2013-14', 'A'): (0, 6), ('2013-14', 'B'): (0, 8),
@@ -254,6 +267,12 @@ class TestServed:
         assert len(flat) == 998546 and not flat.duplicated([*RECORD, 'use']).any()
         per = flat.groupby(['t', 'season'])['use'].nunique()
         assert per[per.ne(8)].to_dict() == {('2018-19', 'A'): 2}
+
+    def test_each_use_is_its_own_question(self, served):
+        flat, _ = served
+        above = flat[(flat['Quantity'].gt(0) | flat['Percent'].gt(0)).fillna(False)]
+        got = above.astype({'use': str}).groupby(['t', 'use']).size().unstack()
+        assert got.loc[WAVES, POSITIVE.columns].to_numpy().tolist() == POSITIVE.to_numpy().tolist()
 
     def test_each_record_is_one_of_crop_productions_or_counted(self, served):
         flat, harvest = served

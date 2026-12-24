@@ -3921,7 +3921,8 @@ CROP_USES = {
 
 #: Waves whose interviewer manual tells the enumerator to count under Q12 what the
 #: household still expects to give.  No manual is held for the other four; the
-#: catalogue has 2009-10's (entry 1001), which says the same and is not read yet.
+#: catalogue has 2009-10's (entry 1001), which reads the same way, so that wave could
+#: be added here.
 _GIVEN_MAY_BE_PLANNED = ('2010-11', '2011-12', '2019-20')
 _NO_MANUAL = ('2009-10', '2013-14', '2015-16', '2018-19')
 

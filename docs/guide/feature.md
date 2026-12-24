@@ -191,12 +191,19 @@ serves: use one or the other. The survey asks no unit for the other uses, so
 they carry the harvest's (`u_source` is `harvest-record`). Losses are a
 percentage in `Percent`; 33 answers in 2009-10 are above 100 and are kept as
 recorded. The uses can overlap (seed still in store, gifts still expected), so
-do not add them up to a harvest. 268 of the 130,180 records have no
+do not add them up to a harvest. Some losses may be quantities rather than
+percentages, so treat `lost` with care. 268 of the 130,180 records have no
 `crop_production` row, because the household reported a use but neither a
-harvest nor a sale, or no crop the library knows.
+harvest nor a sale, or no crop the library knows. Six coffee records of 2019-20
+link only after you remove the `/row:...` ending of `production_obs`, and then
+need the unit as well, because two records there share the key.
 
 `crop_disposition(valuation='sale_price')` works for Uganda too, only when you
-ask for it. Three cautions: uses are priced in the harvest's unit, which the
+ask for it. **Do not use a total of these values yet.** A few households recorded
+their own sale in grams or a few kilograms, which gives an absurd price: 100 of
+the 133,202 valued uses hold 73% of the UGX 31.7 billion. Ethiopia's table has the
+same problem: one use holds 79% of its total. Medians are usable. Three more
+cautions: uses are priced in the harvest's unit, which the
 survey does not state; overlapping uses are each valued, so their values should
 not be added up; and kilograms come from units that state a mass or from
 relative prices, not from the weight the household reported for its unit.

@@ -9943,7 +9943,9 @@ Visits are not calendar seasons (GH #2151).
 | =stored=             | Q22 in 2009-10 and 2010-11 (Q21 there is the purpose); Q21 from 2011-12 |
 
 Checked against the printed forms of 2010-11, 2011-12, 2013-14, 2018-19 and 2019-20 and the 2009-10
-data description.  The agriculture form of 2015-16 is not held here: that wave rests on its variable labels.
+data description.  The agriculture forms of 2009-10 and 2015-16 are not held here, so here 2015-16 rests on its
+variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45967 and, the manual, 45972; entry
+3460, download 46595).  The review of PR #2405 read them, and they confirm every column.
 
 *A record links to =crop_production= by its keys, but not every one does.*
 
@@ -9967,8 +9969,8 @@ data description.  The agriculture form of 2015-16 is not held here: that wave r
   =Condition_sold=).  Never add the two tables.
 
 *The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
-=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual says Q12
-is in the sale's unit ("6a and 7c"): of the 3,360 records there with a positive Q12, 1,187 have both units
+=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual names
+both the harvest's and the sale's column there ("6a and 7c").  Of the 3,360 records there with a positive Q12, 1,187 have both units
 and 37 have two different ones (21 in visit A, 16 in visit B), served in the harvest's unit as ruled.
 Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
 
@@ -9976,7 +9978,12 @@ Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A
 positive use and no harvest quantity, and 3 have one beside a harvest of 0.  50 sales have a value and no
 quantity (=blank=, with the =Value=).
 
-*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.
+*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.  They look like
+damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 162, 163 or 211.  The other two
+(300 and 320) equal what the other uses leave of the harvest, so they are quantities.
+*Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
+one unit throughout), the loss equals that part as a quantity only in 186, as a percentage only in 95, either way in
+29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
 
 *99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
 is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
@@ -9988,15 +9995,19 @@ asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs[
 carries it.
 
 *=u_native= and =condition_native= are often a bare code*, =UML=<code>=: the 2009-10 and 2010-11 files ship no
-value labels for units or states (all their rows), and 2018-19 visit B leaves some unit codes unlabelled (1,265
-use rows).  =u= and =condition= are decoded through the country's crop tables in every wave.
+value labels for units or states (all their rows), and later files leave some unit codes unlabelled: 2013-14 (3,392
+rows in visit A, 84 in B), 2015-16 (28) and 2018-19 visit B (1,265).  States too: 2011-12 (18), 2013-14 (214) and
+2015-16 (3,205, nearly all visit B).  =u= and =condition= are decoded through the country's crop tables in every wave.
 
-*The uses overlap*: Q12 includes gifts still expected and Q15 seed still in store (2010-11 manual, p. 20),
+*The uses overlap*: Q12 includes gifts still expected (three manuals) and Q15 seed still in store (2010-11 manual,
+p. 20, and 2011-12; the 2019-20 manual says only "saved for seed"),
 so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
 one unit throughout (2018-19 visit A left out), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
-every wave.  That also supports the harvest's unit for the uses: a use in another unit would not add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
+every wave.  So the answers are on the scale of the harvest's number, as they should be in its unit.  It is no proof of the
+unit: of 1,594 records whose sale names another unit than the harvest, 80% add up within a tenth too, raw number to
+raw number, so some answers may have been made to add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
 =realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
-four waves, for which none is held.
+four waves, for which none is held (the catalogue's 2009-10 manual says it too, so that wave could be filled).
 
 *Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
 quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
@@ -10004,13 +10015,18 @@ quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too l
 
 *Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
 for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
-and losses, 133,199 are valued and 36,981 are not.  Weak points:
+and losses, 133,202 are valued and 36,978 are not.  Weak points:
 - uses are priced in the harvest's unit, which they have only by the ruling above;
 - uses that overlap are each valued, so do not add up the values;
 - kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
+- *a few absurd own-sale prices dominate the totals*.  The valued uses add up to UGX 31.7 billion, and 100 of them
+  hold 73% of it.  The twelve largest hold 67%: they belong to seven households whose own sale is recorded in
+  grams or in a few kilograms (one sold 2 grams of yam for 70,000, so three 50 kg sacks are valued at 5.25 billion;
+  another sold 2 kg of pigeon peas for 560,000).  The rule does not ask whether an own-sale price is plausible.
+  Medians are usable; do not use a total until such prices are screened.  Ethiopia's table has the same problem;
 - *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
   priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
-Check: on 22,165 records with a sale and a valued use in the same unit (38,966 uses), the price used over the
+Check: on 22,165 records with a sale and a valued use in the same unit (38,967 uses), the price used over the
 record's own sale price has median 1.00, tenth to ninetieth percentile 0.92 to 1.10.  Most of that is the household's own price.
 With each household's sales withheld in turn (five groups, 38,370 uses) it is 1.00, 0.56 to 1.95, and 86% are
 within a factor of two; medians by wave are 1.00 to 1.04.
