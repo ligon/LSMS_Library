@@ -126,6 +126,9 @@ Index Info:
     # GH #2242: producers' household rainfall.  `Period` is the weather year or
     # `average`, never the survey wave.  No `v`, as for household_geovariables.
     household_rainfall: (t, i, Period, Window)
+    # GH #2291, #2290: where the household lives relative to a baseline wave.
+    # No `v`: `v` is the sampling cluster, which a mover keeps.
+    household_residence: (t, i)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -627,6 +630,49 @@ Columns:
         As under `food_acquired.Derivation`: the registry key of a withheld
         field on this row (its `columns` entry names which one).  First
         instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
+  household_residence:
+    # GH #2291 (Malawi); GH #2290 (Tanzania, not built) adds its own columns.
+    # SkunkWorks/household_geovariables.org.  Every fact here is relative to a
+    # baseline wave.  None is a move between two consecutive interviews, and
+    # none says where the household farms.
+    Arm:
+      type: str
+      required: true
+      note: The part of the sample the household belongs to.
+      spellings:
+        panel: []
+        cross-section: []
+    BaselineWave:
+      type: str
+      optional: true
+      note: |
+        The wave the household's location is compared with.  Blank where there
+        is none, as for a cross-section household.
+    BaselineDistance:
+      type: str
+      optional: true
+      note: |
+        How far the household lives from where it, or the household it split
+        from, lived in BaselineWave: the producer's distance, in bands.  A
+        limit belongs to the nearer band: exactly 1 km is `at most 1 km`.
+        `unrecorded` is a panel household with no distance; `not applicable`
+        has no baseline.  The bands are not one scale across waves.  Malawi
+        2019-20 uses `under 5 km` and `5 km or more`, because its file has
+        nothing between 0 and 5 km; compare it with other waves at 5 km.
+      spellings:
+        at most 1 km: []
+        over 1 to 5 km: []
+        over 5 km: []
+        under 5 km: []
+        5 km or more: []
+        unrecorded: []
+        not applicable: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the band.
+        Blank on `unrecorded` and `not applicable`.
   plot_geovariables:
     SourceMember:
       type: str
@@ -2337,7 +2383,9 @@ Columns:
     # (lsms_library/_relabel_sum.py).  Every column without it must agree
     # inside such a group or the group is left as it is.  The entries below
     # exist only to carry that flag: no `type`, which would recast the
-    # served column (`_load_canonical_dtypes`), and no `monetary`.
+    # served column (`_load_canonical_dtypes`), and no `monetary`, except on
+    # `Value_harvested`, which `numeraire=` would otherwise leave unconverted
+    # (GH #2011).
     Quantity:
       optional: true
       additive: true
@@ -2353,7 +2401,27 @@ Columns:
     Value_harvested:
       optional: true
       additive: true
-      note: The household's own valuation of the line's harvest (Nigeria).
+      monetary: true
+      note: The household's own valuation of the line's harvest (Nigeria, Malawi).
+    Value_harvested_check:
+      type: str
+      optional: true
+      note: >-
+        Marks a line whose `Value_harvested` does not fit its `Quantity`; the
+        values are as recorded. The value per unit is compared with the median
+        for the same wave, crop and unit. `low_per_unit`: far below it.
+        `low_per_unit_equals_count`: far below it, and the value is the same
+        number as the quantity. `not_judged`: no usable median (few lines, or a
+        unit that names none). A mark does not say which of the two is wrong.
+        NA means not marked, NOT verified: a value that equals the quantity
+        without being low is NA, as is a zero or a very high value. The mark
+        depends on the other lines of the wave, never on another wave. The country's
+        data_scheme.yml or CONTENTS.org gives its factor and minimum number of
+        lines. First filled for Malawi 2019-20 and 2024-25 (GH #2034).
+      spellings:
+        low_per_unit: []
+        low_per_unit_equals_count: []
+        not_judged: []
     Value_seed:
       optional: true
       additive: true
@@ -3398,6 +3466,8 @@ Columns:
       spellings:
         food-file: []         # released on the same line as the amount
         conversion-table: []  # the release's own table, by item, unit and place
+        conversion-table-rescaled: []  # that table, read at another scale than its flag says
+        metric-unit: []       # the unit's own scale; a litre counts as 1 kg
     Quantity_kg:
       type: float
       optional: true
@@ -3562,6 +3632,13 @@ Columns:
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`.  First instance here:
+        `Uganda::nonfood_expenditures::health-not-itemised`, the part of a
+        recorded total that no item accounts for.
     Answer:
       type: str
       optional: true
