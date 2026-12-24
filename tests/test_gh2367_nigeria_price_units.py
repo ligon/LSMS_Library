@@ -1,6 +1,6 @@
 """Nigeria community prices, 2011Q1 and 2013Q1, against the printed list (GH #2367, #2360).
 
-``fixtures/nigeria_c8_printed_list.csv`` is Section C8 of the two post-harvest
+``fixtures/nigeria_c8_printed_list.txt`` is Section C8 of the two post-harvest
 community questionnaires: every item code, the unit printed beside it in each
 round (blank: not on that round's list), the label it is served under (blank:
 not served) and the number of priced rows in the released file.
@@ -41,7 +41,7 @@ def nigeria():
 def expected(t):
     """{code: (label, unit, priced rows)} of the items served in round ``t``."""
     from pathlib import Path
-    table = pd.read_csv(Path(__file__).with_name('fixtures') / 'nigeria_c8_printed_list.csv',
+    table = pd.read_csv(Path(__file__).with_name('fixtures') / 'nigeria_c8_printed_list.txt',
                         dtype='string', keep_default_na=False)
     table = table[table[f'unit_{t}'].ne('')]
     return {int(code): (label or None, WORDS[unit] if label else None, int(rows)) for code, label, unit, rows in

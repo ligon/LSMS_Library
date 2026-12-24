@@ -2553,7 +2553,7 @@ either item.  Aggregate: Fish, and Soya milk.
 The released files have an item code, an availability answer and a price: no
 unit or size column.  The unit printed beside each item is the only source; the
 code's value label repeats the size or container and agrees with it.  The whole
-list is =tests/fixtures/nigeria_c8_printed_list.csv=.
+list is =tests/fixtures/nigeria_c8_printed_list.txt=.
 
 - The two rounds differ for seven items (W1 / W2): cocoyam, plantains, sweet
   potatoes, Irish potatoes (PIECE / KG), cashew nuts (KG / BOTTLE), pineapple

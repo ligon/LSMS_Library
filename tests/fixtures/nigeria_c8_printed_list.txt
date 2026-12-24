@@ -1,0 +1,152 @@
+code,printed_item,unit_2011Q1,unit_2013Q1,label,priced_2011Q1,priced_2013Q1
+1,Guinea corn/sorghum,KG,KG,Guinea corn/sorghum,313,303
+2,Millet,KG,KG,Millet,252,263
+3,Maize - white,KG,KG,Maize,417,383
+4,Maize - yellow,KG,KG,Maize,318,312
+5,Rice - local,KG,KG,Rice--local,393,382
+7,Rice - imported,KG,KG,Rice--imported,373,400
+8,Bread,PIECE,PIECE,Bread,461,469
+9,Buns,PIECE,PIECE,Buns/Pofpof/Donuts,336,369
+10,Biscuits,PIECE,PIECE,Biscuits,450,464
+11,Maize flour,KG,KG,Maize flour,123,94
+20,Millet flour,KG,KG,Millet flour,29,27
+21,Wheat flour,KG,KG,Wheat flour,111,93
+22,Yam flour,KG,KG,Yam flour,132,103
+23,Cassava flour,KG,KG,Cassava flour,200,161
+24,Plantain flour,KG,KG,Plantain flour,26,14
+30,Cassava - roots,PIECE,PIECE,Cassava--roots,268,256
+31,Yam - roots,PIECE,PIECE,Yam--roots,391,403
+32,Gari - white,KG,KG,Gari--white,395,447
+33,Gari - yellow,KG,KG,Gari--yellow,332,334
+34,Cocoyam,PIECE,KG,Cocoyam,226,221
+35,Plantains,PIECE,KG,Plantains,281,273
+36,Sweet potatoes,PIECE,KG,Sweet potatoes,289,254
+37,Irish Potatoes,PIECE,KG,Potatoes,84,62
+38,Fufu/Cassava dough (akpu),KG,KG,Fufu/Cassava dough (akpu),198,140
+50,Cow peas/brown/white,KG,KG,Brown beans,188,232
+51,Soya beans,KG,KG,Soya beans,211,224
+52,Moi moi,PIECE,PIECE,Moi moi,401,416
+53,Akara (bean cake),PIECE,PIECE,Akara (bean cake),450,451
+54,Kulikuli (groundnut cake),KG,KG,Kulikuli (groundnut cake),265,253
+55,Locust bean (dawadawa),KG,KG,Locust bean,251,234
+60,Bambara nuts,KG,KG,Bambara nut,101,98
+61,Groundnuts,KG,,Groundnuts (shelled),416,0
+611,Groundnuts (shelled),,KG,Groundnuts (shelled),0,407
+612,Groundnuts (unshelled),,KG,Groundnuts (unshelled),0,245
+62,Kola nuts,KG,KG,Kola nut,307,295
+63,Palm nuts,KG,KG,Palm kernel,103,126
+64,Cashew nuts,KG,BOTTLE,Cashew nut,76,68
+65,Coconuts,PIECE,PIECE,Coconut,261,273
+70,Palm oil,LITRE,LITRE,Palm oil,466,472
+71,Coconut oil,LITRE,LITRE,Coconut oil,30,20
+72,Shea butter,CONTAINER,CONTAINER,Sheabutter,51,42
+73,Butter,CONTAINER,CONTAINER,Butter/Margarine,129,126
+74,Cheese,CONTAINER,CONTAINER,Cheese (wara),35,26
+75,Animal fats,CONTAINER,CONTAINER,Animal fat,37,20
+76,Groundnut oil,LITRE,LITRE,Groundnut oil,453,462
+78,Margarine,CONTAINER,CONTAINER,Butter/Margarine,204,158
+80,Bananas,BUNCH,BUNCH,Bananas,354,371
+81,Water melon,PIECE,PIECE,Watermelon,211,243
+82,Orange/tangerine,PIECE,PIECE,Orange/tangerine,333,350
+83,Mangoes,PIECE,PIECE,Mangoes,249,193
+84,Paw paw,PIECE,PIECE,Pawpaw,322,363
+85,Avocado pear,PIECE,PIECE,Avocado pear,134,165
+86,Pineapples,PIECE,PIECE,Pineapples,305,284
+87,Pineapple juice,PIECE,LITRE,Pineapple juice,108,183
+88,Orange juice,LITRE,LITRE,Orange juice,162,187
+90,Fruit canned,CAN,CAN,Fruit canned,104,108
+91,Fruit juice canned,CAN,CAN,Fruit juice canned/Pack,156,139
+101,Tomatoes,TRAY,TRAY,Tomatoes,422,425
+102,Onions,PIECE,PIECE,Onions,461,470
+103,Garden eggs/egg plant,PIECE,PIECE,Garden eggs/egg plant,291,308
+104,Okra - fresh,TRAY,TRAY,Okra--fresh,362,364
+105,Okra - dried,TRAY,TRAY,Okra--dried,265,268
+106,Pepper,TRAY,,Fresh Pepper,441,0
+1061,Fresh Pepper,,TRAY,Fresh Pepper,0,378
+1062,Dried Pepper,,TRAY,Dry Pepper,0,234
+107,Cabbage lettuce,BUNDLE,BUNDLE,Cabbage,103,92
+108,Cucumber,PIECE,PIECE,Cucumber,112,126
+109,Cocoyam leaves,BUNDLE,BUNDLE,"Leaves (Cocoyam, Spinach, etc.)",32,15
+111,Tomato puree,CAN,CAN,Tomato puree (canned),342,328
+120,Chicken,KG,KG,Chicken,407,413
+121,Duck,KG,KG,Duck,246,211
+122,Guinea Fowl,KG,KG,Other domestic poultry,172,168
+123,Game Birds,KG,KG,Wild game meat,20,23
+125,Agricultural eggs,CRATE,CRATE,Agricultural eggs,326,350
+126,Local eggs,PIECE,PIECE,Local eggs,355,356
+130,Beef,KG,KG,Beef,428,399
+131,Mutton,KG,KG,Mutton,192,165
+132,Pork,KG,KG,Pork,116,111
+133,Goat,KG,KG,Goat,352,345
+134,Wild game meat,KG,KG,Wild game meat,85,59
+136,Canned beef,CAN,CAN,Canned beef/corned beef,66,49
+140,Fish - fresh,KG,KG,Fish--fresh,217,223
+141,Fish - frozen,KG,KG,Fish--frozen,351,352
+142,Fish - smoked,KG,KG,Fish--smoked,314,304
+143,Fish - dried,KG,KG,Fish--dried,333,309
+144,Fish - fried,KG,KG,Fish--fried,210,134
+145,Snails,KG,KG,Snails,140,120
+146,"Seafood (lobster, crab, prawns, etc)",KG,KG,"Seafood (lobster, crab, prawns, etc)",43,24
+147,Canned fish/seafood,CAN,CAN,Canned fish/seafood,123,112
+150,Fresh milk,CONTAINER,CONTAINER,Fresh milk,123,123
+1511,Milk powder - Small,TIN,TIN,Milk powder,193,144
+1512,Milk powder - Medium,TIN,TIN,Milk powder,202,262
+1513,Milk powder - Large,TIN,TIN,Milk powder,105,79
+152,Baby milk powder,TIN,TIN,Baby milk powder,181,147
+1531,Milk tinned (unsweetened) - Small,TIN,TIN,Milk tinned (unsweetened),200,188
+1532,Milk tinned (unsweetened) - Medium,TIN,TIN,Milk tinned (unsweetened),213,269
+1533,Milk tinned (unsweetened) - Large,TIN,TIN,Milk tinned (unsweetened),49,22
+154,Soya milk,BOTTLE,BOTTLE,Soya milk,64,87
+1551,Yoghurt - Small,BOTTLE,BOTTLE,Other milk products,177,208
+1552,Yoghurt - Medium,BOTTLE,BOTTLE,Other milk products,128,153
+1553,Yoghurt - Large,BOTTLE,BOTTLE,Other milk products,67,68
+1601,Coffee,SATCHET,SATCHET,Coffee,203,236
+1602,Coffee,TIN,TIN,Coffee,146,135
+1611,Chocolate drinks - Small,TIN,TIN,Chocolate drinks (including Milo),191,139
+1612,Chocolate drinks - Medium,TIN,TIN,Chocolate drinks (including Milo),221,271
+1613,Chocolate drinks - Large,TIN,TIN,Chocolate drinks (including Milo),99,97
+1621,Tea,PIECE,PIECE,Tea,295,316
+1622,Tea,PACKET,PACKET,Tea,258,272
+170,Cooked rice and stew,PLATE,PLATE,Cooked rice and stew,373,388
+171,Fufu and soup,PLATE,PLATE,Fufu and soup,279,276
+172,Tuo and soup,PLATE,PLATE,Tuo and soup,178,186
+173,Amala and soup,PLATE,PLATE,Amala and soup,149,135
+174,Gari and soup,PLATE,PLATE,Gari and soup,316,319
+175,Pounded yam and soup,PLATE,PLATE,Pounded yam and soup,246,230
+1801,Sugar,WRAP,WRAP,Sugar,353,383
+1802,Sugar,PACKET,PACKET,Sugar,219,313
+181,Jams,BOTTLE,BOTTLE,Jams,53,21
+182,Honey,BOTTLE,BOTTLE,Honey,236,237
+183,Confectionary - not frozen,BOWL,BOWL,Other sweets and confectionary,7,7
+184,Ice cream,LITRE,LITRE,Ice cream,61,41
+1901,Condiments,WRAP,WRAP,"Condiments (salt, spices, pepper, etc)",341,210
+1902,Condiments,CONTAINER,CONTAINER,"Condiments (salt, spices, pepper, etc)",149,75
+1911,Salt,,WRAP,,0,403
+1912,Salt,,CONTAINER,,0,209
+1921,Ground Ogbono,,WRAP,,0,141
+1922,Unground Ogbono,,MILK CUP,,0,206
+1931,Mellon (shelled),,MILK CUP,,0,217
+1932,Mellon (unshelled),,MILK CUP,,0,128
+2001,Bottled water - Small,BOTTLE,BOTTLE,Bottled water,256,190
+2002,Bottled water - Medium,BOTTLE,BOTTLE,Bottled water,212,175
+2003,Bottled water - Large,BOTTLE,BOTTLE,Bottled water,159,141
+201,Sachet water,CL,50 CL,Sachet water,418,431
+202,Malt drinks,75CL,75CL,Malt drinks,359,388
+2031,Soft drinks,35CL,35CL,"Soft drinks (Coca Cola, spirit, etc)",364,405
+2032,Soft drinks,50CL,50CL,"Soft drinks (Coca Cola, spirit, etc)",284,317
+2033,Soft drinks,CAN,CAN,"Soft drinks (Coca Cola, spirit, etc)",224,290
+204,Kunu (Avg.weight),BOTTLE,BOTTLE,Kunu,181,208
+9001,Beer - small,BOTTLE,BOTTLE,Beer (local and imported),120,63
+9002,Beer - Medium,BOTTLE,BOTTLE,Beer (local and imported),115,189
+9003,Beer - Large,BOTTLE,BOTTLE,Beer (local and imported),86,133
+9004,Beer - Can,BOTTLE,BOTTLE,Beer (local and imported),59,155
+9011,Stout - small,BOTTLE,BOTTLE,Beer (local and imported),232,274
+9012,Stout - Medium,BOTTLE,BOTTLE,Beer (local and imported),117,211
+9013,Stout - Large,BOTTLE,BOTTLE,Beer (local and imported),127,181
+9014,Stout - Can,BOTTLE,BOTTLE,Beer (local and imported),80,158
+903,Palm wine,BOTTLE,BOTTLE,Palm wine,233,243
+904,Pito,BOTTLE,BOTTLE,Pito,55,48
+905,Akpeteshie,BOTTLE,BOTTLE,Other alcoholic beverages,79,82
+906,Gin,BOTTLE,BOTTLE,Gin,193,224
+951,Cigarette ( 1-Pkt),PACKET,PACKET,,366,381
+952,Tobacco (processed),ROLL,ROLL,,101,73

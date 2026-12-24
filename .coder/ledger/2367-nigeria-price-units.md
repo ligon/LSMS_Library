@@ -1,7 +1,7 @@
 # 2367: Nigeria community prices, 2011Q1 and 2013Q1: printed units, labels, missing items
 
 - Source: printed Section C8 of both post-harvest community questionnaires, transcribed in
-  `tests/fixtures/nigeria_c8_printed_list.csv`. The files have no unit or size column.
+  `tests/fixtures/nigeria_c8_printed_list.txt`. The files have no unit or size column.
 - `_W1W2_PRICE_UNIT` holds 2011Q1's units, `_W2_PRICE_UNIT` the seven that differ in 2013Q1;
   `_resolve_w1w2_price_item(code, t)` reads both.
 - New `u` labels are codes 1023-1029. `u_kg` and `KNOWN_METRIC` give none of them a weight;
