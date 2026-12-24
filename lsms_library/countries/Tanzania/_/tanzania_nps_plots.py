@@ -767,6 +767,8 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     # By key: plot_features_for_wave merges the two members and may reorder them.
     use = pd.Series(season_use(sec3a[colmap['use']]).to_numpy(), dtype='string',
                     index=_keys(zip(sec3a[hh].apply(format_id), sec3a[pl].apply(format_id))))
+    if not use.index.is_unique:
+        raise ValueError(f'plot_features {t}: duplicate 3A keys')
     long['SeasonUse'] = use.reindex(joined.index).to_numpy()
     if history is not None:
         control = plot_control(history, sec02, sec3a, hh, pl).reindex(joined.index)

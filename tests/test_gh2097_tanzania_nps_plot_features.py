@@ -398,6 +398,15 @@ def test_control_refuses_members_that_do_not_match(member, change, match):
         T.plot_control(**frames, household="sdd_hhid", plot="plotnum")
 
 
+@pytest.mark.parametrize("t", ["2019-20", "2020-21"])
+def test_a_plot_twice_in_3a_is_refused_by_name(plot_features_for_wave, t):
+    history, sec02, sec3a, sec3b = _history()
+    twice = pd.concat([sec3a, sec3a.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match=f"plot_features {t}: duplicate 3A keys"):
+        T.modern_plot_features(t, 5639, sec02, twice, sec3b, COLMAP, COLMAP3B, ("ag2a_05a", None),
+                               plot_features_for_wave, MEMBERS, history=history if t == "2020-21" else None)
+
+
 def test_an_unknown_use_code_is_refused():
     assert T.season_use(pd.Series([1.0, None, 6.0], name="ag3a_03")).tolist() == ["cultivated", pd.NA, "other"]
     with pytest.raises(ValueError, match="ag3a_03 has codes"):

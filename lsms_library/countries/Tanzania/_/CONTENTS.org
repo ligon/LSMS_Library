@@ -6186,11 +6186,12 @@ Pinned: =tests/test_farm_participation.py=.
 =plot_features= serves three recorded answers on =long rains= rows.  No row is
 removed and no area is filled in.
 
-- =StillHeld= (=ag01_04= of =ag_sec_01=), 2020-21 only: 2,834 yes, 951 no,
+- =StillHeld= (=ag01_04= of =ag_sec_01=, labelled "Does the household still
+  control this [PLOT]?"), 2020-21 only: 2,834 yes, 951 no,
   2,775 blank.  2,774 of the blanks are plots new in the round, which are not
   asked; one is a plot listed before with no answer (=3018-001-02=, plot 1).
 - =NoLongerHeldReason= (=ag01_11=), asked of the 951: taken 303, given away
-  208, stopped renting or sharecropping 185, sold 170, abandoned 71,
+  208, stopped renting 185 (value label "STOPPED RENTING/SHARECROPPING"), sold 170, abandoned 71,
   redistributed by village 11, blank 3.
 - =SeasonUse= (=ag3a_03=), 2019-20 and 2020-21.  It is not called =LandUse=:
   Cambodia's =LandUse= is the kind of land.
@@ -6204,8 +6205,13 @@ longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
 the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
 of this stops being true.
 
+The printed 2020-21 form we hold has no plot history, so the wording of these
+questions rests on the labels.  The answer is as of the interview (December
+2020 to January 2022), not of the season of the row.
+
 The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
-=plot_inputs=.  They are in 694 households, 100 of which list no other plot.
+=plot_inputs=, because the interview did not ask about them; it does not
+follow that nothing was grown before they were given up.  They are in 694 households, 100 of which list no other plot.
 =transformations.nb_plots= leaves them out, and their =Certificate= is NA
 (next entry).
 
@@ -6214,8 +6220,10 @@ neither an area nor a use.  It is the same pattern as the 951, so giving them
 up is likely, but it is NOT recorded, and nothing is derived for them.  Two
 sets have 275 plots: no use (the 270, 4 new plots, and 1 earlier plot that has
 an area) and no area (the 270, the same 4, and 1 new plot that has a use).
-"Other" is 719 of the 2,305 answers, 651 of them on new plots; the release's
-text for it was not read.
+"Other" is 719 of the 2,305 answers, 652 of them on new plots.  Neither round's
+=ag_sec_3a= has a specify field for it.  It does not mean land outside the
+farm: in 2020-21 the history form gives agricultural as the current use of
+432 of the 617.
 
 *Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
 history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
