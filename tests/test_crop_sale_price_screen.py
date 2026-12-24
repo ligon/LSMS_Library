@@ -74,7 +74,7 @@ def test_a_use_only_implausible_sales_could_price_is_blank():
     use = value(out, 'h1', 'stored')
     assert pd.isna(use['Value']) and use['valuation_withheld'] == 'only_implausible_sale_prices'
     assert value(out, 's9', 'sold')['valuation_caution'] == HIGH
-    assert counts(out)['sale_prices_compared'] == {'kg_same_state': 4, 'kg_any_state': 1}
+    assert counts(out)['sale_prices_compared'] == {'unit_same_state': 4, 'kg_any_state': 1}
 
 
 def test_the_other_state_judges_a_price_and_never_supplies_one():

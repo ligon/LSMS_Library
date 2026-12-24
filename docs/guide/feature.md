@@ -199,16 +199,38 @@ link only after you remove the `/row:...` ending of `production_obs`, and then
 need the unit as well, because two records there share the key.
 
 `crop_disposition(valuation='sale_price')` works for Uganda too, only when you
-ask for it. **Do not use a total of these values yet.** A few households recorded
-their own sale in grams or a few kilograms, which gives an absurd price: 100 of
-the 133,202 valued uses hold 73% of the UGX 31.7 billion. Ethiopia's table has the
-same problem: one use holds 79% of its total. Medians are usable. Three more
-cautions: uses are priced in the harvest's unit, which the
+ask for it. Before you use a total, read
+[the next section](#crop-uses-are-valued-at-sale-prices-that-have-been-compared).
+Three more cautions: uses are priced in the harvest's unit, which the
 survey does not state; overlapping uses are each valued, so their values should
 not be added up; and kilograms come from units that state a mass or from
 relative prices, not from the weight the household reported for its unit.
 Almost no use of 2011-12 is valued, because that wave does not record the
 condition in which a crop was sold.
+
+### Crop uses are valued at sale prices that have been compared
+
+`crop_disposition(valuation='sale_price')` prices what a household ate, gave
+away or stored at its own sale price for that crop, or else at a median of other
+sales. Some recorded sales give an absurd price: "2 grams" of yam for 70,000
+shillings. So each sale's price is first compared with the median price of at
+least three other households, one vote each: same wave, crop, condition and unit,
+or else per kilogram. More than 10 times above or below it, the sale stays as
+recorded but prices nothing. Nothing changes unless you ask for the valuation.
+
+Each case has a name, the same in the columns, in the counts by wave
+(`df.attrs['crop_disposition_valuation']`) and in the warning:
+
+| Column | Name | Meaning |
+|---|---|---|
+| `valuation_withheld` | `own_sale_price_implausible` | The household's own sale failed the comparison. The use is left blank, not given the median, because a wrong unit can run through a household's answers. |
+| `valuation_withheld` | `only_implausible_sale_prices` | Only other households' failed sales could have priced the use. Blank. |
+| `valuation_caution`, use rows | `priced_from_fewer_than_three_sellers` | The price is a median over one or two selling households. The value is kept; drop these rows to be stricter. |
+| `valuation_caution`, use rows | `own_sale_price_not_compared` | Too few others sold the crop to judge the household's own price. The value is kept. |
+| `valuation_caution`, sale rows | `sale_price_implausibly_high`, `sale_price_implausibly_low` | The sale failed the comparison. |
+| `valuation_caution`, sale rows | `sale_price_not_compared` | Too few other sellers. The sale keeps its price. |
+
+@@TABLE@@
 
 ## Prices and international units
 
