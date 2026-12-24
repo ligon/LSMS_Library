@@ -1,8 +1,8 @@
-"""GH #2425: three Mali 2021-22 households are linked by their people, not by their number.
+"""GH #2425: 32 Mali 2021-22 households whose 2018-19 household is decided by name.
 
-Maintainer, 2026-12-24: today's 740-9 and 740-10 have each other's 2018-19 people, and today's
-1145-10 has those of 2018-19's 1145-12.  Today's 1145-12 is another household and keeps its own
-``EHCVM21_`` id.  Every other link is as it was.
+Maintainer, 2026-12-24: 21 have the people of another number's household, nine flagged "Non" have
+those of their own number, and two flagged "Oui" are linked to nobody.  The guard of GH #536
+(no link to a number in use) gave way to what must hold: no two households linked to one.
 
 ``TestCommitted`` reads the committed files and invented frames; ``TestAgainstTheFiles``
 (``requires_s3``) recounts who matches whom in the raw rosters and reads the served tables.
@@ -10,6 +10,7 @@ Maintainer, 2026-12-24: today's 740-9 and 740-10 have each other's 2018-19 peopl
 import importlib.util
 import json
 import warnings
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -21,9 +22,34 @@ from lsms_library.paths import countries_root
 
 C_DIR = Path(countries_root()) / "Mali"
 OLD, NEW = "2018-19", "2021-22"
-KEY = "Mali::panel_ids::linked-by-people-not-number"
-PEOPLE = {"EHCVM21_740009": "740010", "EHCVM21_740010": "740009", "EHCVM21_1145010": "1145012"}
-LINKED = 5011
+RAW = "EHCVM21_"
+PEOPLE_KEY = "Mali::panel_ids::linked-by-people-not-number"
+FLAG_KEY = "Mali::panel_ids::own-number-against-flag-linked"
+LINKED = 5035
+
+# (grappe, number now): (number then, people of 2018-19 found again within one year of birth,
+# in the same year, people then, of today's pre-loaded list how many are that household's, list).
+PEOPLE = {
+    (25, 6): (8, 2, 2, 6, 3, 6), (39, 5): (6, 5, 3, 6, 5, 5), (105, 9): (12, 4, 4, 4, 4, 4),
+    (105, 12): (11, 4, 2, 10, 4, 6), (112, 1): (9, 5, 3, 8, 5, 7), (112, 9): (10, 4, 2, 9, 4, 8),
+    (150, 10): (12, 23, 13, 43, 24, 36), (164, 8): (12, 6, 3, 11, 6, 6),
+    (244, 9): (10, 4, 4, 5, 4, 5), (249, 5): (12, 3, 3, 3, 3, 3), (309, 8): (9, 4, 3, 5, 4, 5),
+    (309, 9): (10, 5, 3, 11, 6, 10), (488, 3): (4, 10, 4, 16, 10, 12), (505, 8): (10, 3, 3, 5, 4, 4),
+    (660, 7): (8, 3, 1, 5, 4, 5), (705, 5): (7, 2, 1, 5, 3, 4), (740, 9): (10, 4, 3, 5, 1, 1),
+    (740, 10): (9, 3, 1, 5, 1, 1), (910, 5): (6, 3, 3, 3, 3, 3), (1084, 10): (12, 2, 2, 4, 2, 2),
+    (1145, 10): (12, 4, 4, 4, 2, 4)}
+AGAINST_FLAG = {
+    (99, 2): (2, 5, 2, 9, 5, 6), (144, 6): (6, 6, 4, 13, 5, 9), (270, 6): (6, 4, 3, 5, 2, 4),
+    (271, 8): (8, 3, 3, 6, 3, 4), (1225, 4): (4, 4, 4, 4, 4, 4), (1225, 6): (6, 3, 0, 4, 3, 3),
+    (1226, 5): (5, 4, 2, 4, 4, 4), (1229, 4): (4, 6, 2, 11, 6, 6), (1229, 6): (6, 7, 2, 15, 6, 7)}
+NOT_LINKED = {(684, 1), (1084, 12)}
+
+
+def _id(grappe, number, prefix=""):
+    return f"{prefix}{grappe}{number:03d}"
+
+
+MOVED = {_id(*k, RAW): _id(k[0], v[0]) for k, v in PEOPLE.items()}
 
 
 def _committed():
@@ -65,54 +91,79 @@ def _fits(then, now, within=1):
 
 
 class TestCommitted:
-    def test_three_links_go_to_another_number_and_the_rest_to_their_own(self):
+    def test_the_two_files(self):
         updated, links = _committed()
         assert updated[NEW] == links and len(links) == LINKED
-        assert {k: v for k, v in links.items() if k != f"EHCVM21_{v}"} == PEOPLE
-        assert len(set(links.values())) == LINKED
-        assert "EHCVM21_1145012" not in links and "1145010" not in links.values()
+        assert {k: v for k, v in links.items() if k != RAW + v} == MOVED
+        assert {_id(*k, RAW) for k in AGAINST_FLAG} <= set(links)
+        assert not {_id(*k, RAW) for k in NOT_LINKED | {(1145, 12), (244, 8), (705, 2), (515, 12)}} & set(links)
         assert all(not updated[w] for w in ("2014-15", "2017-18", OLD))
+        assert all(k.startswith(RAW) and not v.startswith(RAW) for k, v in links.items())
+
+    def test_no_two_households_are_linked_to_one(self):
+        _, links = _committed()
+        assert len(set(links.values())) == len(links)
 
     def test_the_walk_is_exact_once_and_twice_whatever_the_frame_holds(self):
-        """The prefix keeps every raw id apart from every served one, the swap included."""
+        """Chains and the swap: 105-9 is 105-12, whose number's household today is 105-11."""
         updated, _ = _committed()
-        chained = _walk_partition(updated[NEW])[2]
-        assert not chained
+        assert not _walk_partition(updated[NEW])[2]           # no raw id is anybody's target
         frame = lambda ids: pd.DataFrame({"x": 1}, index=pd.MultiIndex.from_tuples(
             [(NEW, k) for k in ids], names=["t", "i"]))
         got = lambda d: list(d.index.get_level_values("i"))
-        for ids in (["EHCVM21_740009"], ["EHCVM21_740010"], ["EHCVM21_740009", "EHCVM21_740010"],
-                    ["EHCVM21_1145010", "EHCVM21_1145012"]):
-            want = [PEOPLE.get(k, k) for k in ids]
+        raw = lambda *ks: [_id(*k, RAW) for k in ks]
+        for ids in (raw((740, 9)), raw((740, 10)), raw((740, 9), (740, 10)), raw((105, 9)),
+                    raw((105, 9), (105, 12)), raw((112, 1), (112, 9)), raw((309, 8), (309, 9)),
+                    raw((1145, 10), (1145, 12)), raw((1084, 10), (1084, 12)), sorted(MOVED)):
+            want = [MOVED.get(k, k) for k in ids]
             once = id_walk(frame(ids), updated)
             assert got(once) == want
             once.attrs = {}
             assert got(id_walk(once, updated)) == want
 
-    def test_the_rule_on_invented_covers(self, gen, monkeypatch):
-        base = pd.DataFrame({"grappe": [1] * 4, "menage": [1, 2, 3, 4]})
-        cover = pd.DataFrame({"grappe": [1] * 5, "menage": [1, 2, 3, 4, 5],
-                              "PanelHH": ["Oui", "Oui", "Oui", "Non", "Oui"],
-                              "s00q07f1": [1, None, None, None, None],
-                              "s00q07f2": [2, None, 4, None, None]})
-        # (1,1) states 1-2, which is in use; (1,3) states a number without its grappe.
-        assert gen.crosswalk(base, cover) == ({"1002": "1002", "1003": "1003"}, 1)
-        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2), (1, 2): (1, 1), (1, 3): (1, 4)})
-        assert gen.linked_by_people(cover) == {"1001": "1002", "1002": "1001", "1003": "1004"}
-        assert gen.crosswalk(base, cover) == ({"1001": "1002", "1002": "1001", "1003": "1004"}, 0)
-        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2)})
-        with pytest.raises(AssertionError, match="linked to one 2018-19 household"):
-            gen.crosswalk(base, cover)
-        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 4): (1, 1)})
-        with pytest.raises(AssertionError, match="not flagged panel"):
-            gen.crosswalk(base, cover)
+    def _covers(self, **flags):
+        base = pd.DataFrame({"grappe": [1] * 5, "menage": [1, 2, 3, 4, 9]})
+        cover = pd.DataFrame({"grappe": [1] * 6, "menage": [1, 2, 3, 4, 5, 6],
+                              "PanelHH": ["Oui", "Oui", "Oui", "Non", "Oui", "Oui"],
+                              "s00q07f1": [1, 1, None, None, None, 1],
+                              "s00q07f2": [2, 2, 4, 4, None, 9]})
+        return base, cover
 
-    def test_the_registry_entry(self, gen):
+    def test_the_rule_on_invented_covers(self, gen, monkeypatch):
+        base, cover = self._covers()
+        # 1 states number and grappe of 2, and 6 those of 9: neither is confirmed.  3 states a
+        # number only and goes by its own; 4 is not flagged; 5 has no 2018-19 household.
+        assert gen.crosswalk(base, cover) == ({"1002": "1002", "1003": "1003"}, 2)
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2), (1, 2): (1, 9), (1, 3): None})
+        monkeypatch.setattr(gen, "OWN_AGAINST_FLAG", frozenset({(1, 4)}))
+        assert gen.linked_by_people(cover) == {"1001": "1002", "1002": "1009", "1003": None}
+        assert gen.crosswalk(base, cover) == ({"1001": "1002", "1002": "1009", "1004": "1004"}, 1)
+
+    @pytest.mark.parametrize("people, against, message", [
+        ({(1, 1): (1, 2)}, set(), "linked to one 2018-19 household"),
+        ({(1, 1): (1, 4)}, {(1, 4)}, "linked to one 2018-19 household"),
+        ({(1, 5): (1, 8)}, set(), "does not exist"),
+        ({}, {(1, 5)}, "flagged Oui"),
+    ])
+    def test_the_generator_refuses(self, gen, monkeypatch, people, against, message):
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", people)
+        monkeypatch.setattr(gen, "OWN_AGAINST_FLAG", frozenset(against))
+        with pytest.raises(AssertionError, match=message):
+            gen.crosswalk(*self._covers())
+
+    def test_the_names_are_the_ruled_ones(self, gen):
+        assert gen.LINKED_BY_PEOPLE == {**{k: (k[0], v[0]) for k, v in PEOPLE.items()},
+                                        **dict.fromkeys(NOT_LINKED)}
+        assert gen.OWN_AGAINST_FLAG == set(AGAINST_FLAG)
+        assert gen.EXPECTED == {"linked": LINKED, "by_people": 21, "against_flag": 9, "not_confirmed": 2}
+
+    def test_the_registry(self):
         from lsms_library.derivations import derivation_records
-        record = derivation_records("Mali")[KEY]
-        assert record.rows == 0 and record.resolve().__name__ == "linked_by_people"
-        assert gen.EXPECTED == {"linked": LINKED, "by_people": 3, "number_in_use": 11}
-        assert '* ' + record.contents.split('"')[1] in (C_DIR / "_/CONTENTS.org").read_text()
+        contents = (C_DIR / "_/CONTENTS.org").read_text()
+        for key, name in ((PEOPLE_KEY, "linked_by_people"), (FLAG_KEY, "own_number_against_flag")):
+            record = derivation_records("Mali")[key]
+            assert record.rows == 0 and record.resolve().__name__ == name
+            assert '* ' + record.contents.split('"')[1] in contents
 
 
 @pytest.mark.requires_s3
@@ -127,9 +178,11 @@ class TestAgainstTheFiles:
                 for w in (OLD, NEW)]
 
     def test_the_committed_files_are_the_rules_output(self, gen, covers):
-        links, skipped = gen.crosswalk(*covers)
-        assert {f"EHCVM21_{k}": v for k, v in links.items()} == _committed()[1]
-        assert skipped == 11
+        links, not_confirmed = gen.crosswalk(*covers)
+        assert {RAW + k: v for k, v in links.items()} == _committed()[1] and not_confirmed == 2
+        flag = covers[1].set_index([covers[1]["grappe"].astype(int), covers[1]["menage"].astype(int)])["PanelHH"]
+        assert Counter(flag[k] for k in PEOPLE) == {"Oui": 13, "Non": 8}
+        assert {flag[k] for k in AGAINST_FLAG} == {"Non"} and {flag[k] for k in NOT_LINKED} == {"Oui"}
 
     def test_what_the_cover_states(self, covers):
         """The counts in the generator's header."""
@@ -146,44 +199,66 @@ class TestAgainstTheFiles:
                 cell(~number)] == [2986, 11, 1921, 89, 16]
 
     def test_the_people(self, rosters):
-        """The registered evidence: (matched within one year, exactly, people then)."""
+        """The registered evidence of all 30, and that more of each list belongs to the household
+        named than to any other of the grappe."""
         old, new = rosters
+        born = lambda f, year: (lambda b: b.where(b.between(1900, 2022), year - f["s01q04a"]))(
+            pd.to_numeric(f["s01q03c"], errors="coerce"))
+        then = {(int(g), int(m), int(n)): (s, b) for g, m, n, s, b in zip(
+            old["grappe"], old["menage"], old["s01q00a"], old["s01q01"], born(old, 2018))}
+        on_list = new[new["s01q00aa"].eq(1) & new["membres__id"].notna()].assign(b=born(new, 2021))
 
-        def score(now, then):
-            a, b = _people(old, then, 2018), _people(new, now, 2021)
-            return _fits(a, b), _fits(a, b, 0), len(a)
+        def of_the_list(now, number):
+            f = on_list[on_list["grappe"].eq(now[0]) & on_list["menage"].eq(now[1])]
+            was = [then.get((now[0], number, int(m)), (0, 0)) for m in f["membres__id"]]
+            return sum(s == x and abs(b - y) <= 2 for s, b, (x, y) in zip(f["s01q01"], f["b"], was)), len(f)
 
-        assert score((740, 9), (740, 10)) == (4, 3, 5) and score((740, 9), (740, 9))[::2] == (1, 5)
-        assert score((740, 10), (740, 9)) == (3, 1, 5) and score((740, 10), (740, 10))[::2] == (0, 5)
-        assert score((1145, 10), (1145, 12)) == (4, 4, 4)
-        assert score((1145, 10), (1145, 10))[::2] == (1, 3)
-        assert score((1145, 12), (1145, 12))[::2] == (0, 4)
-        for now, then in (((740, 9), 10), ((740, 10), 9), ((1145, 10), 12)):
-            rest = [m for m in old.loc[old["grappe"].eq(now[0]), "menage"].astype(int).unique()
-                    if m != then]
-            assert max(score(now, (now[0], m))[0] for m in rest) == 2, now
+        for now, (number, *want) in {**PEOPLE, **AGAINST_FLAG}.items():
+            a, b = _people(old, (now[0], number), 2018), _people(new, now, 2021)
+            hits, size = of_the_list(now, number)
+            assert [_fits(a, b), _fits(a, b, 0), len(a), hits, size] == want, now
+            others = set(old.loc[old["grappe"].eq(now[0]), "menage"].astype(int)) - {number}
+            assert max(of_the_list(now, m)[0] for m in others) < hits, now
+        for k in NOT_LINKED:
+            assert _fits(_people(old, k, 2018), _people(new, k, 2021)) == 0, k
 
-    def test_derivation_inputs_hold_both_rounds(self):
+    @pytest.mark.parametrize("key, names", [(PEOPLE_KEY, set(PEOPLE) | NOT_LINKED), (FLAG_KEY, set(AGAINST_FLAG))])
+    def test_derivation_inputs_hold_both_rounds(self, key, names):
         from lsms_library.derivations import derivation_records
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            got = ll.Country("Mali").derivation_inputs(KEY)
-        assert set(derivation_records("Mali")[KEY].raw_variables) <= set(got.columns)
-        ids = got.reset_index().groupby("t")["i"].agg(set)
-        assert ids[NEW] == set(PEOPLE.values())
-        assert ids[OLD] == {"740009", "740010", "1145010", "1145012"}
+            got = ll.Country("Mali").derivation_inputs(key)
+        assert set(derivation_records("Mali")[key].raw_variables) <= set(got.columns)
+        ids, links = got.reset_index().groupby("t")["i"].agg(set), _committed()[1]
+        assert ids[NEW] == {links.get(_id(*k, RAW), _id(*k, RAW)) for k in names}
+        targets = {_id(k[0], PEOPLE[k][0]) for k in names if k in PEOPLE}
+        assert ids[OLD] == {_id(*k) for k in names} | targets
 
     def test_the_served_tables(self):
-        country, seen = ll.Country("Mali"), {}
+        """The ids shared with 2018-19 ARE the crosswalk, in every table; an unlinked household
+        keeps its raw id beside the one that has its number's 2018-19 id."""
+        country, links = ll.Country("Mali"), _committed()[1]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            for table in ("sample", "household_roster", "food_acquired", "housing"):
-                frame = getattr(country, table)().reset_index()
-                seen[table] = set(frame.loc[frame["t"].astype(str).eq(NEW), "i"].astype(str))
-                assert not seen[table] & (set(PEOPLE) | {"1145010"}), table
-            # Two households under two ids, the linked one and today's 1145-12.
-            assert {"740009", "740010", "1145012", "EHCVM21_1145012"} <= seen["sample"]
-            roster = country.household_roster().reset_index()
-        now = roster[roster["t"].astype(str).eq(NEW)]
-        assert now["i"].astype(str).eq("1145012").sum() == 12
-        assert now["i"].astype(str).eq("EHCVM21_1145012").sum() == 6
+            tables = {t: getattr(country, t)() for t in
+                      ("sample", "household_roster", "food_acquired", "housing", "plot_features")}
+        ids = {t: {w: set(d.index.get_level_values("i")[d.index.get_level_values("t") == w])
+                   for w in (OLD, NEW)} for t, d in tables.items()}
+        now, then = ids["sample"][NEW], ids["sample"][OLD]
+        assert (len(now), len(then)) == (6143, 6602) and now & then == set(links.values())
+        assert {_id(*k, RAW) for k in NOT_LINKED | {(1145, 12)}} | {"1084012", "1145012"} <= now
+        for t in tables:
+            assert ids[t][NEW] <= now and ids[t][OLD] <= then and not ids[t][NEW] & set(links), t
+        size = tables["household_roster"].groupby(level=["t", "i"]).size()
+        for household, people in {"740010": 7, "740009": 5, "1145012": 12, RAW + "1145012": 6,
+                                  "105012": 5, "105011": 6}.items():
+            assert size[NEW, household] == people, household
+        strata = tables["sample"].reset_index().drop_duplicates(["t", "i"]).set_index(["t", "i"])["strata"]
+        assert sum(strata[OLD, i] != strata[NEW, i] for i in links.values()) == 420    # sampling.yml
+
+    def test_check_panel_consistency(self):
+        from lsms_library.diagnostics import check_panel_consistency
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            report = check_panel_consistency(ll.Country("Mali"))
+        assert report.ok, report

@@ -27,19 +27,31 @@ number only                      1,921          89
 no number                                                16
 ===============================  =====  ==========  =======
 
-What the script does with the 5,023:
+*What a stated number is worth.*  Little without the flag.  Matching the people of the
+2018-19 household a cover names with today's (sex, birth year within one year):
 
-1. Three are linked by their people (maintainer, 2026-12-24): today's 740-9 has the
-   people of 2018-19's 740-10 and today's 740-10 those of 740-9, and today's 1145-10
-   has those of 1145-12.  ``Mali::panel_ids::linked-by-people-not-number``.
-2. Of the others, the 2,997 with number and grappe go by what they state.  The 11 that
-   state another number are left out: that number is in use in 2021-22 (GH #536).
-3. The rest go by their OWN number, also the 88 that state another one; the script
-   does not read a number without its grappe.  One, 515-12, has no 2018-19 household
-   and is left out.
+- own number, ``'Oui'``: 54% of the people found (4,907 households);
+- another number: 26% (99 ``'Oui'``) and 21% (148 ``'Non'``);
+- own number, ``'Non'``: 15% (236), as many as in two unrelated households of a grappe
+  (16%).  The number is then that of the household being replaced, not an answer.
 
-So 5,011 households are linked, 5,008 of them under their own number.  The stated number
-is not reliable alone, and nor is the household's own: see CONTENTS.org, 2026-12-24.
+So the script links a flagged household to its OWN number, and to another one only by name,
+where the people decide (maintainer, 2026-12-24):
+
+1. ``LINKED_BY_PEOPLE``: 21 households have the people of another number, 19 of them of
+   the one their cover states.  Two more fit nobody and are not linked: 684-1, and
+   1084-12, whose people are today's 1084-10.
+2. ``OWN_AGAINST_FLAG``: nine flagged ``'Non'`` have the people of their own number.
+3. The other flagged ones go by their own number, 85 of them although the cover states
+   another: the people settle it for few of these.  Left out are 244-8 and 705-2, whose cover
+   states another number and its grappe, which the people do not confirm; and 515-12, whose
+   own number has no 2018-19 household.
+
+So 5,035 households are linked, 5,014 of them under their own number.  No two may be linked
+to one 2018-19 household; that is all the script has to check.  (Until 2026-12-24 it also
+left out every link to a number that is in use in 2021-22, GH #536.  Since GH #1494 every
+raw 2021-22 id has a prefix, so such a link cannot collide with the household that has the
+number today.)
 
 The ID construction uses Mali's ``i()`` formatter from
 ``mali.py``: ``format_id(grappe) + '0' + format_id(menage, zp=2)``.
@@ -67,20 +79,27 @@ from mali import i as mali_i, EHCVM21_PREFIX  # noqa: E402
 OLD, NEW = '2018-19', '2021-22'
 
 #: 2021-22 households whose 2018-19 household is not the one of the same number, by name
-#: (maintainer, 2026-12-24, GH #2425).  ``{(grappe, menage) now: (grappe, menage) then}``.
-LINKED_BY_PEOPLE = {(740, 9): (740, 10), (740, 10): (740, 9), (1145, 10): (1145, 12)}
+#: (maintainer, 2026-12-24, GH #2425).  ``{(grappe, menage) now: (grappe, menage) then}``;
+#: ``None``: not linked.
+LINKED_BY_PEOPLE = {
+    (25, 6): (25, 8), (39, 5): (39, 6), (105, 9): (105, 12), (105, 12): (105, 11),
+    (112, 1): (112, 9), (112, 9): (112, 10), (150, 10): (150, 12), (164, 8): (164, 12),
+    (244, 9): (244, 10), (249, 5): (249, 12), (309, 8): (309, 9), (309, 9): (309, 10),
+    (488, 3): (488, 4), (505, 8): (505, 10), (660, 7): (660, 8), (684, 1): None,
+    (705, 5): (705, 7), (740, 9): (740, 10), (740, 10): (740, 9), (910, 5): (910, 6),
+    (1084, 10): (1084, 12), (1084, 12): None, (1145, 10): (1145, 12),
+}
+
+#: Flagged ``'Non'``, but their people are those of their own number (maintainer, same day).
+OWN_AGAINST_FLAG = frozenset({(99, 2), (144, 6), (270, 6), (271, 8), (1225, 4), (1225, 6),
+                              (1226, 5), (1229, 4), (1229, 6)})
 
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
-EXPECTED = {'linked': 5011, 'by_people': 3, 'number_in_use': 11}
+EXPECTED = {'linked': 5035, 'by_people': 21, 'against_flag': 9, 'not_confirmed': 2}
 
 
 def _canonical_i(grappe, menage) -> str | None:
-    """BARE coordinates for old linkage/identity/occupancy guards and targets.
-
-    GH1494: prefix ONLY output currentkeys after the approvedmembership is
-    decided. Comparing prefixedcurrentkeys to baretargets here would make the
-    old occupied/chain guards vacuous and incorrectly restore held links.
-    """
+    """BARE id, in which the links are decided; ``write`` prefixes the 2021-22 side (GH #1494)."""
     if pd.isna(grappe) or pd.isna(menage):
         return None
     return mali_i(pd.Series([int(grappe), int(menage)], index=['grappe', 'menage']))
@@ -91,62 +110,59 @@ def _bare_ids(cover) -> set[str]:
     return {_canonical_i(g, m) for g, m in pairs.itertuples(index=False)}
 
 
-def linked_by_people(cover_21) -> dict[str, str]:
-    """``{bare 2021-22 id: 2018-19 id}`` of the households linked by their people.
+def linked_by_people(cover_21) -> dict[str, str | None]:
+    """``{bare 2021-22 id: 2018-19 id, or None for not linked}``, by the people, not the number.
 
     Registered function of ``Mali::panel_ids::linked-by-people-not-number``.
     """
     current = _bare_ids(cover_21)
-    named = {_canonical_i(*now): _canonical_i(*then) for now, then in LINKED_BY_PEOPLE.items()}
+    named = {_canonical_i(*now): then and _canonical_i(*then)
+             for now, then in LINKED_BY_PEOPLE.items()}
     return {now: then for now, then in named.items() if now in current}
 
 
+def own_number_against_flag(cover_21) -> dict[str, str]:
+    """``{bare id: the same id}`` of the households flagged ``'Non'`` that are the same household.
+
+    Registered function of ``Mali::panel_ids::own-number-against-flag-linked``.
+    """
+    current = _bare_ids(cover_21)
+    return {i: i for i in (_canonical_i(*k) for k in sorted(OWN_AGAINST_FLAG)) if i in current}
+
+
 def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
-    """``({bare 2021-22 id: 2018-19 id}, links left out because the number is in use)``."""
-    baseline_ids, named = _bare_ids(cover_18), linked_by_people(cover_21)
-    panel_21 = cover_21[cover_21['PanelHH'].astype(str).str.strip() == 'Oui']
-
-    candidates: list[tuple[str, str]] = []
-    for _, row in panel_21.iterrows():
-        cur_i = _canonical_i(row['grappe'], row['menage'])
-        if cur_i is None:
-            continue
-        if cur_i in named:
-            prev_i = named[cur_i]
-        elif pd.notna(row['s00q07f1']) and pd.notna(row['s00q07f2']):
-            # The cover states a number and its grappe (another one for 11 households).
-            prev_i = _canonical_i(row['s00q07f1'], row['s00q07f2'])
-        else:
-            prev_i = cur_i
-        if prev_i is None or prev_i not in baseline_ids:
-            # Panel flag set, but no such 2018-19 household. Drop rather than
-            # produce a phantom.
-            continue
-        candidates.append((cur_i, prev_i))
-
-    # Leave out a link to a number that another 2021-22 household holds.
-    #
-    # GH #536: the "occupied" set must be EVERY 2021-22 household id, not just the
-    # panel-linked candidates.  A moved household that renamed onto a slot held by a
-    # NON-panel 2021-22 household collided under id_walk's rename, and
-    # groupby().first() silently dropped one of each pair from sample / plot_features.
-    # Since GH #1494 every raw 2021-22 id carries EHCVM21_, so such a link no longer
-    # collides unless two households are linked to one; the omissions are kept until
-    # they are ruled on.  The households linked by name are exempt.
-    cur_set = _bare_ids(cover_21)
+    """``({bare 2021-22 id: 2018-19 id}, households whose stated number is not confirmed)``."""
+    baseline_ids = _bare_ids(cover_18)
+    named, against = linked_by_people(cover_21), own_number_against_flag(cover_21)
     links: dict[str, str] = {}
-    skipped = 0
-    for cur, prev in candidates:
-        if cur != prev and cur not in named and prev in cur_set:
-            skipped += 1
+    not_confirmed = 0
+    for _, row in cover_21.iterrows():
+        cur = _canonical_i(row['grappe'], row['menage'])
+        if cur is None:
             continue
-        links[cur] = prev
+        panel = str(row['PanelHH']).strip() == 'Oui'
+        if cur in named:
+            prev = named[cur]
+        elif cur in against:
+            if panel:
+                raise AssertionError(f'{cur} is named as flagged Non, and is flagged Oui')
+            prev = cur
+        elif not panel:
+            continue
+        elif (pd.notna(row['s00q07f1']) and pd.notna(row['s00q07f2'])
+              and _canonical_i(row['s00q07f1'], row['s00q07f2']) != cur):
+            not_confirmed += 1
+            continue
+        else:
+            prev = cur
+        if prev in baseline_ids:        # else a phantom link, or not linked by name
+            links[cur] = prev
+    # What must hold (it replaces the GH #536 guard; see the header).
     if len(set(links.values())) != len(links):
         raise AssertionError('two 2021-22 households are linked to one 2018-19 household')
-    if not named.items() <= links.items():
-        raise AssertionError('a household linked by name is not flagged panel, or its target is no '
-                             '2018-19 household')
-    return links, skipped
+    if not {k: v for k, v in (named | against).items() if v}.items() <= links.items():
+        raise AssertionError('the 2018-19 household of a household linked by name does not exist')
+    return links, not_confirmed
 
 
 def _sources():
@@ -154,9 +170,9 @@ def _sources():
             get_dataframe(str(_HERE.parent / NEW / 'Data' / 's00_me_mli2021.dta')))
 
 
-def inputs_linked_by_people():
-    """Registered inputs: the 2021-22 rosters of today's 740-9, 740-10 and 1145-10, with the
-    cover's panel answers, and the 2018-19 rosters of 740-9, 740-10, 1145-10 and 1145-12.
+def _inputs(now_keys, then_keys):
+    """The rosters of ``now_keys`` in 2021-22, with the cover's panel answers, and of
+    ``then_keys`` in 2018-19.
 
     At ``(t, i)`` with the raw id (``Country.derivation_inputs`` re-keys it).  Original
     variable names, codes as the files hold them.
@@ -169,15 +185,26 @@ def inputs_linked_by_people():
         rows['t'], rows['i'] = wave, [prefix + _canonical_i(*k) for k in keys]
         return rows, keys
 
-    then, _ = roster(OLD, 's01_me_mli2018.dta',
-                     set(LINKED_BY_PEOPLE) | set(LINKED_BY_PEOPLE.values()), '')
-    now, keys = roster(NEW, 's01_me_mli2021.dta', set(LINKED_BY_PEOPLE), EHCVM21_PREFIX)
+    then, _ = roster(OLD, 's01_me_mli2018.dta', set(then_keys), '')
+    now, keys = roster(NEW, 's01_me_mli2021.dta', set(now_keys), EHCVM21_PREFIX)
     cover = _sources()[1]
     cover.index = pd.Index(list(zip(cover['grappe'].astype(int), cover['menage'].astype(int))),
                            tupleize_cols=False)
     for col in ('PanelHH', 's00q07e', 's00q07f1', 's00q07f2'):
         now[col] = cover[col].reindex(keys).to_numpy()
     return pd.concat([then, now]).set_index(['t', 'i'])
+
+
+def inputs_linked_by_people():
+    """Registered inputs: the 23 households of ``LINKED_BY_PEOPLE`` in 2021-22, and in 2018-19 the
+    households of their own numbers and of those they are linked to."""
+    return _inputs(LINKED_BY_PEOPLE,
+                   set(LINKED_BY_PEOPLE) | {then for then in LINKED_BY_PEOPLE.values() if then})
+
+
+def inputs_own_number_against_flag():
+    """Registered inputs: the nine households of ``OWN_AGAINST_FLAG`` in both rounds."""
+    return _inputs(OWN_AGAINST_FLAG, OWN_AGAINST_FLAG)
 
 
 def write(links):
@@ -189,7 +216,6 @@ def write(links):
         '2014-15': {},
         '2017-18': {},
         OLD: {},
-        # Membership/targets came from the bare-coordinate guards above.
         NEW: {EHCVM21_PREFIX + cur: prev for cur, prev in links.items()},
     }
     recursive_D: RecursiveDict = RecursiveDict()
@@ -203,13 +229,15 @@ def write(links):
 
 if __name__ == '__main__':
     cover_18, cover_21 = _sources()
-    links, skipped = crosswalk(cover_18, cover_21)
-    counts = {'linked': len(links), 'by_people': len(linked_by_people(cover_21)),
-              'number_in_use': skipped}
+    links, not_confirmed = crosswalk(cover_18, cover_21)
+    counts = {'linked': len(links),
+              'by_people': sum(then is not None for then in linked_by_people(cover_21).values()),
+              'against_flag': len(own_number_against_flag(cover_21)),
+              'not_confirmed': not_confirmed}
     if counts != EXPECTED:
         raise AssertionError(f'the release no longer gives the counts the crosswalk was ruled on: '
                              f'{counts} against {EXPECTED}; review the rule (_/CONTENTS.org) '
                              f'before updating EXPECTED')
     write(links)
-    print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked "
-          f"({counts['by_people']} by their people; {skipped} left out, the stated number being in use)")
+    print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked ({counts['by_people']} by "
+          f"their people to another number, {counts['against_flag']} against the flag)")

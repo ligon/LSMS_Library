@@ -3306,8 +3306,8 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets) [three non-identity entries since 2026-12-24, GH
-#2425; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,035 entries, 21 of
+them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
 is in the docstring of =_/plot_features.py=, left as it is because editing a =.py= here moves every
@@ -3506,6 +3506,8 @@ both JSON files byte-identical.
   0.192 urban (review).
 - *2018-19 / 2021-22: 1,111 of the 1,120 =PanelHH= =Non= households* spell the id of a 2018-19
   household they are not.  =panel_ids= and =updated_ids= do not link them, but =i= is the same string.
+  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 17 of the 1,120 are linked by name
+  since 2026-12-24, GH #2425.]
 
 *Boundaries, =sampling.yml=* (notes and locators there): 2017-18 =stable= + =independent=; 2018-19
 =redefined= + =independent= (410 recurring serials a median 100 km apart, 5.2% of 405 within 10 km);
@@ -6890,39 +6892,98 @@ Looked at and kept (ruling item 3): grappe 853 menage 6, rice seed, 98 kg, and g
 menage 9, pesticide, 99 L (neither bought; no parcel amount to compare).  Every purchase
 and gift quantity is served as recorded.
 
-* 2026-12-24 -- three households linked by their people, not by their number (GH #2425)
+* 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
-Maintainer, 2026-12-24.  Three 2021-22 households have the people of another 2018-19 household of
-their grappe, not of their own number.  Matched one to one on sex and birth year within one year:
+Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
+household of its own number; 32 households are decided by name, by their people.  5,035 are linked
+(before: 5,011), 5,014 of them to their own number, and 1,108 are not.
 
-| 2021-22 | its people are 2018-19's | fit there / exactly | fit under the own number | served id, before | now |
-|---------+--------------------------+---------------------+--------------------------+-------------------+---------|
-|   740-9 | 740-10                   | 4 of 5 / 3          | 1 of 5                   |            740009 |  740010 |
-|  740-10 | 740-9                    | 3 of 5 / 1          | 0 of 5                   |            740010 |  740009 |
-| 1145-10 | 1145-12                  | 4 of 4 / 4          | 1 of 3                   |           1145010 | 1145012 |
+*Two readings of the rosters.*  /People/: those of 2018-19 matched one to one with today's on sex and
+birth year within one year ("exactly" = the same year).  /List/: of the people pre-loaded from
+2018-19 (=s01q00aa= = 1), those with the sex and, within two years, the birth year of the person who
+had that number (=membres__id= is 2018-19's =s01q00a=) in the named household.
 
-- *740-9 and 740-10 changed places.*  Then 740-10: a man born 1950, his wife (1960), a daughter
-  (1988), grandchildren (2011, 2014); all but the granddaughter are now under 740-9.  Then 740-9: a
-  man born 1982 with his wife, daughter, sister and mother; the same five places are now under 740-10.
-- *1145-10.*  A man born 1945, his wife (1958) and sons (1985, 1988).  Its cover gives 12 as its
-  2018-19 number.
-- *Today's 1145-12* is another household: a woman of 73 with five children, marked as a replacement,
-  not linked, and none of its people is in 2018-19's 1145-12.  It keeps =EHCVM21_1145012=, so
-  =1145012= and =EHCVM21_1145012= are two households.  No 2021-22 household has the id =1145010=.
+*21 are another number's household*, and 19 of them say so on the cover (not 740-9 and 740-10, which
+changed places):
 
-The links are still 5,011, of which 5,008 to the same number.  Grounds:
-=Mali::panel_ids::linked-by-people-not-number= in =_/derivations.yml=;
-=Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Only =_/panel_ids.py= decides
-links; the header there says what the cover states for all 6,143 households.
+| 2021-22 | is 2018-19's | PanelHH | people there / exactly |     list | people under own number |
+|---------+--------------+---------+------------------------+----------+-------------------------|
+|    25-6 |            8 |     Non |             2 of 6 / 2 |   3 of 6 |                  1 of 3 |
+|    39-5 |            6 |     Non |             5 of 6 / 3 |   5 of 5 |                  2 of 7 |
+|   105-9 |           12 |     Non |             4 of 4 / 4 |   4 of 4 |                  0 of 6 |
+|  105-12 |           11 |     Oui |            4 of 10 / 2 |   4 of 6 |                  0 of 4 |
+|   112-1 |            9 |     Non |             5 of 8 / 3 |   5 of 7 |                  0 of 1 |
+|   112-9 |           10 |     Non |             4 of 9 / 2 |   4 of 8 |                  1 of 8 |
+|  150-10 |           12 |     Oui |          23 of 43 / 13 | 24 of 36 |                 8 of 11 |
+|   164-8 |           12 |     Non |            6 of 11 / 3 |   6 of 6 |                  0 of 1 |
+|   244-9 |           10 |     Oui |             4 of 5 / 4 |   4 of 5 |                  0 of 3 |
+|   249-5 |           12 |     Oui |             3 of 3 / 3 |   3 of 3 |                  0 of 3 |
+|   309-8 |            9 |     Oui |             4 of 5 / 3 |   4 of 5 |                  0 of 4 |
+|   309-9 |           10 |     Oui |            5 of 11 / 3 |  6 of 10 |                  1 of 5 |
+|   488-3 |            4 |     Oui |           10 of 16 / 4 | 10 of 12 |                 4 of 13 |
+|   505-8 |           10 |     Non |             3 of 5 / 3 |   4 of 4 |                  0 of 4 |
+|   660-7 |            8 |     Oui |             3 of 5 / 1 |   4 of 5 |                  0 of 8 |
+|   705-5 |            7 |     Oui |             2 of 5 / 1 |   3 of 4 |                  0 of 7 |
+|   740-9 |           10 |     Oui |             4 of 5 / 3 |   1 of 1 |                  1 of 5 |
+|  740-10 |            9 |     Oui |             3 of 5 / 1 |   1 of 1 |                  0 of 5 |
+|   910-5 |            6 |     Oui |             3 of 3 / 3 |   3 of 3 |                  1 of 4 |
+| 1084-10 |           12 |     Non |             2 of 4 / 2 |   2 of 2 |                  1 of 8 |
+| 1145-10 |           12 |     Oui |             4 of 4 / 4 |   2 of 4 |                  1 of 3 |
 
-*The stated number.*  5,392 covers, those of the "ménages sélectionnés", give a 2018-19 number
-(=s00q07f2=); 248 give another than their own.  =_/panel_ids.py= follows it only where the grappe
-(=s00q07f1=) is filled too, and leaves the link out where the stated number is in use in 2021-22.
-Neither the stated number nor the own one is reliable alone.  What to do with these 248 is open.
+- For all 21 more of the list belongs to the household named than to any other of the grappe.  By the
+  people alone 25-6, 39-5, 249-5, 309-9 and 505-8 tie with another household, and 105-12 and 1084-10
+  fit another better.  705-5 is the weakest.
+- They form chains: 105-9 is 105-12, and today's 105-12 is 105-11; 112-1 is 112-9, and today's 112-9 is
+  112-10; 309-8 is 309-9, and today's 309-9 is 309-10.  Ids of 2021-22 carry =EHCVM21_= until they are
+  linked, so a second pass of =id_walk= moves nobody.
+- Where the number of a linked household is still in use (1145-12, 660-8 and others), the household
+  that has it today keeps =EHCVM21_1145012=: =1145012= and =EHCVM21_1145012= are two households.
 
-*"Forgotten" means little here.*  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
-member) and blank.  In some grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2;
-321, 423, 776 and 1101 among them) although the people match the 2018-19 roster, so the code cannot
-tell a replaced household there.
+*Two are linked to nobody*, although flagged Oui.  684-1 has none of the 12 people of its number.  Its cover
+states 684-3 and 4 of its 7 listed people are from there, the head included; but today's 684-3 has
+three of them too, with its own head.  Perhaps 684-1 is a branch of 684-3, which a household-lineage
+table could show.  1084-12 is one person who matches nobody; its number's people are in 1084-10.
 
-Cost: a Mali re-warm.  Ledger: =.coder/ledger/2425-mali-panel-people.md=.
+*Nine flagged Non are the household of their own number:*
+
+| household | states | people / exactly |   list |
+|-----------+--------+------------------+--------|
+|      99-2 |      2 |       5 of 9 / 2 | 5 of 6 |
+|     144-6 |      7 |      6 of 13 / 4 | 5 of 9 |
+|     270-6 |     12 |       4 of 5 / 3 | 2 of 4 |
+|     271-8 |      9 |       3 of 6 / 3 | 3 of 4 |
+|    1225-4 |      - |       4 of 4 / 4 | 4 of 4 |
+|    1225-6 |      - |       3 of 4 / 0 | 3 of 3 |
+|    1226-5 |      - |       4 of 4 / 2 | 4 of 4 |
+|    1229-4 |      - |      6 of 11 / 2 | 6 of 6 |
+|    1229-6 |      - |      7 of 15 / 2 | 6 of 7 |
+
+*The number a cover states.*  5,392 covers, those of the "ménages sélectionnés", give a 2018-19 number
+(=s00q07f2=).  Share of the 2018-19 people found again in the household that names them: own number and
+flagged Oui 54% (4,907 households); another number 26% (Oui, 99) and 21% (Non, 148); own number and
+flagged Non 15% (236).  Two unrelated households of a grappe have 16%.  So without the flag the number says
+nothing, and another number than the own one is seldom right.
+
+*Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
+number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
+it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number.  Of the 160
+with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
+271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
+469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
+people and 60% of the 2018-19 household found, or all of it; or at least two and half of the
+list, and no other household as many.)
+
+*Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
+member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
+grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2; 321, 423, 776 and 1101 among
+them) although the people match.  By the people, 22 linked households have no match within one year of
+birth, 16 within two and 14 within three.
+
+*The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
+today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
+two households linked to one.
+
+Grounds: =Mali::panel_ids::linked-by-people-not-number= and
+=Mali::panel_ids::own-number-against-flag-linked= in =_/derivations.yml=;
+=Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Cost: a Mali re-warm.  Ledger:
+=.coder/ledger/2425-mali-panel-people.md=.

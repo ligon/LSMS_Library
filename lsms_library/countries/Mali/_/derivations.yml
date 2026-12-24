@@ -1001,45 +1001,51 @@ Mali::plot_inputs::organic-total-98-unknown:
   contents: 'Mali/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
   since: '2026-12-23'
 
-# GH #2425 (maintainer, 2026-12-24): three 2021-22 households get the id of the 2018-19
-# household whose people they have, by name.  Every other link is by number, as before.
+# GH #2425 (maintainer, 2026-12-24): 32 households of 2021-22 whose 2018-19 household is
+# decided by name.  Every other link is by number and panel flag, as before.
 Mali::panel_ids::linked-by-people-not-number:
   waves: ['2021-22']
   rows: 0
   rule: >-
-    Three 2021-22 households flagged PanelHH = "Oui" are linked to the 2018-19 household whose
-    people they have, not to the one of their own number: today's 740-9 to (740, 10), id
-    740010; today's 740-10 to (740, 9), id 740009 (the two changed places); and today's 1145-10
-    to (1145, 12), id 1145012.  Today's 1145-12, a replacement household, is not linked and
-    keeps EHCVM21_1145012.  No 2021-22 household has the id 1145010.
+    21 households of 2021-22 are linked to the 2018-19 household whose people they have, not to the
+    one of their own number: 25-6 to 25-8, 39-5 to 39-6, 105-9 to 105-12, 105-12 to 105-11, 112-1
+    to 112-9, 112-9 to 112-10, 150-10 to 150-12, 164-8 to 164-12, 244-9 to 244-10, 249-5 to
+    249-12, 309-8 to 309-9, 309-9 to 309-10, 488-3 to 488-4, 505-8 to 505-10, 660-7 to 660-8,
+    705-5 to 705-7, 740-9 to 740-10 and 740-10 to 740-9, 910-5 to 910-6, 1084-10 to 1084-12,
+    1145-10 to 1145-12.  They are served under that household's id (105-9 is 105012).  Two flagged
+    PanelHH = "Oui" are linked to nobody and keep their own id: 684-1 (EHCVM21_684001) and 1084-12
+    (EHCVM21_1084012).
   function: lsms_library.countries.Mali._.panel_ids:linked_by_people
   inputs: lsms_library.countries.Mali._.panel_ids:inputs_linked_by_people
-  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
   assumptions:
     - text: >-
-        the people, matched one to one on sex and birth year within one year (age where no
-        birth year was recorded).  740-9 has 4 of the 5 of (740, 10), 3 exactly: a man born 1950
-        (head), his wife (1960), a daughter (1988) and a grandson (2014, then 2013 or 2015).
-        740-10 has 3 of the 5 of (740, 9): a man born 1982 (head), a daughter (2018, then 2017)
-        and a sister (2003, then 2004); the other two, his wife (1994, then 1996) and his mother
-        (1961, then 1969, both times by her age), have the same place in the household.
-        1145-10 has all 4 of (1145, 12), each exactly and in the same place: a man born 1945
-        (head), his wife (1958) and sons (1985, 1988).  Of their own numbers' people the three
-        have 1 of 5, 0 of 5 and 1 of 3.
+        two readings of the rosters.  People: those of 2018-19 matched one to one with today's on
+        sex and birth year within one year (age where no birth year was recorded).  List: the people
+        pre-loaded from 2018-19 (s01q00aa = 1) who have the sex and, within two years, the birth
+        year of the person with that number (membres__id) in the named 2018-19 household.  For all 21
+        more of the list belongs to the household named here than to any other of the grappe.  The
+        figures per household are in CONTENTS.org.  The weakest: 705-5 (2 of 5 people, 3 of 4 on
+        the list), 25-6 (2 of 6, 3 of 6) and 1084-10 (2 of 4, 2 of 2).
       basis: derived-from-data
       evidence: >-
-        s01_me_mli2018.dta and s01_me_mli2021.dta, s01q01, s01q02, s01q03c, s01q04a, 2026-12-24.
+        s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
     - text: >-
-        other answers agree in part.  The cover of 1145-10 gives 12 as its 2018-19 number
-        (s00q07f2; the grappe s00q07f1 is blank), and all four of these people are recorded as
-        still members (s01q00aa = 1).  The covers of 740-9 and 740-10 give their own numbers; there
-        only the head is recorded as still a member, and the others are coded "forgotten in
-        2018-19" (s01q00d = 2; 5 and 4 people) or new (a child born 2021).
+        the cover states that number as the household's 2018-19 number (s00q07f2) in 19 of the 21, not
+        in 740-9 and 740-10.  Eight of the 21 are flagged PanelHH = "Non".
       basis: derived-from-data
-      evidence: s00_me_mli2021.dta and s01_me_mli2021.dta, 2026-12-24.
+      evidence: s00_me_mli2021.dta, 2026-12-24.
     - text: >-
-        in these three the people decide, not the number.  By name, not a rule: 248 covers state
-        another 2018-19 number than the household's own, and for most the people do not settle it.
+        684-1 has none of the 12 people of 2018-19's 684-1.  Its cover states 684-3, and 4 of its 7
+        listed people are 684-3's, the head among them; but today's 684-3 has three of that household's
+        people too, its own head among them.  Perhaps the household split.  Only one can have
+        the id, and it stays with 684-3; a household-lineage table can show both.  1084-12 is one
+        person who matches nobody of 2018-19's 1084-12, whose people are in today's 1084-10.
+      basis: derived-from-data
+      evidence: s00_me_mli2021.dta, s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        by name, not a rule.  248 covers state another 2018-19 number than the household's own, and for
+        most the people do not settle which is right; those keep the link they had, or none.
       basis: modelling-choice
       evidence: >-
         maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
@@ -1047,5 +1053,32 @@ Mali::panel_ids::linked-by-people-not-number:
     _/panel_ids.py asserts the counts on the release and that no two 2021-22 households are
     linked to one 2018-19 household; tests/test_gh2425_mali_panel_people.py recounts the matches
     from the raw rosters and reads the served ids.
-  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- three households linked by their people, not by their number (GH #2425)"'
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
+  since: '2026-12-24'
+
+Mali::panel_ids::own-number-against-flag-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Nine households of 2021-22 flagged PanelHH = "Non" are linked to the 2018-19 household of their
+    own number, because they have its people: 99-2, 144-6, 270-6, 271-8, 1225-4, 1225-6, 1226-5,
+    1229-4 and 1229-6.
+  function: lsms_library.countries.Mali._.panel_ids:own_number_against_flag
+  inputs: lsms_library.countries.Mali._.panel_ids:inputs_own_number_against_flag
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        the flag "Non" is wrong for these nine.  Each has a list pre-loaded from 2018-19, and more of
+        it belongs to the household of the own number than to any other of the grappe (2 of 4 to
+        6 of 6, matched as in linked-by-people-not-number).  Of the people of that household 3 of 6
+        to 4 of 4 are found again.  Three covers state another number (144-6 says 7, 270-6 says 12,
+        271-8 says 9), five none, 99-2 its own.  Other "Non" households are not linked, also where
+        their cover states the own number.
+      basis: derived-from-data
+      evidence: >-
+        s00_me_mli2021.dta, s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24; maintainer,
+        2026-12-24 (GH #2425).
+  validated_against: >-
+    tests/test_gh2425_mali_panel_people.py recounts the matches from the raw rosters.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
   since: '2026-12-24'

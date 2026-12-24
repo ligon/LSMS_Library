@@ -237,7 +237,7 @@ def generator(cover18, cover21, pure):
             'updated_ids': {'2021-22': {prefix + cur: prev for cur, prev in links.items()}}}
 
 
-def test_17_generator_keeps_bare_occupancy_and_approved_membership(pure):
+def test_17_generator_decides_in_bare_ids_and_prefixes_the_output(pure):
     baseline = pd.DataFrame({'grappe': [1, 2, 3, 5], 'menage': [1, 1, 1, 1]})
     cover = pd.DataFrame({'grappe': [1, 4, 3, 5, 6, 7], 'menage': [1] * 6,
                           'PanelHH': ['Oui', 'Oui', 'Non', 'Oui', 'Oui', None],
@@ -245,19 +245,17 @@ def test_17_generator_keeps_bare_occupancy_and_approved_membership(pure):
                           's00q07f2': [1, 1, np.nan, np.nan, np.nan, np.nan]})
     before = deepcopy(cover)
     got = generator(baseline, cover, pure)
-    assert got['skipped_chains'] == 1  # moved target held by Non: old omission retained
+    assert got['skipped_chains'] == 1  # states another number: not confirmed by name (GH #2425)
     assert got['ehcvm_21_to_18'] == {'1001': '1001', '5001': '5001'}
     assert got['updated_ids']['2021-22'] == {'EHCVM21_1001': '1001', 'EHCVM21_5001': '5001'}
     pd.testing.assert_frame_equal(cover, before)
-    # The old overconservative chain omission also survives: prefixing output
-    # must not turn a bare-coordinate occupancy test into an always-false one.
+    # A stated number is followed by name only (GH #2425), whether it is in use or not.
     chain = pd.DataFrame({'grappe': [1, 2], 'menage': [1, 1],
                           'PanelHH': ['Oui', 'Oui'],
                           's00q07f1': [2, 3], 's00q07f2': [1, 1]})
     got = generator(baseline, chain, pure)
-    assert got['skipped_chains'] == 1
-    assert got['ehcvm_21_to_18'] == {'2001': '3001'}
-    assert got['updated_ids']['2021-22'] == {'EHCVM21_2001': '3001'}
+    assert got['skipped_chains'] == 2
+    assert got['ehcvm_21_to_18'] == {} and got['updated_ids']['2021-22'] == {}
 
 
 def test_18_every_2021_script_and_yaml_binding_is_explicit(pure):
