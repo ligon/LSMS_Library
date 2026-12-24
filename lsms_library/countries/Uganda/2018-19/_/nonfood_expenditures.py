@@ -2,7 +2,7 @@
 from lsms_library.local_tools import to_parquet
 import sys
 sys.path.append('../../_')
-from uganda import nonfood_expenditures
+from uganda import HEALTH_TOTAL, nonfood_expenditures
 
 round = '2018-19'
 
@@ -12,7 +12,11 @@ myvars = dict(fn='../Data/GSEC15C.dta',
               purchased='CEC05',
               away=None,
               produced='CEC07',
-              given='CEC09')
+              given='CEC09',
+              # 506 is transport to and from a health facility here, and 507 the health total
+              # (_/CONTENTS.org, "The health total is not an item").
+              recode={506: 5041},
+              total=HEALTH_TOTAL[round])
 
 x = nonfood_expenditures(**myvars)
 
