@@ -138,7 +138,7 @@ decisions:
       - kind: issue
         locator: "GH #2426 (the fixed amounts 350 kg, 3,650 g and 3,600 g); maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): serve s16bq03a 3,650 and s16bq09a 3,600 of s16b_me_CIV2018.dta as missing, on lines in grams only"
       - kind: mass-point
-        locator: "s16bq03a == 3,650 on 109 of the 119 applied lines in Gramme (91.6%), no gram value below it, next 4,080; 3,650 in no other unit (Kilogramme, Litre, Tonne, Charrette: 0); both vagues (46 and 63 lines), 92 grappes, every kind of input; no other EHCVM s16b file holds a 3,650 g quantity used, CIV 2021-22 included"
+        locator: "s16bq03a == 3,650 on 109 of the 119 applied lines in Gramme (91.6%), no gram value below it, next 4,080; 3,650 in no other unit (Kilogramme, Litre, Tonne, Charrette: 0); no other EHCVM s16b file holds a 3,650 g quantity used (17 other cells, CIV 2021-22 included)"
       - kind: questionnaire
         locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq03a has the validation self>0 only (no default, range or code)"
   - file: 2018-19/Data/Menage/s16b_me_CIV2018.dta
@@ -150,6 +150,6 @@ decisions:
       - kind: issue
         locator: "GH #2426 (the fixed amounts 350 kg, 3,650 g and 3,600 g); maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): serve s16bq03a 3,650 and s16bq09a 3,600 of s16b_me_CIV2018.dta as missing, on lines in grams only"
       - kind: mass-point
-        locator: "s16bq09a == 3,600 on 73 of the 83 purchase lines in Gramme (88.0%), no gram value below it, next 4,080; 3,600 in no other unit (0); 60 grappes, 72 households, both vagues (30 and 43 lines), 13 input codes; 55 of the 73 beside a quantity used of 3,650 g; their payments do not follow the quantity (45 distinct, 100 to 1,020,000 CFA, median 6,500); no other EHCVM s16b file holds a 3,600 g purchase"
+        locator: "s16bq09a == 3,600 on 73 of the 83 purchase lines in Gramme (88.0%), no gram value below it, next 4,080; 3,600 in no other unit (0); 60 grappes, 72 households, both vagues (30 and 43 lines), 13 input codes; 55 of the 73 beside a quantity used of 3,650 g; their payments do not follow the quantity (45 distinct, 100 to 1,020,000 CFA, median 6,500); no other EHCVM s16b file holds a 3,600 g purchase (17 other cells)"
       - kind: questionnaire
-        locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq09a > 0, and below s16Bq03a when a gift was received and the two units match (at most s16Bq03a when none was): 3,600 under 3,650 passes; no default, range or code"
+        locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq09a is checked against s16Bq03a (bought below used, in the same unit: 3,600 g under 3,650 g passes); no default, range or code"
