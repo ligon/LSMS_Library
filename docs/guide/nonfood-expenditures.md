@@ -7,7 +7,7 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 |---|---|
 | `Expenditure` | the amount recorded for the item, over that item's own window |
 | `RecallWindow` | the window the questionnaire asks about; one month is written `30 days` |
-| `Answer` | Ethiopia only: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
+| `Answer` | Ethiopia and Nigeria: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
 before you add items together.
@@ -24,8 +24,9 @@ Where `RecallWindow` is missing, as in Uganda, the window is not known from the 
 An item the household did not buy has no row. It is not served as 0.
 
 An NA amount does not mean the same thing in every country. In Togo it is always a purchase
-whose amount is missing. In Ethiopia it is usually a question left unanswered. So in a
-`Feature` table, do not count Ethiopia's NA rows as buyers.
+whose amount is missing. In Ethiopia and Nigeria it is usually a question left unanswered.
+So in a `Feature` table, do not count their NA rows as buyers, and do not use the number of
+rows as the number of items bought.
 
 ## Ethiopia
 
@@ -126,10 +127,48 @@ says nothing about this table; use `RecallWindow`.
 12-month windows of the later visit reach back past the earlier one, so do not add a
 household's two visits for those items.
 
-Only amounts above 0 are served, so there is no NA and no 0. **A missing row does not
-always mean the household said No.** In the released files 382 items were answered Yes
-with the amount blank or 0, and 11,079 have the Yes/No question blank, nearly all in
-2012-13. These have no row. In Ethiopia the same cases are rows, with NA or 0.
+Rows and `Answer` mean what they mean for Ethiopia: an amount, 0 where 0 was recorded beside
+a Yes, NA where the amount is not known, and no row for a No. **To count buyers, count the
+rows with an amount above 0, not all rows.**
+
+| rows | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| amount above 0 | 56,412 | 52,616 | 52,020 | 54,192 | 60,763 | 53,526 | 69,412 | 65,989 | 66,482 | 67,822 |
+| 0, answered Yes | 22 | 34 | 12 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
+| NA, answered Yes | 97 | 91 | 27 | 74 | 0 | 0 | 15 | 0 | 0 | 0 |
+| NA, Yes/No question left blank | 0 | 0 | 8,015 | 2,747 | 2 | 15 | 21 | 279 | 0 | 0 |
+
+One more NA row, in 2016Q1, has an answer no document explains (`undocumented`). 37 of the
+amounts are beside a No (2 in 2011Q1, 34 in 2012Q3, 1 in 2013Q1); `Answer` is `no` there.
+
+Nearly all the blank questions of 2012-13 are whole lists left blank, and 126 households
+have every list blank. All their rows are NA. This differs from Ethiopia, where most such
+households were not interviewed: here most are marked as completed interviews, so the
+reason is not known.
+
+### Did the household say No, or not answer?
+
+| the household has | a missing row means |
+|---|---|
+| at least one row in that round | No |
+| no row at all in that round | No to everything, or the household is not in the released files. The table cannot tell them apart |
+
+* **2010Q3 and 2011Q1**: the files list only the items a household reported, so an
+  unanswered question cannot be seen. A missing row is a No, or an item not listed.
+* **Households in the roster with no row at all** are few: 32, 105, 70, 29, 32, 18, 4, 1, 26
+  and 10, in the order of the rounds above. In 2013Q1, 2016Q1 and 2023Q3 all of them said No to
+  everything. In 2018Q3 and 2019Q1 none did: they are not in the files.
+
+```python
+import lsms_library as ll
+
+nonfood = ll.Country('Nigeria').nonfood_expenditures().droplevel('v')
+kerosene = nonfood.xs('Kerosene', level='j')['Expenditure'].reorder_levels(['t', 'i'])
+
+# Every household with a row in the round.  A No becomes 0; an NA stays NA.
+households = nonfood.reset_index()[['t', 'i']].drop_duplicates()
+kerosene = kerosene.reindex(households.set_index(['t', 'i']).index, fill_value=0)
+```
 
 For poles and for thatch the amount is the value of what the household gathered or bought.
 
@@ -148,7 +187,5 @@ the 12-month items, so a household's two amounts overlap.
 | Other clothing materials | Other clothing materials (excl. cotton, silk, polyester, wool); each of the four |
 | Rain gear | Umbrella; Raincoat |
 | House rent, building materials, marriage and funeral costs, mattresses and others | not asked |
-
-In these two rounds a missing row does always mean the household said No.
 
 A total over all items is not comparable with the earlier rounds.

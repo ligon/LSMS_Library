@@ -93,7 +93,10 @@ EXPECTED_TOTALS = {
 #: none.  Ethiopia (GH #2327): the released files hold these zeros, 24 beside a Yes
 #: and 7 beside an undocumented answer code.  They were not filled in by a reshape,
 #: so the exact count is pinned: one more is a fabricated zero, one fewer a lost row.
-RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23}
+#: Nigeria (GH #2346): each is beside a Yes, as in Ethiopia.
+RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23,
+                  ('Nigeria', '2010Q3'): 22, ('Nigeria', '2011Q1'): 34,
+                  ('Nigeria', '2012Q3'): 12, ('Nigeria', '2013Q1'): 10}
 
 
 # ---------------------------------------------------------------------------
@@ -227,8 +230,8 @@ def test_no_fabricated_zeros(built, country):
     row of s09b..s09f passes the gate `q02 == 1`, and
     `tests/test_togo_nonfood_expenditures.py` pins that all 108,445 of them
     reach the API.  Collapsing those to 0 would be the same mistake in the
-    other direction.  In Ethiopia a NaN row can also be an unanswered item
-    (`Ethiopia/_/data_scheme.yml`), which is no more a 0 than Togo's is.
+    other direction.  In Ethiopia and Nigeria a NaN row can also be an unanswered item
+    (their `_/data_scheme.yml`), which is no more a 0 than Togo's is.
 
     A zero the survey itself recorded is allowed where `RECORDED_ZEROS` counts it.
     """

@@ -80,9 +80,12 @@ class _Served:
         assert not missing
         self.repeated = int(frame.index.duplicated().sum())
         self.unknown = int(frame['RecallWindow'].isna().sum())
-        self.items = frame.reset_index().groupby(
+        rows = frame.reset_index()
+        # Amounts above 0.  Items left blank are rows too (test_gh2346_nigeria_nonfood_answers).
+        paid = rows[(rows['Expenditure'] > 0).fillna(False)]
+        self.items = paid.groupby(
             ['t', 'j', 'RecallWindow'], dropna=False)['Expenditure'].agg(['size', 'sum'])
-        self.keys = self.items.index.to_frame(index=False)
+        self.keys = rows[['t', 'j', 'RecallWindow']].drop_duplicates(ignore_index=True)
 
     def __repr__(self):
         return '<served nonfood_expenditures>'
@@ -113,7 +116,7 @@ def nigeria():
 
 @pytest.mark.requires_s3
 def test_country_serves_the_instruments_window(nigeria):
-    assert nigeria.columns == ['Expenditure', 'RecallWindow']
+    assert nigeria.columns == ['Expenditure', 'RecallWindow', 'Answer']
     assert nigeria.repeated == 0
     _check(nigeria.keys, nigeria.unknown, sorted(INSTRUMENT))
 
@@ -195,6 +198,7 @@ def test_w5_serves_every_released_amount(t):
     got = {(i, j, w): float(x) for i, j, w, x in
            flat[['i', 'j', 'RecallWindow', 'Expenditure']].itertuples(index=False)}
     assert set(flat['t']) == {t} and len(got) == len(flat)
+    assert set(flat['Answer']) == {'yes'}
     assert got.keys() == raw.keys() and got == raw
     assert (len(raw), answers) == {'2023Q3': (66_482, 553_436), '2024Q1': (67_822, 546_940)}[t]
     assert set(flat['i']) <= households

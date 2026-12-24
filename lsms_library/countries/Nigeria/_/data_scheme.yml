@@ -1040,7 +1040,13 @@ Data Scheme:
     # one item code in one submodule, so (t, j) determines both the submodule
     # and the window.  `Expenditure` is NOT annualised.
     # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
+    #
+    # An NA Expenditure means the amount is not known: the amount beside a Yes, or
+    # the Yes/No itself, was left blank.  It is NOT evidence of a purchase.  A No
+    # has no row.  Answer and the rows are as in Ethiopia (GH #2346, ruling
+    # 2026-12-23).  Rule: _/nigeria_nonfood.py.  Counts by round: _/CONTENTS.org.
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    Answer: str   # yes, no, blank or undocumented
     materialize: make

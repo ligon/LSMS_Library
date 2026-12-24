@@ -4623,13 +4623,54 @@ the rest of its block, so 30 days is served.
   holds the amounts (=s11aq1= is coded 1/2).
 - The 2010-11 files list only the items the household reported; later files
   list every item asked, with its yes or no.
-- Only amounts above 0 are served.  382 items answered yes have a blank or 0
-  amount (244 in 2010-11, 123 in 2012-13, 15 in 2018-19) and 11,079 have a
-  blank yes/no (10,762 in 2012-13, 17 in 2015-16, 300 in 2018-19).  None has a
-  row.  Ethiopia serves such items as rows (GH #2327).
+- A No has no row; an unanswered item has one.  See the next section.
 - The W4 post-harvest manual counts "three sub sections" and does not mention
   the 12-month one (501-517), which the questionnaire (page 56) and the variable
   labels do.  An omission, not a competing window: served as 12 months.
+
+** What is a row, and what =Answer= says (GH #2346)
+
+Maintainer ruling, 2026-12-23: as in Ethiopia (GH #2327).  Rule:
+=Nigeria/_/nigeria_nonfood.py=.  An NA amount is not evidence of a purchase.
+
+| round  |   rows | amount above 0 | Yes, amount blank | Yes, amount 0 | Yes/No blank | undocumented | amount beside a No |
+|--------+--------+----------------+-------------------+---------------+--------------+--------------+--------------------|
+| 2010Q3 | 56,531 |         56,412 |                97 |            22 |            0 |            0 |                  0 |
+| 2011Q1 | 52,741 |         52,616 |                91 |            34 |            0 |            0 |                  2 |
+| 2012Q3 | 60,074 |         52,020 |                27 |            12 |        8,015 |            0 |                 34 |
+| 2013Q1 | 57,023 |         54,192 |                74 |            10 |        2,747 |            0 |                  1 |
+| 2015Q3 | 60,765 |         60,763 |                 0 |             0 |            2 |            0 |                  0 |
+| 2016Q1 | 53,542 |         53,526 |                 0 |             0 |           15 |            1 |                  0 |
+| 2018Q3 | 69,448 |         69,412 |                15 |             0 |           21 |            0 |                  0 |
+| 2019Q1 | 66,268 |         65,989 |                 0 |             0 |          279 |            0 |                  0 |
+| 2023Q3 | 66,482 |         66,482 |                 0 |             0 |            0 |            0 |                  0 |
+| 2024Q1 | 67,822 |         67,822 |                 0 |             0 |            0 |            0 |                  0 |
+
+The last column is part of "amount above 0".
+
+- *2012-13.*  10,707 of the 10,762 blank questions are whole lists left blank, in 101
+  households in 2012Q3 and 35 in 2013Q1.  95 and 31 of these have all five lists
+  blank.  In 2013Q1, 19 of the 31 did not complete the interview (moved, refused and
+  so on) and are not in the roster.  The others are marked completed or partly
+  completed, so the file does not say why.
+- *Undocumented.*  One line of 2016Q1's 30-day list has the answer 0, which is on no
+  form.
+- *Zeros.*  A 0 beside a Yes is served as recorded, as in Ethiopia.  One 0 beside a
+  No (2012Q3) has no row.
+- *Amounts beside a No* are served, with =Answer= =no=: 53,702 naira in all.
+- *Missing lines.*  The 2010-11 files list only what the household reported, so they
+  cannot show an unanswered question.  One household of 2015Q3 lacks one line in
+  each of its three lists.
+
+*Is a missing row a No?*  Households of =household_roster()= with no row at all:
+
+| round                          | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
+|--------------------------------+--------+--------+--------+--------+--------+--------+--------+--------+--------+--------|
+| in the files, No to every item |      - |      - |     21 |     29 |     12 |     18 |      0 |      0 |     26 |      9 |
+| not in the files               |     32 |    105 |     49 |      0 |     20 |      0 |      4 |      1 |      0 |      1 |
+
+For a household with a row, a missing row is a No (in 2010-11, a No or an item the
+interviewer did not list).
 
 ** Wave 5 asks another list (GH #2346, 2026-12-24)
 
@@ -4683,8 +4724,8 @@ kerosene before.  =nonfood_items.json= has its own map for each round.
 *Answers.*  Every household has every item, answered yes or no (4,771 and 4,715
 households).  An amount is there exactly where the answer is yes.  No amount is
 blank, 0 or negative, no question is blank, and the forms have no code for "don't
-know" or "refused".  No amount is all nines.  So here, unlike W1 and W2, a missing
-row always means the household said no.  Large amounts are served as recorded (the
+know" or "refused".  No amount is all nines.  So for a household in the
+files a missing row always means the household said no.  Large amounts are served as recorded (the
 largest is 2,250,000 naira).
 
 The W5-only shortcut of GH #1288, which answered these two visits with an empty

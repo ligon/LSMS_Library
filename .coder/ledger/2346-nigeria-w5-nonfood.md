@@ -26,8 +26,13 @@ Base: 968d5dfac (PR #2385, GH #2326), itself on development ead9c1d5a.
   Uganda. Three were spelled as in GhanaLSS. Raincoat and musical instruments are the same
   thing there. "Other insurance" is not, because GhanaLSS lists vehicle and building
   cover separately, so W5's says what it leaves out.
-- Zero and unanswered items: W5 has none, so serving them as Ethiopia does (the open
-  question from #2326) would add no row here.
+- Unanswered items are rows in the older rounds, as in Ethiopia (maintainer's ruling,
+  2026-12-23). `Answer` has Ethiopia's four words. W5 has no such item. A 0 recorded beside a
+  Yes is served as 0 and an amount beside a No is served, both as Ethiopia does.
+- The rule is in one module, `Nigeria/_/nigeria_nonfood.py`. The four older wave scripts were
+  copies of one another; they now hold only their files and windows. The rule is not shared
+  with Ethiopia's module: that one is a `df_edit` hook over text items, and moving it would
+  rebuild Ethiopia. `tests/test_gh2346_nigeria_nonfood_answers.py` holds the two together.
 
 ## §6 Measured
 
@@ -36,3 +41,5 @@ Private data roots, cold, 968d5dfac against fe2790d87:
 - 2023Q3 66,482 rows and 2024Q1 67,822: every positive amount of the six files, once,
   summing to 417,956,695 and 502,996,856 naira.
 - The eight earlier rounds: 464,930 rows. Later commits change one label and text.
+- Rows added in the eight older rounds: 11,462 (304 Yes with a blank amount, 78 Yes with 0,
+  11,079 with a blank Yes/No, 1 undocumented). Total 610,696 rows. No amount above 0 moves.
