@@ -3863,15 +3863,15 @@ them as =currency=, so GLSS1-3 serve no =unitvalue= rows; this trap is about
 | 1987-88 |           50,830 |                    50,830 |
 | 1988-89 |           49,312 |                    49,312 |
 | 1991-92 |          394,835 |                   394,835 |
-| 1998-99 |          443,755 |                   443,755 |
+| 1998-99 |          561,708 |                   561,708 |
 | 2005-06 |          966,597 |                   966,597 |
 | 2012-13 |        1,511,750 |                 1,511,750 |
 | 2016-17 |           90,791 |                    90,791 |
-| total   |        3,507,870 |               *3,507,870* |
+| total   |        3,625,823 |               *3,625,823* |
 
 (The "~4.33M" this trap used to quote is the old table's 4,375,274 - 44,112,
-i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Today
-all 4,390,405 purchased rows lack a Price and 3,507,870 of them carry
+i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Since
+GH #2376 all 4,508,358 purchased rows lack a Price and 3,625,823 of them carry
 =u='Value'=; the rest have a physical unit and so do not collapse to 1.0.)
 
 Either way it happens silently, and with the audit correctly reporting
@@ -4010,7 +4010,7 @@ decision is made, not inherited:
 | =Sugar (cubed/granulated)= | Sugar (cubed), Sugar (granulated)                    | 0.96          | merges only in 2016-17 |
 | =Malt Drinks=              | Malt Drinks (bottle), Malt Drinks (canned)           | 0.80          | merges only in 2016-17 |
 | =Macaroni/Spaghetti=       | Macaroni/Spaghetti, Macaroni, Spaghetti              | 0.27 (full wave) | merges only in 2016-17 |
-| =Millet/Sorghum=           | Millet/Sorghum, Millet, Guinea Corn/Sorghum          | 0.62          | 0.12 / 0.96 / 0.12     |
+| =Millet/Sorghum=           | Millet/Sorghum, Millet, Guinea Corn/Sorghum          | 0.62          | 0.12 / 0.96 / 0.20     |
 
 Generic =Sugar= (1987-88..2012-13) is deliberately outside the sugar group
 (its GLSS1 source label is "Sugar, candy, honey and sugarcane"), so the
@@ -4028,7 +4028,7 @@ difference #935 noted), =Cocoa Powder= with the malted drinks (2.5),
 =Bread=/=Sugar Bread= (3.5) all fail: the fine labels #935 created carry
 different loadings and stay distinct on the Aggregate axis too.
 =Goat=/=Mutton= passes every 2016-17 run but fails 2012-13 (1.08), and
-=Beer=/=Pito= fails 2012-13, 2005-06 and 1998-99 -- both stay split, which
+=Beer=/=Pito= fails 2012-13 and 2005-06 -- both stay split, which
 is also what @ligon ruled on the fine axis.  PR #937's =Fish
 (kapla/tilapia)= fails the primary (1.17) and is dropped.  =Margarine= /
 =Margarine/Butter= never co-occur (no =Butter= label exists to test
@@ -6056,7 +6056,7 @@ file =EXP10.DTA=, weighted with =POV_GH.DTA=, gives all six for every code it ho
 and matches the same way.  One printed figure of 648 disagrees: avocado, urban
 household, 4,961 against 4,693.  *Do not use the table's printed code column*: it
 follows the questionnaire and prints 079 twice.
-=tests/test_ghanalss_1998_food_codes.py= repeats the comparison for 29 items.
+=tests/test_ghanalss_1998_food_codes.py= repeats the household comparison for every code from 070 to 125.
 
 *What was wrong.*  =Code_9b= followed the questionnaire, so every label from 070 to
 107 was one item off, and the script dropped 108-125 without a word: 14.7% of the
@@ -6079,6 +6079,16 @@ prices, so prices cannot be compared.
 *Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
 1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
 
-*Older results.*  The =Aggregate Label= checks on 1998-99 purchases (=ghana_gate.py=,
-"The gate" above) were run on the shifted labels and have not been run again: what
-they call Beer was soft drinks, and what they call Pito was palm wine.
+The new row for sweetened milk stands *above* the older one in the country table:
+the last row of a food gives the name that =labels='1998-99'= serves, in every year.
+
+*Typing slips.*  Some amounts among codes 108-125 look like typing errors: 7 of 116,099, each
+at least 300 times the item's median, add up to 16.4 of the 152.4 million cedis gained.
+They are served as recorded, like the 19 in the older codes; the quantity screen names
+all seven.
+
+*Aggregate groups.*  =ghana_gate.py= was run again on 1998-99 purchases (2026-12-23); its
+older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes from 1.51 to
+0.21 and passes this year, Goat/Mutton can now be tested and passes (0.49),
+Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.01).  No
+group changes, because the first two fail other years.

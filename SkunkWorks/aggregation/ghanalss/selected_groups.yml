@@ -74,15 +74,15 @@ groups:
     joins a group that is slightly narrower than the question it came from.
   evidence:
   - 'gate_2016-17_purchased/gate.csv: probe, ratio 0.62; seed 20260917 0.34; total basis 0.31; full wave 0.77'
-  - 'gate_2012-13_purchased_all 0.12; gate_2005-06_purchased_all 0.96 (marginal, very wide sigma); gate_1998-99_purchased_all 0.12'
+  - 'gate_2012-13_purchased_all 0.12; gate_2005-06_purchased_all 0.96 (marginal, very wide sigma); gate_1998-99_purchased_all 0.20'
   - 'proposed_groups.yml: deferred_alternatives millet_sorghum_grain (added after the four-member group failed)'
 rejected:
   - id: fish_fresh_frozen_named
     verdict: fails the primary gate (1.17; seed 20260917 2.20; full wave 1.13; passes only on the total basis, 0.74). PR #937's fourth group is dropped.
   - id: goat_mutton
-    verdict: passes every 2016-17 run (0.37-0.71) but fails 2012-13 (1.08) and is at the boundary in 2005-06 (1.00); rejected under the every-wave rule, which also honours the #935 split. Borderline -- a human may revisit.
+    verdict: passes every 2016-17 run (0.37-0.71) and 1998-99 (0.49) but fails 2012-13 (1.08) and is at the boundary in 2005-06 (1.00); rejected under the every-wave rule, which also honours the #935 split. Borderline -- a human may revisit.
   - id: beer_pito
-    verdict: passes 2016-17 (0.15-0.53) but fails 2012-13 (1.50), 2005-06 (3.07) and 1998-99 (1.51); consistent with @ligon's ruling to keep Pito distinct from Beer.
+    verdict: passes 2016-17 (0.15-0.53) and 1998-99 (0.21 on the labels corrected in GH #2376) but fails 2012-13 (1.50) and 2005-06 (3.07); consistent with @ligon's ruling to keep Pito distinct from Beer.
   - id: crab_shrimp
     verdict: fails the primary (1.21) and the total basis (1.86); passes the second seed (0.61) and the full wave (0.31). The two populations disagree; the primary decides. A human may revisit.
   - id: rice_unprepared
@@ -92,7 +92,7 @@ rejected:
   - id: smoked_fish_origin
     verdict: fails (2.02; seed 20260917 1.16; full wave 1.42). River and sea smoked fish stay distinct.
   - id: palm_shea
-    verdict: fails everywhere but the total basis (3.59; 2012-13 2.81; 2005-06 3.25; 1998-99 3.47). Confirms #935's note that north/south consumption differs.
+    verdict: fails everywhere but the total basis (3.59; 2012-13 2.81; 2005-06 3.25; 1998-99 4.01). Confirms #935's note that north/south consumption differs.
   - id: cocoa_forms
     verdict: fails on the full wave (2.47), the only population that identifies the pair.
   - id: millet_sorghum

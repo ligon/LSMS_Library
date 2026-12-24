@@ -554,7 +554,7 @@ one CFE fit per group, 2016-17 purchased on PR #937's training split, and
 every other wave where the members co-occur): rice imported/local (ratio
 3.7), gari white/yellow (3.1), smoked fish river/sea (2.0), palm oil/shea
 butter (3.6), goat/mutton (passes 2016-17, fails 2012-13 at 1.08),
-beer/pito (fails 2012-13/2005-06/1998-99) all stay distinct on the
+beer/pito (fails 2012-13/2005-06) all stay distinct on the
 Aggregate axis too.  So =labels='Aggregate'= does NOT restore the pre-#935
 coarse labels; it is a different, tested axis.  =labels='1987-88'= and the
 other per-wave columns still resolve without raising and still label only
@@ -696,8 +696,8 @@ one name and each gets them from the level it asks at: =nutrition= and
 | Milk (evaporated)                    | Milk (evaporated)                    |                                |                                |                                |                                | Milk (evaporated)            | Milk (evaporated)            | Milk (evaporated)             | 10_016   |
 | Milk (fresh)                         | Milk (fresh)                         | Milk                           | Milk                           | Milk (fresh)                   | Milk (fresh)                   | Milk (fresh)                 | Milk (fresh)                 | Milk (fresh)                  | 10_029   |
 | Milk (powder)                        | Milk (powder)                        |                                |                                | Milk (powder)                  | Milk (powder)                  | Milk (powdered)              | Milk (powdered)              | Milk (powdered)               | 10_002   |
-| Milk (tinned, condensed/unsweetened) | Milk (tinned, condensed/unsweetened) |                                |                                | Milk (tinned, unsweetened)     | Milk (tinned, unsweetened)     | Milk (tinned, condensed)     | Milk (tinned, condensed)     | Milk (tinned, condensed)      | 10_016   |
 | Milk (tinned, condensed/unsweetened) | Milk (tinned, condensed/unsweetened) |                                |                                |                                | Milk (tinned, sweetened)       |                              |                              |                               | 10_016   |
+| Milk (tinned, condensed/unsweetened) | Milk (tinned, condensed/unsweetened) |                                |                                | Milk (tinned, unsweetened)     | Milk (tinned, unsweetened)     | Milk (tinned, condensed)     | Milk (tinned, condensed)     | Milk (tinned, condensed)      | 10_016   |
 | Millet                               | Millet/Sorghum                       |                                |                                | Millet                         | Millet                         | Millet                       | Millet                       | Millet                        | 01_095   |
 | Millet (flour)                       | Millet (flour)                       |                                |                                | Millet (flour)                 | Millet (flour)                 | Millet (flour)               | Millet (flour)               | Millet (flour)                | 01_063   |
 | Millet/Sorghum                       | Millet/Sorghum                       | Millet/Sorghum                 | Millet/Sorghum                 |                                |                                |                              |                              |                               | 01_095   |

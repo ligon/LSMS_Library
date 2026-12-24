@@ -137,38 +137,65 @@ CODE_TO_FOOD = {
 #: Section 8H (own production) has its own code list, which is not shifted.
 CODE_8H = {40: 'Tomato (fresh)', 41: 'Onion', 63: 'Beef', 66: 'Goat', 70: 'Egg'}
 
-#: Table A9.14 of the GLSS4 Report (pp. 160-162): average annual household cash
-#: spending on the item, all Ghana, old cedis, by the item's printed name.
+#: Table A9.14 of the GLSS4 Report (pp. 160-162): the item's printed name and the
+#: average annual household cash spending on it (urban, rural, all Ghana), old cedis.
 REPORT_TABLE_A9_14 = {
-    'Tinned milk (unsweetened)': (69, 28155),
-    'Tinned milk (sweetened)': (70, 2589),
-    'Other products (e.g. butter, cheese)': (71, 3614),
-    'Smoked fish': (72, 212312),
-    'Crustaceans (prawns, etc.)': (73, 3895),
-    'Canned fish': (77, 9239),
-    'Sugar': (79, 31258),
-    'Pepper (dry)': (80, 15285),
-    'Salt': (81, 13159),
-    'Kenkey': (91, 50948),
-    'Local & imported beer & Guinness': (100, 17429),
-    'Other alcoholic beverages': (105, 1321),
-    'Fresh beef (cattle)': (109, 63482),
-    'Goat (fresh)': (110, 9235),
-    'Fresh mutton': (111, 5726),
-    'Pork': (112, 8756),
-    'Bushmeat': (113, 12287),
-    'Snail': (114, 3517),
-    'Corned beef': (115, 1680),
-    'Other meat (except poultry)': (116, 4017),
-    'Cocoyam leaves (kontomire)': (117, 6119),
-    'Garden eggs': (118, 24277),
-    'Okro': (119, 18821),
-    'Onions & shallots': (120, 33119),
-    'Pepper (green)': (121, 6470),
-    'Tomato': (122, 62036),
-    'Other vegetables (not canned)': (123, 4534),
-    'Tomato puree (canned)': (124, 14043),
-    'Other canned vegetables': (125, 219),
+    70: ('Tinned milk (sweetened)', 5820, 719, 2589),
+    71: ('Other products (e.g. butter, cheese)', 3491, 3686, 3614),
+    72: ('Smoked fish', 217437, 209346, 212312),
+    73: ('Crustaceans (prawns, etc.)', 6665, 2292, 3895),
+    74: ('Fish (fresh & frozen)', 59160, 50807, 53869),
+    75: ('Fish (dried)', 29235, 40842, 36586),
+    76: ('Fish (fried)', 56464, 34141, 42325),
+    77: ('Canned fish', 17388, 4523, 9239),
+    78: ('Other fish', 11161, 7810, 9038),
+    79: ('Sugar', 34637, 29301, 31258),
+    80: ('Pepper (dry)', 18179, 13610, 15285),
+    81: ('Salt', 9416, 15325, 13159),
+    82: ('Other condiments & spices', 14604, 6675, 9582),
+    83: ('Coffee', 1022, 381, 616),
+    84: ('Chocolate drinks (eg. milo)', 29279, 12604, 18717),
+    85: ('Tea', 8635, 1608, 4185),
+    86: ('Other non-alcoholic beverages', 2096, 730, 1231),
+    87: ('Cooked rice & stew', 106597, 41899, 65619),
+    88: ('Fufu & soup', 40537, 14122, 23806),
+    89: ('Tuo & soup', 13686, 4530, 7887),
+    90: ('Banku & stew', 60396, 25951, 38579),
+    91: ('Kenkey', 72670, 38374, 50948),
+    92: ('Koko', 28319, 16671, 20942),
+    93: ('Other prepared meals', 78869, 16810, 39562),
+    94: ('Jam', 214, 78, 128),
+    95: ('Honey', 1425, 509, 845),
+    96: ('Confectionery (not frozen)', 1727, 556, 986),
+    97: ('Ice cream, ice lollies, etc.', 12775, 2803, 6459),
+    98: ('Other miscellaneous food items', 5034, 947, 2445),
+    99: ('Soft drinks & minerals', 67292, 14603, 33920),
+    100: ('Local & imported beer & Guinness', 32012, 8988, 17429),
+    101: ('Palm wine', 1235, 2748, 2193),
+    102: ('Pito', 6257, 13459, 10818),
+    103: ('Akpeteshie & other local spirits', 19595, 37990, 31246),
+    104: ('Gin', 4579, 5793, 5348),
+    105: ('Other alcoholic beverages', 1930, 968, 1321),
+    106: ('Cigarettes', 7194, 10476, 9273),
+    107: ('Tobacco (processed)', 344, 1376, 998),
+    108: ('Other tobacco products', 389, 1927, 1363),
+    109: ('Fresh beef (cattle)', 113429, 34570, 63482),
+    110: ('Goat (fresh)', 15202, 5781, 9235),
+    111: ('Fresh mutton', 9414, 3592, 5726),
+    112: ('Pork', 10745, 7604, 8756),
+    113: ('Bushmeat', 9429, 13942, 12287),
+    114: ('Snail', 6082, 2032, 3517),
+    115: ('Corned beef', 3542, 602, 1680),
+    116: ('Other meat (except poultry)', 5169, 3350, 4017),
+    117: ('Cocoyam leaves (kontomire)', 12052, 2686, 6119),
+    118: ('Garden eggs', 33030, 19210, 24277),
+    119: ('Okro', 22676, 16590, 18821),
+    120: ('Onions & shallots', 39264, 29561, 33119),
+    121: ('Pepper (green)', 10831, 3945, 6470),
+    122: ('Tomato', 93105, 44052, 62036),
+    123: ('Other vegetables (not canned)', 8969, 1967, 4534),
+    124: ('Tomato puree (canned)', 23232, 8724, 14043),
+    125: ('Other canned vegetables', 446, 87, 219),
 }
 
 
@@ -195,6 +222,15 @@ def _decode():
     ns = {'pd': pd}
     exec(compile(ast.Module([node], []), 'ghanalss.py', 'exec'), ns)
     return ns['decode_food_codes']
+
+
+def test_other_years_do_not_take_the_sweetened_milk_name():
+    """``labels='1998-99'`` renames a food in every year, and where a food has two
+    rows the last one gives the name.  Unsweetened milk is the food other years have."""
+    t = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'categorical_mapping.org',
+                        name='harmonize_food', encoding='ISO-8859-1')
+    milk = t.loc[t['Preferred Label'] == 'Milk (tinned, condensed/unsweetened)', '1998-99']
+    assert list(milk) == ['Milk (tinned, sweetened)', 'Milk (tinned, unsweetened)']
 
 
 def test_every_purchase_code_has_its_food():
@@ -235,17 +271,30 @@ def test_the_wave_script_decodes_both_sections_that_way():
 
 @pytest.mark.requires_s3
 def test_the_report_names_the_same_items():
-    """The evidence for the codes: GSS's own annual spending file, weighted,
-    gives the figure the Report prints beside each item's name."""
+    """The evidence for every code from 070 on: GSS's own annual spending files,
+    weighted, give the figures the Report prints beside each item's name.
+    Tobacco (106-108) is in the non-food file."""
     from lsms_library.local_tools import get_dataframe
     data = countries_root() / 'GhanaLSS' / '1998-99' / 'Data'
+
+    def read(name, code, amount):
+        d = get_dataframe(str(data / name), convert_categoricals=False)
+        return d.rename(columns={code: 'code', amount: 'spent'})[['clust', 'nh', 'code', 'spent']]
+
     hh = get_dataframe(str(data / 'POV_GH.DTA'), convert_categoricals=False)
-    spent = get_dataframe(str(data / 'EXP10.DTA'), convert_categoricals=False)
-    x = spent.merge(hh[['clust', 'nh', 'weight']], on=['clust', 'nh'])
-    mean = ((x['foodexp'] * x['weight']).groupby(x['fdexpcd'].astype(int)).sum()
-            / hh['weight'].sum())
-    for item, (code, printed) in REPORT_TABLE_A9_14.items():
-        assert mean[code] == pytest.approx(printed, rel=5e-4, abs=1), item
+    other = read('EXP9.DTA', 'nfdex2cd', 'dayexp')
+    spent = pd.concat([read('EXP10.DTA', 'fdexpcd', 'foodexp'),
+                       other[other['code'].isin([106, 107, 108])]])
+    x = spent.merge(hh[['clust', 'nh', 'weight', 'loc2']], on=['clust', 'nh'])
+    x['spent'] = x['spent'] * x['weight']
+    areas = {'urban': [1], 'rural': [2], 'Ghana': [1, 2]}
+    mean = pd.DataFrame({
+        area: x[x['loc2'].isin(loc)].groupby('code')['spent'].sum()
+        / hh.loc[hh['loc2'].isin(loc), 'weight'].sum()
+        for area, loc in areas.items()})
+    assert set(REPORT_TABLE_A9_14) == {c for c in CODE_TO_FOOD if c >= 70}
+    for code, (item, *printed) in REPORT_TABLE_A9_14.items():
+        assert list(mean.loc[code]) == pytest.approx(printed, rel=5e-4, abs=1), (code, item)
 
 
 @pytest.mark.requires_s3
@@ -266,3 +315,10 @@ class TestServed:
     def test_the_section_total_is_kept(self, bought):
         # Sum of s9bq1..s9bq6 over all 167,803 rows of SEC9B.DTA, old cedis.
         assert bought['Expenditure'].sum() == pytest.approx(SEC9B_TOTAL)
+
+    def test_1991_milk_is_called_unsweetened_under_the_1998_names(self):
+        import lsms_library as ll
+        fa = ll.Country('GhanaLSS').food_acquired(waves=['1991-92'], labels='1998-99')
+        n = fa.index.get_level_values('j').value_counts()
+        assert n['Milk (tinned, unsweetened)'] == 4252
+        assert 'Milk (tinned, sweetened)' not in n

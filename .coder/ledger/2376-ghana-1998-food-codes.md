@@ -31,14 +31,15 @@ No printed list of 109-125 was found in the questionnaire, the guide, the interv
 ## §5 Measurements
 Cold builds of every GhanaLSS table, one private data root per arm, `ead9c1d5a` against `6a7baa41a`; later commits change tests and documents only.
 
-- Every year but 1998-99 is frame-equal in every table and call.
+- Every other year is frame-equal in every table, in default calls and with `labels='Aggregate'`. Not with `labels='1998-99'`: as first written, that call named the tinned milk of other years "sweetened" (5,594 rows; the review found it). The new country row now stands above the old one, and those rows read "unsweetened" again, as before.
 - `food_acquired` 1998-99: 542,195 to 660,148 rows, all 117,953 of them purchases of 108-125. Own production does not change. 54 names change their purchases.
 - `food_expenditures` 1998-99: 882.7 to 1,035.2 million old cedis (+17.3%), now equal to everything SEC9B records; 134,729 to 166,293 rows. `basis='total'`: 1,270.4 to 1,422.8 million (+12.0%).
 - `food_quantities`: 31,564 more rows, all `Value`. `food_prices`, all four modes, and `nutrition` are frame-equal. Kilogram factors: no factor in any year moves.
 - `labels='Aggregate'`: moves for 1998-99 only, by the same money.
 - The other 16 tables, `community_prices` among them, are frame-equal.
+- Typing slips: 7 of the 116,099 amounts of 108-125 are at least 300 times the item's median and add up to 16.4 of the 152.4 million gained. Served as recorded, like the 19 in the older codes; the quantity screen names all seven.
+- `ghana_gate.py` on 1998-99 purchases, before and after: Millet/Sorghum 0.12 and 0.20, Goat/Mutton untestable and 0.49, Beer/Pito 1.51 and 0.21, palm oil/shea butter 3.47 and 4.01 (below 1 passes). No group changes.
 - Hash probe: 22 of 580 country tables and 154 of 2,441 wave tables, all GhanaLSS; 0 of 51 build and 0 of 38 import fingerprints.
 
 ## §6 Not done
-- `ghana_gate.py` on 1998-99 purchases was run on the shifted labels. It was not run again.
 - `Code_8h` 21 "Palm Oil" is mapped to palm kernel oil in 1991-92 and 1998-99.
