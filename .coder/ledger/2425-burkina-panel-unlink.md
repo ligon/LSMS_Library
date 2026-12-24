@@ -83,6 +83,11 @@ example). It is kept because it states the rule.
   | 115-55 | man, by age 1962 | man, by age 1951 | 3/8 | 2 |
   | 115-59 | man, by age 1986 | woman 1992 | 3/7 | 4 |
   | 27-7 | man 1985 | man 1987 | 0/5 | 3 |
+
+  27-7 is the same family by shape, though no birth year is within one: a man, two wives (1987 and
+  1995, then 1985 and 1990) and a boy (2019, then 2017), with a girl born 2022 added. 115-10 too: a
+  man (1954), his wife (1968, then 1962) and two sons (2000 and 2005, then 2002 and 2007). So in
+  all 8 somebody seems to remain, which is the rule the maintainer gave on 2026-12-24.
 - `panel_weight` stays `hhweight_panel` for the 14. The ruling in force (issue 1276, 3) gives it to
   the panel component and leaves the cross-section NA; it does not say what a panel household
   without a link gets. In Benin an unlinked household has NA. A question for the maintainer.

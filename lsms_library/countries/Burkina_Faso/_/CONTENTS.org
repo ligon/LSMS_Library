@@ -6405,7 +6405,9 @@ The other panel households: 59.9% of 22,214, against 16.1%.
   number it would have been served under that household's id, twice in one wave.
 - *Eight panel households have no pre-loaded member* (27-7, 27-34, 115-10, -23, -30, -55, -59,
   -90).  Nobody is recorded as gone, so they stay linked.  26 of their 67 members match
-  (38.8%, against 13.4%); 27-7 matches none of 5.
+  (38.8%, against 13.4%).  27-7 matches none of 5 within one year, yet it is the same family by
+  shape: a man (born 1985, then 1987), two wives (1987 and 1995, then 1985 and 1990) and a boy
+  (2019, then 2017), with a girl born 2022 added.
 - *Not changed: 2018-19 household (457, 85), id =457085=*, now 457-40, where another
   2018-19 household of the grappe fits far better (GH #2425's audit).  No ruling yet.
 
