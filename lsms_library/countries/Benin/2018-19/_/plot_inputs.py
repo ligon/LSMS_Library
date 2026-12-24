@@ -11,6 +11,8 @@ roster, one row per input-type the household was asked about.  Columns:
   s16bq08 / s16bq09a / s16bq09b   PURCHASE: "Avez-vous acheté [INTRANT]?", the
             quantity bought, its unit
             -> Purchased, Quantity_purchased, Unit_purchased
+  s16bq09c   the CFA paid for the quantity bought -> Value_purchased (GH #2214),
+            as recorded: monetary, never masked, never a reason to serve a row
 
 THE PURCHASE IS s16bq08 (the Stata labels above, which are this file's own).
 Until 2026-11-13 this script served the GIFT question s16bq05 / s16bq07a under
@@ -115,7 +117,7 @@ def _finish_plot_inputs(df, t):
     identity.  The `crop` and `u` index levels are filled with sentinels
     wherever absent so the index is fully non-null and no row is lost to the
     framework's NaN-key duplicate collapse."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased', 'Quantity_received_as_gift']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -136,7 +138,7 @@ def _finish_plot_inputs(df, t):
     df['u'] = df['u'].astype('string').fillna(UNIT_NA)
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
-            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift',
             'Unit_received_as_gift']
     df = df[[c for c in keep if c in df.columns]]
@@ -174,6 +176,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,

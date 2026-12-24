@@ -53,8 +53,10 @@ CARDS = {'s16bq01': INPUT_CARD, 's16bq02': {1: True, 2: False},
 ALIASES = {'s16bq01': 'Input_native', 's16bq02': 'Used', 's16bq03b': 'u',
            's16bq05': 'Received_as_gift', 's16bq07b': 'Unit_received_as_gift',
            's16bq08': 'Purchased', 's16bq09b': 'Unit_purchased'}
+# s16bq09c, the CFA paid for the quantity bought, is also served as Value_purchased
+# (GH #2214, as recorded); the raw column stays in the transport beside it.
 AMOUNTS = {'s16bq03a': 'Quantity', 's16bq07a': 'Quantity_received_as_gift',
-           's16bq09a': 'Quantity_purchased'}
+           's16bq09a': 'Quantity_purchased', 's16bq09c': 'Value_purchased'}
 INDEX = ['t', 'i', 'input', 'crop', 'u']
 # Exact OWN planting-material descriptions with no established Preferred crop
 # correspondence. Keep the full recorded category, including compounds and
