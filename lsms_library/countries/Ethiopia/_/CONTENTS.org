@@ -1638,8 +1638,8 @@ documented refusal.  What that means for this country:
 ** 2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)
 
 =Value_purchased= is what the household says the purchase was worth, in Birr.  Nothing is imputed.
-A blank is NA and a recorded 0 is 0.  It is as recorded, but for 88 fertilizer payments divided by
-100 (below).  A payment is not blanked by a purchase answer that contradicts it.
+A blank is NA and a recorded 0 is 0.  It is as recorded, but for 109 payments divided by 100, 88 for
+fertilizer and 21 for seed (below).  A payment is not blanked by a purchase answer that contradicts it.
 
 *What each form asks.*
 - Seed, all waves: "value of all the seeds that were purchased or purchased on credit"
@@ -1701,7 +1701,7 @@ plots, or no plot row) it is served once, on one row per household and crop with
 | Wave    | On a plot row: rows with a payment |    Birr | On a =Farm-level= row |    Birr | =Farm-level= rows |
 |---------+------------------------------------+---------+-----------------------+---------+-------------------|
 | 2013-14 |                              2,077 | 251,216 |                 1,133 | 271,362 |             1,182 |
-| 2015-16 |                              1,826 | 394,514 |                   987 | 534,042 |               994 |
+| 2015-16 |                              1,826 | 332,789 |                   987 | 288,627 |               994 |
 | 2018-19 |                              1,323 | 284,679 |                   875 | 230,150 |               875 |
 | 2021-22 |                              1,301 | 590,431 |                   774 | 531,052 |               774 |
 
@@ -1710,7 +1710,9 @@ plots, or no plot row) it is served once, on one row per household and crop with
 The decimal point was lost: 14,725 for 13 kg of Urea is 147.25 Birr.
 - Rule: the price per kg bought is at least 30 times the wave's median for the input, /and/ after
   dividing it is half to twice that median, or within 5 percent of a price another holder of the same
-  EA recorded.  Not where the kg bought are 1/100 of the kg used: there the quantity is wrong.
+  EA recorded.  Not where the kg bought are 1/100 of the kg used: there the quantity is wrong.  Not
+  where the price as recorded is within 15 percent of the median price the other holders of the EA
+  recorded: there it is what the village paid.  (For fertilizer this last test changes no line.)
 - Ruled by the maintainer on 2026-12-24 for the three waves.  =ethiopia.PAYMENT_HUNDREDFOLD= has one
   line per wave.
 - *The build checks every fertilizer payment in every wave.*  A line that meets the rule and is neither
@@ -1745,6 +1747,31 @@ by one and are doubtful:
 | 2021-22 | Urea  | =13010308880021109901_2_6= |       2 |         2 | 1,300 | 6.50 after dividing, a third of the usual price       |
 | 2021-22 | NPS   | =07030208880070100601_2_3= |       8 |         8 | 9,000 | 11.25 after dividing; this holder pays 19 to 26       |
 
+*Seed payments 100 times too large are divided by 100 in 2015-16* (=seed-payment-hundredfold=; ruling of
+2026-12-24).  The same rule, run for each crop with at least five priced lines, names 21 lines in 9 EAs:
+310,242 of the wave's 928,556 Birr, served as 3,102.
+- 15 of the 21 are in EAs where fertilizer payments are divided too.
+- The clearest case is holder =0401130050106201=: teff, millet and nueg are on two lines each, with equal
+  kg and payments exactly 100 times apart (teff, 9.6 kg for 192 and for 19,200 Birr).  After dividing the
+  two lines are equal, and for each crop the kg planted are those of one line.  It may be one purchase
+  written twice (292 Birr).  Both are served, added up.
+- Three lines pass narrowly: wheat, 18.91 kg for 10,800 Birr, 0.52 of the usual price after dividing
+  (=0103010020403201=); godere, 8.5 kg for 1,200, 0.56 (=0404100070114901=); berbere, 40 g for 350, in an EA
+  whose other prices run from 5 to 333 Birr per kg (=0401160010303001=).
+- *Onion at 1,700 Birr per kg is left as recorded* (=0509040030200401=).  The other four onion lines of the
+  EA are at 1,500.  Onion has two groups of prices in that wave, 5 to 33 and 100 to 1,700, which may be
+  bulbs and true seed.
+
+*The other waves are listed, not changed.*  The same rule on their seed payments:
+
+| Wave    | Lines at 30 times the usual price or more |    Birr | Lines the rule fits |    Birr | Why they are left                                       |
+|---------+-------------------------------------------+---------+---------------------+---------+---------------------------------------------------------|
+| 2011-12 |                                       149 | 266,487 |                  69 | 148,365 | in doubt: the grams bought are too small there (#2432)  |
+| 2013-14 |                                        22 |  17,238 |                  10 |   3,589 | the kg are as likely to be wrong as the payment         |
+| 2015-16 |                                        31 | 317,034 |                  21 | 310,242 | divided                                                 |
+| 2018-19 |                                        10 |     455 |                   8 |     400 | 10 to 100 Birr for 80 g or less                         |
+| 2021-22 |                                        17 |     788 |                   7 |     100 | 5 to 50 Birr for 1 or 2 g                               |
+
 *Other inorganic fertilizer* ("blended" on the forms from 2018-19, "chemical fertilizers other than
 Urea, DAP and NPS" in the files) is the input =Other Inorganic Fertilizer=, from 2013-14 (ruling of
 2026-12-24).  2011-12 does not ask it.
@@ -1769,7 +1796,7 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 | 2013-14 | Seed  |                    3,428 |          3,269 |                      3,210 |        3,025 |   522,578 |
 | 2013-14 | Urea  |                    3,666 |          3,657 |                      3,679 |        3,675 |   880,073 |
 | 2013-14 | DAP   |                    4,947 |          4,920 |                      4,932 |        4,932 | 1,590,055 |
-| 2015-16 | Seed  |                    2,951 |          2,920 |                      2,813 |        2,813 |   928,556 |
+| 2015-16 | Seed  |                    2,951 |          2,920 |                      2,813 |        2,813 |   621,416 |
 | 2015-16 | Urea  |                    3,858 |          3,858 |                      3,858 |        3,858 | 1,140,399 |
 | 2015-16 | DAP   |                    4,016 |          4,016 |                      4,041 |        4,041 |   996,548 |
 | 2015-16 | NPS   |                    1,282 |          1,282 |                      1,284 |        1,284 |   527,414 |
@@ -1803,9 +1830,6 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 - No payment is 9999 or 9998.  98 and 99 occur 108 times in seed, Urea, DAP and NPS, at ordinary prices
   but for one (98 Birr for 7,500 kg of Urea, 2015-16).  One DAP payment of 2015-16 is 999, for 56 kg,
   an ordinary price.
-- *Seed payments 100 times too large, 2015-16.*  The rule used for fertilizer, run by crop (crops with
-  five priced lines or more), names 22 lines, 311,942 of the wave's 928,556 Birr.  15 are in EAs where
-  fertilizer payments are divided.  The ruling covers fertilizer only.
 - Two payments of 2015-16 are for 0 kg of seed, so no price can be checked: 50,000 Birr
   (=0404100070114901=) and 25,000 Birr (=0414050190609301=).
 - 2013-14 has payments beside "did not buy" (56 seed, 21 Urea, 12 DAP).

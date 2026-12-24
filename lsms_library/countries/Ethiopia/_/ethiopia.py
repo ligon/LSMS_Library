@@ -4251,6 +4251,10 @@ PAYMENT_HUNDREDFOLD_LEFT = {
     '2021-22': {'NPS': 1},
 }
 
+#: The same slip in seed payments: key, and the lines divided (2015-16 only; ruled 2026-12-24).
+SEED_PAYMENT_HUNDREDFOLD_KEY = 'Ethiopia::plot_inputs::seed-payment-hundredfold'
+SEED_PAYMENT_HUNDREDFOLD = {'2015-16': 21}
+
 #: Section 3 of those waves: file, household, EA, {input: (kg used, kg bought, Birr)}.
 _FERTILIZER_PAYMENT_COLUMNS = {
     '2013-14': ('sect3_pp_w2.dta', 'household_id2', 'ea_id2', {
@@ -4275,13 +4279,15 @@ def derive_payment_hundredfold(paid, bought, used, ea, holder):
 
     One wave, one input, one row per field.  Returns ``(payment, corrected)``.  The usual
     price is the median Birr per kg bought over the lines with both above 0.  A payment is
-    divided by 100 where all three hold:
+    divided by 100 where all four hold:
 
     1. its price is at least 30 times the usual price;
     2. the price after dividing is half to twice the usual price, or within 5 percent of a
        price another holder of the same EA recorded for the input;
     3. the kg bought are not 1/100 of the kg used, which puts the slip in the quantity
-       (12 kg used, 0.12 bought, 163 Birr).
+       (12 kg used, 0.12 bought, 163 Birr);
+    4. the price is not the village's own: not within 15 percent of the median price the other
+       holders of the EA recorded (onion seed at 1,700 where the others paid 1,500).
     """
     num = lambda x: pd.to_numeric(pd.Series(x).reset_index(drop=True),
                                   errors='coerce').astype('Float64').astype('float64')
@@ -4292,12 +4298,65 @@ def derive_payment_hundredfold(paid, bought, used, ea, holder):
     high = price.ge(30 * usual) & ~pd.Series(np.isclose(kg * 100, use, rtol=0.01))
     after = price / 100
     fits = after.between(usual / 2, 2 * usual)
-    for k in high.index[high & ~fits]:
+    for k in high.index[high]:
         near = price[ea.eq(ea[k]) & holder.ne(holder[k])]
-        fits[k] = bool(near.between(after[k] * 0.95, after[k] * 1.05).any())
+        fits[k] = ((fits[k] or near.between(after[k] * 0.95, after[k] * 1.05).any())
+                   and not price[k] * 0.85 <= near.median() <= price[k] * 1.15)
     hit = (high & fits).to_numpy(dtype=bool)
     out = pay.where(~hit, pay / 100).astype('Float64')
     return out.to_numpy(dtype=object, na_value=pd.NA), hit
+
+
+def derive_seed_payment_hundredfold(paid, bought, crop, ea, holder):
+    """Seed payments with the ones 100 times too large divided by 100 (#2395).
+
+    :func:`derive_payment_hundredfold` for each crop code of a wave's section 5 with at least
+    five lines that have a price; fewer give no usual price.  Section 5 has no quantity used,
+    so its third test does not apply.  Returns ``(payment, corrected)``.
+    """
+    x = pd.DataFrame({'paid': pd.to_numeric(pd.Series(np.asarray(paid)), errors='coerce'),
+                      'kg': pd.to_numeric(pd.Series(np.asarray(bought)), errors='coerce'),
+                      'crop': np.asarray(crop), 'ea': np.asarray(ea),
+                      'holder': np.asarray(holder)}).astype({'paid': 'Float64', 'kg': 'Float64'})
+    out, hit = x['paid'].copy(), pd.Series(False, index=x.index)
+    priced = (x['paid'].gt(0) & x['kg'].gt(0)).fillna(False).astype(bool)
+    for _, lines in x.groupby('crop'):
+        if priced[lines.index].sum() >= 5:
+            served, corrected = derive_payment_hundredfold(
+                lines['paid'], lines['kg'], np.nan * lines['kg'], lines['ea'], lines['holder'])
+            out[lines.index], hit[lines.index] = pd.array(served, dtype='Float64'), corrected
+    return out.to_numpy(dtype=object, na_value=pd.NA), hit.to_numpy()
+
+
+def inputs_seed_payment_hundredfold(wave='2015-16'):
+    """Registry ``inputs`` of :data:`SEED_PAYMENT_HUNDREDFOLD_KEY`: every section 5 line whose
+    payment was divided, as recorded and under its own variable names, at
+    ``(t, i, plot_id, input, j)``, with the payment after dividing beside it.  A served row
+    can add up several lines, so its payment is the sum over the household's lines, divided
+    or not."""
+    from lsms_library.paths import countries_root
+    if wave not in SEED_PAYMENT_HUNDREDFOLD:
+        raise ValueError(f'seed-payment-hundredfold is on {sorted(SEED_PAYMENT_HUNDREDFOLD)}, not {wave!r}')
+    data = countries_root() / 'Ethiopia' / wave / 'Data'
+    raw, planted = (get_dataframe(str(data / f'sect{k}_pp_w3.dta'), convert_categoricals=False)
+                    for k in (5, 4))
+    kg = raw['pp_s5q05_a'].add(raw['pp_s5q05_b'] / 1000, fill_value=0)
+    served, hit = derive_seed_payment_hundredfold(
+        raw['pp_s5q08'], kg, raw['crop_code'], raw['ea_id'], raw['holder_id'])
+    x = raw.loc[hit, ['ea_id', 'holder_id', 'crop_code', 'pp_s5q01', 'pp_s5q03', 'pp_s5q05_a',
+                      'pp_s5q05_b', 'pp_s5q08']].copy()
+    x['Value_purchased'] = pd.array(served[hit], dtype='Float64')
+    # On the holder's one plot of the crop, or on the Farm-level row (plot_inputs_for_wave).
+    planted['_plot'] = _plot_id_from(planted, dict(holder_id='holder_id', parcel_id='parcel_id',
+                                                   field_id='field_id'))
+    plots = planted.groupby(['holder_id', 'crop_code'])['_plot'].agg(lambda p: sorted(set(p)))
+    plots = [plots.get(k, []) for k in zip(x['holder_id'], x['crop_code'])]
+    x.index = pd.MultiIndex.from_arrays(
+        [[wave] * len(x), raw.loc[hit, 'household_id2'].apply(format_id),
+         [p[0] if len(p) == 1 else FARM_LEVEL for p in plots], ['Seed'] * len(x),
+         x['crop_code'].astype(int).map(_eth_crop_label_map_for_wave(wave))],
+        names=['t', 'i', 'plot_id', 'input', 'j'])
+    return x.sort_index()
 
 
 def inputs_payment_hundredfold(wave):
@@ -4332,7 +4391,7 @@ def _farm_level_seed(lines, crop_map):
     """One ``Farm-level`` seed row per household and crop for purchases no plot row holds.
 
     ``lines`` are section 5 lines (``i``, ``_code``, ``_bought``, ``Quantity_purchased``,
-    ``Value_purchased``) of the holder-crops that are not on exactly one plot.  A line
+    ``Value_purchased``, ``Derivation``) of the holder-crops that are not on exactly one plot.  A line
     enters where the holder bought, or where it records an amount or a payment above 0;
     a plain "No" makes no row.  Missing stays missing.
     """
@@ -4345,7 +4404,7 @@ def _farm_level_seed(lines, crop_map):
     out = x.groupby(['i', 'j'], as_index=False).agg(
         _yes=('_yes', 'max'), _no=('_no', 'max'),
         Quantity_purchased=('Quantity_purchased', total),
-        Value_purchased=('Value_purchased', total))
+        Value_purchased=('Value_purchased', total), Derivation=('Derivation', 'first'))
     out['Purchased'] = (pd.Series(pd.NA, index=out.index, dtype='boolean')
                         .mask(out.pop('_no').astype(bool), False)
                         .mask(out.pop('_yes').astype(bool), True))
@@ -4388,6 +4447,8 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             p_purch_flag                            — purchased y/n (2=No)
             p_purch_a / p_purch_b / p_purch_qty     — purchased kg (+gram)
             p_purch_value                           — Birr paid for it
+            seed_hundredfold                        — lines whose payment is
+                                                      divided by 100
 
           § fertilizer (§3 plot roster):
             urea_used, urea_kg, dap_used, dap_kg,
@@ -4425,8 +4486,9 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     where the use and the amount are blank; a seed payment admits no plot row.  It follows
     ``Quantity_purchased``: a W2-W5 seed purchase is on the plot row where the
     (holder, crop) has exactly one plot, and otherwise on one ``Farm-level`` row
-    per household and crop.  A fertilizer payment ``derive_payment_hundredfold``
-    divides by 100 carries its key in ``Derivation``.
+    per household and crop.  A payment ``derive_payment_hundredfold`` or
+    ``derive_seed_payment_hundredfold`` divides by 100 carries its key in
+    ``Derivation``.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -4534,6 +4596,16 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             # from being masked to a fabricated zero (GH #1183).
             pqty = pqty.mask((purch == False).fillna(False), 0.0)
             pval = _purchase_value(ps, c.get('p_purch_value'))
+            pkey = pd.Series(pd.NA, index=ps.index, dtype='string')
+            if c.get('seed_hundredfold') is not None:
+                paid, hit = derive_seed_payment_hundredfold(
+                    pval, pqty, p_code, ps[c['ea_id']], ps[c['p_holder_id']])
+                if int(hit.sum()) != c['seed_hundredfold']:
+                    raise PaymentScaleError(
+                        f"plot_inputs {t} Seed: {int(hit.sum())} payments look 100 times too large, not "
+                        f"the {c['seed_hundredfold']} reviewed for {SEED_PAYMENT_HUNDREDFOLD_KEY}")
+                pval = pd.Series(paid, index=ps.index, dtype='Float64')
+                pkey = pkey.mask(hit, SEED_PAYMENT_HUNDREDFOLD_KEY)
 
             if c.get('p_field_id') and c['p_field_id'] in ps.columns:
                 # W1: §5 carries field_id -> direct plot-crop join.
@@ -4555,6 +4627,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                     '_purch_any': (purch == True).values,
                     'Quantity_purchased': pqty.values,
                     'Value_purchased': pval.values,
+                    'Derivation': pkey.values,
                 })
                 s5_lines = pagg.assign(i=ps[c['hhid']].apply(format_id).values,
                                        _bought=purch.values)
@@ -4566,6 +4639,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                     Quantity_purchased=('Quantity_purchased', lambda x: x.sum(min_count=1)),
                     # The payment of those same lines; missing stays missing.
                     Value_purchased=('Value_purchased', lambda x: x.sum(min_count=1)),
+                    Derivation=('Derivation', 'first'),
                 )
                 nplots = (seed_df.dropna(subset=['_code'])
                           .groupby(['_holder', '_code'])['plot_id'].nunique()
