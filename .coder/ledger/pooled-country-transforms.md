@@ -28,7 +28,7 @@ GhanaLSS and Uganda).
 - Site Q: `country` bounds each cell but is not part of a rung's name, so a report reads as before.
 
 ## Measured
-Base `06f9c9ddc`, 2026-12-24, cold private data roots, the same pickled frames under both.
+Base `06f9c9ddc`, 2026-12-24 (development `d302d4a1f` merged afterwards), cold private data roots, the same pickled frames under both.
 E+M+N is Ethiopia, Malawi, Nigeria; EHCVM is Benin, Burkina Faso, Mali, Niger, Senegal, Togo.
 "Wrong" counts result rows (per country) that base served with another value, or lost.
 
