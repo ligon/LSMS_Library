@@ -127,8 +127,12 @@ STRANGER = (12, 1, 8, 1, 3.0, 4, 7500.0)
 
 class TestDerive:
 
-    def test_the_pinned_line_is_corrected_and_marked_and_nothing_else(self):
+    def test_the_pinned_line_is_corrected_and_marked_and_nothing_else(self, monkeypatch):
         names = _names()
+        # The synthetic file holds one of 2018-19's eleven fertilizer pins; a pin with no line
+        # raises (test_a_missing_or_repeated_line_raises), so pin that one alone here.
+        monkeypatch.setitem(names, "SACK_PRICE_PAYMENTS",
+                            {"2018-19": ((761, 3, 3, 500.0, 2, 8500000.0),)})
         codes = _codes([STRANGER, HERB_LINE, OTHER_LINE])
         frame = _frame(codes)
         out = names["derive_herbicide_purchase_thousandfold"](frame, codes, "2018-19")
