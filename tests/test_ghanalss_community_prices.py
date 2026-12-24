@@ -9,8 +9,8 @@ pin the invariants the wave scripts and ``_/glss_prices.py`` promise:
 * v is the price survey's cluster id on ``sample().v``'s keyspace -- every
   wave's price clusters join the household clusters at or above the floor
   measured when the feature was built (1998-99 is the low one: 251 of 253);
-* the food share of j sits on the wave's ``harmonize_food`` axis at or above
-  the measured floor, so community prices JOIN ``food_acquired.j``;
+* the food share of j has a name ``food_acquired`` serves in that wave, at or
+  above the measured floor, so community prices JOIN ``food_acquired.j``;
 * Price is populated on every row (an empty slot is not a reported price);
 * pre-2007 waves are in old cedis and post-2007 in GHS: the maize median
   moves by four orders of magnitude across the 2007 redenomination.
@@ -88,11 +88,12 @@ def test_j_on_harmonize_food_axis(ghana):
     from lsms_library.paths import countries_root
     _, cp = ghana
     flat = cp.reset_index()[['t', 'j']]
+    hf = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'categorical_mapping.org',
+                         name='harmonize_food', to_numeric=False)
+    hf.columns = [x.strip() for x in hf.columns]
     for t, g in flat.groupby('t'):
-        hf = df_from_orgfile(countries_root() / 'GhanaLSS' / t / '_' / 'categorical_mapping.org',
-                             name='harmonize_food', to_numeric=False)
-        hf.columns = [x.strip() for x in hf.columns]
-        axis = set(hf['Preferred Label'].astype(str).str.strip()) - {''}
+        in_wave = hf[t].fillna('').astype(str).str.strip() != ''
+        axis = set(hf.loc[in_wave, 'Preferred Label'].astype(str).str.strip()) - {''}
         share = g['j'].isin(axis).mean()
         assert share >= J_ON_FOOD_AXIS_FLOOR[t], f'{t}: {share:.3f} of price rows on the food axis'
 
