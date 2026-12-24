@@ -353,3 +353,13 @@ def test_country_wave_and_feature_serve_the_same_rows(nga, served):
         feature['Quantity'].astype(float),
         served['Quantity'].reorder_levels(feature.index.names).sort_index().astype(float))
     assert len(nga.food_consumed(waves=['2018Q3'])) == 0
+
+
+@pytest.mark.requires_s3
+def test_it_does_not_carry_the_purchase_recall_record(nga, served):
+    assert set(served['RecallWindow']) == {'7 days'}
+    pooled = ll.Feature('food_consumed')(['Nigeria'])
+    assert 'recall' not in served.attrs and 'recall' not in pooled.attrs
+    # Every other table keeps it, and this one keeps its other records.
+    assert set(nga.food_acquired().attrs['recall']) == {'Nigeria'}
+    assert {'population', 'derivations'} <= set(served.attrs) & set(pooled.attrs)

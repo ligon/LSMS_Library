@@ -6323,7 +6323,7 @@ class Country:
             # Panama, GhanaSPS, EthiopiaRHS -- do not have it at all, which
             # would turn a metadata annotation into an AttributeError on a data
             # call.  Both measured before this landed.
-            attach_recall(df, self.name)
+            attach_recall(df, self.name, method_name)
 
             # GH #2211: farm_participation's per-wave Response counts, the Yes/No
             # disagreements between instruments or visits (ruling 6) and the
