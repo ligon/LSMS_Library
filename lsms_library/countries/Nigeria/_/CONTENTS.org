@@ -5137,7 +5137,7 @@ this coordinate. See =.coder/ledger/637-nigeria-w1w2-variety.md=.
 
 Guarded invented-source/real-Feature checks passed 101 tests, with four
 source-gated cases deliberately unrun. Independent raw-source expectations and
-two actual W1/W2 native writer CALL checks establish 30,628/31,239 rows; the
+two actual W1/W2 native writer CALL checks establish 30,628/31,239 rows (2013Q1 is 32,543 since GH #2360); the
 older 27,104/27,079 served counts describe first-selected rows. W3--W5 reuse
 authenticated, source-compatible helper RETURN/storage witnesses through an
 explicit constant-axis lift, not new raw builds. The compiler and composed
