@@ -6976,8 +6976,12 @@ list, and no other household as many.)
 *Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
 member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
 grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2; 321, 423, 776 and 1101 among
-them) although the people match.  By the people, 22 linked households have no match within one year of
-birth, 16 within two and 14 within three.
+them) although the people match.  By the people, 400 of the 5,035 linked households have no match within
+one year of birth, 235 within two and 158 within three; two unrelated households of a grappe have none
+within one year in 35% of pairs.  In 284 of the 400 nobody on the list fits either (263 have a list, 21
+none).  Nobody is recorded as still a member in 153 linked households; of those only 21 have no match
+within one year, 15 within two and 13 within three.  None of these counts replaced households:
+sexes and ages can also be recorded wrongly.
 
 *The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
 today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:

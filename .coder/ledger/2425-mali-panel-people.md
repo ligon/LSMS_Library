@@ -55,9 +55,12 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
   81-7, 134-7, 515-12, 660-3, 781-3. 469-11 and 1059-1 fit their own number by the people but have no
   list. All unlinked, as before.
 - Nobody remains (held for GH #2430). Mali's file has no code for "gone", so the rule of the other
-  countries cannot be applied. 154 linked households have nobody recorded as "still a member"; in 118 of
-  them the people are coded forgotten or new, mostly in whole grappes (321, 423, 776, 1101) whose people do
-  match. By the people, 22 have no match within one year, 16 within two, 14 within three.
+  countries cannot be applied. 153 linked households have nobody recorded as "still a member"; in 117 of
+  them people are coded forgotten or new, mostly in whole grappes (321, 423, 776, 1101) whose people do
+  match. Of the 153, 21 have no match within one year, 15 within two, 13 within three. Over all 5,035
+  it is 400, 235 and 158, and in 284 of the 400 nobody on the pre-loaded list fits either. (The first
+  version of this ledger gave 22, 16 and 14 as if they were for all linked households; they were for the
+  154 with nobody recorded as still a member, before 1084-12 lost its link.)
 - No table is stopped by blank forms, as Niger's `subjective_well_being` was: no 2021-22 file of Mali
   has a household number that is not on the cover, and the prefix would keep it apart.
 - `panel_weight` unchanged; one ruling for the EHCVM countries together is pending.
@@ -85,7 +88,8 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 >
 > 248 covers state another earlier number than the household's own. For most the people do not settle
 > which is right, and those stay as they were. Households where nobody seems to remain wait for #2430:
-> Mali's roster has no code for "gone".
+> Mali's roster has no code for "gone". In 284 linked households nobody can be found again by sex and
+> birth year; that can be a replacement or badly recorded ages.
 >
 > In a cold build only the ids of these 32 households change: no row or value moves, and the three earlier
 > waves are untouched. Every Mali cache rebuilds once; no other country's does.
