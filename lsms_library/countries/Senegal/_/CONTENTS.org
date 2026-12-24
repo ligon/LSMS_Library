@@ -1933,7 +1933,9 @@ household's id all the same.  Maintainer, 2026-12-24: do what Benin does.
 | linked by the people, to another number: 404003, 585003, 585010 | 3 | =404012=, =585010=, =585003= | yes |
 
 "Still there" is =s01q00aa= in =s01_me_sen2021.dta=.  The other 688 "Nouveau Ménage" have
-numbers 2018-19 does not use.  So 6,357 households are in both waves, and no 2021-22
+numbers 2018-19 does not use.  They are unlinked for that reason alone: nobody has yet compared
+their people with the 2018-19 lists of the grappe, and some have the people of a household that is
+missing from 2021-22 (84-13 those of 84-2, for one).  So 6,357 households are in both waves, and no 2021-22
 household outside =panel_ids.json= shares an id with a 2018-19 one; =_/panel_ids.py= refuses
 to write a crosswalk that breaks this.  Each ground is registered in =_/derivations.yml=,
 and =Country('Senegal').derivation_inputs(key)= returns the rosters.
@@ -1943,10 +1945,10 @@ within one year), against the next household of the grappe?
 
 | group | current members | same number | next household |
 |-------+-----------------+-------------+----------------|
-| "Menage Panel", all 6,127 | 56,512 | 65.1% | 20.5% |
-| the 225 | 1,652 | 58.4% | 20.7% |
+| "Menage Panel", all 6,127 | 56,512 | 65.7% | 20.7% |
+| the 225 | 1,652 | 59.2% | 20.9% |
 | the 69 | 345 | 9.0% | 21.4% |
-| the 10 without a pre-loaded member | 52 | 36.5% | 15.4% |
+| the 10 without a pre-loaded member | 52 | 40.4% | 17.3% |
 
 *What this does not show.*  A low match does not say that another family lives there.  Of a person
 not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=), but
@@ -1959,7 +1961,9 @@ only where the cover says the household was interviewed then (=s00q07d=):
 | coded new | 16 | 1 | 76 |
 | not asked | 39 | 2 | 4 |
 
-A forgotten person is missing from the list by definition.  In 10 of the 75 unlinked households
+A forgotten person is missing from the list by definition.  The code does not set the 75 apart: of
+the heads who were asked, 17 of 34 are coded forgotten there, and 93 of 169 (55%) in the linked
+households.  In 10 of the 75 unlinked households
 everybody now there is coded forgotten.  The maintainer kept these households unlinked with this
 known (2026-12-24); a later household-lineage table can treat them otherwise, and =head_s01q00d=
 in the inputs marks them.  On 67 of the 69 the people recorded as gone are the whole 2018-19
@@ -1987,6 +1991,8 @@ roster, head included.  The two exceptions are lists pre-loaded in part, without
 - *Doubtful, and left as it is:* 276005 (16 people now).  Its 2018-19 list has one person, who does
   not match; 10 of the present people fit 276-2 on sex and birth year, and the head and children fit
   276-1.  Both of those are in 2021-22 themselves.
+- *Unclear, and it keeps its link:* 448-4 (=448004=), where half or fewer of the people recorded as
+  still there have the sex of 2018-19.
 
 *How the new id is applied.*  =updated_ids.json= renames the 75 (='4007'= -> ='E2_4007'=) and the
 three, and =id_walk= applies that to every 2021-22 table.  So a key of =updated_ids= is not

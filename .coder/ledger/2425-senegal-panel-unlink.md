@@ -45,25 +45,26 @@ Counts from the raw covers and rosters, equal to the audit's: 7,120 households i
 225 members remain, 70 everybody gone, 10 no pre-loaded roster, 688 on a new number. After the
 seven by name: 6,357 linked (6,125 + 225 + 4 + 3), 75 with an id of their own (69 + 6).
 
-Current members matched one to one to the 2018-19 roster (sex, birth year within one year),
-same number against the next household of the grappe:
+Current members matched one to one, by the best pairing, to the 2018-19 roster (sex, birth year within
+one year), same number against the next household of the grappe:
 
 | group | households | members | same number | next household |
 |---|---|---|---|---|
-| Menage Panel | 6,127 | 56,512 | 36,778 (65.1%) | 11,598 (20.5%) |
-| the 225 | 225 | 1,652 | 965 (58.4%) | 342 (20.7%) |
+| Menage Panel | 6,127 | 56,512 | 37,144 (65.7%) | 11,684 (20.7%) |
+| the 225 | 225 | 1,652 | 978 (59.2%) | 346 (20.9%) |
 | the 70 | 70 | 350 | 31 (8.9%) | 75 (21.4%) |
 | the 69 (without 585003) | 69 | 345 | 31 (9.0%) | 74 (21.4%) |
-| the 10 | 10 | 52 | 19 (36.5%) | 8 (15.4%) |
+| the 10 | 10 | 52 | 21 (40.4%) | 9 (17.3%) |
 
 The 10, as members now / matched / matched with the next household / members in 2018-19:
-29003 1/1/0/1; 41008 1/0/0/1; 116011 4/0/1/1; 368003 11/4/3/9; 368006 7/1/0/3; 400012 1/1/0/1;
-495005 18/10/4/33; 533006 4/0/0/1; 539008 4/1/0/2; 539010 1/1/0/1.
+29003 1/1/0/1; 41008 1/0/0/1; 116011 4/0/1/1; 368003 11/5/3/9; 368006 7/1/0/3; 400012 1/1/0/1;
+495005 18/11/5/33; 533006 4/0/0/1; 539008 4/1/0/2; 539010 1/1/0/1.
 
 The files do not show that another family moved in. Of a person not on the list the roster asks
 `s01q00d` (1 new, 2 forgotten in 2018-19), only where the cover says the household was interviewed
 then (`s00q07d` Oui). Present heads: of the 69, 14 forgotten, 16 new, 39 not asked; of the 6, 3 / 1 /
-2; of the 6,357 linked, 6,184 on the list, 93 forgotten, 76 new, 4 blank. In 10 of the 75 everybody
+2; of the 6,357 linked, 6,184 on the list, 93 forgotten, 76 new, 4 blank (so 93 of 169 asked, against
+17 of 34). In 10 of the 75 everybody
 now there is coded forgotten. On 67 of the 69 the people recorded as gone (`membres__id`) are the
 whole 2018-19 roster (`s01q00a`); 421006 (1 of 8) and 41001 (2 of 4) were pre-loaded in part,
 without the head.
@@ -102,7 +103,18 @@ the new test):
   by name; 404-3 linked to another household; links to other numbers allowed; `head_s01q00d` taken
   from any member (this one survived first; the test now compares the head's own row)
 
+- After the review of `15964d955`: the table of matches uses the best pairing (it was a little low), and
+  `write()` has a test. Two faults put into it, the 75 left out of `updated_ids.json` and a link left out of
+  `panel_ids.json`, now fail.
+
 ## 5 Not done
+
+- The 688 "Nouveau Ménage" on a new number were not compared with the 2018-19 lists by their people.
+  The review found twelve that fit a 2018-19 household missing from 2021-22, 84-13 (84-2) the best. A
+  search by people over all households follows, for the four EHCVM panel countries together. The check
+  that a household linked by name stays within its grappe comes with it.
+- In 4 linked households with two or more people still there, half or fewer have the sex of 2018-19. Read
+  one by one, 66-3, 90-1 and 431-7 are the same families; 448-4 is unclear and keeps its link.
 
 - `panel_weight` stays `poids` for all 7,120 households. Benin's "NA for unlinked" was a separate
   ruling; one for the EHCVM countries together is pending.

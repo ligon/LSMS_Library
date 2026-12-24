@@ -202,6 +202,13 @@ class TestCommitted:
         with pytest.raises(AssertionError, match=message):
             gen.check(*change(*good))
 
+    def test_write_gives_the_committed_files(self, gen, monkeypatch, tmp_path):
+        _, links, own = _committed()
+        monkeypatch.setattr(gen, "_HERE", tmp_path)
+        gen.write(links, own)
+        for name in ("panel_ids.json", "updated_ids.json"):
+            assert (tmp_path / name).read_bytes() == (C_DIR / "_" / name).read_bytes(), name
+
     def test_the_five_grounds_are_registered(self, gen):
         from lsms_library.derivations import derivation_records, resolve_callable
         records = derivation_records("Senegal")

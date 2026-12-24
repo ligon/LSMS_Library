@@ -545,7 +545,7 @@ Senegal::panel_ids::all-preloaded-left-not-linked:
         hardly any current member resembles somebody on the 2018-19 list.  Matched one to
         one on sex and birth year within one year, 31 of the 345 current members are in the
         same key's 2018-19 roster (9.0%), against 74 (21.4%) in the next household of the
-        grappe; on the 6,127 flagged panel it is 65.1% against 20.5%.  On 67 of the 69 the
+        grappe; on the 6,127 flagged panel it is 65.7% against 20.7%.  On 67 of the 69 the
         people recorded as gone (membres__id) are the whole 2018-19 roster (s01q00a), the
         head included.  Two lists were pre-loaded in part, without the head: 421006 (1 of 8
         people) and 41001 (2 of 4).
@@ -560,8 +560,9 @@ Senegal::panel_ids::all-preloaded-left-not-linked:
         a person not on the list whether they are new or were forgotten in 2018-19 (s01q00d:
         1 new, 2 forgotten): of these 30 present heads 14 are coded forgotten and 16 new; the
         other 39 were not asked.  A forgotten person is missing from the list by definition,
-        so the low match above does not speak against them.  On the 6,357 linked households 93
-        heads are coded forgotten.  head_s01q00d in the inputs, the one computed column, is
+        so the low match above does not speak against them.  On the 6,357 linked households 169
+        heads are not on the list and were asked, and 93 of them (55%) are coded forgotten, much
+        as here (with the 6 without a list, 17 of 34): the code does not set the unlinked apart.  head_s01q00d in the inputs, the one computed column, is
         the present head's code.
       basis: derived-from-data
       evidence: >-
@@ -716,8 +717,8 @@ Senegal::panel_ids::nouveau-menage-members-remain-linked:
   assumptions:
     - text: >-
         a household that keeps some 2018-19 members under a new head is the same household.
-        The flag follows the head; the members mostly stayed: 965 of 1,652 current members
-        (58.4%) match the same key's 2018-19 roster on sex and birth year, against 20.7%
+        The flag follows the head; the members mostly stayed: 978 of 1,652 current members
+        (59.2%) match the same key's 2018-19 roster on sex and birth year, against 20.9%
         for the next household of the grappe, and 206 of the 225 say they are in the same
         dwelling (s00q07e).
       basis: modelling-choice
