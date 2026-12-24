@@ -1,6 +1,52 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-23 -- Distance from the 2010 location (GH #2291)
+
+=household_residence=, =(t, i)=: how far each household lives from its 2010 (IHS3)
+location, as a band.  Code =_/malawi_household_residence.py=; ledger
+=2291-malawi-residence.md=.  The panel covers' =dist_to_IHS3location=, in kilometres, is
+read with =Country('Malawi').derivation_inputs(key, wave=...)=, where =key= is
+=Malawi::household_residence::baseline-distance-band=.
+
+| wave    | at most 1 km | over 1 to 5 km | over 5 km | under 5 km | 5 km or more | unrecorded | not applicable |
+|---------+--------------+----------------+-----------+------------+--------------+------------+----------------|
+| 2013-14 |        2,660 |            511 |       829 |            |              |          0 |              0 |
+| 2016-17 |        1,443 |            366 |       697 |            |              |          2 |         12,447 |
+| 2019-20 |              |                |           |      2,136 |        1,040 |          2 |         11,434 |
+
+*What it is not.*
+- Not a move between two interviews.  A household that moved before 2013 and stayed put is
+  =over 5 km= in every later wave; one that came back can read =at most 1 km=.
+- Not a statement that the household stayed: 453 of the 1,443 within 1 km in 2016-17 are
+  flagged =mover= ("moved in 2013 or 2016").
+- Not a change of farm.  Nothing here says where the household's plots are.
+- Not a cluster attribute.  A mover keeps the =v= of the area it was drawn in, and 203 of
+  204 areas in 2013-14 and all 102 in the later waves hold households on both sides of the
+  nearest line.
+
+*The idiosyncrasy: 2019-20 cannot say "within 1 km".*  In 2013-14 and 2016-17 the field has
+two decimals.  In 2019-20 it is whole kilometres, 0 or at least 5, and its label says
+"baseline EA", not "location".  Take the households whose 2019-20 cover puts them 0 km from
+their 2016 location.  Of the 381 that were over 1 and up to 5 km from baseline in 2016-17,
+362 read 0 in 2019-20.  So a 0 there is served =under 5 km=, and the waves compare at 5 km
+only.  Two warnings:
+- 29 households are recorded at exactly 5, and are =5 km or more=.  In 2016-17 some were a
+  little nearer and some a little farther.
+- 72 households that were over 5 km away in 2016-17 read 0 in 2019-20 although the cover
+  also says they had not moved since 2016.  The covers contradict each other; the band
+  follows the 2019-20 one.
+
+*Reading the rest.*  Exactly 1 km (4 households in 2013-14, 2 in 2016-17) is =at most 1 km=,
+and exactly 5 km (2 in 2013-14) is =over 1 to 5 km=.  =unrecorded= is a panel household whose
+distance is blank (=0457-007=, =0845-001=; =0171-001=, =0903-003=); =not applicable= is a
+cross-section household, told by its source file and never by a blank.  =Arm= is
+=sample()='s =SampleComponent= in words shared with other countries.  The 2016 document's own
+table (p. 7) gives 53.9 percent at 0-1 km and its text 51; the file gives 57.5.
+
+The 2024-25 panel cover has the same variable and is not served: it is blank for 815 of
+2,763 households, which nobody has studied.
+
 * 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
 
 =household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
