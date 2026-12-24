@@ -30,3 +30,4 @@ KILLED json: a missing link into 2014-15 back | no data: 2 ['test_the_committed_
 KILLED json: one of the eight linked | no data: 0 [] | data: 3 ['test_every_link_to_the_next_holder_shares_a_person', 'test_the_id_follows_the_head', 'test_the_generator_rebuilds_the_committed_files']
 KILLED json: two linked 2012-13 households swapped | no data: 0 [] | data: 4 ['test_every_link_to_the_next_holder_shares_a_person', 'test_the_id_follows_the_head', 'test_the_oracle_sees_the_two_old_faults']
 KILLED json: a prefixed number written as a link | no data: 1 ['test_the_committed_map'] | data: 1 ['test_the_generator_rebuilds_the_committed_files']
+KILLED json: an id that is also a raw number of the same round | no data: 2 ['test_the_committed_map', 'test_the_examples_of_the_ledger'] | data: 4 ['test_every_link_to_the_next_holder_shares_a_person', 'test_the_id_follows_the_head', 'test_the_oracle_sees_the_two_old_faults']

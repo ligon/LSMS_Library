@@ -101,8 +101,10 @@ Base is change 1 (fe9f356b1). The two crosswalk files are the same in every comm
   id is served twice in a round.
 - **Tables** (46bcbce61 against fe9f356b1; every table built cold in private data roots): 27 tables and 4 further calls (`market=`, `basis=`, `units=`). After giving the
   listed households their new id, all 31 are equal: rows, values, columns and types (`results/tables_compared.txt`). Not built again after the later commits: under
-  `lsms_library/` they change `CONTENTS.org`, `sampling.yml` and four words of a docstring in `panel_ids.py`.
+  `lsms_library/` they change `CONTENTS.org`, `sampling.yml` and a docstring in `panel_ids.py`.
 - **Other ways to read** (fresh process, all 31): second read, `assume_cache_fresh=True`, one-round requests against slices, and `Feature()` give the same ids and rows.
+  Seven tables built by change 1 and then read by this change in the same data root are rebuilt with the new ids, and `LSMS_BUILD_BACKEND=make` gives the same seven frames
+  (at b2003ae97).
 - **`id_walk`**: 11,435 households renamed, a second pass changes nothing. Every table's ids are those of the covers, except six 2012-13 households of `farm_participation` that are on no cover, as
   before (`outside_cover`). `check_panel_consistency`: the same two warnings as before.
 - **Hashes** (at b2003ae97): 28 of 588 table hashes and 168 of 2,495 wave hashes move, all Tanzania's; none of 53 build fingerprints. Control: a newline added to Uganda's
@@ -112,12 +114,13 @@ Base is change 1 (fe9f356b1). The two crosswalk files are the same in every comm
   `v`, strata and weights of a household do not change.
 - **Issue 1497**: the chosen households are the same. Two of its quoted ids follow their 2014-15 household (0106-001 to 0456-003, 0627-001 to 1704023001002008).
 - **Issue 2428**: none of its six raw numbers is in the list.
-- **Mutants** (`mutants.py`, at b2003ae97): 31 faults put back one at a time, in both rules, the sources and the JSON; all 31 are caught, 28 of them without survey data. Two are the
+- **Mutants** (`mutants.py`, at b2003ae97, the last one later): 32 faults put back one at a time, in both rules, the sources and the JSON; all 32 are caught, 29 of them without survey data. Two are the
   guards of change 1 that had no test.
 - **Tests**, with data, at b2003ae97: 52 Tanzania files, the two changed ones included: 1,131 passed, none skipped. 8 files on ids, samples, population, dates and derivations: 1,429 passed, 95 skipped, 4
-  expected failures. 16 of the 95 were not right: the step reached its memory limit and the build of GhanaAHIES `sample` was killed. SAMPLELINE
-  Without data, whole suite: UNITLINE
-- **Merge** with development 555f16471: no conflict, and development has no Tanzania file that this branch lacks.
+  expected failures. 16 of the 95 are not declared skips: they are GhanaAHIES tests, whose `sample` does not build in my 12 GB steps (also not alone). The
+  review of PR #2447 ran them. This change moves nothing of that country.
+  Without data, whole suite: not finished yet.
+- **Merge** with development 555f16471: no conflict (`git merge-tree`); no Tanzania file has changed there since the merge in change 1.
 
 **Not checked.** Whether the four probable age errors are errors. `household_residence` (issue 2290) is not on development; its numbers that rest on these ids (section 6 of
 the ledger of change 1) have to be measured again when both are there.
@@ -138,7 +141,7 @@ the ledger of change 1) have to be measured again when both are there.
 >
 > | rounds | before both changes | after #2447 | now |
 > |---|---|---|---|
-> | 2010-11 to 2012-13 | 2,904 (15 wrong) | 2,893 | 3,629 |
+> | 2010-11 to 2012-13 | 2,904 (15 wrong) | 2,893 (1 wrong) | 3,629 |
 > | 2012-13 to 2014-15 | 556 (70 wrong) | 502 | 723 |
 > | 2008-09 to 2019-20, all five rounds | 411 (11 wrong) | 400 | 403 |
 > | 2010-11 to 2019-20, four rounds | 411 (11 wrong) | 400 | 503 |
@@ -156,6 +159,7 @@ the ledger of change 1) have to be measured again when both are there.
 >
 > **Not linked**
 > - 8 households whose head has the same person number but another sex or an age more than 10 years off. Four of them are probably age errors. `CONTENTS.org` lists all eight.
+>   14 others with the same contradiction already have the id of the household before, through an older rule.
 > - 8 heads who come back after a round without them.
 > - Households whose head changed. Some of them keep an older link and others have none; that is a question for #2430.
 >
