@@ -260,10 +260,6 @@ Data Scheme:
     Routing:
       type: str
       optional: true
-    # Two round-3 households recorded under a key the UPD later corrected.
-    Derivation:
-      type: str
-      optional: true
     materialize: make
 
   plot_features:

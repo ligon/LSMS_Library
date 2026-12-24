@@ -6145,7 +6145,9 @@ households that answered them, 121 have =lf08_09= blank.  In Extended,
 =lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
 
 *Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
-those with Q5 "PROCEED TO AGRICULTURE MODULE" = No: =not-asked=.  Rounds 2, 3
+those with Q5 "PROCEED TO AGRICULTURE MODULE" = No: =not-asked=.  Three of them
+(=0491-004=, =0789-001=, =0840-001=) said Yes to "currently cultivate" and were
+still sent past the form, so =not-asked= does not mean "no farm".  Rounds 2, 3
 and Refresh release no such routing (1,156, 1,604 and 1,256 blanks, and 171
 round-3 cover households with no row): =unobserved=.  The 3,352 Refresh
 households are =unobserved= on the seven U-2 questions (23,464 rows): the wave

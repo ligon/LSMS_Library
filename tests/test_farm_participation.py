@@ -37,8 +37,6 @@ COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania')
 ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Tanzania': 'make'}
 # One folder that builds several waves (Tanzania's wave_folder_map).
 FOLDER_WAVES = {('Tanzania', '2008-15'): {'2008-09', '2010-11', '2012-13', '2014-15'}}
-# A country's columns beyond the builder's.
-EXTRA_COLUMNS = {'Tanzania': {'Derivation'}}
 YES_NO = {'1': 'Yes', '2': 'No'}
 
 
@@ -464,8 +462,7 @@ class TestRegistration:
         entry = _scheme(country)['Data Scheme']['farm_participation']
         assert entry['index'].replace(' ', '') == '(t,i,activity,reference,instrument,visit)'
         assert entry.get('materialize') == ('make' if ROUTE[country] == 'make' else None)
-        assert set(c for c in entry if c not in ('index', 'materialize')) == (
-            set(fp.COLUMNS) | EXTRA_COLUMNS.get(country, set()))
+        assert set(c for c in entry if c not in ('index', 'materialize')) == set(fp.COLUMNS)
 
     @pytest.mark.parametrize('country', COUNTRIES)
     def test_spine_names_exactly_the_waves_that_build(self, country):
@@ -802,11 +799,11 @@ def test_tanzania_not_asked_is_certified_by_the_household_form(tanzania):
     skipped = tanzania[tanzania['Response'].eq('not-asked')]
     assert set(skipped['t']) == {'2014-15'} and len(skipped) == 362
     assert set(skipped['Routing']) == {'2014-15-EXT/hh_sec_u2.hh_u205 = 2'}
-    # Q5 = No follows a No to each of Q1-Q4, so all 362 said No there too
+    # Three of the 362 said they cultivate and were still routed past the form,
+    # so not-asked is no evidence of not farming.
     gate = tanzania[tanzania['t'].eq('2014-15') & tanzania['instrument'].eq('cover')
-                    & tanzania['activity'].isin(['crops', 'land_not_cultivated', 'crops_or_land'])
-                    & tanzania['i'].isin(skipped['i'])]
-    assert set(gate['Response']) == {'no'}
+                    & tanzania['activity'].eq('crops') & tanzania['i'].isin(skipped['i'])]
+    assert gate['Response'].value_counts().to_dict() == {'no': 359, 'yes': 3}
 
 
 @pytest.mark.requires_s3
