@@ -369,13 +369,13 @@ days.xs('Malawi', level='country')         # the same as from Malawi's rows alon
 
 | On a frame of several countries | Functions |
 |---|---|
-| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `lorenz_curve` and `population_pyramid` (unless `by='country'`), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
-| **Not yet**: countries are merged | `conversion_to_kgs`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired`. Use `Feature('food_quantities')` and `Feature('food_prices')`, which work country by country |
+| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `lorenz_curve` and `population_pyramid` (unless `by='country'`), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` |
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
-  Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
+  Unit declarations (`unit_kg=`, `no_kg=`) are given as `{country: declaration}`; a country left
+  out has none. Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
   `{country: definition}`.
 - **`attrs` a function writes** (its counts) come back as `{country: record}`.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a

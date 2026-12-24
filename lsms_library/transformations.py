@@ -13,7 +13,8 @@ from pandas import concat, get_dummies, MultiIndex
 from cfe.df_utils import use_indices
 from .local_tools import format_id
 from .errors import UnitsUnavailableError
-from ._pooled import country_codes, has_country, is_pooled, per_country
+from ._pooled import (country_codes, has_country, is_pooled, is_record, per_country,
+                      refuse_pooled)
 
 # Build-path transforms live in build_transforms.py (their output is baked
 # into the cached L2 parquet).  Re-exported here so the country build
@@ -1442,6 +1443,7 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         WHICH baseline and HOW MANY WAVES served a row without estimating
         twice.
     """
+    refuse_pooled(df, 'conversion_to_kgs', 'a {unit: kg} answer cannot say whose unit it is')
     v = _kg_inference_frame(df, quantity, unit_col)
     v_infer = (v[v['Quantity_kg'].isna()] if 'Quantity_kg' in v.columns else v)
 
@@ -2977,6 +2979,17 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     the factor column is there for the price-per-kg conversion, which would
     otherwise lose a row it can serve.
     """
+    if is_pooled(df, 'food_kg_factors') or (
+            has_country(df) and (is_record(unit_kg) or is_record(no_kg))):
+        return per_country(food_kg_factors, df, rows=True, records=('unit_kg', 'no_kg'),
+                           served=_served_rows(df, serve_waves),
+                           volume_as_mass=volume_as_mass, item_col=item_col,
+                           unit_kg=unit_kg, min_reports=min_reports,
+                           min_baseline=min_baseline,
+                           min_baseline_tight=min_baseline_tight,
+                           tight_tolerance=tight_tolerance,
+                           baseline_max_spread=baseline_max_spread, no_kg=no_kg,
+                           serve_waves=serve_waves)
     idx_names = list(df.index.names or [])
     seeded = _seeded_kg_factors(df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
 
@@ -4988,6 +5001,10 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
     per the GH #169 canonical schema.  Pre-canonical waves where ``s`` is
     absent silently skip the ``s`` level.
     """
+    if has_country(df):
+        return per_country(food_quantities_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_quantities', units)
 
     df = _normalize_columns(df)
@@ -5191,6 +5208,10 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     Callers combining quotes with unit values should track the source
     of each price.
     """
+    if has_country(df):
+        return per_country(food_prices_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_prices', units)
 
     df = _normalize_columns(df)
