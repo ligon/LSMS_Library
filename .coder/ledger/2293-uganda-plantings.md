@@ -106,7 +106,9 @@ Built as planned for the coordinator; the three choices are the maintainer's to 
 | line with no crop and no answer | left out, 3,689 lines of 2009-10 | says nothing about a planting |
 | codes no list has (2009-10 visit B only) | `unknown_crop`, code kept in `planting_obs` | as `crop_disposition`; `plot_inputs` serves the code itself |
 
-`git revert` of this commit alone gives back the three-round table.
+To undo it on #2452, before 2005-06 was added: `git revert 4aa2dba87 0b4d75215`, the text correction
+and this commit together. Since the merge of development `555f16471` that has one conflict, in
+`.github/pr_data_shards.json`: keep both sides. The three-round table then comes back.
 
 ## 2005-06, corrected after review (2026-12-24)
 
@@ -123,8 +125,8 @@ are in `CONTENTS.org`.
 | area of visit B | `a4bq3b`, the farmer's estimate | the holder's estimate is what every other round asks for |
 | GPS area `a4bq3a` | not served | one visit of one round; on 12,667 of 15,408 crop lines |
 | land-use lines | left out by code, as in 2009-10 and 2010-11 | one rule for every round |
-| land use written out, code missing, not in the list, 0 or 890 | left out, 13 lines (7 of 2005-06, 6 of 2011-12), by a list of five texts | "Other Crop" says nothing against the text; none has a harvest |
-| "forest" under 890, 2015-16 | served, 2 lines | one has a sold harvest, the other a year of planting |
+| land use written out, code missing, not in the list, 0 or 890 | left out, 13 lines (7 of 2005-06, 6 of 2011-12), by a list of five texts | "Other Crop" says nothing against the text; none has a harvest. Five of the six of 2011-12 have a planting date, always January, and five a harvest line "still immature"; all six say no seed was used, so the dates look filled in |
+| "forest" under 890, 2015-16 | served, 2 lines | a judgement: "forest" can mean planted trees, which the table keeps (960, 990); one line also has a sold harvest |
 | codes no list has | `unknown_crop`, both visits | as 2009-10 visit B |
 | 558 blank lines of visit B | left out and registered | no crop, area, stand or share to serve |
 

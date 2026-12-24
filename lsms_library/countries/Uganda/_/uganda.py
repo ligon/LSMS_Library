@@ -4229,7 +4229,8 @@ PLANTING_COLMAPS['2010-11'] = {
 _PLANTING_LAND_USE = (910, 920, 930, 940, 950)
 #: The same written out on a line that has no code of a crop.  These are values
 #: found in the files, compared whole.  "forest" (2015-16, two lines) is not
-#: among them: one has a harvest that was sold, the other a year of planting.
+#: among them: it can mean planted trees, which the table keeps (960, 990), and
+#: one of the two has a harvest that was sold.
 _PLANTING_LAND_USE_TEXTS = ('fallow', 'under fallow', 'grass', 'pasture', 'grazing land')
 _PLANTING_OTHER_CROP = 890
 #: The rosters that hold codes their crop list does not have.

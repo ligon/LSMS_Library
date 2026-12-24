@@ -933,7 +933,11 @@ Uganda::plantings::land-use-lines-left-out:
     - text: >-
         A line that names no crop by code and a use of land in writing is that use of land.
         None of the 13 has a recorded harvest.  Two "forest" lines of 2015-16 are served:
-        one has a harvest that was sold, the other a year of planting.
+        "forest" can mean planted trees, which the table keeps (960, 990), so the text does
+        not say clearly that nothing was planted.  One of the two also has a harvest that was
+        sold.  Five of the six lines of 2011-12 have a planting date, always January, and five a
+        harvest line that says only "still immature".  All six say that no seed was used, so the
+        dates look filled in.  Keeping the one group and leaving out the other is a judgement.
       basis: modelling-choice
       evidence: Read in the released AGSEC4A, AGSEC4B, AGSEC5A, AGSEC5B and AGSEC7 files of these rounds.
     - text: >-

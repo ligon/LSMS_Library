@@ -3228,7 +3228,7 @@ Columns:
         The percent of the plot's area under this crop, as recorded and
         never renormalised: a plot's answers need not sum to 100.  NA is no
         answer.  On a pure stand the question is skipped, so `intercropped`
-        tells a missing share from a pure stand; three visits of Uganda record
+        tells a missing share from a pure stand; five visits of Uganda record
         100 on most pure stands.
   plot_labor:
     Derivation:

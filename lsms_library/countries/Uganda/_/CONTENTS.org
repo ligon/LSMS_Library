@@ -3236,16 +3236,20 @@ the coded ones and =derivation_inputs= returns it
 | 2011-12 A | 5: "fallow" 2, "grass" 1, "pasture" 1, "grazing land" 1 |
 | 2011-12 B | 1: "grass" |
 
-None has a recorded harvest: the five of 2011-12 visit A have a harvest line that says only
-that the crop is immature, and in 2005-06, whose harvest has no plot, those households have
-no harvest line without a crop or under 890.  The stands, shares and seed answers on them
+None has a recorded harvest.  In 2005-06, whose harvest has no plot, those households have
+no harvest line without a crop or under 890.  The six lines of 2011-12 do have two signs of
+a crop.  Five have a planting date, always January (2010 on two, 2011 on three; one "fallow"
+line has none), and the five of visit A have a harvest line that says only that the crop is "still immature".
+All six say that no seed was used, and 52% of all visit A lines without seed have January as the month of
+planting, so the dates look filled in.  The stands, shares and seed answers on them
 are also common on coded fallow lines.  Two lines of 2015-16 visit A read "forest" and stay
-as =Other Crop=:
+as =Other Crop=.  "Forest" can mean planted trees, which the table keeps (codes 960 and
+990), so the text does not say clearly that nothing was planted.  That is a judgement:
 - H0450901, parcel 2, plot 2, 5 acres: 2,000 units were harvested from it, all sold for 22,000 shillings.
-- H0480401, parcel 3, plot 4, 7 acres: it has a year of planting, 2012, so its trees were probably planted.
+- H0480401, parcel 3, plot 4, 7 acres: no harvest line.  Its year of planting (2012) is no evidence, given the dates above.
 One line of 2005-06 visit A reads "ROCKY LAND" (=unknown_crop=) and one "BUSH" with the
-code of yam; both stay.  2009-10 visit A, 2013-14 and 2018-19 have no such text on a line
-without a crop.  2009-10 visit B, 2010-11 and 2019-20 have no text column.
+code of yam; both stay.  2009-10 visit A and 2013-14 have no such text on a line
+without a crop.  2009-10 visit B, 2010-11, 2018-19 and 2019-20 have no column for the crop in writing.
 
 *Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
 the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
@@ -3325,7 +3329,9 @@ What differs from the rounds after it:
   crop lines, 25 of them without an estimate.  On the 7,232 plots with both, GPS over farmer has
   a median of 0.83 and quartiles of 0.52 and 1.26.
 - /No plot in the harvest./  =crop_production= has the round on =plot_id = 'Farm-level'=, so
-  =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.
+  =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.  Add up each side by
+  household, crop and visit first: 5,564 of the 19,790 keys are on more than one roster line, and
+  a plain merge counts a harvest once for each plot of the crop.
   11,910 of 12,664 lines find a harvest in visit A and 13,508 of 15,408 in visit B.  With the visits
   swapped only 9,032 and 10,776 do, so A and B mean the same visit in both tables.
 - /558 lines of visit B have lost their first half./  Crop, area, stand, share, crop manager and seed

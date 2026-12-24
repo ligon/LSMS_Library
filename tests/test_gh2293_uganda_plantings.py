@@ -384,6 +384,11 @@ class _Served:
             name: ll.Country('Uganda').derivation_inputs(f'Uganda::plantings::{name}')
             .groupby('t').size().to_dict()
             for name in ('empty-lines-left-out', 'land-use-lines-left-out')}
+        answered = pd.DataFrame({'ok': mixed & share.notna(), 'share': share})[
+            _level(frame, 'plot_id').ne('unknown_plot')].groupby(PLOT_VISIT)
+        full = answered['ok'].all()
+        self.full_shares = list(zip(
+            _by_visit(full & answered['share'].sum().astype(float).round(3).eq(100)), _by_visit(full)))
         self.years = _by_visit((plots / HA).round(6).isin([2017, 2018]))
         self.large_unflagged = _by_visit((plots / HA).round(6).between(60, 100))
         by_plot = pure[_level(frame, 'plot_id').ne('unknown_plot')].groupby(PLOT_VISIT)
@@ -463,6 +468,9 @@ def test_the_guide_counts_each_plot_once(served):
     once = [round(float(scope['total'][k])) for k in KEYS]
     assert once == [2177, 2373, 2462, 2005, 2132, 1731, 2016, 1676, 2033, 1751, 1908, 1732, 1665, 1506, 1737, 1954]
     assert served.hectares_over_rows == [3718, 4203, 3989, 3226, 3914, 3057, 3352, 2620, 3103, 2643, 2865, 2657, 2615, 2235, 2699, 3021]
+    shares = re.findall(r'(?m)^\| 20\d\d-\d\d \| ([\d,]+) of ([\d,]+) \| ([\d,]+) of ([\d,]+) \|$', text)
+    shares = [int(x.replace(',', '')) for row in shares for x in row]
+    assert served.full_shares == list(zip(shares[::2], shares[1::2]))
     left_out = scope['uneven'].groupby(['t', 'season']).sum()
     assert [int(left_out[k]) for k in KEYS] == [64, 129, 235, 216, 178, 88, 11, 49, 19, 67, 9, 76, 0, 0, 0, 0]
 
