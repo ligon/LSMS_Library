@@ -319,6 +319,7 @@
   "tests/test_gh2210_metrology_sales.py": 62,
   "tests/test_gh2294_ethiopia_malawi_household_rainfall.py": 68,
   "tests/test_gh2325_nigeria_demand_labels.py": 142,
+  "tests/test_gh2354_site_q_aggregate_text.py": 61,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,
