@@ -308,9 +308,11 @@ def test_a_corrected_payment_prices_others_only_when_its_key_is_classed(monkeypa
 
 def test_a_quantity_site_q_names_neither_prices_nor_is_valued():
     usual = [line(f'b{k}', 10, 1000, 10) for k in range(40)]
-    row = of(table([line('h', 10, 1000, 10 ** 6), *usual]), 'h')
+    row = of(table([line('h', 10, 5 * 10 ** 8, 10 ** 6), *usual]), 'h')       # 500 a unit, not far off
     assert row.Price == 100 and row.Price_source == X.LOCAL and row.Quantity_purchased == 10 ** 6
-    assert X.QUANTITY in notes(of(table([line('h', 10 ** 6), *usual]), 'h'))
+    heaps = [r | {'u': 'Tas', 'Unit_purchased': 'Tas'} for r in usual]         # no size, so no other rule sees it
+    use = of(table([line('h', 10 ** 6, u='Tas'), *heaps]), 'h')
+    assert pd.isna(use.Value) and notes(use) == [X.QUANTITY] and use.Quantity == 10 ** 6
 
 
 # --- the plot answers -------------------------------------------------------
@@ -448,6 +450,16 @@ def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
     assert notes(of(out, 'n')) == [X.NO_FIT]
     assert notes(of(out, 'm')) == [X.MIXED] and pd.isna(of(out, 'm').Price)
     assert notes(of(out, 't')) == [X.SMALLER] and pd.isna(of(out, 't').Price)
+
+
+def test_a_fit_is_asked_for_the_label_purchases_carry():
+    twin = {'t': W, 'input': 'Manure', 'used': 'Charrettée', 'bought': 'Charrette', 'derivation': 'k'}
+    rows = [line('h', 2, input='Manure', u='Charrettée'), line('n', 2, input='Compost', u='Charrettée')]
+    fit = Fit('country', [dict(good=g, u='Charrette', market=COUNTRY, native_price=700., native_n=9, price_equivalent=30.,
+                               factor_n=99, factor_anchor_n=99) for g in ('Manure', 'Compost')])
+    out = table(rows, rules=X.Rules(units_alike=(twin,)), price_step=X.FittedPrices([fit], COUNTRY),
+                size_step=X.FittedSizes([fit], COUNTRY), units='iu')
+    assert (of(out, 'h').Price, of(out, 'h').Quantity_iu) == (700, 60) and pd.isna(of(out, 'n').Price)
 
 
 def test_a_fitted_size_needs_ten_purchases_on_each_side():

@@ -1,9 +1,9 @@
-# Prior-art ledger: `crop_expenditures` (GH #2395), step 1, the plan
+# Prior-art ledger: `crop_expenditures` (GH #2395)
 
-Plan only. No library file is changed on this branch. The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. What nobody has answered yet is marked **proposed** and listed in §11.
+The plan (step 1) and what was built from it (step 2). The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. The last five points were approved the same day (§4.10), and nothing the maintainer was asked is open.
 Base: GitHub `development` `48d407485`. Every count below is from cold builds of `plot_inputs`, `crop_production`, `sample` and `cluster_features` at that commit, unless it says "source file".
 The scripts are in `bench/research/crop_expenditures/`; the name in brackets after a number is the script that prints it. Behind every median stands its number of purchases or sales, as (n).
-Second version. It replaces the one at `219a93767`, whose §4 and §11 had errors: they are named where they are corrected.
+The first version, at `219a93767`, had errors in §4 and §11: they are named where they are corrected. Numbers in §4.2 to §4.9 are those the decisions were taken on; **the numbers of the table as built are in §4.10**.
 
 **Search tier used:** ripgrep and git. GitNexus was not used.
 
@@ -35,15 +35,17 @@ Index `(t, v, i, input, j, grade, u)`.
 | `Price_households` | number of OTHER households behind it; NA where only reports were counted (a fit) |
 | `Price_note` | why the row has no value, or what to know about it: a closed list, below |
 
-The table stamps no `Derivation` of its own: `Price_source` already says how price and value were made, maps to registry keys as `crop_valuation._KEYS` does, and `attrs` lists the ones used. **One exception, for Sue to accept:** where the payment or quantity in `plot_inputs` was itself corrected, the key of that correction is carried along in `Derivation` (§5). CLAUDE.md says two carriers must never both fire on one row. I read that as: never two for the same number. Here `Derivation` would speak for `Expenditure` or a quantity, and `Price_source` for `Price` and `Value`. It matters as soon as step 2 stands on the EHCVM payments head. The alternative is a column of its own for the payment.
+The table stamps no `Derivation` of its own: `Price_source` already says how price and value were made, maps to registry keys as `crop_valuation._KEYS` does, and `attrs` lists the ones used. **One exception, settled:** where the payment or quantity in `plot_inputs` was itself corrected, the key of that correction is carried along in `Derivation` (§5). CLAUDE.md says two carriers must never both fire on one row. I read that as: never two for the same number. Here `Derivation` would speak for `Expenditure` or a quantity, and `Price_source` for `Price` and `Value`. The registry entries and `data_info.yml` say so.
 
-`Price_note` on a row without a value: `price only in a smaller unit`, `use over 100 times the usual`, `quantity implausible` (Site Q), `mixed category`, `fewer than 3 other buyers`, `bought only in other units`, `nobody bought it`, `crop sale is not the seed` (cotton), `unit names nothing`. On a row with a value: `own price replaced`, `own price kept, too high`, `own price not checked` (no local median), `few buyers` (Burkina Faso compost), `unit doubtful` (§4.6). Each is counted per country and round in `attrs`. A row without a value always keeps its recorded quantity and unit.
+`Price_note` is a closed list, `crop_expenditures.NOTES`; the guide explains each. Several on one row are joined by `; `. All are counted per round in `attrs`, with the value of their rows. A row without a value always keeps its recorded quantity and unit.
+
+A payment asked for the use itself (seed, Mali 2017-18) stands on the row of that use, in its unit. The plan would have put it on a row of its own in unit `Unknown`, 2,137 of them.
 
 With `units='iu'`, the five columns `food_acquired` uses (`_food_iu.IU_COLUMNS`) are added. `u` stays.
 
 ### Purchase view: `crop_expenditures(view='purchases')`
 
-One row per purchase line that `plot_inputs` serves. Index `(t, v, i, input, j, grade, u, purchase_obs)`, with `u` the unit **bought**. Columns `Expenditure`, `Quantity_purchased`, `Region`, `District`, `pair`. `purchase_obs` is needed only in Niger's ECVMA rounds, where 434 rows (2011-12) and 32 (2014-15) share a key without it.
+One row per purchase line that `plot_inputs` serves. Index `(t, v, i, input, j, grade, u, purchase_obs)`, with `u` the unit **bought**. Columns `Expenditure`, `Quantity_purchased`, `Region`, `District`, `pair`. `purchase_obs` is needed where rows share a key without it: 351 rows in Mali 2014-15, 1,698 in 2017-18, 434 in Niger 2011-12 and 32 in 2014-15. (The plan named Niger only.)
 
 `pair` says whether payment and quantity can be divided. Only `complete` ever prices anything.
 
@@ -67,7 +69,7 @@ One row per purchase line that `plot_inputs` serves. Index `(t, v, i, input, j, 
 | | rows of the household table | use only | use and purchase, one unit | purchase in another unit |
 |---|---|---|---|---|
 | Burkina Faso 2018-19 / 2021-22 | 23,190 / 12,382 | 15,501 / 7,379 | 7,376 / 4,839 | 313 / 164 |
-| Mali 2014-15 / 2017-18 | 10,623 / 32,979 | 9,026 / 25,781 | 578 / 3,189 | 1,019 / 4,009 |
+| Mali 2014-15 / 2017-18 | 10,623 / 30,844 | 9,026 / 23,643 | 578 / 5,327 | 1,019 / 1,874 |
 | Mali 2018-19 / 2021-22 | 12,625 / 12,530 | 7,260 / 7,729 | 5,244 / 4,672 | 121 / 129 |
 | Niger 2011-12 / 2014-15 | 12,278 / 10,963 | 9,156 / 8,111 | 5 / 0 | 3,117 / 2,852 |
 | Niger 2018-19 / 2021-22 | 13,490 / 12,593 | 8,933 / 9,000 | 4,468 / 3,408 | 89 / 185 |
@@ -84,7 +86,7 @@ Payments add up to exactly what `plot_inputs` serves in all ten rounds (for exam
 
 **Niger.** 2011-12 and 2014-15 (ECVMA): `Farm-level` totals only, a quantity bought, no payment served and no unit for the purchase. 2018-19 and 2021-22 (EHCVM): complete purchases. In 2021-22 the units `Charrette Bovine` (bought) and `Charrette bovine` (used) look like one unit in capitals, and are not known to be: the first version of this plan said so and was wrong. For use, code 5 is a donkey cart (`Charrette asine`) and code 6 an ox cart; for purchases, code 5 is the ox cart and code 13 the donkey cart, while the printed purchase form has one plain cart at code 5. `Niger/_/CONTENTS.org` (GH #1751): "This is not a verified case-only difference." So they are never merged. 1,680 rows stay without a value (881 donkey carts of manure; 799 ox carts, 523 of manure and 276 of compost). They are counted, and the guide says why. 23 manure totals of 98 are already NA (GH #2343).
 
-**An input reported on plots but with no household line** (EHCVM rounds): Burkina Faso 170 of 9,389 and 250 of 5,225 household-inputs; Mali 416 of 7,464 and 31 of 5,841; Niger 68 of 3,515 and 9 of 2,306. 262 of Mali's 416 are the plot label `DAP et autres engrais inorganiques`, which the household form splits differently, so serving them could count one bag twice. **Settled:** they are left out, counted in `attrs`, and named with these counts in the guide.
+**An input reported on plots but with no household line** (EHCVM rounds): Burkina Faso 170 of 9,389 and 250 of 5,225 household-inputs; Mali 416 of 7,464 and 32 of 5,841; Niger 68 of 3,515 and 9 of 2,306. 262 of Mali's 416 are the plot label `DAP et autres engrais inorganiques`, which the household form splits differently, so serving them could count one bag twice. **Settled:** they are left out, counted in `attrs`, and named with these counts in the guide.
 
 ## §4 Where the values come from
 
@@ -327,20 +329,74 @@ Most marked rows are "35 Kg" for 36 sacks, with the payment for 36 sacks: the un
 
 The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) and 80 (7), own prices only. With two rounds the rule marks both and cannot say which is off. Of 265 comparable cells of crop sales it marks none. Manure is 88% of the value it marks.
 
+### 4.10 The table as built
+
+**Approved on 2026-12-24, the last five points.** All are the default, without a switch.
+1. *Doubtful units* (§4.6). The 68 rows have no value until `plot_inputs` is corrected.
+2. *Crop sales.* A sale more than 10 times off its country median, in cells of 5 or more, prices nobody. It is compared per container with sales in that container, and per kilogram where the survey gives its kilograms; off in either form, it prices nothing in any form.
+3. *Vegetables and melons.* Their sales never price their seed, as for cotton.
+4. *Totals too high by the household's own plot answers* (§4.9). The 52 rows have no value. The 438 whose value is the payment keep it. There are three wordings: `value is the payment`, `total too high`, `total too low` (114 rows, value kept).
+5. *A price unlike the other rounds* (§4.9). The cell is noted. Its rows lose their value only where two or more other rounds agree with each other, within 10 times. That is one case today, manure in Kg, Mali 2014-15, 91 rows. Nothing else is blanked: herbicide in grams, `Autres semences`, `Autre tubercule` and Niger's `Autre crop` have two rounds each, so both rounds are only noted.
+
+| million CFA | §4.3 | as built | rows with a use | with a value | paid |
+|---|---|---|---|---|---|
+| Burkina Faso 2018-19 | 540.9 | **509.2** | 22,877 | 21,801 | 336.9 |
+| Burkina Faso 2021-22 | 294.7 | **293.8** | 12,218 | 11,156 | 219.5 |
+| Mali 2014-15 | 183.2 | **76.2** | 9,604 | 5,897 | 72.6 |
+| Mali 2017-18 | 1,017.1 | **879.9** | 28,970 | 27,549 | 294.3 |
+| Mali 2018-19 | 564.6 | **560.0** | 12,504 | 10,923 | 334.0 |
+| Mali 2021-22 | 557.9 | **543.6** | 12,401 | 11,209 | 315.6 |
+| Niger 2011-12 | 26.6 | **26.1** | 9,161 | 5,565 | |
+| Niger 2014-15 | 17.6 | **17.3** | 8,111 | 5,259 | |
+| Niger 2018-19 | 110.4 | **110.2** | 13,401 | 13,167 | 43.2 |
+| Niger 2021-22 | 64.0 | **63.1** | 12,408 | 10,070 | 26.3 |
+
+`tests/test_crop_expenditures.py` holds these totals and counts. `parity.py` compared the module with the prototype behind §4.2 to §4.9, before the five points were added: the same rows, and the same value on all but 12. Those 12 are Burkina Faso 2018-19 carts of other inputs than manure and compost, which the prototype pooled and the approved rule does not.
+
+**The largest rows again.** The ten largest of each round, read against the payment and the plot answers: 24 right, 39 wrong or doubtful, 37 with nothing to compare or unclear. So most of the very largest values are still wrong. Of the 39, nine are fertilizer or compost in Mali 2017-18 that looks like kilograms written as sacks, in clusters the mark misses. Two carry `plots disagree`; the comparison with plots finds only part of the errors.
+
+**Compost in Kg, Mali 2014-15**, is the largest single doubt left: 48 rows, 31 with a value, 9.4 of the round's 76.2 million, seven of its ten largest rows. The price is 220 CFA per kg (26 purchases). No rule touches it, because the one other round that has a price per kilogram says 240 (5 purchases).
+
+**Three manure rows had a sound own price.** Of the 91, three households paid about 10 CFA per kg, as in later rounds. The ten-times rule replaced that by the local 250, and the rule for unlike rounds then left them blank. Keeping their own price would take one line. I left it as approved.
+
+**Purchases hidden from the public call** (`hidden.py`): a fifth of the households at a time is withheld with `holdout=`, and the price the table gives them is compared with what they paid. Four random splits; median absolute log error.
+
+| | purchases | priced | median error | over 10 times off |
+|---|---|---|---|---|
+| Burkina Faso 2018-19 | 7,689 | 95.3% | .132 | 191 |
+| Burkina Faso 2021-22 | 5,003 | 94.7% | .182 | 53 |
+| Mali 2014-15 | 1,522 | 94.6% | .077 | 144 |
+| Mali 2017-18 | 5,053 | 98.5% | .026 | 74 |
+| Mali 2018-19 | 5,359 | 96.1% | .129 | 254 |
+| Mali 2021-22 | 4,790 | 96.3% | .183 | 146 |
+| Niger 2018-19 | 4,557 | 98.4% | .182 | 47 |
+| Niger 2021-22 | 3,593 | 97.5% | .182 | 14 |
+
+As agreed, no score uses the plot answers any more, since they now mark rows. The test cannot see inputs nobody buys, seed priced by crop sales, or wrong quantities.
+
+Burkina Faso on the trial's own folds, this table / the trial's column A on the rows it shares:
+
+| | urea | NPK | herbicide | fungicide | pesticide | manure | cotton seed | cowpea seed |
+|---|---|---|---|---|---|---|---|---|
+| 2018-19 | .077 / .077 | .090 / .090 | .131 / .126 | .262 / .275 | .231 / .235 | .488 / .483 | .436 / .423 | .297 / .293 |
+| 2021-22 | .128 / .128 | .119 / .120 | .159 / .154 | | .342 / .339 | .406 / .418 | .504 / .524 | .214 / .207 |
+
+All within .02. The two are not the same test: here a household's payment also passes the rules of §4.2, and one that they leave without a value is not scored.
+
 ## §5 The internal lookup
 
 Two plain functions behind one object. Neither knows about Metrology.
 
 ```python
-price_step(request, evidence) -> Price, Price_source, Price_level, Price_households, Price_note
-size_step(request, evidence)  -> size, dimension, size_source, size_links, size_note
+price_step(rows, evidence) -> Price, Price_source, Price_level, Price_households
+size_step(rows, evidence)  -> size, dimension, size_source
 ```
 
-- `request`: one row per row to price, with `country, t, v, District, Region, i, input, j, grade, u`. The answer has the same rows in the same order.
+- `rows`: one row per row to price, with `country, t, v, District, Region, i, input, j, grade, u`. The answer has the same rows in the same order.
 - `evidence`: the `complete` rows of the purchase view, after the screens and after `holdout=` has removed the named households.
 - Default `price_step`: the median of at least 3 OTHER households in the same unit, at cluster, `District` keyed with `Region`, region, country. Default `size_step`: the size the label states (`_food_iu.explicit_unit`).
 
-Kept outside the replaceable part, so they hold under any method: the household's own purchase, the 10-times rules, the crop-sale step, the unit-slip rules, the mixed-category list, the notes and the counting.
+Kept outside the replaceable part, so they hold under any method: the household's own purchase, the 10-times rules, the crop-sale step, the unit-slip rules, the mixed-category list, the notes and the counting. (Trying a fit showed that the first build left the mixed categories to the price step. Fixed, with a test.)
 
 **Which corrected payments may price others.** The payments in `plot_inputs` may themselves be corrected one day (the EHCVM payments branch is the first case). Then:
 - The key in the source row's `Derivation` is carried through to the purchase view and the table, joined with `derivations.union_keys_by_group` where rows are added. It speaks for the payment or quantity, `Price_source` for the price and value (see §2 for the question this raises).
@@ -350,8 +406,8 @@ Kept outside the replaceable part, so they hold under any method: the household'
 
 Today the keys on `plot_inputs` in the three countries concern quantities (`Mali::plot_inputs::tonne-code-reunited`, `tonne-code-withheld`, `organic-total-98-unknown` in Mali and Niger, `::plot_inputs::relabel-sum`); none concerns a payment.
 
-**Reused, not copied:** `transformations._purchase_gap_rung` (own household left out, 3 others, `PURCHASE_GAP_QUALIFIED_GEO`) if it can take a different item key without a hash cost (not measured), otherwise its rule with a test that the two agree; `PURCHASE_GAP_DONOR_CLASSES`; `Country._valuation_geo`; `crop_valuation.Holdout`, `settle_derivations`, `valuation_inputs`.
-**Missing:** `quantity_audit.implausible_quantities` refuses `plot_inputs.Quantity_purchased`. That screen reports, but gives no row mask. I would add a small public one beside it.
+**Reused, not copied:** the unit parser `_food_iu.explicit_unit`, `crop_valuation.Holdout` and `_catch_all_units`, `quantity_audit`'s cells and usable units, `derivations.union_keys`, `convert`, `_add_market_index`. `transformations._purchase_gap_rung` cannot take these item keys without an edit there, so its rule is written again and a test compares the two on random data.
+**Added beside existing code:** `quantity_audit.implausible_purchases`, a row mask from the cells that the purchase audit already reports on.
 
 ## §6 How a Metrology fit plugs in
 

@@ -60,8 +60,8 @@ def fit_purchases(view, country, level, scopes=None, without=()):
 
 
 def without_size(view):
-    """``{unit: 'country'}`` for the units that state no size."""
-    return {u: "country" for u in view.index.unique("u") if explicit_unit(u) is None}
+    """``{unit: 'country'}`` for the units with a complete purchase that state no size."""
+    return {u: "country" for u in view[view.pair.eq("complete")].index.unique("u") if explicit_unit(u) is None}
 
 
 def hidden(call, view, ids):

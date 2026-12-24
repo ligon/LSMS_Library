@@ -436,7 +436,8 @@ def local_medians(rows: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     """The default price step: the median over three or more other households.
 
     *rows* and *evidence* hold ``t, i, v, _district, Region, country, input, j, grade, unit``
-    (``unit``: the recorded unit, or the one it is priced with), ``size`` and ``dimension``;
+    (``unit``: the recorded unit, or the one it is priced with), ``size`` and ``dimension``, and
+    *rows* ``bought_as``, the label purchases have for the unit;
     *evidence* also ``paid``, ``q`` and ``own_cluster_only``.  Same unit first, then per kilogram
     or litre between units that have a size.  Returns ``Price`` for one recorded unit,
     ``Price_source``, ``Price_level`` and ``Price_households``, one row per row asked.
@@ -483,6 +484,14 @@ def _priced_as(rows: pd.DataFrame, rules: Rules, side: str) -> pd.Series:
         hit = rows.t.eq(str(a['t'])) & rows.input.eq(a['input']) & rows.u.eq(a[side])
         unit = unit.mask(hit, a['used'])
     return unit
+
+
+def _bought_as(rows: pd.DataFrame, rules: Rules) -> pd.Series:
+    """The label under which purchases record the row's unit, which is the one a fit knows."""
+    label = rows.u
+    for a in rules.units_alike:
+        label = label.mask(rows.t.eq(str(a['t'])) & rows.input.eq(a['input']) & rows.u.eq(a['used']), a['bought'])
+    return label
 
 
 def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_step: Callable) -> pd.DataFrame:
@@ -639,6 +648,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     x['unit'] = _priced_as(x, rules, 'used')
     # A purchase recorded under the twin label is priced in the same unit.
     x['unit'] = x.unit.where(x.unit.ne(x.u), _priced_as(x, rules, 'bought'))
+    x['bought_as'] = _bought_as(x, rules)
     x[['size', 'dimension', 'size_source']] = size_step(x, evidence)
 
     named, used = _usable(x.u, country), x.Quantity.gt(0).to_numpy()
@@ -648,7 +658,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     # Whatever the price step: no price up a size band, and none from others for a mixed category.
     local.loc[_only_smaller(x, others) | mixed, 'Price'] = np.nan
     sold = _sale_prices(x, sales)
-    sold.loc[~seed | mixed, 'Price'] = np.nan
+    sold.loc[mixed, 'Price'] = np.nan
 
     # An own price over ten times off the local one gives way to it, unless it is too high and the
     # household used at most twice what it bought: the same wrong unit on both sides cancels.
@@ -762,7 +772,7 @@ class _Fits:
 
     def ask(self, rows: pd.DataFrame, good_enough: Callable) -> pd.DataFrame:
         """The first answer that is good enough, per row, with the ``level`` of its fit."""
-        out = None
+        out, rows = None, rows.assign(u=rows.get('bought_as', rows.u))
         for fit, level in self.fits:
             for dimension in ('kg', 'L'):
                 want = fit_targets(rows, self.country, level, dimension)
