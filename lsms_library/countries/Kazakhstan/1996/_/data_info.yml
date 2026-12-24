@@ -1,38 +1,56 @@
 Country: Kazakhstan
 Wave: 1996
 household_roster:
-    file: ../Data/KZ96REL.dta
-    idxvars:
-        i: rn
-        pid: personnr
-    myvars:
-        Sex:
-            - sex
-            - mapping:
-                1: M
-                2: F
-        Age: age
-        MonthsSpent: monhh
-        Relationship:
-            - relhead
-            - mapping:
-                0: ~
-                '0': ~
-                1: Head
-                2: Spouse
-                3: Father/Mother
-                4: Son/Daughter
-                5: Stepson/Stepdaughter
-                6: Brother/Sister
-                7: Stepbrother/Stepsister
-                8: Grandfather/Grandmother
-                9: Grandson/Granddaughter
-                10: Nephew/Niece
-                11: Father/Mother-In-Law
-                12: Son/Daughter-In-Law
-                13: Other relative
-                14: Servant
-                15: Other non-relative
+    # Relationship comes from question 9 itself (KZ96INF_PUF.dta), not from
+    # `relhead` (KZ96REL.dta): `relhead` is an unlabelled recode with numbers of
+    # its own, and its code 9 mixes children- and parents-in-law (GH #2383).
+    # `respond` numbers the lines of both files alike and is unique in each;
+    # (rn, personnr) is not (household 805 has three lines twice).
+    dfs:
+        - df_main
+        - df_question9
+    df_main:
+        file: ../Data/KZ96REL.dta
+        idxvars:
+            i: rn
+            pid: personnr
+            respond: respond
+        myvars:
+            Sex:
+                - sex
+                - mapping:
+                    1: M
+                    2: F
+            Age: age
+            MonthsSpent: monhh
+    df_question9:
+        file: ../Data/KZ96INF_PUF.dta
+        idxvars:
+            respond: respond
+        myvars:
+            # `Relationship` in mapping.py picks this person's answer.
+            Relationship:
+                - personnr
+                - a09_0102
+                - a09_0103
+                - a09_0104
+                - a09_0105
+                - a09_0106
+                - a09_0107
+                - a09_0108
+                - a09_0109
+                - a09_0110
+                - a09_0111
+                - a09_0112
+    merge_on:
+        - respond
+    merge_how: left
+    drop:
+        - respond
+    final_index:
+        - t
+        - i
+        - pid
 
 individual_education:
     file: ../Data/KZ96EDU_PUF.dta
