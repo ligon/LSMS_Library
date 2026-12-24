@@ -3863,15 +3863,15 @@ them as =currency=, so GLSS1-3 serve no =unitvalue= rows; this trap is about
 | 1987-88 |           50,830 |                    50,830 |
 | 1988-89 |           49,312 |                    49,312 |
 | 1991-92 |          394,835 |                   394,835 |
-| 1998-99 |          561,708 |                   561,708 |
+| 1998-99 |          561,732 |                   561,732 |
 | 2005-06 |          966,597 |                   966,597 |
 | 2012-13 |        1,511,750 |                 1,511,750 |
 | 2016-17 |           90,791 |                    90,791 |
-| total   |        3,625,823 |               *3,625,823* |
+| total   |        3,625,847 |               *3,625,847* |
 
 (The "~4.33M" this trap used to quote is the old table's 4,375,274 - 44,112,
 i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Since
-GH #2376 all 4,508,358 purchased rows lack a Price and 3,625,823 of them carry
+GH #2376 all 4,508,382 purchased rows lack a Price and 3,625,847 of them carry
 =u='Value'=; the rest have a physical unit and so do not collapse to 1.0.)
 
 Either way it happens silently, and with the audit correctly reporting
@@ -6116,13 +6116,17 @@ item is close to 1991-92's: smoked fish 85% and 91%, crustaceans 10% and 8%, tom
 83% and 81%, onions 91% and 85%, beef 45% and 47%.  Section 9B has no quantities or
 prices, so prices cannot be compared.
 
-*Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
-1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
+=labels='1991-92'= has no name for condensed milk, so those rows keep their usual name in
+every year: 602 in 1998-99, 411 in 2005-06, 864 in 2012-13 and 67 in 2016-17.  Before the
+split those of 2005-06 and later read "Milk (tinned, unsweetened)".
+
+*Palm oil.*  =Code_8h= 21 "Palm Oil" was palm kernel oil here and in 1991-92.  Corrected
+under GH #2393, below.
 
 *Typing slips.*  Some amounts among codes 108-125 look like typing errors: 7 of 116,099, each
 at least 300 times the item's median, add up to 16.4 of the 152.4 million cedis gained.
-They are served as recorded, like the 19 in the older codes; the quantity screen names
-all seven.
+They are served as recorded, like the 19 in the older codes.  The quantity warning only
+counts such rows; =quantity_reports()= lists them, all seven included.
 
 *Aggregate groups.*  =ghana_gate.py= was run again on 1998-99 purchases (2026-12-23); its
 older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes from 1.51 to
