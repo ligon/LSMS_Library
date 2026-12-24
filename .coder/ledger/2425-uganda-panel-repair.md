@@ -314,7 +314,13 @@ including the 13 whose scripts read `updated_ids.json` themselves.
 
 A table lists fewer households than 252 / 285 / 252 / 239 where it does not record them all. `cluster_features` has no household; `household_geovariables` and `household_rainfall` stop at 2011-12.
 
-**Other reads.** WARMLINE
+**Other reads**, each against the cold frame, in fresh processes, for the same 39 calls. Warm: equal. `assume_cache_fresh=True`: equal. `Feature()`: the same number of rows and the same ids.
+One-wave requests: equal to the slice of the all-wave call, for every table with a round. A one-wave frame leaves out a column that is blank in the whole round (`Derivation` in `household_roster`, `plot_features` and `cluster_features`; the coordinates in `cluster_features` 2019-20).
+
+**`id_walk`.** On 9 tables read four ways (cold, again, `assume_cache_fresh`, `Feature()`), each round is renamed once when it is built and not again, and no served id is one the map renames (0 of 36 reads).
+In `nutrition` the later reads put 23,760 rows in another order; no id changes. `check_panel_consistency`: no failure; the same two warnings as before the repair, with fewer inconsistent endpoints (579 of 9,504 earlier ones, was 631 of 9,510). The served roster has 24,405 households before and after, the same number in each round.
+
+**Merged with development 98642e781.** Its shared changes concern frames of several countries. A cold build of all 39 calls after the merge (84ca92505) equals the build before it, cell for cell.
 
 **Pinned files.** `tests/fixtures/uganda_baseline.json`: the content hash of 14 of the 17 country files moves, and no shape, column or dtype. A cold build of 48d407485 reproduces all 17 old pins, nutrition under
 both CPU kernels. `fct` moves though it holds no household: its food columns come in order of first appearance, and its values are identical.
@@ -330,12 +336,15 @@ Control: one line added to `uganda.py` moves the same 34 and 272.
 | 2013-14 to 2015-16, linked households that keep `v` | 2,537 of 2,872 | 2,591 of 2,913 |
 | households with an enumeration area on both sides, 2011-12 to 2013-14 | 1,717, 212 pairs one to one | 1,736, the same 212 pairs |
 | the same, 2013-14 to 2015-16 | 2,872, all keep it | 2,913, all keep it |
+| households in the roster of all eight rounds | 1,186 | 1,212 |
 | `panel_weight` on both sides, 2011-12 to 2013-14 | 1,614 of 1,738 | 1,631 of 1,758 |
 | the same, 2013-14 to 2015-16 | 1,817 of 2,872 | 1,842 of 2,913 |
 
 **Found while building: the 2009-10 `ea` fill.** `Uganda::sample::ea-same-household` (GH #1536) takes 22 of its 514 labels from 2013-14 through `HHID_old`. For 9 of the 22 that is another household of
 the family. The value is right all the same, because a family has one enumeration area, and nothing served changed. The notes now say "family". One more 2009-10 household, 208100010910, could take a
 label (141) by its repaired link. Neither is changed here.
+
+**Families.** In all 1,816 households of 2013-14 with a recorded and a new link, both are in the same family; the same holds for every 2015-16 household.
 
 **Tests.** `tests/test_gh2425_uganda_panel_links.py`: 27 tests, 8 of them with data, which look every person up again with separate code. Ten mutants, all caught: the old crosswalk put back, the recorded link always kept, a link
 dropped when nobody is known, a link on one person, the head not first, people who left counted, a link to a household already carried, the decision on H22110-04-01 dropped, `HHID_old` offered again, one line of the table edited.
