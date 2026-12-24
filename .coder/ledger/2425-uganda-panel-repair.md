@@ -1,0 +1,170 @@
+# Prior-Art Ledger: issue 2425, Uganda household links
+
+**State: PLAN. No library file is changed. Waiting for the coordinator's decisions (section 8).**
+
+**Search tier used:** ripgrep and git (GitNexus not available on this machine).
+
+## §1 Task, restated
+
+`Uganda/_/updated_ids.json` carries a household's id from round to round. It is made by `Uganda/_/panel_ids.py` from the previous-household
+column of each cover (`uganda.Waves`). For 2013-14 that column is `GSEC1.HHID_old`, and it often names a household none of whose people live
+in the 2013-14 household. This ledger proposes links from person numbers instead. It does not apply the policy of issue 2430.
+
+## §2 Existing machinery
+
+| symbol | path | what it does | use |
+|---|---|---|---|
+| `panel_ids`, `update_id` | `lsms_library/local_tools.py` | pairs of (household, previous household) to `updated_ids`; the first claimant in row order gets the plain id, later ones `X_1` | reuse, unchanged; accepts a DataFrame |
+| `panel_ids_guarding` | same | also avoids suffixes issued in earlier rounds | not needed: no suffix serves two lineages (tested) |
+| `_walk_partition`, `id_walk` | same, and Uganda's own `id_walk` in `uganda.py` | one-pass rename | reuse; 0 ids on both sides of any round's map after the repair |
+| `Waves` | `Uganda/_/uganda.py` | previous-household columns; `earnings.py` and `enterprise_income.py` iterate over its keys | leave as is; put the new links in `panel_ids.py` |
+| person numbers | `GSEC2.PID_Old` (2013-14), `gsec2.pid` (2015-16), `GSEC2.pid_unps` (2018-19) | the evidence | new use |
+
+## §3 Definitions in force
+
+- Household identity by person numbers, "wrong" = shares nobody or almost nobody: the coordinator's common brief.
+- Crosswalks are committed sources, regenerated with `make panel-ids`, no Make rule: `CLAUDE.md`, GH #914 / #894.
+- `id_walk` renames once: `CLAUDE.md`, GH #1245.
+
+## §4 Cause
+
+A 2013-14 id is `H<family>-04-<NN>`. `HHID_old` equals the NN-th entry of the family's text-sorted list of every household id it had in
+2005-06 to 2011-12, for 2,074 of 2,076 households, blanks included (blank exactly when NN is past the end of the list). The two exceptions
+are one family (H19212-04-02, -03). So the column was filled by position and holds nothing beyond NN. It cannot be decoded. No digits are
+lost, and the roster's copy equals the cover's in all 3,119 households. A family with one earlier id cannot go wrong (0 of 1,394 links);
+in families with several ids, 215 links are wrong and 224 right.
+
+The person numbers are right, on four checks that do not use them:
+
+| check | recorded household | household of the people |
+|---|---|---|
+| sex agrees, relinked households, 775 persons | n/a | 99.9% (99.7% of 8,114 persons where the link was already right) |
+| age 0-4 years later, same persons | n/a | 95.8% (96.7%) |
+| parish name kept from 2011-12, 131 relinked where the two differ | 8.4% | 43.5% (66.5% for right links) |
+| 2013-14 weight against the 2011-12 weight, median distance from the usual log ratio, 146 relinked | 2.005 | 0.717 |
+
+All four are printed by `evidence.py`.
+
+## §5 Counts
+
+2013-14: 3,119 households, 1,833 with an old number. Three ways to look a person up in 2011-12 explain the spread of earlier counts:
+
+| lookup | with a person in 2011-12 | nobody from the recorded household | fewer than half |
+|---|---|---|---|
+| any 2011-12 listing | 1,740 | 180 | 15 |
+| first listing in the file (the audit: 193 + 11) | 1,740 | 193 | 9 |
+| residence status decides (used here) | 1,740 | 194 | 7 |
+
+The coordinator counted 191 + 5 of 1,732; I did not find what makes 1,732 rather than 1,740. 207 people are listed in two 2011-12 households.
+
+### Rule proposed
+
+A person's home is the household where they were last listed: 2011-12 if there, else the latest earlier round; a present row before a "left"
+row. Replace the recorded household only when one other household supplies **strictly more** of the members. A tie, or nobody found, keeps
+the recorded link.
+
+### Step A, links into 2013-14
+
+- 1,618 kept, of which 4 with nobody found (H10303-04-01, H12607-04-01, H13203-04-01, H15101-04-01, all in one-id families).
+- 215 replaced: 192 with nobody of 2011-12 from the recorded household, 7 with a minority, 14 with nobody in 2011-12 at all but people in an
+  earlier round, and 2 where 2011-12 alone would keep the link. Of those 2, H13310-04-04 is clear (1 of 6 people against 4 last seen in
+  2009-10, head and spouse among them); H22110-04-01 is weak (1 person against 3 children last seen in 2009-10).
+  The other 2 of the 194 are ties once earlier rounds count, and are kept (H11501-04-01, H30605-04-02).
+- Strength: 44 rest on a margin of one person. In 27 of them the household holds the former head; the other 17 are listed in
+  `results/log_evidence.txt`. Two ties between other households are settled by the head (H04913-04-04, H22004-04-03).
+- Of the 93 with nobody in 2011-12, 89 have people in earlier rosters: 75 confirm the recorded link, 14 contradict it.
+- 37 of the 215 recorded ids name no 2011-12 household (116 of all recorded ids). They are ids of 2005-06 to 2010-11 from the same sorted list.
+- 36 links are missing today: a blank `HHID_old`, but the people of a household nobody else claims. Weak ones: H22102-04-02, H30701-04-04,
+  H30511-04-03, H08307-04-02, H31005-04-02, H25903-04-05. A further 232 blank households hold people of a household that another household
+  already carries; they keep the ids they have today.
+
+### Step B, links from 2013-14 into 2015-16 (not in the brief; found by the same lookup)
+
+The 2015-16 round has no previous-household column. The library reads `-05-NN` as `-04-NN`, but split numbers were reassigned. 60 of 2,872
+links are wrong (55 share nobody, 5 a minority) and 57 are missing. 433 of the 3,305 numbers do not exist in 2013-14 and are served as
+`H..-04-NN` ids that no 2013-14 household had; 138 of those have nobody known and stay so.
+
+### Rounds checked and left alone
+
+2009-10, 2010-11, 2011-12: no link where most people come from elsewhere; nobody known in 3, 5 and 8 households.
+2015-16 to 2018-19 (`t0_hhid`): 0 wrong of 2,574 that can be tested; 198 name no 2015-16 household.
+2018-19 to 2019-20 (`hhidold`): 0 wrong. These two rounds change only by following their parent.
+
+## §6 Effect, simulated on the covers
+
+The committed `updated_ids.json` is reproduced exactly before anything is changed. "Right" = no other single household of the earlier round held more
+of the later household's people.
+
+| | today | A only | A + B, right link keeps the plain id (**proposed**) | A + B, cover order |
+|---|---|---|---|---|
+| ids changed 2013-14 / 15-16 / 18-19 / 19-20 | | 251 / 216 / 195 / 185 | **251 / 291 / 258 / 244** | 258 / 294 / 261 / 248 |
+| wrong links between neighbouring rounds | 256 | 61 | **1** | 1 |
+| right links gained, all pairs of rounds | | 1,518 | **2,224** | 2,303 |
+| right links lost, all pairs | | 231 | **198** | 251 |
+| of them, neighbouring rounds | | 3 | **3** | 12 |
+| of them, from 2011-12 on, sharing half the earlier household | | 35 | **6** | 8 |
+
+- A alone leaves 61 wrong and breaks 35 strong links that today are right only because the two errors cancel. That is the case for doing B.
+- The 3 neighbouring links lost (H13310-04-04, H22110-04-01, H06104-04-03) give way to a household supplying more of the people.
+- The one wrong link left is 105300330702, 2010-11 to 2011-12.
+- No duplicate ids, no id on both sides of a round's map, no suffix used by two lineages, the 8 suffixed ids of today unchanged.
+- Changed ids, one line each with raw id, old and new served id: `bench/research/uganda_panel_repair/results/changed_ids.csv` (1,044 lines; also
+  `_step_A_only`, `_cover_order`).
+
+## §7 Two households descending from one
+
+`results/collisions.csv`. Step A has 30 (24 with a kept link, 6 between two replaced links), step B 9 with a kept link.
+The coordinator counted 27; I have not reproduced that number.
+
+- The brief gives two rules, and here they pull apart. "A genuine link keeps its id" puts the household with the right link first
+  (proposed). "The one the present rule would choose among the true descendants" is cover order (`update_id` unchanged), which hands the plain
+  id to the replaced household in 7 cases of step A (H18104, H18301, H22303, H23607, H25903, H30511, H32205) and 2 of step B (H13107, H30701),
+  so nine households whose link is right would become `X_1`. That also breaks "no right link may be lost" (12 neighbouring links, against 3).
+- Following the head would answer otherwise than the proposal in 6 of step A: H02601-04-02 (7 of the 8 former members, against 0),
+  H18104-04-02 (5 against 1), H18301-04-01 (5, 1), H22303-04-01 (1, 5), H25903-04-03 (6, 1), H30511-04-01 (8, 1); and in 2 of step B:
+  H13107-05-03 (4, 1), H30701-05-01 (4, 2). H32205-04-01 has 8 of 10 members but not the head.
+- The cost of the proposal: except in H22303, the household that becomes `X_1` is the larger one. Clearest: 302300030404 stays with one
+  person and five of the seven become `302300030404_1`.
+- H02601-04-01 is a special case. It is one person who had already left 1021002501 by 2011-12; the head, spouse and seven others are H02601-04-02.
+  Every rule except "follow the head" or "most members" leaves the plain id with the one who left.
+
+## §8 Decisions wanted
+
+1. Step B: do it with A? (Recommended: yes.)
+2. Plain id: right link first (proposed), cover order, or most members? Cover order differs in nine cases, most members in nine (section 7).
+   And H02601: leave the id with the person who had left, or give it to the household?
+3. The 36 + 57 missing links: add? (Recommended: yes; `A + B` without them gains 617 fewer right links.)
+4. The 17 replaced links resting on one person who was not the head: replace (proposed), or give the household no earlier id.
+5. H22110-04-01: replace (proposed) or keep.
+
+## §9 What else moves
+
+- `v`, `Rural`, weights: joined by round and household, so no value changes; rows move with their ids. `panel_weight` of 2013-14 already
+  follows the people (section 4).
+- Enumeration area: one per family, so no relinked household's area changes (0 of 215). The 2009-10 fill from 2013-14 (`ea_2013_14`) keys on
+  the raw `HHID_old`; any household of the family gives the same area. Leave it. Through the repaired links it would name 58 different households.
+- `sampling.yml`, 2013-14: 1,717 linked becomes 1,737; still none keeps `v`. 2015-16: 2,537 of 2,872 becomes 2,594 of 2,919.
+  212 and 316 area pairs stay one to one.
+- `CONTENTS.org`: lines 95, 110, 240, 280, 1949 (counts), 7454 (H30701-04-04 is served as another id). `derivations.yml` 464, 493 and
+  `categorical_mapping.org` 1683 describe links by raw `HHID_old`: still true as written; say that the column is positional.
+- Tests: `test_sampling.py` 963 and 1152 pin 1,717 and will move. `test_gh689_uganda_ea_psu.py` 285 and 306 and `test_gh1459_uganda_early_ea.py` 71
+  link on the raw columns and should not. Named household 4083000206 in tests is 2011-12 and does not change.
+- Farm-only households (`AGSEC1` without `GSEC1`) are not in the crosswalk. Not traced table by table.
+- Open branches 2418, 2423, 2424 (c746bd87e), 2428 and `sync/uga365-20261224` merge cleanly with the development commit this branch starts
+  from; none touches the id files, `panel_ids.py` or `sampling.yml`. All five touch `CONTENTS.org`, so its lines will need care.
+  `uga365` and 2424 edit `uganda.py` near `nonfood_expenditures`; the repair does not need `uganda.py`.
+
+## §10 Not checked
+
+- Nothing has been built: the counts are for cover households, not table rows.
+- The 138 households of 2015-16 with nobody known, and whether some are returning households.
+- Uganda's cache keys: `updated_ids.json` is a build input, so every Uganda table will rebuild.
+
+## §11 Draft PR body
+
+Addresses #2425. (To be written after the build phase: links by person number for 2013-14 and 2015-16, counts before and after, changed ids.)
+
+## Scripts
+
+`bench/research/uganda_panel_repair/`: `links.py` (reads, rule, simulation), `plan.py` (scenarios, collisions, changed ids), `evidence.py`, `notes.py`;
+logs in `results/`. Each runs in under a minute with a private `LSMS_DATA_DIR`.
