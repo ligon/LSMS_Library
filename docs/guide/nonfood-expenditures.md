@@ -18,7 +18,7 @@ before you add items together.
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
 | Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items |
-| Uganda | `30 days`. The forms' 365-day list (clothes, furniture, school fees and so on) is not in this table |
+| Uganda | `30 days` or `12 months`, by item. The 12-month items (clothes, furniture, school fees and so on) are new since 2026-12-24 |
 
 
 An item the household did not buy has no row. It is not served as 0.
@@ -137,14 +137,28 @@ gathered or bought.
 
 ## Uganda
 
+**Do not add up all of a household's rows.** The table has two lists: what was spent in the last
+30 days, and what was spent in the last 365 days. Before 2026-12-24 it had only the first. For the
+same total as before, keep that list:
+
+```python
+df = ll.Country('Uganda').nonfood_expenditures()
+monthly = df[df['RecallWindow'] == '30 days']
+```
+
 Amounts are what was bought, taken from own production and received free, added up. They
 include the rent an owner-occupier would have paid.
 
-In 2018-19 and 2019-20 the form also asks for the household's total health spending. The total
-is not in this table, because it would count the same spending twice. Where it is more than the
-health items add up to, the difference is `Health Expenditure, Not Itemised`, and `Derivation`
-says so on those rows. To see the recorded totals:
+The later forms also ask for the household's total health spending (2018-19 and 2019-20) and total
+education spending (2015-16 on). The totals are not in this table, because they would count the
+same spending twice. Where a total is more than its items add up to, the difference is
+`Health Expenditure, Not Itemised` or `Education Expenses, Not Itemised`, and `Derivation` says so
+on those rows. To see the recorded totals:
 
 ```python
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
 ```
+
+2018-19 has no utensils, public transport, airtime or mobile money in the released files, so its
+total is not comparable with other rounds.

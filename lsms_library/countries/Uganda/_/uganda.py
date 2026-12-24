@@ -1624,18 +1624,37 @@ def food_acquired_to_canonical(df):
     return out
 
 
-#: Totals the 30-day section records beside their own parts.  ``total`` is the code of the
-#: total, ``parts`` the codes it adds up, ``source`` where the wave script reads them.
-HEALTH_TOTAL = {
-    '2018-19': {'source': ('GSEC15C.dta',), 'hhid': 'hhid', 'item': 'CEC02',
-                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
-                'parts': (501, 502, 503, 504, 505, 506, 5041),
-                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
-    '2019-20': {'source': ('HH', 'gsec15c.dta'), 'hhid': 'hhid', 'item': 'CEC02',
-                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
-                'parts': (501, 502, 503, 504, 505, 506, 5041),
-                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+#: Totals the form records beside their own parts, by group and round.  ``total`` is the code
+#: of the total, ``parts`` the codes it adds up, ``source`` the file under ``Data``.
+RECORDED_TOTALS = {
+    'health': {
+        '2018-19': {'source': ('GSEC15C.dta',), 'hhid': 'hhid', 'item': 'CEC02',
+                    'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                    'parts': (501, 502, 503, 504, 505, 506, 5041)},
+        '2019-20': {'source': ('HH', 'gsec15c.dta'), 'hhid': 'hhid', 'item': 'CEC02',
+                    'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                    'parts': (501, 502, 503, 504, 505, 506, 5041)},
+    },
+    'education': {
+        '2015-16': {'source': ('gsec15d.dta',), 'hhid': 'hhid', 'item': 'itmcd',
+                    'values': ('h15dq3', 'h15dq4', 'h15dq5'), 'total': 606,
+                    # The section has the household as `hh`; the table serves GSEC1's HHID.
+                    'ids': ('gsec1.dta', 'hh', 'HHID'),
+                    'parts': (601, 602, 603, 604, 605, 607)},
+        '2018-19': {'source': ('GSEC15D.dta',), 'hhid': 'hhid', 'item': 'CED02',
+                    'values': ('CED03', 'CED04', 'CED05'), 'total': 606,
+                    'parts': (6011, 6012, 6013, 602, 603, 604, 6051, 6052, 607)},
+        '2019-20': {'source': ('HH', 'gsec15d.dta'), 'hhid': 'hhid', 'item': 'CED02',
+                    'values': ('CED03', 'CED04', 'CED05'), 'total': 606,
+                    'parts': (6011, 6012, 6013, 6021, 6031, 6041, 6051, 6052, 607)},
+    },
 }
+
+
+def recorded_total(group, wave):
+    """The ``RECORDED_TOTALS`` entry with the ``Derivation`` key of its remainder."""
+    return {**RECORDED_TOTALS[group][wave],
+            'key': f'Uganda::nonfood_expenditures::{group}-not-itemised'}
 
 
 def derive_not_itemised(rows, hhid, item, value, total, parts):
@@ -1651,10 +1670,25 @@ def derive_not_itemised(rows, hhid, item, value, total, parts):
     return rest[rest > 0]
 
 
-def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
-                         given=None, item='item', HHID='HHID',
-                         recode=None, total=None):
-    """Uganda non-food expenditures from a single .dta file, LONG.
+def nonfood_expenditures(*, last_365_days=None, **last_30_days):
+    """Both non-food sections of one round, LONG: ``_nonfood_section`` on each.
+
+    The keyword arguments describe the 30-day section, ``last_365_days`` (a dict of the same
+    arguments) the 365-day one.  No label is in both sections, so ``(i, j)`` stays unique."""
+    parts = [_nonfood_section(**last_30_days)]
+    if last_365_days is not None:
+        parts.append(_nonfood_section(**last_365_days, window='12 months',
+                                      labels='../../_/nonfood_items_365.org'))
+    out = pd.concat(parts)
+    assert out.index.is_unique, 'an item label is in both non-food sections'
+    return out
+
+
+def _nonfood_section(fn='', purchased=None, away=None, produced=None,
+                     given=None, item='item', HHID='HHID',
+                     recode=None, total=None, window='30 days',
+                     labels='../../_/nonfood_items.org'):
+    """One non-food section from a single .dta file, LONG.
 
     Aggregates across three or four source columns (purchased, away,
     produced, given) at the (household, item) level and returns the
@@ -1664,14 +1698,14 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     the ``(t, i, j)`` index, exactly as the sibling ``food_acquired``
     path does (``Uganda/2013-14/_/food_acquired.py``).
 
-    ``RecallWindow`` is '30 days' on every row: *fn* is always the section
-    headed "Non-Durable Goods and Frequently Purchased Services (During the
-    last 30 days)", GSEC14B in 2005-06 and GSEC15C later.  The 365-day
-    section (GSEC14C / GSEC15D) must not be read through this function.
-    Sources by round: CONTENTS.org, "RecallWindow is 30 days".
+    ``RecallWindow`` is ``window`` on every row: '30 days' for GSEC14B / GSEC15C ("Non-Durable
+    Goods and Frequently Purchased Services (During the last 30 days)") and '12 months' for
+    GSEC14C / GSEC15D ("Semi-Durable Goods and Durable Goods and Service (During the last 365
+    days)").  ``labels`` is the section's own label table: the two sections use the same
+    numbers for different items.  Sources by round: CONTENTS.org, "RecallWindow by section".
 
-    ``recode`` maps a round's own item codes to the codes of ``nonfood_items.org`` where the
-    round uses a number for something else.  ``total`` (an entry of ``HEALTH_TOTAL``) names a
+    ``recode`` maps a round's own item codes to the codes of the label table where the
+    round uses a number for something else.  ``total`` (from ``recorded_total``) names a
     code that is a total of other codes: only the part no item accounts for is served, with
     its ``Derivation`` key, so that adding up a household's items counts nothing twice.
 
@@ -1703,7 +1737,7 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
         from lsms_library.local_tools import get_dataframe
 
     nonfood_items = harmonized_food_labels(
-        fn='../../_/nonfood_items.org', key='Code', value='Preferred Label')
+        fn=labels, key='Code', value='Preferred Label')
 
     # Read source file via the repo's standard entry point.
     df = get_dataframe(fn, convert_categoricals=False)
@@ -1747,7 +1781,7 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
         df = df[df['itmcd'] != total['total']].assign(Derivation=None)
         df = pd.concat([df, rest], ignore_index=True)
     if recode:
-        df['itmcd'] = df['itmcd'].replace(recode)
+        df['itmcd'] = df['itmcd'].map(lambda code: recode.get(code, code))
 
     # Replace itmcd codes with preferred labels BEFORE groupby so that
     # items sharing a label are merged naturally by the groupby.
@@ -1772,7 +1806,7 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     out = long.rename('Expenditure').reset_index()
     out = out.rename(columns={'HHID': 'i', 'itmcd': 'j'})
     out = out.set_index(['i', 'j'])[['Expenditure']]
-    out['RecallWindow'] = '30 days'
+    out['RecallWindow'] = window
     if total is not None:
         keyed = df.dropna(subset=['Derivation']).set_index(['HHID', 'itmcd'])['Derivation']
         out['Derivation'] = keyed.reindex(out.index).astype('string')
@@ -1787,19 +1821,20 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     return out
 
 
-def _health_total_rows(wave, which):
-    """GSEC15C's health rows, as the file holds them, indexed ``(t, i)``.
+def _recorded_total_rows(group, wave, which):
+    """A group's rows, as the file holds them, indexed ``(t, i)``.
 
-    ``which`` is ``'not-itemised'`` (every health row of the households with a served
-    remainder) or ``'total'`` (every recorded total).  Households are chosen on the read the
+    ``which`` is ``'not-itemised'`` (every row of the group in the households with a
+    served remainder) or ``'total'`` (every recorded total).  Households are chosen on the read the
     build makes, with the missing codes decoded."""
     from lsms_library import missing_codes as _mc
     from lsms_library.paths import countries_root
-    if wave is not None and wave not in HEALTH_TOTAL:
-        raise ValueError(f'the health total is recorded in {sorted(HEALTH_TOTAL)}, not {wave!r}')
+    rounds = RECORDED_TOTALS[group]
+    if wave is not None and wave not in rounds:
+        raise ValueError(f'the {group} total is recorded in {sorted(rounds)}, not {wave!r}')
     frames = []
-    for w in ([wave] if wave else HEALTH_TOTAL):
-        spec = HEALTH_TOTAL[w]
+    for w in ([wave] if wave else rounds):
+        spec = rounds[w]
         path = str(countries_root().joinpath('Uganda', w, 'Data', *spec['source']))
         hhid, item, values = spec['hhid'], spec['item'], list(spec['values'])
         rows = get_dataframe(path, convert_categoricals=False, missing_codes=False)
@@ -1818,20 +1853,35 @@ def _health_total_rows(wave, which):
             rows = rows[code.isin([spec['total'], *spec['parts']]) & recorded
                         & rows[hhid].isin(rest.index)]
         rows = rows.copy()
+        ids = rows[hhid]
+        if 'ids' in spec:
+            name, old, new = spec['ids']
+            key = get_dataframe(str(countries_root().joinpath('Uganda', w, 'Data', name)))
+            ids = ids.map(key.set_index(old)[new].to_dict())
         rows.index = pd.MultiIndex.from_arrays(
-            [[w] * len(rows), rows[hhid].to_numpy()], names=['t', 'i'])
+            [[w] * len(rows), ids.to_numpy()], names=['t', 'i'])
         frames.append(rows)
     return pd.concat(frames)
 
 
 def inputs_health_not_itemised(wave=None):
     """The health rows, total included, of each household with a served remainder."""
-    return _health_total_rows(wave, 'not-itemised')
+    return _recorded_total_rows('health', wave, 'not-itemised')
 
 
 def inputs_health_total(wave=None):
     """Every recorded health total (code 507), as the file holds it."""
-    return _health_total_rows(wave, 'total')
+    return _recorded_total_rows('health', wave, 'total')
+
+
+def inputs_education_not_itemised(wave=None):
+    """The education rows, total included, of each household with a served remainder."""
+    return _recorded_total_rows('education', wave, 'not-itemised')
+
+
+def inputs_education_total(wave=None):
+    """Every recorded education total (code 606), as the file holds it."""
+    return _recorded_total_rows('education', wave, 'total')
 
 
 def id_walk(df, updated_ids, hh_index='i'):

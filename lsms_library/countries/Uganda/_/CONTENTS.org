@@ -4594,7 +4594,7 @@ definition (for example interviews completed after the aggregate was
 built) or a documented crosswalk.  No producer document was read for this
 note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
-* nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
+* nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 
 Item-level household non-food expenditure: =GSEC14B.dta= in 2005-06,
 =GSEC15C.dta= (case varies by wave) in every later wave.  =Expenditure= sums
@@ -4725,10 +4725,11 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** =RecallWindow= is 30 days on every row, in every round
+** =RecallWindow= by section: 30 days in GSEC14B / GSEC15C, 12 months in GSEC14C / GSEC15D
 
 /Recorded 2026-12-24.  Until then this section said the window varied by item and was
-unknown./  Every round reads one section, and its heading gives one window:
+unknown./  The heading of each section gives one window.  For the 365-day section see "The 365-day
+section" below.  The other one is headed
 "Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
 | round   | file      | source (PDF pages)                                                  |
@@ -4798,6 +4799,76 @@ What the table serves:
 - In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
   not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
   Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** The 365-day section (GSEC14C in 2005-06, GSEC15D later)
+
+/Served since 2026-12-24./  Headed "Semi-Durable Goods and Durable Goods and Service (During the last
+365 days)": clothes, furniture, appliances, utensils, education, ceremonies, insurance.  The rows
+have =RecallWindow= =12 months=.  Amounts are as recorded, never divided by twelve.  A sum over all
+rows of a household mixes the two windows.
+
+Form pages: 2005-06 pp. 21--22 (as printed); PDF pages 34--35 (2010-11), 31--32 (2011-12), 15--16 (2013-14),
+17--18 (2015-16), 23--25 (2018-19 and 2019-20).  No form is held for 2009-10; its file has value labels.
+
+*Item codes.*  The section uses numbers that mean something else in the 30-day section (505, 601),
+so it has its own label table, =nonfood_items_365.org=.  Three rounds number the items their own way,
+and their wave scripts recode them:
+- 2005-06 has another list (its 401 is furniture, 421 is kettles).
+- 2011-12 has furniture and education under a second set of codes, 3011 for 301 to 6055 for 605.  No
+  household has the same item under both.
+- 2018-19 has bed sheets apart (3031), so its 303 is curtains only.
+The 2018-19 value labels call 2011 "second hand".  The file's own item column (=CED01=) says 2011 is new
+and 2012 second hand, as in 2019-20, and that is what is served.  The furniture, utensil and education
+codes of 2019-20 that have no value label (3011, 5501, 6021 and so on) follow the order of the form.
+
+*The education total.*  Code 606 is "Total education expenses" on the forms of 2013-14 and later (no
+amount in 2013-14).  It is treated as the health total is: not served, and what it holds beyond its
+items is =Education Expenses, Not Itemised=.
+
+|                                         |       2015-16 |       2018-19 |       2019-20 |
+|-----------------------------------------+---------------+---------------+---------------|
+| households with a total                 |         2,199 |         2,240 |         2,191 |
+| total equals the items served           |         1,792 |         1,532 |         2,074 |
+| total above them: households            |           245 |           609 |            90 |
+| ... served as not itemised, UGX         |   152,494,852 |   813,607,696 |   205,586,032 |
+| total below them: households            |           162 |            99 |            27 |
+| ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
+
+Single amounts can be wrong by a factor of ten.  In 2019-20 one household's total is 10,035,000 where the
+education module has 1,003,500, so 8.98 million of "not itemised" is a slip.  In 2015-16 another
+has school fees of 95,150,000 under a total of 16,066,499.  They are served as recorded.
+
+*In 2005-06 code 610 is on no form* (73 rows, UGX 56,006,000).  Added to the other education
+items it equals the education module's total in 59 of 72 households, so it is education spending
+not split into items, and is served under that label.
+
+*School fees are also asked in the education module* (=GSEC4=), for each child over the same 12
+months.  It is the same spending.  The household sums agree:
+
+| round   | households with both | equal | within 10% |
+|---------+----------------------+-------+------------|
+| 2005-06 |                1,947 | 1,546 |      1,694 |
+| 2009-10 |                1,918 | 1,295 |      1,554 |
+| 2010-11 |                1,822 | 1,179 |      1,454 |
+| 2011-12 |                2,061 | 1,314 |      1,695 |
+| 2013-14 |                2,240 | 1,513 |      1,910 |
+| 2018-19 (606) |          2,225 | 2,037 |      2,121 |
+| 2019-20 (606) |          2,181 | 2,062 |      2,117 |
+
+No served table has the =GSEC4= amounts today (=individual_education= is schooling, not money; the
+=education_expenses.py= wave scripts are not declared in =data_scheme.yml=).  If they are ever served,
+the two must not be added together.
+
+*Not served:*
+- Part E of the form, non-consumption spending (taxes, remittances, funerals): =GSEC14D= / =GSEC15E=, and in
+  2011-12 also codes 801 to 809 in =GSEC15D= itself.
+- Codes that no form names.  2011-12: 5011 and 5041 (4 rows, UGX 26,500).  2019-20: 301999, 302999, 303999,
+  304999, 602999, 603999, 604999, 6051999 (80 rows, UGX 6.8 million).  The education ones among them are
+  inside the total, so their amounts are served as not itemised.
+- 2009-10: 417 rows with no item code, all without an amount.
+
+*Missing from the files:* utensils (501 to 506) in 2018-19, plastic and metal utensils (501 to 504) in 2010-11.
+In 2011-12 utensils have 60 rows, against more than 3,000 in the rounds beside it.
 
 ** Item codes that no form names
 

@@ -188,6 +188,19 @@ def built():
     return out.get
 
 
+#: Uganda's 365-day section, without the education total (code 606) that repeats its items.
+UGANDA_12_MONTHS = {
+    '2005-06': 1585791105.0,
+    '2009-10': 2209121934.0,
+    '2010-11': 2350988995.0,
+    '2011-12': 2526830650.0,
+    '2013-14': 3354672075.0,
+    '2015-16': 3939538602.0,
+    '2018-19': 4551846168.0,
+    '2019-20': 0.0,
+}
+
+
 def _frame(built, country):
     got = built(country)
     if got is None or isinstance(got, Exception):               # pragma: no cover
@@ -261,6 +274,8 @@ def test_no_fabricated_zeros(built, country):
 def test_reshaping_moved_no_money(built, country):
     """Per-wave totals, measured identical before and after the #817 reshape."""
     df = _frame(built, country)
+    if country == 'Uganda':   # the 365-day section came later; see test_uganda_windows
+        df = df[df['RecallWindow'] == '30 days']
     expected = {w: v for (c, w), v in EXPECTED_TOTALS.items() if c == country}
     if not expected:                                            # pragma: no cover
         pytest.skip(f'no pinned totals for {country}')
@@ -275,12 +290,18 @@ def test_reshaping_moved_no_money(built, country):
 
 
 @pytest.mark.requires_s3
-def test_every_uganda_row_is_30_days(built):
-    """Every round's form heads the section "(During the last 30 days)"."""
+def test_uganda_windows(built):
+    """The two sections, each with the window its heading states, and no item in both."""
     df = _frame(built, 'Uganda')
-    windows = df.groupby(level='t')['RecallWindow'].agg(lambda w: w.unique().tolist())
-    assert windows.to_dict() == {
-        w: ['30 days'] for (c, w) in EXPECTED_TOTALS if c == 'Uganda'}
+    got = df.groupby(['RecallWindow', 't'])['Expenditure'].sum()
+    want = {('30 days', w): v for (c, w), v in EXPECTED_TOTALS.items() if c == 'Uganda'}
+    want.update({('12 months', w): v for w, v in UGANDA_12_MONTHS.items()})
+    assert set(got.index) == set(want)
+    for key, value in want.items():
+        assert abs(float(got[key]) - value) < 0.5, (key, float(got[key]), value)
+    items = df.reset_index()
+    windows = items.groupby(items['j'].astype(str))['RecallWindow'].nunique()
+    assert windows.max() == 1, windows[windows > 1]
 
 
 def test_what_a_total_holds_beyond_its_items():
@@ -297,38 +318,49 @@ def test_what_a_total_holds_beyond_its_items():
     assert got.to_dict() == {'above': 20., 'no-items': 7., 'other-item': 4.}
 
 
-HEALTH_ITEMS = {'Consultation Fees', 'Medicines', 'Hospital/Clinic Charges',
-                'Traditional Doctors Fees/Medicines', 'Other Health/Medical Care',
-                'Transport to and From Health Facility', 'Health Expenditure, Not Itemised'}
+#: The items a recorded total adds up, by group: (code of the total, labels, rounds).
+UGANDA_TOTALS = {
+    'health': (507, {'Consultation Fees', 'Medicines', 'Hospital/Clinic Charges',
+                     'Traditional Doctors Fees/Medicines', 'Other Health/Medical Care',
+                     'Transport to and From Health Facility'}, ('2018-19', '2019-20')),
+    'education': (606, {'School Fees Including PTA', 'School Fees', 'Registration Fees',
+                        'Exam Fees', 'Boarding and Lodging', 'School Uniform',
+                        'Books and School Supplies', 'Other Educational Expenses', 'Day Care',
+                        'Travel to and From School'}, ('2015-16', '2018-19', '2019-20')),
+}
+REST = {'health': 'Health Expenditure, Not Itemised',
+        'education': 'Education Expenses, Not Itemised'}
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('wave', ['2018-19', '2019-20'])
-def test_uganda_health_spending_is_counted_once(built, wave):
-    """A household's health items add up to its recorded total, or to more, never to less."""
+@pytest.mark.parametrize('group, wave', [
+    (g, w) for g, (_, _, waves) in UGANDA_TOTALS.items() for w in waves])
+def test_uganda_totals_are_counted_once(built, group, wave):
+    """A household's items add up to its recorded total, or to more, never to less."""
     import lsms_library as ll
+    code, items, _ = UGANDA_TOTALS[group]
     df = _frame(built, 'Uganda')
     df = df[df.index.get_level_values('t') == wave]
     uga = ll.Country('Uganda')
     recorded = uga.derivation_inputs(
-        'Uganda::nonfood_expenditures::health-total-not-served', wave=wave)
-    assert (recorded['CEC02'] == 507).all()
-    total = (recorded[['CEC05', 'CEC07', 'CEC09']].sum(axis=1)
-             .groupby(level='i').sum().loc[lambda s: s > 0])
+        f'Uganda::nonfood_expenditures::{group}-total-not-served', wave=wave)
+    values = [c for c in recorded if c in ('CEC05', 'CEC07', 'CEC09', 'CED03', 'CED04',
+                                           'CED05', 'h15dq3', 'h15dq4', 'h15dq5')]
+    item = [c for c in recorded if c in ('CEC02', 'CED02', 'itmcd')]
+    assert (recorded[item[0]] == code).all()
+    total = (recorded[values].sum(axis=1).groupby(level='i').sum().loc[lambda s: s > 0])
 
     j = df.index.get_level_values('j')
-    assert HEALTH_ITEMS <= set(j)
-    served = df[j.isin(HEALTH_ITEMS)].groupby(level='i')['Expenditure'].sum()
-    assert not set(total.index) - set(served.index), 'a household lost its health spending'
+    served = df[j.isin(items | {REST[group]})].groupby(level='i')['Expenditure'].sum()
+    assert not set(total.index) - set(served.index), 'a household lost its spending'
     assert (served.reindex(total.index) >= total - 0.5).all()
 
-    rest = df[j == 'Health Expenditure, Not Itemised']
-    key = 'Uganda::nonfood_expenditures::health-not-itemised'
-    assert (rest['Derivation'] == key).all()
-    assert df.loc[j != 'Health Expenditure, Not Itemised', 'Derivation'].isna().all()
+    rest = df[j == REST[group]]
+    key = f'Uganda::nonfood_expenditures::{group}-not-itemised'
+    assert len(rest) and (rest['Derivation'] == key).all()
+    assert df.loc[~j.isin(REST.values()), 'Derivation'].isna().all()
     households = rest.index.get_level_values('i')
     assert (served[households] - total[households]).abs().max() < 0.5
-
     inputs = uga.derivation_inputs(key, wave=wave)
     assert set(inputs.index.get_level_values('i')) == set(households)
 

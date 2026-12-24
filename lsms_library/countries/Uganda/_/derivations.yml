@@ -930,3 +930,55 @@ Uganda::nonfood_expenditures::health-total-not-served:
       evidence: See Uganda::nonfood_expenditures::health-not-itemised.
   contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
   since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-not-itemised:
+  waves: ['2015-16', '2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    `Education Expenses, Not Itemised` is the recorded total of the household's education
+    spending over 365 days (code 606) minus the sum of its education items (601 to 605 and
+    607, and their sub-codes), where that is positive.  Amounts are purchases, own production
+    and gifts added up.  Where the total equals the items or is below them there is no such
+    row, and the items are served as recorded.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_not_itemised
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05]
+  assumptions:
+    - text: 606 is the total of the education items.
+      basis: questionnaire
+      evidence: >-
+        Uganda household questionnaires 2015-16 p. 18, 2018-19 p. 25 and 2019-20 p. 25, "Total
+        education expenses 606".
+    - text: The excess of the total over the items is education spending.
+      basis: derived-from-data
+      evidence: >-
+        The education module (GSEC4) asks the same spending for each child, with a total.  Among
+        the households with an excess, 606 equals that total in 500 of 606 (2018-19), 73 of 90
+        (2019-20) and 131 of 236 (2015-16); the items equal it in 35, 6 and 30.
+    - text: Where the total is below its items (162, 99 and 27 households) the items are right.
+      basis: modelling-choice
+      evidence: >-
+        GSEC4 agrees with the total more often than with the items (47 against 31 of 157, 83
+        against 0 of 99, 23 against 0 of 27), so some of these items are probably too high.
+        Which item is wrong is not recorded, so nothing is changed.
+  contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-total-not-served:
+  waves: ['2015-16', '2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  Code 606, the recorded total of the education items, is not served as an item:
+    beside its own parts it would count education spending twice.  What it holds beyond them is
+    served (Uganda::nonfood_expenditures::education-not-itemised).  derivation_inputs returns
+    every recorded total.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_total
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05]
+  assumptions:
+    - text: 606 is the total of the education items.
+      basis: questionnaire
+      evidence: See Uganda::nonfood_expenditures::education-not-itemised.
+  contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'

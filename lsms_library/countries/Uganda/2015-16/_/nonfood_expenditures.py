@@ -2,7 +2,7 @@
 from lsms_library.local_tools import to_parquet, get_dataframe
 import sys
 sys.path.append('../../_')
-from uganda import nonfood_expenditures
+from uganda import nonfood_expenditures, recorded_total
 
 round = '2015-16'
 
@@ -13,6 +13,12 @@ myvars = dict(fn='../Data/gsec15c.dta',
               away=None,
               produced='h15cq7',
               given='h15cq9')
+
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/gsec15d.dta', item='itmcd', HHID='hhid',
+        purchased='h15dq3', produced='h15dq4', given='h15dq5',
+        total=recorded_total('education', round))
 
 x = nonfood_expenditures(**myvars)
 
