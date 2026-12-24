@@ -463,7 +463,7 @@ Data Scheme:
     # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
     # 2005-06 to 2019-20.  One row per crop listed on a plot at a visit,
     # harvested or not; the fallow, pasture, bush and natural forest lines of
-    # 2005-06, 2009-10 and 2010-11 are left out.  PlotAreaPlanted is the whole PLOT's planted area in
+    # 2005-06, 2009-10 and 2010-11, and six such lines of 2011-12, are left out.  PlotAreaPlanted is the whole PLOT's planted area in
     # HECTARES (asked in acres, AreaUnit), repeated on each of its crops:
     # never sum it over crops.  Before 2018-19 the crops of 1,141 plots
     # carry different areas; UnevenPlotAreaWarning counts them.

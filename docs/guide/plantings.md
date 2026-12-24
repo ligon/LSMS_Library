@@ -52,7 +52,7 @@ A household with a plot left out has an incomplete total. `uneven` finds those p
 
 The table holds land under crops. In 2005-06, 2009-10 and 2010-11 the survey also listed plots of fallow,
 pasture, bush and natural forest. Those 5,229 lines are left out, and so are 13 lines of 2005-06 and
-2011-12 that have no crop code and say in writing "fallow", "grass", "pasture" or "grazing land".
+2011-12 that have no code or the code "Other Crop" and say in writing "fallow", "grass", "pasture" or "grazing land".
 `ll.Country('Uganda').derivation_inputs('Uganda::plantings::land-use-lines-left-out')`
 returns all of them. Plantation trees stay, and so does the code "Other forest trees"
 (`j = 'Other Forest'`, 53 lines), though its wording does not say that the trees were planted.
