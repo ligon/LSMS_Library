@@ -350,6 +350,17 @@ Data Scheme:
     Quantity: float
     Age: float
     Value: float
+  # GH #2212: the consumption aggregates released with each wave, served long
+  # (lsms_library/consumption.py).  Per PERSON and per year.  2010-11 to 2015-16
+  # have one per visit; 2018-19 and 2023-24 have one for the year, built from
+  # both visits and served at the post-harvest quarter.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   interview_date:
     # Int_t dates the VISIT: every cover records one whether or not anyone was
     # interviewed.  InterviewResult is what the cover says it produced (GH #1096,

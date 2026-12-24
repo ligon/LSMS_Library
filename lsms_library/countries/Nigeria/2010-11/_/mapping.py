@@ -276,3 +276,39 @@ def inputs_food_acquired_w1_card_weight(wave='2010-11'):
         piece.index = idx
         pieces.append(piece[idx.isin(derived)])
     return pd.concat(pieces).sort_index()
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons': ('total', 'per capita', 'year', None, None),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons': {
+        'Basis, Period': ('derived-from-data',
+             'totcons = the sum of the item columns of the file exactly; for '
+             "kerosene and firewood, item x hhsize = the household's own 30-day"
+             ' spending x 365/30 exactly for 98 to 99% of the households with '
+             'each item at the planting visit, 98% at the harvest visit. So the'
+             ' amounts are per person and per year'),
+        'Prices': ('not-stated',
+             'no label or document says whether the amounts are deflated. '
+             'Kerosene and firewood are not; the food items were not checked. '
+             'The held file is a CSV and has no labels'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

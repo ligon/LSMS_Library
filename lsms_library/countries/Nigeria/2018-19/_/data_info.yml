@@ -24,6 +24,21 @@ assets:
         Age: s5q3
         Value: s5q4
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One amount per household for the year, built from both visits; it sits on the
+# post-harvest quarter, so the post-planting quarter has no row by design.
+consumption:
+    file:
+        - totcons_final.dta: {t: '2019Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons_pc: totcons_pc
+        totcons_adj: totcons_adj
+        hhsize: hhsize
+
 shocks:
     # GH #1562 (ruling 2026-11-13, "W4 fills the set only").  The W4 question is
     # "How did your household cope with the most recent [SHOCK]? ... SELECT ALL

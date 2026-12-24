@@ -35,7 +35,7 @@ K = sys.modules["lsms_library.consumption"]
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
 #: Stage 2: each wired wave's module names its own series and their evidence.
-STAGE2 = ["Ethiopia", "Malawi", "Tanzania", "Uganda"]
+STAGE2 = ["Ethiopia", "Malawi", "Nigeria", "Tanzania", "Uganda"]
 WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 
@@ -532,7 +532,7 @@ def test_registry_entries():
     # Uganda releases no undeflated total, so harmonised=True serves none of it.
     assert sorted(h.countries) == [c for c in WIRED if c != "Uganda"]
     assert a.countries == ["EthiopiaRHS"]
-    assert p.countries == []
+    assert p.countries == ["Nigeria"]
     for rec in (h, a, p):
         assert D.resolve_callable(rec.function) is K.harmonise
         D.resolve_callable(rec.inputs)

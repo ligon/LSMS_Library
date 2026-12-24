@@ -45,6 +45,20 @@ assets:
         - i
         - j
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave2_visit1.csv: {t: '2012Q3'}
+        - cons_agg_wave2_visit2.csv: {t: '2013Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
+
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
     # ranked column.  See 2010-11/_/data_info.yml.

@@ -409,3 +409,71 @@ def test_uganda_harmonised_serves_none(served):
     rep = h.attrs["consumption_harmonised"]["Uganda"]
     assert {w: r["not_served"]["no_eligible_total"] for w, r in rep.items()} == {
         w: n for w, (_, _, n) in UGANDA.items()}
+
+
+# ---------------------------------------------------------------------------
+# Nigeria
+# ---------------------------------------------------------------------------
+
+#: quarter: aggregate file, households, 30-day spending file and its amount
+NIGERIA = {
+    "2010Q3": ("2010-11/Data/cons_agg_wave1_visit1.csv", 4933,
+               "2010-11/Data/Post Planting Wave 1/Household/sect82_plantingw1.dta", "s8q4"),
+    "2011Q1": ("2010-11/Data/cons_agg_wave1_visit2.csv", 4839,
+               "2010-11/Data/sect11b_harvestw1.csv", "s11bq4"),
+    "2012Q3": ("2012-13/Data/cons_agg_wave2_visit1.csv", 4600,
+               "2012-13/Data/sect8b_plantingw2.csv", "s8q4"),
+    "2013Q1": ("2012-13/Data/cons_agg_wave2_visit2.csv", 4738,
+               "2012-13/Data/Post Harvest Wave 2/Household/sect11b_harvestw2.dta", "s11bq4"),
+    "2015Q3": ("2015-16/Data/cons_agg_wave3_visit1.dta", 4590,
+               "2015-16/Data/sect8b_plantingw3.dta", "s8q4"),
+    "2016Q1": ("2015-16/Data/cons_agg_wave3_visit2.dta", 4579,
+               "2015-16/Data/sect11b_harvestw3.dta", "s11bq4"),
+}
+NIGERIA_LATE = {"2019Q1": ("2018-19/Data/totcons_final.dta", 4976),
+                "2024Q1": ("2023-24/Data/totcons_final.dta", 4715)}
+
+
+@pytest.mark.parametrize("quarter", NIGERIA)
+def test_nigeria_totcons_is_annual_and_per_person(quarter):
+    path, n, module, spent = NIGERIA[quarter]
+    d = _raw("Nigeria/" + path).set_index("hhid")
+    items = [c for c in d if c.startswith(("nfd", "fd")) or c == "edtexp"]
+    assert len(d) == n
+    _same(d.totcons, d[items].sum(axis=1))
+    month = _raw("Nigeria/" + module).drop_duplicates(["hhid", "item_cd"])
+    for item, code in (("nfdkero", 301), ("nfdfwood", 307)):
+        paid = month[month.item_cd == code].set_index("hhid")[spent].reindex(d.index)
+        household = d[item] * d.hhsize
+        both = (paid > 0) & (household > 0)
+        exact = ((household / paid)[both] * 30 / 365 - 1).abs() < 1e-3
+        assert both.sum() > 800 and exact.mean() > 0.975, (quarter, item)
+
+
+def test_nigeria_2018_19_index():
+    d = _raw("Nigeria/" + NIGERIA_LATE["2019Q1"][0])
+    _same(d.totcons_adj, d.totcons_pc / d.reg_def_mean)
+
+
+@pytest.mark.parametrize("quarter", [*NIGERIA, *NIGERIA_LATE])
+def test_nigeria_served(quarter, served):
+    path = {**NIGERIA, **NIGERIA_LATE}[quarter][0]
+    _check_served("Nigeria", served("Nigeria"), quarter, _raw("Nigeria/" + path), "hhid",
+                  _spec("Nigeria", path.split("/")[0]),
+                  walk=ll.Country("Nigeria").updated_ids.get(quarter))
+
+
+def test_nigeria_one_amount_for_two_visits(served):
+    """2018-19 and 2023-24: nothing at the post-planting quarter, by design."""
+    assert set(served("Nigeria").index.get_level_values("t")) == {*NIGERIA, *NIGERIA_LATE}
+
+
+def test_nigeria_harmonised(served):
+    h = served("Nigeria", True)
+    _check_harmonised(h, "Nigeria", {
+        **{q: ("totcons", v[1]) for q, v in NIGERIA.items()}, "2019Q1": ("totcons_pc", 4976)})
+    assert h["Derivation"].str.contains(consumption.PER_CAPITA_KEY, regex=False).all()
+    native = served("Nigeria").reset_index()
+    native = native[native.Variable.isin(["totcons", "totcons_pc"])].set_index(["t", "i"])
+    got = h.reset_index().set_index(["t", "i"])["Consumption"]
+    _same(got, (native.Consumption * native.HouseholdSize).reindex(got.index))
