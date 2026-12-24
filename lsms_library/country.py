@@ -3824,28 +3824,53 @@ class DerivationPointerWarning(UserWarning):
 
     The table's rows are unaffected.  The dependency's registered keys are
     still listed in ``attrs['derivations']``, each with ``rows: None`` (the
-    count was not read) and ``'in'`` naming the dependency, so the failure
-    cannot read as "nothing here is derived".  ``rows: 0`` means the
-    dependency was read and carries no row with that key.
+    count was not read) and ``'in'`` naming the dependency.  ``rows: 0``
+    means the dependency was read and carries no row with that key.  A
+    dependency that registers no key has nothing to list, so for it the
+    warning is the only sign; the keys of a failed dependency's own
+    dependencies are not listed either.
     """
 
 
-#: GH #2182: dependency reads that failed in this process, by
-#: :func:`_dependency_read_key`, each with the failure's class and text.  A
-#: repeat call with the same key does not try again: it warns, saying the
-#: failure is remembered, and lists the keys unread.  A different wave
+#: GH #2182: dependency reads that failed in this process.  Keyed by the
+#: request (all of :func:`_dependency_read_key` but its last element); each
+#: value is the state of the dependency's country parquet as the failed read
+#: left it, and the failure's class and text.  A repeat call with the same
+#: request and the same parquet state does not try again: it warns, saying
+#: the failure is remembered, and lists the keys unread.  A different wave
 #: request, data root, config root, ``assume_cache_fresh`` or ``LSMS_*``
-#: setting is a different key and tries.  Process state, never a build input
-#: (the only reader is the pointer, which is in ``_EXCLUDED_CALLABLES``).
-_FAILED_DEPENDENCY_READS: dict[tuple, str] = {}
+#: setting is a different request and tries.  A parquet state that differs
+#: (written, rewritten or removed since) drops the entry and tries, so a
+#: failure remembered while the parquet was absent does not come back when it
+#: is absent again (review e0bf26cc of ``f639e989c``, R-1).  Process
+#: state, never a build input (the only reader is the pointer, which is in
+#: ``_EXCLUDED_CALLABLES``).
+_FAILED_DEPENDENCY_READS: dict[tuple, tuple] = {}
 
 
 def _dependency_read_key(country, dep, waves):
-    """What could change the outcome of the pointer's read of *dep*."""
+    """What could change the outcome of the pointer's read of *dep*.
+
+    All but the last element name the request.  The last is the state of
+    *dep*'s country parquet, ``data_root()/<country>/var/<dep>.parquet``:
+    ``(st_mtime_ns, st_size, st_ino)``, or ``None`` while it cannot be
+    stat'ed (absent).  The memo stores it beside a failure, and a different
+    state retries the read (review of PR #2318, F-A).  The mtime alone
+    misses a rewrite inside one step of the filesystem's clock (about 1 ms on
+    ``/local``, a whole second on Lustre) and an ``os.replace`` that keeps
+    the mtime; size and inode catch those that change either.  A rewrite in
+    place that keeps all three is not seen.
+    """
+    try:
+        st = (data_root() / country.name / 'var' / f'{dep}.parquet').stat()
+        built = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        built = None
     return (country.name, dep, None if waves is None else tuple(waves),
             str(data_root()), str(countries_root()),
             bool(getattr(country, 'assume_cache_fresh', False)),
-            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))))
+            tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith('LSMS_'))),
+            built)
 
 
 def _point_at_upstream_derivations(country, df, method_name):
@@ -3868,11 +3893,18 @@ def _point_at_upstream_derivations(country, df, method_name):
     has its registered entries listed, at ``rows: None`` ("count unread", as
     opposed to ``rows: 0``, "read, and none"), and a
     :class:`DerivationPointerWarning` names the exception's class.  The
-    failure is remembered for the life of the process
-    (``_FAILED_DEPENDENCY_READS``), so a repeat call does not pay for it
-    again: it warns that the failure is remembered and lists the keys unread
-    again.  A different wave request, data root, config root,
-    ``assume_cache_fresh`` or ``LSMS_*`` setting tries again.
+    failure is remembered in this process (``_FAILED_DEPENDENCY_READS``), so
+    a repeat call does not pay for it again: it warns that the failure is
+    remembered and lists the keys unread again.  A different wave request,
+    data root, config root, ``assume_cache_fresh`` or ``LSMS_*`` setting
+    tries again, and so does the next call that finds the dependency's
+    country parquet in a different state from the one stored with the
+    failure (written, rewritten or removed since); that call drops the entry.
+    The state is stored as the failed read left it, so a read that removed or
+    wrote that parquet before failing is still remembered on the repeat.  A
+    later read that succeeds without writing the parquet (a warm one) does
+    not retry, and neither does a write and a removal that both fall between
+    two calls, since the state is then the one stored.
 
     This runs after the table's own summary and never writes over it.
     ``derivations.attach`` replaces a country's whole summary, but this step
@@ -3909,7 +3941,12 @@ def _point_at_upstream_derivations(country, df, method_name):
                 summary = summary_for_frame(pd.DataFrame(), country.name, dep)
             else:
                 key = _dependency_read_key(country, dep, waves)
-                remembered = _FAILED_DEPENDENCY_READS.get(key)
+                held = _FAILED_DEPENDENCY_READS.get(key[:-1])
+                if held is not None:
+                    if held[0] == key[-1]:
+                        remembered = held[1]
+                    else:               # the parquet changed since: try again
+                        _FAILED_DEPENDENCY_READS.pop(key[:-1], None)
                 if remembered is None:
                     upstream = getattr(country, dep)(**({} if waves is None else {'waves': waves}))
                     record = upstream.attrs.get('derivations')
@@ -3917,7 +3954,11 @@ def _point_at_upstream_derivations(country, df, method_name):
         except Exception as exc:
             failure = f"{type(exc).__name__}: {exc}"
             if key is not None:
-                _FAILED_DEPENDENCY_READS[key] = failure
+                try:        # as the failed read left the dependency's parquet
+                    key = _dependency_read_key(country, dep, waves)
+                except Exception:
+                    pass
+                _FAILED_DEPENDENCY_READS[key[:-1]] = (key[-1], failure)
         if failure is not None or remembered is not None:
             try:
                 registered = summary_for_frame(pd.DataFrame(), country.name, dep)
@@ -3926,8 +3967,9 @@ def _point_at_upstream_derivations(country, df, method_name):
             summary = {k: {**entry, 'rows': None} for k, entry in registered.items()}
             how = (f"({failure})" if failure is not None else
                    f"({remembered}; remembered from an earlier call in this process and "
-                   f"not retried: a different wave request, data root or LSMS_* setting "
-                   f"retries)")
+                   f"not retried until the country parquet of {dep!r} is written or removed, "
+                   f"or the wave request, data root, config root, assume_cache_fresh or an "
+                   f"LSMS_* setting changes)")
             warnings.warn(DerivationPointerWarning(
                 f"{country.name}/{method_name}: could not read {dep!r} to point at "
                 f"its derivations {how}; attrs['derivations'] lists its "
@@ -8398,10 +8440,10 @@ class Country:
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', 'c01b035860cf1913b7c3a5bf8546490a2b8c2f364f077c7645efd46ce8d533bc'),
-                ('2012-13', 'e64184b36e9beffb940fa261555efd5095e76da1b761bafb1ee8ff1ba9d4b43e'),
-                ('2015-16', '532aaf88b1042df0984f567f69efea44883b006f32304d69f3befb83c888040b'),
-                ('2018-19', '6d18b5a0134271b0b3dbb85422ccbead9aa01fe84e7d74110b09e890e2989d7b'),
+                ('2010-11', 'd118772ff598bca1a3f6dbf9b1b0eb7819acd7b0c8f3517340263fca91b88387'),
+                ('2012-13', '337d752975e5d45eacb50addf89b14272315a5f1ae95c073bda942c41f965442'),
+                ('2015-16', '335c765c7eff2c80a119dfe8359965aef408631b18bd284f0cf1cdfd32be3274'),
+                ('2018-19', '7cb094610400e30a5e43869b5fdd18ad1ce255e5365d22b5b1a1b8b3f1cd4cb2'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name

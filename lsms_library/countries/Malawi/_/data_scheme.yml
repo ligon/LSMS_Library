@@ -82,6 +82,8 @@ Data Scheme:
     Latitude: float
     Longitude: float
   household_roster:
+    # Age is the age stated at Visit 1.  1,055 people of the 2013-14 and 2016-17
+    # panels have only a Visit 2 age, and get that.  CONTENTS.org, 2026-12-23.
     index: (t, i, pid)
     Sex: str
     Age: int
@@ -623,7 +625,9 @@ Data Scheme:
     #   Height      (hh_v09, cm),
     #   Age_months  (the .do `cage`: roster years hh_b05a x 12, falling back
     #                to infant months-of-age hh_b05b -- self-describing for
-    #                the z-score transform),
+    #                the z-score transform; 2013-14 and the 2016-17 panel
+    #                read Visit 2, hh_b06_3a / hh_b06_3b, where Visit 1 has
+    #                neither),
     #   Sex         (roster hh_b03, normalised to F/M).
     # NO MUAC column: Module V records no mid-upper-arm circumference in any
     # IHS/IHPS wave (we carry only the columns the source actually records;
@@ -705,7 +709,8 @@ Data Scheme:
     #                 is then a trivial transformation).
     #   working_age -- the WB working_age flag (hh_e02 != "X" in IHS3/
     #                 IHPS-2013; roster age hh_b05a >= 5 from IHS4 on,
-    #                 unknown age gives NA).
+    #                 the Visit 2 age in the 2016-17 panel where hh_b05a is
+    #                 blank; unknown age gives NA).
     # GH #1967 F. Derivation identifies sums over the answered activities
     # (wage in every wave, farm and business from IHS4). None answered
     # leaves a blank total. Site Q reports extreme hours unchanged.
@@ -788,3 +793,19 @@ Data Scheme:
     NumberOfUnits: float
     Available: bool
     materialize: make
+
+  # GH #2292: the producer's rainfall for each IHPS panel household, 2016-17 and
+  # 2019-20.  `t` is the survey wave, `Period` the July-June weather year or
+  # `average`.  Product and NormalPeriod are blank: no guide we hold names the
+  # product or the years averaged.  See _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str

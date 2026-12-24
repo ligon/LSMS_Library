@@ -21,7 +21,7 @@ from lsms_library.country import (
     merge_label_pass_through_reports,
 )
 from lsms_library.errors import LabelUnavailableError
-from lsms_library.local_tools import df_from_orgfile
+from lsms_library.local_tools import df_from_orgfile, format_id
 from lsms_library.paths import countries_root
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.transformations import food_prices_from_acquired
@@ -94,6 +94,22 @@ def r16_ogbono_cell(table):
     return out
 
 
+def gh2360_price_items(table):
+    """``table`` with GH #2360's four community price-list items after code 4016."""
+    at = table.index[table['Code'].map(format_id).eq('4016')]
+    assert len(at) == 1
+    kunu, added = table.loc[at[0]], []
+    for code, label, aggregate in (
+            (4017, 'Fish--fried', 'Fish'), (4018, 'Soya milk', 'Soya milk'),
+            (4019, 'Cowpeas (brown or white)', 'Cowpea'), (4020, 'Palm nuts', 'Palm nuts')):
+        row = kunu.replace('Kunu', label)
+        row['Code'], row['Aggregate Label'] = type(kunu['Code'])(code), aggregate
+        added.append(row)
+    out = pd.concat([table.loc[:at[0]], pd.DataFrame(added), table.loc[at[0] + 1:]],
+                    ignore_index=True)
+    return out.astype(table.dtypes)
+
+
 def gh587_semovita(table):
     """``table`` with all of GH #587's harmonize_food change: the cell and the row."""
     row = pd.DataFrame([GH587_SEMOVITA_ROW]).reindex(columns=table.columns, fill_value='')
@@ -160,8 +176,9 @@ def test_proposed_rows_leave_complete_quarter_decoders_unchanged(curation, monke
                '2015Q3', '2016Q1', '2018Q3', '2019Q1']}
     from lsms_library import local_tools
     # The live table also carries GH #587's Semovita change (cell + row),
-    # made after this baseline; apply it so the comparison stays exact.
-    proposed = gh587_semovita(proposal(curation))
+    # made after this baseline, and GH #2360's four items; apply both so the
+    # comparison stays exact.
+    proposed = gh587_semovita(proposal(gh2360_price_items(curation)))
     monkeypatch.setattr(local_tools, 'df_from_orgfile', lambda *a, **k: proposed.copy())
     for t, expected in before.items():
         assert nigeria.harmonized_food_labels(t) == expected

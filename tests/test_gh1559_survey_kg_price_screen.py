@@ -140,6 +140,7 @@ def test_ordinary_rows_and_the_systematic_offset_are_silent():
     assert len(judged) == 20 and judged.between(1.3, 1.5).all()
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_the_warning_is_site_q_s_and_the_lever_is_site_q_s(monkeypatch):
     assert issubclass(SurveyKgPriceWarning, QuantityImplausibleWarning)
     df = _frame(_market() + _harvests(extra=[_row("big", "Tiya", q=10.0, kg=500.0)]))

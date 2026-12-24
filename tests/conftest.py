@@ -203,6 +203,12 @@ def _build_keys_end_with_the_file():
 
 
 @pytest.fixture
+def site_q_detail(monkeypatch):
+    """Row detail in Site Q's messages, for a test of that text (GH #2354)."""
+    monkeypatch.setenv("LSMS_QUANTITY_DETAIL", "1")
+
+
+@pytest.fixture
 def fresh_process_fingerprints():
     """Align a worker's framework fingerprint inputs with a fresh child.
 

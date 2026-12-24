@@ -6423,18 +6423,21 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
 | source file | variable | code | served as | wave | cells |
 |-
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 999 | =plot_inputs.Quantity= | 2011-12 | 35 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq05a= | 998 when =hid= = 15312, as unknown (C/K, 2026-12-22) | =plot_inputs.Quantity= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta= | =as02cq08a= | 999 | =plot_inputs.Quantity_purchased= | 2011-12 | 19 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ05A= | 999 | =plot_inputs.Quantity= | 2014-15 | 8 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta= | =AS02CQ08A= | 999 | =plot_inputs.Quantity_purchased= | 2014-15 | 2 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 99 | =cultivation_records.as03bq05= | 2011-12 | 4 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta= | =as03bq05= | 98 (C/K, 2026-12-22) | =cultivation_records.as03bq05= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3d_p1.dta= | =as03dq04= | 99 | =farm_cost_operands.as03dq04= | 2011-12 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta= | =as03eq08= | 999 | =crop_production.cycle_area_native= | 2011-12 | 41 |
 | =2021-22/Data/s16c_me_ner2021.dta= | =s16cq16c= | 999 | =crop_production.Quantity_kg= | 2021-22 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 9,998 | =community_prices.Quantity= | 2011-12 | 2 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 203 | =community_prices.Quantity= | 2011-12 | 1 |
-| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =cs07q03= = 250 | =community_prices.Quantity= | 2011-12 | 1 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta= | =cs07q04= | 999 when =grappe= = 2 | =community_prices.Quantity= | 2011-12 | 2 (3 source lines) |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta= | =cs07q05= | 9,997 | =community_prices.Quantity= | 2014-15 | 1 |
 | =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q03= | 99 | =assets.Quantity= | 2011-12 | 21 |
+| =2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaactif_p1_en.dta= | =ms07q04= | 98, as unknown (C/K, 2026-12-22) | =assets.Age= | 2011-12 | 1 |
 | =2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS07P1.dta= | =MS07Q03= | 99 | =assets.Quantity= | 2014-15 | 2 |
 
 - The =cells= column is the census row's served cells, repeated beside each
@@ -6471,6 +6474,13 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
     (=_finalize_result='s =dropna(how='all')=), rather than serving NA.  The
     other four (a chair, a table, a simple bed, a portable telephone) keep
     their quantity and amounts.  The one 98 (a simple bed) is served.
+    [Superseded 2026-12-22 (C/K ruling): the 98 is decoded as =unknown=.
+    It is the field's maximum once 99 is decoded, 38 above the next value
+    (60, with nothing from 61 to 97; simple beds p90 20, max 60), longer
+    than the household's oldest member (the head, 70) has lived, and the
+    instrument's printed don't-know code (MEN P1 p.6, "98 98 9998" for an
+    unknown birth date; manual p.20), which this household's spouse
+    carries.  The bed's row stays, with =Age= NA; the maximum becomes 60.]
   - 2014-15 (queue rank 51, 6 cells): an isolated maximum, the next value
     being 60.  The lines are two beds, a sewing machine (quantity 99, also
     decoded), other furniture, a refrigerator and a moped; every row keeps an
@@ -6498,6 +6508,17 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   (grappe 2 also holds the gram 999 of =essence ordinaire=, which is served).
   The 999 cells with the unit missing (3: =electricite=, =huile d'arachide=,
   =mil=) are dropped by the script's missing-unit rule either way.
+  [Changed 2026-12-22 (evening), maintainer ruling on GH #2161 item J (a):
+  grappe 2's petrol is decoded too, as the same fill value.  No unlabelled
+  column names it alone among the 999s: its price (500 FCFA) is also grappe
+  109's =riz thailandais=, 999 g beside a sibling 1,000 g, a real reading,
+  and the labelled item, variety and unit codes are refused on the label
+  read.  So the firewood's price key is replaced by one decision on =grappe=
+  = 2, which names exactly grappe 2's three no-sibling 999s: the firewood,
+  the petrol and the electricity.  The electricity line is dropped by the
+  missing-unit rule, so the served change is the petrol alone: 2011-12 serves
+  18 readings of 999 g, not 19 (=tests/test_gh2161_census_code_values.py=).
+  The curated decision count does not move (one decision replaces one).]
 
   The peer table.  Native 999 cells, 33: 28 in grams, 1 =Kilogramme=, 1
   =Unite=, 3 unit missing.  20 of the 28 gram cells have a sibling reading of
@@ -6519,8 +6540,11 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   13541 are the same line.  Open, not decided: grappe 2 records reading-1 999
   with no sibling on three lines (firewood, =essence ordinaire= by the litre
   priced in grams, =electricite= per kWh), which looks like one enumerator's
-  fill value; the gram one is served under the ruling's letter.  And the
-  grappe-203 sugar line still serves 1,002 and 962 as =Kg=.
+  fill value; the gram one is served under the ruling's letter.  [Decoded
+  since 2026-12-22 (evening), GH #2161 item J (a); see the note above.]  And
+  the grappe-203 sugar line still serves 1,002 and 962 as =Kg= (item J (b):
+  served as recorded; the unit repair is its own issue, drafted in the
+  ledger).
 
 - =food_acquired= P1 =ms13q03a= 999 (the neighbourhood test the ruling asked
   for): the cell is 999 g of tourteaux d'arachides for 300 FCFA.  The P1 gram
@@ -6531,6 +6555,21 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   A continuum, so it is served under item 10, as at base: the
   =food_quantities= row and the one kg factor the round-1 decode moved are back
   at their base values.
+- Superseded 2026-12-22 by the C/K ruling (after a re-check of each value
+  against its peers and the questionnaire): the next item.  =as03bq05= 98 is
+  decoded as missing: the field is a sub-parcel order number (1 on 388 lines,
+  at most 12 lines per household, next value 31), the line is household 6201's
+  only Section 3B line, and the instrument prints 98 as a code elsewhere (AGR
+  P1 pp.6, 12), which this household's Section 1 parcels carry.  The served
+  line keeps its other columns, with =as03bq05= NA, and the maximum becomes
+  31.  =as02cq05a= 998 is decoded as =unknown=, keyed on =hid= = 15312: 998
+  donkey carts of manure is 3.3 times the item's largest peer (n = 212, max
+  300), every other answer on the line is a code (purchased 9 =manquant=,
+  purchased quantity 999, amount 999999), and the instrument's don't-know
+  codes end in 98.  The household key confines it, so grappe 153's two 98-cart
+  neighbours (15311, 15313), inside the peers' range, stay served.  The line
+  has no served value left and leaves =plot_inputs=, whose 2011-12 maximum
+  becomes 900.
 - Exposed, not decoded: with the maxima decoded, 98 becomes the maximum of
   2011-12 =cultivation_records.as03bq05= (1 cell) and 998 of 2011-12
   =plot_inputs.Quantity= (1 cell).  The census at the branch head lists them.
