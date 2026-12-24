@@ -358,14 +358,14 @@ The served tests fail on the frames of the old crosswalk, two of three.
 At 591476b49, after CI's own Uganda prebuild and through the shard plugin: 426 passed, 5 skips, all declared (new file, pins, tables, derivations, nonfood, enumeration areas, `id_walk`, crosswalk files). With all 17 pinned tables built, the pin file has 67 passed and no skip.
 The other Uganda data tests at 618ffd8b8: 480 and 573 passed, no failure, every listed file ran. `test_sampling.py`: 453 passed. Unit tier without credentials: at 591476b49, 1,037 files and 31,245 cases: 23,663 passed, 7,573 skipped, 4 expected failures, 5 failed.
 All 5 ran out of a fixed time limit on busy nodes, and none concerns the links: two `git` calls over 10 s (`test_pr_docs_lane.py`), two Mali builds over 75 s, and one cache test over 180 s (`test_country_cache_dependencies.py`, which development fails too, in two cases).
-Each passes on this branch in a rerun; the Mali and cache cases with the limit raised (96 and 111 s; 120 s).
+Each passes on this branch when run again. The cache file: 21 passed with the usual limit, and the case that failed takes 90 s here against 126 and 221 s on development 555f16471. The Mali cases take 96 and 111 s here and 106 and 107 s there, and fail there too on a busy node.
 The 46 other data test files that mention Uganda, at 6620f053c, and four `test_gh637*` files at the last merge: no failure (three of the 46, 197 tests, in a second run, because the first ran out of memory in them).
 Some tests skip when a table is not built. Those for Uganda were run again at the last merge with their tables built, `test_panel_attrition.py` among them, and pass.
 Not run: `test_uganda_api_vs_replication.py` (15 tests), which needs a replication package that is not on this machine.
 Two larger runs were killed for memory partway and are not counted; what they left out was run again in smaller parts.
 
-**Last merge, development dc34b5ec0 (#2401, #2409, #2417, #2438, #2440, #2445).** It touches no Uganda file, and `data_info.yml` only gains lines (a new table, and optional columns). None of Uganda's 30 declared tables or their 240 wave keys moves
-between 591476b49 and the merge, so the cold builds above stand. At the merge, after CI's Uganda prebuild: 859 passed, 5 skips, all declared (the 11 files above, the schema tests and the shard tests).
+**Last merge, development dc34b5ec0 (#2401, #2409, #2417, #2438, #2440, #2445).** It touches no Uganda file, and `data_info.yml` only gains lines (a new table, and optional columns). No cache key of the 30 entries in Uganda's `data_scheme.yml`, nor of
+their 240 wave keys, moves between 591476b49 and the merge (the 34 and 272 above also count the four derived tables). `data_info.yml` works when a table is read and is in no key, so the frames were looked at too: 12 tables built cold at the merge have the row counts listed above. With all 17 pinned tables built, every pin holds (67 passed, no skip). The comparison of all 39 calls was not repeated there. At the merge, after CI's Uganda prebuild: 859 passed, 5 skips, all declared (the 11 files above, the schema tests and the shard tests).
 
 ## §11 Draft PR body
 
