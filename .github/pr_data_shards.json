@@ -114,6 +114,7 @@
   "tests/test_categorical_key_resolver.py": 26,
   "tests/test_china_index_uniqueness.py": 42,
   "tests/test_civ_2021_wave.py": 231,
+  "tests/test_civ_relationship_codes.py": 27,
   "tests/test_community_prices_variety.py": 145,
   "tests/test_consumption_data.py": 153,
   "tests/test_conversion.py": 117,

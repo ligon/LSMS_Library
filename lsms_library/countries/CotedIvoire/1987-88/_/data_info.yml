@@ -41,6 +41,10 @@ cluster_features:
 
 household_roster:
     file: ../Data/F01A.DAT
+    # The parents' line numbers, which the hook in mapping.py reads.  Named here so that
+    # a new release of this file rebuilds the table.
+    parents:
+        file: ../Data/F01B.DAT
     idxvars:
         i:
             - CLUST

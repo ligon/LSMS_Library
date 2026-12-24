@@ -578,3 +578,202 @@ CotedIvoire::shocks::code25-rank-inferred:
         slot, registered"; GH #1731 extends it to Cote d'Ivoire.
   contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks: the occurrence rule, and option 25 registered (GH #1958, #1731)"'
   since: '2026-12-20'
+
+# RELATIONSHIP CODES 7 AND 10, 1985-89 (ruled 2026-12-24): one key per branch.  The rule is one
+# function; its inputs return each person's own answers and the codes of the relatives they name.
+CotedIvoire::household_roster::code-10-grandchild:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    A person of code 10 (AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI) who has a parent in the
+    household coded as the head's child (REL 3), or in code 10 and naming the head as a parent
+    (one person), is served as Grandchild.  Not where the head or the head's spouse is a parent,
+    or the person is the head's own parent or shares a parent with the head.  1,954 people.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_grandchild
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        a child of the head's child is the head's grandchild, whichever the form: question 3 has
+        no code for a grandchild.  For 1,921 of the 1,954 the parent also names the head as a
+        parent.  For 7 the parent is a child of the head's spouse only, so they could be called
+        step-grandchildren.
+      basis: derived-from-data
+      evidence: >-
+        Measured 2026-12-23 on the four waves.  The head is a median 57 years older, and never
+        less than 27.
+  validated_against: >-
+    533, 574, 452 and 395 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-10-stepchild:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    A person of code 10 with a parent who is the head's spouse (REL 2, or a spouse link with the
+    head), and whom neither section 1B answer ties to the head, is served as Stepchild.  177
+    people.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_stepchild_10
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        a child of the head's spouse who does not name the head as a parent is the head's
+        stepchild.  The form has no code for one; code 7 (beau-fils/belle-fille) was the
+        nearest.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-24.
+  validated_against: >-
+    46, 60, 30 and 41 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-7-stepchild:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    Code 7 is beau-fils/belle-fille, which means a stepchild or a child-in-law.  A person with a
+    parent who is the head's spouse, and who does not name the head as a parent, is served as
+    Stepchild.  25 people.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_stepchild_7
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        the parent link outweighs a spouse link: one of the 25 has both.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-24.  All 25 live with a male head who is married to their
+        mother, and none has a father in the household.  Section 13's list of births names the
+        same mother for 16 of them, and never another.
+  validated_against: >-
+    4, 1, 9 and 11 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-7-in-law-by-spouse:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    A person of code 7 with no parent in the household, whose spouse is coded as the head's
+    child (304), nephew or niece (30) or sibling (15), is an in-law, so the label stays
+    Son/Daughter-In-Law.  349 people.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_in_law_by_spouse
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        the recorded code is kept for the 45 whose spouse is not the head's child.  All are
+        wives.  For the 30 wives of a nephew Generation -1 is right and Distance 0 is not (a
+        nephew's is 1); for the 15 wives of a brother Generation -1 is not right either (it
+        would be 0).
+      basis: derived-from-data
+      evidence: >-
+        Measured 2026-12-24.  The recorded codes place 139 other spouses of a sibling in code 8,
+        brother- or sister-in-law.
+  validated_against: >-
+    103, 111, 74 and 61 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-7-in-law-by-marriage:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    A person of code 7 with no parent in the household and no spouse of the kinds above, who has
+    been married (MAR 1 to 4) or has a spouse in the household, is read as an in-law, so the
+    label stays Son/Daughter-In-Law.  47 people.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_in_law_by_marriage
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        somebody of code 7 who has been married is a child-in-law rather than a stepchild.  This
+        is weaker than a spouse link.
+      basis: derived-from-data
+      evidence: >-
+        Of the people of code 7 whom the links settle, almost all who have been married are
+        in-laws; two of the 25 stepchildren have been.
+  validated_against: >-
+    23, 10, 6 and 8 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-7-undecided:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    Every other person of code 7 is served as Stepchild Or Child-In-Law: Generation -1 and
+    Distance 0 as recorded, Affinity blank.  59 people: 41 with no parent or spouse in the
+    household who are not known to have married, 4 with a parent in code 8, and 14 whose parent
+    is a blood relative of the head, which contradicts the code.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_undecided
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        nothing recorded says which of the two meanings holds, so the kind of tie is left blank,
+        as for every label that mixes two kinds.
+      basis: modelling-choice
+      evidence: >-
+        kinship.yml, "Affinity-only conflations" (GH #698); maintainer ruling 2026-12-24.
+  validated_against: >-
+    42, 4, 8 and 5 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'

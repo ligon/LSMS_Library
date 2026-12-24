@@ -98,7 +98,11 @@ def test_every_person_is_served_the_label_of_the_released_code(wave):
     coded = both[both['REL'].notna()]
     assert both.loc[both['REL'].isna(), KINSHIP].isna().all(axis=None)
     assert coded['REL'].astype(int).value_counts().reindex(CODES).tolist() == people
-    for code, group in coded.groupby('REL'):
+    # Codes 7 and 10 also hold relationships read from the parents and the spouse, each with
+    # its key: tests/test_civ_relationship_codes.py.
+    keyed = coded['Derivation'].notna()
+    assert set(coded.loc[keyed, 'REL']) == {7, 10} and coded.loc[coded['REL'].eq(7), 'Derivation'].notna().all()
+    for code, group in coded[~keyed].groupby('REL'):
         found = {tuple(map(_none, row))
                  for row in group[KINSHIP].drop_duplicates().itertuples(index=False)}
         assert found == {CODES[int(code)]}, code

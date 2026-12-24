@@ -400,6 +400,9 @@ Aunt Or Uncle:                   [1, 1, consanguineal]
 # Step variants (Kazakhstan)
 Stepfather/Stepmother:           [1, 0, step]
 Stepson/Stepdaughter:            [-1, 0, step]
+# Cote d'Ivoire 1985-89, code 7 "beau-fils/belle-fille", where the household does not show
+# which of the two the person is.
+Stepchild Or Child-In-Law:       [-1, 0, null]
 Stepbrother/Stepsister:          [0, 1, step]
 
 # Head variants (South Africa)
