@@ -277,7 +277,9 @@ def test_own_production_and_gifts_equal_the_other_tables(nga, served, table):
         return frame.reorder_levels(['t', 'v', 'i', 'j', 'u', 's']).sort_index()
 
     got, want = rows(served), rows(other)
-    pd.testing.assert_series_equal(got['Quantity'], want['Quantity'], check_exact=True)
+    pd.testing.assert_series_equal(got['Quantity'], want['Quantity'], check_exact=True,
+                                   check_index_type=False)
+    want.index = got.index      # equal above; only the text dtype differs
     both = got['Quantity_kg'].notna() & want['Quantity_kg'].notna()
     np.testing.assert_allclose(got['Quantity_kg'][both], want['Quantity_kg'][both], rtol=1e-6)
     # food_acquired leaves the kilograms of a metric unit to the unit's name (2016Q1).
