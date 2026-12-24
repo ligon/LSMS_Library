@@ -244,5 +244,8 @@ class TestReleased:
 
     @pytest.mark.parametrize('wave', ['2011-12', '2014-15'])
     def test_the_payment_carries_its_currency(self, wave):
-        served, _ = _served(wave)
-        assert set(served.loc[served['Value_purchased'].notna(), 'Currency']) == {'XOF'}
+        import lsms_library as ll
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            served = ll.Country('Niger').plot_inputs(waves=[wave], currency='column')
+        assert set(served.loc[served['Value_purchased'].notna(), 'currency']) == {'XOF'}
