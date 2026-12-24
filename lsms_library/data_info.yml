@@ -3209,7 +3209,10 @@ Columns:
     Acquisition_value:
       optional: true
       monetary: true
-      note: What was paid for the seed of an acquisition row, in local currency (Malawi, Module H).
+      note: |
+        What was paid for the seed of an acquisition row, in local currency
+        (Malawi, Module H).  `numeraire=` converts this column only: the raw
+        answers beside it (`ag_h10`, `ag_h19` and others) stay in kwacha.
     Derivation:
       type: str
       optional: true
