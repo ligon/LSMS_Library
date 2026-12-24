@@ -70,3 +70,10 @@ on 2026-12-23.
   quantity screen names the same four plots. The 90th percentile (1.5 acres, 0.61 ha) is now
   under the screen's one-unit floor, so the bar is 100 ha (247 acres) and was 150 acres. No
   plot lies between the two; the next largest is 100 acres.
+
+## Review follow-up (2026-12-23)
+
+- The screen's warning counts plots, not crop lines. A `plantings` report carries
+  `counted` and `n_judged` for this; `rows` keeps its meaning.
+- Seven plots of 60 to 100 acres are served and not flagged: the guide and `CONTENTS.org`
+  say so. No served value changed.

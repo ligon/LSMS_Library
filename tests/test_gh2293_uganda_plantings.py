@@ -159,6 +159,21 @@ def test_screen_names_a_plot_once_however_many_crops():
     [report] = _audit(_screen_frame([1.0] * 40 + [500.0], crops=3))
     assert report['n_implausible'] == 1
     assert report['offenders'][0]['season'] == 'A'
+    assert (report['rows'], report['n_judged']) == (123, 41)
+
+
+def test_the_warning_counts_plots_not_rows():
+    frame = pd.concat([_screen_frame([1.0] * 40 + [500.0, None], crops=3),
+                       _screen_frame([1.0] * 50, crops=2).assign(t='other')])
+    frame = frame.set_index(['t', 'i', 'plot_id', 'j', 'season'])
+    with pytest.warns(qa.QuantityImplausibleWarning, match=r'w: 1 of 41 plot\(s\) ') as caught:
+        qa.check_quantities(frame, country='Uganda', table='plantings')
+    assert len(caught) == 1
+
+
+def test_the_verdict_marks_one_row_of_a_plot():
+    frame = _screen_frame([1.0] * 40 + [500.0], crops=3)
+    assert qa.implausible_quantities(frame, 'PlotAreaPlanted', table='plantings').sum() == 1
 
 
 def test_a_plot_with_many_crops_does_not_set_the_scale():
@@ -235,6 +250,9 @@ class _Served:
         self.hectares_over_rows = [round(float(rows[k])) for k in KEYS]
         plots = area.groupby(PLOT_VISIT).first()
         self.years = _by_visit((plots / HA).round(6).isin([2017, 2018]))
+        self.large_unflagged = _by_visit((plots / HA).round(6).between(60, 100))
+        self.pure_with_crops = _by_visit(pure.groupby(PLOT_VISIT).any()
+                                         & (pure.groupby(PLOT_VISIT).size() > 1))
         self.raw_differs = _differs_from_raw(frame)
         harvest_levels = list(harvest.index.names)
         assert set(LINE) <= set(harvest_levels)
@@ -298,6 +316,13 @@ def test_extremes_are_served_and_named(served):
              for o in r['offenders'] if round(o['value'] / HA, 6) in (2017, 2018)}
     assert sorted(named) == KEYS[:2]
     assert served.named == 4
+    # GH #2293 review: 60 to 100 acres, below the screen's 100 hectares, so not flagged.
+    assert served.large_unflagged == [6, 1, 0, 0]
+
+
+@needs_data
+def test_a_pure_stand_can_list_several_crops(served):
+    assert served.pure_with_crops == [106, 5, 1, 0]
 
 
 @needs_data

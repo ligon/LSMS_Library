@@ -1326,7 +1326,9 @@ def implausible_quantities(df: Any, column: str, *, table: str,
     names the row: the same cell ladder, reference and ``QUANTITY_OUTLIER_K``,
     from the same code.  A column Site Q does not screen in that tail is
     refused.  ``False`` wherever the audit
-    is silent.  Like the audit it changes nothing; a caller that declines
+    is silent.  On ``plantings`` a plot's area is judged once, so only the first
+    of the plot's rows is ``True``: spread the verdict over the plot before
+    filtering.  Like the audit it changes nothing; a caller that declines
     to construct a value from a flagged row does so on its own authority
     (``transformations.food_acquired_valued``'s purchase-gap rung, GH #2147
     ruling R11).  The two special-case paths of :func:`audit_quantities`
@@ -1458,6 +1460,17 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "reference_floor": floor,
             "offenders": offenders,
         })
+        if table == "plantings":
+            # A plot counts once (_screen_cells), so the message counts plots.
+            # ``rows`` stays the frame's rows, as on every table.
+            scope_rows = np.ones(len(df), dtype=bool)
+            for axis, label in (("country", report_country), ("t", wave)):
+                if named.get(axis) is not None:
+                    codes, categories = named[axis]
+                    scope_rows &= np.isin(codes, [
+                        k for k, name in enumerate(categories) if str(name) == str(label)])
+            reports[-1]["counted"] = "plot(s)"
+            reports[-1]["n_judged"] = int((np.isfinite(q) & scope_rows).sum())
     return reports
 
 
@@ -2260,6 +2273,13 @@ def _format_reported_kg_factor_price_report(report: dict[str, Any]) -> str:
     )
 
 
+def _count_text(report: dict[str, Any]) -> str:
+    """How many of how many, in the unit the screen counted: rows, or plots."""
+    if "counted" in report:
+        return f"{report['n_implausible']:,} of {report['n_judged']:,} {report['counted']}"
+    return f"{report['n_implausible']:,} of {report['rows']:,} row(s)"
+
+
 def _format_quantity_report(report: dict[str, Any]) -> str:
     if report.get("site") == _SURVEY_KG_PRICE_SITE:
         return _format_survey_kg_price_report(report)
@@ -2364,7 +2384,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
             f"({unit_axis}) and the crop where at least "
             f"{report['min_cell']} such rows exist; zeros never set the scale")
     return (
-        f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s) "
+        f"{where}: {_count_text(report)} "
         f"report a '{report['column']}' {tail} of comparable rows "
         f"with a positive value ({comparison}): "
         f"{listed}{f' (+{more} more)' if more else ''}. "

@@ -2783,7 +2783,7 @@ Columns:
         The planted area of the whole PLOT at this visit, in HECTARES, as
         `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
         crops: take one value per plot and visit.  An implausible value is
-        served and named by the quantity screen.  NA where not recorded.
+        served; the quantity screen flags only the largest.  NA where not recorded.
     AreaUnit:
       type: str
       required: true

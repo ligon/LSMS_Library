@@ -72,6 +72,10 @@ A missing share is not a pure stand. Read the two columns together:
 | `False` | 100 | a pure stand on which 100 was recorded. Most pure stands of 2018-19 visit B |
 | `NA` | any | the stand was not recorded |
 
+A plot recorded as a pure stand can still list several crops: 112 plots do, nearly all in
+2018-19 visit A. On five plots of 2018-19 the stand differs between crops. So a pure
+stand's crop does not always have the whole plot to itself.
+
 The shares are not adjusted, and those of one plot need not add up to 100. Among the
 mixed plots of 2018-19 with every share recorded, they do on 1,804 of 1,875 in visit A
 and on 1,213 of 1,560 in visit B. `PlotAreaPlanted * percent_planted / 100` is
@@ -89,8 +93,13 @@ disagree = answers[answers > 1]
 ```
 
 A few areas in 2018-19 cannot be right, such as 2,017 and 2,018 acres (about 816
-hectares). They are served converted but otherwise unchanged. Reading the table raises a `QuantityImplausibleWarning` that names each
-plot whose area is more than 100 times the 90th percentile of its wave and visit, or
+hectares). They are served converted but otherwise unchanged. Reading the table raises a
+`QuantityImplausibleWarning` that counts the plots whose area is more than 100 times the 90th percentile of its wave and visit, or
 more than 100 hectares where that percentile is under one hectare, as it is here,
 counting a plot once however many crops it has.
-`lsms_library.quantity_audit.quantity_reports(table='plantings')` returns the same list.
+`lsms_library.quantity_audit.quantity_reports(table='plantings')` lists them.
+
+**The screen flags four plots, and misses others.** Seven more plots of 2018-19 are
+recorded at 60 to 100 acres (24 to 40 hectares), six in visit A and one in visit B. No
+other plot of those households is above 4 acres, so these are probably errors too. They are served
+and not flagged. The totals above leave them out.
