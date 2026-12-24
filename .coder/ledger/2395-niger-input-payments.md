@@ -84,10 +84,13 @@ Each cell: lines served / FCFA / of them zero.  In brackets, lines not served be
   quantity: 2011-12 hid 11410 (slots 5, 8, 13, 14) and 2014-15 152-18-0 (slots 13, 14).  For these 6
   the maintainer confirmed on 2026-12-24 that the amount is missing and the quantity stays.
 - **Rows:** every payment is on a used line, so none lacks a row and none was added.
-- **2011-12 quantity bought:** where it differs from the quantity used, it is the line's unit code on
-  388 of 643 lines (2C) and 202 of 249 (3C); 13 lines of 3C say 99.  Recommended: a separate issue
-  (drafted, for the maintainer to read first).  It holds for all eleven unit codes, so it is not
-  a matter of small numbers that are also plausible quantities.
+- **2011-12 quantity bought:** where it differs from the quantity used, it is the line's unit code on 590
+  of 881 lines (388 of 641 in 2C, 202 of 240 in 3C), where about 69 would be expected; 13 lines of 3C
+  say 99.  It holds for all eleven codes.  Counting rule in `CONTENTS.org`.  An issue is drafted.
+  Whether the 603 are served as missing is with the maintainer; not built.
+  - Where it would go: `2011-12/_/plot_inputs.py::_build_input_source`, before `_finish_plot_inputs`, on
+    lines whose quantity bought equals `05b` and not `05a`, with a key in `Niger/_/derivations.yml` and
+    the `Derivation` column; the 13 with 99 as a tier-B code of `as03cq08a` in `missing_codes.yml`.
 - **Unit of the purchase, 2014-15:** on 143 of 2,872 purchases it is not the unit of use (84 seed, 15
   urea, 11 pesticides, 9 NPK, 6 manure, 5 DAP, 4 herbicides, 3 other phytosanitary, 2 each
   fungicides, mixed fertilizer and compost).  On 84 the two quantities are the same number.
@@ -184,7 +187,7 @@ households, which are not released.
 > - **Adding the two seasons of 2011-12 counts some purchases twice.**  On 244 household and input lines both
 >   seasons have a payment.  78 of them have the same quantity and the same amount: 43 households, 4,533,000
 >   FCFA, 26% of the dry season's total.  44 of the 78 are in three villages.
-> - In 2011-12 the quantity bought is often the code of the unit instead of a quantity (590 of the 892 lines
+> - In 2011-12 the quantity bought is often the code of the unit instead of a quantity (590 of the 881 lines
 >   where it differs from the quantity used).  The payment is not affected.
 > - 191 purchases are ten or more times off the usual price per unit (list in the ledger folder).
 >
