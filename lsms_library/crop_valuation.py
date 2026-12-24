@@ -227,7 +227,8 @@ EXTRA_SALE_DONORS = {
 #: its ``Region``, so a District code repeated in two Regions names two cells.
 #: No served District repeats today: Ethiopia's carries its Region since GH
 #: #2156 (``'RRZZ'``), and in step ``cdb-s7-chk`` no District of Ethiopia or
-#: Burkina Faso, in any wave, is in more than one Region (Mali serves none).
+#: Burkina Faso, in any wave, is in more than one Region (Mali serves none),
+#: nor is any of Uganda (2026-12-23, the served ``cluster_features``).
 #: The pair is kept, as ``transformations.PURCHASE_GAP_QUALIFIED_GEO`` keeps it.
 #: A row missing a rung's geography pools with no other row there.
 _GEO_RUNGS = ('v', 'District', 'Region')
@@ -995,7 +996,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         if holdout is not None:
             out.attrs[ATTRS_KEY][name]['holdout'] = _holdout_record(
                 withheld_ids, none, none, none, np.array([], dtype=bool), None)
-        return settle_derivations(out, name, {})
+        settle_derivations(out, name, {})
+        _replace_inputs(name, {})
+        return out
     flat = df.reset_index()
     n = len(flat)
     crop_col = _crop_axis(flat)
@@ -1250,13 +1253,14 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     if holdout_record is not None:
         record['holdout'] = holdout_record
     out.attrs[ATTRS_KEY] = {name: record}
-    _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
-                 price, basis, ncell, implied)
     counts = {key: int(np.sum(vsource == src)) for src, key in DERIVATION_KEYS.items()
               if src not in _KG_DERIVED}
     for src in _KG_DERIVED:
         counts[DERIVATION_KEYS[src]] = int(np.sum(kg_source == src))
     settle_derivations(out, name, counts)
+    # Last: a call that raises above leaves the previous call's rows stored.
+    _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
+                 price, basis, ncell, implied)
     return out
 
 
@@ -1410,6 +1414,7 @@ def merge_attrs(frames: Iterable[Any]) -> dict[str, Any]:
 # the registry: entries listed only on calls that ran them, and their inputs
 # ---------------------------------------------------------------------------
 
+#: The rows of each country's latest valued call, by ``(country, wave)``.
 _INPUTS: dict[tuple[str, str], pd.DataFrame] = {}
 
 _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Value',
@@ -1417,6 +1422,13 @@ _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Valu
                   'valuation_basis', 'valuation_sales', 'kg_price_rung',
                   'kg_price_implied', 'kg_price_unit_price', 'kg_price_kg_price',
                   'kg_price_n_unit', 'kg_price_n_kg')
+
+
+def _replace_inputs(country, by_wave):
+    """Make *by_wave* all that is stored for *country*: one call's rows, never two calls'."""
+    for key in [key for key in _INPUTS if key[0] == country]:
+        del _INPUTS[key]
+    _INPUTS.update({(country, wave): rows for wave, rows in by_wave.items()})
 
 
 def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
@@ -1443,8 +1455,9 @@ def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
     for name in _IMPLIED_NUMBERS:
         data[f'kg_price_{name}'] = np.where(served, implied[name][pos], np.nan)
     frame = pd.DataFrame(data, columns=['country'] + keys + list(_INPUT_COLUMNS))
-    for wave in pd.unique(flat['t'].astype(str)):
-        _INPUTS[(country, str(wave))] = frame[frame['t'].astype(str) == str(wave)].reset_index(drop=True)
+    _replace_inputs(country, {
+        str(wave): frame[frame['t'].astype(str) == str(wave)].reset_index(drop=True)
+        for wave in pd.unique(flat['t'].astype(str))})
 
 
 def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
@@ -1464,6 +1477,15 @@ def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
     price).  The donors are the served sold rows of
     the same wave (module docstring).  Household ids are the served, walked
     ids, so the frame is flagged ``id_converted``.  Empty before a valued call.
+
+    Each valued call replaces ALL of its country's rows, whatever waves,
+    ``holdout=`` or ``shipped_factors=`` it was given, so the rows are always
+    those of one call and agree with its ``attrs['derivations']`` counts: a
+    call for one wave leaves that wave only, and a call that serves no rows
+    leaves none.  A valuation that raises leaves the previous call's rows as
+    they were; if a later step of the call raises (``market=``, say), the rows
+    are the new valuation's, whole.  Another country's rows, and every row on a call without
+    ``valuation=`` (which values nothing), are left alone.
     """
     frames = [f for (c, w), f in sorted(_INPUTS.items())
               if (wave is None or str(w) == str(wave))
@@ -1789,10 +1811,11 @@ _DERIVED_HARVEST = 'harvest-from-dispositions'
 GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
 #: Countries :func:`gross_output_check` returns no rows for, and why.  Its check is
-#: #2015's, on EHCVM's per-crop finished question, which Ethiopia does not ask.  GH
+#: #2015's, on EHCVM's per-crop finished question, which neither asks.  GH
 #: #2298 (rulings @ligon 2026-12-23) reports Ethiopia's 2018-19 and 2021-22 on its own
 #: population, "not known unfinished", in ``ethiopia_gross_output``; each reason states
-#: why another wave is not checked, with the ``waves`` it holds for.
+#: why another wave is not checked, with the ``waves`` it holds for.  Uganda (GH #2108)
+#: has no report of its own: ``reported_by`` is None.
 #: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
@@ -1823,6 +1846,22 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "condition of the harvested crop (W4, ruling 6; W5 by an "
                      "extension of it, not a ruling).  W1 (2011-12) has no such "
                      "code"},
+        ),
+    },
+    'Uganda': {
+        'ruling': 'none',
+        'issue': 'GH #2108',
+        'reported_by': None,
+        'waves_reported': (),
+        'reasons': (
+            {'code': 'no_household_crop_finished_question', 'waves': 'all',
+             'text': "no wave asks, per household and crop, whether the harvest was "
+                     "finished; from 2018-19 AGSEC5 Q5.3 asks it per plot and crop, "
+                     "and is served as crop_production.harvest_status"},
+            {'code': 'uses_overlap', 'waves': 'all',
+             'text': "the uses need not add up to the harvest: the manuals held "
+                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12, and "
+                     "those of 2010-11 and 2011-12 seed still in store under Q15"},
         ),
     },
 }
@@ -1883,7 +1922,7 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
     EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
-    for Ethiopia (below).
+    for Ethiopia and Uganda (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1917,12 +1956,12 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia) is not an error.  Its
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia, Uganda) is not an error.  Its
     rows are left out of the result, and ``attrs['crop_gross_output_not_built']`` =
     ``{country: {'built': False, 'status': 'reported separately', 'reported_by',
     'waves_reported', 'ruling', 'issue', 'reasons', 'waves', 'rows',
-    'summary_missing'}}`` says why, and which function reports its 2018-19 and
-    2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
+    'summary_missing'}}`` says why, and which function, if any, reports
+    it: Ethiopia's 2018-19 and 2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
     *crop_production* holds Ethiopia's rows, that report's counts are in
     ``attrs['crop_gross_output']['Ethiopia']``, per wave and in their own shape;
     otherwise ``summary_missing`` says why not.  *shipped_factors* is the table the
@@ -1958,7 +1997,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "gross_output_check returns no rows for " + "; ".join(
                 f"{c} (ruling {r['ruling']}; {r['issue']}: "
                 + ", ".join(x['code'] for x in r['reasons'])
-                + f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                + (f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                   if r['reported_by'] else ")")
                 for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
               f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",

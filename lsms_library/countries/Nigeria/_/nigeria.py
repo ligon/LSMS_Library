@@ -1544,7 +1544,7 @@ def _hh_crop_sale_frame(raw, dec, spec, crop_labels, *, unit_override=None):
     quantity (W3, 14 records) is the survey's answer and stays 0.
 
     A crop code `harmonize_food` does not map keeps its own label, as an
-    unmapped crop does elsewhere in the corpus (W4 codes 9001-9012).  Unlike a
+    unmapped crop does elsewhere in the corpus (none is left since GH #2374).  Unlike a
     harvest row, a sale with such a code is not dropped: the ruling drops
     nothing, and no table extends the crop vocabulary to serve it.
     """
@@ -1934,9 +1934,48 @@ def _pick_channel(channels):
     return qty_out, u_out
 
 
+#: The crop list's "OTHER (SPECIFY)" in 2010-11.
+OTHER_CROP_CODE = 9999
+SEED_NAMED_CROP_KEY = 'Nigeria::plot_inputs::seed-named-crop-blank-code'
+
+
+def derive_seed_named_crop(label, code, name, seed_used, other):
+    """(crop label, mask) with ``other`` where a used seed line names its crop but has no code.
+
+    A blank code whose name (``s11eq1``) is filled in and whose seed-use answer
+    (``s11eq3``) is yes is read as "other (specify)" left uncoded (GH #2374).
+    A blank code without a name, or on a line that used no seed, stays unlabelled.
+    """
+    named = name.astype('string').str.strip().fillna('').ne('')
+    used = pd.to_numeric(seed_used, errors='coerce').eq(1).fillna(False)
+    take = (code.isna() & named & used).astype(bool)
+    return label.mask(take, other), take
+
+
+def inputs_seed_named_crop(wave='2010-11'):
+    """The 2010-11 seed lines ``SEED_NAMED_CROP_KEY`` serves, as recorded, on their served key."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2010-11', '2010Q3'):
+        raise ValueError(f'{SEED_NAMED_CROP_KEY} applies only to 2010-11, not {wave!r}')
+    raw = get_dataframe(_data_path('2010-11', 'Post Planting Wave 1/Agriculture/'
+                                   'sect11e_plantingw1.dta'), convert_categoricals=False)
+    labels = _crop_labels_from_anywhere()
+    code = pd.to_numeric(raw['s11eq2'], errors='coerce').astype('Int64')
+    crop, take = derive_seed_named_crop(code.map(labels).astype('string'), code, raw['s11eq1'],
+                                        raw['s11eq3'], labels[OTHER_CROP_CODE])
+    out = raw.loc[take, ['hhid', 'plotid', 'cropid', 's11eq1', 's11eq2', 's11eq3', 's11eq6a',
+                         's11eq6b', 's11eq10a', 's11eq10b', 's11eq14']].copy()
+    out.index = pd.MultiIndex.from_arrays(
+        [[PP_QUARTER['2010-11']] * len(out), out['hhid'].map(format_id),
+         out['plotid'].map(format_id), [INPUT_SEED] * len(out), crop[take],
+         _crop_line_observations(raw, 's11eq2', line='cropid')[take]],
+        names=['t', 'i', 'plot_id', 'input', 'crop', 'input_obs'])
+    return out
+
+
 def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
                        purchased_idx=None, improved=None, purchase_screen=None,
-                       seed_used=None, line=None):
+                       seed_used=None, line=None, crop_name=None):
     """Build item-level seed rows (input='Seed') for one wave.
 
     Parameters
@@ -1970,6 +2009,10 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         The roster's own line id (W1-W3 ``cropid``), which names the row in
         ``input_obs`` (GH #2351).  None (W4/W5): the file ships none, and the
         crop code names the line.  See ``_crop_line_observations``.
+    crop_name : str | None
+        The column that holds the crop's name (2010-11 ``s11eq1``).  A used
+        line with a name and no code is served as "other (specify)" and carries
+        ``SEED_NAMED_CROP_KEY``.  See ``derive_seed_named_crop``.
 
     Returns a DataFrame with columns
         [i, plot, input, crop, input_obs, Quantity, u, Purchased,
@@ -1980,6 +2023,10 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
     plot_id = df[plot].apply(format_id)
     crop_code = pd.to_numeric(df[crop], errors='coerce').astype('Int64')
     crop_lab = crop_code.map(crop_labels).astype('string')
+    named = None
+    if crop_name is not None:
+        crop_lab, named = derive_seed_named_crop(
+            crop_lab, crop_code, df[crop_name], seed_used, crop_labels[OTHER_CROP_CODE])
 
     chan_pairs = []
     purch_qtys = []
@@ -2036,6 +2083,9 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
     if seed_used is not None:
         used = pd.to_numeric(pd.Series(seed_used).reindex(df.index), errors='coerce')
         out['_seed_used'] = used.eq(1).fillna(False).astype(bool).values
+    if named is not None:
+        out['Derivation'] = (pd.Series(pd.NA, index=out.index, dtype='string')
+                             .mask(named.to_numpy(), SEED_NAMED_CROP_KEY))
     # Keep only rows with a household, a plot, and a resolved crop.
     out = out[out['i'].notna() & out['plot_id'].notna() & out['crop'].notna()]
     # Crop-specific provenance is attached only AFTER the old eligibility gate.
@@ -2320,7 +2370,7 @@ def assemble_plot_inputs(t, parts):
         raise ValueError(
             f'Nigeria plot_inputs {t}: crop relabel creates duplicate source '
             'identities; cannot merge them (GH #1119/#1120)')
-    return out[payload]
+    return out[payload + (['Derivation'] if 'Derivation' in out else [])]
 
 
 # ---------------------------------------------------------------------
@@ -3730,7 +3780,9 @@ _W1W2_PRICE_ITEM = {
 }
 
 # W1/W2 Section C8 unit, as printed beside each item (GH #2367).  The released
-# files carry no unit or size column, so the form is the only source.  A code
+# files carry no unit or size column, so the form is the main source; some value
+# labels also state a size or container and agree, except W2's sachet water
+# ("CL" there, "50 CL" on the form, which is served).  A code
 # whose last digit changes the unit (1602 coffee TIN, 2033 soft drink CAN) has
 # its own entry; other sized codes take the entry of `code // 10`.  Labels are
 # the `u` table's: BOTTLE and CAN are its Bottle/Can, SATCHET its Sachet.
@@ -3777,8 +3829,10 @@ _W2_PRICE_UNIT = {34: 'Kg', 35: 'Kg', 36: 'Kg', 37: 'Kg', 64: 'Bottle/Can',
 def _resolve_w1w2_price_item(code, t='2011Q1'):
     """W1/W2 community item code -> (Preferred Label, unit printed in round t).
     Item and unit are each looked up by the code itself, then by ``code // 10``
-    (4-digit codes are ``base*10+size``).  Returns (None, None) for unmapped /
-    non-food codes."""
+    (most 4-digit codes are ``base*10+size``).  Eight 2013Q1 codes are different
+    goods instead (611 / 612, 1061 / 1062, 1921 / 1922, 1931 / 1932) and are
+    found by the code itself; see the comment above ``_W1W2_PRICE_ITEM``.
+    Returns (None, None) for unmapped / non-food codes."""
     code = int(code)
     units = {**_W1W2_PRICE_UNIT, **(_W2_PRICE_UNIT if t == '2013Q1' else {})}
     item, unit = (next((table[c] for c in (code, code // 10) if c in table), None)
