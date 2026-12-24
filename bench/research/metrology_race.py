@@ -160,14 +160,17 @@ def _district_errors(predictions, quotes, geo):
     return matched.sub(reference, axis=0).reindex(reference.index).astype(float)
 
 
-def _erhs_prices(food, methods):
-    fitted = {}
+def _erhs_prices(food, methods, *, return_options=False):
+    """Optionally retain the exact fitted unit specifications for price comparisons."""
+    fitted, options = {}, {}
     for method in methods:
         fit = _erhs_fit(food, method)
         prices = fit.prices().rename(columns={"good": "j", "market": "v"})
         fitted[method] = prices.set_index(CELL).price
-        assert fit.manifest["options"]["observations"] == len(food)
-    return pd.DataFrame(fitted, dtype=float)
+        options[method] = fit.manifest["options"]
+        assert options[method]["observations"] == len(food)
+    result = pd.DataFrame(fitted, dtype=float)
+    return (result, options) if return_options else result
 
 
 def erhs():

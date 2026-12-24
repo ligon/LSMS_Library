@@ -79,8 +79,9 @@ cluster_features:
                 i: y4_hhid
                 # GH #1136: the IHPS EA stays bare; see `v` below.
                 v: ea_id
-                # GH #1260: is the panel household still at its baseline
-                # (IHS3) EA?  'stayer' / 'moved' / 'unrecorded' from
+                # GH #1260: is the panel household recorded 0 km from its
+                # baseline (IHS3) EA, which in this wave means under about
+                # 5 km (GH #2291)?  'stayer' / 'moved' / 'unrecorded' from
                 # dist_to_IHS3location, read by the `cluster_features` hook
                 # in this wave's mapping.py and dropped there.  A panel-file
                 # override only, so cross-sectional rows carry NaN; a panel
@@ -149,9 +150,9 @@ cluster_features:
         # differ (lat_mod / lon_mod, not ea_lat_mod / ea_lon_mod), hence the
         # per-file overrides.  Unlike the IHS5 file its coordinates are NOT
         # EA-constant: IHPS tracks movers, and each household carries its
-        # CURRENT location.  The households still at their baseline EA
-        # (dist_to_IHS3location <= 1 km) share exactly one coordinate per EA,
-        # the EA's fix; the `cluster_features` hook in this wave's mapping.py
+        # CURRENT location.  The households recorded 0 km from their baseline
+        # EA (dist_to_IHS3location; under about 5 km, GH #2291) share exactly
+        # one coordinate per EA, the EA's fix; the `cluster_features` hook in this wave's mapping.py
         # keeps panel coordinates equal to that fix and blanks the rest (see
         # Malawi/_/CONTENTS.org, GH #1260).
         #
@@ -411,3 +412,20 @@ household_rainfall:
         h2019_tot: h2019_tot
         h2019_wetQ: h2019_wetQ
         h2019_wetQstart: h2019_wetQstart
+
+household_residence:
+    # GH #2291: km from the 2010 location, banded by the hook
+    # (_/malawi_household_residence.py).  Only the Panel cover has the distance; the
+    # component tells a cross-section household from a panel household with a blank.
+    file:
+        - Cross_Sectional/hh_mod_a_filt.dta
+        - Panel/hh_mod_a_filt_19.dta:
+            i: y4_hhid
+            _component: [y4_hhid, {mapping: ihps_component}]
+            _dist_to_IHS3location: dist_to_IHS3location
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        _component: [case_id, {mapping: ihs_component}]
