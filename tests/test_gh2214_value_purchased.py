@@ -12,14 +12,16 @@ line is already the Farm-level row that holds the household's purchase, served o
 order of 2026-12-23 (later the same day) adds s16bq09c in the remaining EHCVM cells that serve
 plot_inputs: Togo 2018 and 2021-22, Cote d'Ivoire, Benin and Senegal 2018-19 and 2021-22, and
 Guinea-Bissau 2018-19.  Their plot_inputs has no plot_id level (one row per household x input
-line); Feature supplies the structural plot_id 'Farm-level'.  Senegal 2021-22's 9,999 is decoded
-to missing at the read (tier B, GH #2161), on both sides of the oracle.  Cote d'Ivoire 2021-22's
+line); Feature supplies the structural plot_id 'Farm-level'.  A payment of exactly 9,999 is
+decoded to missing at the read, on both sides of the oracle: Senegal 2021-22 since GH #2161, and
+Togo 2018, Benin 2021-22 and Senegal 2018-19 since the maintainer's ruling of 2026-12-24 (tier B
+in each country's missing_codes.yml; the purchase, its quantity and unit stay).  Cote d'Ivoire 2021-22's
 38 damaged households, whose file lost which input each line is (_/CONTENTS.org), are compared
 on their own (test_damaged_households_keep_only_their_own_amounts).
 
 ``TestConfig`` and ``TestFinalize`` read no survey file.  ``TestOracle`` (``requires_s3``)
 compares the served column with the source files, on the s16b cells household by household;
-it pins no count.
+it pins no count but the 9,999 payments the rulings name (NINES).
 """
 from __future__ import annotations
 
@@ -56,6 +58,11 @@ NO_PLOT = {"Togo", "CotedIvoire", "Benin", "Senegal", "Guinea-Bissau"}
 GH2343_S16A = {"Niger": ("s16a_me_ner2021.dta", 2), "Mali": ("s16a_me_mli2021.dta", 0),
                "Togo": ("s16a_me_tgo2021.dta", 0), "Benin": ("s16a_me_ben2021.dta", 0),
                "Senegal": ("s16a_me_sen2021.dta", 0)}
+# The applied s16b lines whose payment s16bq09c is exactly 9,999 in the native file, decoded to
+# missing (tier B): Senegal 2021-22 by GH #2161, the rest by the maintainer's ruling of 2026-12-24
+# (GH #2214).  In the other no-plot cells there is none.
+NINES = {("Togo", "2018"): 2, ("Benin", "2021-22"): 2, ("Senegal", "2018-19"): 9,
+         ("Senegal", "2021-22"): 16}
 # Cote d'Ivoire 2021-22's served household id (CotedIvoire/_/cotedivoire.py `i`, wave prefix E2_).
 CIV21_ID = "E2_{}{:03d}"
 
@@ -294,25 +301,59 @@ class TestOracle:
         assert row["Quantity"].tolist() == [1.0] and row["Received_as_gift"].tolist() == [True]
         assert row["Purchased"].tolist() == [False] and row["Value_purchased"].isna().all()
 
-    def test_senegal_2021_nines_are_missing_in_both_columns(self):
-        """Senegal 2021-22: 9,999 is decoded at the read (tier B, GH #2161), and the raw
-        ``s16bq09c`` that the transport serves equals ``Value_purchased`` row for row."""
+    @pytest.fixture(scope="class", params=[c for c in S16B if c[0] in NO_PLOT],
+                    ids=lambda c: f"{c[0]}-{c[1]}")
+    def no_plot_cell(self, request):
+        return _oracle_cell(*request.param)
+
+    def test_a_payment_of_9999_is_missing_and_still_retrievable(self, no_plot_cell):
+        """Only the 9,999s move at the read: decoded to missing, every other payment as stored,
+        and the stored 9,999 is returned by ``missing_codes=False`` (NINES pins how many)."""
         from lsms_library.local_tools import get_dataframe
-        cell = _oracle_cell("Senegal", "2021-22")
+        cell = no_plot_cell
+        key = (cell["country"], cell["wave"])
+        native = get_dataframe(str(ROOT / key[0] / key[1] / S16B[key]),
+                               convert_categoricals=False, missing_codes=False)
+        stored = pd.to_numeric(native["s16bq09c"], errors="coerce")
+        nines = stored.eq(9999) & cell["gate"]
+        assert int(nines.sum()) == NINES.get(key, 0)
+        assert cell["value"][nines].isna().all()
+        rest = cell["gate"] & ~nines
+        pd.testing.assert_series_equal(cell["value"][rest].astype("float64"),
+                                       stored[rest].astype("float64"), check_names=False)
+        assert not cell["served"]["Value_purchased"].astype("float64").eq(9999).any()
+
+    def test_the_purchase_stays_where_the_payment_is_missing(self, no_plot_cell):
+        """A purchase whose payment is missing (a decoded 9,999, or none recorded) is still
+        served, with its quantities: per household, the lines (quantity used, quantity bought)
+        that bought and paid nothing recorded, raw against served."""
+        from collections import Counter
+        cell = no_plot_cell
+        bought = pd.to_numeric(cell["raw"]["s16bq08"], errors="coerce").eq(1) & cell["gate"]
         served = cell["served"]
+        assert int(bought.sum()) == int(served["Purchased"].astype("boolean").fillna(False).sum())
+        lines = _lines(cell, keep=bought & cell["value"].isna())
+        want = Counter(_household(g) for _, g in lines.groupby("hh")["line"])
+        got = Counter(_household(g) for _, g in
+                      _served_lines(served, paid=False).groupby("i")["line"])
+        assert got == want
+        if NINES.get((cell["country"], cell["wave"])):
+            assert sum(want.values()) > 0
+
+    def test_senegal_2021_serves_the_payment_twice(self):
+        """Senegal 2021-22: the raw ``s16bq09c`` that the transport serves equals
+        ``Value_purchased`` row for row, its 9,999s missing in both."""
+        served = _oracle_cell("Senegal", "2021-22")["served"]
         pd.testing.assert_series_equal(served["Value_purchased"].astype("float64"),
                                        served["s16bq09c"].astype("float64"), check_names=False)
-        native = get_dataframe(str(ROOT / "Senegal" / "2021-22" / S16B["Senegal", "2021-22"]),
-                               convert_categoricals=False, missing_codes=False)
-        nines = pd.to_numeric(native["s16bq09c"], errors="coerce").eq(9999) & cell["gate"]
-        assert int(nines.sum()) > 0 and cell["value"][nines].isna().all()
-        assert not served["Value_purchased"].astype("float64").eq(9999).any()
 
 
-def _lines(cell):
-    """A cell's recorded paying lines: household ``grappe/menage`` and (used, bought, paid)."""
+def _lines(cell, keep=None):
+    """A cell's recorded paying lines (or the ``keep`` lines): household ``grappe/menage`` and
+    (used, bought, paid)."""
     raw, gate, value = cell["raw"], cell["gate"], cell["value"]
-    keep = gate & value.notna()
+    paid = gate & value.notna()
+    keep = paid if keep is None else keep
     used = pd.to_numeric(raw["s16bq03a"], errors="coerce")
     if cell["wave"] == "2021-22" and cell["country"] in GH2343_S16A:
         # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the same
@@ -325,7 +366,7 @@ def _lines(cell):
         coded = set(zip(s16a.loc[hit, "grappe"], s16a.loc[hit, "menage"]))
         unknown = (raw["s16bq01"].isin([1, 2]) & used.eq(98) & pd.Series(
             [k in coded for k in zip(raw["grappe"], raw["menage"])], index=raw.index))
-        assert int((unknown & keep).sum()) == paying
+        assert int((unknown & paid).sum()) == paying
         used = used.mask(unknown)
     hh = (raw["grappe"].astype("Int64").astype("string") + "/"
           + raw["menage"].astype("Int64").astype("string"))
@@ -334,10 +375,13 @@ def _lines(cell):
             used, pd.to_numeric(raw["s16bq09a"], errors="coerce"), value)]})[keep]
 
 
-def _served_lines(served):
-    """The served paying lines: ``i`` and (Quantity, Quantity_purchased, Value_purchased)."""
+def _served_lines(served, paid=True):
+    """The served paying lines (with ``paid=False``, the purchases with no payment): ``i`` and
+    (Quantity, Quantity_purchased, Value_purchased)."""
     farm = _farm(served)
-    farm = farm[farm["Value_purchased"].notna()].reset_index()
+    pick = farm["Value_purchased"].notna() if paid else (
+        farm["Value_purchased"].isna() & farm["Purchased"].astype("boolean").fillna(False))
+    farm = farm[pick.astype(bool)].reset_index()
     farm["line"] = [(_number(a), _number(b), _number(c)) for a, b, c in zip(
         farm["Quantity"], farm["Quantity_purchased"], farm["Value_purchased"])]
     return farm

@@ -2098,7 +2098,10 @@ payment is served once, with nothing summed.  Missing stays NA; no file records 
   on four =s16bq09c= values of 9,999: one sack of urea (twice), one of NPK and 2 L of
   pesticide.  Each is a plausible price, but they are the only values off the five-franc grid
   among the file's 10,068, and one of those households records 10,000 CFA on another line.  Left
-  to GH #2214.
+  to GH #2214, which ruled on 2026-12-24 (maintainer): a purchase payment of exactly 9,999 is
+  missing, in Togo 2018, Benin 2021-22 and Senegal 2018-19 as in Senegal 2021-22 (tier-B decisions
+  in their =missing_codes.yml=; the purchase, its quantity and unit stay).  The same rule applies to
+  these four if the cross-section is ever served: add the tier-B decision on its =s16bq09c= then.
 
 * 2026-10-22 -- seed crop names match the native harvest vocabulary (GH #1119)
 
