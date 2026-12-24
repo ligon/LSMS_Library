@@ -28,6 +28,7 @@ import pytest
 import yaml
 
 import lsms_library.crop_disposition as cd
+import lsms_library.crop_disposition_uses as cdu
 
 ROOT = Path(__file__).resolve().parent.parent / "lsms_library"
 # #2015's acceptance check, written out rather than read from the module: each EHCVM-2
@@ -299,7 +300,9 @@ class TestRegistration:
 
     def test_vocabularies_match_data_info(self):
         cols = DATA_INFO["Columns"]["crop_disposition"]
-        assert tuple(cols["use"]["spellings"]) == cd.USES
+        assert tuple(cols["use"]["spellings"]) == cd.USES + cdu.SHARE_USES
+        assert set(cols["percent_of"]["spellings"]) == set(cdu.PERCENT_OF)
+        assert set(cols["use_timing"]["spellings"]) == set(cdu.USE_TIMINGS)
         assert tuple(cols["Response"]["spellings"]) == cd.RESPONSES
         assert set(cd.COLUMNS) <= set(cols), set(cd.COLUMNS) - set(cols)
 
@@ -962,11 +965,19 @@ ETHIOPIA_KEYED = {
 @pytest.mark.requires_s3
 class TestServedEthiopia:
     @pytest.fixture(scope="class")
-    def served(self):
+    def whole(self):
         import lsms_library as ll
         c = ll.Country("Ethiopia")
         return (_quiet(lambda: c.crop_disposition()).reset_index(),
                 _quiet(lambda: c.crop_production()).reset_index())
+
+    @pytest.fixture(scope="class")
+    def served(self, whole):
+        """The amounts of section 11; its shares and section 12 are
+        ``test_gh2125_ethiopia_shares.py``'s."""
+        flat, cp = whole
+        return flat[flat["production_obs"].str.startswith("reported:s11:")
+                    & ~cdu.is_share(flat["use"])].reset_index(drop=True), cp
 
     def test_counts_by_wave_use_and_response(self, served):
         flat, _ = served
@@ -984,7 +995,6 @@ class TestServedEthiopia:
     def test_index_and_coordinates(self, served):
         flat, _ = served
         assert not flat.duplicated(["t", "i", "j", "production_obs", "use"]).any()
-        assert flat["production_obs"].str.startswith("reported:s11:").all()
         assert flat["use"].isin(cd.USES).all()
 
     def test_I4_unknown_never_a_number(self, served):
@@ -1028,11 +1038,11 @@ class TestServedEthiopia:
         assert kpg.to_numpy(dtype=bool).tolist() == (flat["Quantity_g"].fillna(0) > 0).tolist()
         assert (flat.loc[kpg, "Quantity"] >= flat.loc[kpg, "Quantity_g"] / 1000 - 1e-9).all()
 
-    def test_inputs_join_the_keyed_records(self, served):
-        """Each sibling key's registry ``inputs`` are exactly the section 11 lines it
-        keys, sold or not, at this table's record grain (the framework walks ``i``)."""
+    def test_inputs_join_the_keyed_records(self, whole):
+        """Each sibling key's registry ``inputs`` are exactly the section 11 and 12 lines
+        it keys, sold or not, at this table's record grain (the framework walks ``i``)."""
         import lsms_library as ll
-        flat, _ = served
+        flat, _ = whole
         c = ll.Country("Ethiopia")
         rec = ["t", "i", "j", "production_obs"]
         for key, waves in ((_KPG, ("2011-12", "2013-14")), (_BPD, ("2011-12",)),
@@ -1110,7 +1120,7 @@ class TestServedEthiopia:
         assert no[cls == "positive"].isin(cd_pos).all()
 
 
-FEATURE_ROWS = {"Mali": 20272, "Burkina_Faso": 26412, "Ethiopia": 310184}
+FEATURE_ROWS = {"Mali": 20272, "Burkina_Faso": 26412, "Ethiopia": 671131}
 
 
 @pytest.mark.requires_s3
@@ -1137,7 +1147,7 @@ class TestFeature:
             assert not df.index.get_level_values(name).isna().any(), name
         assert set(df.index.get_level_values("plot_id")) == {"Farm-level"}
         assert df["Response"].isin(cd.RESPONSES).all()
-        assert df.index.get_level_values("use").isin(cd.USES).all()
+        assert df.index.get_level_values("use").isin(cd.USES + cdu.SHARE_USES).all()
         unknown = df["Response"].isin(["coded", "gate-yes-blank", "blank"])
         assert df.loc[unknown, "Quantity"].isna().all()
         no = df["Response"].eq("gate-no")

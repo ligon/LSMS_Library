@@ -2823,7 +2823,13 @@ Columns:
           processed_for_sale -- the design note's eight;
           input_repayment, paid_in_kind, other -- uses an instrument groups
           its own way (Ethiopia section 11, GH #2125), served as asked, never
-          re-cut.
+          re-cut;
+          share_consumed, share_sold, share_seed, share_paid_in_kind,
+          share_animal_feed, share_other -- "what proportion of your crop
+          product have you used for ..." (GH #2125, rulings 2026-12-21 and
+          2026-12-23).  These rows hold `Percent`, with `percent_of` naming what it
+          is a share of, and no amount: never add one to anything but its own
+          line's shares.  Ethiopia.
         `given` is one token (ruling 2026-12-21): where an instrument puts
         in-kind payments in the same question as gifts, they are in `given`,
         and the country's data_scheme.yml says so.
@@ -2841,6 +2847,12 @@ Columns:
         input_repayment: []
         paid_in_kind: []
         other: []
+        share_consumed: []
+        share_sold: []
+        share_seed: []
+        share_paid_in_kind: []
+        share_animal_feed: []
+        share_other: []
     Quantity:
       type: float
       required: true
@@ -2946,8 +2958,40 @@ Columns:
       type: float
       optional: true
       note: |
-        A share of the harvest the instrument records for the use instead of,
-        or beside, a quantity, in percent.
+        A share the instrument records for the use instead of, or beside, a
+        quantity, in percent; `percent_of` says of what.  On a `share_*` row it is
+        the whole answer.  As recorded, a few above 100; a line's shares need
+        not add up to 100.  A W1 section 12 loss is recorded in tenths and
+        served times ten, keyed `Ethiopia::crop_disposition::
+        sect12-loss-tenths`.
+    percent_of:
+      type: str
+      optional: true
+      note: |
+        What `Percent` is a share of: `production` (the crop harvested or
+        produced) or `stock` (what is in storage at the interview).  Set
+        wherever `Percent` is, and on every `share_*` row; NA on a row with no
+        `Percent`.  A `Percent` with NA here is one whose denominator the
+        country has not recorded: none is served today (Mali and Burkina Faso
+        declare `Percent` and serve it empty).  Never compare a share of one
+        with a share of the other.  Ethiopia; ruling 2026-12-21.
+      spellings:
+        production: []
+        stock: []
+    use_timing:
+      type: str
+      optional: true
+      note: |
+        Whether the use has happened, not a time span: `realised` (what was done, or is so at the
+        interview), `realised-or-planned` (one answer to "was (or will be)":
+        the two cannot be told apart) or `planned` (what the household will
+        do).  From the wording of the wave's form, the same on every row of a
+        use in a wave and section.  Ethiopia; NA where a country has not
+        recorded it.
+      spellings:
+        realised: []
+        realised-or-planned: []
+        planned: []
     Response:
       type: str
       required: true
@@ -2991,7 +3035,9 @@ Columns:
         `Burkina_Faso::crop_disposition::emc-plate-kg`.  Ethiopia (ruling Q3
         (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
         `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
-        (`Quantity_kg`).  Two keys on one row are joined by '+'.
+        (`Quantity_kg`); on its section 12 rows `::sect12-period` (an answer
+        about another period than the season's) and `::sect12-loss-tenths`
+        (`Percent`).  Two keys on one row are joined by '+'.
     harvest_finished:
       type: bool
       optional: true
@@ -3060,7 +3106,8 @@ Columns:
       optional: true
       note: |
         Valued calls only.  Why a row has no `Value`, the first that
-        applies: `contradicts_gate` (the amount contradicts its gate; no
+        applies: `share_not_amount` (a `share_*` row: a proportion, never
+        valued), `contradicts_gate` (the amount contradicts its gate; no
         ruling says which to believe, so it neither is valued nor donates),
         `not_reported` (coded, gate-yes-blank or blank: no amount),
         `quantity_zero_kg_positive` (a 0 beside positive instrument
