@@ -373,7 +373,7 @@ class TestAgainstTheFiles:
         for t in ids:
             assert ids[t][NEW] <= now and ids[t][OLD] <= base, t
             assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 75
-            assert ids[t][NEW] & SWAPPED, t
+        assert SWAPPED <= now & ids["housing"][NEW]           # (neither has a plot)
         # The two that changed places, by their raw rows: menage 10 has 9 people, 3 has 5.
         size = ll.Country("Senegal").household_roster().groupby(level=["t", "i"]).size()
         assert (size[NEW, "585003"], size[NEW, "585010"]) == (9, 5)
