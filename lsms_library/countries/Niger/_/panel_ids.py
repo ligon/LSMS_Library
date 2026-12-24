@@ -59,15 +59,37 @@ three-column key are the ids of (1,11,0) / (2,11,0).  The other three
 guard-skipped households (prev_i ``10010``, ``20010``, ``20012``) were
 skipped under the old key too.
 
-**EHCVM linkage is explicit.** The 2021-22 cover sheet
-``s00_me_ner2021`` has ``s00q07f1`` (previous grappe) and
-``s00q07f2`` (previous menage) columns plus a ``PanelHH`` flag. We
-link when ``PanelHH == 'Ménage panel'`` AND the previous linkage
-columns are present AND the reconstructed previous ID exists in the
-2018-19 baseline roster. Empirically 4589 households satisfy all
-three conditions and in every case ``(cur_grappe, cur_menage) ==
-(prev_grappe, prev_menage)`` — so the 2021-22 → 2018-19 mapping is
-effectively identity.
+**EHCVM linkage: the survey's panel flag, unless nobody is left (GH #2425).**
+Both EHCVM waves build ``i`` as ``niger.i(grappe, menage)`` = ``'E_...'``, so a
+recurring number is one id string.  The 2021-22 cover ``s00_me_ner2021`` flags
+5,055 households ``PanelHH = 'Ménage panel'``; each one's ``(grappe, menage)``
+is a 2018-19 household, and no unflagged household's is.  Maintainer,
+2026-12-24, following Benin's rule:
+
+  - a flagged household whose whole pre-loaded 2018-19 roster is recorded as
+    gone (``s01q00aa`` = 2 on every answered ``s01`` row) is NOT linked: 26.
+    ``Niger::panel_ids::all-preloaded-left-not-linked``;
+  - every other flagged household is linked: 5,029.  Its 2018-19 number is the
+    one the cover records (``s00q07f1`` / ``s00q07f2``) on 4,567.  The other
+    462 record none and are linked by their own number.  Until 2026-12-24 they
+    were not in the crosswalk and met their 2018-19 id only because the string
+    is the same.  ``Niger::panel_ids::panel-flag-same-number-linked``.
+
+The cover records the 2018-19 number exactly where the household says it is in
+the same dwelling (``s00q07e`` = Oui): 4,589 of 4,589, and on none of the 466
+others (330 Non, 136 blank).  Where recorded it always equals the current
+number.  So a missing number says "moved, or not answered", not "no link".
+
+*One doubtful link is kept:* ``E_476008`` is flagged panel, but its roster has
+no pre-loaded member and none of its 7 people resembles the 3 of 2018-19.  It
+does not meet the rule above (nobody is recorded as gone) and awaits a ruling.
+
+*The 26's own id.*  ``updated_ids['2021-22']`` renames each from the raw id it
+shares with a 2018-19 household to ``E2_`` + the digits (``'E_7001'`` ->
+``'E2_7001'``), and ``id_walk`` applies that to every 2021-22 table.  So a key
+of ``updated_ids`` is not necessarily a link: the links are ``panel_ids.json``.
+No raw id of any wave starts with ``E2_`` (2011-12 and 2014-15 are digits,
+2018-19 and 2021-22 start with ``E_``).
 
 Output: ``panel_ids.json`` (RecursiveDict: (wave, id) → (prev_wave,
 prev_id)) and ``updated_ids.json`` ({wave: {current_id: canonical_id}}).
@@ -83,8 +105,8 @@ that are benign for disjoint-program countries like Niger:
    — the check assumes every wave after the first is a follow-up,
    but 2018-19 is a fresh baseline of a second program (EHCVM), not
    a follow-up of ECVMA-II.
-2. ``ids_self_consistent: 2021-22: 4589 self-referential ID(s)`` —
-   every EHCVM panel household has ``(cur_grappe, cur_menage) ==
+2. ``ids_self_consistent: 2021-22: 5029 self-referential ID(s)`` —
+   every linked EHCVM household has ``(cur_grappe, cur_menage) ==
    (prev_grappe, prev_menage)``, so the rewrite is identity. The
    check flags these as potential bugs, but they are factual.
 
@@ -100,171 +122,273 @@ import sys
 
 import pandas as pd
 
-sys.path.append('../../_')
+# GH #914: everything is resolved off THIS file, never the process's cwd, so a
+# maintainer running the script from anywhere updates the tracked files.
+_HERE = _Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+
 from lsms_library.local_tools import RecursiveDict, get_dataframe  # noqa: E402
 from niger import i as niger_i  # noqa: E402
+
+
+def _read(name, **kw):
+    return get_dataframe(_HERE.parent / name, **kw)
+
+
+def _require(condition, message):
+    """An assertion that survives ``python -O``: these guards are the design."""
+    if not condition:
+        raise AssertionError(message)
 
 
 # -----------------------------------------------------------------------
 # ECVMA panel: 2011-12 ↔ 2014-15
 # -----------------------------------------------------------------------
 
-# 2011-12 baseline: hid is a scalar hid = grappe*100 + menage.  We read
-# the individual file (ecvmaind_p1p2_en.dta) since the household
-# identifier lives there as `hid`.
-df11 = get_dataframe(
-    '../2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaind_p1p2_en.dta'
-)
-hid11_set = {str(int(h)) for h in df11['hid'].dropna().unique()}
-
-# 2014-15 cover sheet
-cover14 = get_dataframe(
-    '../2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta'
-)
-
-ecvma_14_to_11: dict[str, str] = {}
-# Iterate over unique (GRAPPE, MENAGE, EXTENSION) triples -- the full ECVMA2
-# household key, which every 2014-15 table now declares (GH #679).
+# The full ECVMA2 household key, which every 2014-15 table declares (GH #679).
 KEY14 = ['GRAPPE', 'MENAGE', 'EXTENSION']
-uniq_gme = cover14[KEY14].dropna().drop_duplicates()
 
 # Extensions that link to the 2011-12 parent.  0 = found in place, 1 = the
 # whole household found after moving.  2 = SPLIT-OFF, deliberately NOT here:
 # see the module docstring (DECISION, GH #679).
 LINKED_EXTENSIONS = {0, 1}
 
-# First pass: build the set of 2014-15 current IDs (post-niger.i).
-# We need this to detect transitive-chain collisions in the second pass.
-cur_ids_14: set[str] = set()
-for _, row in uniq_gme.iterrows():
-    g, m, e = int(row['GRAPPE']), int(row['MENAGE']), int(row['EXTENSION'])
-    cur_i = niger_i(pd.Series([g, m, e], index=KEY14))
-    if cur_i is not None:
-        cur_ids_14.add(cur_i)
 
-# Second pass: build the linkage, skipping transitive-chain collisions.
-# niger.i(g, m, e) = format_id(g) + '0' + format_id(m, zp=2) + str(e) and
-# the 2011-12 hid = g*100+m are both digit strings and share a namespace:
-# (g=1, m=1, e=0) gives cur_i='10010', which is also the hid of the 2011-12
-# household (g=100, m=10).  If (100, 10, 0) were linked to '10010',
-# updated_ids['2014-15'] would hold the chain '1000100'->'10010'->'101'.
-# While id_walk closure-resolved a wave's map (until GH #1245) that sent BOTH
-# 2014-15 households to '101'.  id_walk is now a single-pass rename, under
-# which a chain is safe when the occupant of the target moves off it; only a
-# target held by a household that KEEPS its id still merges two households.
-# This guard predates that and still skips any linkage whose prev_i is also
-# some household's cur_i.  Measured: 5 households skipped under the
-# three-column key ('10010', '10110', '20010', '20012', '20110' as prev_i);
-# under the old two-column key this guard skipped 286.  Of the 5, 4 land on
-# an occupant that moves (single-pass safe) and 1 on one that stays (measured
-# in scratch for GH #1245; the guard is left as it is -- a separate decision).
-#
-# The guard cannot cover the OTHER direction -- an UNLINKED 2014-15 id that
-# equals a 2011-12 hid stays as it is and reads as that 2011-12 household
-# in any cross-wave join.  Measured: exactly one, the split-off
-# (g=2, m=1, e=2) = '20012', which is also hid 20012 = (g=200, m=12).
-# A digit-only id format cannot exclude this; recorded in CONTENTS.org.
-for _, row in uniq_gme.iterrows():
-    g, m, e = int(row['GRAPPE']), int(row['MENAGE']), int(row['EXTENSION'])
-    if e not in LINKED_EXTENSIONS:
-        continue
-    cur_i = niger_i(pd.Series([g, m, e], index=KEY14))
-    if cur_i is None:
-        continue
-    prev_i = str(g * 100 + m)
-    if prev_i not in hid11_set:
-        continue
-    if prev_i in cur_ids_14:
-        # prev_i collides with another HH's cur_i — ambiguous. Leave
-        # this household unlinked rather than produce a phantom chain.
-        continue
-    ecvma_14_to_11[cur_i] = prev_i
+def ecvma_links():
+    """``{2014-15 id: 2011-12 hid}``, by the DECISION above (GH #679)."""
+    # 2011-12 baseline: hid is a scalar hid = grappe*100 + menage.  We read
+    # the individual file (ecvmaind_p1p2_en.dta) since the household
+    # identifier lives there as `hid`.
+    df11 = _read(
+        '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaind_p1p2_en.dta'
+    )
+    hid11_set = {str(int(h)) for h in df11['hid'].dropna().unique()}
+
+    # 2014-15 cover sheet
+    cover14 = _read(
+        '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta'
+    )
+
+    ecvma_14_to_11: dict[str, str] = {}
+    # Iterate over unique (GRAPPE, MENAGE, EXTENSION) triples -- the full ECVMA2
+    # household key, which every 2014-15 table now declares (GH #679).
+    uniq_gme = cover14[KEY14].dropna().drop_duplicates()
+
+    # First pass: build the set of 2014-15 current IDs (post-niger.i).
+    # We need this to detect transitive-chain collisions in the second pass.
+    cur_ids_14: set[str] = set()
+    for _, row in uniq_gme.iterrows():
+        g, m, e = int(row['GRAPPE']), int(row['MENAGE']), int(row['EXTENSION'])
+        cur_i = niger_i(pd.Series([g, m, e], index=KEY14))
+        if cur_i is not None:
+            cur_ids_14.add(cur_i)
+
+    # Second pass: build the linkage, skipping transitive-chain collisions.
+    # niger.i(g, m, e) = format_id(g) + '0' + format_id(m, zp=2) + str(e) and
+    # the 2011-12 hid = g*100+m are both digit strings and share a namespace:
+    # (g=1, m=1, e=0) gives cur_i='10010', which is also the hid of the 2011-12
+    # household (g=100, m=10).  If (100, 10, 0) were linked to '10010',
+    # updated_ids['2014-15'] would hold the chain '1000100'->'10010'->'101'.
+    # While id_walk closure-resolved a wave's map (until GH #1245) that sent BOTH
+    # 2014-15 households to '101'.  id_walk is now a single-pass rename, under
+    # which a chain is safe when the occupant of the target moves off it; only a
+    # target held by a household that KEEPS its id still merges two households.
+    # This guard predates that and still skips any linkage whose prev_i is also
+    # some household's cur_i.  Measured: 5 households skipped under the
+    # three-column key ('10010', '10110', '20010', '20012', '20110' as prev_i);
+    # under the old two-column key this guard skipped 286.  Of the 5, 4 land on
+    # an occupant that moves (single-pass safe) and 1 on one that stays (measured
+    # in scratch for GH #1245; the guard is left as it is -- a separate decision).
+    #
+    # The guard cannot cover the OTHER direction -- an UNLINKED 2014-15 id that
+    # equals a 2011-12 hid stays as it is and reads as that 2011-12 household
+    # in any cross-wave join.  Measured: exactly one, the split-off
+    # (g=2, m=1, e=2) = '20012', which is also hid 20012 = (g=200, m=12).
+    # A digit-only id format cannot exclude this; recorded in CONTENTS.org.
+    for _, row in uniq_gme.iterrows():
+        g, m, e = int(row['GRAPPE']), int(row['MENAGE']), int(row['EXTENSION'])
+        if e not in LINKED_EXTENSIONS:
+            continue
+        cur_i = niger_i(pd.Series([g, m, e], index=KEY14))
+        if cur_i is None:
+            continue
+        prev_i = str(g * 100 + m)
+        if prev_i not in hid11_set:
+            continue
+        if prev_i in cur_ids_14:
+            # prev_i collides with another HH's cur_i — ambiguous. Leave
+            # this household unlinked rather than produce a phantom chain.
+            continue
+        ecvma_14_to_11[cur_i] = prev_i
+    return ecvma_14_to_11
 
 
 # -----------------------------------------------------------------------
 # EHCVM panel: 2018-19 ↔ 2021-22
 # -----------------------------------------------------------------------
 
-# 2018-19 baseline IDs: derive from the individual file's unique
-# (grappe, menage) pairs, passed through niger.i() to get the canonical
-# 'E_...' form.
-df18 = get_dataframe('../2018-19/Data/ehcvm_individu_ner2018.dta')
-pairs18 = df18[['grappe', 'menage']].dropna().drop_duplicates()
-ehcvm_18_set: set[str] = set()
-for _, row in pairs18.iterrows():
-    i_value = niger_i(
-        pd.Series(
-            [int(row['grappe']), int(row['menage'])],
-            index=['grappe', 'menage'],
-        )
-    )
-    if i_value is not None:
-        ehcvm_18_set.add(i_value)
+OLD, NEW = '2018-19', '2021-22'
+RAW_PREFIX, PREFIX = 'E_', 'E2_'
+PANEL = 'Ménage panel'
+#: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
+STILL_MEMBER, GONE = 1, 2
 
-# 2021-22 cover sheet
-cover21 = get_dataframe('../2021-22/Data/s00_me_ner2021.dta')
-panel_mask = cover21['PanelHH'].astype(str).str.strip() == 'Ménage panel'
-linked_mask = (
-    panel_mask
-    & cover21['s00q07f1'].notna()
-    & cover21['s00q07f2'].notna()
-)
-panel21 = cover21[linked_mask]
-
-ehcvm_21_to_18: dict[str, str] = {}
-for _, row in panel21.iterrows():
-    g = int(row['grappe'])
-    m = int(row['menage'])
-    pg = int(row['s00q07f1'])
-    pm = int(row['s00q07f2'])
-    cur_i = niger_i(pd.Series([g, m], index=['grappe', 'menage']))
-    prev_i = niger_i(pd.Series([pg, pm], index=['grappe', 'menage']))
-    if cur_i is None or prev_i is None:
-        continue
-    if prev_i in ehcvm_18_set:
-        ehcvm_21_to_18[cur_i] = prev_i
+#: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
+EXPECTED = {'recorded': 4567, 'same_number': 462, 'all_preloaded_left': 26,
+            'not_panel': 1567, 'linked': 5029}
 
 
-# -----------------------------------------------------------------------
-# Assemble outputs
-# -----------------------------------------------------------------------
-
-# updated_ids: one mapping per wave.  Baseline waves get empty dicts so
-# id_walk() leaves their IDs alone.  Non-baseline waves get
-# {current_id: canonical_id}, where canonical_id is the baseline's ID.
-updated_ids = {
-    '2011-12': {},
-    '2014-15': ecvma_14_to_11,
-    '2018-19': {},
-    '2021-22': ehcvm_21_to_18,
-}
-
-# RecursiveDict: two disjoint chains, one per program.
-recursive_D: RecursiveDict = RecursiveDict()
-for cur, prev in ecvma_14_to_11.items():
-    recursive_D[('2014-15', cur)] = ('2011-12', prev)
-for cur, prev in ehcvm_21_to_18.items():
-    recursive_D[('2021-22', cur)] = ('2018-19', prev)
+def _keys(frame, columns=('grappe', 'menage')):
+    return [(int(g), int(m)) for g, m in frame[list(columns)].itertuples(index=False)]
 
 
-# -----------------------------------------------------------------------
-# Write JSON
-# -----------------------------------------------------------------------
-
-# GH #914: write beside THIS script, never into the process's cwd.  These two
-# files are committed sources; `make panel-ids` regenerates them in place for a
-# maintainer to review as a diff.  Resolving off __file__ means a maintainer who
-# runs the script from somewhere other than `_/` updates the tracked files
-# rather than scattering copies.
-_HERE = _Path(__file__).resolve().parent
-
-with open(_HERE / 'panel_ids.json', 'w') as f:
-    json_ready = {','.join(k): ','.join(v) for k, v in recursive_D.data.items()}
-    json.dump(json_ready, f)
-
-with open(_HERE / 'updated_ids.json', 'w') as f:
-    json.dump(updated_ids, f)
+def _id(key):
+    return niger_i(pd.Series(key, index=['grappe', 'menage']))
 
 
-print(f"ECVMA 2014-15 → 2011-12: {len(ecvma_14_to_11)} households linked")
-print(f"EHCVM 2021-22 → 2018-19: {len(ehcvm_21_to_18)} households linked")
+def all_preloaded_left(roster_21):
+    """The 2021-22 ``(grappe, menage)`` keys whose WHOLE pre-loaded 2018-19 roster is gone.
+
+    Registered function of ``Niger::panel_ids::all-preloaded-left-not-linked``: at
+    least one ``s01`` row answers ``s01q00aa`` and every such row answers 2 (Non).
+    ``roster_21`` is ``s01_me_ner2021.dta`` read by CODE.
+    """
+    answered = roster_21[roster_21['s01q00aa'].notna()]
+    codes = set(pd.to_numeric(answered['s01q00aa']).astype(int))
+    _require(codes <= {STILL_MEMBER, GONE},
+             f's01q00aa codes changed: {sorted(codes)}; review the rule')
+    gone = answered['s01q00aa'].eq(GONE).groupby(
+        [answered['grappe'].astype(int), answered['menage'].astype(int)]).all()
+    return set(gone.index[gone])
+
+
+def classify(baseline_keys, cover_21, roster_21):
+    """``{class: {2021-22 key: its 2018-19 key, or None}}`` for the whole 2021-22 cover."""
+    _require(cover_21[['grappe', 'menage']].notna().all(axis=None)
+             and not cover_21.duplicated(['grappe', 'menage']).any(),
+             '2021-22 cover: (grappe, menage) is not a household key')
+    old, left = set(baseline_keys), all_preloaded_left(roster_21)
+    recorded = cover_21['s00q07f1'].notna() & cover_21['s00q07f2'].notna()
+    flag = cover_21['PanelHH'].astype(str).str.strip().eq(PANEL)
+    out = {c: {} for c in ('recorded', 'same_number', 'all_preloaded_left', 'not_panel')}
+    for key, prev, panel, has in zip(
+            _keys(cover_21),
+            _keys(cover_21.assign(f1=cover_21['s00q07f1'].where(recorded, cover_21['grappe']),
+                                  f2=cover_21['s00q07f2'].where(recorded, cover_21['menage'])),
+                  ('f1', 'f2')),
+            flag, recorded):
+        if not panel:
+            out['not_panel'][key] = None
+        elif key in left:
+            out['all_preloaded_left'][key] = None
+        else:
+            _require(prev in old, f'{key} is flagged panel but {prev} is no 2018-19 household')
+            out['recorded' if has else 'same_number'][key] = prev
+    return out
+
+
+def same_number_linked(cover_21, roster_21):
+    """The panel households linked by their own number, the cover recording no 2018-19 one.
+
+    Registered function of ``Niger::panel_ids::panel-flag-same-number-linked``.
+    """
+    return set(classify(_keys(cover_21), cover_21, roster_21)['same_number'])
+
+
+def ehcvm_crosswalk(baseline_keys, cover_21, roster_21):
+    """``(links, own, baseline, current, counts)``: ``{raw 2021-22 id: 2018-19 id}``,
+    ``{raw id: own id}`` of the 26, the raw ids of each wave, the counts per class."""
+    classes = classify(baseline_keys, cover_21, roster_21)
+    to = {**classes['recorded'], **classes['same_number']}
+    links = {_id(k): _id(to[k]) for k in _keys(cover_21) if k in to}
+    own = {_id(k): PREFIX + _id(k)[len(RAW_PREFIX):] for k in _keys(cover_21)
+           if k in classes['all_preloaded_left']}
+    counts = {c: len(v) for c, v in classes.items()}
+    counts['linked'] = len(links)
+    return (links, own, [_id(k) for k in baseline_keys],
+            [_id(k) for k in _keys(cover_21)], counts)
+
+
+def check(links, own, baseline, current):
+    """Raise AssertionError unless the EHCVM crosswalk does what the docstring says."""
+    base, cur = set(baseline), set(current)
+    _require(len(base) == len(baseline) and len(cur) == len(current), 'two households share a raw id')
+    _require(all(i.startswith(RAW_PREFIX) and i[len(RAW_PREFIX):].isdecimal() for i in base | cur),
+             'a raw id is not E_ and digits')
+    _require(set(links) | set(own) <= cur and not set(links) & set(own),
+             'a crosswalk key is no 2021-22 household, or is both linked and unlinked')
+    # Identity, so nothing chains and no target is another household's raw id.
+    _require(all(k == v for k, v in links.items()), 'a link is not the same (grappe, menage)')
+    _require(set(links.values()) <= base, 'a target is not a 2018-19 household')
+    _require(all(v == PREFIX + k[len(RAW_PREFIX):] for k, v in own.items()),
+             'an own id is not the prefixed raw id')
+    served = {own.get(i, i) for i in cur}
+    _require(len(served) == len(cur), 'two 2021-22 households are served under one id')
+    stray = (served - set(links.values())) & base
+    _require(not stray, f'{len(stray)} 2021-22 households outside the crosswalk are served '
+                        f'under a 2018-19 id: {sorted(stray)[:5]}')
+
+
+def _sources():
+    """2018-19's households are the individual file's, as before GH #2425."""
+    df18 = _read('2018-19/Data/ehcvm_individu_ner2018.dta')
+    return (_keys(df18[['grappe', 'menage']].dropna().drop_duplicates()),
+            _read('2021-22/Data/s00_me_ner2021.dta'),
+            _read('2021-22/Data/s01_me_ner2021.dta', convert_categoricals=False))
+
+
+def _inputs(name):
+    """Every 2021-22 ``s01`` row of one class of households, at ``(t, i)`` with the raw
+    id (``Country.derivation_inputs`` re-keys it), beside the cover's panel answers.
+    Original variable names, codes as the file holds them."""
+    baseline_keys, cover_21, roster_21 = _sources()
+    wanted = classify(baseline_keys, cover_21, roster_21)[name]
+    rows = roster_21[[k in wanted for k in _keys(roster_21)]].copy()
+    cover = cover_21.set_index(pd.Index(_keys(cover_21), tupleize_cols=False))
+    keys = _keys(rows)
+    for col in ('PanelHH', 's00q07d', 's00q07e', 's00q07f1', 's00q07f2'):
+        rows[col] = cover[col].reindex(pd.Index(keys, tupleize_cols=False)).to_numpy()
+    rows['t'] = NEW
+    rows['i'] = [_id(k) for k in keys]
+    return rows.set_index(['t', 'i'])
+
+
+def inputs_all_preloaded_left():
+    """Registered inputs: the ``s01`` rows of the 26 households with nobody left."""
+    return _inputs('all_preloaded_left')
+
+
+def inputs_same_number_linked():
+    """Registered inputs: the ``s01`` rows of the 462 linked by their own number."""
+    return _inputs('same_number')
+
+
+def write(ecvma_14_to_11, links, own):
+    """Write the two committed sources beside this script (GH #914)."""
+    # updated_ids: one map per wave.  Baseline waves get empty dicts so id_walk()
+    # leaves their ids alone.  2021-22's also holds the 26 own ids.
+    updated_ids = {'2011-12': {}, '2014-15': ecvma_14_to_11, OLD: {}, NEW: {**links, **own}}
+    # RecursiveDict: two disjoint chains, one per program.  Links only.
+    recursive_D = RecursiveDict()
+    for cur, prev in ecvma_14_to_11.items():
+        recursive_D[('2014-15', cur)] = ('2011-12', prev)
+    for cur, prev in links.items():
+        recursive_D[(NEW, cur)] = (OLD, prev)
+    with open(_HERE / 'panel_ids.json', 'w') as f:
+        json.dump({','.join(k): ','.join(v) for k, v in recursive_D.data.items()}, f)
+    with open(_HERE / 'updated_ids.json', 'w') as f:
+        json.dump(updated_ids, f)
+
+
+if __name__ == '__main__':
+    ecvma = ecvma_links()
+    links, own, baseline, current, counts = ehcvm_crosswalk(*_sources())
+    check(links, own, baseline, current)
+    _require(counts == EXPECTED,
+             f'the release no longer gives the counts the crosswalk was ruled on: {counts} '
+             f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')
+    write(ecvma, links, own)
+    print(f"ECVMA 2014-15 → 2011-12: {len(ecvma)} households linked")
+    print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked "
+          f"({counts['same_number']} by their own number), {len(own)} with nobody left "
+          f"given an id of their own")
