@@ -41,4 +41,6 @@ Of A's 1.13M kg in Uganda, 1.04M comes from the 109 rows that report 1.
 - A label that states no mass gives no second opinion: cabbage 85,000 kg, tobacco 40,000,
   matoke 40,300 and pawpaw 14,400 are served, and no screen names them.
 - An exact-1 report enters the wave's `survey_median` pool, as before.
-- An edit to the kg ladder rebuilds Uganda, Ethiopia and GhanaLSS once.
+- Rebuilt once: every table of Uganda and Ethiopia (63 of 585 country hashes, 417 of 2,478
+  wave hashes, 0 of 53 build fingerprints; probe at `25fe42a6c` against `6f641566f`), and
+  no other country. Uganda's other 32 tables are frame-equal.
