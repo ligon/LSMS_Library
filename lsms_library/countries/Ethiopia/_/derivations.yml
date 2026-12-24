@@ -908,6 +908,15 @@ Ethiopia::plot_inputs::seed-payment-hundredfold:
       evidence: >-
         Shown to the maintainer with the ruling of 2026-12-24.
     - text: >-
+        one line is divided by the EA test alone: maize, 12.012 kg for 66,302 Birr (holder
+        0404100070102302), the largest payment of the 21.  After dividing it is 2.63 times the usual
+        price, outside half to twice
+      basis: modelling-choice
+      evidence: >-
+        One other holder of the EA paid 54.95 Birr per kg, against 55.20 here.  The EA's five ordinary
+        prices run from 3.57 to 54.95, median 21.15; the usual price of the wave is 21.0.  Found by
+        the second review of PR #2446, checked in sect5_pp_w3.
+    - text: >-
         a price the village paid is a real one: onion at 1,700 Birr per kg (holder 0509040030200401)
         is left as recorded
       basis: derived-from-data

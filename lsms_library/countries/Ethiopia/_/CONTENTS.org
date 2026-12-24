@@ -1719,6 +1719,12 @@ The decimal point was lost: 14,725 for 13 kg of Urea is 147.25 Birr.
   divided nor named in =ethiopia.PAYMENT_HUNDREDFOLD_LEFT= stops it (=PaymentScaleError=).  It stops and
   does not warn, because a warning is given once, when the table is built, and not to those who later
   read it from the cache.  A new release or wave then needs its new lines read, and one number changed.
+  - /What the user sees:/ the script runs under =make=, so the call raises =CalledProcessError=; the
+    reason (=PaymentScaleError=, with the lines) is only in the output printed before it.  =Feature()=
+    leaves Ethiopia out with a warning.
+  - /When it could happen without a new wave:/ not on the files this library pins.  But where the
+    project's store cannot be reached, the World Bank's current release is downloaded instead, and that
+    is newer than ours for 2011-12, 2013-14, 2018-19 and 2021-22 (=SOURCE.org=).
 
 | Wave    | Input | Lines | EAs | Birr as recorded | Median price after | Usual price |
 |---------+-------+-------+-----+------------------+--------------------+-------------|
@@ -1758,6 +1764,10 @@ by one and are doubtful:
 - Three lines pass narrowly: wheat, 18.91 kg for 10,800 Birr, 0.52 of the usual price after dividing
   (=0103010020403201=); godere, 8.5 kg for 1,200, 0.56 (=0404100070114901=); berbere, 40 g for 350, in an EA
   whose other prices run from 5 to 333 Birr per kg (=0401160010303001=).
+- One line passes by the EA test alone, and it is the largest payment of the 21: maize, 12.012 kg for
+  66,302 Birr (=0404100070102302=).  After dividing it is 55.20 a kg, 2.63 times the usual price of 21.
+  One other holder of the EA paid 54.95; the EA's five ordinary prices run from 3.57 to that, with a
+  median of 21.15.  Three more maize payments of the EA are among the 21 lines.
 - *Onion at 1,700 Birr per kg is left as recorded* (=0509040030200401=).  The other four onion lines of the
   EA are at 1,500.  Onion has two groups of prices in that wave, 5 to 33 and 100 to 1,700, which may be
   bulbs and true seed.

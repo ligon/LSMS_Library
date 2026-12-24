@@ -389,6 +389,8 @@ Data Scheme:
     #                       Farm-level row).
     #   Quantity_purchased  reported purchased kg (seed rows; fertilizer
     #                       purchased kg where the §3 module records it, W2+).
+    #                       Can be above 0 beside Purchased False: 2013-14 has 63
+    #                       such seed lines, 2,367.5 kg (CONTENTS.org).
     #   Improved            improved-seed flag (nullable bool; seed rows only).
     #   Applied             reported applied/used dummy (nullable bool).  ESS
     #                       records organic fertilizer (Manure/Compost/Other
@@ -424,8 +426,9 @@ Data Scheme:
     Quantity_purchased: float
     # Birr recorded for the purchase Quantity_purchased measures (#2395): seed in
     # every wave, Urea / DAP / NPS from 2013-14, other inorganic fertilizer from
-    # 2015-16.  As recorded: a blank is NA, a recorded 0 is 0.  Fertilizer payments
-    # 100 times too large are divided by 100 and marked (derivations.yml).
+    # 2015-16.  As recorded: a blank is NA, a recorded 0 is 0.  Fertilizer payments,
+    # and 21 seed payments of 2015-16, that are 100 times too large are divided by 100
+    # and marked (derivations.yml).
     Value_purchased:
       type: float
       optional: true
