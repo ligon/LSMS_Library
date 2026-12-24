@@ -1631,6 +1631,89 @@ documented refusal.  What that means for this country:
     returns 21,786 rows.  Measured 2026-10-19, before and after #867 alike;
     not fixed here.
 
+** 2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)
+
+=Value_purchased= is what the household says the purchase was worth, in Birr, as recorded.  Nothing
+is imputed.  A blank is NA and a recorded 0 is 0.  A payment adds no row and never changes another
+column; it is not blanked by a purchase answer that contradicts it.
+
+*What each form asks.*
+- Seed, all waves: "value of all the seeds that were purchased or purchased on credit"
+  (=pp_s5q08= in 2011-12 to 2015-16, =s5q07= from 2018-19).  Transport and the up-front payment are
+  separate questions and are not served.  The 2011-12 file label names only the credit part.
+- Urea and DAP per field from 2013-14, NPS from 2015-16 (=pp_s3q16d=, =pp_s3q19d=, =pp_s3q20a_5=;
+  =s3q21d=, =s3q22d=, =s3q23d=).
+- *2021-22 words the fertilizer question differently.*  The form and the manual (pp. 74-75) ask the
+  value of all the fertilizer /used/ on the field, estimated at market price if none was bought.
+  The file label says "purchased", and the file has a value only where the purchase answer is Yes.
+  Bought equals used on 3,729 of the 3,743 lines.  On the other 14 the value goes with
+  the amount bought: divided by it, 12 give the usual price within 25 percent.  It is served.
+- Never asked: fertilizer payments in 2011-12, and in every wave payments for manure, compost,
+  other organic fertilizer and pesticide.
+- "Other inorganic" fertilizer has payments (2013-14: 6, 2015-16: 5, 2018-19: 256, 2021-22: 1,021,
+  the last worth 481,089 Birr) but this table has no row for that input in any wave.
+
+*Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  It is one line per holder and crop.
+Like =Quantity_purchased= it is served only where that holder grows the crop on exactly one plot,
+so no payment is repeated.  The payments left out, in lines and Birr:
+
+| Wave    | One plot, eligible |    Birr | Several plots, left out |    Birr | No plot row, left out |   Birr |
+|---------+--------------------+---------+-------------------------+---------+-----------------------+--------|
+| 2013-14 |              2,079 | 251,216 |                   1,221 | 269,815 |                    26 |  1,547 |
+| 2015-16 |              1,834 | 394,524 |                   1,086 | 534,032 |                     0 |      0 |
+| 2018-19 |              1,326 | 284,764 |                     660 | 210,127 |                   234 | 19,938 |
+| 2021-22 |              1,301 | 590,431 |                     718 | 514,386 |                    85 | 16,666 |
+
+*Served.*  Rows with a payment, and how many of them also have the purchased quantity.  The unit is
+always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
+
+| Wave    | Input | Lines bought in the file | with a payment | Rows served with a payment | and quantity |      Birr |
+|---------+-------+--------------------------+----------------+----------------------------+--------------+-----------|
+| 2011-12 | Seed  |                    4,166 |          4,030 |                      4,026 |        3,730 |   641,523 |
+| 2013-14 | Seed  |                    3,428 |          3,269 |                      2,077 |        1,950 |   251,216 |
+| 2013-14 | Urea  |                    3,666 |          3,657 |                      3,678 |        3,675 | 1,024,195 |
+| 2013-14 | DAP   |                    4,947 |          4,920 |                      4,932 |        4,932 | 1,596,391 |
+| 2015-16 | Seed  |                    2,951 |          2,920 |                      1,826 |        1,826 |   394,514 |
+| 2015-16 | Urea  |                    3,858 |          3,858 |                      3,858 |        3,858 | 1,522,375 |
+| 2015-16 | DAP   |                    4,016 |          4,016 |                      4,041 |        4,041 | 1,001,149 |
+| 2015-16 | NPS   |                    1,282 |          1,282 |                      1,284 |        1,284 | 1,786,799 |
+| 2018-19 | Seed  |                    2,220 |          2,220 |                      1,323 |        1,323 |   284,679 |
+| 2018-19 | Urea  |                    2,597 |          2,592 |                      2,592 |        2,592 |   566,792 |
+| 2018-19 | DAP   |                      807 |            807 |                        807 |          807 |   241,513 |
+| 2018-19 | NPS   |                    2,051 |          2,051 |                      2,051 |        2,051 |   567,674 |
+| 2021-22 | Seed  |                    2,104 |          2,104 |                      1,301 |        1,301 |   590,431 |
+| 2021-22 | Urea  |                    2,140 |          2,140 |                      2,140 |        2,140 |   906,412 |
+| 2021-22 | DAP   |                        3 |              3 |                          3 |            3 |     1,210 |
+| 2021-22 | NPS   |                    1,600 |          1,600 |                      1,600 |        1,600 |   710,788 |
+
+Served can exceed bought because a payment is served beside a missing or No purchase answer.  Seventeen
+seed payments (about 140 Birr) are lost where the crop has no label (3) or where two crop codes on
+one plot share a label and the first row is kept (14), and one Urea payment of 22 Birr has no use
+answer or quantity, so no row.
+
+*Served as recorded, and doubtful.*  Nothing below is changed.
+- *56 NPS payments of 2015-16 look 100 times too large.*  Divided by 100 they cost 14.5 Birr a kg at
+  the median, and the usual price is 14.6.  They are 1,272,106 of the 1,786,799 Birr
+  recorded for NPS that wave.  The same pattern is in Urea (16 lines in 2015-16, 7 in 2013-14) and
+  DAP (2 in 2013-14, 2 in 2015-16, 4 in 2018-19), and in one NPS line each in 2018-19 and 2021-22.
+- Prices far below the usual one are in every wave, some because the quantity is absurd (12,000 kg
+  of NPS for 20,400 Birr in 2021-22).
+- 961 seed purchases have a payment above 0 beside a quantity of 0, mostly leafy greens and
+  seedlings.  Dividing one by the other gives infinity.
+- No payment is 9999 or 9998.  98 and 99 occur 107 times, at ordinary prices but for one (98 Birr
+  for 7,500 kg of Urea, 2015-16).  One DAP payment of 2015-16 is 999, for 56 kg, an ordinary price.
+- 2013-14 has payments beside "did not buy" (56 seed, 21 Urea, 12 DAP).
+- =s3q21d= (Urea, 2018-19) is text.  Five answers are not numbers and are served NA: =21o=, =6o=,
+  =15o=, =6,3= and =2o=.
+- *2011-12 seed purchases in grams look ten times too small.*  =pp_s5q05_b= is a tenth of the grams
+  used on 1,052 of 1,344 comparable lines (2013-14: 2 of 925; 2015-16: 4 of 1,227).  This is in
+  =Quantity_purchased= already, is not changed here, and makes that wave's prices per kg too high.
+- 2011-12 records the seed purchase per field, but 123 holder-crops give the same payment on each of
+  several fields (92 with the same quantity too).  Those may be one purchase written several times.
+
+Tests: =tests/test_gh2395_ethiopia_input_payments.py=.  Ledger:
+=.coder/ledger/sweep-ethiopia-input-payments-20261224.md=.
+
 * Files in Ethiopia/<SOMEYEAR>/_/
 ** DONE household_characteristics.py
 CLOSED: [2023-03-03 Fri 11:26]
