@@ -6217,7 +6217,8 @@ text for it was not read.
 
 *Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
 history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
-=ag3b_03= asks the use in the short rains, only of plots that passed the
-short-rains gate.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
+=ag3b_03= asks the use in the short rains: 845 answers in 2020-21, exactly the
+plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
+the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
 
 Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.
