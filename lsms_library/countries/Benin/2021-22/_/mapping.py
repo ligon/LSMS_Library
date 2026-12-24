@@ -325,6 +325,41 @@ def plot_ids(frame, field, parcel):
             + frame[parcel].apply(tools.format_id).astype('string'))
 
 
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Benin::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    NamedUnknownTotal as _NamedUnknownTotal,
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: No line of this wave is unknown by name (GH #2343).
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = ()
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Benin'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ben2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(codes).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
+
+
 def members(frame):
     '''A (grappe, menage, membres__id) file without the people who have left (s01q00aa =
     non).  s01 and s04a still list them, and s04a's answers are blank on all of them, as

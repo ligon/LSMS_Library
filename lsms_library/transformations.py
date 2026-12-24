@@ -11819,7 +11819,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     weight_col, height_col : str
         Measurement columns (kg, cm).
     age_col : str, default 'Age_months'
-        Child age in months.
+        Child age in months.  Malawi and Ethiopia serve years x 12 + months;
+        the WB code uses years x 12 there, so its scores differ (GH #2355).
     sex_col : str, default 'Sex'
         Child sex column, values ``male_value`` / ``female_value``.
     male_value, female_value : default 'M' / 'F'
@@ -11844,7 +11845,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     interpolation between its tabulated ``x`` points (WHO tables are at
     integer months / 0.1 cm — we interpolate linearly in ``x``, as the WHO
     macro does).  Because the reference is an explicit input, results match
-    the WB exactly when fed the same WHO igrowup tables.  ``bmiz06`` uses
+    the WB exactly when fed the same WHO igrowup tables and the same ages.  The
+    ages differ for Malawi and Ethiopia (see ``age_col``).  ``bmiz06`` uses
     ``BMI = weight / (height/100) ** 2``.
     """
     df = anthropometry

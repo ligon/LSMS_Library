@@ -33,6 +33,8 @@ S16B = {("Niger", "2018-19"): "s16b_me_ner2018.dta", ("Niger", "2021-22"): "s16b
         ("Burkina_Faso", "2018-19"): "s16b_me_bfa2018.dta",
         # Panel only: R34 decision 4e (Burkina_Faso/_/CONTENTS.org).
         ("Burkina_Faso", "2021-22"): "Panel/s16b_me_bfa2021.dta"}
+# GH #2343: the 2021-22 parcel files whose 16A.24 code 98 blanks an organic total.
+GH2343_S16A = {"Niger": "s16a_me_ner2021.dta", "Mali": "s16a_me_mli2021.dta"}
 
 
 def _literals(path):
@@ -200,10 +202,25 @@ class TestOracle:
         from collections import Counter
         raw, gate, value = s16b_cell["raw"], s16b_cell["gate"], s16b_cell["value"]
         keep = gate & value.notna()
+        used = pd.to_numeric(raw["s16bq03a"], errors="coerce")
+        if s16b_cell["wave"] == "2021-22" and s16b_cell["country"] in GH2343_S16A:
+            # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the
+            # same household coded 98 at 16A.24 is served unknown (Niger 420/3 is the one
+            # such line that also records a purchase amount).
+            from lsms_library.local_tools import get_dataframe
+            s16a = get_dataframe(str(ROOT / s16b_cell["country"] / "2021-22" / "Data"
+                                     / GH2343_S16A[s16b_cell["country"]]),
+                                 convert_categoricals=False)
+            hit = pd.to_numeric(s16a["s16aq24a"], errors="coerce").eq(98)
+            coded = set(zip(s16a.loc[hit, "grappe"], s16a.loc[hit, "menage"]))
+            unknown = (raw["s16bq01"].isin([1, 2]) & used.eq(98) & pd.Series(
+                [k in coded for k in zip(raw["grappe"], raw["menage"])], index=raw.index))
+            assert int((unknown & keep).sum()) == {"Niger": 2, "Mali": 0}[s16b_cell["country"]]
+            used = used.mask(unknown)
         lines = pd.DataFrame({
             "hh": raw["grappe"].astype("string") + "/" + raw["menage"].astype("string"),
             "line": [(_number(a), _number(b), _number(c)) for a, b, c in zip(
-                pd.to_numeric(raw["s16bq03a"], errors="coerce"),
+                used,
                 pd.to_numeric(raw["s16bq09a"], errors="coerce"), value)]})[keep]
         want = Counter(_household(g) for _, g in lines.groupby("hh")["line"])
         served = s16b_cell["served"]
