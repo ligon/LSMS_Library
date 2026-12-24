@@ -53,6 +53,10 @@ def test_actual_driver_preserves_slots_payload_and_eligibility(monkeypatch, wave
         return frame
     monkeypatch.setattr(local_tools, 'get_dataframe', invented_reader)
     monkeypatch.setattr(local_tools, 'to_parquet', lambda df, *a, **kw: written.append(df))
+    # GH #2395: the 2011-12 rulings are pinned to the released lines; these are invented.
+    helpers = local_tools.get_formatting_functions
+    monkeypatch.setattr(local_tools, 'get_formatting_functions', lambda *a, **k: {
+        **helpers(*a, **k), 'check_ecvma_2011_input_rulings': lambda rulings: None})
     root = countries_root()/'Niger'
     monkeypatch.chdir(root/wave/'_')
     monkeypatch.syspath_prepend(str(root/'_'))

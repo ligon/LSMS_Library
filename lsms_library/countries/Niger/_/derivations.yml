@@ -958,6 +958,54 @@ Niger::plot_inputs::organic-total-98-unknown:
   contents: 'Niger/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
   since: '2026-12-23'
 
+Niger::plot_inputs::purchase-in-both-seasons:
+  waves: ['2011-12']
+  columns: [Quantity_purchased, Value_purchased]
+  rule: >-
+    2011-12 asks inputs twice: the dry season, December 2010 to May 2011 (3C,
+    ecvmaas3c_p1), and the 2011 rainy season (2C, ecvmaas2c_p1).  Where one household
+    has the same quantity bought (question 8a) and the same amount paid (8b), both above
+    zero, on the same input line (question 2) in both, with the input used in both, the
+    purchase is served on the dry-season row, the earlier season, and Quantity_purchased
+    and Value_purchased are NA on the rainy-season row, which carries this key.  Both rows
+    stay, with their use and their Purchased as recorded.  78 rows, 43 households,
+    4,533,000 FCFA.
+  function: lsms_library.countries.Niger._.niger:derive_purchase_in_both_seasons
+  inputs: lsms_library.countries.Niger._.niger:inputs_purchase_in_both_seasons
+  raw_variables: [hid, as02cq02, as02cq03, as02cq04, as02cq05a, as02cq05b, as02cq07, as02cq08a,
+                  as02cq08b, as03cq02, as03cq03, as03cq04, as03cq05a, as03cq05b, as03cq07,
+                  as03cq08a, as03cq08b]
+  assumptions:
+    - text: >-
+        the dry season is the earlier of the two, although 3C comes after 2C on the form.
+      basis: questionnaire
+      evidence: >-
+        ECVMA_Quest_AGR_P1_V10.pdf, PDF p. 25, 3C.4 "durant la contre-saison 2010/2011
+        (Décembre 2010-Mai 2011)" and p. 20, 2C.4 "durant la saison des pluies 2011/2012";
+        the rest, and what speaks against it, in Niger/_/CONTENTS.org.
+    - text: >-
+        the two lines are one purchase written twice, not two equal purchases.  The files do
+        not say so.
+      basis: derived-from-data
+      evidence: >-
+        78 of the 244 lines with a payment in both seasons are equal in both numbers.  Dealing
+        the dry season's payments out at random among the households with the same input line
+        gives 8 on average and 15 at most (200 draws).  On 71 of the 78 the quantity used, its
+        unit and the crop are equal too.
+    - text: >-
+        the purchase belongs to the earlier season, so a round total counts it once.  The
+        quantity used is left in both.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-24 on GH #2395, "keep for the earlier season, and don't
+        duplicate in later."
+  validated_against: >-
+    tests/test_gh2395_niger_input_payments.py: the 78 rows found again from the released files
+    without this function, both columns NA on them and on no other row that has an answer, the
+    dry-season rows equal to the released file, and derivation_inputs returning both filed lines.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
+  since: '2026-12-24'
+
 Niger::shocks::code25-rank-inferred:
   waves: ['2021-22']
   columns: [HowCoped0, HowCoped1, HowCoped2]

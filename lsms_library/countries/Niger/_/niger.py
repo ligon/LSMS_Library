@@ -1992,6 +1992,119 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
             + numeric.astype('Int64').astype('string'))
 
 
+# Answers of the 2011-12 input lines that are served as missing (GH #2395, maintainer 2026-12-24).  The
+# dry season, December 2010 to May 2011 (3C), is the EARLIER one; the rains of 2011 (2C) follow it,
+# although they come first on the form.
+PURCHASE_IN_BOTH_SEASONS = 'Niger::plot_inputs::purchase-in-both-seasons'
+#: Key -> the columns that are missing on its lines.
+_ECVMA_2011_WITHHELD = {
+    PURCHASE_IN_BOTH_SEASONS: ['Quantity_purchased', 'Value_purchased'],
+}
+#: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
+_ECVMA_2011_RULED = {
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 78},
+    '3C': {},
+}
+#: Section -> the prefix of its variables and its file.
+_ECVMA_2011_INPUTS = {'2C': ('as02cq', 'ecvmaas2c_p1.dta'), '3C': ('as03cq', 'ecvmaas3c_p1.dta')}
+
+
+def _ecvma_2011_answers(raw, section):
+    """The used lines of one section's numeric read, under names common to both sections."""
+    prefix, _ = _ECVMA_2011_INPUTS[section]
+    names = {'line': '02', 'used': '03', 'crop': '04', 'use': '05a', 'unit': '05b',
+             'bought': '08a', 'paid': '08b'}
+    out = raw[['hid'] + [prefix + q for q in names.values()]].set_axis(['hid', *names], axis=1)
+    return out[out['used'].eq(1)].apply(pd.to_numeric, errors='coerce')
+
+
+def _ecvma_2011_same_in_3c(rainy, dry, also=()):
+    """The 2C lines whose purchase, and whose *also* answers, 3C has on the same input line."""
+    asked = ['hid', 'line', 'bought', 'paid', *also]
+    here, there = (x[x['bought'].gt(0) & x['paid'].gt(0)][asked].fillna(-1) for x in (
+        _ecvma_2011_answers(rainy, '2C'), _ecvma_2011_answers(dry, '3C')))
+    same = pd.MultiIndex.from_frame(here).isin(pd.MultiIndex.from_frame(there))
+    return pd.Series(rainy.index.isin(here.index[same]), index=rainy.index)
+
+
+def derive_purchase_in_both_seasons(rainy, dry):
+    """The 2C lines whose purchase is filed with the same numbers in 3C, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::purchase-in-both-seasons``.  *rainy* and *dry* are the
+    numeric reads of ``ecvmaas2c_p1`` and ``ecvmaas3c_p1``.  A 2C line is True when 3C has a line of
+    the same household (``hid``) and input line (question 2) with the same quantity bought (8a) and
+    the same amount paid (8b), both above zero, the input used (question 3) in both seasons.  On these
+    lines the quantity bought and the amount are served as missing: the purchase stays on the 3C line.
+    """
+    return _ecvma_2011_same_in_3c(rainy, dry)
+
+
+def ecvma_2011_input_rulings(rainy, dry):
+    """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold."""
+    return {'2C': {PURCHASE_IN_BOTH_SEASONS: derive_purchase_in_both_seasons(rainy, dry)},
+            '3C': {}}
+
+
+def check_ecvma_2011_input_rulings(rulings):
+    """Stop the build unless every rule finds as many lines as it was ruled on."""
+    found = {section: {key: int(lines.sum()) for key, lines in keys.items()}
+             for section, keys in rulings.items()}
+    if found != _ECVMA_2011_RULED:
+        raise AssertionError(f'plot_inputs 2011-12: the released lines changed.  The rulings of GH #2395 '
+                             f'are for {_ECVMA_2011_RULED}; these files have {found}')
+
+
+def withhold_ecvma_2011_answers(df, lines):
+    """*df* with the ruled answers missing and the keys in ``Derivation``.  *lines* is key -> a
+    boolean array in the order of *df*."""
+    from lsms_library.derivations import union_keys
+    keys = pd.Series(pd.NA, index=df.index, dtype='string')
+    for key, hit in lines.items():
+        df.loc[hit, _ECVMA_2011_WITHHELD[key]] = float('nan')
+        keys[hit] = [union_keys([old, key]) for old in keys[hit]]
+    return df.assign(Derivation=keys)
+
+
+def _ecvma_2011_filed(wave, key):
+    """Section -> its released lines that carry *key*, under their own names, on ``(t, i, input_obs)``;
+    and the whole files."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f"{key} is ['2011-12'], not {wave!r}")
+    data = Path(countries_root()) / 'Niger' / wave / 'Data' / 'NER_2011_ECVMA_v01_M_Stata8'
+    raw = {section: tools.get_dataframe(str(data / name), convert_categoricals=False)
+           for section, (_, name) in _ECVMA_2011_INPUTS.items()}
+    out = {}
+    for section, keys in ecvma_2011_input_rulings(raw['2C'], raw['3C']).items():
+        prefix, name = _ECVMA_2011_INPUTS[section]
+        if key not in keys:
+            continue
+        lines = raw[section].loc[keys[key], ['hid'] + [
+            prefix + q for q in ('02', '03', '04', '05a', '05b', '07', '08a', '08b')]]
+        hh = lines['hid'].apply(i)
+        obs = _ecvma_input_observations(hh, lines[prefix + '02'], data / name, script_path=__file__)
+        out[section] = lines.set_axis(pd.MultiIndex.from_arrays(
+            [[wave] * len(lines), hh, obs], names=['t', 'i', 'input_obs']))
+    return out, raw
+
+
+def _ecvma_2011_pairs(wave, key):
+    """The two filed lines of each pair side by side, on the served 2C row."""
+    filed, raw = _ecvma_2011_filed(wave, key)
+    rainy = filed['2C']
+    dry = raw['3C'][raw['3C']['as03cq03'].eq(1)]
+    dry = dry[['hid'] + [c.replace('as02cq', 'as03cq') for c in rainy if c != 'hid']]
+    out = rainy.merge(dry, left_on=['hid', 'as02cq02'], right_on=['hid', 'as03cq02'],
+                      how='left', validate='one_to_one')
+    return out.set_axis(rainy.index)
+
+
+def inputs_purchase_in_both_seasons(wave):
+    """The registry ``inputs`` callable of purchase-in-both-seasons: the 2C line and the 3C line of
+    each purchase, side by side under their own names, on the served 2C row."""
+    return _ecvma_2011_pairs(wave, PURCHASE_IN_BOTH_SEASONS)
+
+
 _PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
 
 
@@ -2018,6 +2131,7 @@ def _finish_plot_inputs(df, t):
     if 'Unit_purchased' in df.columns:
         df['Unit_purchased'] = df['Unit_purchased'].astype('string')
     bought = [col for col in ['Unit_purchased', 'Value_purchased'] if col in df.columns]
+    marked = ['Derivation'] if 'Derivation' in df.columns else []    # 2011-12 only
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
@@ -2044,7 +2158,7 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + bought + ['Applied']
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + bought + ['Applied'] + marked
     return df[keep].set_index(_PLOT_INPUT_KEYS)
 
 
