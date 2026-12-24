@@ -172,7 +172,7 @@ def _lines(t, labels):
 
 
 @pytest.mark.requires_s3
-def test_every_answered_seed_line_is_served(ng):
+def test_every_answered_seed_line_is_served(ng, monkeypatch):
     from lsms_library.country import Country, grain_reports
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -183,6 +183,7 @@ def test_every_answered_seed_line_is_served(ng):
     walk = country.updated_ids
     seed = flat[flat['input'].eq('Seed')]
     assert flat.loc[~flat['input'].eq('Seed'), 'input_obs'].eq(SENTINEL).all()
+    monkeypatch.chdir(NIGERIA / '2010-11' / '_')   # as a wave script runs
     labels = ng._crop_labels()
     key = ['i', 'plot_id', 'crop', 'input_obs']
     got_counts = {}
