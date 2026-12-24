@@ -481,30 +481,94 @@ The longstanding updated-ID coverage warning remains.
 Sorted row and schema fingerprints are unchanged for 260,612 earlier roster rows and the full 71,954-row sample.
 The whole-wave YAML and mapping hashes move all 22 registered Malawi country fingerprints and no earlier-wave fingerprints.
 
+* 2026-12-23 -- anthropometry: Age_months is years times 12 plus months (GH #2355)
+
+=Age_months= was years times 12, copied from the World Bank's code (=cage=), which uses the
+months only where years are blank.  A child of 2 years and 7 months had 24, and every baby 0.
+It is now =hh_b05a= times 12 plus =hh_b05b= (=local_tools.age_in_months=, shared with
+Ethiopia).  This departs from the World Bank's code.
+
+*The months are those beyond the completed years.*  Every household form asks "How old is
+[NAME]?" with a YEARS and a MONTHS box: under 6 years "give years and months", above that
+"years only" (2010-11 p. 6, 2013-14 p. 5, 2016-17 p. 5); in 2019-20 the form's limit is 5 (p. 5).
+The 2019-20 data do not follow that limit: all 1,859 five-year-olds in the two rosters have a
+months answer.  Of the measured people aged 5 or more in that wave, all in the panel, 353 have
+months: 350 aged 5 and 3 aged 6 or 7.  For 319 of them the months are not 0.  No other measured
+person aged 6 or more has a months answer, so their age stays years times 12.  No months answer
+of a measured person is over 11.
+
+| Wave    | People | Changed | Under 5: changed |    of | Mean rise under 5 | 0 before | 0 now |
+|---------+--------+---------+------------------+-------+-------------------+----------+-------|
+| 2010-11 |  7,788 |   7,157 |            7,145 | 7,729 |               5.5 |      748 |     0 |
+| 2013-14 |  2,534 |   2,346 |            2,339 | 2,515 |               5.6 |      393 |     0 |
+| 2016-17 |  8,712 |   7,285 |            7,137 | 7,791 |               5.6 |      865 |     2 |
+| 2019-20 | 12,004 |   7,949 |            7,630 | 8,372 |               5.4 |    1,596 |    67 |
+
+The 0s that are left are 0 years and 0 months.  483 children aged 5 now have more than 60
+months (12, 7, 148 and 316), so tables of the WHO child standards that end at 60 months no
+longer give them a height-for-age, weight-for-age or BMI-for-age score.  Weight-for-height does
+not use the age.
+
+*The age comes from the visit of the measurement* (maintainer's decision, 2026-12-23).  In
+2013-14 and in the 2016-17 panel half the households were measured at Visit 2
+(=interview_status= "Panel B" with two visits).  Their people now get the Visit 2 age,
+=hh_b06_3a= times 12 plus =hh_b06_3b=.  Where that is blank they would keep the Visit 1 age;
+it is blank for nobody.  Everybody else keeps the Visit 1 age.  So do people in households
+with one combined visit, where they have one: 165 of 166 in 2013-14 and 2 of 132 in 2016-17; the
+others get the Visit 2 answer.  The two answers differ for 7 of the 165 and for one of the 2.
+That one's Visit 1 answer is 4 months and Visit 2 answer 9, and the household's only interview
+date is filed under Visit 2, so 9 may be the better age.  =household_roster= still
+serves the Visit 1 age, so the two tables can differ for these people.  This comes on top of
+the table above:
+
+| Measured at Visit 2, with a Visit 1 age   | 2013-14 | 2016-17 |
+|-------------------------------------------+---------+---------|
+| People                                    |   1,135 |     709 |
+| No Visit 2 age: the Visit 1 age is kept   |       0 |       0 |
+| Age changes                               |   1,107 |     322 |
+| - it rises                                |   1,101 |     306 |
+| - it falls                                |       6 |      16 |
+| Mean change, all of them (months)         |     3.1 |     2.2 |
+
+*Idiosyncrasy: in 2016-17 the Visit 2 answer often repeats the Visit 1 answer.*  Among people
+with a months answer it is the same to the month for 318 of 627, against 25 of 1,131 in
+2013-14.  Such an age can still be some months too low.
+
+*Idiosyncrasy: the 2019-20 panel has the same split, and only the Visit 1 age.*  Its roster has
+one age, taken at Visit 1 ("Panel B 2 Visits": =moduleB_start_date= in =hh_meta_19= is the
+Visit 1 date for 1,375 of 1,385 households).  Their measurement was at Visit 2: of the 2,503
+people measured in those households, =moduleV_start_date= is nearer to the Visit 2 date for 2,494
+and to the Visit 1 date for 3; it is blank for 3 and undecided for the rest.  The visits are
+93 days apart at the median.  840 of the 2,503 are under 5.  By their month and year of birth
+(=hh_b06a=, =hh_b06b=) the stated age is right at Visit 1 (median difference 0.2 months) and a
+median 3.1 months too low at Visit 2.  So =Age_months= is about 3 months below the age at the
+measurement for these children.  No stated answer can correct it, and no age is worked out from
+the birth date.
+
+*Check against Module V, 2013-14.*  Of the 1,135, 1,133 have an age in Module V, taken with the
+measurement.  It equals the Visit 2 age for 1,061 of them and the Visit 1 age for 29, and is
+within one month of the Visit 2 age for 1,093.
+
+*Module V asks the age again.*  Its form says "reconfirm exact age - must include both years
+and months".  Only 2010-11 and 2013-14 release those answers (=hh_v04a=, =hh_v04b=).  They
+are used only for the check above.
+
 * 2026-12-23 -- anthropometry: Age_months from Visit 2 where Visit 1 has no age (GH #2023)
 
 167 measured people, 10 in 2013-14 and 157 in 2016-17, had no =Age_months=: Visit 1 has
 neither their years (=hh_b05a=) nor their months (=hh_b05b=).  They now get it from the
-Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  A
-Visit 1 value is never changed.  The rows are not marked.  Nobody in the table lacks an
+Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  The rows are not marked.  Nobody in the table lacks an
 age any more.
 
-*Idiosyncrasy: =Age_months= is years times 12, not the age in months.*  It copies the
-World Bank code (=cage=): months are used only where years are blank, which is the case for
-no measured person with a Visit 1 age.  The forms ask for "years and months" under age 6
-(under 5 in 2019-20), and no months answer is over 11: they are the months beyond the
-years, which the column leaves out.  So a child of 2 years and 7 months has 24, and a
-baby has 0: 3,578 of the 30,871 values served before this change are 0, and all are
-multiples of 12.  The Visit 2 ages follow the same rule, so that the column has one
-meaning; 24 of the 167 are 0.  All 167 have years; 40 have no months, all aged 6 or more,
-so that blank changes nothing.
+The Visit 2 ages follow the rule of the entry above, like all others.  All 167 have years; 40
+have no months, all aged 6 or more.
 
 *Which visit the measurement was taken at.*  The IHPS 2016 information document
 (=ihps_2016_bid_updated_final.pdf=, p. 8, Table 4 on p. 9, and p. 27) gives Panel A the full
 household questionnaire, Module V included, at Visit 1 and Panel B at Visit 2, and a
 household found only at Visit 2 everything in one sitting.  The 2013-14 data show the same:
-Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among people in two-visit
-households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
+Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among measured people in
+two-visit households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
 Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
 
 | The 167, by =interview_status=    | 2013-14 | 2016-17 | Measured at    |
@@ -515,9 +579,7 @@ Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
 So their age and their measurement come from the same visit.  In 2013-14 Module V's own age
 equals the Visit 2 age, years and months, for all 10.
 
-*The reverse holds for others, and is unchanged.*  Panel B people with two visits and a Visit 1
-age were measured at Visit 2 but have the Visit 1 age: 1,135 in 2013-14, whose Visit 2 age is
-3.1 months more on average, and 709 in 2016-17.
+Panel B people with two visits and a Visit 1 age get the Visit 2 age too: the entry above.
 
 * 2026-12-23 -- 2013-14 and 2016-17 roster: the Visit 2 age where Visit 1 has none (GH #2023)
 
@@ -577,8 +639,10 @@ Visit 1 age are.  Most are "new" at Visit 2.
 *=people_last7days.working_age=* tests the same age in 2016-17 ("Answered activities and
 the age threshold", below).  2013-14 has its own marker there (=hh_e02=).
 
-*=anthropometry.Age_months=* follows the same rule since the entry above: 167 of the 1,055
-were measured.
+*=anthropometry.Age_months=* fills a blank Visit 1 age in the same way: 167 of the 1,055 were
+measured.  It does not keep every Visit 1 age.  The 1,844 people measured at Visit 2 who have
+both ages get the Visit 2 age there, and for 1,429 of them it is a different one (entry
+"Age_months is years times 12 plus months" above).
 
 *Blank ages in the other waves* (left as they are; no other wave releases a Visit 2 age):
 
@@ -8555,6 +8619,12 @@ file (=_/missing_codes.yml=):
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
 
+* 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
+
+The food files (Module G; Module I in 2004-05) hold a line for every food in every household.
+=recorded_food_lines= drops the lines with no quantity acquired (bought, produced or given) and no payment
+before the text is decoded.  The table does not change; the build is shorter.
+
 * 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
 
 =HH_MOD_B_13= and =HH_MOD_C_13= hold two person numbers: the line number (=hh_b01=, =hh_c01=) and =PID=,
@@ -8563,3 +8633,31 @@ line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met 
 It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
 20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
 Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
+
+* 2026-12-23 -- the IHS3 kilogram factors had Central and Southern exchanged (GH #2369)
+
+=2010-11/_/ihs3_conversions.csv= is Appendix D ("Regional mean item unit conversion factors") of
+=2010-11/Documentation/Malawi_IHS3_Food_Item_Conversion_Factors.pdf=, pp. 17-21.  *Three waves read it*:
+2010-11, 2013-14 and 2016-17 (2019-20 and 2024-25 have the IHS5 factors).  It gave each Central factor to
+the South and each Southern factor to the Centre.  Only the labels were exchanged: all 831 cells (277
+item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
+
+- /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
+  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
+  Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
+  factor that was exchanged now has the right region.  That is not to say every
+  served factor equals the PDF's: 2016-17 groundnut flour does not, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
+  the two (unit 6A, Central 0.085 and Southern 0.065, against 0.08 and 0.05 in the PDF).
+- /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
+  its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
+  factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
+  Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
+- /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
+  baseline EA, so 152 rows of 57 households in Northern clusters moved too.
+- =Quantity_kg= changed on 84,334 / 7,745 / 64,248 rows (median 15-19%); the totals hardly move because
+  the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
+  because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
+- The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
+  key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
+
+Pinned by =tests/test_gh2369_malawi_kg_regions.py=.

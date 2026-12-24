@@ -334,3 +334,29 @@ def household_roster(df):
     df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Niger::plot_inputs::organic-total-98-unknown).
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).
+
+    `i` and `input` as plot_inputs.py builds them (niger.i, harmonize_input).'''
+    from lsms_library.ehcvm import unknown_manure_total_inputs
+    from lsms_library.paths import countries_root
+    here = _Path(countries_root()) / 'Niger'
+    country = tools.get_formatting_functions(here / '_' / 'niger.py', 'niger')
+    input_map = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    data = here / wave / 'Data'
+    labels = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=True)
+    codes = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=False)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ner2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    codes['i'] = [country['i'](pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(labels['grappe'], labels['menage'])]
+    codes['input'] = country['_input_labels'](labels['s16bq01'], input_map).to_numpy()
+    return unknown_manure_total_inputs(codes, s16a, wave)

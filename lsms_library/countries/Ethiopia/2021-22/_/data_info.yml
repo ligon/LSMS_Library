@@ -349,3 +349,24 @@ nonfood_expenditures:
         i: household_id
         j: item_cd_30day
     myvars: {}
+
+farm_participation:
+    # GH #2347: section 12C Q1, the household cropping screen, and the cover's Q13,
+    # which says who was asked it.  Stacked, one row per household and file; the hook
+    # mapping.py:farm_participation tells the files apart by `_fp_file` and calls
+    # lsms_library/farm_participation.py.  Codes, not labels: the builder reads them.
+    converted_categoricals: false
+    file:
+        - sect_cover_hh_w5.dta
+        - sect12c_q1_hh_w5.dta:
+            _fp_file:
+                - household_id
+                - mappings: _fp_screen_row
+    idxvars:
+        i: household_id
+    myvars:
+        _fp_file:
+            - household_id
+            - mappings: _fp_cover_row
+        saq13: saq13
+        s12cq01: s12cq01

@@ -425,6 +425,8 @@ def test_a_tenth_of_the_households_withheld(country):
     flat = plain.reset_index()
     sale = (flat['use'].eq('sold') & flat['Response'].eq('reported') & flat['Quantity'].gt(0)
             & flat['Value'].gt(0) & flat['i'].astype(str).isin(hold)).fillna(False).astype(bool)
+    if country == 'Ethiopia':      # section 12's sales donate, and are counted, once: from crop_production
+        sale &= ~flat['production_obs'].astype(str).str.startswith('reported:s12:')
     want = flat[sale].groupby(flat['t'].astype(str)).size()
     assert got['excluded_sales']['crop_disposition'] == {
         w: int(want.get(w, 0)) for w in rec['waves']}

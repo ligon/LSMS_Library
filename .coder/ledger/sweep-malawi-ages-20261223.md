@@ -48,4 +48,5 @@ Development `da7d36234` was merged after that; the three tables that change, the
 Its counts for Malawi go from 1,133 people to 107 (2004-05 106, 2024-25 1): in all 21,977 people, 11,346 households, 56 rounds, 189 households not served.
 
 ## §6 Not done
-`anthropometry.Age_months` still reads Visit 1 only: missing for 167 measured people, all among the 1,055.
+`anthropometry.Age_months` read Visit 1 only and was missing for 167 measured people, all among the 1,055. Done since: Visit 2 fills them (GH #2023), and people measured at Visit 2
+get the Visit 2 age (GH #2355, `2355-anthropometry-age-in-months.md`).
