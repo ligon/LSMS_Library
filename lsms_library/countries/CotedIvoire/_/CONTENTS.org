@@ -2206,3 +2206,52 @@ else's age moves.
 minus the birth year, and disagreed with the roster for 502 people in 2018-19 and 797 in 2021-22.
 499 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
 unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT (2021-22 PDF p. 87).  Stata labels: 2018-19 "16B.09c. Montant", 2021-22
+"16B.09c. Quelle est la valeur totale [INTRANT] achetée?".  This wave's 2018-19 CAPI accepts only a
+multiple of 5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas
+un multiple de 5"); every payment in both files is one.  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19, filed and served | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 |
+| 2021-22, filed | 9,112 | 9,093 | 9,106 | 9,112 | 9,087 |
+| 2021-22, served | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 |
+
+No zero, no negative, no code-shaped value, no payment on a line that did not buy.  CFA served:
+864,661,090 (2018-19) and 655,044,765 (2021-22, of 655,535,265 filed).
+
+*This country: the 38 damaged 2021-22 households* (=plot_inputs=, "38 households have lost their
+input codes", above).  Their applied lines collide on the key (88 rows on 32 keys) and core keeps
+the most complete row of each.  The 16 purchase lines and 16 payments (CFA 490,500) that 2021-22
+filed but does not serve are all theirs, discarded with their rows, as their quantities already
+were.  *A payment must not choose the row.*  It adds a cell, and on one key it would have made core
+keep a different row: E2_887008 files three lines on (=Seed=, =Autre tubercule=, =Kg=), a 1 kg gift,
+a 50 kg purchase (1 =Sac(50kg)=, 16,000 CFA) and a 5 kg gift.  Without the payment they tie and core
+keeps the first; with it core kept the purchase, moving seven other columns.  So
+=2021-22/_/plot_inputs.py= serves the payment on a repeated key only on the row core keeps without it
+(chosen with =country.most_complete_row=, core's own selector), and every other column and the grain
+report (55 destroyed, 31 conflicting groups) are as before.
+
+*Extremes, served as filed; questions with the maintainer.*  2018-19 761/3 pays 280,000,000 CFA for
+140,000 L of herbicide (2,000 a litre, against a median of 2,500; the quantity is one of the four largest
+noted under "2018-19 =plot_inputs= reads the purchase"): a third of the wave's payments and 69% of
+its herbicide spending.  Inorganic fertilizer bought by the kilogram at 25 to 75 times the wave's
+median price per kg, on 50 kg or more, looks like a 50 kg sack's price paid per kilogram: 13 lines
+in 2018-19 (CFA 103,818,185, e.g. 1049/9 urea 1,450 kg for 18,850,000 and 1037/1, 1037/2 NPK
+1,000 kg for 13,450,000 each) and 5 in 2021-22 (CFA 52,017,700, e.g. 1016/6 NPK 1,250 kg for
+31,250,000).  The other countries have 0 or 1 such line per wave.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 22 of 22 =Country._table_cache_hash= and the 44 =Wave._input_hash= of 2018-19 and
+2021-22 move (not the four 1985-89 waves); no other country, 0 =build_transforms_fingerprint=.

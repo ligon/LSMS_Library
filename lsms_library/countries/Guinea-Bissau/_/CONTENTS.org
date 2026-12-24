@@ -1484,3 +1484,35 @@ else's age moves.
 with the roster for 316 people.
 270 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
 unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Qual é a quantidade e o valor total de [INSUMO] comprados?", columns
+QUANTIDADE / UNIDADE / MONTANTE; 2018-19 Stata label "16B.09c. Montant (CFA)".  The CAPI accepts only a multiple of
+5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas un multiple
+de 5", read in Côte d'Ivoire's 2018-19 CAPI).  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country: 2018-19 only.*  2021-22 declares no =plot_inputs= (=2021-22/_/= has no script and
+its =data_info.yml= no entry), so wiring it is a table for a new wave and its own PR (coordinator,
+2026-12-23).  Its s16b is fetchable (=2021-22/Data/s16b_me_gnb2021.dta=): 5,487 applied lines
+from 2,606 households, 1,216 purchases, each with a payment (CFA 14,815,960, largest 300,000).  Its
+labels are Portuguese, as here, and its unit card has five codes; it would key households by the
+wave's =E2_= id (=2021-22/_/mapping.py=).  2018-19, one row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19 | 1,231 | 1,231 | 1,231 | 1,231 | 1,231 |
+
+No zero, no negative, no code-shaped value, nothing off the five-franc grid, no payment on a line
+that did not buy; CFA 11,321,525.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 23 of 23 =Country._table_cache_hash= and 23 of 46 (2018-19 only) =Wave._input_hash= move; no other
+country, 0 =build_transforms_fingerprint=.

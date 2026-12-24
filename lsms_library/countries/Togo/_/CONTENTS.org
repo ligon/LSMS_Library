@@ -2051,3 +2051,38 @@ the Site Q reports are unchanged.
 
 Looked at and kept (ruling item 3): 2021-22 grappe 389 menage 1, NPK, 98 kg; 2018 grappe
 364 menage 11, urea, 99.  Every purchase and gift quantity is served as recorded.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT.  Stata labels: 2018 "16B.09c. Montant (CFA)", 2021-22 "16B.09c.
+Quelle est la valeur totale [INTRANT] achetée?".  The CAPI accepts only a multiple of
+5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas un multiple
+de 5", read in Côte d'Ivoire's 2018-19 CAPI).  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country:* the 2018 wave directory is =2018= and its s16b is =2018/Data1/s16b_me_tgo2018.dta=
+(see =Data1= above); 2018 has read the purchase question only since 2026-11-13, when the gift
+question stopped standing in for it.  Both waves are served, one row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018 | 7,128 | 7,128 | 7,128 | 7,122 | 7,122 |
+| 2021-22 | 8,600 | 8,600 | 8,600 | 8,600 | 8,600 |
+
+No zero, no negative, no payment on a line that did not buy; CFA 176,920,943 (2018) and
+208,449,900 (2021-22).  *Two 2018 payments of 9,999* are the only amounts off the five-franc grid:
+113/10 cuttings, 3 Charrette (3,333 a charrette; median of the other 47, 7,500) and 133/4 other
+seeds, 2,000 kg (5 CFA/kg; median 445).  Served as recorded, as development served the
+quantities; whether to decode them is with the maintainer, with the same question in Benin,
+Senegal and Burkina Faso.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 23 of 23 =Country._table_cache_hash= and 46 of 46 =Wave._input_hash= move; no other
+country, 0 =build_transforms_fingerprint=.

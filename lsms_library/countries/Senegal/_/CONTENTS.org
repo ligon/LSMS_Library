@@ -1914,3 +1914,42 @@ Looked at and kept (ruling item 3): 2021-22 grappe 441 menage 8, groundnut seed,
 Gros" used and 98 kg bought for 78,400 FCFA; 2018-19 grappe 184 menage 5, herbicide, 98 L;
 grappe 280 menage 1's gift of 98 Charrettée (=s16bq07a=; its =Quantity= 98 is blanked).
 Every purchase and gift quantity is served as recorded.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT.  Stata labels: 2018-19 "16B.09c. Montant (CFA)", 2021-22 "16B.09c.
+Quelle est la valeur totale [INTRANT] achetée?".  The CAPI accepts only a multiple of
+5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas un multiple
+de 5", read in Côte d'Ivoire's 2018-19 CAPI).  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country: 2021-22 serves the payment twice, and both are kept* (coordinator, 2026-12-23).
+=_/s16b_2021.py= keeps the raw =s16b= transport (GH #1483), so the raw =s16bq09c= column was already
+served; its =AMOUNTS= map now also serves it as =Value_purchased=, and the two are equal row for
+row.  Its 16 cells of 9,999 are decoded to NA in both, by the tier-B decision of GH #2161 (census
+rank 103).  2018-19's =s16bq09c= has no tier-B decision: its 9 cells of 9,999 are served as
+recorded.  One row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19 | 4,956 | 4,950 | 4,951 | 4,956 | 4,945 |
+| 2021-22 | 4,282 | 4,266 (4,282 as filed) | 4,277 | 4,281 | 4,261 |
+
+No zero, no negative, no payment on a line that did not buy; CFA 171,631,251 (2018-19) and
+173,717,070 (2021-22).  The 9,999s are the only amounts off the five-franc grid in either file.
+Several households answer it on most of their purchases (2021-22 469/5 on all 3, 482/11, 484/3
+and 484/9 on 3 of 4; 2018-19 182/7, 213/7 and 499/5 on 2).  At face value the prices range from
+plausible (2018-19 95/4 cowpea seed, 20 kg at 500/kg against a median 600) to impossible (2018-19
+499/5 NPK, 500 kg at 20/kg against 200).  Whether the 2018-19 ones should follow 2021-22 is with the
+maintainer.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave (and =_/s16b_2021.py= is a country module), so 24 of 24 =Country._table_cache_hash=
+and 48 of 48 =Wave._input_hash= move; no other country, 0 =build_transforms_fingerprint=.
