@@ -52,6 +52,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
@@ -179,6 +181,10 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2293: one row per crop on the planting roster of a plot and visit,
+    # harvested or not.  `planting_obs` separates varieties that share `j`.
+    # `v` is kept for crop_production's reason.
+    plantings: (t, v, i, plot_id, j, season, planting_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
     # columns, not levels: each use carries its own unit and state.  `use` is a closed
@@ -434,6 +440,9 @@ Index Info:
       plot_id: Farm-level
       season: unknown_season
       production_obs: unresolved_observation
+    plantings:
+      season: unknown_season
+      planting_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -925,7 +934,257 @@ Columns:
         (GH #1967), even where GPS supplies Area. Nigeria treats direct
         GPS readings below 10 m² as missing in both planting and harvest
         visits (GH #1518). Its keys distinguish an estimate substituted
-        for that reading from a plot retained with Area missing.
+        for that reading from a plot retained with Area missing. Niger
+        2011-12 marks ten parcels whose Area is the second visit's GPS figure
+        (GH #2364).
+    AreaCheck:
+      type: str
+      optional: true
+      note: >-
+        Set only on parcels read one by one whose areas look wrong; the
+        values are as recorded. `gps_suspect`: `MeasuredArea`, and so `Area`,
+        looks wrong. `report_suspect`: `AreaSelfReported` looks wrong, which
+        says nothing for the GPS figure. `unclear`: the two cannot both be
+        right and the record does not say which is wrong. NA means not
+        flagged, NOT verified. First declared for Niger 2011-12 and 2014-15
+        (GH #2364), 14 parcels.
+      spellings:
+        gps_suspect: []
+        report_suspect: []
+        unclear: []
+    # GH #2361, #2362, #2363.  First declared for Niger's ECVMA waves (2011-12,
+    # 2014-15).  Each `*Status` column says why its value is or is not there.
+    CurrentUse:
+      type: str
+      optional: true
+      note: >-
+        Whether the household itself uses the parcel at present, over the period
+        the survey's question names. Niger 2011-12 asks about this rainy season
+        or the dry season just past, 2014-15 about this rainy season only, so the
+        rounds are not comparable. A parcel lent or rented out is `no`.
+        `missing_code` is the survey's own missing-value code; NA is no answer.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+    NonUseReason:
+      type: str
+      optional: true
+      note: >-
+        Why the household does not use the parcel; asked where `CurrentUse` is
+        `no`.
+      spellings:
+        fallow: []
+        lent_out: []
+        pledged_out: []
+        rented_out: []
+        other: []
+        missing_code: []
+    RainySeasonUse:
+      type: str
+      optional: true
+      note: >-
+        Whether the household itself uses the parcel in the rainy season of the
+        interview. Not a harvest: a parcel planted and lost is `yes`. `blank` is
+        a record with no answer, `no_record` a parcel with no row in the
+        survey's input section.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+        blank: []
+        no_record: []
+    RainySeasonArea:
+      type: float
+      optional: true
+      note: >-
+        Area in hectares the respondent says was used in that rainy season.
+        Reported, not measured, and served as recorded: it can exceed `Area` and
+        `AreaSelfReported`. A recorded 0 stays 0.
+    RainySeasonAreaStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `RainySeasonArea` is or is not served. `code_like` is a figure that
+        looks like a mistyped missing-value code and is served NA; `not_asked`
+        is a parcel not used in the rains.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+        no_record: []
+    NotMeasuredReason:
+      type: str
+      optional: true
+      note: >-
+        Why the parcel was not measured by GPS at the first visit; asked where
+        `GPSMeasured` is False.
+      spellings:
+        in_locality_too_far: []
+        outside_locality: []
+        household_unavailable: []
+        other: []
+        missing_code: []
+    DistanceFromHome:
+      type: float
+      optional: true
+      note: >-
+        Distance in kilometres from the dwelling, as the respondent reports it.
+        `PlotDistanceToHousehold` is the geospatial one.
+    TransportMode:
+      type: str
+      optional: true
+      note: >-
+        Usual means of transport to the parcel.
+      spellings:
+        on_foot: []
+        bicycle: []
+        motorcycle: []
+        car: []
+        cart: []
+        donkey: []
+        other: []
+        missing_code: []
+    TravelMinutes:
+      type: float
+      optional: true
+      note: >-
+        Minutes from the dwelling to the parcel by `TransportMode`, as reported.
+    ParcelSalePrice:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        What the parcel would sell for today, in local currency, in the opinion
+        of the respondent. Hypothetical, asked of owners only, for the whole
+        parcel. Not a transaction and not additive with the two amounts below.
+    ParcelSalePriceStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelSalePrice` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    ParcelRentalValue:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        What the parcel would rent for over one farming campaign (12 months), in
+        local currency, if the owner rented it to another household.
+        Hypothetical, asked of owners only.
+    ParcelRentalValueStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelRentalValue` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    ParcelRentOrPledge:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        Amount in local currency of the actual rent or pledge, asked of
+        households that hold the parcel in rent or in pledge (`Tenure`
+        rented_in, or pledged under other_tenure). A rent and a pledge are
+        different things: read it with the tenure.
+    ParcelRentOrPledgeStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelRentOrPledge` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    SecondVisitLink:
+      type: str
+      optional: true
+      note: >-
+        Whether the parcel's household, field and parcel numbers are found on
+        the parcel list of the second (post-harvest) visit: once, on more than
+        one row, not at all, or the household has no row there. The other
+        `SecondVisit*` columns are served only where it is `unique`.
+      spellings:
+        unique: []
+        ambiguous: []
+        no_parcel: []
+        no_household: []
+    SecondVisitGPSArea:
+      type: float
+      optional: true
+      note: >-
+        GPS area in hectares as written on the second visit's parcel list. In
+        Niger's ECVMA the form tells the interviewer to COPY the first visit's
+        figure and to fill it in only where it was blank, so an equal value
+        confirms nothing. The first visit's `GPSMeasured` does not describe it.
+    SecondVisitGPSStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `SecondVisitGPSArea` is or is not served. `filler_7` and `filler_1`
+        are areas of 7 and 1 square metres on parcels with no first reading: a
+        filler, served NA.
+      spellings:
+        recorded: []
+        zero: []
+        missing_code: []
+        filler_7: []
+        filler_1: []
+        blank: []
+    SecondVisitGPSComparison:
+      type: str
+      optional: true
+      note: >-
+        The two visits' stored GPS figures side by side, positive readings only
+        and whatever `GPSMeasured` says: `same`, `different`, `first_only`,
+        `second_only` or `neither`. `same` is what copying produces.
+      spellings:
+        same: []
+        different: []
+        first_only: []
+        second_only: []
+        neither: []
+    SecondVisitSurveyedBefore:
+      type: str
+      optional: true
+      note: >-
+        The second visit's own answer to whether the parcel was surveyed at the
+        first visit (Niger 2014-15; not asked in 2011-12).
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+    SecondVisitRainySeasonUse:
+      type: str
+      optional: true
+      note: >-
+        As `RainySeasonUse`, answered at the second visit.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
     Tenure:
       type: str
       note: |
@@ -2064,9 +2323,58 @@ Columns:
         reading it as a harvest is a category error; the only sanctioned
         use is `Quantity * KgFactor` on the SAME row, which is what
         `harvest_kg` does.
+    # GH #1964 (ruling 2026-12-21): `additive: true` marks a column that
+    # `labels=` may SUM where a relabel gives two source crops one key
+    # (lsms_library/_relabel_sum.py).  Every column without it must agree
+    # inside such a group or the group is left as it is.  The entries below
+    # exist only to carry that flag: no `type`, which would recast the
+    # served column (`_load_canonical_dtypes`), and no `monetary`.
+    Quantity:
+      optional: true
+      additive: true
+      note: The harvest quantity of the line, in its unit `u`.
+    Quantity_sold:
+      optional: true
+      additive: true
+      note: The quantity sold, in `Unit_sold`.
+    Value_sold:
+      optional: true
+      additive: true
+      note: What the sale brought in, in local currency.
+    Value_harvested:
+      optional: true
+      additive: true
+      note: The household's own valuation of the line's harvest (Nigeria).
+    Value_seed:
+      optional: true
+      additive: true
+      note: Value of the harvest kept for seed (GhanaLSS).
+    Value_given:
+      optional: true
+      additive: true
+      note: Value of the harvest given away (GhanaLSS).
+    Value_lost:
+      optional: true
+      additive: true
+      note: Value of the harvest lost (GhanaLSS).
+    Area_ha:
+      optional: true
+      additive: true
+      note: |
+        The line's area in hectares.  Additive under `labels=` (GH #1964,
+        ruling 2026-12-22): EthiopiaRHS's is each crop's share of its plots,
+        so two crops' areas add.  GhanaLSS 1987-88 and 1988-89 (Q2, acres
+        harvested) overlap where a household intercrops: its crop areas sum
+        to a median 2.0 times its farmed acres (Y09A ACRFRM) where any line
+        is intercropped, 1.0 where none is; they are seldom the farm area
+        repeated (all equal in 596 of 4,569 multi-crop households).  It has
+        no relabel group under any label column (measured 2026-12-22), so
+        nothing of it sums; a crosswalk that gave two of its crops one label
+        would.
     Quantity_kg:
       type: float
       optional: true
+      additive: true
       note: |
         Harvest kilograms for this line. A recorded total takes precedence,
         e.g. Niger 2011-12 `as02eq07c` "quantite en kgs recoltee", or 2021-22
@@ -2221,6 +2529,7 @@ Columns:
     Quantity_sold_kg:
       type: float
       optional: true
+      additive: true
       note: |
         The sale in kilograms, the sold-side twin of `Quantity_kg`. A recorded
         total takes precedence. For Burkina Faso 2018-19 and 2021-22 Panel,
@@ -2516,7 +2825,13 @@ Columns:
           processed_for_sale -- the design note's eight;
           input_repayment, paid_in_kind, other -- uses an instrument groups
           its own way (Ethiopia section 11, GH #2125), served as asked, never
-          re-cut.
+          re-cut;
+          share_consumed, share_sold, share_seed, share_paid_in_kind,
+          share_animal_feed, share_other -- "what proportion of your crop
+          product have you used for ..." (GH #2125, rulings 2026-12-21 and
+          2026-12-23).  These rows hold `Percent`, with `percent_of` naming what it
+          is a share of, and no amount: never add one to anything but its own
+          line's shares.  Ethiopia.
         `given` is one token (ruling 2026-12-21): where an instrument puts
         in-kind payments in the same question as gifts, they are in `given`,
         and the country's data_scheme.yml says so.
@@ -2534,6 +2849,12 @@ Columns:
         input_repayment: []
         paid_in_kind: []
         other: []
+        share_consumed: []
+        share_sold: []
+        share_seed: []
+        share_paid_in_kind: []
+        share_animal_feed: []
+        share_other: []
     Quantity:
       type: float
       required: true
@@ -2639,8 +2960,40 @@ Columns:
       type: float
       optional: true
       note: |
-        A share of the harvest the instrument records for the use instead of,
-        or beside, a quantity, in percent.
+        A share the instrument records for the use instead of, or beside, a
+        quantity, in percent; `percent_of` says of what.  On a `share_*` row it is
+        the whole answer.  As recorded, a few above 100; a line's shares need
+        not add up to 100.  A W1 section 12 loss is recorded in tenths and
+        served times ten, keyed `Ethiopia::crop_disposition::
+        sect12-loss-tenths`.
+    percent_of:
+      type: str
+      optional: true
+      note: |
+        What `Percent` is a share of: `production` (the crop harvested or
+        produced) or `stock` (what is in storage at the interview).  Set
+        wherever `Percent` is, and on every `share_*` row; NA on a row with no
+        `Percent`.  A `Percent` with NA here is one whose denominator the
+        country has not recorded: none is served today (Mali and Burkina Faso
+        declare `Percent` and serve it empty).  Never compare a share of one
+        with a share of the other.  Ethiopia; ruling 2026-12-21.
+      spellings:
+        production: []
+        stock: []
+    use_timing:
+      type: str
+      optional: true
+      note: |
+        Whether the use has happened, not a time span: `realised` (what was done, or is so at the
+        interview), `realised-or-planned` (one answer to "was (or will be)":
+        the two cannot be told apart) or `planned` (what the household will
+        do).  From the wording of the wave's form, the same on every row of a
+        use in a wave and section.  Ethiopia; NA where a country has not
+        recorded it.
+      spellings:
+        realised: []
+        realised-or-planned: []
+        planned: []
     Response:
       type: str
       required: true
@@ -2684,7 +3037,9 @@ Columns:
         `Burkina_Faso::crop_disposition::emc-plate-kg`.  Ethiopia (ruling Q3
         (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
         `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
-        (`Quantity_kg`).  Two keys on one row are joined by '+'.
+        (`Quantity_kg`); on its section 12 rows `::sect12-period` (an answer
+        about another period than the season's) and `::sect12-loss-tenths`
+        (`Percent`).  Two keys on one row are joined by '+'.
     harvest_finished:
       type: bool
       optional: true
@@ -2753,7 +3108,8 @@ Columns:
       optional: true
       note: |
         Valued calls only.  Why a row has no `Value`, the first that
-        applies: `contradicts_gate` (the amount contradicts its gate; no
+        applies: `share_not_amount` (a `share_*` row: a proportion, never
+        valued), `contradicts_gate` (the amount contradicts its gate; no
         ruling says which to believe, so it neither is valued nor donates),
         `not_reported` (coded, gate-yes-blank or blank: no amount),
         `quantity_zero_kg_positive` (a 0 beside positive instrument
@@ -2765,6 +3121,37 @@ Columns:
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+  plantings:
+    # GH #2293; guide: docs/guide/plantings.md.
+    PlotAreaPlanted:
+      type: float
+      required: true
+      note: |
+        The planted area of the whole PLOT at this visit, in HECTARES, as
+        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
+        crops: take one value per plot and visit.  An implausible value is
+        served; the quantity screen flags only the largest.  NA where not recorded.
+    AreaUnit:
+      type: str
+      required: true
+      note: |
+        The original survey unit before conversion to hectares, as on
+        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
+    intercropped:
+      type: bool
+      optional: true
+      note: |
+        The plot's crop stand at this visit: True mixed, False pure, NA not
+        recorded.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot's area under this crop, as recorded and
+        never renormalised: a plot's answers need not sum to 100.  NA is no
+        answer.  On a pure stand the question is skipped, so `intercropped`
+        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        100 on most pure stands.
   plot_labor:
     Derivation:
       type: str
@@ -2799,6 +3186,7 @@ Columns:
       type: float
       optional: true
       monetary: true
+      additive: true
       note: |
         What the household paid for the purchased part of the input on this
         row, in local currency, as recorded on the same source record as the
@@ -2806,6 +3194,16 @@ Columns:
         records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
         by nothing the survey pairs it with) only where both refer to one
         purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
+    # GH #1964: as under crop_production above, flag-only entries for the
+    # relabel sum; no `type`.
+    Quantity:
+      optional: true
+      additive: true
+      note: The quantity of the input used on the row, in its unit `u`.
+    Quantity_purchased:
+      optional: true
+      additive: true
+      note: The part of the input that was purchased.
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

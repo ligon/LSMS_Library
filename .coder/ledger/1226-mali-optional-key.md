@@ -66,7 +66,11 @@ today's public tree without that pin.
 - `harmonize_food` in the Mali country Org file uses `Code` for its
   own existing text lookup and year flags such as `2018-19` at lines
   171-190, not the native numeric s05 `s05q01`. The optional label is
-  allowed to be `x` or `---` and not a unique product name. Native
+  allowed to be a label several products share, not a unique product name.
+  (Corrected 2026-12-23: `x` and `---`, which this sentence named, are not
+  labels. By the maintainer's ruling of that day they are missing labels, so
+  `labels='2018-19'` now serves the Preferred view and every product keeps its
+  own key; a real shared label still reaches the native-code `variety`.) Native
   codes are data to retain, never inferred from Description, optional label
   or another instrument's dictionary.
 

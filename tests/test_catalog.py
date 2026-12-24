@@ -273,29 +273,43 @@ def test_gh915_synthetic_tree_traversal_is_refused_under_every_root_form(synthet
             ll.Country(name, allow_unregistered=True)
 
 
-def test_gh915_a_entry_symlinked_out_of_the_root_is_listed_but_refused(
+def test_gh1085_entry_symlinked_out_of_the_root_is_neither_listed_nor_accepted(
         synthetic_root, tmp_path):
-    """PINS CURRENT BEHAVIOUR; it decides nothing (#915-a, undecided by @ligon).
-
-    An entry that is a symlink to a registered directory OUTSIDE the root is
-    listed by countries() -- ``is_dir()`` follows the link -- but Country()
-    refuses it as path traversal, with or without the opt-in.  So "the
-    accepted set is exactly countries()" holds EXCEPT for such entries.  A
-    symlinked entry that stays inside the root is accepted like its target.
-    Decide #915-a and this test changes with it: (a) drops ``LinkOut`` from
-    countries(); (b) makes Country() accept it.  The ``LinkOut`` refusal is
-    not changed by resolving the root (it held before that too): this test
-    pins it, it does not fix it."""
+    """GH #1085, ruling (a) (2026-12-21): one containment predicate,
+    ``catalog._resolves_within``, for countries() and Country().  An entry that
+    is a symlink to a registered directory OUTSIDE the root is omitted from
+    countries() and refused by Country() as path traversal, with or without
+    the opt-in.  A symlinked entry that stays inside the root is listed and
+    accepted like its target.  Until #1085 ``LinkOut`` was listed and then
+    refused (this test used to pin that)."""
+    from lsms_library.catalog import _is_country_entry, _is_registered, _resolves_within
     outside = (tmp_path / "outside" / "Gamma").resolve()
     (outside / "_").mkdir(parents=True)
     (outside / "_" / "data_scheme.yml").write_text("Data Scheme: {}\n")
     (synthetic_root / "LinkOut").symlink_to(outside, target_is_directory=True)
     (synthetic_root / "LinkIn").symlink_to("Alpha", target_is_directory=True)
-    assert ll.countries() == ["Alpha", "LinkIn", "LinkOut"]
+    assert ll.countries() == ["Alpha", "LinkIn"]
     ll.Country("LinkIn")
     for opt in (False, True):
         with pytest.raises(ValueError, match="path traversal"):
             ll.Country("LinkOut", allow_unregistered=opt)
+    # One predicate: the listing and the constructor read the same function.
+    assert not _resolves_within(synthetic_root, "LinkOut")
+    assert _resolves_within(synthetic_root, "LinkIn")
+    assert not _is_country_entry(synthetic_root, "LinkOut")
+    assert not _is_registered(synthetic_root, "LinkOut")
+    assert {n for n in ll.countries()} == {n for n in ["Alpha", "LinkIn", "LinkOut"]
+                                             if _is_registered(synthetic_root, n)}
+
+
+def test_gh1085_constructor_and_listing_share_the_containment_predicate():
+    """A mutant that drops the predicate from either side, or gives one side
+    its own copy, fails: both call ``catalog._resolves_within``."""
+    import inspect
+    from lsms_library import catalog, country
+    assert "_resolves_within(" in inspect.getsource(catalog._is_country_entry)
+    assert "_resolves_within(" in inspect.getsource(country.Country.__init__)
+    assert ".is_relative_to(" not in inspect.getsource(country.Country.__init__)
 
 
 def test_gh915_refusal_is_read_from_disk_not_the_cached_list(synthetic_root):
