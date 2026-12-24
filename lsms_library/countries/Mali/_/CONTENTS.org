@@ -6914,3 +6914,5 @@ Same good, checked on the labels, the units and the price in the same cluster an
 - /Fresh fish, 2018-19, is not joined./  The market prices =Carpe=, =Capitaine= and =Chinchard=; the
   household form asks for =Poisson frais type 1= to =type 4= and never names a species.  In the same
   cluster and unit the dearest of the three costs 1.8 times the cheapest (median of 517 cells; more than twice in 39%).
+- In =harmonize_food= each market spelling stands above the household one: =labels='Code'= takes the
+  last row of a name, so it still gives the household's label for a food.

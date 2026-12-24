@@ -26,3 +26,6 @@ def test_price_label_and_household_label_share_a_name(foods, wave, price_label, 
         assert row[wave].iloc[0].strip() == 'x', label
         names[label] = row['Preferred Label'].iloc[0].strip()
     assert names[price_label] == names[household_label]
+    # labels='Code' serves a name's last row: the household label
+    named = code[foods['Preferred Label'].str.strip() == names[household_label]]
+    assert named.iloc[-1] == household_label
