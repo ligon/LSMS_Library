@@ -246,6 +246,17 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     qty = pd.to_numeric(raw['s16bq03a'], errors='coerce')
     if (country, wave) == ('Niger', '2021-22'):
         qty = qty.mask(qty == 9999)          # GH #865 sentinel, as the script does
+        # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the same
+        # household coded 98 at 16A.24 is unknown; stated here from the two raw files.
+        s16a = local_tools.get_dataframe(path.with_name('s16a_me_ner2021.dta'),
+                                         convert_categoricals=False)
+        coded = set(zip(s16a.loc[s16a['s16aq24a'] == 98, 'grappe'],
+                        s16a.loc[s16a['s16aq24a'] == 98, 'menage']))
+        unknown = (raw['s16bq01'].isin([1, 2]) & qty.eq(98)
+                   & pd.Series([k in coded for k in zip(raw['grappe'], raw['menage'])],
+                               index=raw.index))
+        assert int(unknown.sum()) == 23
+        qty = qty.mask(unknown)
     purchased = raw['s16bq08'].map({1: True, 2: False})
     qpur = pd.to_numeric(raw['s16bq09a'], errors='coerce')
     gift = raw['s16bq05'].map({1: True, 2: False})

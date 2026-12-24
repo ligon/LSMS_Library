@@ -574,7 +574,10 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
     build = extract(DRIVER, ['build'], {'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
-        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet']})['build']
+        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],
+        # GH #2343: the organic-total rule has its own tests; here it changes nothing.
+        'derive_unknown_manure_total': lambda got, s16a: None,
+        'stamp_unknown_manure_total': lambda got, blank, country: got})['build']
     with pytest.raises(RuntimeError, match='stopped before serialization'):
         build()
     assert paths == [tmp_path / 'Senegal/2021-22/_/plot_inputs.parquet']
