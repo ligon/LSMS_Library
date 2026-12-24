@@ -14,7 +14,7 @@ from lsms_library.paths import countries_root
 
 COUNTRY = 'EthiopiaRHS'
 IN_BOTH = {'10_103', '14_132', '14_134'}
-#: In food3.dta and in no raw round-3 module: probably misnumbered.
+#: Wrong numbers in food3.dta: the raw module has their rows under others.
 FOOD_FILE_ONLY = {'8_62', '10_23', '10_38', '10_86', '10_527'}
 ADDED = {
     '1994b': IN_BOTH,
@@ -54,8 +54,9 @@ def _extract(food):
 
 
 def test_a_food_only_household_gets_its_recorded_village_and_no_weight(erhs):
-    out = erhs.sample(_extract([('1_1', 1.0), ('2_7', 2.0), ('2_7', 2.0),
-                                (pd.NA, 2.0)]))
+    with pytest.warns(UserWarning, match='1 of 4 food row'):
+        out = erhs.sample(_extract([('1_1', 1.0), ('2_7', 2.0), ('2_7', 2.0),
+                                    (pd.NA, 2.0)]))
     assert list(out.index) == ['1_1', '2_5', '2_7']
     assert list(out['v']) == ['1', '2', '2'] == list(out['strata'])
     assert (out['Rural'] == 'Rural').all()

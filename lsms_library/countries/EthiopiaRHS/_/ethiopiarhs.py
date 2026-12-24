@@ -384,10 +384,15 @@ def _food_only_households(food, held):
 
     ``food`` is the food file at item grain: ``i`` = (q1c, household number)
     and ``v`` = the recorded ``q1c``.  Raises :class:`FoodVillageError` when
-    a row has no ``q1c``, a household has two, or ``v`` disagrees with the
-    village in the household key.  The key is only checked against ``v``,
-    never read to supply it.  A row with a village and no household number
-    has no household (one row of food3.dta) and adds nothing.
+    the file gave no rows or a row has no ``q1c``.  A row with a village and
+    no household number has no household (one row of food3.dta): it adds
+    nothing, and a warning counts it.
+
+    The other two refusals, a household with two villages and a ``v`` that
+    disagrees with the key, cannot come from the files: the key is made from
+    the same ``q1c``.  They guard the YAML and the ``i`` formatter, so that a
+    key built from another column cannot serve a wrong village.  A wrong
+    ``q1c`` in the file makes a different household and is not detected.
     """
     if food.empty:
         raise FoodVillageError('EthiopiaRHS sample: the food file gave no rows.')
@@ -396,6 +401,12 @@ def _food_only_households(food, held):
         raise FoodVillageError(
             f'EthiopiaRHS sample: {n_blank} food row(s) have no q1c, so the '
             "household's village is not recorded.")
+    n_unnumbered = int(food['i'].isna().sum())
+    if n_unnumbered:
+        warnings.warn(
+            f'EthiopiaRHS sample: {n_unnumbered} of {len(food)} food row(s) have a '
+            'village and no household number, so they add no household.',
+            stacklevel=2)
     food = food[food['i'].notna()].assign(v=lambda x: x['v'].map(tools.format_id))
     n_values = food.groupby('i')['v'].nunique()
     if (n_values > 1).any():

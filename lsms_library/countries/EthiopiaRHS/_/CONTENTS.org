@@ -1834,10 +1834,23 @@ and 17 of =food3.dta= (1995) had no =v= and no Woreda: 19 and 111 rows of
 one row: =v= is the =q1c= recorded on its food rows, =strata= is =v= as for
 every ERHS row, and =weight= and =panel_weight= are blank, because the uniform
 1.0 of the other rows is this library's and not the survey's.  A weighted
-result still leaves these households out.  No roster row is made.  The hook
-raises (=FoodVillageError=) if a food row has no =q1c=, if a household has two,
-or if =q1c= disagrees with the household key.  Each village has one =q1b=
-(woreda) in both food files; villages 17-20 share one.
+result still leaves these households out.  No roster row is made.  Each village
+has one =q1b= (woreda) in both food files; villages 17-20 share one.
+
+The hook raises (=FoodVillageError=) if the food file gives no rows or a food
+row has no =q1c=.  Its two other refusals (a household with two villages, a
+village unlike the key) guard the code and not the data: the household key is
+made from the same =q1c=.  A food row without a household number (one, =food3=,
+coffee in village 9) adds no household; a warning counts it.
+
+=sample= needs the food file now.  If =food2.dta= or =food3.dta= cannot be
+found, =sample()= fails with =FileNotFoundError=, and every household table of
+every wave is served without =v= and with a =SampleUnavailableWarning=.  That
+is what happens already when =demo123.dta= is missing; a second file in a
+=file:= list has no softer rule.
+
+*The value labels of =q1c= in =food2= and =food3= swap villages 5 and 6* (code 6
+reads "Yetmen").  The codes are right; do not decode them.
 
 *This corrects two older statements above.*  The first is that the gap is "not
 fixable without a different roster source": the village is on the food rows.
@@ -1848,16 +1861,37 @@ modules of rounds 2 and 3, and the household record of the round (=r2p1s1a=,
 =14_136=, =14_137=.  Whether the archive's person files could give them roster
 rows is not examined.
 
-*Five of the 1995 households are probably misnumbered.*  =8_62=, =10_23=,
-=10_38=, =10_86= and =10_527= are in =food3.dta= and in no raw round-3 module;
-=consumptionaggregates_123456.tab= has food for them and no total consumption.
-(=8_62= is also a number in 1997's =demo4.dta=, the only later round file with
-any of the five.)
-In the same two villages, six households are in the round's household record and
-have no food rows: =8_45=, =8_49=, =8_61=, =10_40=, =10_64= and =10_528=.  The
-likely reading is a wrong household number in the food file.  Nothing held
-says which belongs to which, so no number is reassigned.  The village holds
-either way, but =sample= may count up to five households twice in 1995.
+*Five households of =food3.dta= carry a wrong number.*  The round's raw food
+module, =_dataverse_archive/r3p3s6a3.tab=, has the same food rows under other
+numbers:
+
+| number in =food3= | number in the raw module | food rows that match |
+|-------------------+--------------------------+----------------------|
+| =8_62=            | =8_61=                   | 5 of 5               |
+| =10_23=           | =10_24=                  | 11 of 11             |
+| =10_38=           | =10_40=                  | 4 of 4               |
+| =10_86=           | =10_64=                  | 20 of 20             |
+| =10_527=          | =10_528=                 | 4 of 4               |
+
+Item, quantity, unit and value agree on every row, except that three unit codes
+of =10_86= are 15 where the raw module has 56.  No other raw household shares
+more than 4 rows with any of the five.  The raw numbers are in the round's
+household record, =demo123= and the crop file; the =food3= numbers are in none of
+them.  =food3= has no rows of its own under the raw numbers, except one of
+=10_24='s twelve (item 31).  (=8_62= is a number of its own in 1997's
+=demo4.dta=.)  =consumptionaggregates_123456.tab= repeats the slip: it has
+round-3 food for the five and none for four of the raw numbers.
+
+*Every other household of both food files was compared with its raw module, both
+ways* (item, quantities and value; 2026-12-24).  In 1995 no other household
+matches another number better than its own.  =8_45= and =8_49=, which also have no
+food rows in =food3=, have one blank row in the raw module: they reported none.
+
+*In 1994b it is the raw module that is wrong, and =food2.dta= is right.*
+=r2p3s6a.tab= has rows under =10_4=, =10_5=, =5_35= and =3_11= that =food2= has
+under =10_5=, =10_6=, =5_36= and =3_12= (five of =3_11='s nine).  No other round-2
+module has a =10_4= or a =5_35=, and all have the four numbers of =food2=.
+Nothing is changed there.
 
 Left as they are: 200 food households of 1989, one crop household of 2004
 (=7_29=), and 215 crop households and one =hhsize= household (=14_50=) of 2009.
