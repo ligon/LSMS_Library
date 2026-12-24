@@ -20,6 +20,8 @@ open and nothing is posted.
 - **This ledger's earlier sections.**  From §1 to the stage-2 inventory,
   they are the pre-build design, kept as written.  Where the build
   departed from them, "What changed from the design above" says so.
+- **Stage 2 was built on 2026-12-24** on `sweep/consumption-stage2-20261224`:
+  "Stage 2 as built", the last section.
 - **Where the design-time measurements came from.**  They are cold reads
   in `/local/job43595150/data/agwc-inv1` (node n0228, commit `8034b77db`),
   with logs in `.../out/agwc-logs/`.
@@ -1423,3 +1425,61 @@ files wired in stage 1 (16 EHCVM, 2 EthiopiaRHS):
 Rule 3: 0 households are unmatched against `sample()` in any of the 17 wired waves. Half of it is reported at read time: an aggregate with no `sample()` household is served with `v` NA, which Site I reports. The other half, a `sample()` household with no aggregate, is reported by no call; the CONTENTS entries count it. Rule 1's count is a build-time warning that the cache does not keep, so a stage-2 file with repeats needs the count stamped before it is wired. Stage 2's files are where these rules have work to do. The
 Malawi IHS4 and Nigeria visit files are listed in the ledger's inventory.
 I suggest closing this issue when stage 2 lands.
+
+# Stage 2 as built (2026-12-24)
+
+Lane `sweep/consumption-stage2-20261224`, base `b6fdf86d2`.  `gitnexus` was not
+available; call sites were swept with `rg`.
+
+**Reused, unchanged:** the index, the columns, `melt_aggregates`, `harmonise`, the
+three framework registry entries, `Country._serve_consumption`.  **Changed in
+`consumption.py`:** `COMPONENTS` gains `food away from home`, `education`,
+`utilities`, `rent`, `durables`; `melt_aggregates` always writes `HouseholdSize`
+(Malawi 2010-11 has none).  **No new basis, period or price word.**
+
+Per wave: a `consumption:` block in `data_info.yml`, a `consumption` hook in the
+wave's `mapping.py` (Tanzania 2008-15: a script, because two files make one wave),
+and `_CONSUMPTION` / `_CONSUMPTION_EVIDENCE`.  Which series, scales and counts:
+each country's `CONTENTS.org` entry of 2026-12-24.
+
+## Settled by the data, against or without a label
+
+| claim | check |
+|---|---|
+| Malawi 2016-17 `rexpagg` is the household's (label: per capita) | `rexpagg = rexpaggpc x hhsize`; `poor` is `rexpaggpc` below the line |
+| Uganda 2019-20 `nrrexp30` carries a regional food index (label: nominal) | food part over reported food peaks at one ratio in each of 8 region by urban/rural groups; 57% of 633 households without own produce within 0.1% of it, none within 0.1% of 1 |
+| Nigeria W1-W3 `totcons` is per person and yearly | kerosene and firewood columns x `hhsize` = 30-day spending x 365/30 for 98-100% of households, six files |
+| Ethiopia's year is 52 weeks | the most common ratio of `food_cons_ann` to 7-day purchases is exactly 52 |
+| Tanzania: Extended and 2019-20 `expm` leave out clothing, rent, durables | the other ten columns add up to `expm` exactly |
+| Ethiopia 2018-19 leaves out house rent | regression coefficient of the reported rent 0.035, other items 0.8 to 2.0 |
+
+## Design points
+
+- **Rent and durables are components, not columns.**  The index has the level for
+  it, and the names suit the EHCVM producers' "Loyer impute" and "Valeur usage BD".
+- **Stage 1 already mixed definitions** (EHCVM `dtot` includes imputed rent and the
+  use value of durables; EthiopiaRHS 2004 does not), so the harmonised total does
+  not claim one.  The guide states the definition per country and wave.  New here:
+  Tanzania 2014-15 has both within one wave, by sample.
+- **#2166's repeat count is a registry entry**, `Uganda::consumption::exact-repeat-dropped`
+  (`rows: 0`, the deletion convention), not a new parquet stamp: every read lists
+  it and `derivation_inputs` returns the line.  A test ties it to the build's count.
+- **Considered, not done:** undoing Uganda's or Malawi 2004-05's deflator; filling
+  Malawi 2010-11's size from the roster; one definition for Tanzania 2014-15 by
+  subtracting rent, durables and clothing (our construction, not the producer's).
+
+## Measured (cold unless said)
+
+- Other tables of the five countries, base `b6fdf86d2` against the branch: 28, 27, 24,
+  26 and 31 (Ethiopia, Malawi, Nigeria, Tanzania, Uganda) equal, order included.
+- `consumption`: Ethiopia 136,583 rows, Malawi 212,575, Nigeria 42,946, Tanzania 53,337,
+  Uganda 18,573.  Harmonised: 25,349, 48,654, 33,255, 10,233, 0.
+- Cold, warm, per wave, and `LSMS_BUILD_BACKEND=make` (empty and filled root): equal.
+  Under make, a Tanzania round without an aggregate used to return the whole table;
+  fixed with `Logical Table Waves`.
+- `sample()` holds every household served.  58 households of Tanzania 2014-15 have `v` NA,
+  as in `sample()`.
+- Hashes: 362 of 582 tables, 1,342 of 2,452 waves, 0 of 51 `build_transforms_fingerprint`,
+  1 of 38 `framework_imports_fingerprint` (EthiopiaRHS).  The component names alone: 216,
+  518, 0, 1.
+- Mutants: 10, all caught (one after a check was added).
