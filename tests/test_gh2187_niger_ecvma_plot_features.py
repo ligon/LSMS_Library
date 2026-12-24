@@ -479,7 +479,7 @@ def test_tier_b_decision_decodes_999_in_the_2014_gps_field_only():
 # --------------------------------------------------------------------------
 
 #: Raw counts on the held files (native read), per field and code.
-NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0},
+NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0, 1: 8},
                 "AS01Q06": {999999: 29, 999998: 0},
                 "AS01Q07": {999999: 286, 999998: 1, 999: 39}}
 #: A 999 that is not a code: counted native and kept by the decode.

@@ -220,12 +220,9 @@ Data Scheme:
     GPSMeasured:
       type: bool
       optional: true
-    # GH #2364 (ruling 2026-12-23): 2011-12 and 2014-15.  Derivation marks the ten
-    # 2011-12 parcels whose Area is the second visit's figure.
+    # GH #2364 (ruling 2026-12-23): 2011-12 and 2014-15.  The registry key of the ten
+    # 2011-12 parcels whose Area is the second visit's figure is in derivations.yml.
     AreaCheck:
-      type: str
-      optional: true
-    Derivation:
       type: str
       optional: true
     # GH #2361, #2362, #2363: Section 1 and 2A answers of the first visit and
