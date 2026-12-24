@@ -187,6 +187,7 @@ def test_keys_and_reads_that_do_not_line_up_are_refused():
 @pytest.mark.parametrize("over, match", [
     ({"s16dq16": [1, np.nan, 3, np.nan]}, "reason"),          # a reason on a plan
     ({"s16dq16": [np.nan, np.nan, 3, 1]}, "reason"),          # a reason with no stock
+    ({"s16dq12": [1, 1, 1, np.nan], "s16dq16": [np.nan, np.nan, 3, 1]}, "reason"),  # stock blank
     ({"s16dq17a": [0, np.nan, np.nan, np.nan]}, "zero or less"),
     ({"s16dq17a": [-5, np.nan, np.nan, np.nan]}, "zero or less"),
     ({"s16dq18": ["250 F", 9999, None, None]}, "not a number"),
@@ -307,6 +308,9 @@ def test_scheme(country):
     scheme = _yaml(ROOT / "countries" / country / "_" / "data_scheme.yml")["Data Scheme"]
     entry = dict(scheme["planned_crop_sales"])
     assert entry.pop("index") == "(t, i, plot_id, crop)"
+    # Mali and Niger serve an empty Derivation; Burkina Faso's holds keys.
+    if country != "Burkina_Faso":
+        assert entry.pop("Derivation") == {"type": "str", "optional": True}
     assert set(entry) == set(ps.COLUMNS) - {"Derivation"} == set(COLUMNS) - {"Derivation"}
     assert INFO["Index Info"]["index_info"]["planned_crop_sales"] == "(t, v, i, plot_id, j)"
 

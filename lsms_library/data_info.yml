@@ -3629,8 +3629,8 @@ Columns:
       optional: true
       note: |
         The main purpose of the stock, as the household gives it; NA without a
-        stock.  The two `sale-` values are the ones that skip the yes/no
-        question.
+        stock.  Most stocks kept for sale (1,698 of 2,118) also have an answer
+        to the yes/no question.  For the others see `Response`.
       spellings:
         own-consumption: []
         sale-at-higher-price: []
