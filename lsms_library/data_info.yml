@@ -126,6 +126,9 @@ Index Info:
     # GH #2242: producers' household rainfall.  `Period` is the weather year or
     # `average`, never the survey wave.  No `v`, as for household_geovariables.
     household_rainfall: (t, i, Period, Window)
+    # GH #2291, #2290: where the household lives relative to a baseline wave.
+    # No `v`: `v` is the sampling cluster, which a mover keeps.
+    household_residence: (t, i)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -627,6 +630,49 @@ Columns:
         As under `food_acquired.Derivation`: the registry key of a withheld
         field on this row (its `columns` entry names which one).  First
         instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
+  household_residence:
+    # GH #2291 (Malawi); GH #2290 (Tanzania, not built) adds its own columns.
+    # SkunkWorks/household_geovariables.org.  Every fact here is relative to a
+    # baseline wave.  None is a move between two consecutive interviews, and
+    # none says where the household farms.
+    Arm:
+      type: str
+      required: true
+      note: The part of the sample the household belongs to.
+      spellings:
+        panel: []
+        cross-section: []
+    BaselineWave:
+      type: str
+      optional: true
+      note: |
+        The wave the household's location is compared with.  Blank where there
+        is none, as for a cross-section household.
+    BaselineDistance:
+      type: str
+      optional: true
+      note: |
+        How far the household lives from where it, or the household it split
+        from, lived in BaselineWave: the producer's distance, in bands.  A
+        limit belongs to the nearer band: exactly 1 km is `at most 1 km`.
+        `unrecorded` is a panel household with no distance; `not applicable`
+        has no baseline.  The bands are not one scale across waves.  Malawi
+        2019-20 uses `under 5 km` and `5 km or more`, because its file has
+        nothing between 0 and 5 km; compare it with other waves at 5 km.
+      spellings:
+        at most 1 km: []
+        over 1 to 5 km: []
+        over 5 km: []
+        under 5 km: []
+        5 km or more: []
+        unrecorded: []
+        not applicable: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the band.
+        Blank on `unrecorded` and `not applicable`.
   plot_geovariables:
     SourceMember:
       type: str
