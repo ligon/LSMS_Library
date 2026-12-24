@@ -66,7 +66,20 @@ removed from the generator.
 ## 5 Not done
 
 - 2018-19 id `457085` (now numbered 457-40): still linked, no ruling.
-- The 8 with no pre-loaded member stay linked: nobody is recorded as gone.
+- The 8 with no pre-loaded member stay linked: nobody is recorded as gone. All 8 keep their
+  2018-19 number, which only 477 of the 3,227 panel households do. Heads (`s01q02` = 1), sex and
+  birth year, and current members matched / all:
+
+  | household | head 2018-19 | head 2021-22 | members | best other household of the grappe |
+  |---|---|---|---|---|
+  | 115-10 | man 1954 | man 1954 | 1/4 | 2 |
+  | 115-23 | man 1982 | man 1982 | 3/7 | 3 |
+  | 115-90 | man 1969 | man 1969 | 4/10 | 3 |
+  | 27-34 | man 1952 | man 1960 | 7/18 | 9 |
+  | 115-30 | man 1970 | man 1979 | 5/8 | 3 |
+  | 115-55 | man, by age 1962 | man, by age 1951 | 3/8 | 2 |
+  | 115-59 | man, by age 1986 | woman 1992 | 3/7 | 4 |
+  | 27-7 | man 1985 | man 1987 | 0/5 | 3 |
 - `panel_weight` stays `hhweight_panel` for the 14. The ruling in force (issue 1276, 3) gives it to
   the panel component and leaves the cross-section NA; it does not say what a panel household
   without a link gets. In Benin an unlinked household has NA. A question for the maintainer.
@@ -85,8 +98,8 @@ removed from the generator.
 > one of the 14 has a number that is another household's 2018-19 id.
 >
 > In a cold build only those 14 ids change: no row or value moves, and the earlier waves and the
-> 2021-22 cross-section are untouched. `panel_weight` is unchanged. Every Burkina Faso cache
-> rebuilds once; no other country's does.
+> 2021-22 cross-section are untouched. `panel_weight` is unchanged; one ruling for the EHCVM countries together is pending.
+> Every Burkina Faso cache rebuilds once; no other country's does.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
