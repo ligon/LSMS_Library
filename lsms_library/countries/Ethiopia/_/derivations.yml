@@ -853,9 +853,9 @@ Ethiopia::plot_inputs::payment-hundredfold:
         the payment lost its decimal point, so 14,725 is 147.25 Birr.  No document says so
       basis: modelling-choice
       evidence: >-
-        Ruling of the maintainer, 2026-12-24, for 2015-16 (GH #2395).  2013-14 and 2018-19 follow
-        the same rule and wait for his answer.  Measured: the 56 NPS lines cost 14.5 Birr per kg at
-        the median after dividing (usual 14.6) and lie in 6 EAs that also hold 135 ordinary lines.
+        Ruling of the maintainer, 2026-12-24, for the three waves (GH #2395).  Measured: the 56 NPS
+        lines cost 14.5 Birr per kg at the median after dividing (usual 14.6) and lie in 6 EAs that
+        also hold 135 ordinary lines.
         On 84 of the 88 lines another holder of the EA recorded the divided price within 5 percent.
     - text: >-
         three Urea payments of 2015-16 (26,250, 26,250 and 2,625 Birr, one holder) are divided on

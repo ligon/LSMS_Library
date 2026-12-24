@@ -1686,8 +1686,8 @@ The decimal point was lost: 14,725 for 13 kg of Urea is 147.25 Birr.
 - Rule: the price per kg bought is at least 30 times the wave's median for the input, /and/ after
   dividing it is half to twice that median, or within 5 percent of a price another holder of the same
   EA recorded.  Not where the kg bought are 1/100 of the kg used: there the quantity is wrong.
-- The ruling of 2026-12-24 was asked about 2015-16.  The 12 lines of 2013-14 and 2018-19 follow the
-  same rule and wait for confirmation; =ethiopia.PAYMENT_HUNDREDFOLD= has one line per wave.
+- Ruled by the maintainer on 2026-12-24 for the three waves.  =ethiopia.PAYMENT_HUNDREDFOLD= has one
+  line per wave.
 
 | Wave    | Input | Lines | EAs | Birr as recorded | Median price after | Usual price |
 |---------+-------+-------+-----+------------------+--------------------+-------------|

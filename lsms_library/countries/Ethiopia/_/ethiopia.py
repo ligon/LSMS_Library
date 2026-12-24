@@ -4235,8 +4235,8 @@ OTHER_FERTILIZER = 'Other Inorganic Fertilizer'
 PAYMENT_HUNDREDFOLD_KEY = 'Ethiopia::plot_inputs::payment-hundredfold'
 
 #: Lines the rule names, by wave and input.  A wave or input not here is not corrected,
-#: and a wave that gives another count stops the build.  2015-16 is ruled (2026-12-24);
-#: the other two waves await confirmation and are one line each to remove.
+#: and a wave that gives another count stops the build.  Ruled for all three waves
+#: (2026-12-24).
 PAYMENT_HUNDREDFOLD = {
     '2013-14': {'Urea': 7, 'DAP': 1},
     '2015-16': {'Urea': 19, 'DAP': 1, 'NPS': 56},
