@@ -138,6 +138,9 @@ Not built; for the maintainer to decide.
 - They also count, a little, against the change: 8 of the 20,455 priced records numbered 11 to
   112 use a number that the printed household card lacks. The list the enumerators had was
   not exactly that card.
+- What speaks for the household numbering is that the number fits. That the printed container
+  fits in 58% of matches is no counterweight: an unrelated container fits in 55%.
+- The per-kilogram test judges about one marked row in eight; the rest go by analogy.
 - No two rows would share a key. Each community file has one row per cluster and food.
 - Prices would not change, only what they are the price of.
 - The printed label would be kept in a column of its own, for example `u_recorded`, and the
