@@ -443,11 +443,21 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         raw['s16bq01'] = [1, 36]
     elif defect == 'missing_unit':
         raw['s16bq03b'] = pd.array([1, pd.NA], dtype='Int8')
-    reads, writes, maps = [], [], []
+    reads, writes, maps, rule = [], [], [], []
+    parcels = pd.DataFrame({'grappe': [12.0], 'menage': [3.0], 's16aq24a': [98.0]})
     def read(path, *, convert_categoricals):
-        assert path == '../Data/s16b_me_sen2021.dta' and convert_categoricals is False
+        assert path in ('../Data/s16b_me_sen2021.dta', '../Data/s16a_me_sen2021.dta')
+        assert convert_categoricals is False
         reads.append(path)
-        return deepcopy(raw)
+        return deepcopy(raw if path.endswith('s16b_me_sen2021.dta') else parcels)
+    # GH #2343: stand-ins for the shared rule (tested in test_gh2343_manure_total_98.py);
+    # here only that the driver hands it the projected frame and the s16a it read.
+    def derive(frame, s16a):
+        rule.append(('derive', deepcopy(frame), deepcopy(s16a)))
+        return pd.Series(False, index=frame.index)
+    def stamp(frame, blank, country):
+        rule.append(('stamp', country, list(blank)))
+        return frame
     def get_map(*, tablename, idxvars, **values):
         assert idxvars == 'Original Label' and values == {'Preferred Label': 'Preferred Label'}
         maps.append(tablename)
@@ -457,11 +467,16 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         writes.append(deepcopy(frame))
     build = extract(DRIVER, ['build'], {'get_dataframe': read,
         'get_categorical_mapping': get_map, 'to_parquet': write,
-        'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs})['build']
+        'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs,
+        'derive_unknown_manure_total': derive, 'stamp_unknown_manure_total': stamp})['build']
     if defect in ('none', 'tail', 'missing_unit', 'full_menu'):
         build()
         assert len(writes) == 1
         pd.testing.assert_frame_equal(writes[0], module.s16b_plot_inputs(raw, **kwargs), check_exact=True)
+        [(_, projected, s16a), (_, country, blank)] = rule
+        pd.testing.assert_frame_equal(projected, writes[0], check_exact=True)
+        pd.testing.assert_frame_equal(s16a, parcels, check_exact=True)
+        assert country == 'Senegal' and blank == [False] * len(writes[0])
         if defect == 'tail':
             assert writes[0].index.tolist()[-1] == ('2021-22', '12003', 'Seed', 'Autre semences', 'Kg')
             assert writes[0]['input_code_native'].tolist() == [1, 36]
@@ -475,8 +490,9 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
     else:
         with pytest.raises(module.S16b2021Error):
             build()
-        assert writes == []
-    assert reads == ['../Data/s16b_me_sen2021.dta']
+        assert writes == [] and rule == []
+    assert reads == ['../Data/s16b_me_sen2021.dta'] + (
+        ['../Data/s16a_me_sen2021.dta'] if writes else [])
     assert maps == ['harmonize_input', 'harmonize_seed_crop', 'u']
 
 
@@ -558,7 +574,10 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
     build = extract(DRIVER, ['build'], {'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
-        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet']})['build']
+        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],
+        # GH #2343: the organic-total rule has its own tests; here it changes nothing.
+        'derive_unknown_manure_total': lambda got, s16a: None,
+        'stamp_unknown_manure_total': lambda got, blank, country: got})['build']
     with pytest.raises(RuntimeError, match='stopped before serialization'):
         build()
     assert paths == [tmp_path / 'Senegal/2021-22/_/plot_inputs.parquet']

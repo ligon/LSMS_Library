@@ -335,8 +335,10 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # Re-pinned 2026-12-22 (issue 2212, PR #2262 review): one import after the
         # local_tools import binds the `consumption` hook
         # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no
-        # function in the module changed, food hooks included.
-        '2021-22/_/mapping.py': 'eb897709f6be921d51cccba8d348c1272923a58b1326656483d3dd79fc960b7c',
+        # function in the module changed, food hooks included.  Re-pinned 2026-12-23
+        # (issue 2343): one function appended, inputs_unknown_manure_total (plot_inputs'
+        # derivation_inputs); no hook changed.
+        '2021-22/_/mapping.py': 'ef7002dbe10a745d6e9b42f7c1774ae3d84f8dc6ba851785ec23c56b556adf18',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
