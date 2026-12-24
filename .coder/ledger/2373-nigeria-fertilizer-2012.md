@@ -101,6 +101,28 @@ calls) and the tests only.
     mixed-unit rule the larger number is kept, so the two columns may be in
     different units.
 
+## §6a Rulings (maintainer, 2026-12-23, relayed by the coordinator)
+
+1. **2012-13 free fertilizer (`s11dq8`): divide by 100**, as a registered
+   derivation (`Nigeria::plot_inputs::w2-free-fertilizer-hundredths`), basis
+   `modelling-choice`; the key on every served row whose `Quantity` takes a
+   corrected amount, a row that sums one with a purchase included; the recorded
+   number returned by `derivation_inputs`.  The rule applies to every line,
+   household 310087's "COW DUNG ==>ONE TONE" (100 recorded, served 1 kg)
+   included.  The naira reading of §6.1 is dropped.
+2. **The 17 untyped amounts stay out**, with the warning, and a `rows: 0` entry
+   (`Nigeria::plot_inputs::fertilizer-untyped-not-served`) whose `inputs`
+   returns the 17 lines.
+3. **Filed as GH #2390** ("Nigeria plot_inputs: fertilizer answers not read or
+   not served"), not for this branch: W3 e-wallet purchases (§6.4), W3 purchased
+   organic (§6.5), amounts paid (§6.8), other-specify answers naming a grade
+   (§6.6), W1's 99s (§6.3), the cheap purchases (§6.9) and household 200056
+   (§6.10).
+4. **The 2012-13 left-over manure (`s11dq4`) is served as recorded** (§6.2:
+   median 800 kg, max 4,300).
+
+The checks of ruling 1 against the files are in Phase 3 below.
+
 ## Notes carried from the review of the seed branch (`4a7d444f2`)
 
 - Note 2: the two seed refusals of `assemble_plot_inputs` ("no line id", "does
