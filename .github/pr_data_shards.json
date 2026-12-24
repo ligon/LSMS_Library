@@ -318,6 +318,7 @@
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
   "tests/test_gh2325_nigeria_demand_labels.py": 142,
+  "tests/test_gh2361_niger_parcel_answers.py": 14,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,

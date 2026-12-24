@@ -993,7 +993,8 @@ Niger::plot_features::second-visit-gps-area:
         (0.50 to 2.88), against 16 to 2,877 times apart at the first visit.
     - text: >-
         no rule carries this to other parcels: where the two figures differ by a power of
-        ten, the estimate sides with the first in 60 cases and with the second in 46.
+        ten (within 0.01 in log10), the estimate is nearer the first in 57 cases and the
+        second in 42.
       basis: modelling-choice
       evidence: 'GH #2364, maintainer ruling 2026-12-23: these ten only.'
   contents: 'Niger/_/CONTENTS.org, "2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)"'

@@ -790,8 +790,9 @@ def ecvma_parcel_answers(t, df, roster, work, second):
 
     First visit:
 
-    - ``CurrentUse`` (does the household use the parcel in this campaign, dry
-      or rainy season) and ``NonUseReason``.
+    - ``CurrentUse`` and ``NonUseReason``.  The question changes scope: 2011-12
+      (1.40) asks about this rainy season or the dry season just past, 2014-15
+      (1.38) about this rainy season only.
     - ``RainySeasonUse`` and ``RainySeasonArea`` (hectares, from square
       metres), with ``RainySeasonAreaStatus``.  ``no_record``: the parcel has
       no Section 2A row (2014-15, where 2A is a file of its own).  The area is

@@ -294,6 +294,12 @@ The checks run in a fixed order: an unknown table name first (with a
 suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
 `Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
 warning.
+
+A table is monetary for every country once one of its columns is declared monetary.
+`plot_features` became so with Niger's parcel values and rents, so its pooled frame has
+a `currency` index level everywhere; `currency=None` leaves it out
+([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly

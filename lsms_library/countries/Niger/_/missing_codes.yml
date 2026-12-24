@@ -812,7 +812,7 @@ decisions:
     tier: B
     evidence:
       - kind: mass-point
-        locator: "999998 on 2 parcels beside 999999 on 70; the next value below the codes is 970,745 m2, once"
+        locator: "999998 on 2 parcels beside 999999 on 72; the next value below the codes is 970,745 m2, once"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta
@@ -822,7 +822,7 @@ decisions:
     tier: B
     evidence:
       - kind: field-maximum
-        locator: "999999 m2 on 70 parcels, the maximum of the field, as in AS01Q06 and AS01Q07 (GH #2187)"
+        locator: "999999 m2 on 72 parcels (70 of them on the first-visit roster), the maximum of the field, as in AS01Q06 and AS01Q07 (GH #2187)"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
   - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta

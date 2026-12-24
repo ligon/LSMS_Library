@@ -942,9 +942,11 @@ Columns:
       type: str
       optional: true
       note: >-
-        Whether the household itself uses the parcel in the current campaign,
-        dry or rainy season. A parcel lent or rented out is `no`. `missing_code`
-        is the survey's own missing-value code; NA is no answer.
+        Whether the household itself uses the parcel at present, over the period
+        the survey's question names. Niger 2011-12 asks about this rainy season
+        or the dry season just past, 2014-15 about this rainy season only, so the
+        rounds are not comparable. A parcel lent or rented out is `no`.
+        `missing_code` is the survey's own missing-value code; NA is no answer.
       spellings:
         'yes': []
         'no': []

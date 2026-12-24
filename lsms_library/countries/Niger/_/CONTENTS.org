@@ -6607,6 +6607,12 @@ Routing.
   question.  No if fallow, lent, rented or pledged out (manual).  No skips the area.  2011-12
   asks 2A on the Section 1 line; 2014-15 on lines of its own, and 208 roster parcels have none.
   14 parcels of the 2014-15 Section 2A are not on the Section 1 roster and are not served.
+- CurrentUse changes scope.  2011-12 1.40: "soit au cours de cette saison des pluies, soit au
+  cours de la contre-saison qui vient de passer".  2014-15 1.38: "actuellement (c'est-a-dire
+  au cours de cette saison des pluies)".  So 2011-12's 207 parcels with current use yes and
+  rains no can be dry-season parcels, and none is the other way round.  In 2014-15 both
+  questions are about one season: 24 yes/no and 43 no/yes parcels contradict themselves,
+  although 2A.04 tells the interviewer to check that 1.38 is yes.  Served as recorded.
 - Q1.20 (sale price) and Q1.21 (rent for one campaign, 12 months) are hypothetical and asked
   of owners: tenure 1 in 2011-12, 1 and 2 (co-owned) in 2014-15.  Q1.22 (what was paid) is
   asked of renters and pledge-holders: 2 and 3 in 2011-12, 3 and 4 in 2014-15.  Outside its
@@ -6617,7 +6623,8 @@ Routing.
 Codes.  9999998 is the printed "ne sait pas" of Q1.20 and Q1.21.  Enumerators typed it one or
 two digits short or long, and used all nines for "manquant".  =ECVMA_ANSWER_CODES= says which
 code each is, =missing_codes.yml= carries the evidence, and the build raises if the two
-disagree.  Amounts that only look odd (1, 2, 4, 988888, 3000003 FCFA) stay as recorded.
+disagree.  Amounts that only look odd stay as recorded, all in 2014-15: sale prices of 1, 2,
+988888 and 3000003 FCFA, rents of 4, and of 20 and 30 (six parcels of 87-2 and 99-2).
 2014-15 area worked: 999 on 15 parcels is grappe 75's filler and 9999 household 71-13's, beside
 the known GPS 999; 2011-12's 9998 and 99998 (9 parcels) sit beside 999999 areas.
 
@@ -6639,7 +6646,11 @@ new fields and parcels go at the end.  So an equal figure confirms nothing.
 
 The first visit's "measured" flag does not describe the second figure: most of the
 second-only readings are on parcels flagged not measured at the first visit.  7 m2 on 46
-second-visit parcels (grappes 105, 119, 120) and 1 m2 on 5 in each round are fillers.
+second-visit parcels (grappes 105, 119, 120) and 1 m2 on 5 in each round are fillers.  The
+first visit's codes are read as missing there too: 999999 on 1,467 parcels and 999998 on 3 in
+2011-12, 999999 on 2 and 999 on 1 in 2014-15.  9999 m2 on two 2014-15 parcels (100-5 5_1,
+176-3 2_1) is served as recorded, though the area worked reads 9999 as missing: there it is
+one household's filler, here it is one parcel in each of two grappes.
 
 GPS against the farmer's estimate, more than 1,000 times apart (GH #2364): 11 parcels in each
 round, checked against the forms and raw files.  No unit error holds for a round.
@@ -6656,9 +6667,10 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    first-visit readings (68-12), both on unmeasured parcels; the ruling does not cover them.
 2. =Area= of ten named parcels (183-4 two, 183-6, 183-9, 183-10, 183-18, and 153-6 four) is the
    second visit's figure, key =Niger::plot_features::second-visit-gps-area=.  =MeasuredArea=
-   stays as recorded.  Not a rule: where the two figures differ by a power of ten, the
-   estimate sides with the first in 60 cases and the second in 46.
+   stays as recorded.  Not a rule: where the two figures differ by a power of ten (within
+   0.01 in log10; 2011-12), the estimate is nearer the first in 57 cases and the second in 42.
 3. =AreaCheck= flags 14 parcels whose values stay as recorded: 69-13, 73-6, 76-5
    (=gps_suspect=), ten of the 2014-15 eleven (=report_suspect=), 209-6 (=unclear=: the
-   estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18,
-   and 270-4, whose first-visit GPS is a hundredth of the second on three parcels.
+   estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
+   (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
+   parcels 2_2, 2_3 and 2_4.

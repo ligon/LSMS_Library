@@ -20,6 +20,7 @@ Each amount and area has a `...Status` column that says why it is or is not ther
 | `dont_know` | the questionnaire's "ne sait pas" code | NA |
 | `missing_code` | the survey's missing code (all nines) | NA |
 | `code_like` | looks like one of those codes, mistyped | NA |
+| `filler_7`, `filler_1` | second-visit GPS only: 7 or 1 square metres, a filler | NA |
 | `not_asked` | the questionnaire skips it for this parcel | NA |
 | `blank` | asked, no answer | NA |
 | `no_record` | no line in that section (2014-15) | NA |
@@ -33,9 +34,19 @@ used, in hectares. It is reported, not measured. It is larger than the reported 
 area on 758 parcels in 2011-12 and 899 in 2014-15 (of 5,721 and 4,688 with both), and is
 served as recorded.
 
-`CurrentUse` covers the dry season too, and `NonUseReason` says why a parcel is not used.
-The two uses can disagree: 43 parcels in 2014-15 are not in current use but are used in
-the rains.
+**`CurrentUse` does not mean the same thing in the two rounds.** In 2011-12 it asks about
+the present rainy season or the dry season just past. In 2014-15 it asks about the
+present rainy season only. Do not read a change between the rounds as a change in
+farming; use `RainySeasonUse`. `NonUseReason` says why a parcel is not in current use.
+
+| `CurrentUse` | `RainySeasonUse` | 2011-12 | 2014-15 |
+|---|---|---|---|
+| yes | no | 207 | 24 |
+| no | yes | 0 | 43 |
+
+In 2011-12 the 207 can be parcels farmed in the dry season only. In 2014-15 both questions
+are about the same season, so the 24 and the 43 are contradictory answers. They are served
+as recorded.
 
 ## Three amounts, not to be added
 
@@ -43,12 +54,27 @@ the rains.
 |---|---|---|
 | `ParcelSalePrice` | what the parcel would sell for today | owners |
 | `ParcelRentalValue` | what it would rent for over one campaign (12 months) | owners |
-| `ParcelRentOrPledge` | the rent or pledge actually agreed | renters and pledge-holders |
+| `ParcelRentOrPledge` | the actual rent or pledge | renters and pledge-holders |
 
 The first two are opinions, not transactions. The third mixes rents and pledges: use
-`Tenure` to separate them (`rented_in` is a rent, `other_tenure` a pledge). All are in
+`Tenure` to separate them (`rented_in` is a rent, `other_tenure` a pledge). In 2011-12 a
+pledge that is partly repaid is entered as what is still owed. All are in
 FCFA for the whole parcel. Many owners did not know: the sale price is missing for
 28% of them in 2011-12 and 41% in 2014-15.
+
+### They add a currency level to the pooled table
+
+These are the first money columns `plot_features` has had, so the library now treats the
+table as monetary **for every country**, not only Niger:
+
+- `ll.Feature('plot_features')(...)` has a last index level `currency`, on every row
+  of every country. Rows and values are the same. Code that names or counts the index
+  levels has to allow for it.
+- `ll.Feature('plot_features')(..., currency=None)` gives the index without it.
+- `ll.Country(...).plot_features()` is unchanged. It now also accepts `currency=`, which it
+  used to refuse.
+- `numeraire=` on the pooled table used to be ignored. It now converts the three amounts,
+  and an unknown name raises `ValueError`.
 
 ## The second visit
 
@@ -89,6 +115,8 @@ No unit error explains a whole round. What the table does:
   slip included, and `AreaCheck` is blank there: a check that reads `MeasuredArea` should
   leave these rows out by `Derivation`.
 - `AreaCheck` flags 14 other parcels. Their values are as recorded.
+- Two second-visit areas of 2014-15 are 9,999 square metres (households 100-5 and 176-3) and
+  may be a filler. They are served, as 0.9999 hectares; `Area` does not use them.
 
 | `AreaCheck` | meaning | 2011-12 | 2014-15 |
 |---|---|---|---|

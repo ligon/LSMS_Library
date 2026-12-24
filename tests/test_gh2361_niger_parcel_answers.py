@@ -303,6 +303,13 @@ def test_every_column_is_declared_optional(niger):
         "ParcelSalePrice", "ParcelRentalValue", "ParcelRentOrPledge"}
 
 
+def test_the_amounts_make_plot_features_monetary_for_every_country():
+    """So ``Feature('plot_features')`` gains a ``currency`` level everywhere;
+    the guide says so (docs/guide/niger-parcels.md)."""
+    from lsms_library.currency import is_monetary_table
+    assert is_monetary_table("plot_features") and is_monetary_table("plot_features", "Uganda")
+
+
 # --------------------------------------------------------------------------
 # 3. the held files
 # --------------------------------------------------------------------------
@@ -310,6 +317,15 @@ def test_every_column_is_declared_optional(niger):
 #: Served rows by status, from the held files.
 SERVED = {
     "2011-12": {
+        "CurrentUse": dict(yes=6444, no=220),
+        "NonUseReason": dict(fallow=88, other=80, lent_out=40, pledged_out=9, rented_out=3),
+        "NotMeasuredReason": dict(in_locality_too_far=1203, household_unavailable=898, other=870,
+                                  outside_locality=394, missing_code=21),
+        "TransportMode": dict(on_foot=5477, cart=548, motorcycle=219, donkey=148, car=133,
+                              bicycle=74, other=62, missing_code=3),
+        "SecondVisitSurveyedBefore": {},
+        "SecondVisitRainySeasonUse": dict(yes=6201, no=460),
+        "SecondVisitGPSStatus": dict(recorded=4674, missing_code=1470, zero=512, filler_1=5),
         "RainySeasonUse": dict(yes=6174, no=295, blank=193, missing_code=2),
         "RainySeasonAreaStatus": dict(recorded=5807, blank=339, not_asked=295, zero=150,
                                       missing_code=40, dont_know=33),
@@ -324,6 +340,17 @@ SERVED = {
                                          different=478, first_only=58),
     },
     "2014-15": {
+        "CurrentUse": dict(yes=5144, no=488, missing_code=2),
+        "NonUseReason": dict(other=267, fallow=117, lent_out=67, pledged_out=21, rented_out=16,
+                             missing_code=2),
+        "NotMeasuredReason": dict(household_unavailable=675, other=660, in_locality_too_far=181,
+                                  outside_locality=147, missing_code=56),
+        "TransportMode": dict(on_foot=4763, cart=435, motorcycle=256, donkey=56, bicycle=50,
+                              car=47, other=21, missing_code=6),
+        "SecondVisitSurveyedBefore": dict(yes=4522, no=266, missing_code=6),
+        "SecondVisitRainySeasonUse": dict(yes=4381, no=406, missing_code=7),
+        "SecondVisitGPSStatus": dict(recorded=3577, zero=1164, filler_7=46, filler_1=4,
+                                     missing_code=3),
         "RainySeasonUse": dict(yes=5126, no=300, no_record=208),
         "RainySeasonAreaStatus": dict(recorded=4743, not_asked=300, zero=290, no_record=208,
                                       missing_code=89, dont_know=2, code_like=2),
@@ -337,6 +364,13 @@ SERVED = {
                                          different=115, first_only=42),
     },
 }
+
+#: Answers served, their sum and their maximum.
+ACCESS = {"2011-12": {"DistanceFromHome": (6653, 34535, 800), "TravelMinutes": (6647, 296438, 652)},
+          "2014-15": {"DistanceFromHome": (5631, 16920, 70), "TravelMinutes": (5629, 175342, 840)}}
+#: Parcels by (CurrentUse, RainySeasonUse) where the two disagree.  2011-12's
+#: current use covers the past dry season too; 2014-15's 43 are contradictions.
+USES_DISAGREE = {"2011-12": (207, 0), "2014-15": (24, 43)}
 
 
 @pytest.mark.requires_s3
@@ -354,6 +388,12 @@ def test_the_wave_script_on_the_held_files(wave, monkeypatch):
     (df,) = built
     for column, counts in SERVED[wave].items():
         assert df[column].value_counts().to_dict() == counts, column
+    for column, (n, total, top) in ACCESS[wave].items():
+        x = df[column].dropna()
+        assert (len(x), round(x.sum()), x.max()) == (n, total, top), column
+    now, rains = df["CurrentUse"], df["RainySeasonUse"]
+    assert (int(((now == "yes") & (rains == "no")).sum()),
+            int(((now == "no") & (rains == "yes")).sum())) == USES_DISAGREE[wave]
     for column in ("ParcelSalePrice", "ParcelRentalValue", "ParcelRentOrPledge", "RainySeasonArea"):
         served = df[f"{column}Status"].isin(["recorded", "zero"])
         assert (df[column].notna() == served).all(), column
