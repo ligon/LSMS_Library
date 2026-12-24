@@ -194,6 +194,8 @@ def test_actual_two_source_driver_keep_households_exact(driver, monkeypatch):
                          's16aq18': 1, 's16aq17': 1, 's16aq19': 1, 's16aq20': 1}.items():
         parcel[field] = value
     old = driver.s16b_plot_inputs_for_wave(farm, WAVE, household_id=driver.household_id)
+    # GH #2299: the s16b purchase and gift units are then read through Mali's u table.
+    old = driver.ehcvm_acquisition_units(old, WAVE)
     reads, writes = [], {}
 
     def read(path, *, convert_categoricals):

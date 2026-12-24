@@ -345,6 +345,49 @@ Benin::crop_production::harvest-from-dispositions:
   contents: 'Benin/_/CONTENTS.org, "2021-22 wired"'
   since: '2026-11-04'
 
+# A DELETION, not a served value (GH #2161, maintainer ruling 2026-12-22, item D): a
+# harvest-from-dispositions total refused for a decoded operand is never served, so no row
+# carries a key.  This entry is the disclosure: `rows: 0`, the attrs summary of
+# crop_production lists the key at 0, and `derivation_inputs` returns the refused pairs'
+# s16d records as recorded.
+Benin::crop_production::harvest-from-dispositions-refused:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rows: 0
+  rule: >-
+    A (household, crop) pair that Benin::crop_production::harvest-from-dispositions would
+    serve a total (every s16c row finished, none records s16cq16a, the positive s16d
+    quantities state one unit) is served none when one of its disposition quantities
+    (s16dq02a, s16dq03a, s16dq05a, s16dq13a) held a missing-value code the read decodes
+    (Benin/_/missing_codes.yml: s16dq02a and s16dq05a = 9999).  Its s16c rows keep what they
+    had: Quantity NA.  ehcvm.harvest_totals applies the rule (the coded_operand column) and
+    counts the refusals in attrs['harvest_from_dispositions_refused'], which reaches the
+    wave parquet and not the Country API.
+  function: lsms_library.ehcvm:harvest_totals
+  inputs: lsms_library.countries.Benin.2021-22._.mapping:inputs_harvest_from_dispositions_refused
+  raw_variables: [s16cq11, s16cq16a, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a,
+                  s16dq05b, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        the sum of the remaining dispositions would leave out a part the household
+        reported, so it is not the harvest; no total is better than a partial one.  In
+        2021-22 2 records hold a decoded operand (139005 pineapple, 503124 maize) and no
+        pair is refused: the pineapple has no positive disposition left once its codes are
+        decoded, and the maize is held out by the rule's other conditions.  The entry
+        discloses the rule; its inputs are empty today.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); registration as a deletion, ruling
+        2026-12-22 (item D)
+  validated_against: >-
+    tests/test_gh2161_harvest_refused_deletion.py: derivation_inputs returns 0
+    records, one per refused pair, and the count equals
+    attrs['harvest_from_dispositions_refused']['refused'] on the wave parquet; no served
+    row carries the key.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-21 -- Code-shaped values decoded under GH #2161"'
+  since: '2026-12-22'
+
 Benin::sample::region-milieu-stratum:
   waves: ['2018-19', '2021-22']
   columns: [strata]

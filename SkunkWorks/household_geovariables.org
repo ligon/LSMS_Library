@@ -4,13 +4,13 @@
 
 * Status
 
-*Approved by the maintainer on 2026-12-23* (rulings 21 to 26 of that day's list). Stage 1, Uganda, is built (ledger =.coder/ledger/2242-uganda-rainfall.md=). The other stages are not.
+*Approved by the maintainer on 2026-12-23* (rulings 21 to 26 of that day's list). Stage 1, Uganda, is built (ledger =.coder/ledger/2242-uganda-rainfall.md=). So are stage 3, Ethiopia, and the rainfall of stage 2 for Malawi's 2016-17 and 2019-20 panel households (ledger =.coder/ledger/2294-ethiopia-malawi-rainfall.md=). The rest is not.
 
 | decision | ruling | built? |
 |---+---+---|
 | 1. residence and move facts | (a): =household_residence= for Tanzania and Malawi; Uganda's offset type in =household_geovariables= | Uganda's columns only |
-| 2. =household_rainfall= | yes, shape A, Uganda first | Uganda only |
-| 3. Ethiopia's suspect fields | as recommended | no |
+| 2. =household_rainfall= | yes, shape A, Uganda first | Uganda, Ethiopia, Malawi's 2016 and 2019 panel files |
+| 3. Ethiopia's suspect fields | as recommended | yes |
 | 4. Malawi's distance | the three bands | no |
 | 5. Uganda 2005-06 | no rainfall and no offset type | yes |
 | 6. issue 2236 | the row key for Uganda now | key yes; =sampling.yml= record no |
@@ -22,6 +22,8 @@ Four readings were settled while building stage 1:
 - A household whose file has no regime has no rainfall at all. It gets its year and wettest-quarter rows, blank, and no second-season rows, because nothing says it has a second season. That makes 46,524 rows for Uganda.
 - =SearchWindow= is blank on that household's quarter rows, since the window depends on the regime.
 - =NormalPeriod= is given on =average= rows only.
+
+One was settled while building Ethiopia: a withheld start is blank and its row carries a registry key in the optional column =Derivation=. Only Ethiopia has it.
 
 The rest is the note of 2026-12-22, written before approval. It covers issues 2240, 2242, 2292, 2294, 2291 and 2236, and is written to fit the Tanzania residence study (issue 2290, =.coder/ledger/2290-tanzania-residence.md= on =sweep/tanzania-residence-2290-20261222=, commit =19246c37d=).
 
