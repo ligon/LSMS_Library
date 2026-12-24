@@ -1482,7 +1482,8 @@ def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
     those of one call and agree with its ``attrs['derivations']`` counts: a
     call for one wave leaves that wave only, and a call that serves no rows
     leaves none.  A valuation that raises leaves the previous call's rows as
-    they were.  Another country's rows, and every row on a call without
+    they were; if a later step of the call raises (``market=``, say), the rows
+    are the new valuation's, whole.  Another country's rows, and every row on a call without
     ``valuation=`` (which values nothing), are left alone.
     """
     frames = [f for (c, w), f in sorted(_INPUTS.items())
