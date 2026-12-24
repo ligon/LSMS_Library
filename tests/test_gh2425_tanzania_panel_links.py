@@ -97,7 +97,7 @@ class TestRule:
         served, _ = repair(gen, persons, {(R2, A1): A, (R3, "0002-001"): A}, TREE)
         assert served[(R3, "0001-001")] == A and served[(R3, "0002-001")] == "0002-001"
 
-    def test_a_displaced_household_is_settled_too(self, gen):
+    def test_two_households_that_both_moved_up_go_back(self, gen):
         # 06010060180044: -s03 / -s04 in 2014-15 belong to the holders of -s04 / -s05.
         r3 = {(R3, f"000{n}-001"): p for n, p in ((1, "a"), (2, "b"), (3, "c"))}
         persons = {(R1, A): "abc", (R2, A1): "abc"} | r3 | {(R4, "0012-001"): "b", (R4, "0013-001"): "c"}
@@ -149,6 +149,15 @@ class TestRule:
     def test_the_same_number_for_the_same_people_is_left_alone(self, gen):
         persons = {(R3, "0005-002"): "ab", (R4, "0005-002"): "ab"}
         assert repair(gen, persons, {})[0] == {k: k[1] for k in persons}
+
+    def test_two_households_with_one_id_are_refused(self, gen):
+        # 0002-001 goes back to A2's -s02 id, which another household of A2's people has.
+        r2 = {(R1, A): "abcd", (R2, A1): "ab", (R3, "0001-001"): "ab", (R3, "0002-001"): "cd"}
+        persons = r2 | {(R4, "0012-001"): "c", (R4, "0013-002"): "d"}
+        linked = {(R2, A1): A, (R3, "0001-001"): A, (R3, "0002-001"): f"{A}-s02",
+                  (R4, "0012-001"): A, (R4, "0013-002"): f"{A}-s02"}
+        with pytest.raises(ValueError, match="2014-15: two households share an id"):
+            repair(gen, persons, linked, TREE)
 
     def test_two_households_numbered_as_one_continuation_are_refused(self, gen):
         persons = SPLIT | {(R3, "0001-001"): "a", (R3, "0002-001"): "b"}

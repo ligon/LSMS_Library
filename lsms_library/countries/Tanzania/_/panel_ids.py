@@ -174,8 +174,7 @@ def repair_2008_15(linkage, persons, previous):
     - the last holder's own 01 / 001 household takes the id, if there is one;
     - the household that gave it up takes the id of its own previous household (the
       number on its cover), if that one already has a panel id or is linked to it
-      today.  Otherwise it is served under its own number;
-    - a household displaced by either step is settled the same way.
+      today.  Otherwise it is served under its own number.
 
     Then a 2012-13 household whose id is also held by an unrelated 2014-15 household
     takes its previous household's id on the same terms, or else its own number with
@@ -221,30 +220,21 @@ def repair_2008_15(linkage, persons, previous):
             return None
         return served[p] if served[p] != p[1] or today[p] == today[k] else None
 
-    def own_number(k):
-        reused = k[0] == ROUNDS[2] and (ROUNDS[3], k[1]) in persons and not share(k, (ROUNDS[3], k[1]))
-        return REUSED_PREFIX + k[1] if reused else k[1]
-
     for n, wave in enumerate(ROUNDS[2:], start=2):
         last = {}                                    # id -> the household that last held it
         for t in ROUNDS[:n]:
             last.update({served[k]: k for k in persons if k[0] == t})
-        here = [k for k in persons if k[0] == wave]
-        holder = {served[k]: k for k in here}
         todo = []
-        for k in here:
-            before = last.get(served[k])
-            if k in linked and before is not None and not share(before, k):
-                if SAME_PEOPLE_NEW_NUMBERS.get(k) != before:
-                    todo.append(k)
+        for k in linked:
+            before = last.get(served[k]) if k[0] == wave else None
+            if before is not None and not share(before, k) and SAME_PEOPLE_NEW_NUMBERS.get(k) != before:
+                todo.append(k)
         settled = {}
         while todo:
             k = todo.pop()
             if k in settled:
                 continue
-            settled[k] = inherited(k) or own_number(k)
-            if settled[k] in holder:                 # displaced
-                todo.append(holder[settled[k]])
+            settled[k] = inherited(k) or k[1]
             heir = child.get(last.get(served[k]))    # the last holder's own continuation
             if heir is not None and heir[0] == wave:
                 todo.append(heir)
