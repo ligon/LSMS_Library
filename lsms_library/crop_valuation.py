@@ -56,7 +56,12 @@ positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops)
 donate too (ruling Q8-4, 2026-12-22): ``crop_production`` serves each on the
 row whose ``Derivation`` carries ``Ethiopia::crop_production::sect12-sale-period``,
 the crop's one section 9 row or a Farm-level row of its own, and they are read
-by that key.  Donors only, they add no use rows (:data:`EXTRA_SALE_DONORS`).
+by that key.  The lines read there only set prices; they add no row to the table
+(:data:`EXTRA_SALE_DONORS`).
+``crop_disposition`` serves the same sales as ``sold`` rows of its own
+(``production_obs`` ``reported:s12:``, GH #2125); those keep their recorded value and do
+not donate, so none donates twice.  A sale ``crop_production`` attaches nowhere donates
+nothing.
 A served donor wave in which no row carries the key warns
 :class:`DonorSalesMissingWarning`.
 A ``contradicts-gate`` row (an amount beside a gate No, or a 0 beside a Yes)
@@ -70,6 +75,10 @@ signature (:func:`f4_signature`).  The price-implied kilograms read the same
 donors, F4 sacks left out (their price per kilogram is the one Q6 (b) bars).  A use row whose ``Quantity`` or
 ``Quantity_kg`` Site Q flags is not valued and is counted
 (``quantity_implausibly_high`` / ``_low``).
+
+A share of the crop (``crop_disposition_uses.SHARE_USES``: ``Percent``, no amount) is
+neither priced, a donor nor given kilograms: its reason is ``share_not_amount``, and
+:func:`gross_output_check` leaves it out.
 
 Withheld households (GH #2289)
 ------------------------------
@@ -116,6 +125,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .crop_disposition_uses import is_share
+
 #: The values ``crop_disposition(valuation=...)`` accepts.
 VALUATIONS = ('sale_price',)
 
@@ -151,6 +162,7 @@ VALUATION_SOURCES = ('reported', 'zero', 'own_sale_unit', 'own_sale_kg',
 
 #: Why a row is not valued (``valuation_withheld``); partitions the ``none`` rows.
 WITHHELD_REASONS = (
+    'share_not_amount',        # a share_* use: a proportion, never an amount (GH #2125)
     'not_reported',            # coded, gate-yes-blank, blank: no amount is known
     'contradicts_gate',        # an amount that contradicts its gate (by ruling, not valued)
     'quantity_zero_kg_positive',  # a recorded 0 beside positive instrument kilograms
@@ -196,14 +208,18 @@ DERIVATION_KEYS = {
 #: frame with rows and no ``Derivation`` column, whose donors cannot be told,
 #: raises :class:`DonorDerivationMissingError`.  A donor wave the call serves in
 #: which no row carries the key warns :class:`DonorSalesMissingWarning` and is
-#: valued without them.  Donors only: they add no use
-#: rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
+#: valued without them.  Donors only: the lines read there add no row to
+#: the table (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
 #: flags in ``crop_production`` donates nothing, as for the table's own sales.
 EXTRA_SALE_DONORS = {
     'Ethiopia': {'table': 'crop_production',
                  'derivation_key': 'Ethiopia::crop_production::sect12-sale-period',
                  'own_sale_keys': ('Ethiopia::crop_production::hh-crop-sale-single-row',),
                  'own_sale_prefixes': ('reported:s11:',),
+                 # GH #2125: crop_disposition serves the same section 12 sales as
+                 # sold rows of its own.  They donate once, through crop_production
+                 # (ruling Q8-4), so the table's own copies do not donate.
+                 'same_sale_prefixes': ('reported:s12:',),
                  'waves': ('2011-12', '2013-14', '2015-16'), 'name': 'section_12_sales'},
 }
 
@@ -925,6 +941,7 @@ def _extra_sale_donors(country, served_waves, withheld=frozenset()) -> dict[str,
     v = flat['v'].to_numpy(dtype=object) if 'v' in flat else np.full(n, None, dtype=object)
     return {
         'name': spec['name'], 'table': table, 'key': key, 'waves': want,
+        'same_sale_prefixes': tuple(spec.get('same_sale_prefixes', ())),
         't': t[rows], 'i': _strings(flat['i'])[rows],
         'crop': _strings(flat[_crop_axis(flat)])[rows], 'u': unit[rows],
         'state': state[rows], 'Quantity': q[rows], 'Value': value[rows], 'v': v[rows],
@@ -1021,7 +1038,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     held = (np.isin(hh, list(withheld_ids)) if withheld_ids   # GH #2289
             else np.zeros(N, dtype=bool))
     _warn_not_served(name, withheld_ids, hh)
-    reported = resp == 'reported'
+    share = is_share(use)     # a proportion: never an amount, a price or a weight
+    reported = (resp == 'reported') & ~share
     survey_kg = np.isfinite(kg0)
     kg0_pos = survey_kg & (kg0 > 0)
     positive = reported & np.isfinite(q) & (q > 0)
@@ -1062,6 +1080,16 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
 
     # recipients: a non-sale use with a positive quantity and no served value
     use_row = positive & ~sold & ~np.isfinite(value0) & ~from_extra
+
+    # GH #2125: the table's own rows of the sales the extra donors already are do not
+    # donate, so each sale donates once
+    if extra is not None:
+        obs = _strings(flat['production_obs']) if 'production_obs' in flat else []
+        same = np.zeros(N, dtype=bool)
+        same[:len(obs)] = [x.startswith(extra['same_sale_prefixes']) for x in obs]
+        copies = pd.Series(t[priced_sale & same]).value_counts().sort_index()
+        extra['own_table_copies'] = {str(w): int(k) for w, k in copies.items()}
+        priced_sale, donor = priced_sale & ~same, donor & ~same
 
     # kilograms: the served ones first, then a shipped factor the caller
     # passed, then a stated mass, then (a use row only) the price-implied
@@ -1145,7 +1173,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     sold_crop = set(zip(t[donor], crop[donor]))
     sold_state = set(zip(t[donor], crop[donor], state[donor]))
     for k in np.flatnonzero(unvalued):
-        if resp[k] == 'contradicts-gate':
+        if share[k]:
+            why = 'share_not_amount'
+        elif resp[k] == 'contradicts-gate':
             why = 'contradicts_gate'
         elif not reported[k]:
             why = 'not_reported'
@@ -1280,7 +1310,9 @@ def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all, held) ->
         'name': extra['name'],
         'source': f"{extra['table']} rows whose Derivation carries {extra['key']}",
         'waves_read': list(extra['waves']),
-        'role': 'donors only: no use rows (ruling Q8-4)',
+        'role': 'donors only (ruling Q8-4)',
+        # crop_disposition's own rows of these sales, which do not donate (GH #2125)
+        'own_table_copies': extra['own_table_copies'],
         'read_warnings': extra['read_warnings'],
         'waves': waves,
     }
@@ -1968,6 +2000,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
         # Only not-applicable countries: the usual columns, no rows.
         flat = flat.assign(harvest_finished=pd.array([], dtype='boolean'),
                            harvest_recorded=pd.array([], dtype='boolean'))
+    # A proportion is no part of a sum (GH #2125).
+    flat = flat[~is_share(flat['use'])]
     keys = _group_keys(flat)
     resp = _strings(flat['Response'])
     q = _floats(flat, 'Quantity')

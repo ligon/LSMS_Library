@@ -55,18 +55,23 @@ def test_the_record_covers_exactly_the_waves_that_build_the_table(country):
 
 
 def test_ethiopia_record_is_the_builders_spec():
-    """The yml and ``_/ethiopia_crop_disposition.py WAVES`` say the same thing:
-    the same uses per wave, the same question stems and the same gates."""
+    """The yml and ``_/ethiopia_crop_disposition.py WAVES`` / ``SECTION12`` say the same
+    thing: the same uses per wave, the same question stems and the same gates."""
     path = Path(countries_root(), 'Ethiopia', '_', 'ethiopia_crop_disposition.py')
     spec = importlib.util.spec_from_file_location('_eth_cd_for_2264', path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     records = U.uses_records('Ethiopia')
     assert sorted(records) == sorted(mod.WAVES)
-    for wave, w in mod.WAVES.items():
-        rec = records[wave]
-        assert sorted(rec['asked']) == sorted(u['use'] for u in w['uses']), wave
-        assert rec['questions'] == {u['use']: u['stem'] for u in w['uses']}, wave
+    assert sorted(w for w in records if 'also' in records[w]) == sorted(mod.SECTION12)
+    pairs = [(wave, w, records[wave]) for wave, w in mod.WAVES.items()]
+    for wave, w in mod.SECTION12.items():
+        assert len(records[wave]['also']) == 1
+        pairs.append((wave, w, records[wave]['also'][0]))
+    for wave, w, rec in pairs:
+        questions = {**{u['use']: u['stem'] for u in w['uses']}, **dict(w['shares']['uses'])}
+        assert sorted(rec['asked']) == sorted(questions), wave
+        assert rec['questions'] == questions, wave
         assert rec['gates'] == {u['use']: u['gate'] for u in w['uses'] if u['gate']}, wave
         assert rec['asked_not_shipped'] == [], wave
 
@@ -116,6 +121,10 @@ def test_a_good_record_reads(tmp_path, monkeypatch):
     GOOD.replace('question: q1, ', ''),                    # no question
     GOOD.replace("'2021-22':", '2021:'),                   # unquoted wave
     GOOD + "  colour: red\n",                              # unknown field
+    GOOD + "  also: {instrument: a, source: b}\n",         # not a list
+    GOOD + "  also:\n    - {instrument: a, source: b}\n",  # a section with no uses
+    GOOD + "  also:\n    - {instrument: a, source: b, note: c, "
+           "uses: {sold: {question: q, shipped: true}}}\n",  # not a section's field
 ])
 def test_a_bad_record_is_refused(tmp_path, monkeypatch, bad):
     _write(tmp_path, monkeypatch, bad)

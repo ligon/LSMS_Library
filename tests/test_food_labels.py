@@ -525,7 +525,9 @@ from lsms_library.country import (LabelAmbiguousWarning, LabelAmbiguousError,
 def _ambiguous_table():
     """Two crosswalk rows for 'Beans (fresh)' with different Original targets,
     a third repeating the first (one target, not two), and a blank one that
-    must not count as a target."""
+    must not count as a target.  'Unserved food' has two arbitrary targets;
+    they were 'x' and 'y' until the ruling of 2026-12-23 made 'x' a missing
+    label."""
     return pd.DataFrame(
         {
             "Preferred Label": ["Beans (fresh)", "Beans (fresh)", "Beans (fresh)",
@@ -533,7 +535,7 @@ def _ambiguous_table():
                                 "Matoke (cluster)", "Unserved food", "Unserved food"],
             "Original": ["101. Haricot", "haricot", "101. Haricot",
                          "Haricot sec", "Igname", "",
-                         "Igname (grappe)", "x", "y"],
+                         "Igname (grappe)", "p", "q"],
         }
     )
 

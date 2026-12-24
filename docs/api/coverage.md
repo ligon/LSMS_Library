@@ -13,3 +13,4 @@ The country × feature × wave coverage/readiness model behind
         - load_blessed
         - save_snapshot
         - default_snapshot_path
+        - packaged_snapshot_path

@@ -76,6 +76,8 @@ UNPS storage method (Q18-Q20), loss reason (Q17) and residue (Q23), and Mali 202
 UNPS 2019-20's PART slots (=_11=, =_21=) stay out, following the =crop_production= default
 (GH #647; ruling of 2026-11-04, Uganda =CONTENTS.org=).
 A6 rules Ethiopia's section 11 (#2125) into this table later; the closed vocabulary takes new tokens by one edit to =data_info.yml=.
+[2026-12-23, #2125: Ethiopia's share questions are served as uses of their own, =share_consumed= and so on, with =Percent=, =percent_of= (=production= or =stock=) and =use_timing= (=realised=, =realised-or-planned=, =planned=), and no quantity.
+The index did not change.  A share is never added to an amount or valued.]
 
 * 2. Units and state
 

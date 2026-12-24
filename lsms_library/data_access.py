@@ -889,14 +889,28 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
 
     Returns ``"read"``, ``"write"``, or ``None``.
 
-    For S3 remotes, write access is detected via:
+    For S3 remotes, read access means the reader credentials the library
+    hands ``DVCFileSystem`` exist: :func:`config.s3_creds_path`
+    (``~/.config/lsms_library/s3_creds``), which ``local_tools._build_dvcfs``
+    passes as ``credentialpath``.  The in-tree ``<dvc_dir>/s3_creds`` named
+    by the remote's own ``credentialpath`` is NOT read access: the reader
+    never opens it, so counting it reported access on credentials no read
+    would use (GH #1064, ruling 2026-12-21; the test gate dropped the same
+    rung in #1031).
+
+    Write access is reported only alongside read access, since ``"write"``
+    also answers :func:`can_read`.  It is detected via:
     - ``LSMS_S3_WRITE_KEY`` env var (value is the AWS secret access key;
       paired with ``LSMS_S3_WRITE_KEY_ID`` for the access key id), or
     - ``AWS_ACCESS_KEY_ID`` / ``AWS_SECRET_ACCESS_KEY`` env vars
       (standard boto3 credentials), or
     - A ``s3_write_creds`` file at :func:`config.s3_write_creds_path`
       (``~/.config/lsms_library/s3_write_creds``), or the legacy
-      in-tree ``<dvc_dir>/s3_write_creds`` fallback.
+      in-tree ``<dvc_dir>/s3_write_creds`` fallback.  That in-tree rung,
+      and its twin in :func:`_resolve_write_credentialpath`, is the
+      acquisition exception to "``countries_root()`` is read-only at
+      runtime": ``dvc add`` / ``dvc push`` run against the config tree, and
+      only an acquisition writer reaches them (GH #1064, ruling 2026-12-21).
 
     Note: ``~/.aws/credentials`` is *not* checked for write access
     because there is no way to distinguish reader vs writer keys from
@@ -906,20 +920,11 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
     url = remote_cfg.get("url", "")
 
     if url.startswith("s3://"):
-        cred_path = remote_cfg.get("credentialpath")
-        has_read = False
-
-        # Prefer the user-writable location (new in v0.7.0).
+        # The file DVCFileSystem is handed (local_tools._build_dvcfs), and
+        # only that one: the in-tree <dvc_dir>/<credentialpath> is never read
+        # (GH #1064).
         user_creds = config.s3_creds_path()
-        if user_creds.exists() and user_creds.stat().st_size > 0:
-            has_read = True
-        # Fall back to the legacy in-tree location for users who
-        # already have countries/.dvc/s3_creds from an editable install.
-        elif cred_path:
-            cred_file = dvc_dir / cred_path
-            has_read = cred_file.exists() and cred_file.stat().st_size > 0
-
-        if not has_read:
+        if not (user_creds.exists() and user_creds.stat().st_size > 0):
             return None
 
         # Check for write credentials (several forms)
@@ -928,9 +933,10 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
         if (os.environ.get("AWS_ACCESS_KEY_ID")
                 and os.environ.get("AWS_SECRET_ACCESS_KEY")):
             return "write"
-        # Prefer the user-writable location (mirrors s3_creds);
-        # fall back to the legacy in-tree .dvc/s3_write_creds for
-        # editable installs that predate the user-config layout.
+        # Prefer the user-writable location (mirrors s3_creds); fall back
+        # to the legacy in-tree .dvc/s3_write_creds for editable installs
+        # that predate the user-config layout -- kept as the acquisition
+        # exception (GH #1064, ruling 2026-12-21).
         user_write = config.s3_write_creds_path()
         if user_write.exists() and user_write.stat().st_size > 0:
             return "write"
@@ -2051,7 +2057,8 @@ def _resolve_write_credentialpath(dvc_dir: Path) -> tuple[Path | None, bool]:
 
     1. ``s3_write_creds`` at :func:`config.s3_write_creds_path`
        (``~/.config/lsms_library/s3_write_creds``), then the legacy
-       in-tree ``<dvc_dir>/s3_write_creds``;
+       in-tree ``<dvc_dir>/s3_write_creds`` (the acquisition exception to a
+       read-only config tree, kept by ruling on GH #1064, 2026-12-21);
     2. env vars — ``LSMS_S3_WRITE_KEY_ID`` / ``LSMS_S3_WRITE_KEY`` (the
        latter is the secret), or standard ``AWS_ACCESS_KEY_ID`` /
        ``AWS_SECRET_ACCESS_KEY`` — synthesized into a temp INI file.
