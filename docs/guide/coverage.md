@@ -533,18 +533,24 @@ that escalates as the date nears. Stop it anytime with
 
 ## Reading it from Python
 
-**If you installed a wheel**, the package does not include the snapshot.
-Download the raw `.coder/coverage/latest.csv` from the repository at the
-release tag or commit you are using. Save it as `latest.csv` and call
-`ll.coverage(snapshot="latest.csv")` from that directory. To use the
-no-argument call below, set `LSMS_COVERAGE_SNAPSHOT` to the file's
+**If you installed a wheel**, `ll.coverage()` reads the snapshot the wheel
+carries: the `.coder/coverage/latest.csv` of the commit it was built from,
+shipped as `lsms_library/coverage_snapshot.csv` (GH #2093). That file is a
+git-ignored copy which `make package-snapshot` (and the publish workflow)
+stages immediately before a build, and `scripts/check_wheel_snapshot.py`
+refuses a wheel or sdist whose copy differs from the journal; the journal
+stays the only tracked copy. Releases
+before the one carrying #2093 ship no snapshot; for those, download the raw
+`.coder/coverage/latest.csv` at the release tag and pass it as
+`ll.coverage(snapshot="latest.csv")`, or set `LSMS_COVERAGE_SNAPSHOT` to its
 absolute path.
 
-An explicit `snapshot=` path takes precedence over that setting.
-With neither set, `ll.coverage()` looks for `.coder/coverage/latest.csv`
-in the working directory, then in the parent of the imported package
-directory. A different checkout in the working directory can supply counts
-from another revision. A missing snapshot raises `FileNotFoundError`.
+The order is: an explicit `snapshot=` path, then `LSMS_COVERAGE_SNAPSHOT`,
+then `.coder/coverage/latest.csv` in the working directory, then in the
+parent of the imported package directory (a checkout), and last the copy in
+the package. A path you name is used as given, so a missing one raises
+`FileNotFoundError` rather than falling back. A different checkout in the
+working directory can supply counts from another revision.
 
 Both refresh modes bypass the CSV. Use `refresh="coverage"` to see what
 the configuration declares without accessing survey data. Use

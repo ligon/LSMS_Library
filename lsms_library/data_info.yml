@@ -2314,9 +2314,58 @@ Columns:
         reading it as a harvest is a category error; the only sanctioned
         use is `Quantity * KgFactor` on the SAME row, which is what
         `harvest_kg` does.
+    # GH #1964 (ruling 2026-12-21): `additive: true` marks a column that
+    # `labels=` may SUM where a relabel gives two source crops one key
+    # (lsms_library/_relabel_sum.py).  Every column without it must agree
+    # inside such a group or the group is left as it is.  The entries below
+    # exist only to carry that flag: no `type`, which would recast the
+    # served column (`_load_canonical_dtypes`), and no `monetary`.
+    Quantity:
+      optional: true
+      additive: true
+      note: The harvest quantity of the line, in its unit `u`.
+    Quantity_sold:
+      optional: true
+      additive: true
+      note: The quantity sold, in `Unit_sold`.
+    Value_sold:
+      optional: true
+      additive: true
+      note: What the sale brought in, in local currency.
+    Value_harvested:
+      optional: true
+      additive: true
+      note: The household's own valuation of the line's harvest (Nigeria).
+    Value_seed:
+      optional: true
+      additive: true
+      note: Value of the harvest kept for seed (GhanaLSS).
+    Value_given:
+      optional: true
+      additive: true
+      note: Value of the harvest given away (GhanaLSS).
+    Value_lost:
+      optional: true
+      additive: true
+      note: Value of the harvest lost (GhanaLSS).
+    Area_ha:
+      optional: true
+      additive: true
+      note: |
+        The line's area in hectares.  Additive under `labels=` (GH #1964,
+        ruling 2026-12-22): EthiopiaRHS's is each crop's share of its plots,
+        so two crops' areas add.  GhanaLSS 1987-88 and 1988-89 (Q2, acres
+        harvested) overlap where a household intercrops: its crop areas sum
+        to a median 2.0 times its farmed acres (Y09A ACRFRM) where any line
+        is intercropped, 1.0 where none is; they are seldom the farm area
+        repeated (all equal in 596 of 4,569 multi-crop households).  It has
+        no relabel group under any label column (measured 2026-12-22), so
+        nothing of it sums; a crosswalk that gave two of its crops one label
+        would.
     Quantity_kg:
       type: float
       optional: true
+      additive: true
       note: |
         Harvest kilograms for this line. A recorded total takes precedence,
         e.g. Niger 2011-12 `as02eq07c` "quantite en kgs recoltee", or 2021-22
@@ -2471,6 +2520,7 @@ Columns:
     Quantity_sold_kg:
       type: float
       optional: true
+      additive: true
       note: |
         The sale in kilograms, the sold-side twin of `Quantity_kg`. A recorded
         total takes precedence. For Burkina Faso 2018-19 and 2021-22 Panel,
@@ -3049,6 +3099,7 @@ Columns:
       type: float
       optional: true
       monetary: true
+      additive: true
       note: |
         What the household paid for the purchased part of the input on this
         row, in local currency, as recorded on the same source record as the
@@ -3056,6 +3107,16 @@ Columns:
         records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
         by nothing the survey pairs it with) only where both refer to one
         purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
+    # GH #1964: as under crop_production above, flag-only entries for the
+    # relabel sum; no `type`.
+    Quantity:
+      optional: true
+      additive: true
+      note: The quantity of the input used on the row, in its unit `u`.
+    Quantity_purchased:
+      optional: true
+      additive: true
+      note: The part of the input that was purchased.
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

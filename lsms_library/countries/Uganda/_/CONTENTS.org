@@ -8464,6 +8464,55 @@ it and forces a rebuild; the cold read after =make= (=Wave.grab_data=) does
 not. Nothing there reads the visit mapping, so the mapping cannot stop it.
 
 
+* labels='Aggregate' on plot_inputs and crop_production: crops on one key (GH #1964, 2026-12-21)
+
+/Superseded in part, 2026-12-22: the maintainer's rulings of that day sum a
+group whose rows agree in every column (the =relabel-dedup= keys are
+retired) and declare =crop_production='s =Area_ha= additive.  The counts
+below are under the 2026-12-21 rules; the re-measure under the new ones
+follows them./
+
+=Aggregate= buckets Avocado, Pawpaw and Pineapple as =Other Fruits=, so a
+household's seed rows for two of them on one plot, input and unit share a key
+after the relabel.  Under the maintainer's rulings of 2026-12-21
+(=lsms_library/_relabel_sum.py=) a group whose rows agree in every column is
+served once, one whose rows differ only in an additive column is summed, and
+any other is left.  Measured cold in private roots, before and after the
+serve-once change:
+
+- =plot_inputs=: 69 groups, 149,278 -> 149,210 rows.  66 are served once
+  (=::plot_inputs::relabel-dedup=): Avocado/Pawpaw 60, Avocado/Pineapple 5,
+  Pawpaw/Pineapple 1, every one with =Quantity=, =Quantity_purchased= and
+  =Value_purchased= missing: the only recorded values are the flags and the
+  unit, and they agree.  By wave: 2009-10 14, 2010-11 25, 2011-12 12, 2013-14 4,
+  2015-16 6, 2018-19 4, 2019-20 1.  2 are summed (2011-12, 2013-14).  1 is
+  left, in one 2010-11 household: =Purchased= True / False and
+  =Improved= False / missing.  That group still makes =Feature= drop Uganda
+  under =LSMS_GRAIN_STRICT=1=, as before the change.
+- =crop_production=: 2 groups in 2018-19 (Avocado and Pawpaw), both left
+  because =Unit_sold= (Sack 100 kg / Basket 20 kg) and =KgFactor= (120 / 20)
+  differ.  =Feature= serves their 4 rows with a repeated index, as before
+  the change: this index needs no canonical alignment, so nothing collapses
+  it.  Since the maintainer's ruling of 2026-12-21 the call warns
+  =LabelCollisionWarning= (2018-19: 2 groups), as does the =plot_inputs=
+  call for its one left group (2010-11: 1).
+
+Before GH #1964, =Feature= de-duplicated the 66 identical =plot_inputs=
+groups silently and collapsed the other 3, destroying 3 rows: the same
+mechanism, relabelled on =j=.
+
+*Under the rulings of 2026-12-22* (measured cold in private roots, on
+development =dec18ef52=, before and after the build, 2026-12-22):
+=plot_inputs= sums 68 of its 69
+groups, the 66 identical ones among them, and still leaves the one
+2010-11 group.  The 66 have every additive value blank, so
+summing them changes no value, and they now carry no key (=relabel-dedup=
+before); 149,210 rows either way.  By wave, summed (identical): 2009-10 14
+(14), 2010-11 25 (25), 2011-12 13 (12), 2013-14 5 (4), 2015-16 6 (6),
+2018-19 4 (4), 2019-20 1 (1).  =crop_production='s 2 groups in 2018-19 are
+still left (=Unit_sold= and =KgFactor= differ), and both calls still warn
+=LabelCollisionWarning= for what they leave.
+
 * plot_inputs: a merged seed group's purchase answer and unit (GH #637, U7, 2026-12-20)
 
 Two AGSEC4A / 4B rows for one (plot, crop) in one visit are still served as

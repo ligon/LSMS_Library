@@ -4567,6 +4567,49 @@ on exactly the 15,014 rows and only by this key; =food_expenditures=, =food_pric
 =derivation_inputs= returns the 15,264 records (with =s07bq06= in its code); every stamped row
 joins them.  Cost: 24 of 24 Niger table hashes and the 24 2018-19 wave hashes, no other country's.
 
+* 2026-12-21 -- =Metrology.capeau_dercon= leaves the 15,014 flagged 2018-19 purchases out (GH #2016)
+
+Ruling 2026-12-21: the GH #2147 purchase-gap donor rule governs the default
+evidence of =ll.Metrology.capeau_dercon= too.  In 2018-19 every one of the
+15,014 purchased rows carrying =Niger::food_acquired::computed-last-purchase-quantity=
+(12,227 of them also =flagged-purchase-local-median=, the cluster or region
+median of OTHER households' reports: the two GH #1708 sections on either
+side of this one) is a non-donor, so by default it neither trains the fit
+nor receives a validation ratio; it stays
+in the reports with evaluation =unknown=.  9,355 of them have a positive
+quantity and amount, so the estimator would otherwise have used them.
+=eligible== replaces the rule for training only, and
+=validate_non_donors=True= admits these purchases as validation targets
+(round-2 rulings, 2026-12-21); =manifest['options']['provenance']= counts
+the exclusions by key and by Site Q tail.  Round 2 also keeps out a purchase
+whose quantity Site Q flags in either tail, judged within the country (the
+rung's other half): none in 2018-19, 203 across all waves (100 high, 103
+low), 140 of which trained the round-1 fit.
+
+Measured on a warm private root (=out/fws-fit-{base,head}=, base
+=5b50bfdea= against =4eb1cf2ea=; round 2, =fc15025b2=, in
+=out/fws-fit2-new=), one household in five held out (every fifth of the
+sorted household ids):
+
+| fit | observations | held-out purchases checked | prices / conversions |
+|---+---+---+---|
+| 2018-19, default market | 23,973 -> 21,557 | 4,382 -> 3,834 ratios | 10,914 / 48,773 rows, 2.2% of prices change |
+| all waves, =market='country'=, round 1 | 190,519 -> 186,258 | 47,845 -> 46,764 ratios | 456 / 2,984 rows, 2.6% of prices change |
+| all waves, =market='country'=, round 2 (=fc15025b2=) | 190,519 -> 186,118 | 47,845 -> 46,715 ratios | 45 of 456 prices, 135 of 2,984 conversions change |
+
+The excluded eligible rows are 12,006 in 2018-19; 3,002 held-out flagged
+purchases lose their check.  Under round 1, Burkina Faso, Mali, Senegal and
+Uganda kept their fit ID, prices, conversions and checks exactly; with Site
+Q's half, Mali, Burkina Faso and Uganda move a little (Mali: 16 flagged
+purchases had trained the fit, 9 were checked).  With =eligible== everyone
+and =validate_non_donors=True= every fit measured equals base's but for its
+fit ID.  Cote d'Ivoire,
+Guinea-Bissau and Togo hold withheld purchases (no amount), so their prices,
+conversions, observations and check ratios are unchanged and only the
+manifest record, the fit ID and those rows' evaluation (=held_out= ->
+=unknown=: 3,125, 669 and 785 rows) move.  Read path: no cache hash moves.
+Ledger: =.coder/ledger/sweep-framework-small-20261221.md=.
+
 * 2026-11-12 -- 2018-19 flagged purchases revalued at a local median (GH #1708)
 
 /Ruling @ligon 2026-11-12, "Revalue at local median"./  The maintainer asked first whether
