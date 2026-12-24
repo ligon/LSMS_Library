@@ -261,8 +261,8 @@ longer decide a total. These errors can still be in one:
   the rounds where ten uses hold more than a tenth of the total, look at them.
 - **A true local price that is left out.** Sellers are compared across the whole
   country. In Ethiopia 123 of the 392 marked sales, mostly of chat, agree with at
-  least three neighbours in the same survey cluster. They leave 111 uses blank,
-  which were 0.5% of the total. We found 26 such sales in Uganda and none in Mali
+  least three neighbours in the same survey cluster. They leave 111 uses blank;
+  their values would add 0.5% to the total. We found 26 such sales in Uganda and none in Mali
   or Burkina Faso.
 - **Prices with too few other sellers** to compare: at most 2% of any round.
 

@@ -76,7 +76,7 @@ how its input rows are stored, and the default tables are equal.
 the median of at least three other households of the same cluster (`local.py`): Ethiopia 123 of
 392 (most of them chat; median ratio to the neighbours 0.94), Uganda 26 of 877 (median ratio 0.11, at
 the band's edge), Mali and Burkina Faso 0. They blank 111 uses in Ethiopia (0.58 m birr, 0.5% of
-the total) and 11 in Uganda. Sparing a sale its neighbours support would keep them; not ruled, not built.
+the new total) and 11 in Uganda. Sparing a sale its neighbours support would keep them; not ruled, not built.
 
 **Not caught.** A sale is judged per unit first. Where that price is ordinary and the recorded
 kilograms are not (Mali: 15 sacks of 100 kg, 5 kg), the price per kilogram is absurd and prices the
