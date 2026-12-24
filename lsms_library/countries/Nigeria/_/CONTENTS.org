@@ -224,8 +224,8 @@ spelling but are in no =data_scheme.yml= or =Makefile=.
 
 * food_consumed: food eaten in seven days, by source (issue 2352, 2026-12-23)
 
-=Country('Nigeria').food_consumed()= serves the seven-day amounts of the post-harvest food
-section for 2016Q1, 2019Q1 and 2024Q1, in the layout of =food_acquired=.
+=Country('Nigeria').food_consumed()= serves the seven-day amounts of the food section at
+both visits of waves 3 to 5, in the layout of =food_acquired=.
 Guide: =docs/guide/food-consumed.md=.  Code: =_/nigeria_food_consumed.py=, bound by each
 wave's =mapping.py=.
 
@@ -238,32 +238,59 @@ over =s=.
 
 | round  | file (=.csv=; W5 =.dta=) | from purchases, own, gifts        | unit and size          | kg factor            |
 |--------+--------------------------+-----------------------------------+------------------------+----------------------|
+| 2015Q3 | =sect7b_plantingw3=      | =s7bq5a=, =s7bq6a=, =s7bq7a=      | each source's own =b=  | table =food_conv_w3= |
 | 2016Q1 | =sect10b_harvestw3=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | each source's own =b=  | table =food_conv_w3= |
+| 2018Q3 | =sect7b_plantingw4=      | =s7bq5a=, =s7bq6a=, =s7bq7a=      | Q2's, =s7bq2b=, =2c=   | Q2's, =s7bq2_cvn=    |
 | 2019Q1 | =sect10b_harvestw4=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | Q2's, =s10bq2b=, =2c=  | Q2's, =s10bq2_cvn=   |
+| 2023Q3 | =sect6b_plantingw5=      | =s6bq3=, =s6bq4=, =s6bq5=         | Q2's, =s6bq2b=, =2c=   | Q2's, =s6bq2_cvn=    |
 | 2024Q1 | =sect5b_harvestw5=       | =s5bq3=, =s5bq4=, =s5bq5=         | Q2's, =s5bq2b=, =2c=   | Q2's, =s5bq2_cvn=    |
 
-Forms: W3 PH household PDF pp. 47-52, W4 PH pp. 45-51, W5 PH pp. 65-85.
+Forms: household PDFs, W3 PP pp. 32-38 and PH pp. 47-52, W4 PP pp. 28-34 and PH pp. 45-51,
+W5 PP pp. 77-97 and PH pp. 65-85.
 
 | round  |   lines |  eaten | from purchases |    own | gifts, other | rows without kg |
 |--------+---------+--------+----------------+--------+--------------+-----------------|
+| 2015Q3 | 532,555 | 85,167 |         70,307 | 10,566 |        4,587 |           1,588 |
 | 2016Q1 | 531,280 | 80,711 |         67,930 |  8,968 |        4,321 |           1,175 |
+| 2018Q3 | 555,060 | 94,609 |         76,779 | 11,912 |        6,577 |           1,796 |
 | 2019Q1 | 547,360 | 95,400 |         75,919 | 12,703 |        7,206 |             424 |
+| 2023Q3 | 529,470 | 85,958 |         70,031 | 10,579 |        5,808 |             277 |
 | 2024Q1 | 509,220 | 80,702 |         63,590 | 11,133 |        6,417 |             212 |
 
 - *No row means No.*  Every line has a Yes or a No, no No has an amount, and no household has
-  a food twice.  The three exceptions are in 2016Q1: households 90109 (item 75), 130008 (42)
-  and 360054 (28) state a total and record 0 from every source.  They have no row;
+  a food twice.  The exceptions are Yes lines that record 0 or nothing from every source,
+  three in 2016Q1 and 129 in 2015Q3.  They have no row;
   =derivation_inputs('Nigeria::food_consumed::w3-no-source-stated')= returns them.  Serving
   them as =s='other'= was not chosen: there it means another recorded source.
-- Ten 2016Q1 households said No to every food, so they have no row at all.  They are exactly
-  the households with =InterviewResult= Completed and no row.
-- *The sources add up to the stated total* (Q2) except on those three and four more 2016Q1
-  lines, served as recorded: 10042 (item 52, 75 of 75.5 cl) and 320007 (items 51, 72, 146,
-  half the total each).
+  - 2016Q1: households 90109 (item 75), 130008 (42) and 360054 (28).
+  - 2015Q3: 114 of the 129 are in ten households (40165 alone has 27 of its 38 foods).  On
+    122 lines Q3, the quantity bought, equals the total in amount and unit.  Five have no
+    positive total: 60070 (items 10, 11, 90, 130, blank) and 320007 (77, zero).
+- *One line is not in the 2015Q3 file:* household 190071, item 164.
+- Seven households in 2015Q3 and ten in 2016Q1 said No to every food, so they have no row at
+  all; the guide names them.  =InterviewResult= does not find them in 2015Q3: 20 more
+  Completed households are not in the food file.
+- *The sources add up to the stated total* (Q2) at every visit from 2018Q3.
+  - 2016Q1: except on those three and four more, served as recorded: 10042 (item 52, 75 of
+    75.5 cl) and 320007 (items 51, 72, 146, half the total each).
+  - 2015Q3: except on the 129 and 59 more (household/item), served as recorded.
+    Less than the total, 25: 10039/25, 10042/14, 10042/76, 30019/83, 30081/72, 40010/52,
+    80003/50, 80003/141, 100078/50, 130075/67, 150071/50, 150071/52, 150073/72, 200143/42,
+    220003/50, 220063/50, 230026/17, 230056/14, 240020/76, 240078/14, 250052/151, 270107/53,
+    280067/121, 320111/50, 350075/22.
+    More, four: 30122/33, 240155/31, 270099/111, 280064/145.
+    Another unit, 17: 30018/151, 30088/42, 30141/76, 80092/90, 190055/47, 190071/141,
+    240015/101, 240120/111, 240148/19, 240148/73, 240155/35, 250052/130, 270066/72,
+    320062/103, 320107/41, 320107/42, 320110/46 (the total of 190055/47 and 240120/111 has
+    no unit).
+    Amount and unit code swapped against the total, six: 30020/160, 40150/79, 130020/113,
+    140052/101, 240064/80, 300198/141.
+    No unit, seven, served =Unknown=: 30069/25, 120004/141, 120020/101, 140128/50, 160024/80,
+    190126/42, 200096/72.
 - Two 2016Q1 amounts have a blank unit, served =Unknown=: 160028 (item 34, gift) and 330008
   (item 140, from purchases).
-- The amount 99 occurs 50 times among the 2016Q1 totals and is not a missing-value code: all
-  50 are centilitres of drinks, 42 of them item 152, and the parts sum to 99.
+- The amount 99 is not a missing-value code: it occurs in 59 totals of 2015Q3, 50 of 2016Q1
+  and four of 2018Q3, always in centilitres, and the parts sum to it in 2016Q1.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
 - =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
@@ -272,11 +299,32 @@ Forms: W3 PH household PDF pp. 47-52, W4 PH pp. 45-51, W5 PH pp. 65-85.
 - W4 and W5 also release =item_cd_alt= and =item_os_cd=, which recode foods written in under
   "other".  =food_consumed=, like =food_acquired=, serves the item the form lists.
 
-*** TODO Serve the other seven rounds
+*** TODO The four rounds of waves 1 and 2: what a missing row could mean
 
-2015Q3, 2018Q3 and 2023Q3 ask the same questions.  There, 2015Q3 has five Yes lines with no
-positive total (four blank, one zero).  2010Q3 and 2011Q1 release only the Yes lines, so a
-missing row cannot mean No; 2012Q3 has 9,460 lines with a blank screen and 2013Q1 one.
+Not served.  Counted on the released =.csv= files, 2026-12-23.
+
+| round  | file                | lines   | Yes    | Yes, no source | sources equal the total, same unit |
+|--------+---------------------+---------+--------+----------------+------------------------------------|
+| 2010Q3 | =sect7b_plantingw1= |  72,928 | 72,928 |          2,041 | 70,670 of 70,670                   |
+| 2011Q1 | =sect10b_harvestw1= |  71,026 | 71,026 |          1,697 | 65,238 of 69,324                   |
+| 2012Q3 | =sect7b_plantingw2= | 450,906 | 69,313 |            236 | 68,226 of 68,514                   |
+| 2013Q1 | =sect10b_harvestw2= | 494,866 | 77,153 |             22 | 76,364 of 76,431                   |
+
+- *2010Q3 and 2011Q1.*  The files hold only the Yes lines.  A missing row could be a No, a
+  question nobody answered, or a food nobody asked about.  101 and 87 Completed interviews
+  have no line at all.  The forms (PP pp. 33-38, PH pp. 57-62) also have no "from purchases"
+  question: Q3 is the quantity purchased in the past 7 days.  Yet Q3, own production and
+  gifts add up to the total eaten, always in 2010Q3 and mostly in 2011Q1.
+  Recommendation: do not serve them here.  =food_acquired= already has all three amounts.
+- *2013Q1.*  Asks the questions of wave 3 (form p. 62 on).  One line has no Yes or No (280064,
+  item 164) and 70 lines of 28 households are not in the file.  Otherwise a missing row
+  would mean No.  Recommendation: serve it next, naming those 71 lines and registering the
+  22 foods without a source.
+- *2012Q3.*  Same questions (form p. 56 on).  9,460 lines have no Yes or No: 96 households,
+  88 of them Completed, answered nothing, and 28 more left 1 to 80 lines blank (244
+  together).  Six lines are not in the file.  310028, item 10, has no Yes or No but records
+  5 from purchases.  For those households a missing row would mean "not answered".
+  Recommendation: serve it after 2013Q1, and only with a way to return the unanswered lines.
 
 * food_acquired unit codes (GH #223 Layer 2)
 
