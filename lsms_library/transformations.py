@@ -8002,9 +8002,14 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19 records
-    only hired person-days (neither visit's file carries family-labor cells),
-    so that wave's totals are hired-only.  Uganda 2019-20 family days come
+    summed to HH) to align grains.  Coverage caveat: two rounds serve HIRED
+    person-days alone, so their totals are hired-only, are no measure of all
+    labour, and must not be compared with a round that has family days.
+    Uganda 2018-19: neither visit's file carries family-labor cells.  Nigeria
+    2023-24 (``t='2024Q1'``): family time is recorded as days per week, and
+    exchange labour only for plots that also hired (GH #2005).  A household
+    with no hired row is absent there, which does not mean it did no work.
+    Uganda 2019-20 family days come
     from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
     served: a value may itself be a member-day sum or a gate zero (its

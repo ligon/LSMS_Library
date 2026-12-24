@@ -1776,3 +1776,81 @@ Nigeria::food_acquired::w5-metric-conflict:
     conflicting factors on served acquisition rows.
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
+
+# GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
+# the household gave them; on a plot of the mixed-mode phone study they are
+# counted from the last phone call.  A value under a name that implies a
+# longer window: the function serves the recorded number and adds this key.
+Nigeria::plot_labor::w5-hired-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [PersonDays, Wage]
+  rows: {t: '2024Q1', source: hired}
+  rule: >-
+    The hired days and pay of this plot are counted from the household's last
+    mixed-mode phone interview, not from the planting visit.  PersonDays is
+    workers x days of a typical worker, summed over men, women and children
+    (sa2bq2 x sa2bq3), and Wage is that times the pay per person per day
+    (sa2bq5), exactly as on the 2024Q1 rows without the key.  What differs is
+    the window: a median of 64 days before the interview against 188 days
+    for the other plots.  Hired work between the planting visit and that last
+    call is in no file held here, so for the season these days and this pay
+    are a LOWER BOUND.  Nothing is scaled up.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_hired_labor
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_hired_since_last_phone_call
+  raw_variables: [sa2bq1_1, sa2bq1_2, sa2bq1_3, sa2bq2_1, sa2bq2_2, sa2bq2_3,
+                  sa2bq3_1, sa2bq3_2, sa2bq3_3, sa2bq5_1, sa2bq5_2, sa2bq5_3,
+                  mm_plot, last_interview_plot]
+  assumptions:
+    - text: >-
+        sa2bq3 is the days of ONE typical worker over the whole window, so
+        workers x days is the plot's hired person-days
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 8, A2b Q3: "Since
+        [PP/MM INTERVIEW DATE], how many days did a typical hired [PERSON
+        TYPE] work on [PLOT]?"; ghs_panel_w5_ph_interviewer_manual.pdf p. 89,
+        Q3: "ONE (typical) PERSON ONLY, not the total"
+    - text: >-
+        mm_plot = 1 marks the plots whose date is the last phone interview
+      basis: questionnaire
+      evidence: >-
+        The Basic Information Document, section 5.1: for the targeted
+        households the reference period of A2a, A2b and 11C2 is "the last
+        completed interview (including the monthly phone calls ...)".  The
+        plot roster's own labels: mm_plot "WAS THIS PLOT COVERED IN THE MM
+        STUDY", last_interview_plot "LAST INTERVIEW DATE DEPENDING ON MM PLOTS
+        OR NOT".  Of the 712 plots 689 have a date in December 2023; no
+        plot with mm_plot = 2 does.
+  validated_against: >-
+    No recorded day count exceeds its plot's window (3,434 plots).
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'
+
+# NOT SERVED: the family answers of the same visit.  `rows: 0` names them on
+# every read; derivation_inputs returns them.
+Nigeria::plot_labor::w5-family-days-per-week:
+  waves: ['2023-24']
+  columns: [PersonDays]
+  rows: 0
+  rule: >-
+    2024Q1 has no source='family' row.  The post-harvest form asks each member
+    how many days PER WEEK (sa2aq2) and how many hours per day (sa2aq3) they
+    typically worked on the plot, and no released labour file gives the
+    number of weeks.  So there is no total of days to serve, and the weekly
+    figure is not put in PersonDays.  A missing family row in 2024Q1 is work
+    not served, never zero work: a plot total of this round is hired labour
+    alone.
+  function: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  raw_variables: [indiv, sa2aq1, sa2aq2, sa2aq3]
+  assumptions:
+    - text: sa2aq2 is days per week, not days in the period
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 7, A2a Q2: "Since
+        [PP/MM INTERVIEW DATE], how many days per week has [NAME] worked ...
+        typically on [PLOT]?"; the manual, p. 88, "typical number of days per
+        week".  All 14,005 answers lie in 1-7.  The column's heading on the
+        form, "DAYS (TOTAL)", contradicts the question.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'

@@ -884,12 +884,21 @@ Data Scheme:
     # crop_production / plot_inputs on (t, i, plot_id); t = PH_QUARTER[wave]
     # (post-harvest round).  PP-round plot labor (sect11c1_planting{wN}) is
     # NOT folded in (would require a PP+PH SUM = the forbidden total).
-    # Wired W1-W4; W5 secta2 uses a divergent variable scheme (sa2aq1/2/3,
-    # sa2bq*_N) that the W4 helper / the W5 .do cannot read faithfully ->
-    # documented partial, follow-up.
+    #
+    # 2024Q1 (W5) IS HIRED LABOUR ALONE (GH #2005): a plot total of that round
+    # leaves out family and exchange labour and is not comparable with the
+    # earlier rounds.  Family time is recorded as days per WEEK with no number
+    # of weeks (_/derivations.yml, w5-family-days-per-week: 0 rows served, the
+    # answers are its inputs).  Exchange labour is released only for plots
+    # that also hired, so it is not served either.
+    #   Derivation  on 712 of the 3,434 W5 rows: the days are counted from the
+    #               last phone call and not from the planting visit, so they
+    #               are a lower bound for the season
+    #               (w5-hired-since-last-phone-call).  NA on every other row.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float
+    Derivation: {type: str, optional: true}
     materialize: make
 
   people_last7days:

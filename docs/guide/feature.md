@@ -182,6 +182,43 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+### Plot labour: two rounds serve hired days only
+
+`plot_labor` has one row per plot and labour source (`family`, `hired`,
+`other`). Two rounds serve hired labour alone, so their plot and household
+totals, `transformations.total_labor_days` included, leave out most of the
+work. Do not compare them with the other rounds:
+
+| round | why there is no family row |
+|---|---|
+| Nigeria 2023-24 (`t = '2024Q1'`) | the form asks days *per week*, and no released file gives the number of weeks |
+| Uganda 2018-19 | the released files hold no family days |
+
+Check a frame before you add up its sources:
+
+```python
+import lsms_library as ll
+
+labor = ll.Country('Nigeria').plot_labor()
+labor.groupby(['t', 'source'])['PersonDays'].sum().unstack()
+```
+
+In Nigeria 2023-24 a plot with no hired row was not reported as hiring. It is
+not a plot without work. Exchange labour is left out too, because the release
+holds it only for plots that also hired.
+
+**The days cover two different windows.** On 712 of the 3,434 plots they are
+counted from the household's last phone interview (median 64 days), on the
+others from the planting visit (median 188 days). The 712 rows carry
+`Nigeria::plot_labor::w5-hired-since-last-phone-call` in `Derivation`. For the
+season, their days and pay are a lower bound.
+
+```python
+c = ll.Country('Nigeria')
+c.derivation_inputs('Nigeria::plot_labor::w5-hired-since-last-phone-call')
+c.derivation_inputs('Nigeria::plot_labor::w5-family-days-per-week')  # the family answers
+```
+
 ## Prices and international units
 
 `ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the

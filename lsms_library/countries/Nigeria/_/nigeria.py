@@ -3103,7 +3103,7 @@ def anthropometry_for_wave(t, anthro, roster, weight_cols, height_cols,
 # a SECOND round of the same source on the same plot, and folding it onto
 # the same (plot, source) row would require a PP+PH SUM (the forbidden
 # total) while a separate round level is outside the GAP-3 grain.  Documented
-# partial -- the PH roster is present and consistent for all five waves.
+# partial.  W5: hired rows only, derive_w5_hired_labor below (GH #2005).
 
 LABOR_FAMILY = 'family'
 LABOR_HIRED = 'hired'
@@ -3281,6 +3281,99 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'source'], keep='first')
     out = out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
     return out[['PersonDays', 'Wage']]
+
+
+# W5 (2023-24) post-harvest labour, GH #2005.  Only the HIRED block is served.
+# A person type is 1 men, 2 women, 3 children under 15.
+W5_HIRED_WINDOW_KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
+_W5_LABOR = 'Post Harvest Wave 5/Agriculture/'
+_W5_HIRED = [f'sa2bq{q}_{k}' for q in (1, 2, 3, 5) for k in (1, 2, 3)]
+
+
+def derive_w5_hired_labor(hired_df, roster_df):
+    """W5's hired days and pay per plot, and the key of the short windows.
+
+    The post-harvest form asks, since the date shown on the screen, how many
+    [person type] were hired on the plot (sa2bq2), how many days ONE typical
+    person worked (sa2bq3) and the pay per person per day (sa2bq5).  So
+    PersonDays = sum of workers x days, and Wage = sum of workers x days x
+    rate, as in W4.
+
+    The date shown is the planting visit, or, for a plot of the mixed-mode
+    phone study, the last phone call.  ``mm_plot`` in the plot roster
+    (secta1_harvestw5) says which: 1 yes, 2 no.  The numbers are served as
+    recorded either way; a row counted from the last call carries
+    :data:`W5_HIRED_WINDOW_KEY`.  Its earlier hired days are in no held file.
+
+    Returns PersonDays, Wage and Derivation at (t, i, plot_id, source).
+    Refuses a hired plot the roster does not hold, or one with no yes or no
+    in ``mm_plot``: its window would be unknown.
+    """
+    t = PH_QUARTER['2023-24']
+    plots = ['hhid', 'plotid']
+    raw = hired_df.merge(roster_df[plots + ['mm_plot']], on=plots, how='left',
+                         validate='one_to_one')
+    unknown = ~raw['mm_plot'].isin([1, 2])
+    if unknown.any():
+        raise ValueError(f'Nigeria plot_labor 2023-24: {int(unknown.sum())} hired plots '
+                         'have no start date for their days (secta1_harvestw5 mm_plot)')
+    n, d, w = ([f'sa2bq{q}_{k}' for k in (1, 2, 3)] for q in (2, 3, 5))
+    out = pd.DataFrame({
+        't': t,
+        'i': raw['hhid'].apply(format_id),
+        'plot_id': raw['plotid'].apply(format_id),
+        'source': LABOR_HIRED,
+        'PersonDays': _mwc_days(raw, n, d),
+        'Wage': _hired_cash(raw, n, d, w),
+        'Derivation': pd.Series(pd.NA, index=raw.index, dtype='string'),
+    })
+    out.loc[raw['mm_plot'] == 1, 'Derivation'] = W5_HIRED_WINDOW_KEY
+    out = out[out['PersonDays'].notna()]
+    return out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
+
+
+def _w5_labor_source(wave, stem):
+    """One W5 post-harvest agriculture file, codes as numbers."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2023-24', PH_QUARTER['2023-24']):
+        raise ValueError(f'Nigeria plot_labor: no W5 labour answers for {wave!r}')
+    return get_dataframe(_data_path('2023-24', _W5_LABOR + stem + '.dta'),
+                         convert_categoricals=False)
+
+
+def _w5_labor_index(raw, source):
+    return pd.MultiIndex.from_arrays(
+        [[PH_QUARTER['2023-24']] * len(raw), raw['hhid'].map(format_id),
+         raw['plotid'].map(format_id), [source] * len(raw)],
+        names=['t', 'i', 'plot_id', 'source'])
+
+
+def inputs_w5_hired_since_last_phone_call(wave='2023-24'):
+    """The hired answers of the plots whose window starts at the last call.
+
+    One row per served row, native names, with ``last_interview_plot``, the
+    date the days are counted from.
+    """
+    raw = _w5_labor_source(wave, 'secta2b_harvestw5')
+    roster = _w5_labor_source(wave, 'secta1_harvestw5')
+    raw = raw.merge(roster[['hhid', 'plotid', 'mm_plot', 'last_interview_plot']],
+                    on=['hhid', 'plotid'], how='left', validate='one_to_one')
+    raw = raw[raw['mm_plot'] == 1]
+    out = raw[['hhid', 'plotid', *_W5_HIRED, 'mm_plot', 'last_interview_plot']]
+    return out.set_index(_w5_labor_index(raw, LABOR_HIRED)).sort_index()
+
+
+def inputs_w5_family_days_per_week(wave='2023-24'):
+    """The W5 family answers that ``plot_labor`` leaves out.
+
+    One row per member and plot with a Yes (sa2aq1 = 1).  sa2aq2 is days PER
+    WEEK and sa2aq3 hours per day; no file gives the number of weeks, so
+    neither is a total and their product is not one either.
+    """
+    raw = _w5_labor_source(wave, 'secta2a_harvestw5')
+    raw = raw[raw['sa2aq1'] == 1]
+    out = raw[['hhid', 'plotid', 'indiv', 'sa2aq1', 'sa2aq2', 'sa2aq3']]
+    return out.set_index(_w5_labor_index(raw, LABOR_FAMILY)).sort_index()
 
 
 # ---------------------------------------------------------------------

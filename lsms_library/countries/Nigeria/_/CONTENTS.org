@@ -7665,3 +7665,60 @@ this ruling, and not built here: GH #2351 (review eaaa6774; entry above).
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
 0 of 47 and =framework_imports_fingerprint= 0 of 38.
+
+* 2026-12-24 -- plot_labor: 2023-24 hired labour is served, alone (GH #2005)
+
+=t= = =2024Q1= had no row.  It now has 3,434, all =source= = =hired=: 2,099
+households, 50,136 person-days, from =secta2b_harvestw5= (post-harvest visit).
+Rounds before it are unchanged.
+
+*2023-24 hired labour (GH #2005).*  A2b asks, since a date shown on the
+screen, how many men, women and children were hired (=sa2bq2_N=), the days of
+ONE typical worker (=sa2bq3_N=; the manual: "ONE (typical) PERSON ONLY, not
+the total") and the pay per person per day (=sa2bq5_N=).  =PersonDays= is
+workers times days and =Wage= that times the rate, as in 2018-19.
+Post-harvest work (threshing, cleaning) is excluded by the question.  Every
+Yes has all three numbers, no No has any; there is no zero and no 98/99 code.
+Median 9 days per plot, maximum 540 (2018-19: 10 and 540).
+
+*The window differs by plot.*  The date shown is the planting visit, or, for
+a plot of the mixed-mode phone study (106 EAs, four monthly calls), the last
+completed call.  =secta1_harvestw5= holds both facts per plot: =mm_plot= and
+=last_interview_plot= (two spellings of the date: "August 10, 2023" and
+"December 12 2023").
+
+| window starts at | plots | households | days | median window |
+|------------------+-------+------------+------+---------------|
+| planting visit   | 2,722 | 1,677      | 41,582 | 188 days    |
+| last phone call  |   712 |   443      |  8,554 |  64 days    |
+
+(21 households have plots of both kinds.)  What the 712 plots hired between
+the planting visit and that call was asked by phone; the BID announces files
+for the calls and we hold none.  So their days and pay are a lower bound for
+the season; they carry =w5-hired-since-last-phone-call= in =Derivation=.
+
+*Family time is not a total.*  2018-19 asked on how many days a member worked
+on the plot since the last interview.  2023-24 asks days PER WEEK (=sa2aq2=,
+14,005 answers, all 1-7) and hours per day (=sa2aq3=); no labour file gives
+the weeks.  The column heading on the form still says "DAYS (TOTAL)", and the
+BID lists the item as re-numbered (Q1b to Q2), not as re-worded.  The planting
+form of 2023-24 asks per week too (=s11c1q1b=, 17,147 answers, all 1-7),
+although that visit's MANUAL (Q1b) asks for the total number of days and gives
+an example.  Nothing of this reaches =PersonDays=;
+=w5-family-days-per-week= (0 rows) names it on every read.
+
+*Exchange labour is released only beside hired labour.*  All 3,434 plots of
+=secta2b_harvestw5= hired someone, and its 669 plots with exchange labour are
+among them.  In 2018-19, 950 of 1,640 plots with exchange labour hired
+nobody; at planting in 2023, 394 of 938.  So the 2023-24 post-harvest file
+lacks the plots with exchange labour alone, and =other= is not served.  One
+line there says 3,500 men.  By the same token a plot with no hired row is
+known only as "not in the file".
+
+*Recorded as they are.*  Three plots pay a man 72,000 and one 73,000 naira a
+day (median 2,000), each for one man and one day.  The largest plot is 18
+women times 30 days.
+
+*The planting visit stays out, as in every round.*  =sect11c1b_plantingw5=
+asks the same hired questions "since your household started to work on crop
+cultivation activities on [PLOT]": 3,718 plots, 2,249 households, 80,236 days.
