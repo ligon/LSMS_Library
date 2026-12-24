@@ -1920,6 +1920,9 @@ bottle.
   does not list 245.  The recode sends it to 92, and =q36_1bw1= sends 92 back.
 - 1994a, 222 (1 row): Noug.  The recode sends it to 48 (NUEG), and the 1995
   file sends 48 back.
+- 1994a, 251 (1 row, 3 pieces for 3 birr): Fish.  The recode sends it to 609,
+  which the all-rounds list names "fish".  Nothing sends 609 back, so this rests
+  on the recode alone.
 - 1994a, 151 (6 rows): Other.  The recode sends it to 95 (OTHER), and the 1994b
   file sends 95 back.
 - 1997, 36 (6 rows): Fruit, by the file's label and the form.
@@ -1930,7 +1933,6 @@ bottle.
 | Wave  | Code | Rows | Positive purchases | Birr |
 |-------+------+------+--------------------+------|
 | 1994a |  223 |    6 |                  5 |  7.5 |
-| 1994a |  251 |    1 |                  1 |  3.0 |
 223 is a blank write-in line on the form.  No label, recode or list names it.
 
 ** 1995 code 83 is Spices, not Berbere

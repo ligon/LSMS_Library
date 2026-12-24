@@ -205,9 +205,9 @@ labels='Aggregate' for the coarse grouping.
 
 A cell is filled only from that round's OWN form, value labels or
 round-1 crosswalk, or from the survey's list for all rounds (GH #2340;
-evidence per code in CONTENTS.org).  1994a 223 and 251 are left out and
-served as their numbers.  Do not copy a code across from another
-round's column.  A label with two codes in one round has
+evidence per code in CONTENTS.org).  1994a 223 is left out and
+served as its number.  Do not copy a code across from another round's
+column.  A label with two codes in one round has
 a second row (Tella, 1995).  "Zengada" is Millet.
 
 #+NAME: harmonize_food
@@ -246,6 +246,7 @@ a second row (Tella, 1995).  "Zengada" is Millet.
 | Fasolia (haricot)      | Pulses          | Pulses                 | 33   | ---   | 35    | 35   | 35   |
 | Fenugreek (Abish)      | Condiments      | Condiments             | 34   | 204   | 54    | 54   | 54   |
 | Field Peas             | Pulses          | Pulses                 | 80   | ---   | 53    | 53   | 53   |
+| Fish                   | Animal Products | Animal Products        | ---  | 251   | ---   | ---  | ---  |
 | Flour                  | Cereals         | Cereals                | ---  | 245   | 92    | 92   | 92   |
 | Fruit                  | Fruit           | Fruit                  | 89   | 217   | 36    | 36   | 36   |
 | Garlic                 | Vegetables      | Vegetables             | 62   | 206   | 33    | 33   | 33   |

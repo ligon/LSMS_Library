@@ -29,7 +29,7 @@ ON_BOTH_FORMS = {
 RESOLVED = {
     '1989': {'7': 'Millet', '31': 'Cow Peas'},
     '1994a': {'126': 'Sunflower', '151': 'Other', '222': 'Noug',
-              '245': 'Flour'},
+              '245': 'Flour', '251': 'Fish'},
     '1994b': {**ON_BOTH_FORMS, '12': 'Sesame', '22': 'Eucalyptus',
               '28': 'Tobacco', '29': 'Pineapple', '30': 'Avocado',
               '60': 'Pumpkin', '95': 'Other'},
@@ -43,7 +43,7 @@ RESOLVED = {
              '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
 }
 # Served as numbers: {(wave, code): served rows}.
-UNRESOLVED = {('1994a', '223'): 6, ('1994a', '251'): 1}
+UNRESOLVED = {('1994a', '223'): 6}
 
 # Served rows and recorded purchases (birr), measured cold at 179d73893, when
 # the codes above were still bare numbers or had another food's name.
