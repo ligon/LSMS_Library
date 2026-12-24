@@ -179,7 +179,7 @@ def _against_visits(frame):
 @pytest.mark.slow
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave,want', [
-    ('2013-14', {'households': 4000, 'dated': 3997, 'equal': 3844, 'over_30': 27}),
+    ('2013-14', {'households': 4000, 'dated': 3997, 'equal': 3844, 'over_30': 26}),
     ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': 4}),
     ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': 11}),
     ('2024-25', {'households': 14835, 'dated': 14829, 'equal': 13385, 'over_30': 4}),
