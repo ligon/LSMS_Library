@@ -8554,10 +8554,11 @@ file (=_/missing_codes.yml=):
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
 
-* 2026-12-23 -- the food scripts drop empty Module G lines first (GH #2398)
+* 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
-The Module G files hold a line for every food in every household.  =recorded_food_lines= drops the lines with
-no quantity and no payment before the text is decoded.  The table does not change; the build is shorter.
+The food files (Module G; Module I in 2004-05) hold a line for every food in every household.
+=recorded_food_lines= drops the lines with no quantity acquired (bought, produced or given) and no payment
+before the text is decoded.  The table does not change; the build is shorter.
 
 * 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
 

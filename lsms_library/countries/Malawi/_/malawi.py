@@ -577,13 +577,17 @@ def harmonize_food_labels(df, level='i'):
     return df.rename(index=unify, level=level)
 
 def recorded_food_lines(df):
-    """The Module G lines that record an acquisition.
+    """The food lines (Module G; Module I in 2004-05) that record an acquisition.
 
     The files hold a line for every food in every household, most of them
     empty.  :func:`food_acquired_to_canonical` keeps a source where its quantity
-    or the expenditure is positive, so a line with neither, in any source,
-    serves nothing; dropping it before the text columns are decoded leaves the
-    table as it is and the build shorter.
+    or the expenditure is positive, so a line with no quantity acquired and no
+    payment serves nothing; dropping it before the text columns are decoded
+    leaves the table as it is and the build shorter.  A line with only a
+    quantity consumed is such a line.
+
+    The matching of food names to the factor files now sees only the foods on
+    kept lines.  Today that is every food, in every wave.
     """
     amounts = df[['quantity_bought', 'quantity_produced', 'quantity_gifted', 'expenditure']]
     return df[(amounts > 0).any(axis=1)]
