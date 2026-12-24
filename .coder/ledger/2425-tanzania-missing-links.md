@@ -3,6 +3,11 @@
 Branch `sweep/tanzania-missing-links-20261224`, stacked on `sweep/tanzania-panel-repair-20261224` (change 1).
 Scripts and results: `bench/research/tanzania_missing_links/`. Everything here is simulated on the crosswalk of change 1.
 
+**In short.** Of the audit's 977 households, 20 are linked by change 1. **Variant A** links 875 more; 1,188 ids change. It is the only variant
+that meets both conditions of the task as written (the id follows the head; no right link is lost), and the one I
+would build without a further decision. I recommend also **B** (81 more) and **C** (4 named households), but both need a decision: B gives up 100
+right links to an older household, and C reverses two answers given for change 1.
+
 ## 1. What is missing
 
 A household of 2010-11 or 2012-13 goes on in the next round under the same head and is served under another id. The policy
@@ -51,8 +56,12 @@ After `repair_2008_15` in `panel_ids.py`, one round after the other (2012-13, th
    years, as in the audit) takes that household's id.
 3. 2019-20 follows 2014-15.
 
-An id is only ever passed on, never ranked. The build stops if two households of a round would share an id. 2008-09 and 2010-11 do not
+This step only passes ids on; it ranks nothing. The build stops if two households of a round would share an id. 2008-09 and 2010-11 do not
 change: no head link is missing between them.
+
+**Ranked ids that remain.** `map_08_15()` still gives new split-offs a `-sNN` id. Today 564 households of 2012-13 and 177 of 2014-15 have one;
+in A, B and C 26 and 11. Of the 11, 4 have the id of their own 2012-13 household and 7 are first used in 2014-15. No household that
+goes on from a ranked one gets a new rank (`more_checks.py`; today up to 8 did).
 
 ## 4. Three variants
 
@@ -70,7 +79,9 @@ change: no head link is missing between them.
 | pairs of households that share a person and would no longer share an id | 0 | 100 | 106 |
 
 Lists in the format of change 1: `results/changed_ids_A.csv`, `_B.csv` (A and B), `_C.csv` (all). In no variant do two households of a round
-share an id. (A has 89 links over a skipped round because 1487-001 now stands between its two neighbours.)
+share an id. The row "nobody shared" is
+about a household and the next one with its id. Over a round in between, 10 pairs in A get the same id without a common person
+(6 from 2008-09 to 2012-13, 3 from 2008-09 and 1 from 2010-11 to 2014-15); each step between them shares its head. (A has 89 links over a skipped round because 1487-001 now stands between its two neighbours.)
 
 **A** meets every condition of the task. It is the least that can be built.
 
@@ -119,8 +130,9 @@ common person.
 ## 7. What else moves (A / B)
 - `sampling.yml`, `CONTENTS.org`, `test_sampling.py`: households linked into 2012-13 whose `v` changes, 746 of 3,556 / 761 of 3,628 (now 588 of
   2,893); into 2014-15, 69 of 662 / 69 of 670 (now 58 of 468). `v`, strata and weights of a household do not change.
-- Ids quoted in `CONTENTS.org` and the issue 1497 test: 0627-001, 0067-001 and 0106-001 and their continuations. The chosen
-  households stay the same.
+- Ids quoted in `CONTENTS.org` and the issue 1497 test: 0627-001, 0067-001 and 0106-001 and their continuations. Which
+  household is chosen should not change, because that rule is about 2019-20 and 2020-21; to be verified when built.
+- None of the six raw numbers in issue 2428's `farm_participation_spine.json` is in any of the three lists.
 - The tests of change 1 that pin links, exceptions and counts. If `household_residence` (issue 2290) is on development by then: its counts too.
 - All cached Tanzania tables rebuild once more. If both changes go into one release, users rebuild once.
 - `tanzania.py` stays as it is (issue 905 digest).
