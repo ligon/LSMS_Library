@@ -128,6 +128,15 @@ def test_the_first_four_waves_name_a_code_one_way():
     assert names.nunique(axis=1).max() == 1 and names.loc['316'].eq('Vitamin').all()
 
 
+def test_wave_5_keeps_62_of_the_earlier_names():
+    """A Wave 5 item merged into an earlier one, or split from it, changes this number."""
+    labels = json.loads((NIGERIA / '_/nonfood_items.json').read_text())
+    earlier = {v for t in FILES if t < '2019Q2' for v in labels[t].values() if v}
+    for t in ('2023Q3', '2024Q1'):
+        names = [v for v in labels[t].values() if v]
+        assert (len(names), len(set(names)), len(earlier & set(names))) == (116, 116, 62)
+
+
 def test_one_label_in_two_lists_is_refused(leaf):
     other = _lines((2, 1, 1.0)).rename(columns={'s8q3': 's8q5', 's8q4': 's8q6'}).assign(hhid=2)
     with pytest.raises(leaf['NigeriaNonfoodError'], match='two lists'):
