@@ -8,7 +8,7 @@ joined from ``sample()`` at read time and never written here.
 Build side -- imported by each participating wave's
 ``{wave}/_/farm_participation.py`` (Malawi, Burkina Faso) or, where the wave
 is built on the YAML path, by its ``{wave}/_/mapping.py`` table hook (Mali
-2021-22, ruling Q10 (d)), so its closure is in that wave's framework
+2021-22, ruling Q10 (d); Ethiopia 2021-22, GH #2347), so its closure is in that wave's framework
 fingerprint (every table of the wave, and so of its country) and an edit here
 re-warms exactly the participating countries:
 

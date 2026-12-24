@@ -8,10 +8,10 @@ Three tiers:
   assertion (ruling 4), the id bridge (ruling 5), the disagreement count
   (ruling 6) and the attrs a frame carries;
 * config -- the canonical registration in ``data_info.yml`` agrees with the
-  module's vocabularies in both directions, the three countries declare the
+  module's vocabularies in both directions, the four countries declare the
   table on their route, the reviewed spine files name exactly the waves that
-  build it, the read side moves no build fingerprint, and Mali's mapping.py
-  hook refuses a row it cannot place before it reads anything;
+  build it, the read side moves no build fingerprint, and the mapping.py
+  hooks of Mali and Ethiopia refuse a row they cannot place;
 * data-gated (``requires_s3``) -- every count the delivered attrs record, matched
   exactly, and Malawi's visit-2 rows for households with no visit 2 (ruling F1
   on PR #2267), cold or warm.  Only absent microdata skips.
@@ -29,12 +29,14 @@ import yaml
 
 from lsms_library import farm_participation as fp
 from lsms_library.paths import countries_root
+from tests.served_data import held
 
-COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania')
+COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania', 'Ethiopia')
 # How each country builds its waves: a wave script under `materialize: make`,
-# or (Mali, ruling Q10 (d) of 2026-12-22) a data_info.yml entry and a
-# mapping.py hook, which leaves Mali's Makefile and its digest pins alone.
-ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Tanzania': 'make'}
+# or (Mali, ruling Q10 (d) of 2026-12-22; Ethiopia, GH #2347) a data_info.yml
+# entry and a mapping.py hook, which leaves the Makefile and its digest pins alone.
+ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Tanzania': 'make',
+         'Ethiopia': 'yaml'}
 # One folder that builds several waves (Tanzania's wave_folder_map).
 FOLDER_WAVES = {('Tanzania', '2008-15'): {'2008-09', '2010-11', '2012-13', '2014-15'}}
 YES_NO = {'1': 'Yes', '2': 'No'}
@@ -134,7 +136,7 @@ class TestResponses:
         assert df['Question'].eq('S.q').all()
         answered = df[df['Response'].isin(['yes', 'no', 'no-answer'])]
         assert answered['Season'].eq('2023/24').all()
-        assert not df['Retrospective'].any()
+        assert df['Retrospective'].notna().all() and not df['Retrospective'].any()
 
     def test_an_answer_is_served_whatever_the_routing(self):
         s = _screen('S', [('h', {'q': 1, 'r': 1})], labels={'q': YES_NO})
@@ -572,6 +574,67 @@ class TestMaliYamlRoute:
         assert sorted(out['Response']) == ['no', 'yes']
 
 
+ETHIOPIA_2021 = countries_root() / 'Ethiopia' / '2021-22' / '_'
+ETHIOPIA_LABELS = {'saq13': {'1': 'YES', '2': 'NO'}, 's12cq01': {'1': '1. YES', '2': '2. NO'}}
+
+
+@pytest.fixture
+def ethiopia_hook(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        '_ethiopia2347_mapping', ETHIOPIA_2021 / 'mapping.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(fp, 'read_labels', lambda path: ETHIOPIA_LABELS)
+    monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
+        '2021-22': {'cover': 4, 'outside_cover': 0, 'not_interviewed': 0}})
+    return module
+
+
+def _ethiopia_rows(cover=(('a', 1), ('b', 2), ('c', 2), ('d', 2)),
+                   screen=(('b', 1), ('c', 2), ('d', np.nan))):
+    rows = [{'t': '2021-22', 'i': i, '_fp_file': 'cover', 'saq13': q, 's12cq01': np.nan}
+            for i, q in cover]
+    rows += [{'t': '2021-22', 'i': i, '_fp_file': 'screen', 'saq13': np.nan, 's12cq01': a}
+             for i, a in screen]
+    return pd.DataFrame(rows).set_index(['t', 'i'])
+
+
+class TestEthiopiaHook:
+    """GH #2347: section 12C Q1, routed by cover Q13 (no data is read here)."""
+
+    def test_the_four_states_are_kept_apart(self, ethiopia_hook):
+        out = ethiopia_hook.farm_participation(_ethiopia_rows())
+        assert out['Response'].droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'not-asked', 'b': 'yes', 'c': 'no', 'd': 'no-answer'}
+        assert out['Routing'].dropna().droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'sect_cover_hh_w5.saq13 = 1'}
+        assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
+        # the form names no season, and asks about the last 12 months only
+        assert out['Season'].isna().all()
+        assert out['Retrospective'].notna().all() and out['Retrospective'].eq(False).all()
+        # a cropping screen only: no row under another activity
+        assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
+
+    @pytest.mark.parametrize('frame,match', [
+        (lambda: _ethiopia_rows().assign(_fp_file='other'), 'no known file'),
+        (lambda: _ethiopia_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
+        (lambda: _ethiopia_rows().assign(saq13=2.0), 'saq13 on a screen row'),
+        (lambda: _ethiopia_rows().assign(s12cq01=np.nan), 'no s12cq01 on any'),
+        (lambda: _ethiopia_rows(cover=()), 'no saq13 on any'),
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('b', 1), ('c', 2), ('d', 2))), 'repeats a household'),
+        (lambda: _ethiopia_rows(cover=(('a', np.nan), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        (lambda: _ethiopia_rows(cover=(('a', 9), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        # a household sent to section 12C with no row, and one with a row it was not sent to
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('c', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(screen=(('a', 2), ('b', 1), ('c', 2), ('d', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(cover=(('b', 2), ('c', 2), ('d', 2))), 'spine counts'),
+    ])
+    def test_the_hook_refuses(self, ethiopia_hook, frame, match):
+        with pytest.raises(ValueError, match=match):
+            ethiopia_hook.farm_participation(frame())
+
+
 # ---------------------------------------------------------------------------
 # data-gated: every count the build serves
 # ---------------------------------------------------------------------------
@@ -704,6 +767,13 @@ DELIVERED = {
             'crops_or_land/short_rainy/cover/1': {'no': 2927, 'no-answer': 1, 'yes': 1781},
             'livestock/12_months/cover/1': {'no': 2640, 'no-answer': 1, 'yes': 2068},
         }),
+    },
+    # GH #2347: the catalogue's 363 Yes, 2,507 No and 5 blank; the 2,084 others
+    # completed a post-planting questionnaire (cover Q13) and were not asked.
+    'Ethiopia': {
+        '2021-22': _wave(4959, 0, 0, {
+            'crops/12_months/cover/1': {
+                'no': 2507, 'no-answer': 5, 'not-asked': 2084, 'yes': 363}}),
     },
 }
 
@@ -845,3 +915,29 @@ def test_tanzania_2019_20_says_why_it_is_empty(tanzania):
     with pytest.warns(fp.WaveNotServedWarning, match='not evidence that the households do not farm'):
         df = ll.Country('Tanzania').farm_participation(waves=['2019-20'])
     assert len(df) == 0 and '2019-20' not in set(tanzania['t'])
+
+
+@pytest.mark.requires_s3
+def test_ethiopia_screen_joins_sample_one_to_one():
+    """GH #2347: ids and wave of ``sample()``; one row each; no agriculture evidence mixed in."""
+    from lsms_library import Country
+    df = _delivered('Ethiopia')
+    with held('Ethiopia sample'):
+        sample = Country('Ethiopia').sample(waves=['2021-22']).reset_index()
+    flat = df.reset_index()
+    merged = flat.merge(sample[['i', 't', 'v', 'Rural', 'weight']], on=['i', 't'], how='left',
+                        validate='one_to_one', suffixes=('', '_sample'), indicator=True)
+    assert merged['_merge'].eq('both').all() and merged['v'].eq(merged['v_sample']).all()
+    assert len(sample) - len(flat) == 40        # known from the post-planting cover only
+    by = merged.groupby(['Rural', 'Response']).size().to_dict()
+    assert by == {('Rural', 'yes'): 98, ('Rural', 'no'): 99, ('Rural', 'no-answer'): 4,
+                  ('Rural', 'not-asked'): 2084,
+                  ('Urban', 'yes'): 265, ('Urban', 'no'): 2408, ('Urban', 'no-answer'): 1}
+    assert flat['Routing'].notna().eq(flat['Response'].eq('not-asked')).all()
+    assert flat['Season'].isna().all()
+    assert flat['Retrospective'].notna().all() and flat['Retrospective'].eq(False).all()
+    # The survey report (chapter IX, figure 9.2a): 19% of urban households cropped.
+    # Reached with sample()'s weight; the screen file's own pw_w5 gives 18.2%.
+    urban = merged[merged['Rural'].eq('Urban') & merged['Response'].isin(['yes', 'no'])]
+    share = urban.loc[urban['Response'].eq('yes'), 'weight'].sum() / urban['weight'].sum()
+    assert share == pytest.approx(0.1904, abs=5e-4)
