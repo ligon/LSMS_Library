@@ -167,7 +167,7 @@ class TestConfig:
 
     @pytest.mark.parametrize('country', sorted(FILES))
     def test_one_registered_entry_per_country(self, country):
-        [rec] = [r for r in records_for(country) if r.key == KEY.format(country)]
+        rec = records_for(country, 'plot_inputs')[KEY.format(country)]
         assert rec.waves == [WAVE] and rec.columns == ['Quantity']
         assert rec.resolve() is ehcvm.derive_unknown_manure_total
         assert rec.inputs == (f'lsms_library.countries.{country}.{WAVE}._.mapping:'
