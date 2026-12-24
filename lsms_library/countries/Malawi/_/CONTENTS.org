@@ -619,6 +619,7 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
 
 | Wave    | Sample        | Source                                                         |
 |---------+---------------+----------------------------------------------------------------|
+| 2010-11 | all           | the cover date of the visit named by the food file (derived)   |
 | 2013-14 | IHPS          | Module G's start day and month (=HH_META_13.dta=); the year is derived |
 | 2016-17 | cross-section | Module G's start date (=hh_metadata.dta=, =moduleG_start_date=) |
 | 2016-17 | IHPS          | =consumption_date= on the cover, the date of one cover visit   |
@@ -639,16 +640,23 @@ visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records
   they are the 2016-17 ids without the =cs-17-= prefix.
 - *2004-05 has none.*  It had one visit, and no field of its cover or food file
   (=sec_i.dta=) dates the food module.
-- *2010-11: recorded and dated, not served.*  The food file (=hh_mod_g1.dta=) has
+- *2010-11: the visit is recorded, and its date is the cover's.*  The food file (=hh_mod_g1.dta=) has
   =visit=, "Panel Visit", one value for each of the 12,271 households; =hh_mod_g2.dta= and
   =hh_mod_g3.dta= agree.  The cover dates that visit (=hh_a23_1= or =hh_a23_2=) for all of
   them.  It is Visit 1 for the 10,656 households of the cross-section and Panel A, and
-  Visit 2 for the 1,615 of Panel B, a median 104 days after Visit 1.
+  Visit 2 for the 1,615 of Panel B, a median 104 days after Visit 1 and in another
+  calendar month for 1,596 of them.  The date is the registered derivation
+  =Malawi::interview_date::food-date-of-named-visit=, named on every row it dates.  The
+  build stops at a visit other than 1 or 2, and where the three food files disagree.
+- *2010-11, checked against the panel's consumption file:* its month and year of interview
+  are the served date's for 1,631 of 1,631 households with food at Visit 1 and for 1,611
+  of 1,615 at Visit 2.
 
 *Against the cover's visit dates* (households)
 
 | Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
 |-----------------------+------------+----------------+-------------+------------------------------------+---------|
+| 2010-11, all          |     12,271 |         12,271 |           0 |                                  0 |       0 |
 | 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 26 |       3 |
 | 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
 | 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |

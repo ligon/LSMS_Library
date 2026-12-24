@@ -50,9 +50,12 @@ def test_ihs3_applies_parser_to_decoded_stata_dates_not_epoch_counts(wave):
     cover = pd.DataFrame({'case_id': ['a', 'b'],
                           'hh_a23_1': pd.to_datetime(['2010-08-31', '2010-09-02']),
                           'hh_a23_2': pd.to_datetime([None, '2011-09-03'])})
-    obj, reads = wave('2010-11', {'Full_Sample/Household/hh_mod_a_filt.dta': cover})
+    # The hook reads the visit that collected food from three more files (GH #2234).
+    food = {f'Full_Sample/Household/hh_mod_g{n}.dta': pd.DataFrame({'case_id': ['a', 'b'], 'visit': [1, 2]})
+            for n in (1, 2, 3)}
+    obj, reads = wave('2010-11', {'Full_Sample/Household/hh_mod_a_filt.dta': cover, **food})
     result = obj.grab_data(TABLE)
-    assert len(reads) == 1
+    assert reads == ['Full_Sample/Household/hh_mod_a_filt.dta', *food]
     assert sorted(result.index.get_level_values('visit')) == [1, 1, 2]
     assert result['Int_t'].tolist() == list(pd.to_datetime(['2010-08-31', '2010-09-02', '2011-09-03']))
     assert len(datetime_parse.datetime_reports(COUNTRY, TABLE)) == 2

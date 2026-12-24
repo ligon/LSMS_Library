@@ -170,6 +170,61 @@ def test_2013_inputs_refuse_another_wave():
         Country('Malawi', preload_panel_ids=False).derivation_inputs(YEAR, wave='2016-17')
 
 
+NAMED = 'Malawi::interview_date::food-date-of-named-visit'
+
+
+def y10(g1=(1., 1., 2., 2., None), g2=(1, 1, 2, 2, None), g3=(1, 1, 2, 2, None)):
+    """2010-11's food files name a visit, item by item; the cover dates it."""
+    ids = ['one visit', 'first', 'second', 'undated', 'blank']
+    food = {f'hh_mod_{name}.dta': pd.DataFrame({'case_id': (ids + ['not on the cover']) * 2,
+                                                'visit': [*visits, 2] * 2})
+            for name, visits in (('g1', g1), ('g2', g2), ('g3', g3))}
+    return {**food, 'hh_mod_a_filt.dta': pd.DataFrame({
+        'case_id': ids + ['no food row'],
+        'hh_a23_1': pd.to_datetime(['2010-08-31'] * 6),
+        'hh_a23_2': pd.to_datetime([None, '2010-12-03', '2010-12-04', None, '2010-12-05', None])})}
+
+
+def test_2010_takes_the_date_of_the_visit_the_food_file_names(build):
+    got = build('2010-11', y10()).droplevel('t')
+    first, second = pd.Timestamp('2010-08-31'), pd.Timestamp('2010-12-04')
+    # No date where the named visit has none, nor where no visit is named.
+    assert got[FOOD].dropna().to_dict() == {
+        ('one visit', 1): first, ('first', 1): first, ('first', 2): first,
+        ('second', 1): second, ('second', 2): second}
+    assert got.index.is_unique and set(got.index) == {
+        *[(i, 1) for i in y10()['hh_mod_a_filt.dta']['case_id']],
+        ('first', 2), ('second', 2), ('blank', 2)}
+    assert got['Derivation'].eq(NAMED).equals(got[FOOD].notna())
+    assert got.loc[('second', 1), 'Int_t'] == first
+
+
+@pytest.mark.parametrize('changed,match', [
+    ({'g1': (1, 1, 3, 2, None), 'g2': (1, 1, 3, 2, None), 'g3': (1, 1, 3, 2, None)}, 'other than 1 or 2'),
+    ({'g2': (1, 1, 1, 2, None)}, r'two visits for 1 household'),
+    ({'g3': (1, 2, 2, 2, None)}, r'two visits for 1 household')])
+def test_2010_stops_at_another_code_or_a_disagreement(build, changed, match):
+    with pytest.raises(ValueError, match=match):
+        build('2010-11', y10(**changed))
+
+
+def test_2010_stops_when_a_food_file_cannot_be_read(build):
+    # Served without its dates, the wave would be cached as if it had none.
+    providers = y10()
+    providers['hh_mod_g2.dta'] = FileNotFoundError('not held')
+    with pytest.raises(FileNotFoundError):
+        build('2010-11', providers)
+
+
+def test_2010_food_files_are_among_the_waves_declared_sources():
+    import yaml
+    from lsms_library.countries.Malawi._ import _malawi_interview_dates as dates
+    from lsms_library.paths import countries_root
+    info = yaml.safe_load((countries_root() / 'Malawi/2010-11/_/data_info.yml').read_text())
+    declared = set(lt._collect_file_paths_from_block(info[TABLE]))
+    assert {f'Full_Sample/Household/{name}' for name in dates._FOOD_FILES_2010} < declared
+
+
 @pytest.fixture(scope='module')
 def served():
     from lsms_library.data_access import get_data_file
@@ -192,6 +247,7 @@ def _against_visits(frame):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave,want', [
+    ('2010-11', {'households': 12271, 'dated': 12271, 'equal': 12271, 'over_30': 0}),
     ('2013-14', {'households': 4000, 'dated': 3997, 'equal': 3844, 'over_30': 26}),
     ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': 4}),
     ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': 11}),
@@ -202,9 +258,9 @@ def test_delivered_counts(served, wave, want):
 
 
 @pytest.mark.requires_s3
-def test_waves_without_a_food_module_date_are_missing(served):
+def test_the_wave_without_a_food_date_is_missing(served):
     t = served.index.get_level_values('t')
-    assert served.loc[t.isin(['2004-05', '2010-11']), FOOD].isna().all()
+    assert served.loc[t == '2004-05', FOOD].isna().all()
     first = served.groupby(level=['t', 'i'])[FOOD]
     assert (first.nunique() <= 1).all()          # one date per household
     assert (first.count().isin([0]) | first.count().eq(first.size())).all()
@@ -219,3 +275,18 @@ def test_the_2013_year_is_registered_and_its_inputs_join(served):
     ids = pd.MultiIndex.from_frame(keyed.reset_index()[raw.index.names]).unique()
     assert ids.isin(raw.index).all()
     assert raw['intyear'].eq(2013).all()
+
+
+@pytest.mark.requires_s3
+def test_2010_dates_the_named_visit_and_its_inputs_give_the_date_back(served):
+    from lsms_library.derivations import resolve_callable
+    wave = served.xs('2010-11', level='t', drop_level=False)
+    assert wave['Derivation'].eq(NAMED).all()
+    raw = Country('Malawi').derivation_inputs(NAMED)
+    assert raw['visit'].value_counts().to_dict() == {1: 10656, 2: 1615}
+    derive = resolve_callable('lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_visit_date')
+    again = derive(raw['visit'], raw['hh_a23_1'], raw['hh_a23_2'])
+    one = wave.groupby(level=['t', 'i'])[FOOD].first()
+    assert again.reindex(one.index).eq(one).all()
+    second = raw['visit'].eq(2)
+    assert (raw['hh_a23_2'] - raw['hh_a23_1']).dt.days[second].median() == 104

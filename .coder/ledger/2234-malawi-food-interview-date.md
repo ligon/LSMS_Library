@@ -39,3 +39,5 @@ The form records the module's day and month and has no year box. The year is the
 ## 7 2010-11, corrected in review
 
 The first version said that 2010-11 has no date for the food module. The first pass listed the date and visit fields of the covers, the metadata files and the consumption files, and not those of the food files, so it missed `visit` in `hh_mod_g1.dta`. Looked for since in 2004-05: its food file, `sec_i.dta`, has no such field, and that wave had one visit.
+
+Served as the registered derivation `Malawi::interview_date::food-date-of-named-visit`: the visit from the food files, its date from the cover. The visit is read in the wave's hook, because the food files are item-level and a `dfs:` merge would multiply the cover's rows; `inference_sources` (GhanaLSS 1998-99, 2005-06) keys the cache on the three files. An unreadable food file stops the build, because a hook's drop is not stamped (GH #675) and would be cached as an empty wave. The panel consumption file is a check, not an input: it differs for 4 households. Alternative: leave the wave out (revert the one commit).

@@ -53,10 +53,11 @@ records it, the optional column `FoodInterviewDate` does:
 
 > the date the source gives for collecting the food consumption module.
 
-Malawi serves it for 2013-14, 2016-17, 2019-20 and 2024-25:
+Malawi serves it for 2010-11, 2013-14, 2016-17, 2019-20 and 2024-25:
 
 | Wave | Cross-section (IHS) | Panel (IHPS) |
 |---|---|---|
+| 2010-11 | the cover date of the visit that the food file names | the same |
 | 2013-14 | | day and month of the start of the food module; the year is the cover's |
 | 2016-17 | start of the food module | `consumption_date`: the cover date of the visit that collected food |
 | 2019-20 | start of the food module | `consumption_date`: the start of the food module |
@@ -67,6 +68,11 @@ differs from `consumption_date` for about 100 of 2,345 households. For 14 of the
 gap is more than 30 days, and for 11 of those 14 the module's start is the household's
 other visit, so the sources disagree about which visit asked. This panel is the
 2016-17 households whose `i` does not begin with `cs-17-`.
+
+In 2010-11 the food file says which visit collected food and the cover dates that
+visit. For the 1,615 households of the panel's second half it is Visit 2, a median 104
+days after Visit 1, so their first `Int_t` is not when food was asked about. The rows
+of this wave name the derivation `Malawi::interview_date::food-date-of-named-visit`.
 
 The 2013-14 form has no box for the year. The rows it dates name the derivation
 `Malawi::interview_date::food-date-year-from-cover` in `Derivation`. That is

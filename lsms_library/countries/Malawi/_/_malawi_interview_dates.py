@@ -11,7 +11,11 @@ from lsms_library.local_tools import melt_visit_intervals
 FOOD_DATE = 'FoodInterviewDate'
 FOOD_SOURCE = 'food_date'
 FOOD_YEAR_KEY = 'Malawi::interview_date::food-date-year-from-cover'
+FOOD_VISIT_KEY = 'Malawi::interview_date::food-date-of-named-visit'
 _FOOD_PARTS = ['food_day', 'food_month', 'food_file_year']
+# 2010-11's three food files; food_acquired reads the first.  The wave's
+# data_info.yml lists them under inference_sources, so that they key its cache.
+_FOOD_FILES_2010 = ('hh_mod_g1.dta', 'hh_mod_g2.dta', 'hh_mod_g3.dta')
 
 
 def panel_date_source(_row):
@@ -71,10 +75,15 @@ def with_food_day_and_month(frame, melt, wave):
     if result.derivation.notna().any():
         raise ValueError(f'Malawi/{wave}: a partial food date was padded')
     dates = result.values.to_numpy(dtype='datetime64[us]')
-    out = _repeat_on_visits(frame.drop(columns=_FOOD_PARTS), melt, {FOOD_DATE: dates})
+    return _name_derivation(
+        _repeat_on_visits(frame.drop(columns=_FOOD_PARTS), melt, {FOOD_DATE: dates}), FOOD_YEAR_KEY)
+
+
+def _name_derivation(out, key):
+    """Add *key* to ``Derivation`` on each row with a food date, beside any key it has."""
     held = out[COLUMN] if COLUMN in out else pd.Series(pd.NA, index=out.index, dtype=object)
-    out[COLUMN] = [union_keys((key, FOOD_YEAR_KEY)) if dated else key
-                   for key, dated in zip(held, out[FOOD_DATE].notna())]
+    out[COLUMN] = [union_keys((old, key)) if dated else old
+                   for old, dated in zip(held, out[FOOD_DATE].notna())]
     return out
 
 
@@ -93,6 +102,69 @@ def inputs_food_date_year(wave='2013-14'):
     raw.index = pd.MultiIndex.from_arrays(
         [[wave] * len(raw), [format_id(i) for i in raw.index]], names=['t', 'i'])
     return raw
+
+
+def _recorded_food_visit():
+    """2010-11: ``{household: visit}``, as the three item-level food files record it.
+
+    A household with no recorded visit is left out.  The build stops where one
+    household has two, within a file or between files.
+    """
+    from lsms_library.local_tools import format_id, get_dataframe
+    from lsms_library.paths import countries_root
+
+    root = countries_root() / 'Malawi/2010-11/Data/Full_Sample/Household'
+    pairs = []
+    for name in _FOOD_FILES_2010:
+        raw = get_dataframe(str(root / name), convert_categoricals=False)
+        pairs.append(raw[['case_id', 'visit']].dropna().drop_duplicates())
+    pairs = pd.concat(pairs).drop_duplicates()
+    visit = pairs.set_index(pairs['case_id'].map(format_id))['visit']
+    if not visit.index.is_unique:
+        raise ValueError('Malawi/2010-11: the food files name two visits for '
+                         f'{visit.index[visit.index.duplicated()].nunique()} household(s)')
+    return visit
+
+
+def derive_food_visit_date(visit, visit_1_date, visit_2_date):
+    """2010-11's food date: the cover's date of the visit the food file names.
+
+    A visit other than 1 or 2 stops the build. No visit, or a visit whose
+    cover date is blank, gives no date.
+    """
+    other = visit.notna() & ~visit.isin([1, 2])
+    if other.any():
+        raise ValueError('Malawi/2010-11: the food file names a visit other than 1 or 2: '
+                         f'{sorted(visit[other].unique())}')
+    return visit_1_date.where(visit.eq(1), visit_2_date.where(visit.eq(2)))
+
+
+def with_named_visit_date(frame, melt):
+    """As :func:`with_food_date`, for 2010-11, whose food file names a visit and not a date.
+
+    The food files must be readable: a date left out here would be cached
+    as if the wave had none.
+    """
+    visit = frame.index.get_level_values('i').to_series(index=frame.index).map(_recorded_food_visit())
+    dates = derive_food_visit_date(visit, frame['int_t'], frame['int_t_v2'])
+    return _name_derivation(
+        _repeat_on_visits(frame, melt, {FOOD_DATE: dates.to_numpy(dtype='datetime64[us]')}),
+        FOOD_VISIT_KEY)
+
+
+def inputs_food_visit_date(wave='2010-11'):
+    """The visit each household's food file names, beside the cover's two dates."""
+    from lsms_library.local_tools import format_id, get_dataframe
+    from lsms_library.paths import countries_root
+
+    if wave != '2010-11':
+        raise ValueError(f'The food date of a named visit is registered for 2010-11, not {wave!r}')
+    cover = get_dataframe(str(countries_root() / 'Malawi/2010-11/Data/Full_Sample/Household/hh_mod_a_filt.dta'))
+    ids = cover['case_id'].map(format_id)
+    out = cover[['hh_a23_1', 'hh_a23_2']].set_axis(
+        pd.MultiIndex.from_arrays([[wave] * len(cover), ids], names=['t', 'i']))
+    out.insert(0, 'visit', ids.map(_recorded_food_visit()).to_numpy())
+    return out[out['visit'].notna()]
 
 
 def _repeat_on_visits(frame, melt, columns):

@@ -77,6 +77,37 @@ Malawi::interview_date::food-date-year-from-cover:
   contents: 'Malawi/_/CONTENTS.org, GH #2234'
   since: '2026-12-23'
 
+Malawi::interview_date::food-date-of-named-visit:
+  waves: ['2010-11']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2010-11's food file (Module G) names the visit that collected food and has
+    no date.  The date served is the cover's date of that visit: hh_a23_1 for
+    Visit 1, hh_a23_2 for Visit 2.  The build stops at a visit other than 1 or
+    2, or if a household's food files name two visits.  A visit whose cover
+    date is blank gives no date.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_visit_date
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_visit_date
+  raw_variables: [visit, hh_a23_1, hh_a23_2]
+  assumptions:
+    - text: The food module was asked on the cover's date of the visit it names.
+      basis: derived-from-data
+      evidence: >-
+        visit is labelled "Panel Visit" and has one value per household in
+        hh_mod_g1, hh_mod_g2 and hh_mod_g3, 1 for the cross-section and Panel A
+        and 2 for Panel B.  The information document of 2016 says that half the
+        panel had the full household questionnaire at Visit 1 and the rest at Visit 2.
+    - text: Serve the date and state how it is made, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    The month and year of interview in the panel's published consumption file
+    (Round 1 (2010) Consumption Aggregate.dta) equal the date's for 1,631 of
+    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-24'
+
 Malawi::plot_features::blank-area-unit-acres:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [AreaSelfReported, Area, AreaUnit]
