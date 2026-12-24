@@ -4939,7 +4939,7 @@ _E_2024_FIELDS = ('input_id', 'ag_e08a', 'ag_e08b', 'ag_e15')
 
 #: Units of Modules E and F, in the spellings ``u`` is served in.
 _MWI_F_UNIT_LABELS = {**_MWI_FERT_UNIT_LABELS, **_MWI_ORGANIC_UNIT_LABELS,
-                      8: 'Litre', 9: 'Millilitre'}
+                      8: 'Liter', 9: 'Milliliter'}
 
 #: Module E seed codes, each with a harmonize_crop code of its crop.  Its other codes are
 #: harmonize_input's, but NOT 20: rice seed here, manure there.

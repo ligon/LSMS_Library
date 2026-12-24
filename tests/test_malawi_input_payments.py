@@ -65,7 +65,7 @@ COUPON_SEED = {12: 'Maize', 13: 'Cotton', 15: 'Maize', 16: 'Beans', 17: 'Groundn
 SEED_TEXT = {'SOY BEANS SEED': 'Soyabean', 'GROUNDNUTS SEED': 'Groundnut', 'BEANS SEED': 'Beans',
              'PIGEON PEAS SEED': 'Pigeon Pea (Nandolo)'}
 UNITS = {1: 'Gram', 2: 'Kilogramme', 3: '2 kg Bag', 4: '3 kg Bag', 5: '5 kg Bag',
-         6: '10 kg Bag', 7: '50 kg Bag', 8: 'Litre', 9: 'Millilitre', 10: 'Bucket',
+         6: '10 kg Bag', 7: '50 kg Bag', 8: 'Liter', 9: 'Milliliter', 10: 'Bucket',
          11: 'Wheelbarrow', 12: 'Ox-Cart', 13: 'Other (Specify)'}
 # wave -> (rows, rows with a payment, payments of 0, kwacha, "Yes" with nothing recorded,
 #          recorded after a No).  Counted in the released files, not in the build.
