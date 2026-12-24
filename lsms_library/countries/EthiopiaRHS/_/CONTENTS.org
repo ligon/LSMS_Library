@@ -2076,5 +2076,9 @@ where there are any (macaroni 5.25 in the survey, 4.50 paid; honey 13.00 and
   codes above 100 were left out when the table was made.
 - =pricenum= in =price1234_rev.tab=, "price per number/piece" (1997 only).  The
   table serves prices per kilogram.
+In =price2009.tab= 17 rows have a typed name, "Salata" or "Aja", and no code.  The
+6 with a price are served as Lettuce and Oats, by the household forms (58 SELATA,
+8 OATS (Aja)).
+
 Shiferaw has one price, 0.06 birr a kilogram, which is low but is what the file
 says.

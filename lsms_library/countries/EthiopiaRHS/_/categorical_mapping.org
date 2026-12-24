@@ -494,6 +494,7 @@ served" in CONTENTS.org before adding one.
 |    5 | Maize (Bekolo/Bahismashla) | Maize                 |
 |    6 | Sorghum (Mashila)          | Sorghum               |
 |    7 | Millet (Zengada)           | Millet                |
+|    8 | Aja                        | Oats                  |
 |    9 | Horse Beans (Bakela)       | Horse Beans           |
 |   10 | linseed                    | Linseed               |
 |   11 | groundnuts                 | Groundnut             |

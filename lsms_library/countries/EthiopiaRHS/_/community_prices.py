@@ -105,6 +105,10 @@ pieces.append(_finish(rd6[['v', 'code', 'Price']].dropna(subset=['v', 'code']), 
 # --- R7 (2009): price2009, PA-level -------------------------------------
 p9 = get_dataframe('../2009/Data/price2009.tab', convert_categoricals=False)
 p9 = p9.rename(columns={'item': 'code', 'paid': 'v', 'price_r7': 'Price'})
+# Rows added by hand have a typed name and no code: 8 is OATS (Aja) and 58
+# SELATA (Lettuce) on the household forms.
+p9['code'] = p9['code'].fillna(
+    p9['foodtype'].astype(str).str.strip().map({'Aja': 8, 'Salata': 58}))
 pieces.append(_finish(p9[['v', 'code', 'Price']].dropna(subset=['v', 'code']), '2009'))
 
 prices = pd.concat(pieces)
