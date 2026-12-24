@@ -406,9 +406,10 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
   `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
   of the food scores) may be shared, or given as `{country: definition}`.
-- **Counts in `attrs`** come back as `{country: record}` from the food functions,
-  `nb_plots` and `sale_kg_check`. `median_price_valuation`,
-  `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+- **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
+  They pass each country's unit declarations; a direct call uses only those you give it.
+- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
+  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:
