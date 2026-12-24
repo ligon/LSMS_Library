@@ -1,13 +1,17 @@
 # 2176: Nigeria 2016Q1 community prices, two numberings of the containers
 
-Rulings: keep the recorded labels and mark the rows (maintainer, 2026-12-24);
-name and rule of the mark (scrum master, 2026-12-24).
+Ruling (maintainer, 2026-12-24, option A): `u` of 2016Q1 is the container of the household
+form's numbering; the printed label is kept in a column of its own; every changed price is
+marked; prices do not change. It replaces the first ruling of the same day (keep the
+recorded labels and mark the rows), which was never merged.
 
 ## Baseline
 
-- `community_prices.u` is the community file's own label, without its size.
-- Marks elsewhere are optional True/False columns (`ResidenceMissingCode`,
-  `Departed`). `Derivation` is for constructed values; nothing here is constructed.
+- `community_prices.u` was the community file's own label, without its size.
+- `u_native` in `crop_disposition` (Burkina Faso, Ethiopia, Mali) is "the unit as the file
+  records it: its value label", beside a harmonized `u`. The meaning is the same, so the
+  name is reused. `Feature('community_prices')` had no such column.
+- `Derivation` marks constructed values; the new `u` is one.
 - No library function joins community prices to household units. Checked in
   `transformations.py`, `crop_valuation.py`, `ehcvm.py`, `feature.py`,
   `_food_expenditure_coverage.py` and Nigeria's food scripts.
@@ -86,7 +90,7 @@ size was not recorded. Bills in grams stay in; their quantity is recorded.
 | location 2 | 595 | 505 | 90 | 66% / 17% |
 | 2016Q1 purchases, weights 3x apart | 1,784 | 1,522 (85%) | 257 | 67% / 11% |
 
-The rest are ties. Each reference judges about one marked row in eight (13%), the two
+The rest are ties. Each reference judges about one changed row in eight (13%), the two
 together one in five.
 
 What the test gives where the numbering is known:
@@ -122,90 +126,65 @@ Limits: prices of other units differ per kilogram for good reasons (small measur
 more); clusters where only one unit is recorded are not judged; numbers without a weight
 (Congo without size, Mudu medium) are not judged. The cards cannot be told apart row by row.
 
-## Draft only: serving the household card's container
+## Built: the household card's container
 
-Not built; for the maintainer to decide.
-
-- 20,447 of 26,586 rows would change `u`: Heap to Piece 5,557, Bunch to Heap 5,235, Derica
+- 20,447 of 26,586 rows change `u`: Heap to Piece 5,557, Bunch to Heap 5,235, Derica
   to Mudu 1,825, Milk cup to Cigarette cup 1,753, Paint rubber to Milk cup 1,546, Kobiowu to
   Tiya 1,352, Mudu to Congo 898, Stalk to Bunch 684, Congo to Paint rubber 578, Piece to
-  Bowl 338, Tiya to Derica 332, Bunch to Stalk 276, Cigarette cup to Tin 47, Bowl to
-  Kobiowu 26. The 47 rows need the choice below.
-- The 8 rows with 22 and 33 would keep Mudu and Derica: the household file's label list has
-  the same containers. That list is not independent evidence: the four numbers it adds to
-  the printed card are exactly those the community card has and the household card lacks, and
-  no household record uses them.
-- They also count, a little, against the change: 8 of the 20,455 priced records numbered 11 to
-  112 use a number that the printed household card lacks. The list the enumerators had was
-  not exactly that card.
-- What speaks for the household numbering is that the number fits. That the printed container
-  fits in 58% of matches is no counterweight: an unrelated container fits in 55%.
-- The per-kilogram test judges about one marked row in eight; the rest go by analogy.
-- No two rows would share a key. Each community file has one row per cluster and food.
-- Prices would not change, only what they are the price of.
-- The printed label would be kept in a column of its own, for example `u_recorded`, and the
-  change registered as a derivation (`Nigeria::community_prices::w3-c8-household-numbering`)
-  whose inputs are the recorded number, its printed label and the price.
+  Bowl 338, Tiya to Derica 332, Bunch to Stalk 276, Cigarette cup to tin 47, Bowl to
+  Kobiowu 26. Location 1: 15,162; location 2: 5,285.
+- `nigeria.W3_PH_HOUSEHOLD_UNIT_CARD` is the printed card plus the four numbers only the
+  file's label list has (15, 22, 32, 33). A test compares it with the file's whole list.
+- The 8 rows with 22 and 33 keep Mudu and Derica. That list is not independent evidence:
+  the four numbers it adds are exactly those the community card has and the printed
+  household card lacks, and no household record uses them.
+- `u_native` is the label in the price file, verbatim, on all 26,586 rows. It holds the
+  size, which `u` never did here.
+- Key `Nigeria::community_prices::w3-c8-household-numbering`. `derivation_inputs` returns
+  the recorded number, both labels and the price, on the served key.
+- `UnitCodeConflict`, the mark of the first ruling, is not built. It would be True on
+  exactly the rows with the key, and `u_native` says what was printed.
 
-### The 47 rows with number 14: "Tin" or "Derica"
+### What speaks against it
 
-What the tables serve today:
+- No document states which list the enumerators used.
+- 8 of the 20,455 priced records numbered 11 to 112 use a number that the printed household
+  card lacks. The list they had was not exactly that card.
+- That the number fits is the evidence. That the printed container fits in 58% of matches
+  is no counterweight: an unrelated container fits in 55%.
+- Only about one changed price in five could be tested by its price per kilogram; the rest
+  go by analogy. Osun and dried fish do not fit well.
+
+### Number 14: "Tin" or "Derica"
+
+`tin` here, because the household card prints Tin and `food_acquired` serves `tin`. The
+other rounds of this table are left alone; the maintainer has not been asked about them:
 
 | table and round | source | served |
 |---|---|---|
+| `community_prices` 2016Q1, 47 rows | number 14, household card "Tin" | `tin` |
 | `community_prices` 2015Q3, 39 priced records | number 14, "TIN" | Derica |
 | `community_prices` 2018Q3, 131 priced records | number 14, "TIN" | Derica |
 | `community_prices` 2019Q1 | number 40, "DERICA/TIN" | Derica |
 | `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` |
 | `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` |
 
-The evidence says that number 14 follows the household numbering (a tin, not a cigarette
-cup), and that a tin is not a derica:
+A tin is not a derica:
 
 - The survey's 2015-16 weights exist for three of the foods concerned: number 14 is 19.5 kg
-  (rice), 9.5 (dry pepper) and 9.6 (melon), and a derica 0.04 to 2.0 kg. Only these weights
-  say that a tin is not a derica.
+  (rice), 9.5 (dry pepper) and 9.6 (melon), and a derica 0.04 to 2.0 kg.
 - Milk powder at number 14 costs 800 (3 rows). Household purchases of number 14 cost 850 (7).
 - Of 27 rows with a 2015Q3 price for the same place, food and slot, 8 have number 14 there
   and none has 13, the household card's cigarette cup.
 - The size of the tin is not recorded and plainly varies: 19 coconut oil rows cost about 120,
-  one row of rice 4,500. No single weight fits, the survey's 9.6 kg included.
+  one row of rice 4,500. No single weight fits.
 
-Choices:
+Serving `tin` in 2015Q3 and 2018Q3 too would give one rule and equal `food_acquired`. It is a
+separate question.
 
-1. **Derica**, as 2015Q3 and 2018Q3. One rule for number 14 in this table; keeps a label
-   that the evidence is against, and mixes tins with 332 derica rows.
-2. **`tin`** in 2016Q1 only. Right for these rows and equal to `food_acquired`; number 14
-   then differs between rounds of the same table.
-3. **`tin`** for number 14 in 2015Q3 and 2018Q3 too (170 priced records). One rule, equal to
-   `food_acquired`. It changes two rounds the question does not concern, so it is a separate
-   change. 2019Q1's joint "DERICA/TIN" stays Derica.
+## Proof
 
-Recommended: 3, as its own change before or with the relabelling; otherwise 2.
-
-### What the mark would then mean
-
-It would cover the same 20,447 rows, with the meaning reversed in one respect: `u` would be
-the household numbering's container, and the label printed for the community form would be in
-the new column. True would say "the two numberings disagree, and `u` follows the household
-one". The advice against joining to household units would go: both sides would then follow one
-numbering, on the evidence above and not on a producer's statement. The derivation key would
-sit on the same rows, so the mark would add nothing for a reader who has the key. It can stay,
-with a new note, so that code written for it still works. If the maintainer keeps the recorded
-labels, nothing about the mark changes.
-
-## Built
-
-- `nigeria.W3_PH_HOUSEHOLD_UNIT_CARD`, `nigeria.unit_code_conflict`, the `household_card`
-  entry of a price frame, and `UnitCodeConflict` in both schemas.
-- The household numbering is the printed card plus the four numbers only the file's label
-  list has (15, 22, 32, 33). A number in neither is not judged (NA; no such row).
-- 20,447 marked rows: 15,162 at location 1 and 5,285 at location 2. The 8 rows with 22 and
-  33 are False (ruling of the scrum master, 2026-12-24).
-- Nigeria's caches rebuild once; no other country's.
-- False says only that both numberings give a container of the same name. 988 of the 6,139
-  False rows are "other (specify)", which names none, and 1,664 are packets, whose size the
-  table does not carry.
+PROOF
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`check.py`,
-`adj3.py`, `cards.py`, `pdf.py`), at `8319f9e48`.
+`adj3.py`, `served.py`, `cmp12.py`, `cards.py`, `pdf.py`).

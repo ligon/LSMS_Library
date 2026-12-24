@@ -2916,7 +2916,7 @@ on the two cards; only the metric codes, 10, 120-122 and 900 agree.  The
 value labels of =c8q2= in both =sectc8a_harvestw3.dta= and
 =sectc8b_harvestw3.dta= follow the community card (checked for codes 10 to
 42: 11 Congo, 20 Mudu Small, 30 Derica Small, ...), and =community_prices=
-serves =u= from those labels.  GH #2176 finds that, for
+served =u= from those labels until 2026-12-24 (below).  GH #2176 finds that, for
 shelled maize (item 22), the C8 prices agree with household purchase unit
 values when matched by NUMBER on the household card (96 bills, median log
 difference 0, 93 within a factor of two) and match nothing by printed
@@ -2925,20 +2925,28 @@ here.  It suggests, and does not establish, that the deployed C8 choice
 list was the household card's.  The other W3 card note is in "Post-planting
 community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
 
-** 2026-12-24 -- the rows are marked, and the evidence on the numbering
+** 2026-12-24 -- served: the household numbering (ruling, option A)
 
-*Served.*  The recorded label and price stay.  =UnitCodeConflict= is True on
-20,447 of the 26,586 rows of 2016Q1 (location 1: 15,162; location 2: 5,285;
-all 487 clusters), False on the other rows of that round, and NA in every
-other round.  True says that the round's household numbering, from its card or
-its file's label list, gives the number another container.  It does not say
-which card the enumerators followed.  Eight rows with a number from 11 to 112
-are False: 22 (Mudu Large) and 33 (Derica Very Large) are not on the printed
-household card, but the label list of =s10bq3b= in =sect10b_harvestw3.dta=
-gives them the same containers.
+*Served.*  =u= of 2016Q1 is the container the household form's numbering gives the
+recorded number.  That moves =u= on 20,447 of the round's 26,586 rows (location 1:
+15,162; location 2: 5,285; all 487 clusters).  Each carries the key
+=Nigeria::community_prices::w3-c8-household-numbering=.  =u_native= keeps the
+label the price files give the number, size included, on every row of the round.
+No price and no row changes, and no other round does.  Eight rows with a number
+from 11 to 112 keep their container: 22 (Mudu Large) and 33 (Derica Very Large)
+are not on the printed household card, but the label list of =s10bq3b= in
+=sect10b_harvestw3.dta= gives them the community card's.
 
-*Do not join a marked price to household units*, by label or by number: the
-two cards disagree about it, and no record says which one was in use.
+*Number 14 is =tin= in this round only.*  The household card prints "Tin", and
+=food_acquired= serves it as =tin=.  47 rows.  The 170 rows of 2015Q3 and 2018Q3
+with number 14, "TIN", are served as Derica, as before; whether they should be
+=tin= too has not been decided.
+
+*Joining to household units* now rests on this: both sides follow one numbering, by
+inference from the prices below.  No document states which list the enumerators
+used.  The match is by container; =u= has no size here, and =food_acquired=
+spells its units differently (=small Congo=).  To undo the choice, take
+=u_native=.
 
 *What the evidence says* (measured cold at =8319f9e48=; counts, method and
 limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
@@ -2958,16 +2966,15 @@ limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
   fits the household card in 77% of 2,681 rows against the cluster's
   purchases, and in 82% of 2,618 rows against 2015Q3 (prices per gram or
   centilitre left out: their package size is not recorded).  Each test judges
-  about one marked row in eight.  No state, and no location slot, clearly
-  followed the community card.
+  about one changed row in eight, the two together one in five.  No state, and no
+  location slot, clearly followed the community card, but Osun (30 of 70, 20 of 63;
+  number 20) and dried fish (5 of 30, 5 of 24) do not fit well.
 - Against it: 8 of the 20,455 priced records numbered 11 to 112 use 22 or 33,
   which the printed household card lacks.  So the enumerators' list was not
   exactly that card.
 
-So the enumerators most likely used the household numbering.  Whether to serve
-that container instead is the maintainer's decision; the producer's choice list
-would settle it.  Until then keep the recorded =c8q2= code and its label as
-served, and never re-map a code to the household card by number alone.  The two
+So the enumerators most likely used the household numbering.  The producer's
+choice list would settle it.  The two
 cards were first compared in =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * crop_production: two reported price fields the build does not carry

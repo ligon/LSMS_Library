@@ -75,7 +75,7 @@ def test_u_is_the_household_container_and_u_native_the_printed_label(ng):
     assert out['u_native'].to_dict() == COMMUNITY_CARD
     # The key is on the rows whose container moved, and on no other.
     moved = out['u'].ne(plain['u'].reindex(out.index))
-    assert out['Derivation'].eq(KEY).fillna(False).equals(moved.astype('boolean'))
+    assert out['Derivation'].eq(KEY).fillna(False).tolist() == moved.tolist()
     assert {c for c in codes if moved[c]} == {c for c in codes if 11 <= c <= 112} - {22, 32, 33}
     assert out['Price'].eq(100.0).all()
 
