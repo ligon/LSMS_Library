@@ -9,6 +9,10 @@ reference period is confirmed.
 - The derivation registry.  A value whose window is not what its name implies
   carries a key; an answer that is not served is an entry with `rows: 0`.  No
   new warning, attribute or index level.
+- `::plot_labor::workers-times-days` (#2142) on all 3,434 rows, joined with
+  `union_keys`.  Its entry spoke of a conflict with the printed form; for
+  Nigeria there is none, and the entry now says so.  2010-11 to 2018-19 have
+  the same product and get the key under #2142.
 - `source` already says hired; no level says "partial".
 
 ## What the documents say
