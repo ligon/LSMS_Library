@@ -185,6 +185,9 @@ class TestReleased:
         wave, name, slot, used, q, bought, qb, paid, code = SECTIONS[section]
         raw = get_dataframe(str(ROOT / wave / 'Data' / _DATA[wave] / name),
                             convert_categoricals=False, missing_codes=False)
+        no_input = raw[slot].isna()                 # empty lines of the 2011-12 rosters
+        assert raw.loc[no_input, [used, q, bought, qb, paid]].isna().all(axis=None)
+        raw = raw[~no_input]
         served, ids = _served(wave)
         lines = pd.DataFrame({'hh': _household(raw, wave), 'slot': raw[slot].astype(int),
                               'used': raw[used], 'q': raw[q], 'bought': raw[bought],
