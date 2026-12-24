@@ -349,7 +349,7 @@ def test_script_harvest_files_match_the_sale_source_table(ng):
 
 
 def test_an_unmapped_crop_code_keeps_its_own_label(ng):
-    """W4 codes 9001-9012: base drops the harvest row, the sale is not dropped."""
+    """The harvest row is dropped, the sale is not.  No code does this since GH #2374."""
     out = _build(ng, [("h9", "1", 1010, 9.0)], [("h1", 9006, 2.0, 100.0, 1, None, None)])
     assert out.loc[("2016Q1", "h1", FARM_LEVEL, "YELLOW PEPPER"), "Value_sold"] == 100.0
 

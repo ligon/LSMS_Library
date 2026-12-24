@@ -566,6 +566,10 @@ rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['of
 ```
 
 The reports end with the process, so a batch job must read them before it exits.
+Some tables are built by a script that `make` runs in a child process. A finding
+made there is printed on standard error, but its rows are not in your session's
+`quantity_reports()`. To see example rows, set `LSMS_QUANTITY_DETAIL=1` before
+the build.
 
 | Variable | Effect of `1`, `true` or `yes` |
 |---|---|

@@ -110,6 +110,36 @@ def gh2360_price_items(table):
     return out.astype(table.dtypes)
 
 
+#: Code, Preferred Label, and the Aggregate Label where it differs.
+GH2374_CROPS = [
+    (9001, 'Baka', None), (9002, 'Locust bean', None), (9003, 'Moringa', None),
+    (9004, 'Unground Ogbono', None),
+    (9006, 'Fresh Pepper', None),
+    (9007, 'Shea nuts', None), (9008, 'Sweet melon', None),
+    (9009, 'Yam--roots', 'Yam'), (9011, 'Turmeric', None),
+    (9012, 'Yam--roots', 'Yam'), (9996, 'Other Crop', None),
+]
+
+
+def gh2374_other_crop(table):
+    """``table`` with GH #2374's change to the crop codes: the spelling ``Other Crop`` (9999),
+    2023-24's code for it (9996), and labels for the crops people named in 2018-19."""
+    at = table.index[table['Code'].map(format_id).eq('9999')]
+    assert len(at) == 1
+    other = table.loc[at[0]].replace('Other crop', 'Other Crop')
+    blank = other.copy()
+    blank[blank.eq('Other (Specify)')] = blank['2010Q3']
+    added = []
+    for code, label, aggregate in GH2374_CROPS:
+        row = blank.copy()
+        row['Code'] = type(row['Code'])(code)
+        row['Preferred Label'], row['Aggregate Label'] = label, aggregate or label
+        added.append(row)
+    out = pd.concat([table.loc[:at[0] - 1], pd.DataFrame([*added, other]),
+                     table.loc[at[0] + 1:]], ignore_index=True)
+    return out.astype(table.dtypes)
+
+
 def gh587_semovita(table):
     """``table`` with all of GH #587's harmonize_food change: the cell and the row."""
     row = pd.DataFrame([GH587_SEMOVITA_ROW]).reindex(columns=table.columns, fill_value='')
@@ -176,9 +206,10 @@ def test_proposed_rows_leave_complete_quarter_decoders_unchanged(curation, monke
                '2015Q3', '2016Q1', '2018Q3', '2019Q1']}
     from lsms_library import local_tools
     # The live table also carries GH #587's Semovita change (cell + row),
-    # made after this baseline, and GH #2360's four items; apply both so the
+    # made after this baseline, GH #2360's four items and GH #2374's code 9996;
+    # apply all so the
     # comparison stays exact.
-    proposed = gh587_semovita(proposal(gh2360_price_items(curation)))
+    proposed = gh587_semovita(proposal(gh2374_other_crop(gh2360_price_items(curation))))
     monkeypatch.setattr(local_tools, 'df_from_orgfile', lambda *a, **k: proposed.copy())
     for t, expected in before.items():
         assert nigeria.harmonized_food_labels(t) == expected

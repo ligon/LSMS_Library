@@ -235,6 +235,33 @@ Data Scheme:
     Roof: str
     Floor: str
 
+  farm_participation:
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org): one
+    # row per household and filter question.  2008-15/_/farm_participation.py
+    # builds the four rounds and 2020-21/_/ round 5; the shared builder is
+    # lsms_library/farm_participation.py, the reviewed spine counts
+    # _/farm_participation_spine.json.  Each wave serves what it released:
+    # the household form's filter page in 2008-09, 2014-15 (Extended sample)
+    # and 2020-21, and the other forms' own gates in 2010-11, 2012-13 and
+    # 2014-15.  2019-20 has NO rows: its form prints the filter page and the
+    # release holds no answer to it.  Not served: ag2a_12, whose No means "no
+    # further plots".  See CONTENTS.org, "farm_participation: the filter
+    # questions".  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
+
   plot_features:
     # Lasting plot characteristics (GH #167), one row per plot and season
     # (GH #2097): `long rains` from the area roster and section 3A,
