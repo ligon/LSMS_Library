@@ -3331,7 +3331,7 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
             # perennial_lookup / planting_lookup hooks exist for future
             # waves but no current Uganda wave populates them cleanly, so
             # those columns are not emitted (they would be all-null).
-            if farm_level:
+            if cm.get('farm_level'):
                 piece['intercropped'] = pd.NA
             else:
                 k3 = list(zip(hh.values, parcel.values, plot.values))
