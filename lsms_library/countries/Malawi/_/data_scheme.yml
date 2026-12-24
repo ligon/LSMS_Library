@@ -155,6 +155,11 @@ Data Scheme:
     # returned grain is (t, v, i, visit).
     index: (t, i, visit)
     Int_t: datetime
+    # GH #2234: the date the release gives for collecting the food module, one
+    # per household and repeated on its visits.  None in 2004-05 and 2010-11.
+    FoodInterviewDate:
+      type: datetime
+      optional: true
     # Forward-looking grain-aggregation policy (nothing reads this yet -- it
     # documents the intended reduction).  Collapsing the `visit` level takes
     # the FIRST (Visit-1) date, reproducing the legacy single-date table:

@@ -7,10 +7,42 @@ from lsms_library.datetime_parse import parse_datetime
 from lsms_library.derivations import COLUMN
 from lsms_library.local_tools import melt_visit_intervals
 
+# The served column, and the wave YAMLs' name for its unparsed source.
+FOOD_DATE = 'FoodInterviewDate'
+FOOD_SOURCE = 'food_date'
+
 
 def panel_date_source(_row):
     """Mark a row read from the panel file, even if its ID is blank."""
     return True
+
+
+def with_food_date(frame, melt, wave, *, format, sentinels=()):
+    """Melt the visits, then repeat the household's food date on each of them.
+
+    ``FoodInterviewDate`` (GH #2234) is one date per household, the date the
+    release gives for collecting the food module. It never adds a visit row
+    and is not assigned to one, because it can equal neither cover date.
+    A frame without ``food_date`` (its source could not be read) is only melted.
+    """
+    if FOOD_SOURCE not in frame:
+        return melt(frame)
+    result = parse_datetime(frame[FOOD_SOURCE], calendar='gregorian', format=format,
+                            sentinels=sentinels, resolution='day', country='Malawi',
+                            table='interview_date', wave=wave, wave_folder=wave,
+                            column=FOOD_DATE)
+    return _repeat_on_visits(frame.drop(columns=FOOD_SOURCE), melt,
+                             {FOOD_DATE: result.values.to_numpy(dtype='datetime64[us]')})
+
+
+def _repeat_on_visits(frame, melt, columns):
+    """Carry each source row's values through the melt by position, not by household."""
+    rows = pd.RangeIndex(len(frame), name='_food_date_row')
+    out = melt(frame.set_index(rows, append=True))
+    source = out.index.get_level_values('_food_date_row').to_numpy()
+    for name, values in columns.items():
+        out[name] = values[source]
+    return out.droplevel('_food_date_row')
 
 
 def parsed_interview_dates(frame, wave, *, components=False, panel_visit=False, sentinels=()):

@@ -1,0 +1,152 @@
+"""Malawi's recorded date of the food module, beside the visit dates (GH #2234)."""
+import pandas as pd
+import pytest
+
+from lsms_library import Country, datetime_parse, local_tools as lt
+
+TABLE = 'interview_date'
+FOOD = 'FoodInterviewDate'
+META = {'2016-17': 'Cross_Sectional/hh_metadata.dta',
+        '2019-20': 'Cross_Sectional/HH_MOD_META.dta',
+        '2024-25': 'Cross_Sectional/hh_mod_meta.dta'}
+COVER = 'Cross_Sectional/hh_mod_a_filt.dta'
+PANEL = {'2016-17': ('Panel/hh_mod_a_filt_16.dta', 'y3_hhid'),
+         '2019-20': ('Panel/hh_mod_a_filt_19.dta', 'y4_hhid')}
+
+
+@pytest.fixture
+def build(monkeypatch, tmp_path):
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
+    monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
+    monkeypatch.delenv('LSMS_DATE_STRICT', raising=False)
+    monkeypatch.setattr(datetime_parse, '_DATETIME_LEDGER', {})
+
+    def run(wave, providers):
+        def get(path, **kwargs):
+            for key, frame in providers.items():
+                if str(path).endswith(key):
+                    if isinstance(frame, Exception):
+                        raise frame
+                    return frame.copy(deep=True)
+            raise AssertionError(path)
+
+        monkeypatch.setattr(lt, 'get_dataframe', get)
+        return Country('Malawi', preload_panel_ids=False)[wave].grab_data(TABLE)
+
+    return run
+
+
+def split_wave(wave, blank):
+    """A cross-section household and four panel ones."""
+    y = wave[:4]
+    name, key = PANEL[wave]
+    return {
+        COVER: pd.DataFrame({'case_id': ['c1', 'c2'],
+                             'interviewDate': [f'{y}-08-13', f'{y}-08-20']}),
+        name: pd.DataFrame({
+            key: ['neither', 'second', 'blank', 'undated'],
+            'interviewdate_v1': [f'{y}-06-01', '', f'{y}-06-03', ''],
+            'interviewdate_v2': [f'{y}-09-01', f'{y}-09-02', '', ''],
+            'consumption_date': [f'{y}-06-02', f'{y}-09-02', blank, f'{y}-07-07']}),
+        META[wave]: pd.DataFrame({'case_id': ['c2', 'c1'],
+                                  'moduleG_start_date': [f'{y}-08-21', '']}),
+    }
+
+
+@pytest.mark.parametrize('wave,blank,cs', [('2016-17', '##N/A##', 'cs-17-'), ('2019-20', '', 'cs-19-')])
+def test_one_household_date_repeats_on_the_recorded_visits_only(build, wave, blank, cs):
+    y = wave[:4]
+    got = build(wave, split_wave(wave, blank)).droplevel('t')
+    assert str(got[FOOD].dtype) == 'datetime64[us]'
+    want = {('neither', 1): f'{y}-06-02', ('neither', 2): f'{y}-06-02',   # equals no visit
+            ('second', 2): f'{y}-09-02', ('blank', 1): None,
+            (cs + 'c1', 1): None, (cs + 'c2', 1): f'{y}-08-21'}
+    # 'undated' has a food date and no visit date: no visit is invented for it.
+    assert got.index.is_unique and set(got.index) == set(want)
+    assert {k: (None if pd.isna(v) else str(v.date())) for k, v in got[FOOD].items()} == want
+    assert got.loc[('neither', 1), 'Int_t'] == pd.Timestamp(f'{y}-06-01')
+    report = {r['column']: r for r in datetime_parse.datetime_reports('Malawi', TABLE)}[FOOD]
+    assert (report['n'], report['parsed'], report['missing'] + report['sentinel']) == (6, 4, 2)
+
+
+def test_the_visits_survive_an_unavailable_food_source(build):
+    providers = split_wave('2019-20', '')
+    providers[META['2019-20']] = FileNotFoundError('not held')
+    with pytest.warns(UserWarning, match='food_module'):
+        got = build('2019-20', providers)
+    assert FOOD not in got and len(got) == 6
+
+
+def modern(food='2024-03-03T23:59:59'):
+    return {
+        COVER: pd.DataFrame({'case_id': ['11', '12'], 'interviewDate': ['2024-02-29', '2024-07-11']}),
+        'Panel/hh_mod_a_filt_24.dta': pd.DataFrame({
+            'case_id': ['11', '118'], 'y5_hhid': ['refresh', 'retained'], 'y4_hhid': ['', 'old'],
+            'interviewDate': ['2024-02-29', '2024-08-15'],
+            'consumption_date': [food, '2024-08-18T07:00:00']}),
+        META['2024-25']: pd.DataFrame({'case_id': ['11', '12'],
+                                       'moduleG_start_date': ['2024-03-03T23:59:59', '##N/A##']}),
+    }
+
+
+@pytest.fixture
+def no_release_digest(monkeypatch):
+    # The invented covers are not the release behind the sidecar that keys the refresh map.
+    original = lt.cached_file_hash
+    monkeypatch.setattr(lt, 'cached_file_hash', lambda path: None if str(path).endswith(
+        'hh_mod_a_filt_24.dta.dvc') else original(path))
+
+
+def test_2024_serves_the_day_once_per_interview(build, no_release_digest):
+    got = build('2024-25', modern()).droplevel(['t', 'visit'])[FOOD]
+    assert got.dropna().to_dict() == {'cs-24-11': pd.Timestamp('2024-03-03'),
+                                      'retained': pd.Timestamp('2024-08-18')}
+    assert got.index.tolist() == ['cs-24-11', 'cs-24-12', 'retained']
+
+
+def test_2024_refuses_a_refresh_copy_with_another_food_date(build, no_release_digest):
+    with pytest.raises(ValueError, match='refresh food dates disagree'):
+        build('2024-25', modern(food='2024-03-04T08:00:00'))
+
+
+@pytest.fixture(scope='module')
+def served():
+    from lsms_library.data_access import get_data_file
+    try:
+        held = get_data_file('Malawi/2019-20/Data/Panel/hh_mod_a_filt_19.dta')
+    except Exception:  # noqa: BLE001 -- no microdata on this machine
+        held = None
+    if held is None:
+        pytest.skip('Malawi microdata not available')
+    return Country('Malawi').interview_date()
+
+
+def _against_visits(frame):
+    """Per household: food date recorded, equal to a visit, days to the nearest visit."""
+    gap = (frame[FOOD] - frame['Int_t']).abs().dt.days
+    by = gap.groupby([frame.index.get_level_values('i')]).min()
+    return {'households': len(by), 'dated': int(by.notna().sum()), 'equal': int(by.eq(0).sum()),
+            'over_30': int(by.gt(30).sum())}
+
+
+@pytest.mark.slow
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave,want', [
+    ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': None}),
+    ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': None}),
+    ('2024-25', {'households': 14835, 'dated': 14830, 'equal': 13385, 'over_30': None}),
+])
+def test_delivered_counts(served, wave, want):
+    got = _against_visits(served.xs(wave, level='t'))
+    want = {k: v for k, v in want.items() if v is not None}
+    assert {k: got[k] for k in want} == want
+
+
+@pytest.mark.slow
+@pytest.mark.requires_s3
+def test_waves_without_a_food_module_date_are_missing(served):
+    t = served.index.get_level_values('t')
+    assert served.loc[t.isin(['2004-05', '2010-11']), FOOD].isna().all()
+    first = served.groupby(level=['t', 'i'])[FOOD]
+    assert (first.nunique() <= 1).all()          # one date per household
+    assert (first.count().isin([0]) | first.count().eq(first.size())).all()

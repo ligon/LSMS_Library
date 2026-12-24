@@ -16,6 +16,8 @@ WAVE = '2024-25'
 STOCK = Path(ll.__file__).parent / 'countries' / 'Malawi'
 XS = 'Cross_Sectional/hh_mod_a_filt.dta'
 PANEL = 'Panel/hh_mod_a_filt_24.dta'
+META = 'Cross_Sectional/hh_mod_meta.dta'
+DATE_READS = [XS, PANEL, META, PANEL, PANEL]
 MELT = "    return melt_visit_intervals(df, start_base='int_t', out_start='Int_t')"
 DAY_MARKER = ("    result = melt_visit_intervals(df, start_base='int_t', out_start='Int_t')\n"
               "    return result.assign(Int_t=result['Int_t'] + pd.Timedelta(days=1))")
@@ -27,7 +29,7 @@ def modern(tmp_path, monkeypatch):
     for folder, names in (
         ('', ('data_scheme.yml', 'categorical_mapping.org', 'mapping.py', 'malawi.py',
               'malawi_shocks.py', 'malawi_household_rainfall.py',
-              'malawi_sample_component.py')),
+              'malawi_sample_component.py', '_malawi_interview_dates.py')),
         (WAVE, ('data_info.yml', 'mapping.py')),
     ):
         dst = config / folder / '_'
@@ -60,8 +62,13 @@ def modern(tmp_path, monkeypatch):
         PANEL: pd.DataFrame({
             **common, 'case_id': [11, 118, 119], 'y5_hhid': ['refresh', 'retained', 'undated'],
             'y4_hhid': ['', 'old-18', 'old-19'], 'interviewDate': ['2024-02-29', '2024-08-15', ''],
-            'consumption_date': ['2024-03-03', '2024-08-18', '2024-09-20'],
+            'consumption_date': ['2024-03-03T09:10:11', '2024-08-18T07:00:00',
+                                 '2024-09-20T08:00:00'],
             'wt_cross': [3., 4., 5.], 'wt_long': [float('nan'), 6., 7.],
+        }),
+        META: pd.DataFrame({
+            'case_id': [11, 12],
+            'moduleG_start_date': ['2024-03-03T09:10:11', '2024-07-11T12:00:00'],
         }),
     }
     reads = []
@@ -114,12 +121,12 @@ def test_date_reload_and_warm_serve_the_new_country_source(modern, monkeypatch):
         'cs-24-12': pd.Timestamp('2024-07-11'),
         'retained': pd.Timestamp('2024-08-15'),
     }
-    assert reads == [XS, PANEL, PANEL]
+    assert reads == DATE_READS
     _edit(config / '_' / 'malawi.py', MELT, DAY_MARKER)
 
     reads.clear()
     key_b, rebuilt, _ = _build('interview_date', managed)
-    assert key_b != key_a and reads == [XS, PANEL, PANEL]
+    assert key_b != key_a and reads == DATE_READS
     snapshot = parquet.stat(), parquet.read_bytes()
 
     def no_rebuild(*args, **kwargs):
@@ -182,7 +189,7 @@ def test_reloaded_refresh_refusal_leaves_the_previous_parquet(modern):
     reads.clear()
     with pytest.raises(ValueError, match='current refresh helper'):
         wave.grab_data('interview_date')
-    assert reads == [XS, PANEL]
+    assert reads == DATE_READS[:-1]
     assert parquet.read_bytes() == previous
     assert local_tools.read_parquet_cache_hash(parquet) == key_a
 

@@ -50,7 +50,8 @@ def _id_entries(block):
 
 def test_every_case_id_goes_through_cs_i(info):
     """The rule, over the whole file: ``case_id`` never reaches ``i`` bare."""
-    seen = 0
+    # interview_date names its cross-section twice (cover and food date, GH #2234).
+    seen = -1
     for table, block in info.items():
         if not isinstance(block, dict):
             continue

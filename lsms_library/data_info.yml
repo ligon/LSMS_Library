@@ -1804,6 +1804,19 @@ Columns:
       type: datetime
     Interview end:
       type: datetime
+    FoodInterviewDate:
+      type: datetime
+      optional: true
+      note: |
+        The date the source gives for collecting the food consumption module
+        that `food_acquired` reads (GH #2234).  ONE date per household,
+        repeated on each of its `visit` rows: keep one row per (t, i) before
+        counting households by it.  It need not equal any visit's date.  A
+        day: a clock time in the source is not served.  Serve it only where
+        the source says which date is the food module's, never a cover date
+        whose module is not stated.  Malawi alone serves it; what the source
+        field is differs by wave and sample (docs/guide/recall.md
+        and Malawi's CONTENTS.org).
     InterviewResult:
       type: str
       optional: true

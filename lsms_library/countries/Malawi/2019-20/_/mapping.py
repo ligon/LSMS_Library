@@ -175,6 +175,8 @@ from _malawi_interview_dates import panel_date_source  # noqa: E402,F401
 
 
 def interview_date(df):
-    from _malawi_interview_dates import parsed_interview_dates
+    from _malawi_interview_dates import parsed_interview_dates, with_food_date
 
-    return parsed_interview_dates(df, '2019-20', panel_visit=True)
+    return with_food_date(
+        df, lambda wide: parsed_interview_dates(wide, '2019-20', panel_visit=True),
+        '2019-20', format='%Y-%m-%d')

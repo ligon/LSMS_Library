@@ -10,6 +10,8 @@ from lsms_library.countries.Malawi._._malawi_interview_dates import parsed_inter
 KEY = '::interview_date::date-day-imputed'
 TABLE = 'interview_date'
 COUNTRY = 'Malawi'
+META = {'2016-17': 'Cross_Sectional/hh_metadata.dta',
+        '2019-20': 'Cross_Sectional/HH_MOD_META.dta'}
 
 
 @pytest.fixture
@@ -99,7 +101,9 @@ def test_split_files_keep_identity_and_do_not_count_cross_section_visit_two_as_m
         f'Panel/hh_mod_a_filt_{source_marker}.dta': pd.DataFrame({
             i: ['p1', 'p2'], 'interviewdate_v1': [f'{y}-09-17', ''],
             'interviewdate_v2': [f'{y}-10-19', '##N/A##' if tagged else ''],
+            'consumption_date': [f'{y}-10-20', f'{y}-10-21'],
         }),
+        META[w]: pd.DataFrame({'case_id': ['cs-a'], 'moduleG_start_date': [f'{y}-08-14']}),
     }
     obj, reads = wave(w, providers)
     if tagged:
@@ -107,9 +111,10 @@ def test_split_files_keep_identity_and_do_not_count_cross_section_visit_two_as_m
             cold = obj.grab_data(TABLE)
     else:
         cold = obj.grab_data(TABLE)
-    assert reads == list(providers)
+    cross, panel, meta = providers
+    assert reads == [cross, panel, meta, panel]
     assert set(cold.index.get_level_values('i')) == {('cs-17-cs-a' if w == '2016-17' else 'cs-19-cs-a'), 'p1'}
-    assert list(cold.columns) == ['Int_t']
+    assert list(cold.columns) == ['Int_t', 'FoodInterviewDate']
     assert cold.groupby(level='visit').size().to_dict() == {1: 2, 2: 1}
 
     path = lt.data_root(COUNTRY) / w / '_/interview_date.parquet'
@@ -127,7 +132,7 @@ def test_split_files_keep_identity_and_do_not_count_cross_section_visit_two_as_m
             warm = obj.grab_data(TABLE)
     else:
         warm = obj.grab_data(TABLE)
-    assert len(reads) == 2 and sha256(path.read_bytes()).hexdigest() == same
+    assert len(reads) == 4 and sha256(path.read_bytes()).hexdigest() == same
     pd.testing.assert_frame_equal(
         warm.reset_index().astype({'visit': 'int64'}),
         cold.reset_index().astype({'visit': 'int64'}))
@@ -149,8 +154,9 @@ def test_panel_source_flag_is_independent_of_a_missing_identifier(wave):
             'case_id': ['cs-a'], 'interviewDate': ['2019-08-13']}),
         'Panel/hh_mod_a_filt_19.dta': pd.DataFrame({
             'y4_hhid': [None], 'interviewdate_v1': ['2019-09-05'],
-            'interviewdate_v2': ['2019-10-07'],
+            'interviewdate_v2': ['2019-10-07'], 'consumption_date': ['2019-10-08'],
         }),
+        META['2019-20']: pd.DataFrame({'case_id': ['cs-a'], 'moduleG_start_date': ['2019-08-13']}),
     }
     obj, _ = wave('2019-20', providers)
     result = obj.grab_data(TABLE)
