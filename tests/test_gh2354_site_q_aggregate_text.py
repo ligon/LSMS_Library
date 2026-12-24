@@ -7,6 +7,7 @@ warning class, the wave, the counts, the strict decision, the served frame and
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import traceback
@@ -95,6 +96,19 @@ CASES = {
                  Q.PurchaseAboveUseWarning, "Quantity_purchased", kinds.USE),
 }
 
+#: The rule each default message states, direction included.
+_BAND = "above the 0.1-10x band around what the wave's crop sales imply"
+RULES = {
+    "upper tail": "more than 100x above the 90th percentile of comparable rows",
+    "lower tail": "more than 100x below the 10th percentile of comparable rows",
+    "price": "more than 100x above the 90th percentile of comparable rows",
+    "survey kilograms": _BAND,
+    "reported factor": _BAND,
+    "sale above harvest": "above its row's 'Quantity'",
+    "sale value": "above its row's 'Value_harvest'",
+    "purchase": "above its row's 'Quantity'",
+}
+
 
 def _leaks(text):
     return [m for m in MARKERS if m in text]
@@ -121,11 +135,16 @@ def test_a_warning_names_the_field_and_the_count_but_no_row(case, monkeypatch):
     text, = [t for c, t in said if c is category and f"'{column}'" in t]
     report, = [r for r in reports if r.get("site") == site and r["column"] == column]
     assert not _leaks(" ".join(t for _, t in said))
-    assert f"Testland/{table} 2020: 1 of {report['rows']:,} row(s)" in text
+    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report else ""
+    assert text.split(" NOTHING HAS")[0] == (
+        f"Testland/{table} 2020: 1 of {report['rows']:,} row(s){judged} "
+        f"report a '{column}' {RULES[case]}.")
     assert all(word in text for word in ("NOTHING HAS BEEN CHANGED", "quantity_reports(",
                                          DETAIL, STRICT))
     offender, = report["offenders"]
     assert offender["i"] == HOUSEHOLD
+    for unit in {offender.get("u"), offender.get("unit_part")} - {None}:
+        assert not re.search(rf"\b{re.escape(unit)}\b", text)      # a row's unit is a row's too
 
     monkeypatch.setenv(DETAIL, "1")
     detailed, same = _run(case)
