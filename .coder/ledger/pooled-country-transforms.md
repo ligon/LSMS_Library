@@ -104,8 +104,8 @@ lost are among them.
 - Niger: `Feature` merges the `visit` level of `food_acquired`, so factors estimated from its frame
   differ from those of `Country('Niger').food_quantities()` (110,043 of 457,381 rows, 0.14% of the
   kilograms). That is the frame, not the transform; the other five agree in every row.
-- Caches: 85 of 585 table hashes move, all 30 of Ethiopia, 22 of GhanaLSS and 33 of Uganda, with
-  568 of 2,475 wave hashes and those three framework hashes; 0 of 53 build hashes.
+- Caches (base `6f2ac938e`): 86 of 587 table hashes move, all 30 of Ethiopia, 22 of GhanaLSS and 34 of Uganda, with
+  576 of 2,489 wave hashes and those three framework hashes; 0 of 53 build hashes.
   On one data root, base and then head: the three countries' `nutrition`, `food_quantities` and
   `food_prices` are rebuilt and equal base exactly, `attrs` included.
 - Memory, GhanaLSS and Malawi `food_acquired`, 3,041,166 rows, peak GB base / head: factors
