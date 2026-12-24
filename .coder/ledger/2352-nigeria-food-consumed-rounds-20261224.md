@@ -40,5 +40,6 @@ Base is `a18f24368`, cold builds in private roots.
 - **Own production and gifts equal `food_acquired`** on all 50,029 new rows, and
   `food_own_gift_7d` on all 18,489 of 2018Q3.
 - **No other Nigeria table moves.**
-- **Hashes.** Nigeria only: 26 of 581 tables, 260 of 2,451 wave tables; no build fingerprint.
+- **Hashes.** Nigeria only: 26 tables and 260 wave tables; no build fingerprint.
+- **Mutants.** 35 of 35 killed.
 - **Cost.** 525,333 rows, warm 2.6 s, 53 MB.
