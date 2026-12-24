@@ -494,3 +494,32 @@ def test_nigeria_harmonised(served):
     native = native[native.Variable.isin(["totcons", "totcons_pc"])].set_index(["t", "i"])
     got = h.reset_index().set_index(["t", "i"])["Consumption"]
     _same(got, (native.Consumption * native.HouseholdSize).reindex(got.index))
+
+
+# ---------------------------------------------------------------------------
+# Feature
+# ---------------------------------------------------------------------------
+
+STAGE2 = ["Ethiopia", "Malawi", "Nigeria", "Tanzania", "Uganda"]
+
+
+def test_feature_declares_every_country():
+    assert set(STAGE2) <= set(ll.Feature("consumption").countries)
+
+
+@pytest.mark.parametrize("harmonised", [False, True])
+def test_feature_assembles_and_serializes(tmp_path, served, harmonised):
+    df = ll.Feature("consumption")(STAGE2, harmonised=harmonised)
+    assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
+    want = {c: len(served(c, harmonised)) for c in STAGE2}
+    got = df.groupby(level="country", observed=True).size().to_dict()
+    assert got == {c: n for c, n in want.items() if n}      # Uganda has no harmonised row
+    if harmonised:
+        # ... and says why, which must survive the assembly.
+        report = df.attrs[consumption.ATTRS_KEY]
+        assert set(report) == set(STAGE2)
+        assert report["Uganda"]["2019-20"]["not_served"]["no_eligible_total"] == 3074
+    path = tmp_path / "consumption.parquet"
+    df.to_parquet(path)
+    pd.testing.assert_frame_equal(pd.read_parquet(path), df, check_dtype=False,
+                                  check_index_type=False)
