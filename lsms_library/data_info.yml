@@ -2641,31 +2641,6 @@ Columns:
         Tree total-equivalent fields are not per-unit factors. The existing
         sold-quantity consumer screens supplied factors and retains its
         Unit_sold/fallback/disagreement policy; wiring does not change it.
-    KgFactor_raw:
-      type: float
-      optional: true
-      note: |
-        Kilograms per ONE unit of the row's harvest `u`, as the instrument
-        reported it (the question `KgFactor` reads), in a wave where the
-        library does NOT trust the reports enough to convert with them.  NO
-        kg rung reads this column: `harvest_kg`, `harvest_kg_factors`, the
-        reported-factor screens and Site Q never name it, so no served
-        kilogram depends on it.  It exists so the answer is not lost while
-        a screen that could vet it is missing.  Like `KgFactor_sold`, it is
-        `KgFactor_` plus what makes it distinct, here that it is unread.
-        Never copied into `KgFactor`, never inferred; a reported 0 is not a
-        weight and is NA.  Two instances.  Uganda 2009-10, UNPS `a5aq6d` /
-        `a5bq6d` (GH #2129, ruling @ligon 2026-12-20): wired as `KgFactor`,
-        138 of its reports are more than 10x from the mass their unit's
-        label states, and the reported-factor screen passes 46 of them (16
-        say 1 kg per 100 kg sack).  Uganda 2005-06, UNHS `a7aq3d` /
-        `a7bq3d` (ruling @ligon 2026-12-21, PR #2206 review): 62 more than
-        10x off, 23 passed.  The screen rule (reject a reported factor more
-        than 10x from a stated mass, in every country) is GH #2216; when it
-        lands both waves are to be wired as `KgFactor`.  A consumer may compute
-        `Quantity * KgFactor_raw` on the same row, at its own risk; summing
-        or averaging the column is the category error `KgFactor`'s note
-        describes.
     Quantity_sold_kg:
       type: float
       optional: true
@@ -3609,6 +3584,16 @@ Columns:
         registered as the deletion entry
         `Nigeria::community_prices::c8-unrecorded-size-drop` (rows: 0;
         `derivation_inputs` returns the dropped source rows).
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the price file labels it, size included, as
+        `crop_disposition.u_native` is.  Filled where `u` follows another
+        numbering of the units than the file's own: Nigeria 2016Q1, whose
+        household form gives most unit numbers to other containers
+        (`Nigeria::community_prices::w3-c8-household-numbering`, GH #2176).
+        NA elsewhere: `u` is there the file's own label, harmonized.
   market_prices:
     # GH #2297.  One row per price observation in the release: nothing averaged,
     # de-duplicated or selected.  Not `community_prices`: that table is a

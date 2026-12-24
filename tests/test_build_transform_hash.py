@@ -260,8 +260,8 @@ def test_cache_mechanism_is_excluded_but_to_parquet_is_not():
 
 
 @pytest.mark.parametrize("country,table,helper", [
-    # script route, framework helper imported by the country module:
-    ("Malawi", "food_acquired", "conversion_table_matching_global"),
+    # script route, framework helper imported by a wave script (2013-14):
+    ("Malawi", "food_acquired", "get_categorical_mapping"),
     # script route, framework helper reached via a spec_from_file_location LOCAL
     # helper (Nigeria _age_helpers.py -> age_handler) -- round-4 finding:
     ("Nigeria", "household_roster", "age_handler"),

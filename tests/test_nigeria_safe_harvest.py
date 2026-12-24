@@ -165,13 +165,15 @@ def test_holds_precede_all_layers_and_no_extra_inputs(monkeypatch):
     pd.testing.assert_frame_equal(h,h0); pd.testing.assert_frame_equal(f,f0)
 
 
-@pytest.mark.parametrize('body', ['1/2 KG BOWL','30.0 G LOAF','1–2 KG BOWL','½ KG BOWL'])
-def test_proven_code_prefix_preserves_numeric_body(body):
+# The loaf's factor is near its stated 30 g: 4 kg would be refused (GH #2216).
+@pytest.mark.parametrize('body, factor', [
+    ('1/2 KG BOWL', 4.), ('30.0 G LOAF', .04), ('1–2 KG BOWL', 4.), ('½ KG BOWL', 4.)])
+def test_proven_code_prefix_preserves_numeric_body(body, factor):
     card = {**CARD, 7:'7. '+body}
-    f = table([(1120,7,4.)]); f['unit_name'] = body
+    f = table([(1120,7,factor)]); f['unit_name'] = body
     result, audit = run(native([(10,1,1120,1,7,1,2.)]), f,
                         harvest_unit_card=card, conversion_unit_card=card)
-    assert result.Harvest_kg.sum() == 8.
+    assert result.Harvest_kg.sum() == pytest.approx(2 * factor)
     assert audit.native_lines.W3_LookupUnit.iloc[0] == body
 
 
