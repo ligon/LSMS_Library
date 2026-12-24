@@ -7,6 +7,7 @@ household joins to ``sample()``, and what ``harmonised=True`` serves.
 from __future__ import annotations
 
 import ast
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -509,16 +510,17 @@ def test_feature_declares_every_country():
 
 @pytest.mark.parametrize("harmonised", [False, True])
 def test_feature_assembles_and_serializes(tmp_path, served, harmonised):
-    df = ll.Feature("consumption")(STAGE2, harmonised=harmonised)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        df = ll.Feature("consumption")(STAGE2, harmonised=harmonised)
     assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
     want = {c: len(served(c, harmonised)) for c in STAGE2}
     got = df.groupby(level="country", observed=True).size().to_dict()
     assert got == {c: n for c, n in want.items() if n}      # Uganda has no harmonised row
     if harmonised:
-        # ... and says why, which must survive the assembly.
-        report = df.attrs[consumption.ATTRS_KEY]
-        assert set(report) == set(STAGE2)
-        assert report["Uganda"]["2019-20"]["not_served"]["no_eligible_total"] == 3074
+        # `Feature` says so, and carries the reports of the countries it keeps.
+        assert any(str(w.message) == "No data for consumption in Uganda" for w in caught)
+        assert set(df.attrs[consumption.ATTRS_KEY]) == set(STAGE2) - {"Uganda"}
     path = tmp_path / "consumption.parquet"
     df.to_parquet(path)
     pd.testing.assert_frame_equal(pd.read_parquet(path), df, check_dtype=False,

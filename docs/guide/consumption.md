@@ -191,7 +191,9 @@ household, the first rung with an eligible row wins:
   `attrs['consumption_harmonised']` is `{country: {wave: report}}`, counting
   per wave the households served by rung and those not served by reason
   (`period_not_stated`, `household_size_invalid`, `no_eligible_total`).
-  `Feature` carries it for the countries it keeps.
+  `Feature` carries it for the countries it keeps. A country with no eligible
+  total at all (Uganda) is left out with a "No data" warning; call
+  `Country('Uganda').consumption(harmonised=True)` for the report.
 
 Totals of different waves or countries are not comparable in real terms: each
 is in its producer's prices and its wave's currency.
