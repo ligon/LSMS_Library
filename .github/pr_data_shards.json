@@ -366,7 +366,7 @@
   "tests/test_malawi_2010_plot_labor_branches.py": 15,
   "tests/test_malawi_anthropometry_visit2_age.py": 39,
   "tests/test_malawi_plot_inputs_cached_reader.py": 13,
-  "tests/test_malawi_sale_basis.py": 19,
+  "tests/test_malawi_sale_basis.py": 310,
   "tests/test_malawi_shipped_factors.py": 28,
   "tests/test_malawi_visit2_ages.py": 41,
   "tests/test_malawi_xs_d50_plot_labor.py": 47,
