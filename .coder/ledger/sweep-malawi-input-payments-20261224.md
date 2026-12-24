@@ -131,7 +131,7 @@ Checks:
 - **Hashes**, base `726350aa9` against `6485bb7c2`: 28 of 587 tables and 168 of 2,489 waves move, all Malawi;
   0 of 53 build fingerprints and 0 of 38 framework ones.  Positive control: the same 28.
 - **Tests that changed, with data**, through the CI wrapper: 8 files, 266 passed, 0 skipped.
-- **Other tests that read this table**, with data, one file at a time: 15 files pass.  The mutant list is
+- **Other tests that read this table**, with data, one file at a time: 20 files pass.  The mutant list is
   42 of 42 killed; number 20 (row numbers given after the refresh selection, 2024-25) by
   `test_gh1275_malawi_plot_inputs.py`, the others by the new file.
 - **Unit tier**, whole suite with no credentials, at `bd287a2e9`: 23,592 passed, 7,541 skipped, 4 xfailed, 3
