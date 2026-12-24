@@ -1479,7 +1479,7 @@ each country's `CONTENTS.org` entry of 2026-12-24.
   fixed with `Logical Table Waves`.
 - `sample()` holds every household served.  58 households of Tanzania 2014-15 have `v` NA,
   as in `sample()`.
-- Hashes: 362 of 582 tables, 1,342 of 2,452 waves, 0 of 51 `build_transforms_fingerprint`,
+- Hashes: 357 of 582 tables and 1,307 of 2,452 waves moved (5 and 35 keys are new), 0 of 51 `build_transforms_fingerprint`,
   1 of 38 `framework_imports_fingerprint` (EthiopiaRHS).  The component names alone: 216,
   518, 0, 1.
 - Mutants: 10, all caught (one after a check was added).

@@ -209,10 +209,16 @@ h.attrs['consumption_harmonised']['EthiopiaRHS']['2009']['not_served']
 # {'period_not_stated': 1357, 'household_size_invalid': 0, 'no_eligible_total': 0}
 ```
 
-A cold build serves 110,792 of 112,149 households: every EHCVM household
+In the EHCVM countries and EthiopiaRHS, a cold build serves 110,792 of 112,149
+households: every EHCVM household
 (`dtot`), every EthiopiaRHS 2004 household (`cons6` times 12), and no
 EthiopiaRHS 2009 household, because no held document states the period of
 `cons7`.
+
+In the other five countries it serves every household with a total in Ethiopia
+(25,349) and Tanzania (10,233), 48,654 of 63,934 in Malawi, 33,255 of 37,970 in
+Nigeria (counted once per quarter), and none of the 6,191 in Uganda. The rest
+have only totals the producer adjusted for prices.
 
 ## Migrating from the old EthiopiaRHS table
 
