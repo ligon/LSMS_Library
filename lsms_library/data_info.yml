@@ -2350,14 +2350,17 @@ Columns:
     Value_seed:
       optional: true
       additive: true
+      monetary: true
       note: Value of the harvest kept for seed (GhanaLSS).
     Value_given:
       optional: true
       additive: true
+      monetary: true
       note: Value of the harvest given away (GhanaLSS).
     Value_lost:
       optional: true
       additive: true
+      monetary: true
       note: Value of the harvest lost (GhanaLSS).
     Area_ha:
       optional: true
@@ -3154,7 +3157,34 @@ Columns:
         answer.  On a pure stand the question is skipped, so `intercropped`
         tells a missing share from a pure stand; Uganda 2018-19 visit B records
         100 on most pure stands.
+  assets:
+    # Household totals (EthiopiaRHS 1989).  `Value` and `Purchase Price`, the
+    # item-level amounts, are in `currency._DEFAULT_MONETARY`.
+    FarmValue:
+      optional: true
+      monetary: true
+      note: Value of the household's farm assets, in local currency.
+    NonFarmValue:
+      optional: true
+      monetary: true
+      note: Value of the household's other assets, in local currency.
+    TotalValue:
+      optional: true
+      monetary: true
+      note: Value of all the household's assets, in local currency.
   plot_labor:
+    WageRateMen:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (men) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
+    WageRateWomen:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (women) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
+    WageRateChildren:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (children) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
     Derivation:
       type: str
       optional: true
@@ -3176,6 +3206,10 @@ Columns:
         asks the category's total days; ruling G9 Q1, 2026-12-20).  The `source` index level says
         which gate.  A row may carry two, joined with `+`.
   plot_inputs:
+    Acquisition_value:
+      optional: true
+      monetary: true
+      note: What was paid for the seed of an acquisition row, in local currency (Malawi, Module H).
     Derivation:
       type: str
       optional: true
