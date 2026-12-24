@@ -57,10 +57,17 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 - Nobody remains (held for GH #2430). Mali's file has no code for "gone", so the rule of the other
   countries cannot be applied. 153 linked households have nobody recorded as "still a member"; in 117 of
   them people are coded forgotten or new, mostly in whole grappes (321, 423, 776, 1101) whose people do
-  match. Of the 153, 21 have no match within one year, 15 within two, 13 within three. Over all 5,035
-  it is 400, 235 and 158, and in 284 of the 400 nobody on the pre-loaded list fits either. (The first
-  version of this ledger gave 22, 16 and 14 as if they were for all linked households; they were for the
-  154 with nobody recorded as still a member, before 1084-12 lost its link.)
+  match. Of the 153, 21 have no person matched within one year of birth, 15 within two, 13 within three.
+- Sex and birth year alone cannot tell a replaced household. Nobody matches within one year of birth
+  in 400 of the 5,035 (235 within two, 158 within three). The coordinator compared members by number
+  and found most of the 400 to be the same families with badly recorded ages; recounted here, the same: sex
+  agrees for 96% of the members (all others 97%, a random household of the grappe 64%), the relation to
+  the head for 88% (90%, 72%), the birth year within two for 12% (73%, 17%). In 340 of the 376 with a
+  member still there every sex agrees. The sex is asked again in 2021-22 (questionnaire, question 1.01;
+  manual, "Demandez au répondant ... Ne vous fiez pas au nom"; 2.8% differ), so the agreement is evidence.
+  Whether the tablet showed the earlier answer is stated nowhere.
+  (The first version of this ledger gave 22, 16 and 14 as if for all linked households; they were for the
+  154, one more then, with nobody recorded as still a member.)
 - No table is stopped by blank forms, as Niger's `subjective_well_being` was: no 2021-22 file of Mali
   has a household number that is not on the cover, and the prefix would keep it apart.
 - `panel_weight` unchanged; one ruling for the EHCVM countries together is pending.
@@ -88,8 +95,7 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 >
 > 248 covers state another earlier number than the household's own. For most the people do not settle
 > which is right, and those stay as they were. Households where nobody seems to remain wait for #2430:
-> Mali's roster has no code for "gone". In 284 linked households nobody can be found again by sex and
-> birth year; that can be a replacement or badly recorded ages.
+> Mali's roster has no code for "gone", and birth years are too badly recorded to tell.
 >
 > In a cold build only the ids of these 32 households change: no row or value moves, and the three earlier
 > waves are untouched. Every Mali cache rebuilds once; no other country's does.
