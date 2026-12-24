@@ -31,7 +31,7 @@ registered table: the plot's planted area, its crop stand and the crop's share, 
 
 - One row per roster line. No reducer: a repeated line stops the build.
 - `(t, i, plot_id, j, season)` is not unique, because Coffee has several codes. The code is
-  in `production_obs`.
+  in `planting_obs`.
 - The area is the plot's. The screen judges it once per plot and visit.
 
 ## §5 Reuse decision
@@ -39,17 +39,16 @@ registered table: the plot's planted area, its crop stand and the crop's share, 
 | quantity | decision | reason |
 |---|---|---|
 | the table | new | `crop_production` has harvest lines only, `plot_features` parcels only |
-| `production_obs` | reuse | the level already carries `reported:crop_code:<n>` in Nigeria |
+| `planting_obs` | new level | one `*_obs` level per table (`production_obs`, `labor_obs`, `input_obs`), so one name means one thing |
 | one area per plot | guide recipe | one `groupby().first()`; no function needed |
 
-Readers of `production_obs` in the package (`crop_valuation`, `comparable_sets`,
-`quantity_audit`, `nigeria_harvest`): each is reached for `crop_production`,
-`crop_disposition` or `plot_inputs` by name. None reads `plantings`.
+Registered in `index_info`, the level glossary and `missing_level_sentinels`, as the other
+three are. No Python code names it outside `uganda.py`: the quantity screen judges plots, so
+its report does not need the crop line.
 
 ## §6 Open questions for the human
 
-The two choices in the PR text: `production_obs` for the crop code, and how impossible
-areas are served. The maintainer decided the name `plantings`, hectares and the two waves
+How impossible areas are served. The maintainer decided the name `plantings`, hectares and the two waves
 on 2026-12-23.
 
 ## §7 Verification (2026-12-23, savio3 node, private data roots, base `4c6257649`)

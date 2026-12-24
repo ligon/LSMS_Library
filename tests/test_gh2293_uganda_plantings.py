@@ -85,7 +85,7 @@ def test_several_harvest_conditions_do_not_repeat_the_planting(monkeypatch):
     harvest = pd.DataFrame({'t': '2018-19', 'i': 'x', 'plot_id': 'x-1-1', 'j': 'Maize',
                             'season': 'A', 'condition': ['Fresh', 'Dry'], 'Quantity': [3., 4.]})
     harvested = harvest.set_index(key)['Quantity'].groupby(level=key).size()
-    line = harvested.reindex(out.index.droplevel('production_obs'))
+    line = harvested.reindex(out.index.droplevel('planting_obs'))
     assert len(line) == len(out) and line.notna().sum() == 1 and line.max() == 2
 
 
@@ -102,8 +102,16 @@ def test_missing_share_is_not_a_pure_stand(monkeypatch):
 def test_varieties_with_one_label_stay_two_rows(monkeypatch):
     out = _build(monkeypatch, A, B)
     coffee = out.xs('Coffee', level='j')
-    assert list(coffee.index.get_level_values('production_obs')) == [
+    assert list(coffee.index.get_level_values('planting_obs')) == [
         'reported:crop_code:811', 'reported:crop_code:812']
+
+
+def test_planting_obs_is_registered_like_the_other_obs_levels():
+    from lsms_library.feature import _canonical_index_levels, _missing_level_sentinels
+    assert _canonical_index_levels('plantings') == [
+        't', 'v', 'i', 'plot_id', 'j', 'season', 'planting_obs']
+    assert _missing_level_sentinels('plantings') == {
+        'season': 'unknown_season', 'planting_obs': 'unresolved_observation'}
 
 
 def test_disagreeing_areas_are_served_and_detectable(monkeypatch):
@@ -213,7 +221,7 @@ class _Served:
                           if issubclass(w.category, qa.QuantityImplausibleWarning))
         self.named = sum(r['n_implausible'] for r in qa.quantity_reports('Uganda', 'plantings'))
         self.levels, self.columns = sorted(frame.index.names), list(frame.columns)
-        assert self.levels == sorted([*LINE, 'v', 'production_obs'])
+        assert self.levels == sorted([*LINE, 'v', 'planting_obs'])
         assert self.columns == ['PlotAreaPlanted', 'AreaUnit', 'intercropped', 'percent_planted']
         self.unique = bool(frame.index.is_unique)
         self.units = set(frame['AreaUnit'])

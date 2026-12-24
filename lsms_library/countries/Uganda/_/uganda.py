@@ -3801,10 +3801,11 @@ CROP_COLMAPS = {
 #
 # One row per line of the plot-crop roster, AGSEC4A (visit A) and AGSEC4B
 # (visit B), harvested or not.  Q7 is the planted area of the whole PLOT, asked
-# in acres and served in hectares, as plot_features.Area; it is repeated on every crop of the plot ("answer should not vary across
-# crops on the same plot"); Q8 is the plot's stand; Q9 is the crop's percent
-# of the plot.  Apart from the unit of the area all three are served as
-# recorded: nothing is renormalised or filled.  `season` is the visit (CROP_VISIT_REFERENCE).
+# in acres and served in hectares, as plot_features.Area; it is repeated on
+# every crop of the plot ("answer should not vary across crops on the same
+# plot").  Q8 is the plot's stand; Q9 is the crop's percent of the plot.  Apart
+# from the unit of the area all three are served as recorded: nothing is
+# renormalised or filled.  `season` is the visit (CROP_VISIT_REFERENCE).
 PLANTING_COLMAPS = {
     wave: {'A': dict(hhid='hhid', parcel='parcelID', plot='pltid', crop='cropID',
                      area='s4aq07', stand='s4aq08', share='s4aq09'),
@@ -3821,7 +3822,7 @@ def plantings_for_wave(t, rosters, colmap):
 
     ``rosters`` and ``colmap`` are keyed by visit, ``'A'`` / ``'B'``: the raw
     AGSEC4A / AGSEC4B frames, read with ``convert_categoricals=False``, and
-    ``PLANTING_COLMAPS[t]``.  ``production_obs`` holds the crop code, because
+    ``PLANTING_COLMAPS[t]``.  ``planting_obs`` holds the crop code, because
     two codes can share one crop label on a plot (Coffee).  A line that cannot
     be keyed, a code outside its list or a repeated line stops the build;
     messages give counts only.
@@ -3847,7 +3848,7 @@ def plantings_for_wave(t, rosters, colmap):
         pieces.append(pd.DataFrame({
             't': t, 'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'j': j,
             'season': season,
-            'production_obs': 'reported:crop_code:' + code.astype('string'),
+            'planting_obs': 'reported:crop_code:' + code.astype('string'),
             'PlotAreaPlanted': (pd.to_numeric(column['area'], errors='coerce')
                                 * HECTARES_PER_ACRE).astype('Float64'),
             'AreaUnit': pd.Series('acres', index=df.index, dtype='string'),
@@ -3855,7 +3856,7 @@ def plantings_for_wave(t, rosters, colmap):
             'percent_planted': pd.to_numeric(column['share'], errors='coerce').astype('Float64'),
         }))
     out = pd.concat(pieces, ignore_index=True).set_index(
-        ['t', 'i', 'plot_id', 'j', 'season', 'production_obs'])
+        ['t', 'i', 'plot_id', 'j', 'season', 'planting_obs'])
     repeated = int(out.index.duplicated().sum())
     if repeated:
         raise ValueError(f'Uganda plantings {t}: {repeated} repeated roster line(s)')

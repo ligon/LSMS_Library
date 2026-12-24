@@ -52,6 +52,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
@@ -180,9 +182,9 @@ Index Info:
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
     # GH #2293: one row per crop on the planting roster of a plot and visit,
-    # harvested or not.  `production_obs` separates varieties that share `j`.
+    # harvested or not.  `planting_obs` separates varieties that share `j`.
     # `v` is kept for crop_production's reason.
-    plantings: (t, v, i, plot_id, j, season, production_obs)
+    plantings: (t, v, i, plot_id, j, season, planting_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
     # columns, not levels: each use carries its own unit and state.  `use` is a closed
@@ -438,6 +440,9 @@ Index Info:
       plot_id: Farm-level
       season: unknown_season
       production_obs: unresolved_observation
+    plantings:
+      season: unknown_season
+      planting_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level

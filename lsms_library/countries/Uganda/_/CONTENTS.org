@@ -3135,10 +3135,9 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
   of [PLOT] planted?" in acres, and add "ANSWER SHOULD NOT VARY ACROSS CROPS ON THE
   SAME PLOT".  It never does in these two waves.  A sum over crops double counts.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
-  117 plots of 2018-19 visit A list two of them.  =production_obs= holds the code
-  (=reported:crop_code:<n>=), so both rows stay.  It is not the
-  =crop_production= level of the same name.  Join on =(t, i, plot_id, j, season)=,
-  not on the code: in 2018-19 visit A, 351 coffee lines have a harvest line under the
+  117 plots of 2018-19 visit A list two of them.  =planting_obs= holds the code
+  (=reported:crop_code:<n>=), so both rows stay.  Join to =crop_production= on
+  =(t, i, plot_id, j, season)=, not on the code: in 2018-19 visit A, 351 coffee lines have a harvest line under the
   coffee label but under another code (343 are listed as 810 and harvested as 811 or 812).
 - *Crops without a harvest line stay.*  By label, 1,653 lines of 2018-19 visit A and 22
   of visit B have no row in =crop_production=.

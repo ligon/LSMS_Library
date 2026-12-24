@@ -35,17 +35,18 @@ blank by the households, so do not fill it with zeros.
 
 ## The table
 
-The index is `(t, v, i, plot_id, j, season, production_obs)`.
+The index is `(t, v, i, plot_id, j, season, planting_obs)`.
 
 * `season` is the visit. Visit A asks about the second season of the year before
   (2017 for 2018-19, 2018 for 2019-20), and visit B about the first season of 2018
   or 2019. Do not add the two visits to get land: the same land can be planted in
   both.
-* `production_obs` holds the crop code, as `reported:crop_code:<n>`. It separates
+* `planting_obs` holds the crop code, as `reported:crop_code:<n>`. It separates
   varieties that share a label: two kinds of coffee on one plot are two rows with
-  `j = 'Coffee'`. `crop_production` has a level of the same name with other
-  contents, so join the two tables on `(t, i, plot_id, j, season)`. Both can have several
-  rows for one of these keys, so group each side to one row per key first.
+  `j = 'Coffee'`.
+
+To join `crop_production`, use `(t, i, plot_id, j, season)`. Both tables can have
+several rows for one of these keys, so group each side to one row per key first.
 
 | column | what it holds |
 |---|---|
