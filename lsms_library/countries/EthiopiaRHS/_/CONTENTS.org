@@ -1882,6 +1882,16 @@ them.  =food3= has no rows of its own under the raw numbers, except one of
 =demo4.dta=.)  =consumptionaggregates_123456.tab= repeats the slip: it has
 round-3 food for the five and none for four of the raw numbers.
 
+*They are served under the raw module's numbers* (=1995/_/mapping.py=): in
+=food_acquired= and the food tables built from it, and =sample= adds none of them.
+So 1995 =sample= has 1,480 + 12 rows and no household twice.  The 44
+=food_acquired= rows carry
+=EthiopiaRHS::food_acquired::household-number-of-raw-module=, and
+=derivation_inputs= of that key returns the rows with the recorded number.  The
+build stops (=HouseholdNumberError=) if =food3.dta= no longer has exactly the
+reviewed items under these ten numbers.  =crop_production= needs no change: its
+file has the right numbers.
+
 *Every other household of both food files was compared with its raw module, both
 ways* (item, quantities and value; 2026-12-24).  In 1995 no other household
 matches another number better than its own.  =8_45= and =8_49=, which also have no

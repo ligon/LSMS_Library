@@ -326,6 +326,8 @@ def food_acquired(df):
             'Expenditure': (pd.to_numeric(w[e], errors='coerce')
                             if e else np.nan),
         })
+        if 'Derivation' in w.columns:   # 1995 only (GH #1883)
+            sub['Derivation'] = w['Derivation'].values
         # Keep a row only if it carries a measurement.
         sub = sub[(sub['Quantity'].fillna(0) > 0)
                   | (sub['Expenditure'].fillna(0) > 0)]

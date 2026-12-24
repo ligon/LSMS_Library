@@ -1,0 +1,33 @@
+# Registry of derived values served by EthiopiaRHS.  Field contract: the module
+# docstring of lsms_library/derivations.py; guide: docs/guide/derivations.md.
+
+EthiopiaRHS::food_acquired::household-number-of-raw-module:
+  waves: ['1995']
+  columns: [i]
+  rule: >-
+    Five households of food3.dta are served under the number that the round's
+    raw food module gives to the same rows: 8_62 as 8_61, 10_23 as 10_24, 10_38
+    as 10_40, 10_86 as 10_64 and 10_527 as 10_528.  Item, unit, source, quantity
+    and value stay as recorded.  The build stops if food3.dta no longer has
+    exactly the reviewed items under these numbers.
+  function: lsms_library.countries.EthiopiaRHS.1995._.mapping:derive_household_number
+  inputs: lsms_library.countries.EthiopiaRHS.1995._.mapping:inputs_household_number
+  raw_variables: [food3.q1c, food3.q2, food3.q36_1b, r3p3s6a3.q2]
+  assumptions:
+    - text: The number in the raw module is the right one.
+      basis: derived-from-data
+      evidence: >-
+        The raw numbers are in the round's household record (r3p1s1a3.tab), in
+        demo123.dta and in area_output_r2r3rev.tab; the food3.dta numbers are in
+        none of them.
+    - text: Serve the food under the right number, rather than as recorded.
+      basis: modelling-choice
+      evidence: >-
+        GH #1883, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    All 44 rows of the five have the item, quantity and value of the raw module's
+    rows (three unit codes of 10_86 differ).  Compared both ways, no other raw
+    household shares more than 4 rows with any of the five, and no other 1995
+    household matches another number better than its own.
+  contents: 'EthiopiaRHS/_/CONTENTS.org, 2026-12-24 (GH #1883)'
+  since: '2026-12-24'

@@ -1,7 +1,8 @@
 """EthiopiaRHS 1994b and 1995: food households that demo123.dta lacks (GH #1883).
 
 ``sample`` gives each one row, with the village recorded on its food rows and
-blank weights, so the food tables and ``crop_production`` have a Woreda.
+blank weights, so the food tables and ``crop_production`` have a Woreda.  Five
+households that food3.dta has under a wrong number are served under the right one.
 """
 import importlib.util
 
@@ -14,11 +15,13 @@ from lsms_library.paths import countries_root
 
 COUNTRY = 'EthiopiaRHS'
 IN_BOTH = {'10_103', '14_132', '14_134'}
-#: Wrong numbers in food3.dta: the raw module has their rows under others.
-FOOD_FILE_ONLY = {'8_62', '10_23', '10_38', '10_86', '10_527'}
+#: Number in food3.dta: number of the same rows in the round's raw food module.
+RENUMBERED = {'8_62': '8_61', '10_23': '10_24', '10_38': '10_40',
+              '10_86': '10_64', '10_527': '10_528'}
+KEY = 'EthiopiaRHS::food_acquired::household-number-of-raw-module'
 ADDED = {
     '1994b': IN_BOTH,
-    '1995': IN_BOTH | FOOD_FILE_ONLY | {
+    '1995': IN_BOTH | {
         '6_50', '6_52', '6_53', '6_326', '6_327', '10_104',
         '14_135', '14_136', '14_137'},
 }
@@ -42,6 +45,80 @@ def erhs():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+@pytest.fixture(scope='module')
+def y95():
+    spec = importlib.util.spec_from_file_location(
+        'erhs_1883_1995', countries_root() / COUNTRY / '1995' / '_' / 'mapping.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _food3(y95):
+    """(i, item) of the ten households as food3.dta has them, and one other."""
+    rows = [(n, c) for old, (new, items, own) in y95.RENUMBERED.items()
+            for n, codes in ((old, items), (new, own)) for c in codes]
+    df = pd.DataFrame(rows + [('6_50', 4), ('6_50', np.nan)], columns=['i', 'food_item'])
+    return df.assign(t='1995', food_item=df['food_item'].astype(float))
+
+
+def _demo(ids):
+    return pd.DataFrame({'i': ids, 't': '1995',
+                         'v': [float(i.split('_')[0]) for i in ids]})
+
+
+def test_the_reviewed_list(y95):
+    assert {k: v[0] for k, v in y95.RENUMBERED.items()} == RENUMBERED
+    assert y95.HouseholdNumberError.__bases__ == (Exception,)
+
+
+def test_food_rows_get_the_right_number_and_say_so(y95):
+    df = _food3(y95).assign(j=lambda x: x['food_item'].map('item {}'.format),
+                            q_purch=2.0, u_purch='kg', e_purch=3.0, q_prod=np.nan,
+                            u_prod=np.nan, q_inkind=np.nan, u_inkind=np.nan)
+    out = y95.food_acquired(df.set_index(['t', 'i', 'j'])).reset_index()
+    assert len(out) == len(df)
+    assert not set(out['i']) & set(RENUMBERED)
+    moved = out[out['Derivation'].notna()]
+    assert (moved['Derivation'] == KEY).all() and len(moved) == 44
+    assert set(moved['i']) == set(RENUMBERED.values())
+    # 10_24 keeps the one row that the file has under its own number.
+    own = out[(out['i'] == '10_24') & out['Derivation'].isna()]
+    assert own['j'].tolist() == ['item 31.0'] and (out['i'] == '10_24').sum() == 12
+
+
+def test_sample_adds_none_of_the_five(y95):
+    demo = _demo([*RENUMBERED.values(), '6_49'])
+    food = _food3(y95).assign(food_row=True, v=lambda x: x['i'].str.split('_').str[0]
+                              .astype(float))
+    out = y95.sample(pd.concat([demo, food]).set_index(['t', 'i']))
+    assert sorted(out.index) == sorted([*RENUMBERED.values(), '6_49', '6_50'])
+    assert out['weight'].isna().sum() == 1 and np.isnan(out.loc['6_50', 'weight'])
+
+
+@pytest.mark.parametrize('change', [
+    lambda f: f[f['i'] != '8_62'],                            # number corrected or gone
+    lambda f: f[~((f['i'] == '10_86') & (f['food_item'] == 9))],
+    lambda f: pd.concat([f, f[f['i'] == '10_38'].iloc[:1]]),  # a row more
+    lambda f: pd.concat([f, f[f['i'] == '8_62'].assign(i='8_61')]),
+    lambda f: f[~((f['i'] == '10_24') & (f['food_item'] == 31))],
+])
+def test_a_file_that_no_longer_matches_the_list_stops(y95, change):
+    food = change(_food3(y95))
+    with pytest.raises(y95.HouseholdNumberError, match='reviewed list'):
+        y95.derive_household_number(food['i'], food['food_item'])
+
+
+@pytest.mark.parametrize('ids', [
+    [*RENUMBERED.values(), '8_62'],
+    [n for n in RENUMBERED.values() if n != '10_40'],
+])
+def test_a_roster_that_contradicts_the_list_stops(y95, ids):
+    food = _food3(y95).assign(food_row=True, v=1.0)
+    with pytest.raises(y95.HouseholdNumberError, match='demo123'):
+        y95.sample(pd.concat([_demo(ids), food]).set_index(['t', 'i']))
 
 
 def _extract(food):
@@ -148,3 +225,52 @@ def test_no_roster_member_is_made(country):
     roster = country.household_roster().reset_index()
     for t, added in ADDED.items():
         assert not set(roster.loc[roster['t'] == t, 'i']) & added
+
+
+@pytest.fixture(scope='module')
+def food(country):
+    return country.food_acquired().reset_index()
+
+
+@pytest.mark.requires_s3
+def test_the_five_are_served_once_under_the_right_number(country, food, sample):
+    w = food[food['t'] == '1995']
+    keyed = food[food['Derivation'].notna()]
+    assert (keyed['Derivation'] == KEY).all() and set(keyed['t']) == {'1995'}
+    assert keyed.groupby('i').size().to_dict() == {
+        '8_61': 5, '10_24': 11, '10_40': 4, '10_64': 20, '10_528': 4}
+    assert (w['i'] == '10_24').sum() == 12
+    for frame in (w, sample[sample['t'] == '1995'],
+                  country.crop_production().reset_index().query("t == '1995'")):
+        assert not set(frame['i']) & set(RENUMBERED)
+    five = sample[(sample['t'] == '1995') & sample['i'].isin(RENUMBERED.values())]
+    assert len(five) == 5 and (five['weight'] == 1).all()
+
+
+@pytest.mark.requires_s3
+def test_inputs_return_the_recorded_number_and_join(country, food):
+    raw = country.derivation_inputs(KEY)
+    recorded = raw['q1c'].astype(int).astype(str) + '_' + raw['q2'].astype(int).astype(str)
+    assert dict(zip(recorded, raw.index.get_level_values('i'))) == RENUMBERED
+    assert len(raw) == 44
+    keyed = food[food['Derivation'].notna()].set_index(['t', 'i', 'j'])
+    assert set(keyed.index) == set(raw.index)
+
+
+@pytest.mark.requires_s3
+def test_the_raw_module_has_the_five_under_the_right_number():
+    from lsms_library.local_tools import get_dataframe
+    cols = ['q36_1b', 'q36_2a', 'q36_2c', 'q36_3a', 'q36_3b', 'q36_4a', 'q36_4b']
+    held = get_dataframe(f'{COUNTRY}/1995/Data/food3.dta', convert_categoricals=False)
+    raw = get_dataframe(f'{COUNTRY}/_dataverse_archive/r3p3s6a3.tab')
+
+    def rows(df, number):
+        v, h = map(int, number.split('_'))
+        df = df[(df['q1c'] == v) & (df['q2'] == h)][cols].astype(float).round(2)
+        return df.sort_values('q36_1b').set_index('q36_1b')
+
+    for old, new in RENUMBERED.items():
+        a, b = rows(held, old), rows(raw, new)
+        assert len(a) and rows(raw, old).empty
+        pd.testing.assert_frame_equal(a, b.loc[a.index])
+        assert set(b.index) - set(a.index) == ({31} if new == '10_24' else set())
