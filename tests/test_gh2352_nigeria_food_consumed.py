@@ -349,8 +349,8 @@ def test_the_sources_add_up_to_the_stated_total(released, t):
         assert int(parts[off.index].gt(0).sum()) == 25 + 4 + 7
         return
     if t == '2013Q1':
-        # 53 short, 14 over, 26 with another or no unit, one without a total.
-        assert int(parts[off.index].gt(0).sum()) == 53 + 14 + 26 + 1
+        # 53 short, 14 over, 22 with another or no unit, five without a total.
+        assert int(parts[off.index].gt(0).sum()) == 53 + 14 + 22 + 5
         return
     keys = sorted(zip(off['i'], off['Code']))
     assert keys == (sorted(NO_SOURCE + SHORT) if t == '2016Q1' else [])

@@ -188,8 +188,8 @@ In 2013Q1, besides the 22 foods above, 767 of 77,153 differ. They are served as 
 - in 53 foods the sources fall short of the total, and in 14 they exceed it;
 - in 142 the source is in another unit than the total;
 - in 440 neither has a unit, and most of these are eggs, which were counted;
-- in 98 only the source lacks a unit, and in 19 only the total does;
-- one has no stated total (household 10032, Melon (shelled)).
+- in 98 only the source lacks a unit, and in 15 only the total does;
+- five have no stated total.
 
 `Nigeria/_/CONTENTS.org` lists these foods for 2015Q3, and for 2013Q1 those that fall short
 or exceed the total.
