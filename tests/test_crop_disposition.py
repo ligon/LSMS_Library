@@ -301,8 +301,8 @@ class TestRegistration:
     def test_vocabularies_match_data_info(self):
         cols = DATA_INFO["Columns"]["crop_disposition"]
         assert tuple(cols["use"]["spellings"]) == cd.USES + cdu.SHARE_USES
-        assert set(cols["basis"]["spellings"]) == set(cdu.BASES)
-        assert set(cols["period"]["spellings"]) == set(cdu.PERIODS)
+        assert set(cols["percent_of"]["spellings"]) == set(cdu.PERCENT_OF)
+        assert set(cols["use_timing"]["spellings"]) == set(cdu.USE_TIMINGS)
         assert tuple(cols["Response"]["spellings"]) == cd.RESPONSES
         assert set(cd.COLUMNS) <= set(cols), set(cd.COLUMNS) - set(cols)
 

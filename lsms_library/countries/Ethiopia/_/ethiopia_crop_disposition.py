@@ -29,7 +29,7 @@ What each wave's section 11 asks (post-harvest questionnaires, each wave's ``Doc
 - W4/W5 regroup: Q19 is in-kind reimbursement for land, labour OR inputs, with no
   gifts (``paid_in_kind``); Q20 is "other purposes (such as animal feed, seed, as
   gift, etc.)" (``other``).  Neither is re-cut into the W1-W3 tokens.
-- ``period`` says what the question covers.  W2 and W3 ask what "was (or will be)"
+- ``use_timing`` says what the question covers.  W2 and W3 ask what "was (or will be)"
   given out (Q10, Q11) and "was used, or will be used" for consumption (Q10a) and feed
   (Q12): ``realised-or-planned``.  Seed (Q14, "was saved"), loss (Q15, "was lost"), the
   sale and the stock are ``realised`` there too, and so is every amount of W1 and W4/W5.
@@ -61,14 +61,14 @@ Shares (rulings @ligon 2026-12-21 and 2026-12-23)
 -------------------------------------------------
 A question that asks what PROPORTION went to a use has rows of its own, under use names
 of their own (:data:`lsms_library.crop_disposition_uses.SHARE_USES`, ``share_*``).
-``Percent`` is the answer as recorded, ``basis`` what it is a share of, ``period`` what
+``Percent`` is the answer as recorded, ``percent_of`` what it is a share of, ``use_timing`` what
 it covers, and every amount column is NA: a share is no quantity and no kilogram, and
 nothing may add or value it as one.
 
 - W1-W3 Q22 (section 11) and Q19 (section 12), "What proportion of your crop product
-  have you used for": ``basis = 'production'``; W2 and W3 add "(or will you use)".
+  have you used for": ``percent_of = 'production'``; W2 and W3 add "(or will you use)".
 - W4/W5 Q27, of the quantity now in storage, "What proportion will you use for":
-  ``basis = 'stock'``, ``period = 'planned'``.  Its reimbursements box is
+  ``percent_of = 'stock'``, ``use_timing = 'planned'``.  Its reimbursements box is
   ``share_paid_in_kind`` and its "other use (seed, gift, animal feed etc.)" box
   ``share_other``, as Q19 and Q20 are for the amounts.
 - The letter of a box means different uses in different waves and sections, so each is
@@ -76,7 +76,7 @@ nothing may add or value it as one.
 - A line gets share rows where it answers at least one; a box it leaves blank is
   ``blank``.  A W4/W5 line with no stock was not asked and has none.
 
-A loss recorded as a percentage stays on its ``lost`` row, with ``basis`` beside it.
+A loss recorded as a percentage stays on its ``lost`` row, with ``percent_of`` beside it.
 
 Section 12 (W1-W3: tree, fruit, vegetable and root crops)
 ---------------------------------------------------------
@@ -118,8 +118,8 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.crop_disposition as _cd
-from lsms_library.crop_disposition_uses import (BASIS_PRODUCTION, BASIS_STOCK, PERIOD_BOTH,
-                                                PERIOD_PLANNED, PERIOD_REALISED)
+from lsms_library.crop_disposition_uses import (PERCENT_OF_PRODUCTION, PERCENT_OF_STOCK,
+                                                TIMING_BOTH, TIMING_PLANNED, TIMING_REALISED)
 
 
 class EthiopiaCropDispositionError(Exception):
@@ -144,9 +144,9 @@ KEY_LOSS_TENTHS = 'Ethiopia::crop_disposition::sect12-loss-tenths'
 
 
 def _u(use, stem, qty, *, unit=None, kg=None, g=None, pct=None, gate=None, value=None,
-       other=None, value_decimal=None, period=PERIOD_REALISED, tenths=False):
+       other=None, value_decimal=None, use_timing=TIMING_REALISED, tenths=False):
     return dict(use=use, stem=stem, qty=qty, unit=unit, kg=kg, g=g, pct=pct, gate=gate,
-                value=value, other=other, value_decimal=value_decimal, period=period,
+                value=value, other=other, value_decimal=value_decimal, use_timing=use_timing,
                 tenths=tenths)
 
 
@@ -156,14 +156,14 @@ def _kg_g(use, stem, *, pct=None, gate=None, value=None, value_decimal=None):
               value_decimal=value_decimal)
 
 
-def _w23(use, stem, *, kg=False, pct=False, period=PERIOD_REALISED):
+def _w23(use, stem, *, kg=False, pct=False, use_timing=TIMING_REALISED):
     return _u(use, stem, f'{stem}_1', unit=f'{stem}_2', kg=f'{stem}_3' if kg else None,
-              pct=f'{stem}_4' if pct else None, period=period)
+              pct=f'{stem}_4' if pct else None, use_timing=use_timing)
 
 
 def _planned(use, stem, *, kg=False):
     """A W2 / W3 question worded "was (or will be)" (or "was used, or will be used")."""
-    return _w23(use, stem, kg=kg, period=PERIOD_BOTH)
+    return _w23(use, stem, kg=kg, use_timing=TIMING_BOTH)
 
 
 def _w45(use, stem, *, pct=False):
@@ -171,15 +171,15 @@ def _w45(use, stem, *, pct=False):
               pct=f'{stem}a3' if pct else None)
 
 
-def _shares(basis, period, **boxes):
+def _shares(percent_of, use_timing, **boxes):
     """The proportion question of one form: ``share_<use>`` -> the box's variable."""
-    return dict(basis=basis, period=period,
+    return dict(percent_of=percent_of, use_timing=use_timing,
                 uses=tuple((f'share_{use}', col) for use, col in boxes.items()))
 
 
-def _s11q22(period, *, paid_in_kind, animal_feed, seed, sold):
+def _s11q22(use_timing, *, paid_in_kind, animal_feed, seed, sold):
     stem = 'ph_s11q22_'
-    return _shares(BASIS_PRODUCTION, period, consumed=f'{stem}a', seed=stem + seed,
+    return _shares(PERCENT_OF_PRODUCTION, use_timing, consumed=f'{stem}a', seed=stem + seed,
                    sold=stem + sold, paid_in_kind=stem + paid_in_kind,
                    animal_feed=stem + animal_feed, other=f'{stem}f')
 
@@ -200,7 +200,7 @@ WAVES = {
               _kg_g('seed', 'ph_s11q14'),
               _kg_g('lost', 'ph_s11q15', pct='ph_s11q15_c'),
               _kg_g('stored', 'ph_s11q19', gate='ph_s11q17')),
-        shares=_s11q22(PERIOD_REALISED, **_W1_LETTERS)),
+        shares=_s11q22(TIMING_REALISED, **_W1_LETTERS)),
     '2013-14': dict(
         file='sect11_ph_w2.dta', hh='household_id2', code='crop_code', yes='Yes', no='No',
         line=None,
@@ -212,7 +212,7 @@ WAVES = {
               _w23('seed', 'ph_s11q14', kg=True),
               _w23('lost', 'ph_s11q15', kg=True, pct=True),
               _kg_g('stored', 'ph_s11q19', gate='ph_s11q17')),
-        shares=_s11q22(PERIOD_BOTH, **_W23_LETTERS)),
+        shares=_s11q22(TIMING_BOTH, **_W23_LETTERS)),
     '2015-16': dict(
         file='sect11_ph_w3.dta', hh='household_id2', code='crop_code', yes='Yes', no='No',
         line='obs',
@@ -225,7 +225,7 @@ WAVES = {
               _w23('seed', 'ph_s11q14'),
               _w23('lost', 'ph_s11q15', pct=True),
               _u('stored', 'ph_s11q19', 'ph_s11q19_a', unit='ph_s11q19_b', gate='ph_s11q17')),
-        shares=_s11q22(PERIOD_BOTH, **_W23_LETTERS)),
+        shares=_s11q22(TIMING_BOTH, **_W23_LETTERS)),
 }
 for _w, _code in (('2018-19', 's11q01'), ('2021-22', 's11q01b')):
     WAVES[_w] = dict(
@@ -239,13 +239,13 @@ for _w, _code in (('2018-19', 's11q01'), ('2021-22', 's11q01b')):
               _w45('lost', 's11q21', pct=True),
               _u('stored', 's11q25', 's11q25', unit='s11q25a', other='s11q25a_os',
                  gate='s11q23')),
-        shares=_shares(BASIS_STOCK, PERIOD_PLANNED, sold='s11q27a', consumed='s11q27b',
+        shares=_shares(PERCENT_OF_STOCK, TIMING_PLANNED, sold='s11q27a', consumed='s11q27b',
                        paid_in_kind='s11q27c', other='s11q27d'))
 
 
-def _s12q19(period, *, last, **letters):
+def _s12q19(use_timing, *, last, **letters):
     stem = 'ph_s12q19_'
-    return _shares(BASIS_PRODUCTION, period, consumed=f'{stem}a',
+    return _shares(PERCENT_OF_PRODUCTION, use_timing, consumed=f'{stem}a',
                    **{use: stem + letter for use, letter in letters.items()},
                    other=stem + last)
 
@@ -258,7 +258,7 @@ SECTION12 = {
         uses=(_u('sold', 'ph_s12q07', 'ph_s12q07', gate='ph_s12q06', value='ph_s12q08'),
               _u('lost', 'ph_s12q12', None, pct='ph_s12q12', gate='ph_s12q10', tenths=True),
               _u('stored', 'ph_s12q15', 'ph_s12q15', gate='ph_s12q14')),
-        shares=_s12q19(PERIOD_REALISED, last='f', **_W1_LETTERS)),
+        shares=_s12q19(TIMING_REALISED, last='f', **_W1_LETTERS)),
     '2013-14': dict(
         file='sect12_ph_w2.dta', hh='household_id2', code='crop_code', yes='Yes', no='No',
         line=None,
@@ -266,7 +266,7 @@ SECTION12 = {
               _planned('consumed', 'ph_s12q10a', kg=True),
               _u('lost', 'ph_s12q12', None, pct='ph_s12q12', gate='ph_s12q10'),
               _u('stored', 'ph_s12q15', 'ph_s12q15', gate='ph_s12q14')),
-        shares=_s12q19(PERIOD_BOTH, last='g', paid_in_kind='b', animal_feed='c', seed='e',
+        shares=_s12q19(TIMING_BOTH, last='g', paid_in_kind='b', animal_feed='c', seed='e',
                        sold='f')),
     '2015-16': dict(
         file='sect12_ph_w3.dta', hh='household_id2', code='crop_code', yes='Yes', no='No',
@@ -276,7 +276,7 @@ SECTION12 = {
               _planned('consumed', 'ph_s12q10a'),
               _u('lost', 'ph_s12q12', None, pct='ph_s12q12', gate='ph_s12q10'),
               _u('stored', 'ph_s12q15', 'ph_s12q15a', unit='ph_s12q15b', gate='ph_s12q14')),
-        shares=_s12q19(PERIOD_BOTH, last='g', paid_in_kind='b', animal_feed='c', seed='e',
+        shares=_s12q19(TIMING_BOTH, last='g', paid_in_kind='b', animal_feed='c', seed='e',
                        sold='f')),
 }
 
@@ -469,12 +469,12 @@ def _read(t, n_rows=None, section=11):
 
 def _amount_rows(spec, lab, num, keys, helpers):
     """The rows of the quantity questions: :func:`lsms_library.crop_disposition.assemble`'s
-    frame with ``basis`` beside each ``Percent`` (a loss) and each use's ``period``."""
+    frame with ``percent_of`` beside each ``Percent`` (a loss) and each use's ``use_timing``."""
     df = _cd.assemble(keys, _answers(spec, lab, num, helpers), INDEX)
     use = df.index.get_level_values('use')
-    df['basis'] = pd.array(np.where(df['Percent'].notna(), BASIS_PRODUCTION, None),
+    df['percent_of'] = pd.array(np.where(df['Percent'].notna(), PERCENT_OF_PRODUCTION, None),
                            dtype='string')
-    df['period'] = pd.array(use.map({u['use']: u['period'] for u in spec['uses']}),
+    df['use_timing'] = pd.array(use.map({u['use']: u['use_timing'] for u in spec['uses']}),
                             dtype='string')
     return df
 
@@ -496,7 +496,8 @@ def _share_rows(spec, num, keys, like):
             Response=np.where(np.isnan(percent), _cd.BLANK, _cd.REPORTED)))
     df = pd.concat(parts, ignore_index=True)
     df['use'] = df['use'].astype('string')
-    df = df.assign(basis=shares['basis'], period=shares['period']).set_index(INDEX)
+    df = df.assign(percent_of=shares['percent_of'],
+                   use_timing=shares['use_timing']).set_index(INDEX)
     if df.index.duplicated().any():
         raise EthiopiaCropDispositionError('Ethiopia crop_disposition: a (record, share) twice')
     return df.reindex(columns=like.columns).astype(like.dtypes.to_dict())

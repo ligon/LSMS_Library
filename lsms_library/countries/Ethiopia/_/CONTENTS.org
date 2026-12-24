@@ -7084,7 +7084,7 @@ table and unit cleaner are read from it by name.
   gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks no
   consumption.
 - *W2 and W3 ask what "was (or will be)" used*: their consumed, given,
-  repayment and feed rows include planned dispositions (=period = realised-or-planned=,
+  repayment and feed rows include planned dispositions (=use_timing = realised-or-planned=,
   2026-12-23, below).  W1 and W4/W5 ask what was.  [Corrected 2026-12-23: this line
   also named seed and loss, but both forms ask what "was saved" for seed and "was lost".]
 - *Kilos plus grams.*  W1 asks every amount, and W2 the sale and the stock, as
@@ -7408,10 +7408,10 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
 
-* 2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)
+* 2026-12-23 -- =crop_disposition=: the shares, section 12 and the timing of a use (GH #2125)
 
 Rulings @ligon 2026-12-21: share questions are rows with =Percent=, a column naming what the
-share is of, a period column and use names of their own; no index change.  Built in
+share is of, a column for whether the use has happened, and use names of their own; no index change.  Built in
 =_/ethiopia_crop_disposition.py=.  Served rows 310,184 -> 671,131.  The 310,184 section 11
 amount rows keep every value, in the default call and under =valuation='sale_price'=.
 
@@ -7424,7 +7424,7 @@ boxes for seed and feed, and Q27 has neither.
 
 - *Shares* (=share_consumed=, =share_sold=, =share_seed=, =share_paid_in_kind=,
   =share_animal_feed=, =share_other=).  =Percent= as recorded; quantity, unit and value are
-  always NA.  =basis= is =production= or =stock=.  The form's own total is not served.  A line
+  always NA.  =percent_of= is =production= or =stock=.  The form's own total is not served.  A line
   with no box answered gets no row.  Lines with a share, section 11: 8,600 / 9,400 / 8,167 /
   5,177 / 2,669; section 12: 866 / 7,365 / 7,335.
   - The boxes add to 100 on nearly every line but not all.  Every box is 0 on 304 / 86 / 0 / 2 /
@@ -7436,7 +7436,7 @@ boxes for seed and feed, and Q27 has neither.
 - *Section 12* (tree, fruit and root crops, W1-W3), coordinate
   =production_obs = reported:s12:<holder>:<code>=.  Lines: 6,671 / 7,453 / 7,335.  Uses:
   =sold= (Q7-Q8), =lost= (Q11-Q12), =stored= (Q16-Q17), and in W2 and W3 =consumed= (Q10a).
-  - Loss is asked as a share, so a loss is =Percent= with =basis= =production= and no quantity
+  - Loss is asked as a share, so a loss is =Percent= with =percent_of= =production= and no quantity
     (a "No" is =Quantity= 0, as elsewhere).
     W1's variable label asks "Out of 10 units ... how many were lost?", its manual says 0 to
     10 units, and its answers run 0 to 10, though the printed English form says "Out of
@@ -7446,7 +7446,7 @@ boxes for seed and feed, and Q27 has neither.
     consumption.  Answered rows carry =::sect12-period=.
   - A crop can be listed in both sections for one holder (61 lines in W2, 40 in W3).  Both are
     served; nothing says whether they report the same harvest.
-- *=period=*, on every row: =realised=; =realised-or-planned= where W2 and W3 ask what
+- *=use_timing=*, on every row: =realised=; =realised-or-planned= where W2 and W3 ask what
   "was (or will be)" used (consumed, given, repayment, feed) and for their shares; =planned=
   for Q27.  Seed, sale, loss and stock are asked as done in every wave.  This is a column
   only: it changes no value of an earlier row.

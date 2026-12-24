@@ -308,7 +308,7 @@ Data Scheme:
     # in _/ethiopia_crop_disposition.py and CONTENTS.org: `given` is W1-W3 Q10
     # ("gifts or reimbursements for land, labour", in-kind payments included);
     # W4/W5 ask `paid_in_kind` (Q19, land, labour OR inputs) and `other` (Q20,
-    # feed, seed, gifts) instead of W1-W3's separate uses.  `period` marks the uses
+    # feed, seed, gifts) instead of W1-W3's separate uses.  `use_timing` marks the uses
     # W2/W3 ask as "was (or will be)".  In section 11 only the sale and the stock are gated (`gate-no`,
     # Quantity 0).  W1, and W2's sale and stock, are kilos plus grams: Quantity
     # the kilos (u = 'Kg', u_source = 'instrument'), Quantity_g the grams, never
@@ -345,11 +345,11 @@ Data Scheme:
       type: float
       optional: true
     # What Percent is a share of: production | stock.
-    basis:
+    percent_of:
       type: str
       optional: true
     # realised | realised-or-planned | planned, by the wave's wording.
-    period:
+    use_timing:
       type: str
       optional: true
     Response: str

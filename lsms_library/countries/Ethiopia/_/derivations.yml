@@ -709,7 +709,7 @@ Ethiopia::crop_disposition::sect12-period:
     tests/test_gh2125_ethiopia_shares.py (the served amounts are the file's; the keyed rows
     are the section 12 rows with an answer; the sales are counted beside crop_production's,
     which serves fewer in 2013-14 and 2015-16).
-  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)"'
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the timing of a use (GH #2125)"'
   since: '2026-12-23'
 
 Ethiopia::crop_disposition::sect12-loss-tenths:
@@ -735,7 +735,7 @@ Ethiopia::crop_disposition::sect12-loss-tenths:
   validated_against: >-
     tests/test_gh2125_ethiopia_shares.py (every W1 section 12 share lost is ten times the source's,
     none above 100).
-  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)"'
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the timing of a use (GH #2125)"'
   since: '2026-12-23'
 
 Ethiopia::crop_disposition::kgs-zero-withheld:

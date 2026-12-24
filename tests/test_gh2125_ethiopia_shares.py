@@ -1,8 +1,8 @@
-"""Ethiopia ``crop_disposition``: the shares, section 12 and ``period`` (issue 2125).
+"""Ethiopia ``crop_disposition``: the shares, section 12 and ``use_timing`` (issue 2125).
 
 Rulings @ligon 2026-12-21 and 2026-12-23: a proportion is a row of its own under a use
-name of its own, with ``Percent``, a ``basis`` column naming the denominator and a
-``period`` column, and no index change.  What must never happen is that a share is added
+name of its own, with ``Percent``, a ``percent_of`` column naming the denominator and a
+``use_timing`` column, and no index change.  What must never happen is that a share is added
 or valued as an amount: ``TestAShareIsNoAmount`` holds the rules without microdata,
 ``TestServed`` on the released files.
 """
@@ -18,7 +18,7 @@ import yaml
 import lsms_library.crop_disposition as cd
 from lsms_library import crop_valuation as V
 from lsms_library import quantity_audit as qa
-from lsms_library.crop_disposition_uses import BASES, PERIODS, SHARE_USES, is_share
+from lsms_library.crop_disposition_uses import PERCENT_OF, USE_TIMINGS, SHARE_USES, is_share
 from lsms_library.paths import countries_root
 
 ETH = countries_root() / 'Ethiopia'
@@ -118,10 +118,10 @@ class TestAShareIsNoAmount:
         like = cd.assemble(keys, [cd.UseAnswers(use='sold', source_variable='q',
                                                 quantity=[1., 2., 3.], unit=['Kg'] * 3)],
                            mod['INDEX']).assign(
-            basis=pd.array([None] * 3, dtype='string'),
-            period=pd.array(['realised'] * 3, dtype='string'))
+            percent_of=pd.array([None] * 3, dtype='string'),
+            use_timing=pd.array(['realised'] * 3, dtype='string'))
         num = pd.DataFrame({'x': [60., np.nan, np.nan], 'y': [np.nan, 400., np.nan]})
-        spec = dict(shares=dict(basis='production', period='realised-or-planned',
+        spec = dict(shares=dict(percent_of='production', use_timing='realised-or-planned',
                                 uses=(('share_sold', 'x'), ('share_other', 'y'))))
         got = mod['_share_rows'](spec, num, keys, like)
         # The line that answers no box has no row; a box left blank is blank, not 0; an
@@ -130,8 +130,8 @@ class TestAShareIsNoAmount:
         assert got['Response'].value_counts().to_dict() == {'reported': 2, 'blank': 2}
         assert got['Percent'].dropna().tolist() == [60., 400.]
         assert got[AMOUNTS].isna().all(axis=None)
-        assert (got['basis'] == 'production').all()
-        assert (got['period'] == 'realised-or-planned').all()
+        assert (got['percent_of'] == 'production').all()
+        assert (got['use_timing'] == 'realised-or-planned').all()
         assert got.dtypes.equals(like.dtypes) and list(got.columns) == list(like.columns)
 
     def test_a_share_is_neither_valued_nor_a_donor(self):
@@ -226,8 +226,8 @@ class TestSpec:
             for wave, spec in waves.items():
                 shares = spec['shares']
                 uses = [use for use, _ in shares['uses']]
-                assert shares['basis'] == ('stock' if wave in W45 else 'production')
-                assert shares['period'] == {'2011-12': 'realised', '2013-14':
+                assert shares['percent_of'] == ('stock' if wave in W45 else 'production')
+                assert shares['use_timing'] == {'2011-12': 'realised', '2013-14':
                                             'realised-or-planned', '2015-16':
                                             'realised-or-planned'}.get(wave, 'planned')
                 assert set(uses) == (set(SHARE_USES) if wave in W123 else
@@ -238,7 +238,7 @@ class TestSpec:
     def test_the_uses_worded_was_or_will_be(self, mod):
         """W2 and W3 Q10, Q10a, Q11 and Q12 ("was (or will be)"), and section 12's Q10a;
         seed "was saved", a loss "was lost", a sale "was sold" (the held forms)."""
-        both = {(s, w): {u['use'] for u in spec['uses'] if u['period'] != 'realised'}
+        both = {(s, w): {u['use'] for u in spec['uses'] if u['use_timing'] != 'realised'}
                 for s, waves in ((11, mod['WAVES']), (12, mod['SECTION12']))
                 for w, spec in waves.items()}
         four = {'consumed', 'given', 'input_repayment', 'animal_feed'}
@@ -340,19 +340,19 @@ class TestServed:
             none = flat[~flat['share']].groupby(['t', 'use'])[column].sum(min_count=1)
             assert every[every.notna()].equals(none[none.notna()]), column
 
-    def test_percent_basis_and_period_go_together(self, flat):
-        assert (flat['basis'].notna() == (flat['Percent'].notna() | flat['share'])).all()
-        assert set(flat['basis'].dropna()) == set(BASES)
-        stock = flat['basis'].eq('stock').fillna(False).to_numpy(dtype=bool)
+    def test_percent_percent_of_and_use_timing_go_together(self, flat):
+        assert (flat['percent_of'].notna() == (flat['Percent'].notna() | flat['share'])).all()
+        assert set(flat['percent_of'].dropna()) == set(PERCENT_OF)
+        stock = flat['percent_of'].eq('stock').fillna(False).to_numpy(dtype=bool)
         assert set(flat.loc[stock, 't']) == set(W45) and flat.loc[stock, 'share'].all()
-        assert flat['period'].notna().all() and set(flat['period']) == set(PERIODS)
-        both = flat[flat['period'].eq('realised-or-planned')]
+        assert flat['use_timing'].notna().all() and set(flat['use_timing']) == set(USE_TIMINGS)
+        both = flat[flat['use_timing'].eq('realised-or-planned')]
         assert set(both['t']) == {'2013-14', '2015-16'}
         assert set(both.loc[~both['share'], 'use']) == {'consumed', 'given',
                                                         'input_repayment', 'animal_feed'}
-        assert set(flat.loc[flat['period'].eq('planned'), 'use']) <= set(SHARE_USES)
-        # One period per use, wave and section: it is the question's, not the answer's.
-        assert (flat.groupby(['t', 'section', 'use'])['period'].nunique() == 1).all()
+        assert set(flat.loc[flat['use_timing'].eq('planned'), 'use']) <= set(SHARE_USES)
+        # One timing per use, wave and section: it is the question's, not the answer's.
+        assert (flat.groupby(['t', 'section', 'use'])['use_timing'].nunique() == 1).all()
 
     def test_every_share_is_the_file_s_answer(self, mod, flat):
         for (wave, section) in SHARE_LINES:

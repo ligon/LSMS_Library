@@ -43,7 +43,7 @@
 '2013-14':
   instrument: ESS W2 post-harvest section 11, one line per household, holder and crop
   source: Documentation/Post_Harvest_Questionnaire_English_wave2.pdf, section 11
-  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (period realised-or-planned)
+  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (use_timing realised-or-planned)
   uses:
     sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
     consumed: {question: ph_s11q10a, shipped: true}
@@ -76,7 +76,7 @@
 '2015-16':
   instrument: ESS W3 post-harvest section 11, one line per household, holder and crop
   source: Documentation/ESS3 Post Harvest Questionnaire_English.pdf, section 11
-  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (period realised-or-planned)
+  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (use_timing realised-or-planned)
   uses:
     sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
     consumed: {question: ph_s11q10a, shipped: true}

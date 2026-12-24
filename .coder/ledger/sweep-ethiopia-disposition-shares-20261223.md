@@ -1,4 +1,4 @@
-# Prior-Art Ledger: Ethiopia crop_disposition, the shares, section 12 and the period (issue 2125)
+# Prior-Art Ledger: Ethiopia crop_disposition, the shares, section 12 and the timing of a use (issue 2125)
 
 > Branch `sweep/ethiopia-disposition-shares-20261223`, from development `4c6257649`.  Inherits
 > `.coder/ledger/sweep-crop-disposition-20261221.md` (§6 questions 2 and 4, §9 item 5) and
@@ -31,16 +31,18 @@ existing rows keep their values.
 
 - `share_consumed`, `share_sold`, `share_seed`, `share_paid_in_kind`, `share_animal_feed`,
   `share_other`: `Percent` as recorded, every amount column NA by construction.
-- `basis` (`production`, `stock`): on every share row and wherever `Percent` is present.
-- `period` (`realised`, `realised-or-planned`, `planned`): on every row.
+- `percent_of` (`production`, `stock`): on every share row and wherever `Percent` is present.
+- `use_timing` (`realised`, `realised-or-planned`, `planned`): on every row.
 - Section 12 rows at `production_obs = reported:s12:<holder>:<code>`.
 - `crop_valuation`: a share is not a reported amount (`share_not_amount`); `gross_output_check`
   drops share rows; this table's section 12 sales do not donate, because
   `crop_production`'s copies do.
 
-## §4 Decisions made here, for the maintainer to confirm
+## §4 Choices to confirm (made here and kept by the coordinator; not rulings)
 
-1. Use names `share_<use>`, columns `basis` and `period`.  The names were left open.
+1. Use names `share_<use>`, columns `percent_of` and `use_timing`.  The names
+   were left open.  They were first `basis` and `period`; `consumption` has `Basis` and `Period`
+   in other senses, and `period` is a recall occasion in other tables, so both were renamed.
 2. The 2011-12 section 12 loss, asked in tenths, is served as a percentage (times 10, keyed).
    Read from the label ("Out of 10 units"), the manual ("in number 0 - 10 units") and the
    answers (510, all 0 to 10, median 3, against medians of 20 and 30 in the later waves).
@@ -63,7 +65,7 @@ Cold builds in private roots, base `4c6257649` against this branch.
 - `crop_disposition`: 310,184 rows -> 671,131.  Every earlier row is equal in every earlier
   column, dtype and order: default, valued, and valued with the shipped factor table.  New rows: 188,386 section 11 share rows, 93,396
   section 12 share rows and 79,165 section 12 use rows.
-- `period` and `basis` are the only new columns; `period` is on every row.
+- `use_timing` and `percent_of` are the only new columns; `use_timing` is on every row.
 - The other 25 Ethiopia tables, and Mali's and Burkina Faso's `crop_disposition` (default and
   valued): frames, attributes and warnings equal.
 - Hashes that move: 27 of 579 tables and 135 of 2,436 waves, all Ethiopia; 0 of 51 build and

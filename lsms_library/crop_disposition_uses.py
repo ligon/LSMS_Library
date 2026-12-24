@@ -43,7 +43,7 @@ TABLE = 'crop_disposition'
 
 #: The uses that are asked as a SHARE (GH #2125; rulings @ligon 2026-12-21 and
 #: 2026-12-23): "what proportion of your crop product have you used for ...".  Their rows
-#: hold ``Percent``, with ``basis`` saying what it is a share of, and no amount.  They are
+#: hold ``Percent``, with ``percent_of`` saying what it is a share of, and no amount.  They are
 #: use names of their own, so a sum over a use such as ``consumed`` can never include one.
 #: Whatever adds up or values ``crop_disposition`` leaves these rows out by
 #: :func:`is_share`.  Kept here, not in ``crop_disposition.USES``, so that the countries
@@ -51,17 +51,17 @@ TABLE = 'crop_disposition'
 SHARE_USES = ('share_consumed', 'share_sold', 'share_seed', 'share_paid_in_kind',
               'share_animal_feed', 'share_other')
 
-#: ``basis``: a share of what was produced, or of what is in storage now.
-BASIS_PRODUCTION = 'production'
-BASIS_STOCK = 'stock'
-BASES = (BASIS_PRODUCTION, BASIS_STOCK)
+#: ``percent_of``: a share of what was produced, or of what is in storage now.
+PERCENT_OF_PRODUCTION = 'production'
+PERCENT_OF_STOCK = 'stock'
+PERCENT_OF = (PERCENT_OF_PRODUCTION, PERCENT_OF_STOCK)
 
-#: ``period``: what the question covers.  Something done, or so at the interview;
+#: ``use_timing``: what the question covers.  Something done, or so at the interview;
 #: something the household will do; or both in one answer ("was (or will be)").
-PERIOD_REALISED = 'realised'
-PERIOD_BOTH = 'realised-or-planned'
-PERIOD_PLANNED = 'planned'
-PERIODS = (PERIOD_REALISED, PERIOD_BOTH, PERIOD_PLANNED)
+TIMING_REALISED = 'realised'
+TIMING_BOTH = 'realised-or-planned'
+TIMING_PLANNED = 'planned'
+USE_TIMINGS = (TIMING_REALISED, TIMING_BOTH, TIMING_PLANNED)
 
 
 def is_share(use: Any) -> Any:
