@@ -7050,7 +7050,7 @@ table and unit cleaner are read from it by name.
 *The idiosyncrasies.*
 - *A line is (household, holder, crop), not a field.*  Section 11 has no
   parcel or field, and tree, fruit and root crops are in section 12 in W1-W3
-  (not read here).  The coordinate is crop_production's Farm-level one,
+  (added 2026-12-23, below).  The coordinate is crop_production's Farm-level one,
   =production_obs = reported:s11:<holder>:<code>=.  A key repeats on 150 W2,
   2 W3, 12 W4 and 666 W5 lines (never an exact repeat; this counts every line,
   where "W5 §11 lists 84 (holder, crop) pairs twice" in the GH #1457 entry above
@@ -7083,8 +7083,9 @@ table and unit cleaner are read from it by name.
   gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks no
   consumption.
 - *W2 and W3 ask what "was (or will be)" used*: their consumed, given,
-  repayment, feed, seed and loss rows include planned dispositions.  W1 and
-  W4/W5 ask what was.  Served alike; ledger §6 question 4.
+  repayment and feed rows include planned dispositions (=period = realised-or-planned=,
+  2026-12-23, below).  W1 and W4/W5 ask what was.  [Corrected 2026-12-23: this line
+  also named seed and loss, but both forms ask what "was saved" for seed and "was lost".]
 - *Kilos plus grams.*  W1 asks every amount, and W2 the sale and the stock, as
   kilos plus grams: =Quantity= is KILOS + GRAMS / 1000 with =u = 'Kg'= and
   =u_source = 'instrument'=, by =derive_kilos_plus_grams=, crop_production's
@@ -7135,8 +7136,8 @@ table and unit cleaner are read from it by name.
 - *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
   with a positive use).  crop_production does not serve them (W2's 180-Birr
   sale, above).  I3 leaves them out.
-- *Section 11 Q22 / Q27 shares are not served* (W1-W3 share of production for
-  each use, W4/W5 share of the current stock): ledger §6 question 2.
+- *Section 11 Q22 / Q27 shares* (W1-W3 share of production for each use, W4/W5
+  share of the current stock) are rows of their own since 2026-12-23, below.
 
 Measured cold (private roots, =e5b16f7b2=), Country API: 310,184 rows; records
 (lines answering any use; W1 drops 721 all-blank lines, W4 5) 8,505 / 9,474 /
@@ -7393,3 +7394,55 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   - First calls in a fresh process: default 5.6 s, valued 10.3-10.5 s, without the donors
     8.9-9.0 s.  The W1-W3 =crop_production= read therefore costs 1.2-1.5 s.
   - A cold valued call also builds =crop_production= for W1-W3 where that is not cached.
+
+* 2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)
+
+Rulings @ligon 2026-12-21: share questions are rows with =Percent=, a column naming what the
+share is of, a period column and use names of their own; no index change.  Built in
+=_/ethiopia_crop_disposition.py=.  Served rows 310,184 -> 671,131.  The 310,184 section 11
+amount rows keep every value, in the default call and under =valuation='sale_price'=.
+
+*The idiosyncrasy.* One page of the form asks for the same crop twice over: how much went
+to each use, and what share of the crop went to each use.  The two do not measure one thing.  The shares
+divide the PRODUCTION in 2011-12 to 2015-16 (section 11 Q22, section 12 Q19) and the CURRENT
+STOCK in 2018-19 and 2021-22 (section 11 Q27, what the household "will use").  In 2011-12 the
+share is the only record of what was eaten.  The groupings differ too: Q22 has
+boxes for seed and feed, and Q27 has neither.
+
+- *Shares* (=share_consumed=, =share_sold=, =share_seed=, =share_paid_in_kind=,
+  =share_animal_feed=, =share_other=).  =Percent= as recorded; quantity, unit and value are
+  always NA.  =basis= is =production= or =stock=.  The form's own total is not served.  A line
+  with no box answered gets no row.  Lines with a share, section 11: 8,600 / 9,400 / 8,167 /
+  5,177 / 2,669; section 12: 866 / 7,365 / 7,335.
+  - The boxes add to 100 on nearly every line but not all.  Every box is 0 on 304 / 86 / 0 / 2 /
+    22 lines of section 11 and 4 / 60 / 0 of section 12; another sum on 131 / 52 / 0 / 14 / 306
+    and 0 / 15 / 0.  4 boxes hold more than 100.  All are served as recorded.
+  - A positive share sold stands beside a sold answer of "No" on 1,327 / 1,284 / 959 lines of
+    section 11 in W1-W3, and 30 / 311 / 266 of section 12.  In W2 and W3 the share question
+    covers future use ("have you used (or will you use)"); W1's does not.  Neither is altered.
+- *Section 12* (tree, fruit and root crops, W1-W3), coordinate
+  =production_obs = reported:s12:<holder>:<code>=.  Lines: 6,671 / 7,453 / 7,335.  Uses:
+  =sold= (Q7-Q8), =lost= (Q11-Q12), =stored= (Q16-Q17), and in W2 and W3 =consumed= (Q10a).
+  - Loss is asked as a share, so a loss is =Percent= with =basis= =production= and no quantity
+    (a "No" is =Quantity= 0, as elsewhere).
+    W1's variable label asks "Out of 10 units ... how many were lost?", its manual says 0 to
+    10 units, and its answers run 0 to 10, though the printed English form says "Out of
+    100 %".  They are served times ten (=::sect12-loss-tenths=, 510 rows).  W2 and W3 ask "out of 100 %".
+    Q13, the value of the loss, is not served.
+  - The questions cover the last 12 months, not the season just harvested, except
+    consumption.  Answered rows carry =::sect12-period=.
+  - A crop can be listed in both sections for one holder (61 lines in W2, 40 in W3).  Both are
+    served; nothing says whether they report the same harvest.
+- *=period=*, on every row: =realised=; =realised-or-planned= where W2 and W3 ask what
+  "was (or will be)" used (consumed, given, repayment, feed) and for their shares; =planned=
+  for Q27.  Seed, sale, loss and stock are asked as done in every wave.  This is a column
+  only: it changes no value of an earlier row.
+- *Valuation.* A share is never valued (=valuation_withheld= = =share_not_amount=, 281,782
+  rows), never a donor, and never reaches =gross_output_check=.  Section 12's sales already
+  gave prices through =crop_production= (ruling Q8-4); they still do, once: this table's
+  copies are set aside and counted in the donors record (=own_table_copies= 1,940 / 2,713 /
+  2,627, against 1,940 / 2,594 / 2,608 read from =crop_production=).
+- *Site Q* compares a row with rows answering the same question (=source_variable=), so
+  section 12 does not set the scale for section 11.  Without that, two consumption rows of
+  2015-16 changed verdict and lost or gained a value.  New rows named: 5 quantities and 4
+  kilogram figures in W2, 1 quantity in W3.

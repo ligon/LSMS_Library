@@ -1234,6 +1234,29 @@ PINNED_COVERAGE = {
     },
 }
 
+#: The same for Ethiopia's section 12 (tree, fruit and root crops, issue 2125);
+#: PINNED_COVERAGE['Ethiopia'] is section 11's, unchanged by it.
+PINNED_COVERAGE_SECTION_12 = {
+    '2011-12': {
+        'recipients': 1140,
+        'valued': 1140,
+        'kg': {'metric': 1140},
+        'withheld': {},
+    },
+    '2013-14': {
+        'recipients': 7925,
+        'valued': 7863,
+        'kg': {'metric': 1332, 'none': 46, 'survey_kg': 6547},
+        'withheld': {'no_sale_of_crop': 13, 'quantity_implausibly_high': 3, 'sale_in_state_other_unit_no_kg': 17, 'unit_unusable_no_kg': 29},
+    },
+    '2015-16': {
+        'recipients': 7408,
+        'valued': 6166,
+        'kg': {'metric': 2390, 'none': 4202, 'price_implied': 816},
+        'withheld': {'kg_no_kg_sale_in_state': 4, 'no_sale_of_crop': 9, 'sale_in_state_other_unit_no_kg': 868, 'unit_catch_all_no_kg': 359, 'unit_unusable_no_kg': 2},
+    },
+}
+
 #: ``attrs[ATTRS_KEY][country]['price_implied_kg']['waves']`` (ruling Q2 (a)).
 PINNED_PRICE_IMPLIED = {
     'Mali': {
@@ -1254,16 +1277,16 @@ PINNED_PRICE_IMPLIED = {
     },
     'Ethiopia': {
         '2013-14': {
-            'asked': 79,
+            'asked': 125,
             'served': {},
             'refused': {},
-            'no_offer': 79,
+            'no_offer': 125,
         },
         '2015-16': {
-            'asked': 10518,
-            'served': {'t,j,u': 5976},
-            'refused': {'catch_all': 79},
-            'no_offer': 4463,
+            'asked': 15536,
+            'served': {'t,j,u': 6792},
+            'refused': {'catch_all': 97},
+            'no_offer': 8647,
         },
         '2018-19': {
             'asked': 8184,
@@ -1384,14 +1407,19 @@ def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
     f['t'] = f['t'].astype(str)
     q = pd.to_numeric(f['Quantity'], errors='coerce')
     uses = f[(f['use'].astype(str) != 'sold') & (f['Response'].astype(str) == 'reported') & (q > 0)]
-    got = {}
-    for w, g in uses.groupby('t'):
-        got[w] = {'recipients': len(g),
+    s12 = (uses['production_obs'].astype(str).str.startswith('reported:s12:')
+           if country == 'Ethiopia' else pd.Series(False, index=uses.index))
+    got, got_12 = {}, {}
+    for section_12, w, g in ((b, w, g) for b, part in uses.groupby(s12)
+                             for w, g in part.groupby('t')):
+        (got_12 if section_12 else got)[w] = {
+                  'recipients': len(g),
                   'valued': int((g['ValuationSource'].astype(str) != 'none').sum()),
                   'kg': dict(sorted(Counter(g['KgSource'].astype(str)).items())),
                   'withheld': dict(sorted(Counter(
                       g['valuation_withheld'].dropna().astype(str)).items()))}
     assert got == PINNED_COVERAGE[country]
+    assert got_12 == (PINNED_COVERAGE_SECTION_12 if country == 'Ethiopia' else {})
     record = valued.attrs[V.ATTRS_KEY][country]['price_implied_kg']['waves']
     assert record == PINNED_PRICE_IMPLIED[country]
     if country == 'Ethiopia':                     # not yet built (Q8-5 reopened)

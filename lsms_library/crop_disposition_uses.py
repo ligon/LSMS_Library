@@ -18,7 +18,9 @@ never a block in ``data_scheme.yml``):
 
 ``shipped: false`` is a use the questionnaire asks and the released file does
 not carry (``asked-not-distributed``).  Every ``use`` must be a token of the
-canonical vocabulary (``data_info.yml``, ``crop_disposition.use``).
+canonical vocabulary (``data_info.yml``, ``crop_disposition.use``).  A wave that asks
+some of its uses in a second section of the form lists it under ``also``, a list of
+``{instrument, source, uses}`` in the same shape.
 
 It is served as ``attrs['crop_disposition_uses'] = {country: {wave: record}}``
 on every ``crop_disposition`` frame, for the waves the frame carries, and
@@ -38,9 +40,40 @@ from typing import Any
 ATTRS_KEY = 'crop_disposition_uses'
 #: The table it describes.
 TABLE = 'crop_disposition'
+
+#: The uses that are asked as a SHARE (GH #2125; rulings @ligon 2026-12-21 and
+#: 2026-12-23): "what proportion of your crop product have you used for ...".  Their rows
+#: hold ``Percent``, with ``basis`` saying what it is a share of, and no amount.  They are
+#: use names of their own, so a sum over a use such as ``consumed`` can never include one.
+#: Whatever adds up or values ``crop_disposition`` leaves these rows out by
+#: :func:`is_share`.  Kept here, not in ``crop_disposition.USES``, so that the countries
+#: that serve no share do not rebuild.
+SHARE_USES = ('share_consumed', 'share_sold', 'share_seed', 'share_paid_in_kind',
+              'share_animal_feed', 'share_other')
+
+#: ``basis``: a share of what was produced, or of what is in storage now.
+BASIS_PRODUCTION = 'production'
+BASIS_STOCK = 'stock'
+BASES = (BASIS_PRODUCTION, BASIS_STOCK)
+
+#: ``period``: what the question covers.  Something done, or so at the interview;
+#: something the household will do; or both in one answer ("was (or will be)").
+PERIOD_REALISED = 'realised'
+PERIOD_BOTH = 'realised-or-planned'
+PERIOD_PLANNED = 'planned'
+PERIODS = (PERIOD_REALISED, PERIOD_BOTH, PERIOD_PLANNED)
+
+
+def is_share(use: Any) -> Any:
+    """A boolean array: which entries of *use* are :data:`SHARE_USES`."""
+    import numpy as np
+    return np.isin(np.asarray(use, dtype=object).astype(str), SHARE_USES)
+
+
 FILENAME = 'crop_disposition_uses.yml'
 
-_WAVE_FIELDS = {'instrument', 'source', 'uses', 'note'}
+_WAVE_FIELDS = {'instrument', 'source', 'uses', 'note', 'also'}
+_ALSO_FIELDS = {'instrument', 'source', 'uses'}
 _USE_FIELDS = {'question', 'gate', 'shipped', 'note'}
 
 
@@ -72,13 +105,54 @@ def _refuse(path: Path, what: str) -> None:
     raise CropDispositionUsesError(f'{path}: {what}')
 
 
+def _section_record(path: Path, where: str, entry: Any, vocab: tuple[str, ...],
+                    fields: set[str]) -> dict[str, Any]:
+    """One section of a wave's form, validated: what it asks, and from which question."""
+    if not isinstance(entry, Mapping):
+        _refuse(path, f'{where}: expected a mapping')
+    extra = set(entry) - fields
+    if extra:
+        _refuse(path, f'{where}: unknown fields {sorted(extra)}')
+    for field in ('instrument', 'source'):
+        if not isinstance(entry.get(field), str) or not entry[field].strip():
+            _refuse(path, f'{where}: {field!r} is required (a non-empty string)')
+    uses = entry.get('uses')
+    if not isinstance(uses, Mapping) or not uses:
+        _refuse(path, f'{where}: uses is required (a non-empty mapping)')
+    for use, spec in uses.items():
+        if use not in vocab:
+            _refuse(path, f'{where}: use {use!r} is not in the canonical vocabulary {list(vocab)}')
+        if not isinstance(spec, Mapping):
+            _refuse(path, f'{where}/{use}: expected a mapping')
+        extra = set(spec) - _USE_FIELDS
+        if extra:
+            _refuse(path, f'{where}/{use}: unknown fields {sorted(extra)}')
+        if not isinstance(spec.get('question'), str) or not spec['question'].strip():
+            _refuse(path, f'{where}/{use}: question is required')
+        if not isinstance(spec.get('shipped'), bool):
+            _refuse(path, f'{where}/{use}: shipped must be true or false')
+        if 'gate' in spec and not isinstance(spec['gate'], str):
+            _refuse(path, f'{where}/{use}: gate must be a variable name')
+    asked = [u for u in vocab if u in uses]
+    return {
+        'instrument': entry['instrument'],
+        'source': entry['source'],
+        'asked': asked,
+        'shipped': [u for u in asked if uses[u]['shipped']],
+        'asked_not_shipped': [u for u in asked if not uses[u]['shipped']],
+        'questions': {u: uses[u]['question'] for u in asked},
+        'gates': {u: uses[u]['gate'] for u in asked if 'gate' in uses[u]},
+    }
+
+
 @lru_cache(maxsize=None)
 def uses_records(country: str) -> dict[str, dict[str, Any]]:
     """``{wave: record}`` for *country*, validated; ``{}`` where it has no file.
 
     A record is ``{'instrument', 'source', 'asked', 'shipped',
-    'asked_not_shipped', 'questions', 'gates'}`` (plus ``note`` where given),
-    with the use lists in vocabulary order.  Returned records are shared:
+    'asked_not_shipped', 'questions', 'gates'}`` (plus ``note`` where given, and
+    ``also``, a list of the same for further sections), with the use lists in
+    vocabulary order.  Returned records are shared:
     callers copy before changing one.
     """
     import yaml
@@ -94,41 +168,13 @@ def uses_records(country: str) -> dict[str, dict[str, Any]]:
     for wave, entry in raw.items():
         if not isinstance(wave, str):
             _refuse(path, f'wave {wave!r} must be a quoted string')
-        if not isinstance(entry, Mapping):
-            _refuse(path, f'{wave}: expected a mapping')
-        extra = set(entry) - _WAVE_FIELDS
-        if extra:
-            _refuse(path, f'{wave}: unknown fields {sorted(extra)}')
-        for field in ('instrument', 'source'):
-            if not isinstance(entry.get(field), str) or not entry[field].strip():
-                _refuse(path, f'{wave}: {field!r} is required (a non-empty string)')
-        uses = entry.get('uses')
-        if not isinstance(uses, Mapping) or not uses:
-            _refuse(path, f'{wave}: uses is required (a non-empty mapping)')
-        for use, spec in uses.items():
-            if use not in vocab:
-                _refuse(path, f'{wave}: use {use!r} is not in the canonical vocabulary {list(vocab)}')
-            if not isinstance(spec, Mapping):
-                _refuse(path, f'{wave}/{use}: expected a mapping')
-            extra = set(spec) - _USE_FIELDS
-            if extra:
-                _refuse(path, f'{wave}/{use}: unknown fields {sorted(extra)}')
-            if not isinstance(spec.get('question'), str) or not spec['question'].strip():
-                _refuse(path, f'{wave}/{use}: question is required')
-            if not isinstance(spec.get('shipped'), bool):
-                _refuse(path, f'{wave}/{use}: shipped must be true or false')
-            if 'gate' in spec and not isinstance(spec['gate'], str):
-                _refuse(path, f'{wave}/{use}: gate must be a variable name')
-        asked = [u for u in vocab if u in uses]
-        record = {
-            'instrument': entry['instrument'],
-            'source': entry['source'],
-            'asked': asked,
-            'shipped': [u for u in asked if uses[u]['shipped']],
-            'asked_not_shipped': [u for u in asked if not uses[u]['shipped']],
-            'questions': {u: uses[u]['question'] for u in asked},
-            'gates': {u: uses[u]['gate'] for u in asked if 'gate' in uses[u]},
-        }
+        record = _section_record(path, wave, entry, vocab, _WAVE_FIELDS)
+        also = entry.get('also')
+        if also is not None:
+            if not isinstance(also, list) or not also:
+                _refuse(path, f'{wave}: also must be a non-empty list')
+            record['also'] = [_section_record(path, f'{wave}/also', x, vocab, _ALSO_FIELDS)
+                              for x in also]
         if entry.get('note'):
             record['note'] = str(entry['note'])
         out[wave] = record

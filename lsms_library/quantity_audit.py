@@ -422,7 +422,8 @@ CROP DISPOSITION (GH #2263, ruling Q8 of 2026-12-22).  ``crop_disposition``
 takes the upper screen on ``Quantity``, ``Quantity_kg`` and ``Value`` and the
 lower on ``Quantity`` and ``Quantity_kg``; ``Percent`` is never screened.  A use
 (consumed, given, sold, stored ...) is its own question on its own scale, so no
-cell pools uses, countries or waves: the ladder is ``(t, use, u, j)`` ->
+cell pools uses, countries, waves or, where two sections of a form ask the same use
+(Ethiopia's 11 and 12, GH #2125: ``source_variable``), questions: the ladder is ``(t, use, u, j)`` ->
 ``(t, use, u)`` -> ``(t, use)`` (:func:`_screen_cells`), the crop and then the
 unit dropped where the finer cell is thin.  Report-only, like every screen here;
 ``crop_valuation`` (GH #2015 stage 2) reads the same verdicts through
@@ -1195,17 +1196,20 @@ def _screen_cells(df: Any, column: str, *, table: str,
         # GH #2263.  A use is its own question on its own scale (a household's
         # seed is not its stock), so no rung pools uses, countries or waves.
         # The crop, then the unit, is dropped where the finer cell is too
-        # thin.  Missing labels are their own group, as everywhere.
-        for axis in ("country", "use"):
+        # thin.  Missing labels are their own group, as everywhere.  Two questions
+        # on one use (Ethiopia's sections 11 and 12, GH #2125) are two scales too:
+        # source_variable names the question.
+        for axis in ("country", "use", "source_variable"):
             named[axis] = _axis(df, axis)
         q = np.where(np.isfinite(q), q, np.nan)
-        keys = {axis: named[axis] for axis in ("country", "t", "use", "u", "j")
+        keys = {axis: named[axis]
+                for axis in ("country", "t", "use", "source_variable", "u", "j")
                 if named[axis] is not None}
-        base = [a for a in ("country", "t", "use") if a in keys]
+        base = [a for a in ("country", "t", "use", "source_variable") if a in keys]
         rungs = []
         for cols in (base + [a for a in ("u", "j") if a in keys],
                      base + [a for a in ("u",) if a in keys], base):
-            name = ",".join(cols) or "whole-frame"
+            name = ",".join(a for a in cols if a != "source_variable") or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
     elif table in {"livestock", "plot_inputs"}:

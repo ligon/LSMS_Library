@@ -678,12 +678,71 @@ Ethiopia::crop_disposition::birr-plus-decimal:
   contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
   since: '2026-12-21'
 
+Ethiopia::crop_disposition::sect12-period:
+  waves: ['2011-12', '2013-14', '2015-16']
+  columns: [Quantity, Value, Percent]
+  rule: >-
+    A section 12 answer (sale, loss, stock and the shares of production) is served as
+    recorded beside section 11's: THE IDENTITY, except that a sale, a loss or a stock
+    answered No with no amount is 0, as everywhere in this table.  What is derived is the
+    PERIOD, not the number.  The key is on every section 12 row holding an answer, but not
+    on `consumed` (Q10a names the current season).
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_sect12_period
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_sect12_period
+  raw_variables:
+    - sect12_ph_w{1,2,3}.ph_s12q02_a / _b / _c / _d (Q2 production period, EC year and month, begin and end)
+    - sect12_ph_w{1,2,3}.ph_s12q06, ph_s12q07, ph_s12q08 (sold any, quantity, Birr); sect12_ph_w3.ph_s12q0b (Q7 unit)
+    - sect12_ph_w{1,2,3}.ph_s12q10, ph_s12q12 (lost any, share lost)
+    - sect12_ph_w{1,2,3}.ph_s12q14 (in storage now); sect12_ph_w{1,2}.ph_s12q15; sect12_ph_w3.ph_s12q15a / ph_s12q15b (how much)
+    - sect12_ph_w{1,2,3}.ph_s12q19_* (shares of production)
+  assumptions:
+    - text: >-
+        section 12's questions refer to the crop of the "last completed production period",
+        or of the last 12 months where a crop has no particular period, and section 11's to
+        this season's harvest, as under Ethiopia::crop_production::sect12-sale-period, whose
+        evidence this entry shares; so the two sections' rows are not one period's
+      basis: questionnaire
+      evidence: >-
+        ph_s12q02_a "What was the last completed production period for the [Fruit/Root
+        Crop]?"; the measured spans are in that entry.
+  validated_against: >-
+    tests/test_crop_disposition.py (the sale's quantity and Birr equal crop_production's
+    section 12 sales; the keyed rows are the section 12 rows with an answer).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)"'
+  since: '2026-12-23'
+
+Ethiopia::crop_disposition::sect12-loss-tenths:
+  waves: ['2011-12']
+  columns: [Percent]
+  rule: >-
+    Percent = 10 x ph_s12q12, the units lost out of 10 of a W1 section 12 crop.
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_loss_tenths
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_loss_tenths
+  raw_variables:
+    - sect12_ph_w1.ph_s12q10 (lost any?)
+    - sect12_ph_w1.ph_s12q12 (Out of 10 units of [Fruit/Root Crop] how many were lost?)
+  assumptions:
+    - text: >-
+        the answer is in tenths, not percent, although the printed English form says "Out of
+        100 %"
+      basis: variable-label
+      evidence: >-
+        ph_s12q12 "Out of 10 units of [Fruit/Root Crop] how many were lost?"; the W1
+        enumerator manual, "In Q12, record the amount of loss in number 0 - 10 units"; the
+        510 answers run from 0 to 10 with a median of 3, where W2's and W3's, asked "Out of
+        100 %", have medians of 20 and 30 and reach 100 and 95.
+  validated_against: >-
+    tests/test_crop_disposition.py (every W1 section 12 share lost is ten times the source's,
+    none above 100).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the period (GH #2125)"'
+  since: '2026-12-23'
+
 Ethiopia::crop_disposition::kgs-zero-withheld:
   waves: ['2013-14']
   columns: [Quantity_kg]
   rule: >-
-    W2 asks each section-11 use other than the sale and the stock as a quantity, a unit and
-    the enumerator's "Kgs.".  A "Kgs." of 0 beside a positive quantity, or beside no
+    W2 asks each section-11 use other than the sale and the stock, and section 12's
+    consumption, as a quantity, a unit and the enumerator's "Kgs.".  A "Kgs." of 0 beside a positive quantity, or beside no
     quantity, is served NA; beside a recorded 0 quantity it is served 0.  A positive "Kgs."
     is served as recorded, on a blank row too.  The key is on every row whose Quantity_kg
     was withheld.
@@ -691,6 +750,7 @@ Ethiopia::crop_disposition::kgs-zero-withheld:
   inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_kgs_zero_withheld
   raw_variables:
     - sect11_ph_w2 ph_s11q10a, q10, q11, q12, q14, q15 _1 / _2 / _3 (quantity / unit / Kgs.)
+    - sect12_ph_w2 ph_s12q10a_1 / _2 / _3 (quantity / unit / Kgs.)
   assumptions:
     - text: >-
         a 0 kilograms beside a positive or a blank quantity is not a weight, as crop_production
