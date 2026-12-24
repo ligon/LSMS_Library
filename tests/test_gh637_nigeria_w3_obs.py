@@ -200,8 +200,9 @@ class TestBuilt:
         both = w3.dropna()
         # the 2,591 cells both locations priced -- 983 at a different price --
         # plus, since GH #587's PH Kg / l alignment (2026-11-13), 204 Kg and 57 l
-        # cells: 2,852, 1,134 at a different price (measured cold).
-        assert len(both) == 2852
+        # cells: 2,852, 1,134 at a different price (measured cold).  GH #2176 pairs
+        # one more: the two locations' numbers now name one container.
+        assert len(both) == 2853
         assert int((both[1] != both[2]).sum()) == 1134
 
     def test_2016q1_units_follow_the_household_numbering(self, cp, nigeria_module):

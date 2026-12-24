@@ -2945,7 +2945,7 @@ with number 14, "TIN", are served as Derica, as before; whether they should be
 *Joining to household units* now rests on this: both sides follow one numbering, by
 inference from the prices below.  No document states which list the enumerators
 used.  The match is by container; =u= has no size here, and =food_acquired=
-spells its units differently (=small Congo=).  To undo the choice, take
+spells its units differently (=small congo=).  To undo the choice, take
 =u_native=.
 
 *What the evidence says* (measured cold at =8319f9e48=; counts, method and
