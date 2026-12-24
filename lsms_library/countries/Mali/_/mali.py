@@ -1016,6 +1016,28 @@ def ehcvm_unit_labels(series):
                             'the u table').astype('string')
 
 
+def ehcvm_acquisition_units(frame, where):
+    """The s16b purchase and gift units through Mali's ``u`` table (GH #2299).
+
+    Ruling "Charretée everywhere" (2026-12-23): ``Unit_purchased`` (s16bq09b) and
+    ``Unit_received_as_gift`` (s16bq07b) take the spelling the applied ``u``
+    (s16bq03b, same card) is served in, so Kilogramme reads Kg and the card's code
+    5, labelled Charrette in the released files and printed 05=Charretée on the
+    forms, reads Charretée.  NA stays NA; a recorded label the table does not hold
+    is refused, never served NA.  ``frame`` is not modified.
+    """
+    out = frame.copy()
+    for name in ('Unit_purchased', 'Unit_received_as_gift'):
+        raw = out[name].astype('string').str.strip()
+        mapped = _unit_labels(raw)
+        lost = sorted(set(raw[raw.notna() & mapped.isna()]))
+        if lost:
+            raise ValueError(f'plot_inputs {where}: {name} labels {lost} are not in '
+                             f'the u table')
+        out[name] = mapped
+    return out
+
+
 def ehcvm_intercropped(series):
     """s16cq07 -> True (Association de cultures) / False (Pure) / NA."""
     raw = series.astype('string').str.strip()

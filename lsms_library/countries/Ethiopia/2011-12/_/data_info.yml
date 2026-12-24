@@ -69,6 +69,19 @@ cluster_features:
         - v
         - i
 
+household_rainfall:
+    # GH #2294.  Starts are read, checked and withheld (_/ethiopia_household_rainfall.py).
+    file: Pub_ETH_HouseholdGeovariables_Y1.dta
+    idxvars:
+        i: household_id
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2011_tot: h2011_tot
+        h2011_wetQ: h2011_wetQ
+        h2011_wetQstart: h2011_wetQstart
+
 household_roster:
     file: sect1_hh_w1.dta
     idxvars:
@@ -202,3 +215,22 @@ crop_disposition:
         i: household_id
     myvars:
         crop_code: crop_code
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect6a_hh_w1.dta:
+            j: hh_s6aq00
+            MonthItem: hh_s6aq00
+            Screen: hh_s6aq01
+            Expenditure: hh_s6aq02
+        - sect6b_hh_w1.dta:
+            j: hh_s6bq00
+            YearItem: hh_s6bq00
+            Screen: hh_s6bq03
+            Expenditure: hh_s6bq04
+    idxvars:
+        i: household_id
+        j: hh_s6aq00
+    myvars: {}
