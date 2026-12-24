@@ -455,7 +455,35 @@ The review confirmed every amount, unit and key and asked for these; no served v
   of 32) passed 260 and errored 2 in fixtures that were still building.
 - Unit tier, credentials hidden (`rv-unit`, `-n 8`): 22,316 passed, 7,124 skipped, 4 xfailed,
   1 failed: `test_gh1288_mali_2018_plot_features_named_source.py[2018-19]`, whose second make
-  child was killed at its 75 s timeout on a node at load 25-38.  Re-run alone below.
+  child was killed at its 75 s timeout on a node at load 25-38.  Re-run alone in §14.
+- "terminate called without an active exception": 0 in every step.
+
+## §14 Checks on this branch's commit (development `74a1a3f92`)
+
+- The commit's patch equals the tested one: for each of the 22 files other than this ledger,
+  `git patch-id --stable` of the diff against `74a1a3f92` equals that of the tested diff
+  against `ae2415eb1`; the tree differs from the clean `git merge-tree` of `74a1a3f92` with the
+  tested tree in this ledger only; the one code or config blob that differs from the tested
+  tree, Burkina `data_scheme.yml`, differs by development's own patch.
+- Hash probe against `74a1a3f92` (`rvb-hash2`): 56 of 579 tables (Mali 28, Burkina Faso 28),
+  196 of 2,436 wave-tables (Mali 112, Burkina 84; 30 None both sides),
+  `build_transforms_fingerprint` 0 of 51, `framework_imports_fingerprint` 0 of 38, errors 0.
+- `plot_inputs` built cold (`rvb-pi`) against the tested tree's frames: Mali (309,317 x 14),
+  Burkina Faso (161,056 x 24) and the `Feature` (470,373 x 28) frame-equal, exactly.
+- Changed test files with data (`rvb-wrap`): a warm pass, 262 passed; then
+  `scripts/private_ci_check.py` with `-n 2 --timeout=600` on the same root: 262 tests, 262
+  executed, `marked_skips` 0, `collection_skips` [], `skips` {}, exit 0.
+- `test_gh1288_mali_2018_plot_features_named_source.py` alone, three serial runs and one
+  `-n 4` run, on the tested tree and on its base: all pass on both (`rv-m1288-head`,
+  `rv-m1288-base`).  The unit-tier failure in §13 was the node's load.
+- Unit tier, credentials hidden (`rvb-unit`, `-n 5`, in memory): 22,603 passed, 7,211
+  skipped, 4 xfailed, 42 failed.  All 42 are in four files that write a script into the
+  temporary directory and run it (`test_backlog_sweep_contracts`, `test_publish_workflow`,
+  `test_gh2010_make_pytest`, `test_gh1062_uganda_sibling_writes`: exit 126, "Permission
+  denied"), which `/dev/shm`'s `noexec` mount forbids.  The same four files on disk
+  (`rvb-unitf`, `step.sh`): 76 passed, 0 failed.
+- `git merge-tree` with the open PRs that touch the same files, #2328 and #2365: clean, alone
+  and chained.
 - "terminate called without an active exception": 0 in every step.
 
 ## §10 PR body (draft for the coordinator)
@@ -513,11 +541,12 @@ The review confirmed every amount, unit and key and asked for these; no served v
 >     261 / 109).  The applied `u` reads Charretée through the same row (above).
 >   - 2014-15 is frame-equal to development.
 >
-> ## Measured (cold, private roots: base `29b828c5a`, then again on the merge against `76b3596aa`)
+> ## Measured (cold, private roots: base `29b828c5a`, again on the merge against `76b3596aa`, and on this commit against `74a1a3f92`)
 >
 > - Every Mali and Burkina Faso table but `plot_inputs` is frame-equal (on the merge, Mali's new
 >   `market_prices` too).  In `plot_inputs` only the intended columns and rows move, identically
->   before and after the merge (per-wave counts and totals in the ledger, §8).
+>   before and after the merge (per-wave counts and totals in the ledger, §8).  On this commit,
+>   Mali and Burkina Faso `plot_inputs` and the `Feature` are frame-equal to the reviewed build.
 > - `nitrogen_kg` and `seed_kg` are frame-equal: neither cart spelling has a declared kg factor.
 > - `Feature('plot_inputs')(['Mali', 'Burkina_Faso'])`: 470,373 rows x 28 columns both sides.
 >   Cell by cell, the only index change is the `u` move above (4,658 rows; `currency` is XOF on
@@ -528,19 +557,20 @@ The review confirmed every amount, unit and key and asked for these; no served v
 >   or the amount paid in the quantity box (herbicide litres and sachets, fungicide sachets),
 >   and the DAP row (6,000 Sac for CFA 11,000) is another kind of slip.  Nothing changed;
 >   under `LSMS_QUANTITY_STRICT=1` Mali 2017-18 `plot_inputs` now raises.
-> - Hashes, on the merge against `76b3596aa`: 56 of 576 tables (Mali 28, Burkina Faso 28: every
->   table of both) and 196 of 2,415 wave-tables (Mali 112, Burkina 84).  No other country;
->   `build_transforms_fingerprint` 0 of 49, `framework_imports_fingerprint` 0 of 38.  Both
+> - Hashes, on this commit against `74a1a3f92`: 56 of 579 tables (Mali 28, Burkina Faso 28: every
+>   table of both) and 196 of 2,436 wave-tables (Mali 112, Burkina 84).  No other country;
+>   `build_transforms_fingerprint` 0 of 51, `framework_imports_fingerprint` 0 of 38.  Both
 >   countries re-warm once.
-> - Tests on the merge: focused tests with oracles, 252 passed, 2 skipped (by design); unit
->   tier with credentials hidden, 22,193 passed, 7,120 skipped, 4 xfailed, 0 failed.  A wider
->   credentialed list (every `requires_s3` file that reads `plot_inputs`, a purchase column,
->   Site Q or the `u` table, with Mali and Burkina warm): 502 passed, 5 skipped, at base and at
->   head alike.  No "terminate called without an active exception" in any step.
->   Six mutants, each killed (ledger §8).
-> - `git merge-tree` with `sweep/infant-ages-20261223` (`d304e8843`) and
->   `sweep/missing-code-followup-20261222` (`51445df6a`): clean, alone and chained.  #2319 is
->   merged in.
+> - Tests on this commit: the changed test files with data through `scripts/private_ci_check.py`,
+>   262 tests, 262 executed, 0 skips (none at collection or run time), exit 0; unit tier with
+>   credentials hidden, 22,603 passed, 7,211 skipped, 4 xfailed, and the 42 tests that need an
+>   executable temporary directory passed on disk (76 in their four files).  Earlier, on the
+>   merge with `76b3596aa`, a wider credentialed list (every `requires_s3` file that reads
+>   `plot_inputs`, a purchase column, Site Q or the `u` table, with Mali and Burkina warm): 502
+>   passed, 5 skipped, at base and at head alike.  No "terminate called without an active
+>   exception" in any step.  Eight mutants, each killed (ledger §8 and §13).
+> - `git merge-tree` with the open PRs that touch the same files, #2328 (`b5dd306b0`) and #2365
+>   (`c1236b781`): clean, alone and chained.
 >
 > ## Not done here
 > - Burkina Faso 2021-22 cross-section, Benin and Côte d'Ivoire: #2214's narrowed text.
