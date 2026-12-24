@@ -3723,6 +3723,25 @@ builder now maps through =_canon_units=, which raises an
 (the row is still served =Unknown=).  No crop label triggers it today;
 =plot_inputs= had 1,018 rows that would have (next section).
 
+* 2026-12-23 -- 2023-24 calls "other (specify)" 9996, not 9999 (GH #2374)
+
+*The idiosyncrasy.*  The crop list's "OTHER (SPECIFY)" is code 9999 in 2010-11 to 2018-19 and
+9996 in 2023-24.  9996 had no =harmonize_food= row, so its lines failed the crop gate.  It is now
+=Other crop=, the label 9999 already has: a crop the list lacks, *not* =unknown_crop=.
+
+- Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
+  seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
+  none.  No column holds the name of the crop; the =_os= texts belong to the units.
+- Served as =Other crop= before: 2012Q3 3, 2015Q3 10 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+
+*Codes still without a label* (all other crop codes the two builds read have one):
+- 2018-19 harvest codes 9001-9012, the crops people named (yellow pepper, sweet yam, moringa, ...):
+  15 annual and 7 tree lines are left out of =crop_production=.  Their sales are served under the
+  raw name (GH #843, above).
+- 2010-11 seed, 9 lines with a blank code.  Three name a tree in =s11eq1= and record seedlings
+  (=TICK TREE= 300 left over and 180 free, =MALAINA= 100, =TEAK TREE= 100).  The other six record
+  no seed, and four of them no name.
+
 * plot_inputs retained missing units: Country and Feature agree (GH #1118)
 
 The earlier dispatcher decision below, "Country() serves them u = NA, not
@@ -7282,22 +7301,3 @@ ratio of 1.00, 30% within 1.25x and 63% within 2x, where the seeded 10% househol
 puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9% of 661
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
-
-* 2026-12-23 -- 2023-24 calls "other (specify)" 9996, not 9999 (GH #2374)
-
-*The idiosyncrasy.*  The crop list's "OTHER (SPECIFY)" is code 9999 in 2010-11 to 2018-19 and
-9996 in 2023-24.  9996 had no =harmonize_food= row, so its lines failed the crop gate.  It is now
-=Other crop=, the label 9999 already has: a crop the list lacks, *not* =unknown_crop=.
-
-- Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
-  seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
-  none.  No column holds the name of the crop; the =_os= texts belong to the units.
-- Served as =Other crop= before: 2012Q3 3, 2015Q3 10 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
-
-*Codes still without a label* (all other crop codes the two builds read have one):
-- 2018-19 harvest codes 9001-9012, the crops people named (yellow pepper, sweet yam, moringa, ...):
-  15 annual and 7 tree lines are left out of =crop_production=.  Their sales are served under the
-  raw name (GH #843, above).
-- 2010-11 seed, 9 lines with a blank code.  Three name a tree in =s11eq1= and record seedlings
-  (=TICK TREE= 300 left over and 180 free, =MALAINA= 100, =TEAK TREE= 100).  The other six record
-  no seed, and four of them no name.

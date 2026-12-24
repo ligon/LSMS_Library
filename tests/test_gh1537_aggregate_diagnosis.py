@@ -114,7 +114,8 @@ def gh2374_other_crop(table):
     """``table`` with GH #2374's 2023-24 code for "other (specify)", 9996, before 9999."""
     at = table.index[table['Code'].map(format_id).eq('9999')]
     assert len(at) == 1
-    row = table.loc[at[0]].replace('Other (Specify)', '')
+    row = table.loc[at[0]].copy()
+    row[row.eq('Other (Specify)')] = row['2010Q3']
     row['Code'] = type(row['Code'])(9996)
     out = pd.concat([table.loc[:at[0] - 1], pd.DataFrame([row]), table.loc[at[0]:]],
                     ignore_index=True)
