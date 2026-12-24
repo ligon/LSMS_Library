@@ -425,28 +425,40 @@ def test_the_guides_yes_no_table_is_the_released_answers(nga, released, t):
 
 
 #: The guide's example as a user runs it: a new process, everything already built.
-FRESH = """
+TABLES = """
 import sys
 import pandas as pd
 import lsms_library as ll
 nga = ll.Country('Nigeria')
 nga.food_consumed(), nga.interview_date()
+"""
+FRESH = TABLES + """
 assert 'nigeria' not in sys.modules, 'a wave was built: the cache is not warm'
 {example}
 ate({t!r}).to_pickle(sys.argv[1])
 """
 
 
+def _new_process(code, *args):
+    """Run *code* with the caches in use, whatever mode this session is in."""
+    env = {k: v for k, v in os.environ.items() if k != 'LSMS_NO_CACHE'}
+    child = subprocess.run([sys.executable, '-c', code, *args], env=env, capture_output=True,
+                           text=True, cwd=Path(ll.__file__).resolve().parents[1])
+    assert child.returncode == 0, child.stderr[-2000:]
+
+
+@pytest.fixture(scope='module')
+def warm_cache():
+    """The two tables, cached with every wave.  Under LSMS_NO_CACHE (`make test-full`) a
+    one-wave call in this session leaves a one-wave cache, so a new process fills it."""
+    _new_process(TABLES)
+
+
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('t', ['2013Q1', '2015Q3', '2016Q1'])
-def test_the_guides_example_runs_in_a_new_process_on_a_warm_cache(nga, served, released, tmp_path, t):
-    nga.interview_date()
+def test_the_guides_example_runs_in_a_new_process_on_a_warm_cache(warm_cache, released, tmp_path, t):
     out = tmp_path / 'ate.pkl'
-    env = {k: v for k, v in os.environ.items() if k != 'LSMS_NO_CACHE'}
-    child = subprocess.run([sys.executable, '-c', FRESH.format(example=_guide_example(), t=t), str(out)],
-                           cwd=Path(ll.__file__).resolve().parents[1], env=env,
-                           capture_output=True, text=True)
-    assert child.returncode == 0, child.stderr[-2000:]
+    _new_process(FRESH.format(example=_guide_example(), t=t), str(out))
     _check_answers(pd.read_pickle(out), released, t)
 
 
