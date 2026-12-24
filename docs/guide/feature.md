@@ -182,6 +182,16 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+### Malawi's harvest values need their check column
+
+`Value_harvested` for Malawi (2019-20 and 2024-25, rainy season only) is the
+household's estimate as entered. About one line in ten in 2019-20, and one in
+twenty-five in 2024-25, holds far too little for its quantity, often the same
+number as the count. `Value_harvested_check` marks those lines
+(`low_per_unit`, `low_per_unit_equals_count`) and the lines it could not judge
+(`not_judged`). An empty check is not a verified value, and very high values
+are not marked.
+
 ### Uganda's crop uses sit on the harvest record
 
 `crop_disposition` serves Uganda per plot, crop and visit, with the keys of

@@ -130,6 +130,21 @@ decisions:
       - kind: documentation
         locator: "Nigeria/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
 
+  # food_consumed 2012Q3 (issue 2352): Q5, eaten from purchases, beside Q3, Q6 and Q7 of
+  # the same file above.  CONTENTS.org, "food_consumed".
+  - file: 2012-13/Data/sect7b_plantingw2.csv
+    variable: s7bq5a
+    codes: [999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2352, extending the maintainer ruling of 2026-12-21 on GH #2161, which reads 999 as missing in s7bq3a, s7bq6a and s7bq7a of this file.  s7bq5a was not in that queue: no table served it"
+      - kind: field-maximum
+        locator: "food_consumed.Quantity 2012Q3: 999 on 5 lines (30081/151, 30110/151, 70114/140, 90057/72, 310058/74), each with 999 in s7bq2a and s7bq3a too; one value is larger, 2,400"
+      - kind: documentation
+        locator: "Nigeria/_/CONTENTS.org, 'food_consumed: food eaten in seven days, by source'"
+
   # Asset ages, s5q3 (years since the item was acquired): maintainer ruling
   # 2026-12-22 (evening) on GH #2161, item I.  99 is decoded in the three
   # post-planting asset files the queue names; 98 is decoded only where the
