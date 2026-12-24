@@ -1793,6 +1793,22 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "code"},
         ),
     },
+    'Uganda': {
+        'ruling': 'none',
+        'issue': 'GH #2108',
+        'reported_by': None,
+        'waves_reported': (),
+        'reasons': (
+            {'code': 'no_household_crop_finished_question', 'waves': 'all',
+             'text': "no wave asks, per household and crop, whether the harvest was "
+                     "finished; from 2018-19 AGSEC5 Q5.3 asks it per plot and crop, "
+                     "and is served as crop_production.harvest_status"},
+            {'code': 'uses_overlap', 'waves': 'all',
+             'text': "the uses need not add up to the harvest: the manuals held "
+                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12 and "
+                     "seed still in store under Q15"},
+        ),
+    },
 }
 
 
@@ -1926,7 +1942,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "gross_output_check returns no rows for " + "; ".join(
                 f"{c} (ruling {r['ruling']}; {r['issue']}: "
                 + ", ".join(x['code'] for x in r['reasons'])
-                + f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                + (f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                   if r['reported_by'] else ")")
                 for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
               f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",
