@@ -1,0 +1,66 @@
+# What crop_expenditures (GH #2395) must know about this country's rounds.  Read by
+# lsms_library/crop_expenditures.py (Rules); a country serves the table when it has this file.
+# Not a build input: an edit moves no cache.  Evidence: .coder/ledger/2395-crop-expenditures.md.
+
+# EAC-I: the use is asked per plot, and the Farm-level rows hold only what the household bought.
+use_from_plots: ['2014-15', '2017-18']
+
+# EAC-I 2017-18, s11cq12: what was paid for "ces semences", the seed used on that line.  No quantity
+# bought is asked, so the payment prices that line and never another household's.
+payment_for_use:
+  - {t: '2017-18', input: Seed}
+
+# Categories that pool several products ("other ...").  Other households price one only in the rounds
+# with `others: true`: 30 or more hidden purchases priced, half of them within a factor of 1.5
+# (error <= .405, the median absolute log error), and no failed round in the country.  Any label
+# with "other" or "autre" that is not listed takes the household's own price only.
+mixed:
+  - input: Other inorganic
+    j: (not crop-specific)
+    scores:
+      '2014-15': {priced: 267, error: 0.077, others: true}
+      '2017-18': {priced: 709, error: 0.031, others: true}
+  - input: Other organic
+    j: (not crop-specific)
+    scores:
+      '2014-15': {priced: 22, error: 0.586, others: false}
+      '2017-18': {priced: 34, error: 0.103, others: true}
+      '2018-19': {priced: 12, error: 0.778, others: false}
+  - input: Other phytosanitary
+    j: (not crop-specific)
+    scores:
+      '2017-18': {priced: 21, error: 0.0, others: false}
+      '2018-19': {priced: 34, error: 0.426, others: false}
+      '2021-22': {priced: 50, error: 0.505, others: false}
+  - input: DAP et autres engrais inorganiques
+    j: (not crop-specific)
+    scores:
+      '2018-19': {priced: 702, error: 0.09, others: true}
+      '2021-22': {priced: 238, error: 0.125, others: true}
+  - input: Seed
+    j: Autre céréale
+    scores:
+      '2018-19': {priced: 17, error: 0.236, others: false}
+      '2021-22': {priced: 4, error: 0.225, others: false}
+  - input: Seed
+    j: Autre tubercule
+    scores:
+      '2018-19': {priced: 44, error: 0.255, others: true}
+      '2021-22': {priced: 21, error: 1.386, others: false}
+  - input: Seed
+    j: Autres semences
+    scores:
+      '2018-19': {priced: 67, error: 0.615, others: false}
+      '2021-22': {priced: 35, error: 0.803, others: false}
+
+# Medians (5 or more purchases) over ten times off those of the country's other rounds.  With two
+# rounds the comparison cannot say which is off.  `proposed_blank`: whether the rows priced from
+# the cell should keep their value is before the maintainer (GH #2395).  Recalculated by
+# tests/test_crop_expenditures.py.
+unlike_rounds:
+  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, u: Kg, median: 250, purchases: 26, others: 10, proposed_blank: true}
+  - {t: '2014-15', input: Manure, j: (not crop-specific), grade: as_reported, per: kg, median: 250, purchases: 29, others: 10, proposed_blank: true}
+  - {t: '2018-19', input: Herbicide, j: (not crop-specific), grade: as_reported, u: Gramme, median: 40, purchases: 28, others: 1000}
+  - {t: '2021-22', input: Herbicide, j: (not crop-specific), grade: as_reported, u: Gramme, median: 1000, purchases: 27, others: 40}
+  - {t: '2018-19', input: Seed, j: Autres semences, grade: as_reported, u: Gramme, median: 1070, purchases: 10, others: 40}
+  - {t: '2021-22', input: Seed, j: Autres semences, grade: as_reported, u: Gramme, median: 40, purchases: 5, others: 1070}

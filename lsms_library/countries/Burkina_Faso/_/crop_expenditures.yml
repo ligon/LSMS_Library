@@ -1,0 +1,47 @@
+# What crop_expenditures (GH #2395) must know about this country's rounds.  Read by
+# lsms_library/crop_expenditures.py (Rules); a country serves the table when it has this file.
+# Not a build input: an edit moves no cache.  Evidence: .coder/ledger/2395-crop-expenditures.md.
+
+# Two labels of code 5 in the same section, s16b: Charrettée for use, Charrette for purchases (GH #1740,
+# CONTENTS.org).  Of 131 households that used carts and bought the input, 120 bought it in code 5, 73 of
+# them the number they used.  No document says that the two are the same load.  Approved 2026-12-24, for
+# these two inputs in this round only.  Labels are served as recorded.
+units_alike:
+  - {t: '2018-19', input: Organic manure, used: Charrettée, bought: Charrette}
+  - {t: '2018-19', input: Organic compost, used: Charrettée, bought: Charrette, note: few buyers}
+
+# Categories that pool several products ("other ...").  Other households price one only in the rounds
+# with `others: true`: 30 or more hidden purchases priced, half of them within a factor of 1.5
+# (error <= .405, the median absolute log error), and no failed round in the country.  Any label
+# with "other" or "autre" that is not listed takes the household's own price only.
+mixed:
+  - input: DAP et autres engrais inorganiques
+    j: (not crop-specific)
+    scores:
+      '2021-22': {priced: 43, error: 0.223, others: true}
+  - input: Other phytosanitary
+    j: (not crop-specific)
+    scores:
+      '2018-19': {priced: 89, error: 0.266, others: false}
+      '2021-22': {priced: 46, error: 0.592, others: false}
+  - input: Seed
+    j: Autre crop
+    scores:
+      '2018-19': {priced: 182, error: 1.386, others: false}
+      '2021-22': {priced: 132, error: 0.771, others: false}
+  - input: Seed
+    j: Autre céréale
+    scores:
+      '2018-19': {priced: 12, error: 0.511, others: false}
+      '2021-22': {priced: 5, error: 0.539, others: false}
+  - input: Seed
+    j: Autre tubercule
+    scores:
+      '2018-19': {priced: 22, error: 0.793, others: false}
+      '2021-22': {priced: 17, error: 0.55, others: false}
+
+# Medians (5 or more purchases) over ten times off those of the country's other rounds.  With two
+# rounds the comparison cannot say which is off.  Recalculated by tests/test_crop_expenditures.py.
+unlike_rounds:
+  - {t: '2018-19', input: Seed, j: Autre tubercule, grade: as_reported, per: kg, median: 2000, purchases: 25, others: 80}
+  - {t: '2021-22', input: Seed, j: Autre tubercule, grade: as_reported, per: kg, median: 80, purchases: 7, others: 2000}

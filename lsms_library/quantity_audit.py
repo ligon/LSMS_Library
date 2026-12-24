@@ -1110,18 +1110,21 @@ def _audit_crop_sales(df: Any, column: str, *, country: str,
     return reports
 
 
-def _audit_plot_purchases(df: Any, *, country: str,
-                          tails: tuple[str, ...]) -> list[dict[str, Any]]:
-    """Screen purchase amounts only against their own unit and input kind (#1739)."""
+def _purchase_cells(df: Any, tails: tuple[str, ...]):
+    """``(q, named, eligible, references, rung)`` of the input-purchase screen, or ``None``.
+
+    Shared by the report and :func:`implausible_purchases`, so a row's verdict
+    has one definition (as :func:`_screen_cells` does for the generic ladder).
+    """
     column = "Quantity_purchased"
     if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
-        return []
+        return None
     named = {axis: _axis(df, axis) for axis in (
         "country", "t", "i", "plot", "j", "input", "period", "season", "visit",
         "Unit_purchased")}
     unit = named["Unit_purchased"]
     if unit is None or named["input"] is None:
-        return []
+        return None
     # Ledger 1739 sections 3-5: neither applied u nor the scale of another
     # kind of input can stand in for a purchase denominator.
     codes, categories = unit
@@ -1129,7 +1132,7 @@ def _audit_plot_purchases(df: Any, *, country: str,
     valid_unit = (codes >= 0) & np.r_[_usable_units(categories), False][codes]
     eligible = np.isfinite(quantity) & (quantity > 0) & valid_unit
     if not eligible.any():
-        return []
+        return None
 
     named["u"] = unit
     base = [axis for axis in (
@@ -1144,6 +1147,32 @@ def _audit_plot_purchases(df: Any, *, country: str,
     references, rung = _cell_references(
         np.where(eligible, quantity, np.nan), keys, tuple(_TAILS[t] for t in tails),
         rungs=rungs)
+    return quantity, named, eligible, references, rung
+
+
+def implausible_purchases(df: Any) -> np.ndarray:
+    """The verdict on each ``plot_inputs.Quantity_purchased``, as a positional boolean array.
+
+    ``True`` exactly where the upper tail of :func:`audit_quantities` names the
+    row.  Its own function because the purchase screen judges a purchase in the
+    unit it was BOUGHT in (#1739), not in the row's ``u``.
+    """
+    screened = _purchase_cells(df, ("high",))
+    if screened is None:
+        return np.zeros(len(df) if isinstance(df, pd.DataFrame) else 0, dtype=bool)
+    quantity, _, eligible, references, _ = screened
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        return np.asarray(eligible & (quantity / references[0] > QUANTITY_OUTLIER_K), dtype=bool)
+
+
+def _audit_plot_purchases(df: Any, *, country: str,
+                          tails: tuple[str, ...]) -> list[dict[str, Any]]:
+    """Screen purchase amounts only against their own unit and input kind (#1739)."""
+    screened = _purchase_cells(df, tails)
+    if screened is None:
+        return []
+    column = "Quantity_purchased"
+    quantity, named, eligible, references, rung = screened
     reports = []
     for tail, reference in zip(tails, references):
         with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
@@ -1369,7 +1398,7 @@ def implausible_quantities(df: Any, column: str, *, table: str,
     """
     if table == "plot_inputs" and column == "Quantity_purchased":
         raise ValueError("implausible_quantities: plot_inputs.Quantity_purchased "
-                         "uses its own screen; call audit_quantities")
+                         "uses its own screen; call implausible_purchases or audit_quantities")
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
         raise ValueError(f"implausible_quantities: crop_production.{column} "
                          "uses its own screen; call audit_quantities")
