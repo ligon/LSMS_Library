@@ -1845,8 +1845,9 @@ outside documents.  The archived questionnaires name nearly all of them.
   "item code (products and crops) for all rounds" and names 1-98, 100 and more in
   the numbering of 1994b on.  The file is dated 2004.  It agrees with every name
   given here, among them 7 millet, 25 sunflower, 47 guaya, 83 spices, 84 karia,
-  85 berbere, 91 cactus, 92 flour, 93 injera and 95 others.  It differs from a
-  served name only at 71, "tej", and it has no row for tella/tej together.
+  85 berbere, 91 cactus, 92 flour, 93 injera and 95 others.  It differs from
+  served names at three codes: 71 "tej" (see 1997 code 71 below), 1 "white teff"
+  (Teff in 1994b and 1995) and 93 "injera" (Injera+Wot in 1994b, from the file).
 - *The forms.* The 1994b form (PDF pp. 77, 79) and the 1995 form (pp. 62, 64)
   print the same code list beside question 6.  The 1997 list is on pp. 79, 82
   and 86.  The 1989 form is a scan; weekly food is on pp. 38-40.
