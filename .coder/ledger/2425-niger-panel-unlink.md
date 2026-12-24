@@ -90,7 +90,7 @@ a son (2013) are missing. Against 95-4 only a girl of 1 is missing, and the son 
 number 95-2 is held in 2021-22 by people who resemble its list little (2 of 6). Reported.
 
 **4,591 against 4,589.** 4,591 covers record a 2018-19 number, and all 4,591 numbers exist in
-2018-19. 4,589 of them are flagged "Ménage panel" (4,567 linked, 22 of the 26). The other two are
+2018-19. 4,589 of them are flagged "Ménage panel" (4,566 linked, 22 of the 26, and 104-10). The other two are
 flagged "Ménage non-panel":
 
 | 2021-22 | names | roster 2018-19 (sex, birth year) | roster 2021-22 |
