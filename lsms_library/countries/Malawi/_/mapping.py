@@ -7,6 +7,9 @@ binds the hooks and nothing else callable; helpers live in their own modules.
 
 - ``shocks``: the GH #1834 occurrence/rank rule (``malawi_shocks.py``), the
   hook of every wave's shocks block (2024-25's own hook calls it too).
+- ``household_rainfall``: the producer's rainfall for the panel households
+  (GH #2292, ``malawi_household_rainfall.py``), the hook of the 2016-17 and
+  2019-20 blocks.
 """
 import pathlib as _pathlib
 
@@ -15,3 +18,6 @@ import lsms_library._formatting_leaf as _leaf
 
 shocks = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('malawi_shocks.py'), 'experienced_shocks')
+
+household_rainfall = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('malawi_household_rainfall.py'), 'household_rainfall')

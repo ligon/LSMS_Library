@@ -44,6 +44,10 @@ Base da7d36234 against 5bda46f13, cold, private data roots:
 182 labels, 170 groups. The first 47 rows share a group or change name; the other
 135 are their own group.
 
+Since #2360 and #2367: 186 labels, 173 groups. `Fish--fried` (Aggregate `Fish`) is kept by
+form, `Soya milk` and `Palm nuts` are their own groups, and `Cowpeas (brown or white)` is in
+`Cowpea`, as in the Aggregate. Only the price lists have them.
+
 | Preferred Label | Demand Label | why |
 |---|---|---|
 | Full Breakfast (Away) | Full Breakfast | as Aggregate; a shorter name for one label |

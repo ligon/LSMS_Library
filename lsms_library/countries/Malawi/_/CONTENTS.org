@@ -1,6 +1,43 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
+
+=household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
+give for each household.  Code =_/malawi_household_rainfall.py=; design
+=SkunkWorks/household_geovariables.org=; ledger =2294-ethiopia-malawi-rainfall.md=.
+
+*The idiosyncrasy.*  The weather year runs July to June, and the year in a field's name is
+the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010-11 file
+(not served) the year in the name is the one it starts.  The labels decide.
+
+| wave    | file (catalogue 3819)               | households | rows   | weather years                        |
+|---------+-------------------------------------+------------+--------+--------------------------------------|
+| 2016-17 | =Panel/HouseholdGeovariablesIHPSY3= |      2,508 | 15,048 | =2014-07/2015-06=, =2015-07/2016-06= |
+| 2019-20 | =Panel/householdgeovariables_y4=    |      3,178 | 19,068 | =2017-07/2018-06=, =2018-07/2019-06= |
+
+- =t= is the survey wave, =Period= the weather year or =average=, the producer's long-run
+  average.  Amounts are millimetres; none is zero.  A household the file leaves blank has
+  its six rows with =Rainfall= missing.
+- Start dekads count from July (labels: "first week of July =1").  The median start is
+  17 in all four years: mid-December, in the rains.  Counted from January it would be
+  mid-June, in the dry season.
+- *By household, not by =v=.*  A mover keeps its baseline area's =v= (2026-12-11 entry
+  below), so rainfall differs between households in every one of the 102 areas, in every
+  year.  It cannot sit on =cluster_features=.
+- *Panel households only.*  The cross-section files (=Cross_Sectional/=), 2010-11 and
+  2013-14 hold the same fields and are not served yet; no cross-section household has a row.
+- =LocationBasis=: the IHPS 2016 guide (p. 29) says "unmodified GPS data".  No guide to the
+  2019 panel file is held, so 2019-20 is =not stated=; the IHS5 guide's "anonymized
+  location data" describes the cross-section's file.  =Product= and =NormalPeriod= are
+  blank: the guides point to a =Geovariables.Description.pdf= we do not hold.
+- *Checked against the cross-section files.*  District medians of the four yearly totals
+  agree with those of the same wave's cross-section file (correlation above 0.9).
+  2014-07/2015-06 is nearly uncorrelated with the average (0.02) because the South had a
+  very wet year and the rest did not; the cross-section file shows the same.
+- The average moves between waves: the same household's average annual total differs by a
+  median 40 mm.  Compare a year with the average of its own wave.
+
 * 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
 
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
@@ -398,6 +435,44 @@ The longstanding updated-ID coverage warning remains.
 Sorted row and schema fingerprints are unchanged for 260,612 earlier roster rows and the full 71,954-row sample.
 The whole-wave YAML and mapping hashes move all 22 registered Malawi country fingerprints and no earlier-wave fingerprints.
 
+* 2026-12-23 -- anthropometry: Age_months from Visit 2 where Visit 1 has no age (GH #2023)
+
+167 measured people, 10 in 2013-14 and 157 in 2016-17, had no =Age_months=: Visit 1 has
+neither their years (=hh_b05a=) nor their months (=hh_b05b=).  They now get it from the
+Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  A
+Visit 1 value is never changed.  The rows are not marked.  Nobody in the table lacks an
+age any more.
+
+*Idiosyncrasy: =Age_months= is years times 12, not the age in months.*  It copies the
+World Bank code (=cage=): months are used only where years are blank, which is the case for
+no measured person with a Visit 1 age.  The forms ask for "years and months" under age 6
+(under 5 in 2019-20), and no months answer is over 11: they are the months beyond the
+years, which the column leaves out.  So a child of 2 years and 7 months has 24, and a
+baby has 0: 3,578 of the 30,871 values served before this change are 0, and all are
+multiples of 12.  The Visit 2 ages follow the same rule, so that the column has one
+meaning; 24 of the 167 are 0.  All 167 have years; 40 have no months, all aged 6 or more,
+so that blank changes nothing.
+
+*Which visit the measurement was taken at.*  The IHPS 2016 information document
+(=ihps_2016_bid_updated_final.pdf=, p. 8, Table 4 on p. 9, and p. 27) gives Panel A the full
+household questionnaire, Module V included, at Visit 1 and Panel B at Visit 2, and a
+household found only at Visit 2 everything in one sitting.  The 2013-14 data show the same:
+Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among people in two-visit
+households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
+Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
+
+| The 167, by =interview_status=    | 2013-14 | 2016-17 | Measured at    |
+|-----------------------------------+---------+---------+----------------|
+| 2, Panel B with two visits        |       9 |      27 | Visit 2        |
+| 3 and 4, one combined visit       |       1 |     130 | that one visit |
+
+So their age and their measurement come from the same visit.  In 2013-14 Module V's own age
+equals the Visit 2 age, years and months, for all 10.
+
+*The reverse holds for others, and is unchanged.*  Panel B people with two visits and a Visit 1
+age were measured at Visit 2 but have the Visit 1 age: 1,135 in 2013-14, whose Visit 2 age is
+3.1 months more on average, and 709 in 2016-17.
+
 * 2026-12-23 -- 2013-14 and 2016-17 roster: the Visit 2 age where Visit 1 has none (GH #2023)
 
 *Idiosyncrasy: these two panel rounds ask the age twice.*  =hh_b05a= is the age at
@@ -456,10 +531,8 @@ Visit 1 age are.  Most are "new" at Visit 2.
 *=people_last7days.working_age=* tests the same age in 2016-17 ("Answered activities and
 the age threshold", below).  2013-14 has its own marker there (=hh_e02=).
 
-*Not changed:* =anthropometry= takes =Age_months= from the Visit 1 answers,
-=hh_b05a= and =hh_b05b=.  It is missing for 167 measured people (10 in 2013-14, 157 in
-2016-17), all of them among the 1,055, and for nobody else.  Visit 2 also asks months
-(=hh_b06_3b=).
+*=anthropometry.Age_months=* follows the same rule since the entry above: 167 of the 1,055
+were measured.
 
 *Blank ages in the other waves* (left as they are; no other wave releases a Visit 2 age):
 
