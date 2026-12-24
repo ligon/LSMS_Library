@@ -5,8 +5,8 @@
 ## Task
 `total_labor_days` on a `Feature('plot_labor')` frame groups by `(t, i)` and adds households of
 different countries. Find every public function that does the like, and make it keep countries
-apart or refuse. The kilogram ladder comes in its own change (its edits rebuild Ethiopia,
-GhanaLSS and Uganda).
+apart or refuse. The kilogram ladder came in its own change (its edits rebuild Ethiopia,
+GhanaLSS and Uganda): see the last sections.
 
 ## Prior art
 | what | where | used how |
@@ -71,8 +71,38 @@ whose rows it merges.
   Times are equal within 2 s.
 - Caches: 0 of 585 table, 0 of 2,475 wave, 0 of 53 build and 0 of 38 framework hashes move.
 
+## The kilogram ladder
+- `food_kg_factors`, `food_quantities_from_acquired` and `food_prices_from_acquired` go through
+  `per_country`, so a country's factors come from its own purchases only.
+- `conversion_to_kgs` refuses several countries: its answer, `{unit: kg}` or an `(item, unit)`
+  frame, has nowhere to say whose unit it is.
+- `unit_kg=` and `no_kg=` declare something about some countries. On several they are given as
+  `{country: declaration}`, and a country left out has none. A plain one is refused: 100 kg to the
+  quintal is Ethiopia's (GH #919).
+- `serve_waves=` with several countries: each country's factors still read all its waves (GH #1487).
+
+Measured on the frames above, base `c0f88c3f4`. "Wrong" counts rows with another value; the rows
+lost are among them.
+
+| function | E+M+N wrong / rows | EHCVM wrong / rows | rows lost in EHCVM |
+|---|---|---|---|
+| `food_kg_factors` | 24,419 / 2,378,093 | 819,570 / 2,740,300 | none |
+| `food_quantities_from_acquired`, `'kgs'` | 24,404 / 2,376,445 | 877,538 / 2,381,200 | 44,143 |
+| same, `'units'` | 0 / 2,373,409 | 21,362 / 2,429,226 | 10,759 |
+| `food_prices_from_acquired`, `'kgvalue'` | 18,878 / 1,791,553 | 627,530 / 1,792,307 | 8,009 |
+| same, `'unitvalue'` | 0 / 1,791,554 | 10,242 / 1,792,338 | 8,014 |
+| `conversion_to_kgs` | 34 / 1,084 | 414 / 641 | now refused |
+
+- Head: 0 rows differ from the separate calls. No country here records `Price`, so `'kgprice'`
+  and `'unitprice'` raise as before; synthetic frames cover them.
+- Without `country`: 162 calls give a frame and `attrs` identical to base, or the same error.
+- Niger: `Feature` merges the `visit` level of `food_acquired`, so factors estimated from its frame
+  differ from those of `Country('Niger').food_quantities()` (110,043 of 457,381 rows, 0.14% of the
+  kilograms). That is the frame, not the transform; the other five agree in every row.
+- Caches: 85 of 585 table hashes move, all 30 of Ethiopia, 22 of GhanaLSS and 33 of Uganda, with
+  568 of 2,475 wave hashes and those three framework hashes; 0 of 53 build hashes. @NUT@
+- @MEM@
+
 ## Not covered
-`conversion_to_kgs`, `food_kg_factors`, `food_quantities_from_acquired` and
-`food_prices_from_acquired` still merge countries; the test lists them as `FAULTY`. The guard
-sees the modules in its `MODULES`; a transform added to another module is not noticed, though a
-new module is.
+The guard sees the modules in its `MODULES`; a transform added to another module is not noticed,
+though a new module is.
