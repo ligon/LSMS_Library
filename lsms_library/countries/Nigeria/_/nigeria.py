@@ -3687,13 +3687,15 @@ def _resolve_w1w2_price_item(code, t='2011Q1'):
 C8_NO_VARIETY = 'unknown_variety'
 
 
-#: The unit card of the W3 post-harvest HOUSEHOLD form (PH_W3_Household_Quest.pdf,
-#: PDF p.53; the value labels of sect10b_harvestw3's s10bq3b).  C8 of the same round
-#: prints its own card, which numbers the containers 11-112 differently (GH #2176).
+#: The HOUSEHOLD unit numbers of the W3 post-harvest round: the printed card
+#: (PH_W3_Household_Quest.pdf, PDF p.53) and the value labels of sect10b_harvestw3's
+#: s10bq3b, which add 15, 22, 32 and 33.  C8 of the same round prints its own card,
+#: which gives most of the numbers 11-112 to other containers (GH #2176).
 W3_PH_HOUSEHOLD_UNIT_CARD = {
     1: 'Kilogram (kg)', 2: 'Gram (g)', 3: 'Litre (l)', 4: 'Centilitre (cl)',
     10: 'Bin/basket', 11: 'Paint Rubber', 12: 'Milk cup', 13: 'Cigarette cup', 14: 'Tin',
-    20: 'Congo Small', 21: 'Congo Large', 30: 'Mudu Small', 31: 'Mudu Large',
+    15: 'Tin', 20: 'Congo Small', 21: 'Congo Large', 22: 'Mudu Large',
+    30: 'Mudu Small', 31: 'Mudu Large', 32: 'Derica Large', 33: 'Derica Very Large',
     40: 'Derica Small', 41: 'Derica Medium', 42: 'Derica Large', 43: 'Derica Very Large',
     50: 'Tiya Small', 51: 'Tiya Medium', 52: 'Tiya Large',
     60: 'Kobiowu Small', 61: 'Kobiowu Medium', 62: 'Kobiowu Large',
@@ -3709,16 +3711,18 @@ W3_PH_HOUSEHOLD_UNIT_CARD = {
 
 def unit_code_conflict(code, label, card):
     """True where ``card`` gives the recorded unit number to another container than
-    ``label`` does, or does not have the number (GH #2176).
+    ``label`` does (GH #2176).
 
     ``label`` is the recorded number's own printed label.  Sizes are not compared:
-    ``u`` carries none.  The answer says that two cards disagree about a number, not
-    which of them the enumerator followed.
+    ``u`` carries none.  NA where the number or the label is missing, or ``card`` has
+    no such number.  The answer says that two cards disagree about a number, not which
+    of them the enumerator followed.
     """
     other = {k: _canon_community_unit(v) for k, v in card.items()}
     own = label.map(_canon_community_unit)
     code = pd.to_numeric(code, errors='coerce')
-    return pd.Series([pd.NA if pd.isna(c) or pd.isna(u) else other.get(int(c)) != u
+    return pd.Series([pd.NA if pd.isna(c) or pd.isna(u) or int(c) not in other
+                      else other[int(c)] != u
                       for c, u in zip(code, own)], index=code.index, dtype='boolean')
 
 
@@ -3739,7 +3743,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
             item   item_cd column name
             price  reported-price column name
             unit   unit column name (W3-W5; None for W1/W2)
-            household_card  the same round's household unit card, {code: label},
+            household_card  the same round's household unit numbers, {code: label},
                    where the two cards number the containers differently (W3);
                    the frame then carries `UnitCodeConflict` (GH #2176)
             size   coded size column (W4 c8q2c, W5 c8aq2_c; None otherwise)

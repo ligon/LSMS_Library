@@ -17,8 +17,9 @@ from lsms_library.yaml_utils import load_yaml
 #: PH_W3_Community_Quest.pdf, PDF p.30, one size of each container.
 COMMUNITY_CARD = {
     1: 'Kilograms(Kg)', 3: 'Litres(l)', 10: 'Bin/Basket', 11: 'Congo',
-    12: 'Paint Rubber', 13: 'Milk Cup', 14: 'Cigarette cup', 20: 'Mudu Small',
-    21: 'Mudu Medium', 30: 'Derica Small', 40: 'Tiya Small', 50: 'Kobiowu Small',
+    12: 'Paint Rubber', 13: 'Milk Cup', 14: 'Cigarette cup', 15: 'Tin',
+    20: 'Mudu Small', 21: 'Mudu Medium', 22: 'Mudu Large', 32: 'Derica Large',
+    33: 'Derica Very Large', 30: 'Derica Small', 40: 'Tiya Small', 50: 'Kobiowu Small',
     60: 'Bowl Small', 70: 'Piece Small', 80: 'Heap Small', 90: 'Bunch Small',
     100: 'Stalk Small', 110: 'Bunch Small', 120: 'Packet/Sachet Small',
     900: 'Other(specify)',
@@ -48,7 +49,11 @@ def _prices(ng, codes, **frame):
             size_text='c8q2b', **frame)], 'codes', {11: 'Millet'})
 
 
-def test_every_container_number_conflicts_and_no_other_does(ng):
+#: On the household file's label list with the community card's container.
+SAME = {15, 22, 32, 33}
+
+
+def test_a_number_conflicts_where_the_household_container_differs(ng):
     codes = list(COMMUNITY_CARD)
     out = _prices(ng, codes, household_card=ng.W3_PH_HOUSEHOLD_UNIT_CARD)
     assert len(out) == len(codes)
@@ -56,7 +61,7 @@ def test_every_container_number_conflicts_and_no_other_does(ng):
     # Clusters are numbered in the order of the codes.
     ea = out.index.get_level_values('v').str.rsplit('/', n=1).str[-1].astype(int)
     got = {codes[e - 1]: bool(x) for e, x in zip(ea, out['UnitCodeConflict'])}
-    assert got == {c: 11 <= c <= 112 for c in codes}
+    assert got == {c: 11 <= c <= 112 and c not in SAME for c in codes}
 
 
 def test_the_mark_changes_no_label_price_or_row(ng):
@@ -68,10 +73,11 @@ def test_the_mark_changes_no_label_price_or_row(ng):
 
 
 def test_a_missing_number_or_label_is_not_judged(ng):
-    got = ng.unit_code_conflict(pd.Series([11, None, 11]),
-                                pd.Series(['Congo', 'Congo', None]),
+    # 23 is in neither the household card nor the household file's labels.
+    got = ng.unit_code_conflict(pd.Series([11, None, 11, 23]),
+                                pd.Series(['Congo', 'Congo', None, 'Mudu']),
                                 ng.W3_PH_HOUSEHOLD_UNIT_CARD)
-    assert got.isna().tolist() == [False, True, True] and bool(got[0])
+    assert got.isna().tolist() == [False, True, True, True] and bool(got[0])
 
 
 def test_the_other_round_of_the_folder_is_not_judged(ng):

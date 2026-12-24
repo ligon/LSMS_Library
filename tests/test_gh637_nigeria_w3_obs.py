@@ -205,12 +205,12 @@ class TestBuilt:
         assert int((both[1] != both[2]).sum()) == 1134
 
     def test_unit_code_conflict_marks_2016q1_only(self, cp, nigeria_module):
-        # GH #2176: every C8 number from 11 to 112, whose household container differs.
+        # GH #2176: the C8 numbers whose household container differs.
         flag = cp['UnitCodeConflict']
         w3 = cp.index.get_level_values('t') == '2016Q1'
         assert flag[~w3].isna().all() and flag[w3].notna().all()
-        assert flag[w3].groupby(level='obs').sum().to_dict() == {1: 15167, 2: 5288}
-        # The household file's own labels are the card the mark is read from.
+        assert flag[w3].groupby(level='obs').sum().to_dict() == {1: 15162, 2: 5285}
+        # The labels of the household records agree with the numbering in the code.
         from lsms_library.local_tools import get_dataframe
         path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
         code = get_dataframe(path, convert_categoricals=False)['s10bq3b']

@@ -3395,12 +3395,13 @@ Columns:
       type: bool
       optional: true
       note: |
-        True where the number recorded for the unit means another container on
-        the HOUSEHOLD unit card of the same round, or is not on that card.  `u`
-        is the label the community file gives the number.  The mark does not say
-        which card the enumerators followed, nor that `u` is wrong: do not match
-        a True row to household units, by label or by number.  NA where the two
-        cards were not compared (GH #2176; Nigeria 2016Q1).
+        True where the HOUSEHOLD numbering of the same round (its printed unit
+        card, or the household file's label list) gives the number recorded for
+        the unit to another container.  `u` is the label the community file
+        gives the number.  The mark does not say which card the enumerators
+        followed, nor that `u` is wrong: do not match a True row to household
+        units, by label or by number.  NA where the two numberings were not
+        compared (GH #2176; Nigeria 2016Q1).
   market_prices:
     # GH #2297.  One row per price observation in the release: nothing averaged,
     # de-duplicated or selected.  Not `community_prices`: that table is a

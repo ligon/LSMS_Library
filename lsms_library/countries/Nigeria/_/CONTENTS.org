@@ -2863,11 +2863,14 @@ community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
 ** 2026-12-24 -- the rows are marked, and the evidence on the numbering
 
 *Served.*  The recorded label and price stay.  =UnitCodeConflict= is True on
-the 20,455 of 26,586 rows of 2016Q1 whose number is 11 to 112 (location 1:
-15,167; location 2: 5,288; all 487 clusters), False on the other rows of that
-round, and NA in every other round.  True says that the number means another
-container on the household card, or is not on it.  It does not say which card
-the enumerators followed.
+20,447 of the 26,586 rows of 2016Q1 (location 1: 15,162; location 2: 5,285;
+all 487 clusters), False on the other rows of that round, and NA in every
+other round.  True says that the round's household numbering, from its card or
+its file's label list, gives the number another container.  It does not say
+which card the enumerators followed.  Eight rows with a number from 11 to 112
+are False: 22 (Mudu Large) and 33 (Derica Very Large) are not on the printed
+household card, but the label list of =s10bq3b= in =sect10b_harvestw3.dta=
+gives them the same containers.
 
 *Do not join a marked price to household units*, by label or by number: the
 two cards disagree about it, and no record says which one was in use.
