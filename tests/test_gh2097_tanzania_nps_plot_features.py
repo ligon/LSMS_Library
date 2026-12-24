@@ -8,6 +8,7 @@ import csv
 import importlib.util
 import inspect
 from pathlib import Path
+import re
 import warnings
 
 import pandas as pd
@@ -368,6 +369,16 @@ def test_control_answers_reach_their_own_long_row(plot_features_for_wave):
         pd.testing.assert_series_equal(kept["Certificate"], want)
 
 
+def test_a_plot_given_up_keeps_a_recorded_certificate_answer(plot_features_for_wave):
+    history, sec02, sec3a, sec3b = _history()
+    history.loc[history["plotnum"].eq(1), ["ag01_04", "ag01_11"]] = [2, 1]  # plot 1 answers in 3A
+    out, _ = T.modern_plot_features("2020-21", 5639, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
+                                    ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
+    long = out.xs("long rains", level="season").droplevel(["t", "i"])
+    assert long.loc[["1", "2"], "StillHeld"].tolist() == [False, False]
+    assert long.loc["1", "Certificate"] and pd.isna(long.loc["2", "Certificate"])
+
+
 def test_village_council_land_has_no_certificate_answer_in_2020_21(plot_features_for_wave):
     nan = float("nan")
     history, sec02, sec3a, sec3b = _history()
@@ -655,6 +666,70 @@ def test_nb_plots_leaves_out_plots_given_up():
     assert got.attrs["given_up_excluded"] == {"plots": 2, "households_lost": 1}
     assert got.attrs["farm_level_excluded"] == {"rows": 0, "households_lost": 0}
     pd.testing.assert_frame_equal(got, nb_plots(df.astype({"StillHeld": object})))
+
+
+def test_nb_plots_reads_still_held_saved_as_text():
+    keys = [("h1", "w", "1", "long rains"), ("h1", "w", "2", "long rains"), ("h1", "w", "3", "long rains")]
+    df = _held([True, False, None], keys)
+    want = nb_plots(df)
+    assert want["Nb_plots"].tolist() == [2]
+    for text in (["True", "False", None], ["true", " FALSE ", ""], ["1.0", "0.0", "nan"]):
+        pd.testing.assert_frame_equal(nb_plots(df.assign(StillHeld=text)), want)
+    with pytest.raises(ValueError, match="StillHeld has values.*no"):
+        nb_plots(df.assign(StillHeld=["yes", "no", None]))
+
+
+def test_nb_plots_missing_plot_key_given_up_takes_no_other_row_with_it():
+    # Two rows of h1 have no plot key: only the one that says False goes.
+    df = _held([False, None, True], [("h1", "w", None, "long rains"), ("h1", "w", None, "short rains"),
+                                     ("h1", "w", "1", "long rains")])
+    assert nb_plots(df)["Nb_plots"].tolist() == [2]
+
+
+def _guide_blocks():
+    text = (ROOT / "docs/guide/tanzania-plots.md").read_text()
+    return re.findall(r"```python\n(.*?)```", text, flags=re.S)
+
+
+def _run_guide_zeros():
+    block = next(b for b in _guide_blocks() if "fill_value=0" in b)
+    names = {"ll": ll}
+    exec(block, names)  # carries its own assertion that the total stays the same
+    return names
+
+
+def test_guide_zero_example_keeps_the_total(monkeypatch):
+    plots = _held([True, False, None, False], [
+        ("h1", "w", "1", "long rains"), ("h1", "w", "2", "long rains"),
+        ("h2", "w", "1", "long rains"), ("h3", "w", "1", "long rains")])
+    sample = pd.DataFrame({"weight": 1.0}, index=pd.MultiIndex.from_product(
+        [["h1", "h2", "h3", "h4"], ["w"]], names=["i", "t"]))  # as served
+
+    class Fake:
+        def __init__(self, name):
+            assert name == "Tanzania"
+
+        def plot_features(self):
+            return plots
+
+        def sample(self):
+            return sample
+
+    monkeypatch.setattr(ll, "Country", Fake)
+    names = _run_guide_zeros()
+    # h3 gave up its only plot and h4 lists none.
+    assert names["with_zeros"]["Nb_plots"].to_dict() == {
+        ("w", "h1"): 1, ("w", "h2"): 1, ("w", "h3"): 0, ("w", "h4"): 0}
+    # What the guide warns about: sample()'s own order gives 0 everywhere.
+    assert names["counts"].reindex(sample.index, fill_value=0)["Nb_plots"].sum() == 0
+
+
+@pytest.mark.requires_s3
+def test_guide_zero_example_on_served_tables():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        got = _run_guide_zeros()["with_zeros"]["Nb_plots"].xs("2020-21", level="t")
+    assert (int(got.sum()), int(got.eq(0).sum())) == (5609, 1880)
 
 
 def test_nb_plots_without_a_false_answer_is_unchanged():

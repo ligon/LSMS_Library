@@ -15,9 +15,10 @@ long_rains = plots.xs('long rains', level='season')
 current = long_rains[long_rains['StillHeld'].ne(False).fillna(True)]
 ```
 
-`current` drops the plots reported as given up. It keeps plots new in this interview, for
-which `StillHeld` is NA because the question was not asked. Do not filter on
-`StillHeld == True`: that drops the 2,774 new plots.
+`current` drops the plots reported as given up. It keeps the plots where `StillHeld` is NA:
+the 2,774 new in this interview, which were not asked, and one listed before that has no
+answer. Do not filter on
+`StillHeld == True`: that drops those 2,775 plots.
 
 | column | question | rounds |
 |---|---|---|
@@ -48,7 +49,20 @@ could still have been farmed in the season and given up later. Their `Certificat
 Counting rows of `plot_features` as the farm's plots counts plots the household no longer
 has. `transformations.nb_plots` leaves them out: 5,609 plots in 2020-21, not 6,560. In 100
 households every listed plot was given up. They have no row in its result, like any
-household that lists no plot; reindex on `sample()` if you need a 0 for both.
+household that lists no plot. To give both a 0:
+
+```python
+from lsms_library.transformations import nb_plots
+
+tanzania = ll.Country('Tanzania')
+counts = nb_plots(tanzania.plot_features())
+households = tanzania.sample().reorder_levels(['t', 'i']).index
+with_zeros = counts.reindex(households, fill_value=0)
+assert with_zeros['Nb_plots'].sum() == counts['Nb_plots'].sum()
+```
+
+`sample()` is indexed `(i, t)` and `nb_plots` `(t, i)`. pandas matches index levels by position,
+so without `reorder_levels` every household gets 0 and there is no error.
 
 ## 2019-20: the same pattern, with no question behind it
 

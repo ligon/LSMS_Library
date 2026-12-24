@@ -727,7 +727,8 @@ def certificate_unknown(detail, colmap, unanswered=frozenset()):
     is unknown, where ``plot_features_for_wave`` codes False (GH #2427):
 
     - how the plot was acquired and both title questions are blank (the WB code
-      leaves these missing too); or
+      leaves these missing too).  With a title answer but no acquisition the
+      False stays; no released row is like that; or
     - the plot was acquired in a way in ``unanswered`` and the certificate
       question (28a) is blank.  The documents question (28d) may be answered:
       it asks about other documents, so it does not settle this one.
