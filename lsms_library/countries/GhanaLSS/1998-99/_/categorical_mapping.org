@@ -340,8 +340,8 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 | Animals Fat                    | Oils, Fats                     |      27 | Animals Fats                                    |         |                                |
 | Oil (coconut)                  | Oils, Fats                     |      28 | Coconut oil                                     |      27 | Coconuts oil                   |
 | Oil (groundnut)                | Oils, Fats                     |      29 | Groundnut oil                                   |         |                                |
-| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |      21 | Palm Oil                       |
-| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |         |                                |
+| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |         |                                |
+| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
 | Shea Butter                    | Oils, Fats                     |      32 | Shea butter                                     |      28 | Sheabutter                     |
 | Margarine                      | Oils, Fats                     |      33 | Margarine                                       |         |                                |
 | Other Oils                     | Oils, Fats                     |      34 | Other Vegetable oil & fats                      |         |                                |
