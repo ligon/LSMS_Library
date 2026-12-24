@@ -480,6 +480,8 @@ if wave == '2024-25':
     # Called only by assemble_crop_production (already exempt below).
     added|={'VALUE_CHECK_FACTOR','VALUE_CHECK_MIN_ROWS','VALUE_CHECK_MAX_FAR_SHARE',
             'harvest_value_check'}
+    # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
+    added|={'recorded_food_lines'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

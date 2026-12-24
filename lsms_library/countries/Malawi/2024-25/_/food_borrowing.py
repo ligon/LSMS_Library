@@ -258,7 +258,8 @@ def inputs_borrowed_food(wave='2024-25'):
 
 # Native producer recovered from 83a; raw operands additionally retained.
 from malawi import (CS_24, drop_ihps24_refreshed, handling_unusual_units,
-                    normalize_food_label, apply_harmonize_food, _norm_unit_code)
+                    normalize_food_label, apply_harmonize_food, _norm_unit_code,
+                    recorded_food_lines)
 
 columns_dict = {'case_id': 'j', 'y5_hhid': 'j', 'hh_g02': 'i', 'hh_g05': 'expenditure'}
 for source, stem in SOURCES.items():
@@ -336,6 +337,7 @@ def read_food_wide():
     # The IHS6 file stores these as strings; the Panel file as numbers.
     cols = ['expenditure'] + [f'quantity_{s}' for s in SOURCES]
     df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+    df = recorded_food_lines(df)
 
     df = df.set_index(['j', 'i'])
     # Raw-named operands stay byte-for-value source answers, including blanks.
