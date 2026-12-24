@@ -35,7 +35,7 @@ K = sys.modules["lsms_library.consumption"]
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
 #: Stage 2: each wired wave's module names its own series and their evidence.
-STAGE2 = ["Ethiopia", "Malawi"]
+STAGE2 = ["Ethiopia", "Malawi", "Tanzania"]
 WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 

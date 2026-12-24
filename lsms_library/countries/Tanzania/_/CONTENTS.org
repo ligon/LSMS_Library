@@ -348,6 +348,37 @@ In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B 
 
 The source metadata for 6B in several releases repeats 6A's fruit wording. The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=27][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=27][R4]] English forms both distinguish 6A fruit and 6B permanent crops. Use the section for context.
 
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Amounts are shillings per year for the whole household; size is =hhsize=.  2008-09, 2010-11
+and 2012-13 have no released aggregate in the files we hold.
+
+| wave    | sample   | file                                            | households | rent and durables | clothing |
+|---------+----------+-------------------------------------------------+------------+-------------------+----------|
+| 2014-15 | Refresh  | =2020-21/Data/consumption_real_y4.dta=          |      3,352 | in =expm=         | in       |
+| 2014-15 | Extended | =2014-15-EXT/.../consumptionnps4_extended_panel= |       988 | not in =expm=     | not in   |
+| 2019-20 |          | =consumptionsdd.dta=                            |      1,184 | not in =expm=     | not in   |
+| 2020-21 |          | =consumption_real_y5.dta=                       |      4,709 | in =expm=         | in       |
+
+- *=expm= has two definitions, and both occur in 2014-15.*  The wave 5 report (Appendix A)
+  says the Refresh and wave 5 totals were rebuilt "to include rent and durables" and are the
+  ones to compare.  No such file was released for the Extended sample.  Both files are
+  served; no household is in both.  One round-4 household, =0612-001=, is in neither.
+- *How to tell the samples apart.*  Refresh households have =rent= and =durables= rows,
+  Extended ones have none.  For one definition in the wave, take =rent_exp=, =dur_exp= and
+  =nf_clothing= out of the Refresh total; the last is in the raw file only.
+- The =clothing= column of the Extended and 2019-20 files is not part of their =expm=: the
+  other ten columns add up to it exactly.
+- =food= is food at home (=foodIN=); food away from home is its own component.
+- The adjusted series (=expmR=, =foodINR=, =foodOUTR=) are the nominal ones divided by the
+  file's Fisher index, exactly.  The files of the Refresh sample and of 2020-21 give
+  adjusted amounts per 28 days and per adult equivalent only; those are not served.
+- =consumption(harmonised=True)= serves =expm= for all three waves, so in 2014-15 it mixes
+  the two definitions.
+- 2014-15 is built by =2008-15/_/consumption.py=, which needs no Make rule.
+- 59 households of 2014-15 have no cluster in =sample()=; 58 of them have an aggregate and
+  are served with =v= missing.
+
 * Section J reported food-price / own-consumption-value capability (GH #846)
 :PROPERTIES:
 :CUSTOM_ID: food-price-capability-846

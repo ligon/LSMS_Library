@@ -211,6 +211,17 @@ Data Scheme:
     index: (t, i)
     Int_t: datetime
 
+  # GH #2212: the household consumption aggregates released with the survey,
+  # served long (lsms_library/consumption.py).  2014-15 onward; the two samples of 2014-15
+  # define the total differently: 2008-15/_/consumption.py.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
+
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s axis carries acquisition
     # source (purchased / produced / inkind).  Wave-level food_acquired.py

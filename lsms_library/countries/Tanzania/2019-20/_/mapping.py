@@ -128,3 +128,81 @@ def cluster_features(df):
     return tanzania.keep_cluster_residents(out, region='Region', scheme='sdd',
                                            extra_mask=resident.to_numpy(),
                                            label='2019-20')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expm': ('total', 'household', 'year', 'nominal', None),
+        'expmR': ('total', 'household', 'year', 'spatially and temporally adjusted', 'NPS-SDD 2019-20'),
+        'foodIN': ('food', 'household', 'year', 'nominal', None),
+        'foodINR': ('food', 'household', 'year', 'spatially and temporally adjusted', 'NPS-SDD 2019-20'),
+        'foodOUT': ('food away from home', 'household', 'year', 'nominal', None),
+        'foodOUTR': ('food away from home', 'household', 'year', 'spatially and temporally adjusted', 'NPS-SDD 2019-20'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expm': {
+        'Period, Prices': ('variable-label', 'Total consumption, annual, nominal'),
+        'Basis': ('derived-from-data',
+             'expm = foodIN + foodOUT + utilities + hhexpenses + health + '
+             'transport + communic + recreat + educa + other exactly, and '
+             'foodIN is exactly 52 times the 7-day food purchases of the '
+             'household for one household in seven, by far the most common '
+             'ratio'),
+    },
+    'expmR': {
+        'Period': ('variable-label', 'Total consumption, annual, real'),
+        'Basis, Prices': ('derived-from-data',
+             'expmR = expm / fisherb4c4 exactly; the index varies by area and '
+             'quarter'),
+        'PriceBase': ('variable-label',
+             'fisherb4c4: Fisher, base SDD, comparison SDD by area and quarter'),
+    },
+    'foodIN': {
+        'Component, Period, Prices': ('variable-label',
+             'Food, beverages, alcohol and tobacco: inside, annual, nominal'),
+        'Basis': ('derived-from-data',
+             'expm = foodIN + foodOUT + utilities + hhexpenses + health + '
+             'transport + communic + recreat + educa + other exactly'),
+    },
+    'foodINR': {
+        'Component, Period': ('variable-label',
+             'Food, beverages, alcohol and tobacco: inside, annual, real'),
+        'Basis, Prices': ('derived-from-data',
+             'foodINR = foodIN / fisherb4c4 exactly; the index varies by area '
+             'and quarter'),
+        'PriceBase': ('variable-label',
+             'fisherb4c4: Fisher, base SDD, comparison SDD by area and quarter'),
+    },
+    'foodOUT': {
+        'Component, Period, Prices': ('variable-label',
+             'Food, beverages, alcohol and tobacco: outside, annual, nominal'),
+        'Basis': ('derived-from-data',
+             'expm = foodIN + foodOUT + utilities + hhexpenses + health + '
+             'transport + communic + recreat + educa + other exactly'),
+    },
+    'foodOUTR': {
+        'Component, Period': ('variable-label',
+             'Food, beverages, alcohol and tobacco: outside, annual, real'),
+        'Basis, Prices': ('derived-from-data',
+             'foodOUTR = foodOUT / fisherb4c4 exactly; the index varies by area'
+             ' and quarter'),
+        'PriceBase': ('variable-label',
+             'fisherb4c4: Fisher, base SDD, comparison SDD by area and quarter'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

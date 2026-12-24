@@ -251,3 +251,79 @@ def test_ethiopia_served(wave, served):
 def test_ethiopia_harmonised(served):
     _check_harmonised(served("Ethiopia", True), "Ethiopia",
                       {w: ("total_cons_ann", n) for w, (_, _, n) in ETHIOPIA.items()})
+
+
+# ---------------------------------------------------------------------------
+# Tanzania
+# ---------------------------------------------------------------------------
+
+_EXT = "Tanzania/2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/"
+TANZANIA = {
+    "refresh": ("Tanzania/2020-21/Data/consumption_real_y4.dta", "y4_hhid", 3352),
+    "extended": (_EXT + "consumptionnps4_extended_panel.dta", "y4_hhid", 988),
+    "2019-20": ("Tanzania/2019-20/Data/consumptionsdd.dta", "sdd_hhid", 1184),
+    "2020-21": ("Tanzania/2020-21/Data/consumption_real_y5.dta", "y5_hhid", 4709),
+}
+_TERMS = ["foodIN", "foodOUT", "educa", "health"]
+
+
+@pytest.mark.parametrize("name", ["refresh", "2020-21"])
+def test_tanzania_total_with_rent_and_durables(name):
+    d = _raw(TANZANIA[name][0])
+    nf = [c for c in d if c.startswith("nf_") and not c.endswith("_pae")]
+    assert len(nf) == 7
+    _same(d.expm, d[_TERMS + nf + ["rent_exp", "dur_exp"]].sum(axis=1))
+    _same(d.expmR_pae, d.expm / d.fisherb4c4 / d.adulteq * 28 / 365)
+
+
+@pytest.mark.parametrize("name", ["extended", "2019-20"])
+def test_tanzania_total_without_rent_durables_and_clothing(name):
+    d = _raw(TANZANIA[name][0])
+    rest = ["utilities", "hhexpenses", "transport", "communic", "recreat", "other"]
+    _same(d.expm, d[_TERMS + rest].sum(axis=1))
+    assert (d.clothing > 0).any() and not {"rent_exp", "dur_exp"} & set(d)
+    for v in ("expm", "foodIN", "foodOUT"):
+        _same(d[v + "R"], d[v] / d.fisherb4c4)
+
+
+@pytest.mark.parametrize("name,module,spent", [
+    ("extended", _EXT + "hh_sec_j1.DTA", "hh_j04"),
+    ("2019-20", "Tanzania/2019-20/Data/HH_SEC_J1.dta", "hh_j04")])
+def test_tanzania_food_is_annual_and_the_households(name, module, spent):
+    path, key, _ = TANZANIA[name]
+    food = _raw(path).set_index(key)["foodIN"]
+    bought = _raw(module).groupby(key)[spent].sum().reindex(food.index)
+    ratio = (food / bought)[bought > 0].round(3)
+    assert ratio.mode().tolist() == [52.0] and (ratio == 52).mean() > 0.1
+
+
+def test_tanzania_2014_15_served(served):
+    got = served("Tanzania").xs("2014-15", level="t")
+    refresh, extended = (_raw(TANZANIA[k][0]) for k in ("refresh", "extended"))
+    walk = ll.Country("Tanzania").updated_ids.get("2014-15", {})
+    ids = {k: set(d.y4_hhid.map(format_id).map(lambda x: walk.get(x, x)))
+           for k, d in (("refresh", refresh), ("extended", extended))}
+    assert not ids["refresh"] & ids["extended"]
+    i = got.index.get_level_values("i")
+    whole = got.assign(t="2014-15").set_index("t", append=True)
+    for name, raw, spec in (("refresh", refresh, "_REFRESH_CONSUMPTION"),
+                            ("extended", extended, "_EXTENDED_CONSUMPTION")):
+        part = whole[i.isin(ids[name])]
+        assert part.index.get_level_values("i").nunique() == TANZANIA[name][2]
+        _check_served("Tanzania", part, "2014-15", raw, "y4_hhid",
+                      _spec("Tanzania", "2008-15", spec), walk=walk)
+    # What tells the two samples apart, and what makes their totals comparable.
+    rent = got.index.get_level_values("Component") == "rent"
+    assert set(i[rent]) == ids["refresh"]
+
+
+@pytest.mark.parametrize("wave", ["2019-20", "2020-21"])
+def test_tanzania_later_served(wave, served):
+    path, key, _ = TANZANIA[wave]
+    _check_served("Tanzania", served("Tanzania"), wave, _raw(path), key, _spec("Tanzania", wave),
+                  walk=ll.Country("Tanzania").updated_ids.get(wave))
+
+
+def test_tanzania_harmonised(served):
+    _check_harmonised(served("Tanzania", True), "Tanzania", {
+        "2014-15": ("expm", 4340), "2019-20": ("expm", 1184), "2020-21": ("expm", 4709)})
