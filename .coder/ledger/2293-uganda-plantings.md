@@ -51,23 +51,21 @@ its report does not need the crop line.
 How impossible areas are served. The maintainer decided the name `plantings`, hectares and the two waves
 on 2026-12-23.
 
-## §7 Verification (2026-12-23, savio3 node, private data roots, base `4c6257649`)
+## §7 Verification (2026-12-23, savio3 node, private data roots, `8fd0fcd74` against development `490f2beb8`)
 
 - Rows served: 8,776 and 7,063 in 2018-19, 8,429 and 9,356 in 2019-20, equal to the raw
   rosters. Cold, warm in the same process and warm in a new process are equal. The `make`
   backend, a one-wave request, `Feature` and `market='Region'` serve the same rows. A wave
   without the table gives 0 rows. `v` is never missing.
-- Every other Uganda table built (31) is frame-equal to the base. This and the hashes were
-  measured at `c743f3e1c`; later commits change no code or config, only `CONTENTS.org`, docs,
-  tests and the pin below.
+- Every other Uganda table built (31) is frame-equal to the base.
 - The new Makefile rule moved the reviewed Makefile digest under `Independent Wave Leaves` in
   `data_scheme.yml`, which had turned off the direct one-wave build of `plot_features`.
   Renewed: the rule adds the `plantings` target and changes no `plot_features` recipe.
 - Cache: 0 of 51 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. All
   32 Uganda country hashes move, and no other country's (32 of 579 country, 256 of 2,436 wave).
 - `LSMS_QUANTITY_STRICT=1` raises for 2018-19 and not for 2019-20.
-- Ten code changes were tried: a lost code, swapped stands, pure stands filled with 100, a wrong unit factor, extremes
-  dropped, a wrong share column, and four on the screen. The new tests fail on each.
+- Ten code changes were tried on earlier commits of the branch: a lost code, swapped stands,
+  pure stands filled with 100, a wrong unit factor, extremes dropped, a wrong share column, and four on the screen. The new tests fail on each.
 - The area was first served in acres and moved to hectares on the maintainer's decision. The
   quantity screen names the same four plots. The 90th percentile (1.5 acres, 0.61 ha) is now
   under the screen's one-unit floor, so the bar is 100 ha (247 acres) and was 150 acres. No
