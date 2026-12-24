@@ -6371,3 +6371,13 @@ else's age moves.
 with the roster for 355 people.
 280 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
 unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: 2018-19 grappe 489 menage 81's manure total of 98 is a total (GH #2343)
+
+Looked at and kept (maintainer ruling 2026-12-23 on GH #2343, item 3).  Its animal-waste
+=s16bq03a= is 98 Charrettée, and its three parcel amounts =s16aq24a= are 20, 32 and 46,
+which add to 98.  EHCVM-1's forms print no 98 code at 16A.24 or 16B.03, and none of its
+parcels is coded, so it is served as recorded.  The rule the ruling applies to Benin, Mali,
+Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total=) needs a
+coded parcel; this household is its test case for that condition
+(=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.

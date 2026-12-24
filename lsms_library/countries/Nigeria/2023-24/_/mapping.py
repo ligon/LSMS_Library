@@ -222,3 +222,13 @@ def shocks(df):
             out[col] = pd.array([decode(v, SCREEN, col, '2023-24')
                                  for v in out[col].astype(object)], dtype='boolean')
     return experienced_shocks(out, '2023-24')
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)
