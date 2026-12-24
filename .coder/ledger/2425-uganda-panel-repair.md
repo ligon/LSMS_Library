@@ -320,7 +320,9 @@ One-wave requests: equal to the slice of the all-wave call, for every table with
 **`id_walk`.** On 9 tables read four ways (cold, again, `assume_cache_fresh`, `Feature()`), each round is renamed once when it is built and not again, and no served id is one the map renames (0 of 36 reads).
 In `nutrition` the later reads put 23,760 rows in another order; no id changes. `check_panel_consistency`: no failure; the same two warnings as before the repair, with fewer inconsistent endpoints (579 of 9,504 earlier ones, was 631 of 9,510). The served roster has 24,405 households before and after, the same number in each round.
 
-**Merged with development 98642e781.** Its shared changes concern frames of several countries. A cold build of all 39 calls after the merge (84ca92505) equals the build before it, cell for cell.
+**Merged with development twice.** At 98642e781 (shared changes that concern frames of several countries) a cold build of all 39 calls equals the build before it, cell for cell.
+At 555f16471, which holds #2424, 38 of 39 are again equal and `nonfood_expenditures` differs, as #2424 intends. That table was built on development 555f16471 too: 249,735 rows, equal after the renaming,
+checked with an id map made from the two json files instead of from `compare_builds.py`.
 
 **Pinned files.** `tests/fixtures/uganda_baseline.json`: the content hash of 14 of the 17 country files moves, and no shape, column or dtype. A cold build of 48d407485 reproduces all 17 old pins, nutrition under
 both CPU kernels. `fct` moves though it holds no household: its food columns come in order of first appearance, and its values are identical.
@@ -348,7 +350,10 @@ label (141) by its repaired link. Neither is changed here.
 
 **Tests.** `tests/test_gh2425_uganda_panel_links.py`: 27 tests, 8 of them with data, which look every person up again with separate code. Ten mutants, all caught: the old crosswalk put back, the recorded link always kept, a link
 dropped when nobody is known, a link on one person, the head not first, people who left counted, a link to a household already carried, the decision on H22110-04-01 dropped, `HHID_old` offered again, one line of the table edited.
-TESTLINE
+The served tests fail on the frames of the old crosswalk, two of three.
+At 591476b49, after CI's own Uganda prebuild and through the shard plugin: 426 passed, 5 skips, all declared (new file, pins, tables, derivations, nonfood, enumeration areas, `id_walk`, crosswalk files). With all 17 pinned tables built, the pin file has 67 passed and no skip.
+The other Uganda data tests at 618ffd8b8: 480 and 573 passed, no failure, every listed file ran. `test_sampling.py`: 453 passed. Unit tier without credentials: UNITLINE
+Two larger runs were killed for memory partway and are not counted; what they left out was run again in smaller parts.
 
 ## §11 Draft PR body
 
