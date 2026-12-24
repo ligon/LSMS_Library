@@ -3093,7 +3093,7 @@ on the two cards; only the metric codes, 10, 120-122 and 900 agree.  The
 value labels of =c8q2= in both =sectc8a_harvestw3.dta= and
 =sectc8b_harvestw3.dta= follow the community card (checked for codes 10 to
 42: 11 Congo, 20 Mudu Small, 30 Derica Small, ...), and =community_prices=
-serves =u= from those labels.  GH #2176 finds that, for
+served =u= from those labels until 2026-12-24 (below).  GH #2176 finds that, for
 shelled maize (item 22), the C8 prices agree with household purchase unit
 values when matched by NUMBER on the household card (96 bills, median log
 difference 0, 93 within a factor of two) and match nothing by printed
@@ -3102,11 +3102,58 @@ here.  It suggests, and does not establish, that the deployed C8 choice
 list was the household card's.  The other W3 card note is in "Post-planting
 community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
 
-Until the producer's CAPI choice list or a crosswalk settles it: keep the
-recorded =c8q2= code and its label as served, treat the W3 C8 container
-units as uncertain for any cross-module price comparison, and never
-re-map a code to the household card by number alone.  Counts and method:
-=.coder/ledger/sweep-agw-docs-20261221.md=.
+** 2026-12-24 -- served: the household numbering (ruling, option A)
+
+*Served.*  =u= of 2016Q1 is the container the household form's numbering gives the
+recorded number.  That moves =u= on 20,447 of the round's 26,586 rows (location 1:
+15,162; location 2: 5,285; all 487 clusters).  Each carries the key
+=Nigeria::community_prices::w3-c8-household-numbering=.  =u_native= keeps the
+label the price files give the number, size included, on every row of the round.
+No price and no row changes, and in the other rounds only the tins do (below).  Eight rows with a number
+from 11 to 112 keep their container: 22 (Mudu Large) and 33 (Derica Very Large)
+are not on the printed household card, but the label list of =s10bq3b= in
+=sect10b_harvestw3.dta= gives them the community card's.
+
+*Number 14, "Tin", is =tin= in every round of this table* (second ruling,
+2026-12-24), as =food_acquired= serves it: 47 rows of 2016Q1, and 39 of 2015Q3
+and 131 of 2018Q3 that were served as Derica.  The survey's weights say a tin is
+not a derica (ledger).  2019Q1's number 40, "DERICA/TIN", stays Derica.
+=crop_production= still reads a harvest unit "TIN" as Derica (=_canon_unit=).
+
+*Joining to household units* now rests on this: both sides follow one numbering, by
+inference from the prices below.  No document states which list the enumerators
+used.  The match is by container; =u= has no size here, and =food_acquired=
+spells its units differently (=small congo=).  To undo the choice, take
+=u_native=.
+
+*What the evidence says* (measured cold at =8319f9e48=; counts, method and
+limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
+
+- Only the 2016Q1 community card and the labels of its two files carry this
+  numbering.  The community form and files of 2015Q3, both household forms of
+  the wave, and the four W4 files checked number these containers like the
+  household card.
+- Matched by number, 13,912 household purchases have a median price ratio of
+  1.00 and 88% are within a factor of two.  Matched by printed unit and size,
+  1,031 have one, with 58% within two.  That is no better than an unrelated unit:
+  a purchase is within two of the cluster's price of the same food in some
+  other container in 55% of 14,576 pairs.
+- For the same cluster, food and location slot, 2015Q3 and 2016Q1 repeat the
+  number in 9,301 of 14,526 pairs and the printed container in 409.
+- Where the two readings differ in weight by half or more, the price per kilogram
+  fits the household card in 77% of 2,681 rows against the cluster's
+  purchases, and in 82% of 2,618 rows against 2015Q3 (prices per gram or
+  centilitre left out: their package size is not recorded).  Each test judges
+  about one changed row in eight, the two together one in five.  No state, and no
+  location slot, clearly followed the community card, but Osun (30 of 70, 20 of 63;
+  number 20) and dried fish (5 of 30, 5 of 24) do not fit well.
+- Against it: 8 of the 20,455 priced records numbered 11 to 112 use 22 or 33,
+  which the printed household card lacks.  So the enumerators' list was not
+  exactly that card.
+
+So the enumerators most likely used the household numbering.  The producer's
+choice list would settle it.  The two
+cards were first compared in =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * crop_production: two reported price fields the build does not carry
 
@@ -4967,6 +5014,9 @@ Codes 105 (2018-19), 330 and 431-441 (2015-16 on) were added later.
 twice).  So no served amount pools two windows.  The wave scripts assert one
 window per =(t, j)=.
 
+Item 316 (222 in W5) is =Vitamin= in every round.  2010Q3 used to say =Vitamins=, but all eight
+W1-W4 forms print the same words, "Vitamin suplements".
+
 *Sources.*  Questionnaires are the PDFs in each wave's =Documentation/=; pages
 are PDF pages.  Every one prints the filter question as "Over the past 7 days
 ...", "Over the past 30 days ...", "Over the past 6 months ..." ("six months"
@@ -5116,10 +5166,15 @@ are new in this form (pp. 17, 24), but its overview of the post-harvest visit
 
 *Items.*  W5 has 116 items, under other codes: 301 is infant clothing here and
 kerosene before.  =nonfood_items.json= has its own map for each round.
-- 62 items keep the earlier label, because the forms print the same item.  In four
-  the words after the name differ: water (the W4 post-harvest form leaves out
+- 62 items keep the earlier label, because the forms print the same item.  For
+  some, the words after the name differ between W5 and earlier forms, or between
+  the earlier forms.  Among them are water (the W4 post-harvest form leaves out
   sachets and bottles), recreational (more examples), laundry (soap named as left
-  out) and vitamin supplements (spelling).
+  out), vitamin supplements (spelling), cooking utensils (spelling), household
+  repairs (the W5 forms leave out the examples "radios, watches, etc.", which the
+  released W5 label keeps) and public transport (the W4 post-planting form alone
+  says "for commuting (moto, okada, keke, bus, boat, etc)"; every other form, W5
+  included, says "(bus, rail, boat, etc)").
 - 54 have a label of their own.  Some look like an earlier item and are not:
   | W1-W4                                            | W5                                                                            |
   |--------------------------------------------------+-------------------------------------------------------------------------------|

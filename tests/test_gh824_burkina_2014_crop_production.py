@@ -347,7 +347,9 @@ class TestServed:
         price = price.replace([np.inf, -np.inf], np.nan)
         assert int((price > 0).sum()) == 2_229
         assert (conv["supplied_factor"], conv["supplied_factor_rejected"],
-                conv["supplied_factor_invalid"]) == (2_204, 164, 2)
+                conv["supplied_factor_invalid"]) == (2_202, 166, 2)
+        # (2,204, 164) until GH #2216 refused two more, each far from its sack's mass;
+        # both rows still get a price, from their unit's label.
 
     def test_disclosed_totals_and_pseudo_parcel(self, built):
         """Y09C / Y22C are sometimes the line's total (ruling 2026-12-02, "Serve, disclose
