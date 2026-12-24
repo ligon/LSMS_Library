@@ -308,12 +308,22 @@ def _added(rows: pd.DataFrame, by: list[str], **sums: tuple[str, str]) -> pd.Dat
     return out
 
 
+def _paid_for_use(rows: pd.DataFrame, rules: Rules) -> pd.Series:
+    """Plot lines whose payment was asked for the quantity used on that line."""
+    out = pd.Series(False, index=rows.index)
+    for r in rules.payment_for_use:
+        out |= rows.t.eq(str(r['t'])) & rows.input.eq(r['input']) & ~rows.farm
+    return out
+
+
 def _households(flat: pd.DataFrame, lines: pd.DataFrame, rules: Rules) -> pd.DataFrame:
     """Use and purchase on one grain.  A purchase in another unit than the use is its own row."""
     by_plot = flat.t.isin(rules.use_from_plots)
     use = _added(flat[(flat.farm != by_plot) & flat.used.gt(0)], HOUSEHOLD_LEVELS,
                  Quantity=('used', 'sum'), used_bad=('used_bad', 'any'))
-    p = lines[lines.bought.gt(0) | lines.paid.gt(0)].drop(columns='u').rename(columns={'bought_u': 'u'})
+    p = lines[lines.bought.gt(0) | lines.paid.gt(0)]
+    # A payment asked for the use stands beside that use, in its unit.
+    p = p.assign(u=p.u.where(_paid_for_use(p, rules) & p.bought.isna(), p.bought_u))
     total = lambda s: s.sum(min_count=1)  # noqa: E731
     bought = _added(p, HOUSEHOLD_LEVELS, Expenditure=('paid', total), Quantity_purchased=('bought', total))
     out = use.join(bought, how='outer', lsuffix='', rsuffix='_p', sort=False).reset_index()
@@ -524,10 +534,7 @@ def _own_prices(rows: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
 
 def _payments_for_use(flat: pd.DataFrame, rows: pd.DataFrame, rules: Rules) -> tuple[pd.Series, pd.Series]:
     """(payment, quantity it covers) where the survey asked what was paid for the use itself."""
-    ruled = pd.Series(False, index=flat.index)
-    for r in rules.payment_for_use:
-        ruled |= flat.t.eq(str(r['t'])) & flat.input.eq(r['input'])
-    line = flat[ruled & ~flat.farm & flat.used.gt(0) & flat.paid.gt(0) & _payment_may_price(flat.Derivation)]
+    line = flat[_paid_for_use(flat, rules) & flat.used.gt(0) & flat.paid.gt(0) & _payment_may_price(flat.Derivation)]
     got = line.groupby(HOUSEHOLD_LEVELS)[['paid', 'used']].sum().reindex(pd.MultiIndex.from_frame(rows[HOUSEHOLD_LEVELS]))
     return got.paid.set_axis(rows.index), got.used.set_axis(rows.index)
 
@@ -660,7 +667,8 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     note[REPLACED] = replaced & named
     note[TOO_HIGH] = kept & named
     note[UNCHECKED] = ours & local.Price.isna().to_numpy()
-    got.loc[~named, ['Price', 'Price_source']] = [np.nan, '']
+    got.loc[~named, 'Price'] = np.nan
+    got.loc[got.Price.isna(), ['Price_source', 'Price_level', 'Price_households']] = ['', '', 0]
 
     paid, covers = _payments_for_use(flat[~flat.i.isin(held_out)], x, rules)
     pays = paid.notna().to_numpy() & named

@@ -1,0 +1,672 @@
+"""``crop_expenditures`` (GH #2395): what crop inputs cost, and what those used were worth.
+
+The first part runs the calculation on small made-up tables.  The second reads the served tables
+of Burkina Faso, Mali and Niger, and skips only where a source file is not held.
+"""
+import json
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import crop_expenditures as X
+from lsms_library import transformations as T
+from lsms_library.country import _check_table_kwargs
+from lsms_library.derivations import derivation_records, records_for, resolve_callable
+from tests.served_data import held
+
+W = '2018-19'
+PLAIN = X.Rules()
+COUNTRY = 'Niger'
+KEYED = ('t', 'v', 'i', 'plot_id', 'input', 'crop', 'u')
+#: households -> (cluster, District, Region); D1 is a District of both Regions
+PLACES = {'v1': ('D1', 'R1'), 'v2': ('D1', 'R1'), 'v3': ('D2', 'R1'), 'v4': ('D1', 'R2')}
+
+
+def line(i, used=np.nan, paid=np.nan, bought=np.nan, *, v='v1', t=W, input='NPK', crop=X.ANY_CROP, u='Kg',
+         bought_u=None, plot=X.FARM, **more):
+    """One ``plot_inputs`` row; a purchase is in the unit of use unless *bought_u* says otherwise."""
+    return {'t': t, 'v': v, 'i': i, 'plot_id': plot, 'input': input, 'crop': crop, 'u': u, 'Quantity': used,
+            'Quantity_purchased': bought, 'Unit_purchased': bought_u or (u if bought == bought else pd.NA),
+            'Value_purchased': paid, 'Purchased': bool(paid == paid or bought == bought), **more}
+
+
+def frame(rows):
+    return pd.DataFrame(rows).set_index(list(KEYED))
+
+
+def geography(rounds=(W,)):
+    return pd.DataFrame([{'t': t, 'v': v, 'Region': r, 'District': d} for t in rounds for v, (d, r) in PLACES.items()]
+                        ).set_index(['t', 'v'])
+
+
+def sale(i, crop, sold, value, *, v='v1', t=W, u='Kg', kg=np.nan):
+    return {'t': t, 'v': v, 'i': i, 'crop': crop, 'Quantity_sold': sold, 'Unit_sold': u, 'Value_sold': value,
+            'Quantity_sold_kg': kg}
+
+
+def table(rows, sales=(), rules=PLAIN, rounds=(W,), country=COUNTRY, **kw):
+    crops = pd.DataFrame(list(sales)).set_index(['t', 'v', 'i', 'crop']) if sales else None
+    return X.build(frame(rows), crops, geography(rounds), country, rules=rules, **kw)
+
+
+def of(out, i, **levels):
+    """The one row of household *i*."""
+    keep = out.index.get_level_values('i') == i
+    for k, x in levels.items():
+        keep &= out.index.get_level_values(k) == x
+    assert keep.sum() == 1, out[keep]
+    return out[keep].iloc[0]
+
+
+def buyers(n, price, *, v='v1', prefix='b', **kw):
+    """*n* households that bought 10 units at *price* and used them."""
+    return [line(f'{prefix}{k}', 10, 10 * price, 10, v=v, **kw) for k in range(n)]
+
+
+def notes(row):
+    return [] if pd.isna(row.Price_note) else row.Price_note.split(X.NOTE_SEP)
+
+
+# --- own purchases ----------------------------------------------------------
+
+def test_the_household_pays_its_own_price_and_the_purchase_is_never_scaled():
+    out = table([line('h', 30, 5000, 10)])
+    row = of(out, 'h')
+    assert (row.Expenditure, row.Quantity_purchased, row.Quantity) == (5000, 10, 30)
+    assert (row.Price, row.Value, row.Price_source) == (500, 15000, X.OWN)
+    assert pd.isna(row.Price_level) and pd.isna(row.Price_households)
+    assert notes(row) == [X.UNCHECKED]                       # nobody else to check it against
+
+
+def test_a_purchase_in_another_unit_is_a_row_of_its_own_and_prices_through_the_size():
+    out = table([line('h', 100, 20000, 1, bought_u='Sac (50 kg)')])
+    used, bought = of(out, 'h', u='Kg'), of(out, 'h', u='Sac (50 kg)')
+    assert (used.Quantity, used.Price, used.Value, used.Price_source) == (100, 400, 40000, X.OWN_SIZE)
+    assert pd.isna(used.Expenditure) and pd.isna(bought.Quantity) and pd.isna(bought.Value)
+    assert (bought.Expenditure, bought.Quantity_purchased, notes(bought)) == (20000, 1, [X.NOT_USED, X.UNCHECKED])
+
+
+def test_two_purchase_lines_add_up_and_stay_apart_in_the_purchase_view():
+    rows = [line('h', 10, 1000, 2), line('h', np.nan, 3000, 6)]
+    row = of(table(rows), 'h')
+    assert (row.Expenditure, row.Quantity_purchased, row.Price) == (4000, 8, 500)
+    lines = table(rows, view='purchases')
+    assert list(lines.index.names) == X.PURCHASE_LEVELS and lines.index.is_unique
+    assert lines.Expenditure.tolist() == [1000, 3000] and list(lines.index.get_level_values('purchase_obs')) == [1, 2]
+
+
+def test_what_pair_says_of_a_purchase():
+    rows = [line('a', 1, 100, 1), line('b', 1, 100), line('c', 1, np.nan, 5), line('d', 1, 0, 5),
+            line('e', 1, 100, 5, bought_u='Unknown'), line('f', 1, Purchased=True) | {'Purchased': True},
+            line('g', 1, 100, 5, bought_u='Autre')]
+    got = table(rows, view='purchases').pair.droplevel(['t', 'v', 'input', 'j', 'grade', 'u', 'purchase_obs'])
+    assert got.to_dict() == {'a': 'complete', 'b': 'no_quantity', 'c': 'no_payment', 'd': 'zero_payment',
+                             'e': 'no_unit', 'f': 'neither', 'g': 'no_unit'}
+
+
+# --- local medians ----------------------------------------------------------
+
+def test_three_other_households_are_needed_and_the_own_one_never_counts():
+    rows = [line('h', 5), *buyers(2, 100)]
+    assert notes(of(table(rows), 'h')) == [X.FEW_OTHERS] and pd.isna(of(table(rows), 'h').Value)
+    row = of(table([line('h', 5), *buyers(3, 100)]), 'h')
+    assert (row.Price, row.Value, row.Price_source, row.Price_level, row.Price_households) == (100, 500, X.LOCAL, 'v', 3)
+    # the household's own purchase of the same input, made in a unit without size, is not among "others"
+    own = [line('h', 5, 90, 1, bought_u='Tas'), *buyers(2, 100)]
+    assert pd.isna(of(table(own), 'h', u='Kg').Price)
+
+
+def test_the_median_takes_one_price_per_household():
+    many = [line('b0', 10, 9000, 10), line('b0', np.nan, 9000, 10), *buyers(3, 100, prefix='c')]
+    assert of(table([line('h', 1), *many]), 'h').Price == 100          # 900, 100, 100, 100
+
+
+def test_the_ladder_widens_and_a_district_is_keyed_with_its_region():
+    assert of(table([line('h', 1), *buyers(3, 100, v='v2')]), 'h').Price_level == 'District'
+    assert of(table([line('h', 1), *buyers(3, 100, v='v3')]), 'h').Price_level == 'Region'
+    # v4's District has the same name as v1's, in another Region
+    assert of(table([line('h', 1), *buyers(3, 100, v='v4')]), 'h').Price_level == 'country'
+
+
+@pytest.mark.parametrize('seed', range(3))
+def test_the_ladder_agrees_with_the_one_that_values_food_gaps(seed):
+    rng = np.random.default_rng(seed)
+    n = 400
+    d = pd.DataFrame({'t': W, 'i': [f'h{k}' for k in rng.integers(0, 120, n)], 'j': rng.choice(list('ab'), n),
+                      'u': rng.choice(['Tas', 'Kg'], n), 'v': rng.choice(list(PLACES), n),
+                      'q': rng.integers(1, 9, n).astype(float), 'paid': rng.integers(1, 9, n) * 100.})
+    d = d.drop_duplicates(['i', 'j', 'u'])
+    d['v'] = d.groupby('i').v.transform('first')
+    recipient = rng.random(len(d)) < .4
+    geo = geography()
+    food = d.assign(s='purchased').set_index(['t', 'v', 'i', 'j', 'u', 's'])
+    price, level, households, _, _ = T._purchase_gap_rung(
+        food, d.t.to_numpy(), d.u.to_numpy(), d.paid.to_numpy(), d.q.to_numpy(), ~recipient, recipient, geo=geo)
+    place = X._placed(d.assign(input='x', grade='', unit=d.u, own_cluster_only=False), geo, COUNTRY)
+    got = X._ladder(place[recipient].reset_index(drop=True), place[~recipient].reset_index(drop=True))
+    np.testing.assert_allclose(got.Price, price[recipient])
+    named = pd.Series(level[recipient]).replace({'national': 'country'}).fillna('')
+    assert got.Price_level.tolist() == named.tolist() and np.isfinite(price[recipient]).sum() > 20
+    assert (got.Price_households[got.Price.notna()].to_numpy() == households[recipient][got.Price.notna()]).all()
+
+
+# --- the ten-times rules ----------------------------------------------------
+
+def test_an_own_price_far_off_gives_way_unless_the_same_wrong_unit_is_on_both_sides():
+    other = buyers(5, 100)
+    low = of(table([line('h', 100, 100, 100), *other]), 'h')
+    assert (low.Price, low.Price_source, low.Value) == (100, X.LOCAL, 10000) and X.REPLACED in notes(low)
+    high = of(table([line('h', 10, 20000, 10), *other]), 'h')            # used what it bought
+    assert (high.Price, high.Value, notes(high)) == (2000, 20000, [X.TOO_HIGH])
+    more = of(table([line('h', 21, 20000, 10), *other]), 'h')            # used over twice of it
+    assert (more.Price, X.REPLACED in notes(more)) == (100, True)
+    near = of(table([line('h', 10, 9900, 10), *other]), 'h')             # 9.9 times: kept, no note
+    assert near.Price == 990 and notes(near) == []
+
+
+def test_a_purchase_far_off_the_country_median_prices_nobody_but_a_low_one_its_cluster():
+    usual = buyers(6, 100, v='v4')
+    high = [line('h', 1), *buyers(3, 5000, prefix='c'), *usual]
+    assert of(table(high), 'h').Price == 100
+    low = [line('h', 1), *buyers(3, 5, prefix='c'), *usual]
+    assert (of(table(low), 'h').Price, of(table(low), 'h').Price_level) == (5, 'v')
+    outside = [line('h', 1, v='v2'), *buyers(3, 5, prefix='c'), *usual]
+    assert of(table(outside), 'h').Price == 100                          # same District, not the cluster
+
+
+def test_a_unit_that_a_cluster_uses_for_something_smaller_gives_no_value():
+    """Seen from another input: three of the cluster's purchases in Sac are far too low."""
+    rows = [*buyers(6, 20000, v='v4', u='Sac'), *buyers(6, 20000, v='v4', u='Sac', input='Urea', prefix='u'),
+            *buyers(3, 200, u='Sac', prefix='c'), line('h', 40, u='Sac', input='Urea')]
+    row = of(table(rows), 'h')
+    assert pd.isna(row.Value) and pd.isna(row.Price) and notes(row) == [X.DOUBTFUL]
+    assert (row.Quantity, X.SEED != 'NPK') == (40, True)
+    seen = table(rows).attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['notes']
+    assert seen[X.DOUBTFUL]['rows'] == 1
+    two = [r for r in rows if r['i'] != 'c2']
+    assert of(table(two), 'h').Price == 20000
+
+
+# --- units ------------------------------------------------------------------
+
+@pytest.mark.parametrize('bought_u, used_u, price', [
+    ('Kg', 'Gramme', .1), ('Sac (50 kg)', 'Kg', 2), ('Kg', 'Sac (50 kg)', 5000), ('Tonne', 'Kg', .1),
+    ('Gramme', 'Kg', None), ('Kg', 'Tonne', None), ('Sac (50 kg)', 'Tonne', None)])
+def test_a_price_is_carried_down_a_size_band_and_never_up(bought_u, used_u, price):
+    row = of(table([line('h', 1, u=used_u), *buyers(3, 100, u=bought_u)]), 'h')
+    if price is None:
+        assert pd.isna(row.Price) and notes(row) == [X.SMALLER]
+    else:
+        assert row.Price == pytest.approx(price) and row.Price_source == X.LOCAL_SIZE
+
+
+def test_a_use_over_a_hundred_times_the_usual_has_no_value():
+    usual = [line(f'b{k}', 10, 1000, 10) for k in range(30)]
+    over, under = (of(table([line('h', q), *usual]), 'h') for q in (1001, 999))
+    assert pd.isna(over.Value) and X.HUNDRED in notes(over) and over.Quantity == 1001
+    assert under.Value == 99900
+    # the reference is at least one kilogram, and the cell at least 30 uses
+    grams = [line(f'b{k}', 5, 500, 5, u='Gramme') for k in range(30)]
+    assert of(table([line('h', 99, 9900, 99), *grams]), 'h').Value == 9900
+    assert notes(of(table([line('h', 101, 9900, 99), *grams]), 'h')) == [X.HUNDRED]
+    assert of(table([line('h', 1001), *usual[:28]]), 'h').Value == 100100
+
+
+@pytest.mark.parametrize('unit', ['Unknown', 'Autre', 'Value'])
+def test_a_unit_that_names_nothing_prices_nothing(unit):
+    row = of(table([line('h', 5, 500, 5, u=unit), *buyers(4, 100, u=unit)]), 'h')
+    assert pd.isna(row.Price) and notes(row) == [X.NO_UNIT] and row.Expenditure == 500
+
+
+def test_two_labels_of_one_code_price_each_other_where_the_country_says_so():
+    twin = {'t': W, 'input': 'Manure', 'used': 'Charrettée', 'bought': 'Charrette', 'derivation': 'k'}
+    rows = [line('h', 2, input='Manure', u='Charrettée'), *buyers(3, 1000, input='Manure', u='Charrette'),
+            line('n', 2, input='Compost', u='Charrettée'), *buyers(3, 900, input='Compost', u='Charrette', prefix='c')]
+    yes = table(rows, rules=X.Rules(units_alike=(twin,)))
+    assert (of(yes, 'h').Price, of(yes, 'h').name[-1]) == (1000, 'Charrettée')
+    assert pd.isna(of(yes, 'n').Price)                                   # another input
+    assert pd.isna(of(table(rows), 'h').Price)                           # no rule
+    own = table([line('o', 3, 4000, 4, input='Manure', u='Charrettée', bought_u='Charrette')],
+                rules=X.Rules(units_alike=(twin,)))
+    assert (of(own, 'o', u='Charrettée').Price, of(own, 'o', u='Charrettée').Price_source) == (1000, X.OWN)
+
+
+# --- seed -------------------------------------------------------------------
+
+def seeds(crop, **kw):
+    return line('h', 2, input='Seed', crop=crop, **kw)
+
+
+def test_crop_sales_price_seed_last_and_only_seed():
+    sold = [sale(f's{k}', 'Mil', 10, 2000) for k in range(3)]
+    row = of(table([seeds('Mil')], sold), 'h')
+    assert (row.Price, row.Price_source, row.Price_level) == (200, X.SALES, 'v')
+    bought = [seeds('Mil'), *buyers(3, 500, input='Seed', crop='Mil')]
+    assert of(table(bought, sold), 'h').Price_source == X.LOCAL
+    assert pd.isna(of(table([line('h', 2, crop='Mil')], sold), 'h').Price)
+    # the household's own sale is not a price from others
+    assert pd.isna(of(table([seeds('Mil')], [sale('h', 'Mil', 10, 2000), *sold[:2]]), 'h').Price)
+    weighed = [sale(f's{k}', 'Mil', 2, 2000, u='Tas', kg=10) for k in range(3)]
+    assert of(table([seeds('Mil')], weighed), 'h').Price_source == X.SALES_SIZE
+
+
+@pytest.mark.parametrize('crop, note', [
+    ('Coton', X.NOT_SEED), ('Pastèque', X.NOT_SEED), ('Tomate', X.NOT_SEED), ('Carotte', X.NOT_SEED),
+    ('Gombo', X.NOT_SEED), ('Melon', X.NOT_SEED), ('Autre crop', X.MIXED)])
+def test_sales_that_never_price_their_seed(crop, note):
+    row = of(table([seeds(crop)], [sale(f's{k}', crop, 10, 2000) for k in range(6)]), 'h')
+    assert pd.isna(row.Price) and notes(row) == [note]
+
+
+def test_a_sale_far_off_its_country_median_prices_nobody():
+    usual = [sale(f's{k}', 'Mil', 10, 2000, v='v4') for k in range(6)]
+    near = [sale(f'c{k}', 'Mil', 10, 30000) for k in range(3)]
+    assert of(table([seeds('Mil')], [*usual, *near]), 'h').Price == 200
+    low = [sale(f'c{k}', 'Mil', 100, 1000) for k in range(3)]            # no exception for its cluster
+    assert of(table([seeds('Mil')], [*usual, *low]), 'h').Price == 200
+
+
+def test_a_payment_for_the_seed_used_prices_that_household_only():
+    rule = {'t': W, 'input': 'Seed', 'derivation': 'k'}
+    rules = X.Rules(use_from_plots=(W,), payment_for_use=(rule,))
+    rows = [line(f'p{k}', 10, 3000, input='Seed', crop='Mil', plot='p') for k in range(4)]
+    rows += [line('h', 10, input='Seed', crop='Mil', plot='p'),
+             line('m', 10, 3000, input='Seed', crop='Riz', plot='p'), line('m', 5, input='Seed', crop='Riz', plot='q')]
+    out = table(rows, rules=rules)
+    p, m = of(out, 'p0'), of(out, 'm')
+    assert (p.Value, p.Price, p.Price_source, notes(p)) == (3000, 300, X.FOR_USE, [])
+    assert (p.Expenditure, p.Quantity) == (3000, 10)                     # the payment stands beside the use it is for
+    assert pd.isna(of(out, 'h').Price)
+    assert (m.Value, m.Quantity, notes(m)) == (3000, 15, [X.PART])       # the other plot has no payment
+    assert pd.isna(of(table(rows, rules=X.Rules(use_from_plots=(W,))), 'p0', u='Kg').Price)
+
+
+# --- mixed categories, corrected payments, site Q -------------------------
+
+def test_others_price_a_mixed_category_only_in_the_rounds_listed():
+    rows = [line('h', 1, input='Other organic'), line('o', 4, 60, 2, input='Other organic'),
+            *buyers(4, 30, input='Other organic')]
+    row = of(table(rows), 'h')
+    assert pd.isna(row.Price) and notes(row) == [X.MIXED]
+    assert of(table(rows), 'o').Price_source == X.OWN
+    listed = {'input': 'Other organic', 'j': X.ANY_CROP, 'scores': {W: {'others': True}, '2021-22': {'others': False}}}
+    assert of(table(rows, rules=X.Rules(mixed=(listed,))), 'h').Price == 30
+    later = [r | {'t': '2021-22'} for r in rows]
+    assert pd.isna(of(table(later, rules=X.Rules(mixed=(listed,)), rounds=('2021-22',)), 'h').Price)
+
+
+def test_a_corrected_payment_prices_others_only_when_its_key_is_classed(monkeypatch):
+    rows = [line('h', 1), *buyers(3, 100, Derivation='Niger::plot_inputs::new-correction')]
+    out = table(rows)
+    assert pd.isna(of(out, 'h').Price) and of(out, 'b0').Price == 100
+    assert of(out, 'b0').Derivation == 'Niger::plot_inputs::new-correction'
+    monkeypatch.setitem(X.PAYMENT_CLASSES, 'Niger::plot_inputs::new-correction', 'own')
+    assert of(table(rows), 'h').Price == 100
+
+
+def test_a_quantity_site_q_names_neither_prices_nor_is_valued():
+    usual = [line(f'b{k}', 10, 1000, 10) for k in range(40)]
+    row = of(table([line('h', 10, 1000, 10 ** 6), *usual]), 'h')
+    assert row.Price == 100 and row.Price_source == X.LOCAL and row.Quantity_purchased == 10 ** 6
+    assert X.QUANTITY in notes(of(table([line('h', 10 ** 6), *usual]), 'h'))
+
+
+# --- the plot answers -------------------------------------------------------
+
+@pytest.mark.parametrize('total, plots, own, note', [
+    (1000, 50, False, X.PLOTS_HIGH), (1000, 50, True, X.PLOTS_PAID), (50, 1000, False, X.PLOTS_LOW),
+    (1000, 101, False, None), (50, 499, False, None)])
+def test_a_total_far_from_the_households_plot_answers_is_noted(total, plots, own, note):
+    paid = (total * 100, total) if own else ()
+    rows = [line('h', total, *paid), line('h', plots / 2, plot='a'), line('h', plots / 2, plot='b'), *buyers(4, 100)]
+    row = of(table(rows), 'h')
+    assert row.Quantity == total and notes(row) == ([note] if note else [])
+    assert pd.isna(row.Value) if note == X.PLOTS_HIGH else row.Value == total * 100
+    counted = table(rows).attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['notes']
+    assert counted == ({note: {'rows': 1, 'Value': 0. if note == X.PLOTS_HIGH else total * 100.}} if note else {})
+
+
+def test_a_bare_sack_counts_as_any_size_it_can_have():
+    def note(input, kilos):
+        rows = [line('h', 10, input=input, u='Sac'), line('h', kilos, input=input, plot='a'),
+                *buyers(4, 100, input=input, u='Sac')]
+        return notes(of(table(rows), 'h'))
+    assert note('NPK', 24) == [X.PLOTS_HIGH] and note('NPK', 26) == []   # 250 to 500 kg
+    assert note('NPK', 4900) == [] and note('NPK', 5100) == [X.PLOTS_LOW]
+    assert note('Manure', 9000) == []                                    # 250 to 1,000 kg
+
+
+def test_plot_rows_are_never_added_to_a_total_and_are_counted_where_there_is_none():
+    out = table([line('h', 10, 1000, 10), line('h', 10, plot='a'), line('p', 5, plot='a')])
+    assert out.Quantity.sum() == 10 and out.attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['inputs_on_plots_only'] == 1
+    plots = table([line('h', np.nan, 1000, 10), line('h', 4, plot='a'), line('h', 6, plot='b')],
+                  rules=X.Rules(use_from_plots=(W,)))
+    assert of(plots, 'h').Quantity == 10 and of(plots, 'h').Value == 1000
+
+
+# --- other rounds -----------------------------------------------------------
+
+def rounds_evidence(prices):
+    rows = [line(f'{t}{k}', 1, p, 1, t=t, input='Manure') for t, p in prices.items() for k in range(5)]
+    flat = X._flat(frame(rows), None, COUNTRY)
+    return X._evidence(X._purchase_lines(flat, COUNTRY), PLAIN, X.stated_sizes)
+
+
+def test_a_price_unlike_the_other_rounds_is_blank_only_where_two_of_them_agree():
+    def found(**prices):
+        got = X.compare_rounds(rounds_evidence(prices))
+        return {(r.t, r.blank) for r in got[got.per.eq('')].itertuples()}
+    assert found(a=250, b=10, c=12, d=7) == {('a', True)}
+    assert found(a=250, b=10) == {('a', False), ('b', False)}            # which of the two is off?
+    assert found(a=250, b=10, c=90) == {('b', True)}
+    assert found(a=2500, b=10, c=150) == {('a', False), ('b', False)}    # the others disagree too
+    assert found(a=90, b=10, c=12) == set()
+
+
+def test_the_listed_cells_are_noted_and_the_blank_ones_lose_their_value():
+    cell = {'t': W, 'input': 'Manure', 'j': X.ANY_CROP, 'grade': X.AS_REPORTED, 'u': 'Kg'}
+    rows = [line('h', 3, input='Manure'), *buyers(4, 250, input='Manure')]
+    noted = of(table(rows, rules=X.Rules(unlike_rounds=(cell,))), 'h')
+    assert noted.Value == 750 and notes(noted) == [X.ROUNDS]
+    out = table(rows, rules=X.Rules(unlike_rounds=({**cell, 'blank': True},)))
+    assert pd.isna(of(out, 'h').Value) and notes(of(out, 'h')) == [X.ROUNDS] and of(out, 'h').Quantity == 3
+    assert of(out, 'b0').Value == 2500                                   # its own price, not the cell's
+
+
+# --- holdout, sizes, shape ---------------------------------------------------
+
+def test_a_withheld_household_prices_nothing_and_is_still_served():
+    rows = [line('h', 5, 600, 5), *buyers(3, 100), line('w', 5)]
+    out = table(rows, held_out={'h'})
+    row = of(out, 'h')
+    assert (row.Expenditure, row.Price, row.Price_source) == (600, 100, X.LOCAL)
+    assert pd.isna(of(table(rows, held_out={'h', 'b0'}), 'w').Price)
+    sold = [sale(f's{k}', 'Mil', 10, 2000) for k in range(3)]
+    assert pd.isna(of(table([seeds('Mil')], sold, held_out={'s0'}), 'h').Price)
+
+
+def test_units_iu_adds_kilograms_where_the_label_states_them():
+    out = table([line('h', 2, u='Sac (50 kg)'), line('k', 2, u='Tas'), line('p', 3, u='Litre')], units='iu')
+    got = out[['Quantity_iu', 'iu', 'iu_source']].astype(object).where(out[['Quantity_iu', 'iu', 'iu_source']].notna(), None)
+    got = {i: tuple(r) for i, r in zip(out.index.get_level_values('i'), got.to_numpy())}
+    assert got == {'h': (100, 'kg', 'exact'), 'k': (None, None, 'unsupported'), 'p': (3, 'L', 'exact')}
+
+
+def test_every_note_is_counted_and_attrs_can_be_written_to_a_parquet(tmp_path):
+    rows = [line('h', 1001, 9900, 99), line('z', 5, u='Unknown'), line('m', 1, input='Other organic'), line('q', np.nan, 50, 1, input='Urea', u='Tas'),
+            *[line(f'b{k}', 10, 1000, 10) for k in range(30)]]
+    out = table(rows)
+    counted = {n: c['rows'] for n, c in out.attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['notes'].items()}
+    seen = out.Price_note.dropna().str.split(X.NOTE_SEP).explode().value_counts().to_dict()
+    assert counted == seen and set(seen) == {X.QUANTITY, X.HUNDRED, X.NO_UNIT, X.MIXED, X.NOT_USED, X.UNCHECKED} <= set(X.NOTES)
+    assert len(set(X.NOTES)) == len(X.NOTES) and not any(X.NOTE_SEP in n for n in X.NOTES)
+    json.dumps(out.attrs)
+    out.to_parquet(tmp_path / 'x.parquet')
+
+
+def test_empty_tables_are_served_empty_with_their_levels():
+    empty = frame([line('h', 1)]).iloc[:0]
+    for view, levels in (('households', X.HOUSEHOLD_LEVELS), ('purchases', X.PURCHASE_LEVELS)):
+        out = X.build(empty, None, None, COUNTRY, rules=PLAIN, view=view)
+        assert len(out) == 0 and list(out.index.names) == levels
+
+
+# --- a fit in the place of a step -------------------------------------------
+
+class Fit:
+    """What a Metrology fit answers, from a list of ``{good, u, market, **answer}``."""
+
+    def __init__(self, level, answers, reports=(), fit_id='f' * 64):
+        self.manifest = {'domain': {'market': level}, 'reports': [{'table': 'x', 'role': 'y'}] if len(reports) else []}
+        self.answers, self.reports, self.fit_id = answers, reports, fit_id
+
+    def conversions(self, rows):
+        out = rows.copy()
+        for c in ('native_price', 'native_n', 'price_equivalent', 'factor_n', 'factor_anchor_n'):
+            out[c] = np.nan
+        for a in self.answers:
+            hit = np.logical_and.reduce([out[k] == a[k] for k in ('good', 'u', 'market')])
+            out.loc[hit, list(a)] = list(a.values())
+        return out
+
+    def measurements(self, table, role):
+        return pd.DataFrame(self.reports, columns=['country', 'i', 'evaluation']).set_index(['country', 'i'])
+
+
+def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
+    rows = [line('h', 5), line('o', 5, 600, 5), line('u', 2, u='Unknown'), line('n', 1, input='Urea'), *buyers(3, 100)]
+    fits = [Fit('v', [dict(good='NPK', u='Kg', market='v1', native_price=70., native_n=2)]),
+            Fit('Region', [dict(good='NPK', u='Kg', market='R1', native_price=80., native_n=3)])]
+    out = table(rows, price_step=X.FittedPrices(fits, COUNTRY))
+    row = of(out, 'h')                                                    # the cluster fit has two reports
+    assert (row.Price, row.Price_source, row.Price_level) == (80, X.FITTED, 'Region') and pd.isna(row.Price_households)
+    assert of(out, 'o').Price_source == X.OWN and notes(of(out, 'u')) == [X.NO_UNIT]
+    assert notes(of(out, 'n')) == [X.NO_FIT]
+
+
+def test_a_fitted_size_needs_ten_purchases_on_each_side():
+    rows = [line('h', 100), *buyers(3, 1000, u='Tas')]
+    def price(n, anchor):
+        fit = Fit('country', [dict(good='NPK', u='Tas', market=COUNTRY, price_equivalent=20., factor_n=n, factor_anchor_n=anchor)])
+        return of(table(rows, size_step=X.FittedSizes([fit], COUNTRY)), 'h')
+    ok = price(10, 10)
+    assert (ok.Price, ok.Price_source) == (50, 'local_median_fitted_size')
+    assert pd.isna(price(9, 10).Price) and pd.isna(price(10, 9).Price) and pd.isna(price(10, np.nan).Price)
+
+
+def test_the_labels_a_fit_must_use():
+    rows = pd.DataFrame({'t': W, 'v': 'v1', 'Region': 'R1', 'District': 'D1', 'input': ['Seed', 'NPK'], 'j': ['Mil', X.ANY_CROP],
+                         'grade': X.AS_REPORTED, 'u': ['Tas', 'Litre']})
+    got = X.fit_targets(rows, COUNTRY, 'District')
+    assert got.good.tolist() == ['Seed: Mil', 'NPK'] and got.unit.tolist() == ['kg', 'L']
+    assert set(got.market) == {'R1|D1'} and set(got.stage) == {'farm_input'} and set(got.currency) == {'XOF'}
+    assert set(X.fit_targets(rows, COUNTRY, 'country').market) == {COUNTRY}
+    with pytest.raises(X.CropExpendituresError, match='market='):
+        X.fit_targets(rows, COUNTRY, 'strata')
+
+
+def test_holdout_refuses_a_fit_that_used_the_household():
+    def check(evaluation, reports=True):
+        fit = Fit('v', [], [(COUNTRY, 'h', evaluation), (COUNTRY, 'k', 'in_fit'), ('Mali', 'h', 'in_fit')] if reports else [])
+        X._refuse_trained({'prices': [fit]}, COUNTRY, frozenset({'h'}))
+    check('held_out')
+    for bad in ('in_fit', 'unknown'):
+        with pytest.raises(X.CropExpendituresError, match='fit it again without them'):
+            check(bad)
+    with pytest.raises(X.CropExpendituresError, match='carries no reports'):
+        check('held_out', reports=False)
+
+
+# --- the call and the declarations ------------------------------------------
+
+@pytest.mark.parametrize('kw, error', [
+    (dict(labels='Aggregate'), 'labels='), (dict(units='kgs'), "'iu'"), (dict(view='lines'), 'view='),
+    (dict(valuation='sale_price'), 'valuation'), (dict(metrology='fit'), 'Metrology fit'),
+    (dict(metrology={'price': None}), 'Metrology fit'), (dict(view='purchases', holdout=['a']), 'household table'),
+    (dict(view='purchases', units='iu'), 'household table'), (dict(allow_inferred=False), 'allow_inferred'),
+    (dict(holdout='a'), 'collection'), (dict(basis='total'), 'basis')])
+def test_what_the_call_refuses(kw, error):
+    with pytest.raises((TypeError, ValueError), match=error):
+        _check_table_kwargs(X.TABLE, **kw)
+
+
+def test_view_belongs_to_this_table_only():
+    with pytest.raises(TypeError, match="only 'crop_expenditures'"):
+        _check_table_kwargs('plot_inputs', view='purchases')
+    with pytest.raises(TypeError, match='valuation='):                   # crop_disposition's rule stands
+        _check_table_kwargs('crop_disposition', holdout=['h1'])
+    assert _check_table_kwargs(X.TABLE, holdout=['h1'])['holdout'].of('Mali') == {'h1'}
+
+
+def test_only_countries_with_a_rules_file_have_the_table():
+    import lsms_library as ll
+    assert X.countries() == ['Burkina_Faso', 'Mali', 'Niger'] == ll.Feature(X.TABLE).countries
+    uganda = ll.Country('Uganda', preload_panel_ids=False)
+    assert not hasattr(uganda, X.TABLE) and X.TABLE not in dir(uganda)
+    with pytest.raises(AttributeError, match='Countries that do: Burkina_Faso, Mali, Niger'):
+        uganda.crop_expenditures()
+    assert X.TABLE in dir(ll.Country('Mali', preload_panel_ids=False)) and X.TABLE in ll.features(country='Mali')
+    assert X.TABLE not in ll.features(country='Uganda') and X.TABLE in ll.features()
+    # nothing is declared, so nothing is built or cached
+    assert X.TABLE not in ll.Country('Mali', preload_panel_ids=False).data_scheme
+
+
+def test_the_registry_has_every_key_the_table_names():
+    for c in X.countries():
+        listed, rules = records_for(c, X.TABLE), X.rules_for(c)
+        named = {k for keys in X.DERIVATION_KEYS.values() for k in keys}
+        named |= {r['derivation'] for r in (*rules.units_alike, *rules.payment_for_use)}
+        named |= {f'::{X.TABLE}::{n}' for n in ('no-value', 'plots-disagree', 'price-unlike-other-rounds')}
+        assert named == set(listed)
+        for key, r in listed.items():
+            assert callable(resolve_callable(r.function)) and callable(resolve_callable(r.inputs)), key
+
+
+def test_every_registered_correction_of_a_purchase_is_classed():
+    """A key registered on plot_inputs' payments or quantities must say whether it may price others."""
+    for c in X.countries():
+        keys = {k for k in derivation_records(c) if k.startswith(f'{c}::plot_inputs::')}
+        assert keys <= set(X.PAYMENT_CLASSES), f'{c}: class these in crop_expenditures.PAYMENT_CLASSES'
+    assert set(X.PAYMENT_CLASSES.values()) <= set(X.PRICING_CLASSES) | {'estimated', 'suspect'}
+
+
+def test_the_rules_files_say_what_the_rules_say():
+    for c in X.countries():
+        for m in X.rules_for(c).mixed:
+            assert pd.Series([m['input'], m['j']]).str.contains(X.MIXED_LABEL).any()
+            for t, s in m['scores'].items():
+                # others may price it only on 30 or more hidden purchases, half within a factor of 1.5
+                assert not s['others'] or (s['priced'] >= 30 and s['error'] <= .405), (c, m['input'], m['j'], t)
+
+
+def test_an_edit_here_rebuilds_no_table():
+    """The table is calculated on every call, so nothing of this module may enter a build fingerprint."""
+    from lsms_library import _build_registry as R
+    seen = set()
+    for _, (fn, _tables) in sorted(R._BUILD_TRANSFORMS.items()):
+        R._closure_parts(fn, seen)
+    assert len(seen) > 20 and not [q for q in seen if 'crop_expenditures' in q]
+
+
+# --- the served tables ------------------------------------------------------
+
+#: million CFA, rows with a use, rows with a value: approved 2026-12-24, ledger 2395 §4.10
+SERVED = {
+    'Burkina_Faso': {'2018-19': (509.2, 22877, 21801), '2021-22': (293.8, 12218, 11156)},
+    'Mali': {'2014-15': (76.2, 9604, 5897), '2017-18': (879.9, 28970, 27549), '2018-19': (560.0, 12504, 10923),
+             '2021-22': (543.6, 12401, 11209)},
+    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (17.3, 8111, 5259), '2018-19': (110.2, 13401, 13167),
+              '2021-22': (63.1, 12408, 10070)},
+}
+
+
+@pytest.fixture(scope='module', params=list(SERVED))
+def served(request):
+    """``(country, plot_inputs, table, purchase view)``."""
+    from lsms_library import Country
+    c = Country(request.param)
+    with held(f'{c.name} crop_expenditures'), warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return c, c.plot_inputs(), c.crop_expenditures(), c.crop_expenditures(view='purchases')
+
+
+def test_served_totals(served):
+    c, _, out, _ = served
+    used = out[out.Quantity.gt(0)]
+    got = {t: (round(float(d.Value.sum()) / 1e6, 1), len(d), int(d.Value.notna().sum())) for t, d in used.groupby('t')}
+    assert got == SERVED[c.name]
+
+
+def test_served_rows_are_one_per_key_and_lose_no_household(served):
+    c, plots, out, lines = served
+    assert out.index.is_unique and lines.index.is_unique
+    assert set(out.index.names) == set(X.HOUSEHOLD_LEVELS) and set(lines.index.names) == set(X.PURCHASE_LEVELS)
+    assert not out.index.to_frame().isna().any(axis=None)
+    recorded = plots[(plots.index.get_level_values('plot_id') == X.FARM)
+                     & (plots.Quantity.gt(0) | plots.Quantity_purchased.gt(0) | plots.Value_purchased.gt(0)).fillna(False)]
+    ids = lambda d: set(zip(d.index.get_level_values('t'), d.index.get_level_values('i')))  # noqa: E731
+    assert ids(recorded) <= ids(out) <= ids(plots)
+
+
+def test_served_payments_are_the_recorded_ones(served):
+    _, plots, out, lines = served
+    recorded = plots.Value_purchased.astype(float).where(lambda x: x.gt(0)).groupby('t').sum()
+    for frame_ in (out, lines):
+        np.testing.assert_allclose(frame_.Expenditure.astype(float).groupby('t').sum(), recorded)
+
+
+def test_served_value_is_quantity_times_price_or_blank_with_a_reason(served):
+    _, _, out, _ = served
+    used = out[out.Quantity.gt(0)]
+    ok = used.Value.notna()
+    np.testing.assert_allclose(used.Value[ok].astype(float), (used.Quantity * used.Price)[ok].astype(float))
+    assert used.Price_source.notna().equals(ok) and used.Price_note[~ok].notna().all()
+    assert used.Price_households[used.Price_source.str.startswith(('local', 'crop')).fillna(False)].ge(3).all()
+    seen = set(out.Price_note.dropna().str.split(X.NOTE_SEP).explode())
+    assert seen <= set(X.NOTES)
+    blank = out.Price_note.str.contains('|'.join((X.DOUBTFUL, X.PLOTS_HIGH, X.HUNDRED, X.QUANTITY))).fillna(False)
+    assert out.Value[blank].isna().all() and out.Price[blank].isna().all()
+    paid = out[out.Price_note.str.contains(X.PLOTS_PAID).fillna(False)]
+    assert paid.Value.notna().all() and paid.Price_source.eq(X.OWN).all()
+
+
+def test_served_counts_are_in_attrs(served):
+    c, _, out, lines = served
+    waves = out.attrs[X.ATTRS_KEY][c.name]['waves']
+    for t, d in out.groupby('t'):
+        seen = d.Price_note.dropna().str.split(X.NOTE_SEP).explode().value_counts().to_dict()
+        assert {n: k['rows'] for n, k in waves[t]['notes'].items()} == seen
+    assert sum(sum(w.values()) for w in lines.attrs[X.ATTRS_KEY][c.name]['waves'].values()) == len(lines)
+    stated = {k: v['rows'] for k, v in out.attrs['derivations'][c.name].items() if f'::{X.TABLE}::' in k}
+    assert stated == X.derivation_counts(out, c.name) and set(stated) <= set(records_for(c.name, X.TABLE))
+    json.dumps(out.attrs)
+
+
+def test_a_request_for_one_round_is_a_slice_of_the_whole(served):
+    c, _, out, _ = served
+    for t in list(SERVED[c.name])[-1:]:
+        one = c.crop_expenditures(waves=[t])
+        pd.testing.assert_frame_equal(one, out[out.index.get_level_values('t') == t])
+
+
+def test_the_listed_unlike_rounds_are_what_the_purchases_show(served):
+    """``unlike_rounds:`` in the country's file, recalculated: cells, figures and which are blank."""
+    c, plots, _, _ = served
+    flat = X._flat(plots, c.cluster_features(), c.name)
+    found = X.compare_rounds(X._evidence(X._purchase_lines(flat, c.name), X.rules_for(c.name), X.stated_sizes))
+    key = lambda d: (d['t'], d['input'], d['j'], d['grade'], d.get('u') or '', d.get('per') or '')  # noqa: E731
+    got = {key(r): r for r in found.to_dict('records')}
+    listed = {key(r): r for r in X.rules_for(c.name).unlike_rounds}
+    assert set(got) == set(listed)
+    for k, r in listed.items():
+        assert got[k]['purchases'] == r['purchases'] and bool(got[k]['blank']) == bool(r.get('blank'))
+        assert (r['median'], r['others']) == pytest.approx((got[k]['median'], got[k]['others']), rel=.05)
+    assert {k[1] for k, r in listed.items() if r.get('blank')} <= {'Manure'}
+
+
+def test_a_withheld_household_is_valued_from_the_others(served):
+    c, _, out, _ = served
+    t = list(SERVED[c.name])[-1]
+    whole = out[out.index.get_level_values('t') == t]
+    own = whole[whole.Price_source.eq(X.OWN).fillna(False)]
+    ids = sorted(own.index.unique('i'))[::20]
+    got = c.crop_expenditures(waves=[t], holdout=ids)
+    mine = got[got.index.get_level_values('i').isin(ids)]
+    assert not mine.Price_source.fillna('').str.startswith(X.OWN).any() and mine.Value.notna().sum() > 10
+    assert len(got) == len(whole) and got.attrs[X.ATTRS_KEY][c.name]['holdout'] == {'households': len(ids), 'found': len(ids)}
+    # the hidden prices are predicted: half within a factor of 1.5
+    off = np.log((mine.Price.astype(float) / own.Price.astype(float).reindex(mine.index)).dropna())
+    assert len(off) > 10 and off.abs().median() < .405
+
+
+def test_feature_serves_both_views_of_every_country():
+    import lsms_library as ll
+    f = ll.Feature(X.TABLE)
+    with held('crop_expenditures'), warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out, lines = f(['Mali', 'Niger'], waves=['2018-19']), f(['Niger'], waves=['2011-12', '2018-19'], view='purchases')
+        niger = ll.Country('Niger').crop_expenditures(waves=['2011-12', '2018-19'], view='purchases')
+    assert 'purchase_obs' in lines.index.names and lines.index.is_unique and len(lines) == len(niger)
+    assert set(out.attrs[X.ATTRS_KEY]) == {'Mali', 'Niger'} and out.index.is_unique
