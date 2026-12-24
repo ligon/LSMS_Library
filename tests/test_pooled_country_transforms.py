@@ -37,7 +37,7 @@ ELSEWHERE = {
         crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
         missing_codes nigeria_harvest shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
-        currency derivations diagnostics null_index_audit null_read_audit population recall
+        crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
         sampling unknown_age_audit''',
     'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
         'metrology',

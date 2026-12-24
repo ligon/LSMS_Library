@@ -14,24 +14,45 @@ costs = ll.Country('Mali').crop_expenditures()
 **Read this before adding anything up.** Medians and most rows are sound. Totals
 and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
-payment and its answers per plot. Of the 63 that could be judged, 39 were wrong
+payment and its answers per plot. Of the 70 that could be judged, 43 were wrong
 or doubtful, most by 5 times or more. The one percent of rows with the largest
 values holds 12 to 28% of a round's total. So use medians, or look at the largest
 rows yourself.
 
-Rows with something to know about them carry a `Price_note`. To leave their values out:
+Rows with something to know about them carry a `Price_note`. Not every note speaks
+against the value: some say that the value is the payment, or that there was nothing
+to compare a household's own price with. The first line below leaves out every value
+with a note, the second only those that a note speaks against:
 
 ```python
 value = costs.Value[costs.Price_note.isna()]
+
+against = 'replaced|too low|unlike other rounds|few buyers|has no price'
+value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 ```
+
+| | round | rows with a value, million CFA | first line leaves out | second line leaves out |
+|---|---|---|---|---|
+| Burkina Faso | 2018-19 | 21,801, 509.2 | 2,099, 52.4 | 1,627, 30.8 |
+| | 2021-22 | 11,156, 293.8 | 303, 16.7 | 31, 1.5 |
+| Mali | 2014-15 | 5,897, 76.2 | 46, 2.5 | 21, 0.9 |
+| | 2017-18 | 27,549, 879.9 | 46, 9.0 | 30, 7.2 |
+| | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
+| | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
+| Niger | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
+| | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
+
+Niger's two earlier rounds have no such rows. In Burkina Faso 2018-19, 1,529 of the
+1,627 are compost carts priced from 8 households.
 
 Do this for values only. Dropping the whole rows would also drop payments: 219 of
 the 1,016 million CFA paid in Mali, for the most part purchases without a use in the
 same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
-household's total with its answers per plot. In an earlier reading it found 11 of 38
-errors. Of the 39 above, only two carry it.
+household's total with its answers per plot. It has already taken the value from 52
+rows whose total is too high. Of the 43 above, 11 carry some note and only two carry
+that one.
 
 ## Which countries and rounds
 
@@ -139,11 +160,13 @@ place level per round, with the value behind each note.
 
 * **Manure and compost, Mali 2014-15.** Purchases in kilograms put manure at 250
   CFA per kg (26 purchases), 20 times what later rounds say (10, 12 and 7 CFA). Its
-  91 rows have no value. Compost in kilograms costs 220 there (26 purchases) and
-  240 in 2017-18 (5 purchases), so no rule touches it: 9.4 million, and seven of
-  the ten largest values of that round. We doubt it.
+  91 rows have no value. Compost in kilograms costs 220 there (26 purchases), as
+  much as urea and DAP (230 each), while a whole cart of compost costs 500. No rule
+  touches it, because 2017-18 says 240 (5 purchases) and later rounds do not ask
+  about compost: 9.4 million, and seven of the ten largest values of that round. We
+  doubt it.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
-  wrote kilograms as sacks. Nine of the ten largest values look like that.
+  wrote kilograms as sacks. All of the ten largest values look like that.
 * **Herbicide in grams, Mali.** 1,000 CFA per gram in 2021-22 (27 purchases) and 40
   in 2018-19 (28). With two rounds nothing says which is off, so both are only noted.
 * **Carts.** In Burkina Faso 2018-19 a cart used and a cart bought are priced as one

@@ -280,7 +280,7 @@ The ten largest values of each round under the approved rules, 100 rows, against
 | Niger 2021-22 | 5 | 1 | | | 4 |
 | all | 20 | 34 | 4 | 13 | 29 |
 
-**So of the 71 large rows that can be judged, 20 are right.** The rules removed the errors of 1,000 times; errors of 10 to 100 times are still there, and the largest rows are where they collect. Together the ten rows are 4 to 19% of a round. By type:
+**So of the 71 large rows that can be judged, 20 are right** (read again under one definition in §4.10: 20 of 73)**.** The rules removed the errors of 1,000 times; errors of 10 to 100 times are still there, and the largest rows are where they collect. Together the ten rows are 4 to 19% of a round. By type:
 - *Quantity or unit.* 40,000 Kg used for what the plots call 40 sacks (3290160); 25 Tonne for 25 Kg (169017); all ten of Mali 2017-18 are kilograms as sacks.
 - *Payment.* A digit too many (343009: 4,700 kg for 10.3 million); one household, three rows (414001).
 - *Price.* Two are the groundnut sales of §4.5. Eight are manure in Mali 2014-15 at 250 CFA per kg, below. Two are herbicide in grams at about 1,000 CFA per gram in Mali 2021-22.
@@ -353,9 +353,28 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 
 `tests/test_crop_expenditures.py` holds these totals and counts. `parity.py` compared the module with the prototype behind §4.2 to §4.9, before the five points were added: the same rows, and the same value on all but 12. Those 12 are Burkina Faso 2018-19 carts of other inputs than manure and compost, which the prototype pooled and the approved rule does not.
 
-**The largest rows again.** The ten largest of each round, read against the payment and the plot answers: 24 right, 39 wrong or doubtful, 37 with nothing to compare or unclear. So most of the very largest values are still wrong. Of the 39, nine are fertilizer or compost in Mali 2017-18 that looks like kilograms written as sacks, in clusters the mark misses. Two carry `plots disagree`; the comparison with plots finds only part of the errors.
+**The largest rows again.** §4.7 found 51 of 71 not right, and a second reading, of the built table, 39 of 63. The two differ mostly because other rows are on top now, and a little because I kept only counts and did not judge alike. So I read both lists again under one definition and kept the verdict and reason for each row (`largest_read.csv`, 131 rows).
+
+- *Right:* a payment for the whole amount, or plot answers within twice the total, and a price within three times the usual one. Crops named "other" have no usual price.
+- *Wrong or doubtful:* the plots, the payment or the price contradict the value. In Mali 2017-18, fertilizer used by the 150 sacks or more counts as kilograms (§4.6).
+- *Nothing to compare:* neither. In Mali 2014-15 and 2017-18 the total is the sum of the plot answers, so they are no second answer.
+
+| rows | right | wrong or doubtful | nothing to compare | all |
+|---|---|---|---|---|
+| in both lists | 20 | 23 | 26 | 69 |
+| only in the plan's list | 0 | 30 | 1 | 31 |
+| only in the table's list | 7 | 20 | 4 | 31 |
+| **the plan's list** | 20 | 53 | 27 | 100 |
+| **the table's list** | 27 | 43 | 30 | 100 |
+
+So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 20 are wrong too. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 0 / 9 / 1, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 43, 11 carry a note and two carry `plots disagree`. One person read these rows, and the limits are a choice.
 
 **Compost in Kg, Mali 2014-15**, is the largest single doubt left: 48 rows, 31 with a value, 9.4 of the round's 76.2 million, seven of its ten largest rows. The price is 220 CFA per kg (26 purchases). No rule touches it, because the one other round that has a price per kilogram says 240 (5 purchases).
+
+- *Why it is doubtful.* In the same round urea and DAP cost 230 per kg and NPK 238 (625, 301 and 94 purchases), and a whole cart of compost 500 (16). The compost that was bought looks like fertilizer from a bag. In 2017-18 a sack of compost costs 11,833 (30), a sack of fertilizer 11,500.
+- *Later rounds do not ask about compost.* The EHCVM card has animal waste and household refuse (served as `Manure` and `Other organic`). Household refuse is 375 per kg in 2018-19 (6 purchases) and 300 in 2021-22 (1); animal waste is 12 (17) and 7 (5).
+- *A note without losing the value* is possible: notes and blanks are separate in the code. But the general rule for unlike rounds cannot set it, because the two rounds agree, and `price unlike other rounds` would say something untrue. It would take an entry for this one price in Mali's `crop_expenditures.yml` and a wording of its own, such as `price as high as fertilizer`.
+- *What a blank would cost.* All 31 rows are 9.4 million, and 10 of them have an own payment (0.28 million paid). The 21 that were never bought are 9.1 million.
 
 **Three manure rows had a sound own price.** Of the 91, three households paid about 10 CFA per kg, as in later rounds. The ten-times rule replaced that by the local 250, and the rule for unlike rounds then left them blank. Keeping their own price would take one line. I left it as approved.
 
@@ -521,13 +540,12 @@ Left as it is, for Sue to know:
 - Rows below the ten largest. Of the large rows that can be judged most are wrong (§4.7), so errors of 10 to 100 times must be expected further down too.
 - Mali 2014-15 and Niger 2011-12 and 2014-15 against any second answer about payments: there is none.
 - Seed in Kg looks first at sales in Kg, then at every sale the survey gives in kilograms. With proposal 2 in place, one pool of both gives 138.6 instead of 140.8 million in Mali 2014-15 and 1,035.4 instead of 1,038.1 in 2017-18, where it moves about 7,500 rows a little (`sales10.py`, before the cotton rule). I keep the order of the design and cannot say which is better.
-- The branch `sweep/ehcvm-payments-20261223`: I read its diff at `f5391bec7`, where it changed no served row in these countries, and did not rebuild on it. Step 2 is stacked on its head, so every number here is measured again there.
 - Whether a better Metrology fit would beat the local medians. Only the plain one was tried (§6).
-- These numbers are from before the EHCVM payments change (§13).
+- The EHCVM payments branch can still change in review. If it does, §13's comparison has to be repeated.
 
 ## §13 Step 2, the plan and what was done
 
-Built on `48d407485`; the EHCVM payments head is merged when Sue sends it. Module, registry entries, guide page, `data_info.yml` entries, and the rounds' special cases in `countries/{C}/_/crop_expenditures.yml`.
+Built on `48d407485`; the EHCVM payments head `785bec4dd` (PR #2463) is merged at `f661d338c`, and this PR is stacked on it. Module, registry entries, guide page, `data_info.yml` entries, and the rounds' special cases in `countries/{C}/_/crop_expenditures.yml`.
 
 Registry: framework entries for own purchase, local median, stated size and crop sales; `Burkina_Faso::crop_expenditures::manure-cart-labels-pooled` and `::compost-cart-labels-pooled`, with the round in `waves:`; `Mali::crop_expenditures::seed-payment-for-use`; the mixed-category list with its scores; the crops never priced by their sales.
 
@@ -537,10 +555,14 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 - *Tests.* `tests/test_crop_expenditures.py`: 101, of which 25 read the served tables, built cold in a private root.
 - *Faults.* 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
 - *Neighbours* (at `103348a93`, cold). 1,039 of 1,049 tests passed at first. Four pinned the list of report carriers and now name this one. Six were Malawi and GhanaLSS builds killed for want of memory; run alone, they pass (`c18f737fc`).
-- *Merge.* The payments head `8709dc69a` merges without conflict (tried with `git merge-tree`, not made). For the three countries it changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. So these numbers should stay; they are measured again after the merge.
+- *Merge.* For the three countries the payments branch changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. It also brings development `555f16471`. Before and after the merge (`e8f60aab3` and `f661d338c`), both built cold in private roots, `plot_inputs`, `crop_production`, `cluster_features` and both views of this table are the same frame, cell for cell, in all three countries (`arm.py`, `armcmp.py`). So the totals and scores above stand.
+
+**When the table is widened** to the other EHCVM countries, two things in the payments branch matter: sixteen corrected payments of Côte d'Ivoire carry a `Derivation` key, which has to be placed in `PAYMENT_CLASSES` (a test compares, for the countries served), and 13 payments of 9,999 are missing, so those purchases have a quantity and no payment.
 
 ## §14 Draft PR body
 
+> Stacked on #2463 (EHCVM input payments, `785bec4dd`), which should be reviewed first. Only the commits after it belong here. For the ten rounds below it changes no row.
+>
 > Adds `crop_expenditures`: what a household paid for crop inputs, and what the inputs it used were worth, bought or not. It is calculated when asked for. `plot_inputs` and every cached table stay as they are.
 >
 > ```python
@@ -553,7 +575,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 > - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`.
 > - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. `holdout=` hides households, to test any method on the same payments.
 >
-> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 39 of the 63 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
+> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 43 of the 70 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
 >
 > | | round | paid, million CFA | value of the use | uses with a value | hidden purchases: half priced within a factor of |
 > |---|---|---|---|---|---|
