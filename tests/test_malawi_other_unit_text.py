@@ -92,7 +92,7 @@ def test_the_order(malawi, line, want):
 def test_the_texts_read_as_something_else(malawi):
     """Each is a clear amount; 350 litres of juice is left without a unit."""
     tree = ast.parse((ROOT / "2019-20" / "_" / "food_acquired.py").read_text())
-    node, = [n.value for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == "SPECIFY_TEXTS"]
+    node, = [n.value for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SPECIFY_TEXTS"]
     read = {k.value: getattr(v, "value", None) if isinstance(v, ast.Constant) else None
             for k, v in zip(node.keys, node.values)}
     assert read.pop("350L BOTTLE") is None

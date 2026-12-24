@@ -287,7 +287,8 @@ def test_2019_20_script_joins_on_the_item_number(monkeypatch, malawi):
            ("FRESH FISH", "9", 0.3), ("GROUND NUT (NUTS)", "6A", 0.4),
            ("GROUNDNUT (SHELLED)", "6A", 0.6), ("OTHER (SPECIFY)", "10", 0.8),
            ("PORK, FILLET", "9", 0.9), ("BEEF, HAM", "9", 0.7)],
-        columns=["item_name", "unit_code", "factor"]).assign(region="North", unit_name="", Otherunit="")
+        columns=["item_name", "unit_code", "factor"]).assign(region="North", Otherunit="")
+    published["unit_name"] = "UNIT " + published.unit_code
     assert set(published.item_name) == set(items.factor_item)
     assert _run(monkeypatch, malawi, "2019-20", [
         ("Okra / therere", "10A"), ("Sugar", "22"), ("Bean, white", "1"), ("Fresh milk", "9"),
@@ -302,7 +303,7 @@ def test_2019_20_script_reads_the_specify_text(monkeypatch, malawi):
     items = _items("2019-20").dropna(subset=["factor_item"])
     soya, okra = "SOYBEAN FLOUR", "OKRA"
     published = pd.DataFrame(
-        [(name, str(900 + n), "", "", 1.0) for n, name in enumerate(items.factor_item.unique())]
+        [(name, str(900 + n), f"UNIT {n}", "", 1.0) for n, name in enumerate(items.factor_item.unique())]
         + [(soya, "23", "OTHER (SPECIFY)", "CUP", 0.5), (soya, "23", "OTHER (SPECIFY)", "BASIN", 4.5),
            (soya, "9", "PIECE", "", 0.2), (okra, "23", "OTHER (SPECIFY)", "BASIN", 3.0)],
         columns=["item_name", "unit_code", "unit_name", "Otherunit", "factor"]).assign(region="North")
