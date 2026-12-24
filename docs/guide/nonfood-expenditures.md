@@ -153,7 +153,8 @@ The later forms also ask for the household's total health spending (2018-19 and 
 education spending (2015-16 on). The totals are not in this table, because they would count the
 same spending twice. Where a total is more than its items add up to, the difference is
 `Health Expenditure, Not Itemised` or `Education Expenses, Not Itemised`, and `Derivation` says so
-on those rows. To see the recorded totals:
+on those rows. In 2005-06 both items are amounts the form recorded as not split, so `Derivation` is
+empty. To see the recorded totals:
 
 ```python
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')

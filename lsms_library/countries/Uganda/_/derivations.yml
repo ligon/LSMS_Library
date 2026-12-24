@@ -907,8 +907,9 @@ Uganda::nonfood_expenditures::health-not-itemised:
     - text: Where the total is below its items (49 and 23 households) the items are right.
       basis: modelling-choice
       evidence: >-
-        Nothing in the files decides each case.  In 21 of the 23 households of 2019-20 the
-        illness module agrees with the total instead.
+        In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
+        of these items are probably too high.  The files do not say which item, so nothing is
+        changed.  The items exceed the total by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
   contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
   since: '2026-12-24'
 
