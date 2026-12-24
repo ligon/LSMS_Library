@@ -2486,7 +2486,8 @@ no crosswalk is constructed. There are 84 served unit-size labels and 55
 harmonized item labels from 57 observed product codes. The full dictionary
 has six many-to-one j groups; only bread and okra have multiple members in
 the held observations. Of 54,669 source rows, 53,479 item labels map and
-1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais). Both quote
+1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais) [2026-12-24: now mapped, see
+"community_prices: eggs, maize flour and tea" below]. Both quote
 slots of all of these rows survive. 43,939 source rows have equal quote pairs;
 equality does not justify deleting a slot. Each grappe has exactly one vague,
 so visit identifies its fielding period, not a claim of repeat cluster visits.

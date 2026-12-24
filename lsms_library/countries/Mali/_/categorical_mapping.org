@@ -506,9 +506,11 @@ accented cover labels pass through unchanged.
 | # community_prices items (EACI 2014-15 s04q01) — price-questionnaire item labels not already covered by the food_acquired/crop_production codes above; each REUSES the consumed-food Preferred Label so community_prices.j joins food_acquired.j / crop_production.j |                                              |         |         |         |
 | Cube alimentaire (Maggi)                                                                             | Cube alimentaire                             | x       | ---     | ---     |
 | Pâtes almentaires                                                                                    | Pâtes alimentaires                           | x       | ---     | ---     |
-| Thé en paquet ou sachet                                                                              | Thé                                          | x       | ---     | ---     |
+| Thé en paquet ou sachet                                                                              | Thé en paquet ou en sachet                   | x       | ---     | ---     |
 | Tomate fraiche                                                                                       | Tomate fraîche                               | x       | ---     | ---     |
 | Viande mouton                                                                                        | Viande de mouton                             | x       | ---     | ---     |
+| Farine de Maïs                                                                                       | Farine de maïs                               | ---     | x       | ---     |
+| Oeufs                                                                                                | Œufs                                         | ---     | x       | ---     |
 
 #+name: Roof
 | Alternate Spelling | Preferred Label |

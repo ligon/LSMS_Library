@@ -1,0 +1,28 @@
+"""Mali community prices: a food has the name food_acquired serves in that wave."""
+import pytest
+
+from lsms_library import local_tools
+from lsms_library.paths import countries_root
+
+
+@pytest.fixture(scope='module')
+def foods():
+    return local_tools.df_from_orgfile(
+        countries_root() / 'Mali' / '_' / 'categorical_mapping.org',
+        name='harmonize_food', to_numeric=False)
+
+
+@pytest.mark.parametrize('wave,price_label,household_label', [
+    ('2014-15', 'Thé en paquet ou sachet', 'Thé en paquet ou en sachet'),
+    ('2018-19', 'Oeufs', 'Œufs'),
+    ('2018-19', 'Farine de Maïs', 'Farine de maïs'),
+])
+def test_price_label_and_household_label_share_a_name(foods, wave, price_label, household_label):
+    code = foods['Code'].astype(str).str.strip()
+    names = {}
+    for label in (price_label, household_label):
+        row = foods[code == label]
+        assert len(row) == 1, label
+        assert row[wave].iloc[0].strip() == 'x', label
+        names[label] = row['Preferred Label'].iloc[0].strip()
+    assert names[price_label] == names[household_label]
