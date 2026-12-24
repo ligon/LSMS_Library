@@ -55,7 +55,10 @@ household_roster:
                 '2': F
                 1: M
                 2: F
-        Age: AGEY
+        Age:
+            - AGEY
+            - AGEM
+            - YB
         Relationship:
             - REL
             - mapping:
