@@ -63,6 +63,7 @@ def test_crop_then_unit_is_dropped_where_the_cell_is_thin():
     assert by_value[3000]['rung'] == 't,use'
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_both_tails_report_only_and_the_frame_is_unchanged(monkeypatch):
     monkeypatch.delenv('LSMS_QUANTITY_STRICT', raising=False)
     monkeypatch.setattr(q, '_QUANTITY_LEDGER', {})

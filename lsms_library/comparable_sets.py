@@ -926,15 +926,18 @@ def screen_comparable_sets(df: Any, *, country: str, table: str) -> list[dict[st
     for kind in KINDS.values():
         if kind.table != str(table):
             continue
+        failure = None
         try:
             reports.extend(audit_comparable_sets(df, country=country, table=table,
                                                  kind=kind.site))
         except ComparableSetError:
             raise
         except Exception as exc:                                   # noqa: BLE001
+            failure = Q._failure_text(exc)
+        if failure:            # after the except block, as check_quantities does
             warnings.warn(
                 f"{country}/{table}: {kind.site} screen could not run "
-                f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+                f"({failure}). The table itself is unaffected, "
                 f"but {kind.unrun}.", kind.warning, stacklevel=3)
     return reports
 
@@ -956,7 +959,7 @@ _UNCHECKED_WORDS = (
 
 
 def format_report(report: dict[str, Any]) -> str:
-    """The warning text for a report of :func:`audit_comparable_sets`."""
+    """The ``LSMS_QUANTITY_DETAIL=1`` text for a report of :func:`audit_comparable_sets`."""
     kind = KINDS[report["site"]]
     where = f"{report['country']}/{report['table']} {report['wave']}"
     offenders = report["offenders"]
