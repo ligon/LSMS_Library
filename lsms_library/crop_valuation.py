@@ -94,6 +94,14 @@ stays as recorded and prices nothing:
   (``own_sale_price_implausible``);
 - it leaves every median and the price-implied kilograms; a use that only such sales
   could price is left blank too (``only_implausible_sale_prices``).
+A price outside the band is kept all the same where the sale's NEIGHBOURS support it
+(ruling, 2026-12-24): where it lies within the same band of the median of at least three
+other households of the sale's own cluster (``v``), same wave, crop and state, on the
+basis that failed it (per unit, else per kilogram).  The neighbours vote whether or not
+their own sales are outside the band, so a cluster whose prices really differ from the
+country's comes back whole; so does one whose sellers share an error.  A kept sale is an
+ordinary one: it prices uses, votes in every median and has no ``valuation_caution``.
+The record counts them (``donors['kept_by_neighbours']``).
 A sale with too few other sellers to compare keeps its price and is counted.
 ``valuation_caution`` names these cases and two more on rows that keep their value
 (:data:`VALUATION_CAUTIONS`): a use priced from fewer than three selling
@@ -864,13 +872,14 @@ def _median_ladder(geo, keys, donor, value, denominator, recipients):
 
 
 def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, votes,
-                       per_unit, per_kg):
+                       per_unit, per_kg, within=()):
     """``(ratio, compared_with)`` per sale: its price over the other sellers' median.
 
     *judged* are the sales to compare and *votes* those the medians are over;
     *per_unit* / *per_kg* say which prices a sale has.  The first of
     :data:`SALE_PRICE_COMPARISONS` with :data:`MIN_SELLERS` other households is
-    used; None, and a NaN ratio, where none has.
+    used; None, and a NaN ratio, where none has.  *within* are further keys of every
+    cell: the cluster, for the neighbours' median.
     """
     ratio = np.full(len(hh), np.nan)
     by = np.full(len(hh), None, dtype=object)
@@ -881,7 +890,7 @@ def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, vo
         at = np.flatnonzero((judged | votes) & has)
         if not len(at):
             continue
-        cells = pd.DataFrame({str(k): col[at] for k, col in enumerate(keys)})
+        cells = pd.DataFrame({str(k): col[at] for k, col in enumerate((*within, *keys))})
         median, others = _other_sellers(cells, hh[at], votes[at], value[at], amount[at])
         take = judged[at] & (by[at] == None) & (others >= MIN_SELLERS)   # noqa: E711
         ratio[at[take]] = value[at[take]] / amount[at[take]] / median[take]
@@ -1203,11 +1212,19 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     stated, layer, *_ = _stated_kilograms(country, u_raw, q, state,
                                           np.flatnonzero(judged & ~survey_kg), t=t, crop=crop)
     own_kg[layer != None] = stated[layer != None]                        # noqa: E711
+    prices = {'votes': offered, 'per_unit': usable,
+              'per_kg': np.isfinite(own_kg) & (own_kg > 0) & ~f4}
     ratio, compared = _judge_sale_prices(
-        hh, t, crop, state, u, value0, q, own_kg, judged=judged, votes=offered,
-        per_unit=usable, per_kg=np.isfinite(own_kg) & (own_kg > 0) & ~f4)
+        hh, t, crop, state, u, value0, q, own_kg, judged=judged, **prices)
     with np.errstate(invalid='ignore'):
         too_low, too_high = ratio < SALE_PRICE_BAND[0], ratio > SALE_PRICE_BAND[1]
+        # kept where the neighbours' median, on the basis that failed it, supports it
+        local, local_by = _judge_sale_prices(
+            hh, t, crop, state, u, value0, q, own_kg, judged=too_low | too_high,
+            within=(_tokens(v, 'v'),), **prices)
+        kept = ((local >= SALE_PRICE_BAND[0]) & (local <= SALE_PRICE_BAND[1])
+                & (local_by == compared))
+    too_low, too_high = too_low & ~kept, too_high & ~kept
     caution = np.select([too_high, too_low, judged & (compared == None)],  # noqa: E711
                         SALE_PRICE_CAUTIONS, None).astype(object)
     donor = offered & ~(too_high | too_low)
@@ -1360,7 +1377,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     if extra is not None:
         extra_record = _extra_record(extra, t[n:], priced_sale[n:], donor[n:], donor_u[n:],
                                      donor_k[n:], catch_all[n:], held[n:], failing[n:],
-                                     caution[n:])
+                                     caution[n:], kept[n:])
     holdout_record = (None if holdout is None else
                       _holdout_record(withheld_ids, hh, t, from_extra, priced_sale & held,
                                       extra))
@@ -1389,6 +1406,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                 'f4_signature': priced_sale & f4,
                 'excluded_site_q': priced_sale & ~held & ~donor & ~failing,
                 'excluded_sale_price': failing,
+                'kept_by_neighbours': priced_sale & kept[:n],
                 'excluded_catch_all_unit': donor & catch_all,
                 'excluded_f4_kg': donor & has_kg & f4,
                 **({} if holdout is None else {'excluded_holdout': priced_sale & held})},
@@ -1440,8 +1458,8 @@ def _warn_sale_prices(name: str, record: Mapping[str, Any]) -> None:
     said = []
     if left_out:
         said.append(f"{left_out:,} sales whose price is more than {SALE_PRICE_BAND[1]:g}x above "
-                    f"or below the median of at least {MIN_SELLERS} other households price "
-                    f"nothing ({' / '.join(SALE_PRICE_CAUTIONS[:2])} in valuation_caution)")
+                    f"or below the median of at least {MIN_SELLERS} other households, and not "
+                    f"supported by {MIN_SELLERS} neighbours, price nothing ({' / '.join(SALE_PRICE_CAUTIONS[:2])} in valuation_caution)")
     if blank:
         said.append(f"uses left blank for it: {', '.join(blank)} (valuation_withheld)")
     if few:
@@ -1486,7 +1504,7 @@ def _holdout_record(withheld_ids, hh, t, from_extra, excluded, extra) -> dict[st
 
 
 def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all, held, failing,
-                  caution) -> dict[str, Any]:
+                  caution, kept) -> dict[str, Any]:
     """Per wave: the extra sales read, priced, excluded (by Site Q, by price) and donating."""
     waves: dict[str, Any] = {}
     for w in sorted(set(t)):
@@ -1495,6 +1513,7 @@ def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all, held, fa
             'sales_priced': int(np.sum(priced & at)),
             'excluded_site_q': int(np.sum(priced & ~held & ~donor & ~failing & at)),
             'excluded_sale_price': int(np.sum(failing & at)),
+            'kept_by_neighbours': int(np.sum(priced & kept & at)),
             **{label: int(np.sum((caution == label) & at)) for label in SALE_PRICE_CAUTIONS},
             'per_unit': int(np.sum(per_unit & at)),
             'per_kg': int(np.sum(per_kg & at)),
@@ -1576,7 +1595,8 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
         'sale_price_screen': {
             'rule': ('ruling 2026-12-24: a sale priced outside the band of the median of '
                      'min_sellers other households prices nothing, and its household\'s '
-                     'uses are left blank'),
+                     'uses are left blank, unless it is within the band of the median of '
+                     'min_sellers other households of its own cluster'),
             'band': list(SALE_PRICE_BAND), 'min_sellers': MIN_SELLERS},
         'geography': rungs + ['national'],
         'catch_all_units': (list(catch_labels) if catch_known

@@ -3,7 +3,8 @@
 Maintainer ruling, 2026-12-24 (issue 2015): a sale priced more than 10 times above or
 below the median of at least three other households prices nothing, neither its own
 household's uses (left blank, not given the median) nor anybody else's; a use priced
-from fewer than three sellers keeps its value and is marked.
+from fewer than three sellers keeps its value and is marked.  A sale at least three
+other households of its own cluster support is kept (ruling of the same day).
 """
 import json
 
@@ -45,6 +46,82 @@ def test_a_sale_outside_the_band_prices_none_of_its_households_uses(price, cauti
     assert got['donors']['excluded_sale_price'] == 1 and got['donors']['excluded_site_q'] == 0
     assert got['donors']['sales_priced'] == 13 and got['donors']['per_unit'] == 12
     assert got['caution'][caution] == {'rows': 1, 'value': price}
+
+
+def chat(n, *, price=440.0, v='E', start=50, **kw):
+    """n sellers of one cluster, away from the country's price."""
+    return sellers(n, price=price, v=v, start=start, **kw)
+
+
+def test_a_cluster_whose_ten_sales_all_fail_comes_back():
+    """Ethiopia 2013-14, chat in cluster 13010101304: ten sellers near 440 birr a kilogram,
+    about 27 in the country.  Each supports the others, though the country rule fails all."""
+    rows = sellers(30, price=27.0, u='Kg') + chat(10, u='Kg')
+    rows += [row('s50', 'stored', 3.0, 'Kg', v='E'), row('h1', 'stored', 3.0, 'Kg', v='E')]
+    out = valued(rows)
+    assert pd.isna(value(out, 's50', 'sold')['valuation_caution'])
+    use = value(out, 's50', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('own_sale_unit', 1320.0)
+    # and they price a neighbour that sold nothing, at the cluster's own median
+    assert value(out, 'h1', 'stored')['Value'] == 1320.0
+    donors = counts(out)['donors']
+    assert donors['kept_by_neighbours'] == 10 and donors['excluded_sale_price'] == 0
+    assert donors['sales_priced'] == donors['per_unit'] == 40
+
+
+@pytest.mark.parametrize('neighbours,price,kept', [
+    (3, 440.0, True), (2, 440.0, False),                  # three others, not two
+    (3, 44.0, True), (3, 43.9, False),                    # within 10 times of them
+    (3, 4400.0, True), (3, 4401.0, False)])
+def test_how_many_neighbours_and_how_close(neighbours, price, kept):
+    rows = (sellers(30, price=1.0) + chat(neighbours, price=price)
+            + [row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'),
+               row('h1', 'stored', 3.0, 'Tas', v='E')])
+    out = valued(rows)
+    assert pd.isna(value(out, 'h1', 'sold')['valuation_caution']) == kept
+    assert pd.isna(value(out, 'h1', 'stored')['Value']) != kept
+
+
+@pytest.mark.parametrize('other', [dict(v='F'), dict(v=None), dict(condition='Epis'),
+                                   dict(u='Plat')])
+def test_support_is_from_the_same_cluster_state_and_unit(other):
+    """h1 is alone in the country with its price in its own cluster, state and unit."""
+    v = other.get('v', 'E')
+    rows = sellers(30, price=1.0) + [row('h1', 'sold', 1.0, 'Tas', value=440.0,
+                                         v=None if v is None else 'E'),
+                                     row('h1', 'stored', 3.0, 'Tas', v=None if v is None else 'E')]
+    rows += chat(3, **other)
+    assert value(valued(rows), 'h1', 'sold')['valuation_caution'] == HIGH
+
+
+def test_the_households_own_sales_are_no_neighbours():
+    rows = sellers(30, price=1.0) + chat(2)
+    rows += [dict(row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'), source_variable=str(k),
+                  production_obs=str(k)) for k in range(4)]
+    out = valued(rows)
+    assert counts(out)['donors']['kept_by_neighbours'] == 0
+    assert counts(out)['donors']['excluded_sale_price'] == 6
+
+
+def test_support_is_on_the_basis_that_failed():
+    """h1 fails per kilogram (nobody else sold its unit).  Three neighbours at its price per
+    kilogram, in other sacks, support it; three at an ordinary price do not."""
+    def out(price):
+        near = [r for k, size in enumerate((20, 30, 40)) for r in
+                chat(1, price=price * size, u=f'Sac ({size} Kg)', start=60 + k)]
+        return valued(sellers(30, price=1.0, u='Kg') + near + [
+            row('h1', 'sold', 1.0, 'Sac (50 Kg)', value=22000.0, v='E'),
+            row('h1', 'stored', 1.0, 'Sac (50 Kg)', v='E')])
+    assert value(out(440.0), 'h1', 'stored')['Value'] == 22000.0
+    assert value(out(1.0), 'h1', 'sold')['valuation_caution'] == HIGH
+
+
+def test_a_withheld_neighbour_supports_nobody():
+    rows = (sellers(30, price=1.0) + chat(3)
+            + [row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'),
+               row('h1', 'stored', 3.0, 'Tas', v='E')])
+    assert value(valued(rows), 'h1', 'stored')['Value'] == 1320.0
+    assert pd.isna(value(valued(rows, holdout=['s50']), 'h1', 'stored')['Value'])
 
 
 def test_another_own_sale_still_prices_the_use():
