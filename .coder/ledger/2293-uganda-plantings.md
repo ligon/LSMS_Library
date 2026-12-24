@@ -114,4 +114,16 @@ The first text left 2005-06 out because its area is "fallow included". That was 
 manual gives fallow a line of its own, the file has those lines (1,792 and 1,759 with codes 910
 to 950), and the manuals of 2005-06 to 2019-20 define the area in the same words. The real
 differences are the form's question, two areas at visit B and a harvest without plots. They
-are in `CONTENTS.org`. The choice is the maintainer's.
+are in `CONTENTS.org`.
+
+## 2005-06 served (2026-12-24, approved by the maintainer that day)
+
+| quantity | decision | reason |
+|---|---|---|
+| area of visit B | `a4bq3b`, the farmer's estimate | the holder's estimate is what every other round asks for |
+| GPS area `a4bq3a` | not served | one visit of one round; on 12,668 of 15,410 crop lines |
+| land-use lines | left out by code, as in 2009-10 and 2010-11 | one rule for every round; five lines written as fallow have no such code and stay |
+| codes no list has | `unknown_crop`, both visits | as 2009-10 visit B |
+| 558 blank lines of visit B | left out and registered | no crop, area, stand or share to serve |
+
+The builder needed a column map and two entries in `_PLANTING_UNLISTED_CODES`; no new rule.

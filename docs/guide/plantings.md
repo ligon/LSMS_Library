@@ -25,6 +25,8 @@ total = plot_area[plot_area < 20].groupby(['t', 'season']).sum()
 
 | unweighted hectares, plots under 20 hectares | one value per plot (`total`) | summed over crops, which is wrong | plots left out as uneven |
 |---|---|---|---|
+| 2005-06 A | 2,184 | 3,725 | 64 of 7,864 |
+| 2005-06 B | 2,379 | 4,209 | 129 of 9,164 |
 | 2009-10 A | 2,462 | 3,989 | 235 of 7,974 |
 | 2009-10 B | 2,005 | 3,226 | 216 of 7,350 |
 | 2010-11 A | 2,132 | 3,914 | 178 of 7,554 |
@@ -46,26 +48,32 @@ A household with a plot left out has an incomplete total. `uneven` finds those p
 
 | country | waves | source |
 |---|---|---|
-| Uganda | 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B), questions 7 to 9 |
+| Uganda | 2005-06, 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B): the area, the crop stand and the share |
 
-The table holds land under crops. In 2009-10 and 2010-11 the survey also listed plots of fallow,
-pasture, bush and natural forest. Those 1,678 lines are left out, and
+The table holds land under crops. In 2005-06, 2009-10 and 2010-11 the survey also listed plots of fallow,
+pasture, bush and natural forest. Those 5,229 lines are left out, and
 `ll.Country('Uganda').derivation_inputs('Uganda::plantings::land-use-lines-left-out')`
 returns them. Plantation trees stay, and so does the code "Other forest trees"
-(`j = 'Other Forest'`, 48 lines), though its wording does not say that the trees were planted.
+(`j = 'Other Forest'`, 53 lines), though its wording does not say that the trees were planted.
 
-Uganda 2005-06 is not served, though the survey has a roster of the same kind. Its form asks
-"What is the total area of this plot?", where the later forms ask for the area planted. At
-visit B it records two areas, one by GPS and one estimated by the farmer. Its harvest is
-recorded by household and crop, so it cannot be joined by plot. The difference in meaning may be
-small: the interviewer manuals of 2005-06, 2009-10, 2010-11, 2011-12 and 2019-20 all describe
-the area in the same words, as "the holder's estimates of the size of the plots". A wave without
-rows was not left blank by the households, so do not fill it with zeros.
+**Uganda 2005-06 differs in four ways:**
+
+* Its form asks "What is the total area of this plot?", where the later forms ask for the area
+  planted. The interviewer manuals of 2005-06, 2009-10, 2010-11, 2011-12 and 2019-20 all
+  describe the area in the same words, as "the holder's estimates of the size of the plots".
+* Visit B asked for the area twice. The table has the farmer's estimate, as in every other
+  round. The area by GPS is not served: it is on 12,668 of the 15,410 crop lines. On the plots
+  with both, half of the GPS areas are between 0.52 and 1.26 times the farmer's.
+* The harvest has no plot (see the join below).
+* On 558 lines of visit B the crop, the area, the stand and the share are all blank. They are
+  left out, though most of them say whether manure or fertilizer was used. 332 plots have
+  no other line, so totals of visit B miss them.
 
 **Match rounds by season, not by visit letter.** The visits changed places between rounds:
 
 | wave | visit A asks about | visit B asks about |
 |---|---|---|
+| 2005-06 | second season of 2004 | first season of 2005 |
 | 2009-10 | first season of 2009 | second season of 2009 |
 | 2010-11 | first season of 2010 | second season of 2010 |
 | 2011-12 | first season of 2011 | second season of 2011 |
@@ -86,12 +94,15 @@ The index is `(t, v, i, plot_id, j, season, planting_obs)`.
   varieties that share a label: two kinds of coffee on one plot are two rows with
   `j = 'Coffee'`. A few plots list one code twice. Both lines are kept, and
   their `planting_obs` ends in the line's position in the file.
-* A line without a parcel or plot number has `plot_id = 'unknown_plot'` (372 lines, 358 of
+* A line without a parcel or plot number has `plot_id = 'unknown_plot'` (426 lines, 358 of
   them in 2009-10). `unknown_plot` is not one plot, so leave these lines out of totals per
-  plot and out of joins. A line without a crop has `j = 'unknown_crop'` (4 lines).
+  plot and out of joins. A line without a crop, or with a code
+  that the crop list does not have, has `j = 'unknown_crop'` (103 lines, 99 of them in 2005-06).
 
 To join `crop_production`, use `(t, i, plot_id, j, season)`. Both tables can have
 several rows for one of these keys, so group each side to one row per key first.
+**In 2005-06 the two tables join by household and crop only**, on `(t, i, j, season)`: that
+round recorded the harvest without a plot (`plot_id = 'Farm-level'`).
 
 | column | what it holds |
 |---|---|
@@ -114,11 +125,11 @@ A missing share is not a pure stand. Read the two columns together:
 | `True` | a number | the crop's reported share of a mixed plot |
 | `True` | `NA` | a mixed plot whose share was not recorded |
 | `False` | `NA` | a pure stand. The questionnaire skips the share |
-| `False` | 100 | a pure stand on which 100 was recorded: every pure stand of 2013-14 visit A, and nearly all of 2015-16 visit B and most of 2018-19 visit B |
+| `False` | 100 | a pure stand on which 100 was recorded: every pure stand of 2013-14 visit A, nearly all of 2005-06 and of 2015-16 visit B, and most of 2018-19 visit B |
 | `NA` | any | the stand was not recorded |
 
-A plot recorded as a pure stand can still list several crops: 426 plots do. So a pure stand's crop does not always have the whole plot to
-itself. On 137 plots the stand differs between crops.
+A plot recorded as a pure stand can still list several crops: 558 plots do. So a pure stand's crop does not always have the whole plot to
+itself. On 203 plots the stand differs between crops.
 
 The shares are not adjusted, and those of one plot need not add up to 100. Five shares are
 above 100, the largest 850. Among the plots whose
@@ -126,6 +137,7 @@ every crop is marked mixed and has a share, the shares add up to exactly 100 on 
 
 | | visit A | visit B |
 |---|---|---|
+| 2005-06 | 3,094 of 3,254 | 3,867 of 4,176 |
 | 2009-10 | 2,554 of 2,880 | 2,013 of 2,265 |
 | 2010-11 | 2,512 of 2,711 | 1,844 of 1,948 |
 | 2011-12 | 2,651 of 2,673 | 1,876 of 2,066 |
@@ -141,7 +153,7 @@ stands without a share. The table does not serve it.
 ## Checks
 
 The questionnaire says the area should not vary across the crops of a plot. In 2018-19
-and 2019-20 it never does. Before that it does on 948 plots, 717 of them in 2009-10 and 2010-11, and on 474 of
+and 2019-20 it never does. Before that it does on 1,141 plots, 717 of them in 2009-10 and 2010-11, and on 575 of
 them the largest answer is more than twice the smallest. The file does not say which
 answer is right, so each crop keeps the area recorded for it. Reading the table raises an
 `UnevenPlotAreaWarning` that counts these plots by wave.
