@@ -4223,6 +4223,128 @@ def _purchase_value(df, col):
     return pd.to_numeric(df[col], errors='coerce').astype('Float64')
 
 
+#: ``plot_id`` of a household's purchase that no one plot carries (Mali's P8 marker).
+FARM_LEVEL = 'Farm-level'
+
+#: The ESS "other inorganic / blended" fertilizer question.  Nigeria's label, not the
+#: ``Other Fertilizer`` of Tanzania and Malawi: ``nitrogen_kg`` keys that one at a share
+#: of 0, so it would serve 0 kg of nitrogen on a plot whose blend is not known.
+OTHER_FERTILIZER = 'Other Inorganic Fertilizer'
+
+#: Registry key of a fertilizer payment served divided by 100 (#2395).
+PAYMENT_HUNDREDFOLD_KEY = 'Ethiopia::plot_inputs::payment-hundredfold'
+
+#: Lines the rule names, by wave and input.  A wave or input not here is not corrected,
+#: and a wave that gives another count stops the build.  2015-16 is ruled (2026-12-24);
+#: the other two waves await confirmation and are one line each to remove.
+PAYMENT_HUNDREDFOLD = {
+    '2013-14': {'Urea': 7, 'DAP': 1},
+    '2015-16': {'Urea': 19, 'DAP': 1, 'NPS': 56},
+    '2018-19': {'DAP': 4},
+}
+
+#: Section 3 of those waves: file, household, EA, {input: (kg used, kg bought, Birr)}.
+_FERTILIZER_PAYMENT_COLUMNS = {
+    '2013-14': ('sect3_pp_w2.dta', 'household_id2', 'ea_id2', {
+        'Urea': ('pp_s3q16_a', 'pp_s3q16c', 'pp_s3q16d'),
+        'DAP': ('pp_s3q19_a', 'pp_s3q19c', 'pp_s3q19d')}),
+    '2015-16': ('sect3_pp_w3.dta', 'household_id2', 'ea_id', {
+        'Urea': ('pp_s3q16', 'pp_s3q16c', 'pp_s3q16d'),
+        'DAP': ('pp_s3q19', 'pp_s3q19c', 'pp_s3q19d'),
+        'NPS': ('pp_s3q20a_2', 'pp_s3q20a_4', 'pp_s3q20a_5')}),
+    '2018-19': ('sect3_pp_w4.dta', 'household_id', 'ea_id', {
+        'DAP': ('s3q22a', 's3q22c', 's3q22d')}),
+}
+
+
+class PaymentScaleError(Exception):
+    """The hundredfold rule names other lines than the ones it was reviewed on.
+    An ``Exception``, not a ``ValueError``: it must not read as a failed build."""
+
+
+def derive_payment_hundredfold(paid, bought, used, ea, holder):
+    """Fertilizer payments with the ones 100 times too large divided by 100 (#2395).
+
+    One wave, one input, one row per field.  Returns ``(payment, corrected)``.  The usual
+    price is the median Birr per kg bought over the lines with both above 0.  A payment is
+    divided by 100 where all three hold:
+
+    1. its price is at least 30 times the usual price;
+    2. the price after dividing is half to twice the usual price, or within 5 percent of a
+       price another holder of the same EA recorded for the input;
+    3. the kg bought are not 1/100 of the kg used, which puts the slip in the quantity
+       (12 kg used, 0.12 bought, 163 Birr).
+    """
+    num = lambda x: pd.to_numeric(pd.Series(x).reset_index(drop=True),
+                                  errors='coerce').astype('Float64').astype('float64')
+    pay, kg, use = num(paid), num(bought), num(used)
+    ea, holder = (pd.Series(x).reset_index(drop=True).astype(str) for x in (ea, holder))
+    price = (pay / kg).where((pay > 0) & (kg > 0))
+    usual = price.median()
+    high = price.ge(30 * usual) & ~pd.Series(np.isclose(kg * 100, use, rtol=0.01))
+    after = price / 100
+    fits = after.between(usual / 2, 2 * usual)
+    for k in high.index[high & ~fits]:
+        near = price[ea.eq(ea[k]) & holder.ne(holder[k])]
+        fits[k] = bool(near.between(after[k] * 0.95, after[k] * 1.05).any())
+    hit = (high & fits).to_numpy(dtype=bool)
+    out = pay.where(~hit, pay / 100).astype('Float64')
+    return out.to_numpy(dtype=object, na_value=pd.NA), hit
+
+
+def inputs_payment_hundredfold(wave):
+    """Registry ``inputs`` of :data:`PAYMENT_HUNDREDFOLD_KEY`: every section 3 line whose
+    payment was divided, as recorded and under its own variable names, at
+    ``(t, i, plot_id, input)``, with the payment served and the usual price beside it."""
+    from lsms_library.paths import countries_root
+    if wave not in PAYMENT_HUNDREDFOLD:
+        raise ValueError(f'payment-hundredfold is on {sorted(PAYMENT_HUNDREDFOLD)}, not {wave!r}')
+    fn, hhid, ea, columns = _FERTILIZER_PAYMENT_COLUMNS[wave]
+    raw = get_dataframe(str(countries_root() / 'Ethiopia' / wave / 'Data' / fn),
+                        convert_categoricals=False)
+    c = dict(holder_id='holder_id', parcel_id='parcel_id', field_id='field_id')
+    got = []
+    for name in PAYMENT_HUNDREDFOLD[wave]:
+        used, bought, paid = columns[name]
+        served, hit = derive_payment_hundredfold(raw[paid], raw[bought], raw[used],
+                                                 raw[ea], raw['holder_id'])
+        x = raw.loc[hit, [ea, 'holder_id', 'parcel_id', 'field_id', used, bought, paid]].copy()
+        x['Value_purchased'] = pd.array(served[hit], dtype='Float64')
+        both = raw[[paid, bought]].apply(pd.to_numeric, errors='coerce')
+        both = both[(both > 0).all(axis=1)]
+        x['usual_price'] = float((both[paid] / both[bought]).median())
+        x.index = pd.MultiIndex.from_arrays(
+            [[wave] * len(x), raw.loc[hit, hhid].apply(format_id), _plot_id_from(raw.loc[hit], c),
+             [name] * len(x)], names=['t', 'i', 'plot_id', 'input'])
+        got.append(x)
+    return pd.concat(got).sort_index()
+
+
+def _farm_level_seed(lines, crop_map):
+    """One ``Farm-level`` seed row per household and crop for purchases no plot row holds.
+
+    ``lines`` are section 5 lines (``i``, ``_code``, ``_bought``, ``Quantity_purchased``,
+    ``Value_purchased``) of the holder-crops that are not on exactly one plot.  A line
+    enters where the holder bought, or where it records an amount or a payment above 0;
+    a plain "No" makes no row.  Missing stays missing.
+    """
+    x = lines.assign(j=lines['_code'].map(crop_map).astype('string'))
+    yes, no = (x['_bought'].eq(v).fillna(False).astype(bool) for v in (True, False))
+    x = x[yes | x['Quantity_purchased'].gt(0).fillna(False).astype(bool)
+          | x['Value_purchased'].gt(0).fillna(False).astype(bool)]
+    x = x.assign(_yes=yes, _no=no).dropna(subset=['i', 'j'])
+    total = lambda v: v.sum(min_count=1)
+    out = x.groupby(['i', 'j'], as_index=False).agg(
+        _yes=('_yes', 'max'), _no=('_no', 'max'),
+        Quantity_purchased=('Quantity_purchased', total),
+        Value_purchased=('Value_purchased', total))
+    out['Purchased'] = (pd.Series(pd.NA, index=out.index, dtype='boolean')
+                        .mask(out.pop('_no').astype(bool), False)
+                        .mask(out.pop('_yes').astype(bool), True))
+    return out.assign(plot_id=FARM_LEVEL, input='Seed', u='Kg', Quantity=pd.NA,
+                      Improved=pd.NA, Applied=pd.NA)
+
+
 def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     """Build canonical ``plot_inputs`` for one Ethiopia ESS wave.
 
@@ -4265,6 +4387,11 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             urea_purch_kg, dap_purch_kg, nps_purch_kg — purchased kg (W2+)
             urea_purch_value, dap_purch_value,
             nps_purch_value                          — Birr paid for it (W2+)
+            other_used, other_kg, other_purch_kg,
+            other_purch_value                        — other inorganic (blends);
+                                                       2013-14 asks no kg
+            hundredfold, ea_id                       — {input: lines} whose payment
+                                                       is divided by 100, EA column
 
           § organic (§3 plot roster):
             manure_used, compost_used, other_organic_used
@@ -4280,13 +4407,15 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     pd.DataFrame indexed by ``(t, i, plot_id, input, j)`` with columns
         Quantity (float), u (str), Purchased (boolean),
         Quantity_purchased (float), Value_purchased (float),
-        Improved (boolean), Applied (boolean).
+        Improved (boolean), Applied (boolean), Derivation (str).
 
-    ``Value_purchased`` (#2395) is the Birr the survey records for the purchase,
-    as recorded: a blank is NA, a recorded 0 is 0, an answer that is not a
-    number is NA.  It never admits a row and is not masked by the purchase
-    flag, and it follows ``Quantity_purchased``: a W2-W5 seed payment is served
-    only where the (holder, crop) has exactly one plot.
+    ``Value_purchased`` (#2395) is the Birr the survey records for the purchase:
+    a blank is NA, a recorded 0 is 0, an answer that is not a number is NA.  It
+    never admits a plot row and is not masked by the purchase flag.  It follows
+    ``Quantity_purchased``: a W2-W5 seed purchase is on the plot row where the
+    (holder, crop) has exactly one plot, and otherwise on one ``Farm-level`` row
+    per household and crop.  A fertilizer payment ``derive_payment_hundredfold``
+    divides by 100 carries its key in ``Derivation``.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -4364,6 +4493,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
         seed_df['Purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='boolean')
         seed_df['Quantity_purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='Float64')
         seed_df['Value_purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='Float64')
+        s5_lines = None         # section 5 lines of a wave that asks no field
         if seeds is not None and c.get('p_purch_flag'):
             ps = seeds.copy()
             p_holder = ps[c['p_holder_id']].apply(format_id)
@@ -4415,6 +4545,8 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                     'Quantity_purchased': pqty.values,
                     'Value_purchased': pval.values,
                 })
+                s5_lines = pagg.assign(i=ps[c['hhid']].apply(format_id).values,
+                                       _bought=purch.values)
                 pagg = pagg.dropna(subset=['_holder', '_code'])
                 pa2 = pagg.groupby(['_holder', '_code'], as_index=False).agg(
                     _purch_any=('_purch_any', 'max'),
@@ -4433,14 +4565,22 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 seed_df = seed_df.merge(pa2, on=['_holder', '_code'], how='left')
                 seed_df['Purchased'] = seed_df.pop('_purch_any').astype('boolean')
 
-        seed_df = seed_df.drop(columns=['_holder', '_code'])
         # Keep a seed row only if it carries a crop and SOME reported value.
         # (Value_purchased is not one of them: a payment admits no row, #2395.)
         seed_df = seed_df.dropna(subset=['j'])
         has_val = (seed_df['Quantity'].notna() | seed_df['Improved'].notna()
                    | seed_df['Purchased'].notna() | seed_df['Quantity_purchased'].notna())
         seed_df = seed_df[has_val]
-        pieces.append(seed_df)
+        pieces.append(seed_df.drop(columns=['_holder', '_code']))
+        if s5_lines is not None:
+            # A purchase of a crop on several plots, or on none, is served once, on a
+            # Farm-level row (#2395, ruling 2026-12-24, as Mali's P8).  So is one whose
+            # single plot row is not the row kept below (two codes under one label).
+            kept = seed_df[~seed_df.duplicated(['i', 'plot_id', 'j'])]
+            on_plot = pd.MultiIndex.from_frame(
+                kept[['_holder', '_code']].merge(keep, on=['_holder', '_code']))
+            elsewhere = ~pd.MultiIndex.from_frame(s5_lines[['_holder', '_code']]).isin(on_plot)
+            pieces.append(_farm_level_seed(s5_lines[elsewhere], crop_map))
 
     # ---- FERTILIZER + ORGANIC (plot-level, §3) ----------------------
     if plot_roster is not None:
@@ -4454,22 +4594,39 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
              c.get('dap_purch_value')),
             ('NPS',           c.get('nps_used'),  c.get('nps_kg'),  c.get('nps_purch_kg'),
              c.get('nps_purch_value')),
+            (OTHER_FERTILIZER, c.get('other_used'), c.get('other_kg'), c.get('other_purch_kg'),
+             c.get('other_purch_value')),
         ]
+        hundredfold = c.get('hundredfold') or {}
         for name, used_col, kg_col, purch_col, value_col in fert_specs:
-            if not (kg_col and kg_col in pr.columns):
+            # 2013-14 asks whether other inorganic fertilizer was used, but no quantity.
+            use_only = name == OTHER_FERTILIZER and used_col is not None and kg_col is None
+            if not use_only and not (kg_col and kg_col in pr.columns):
                 continue
             used = _yesno_bool(pr[used_col]) if (used_col and used_col in pr.columns) else None
-            kg = pd.to_numeric(pr[kg_col], errors='coerce').astype('Float64')
+            kg = (pd.Series(pd.NA, index=pr.index, dtype='Float64') if use_only
+                  else pd.to_numeric(pr[kg_col], errors='coerce').astype('Float64'))
+            paid = _purchase_value(pr, value_col).values
+            key = pd.Series(pd.NA, index=pr.index, dtype='string')
+            if name in hundredfold:
+                paid, hit = derive_payment_hundredfold(
+                    pr[value_col], pr[purch_col], kg, pr[c['ea_id']], pr[c['holder_id']])
+                if int(hit.sum()) != hundredfold[name]:
+                    raise PaymentScaleError(
+                        f"plot_inputs {t} {name}: {int(hit.sum())} payments are 100 times too "
+                        f"large, not the {hundredfold[name]} reviewed for {PAYMENT_HUNDREDFOLD_KEY}")
+                key = key.mask(hit, PAYMENT_HUNDREDFOLD_KEY)
             pqty = (pd.to_numeric(pr[purch_col], errors='coerce').astype('Float64')
                     if purch_col and purch_col in pr.columns
                     else pd.Series(pd.NA, index=pr.index, dtype='Float64'))
             fert = pd.DataFrame({
                 'i': hh.values, 'plot_id': pid.values,
                 'j': WHOLE_PLOT_SENTINEL, 'input': name,
-                'Quantity': kg.values, 'u': 'Kg',
+                'Quantity': kg.values, 'u': pd.NA if use_only else 'Kg',
                 'Purchased': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Quantity_purchased': pqty.values,
-                'Value_purchased': _purchase_value(pr, value_col).values,
+                'Value_purchased': pd.array(paid, dtype='Float64'),
+                'Derivation': key.values,
                 'Improved': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Applied': (used.values if used is not None
                             else pd.Series(pd.NA, index=pr.index, dtype='boolean').values),
@@ -4560,12 +4717,15 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     out['Improved'] = out['Improved'].astype('boolean')
     out['Applied'] = out['Applied'].astype('boolean')
     out['u'] = out['u'].astype('string')
+    if 'Derivation' not in out.columns:
+        out['Derivation'] = pd.NA
+    out['Derivation'] = out['Derivation'].astype('string')
     # #1118 / #1041: use-only observations remain inputs even without an
     # amount, but an absent unit is the existing sentinel (ledger §3/§4).
     out['u'] = out['u'].mask(out['u'].isna() | out['u'].str.strip().eq(''), U_UNKNOWN)
     out = out.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     out = out[['Quantity', 'u', 'Purchased', 'Quantity_purchased',
-               'Value_purchased', 'Improved', 'Applied']]
+               'Value_purchased', 'Improved', 'Applied', 'Derivation']]
     # Collapse any exact-duplicate index rows (defensive; e.g. a plot that
     # reports the same fertilizer type twice) by taking the first.
     out = out[~out.index.duplicated(keep='first')]

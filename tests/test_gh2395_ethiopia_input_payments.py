@@ -1,11 +1,12 @@
 """GH #2395 step 1 -- Ethiopia ``plot_inputs.Value_purchased``: what the ESS records was paid.
 
-Seed (section 5 Q8, Q7 from 2018-19) in all five waves; Urea, DAP and NPS (section 3, per
-field) from 2013-14.  Served as recorded, in Birr: a blank is NA, a recorded 0 is 0, an
-answer that is not a number is NA.  A payment admits no row and is not masked by the
-purchase flag.  A 2013-14-and-later seed payment is per (holder, crop) with no field, so,
-like ``Quantity_purchased``, it is served only where that holder grows the crop on exactly
-one plot.
+Seed (section 5 Q8, Q7 from 2018-19) in all five waves; Urea, DAP, NPS and other inorganic
+fertilizer (section 3, per field) from 2013-14.  In Birr: a blank is NA, a recorded 0 is 0, an
+answer that is not a number is NA.  A payment admits no plot row and is not masked by the
+purchase flag.  A 2013-14-and-later seed purchase is per (holder, crop) with no field.  It is
+on the plot row where that holder grows the crop on exactly one plot, and otherwise on one
+``Farm-level`` row per household and crop (ruling of 2026-12-24).  Fertilizer payments 100
+times too large are divided by 100 and keyed.
 
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased``
 (``requires_s3``) recomputes every served payment of every wave from the released files,
@@ -36,19 +37,38 @@ SEED = {'2011-12': ('crop_code', 'pp_s5q08', True),
         '2021-22': ('s5q0B', 's5q07', False)}
 PLANTED = {'2013-14': ('crop_code', None), '2015-16': ('crop_code', None),
            '2018-19': ('s4q01b', 's4q15'), '2021-22': ('s4q01b', 's4q15')}
+OTHER = 'Other Inorganic Fertilizer'
 _LATE = {name: (f's3q{n}', f's3q{n}a', f's3q{n}c', f's3q{n}d')
-         for name, n in (('Urea', 21), ('DAP', 22), ('NPS', 23))}
+         for name, n in (('Urea', 21), ('DAP', 22), ('NPS', 23), (OTHER, 24))}
 FERTILIZER = {
     '2011-12': {},
     '2013-14': {'Urea': ('pp_s3q15', 'pp_s3q16_a', 'pp_s3q16c', 'pp_s3q16d'),
                 'DAP': ('pp_s3q18', 'pp_s3q19_a', 'pp_s3q19c', 'pp_s3q19d')},
     '2015-16': {'Urea': ('pp_s3q15', 'pp_s3q16', 'pp_s3q16c', 'pp_s3q16d'),
                 'DAP': ('pp_s3q18', 'pp_s3q19', 'pp_s3q19c', 'pp_s3q19d'),
-                'NPS': ('pp_s3q20a_1', 'pp_s3q20a_2', 'pp_s3q20a_4', 'pp_s3q20a_5')},
+                'NPS': ('pp_s3q20a_1', 'pp_s3q20a_2', 'pp_s3q20a_4', 'pp_s3q20a_5'),
+                OTHER: ('pp_s3q20a', 'pp_s3q20a_7', 'pp_s3q20b_1', 'pp_s3q20c')},
     '2018-19': _LATE, '2021-22': _LATE}
 WAVES = list(SEED)
 # 2018-19 ships s3q21d as text; these five answers are not numbers.
 NOT_NUMBERS = {'21o', '6o', '15o', '6,3', '2o'}
+KEY = 'Ethiopia::plot_inputs::payment-hundredfold'
+# Payments divided by 100: (wave, input) -> (lines, Birr as released).
+HUNDREDFOLD = {('2013-14', 'Urea'): (7, 145600.0), ('2013-14', 'DAP'): (1, 6400.0),
+               ('2015-16', 'Urea'): (19, 385834.0), ('2015-16', 'DAP'): (1, 4646.68),
+               ('2015-16', 'NPS'): (56, 1272106.0), ('2018-19', 'DAP'): (4, 28320.0)}
+# Also priced above 30 times the usual, and served as recorded: {(wave, input, plot): Birr}.
+LEFT = {('2013-14', 'DAP', '0303030240403701_2_1'): 472.0,
+        ('2015-16', 'DAP', '0302040090601301_3_1'): 163.0,
+        ('2018-19', 'NPS', '07160108880490406001_1_5'): 1240.0,
+        ('2021-22', 'Urea', '13010308880021109901_2_6'): 1300.0,
+        ('2021-22', 'NPS', '07030208880070100601_2_3'): 9000.0}
+# Section 5: household, purchase answer, kg bought (and grams).
+SECTION5 = {'2011-12': ('household_id', 'pp_s5q03', 'pp_s5q05_a', 'pp_s5q05_b'),
+            '2013-14': ('household_id2', 'pp_s5q03', 'pp_s5q05_a', 'pp_s5q05_b'),
+            '2015-16': ('household_id2', 'pp_s5q03', 'pp_s5q05_a', 'pp_s5q05_b'),
+            '2018-19': ('household_id', 's5q02', 's5q04', None),
+            '2021-22': ('household_id', 's5q02', 's5q04', None)}
 
 
 def _module():
@@ -73,8 +93,16 @@ class TestConfig:
         tree = ast.parse((ROOT / wave / '_' / 'plot_inputs.py').read_text(encoding='utf-8'))
         named = {k.arg: k.value.value for n in ast.walk(tree) if isinstance(n, ast.Call)
                  for k in n.keywords if k.arg and k.arg.endswith('purch_value')}
-        want = {f'{name.lower()}_purch_value': v[3] for name, v in FERTILIZER[wave].items()}
+        want = {f'{name.split()[0].lower()}_purch_value': v[3] for name, v in FERTILIZER[wave].items()}
         assert named == {'p_purch_value': SEED[wave][1], **want}
+
+    def test_the_correction_table_and_the_registry_name_the_same_waves(self):
+        table = _module().PAYMENT_HUNDREDFOLD
+        assert {(w, k): n for w, x in table.items() for k, n in x.items()} == {
+            k: n for k, (n, _) in HUNDREDFOLD.items()}
+        entry = load_yaml(ROOT / '_' / 'derivations.yml')[KEY]
+        assert set(entry['waves']) == set(table) and entry['columns'] == ['Value_purchased']
+        assert KEY == _module().PAYMENT_HUNDREDFOLD_KEY
 
 
 @pytest.fixture
@@ -134,17 +162,130 @@ class TestSynthetic:
         assert got.dtype == pd.Float64Dtype() and len(got) == 1
         assert (pd.isna(got.iloc[0]) if want is None else got.iloc[0] == want)
 
-    def test_a_payment_is_not_copied_to_several_plots(self, eth):
-        out = _seed(eth, [(1, 5.0, 60.0)], fields=(1, 2))
-        assert len(out) == 2 and out['Value_purchased'].isna().all()
+    def test_a_purchase_for_several_plots_is_served_once(self, eth):
+        out = _seed(eth, [(1, 5.0, 60.0), (1, 2.0, None)], fields=(1, 2))
+        farm = out.index.get_level_values('plot_id') == 'Farm-level'
+        assert farm.tolist().count(True) == 1 and len(out) == 3
+        assert out[~farm][['Purchased', 'Quantity_purchased', 'Value_purchased']].isna().all(axis=None)
+        row = out[farm].iloc[0]
+        assert (row['Purchased'], row['Quantity_purchased'], row['Value_purchased'], row['u']) == (
+            True, 7.0, 60.0, 'Kg')
+        assert row[['Quantity', 'Improved', 'Applied', 'Derivation']].isna().all()
+
+    @pytest.mark.parametrize('line,served', [
+        ((2, None, None), None), ((2, 5.0, 0.0), None),     # did not buy: no row
+        ((None, None, None), None), ((None, 0.0, 0.0), None),
+        ((2, 5.0, 60.0), (False, 0.0, 60.0)),               # a payment beside a No is kept
+        ((None, 5.0, None), (None, 5.0, None)),
+        ((1, None, None), (True, None, None)),              # bought, amounts missing
+        ((1, 0.0, 0.0), (True, 0.0, 0.0)),
+    ])
+    def test_which_lines_make_a_farm_level_row(self, eth, line, served):
+        out = _seed(eth, [line], fields=(1, 2))
+        farm = out[out.index.get_level_values('plot_id') == 'Farm-level']
+        got = [tuple(None if pd.isna(x) else x for x in row) for row in
+               farm[['Purchased', 'Quantity_purchased', 'Value_purchased']].itertuples(index=False)]
+        assert got == ([] if served is None else [served])
+
+    def test_two_holders_of_a_household_share_one_farm_level_row(self, eth):
+        planting = pd.DataFrame({'hh': 'H', 'holder_id': [7, 7, 8, 8], 'parcel_id': 1,
+                                 'field_id': [1, 2, 3, 4], 'crop': 1, 'qty': 4.0})
+        seeds = pd.DataFrame({'hh': 'H', 'holder_id': [7, 8], 'crop': 1, 'bought': 1,
+                              'kg': [5.0, 2.0], 'paid': [60.0, 30.0]})
+        out = eth.plot_inputs_for_wave('2013-14', None, planting, seeds, dict(
+            hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+            seed_src='planting', seed_crop_code='crop', seed_qty='qty', p_holder_id='holder_id',
+            p_crop_code='crop', p_purch_flag='bought', p_purch_qty='kg', p_purch_value='paid'))
+        farm = out.xs('Farm-level', level='plot_id')
+        assert len(farm) == 1 and farm[['Quantity_purchased', 'Value_purchased']].iloc[0].tolist() == [7, 90]
+
+    def test_a_purchase_with_no_plot_row_is_served(self, eth):
+        seeds = pd.DataFrame({'hh': ['H'], 'holder_id': 7, 'crop': 2, 'bought': 1, 'kg': 5.0, 'paid': 60.0})
+        out = eth.plot_inputs_for_wave('2013-14', None, _planting(), seeds, dict(
+            hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+            seed_src='planting', seed_crop_code='crop', seed_qty='qty', p_holder_id='holder_id',
+            p_crop_code='crop', p_purch_flag='bought', p_purch_qty='kg', p_purch_value='paid'))
+        assert out['Value_purchased'].dropna().to_dict() == {
+            ('2013-14', 'H', 'Farm-level', 'Seed', 'Teff'): 60.0}
+
+    @pytest.mark.parametrize('paid,bought,used,want', [
+        (1450.0, 1.0, 1.0, 14.5),        # 100 times
+        (145.0, 1.0, 1.0, 145.0),        # 10 times: left
+        (400.0, 1.0, 1.0, 400.0),        # 40 times: not near the usual price either way
+        (3000.0, 1.0, 1.0, 3000.0),      # 300 times
+        (140.0, 0.1, 10.0, 140.0),       # the kg bought are 100 times too small
+        (0.0, 1.0, 1.0, 0.0), (None, 1.0, 1.0, None), (1450.0, 0.0, 1.0, 1450.0),
+    ])
+    def test_the_hundredfold_rule(self, eth, paid, bought, used, want):
+        n = 9
+        out, hit = eth.derive_payment_hundredfold(
+            [10.0] * n + [paid], [1.0] * n + [bought], [1.0] * n + [used], ['a'] * n + ['b'],
+            list(range(n + 1)))
+        assert hit.tolist() == [False] * n + [want == 14.5] and list(out[:n]) == [10.0] * n
+        assert pd.isna(out[n]) if want is None else out[n] == want
+
+    @pytest.mark.parametrize('ea,holder,hit', [('a', 1, True), ('b', 1, False), ('a', 2, False)])
+    def test_a_low_price_is_matched_in_the_ea_and_with_another_holder(self, eth, ea, holder, hit):
+        # 4.1 after dividing, 0.41 of the usual price: divided only beside a 4 of the same EA.
+        paid = [10.0] * 8 + [4.0, 410.0]
+        out, got = eth.derive_payment_hundredfold(
+            paid, [1.0] * 10, [1.0] * 10, ['z'] * 8 + ['a', ea], list(range(10, 18)) + [2, holder])
+        assert got.tolist() == [False] * 9 + [hit] and out[9] == (4.1 if hit else 410.0)
+
+    def test_the_build_stops_on_another_count(self, eth):
+        n = 10
+        roster = pd.DataFrame({'hh': 'H', 'holder_id': 7, 'parcel_id': 1, 'field_id': range(n),
+                               'used': 1, 'kg': 1.0, 'paid': [10.0] * (n - 1) + [1000.0], 'ea': 'a'})
+        cm = dict(hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+                  seed_src='planting', seed_crop_code='crop', seed_qty='qty', ea_id='ea',
+                  urea_used='used', urea_kg='kg', urea_purch_kg='kg', urea_purch_value='paid')
+        build = lambda k: eth.plot_inputs_for_wave('2015-16', roster, _planting(), None,
+                                                   dict(cm, hundredfold={'Urea': k}))
+        out = build(1).xs('Urea', level='input')
+        assert out['Derivation'].notna().sum() == 1
+        assert out.loc[out['Derivation'].eq(KEY), 'Value_purchased'].tolist() == [10.0]
+        with pytest.raises(eth.PaymentScaleError):
+            build(2)
+
+    def test_a_blend_enters_neither_nitrogen_nor_the_product_rate(self, eth):
+        from lsms_library import transformations as T
+        roster = pd.DataFrame({'hh': 'H', 'holder_id': 7, 'parcel_id': 1, 'field_id': [1, 2],
+                               'used': 1, 'kg': 10.0, 'urea': [1, 2], 'ukg': [5.0, None]})
+        out = eth.plot_inputs_for_wave('2018-19', roster, _planting(), None, dict(
+            hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+            seed_src='planting', seed_crop_code='crop', seed_qty='qty', urea_used='urea',
+            urea_kg='ukg', other_used='used', other_kg='kg'))
+        assert out.xs(OTHER, level='input')['Quantity'].tolist() == [10.0, 10.0]
+        area = pd.DataFrame({'Area': 1.0}, index=pd.MultiIndex.from_tuples(
+            [('2018-19', 'H', f'7_1_{k}') for k in (1, 2)], names=['t', 'i', 'plot_id']))
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            n = T.nitrogen_kg(out)
+            product = T.fertilizer_rate(out, area, nutrient='product', on='plot')
+        assert n['Nitrogen_kg'].tolist() == [pytest.approx(5 * 0.46)]
+        assert n.attrs['nitrogen_partial_plots']['lines_omitted']['no_share'] == 2
+        assert product.iloc[:, 0].dropna().tolist() == [5.0]
+
+    def test_use_without_a_quantity_question(self, eth):
+        roster = pd.DataFrame({'hh': 'H', 'holder_id': 7, 'parcel_id': 1, 'field_id': [1, 2],
+                               'used': [1, 2]})
+        out = eth.plot_inputs_for_wave('2013-14', roster, _planting(), None, dict(
+            hhid='hh', holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+            seed_src='planting', seed_crop_code='crop', seed_qty='qty', other_used='used'))
+        row = out.xs(OTHER, level='input')
+        assert len(row) == 1 and row['Applied'].iloc[0] and row['u'].iloc[0] == 'Unknown'
+        assert row[['Quantity', 'Quantity_purchased', 'Value_purchased']].isna().all(axis=None)
 
     def test_a_field_level_purchase_joins_its_own_field(self, eth):
         out = _seed(eth, [(1, 5.0, 60.0), (1, 2.0, 30.0)], fields=(1, 2), direct=True)
         assert out['Value_purchased'].tolist() == [60.0, 30.0]
 
-    def test_a_seed_payment_admits_no_row(self, eth):
-        # Purchase answer and quantity missing, nothing planted recorded: no row, paid or not.
-        assert len(_seed(eth, [(None, None, 60.0)], planted=False)) == 0
+    def test_a_seed_payment_admits_no_plot_row(self, eth):
+        # Purchase answer and quantity missing, nothing planted recorded: the plot has no row,
+        # so the payment is on the Farm-level one.
+        out = _seed(eth, [(None, None, 60.0)], planted=False)
+        assert out.index.get_level_values('plot_id').tolist() == ['Farm-level']
+        assert pd.isna(out['Purchased'].iloc[0]) and out['Value_purchased'].iloc[0] == 60.0
 
     def test_a_fertilizer_payment_admits_no_row(self, eth):
         assert 'Urea' in _fertilizer(eth, 1, 5.0, 5.0, 60.0).index.get_level_values('input')
@@ -183,6 +324,21 @@ def _numbers(col):
     return np.array([one(x) for x in col], dtype=float)
 
 
+def _seed_totals(wave, labels):
+    """{(household, crop label): (kg, Birr)} of the released section 5, kg of a No as 0."""
+    from lsms_library.local_tools import format_id
+    hh, flag, kg, grams = SECTION5[wave]
+    crop, paid, _ = SEED[wave]
+    s5 = _raw(wave, 5)
+    q = pd.to_numeric(s5[kg])
+    if grams:
+        q = q.add(pd.to_numeric(s5[grams]) / 1000, fill_value=0)
+    x = pd.DataFrame({'i': [format_id(v) for v in s5[hh]],
+                      'j': [None if pd.isna(c) else labels.get(int(c)) for c in s5[crop]],
+                      'kg': q.mask(s5[flag] == 2, 0.0), 'Birr': _numbers(s5[paid])})
+    return x.dropna(subset=['j']).groupby(['i', 'j']).agg(lambda v: v.sum(min_count=1))
+
+
 def _expected(wave, labels):
     """{(plot_id, input, j): Birr} of every payment that has a served row to sit on."""
     out = {}
@@ -213,6 +369,15 @@ def _expected(wave, labels):
     s3 = _raw(wave, 3) if FERTILIZER[wave] else None
     for name, (used, kg, bought, value) in FERTILIZER[wave].items():
         amount = _numbers(s3[value])
+        if (wave, name) in HUNDREDFOLD:
+            # Divided: 30 times the usual price or more, but for the lines listed in LEFT.
+            price = pd.Series(amount) / pd.to_numeric(s3[bought]).to_numpy()
+            price = price.where((amount > 0) & np.isfinite(price))
+            big = price.ge(30 * price.median()).to_numpy()
+            big = big & ~np.array([(wave, name, p) in LEFT for p in _plot(s3)])
+            assert (big.sum(), amount[big].sum()) == (
+                HUNDREDFOLD[wave, name][0], pytest.approx(HUNDREDFOLD[wave, name][1]))
+            amount = np.where(big, amount / 100, amount)
         row = (s3[used] == 1) | s3[kg].notna() | s3[bought].notna()
         for p, v, ok in zip(_plot(s3), amount, row):
             if ok:
@@ -226,6 +391,27 @@ def served():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         return ll.Country('Ethiopia').plot_inputs()
+
+
+@pytest.fixture(scope='module')
+def built():
+    """The five wave drivers' own frames, before the panel ids: the survey's household ids."""
+    import runpy
+    import sys
+    from lsms_library import local_tools
+    got, cwd, path, write = {}, os.getcwd(), list(sys.path), local_tools.to_parquet
+    try:
+        for wave in WAVES:
+            sys.modules.pop('ethiopia', None)
+            os.chdir(ROOT / wave / '_')
+            local_tools.to_parquet = lambda df, fn, **k: got.__setitem__(wave, df)
+            runpy.run_path('plot_inputs.py')
+    finally:
+        os.chdir(cwd)
+        sys.path[:] = path
+        sys.modules.pop('ethiopia', None)
+        local_tools.to_parquet = write
+    return got
 
 
 @pytest.fixture(scope='module')
@@ -245,6 +431,7 @@ class TestReleased:
     @pytest.mark.parametrize('wave', WAVES)
     def test_every_served_payment_is_the_recorded_one(self, served, crop_labels, wave):
         flat = served.xs(wave, level='t').reset_index()
+        flat = flat[flat['plot_id'] != 'Farm-level']        # held against the household totals
         got = {}
         for p, inp, j, v in zip(flat['plot_id'], flat['input'], flat['j'], flat['Value_purchased']):
             if pd.notna(v):
@@ -264,7 +451,7 @@ class TestReleased:
     def test_zeros_are_served_as_zeros_and_blanks_as_missing(self, served, crop_labels, wave):
         # On the rows with one candidate, zero, blank and amount all agree with the file.
         flat = served.xs(wave, level='t').reset_index()
-        flat = flat[flat['input'].isin(['Seed', *FERTILIZER[wave]])]
+        flat = flat[flat['input'].isin(['Seed', *FERTILIZER[wave]]) & flat['plot_id'].ne('Farm-level')]
         want = _expected(wave, crop_labels[wave])
         checked = 0
         for p, inp, j, v in zip(flat['plot_id'], flat['input'], flat['j'], flat['Value_purchased']):
@@ -276,9 +463,79 @@ class TestReleased:
                 assert pd.isna(v) if w[0] != w[0] else (pd.notna(v) and float(v) == pytest.approx(w[0]))
         assert checked > 5000
 
+    @pytest.mark.parametrize('wave', WAVES)
+    def test_household_totals_are_the_released_ones(self, built, crop_labels, wave):
+        # Every household and crop: what the seed rows add up to is what section 5 adds up to.
+        raw = _seed_totals(wave, crop_labels[wave])
+        rows = built[wave].xs('Seed', level='input')
+        got = rows.astype({'Quantity_purchased': float, 'Value_purchased': float}).groupby(['i', 'j'])[
+            ['Quantity_purchased', 'Value_purchased']].sum(min_count=1).set_axis(['kg', 'Birr'], axis=1)
+        both = raw.join(got, how='outer', lsuffix='_file', rsuffix='_served')
+        off = {}
+        for col in ('kg', 'Birr'):
+            a, b = both[f'{col}_file'], both[f'{col}_served']
+            # A 0 of a household that did not buy, for a crop on several plots, makes no row.
+            bad = both[~(np.isclose(a, b) | (a.isna() & b.isna()) | (a.eq(0) & b.isna()))]
+            off[col] = [(k, *v) for k, v in zip(bad.index, bad[[f'{col}_file', f'{col}_served']].values.tolist())]
+        assert off['kg'] == []
+        # 2011-12 asks per field; two crop codes share a label and a field, and one row is kept.
+        assert off['Birr'] == ([(('04011600103030', 'Leafy Greens'), 12.0, 10.0)]
+                               if wave == '2011-12' else [])
+
+    def test_farm_level_rows(self, served):
+        flat = served.reset_index()
+        farm = flat[flat['plot_id'] == 'Farm-level']
+        assert farm['t'].value_counts().to_dict() == {
+            '2013-14': 1182, '2015-16': 994, '2018-19': 875, '2021-22': 774}
+        assert set(farm['input']) == {'Seed'} and set(farm['u']) == {'Kg'}
+        assert farm[['Quantity', 'Improved', 'Applied', 'Derivation']].isna().all(axis=None)
+        bought = (farm['Purchased'].eq(True).fillna(False) | farm['Quantity_purchased'].gt(0).fillna(False)
+                  | farm['Value_purchased'].gt(0).fillna(False))
+        assert bought.all()
+
+    def test_the_divided_payments(self, served):
+        keyed = served[served['Derivation'].notna()]
+        assert set(keyed['Derivation']) == {KEY}
+        n = keyed.groupby(['t', 'input'])['Value_purchased'].agg(['size', 'sum'])
+        assert {k: (v['size'], round(float(v['sum']) * 100, 2)) for k, v in n.iterrows()} == HUNDREDFOLD
+        flat = served.reset_index()
+        flat = dict(zip(zip(flat['t'], flat['input'], flat['plot_id']), flat['Value_purchased']))
+        assert {k: float(flat[k]) for k in LEFT} == LEFT
+
+    @pytest.mark.parametrize('wave', ['2013-14', '2015-16', '2018-19'])
+    def test_the_registry_gives_back_the_recorded_payments(self, served, wave):
+        import lsms_library as ll
+        lines = ll.Country('Ethiopia').derivation_inputs(KEY, wave=wave)
+        keyed = served[served['Derivation'].eq(KEY).fillna(False)].reset_index()
+        keyed = keyed[keyed['t'] == wave].set_index(list(lines.index.names))['Value_purchased']
+        assert set(lines.index) == set(keyed.index) and lines.index.is_unique
+        assert np.allclose(lines['Value_purchased'].astype(float), keyed.reindex(lines.index).astype(float))
+        paid = lines[[FERTILIZER[wave][k][3] for k in sorted({x[1] for x in HUNDREDFOLD if x[0] == wave})]]
+        assert np.allclose(paid.astype(float).sum(axis=1), 100 * lines['Value_purchased'].astype(float))
+
+    def test_the_rule_on_every_wave_and_input(self):
+        # Beside the lines corrected it names two of LEFT, and one of the five other-fertilizer
+        # payments of 2015-16, where three of one Birr per kg are the usual price.
+        eth, named = _module(), {}
+        for wave in WAVES[1:]:
+            s3 = _raw(wave, 3)
+            ea = 'ea_id2' if 'ea_id2' in s3 else 'ea_id'
+            for name, (_, kg, bought, value) in FERTILIZER[wave].items():
+                _, hit = eth.derive_payment_hundredfold(s3[value], s3[bought], s3[kg], s3[ea], s3['holder_id'])
+                if hit.any():
+                    named[wave, name] = int(hit.sum())
+        assert named == {**{k: n for k, (n, _) in HUNDREDFOLD.items()},
+                         ('2018-19', 'NPS'): 1, ('2021-22', 'NPS'): 1, ('2015-16', OTHER): 1}
+
+    def test_the_other_fertilizer_payments_of_2013_are_the_dap_ones(self):
+        # Why pp_s3q20c is not served: beside "did not use", each repeats the field's DAP payment.
+        s3 = _raw('2013-14', 3)
+        x = s3[s3['pp_s3q20c'].notna()]
+        assert len(x) == 6 and (x['pp_s3q20a'] == 2).all() and (x['pp_s3q20c'] == x['pp_s3q19d']).all()
+
     def test_only_seed_and_bought_fertilizer_carry_a_payment(self, served):
         paid = served[served['Value_purchased'].notna()].reset_index()
-        assert set(paid['input']) == {'Seed', 'Urea', 'DAP', 'NPS'}
+        assert set(paid['input']) == {'Seed', 'Urea', 'DAP', 'NPS', OTHER}
         assert set(paid.loc[paid['t'] == '2011-12', 'input']) == {'Seed'}
         assert paid['Value_purchased'].ge(0).all()
 

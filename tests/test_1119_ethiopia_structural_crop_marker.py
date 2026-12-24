@@ -65,6 +65,7 @@ def test_actual_builder_changes_only_structural_crop_axis(eth, wave):
     # concat with structural rows. State the expected NA policy, do not cast actual.
     expected['j'] = expected['j'].astype('string')
     expected['u'] = expected['u'].astype('string')
+    expected['Derivation'] = pd.Series(pd.NA, index=expected.index, dtype='string')
     expected = expected.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     exact(result, expected)
     for original, current in zip(snapshots, (plots, crops)):

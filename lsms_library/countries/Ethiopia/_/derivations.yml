@@ -830,3 +830,42 @@ Ethiopia::household_rainfall::2013-14-not-served:
     tests/test_gh2294_ethiopia_malawi_household_rainfall.py (the two regularities).
   contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- Household rainfall (GH #2294)"'
   since: '2026-12-23'
+
+Ethiopia::plot_inputs::payment-hundredfold:
+  waves: ['2013-14', '2015-16', '2018-19']
+  columns: [Value_purchased]
+  rule: >-
+    A fertilizer payment 100 times too large is divided by 100.  The usual price is the wave's
+    median of Birr per kg bought for that input.  A payment is divided where its price is at
+    least 30 times the usual one, and the price after dividing is half to twice the usual one or
+    within 5 percent of a price another holder of the same EA recorded for the input.  It is left
+    alone where the kg bought are 1/100 of the kg used, because there the slip is in the quantity.
+    The lines are 2015-16 NPS 56, Urea 19 and DAP 1; 2013-14 Urea 7 and DAP 1; 2018-19 DAP 4.  Any
+    other count stops the build.  Other inputs and waves are not corrected.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_payment_hundredfold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_payment_hundredfold
+  raw_variables:
+    - sect3_pp_w2.pp_s3q16_a / pp_s3q16c / pp_s3q16d (Urea kg used, kg bought, Birr); pp_s3q19_a / pp_s3q19c / pp_s3q19d (DAP)
+    - sect3_pp_w3.pp_s3q16 / pp_s3q16c / pp_s3q16d (Urea); pp_s3q19 / pp_s3q19c / pp_s3q19d (DAP); pp_s3q20a_2 / pp_s3q20a_4 / pp_s3q20a_5 (NPS)
+    - sect3_pp_w4.s3q22a / s3q22c / s3q22d (DAP)
+  assumptions:
+    - text: >-
+        the payment lost its decimal point, so 14,725 is 147.25 Birr.  No document says so
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24, for 2015-16 (GH #2395).  2013-14 and 2018-19 follow
+        the same rule and wait for his answer.  Measured: the 56 NPS lines cost 14.5 Birr per kg at
+        the median after dividing (usual 14.6) and lie in 6 EAs that also hold 135 ordinary lines.
+        On 84 of the 88 lines another holder of the EA recorded the divided price within 5 percent.
+    - text: >-
+        three Urea payments of 2015-16 (26,250, 26,250 and 2,625 Birr, one holder) are divided on
+        the EA's price alone: 5.25 Birr per kg after dividing, 0.44 of the usual price
+      basis: derived-from-data
+      evidence: >-
+        Two other holders of the EA recorded 5.20 to 5.30 Birr per kg on 8 lines, and this
+        holder's fourth line is 5.25.  The EA test admits no other line.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py (the keyed rows are these lines, each 1/100 of
+    the released payment; the rule run on every wave and input).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
+  since: '2026-12-24'

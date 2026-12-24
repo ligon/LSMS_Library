@@ -9,9 +9,12 @@ Sources / specifics:
     improved s4q11 (1=No, 2/4=Yes); drop s4q15==1 (immature / cut-green).
   - Seed purchase (§5 sect5_pp_w5): s5q02 flag + s5q04 kg, crop s5q0B,
     at (HOLDER, crop) grain -> attached unambiguously (one plot only).
+    A purchase for several plots, or none, is on one Farm-level row (#2395).
   - Fertilizer (§3 sect3_pp_w5): UREA used s3q21, kg s3q21a, purchased
     s3q21c; DAP used s3q22, kg s3q22a, purchased s3q22c; NPS used s3q23,
     kg s3q23a, purchased s3q23c.
+  - Other inorganic fertilizer (§3, blends): used s3q24, kg s3q24a, purchased
+    s3q24c, payment s3q24d.
   - Organic (§3): manure s3q25 / compost s3q26 / other s3q27.
   - Pesticide (§4): s4q05 used, gated by s4q04==2.
   - Payment (Value_purchased, #2395): seed s5q07 (same lines as the
@@ -52,6 +55,9 @@ colmap = dict(
     dap_purch_value='s3q22d',
     nps_used='s3q23', nps_kg='s3q23a', nps_purch_kg='s3q23c',
     nps_purch_value='s3q23d',
+    # other inorganic fertilizer (blends)
+    other_used='s3q24', other_kg='s3q24a', other_purch_kg='s3q24c',
+    other_purch_value='s3q24d',
     # organic (§3)
     manure_used='s3q25', compost_used='s3q26', other_organic_used='s3q27',
 
