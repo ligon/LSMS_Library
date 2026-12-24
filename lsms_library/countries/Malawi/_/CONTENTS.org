@@ -8438,9 +8438,8 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
   2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
   Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
-  factor that was exchanged now has the right region.  That is not to say every
-  served factor equals the PDF's: 2016-17 groundnut flour does not, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
-  the two (unit 6A, Central 0.085 and Southern 0.065, against 0.08 and 0.05 in the PDF).
+  factor that was exchanged now has the right region.  (Whether a line has its own food's factor is another
+  matter: see the entry of 2026-12-24, GH #2398.)
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
   its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
   factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
@@ -8454,3 +8453,42 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
   key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
 
 Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
+
+* 2026-12-24 -- each food line reads its own food's published kilograms (GH #2398)
+
+Two published tables give =food_acquired.Quantity_kg= its factors by region, food and unit: the IHS3
+document (2010-11, 2013-14, 2016-17) and the IHS5 file (2019-20).  They were joined on the raw unit code and on
+the food name that spelled nearest.  Now unit codes are compared in one form (=malawi._norm_unit_code=), and
+=<wave>/_/kg_factor_items.csv= lists, with item numbers, the published food every household food reads and the
+foods that have none.  A food the list does not name stops the build; add it there, by reading the document.
+
+What is peculiar to this country:
+
+- /2013-14 pads its unit codes/ (='09'=, ='06B'=); no other wave and neither table does.  38,820 of its lines
+  found no factor.  Do not rewrite the raw codes: =_IHPS13_UNPRINTED_CODES= and the =u= table are padded too.
+- /2016-17 and later number the fish by variety/ (5021, 5022, 5023 for dried fish, 502).  The IHS3 document prints a
+  variety beside some units (pp. 13-14).  Read: dried pieces 9A-9C and fresh pieces 9A-9C as the
+  large variety, fresh heaps 10A-10C as the small (2,449 lines).  Not read: dried heaps of the small variety
+  (6,187 lines), which the document numbers 10D-10F and the file 10A-10C, where the document's 10A is the
+  /large/ variety; heaps of the large variety; the medium variety and all smoked fish, for which the document
+  prints no variety.
+- /2016-17 split groundnuts/ (304) into shelled, unshelled and fresh (311, 312, 313).  The document has one
+  figure for 304, so the three have none.  Flour (305) has its own; until now it had the mean of the two.
+- /The IHS5 file keeps numbers its survey dropped/ (304 GROUND NUT (NUTS), 503 FRESH FISH), which
+  the match gave to shelled groundnuts and to milk.  Its =SUGAR, WHITE= went to =Bean, white=, so sugar had none.
+  Its =OTHER (SPECIFY)= is item 414 only; ten foods share that label.
+  Two entries with the right number are not used: =PORK, FILLET= (506) for pork and =CHICKEN BREAST WITHOUT
+  SKIN= (522) for chicken pieces.
+- /2024-25 is not part of this/: its approved rule asks for equal names, and so refuses 22,346 lines whose item
+  number and unit the IHS5 file has (okra 6,759, sugar 5,702, buns 3,025, ...).
+
+Lines with a published factor, before and after: 2013-14 12,546 -> 51,366; 2016-17 99,904 -> 102,301; 2019-20
+181,301 -> 192,180; 2010-11 (126,089) and 2024-25 unchanged.  Payments and native quantities are unchanged,
+except that 41 rice lines of 2019-20 in a five-litre bucket are now served in buckets with their published
+kilograms (5.3 to 5.7 kg), and 32 =Other= lines in =90 Gram= and the like as kilograms.  /Inferred/ kilograms move in
+every wave, because =food_kg_factors= pools its estimate (2004-05: -6.8%).
+
+The price per kilogram that 2013-14's published factors imply is 2.2 times 2010-11's for the median food (65 foods),
+as for food bought by the kilogram (2.1), with a spread in logs of 0.29; the inferred kilograms they replace had 0.99.
+
+Pinned by =tests/test_gh2398_malawi_kg_join.py=.

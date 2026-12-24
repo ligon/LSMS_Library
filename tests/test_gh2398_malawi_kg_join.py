@@ -208,8 +208,11 @@ HALVES = {   # household files: (food module, cover page, id column)
 
 def _run(monkeypatch, malawi, wave, lines, factors=None):
     """Run the wave's real script on ``lines`` = [(household food, unit code)],
-    two units of each bought in the North.  Returns [kilograms per unit]."""
+    two units of each bought in the North.  Returns [kilograms per unit].  A
+    third entry is the item number, where the name does not settle it."""
     names = dict(_items(wave).dropna(subset=["item"])[["item", "item_code"]].itertuples(index=False))
+    codes = [int(line[2] if len(line) > 2 else names[line[0]]) for line in lines]
+    lines = [line[:2] for line in lines]
     inputs, ids = {"ihs_foodconversion_factor_2020.dta": factors}, []
     for food_file, cover, key in HALVES[wave]:
         hh = [f"1{len(ids)}{n:02d}" for n in range(len(lines))]
@@ -230,7 +233,7 @@ def _run(monkeypatch, malawi, wave, lines, factors=None):
     def read(path, **kwargs):
         frame = inputs[Path(path).name].copy()
         if kwargs.get("convert_categoricals") is False and "hh_g02" in frame:
-            frame["hh_g02"] = frame.hh_g02.map(names).astype(int)
+            frame["hh_g02"] = codes
         return frame
 
     written = {}
@@ -285,8 +288,10 @@ def test_2019_20_script_joins_on_the_item_number(monkeypatch, malawi):
     assert set(published.item_name) == set(items.factor_item)
     assert _run(monkeypatch, malawi, "2019-20", [
         ("Okra / therere", "10A"), ("Sugar", "22"), ("Bean, white", "1"), ("Fresh milk", "9"),
-        ("Groundnut (shelled)", "6A"), ("Pork", "9")], published) == [
-        0.2, 0.5, None, None, 0.6, None]
+        ("Groundnut (shelled)", "6A"), ("Pork", "9"),
+        # Ten foods have this label; the published one is 414, other vegetables.
+        ("Other (specify)", "10", 414), ("Other (specify)", "10", 117)], published) == [
+        0.2, 0.5, None, None, 0.6, None, 0.8, None]
 
 
 # --- cache keys --------------------------------------------------------------
