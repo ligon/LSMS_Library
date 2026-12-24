@@ -66,29 +66,29 @@ household_roster:
                 '1': Head
                 '2': Spouse
                 '3': Son/Daughter
-                '4': Son/Daughter-In-Law
-                '5': Grandchild
-                '6': Parent Of Head Or Spouse
-                '7': Sibling
-                '8': Other Relative
-                '9': Visitor
-                '10': Foster Child
+                '4': Parent
+                '5': Sibling
+                '6': Nephew/Niece
+                '7': Son/Daughter-In-Law
+                '8': Brother/Sister-In-Law
+                '9': Father/Mother-In-Law
+                '10': Other Relative Of Head Or Spouse
                 '11': Servant
-                '12': Nephew/Niece
-                '13': Other Relative
+                '12': Lodger/Lodger's Relative
+                '13': Other Non-Relative
                 1: Head
                 2: Spouse
                 3: Son/Daughter
-                4: Son/Daughter-In-Law
-                5: Grandchild
-                6: Parent Of Head Or Spouse
-                7: Sibling
-                8: Other Relative
-                9: Visitor
-                10: Foster Child
+                4: Parent
+                5: Sibling
+                6: Nephew/Niece
+                7: Son/Daughter-In-Law
+                8: Brother/Sister-In-Law
+                9: Father/Mother-In-Law
+                10: Other Relative Of Head Or Spouse
                 11: Servant
-                12: Nephew/Niece
-                13: Other Relative
+                12: Lodger/Lodger's Relative
+                13: Other Non-Relative
 
 individual_education:
     file: ../Data/F03A1.DAT

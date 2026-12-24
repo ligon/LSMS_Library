@@ -118,43 +118,47 @@ All 1985-89 waves use =i = [CLUST, NH]= formatted via the =cotedivoire.i()= func
 
 ** Key Variable Mapping (1985-89 roster)
 
-REL codes (F01A / SEC01A):
-| Code | Label                      | Kinship tuple              |
-|------+----------------------------+----------------------------|
-|    1 | Head                       | [0, 0, consanguineal]      |
-|    2 | Spouse                     | [0, 0, affinal]            |
-|    3 | Son/Daughter               | [-1, 0, consanguineal]     |
-|    4 | Son/Daughter-In-Law        | [-1, 0, affinal]           |
-|    5 | Grandchild                 | [-2, 0, consanguineal]     |
-|    6 | Parent Of Head Or Spouse   | [1, 0, null]               |
-|    7 | Sibling                    | [0, 1, consanguineal]      |
-|    8 | Other Relative             | [null, null, consanguineal] |
-|    9 | Visitor                    | [0, 0, guest]              |
-|   10 | Foster Child               | [-1, 0, foster]            |
-|   11 | Servant                    | [0, 0, servant]            |
-|   12 | Nephew/Niece               | [-1, 1, consanguineal]     |
-|   13 | Other Relative             | [null, null, consanguineal] |
+REL codes (F01A / SEC01A), as question 3 of section 1A prints them in all four years:
+| Code | Questionnaire                             | Label                            | Kinship tuple          |
+|------+-------------------------------------------+----------------------------------+------------------------|
+|    1 | CHEF DE MENAGE                            | Head                             | [0, 0, consanguineal]  |
+|    2 | EPOUSE OU MARI                            | Spouse                           | [0, 0, affinal]        |
+|    3 | ENFANT DU CHEF                            | Son/Daughter                     | [-1, 0, consanguineal] |
+|    4 | PERE OU MERE                              | Parent                           | [1, 0, consanguineal]  |
+|    5 | SOEUR OU FRERE                            | Sibling                          | [0, 1, consanguineal]  |
+|    6 | NIECE OU NEVEU                            | Nephew/Niece                     | [-1, 1, consanguineal] |
+|    7 | BEAU-FILS/BELLE-FILLE                     | Son/Daughter-In-Law              | [-1, 0, affinal]       |
+|    8 | BEAU-FRERE/BELLE-SOEUR                    | Brother/Sister-In-Law            | [0, 1, affinal]        |
+|    9 | BEAU-PERE/BELLE-MERE                      | Father/Mother-In-Law             | [1, 0, affinal]        |
+|   10 | AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI | Other Relative Of Head Or Spouse | [null, null, null]     |
+|   11 | DOMESTIQUE DU MENAGE OU SES PARENTS       | Servant                          | [0, 0, servant]        |
+|   12 | PENSIONNAIRE OU SES PARENTS               | Lodger/Lodger's Relative         | [0, 0, guest]          |
+|   13 | AUTRE PERSONNE NON-APPARENTEE             | Other Non-Relative               | [0, 0, unrelated]      |
 
-Tuples as SERVED, corrected 2026-10-19.  Two rows of this table were stale:
-=Other Relative= (codes 8 and 13) has been [null, null, consanguineal] -- a
-blood relative of unrecorded generation and distance -- since 2026-09-07
-(GH #698/#797; it used to sit on Head's cell), and the table was never
-updated.  Code 6, =Parent Of Head Or Spouse=, is [1, 0, null] since
-2026-10-19: a parent of the SPOUSE is a parent-in-law, and the code does not
-say which, so Affinity is unknown (GH #698, @ligon 2026-10-18).  3,161 people
-across 1985-86 .. 1988-89 (1,086 / 888 / 669 / 518), all =consanguineal=
-before.  Read-time only: no cache hash and no =household_characteristics=
-number moved (measured).
+*** The labels of nine codes were wrong until 2026-12-23 (issue 2366)
 
-*** TODO The REL labels above do not match the questionnaire (found 2026-12-23, not fixed)
+Codes 4 to 10, 12 and 13 were served under another list's labels, whose origin is not recorded: a parent as
+=Son/Daughter-In-Law=, a sibling as =Grandchild=, a nephew as =Parent Of Head Or Spouse=, and so on, 14,327 people in the
+four waves.  =Generation=, =Distance= and =Affinity= follow the label, so they were wrong too.  Any result that used
+them for these waves before that date should be redone.
 
-Question 3 of section 1A has the same code list in all four years: 4 =PERE OU MERE=, 5 =SOEUR OU FRERE=,
-6 =NIECE OU NEVEU=, 7 =BEAU-FILS/BELLE-FILLE=, 8 =BEAU-FRERE/BELLE-SOEUR=, 9 =BEAU-PERE/BELLE-MERE=,
-10 =AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI=, 11 =DOMESTIQUE DU MENAGE OU SES PARENTS=, 12 =PENSIONNAIRE OU SES
-PARENTS=, 13 =AUTRE PERSONNE NON-APPARENTEE=.  The table and the four =data_info.yml= files give codes 4 to 10, 12 and
-13 other meanings.  The ages side with the form: people with code 4, served as a son- or daughter-in-law, have a
-median age of 65 to 68.  Codes 1, 2, 3 and 11 agree.  Until it is fixed, do not use =Relationship=, =Generation=,
-=Distance= or =Affinity= of these waves for those codes.
+The data follow the form in each wave, not only pooled:
+
+| what the file says                                   | 1985-86  | 1986-87  | 1987-88  | 1988-89 |
+|------------------------------------------------------+----------+----------+----------+---------|
+| code 4: median years older than the head             |       24 |       25 |       23 |      24 |
+| code 9: median years older than the head             |       20 |     19.5 |       18 |    17.5 |
+| code 6: median years younger than the head           |       32 |       31 |       29 |      30 |
+| code 5: median years younger than the head           |       11 |       12 |       10 |      12 |
+| parents the head points to (F01B), code 4 / all      |  174/178 |  173/173 |  123/123 | 112/112 |
+| spouses code 7 points to (SID), code 3 / all         |   84/113 |   99/114 |    70/76 |   53/61 |
+| spouses code 8 points to (SID), code 5 / all         |    60/82 |    41/50 |    25/29 |   13/13 |
+| codes 11 and 12: members of the household (MEMB = 1) | 2 of 357 | 0 of 148 | 0 of 100 | 0 of 42 |
+
+- *There is no code for a grandchild.*  They are in code 10: of its 3,187 people with a parent listed in the household, 2,122
+  have one who is the head's child or child-in-law.  Code 10 also holds the spouse's relatives, so its tuple is blank by
+  the rule of GH #698.  Do not read "no =Grandchild=" in these waves as "no grandchildren".
+- Code 11 covers the servant's relatives as well.  The label =Servant= is unchanged.
 
 ** Ages of babies, 1985-89 (2026-12-23, issue 2342)
 
@@ -483,7 +487,7 @@ This section lists all people w ho normally live and eat their meals together in
 (The " w ho" and the doubled spaces are in the source; quoted as printed.)
 
 Note for consumers of =household_roster=: this file's REL code table maps
-code 11 to =Servant=, which sits oddly beside "CILSS always excludes
+code 11 to =Servant= and code 12 to a lodger, which sits oddly beside "CILSS always excludes
 servants and boarders from household membership".  The two are
 reconciled by the first sentence above -- the roster *lists* people who
 "cannot otherwise be considered household members" -- so a servant row can

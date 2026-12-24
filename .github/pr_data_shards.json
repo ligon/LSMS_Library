@@ -318,6 +318,7 @@
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
   "tests/test_gh2342_civ_baby_ages.py": 21,
+  "tests/test_gh2366_civ_relationship.py": 21,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,
