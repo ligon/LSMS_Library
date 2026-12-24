@@ -60,7 +60,7 @@ def coverage(d, seen, by):
         t = g == k
         b, q = calibrate(d[~t], seen)
         z = d.signed[t] / np.exp(Q.evidence(d[t], seen) @ b)
-        w = Q.NEW_WAVE if by == ['country'] and not seen else 1
+        w = Q.NEW_PLACE if seen else Q.NEW_WAVE if by == ['country'] else 1
         c[t] = z.between(w * q[0], w * q[1])
     return c
 

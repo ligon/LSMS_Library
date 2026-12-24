@@ -40,9 +40,10 @@ K_PRIOR, K_NATION, K_STATED, K_STATED_PLACE, GAP = 5., 10., 20., 20., .5
 V0, V1, MARKET, MARKET_N, PLACE_N = .0236, 4.5, .0027, 8.0, .136
 # Ranges.  log(error scale) is linear in evidence(); then the 5% and 95% points of (market - prediction) / scale.
 # SEEN: the food has visible market prices elsewhere in the wave.  A wave with none at all gets ranges NEW_WAVE wider.
+# NEW_PLACE: remote places were covered less than others in the folds, and hidden places hold more of them.
 SEEN = [-2.501, .071, -.159, -.006, 1.618, .223, .529], [-2.57, 2.41]
 UNSEEN = [-1.801, .051, -.137, -.089, 1.096, 1.448], [-3.17, 2.23]
-NEW_WAVE = 1.15
+NEW_WAVE, NEW_PLACE = 1.15, 1.10
 # A wave with no usable purchase: its price level is read off the country's other waves (standard error of the log level).
 DRIFT, LEVEL_SE, LEVEL_SE_YEAR = .10, .15, .10
 
@@ -195,7 +196,7 @@ def ranges(e):
     lo, hi = np.zeros(len(e)), np.zeros(len(e))
     seen = e.n_market.gt(0).to_numpy()
     for mask, flag, (b, q) in ((seen, True, SEEN), (~seen, False, UNSEEN)):
-        s = np.exp(evidence(e[mask], flag) @ np.array(b)) * np.where(e.new_wave[mask], NEW_WAVE, 1.)
+        s = np.exp(evidence(e[mask], flag) @ np.array(b)) * (NEW_PLACE if flag else np.where(e.new_wave[mask], NEW_WAVE, 1.))
         lo[mask], hi[mask] = q[0] * s, q[1] * s
     extra = 1.645 * e.level_se.to_numpy(float)
     return e.log_price - np.hypot(lo, extra), e.log_price + np.hypot(hi, extra)

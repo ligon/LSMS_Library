@@ -21,12 +21,12 @@ These are the cells B2 covers. Over all 1,242 cells, 60 of them with no househol
 The second row covers four fold types that give the same numbers: a food, a wave, a country, or both a food and a place left out.
 In all of them the model uses no market price, because no market correction carried over (below).
 
-| country | cells | model, new place | model, no market price | B2 | B3 |
+| country | cells B2 covers | model, new place | model, no market price | B2 | B3 |
 |---|---|---|---|---|---|
-| Ethiopia | 440 | 0.094 | 0.109 | 0.151 | 0.105 |
+| Ethiopia | 439 | 0.094 | 0.109 | 0.151 | 0.105 |
 | Malawi | 304 | 0.119 | 0.131 | **0.118** | 0.247 |
-| Mali | 238 | 0.120 | 0.133 | 0.197 | 0.154 |
-| Niger | 260 | 0.121 | 0.167 | 0.198 | 0.223 |
+| Mali | 227 | 0.120 | 0.133 | 0.197 | 0.154 |
+| Niger | 212 | 0.121 | 0.167 | 0.198 | 0.223 |
 
 **The gain is not uniform.** In Malawi the raw national median is as good as the model or better. In Ethiopia, without
 market prices, the raw regional median is as good.
@@ -44,7 +44,8 @@ market prices, the raw regional median is as good.
 
 **Ranges.** The 90% range covers the market cell's own median, noise included. Its width depends on the number of purchases,
 how spread out the food's prices are, and how far the national median is from the prior. The 5% and 95% points come from
-cross-validation errors. A wave with no market price at all gets ranges 15% wider.
+cross-validation errors. Ranges are then made 15% wider in a wave with no market price at all, and 10% wider where a
+market correction is used.
 
 ## What each part adds
 
@@ -63,7 +64,8 @@ Intervals are for the change against the model, over places. A positive change m
 | lot size, at the food's usual lot | 0.160 | 0.010 to 0.042 | 0.235 | 0.022 to 0.033 | dropped |
 | urban purchases only | 0.181 | 0.026 to 0.063 | 0.281 | 0.065 to 0.082 | dropped |
 
-Most of the gain over B3 is plain shrinkage of the regional median: that alone, worth 10 purchases, scores 0.134.
+Most of the gain over B3 is plain shrinkage of the regional median: that alone, worth 10 purchases, scores 0.134. The rest of steps 1
+and 2 is not a proven gain over it on the median (interval of the change: -0.016 to 0.000), and stated units cost Malawi 0.01.
 Step 3 takes new places from 0.131 to 0.109.
 
 The quality slope is small: a household that spends 10% more per head pays 0.1% to 0.5% more per kilogram (median food, by
@@ -89,11 +91,13 @@ Share of cells covered when the ranges are calibrated without the group being ch
 
 | | without its places | without its foods | without its wave | without its country | lowest and highest country, in that last column |
 |---|---|---|---|---|---|
-| food priced elsewhere in the wave | 90% | 89% | 90% | 90% | Mali 86%, Ethiopia 92% |
+| food priced elsewhere in the wave | 92% | 92% | 92% | 92% | Mali 89%, Ethiopia 94% |
 | no market price used | 90% | 89% | 90% | 93% | Mali 87%, Ethiopia 97% |
 
-The last figure of the second line includes the 15% widening. Without it, coverage was 90% over all, but 84% in Mali. In the predictions, the middle range runs from 0.66 to 1.37 times the
-predicted price.
+The first line includes the 10% widening, and the last figure of the second line the 15%. Without them coverage was 90% over all,
+but 84% to 86% in Mali. The 10% was added because remote places (such as Kidal, Tombouctou and Agadez) were covered only 82% of the time.
+They are now at 86%, cities at 91% and other places at 94%. Remote places also have larger errors, 0.18 against 0.10. The hidden places
+include more of them, and three capitals. In the predictions, the middle range runs from 0.65 to 1.39 times the predicted price.
 
 ## Limits
 
@@ -103,7 +107,10 @@ predicted price.
 - **A wave with no usable purchase has no price level of its own.** It is read off the country's other waves, with a much wider
   range. Hiding five waves in turn gave level errors of 0 to 0.8 (log). A new currency between waves (Ghana 2007) is not known to the model; only
   the range widens. Treat such cells as guesses. The four-country test has none.
-- Foods with under 20 purchases in the wave have errors near 0.3.
+- Foods nobody bought in the wave have errors near 0.29 with no market price. Their ranges still held (87% to 93% of 60 cells).
+- Mali 2021-22 has a different kind of truth, a market price survey. Its ranges were set on community prices.
+- On eight new countries the code was run only without household lines, so matching of their region names is untested.
+  Check how many targets find a purchase in their own region.
 - Month and urban or rural predictions are not made.
 
 ## Run
@@ -116,6 +123,6 @@ lines that hold all countries. `python folds.py` prints the first two tables, th
 
 | file | sha256 |
 |---|---|
-| `model.py` | `e2c47446aef27769490cde0e41a3a68ce1aca3c7e0981629c3d98576e173b297` |
-| `predictions.parquet` (1,895 rows) | `832d9013dd4f3868b54827e431cb59d797b4b4af84e493ee707db2dc130ac34b` |
+| `model.py` | `f216388544c9206dcdfb1436f9034d48fc53a6b266dfef86fc18b0acc65911c7` |
+| `predictions.parquet` (1,895 rows) | `e7e28f7215d61610202822695cc27e1e39f093edbfa6ce53d73e6973b0c68465` |
 | `household_lines.parquet` used | `6f298c1c5995ef4fd2ced4accc2971b7c9991f6b3f2f75f98a7aab91f929a95a` |
