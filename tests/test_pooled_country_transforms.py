@@ -20,14 +20,30 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library import (crop_disposition, crop_valuation, demands,
+from lsms_library import (cluster_agreement, crop_disposition, crop_valuation, demands,
                           farm_participation, food_audit, local_tools,
                           quantity_audit, transformations as T, visualizations)
-from lsms_library import _pooled
 
 MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
            'farm_participation', 'food_audit', 'demands', 'visualizations',
-           'conversion', 'quantity_audit', 'ethiopia_gross_output')
+           'conversion', 'quantity_audit', 'ethiopia_gross_output',
+           'cluster_agreement')
+
+#: Every other module, so that a new one has to be placed too.  Their functions are
+#: NOT classified one by one: a new public transform belongs in a module above.
+ELSEWHERE = {
+    'build one country\'s tables': '''build_transforms calendars consumption coping
+        crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
+        missing_codes nigeria_harvest shock_events recall_table coordinates''',
+    'given the country by name, called by Country on its own frame': '''comparable_sets
+        currency derivations diagnostics null_index_audit null_read_audit population recall
+        sampling unknown_age_audit''',
+    'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
+        'metrology',
+    'no transform of a served table': '''capability catalog catalog_relations cli
+        config country coverage_matrix data_access dvc_permissions errors feature notes paths
+        provenance source_access util yaml_utils''',
+}
 WAVE = '2010-11'
 
 pytestmark = pytest.mark.filterwarnings('ignore')
@@ -238,6 +254,8 @@ REFUSES = {
     'disagreements': (farm_answers, farm_participation.disagreements),
     'population_pyramid': (roster, lambda d: visualizations.population_pyramid(d, weights=False)),
     'lorenz_curve': (food, lambda d: visualizations.lorenz_curve(d, per='household', weights=False)),
+    'count_agreement': (roster, lambda d: cluster_agreement.count_agreement(
+        d.assign(Latitude=1., Longitude=2.))),
     'panel_attrition': (labor, lambda d: local_tools.panel_attrition(d, [WAVE])),   # local_tools
 }
 
@@ -265,10 +283,12 @@ OTHER = {
     'audit_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'audit_near_zero': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'check_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
-    'gross_output_check': 'keyed by country in its own code (_keys); no pooled test yet',
+    'gross_output_check': 'keyed by country in its own code; equal on the real Mali and '
+                          'Burkina Faso frame (ledger), no synthetic test',
     # each row stands alone
     'validate_acquisition_source': 'checks each row, returns nothing',
-    'coordinate_map': 'draws each row at its own coordinates',
+    'coordinate_map': 'draws a frame row by row; its wave rule is for a Country only',
+    'cluster_coordinate_agreement': 'one country, named',
     'purchase_gap_fill_columns': 'splits each row of an already valued frame',
     # one country by its arguments, a scalar, a vocabulary, a raw file or a build step
     **dict.fromkeys(['age_intervals', 'dummies', 'format_interval', 'is_use_answer_label'],
@@ -303,6 +323,15 @@ def test_every_public_function_is_classified():
         f'{sorted(names - set(listed))}')
     assert set(listed) - names == {'panel_attrition'}
     assert len(listed) == len(set(listed))
+
+
+def test_every_module_is_placed():
+    package = Path(T.__file__).parent
+    found = {p.stem for p in package.glob('*.py')} | {
+        p.parent.name for p in package.glob('*/__init__.py')}
+    placed = [*MODULES, *' '.join(ELSEWHERE.values()).split()]
+    assert {m for m in found if not m.startswith('_')} - set(placed) - {'countries'} == set()
+    assert len(placed) == len(set(placed))
 
 
 def test_a_pointer_names_a_test_that_exists():
@@ -350,6 +379,39 @@ def test_pooled_equals_separate(makers, fn):
     _same(fn(*frames), want)
     for frame, old in zip(frames, before):
         pd.testing.assert_frame_equal(frame, old)
+
+
+@pytest.mark.parametrize('makers, fn', _calls(KEEPS))
+def test_types_and_column_order_are_a_single_countrys(makers, fn):
+    alone = fn(*(m(7.) for m in _makers(makers)))
+    got = fn(*(_pool(m).loc[['B']] for m in _makers(makers)))
+    assert list(got.columns) == list(alone.columns)
+    both = fn(*(_pool(m) for m in _makers(makers)))
+    for frame in (got, both):
+        assert frame.dtypes[list(alone.columns)].equals(alone.dtypes)
+        for name in alone.index.names:
+            assert (frame.index.get_level_values(name).dtype
+                    == alone.index.get_level_values(name).dtype)
+
+
+@pytest.mark.parametrize('makers, fn', _calls(KEEPS))
+def test_categorical_waves_items_and_units(makers, fn):
+    def cast(frame):
+        for n in {'t', 'j', 'u'} & set(frame.index.names):
+            level = frame.index.names.index(n)
+            values = frame.index.levels[level]
+            frame.index = frame.index.set_levels(
+                pd.CategoricalIndex(values, categories=[*values, 'unused']), level=level)
+        return frame
+
+    def plain(frame):
+        for level, values in enumerate(frame.index.levels):
+            frame.index = frame.index.set_levels(values.astype(object), level=level)
+        return frame
+    got = fn(*(cast(_pool(m)) for m in _makers(makers)))
+    want = _separate(makers, fn)
+    assert len(got) == len(want)
+    _same(plain(got), plain(want))
 
 
 @pytest.mark.parametrize('makers, fn', _calls(KEEPS))
