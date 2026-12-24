@@ -195,6 +195,14 @@ do not add them up to a harvest. 268 of the 130,180 records have no
 `crop_production` row, because the household reported a use but neither a
 harvest nor a sale, or no crop the library knows.
 
+`crop_disposition(valuation='sale_price')` works for Uganda too, only when you
+ask for it. Three cautions: uses are priced in the harvest's unit, which the
+survey does not state; overlapping uses are each valued, so their values should
+not be added up; and kilograms come from units that state a mass or from
+relative prices, not from the weight the household reported for its unit.
+Almost no use of 2011-12 is valued, because that wave does not record the
+condition in which a crop was sold.
+
 ## Prices and international units
 
 `ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the

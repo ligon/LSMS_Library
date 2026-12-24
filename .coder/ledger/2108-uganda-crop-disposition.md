@@ -25,6 +25,9 @@ Serve the uses on AGSEC5A / AGSEC5B (2009-10 to 2019-20) as `crop_disposition` r
 | value-only sales (50) | `blank`, `Value` kept | coordinator |
 | `use_timing` of `given` | `realised-or-planned` where a manual says so, else NA | coordinator |
 | 2019-20 Q12 in the sale's unit (37 records differ) | keep the harvest unit | coordinator |
+| `valuation='sale_price'` for Uganda | kept, opt-in, Uganda named on the nine framework entries; for the maintainer to confirm, since the #2015 rulings did not name Uganda | coordinator |
+
+Evidence for the unit and the price (n0128, step `ug-price2`): `Uganda/_/CONTENTS.org`, "crop_disposition".
 
 ## 4. Not done here
 2005-06 AGSEC7 (household by crop); PART slots (GH #647); the undistributed 2018-19 A uses.

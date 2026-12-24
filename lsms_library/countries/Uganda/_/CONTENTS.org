@@ -9867,14 +9867,33 @@ and no other use; the next largest seed answer is 210.  Not to be confused with 
 asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs['crop_disposition_uses']=
 carries it.
 
+*=u_native= and =condition_native= are often a bare code*, =UML=<code>=: the 2009-10 and 2010-11 files ship no
+value labels for units or states (all their rows), and 2018-19 visit B leaves some unit codes unlabelled (1,265
+use rows).  =u= and =condition= are decoded through the country's crop tables in every wave.
+
 *The uses overlap*: Q12 includes gifts still expected and Q15 seed still in store (2010-11 manual, p. 20),
-so they need not add up to the harvest, and =gross_output_check= does not build Uganda.  =use_timing= is
+so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
+one unit throughout (2018-19 visit A left out), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
+every wave.  That also supports the harvest's unit for the uses: a use in another unit would not add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
 =realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
 four waves, for which none is held.
 
 *Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
 quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
 4 sale values as too high, so every wave raises under =LSMS_QUANTITY_STRICT=1=.
+
+*Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
+for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
+and losses, 133,199 are valued and 36,981 are not.  Weak points:
+- uses are priced in the harvest's unit, which they have only by the ruling above;
+- uses that overlap are each valued, so do not add up the values;
+- kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
+- *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
+  priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
+Check: on 22,165 records with a sale and a valued use in the same unit (38,966 uses), the price used over the
+record's own sale price has median 1.00, tenth to ninetieth percentile 0.92 to 1.10.  Most of that is the household's own price.
+With each household's sales withheld in turn (five groups, 38,370 uses) it is 1.00, 0.56 to 1.95, and 86% are
+within a factor of two; medians by wave are 1.00 to 1.04.
 
 Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
 (GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.
