@@ -117,8 +117,7 @@ Not built; for the maintainer to decide.
   to Mudu 1,825, Milk cup to Cigarette cup 1,753, Paint rubber to Milk cup 1,546, Kobiowu to
   Tiya 1,352, Mudu to Congo 898, Stalk to Bunch 684, Congo to Paint rubber 578, Piece to
   Bowl 338, Tiya to Derica 332, Bunch to Stalk 276, Cigarette cup to Tin 47, Bowl to
-  Kobiowu 26. `community_prices` serves "Tin" as Derica today (`_canon_unit`), so those 47
-  rows would need a choice.
+  Kobiowu 26. The 47 rows need the choice below.
 - The 8 rows with 22 and 33 would keep Mudu and Derica: the household file's label list has
   the same containers.
 - No two rows would share a key. Each community file has one row per cluster and food.
@@ -126,6 +125,51 @@ Not built; for the maintainer to decide.
 - The printed label would be kept in a column of its own, for example `u_recorded`, and the
   change registered as a derivation (`Nigeria::community_prices::w3-c8-household-numbering`)
   whose inputs are the recorded number, its printed label and the price.
+
+### The 47 rows with number 14: "Tin" or "Derica"
+
+What the tables serve today:
+
+| table and round | source | served |
+|---|---|---|
+| `community_prices` 2015Q3, 39 priced records | number 14, "TIN" | Derica |
+| `community_prices` 2018Q3, 131 priced records | number 14, "TIN" | Derica |
+| `community_prices` 2019Q1 | number 40, "DERICA/TIN" | Derica |
+| `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` |
+| `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` |
+
+The evidence says that number 14 is a tin and not a derica:
+
+- The survey's weights for 2015-16 give number 14 about 9.6 kg (median of the foods
+  concerned) and a derica 0.13 to 0.84 kg.
+- Milk powder at number 14 costs 800 (3 rows). Household purchases of number 14 cost 850 (7).
+- Of 27 rows with a 2015Q3 price for the same place, food and slot, 8 have number 14 there
+  and none has 13, the household card's cigarette cup.
+- The size of the tin is not recorded and plainly varies: 19 coconut oil rows cost about 120,
+  one row of rice 4,500. No single weight fits, the survey's 9.6 kg included.
+
+Choices:
+
+1. **Derica**, as 2015Q3 and 2018Q3. One rule for number 14 in this table; keeps a label
+   that the evidence is against, and mixes tins with 332 derica rows.
+2. **`tin`** in 2016Q1 only. Right for these rows and equal to `food_acquired`; number 14
+   then differs between rounds of the same table.
+3. **`tin`** for number 14 in 2015Q3 and 2018Q3 too (170 priced records). One rule, equal to
+   `food_acquired`. It changes two rounds the question does not concern, so it is a separate
+   change. 2019Q1's joint "DERICA/TIN" stays Derica.
+
+Recommended: 3, as its own change before or with the relabelling; otherwise 2.
+
+### What the mark would then mean
+
+It would cover the same 20,447 rows, with the meaning reversed in one respect: `u` would be
+the household numbering's container, and the label printed for the community form would be in
+the new column. True would say "the two numberings disagree, and `u` follows the household
+one". The advice against joining to household units would go: both sides would then follow one
+numbering, on the evidence above and not on a producer's statement. The derivation key would
+sit on the same rows, so the mark would add nothing for a reader who has the key. It can stay,
+with a new note, so that code written for it still works. If the maintainer keeps the recorded
+labels, nothing about the mark changes.
 
 ## Built
 
