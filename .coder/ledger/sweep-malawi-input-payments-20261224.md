@@ -49,7 +49,7 @@ Nothing.
 2. **Fertilizer, manure, chemicals** (none served; 38,765 commercial lines).  (A) leave out; (B) one
    `Farm-level` row per household and input with the purchase once, as ruled for Ethiopia seed
    (recommended); (C) split over the plots that used it, which would be a construction.
-3. **Coupon purchases** (20,437 lines): the payment is the subsidised price, a tenth to a third of the
+3. **Coupon purchases** (20,437 lines): the payment is the subsidised price, 4 to 33 percent of the
    commercial one.  Leave out, or serve on rows of their own, marked as coupon?
 4. **2016-17**: 1,515 payments of module F follow a "No" to the purchase question (panel 1,253 of 1,705,
    cross-section 262 of 6,962).  `Malawi/_/CONTENTS.org` ("2016-17 Module F", #2006) already has a rule
