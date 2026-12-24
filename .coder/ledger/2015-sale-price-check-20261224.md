@@ -105,13 +105,19 @@ kilogram. Judging the price per kilogram as well would catch these; not ruled, n
 - Default tables of Uganda, Ethiopia, Mali and Burkina Faso, built cold: `assert_frame_equal` to
   the base frames, attrs too. In the valued frames the index, every sale row and every reported or
   zero value are equal, and no use gains a value.
-- Hashes against `386da1360`: 0 of 586 table, 0 of 2,483 wave, 0 of 53 build and 0 of 38 import
-  fingerprints move.
-- 13 mutants of `crop_valuation.py`, all killed: band 100x; low side off; two and four others;
+- After the neighbour rule all four were built again. Uganda equals a build of `9ac9b0e02` (without the
+  rule) cell for cell, Mali and Burkina Faso their frames without it; the attrs count 0 kept sales.
+- Hashes against development `98642e781`: 0 of 588 table, 0 of 2,495 wave, 0 of 54 build and 0 of 38
+  import fingerprints move.
+- 24 mutants of `crop_valuation.py`, all killed: band 100x; low side off; two and four others;
   own household votes; failing sales still donate; a failed use takes the median; no any-state
-  step; F4 kilograms vote; withheld sales judged; each mark off; implied weights read failing sales.
+  step; F4 kilograms vote; withheld sales judged; each mark off; implied weights read failing sales;
+  two and four neighbours; neighbours from any cluster, at 10 times, at any distance; no cluster pooled as
+  one; nobody kept; only passing neighbours vote; any basis supports; a sale with an impossible quantity
+  judged; a frame of several countries accepted.
 - Moved pins: coverage, price-implied kilograms, gross-output classes (`test_gh2015_*`) and the
   Ethiopia harvest check without a table (`test_gh2298_*`: 24 and 17 household-crops more compared).
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`spsframes.py`, `sps.py`,
-`spsmut.py`, `ethpin.py`, `local.py`, `twin.py`); frames in `out/sps/`, base frames in `out/osp/`.
+`spsmut.py`, `ethpin.py`, `local.py`, `twin.py`); frames in `out/spf/`, without the
+neighbours in `out/sps/` and `out/spr/`, base frames in `out/osp/`.
