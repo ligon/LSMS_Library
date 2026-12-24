@@ -67,6 +67,7 @@ def _run_script(monkeypatch, codes, *, seed_override=None, purchased=False,
         's16bq08': [1 if purchased else 2] * len(codes),
         's16bq09a': [0.75 if purchased else np.nan] * len(codes),
         's16bq09b': [2 if purchased else np.nan] * len(codes),
+        's16bq09c': [600 if purchased else np.nan] * len(codes),
     })
     labelled = numeric.copy()
     labelled['s16bq01'] = labelled['s16bq01'].map(SOURCE_LABELS)
@@ -201,6 +202,7 @@ def test_every_real_native_line_and_full_payload_survives(actual_country):
         'Purchased': pd.array(raw['s16bq08'].map({1: True, 2: False}), dtype='boolean'),
         'Quantity_purchased': pd.array(raw['s16bq09a'], dtype='Float64'),
         'Unit_purchased': expected_units('s16bq09b'),
+        'Value_purchased': pd.array(raw['s16bq09c'], dtype='Float64'),
         'Received_as_gift': pd.array(raw['s16bq05'].map({1: True, 2: False}), dtype='boolean'),
         'Quantity_received_as_gift': pd.array(raw['s16bq07a'], dtype='Float64'),
         'Unit_received_as_gift': expected_units('s16bq07b'),

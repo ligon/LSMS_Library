@@ -19,8 +19,17 @@ Each wave's ``mapping.py`` binds :func:`food_consumed` as the df_edit hook of it
 
 Contract: ``docs/guide/food-consumed.md``.
 """
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+# The registry calls this module by path, on a warm cache before any wave of Nigeria is
+# loaded.  Nothing else has put this directory on sys.path then (cf. pp_community_prices).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.append(_HERE)
 
 SOURCES = ('purchased', 'produced', 'inkind')
 RECALL_WINDOW = '7 days'

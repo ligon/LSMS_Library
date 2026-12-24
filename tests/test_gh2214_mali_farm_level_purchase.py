@@ -7,7 +7,9 @@ total was copied onto every plot row that applied the input, so a sum of
 ``Quantity_purchased`` over plots counted one purchase once per plot.  It is now served
 once, on ONE ``plot_id='Farm-level'`` row per ``(i, input)`` (the EHCVM s16b convention),
 carrying ``Purchased``, ``Quantity_purchased`` and ``Value_purchased``; a plot row keeps
-its application and its own paid-for / acquisition answers only.
+its application and its own paid-for / acquisition answers only.  GH #2299 adds the unit,
+s7bq09b, as ``Unit_purchased`` by 2014-15's rule: through Mali's u table, the one unit every
+line of the pair carrying an amount gives, NA where they disagree.
 
 ``Purchased`` is the PURCHASE answer, s7bq08 (ruling @ligon 2026-12-22; it read the use
 answer s7bq02 from 8d6aa0feb until then).  A recorded "did not buy" is served on its
@@ -205,7 +207,7 @@ class TestOracle:
         raw = raw[raw["input"].notna()].copy()
         sys.path.insert(0, str(ROOT / "_"))
         try:
-            from mali import eaci17_i, _input_labels
+            from mali import eaci17_i, _input_labels, _unit_labels
         finally:
             sys.path.remove(str(ROOT / "_"))
         raw["i"] = [eaci17_i(pd.Series([g, e])) for g, e in zip(raw["grappe"], raw["exploitation"])]
@@ -213,6 +215,7 @@ class TestOracle:
         os.chdir(ROOT / "_")          # the categorical tables resolve from the script dir
         try:
             raw["input"] = _input_labels(raw["input"])
+            raw["unit"] = _unit_labels(raw["s7bq09b"])
         finally:
             os.chdir(here)
         raw["qty"] = pd.to_numeric(raw["s7bq09a"], errors="coerce")
@@ -296,6 +299,31 @@ class TestOracle:
         assert (joined.loc[false, "non"] & ~joined.loc[false, "oui"]).all()
         bought = {k for k, v in slot["oui"].items() if v}
         assert bought == set(joined.loc[true, "key"])                # every purchase served
+
+    def test_the_unit_is_the_one_the_amount_lines_agree_on(self, frames):
+        """GH #2299: s7bq09b through Mali's u table, 2014-15's rule."""
+        served, raw = frames
+        assert raw["unit"].notna().sum() == raw["s7bq09b"].notna().sum()   # all mapped
+        lines = raw[raw["qty"].notna()]
+        agreed = lines.groupby(["i", "input"])["unit"].agg(
+            lambda u: u.iloc[0] if u.notna().all() and u.nunique() == 1 else pd.NA)
+        agreed.index = pd.Index([f"{i}|{k}" for i, k in agreed.index])
+        farm = served[served["plot_id"].eq(FARM)].copy()
+        farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
+        got = farm["Unit_purchased"]
+        want = agreed.reindex(farm.index)
+        assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
+        both = got.notna().to_numpy()
+        assert both.any()
+        assert (got[both].astype(str).to_numpy() == want[both].astype(str).to_numpy()).all()
+        units = set(got.dropna())
+        assert "Kg" in units and "Kilogramme" not in units and "Charette asine" not in units
+        # A pair whose amount lines disagree on the unit keeps its summed quantity, unit NA.
+        split = farm["Quantity_purchased"].notna() & got.isna()
+        assert split.any() and (farm.loc[split, "input"] == "Other inorganic").all()
+        # No plot row carries it.
+        plots = served[served["plot_id"].ne(FARM)]
+        assert plots["Unit_purchased"].isna().all()
 
     def test_a_served_false_was_used(self, frames):
         """s7bq08 is asked only of a type the household used, so a served False is

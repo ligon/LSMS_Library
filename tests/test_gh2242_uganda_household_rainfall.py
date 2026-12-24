@@ -254,7 +254,7 @@ def test_canonical_vocabularies_are_the_builds():
     assert set(released["PointStatus"]["spellings"]) == {"released", "no GPS fix"}
     assert info["Index Info"]["index_info"]["household_rainfall"] == "(t, i, Period, Window)"
     scheme = _scheme()["household_rainfall"]
-    assert set(scheme) - {"index"} == set(columns)
+    assert set(scheme) - {"index"} == set(columns) - {"Derivation"}    # no scheme names it
 
 
 def test_the_key_is_registered_for_2005_06_alone():
