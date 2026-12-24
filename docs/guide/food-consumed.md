@@ -64,7 +64,8 @@ positive amount. Food names and units are spelled as in `food_acquired`.
 | `Quantity_kg` | `Quantity` times `KgFactor` |
 | `RecallWindow` | `7 days` |
 
-There is no `attrs['recall']`: that record is about the purchases in `food_acquired`. Read
+There is no `attrs['recall']`: that record is about `food_acquired`, its purchases as well as
+its own production and gifts. Its purchases have another window from 2018Q3 on. Read
 `RecallWindow`.
 
 `labels='Aggregate'` renames the foods and adds nothing up, as it does for

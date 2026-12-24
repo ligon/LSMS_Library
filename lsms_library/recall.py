@@ -116,8 +116,8 @@ ATTRS_KEY = "recall"
 
 #: Tables that state their window on every row (``RecallWindow``) where the country's
 #: record describes another question.  The record has no table axis, so they carry none.
-#: Nigeria's describes the purchases in ``food_acquired``; ``food_consumed`` is what was
-#: eaten in 7 days (GH #2352).
+#: Nigeria's describes ``food_acquired``: purchases (30 days from 2018Q3) beside own
+#: production and gifts (7 days).  ``food_consumed`` is 7 days for every source (GH #2352).
 TABLES_WITHOUT_RECORD = frozenset({"food_consumed"})
 
 # A private, single Feature invocation may finish the unconverted result after

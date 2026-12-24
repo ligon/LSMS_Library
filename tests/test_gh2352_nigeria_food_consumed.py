@@ -441,7 +441,8 @@ ate({t!r}).to_pickle(sys.argv[1])
 
 def _new_process(code, *args):
     """Run *code* with the caches in use, whatever mode this session is in."""
-    env = {k: v for k, v in os.environ.items() if k != 'LSMS_NO_CACHE'}
+    env = {k: v for k, v in os.environ.items()
+           if k not in ('LSMS_NO_CACHE', 'LSMS_BUILD_BACKEND')}
     child = subprocess.run([sys.executable, '-c', code, *args], env=env, capture_output=True,
                            text=True, cwd=Path(ll.__file__).resolve().parents[1])
     assert child.returncode == 0, child.stderr[-2000:]
@@ -449,8 +450,9 @@ def _new_process(code, *args):
 
 @pytest.fixture(scope='module')
 def warm_cache():
-    """The two tables, cached with every wave.  Under LSMS_NO_CACHE (`make test-full`) a
-    one-wave call in this session leaves a one-wave cache, so a new process fills it."""
+    """The two tables, cached with every wave.  This session may not leave them so:
+    under LSMS_NO_CACHE (`make test-full`) a one-wave call leaves a one-wave cache, and
+    LSMS_BUILD_BACKEND=make leaves none.  So a new process fills it."""
     _new_process(TABLES)
 
 
