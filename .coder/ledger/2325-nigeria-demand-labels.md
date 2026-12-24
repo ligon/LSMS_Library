@@ -44,6 +44,9 @@ Base da7d36234 against 5bda46f13, cold, private data roots:
 182 labels, 170 groups. The first 47 rows share a group or change name; the other
 135 are their own group.
 
+Since #2360: 184 labels, 172 groups. `Fish--fried` (Aggregate `Fish`) is kept by form and
+`Soya milk` is its own group. Only the price lists have them.
+
 | Preferred Label | Demand Label | why |
 |---|---|---|
 | Full Breakfast (Away) | Full Breakfast | as Aggregate; a shorter name for one label |

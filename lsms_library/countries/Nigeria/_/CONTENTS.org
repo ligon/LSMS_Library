@@ -2503,13 +2503,13 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
   harmonize_food, so items resolve directly via Code (exactly like
   food_acquired / crop_production).  No extension needed.
 - W1/W2 use the community questionnaire's OWN (disjoint) item-code scheme.
-  The 4-digit data codes encode a size variant as base*10+size (1511 = item
-  151 size 1).  Mapped by NAME to canonical harmonize_food Preferred Labels
+  Most 4-digit data codes are a size or container variant, base*10+size (1511 =
+  item 151 size 1); eight on the W2 list are not (GH #2360, below).  Mapped by NAME to canonical harmonize_food Preferred Labels
   in nigeria.py (_W1W2_PRICE_ITEM, from the W1 Community_Questionnaire C8
-  item list), reusing existing food labels.  The 16 genuinely-new
-  prepared-food / drink price items (Moi moi, Akara, Kulikuli, the 6 soups,
-  Kunu, the 2 juices, Millet/Plantain flour, Fufu dough, Ice cream) are
-  registered in harmonize_food as codes 4001-4016.  Tobacco / cigarettes
+  item list), reusing existing food labels.  The 18 genuinely-new
+  price items (Moi moi, Akara, Kulikuli, the 6 soups, Kunu, the 2 juices,
+  Millet/Plantain flour, Fufu dough, Ice cream, fried fish, soya milk) are
+  registered in harmonize_food as codes 4001-4018.  Tobacco / cigarettes
   (non-food, community codes 951/952) are dropped.
 - 118 of the 139 community-price items match a food_acquired Preferred
   Label, 45 match a crop_production crop label -> j joins consumption and
@@ -2518,10 +2518,22 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
 *** W1/W2 post-harvest items read against the printed lists (GH #2360, 2026-12-23)
 
 Read: Section C8 of both community questionnaires (W1 pp. 14-17, W2 pp. 15-18)
-and the value labels of =item_cd= in =sectc8_harvestw1= / =w2=, which agree.
-The last digit of a four-digit code is a size or container, *except* on the W2
-list, where 1061 / 1062 and 611 / 612 are different goods (the form prints the
-last two as 61 / 61b).  Five items had another good's label.  Only =j= moved:
+and the value labels of =item_cd= in the Stata files we hold,
+=Data/Post Harvest Wave 1/Community/sectc8_harvestw1.dta= (2010-11) and
+=Data/Post Harvest Wave 2/Community/sectc8_harvestw2.dta= (2012-13).  The CSV
+files the table is built from carry no value labels; their item codes equal the
+Stata files' row by row.  Form and labels name the same good for every code.
+
+*What the last digit of a four-digit code means.*  Usually a size or container of
+the item before it.  The W1 form prints such an item once per size without the
+digit (151, not 1511), so for W1 this rests on the value labels.  On the W2 list
+four pairs are different goods instead, and each code needs an entry of its own:
+611 / 612 groundnuts shelled / unshelled (61 / 61b on the form), 1061 / 1062
+pepper fresh / dried, 1921 / 1922 ogbono ground / unground, 1931 / 1932 melon
+shelled / unshelled.  Never enter 192 or 193: each pair would get one label.
+Salt 1911 / 1912 is one good, by the wrap and by the container.
+
+Five items had another good's label.  Only =j= moved:
 
 | code | printed item           | was                                | now                    | 2011Q1 | 2013Q1 |
 |------+------------------------+------------------------------------+------------------------+--------+--------|
@@ -2529,7 +2541,7 @@ last two as 61 / 61b).  Five items had another good's label.  Only =j= moved:
 |  154 | Soya milk              | Fresh milk                         | Soya milk (new)        |     64 |     87 |
 |  611 | Groundnuts (shelled)   | Other vegetables (fresh or canned) | Groundnuts (shelled)   |      - |    407 |
 |  612 | Groundnuts (unshelled) | Other vegetables (fresh or canned) | Groundnuts (unshelled) |      - |    245 |
-| 1062 | Dry Pepper             | Fresh Pepper                       | Dry Pepper             |      - |    234 |
+| 1062 | Dried Pepper           | Fresh Pepper                       | Dry Pepper             |      - |    234 |
 
 The new labels are =harmonize_food= codes 4017 and 4018.  No household card has
 either item.  Aggregate: Fish, and Soya milk.
@@ -2540,17 +2552,35 @@ either item.  Aggregate: Fish, and Soya milk.
   50 "Cow peas/brown/white" as =Brown beans= (188 / 232); 63 "Palm nuts" as
   =Palm kernel= (103 / 126).
 - W2 items with no entry, so not served though priced: salt 1911 / 1912 (612),
-  ogbono 1921 / 1922 (347), melon 1931 / 1932 (345).
+  ogbono 1921 / 1922 (347), melon 1931 / 1932 (345).  The household food table
+  already has a label for each; enter them code by code.
 - Broader labels, kept apart by =variety=: guinea fowl in =Other domestic
   poultry=, game birds in =Wild game meat=, yoghurt in =Other milk products=,
   stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
-  =Leaves=.
+  =Leaves=, butter 73 and margarine 78 in =Butter/Margarine=, white 3 and yellow 4
+  maize in =Maize=, "Cabbage lettuce" in =Cabbage=, and W2's "Condiments (spices,
+  etc)" in a label that also names salt, which W2 prices separately.
 - Codes 6 and 2004 are on neither list (one served row each).
-- *Units.*  =_W1W2_PRICE_UNIT= is not always the printed unit.  Tomatoes, okra and
-  pepper are priced per small TRAY, onions and garden eggs per PIECE, butter,
-  cheese and fats per CONTAINER: all served as =Kg= (2,698 / 2,819).  Do not read
-  those prices as per kilogram.  W2 prints KG for cocoyam, plantains and
-  potatoes, served as =Piece= (810).
+- *Units.*  =_W1W2_PRICE_UNIT= is not always the printed unit (GH #2367).  Do not
+  read these prices as per =cl=, =Kg= or =l=:
+
+  | printed                         | items                                              | served as | 2011Q1 | 2013Q1 |
+  |---------------------------------+----------------------------------------------------+-----------+--------+--------|
+  | 75CL, 35CL, 50CL, CAN, BOTTLE   | malt drinks, soft drinks, kunu; W2 sachet water    | cl        |  1,412 |  2,039 |
+  | TRAY (small)                    | tomatoes, okra, pepper                             | Kg        |  1,490 |  1,669 |
+  | PIECE                           | onions, garden eggs                                | Kg        |    752 |    778 |
+  | CONTAINER                       | butter, margarine, cheese, shea butter, animal fat | Kg        |    456 |    372 |
+  | BOTTLE                          | cashew nuts, W2                                    | Kg        |      - |     68 |
+  | CONTAINER                       | fresh milk                                         | l         |    123 |    123 |
+  | LITRE                           | orange juice; W2 pineapple juice                   | Piece     |    162 |    370 |
+  | KG                              | cocoyam, plantains, potatoes, W2                   | Piece     |      - |    810 |
+  | CAN, PLATE, PACKET, BUNDLE      | canned food, cooked meals, tea 1622, cabbage       | Piece     |  2,504 |  2,473 |
+  | PACKET, CONTAINER               | sugar 1802, condiments 1902                        | Wrap      |    368 |    388 |
+  | TIN                             | coffee 1602                                        | Sachet    |    146 |    135 |
+  | BUNDLE                          | cocoyam leaves                                     | Bunch     |     32 |     15 |
+
+  The first row matters most: the price of a 75 cl bottle is served as the price
+  of one centilitre.  W1 prints a bare "CL" for sachet water (418 rows).
 
 ** Units (u)
 
@@ -5428,6 +5458,7 @@ except:
 | Preferred                                               | Aggregate    | Demand                        | why                                                        |
 |---------------------------------------------------------+--------------+-------------------------------+------------------------------------------------------------|
 | Fish--fresh, Fish--frozen, Fish--smoked, Fish--dried    | Fish         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Fish--fried                                             | Fish         | the Preferred label           | kept by form; on the price lists only, no food card        |
 | Okra--fresh, Okra--dried                                | Okra         | the Preferred label           | fails the screen below; all ten food cards record the form |
 | Pepper (2010Q3, 2011Q1, 2012Q3), Fresh Pepper (2013Q1-) | Fresh Pepper | Pepper (fresh or unspecified) | the first cards say only "Pepper"; the name claims no form |
 

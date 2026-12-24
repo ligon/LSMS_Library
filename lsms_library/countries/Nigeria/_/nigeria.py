@@ -3546,9 +3546,11 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 # harmonize_food Preferred Label.  The 4-digit data codes encode a size
 # variant as `base*10 + size` (e.g. 1511 = item 151 size 1), so the build
 # resolves a data code by trying the code itself, then `code // 10`.
-# W2 also prints four codes whose last digit is NOT a size but another good:
-# 1061 / 1062 and 611 / 612 (61 / 61b on the form), so each has its own entry
-# (GH #2360).
+# On W2's list the last digit of eight codes is NOT a size but another good:
+# 611 / 612 (61 / 61b on the form), 1061 / 1062, 1921 / 1922 (ground, unground
+# ogbono) and 1931 / 1932 (shelled, unshelled melon).  Such a code needs an
+# entry of its own; never enter 192 or 193 (GH #2360).  Ogbono, melon and salt
+# (1911 wrap, 1912 container) have no entry yet, so they are not served.
 _W1W2_PRICE_ITEM = {
     1: 'Guinea corn/sorghum', 2: 'Millet', 3: 'Maize', 4: 'Maize',
     5: 'Rice--local', 6: 'Rice--local', 7: 'Rice--imported', 8: 'Bread',

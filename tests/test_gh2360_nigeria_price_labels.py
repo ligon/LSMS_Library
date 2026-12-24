@@ -1,7 +1,9 @@
 """Nigeria community prices, 2011Q1 and 2013Q1: an item keeps its own label (GH #2360).
 
 The item list is the one printed in Section C8 of the two post-harvest community
-questionnaires and carried by the files' value labels.
+questionnaires.  The value labels of ``item_cd`` in the two released Stata files
+(``Post Harvest Wave N/Community/sectc8_harvestwN.dta``) name the same goods; the CSV
+files read here carry none.
 """
 import importlib.util
 import warnings
@@ -24,7 +26,8 @@ PLAIN = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 20, 21, 22, 23, 24, *range(30, 39), *ra
 # Codes whose last digit is a size or container of the item before it.
 SIZED = {151: 3, 153: 3, 155: 3, 160: 2, 161: 3, 162: 2, 180: 2, 190: 2, 200: 3, 203: 3,
          900: 4, 901: 4}
-# Codes on the 2013Q1 list whose last digit is another good.
+# Codes on the 2013Q1 list whose last digit is another good.  Ogbono 1921 / 1922 and melon
+# 1931 / 1932 are two more such pairs, with no entry yet.
 OTHER_GOOD = {611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
               1061: 'Fresh Pepper', 1062: 'Dry Pepper'}
 # Different printed items under one label on purpose.
