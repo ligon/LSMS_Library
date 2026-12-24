@@ -30,10 +30,10 @@ WEIGHTED = {'1989': 338, '1994a': 1480, '1994b': 1480, '1995': 1480,
             '1997': 1475, '1999': 1475, '2004': 1368, '2009': 1357}
 #: (rows, households) that had no village before GH #1883.
 FILLED = {
-    'food_acquired': {'1994b': (28, 3), '1995': (150, 17)},
-    'food_expenditures': {'1994b': (19, 3), '1995': (111, 17)},
-    'food_quantities': {'1994b': (28, 3), '1995': (149, 17)},
-    'food_prices': {'1994b': (19, 3), '1995': (110, 17)},
+    'food_acquired': {'1994b': (28, 3), '1995': (106, 12)},
+    'food_expenditures': {'1994b': (19, 3), '1995': (81, 12)},
+    'food_quantities': {'1994b': (28, 3), '1995': (105, 12)},
+    'food_prices': {'1994b': (19, 3), '1995': (80, 12)},
     'crop_production': {'1994b': (4, 2), '1995': (15, 8)},
 }
 
@@ -262,7 +262,8 @@ def test_the_raw_module_has_the_five_under_the_right_number():
     from lsms_library.local_tools import get_dataframe
     cols = ['q36_1b', 'q36_2a', 'q36_2c', 'q36_3a', 'q36_3b', 'q36_4a', 'q36_4b']
     held = get_dataframe(f'{COUNTRY}/1995/Data/food3.dta', convert_categoricals=False)
-    raw = get_dataframe(f'{COUNTRY}/_dataverse_archive/r3p3s6a3.tab')
+    raw = get_dataframe(f'{COUNTRY}/_dataverse_archive/r3p3s6a3.tab',
+                        convert_categoricals=False)
 
     def rows(df, number):
         v, h = map(int, number.split('_'))

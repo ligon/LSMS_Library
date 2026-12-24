@@ -99,5 +99,6 @@ def inputs_household_number(wave='1995'):
     out = raw[wrong].copy()
     out['t'] = wave
     out['i'] = served[wrong]
-    out['j'] = raw.loc[wrong, 'q36_1b'].map(format_id).map(label)
+    code = raw.loc[wrong, 'q36_1b'].map(format_id)
+    out['j'] = code.map(label).fillna(code)     # an unlisted code is served as it is
     return out.set_index(['t', 'i', 'j'])
