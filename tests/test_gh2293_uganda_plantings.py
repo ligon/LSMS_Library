@@ -286,6 +286,16 @@ def test_one_plot_with_another_area_at_the_other_visit_is_not_uneven():
     assert _uneven(frame) == []
 
 
+def test_the_uneven_screen_keeps_countries_apart():
+    """The same household and plot ids in two countries are two plots."""
+    a = _screen_frame([1.0, 2.0], crops=2).assign(country='A')
+    b = _screen_frame([5.0, 6.0], crops=2).assign(country='B')
+    assert _uneven(pd.concat([a, b])) == []
+    b.loc[1, 'PlotAreaPlanted'] = 7.0
+    [report] = _uneven(pd.concat([a, b]))
+    assert (report['country'], report['n_implausible'], report['n_judged']) == ('B', 1, 2)
+
+
 def test_visits_are_not_pooled():
     frame = pd.concat([_screen_frame([1.0] * 40 + [150.0]),
                        _screen_frame([20.0] * 400, season='B')])
