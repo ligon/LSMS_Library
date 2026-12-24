@@ -8942,8 +8942,8 @@ new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
 4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
 (the line number is unique within a household in both files, so the 187 / 186
 lines that repeat a household-crop-unit-condition stay separate records,
-GH #1198); =u=, =condition=, =Quantity=, =KgFactor_raw= (Q3d; it was
-=KgFactor= until the ruling of 2026-12-21, below), =Quantity_sold=,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor= (Q3d; held in
+=KgFactor_raw= from 2026-12-21 to 2026-12-24, see that entry), =Quantity_sold=,
 =Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
 asks the sold quantity with no unit of its own, and a sold-unit consumer falls
 back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
@@ -8986,7 +8986,8 @@ hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
 told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
 share of zeros (779 against 872).
 
-*Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
+*Q3d was served raw (ruling 2026-12-21).* SUPERSEDED on 2026-12-24 (GH #2216):
+it is =KgFactor= again, and =KgFactor_raw= is gone; see the entry of that date. The review of PR #2206 (finding 3)
 found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
 =KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
 positive Q3d and a unit label that states a mass (=volume_as_mass=False=),
@@ -9100,6 +9101,9 @@ script reads the roster.
 
 * crop_production: KgFactor_raw, 2009-10's harvest factor unread (GH #2129, U8, 2026-12-20)
 
+SUPERSEDED on 2026-12-24: the screen rule asked for below landed (GH #2216), Q6d
+is =KgFactor=, and =KgFactor_raw= is removed.  See the entry of that date.
+
 Ruled by the maintainer on 2026-12-20 (G5 of
 =.coder/ledger/uganda-rulings-20261219.md=), after the 2026-12-19 condition for
 wiring it failed. That condition was that the reported-factor screen reject the
@@ -9144,7 +9148,7 @@ Since the ruling of 2026-12-21 (PR #2206 review), 2005-06's Q3d is served in
 this column too (see the U13 entry); the rule is GH #2216, and both waves are
 to be wired as =KgFactor= when it lands.
 
-=tests/test_gh2129_uganda_kgfactor_raw.py=.
+=tests/test_gh2129_uganda_kgfactor.py=.
 
 * household_characteristics: an unknown age and household size -- not changed (GH #2068, U14, 2026-12-20)
 
@@ -10033,3 +10037,54 @@ within a factor of two; medians by wave are 1.00 to 1.04.
 
 Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
 (GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.
+
+* 2026-12-24 -- Reported kilograms per unit: 2009-10 and 2005-06 join the ladder, and a report far from its label is refused (GH #2216, #2129)
+
+*The rule* (=transformations._reported_factor_rules=, every country).  A reported
+=KgFactor= or =KgFactor_sold= is refused, with the reason =off_label=, when it is
+more than 10x above or below the mass its unit's label states ("Sack (100 kgs)",
+"Gram").  A label that states only a volume, or no size, is not judged.  A refused
+row goes on down the ladder unchanged: the wave's median report for the unit, then
+the label.  =KgFactor= itself is served as recorded.
+
+*A report of exactly 1 below the band is kept* (built as its own commit; the
+maintainer had not ruled on it when this was written).  THE IDIOSYNCRASY: on a
+sized sack, a reported 1 usually means that the COUNT is already in kilograms:
+"540 Sack (100 kgs)" of maize at 1 kg a sack is 540 kg, not 54,000.  Of the 27
+such rows here with a count of 50 or more that also sold, 22 sold in =Kg=, against
+191 of 15,340 rows whose sack report agrees with the label.  Refusing them would
+add 1.0 million kg over the eight waves.  They stay named in
+=attrs['kg_used_off_label']= (109 rows here).  LIMIT: 66 of the exact-1 rows have
+a count under 50, where 1 may well be an error; they stay about 44,000 kg light.
+
+*Wiring.*  2009-10's Q6d (=a5aq6d= / =a5bq6d=) and 2005-06's Q3d (=a7aq3d= /
+=a7bq3d=) are =KgFactor=, as in the other six waves.  =KgFactor_raw=, added on
+2026-12-20 and in no release, is removed.
+
+*Measured cold* (against =6f641566f=): =harvest_kg= in million kg.
+
+| wave    | rows before | rows after | before | wired, no rule | wired, rule, 1 refused | served now |
+|---------+-------------+------------+--------+----------------+------------------------+------------|
+| 2005-06 |       8,945 |     11,689 |  3.895 |          7.126 |                  7.207 |      7.161 |
+| 2009-10 |      11,589 |     14,306 |  4.046 |          7.687 |                  7.979 |      7.683 |
+| 2010-11 |      13,888 |     13,888 |  6.914 |          6.914 |                  6.936 |      6.921 |
+| 2011-12 |      14,132 |     14,132 |  8.187 |          8.187 |                  8.313 |      8.189 |
+| 2013-14 |      12,237 |     12,237 |  5.268 |          5.268 |                  5.342 |      5.292 |
+| 2015-16 |      13,579 |     13,579 |  5.165 |          5.165 |                  5.170 |      5.169 |
+| 2018-19 |      12,329 |     12,329 |  6.155 |          6.155 |                  6.333 |      6.155 |
+| 2019-20 |      11,226 |     11,226 |  6.295 |          6.295 |                  6.644 |      6.319 |
+
+=harvest_kg= leaves out =unknown_plot= rows and reports them (GH #1460); that is
+why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
+GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
+exception).  =crop_disposition= reads no reported factor and does not move.
+
+*Some of the new weights are plainly wrong and are served* (2009-10): cabbage
+1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
+40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
+judge them, and neither Site Q nor the price screen of GH #1755 names them.  The
+2009-10 mean parcel yield nearly doubles (2,242 -> 4,435 kg/ha; median 890 ->
+1,458): use the median.
+
+=tests/test_gh2216_off_label_factor.py=, =tests/test_gh2129_uganda_kgfactor.py=.
+Ledger: =.coder/ledger/2216-2129-uganda-kgfactor.md=.

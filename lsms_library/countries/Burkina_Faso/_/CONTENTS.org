@@ -6381,3 +6381,15 @@ parcels is coded, so it is served as recorded.  The rule the ruling applies to B
 Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total=) needs a
 coded parcel; this household is its test case for that condition
 (=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.
+
+* 2026-12-24 -- 2014: a reported =Y09C= far from its sack's stated mass is refused (GH #2216)
+
+=harvest_kg_factors= now also refuses a reported =KgFactor= (and =KgFactor_sold=)
+more than 10x from the mass the unit's label states; reason =off_label=.  It
+refuses 33 reports in 2014, all too low, and each is served by the wave's median
+report for its unit: =harvest_kg= 19,438,446 -> 19,469,794 kg, rows unchanged.
+The 1,130 refusals counted on 2026-12-21 become 1,163.  A report of exactly 1 is
+kept (it usually means that the count is already in kilograms, see Uganda's entry
+of this date): 4 rows, among them 4,400 sacks of cotton of 100 kg reported at 1
+kg, which refusing would serve as 440,000 kg.  Refusing those four as well gives
+19,911,829 kg.  2018-19 and 2021-22 carry no reported factor and do not move.
