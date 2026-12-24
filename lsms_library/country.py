@@ -12255,7 +12255,6 @@ class Country:
                         attach_sampling(
                             derived, self.name,
                             known_waves=self.waves if sampling_records(self.name) else None)
-                        attach_recall(derived, self.name)
                         carried = _merge_derivations([roster])
                         if carried:
                             derived.attrs['derivations'] = carried
@@ -12312,7 +12311,7 @@ class Country:
                                     result.attrs.pop(attr, None)
                                 attach_population(result, self.name)
                                 attach_sampling(result, self.name, known_waves=self.waves)
-                                attach_recall(result, self.name)
+                                attach_recall(result, self.name, name)
                                 attach_derivations(result, self.name, name)
                         else:
                             result = self._serve_with_proven_empty_visits(

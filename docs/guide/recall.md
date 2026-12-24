@@ -44,6 +44,21 @@ purchases describe the most recent transaction in the previous 30 days.
 Own production and in-kind food refer to seven days. There is no common
 duration for conversion, and the last purchase does not measure a 30-day sum.
 
+## Which tables carry the record
+
+`attrs['recall']` is on the tables the record describes: `food_acquired`,
+`food_expenditures`, `food_prices`, `food_quantities` and `nutrition`. Every
+country's record quotes its food questions and nothing else, so no other table has
+it. `ll.recall()` gives the same records without a table.
+
+Some other tables state their own window on every row: `RecallWindow` in
+`food_consumed`, `food_away` and `nonfood_expenditures` (not in Uganda), and
+`RecallDays` in `food_own_gift_7d`. For the rest, look in the country's
+`CONTENTS.org` or the table's guide.
+
+A new table has no record until it is added to `recall.TABLES_WITH_RECORD`. Add it
+only if its numbers come from the questions the record quotes.
+
 ## Unavailable waves
 
 `Country` raises `lsms_library.errors.PeriodUnavailableError` if a requested

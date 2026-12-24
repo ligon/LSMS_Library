@@ -219,8 +219,9 @@ def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
 def test_a_wave_subset_names_only_its_wave(served):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(
         waves=["2018-19"]))
-    for key in ("population", "sampling", "recall"):
+    for key in ("population", "sampling"):
         assert _waves_named(hc.attrs, key) == ["2018-19"], key
+    assert "recall" not in hc.attrs, "the record is about the food questions"
 
 
 def test_a_wave_lost_in_derivation_is_not_named(served):

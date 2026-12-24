@@ -117,8 +117,8 @@ total or a mean.
 Three items are on a form but not in the released file: house rent in 2021-22, and the
 two contribution items of the last row in 2018-19.
 
-`df.attrs['recall']` on an Ethiopia table describes the food questions (7 days). It
-says nothing about this table; use `RecallWindow`.
+There is no `attrs['recall']` on this table, because that record describes the food
+questions (7 days). Use `RecallWindow`.
 
 ## Nigeria
 
