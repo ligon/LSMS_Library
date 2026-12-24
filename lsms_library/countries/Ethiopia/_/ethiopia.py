@@ -4502,13 +4502,14 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 'u': pd.Series(pd.NA, index=pr.index, dtype='string').values,
                 'Purchased': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Quantity_purchased': pd.Series(pd.NA, index=pr.index, dtype='Float64').values,
+                'Value_purchased': pd.Series(pd.NA, index=pr.index, dtype='Float64').values,
                 'Improved': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Applied': used.values,
             })
             # Organic fertilizer carries no reported quantity in ESS -- the
             # reported datum is the applied dummy, stored in ``Applied``.  Keep
             # only the plots where it was applied (Applied == True); the
-            # Quantity / Purchased / Quantity_purchased / Improved fields stay
+            # Quantity / Purchased / *_purchased / Improved fields stay
             # NaN (they are seed-only / fertilizer-purchase fields).
             org = org[org['Applied'] == True]
             org['u'] = pd.NA
@@ -4532,6 +4533,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             'u': pd.Series(pd.NA, index=pl.index, dtype='string').values,
             'Purchased': pd.Series(pd.NA, index=pl.index, dtype='boolean').values,
             'Quantity_purchased': pd.Series(pd.NA, index=pl.index, dtype='Float64').values,
+            'Value_purchased': pd.Series(pd.NA, index=pl.index, dtype='Float64').values,
             'Improved': pd.Series(pd.NA, index=pl.index, dtype='boolean').values,
             'Applied': used.values,
         })
@@ -4543,8 +4545,8 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
         pest = pest[pest['Applied'] == True]
         pest = (pest.groupby(['i', 'plot_id', 'j', 'input'], as_index=False)
                 .agg({'Quantity': 'first', 'u': 'first', 'Purchased': 'first',
-                      'Quantity_purchased': 'first', 'Improved': 'first',
-                      'Applied': 'max'}))
+                      'Quantity_purchased': 'first', 'Value_purchased': 'first',
+                      'Improved': 'first', 'Applied': 'max'}))
         pieces.append(pest)
 
     assert pieces, f"plot_inputs {t}: no input sections produced rows"
