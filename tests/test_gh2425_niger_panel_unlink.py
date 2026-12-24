@@ -431,6 +431,20 @@ class TestAgainstTheFiles:
         flat = tables["sample"].reset_index()
         assert flat.loc[flat["t"] == NEW, "panel_weight"].notna().all()   # no ruling: unchanged
 
+    def test_empty_forms_do_not_stop_a_table(self):
+        """s20a has blank rows for 347 numbers that are not on the cover, 95-4 and 479-6 among
+        them, which are now other households' ids (IdWalkError unless they are dropped)."""
+        data = C_DIR / NEW / "Data"
+        key = lambda d: "E_" + (d["grappe"].astype(int) * 1000 + d["menage"].astype(int)).astype(str)
+        form = get_dataframe(data / "s20a_me_ner2021.dta", convert_categoricals=False)
+        empty = ~key(form).isin(set(key(get_dataframe(data / "s00_me_ner2021.dta"))))
+        assert empty.sum() == 347 and {"E_95004", "E_479006"} <= set(key(form)[empty])
+        assert form.loc[empty].iloc[:, 3:].replace("", pd.NA).isna().all(axis=None)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            served = ll.Country("Niger").subjective_well_being()
+        assert len(served.xs(NEW, level="t")) == form["s20aq05"].isin([1, 2, 3, 4]).sum() == 6545
+
     def test_check_panel_consistency(self):
         from lsms_library.diagnostics import check_panel_consistency
         with warnings.catch_warnings():

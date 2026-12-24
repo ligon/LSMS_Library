@@ -6831,6 +6831,13 @@ every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the l
 =panel_ids.json=.  One wave's own frame (=Country('Niger')['2021-22'].housing()=) still carries the
 raw number, as everywhere.
 
+*Empty forms in the files.*  Twelve household files of 2021-22 have rows for household numbers that are
+not on the cover: 347 numbers in =s03=, =s04a=, =s06=, =s10b=, =s13_2=, =s15=, =s16c=, =s20a= and =s20b_1=, 648 in
+=s20b_3=, 137 in =s02=, 10 in =s09d=.  They are forms with next to no answers.  95-4 and 479-6 are among the
+347, blank throughout, so they say nothing about who lives there.  But =E_95004= and =E_479006= are now
+today's 95-11 and 479-11, so a table that keeps such rows stops with an =IdWalkError=.  Drop the rows
+without an answer in the wave's own code, as =subjective_well_being= does in =2021-22/_/mapping.py=.
+
 *=panel_weight= is unchanged.*  It is =poids= for every 2021-22 household, linked or not (the
 1,567 "Ménage non-panel" too).  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
 countries together is pending.
