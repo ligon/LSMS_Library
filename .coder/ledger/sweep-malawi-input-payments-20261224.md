@@ -118,9 +118,10 @@ Served counts and the doubtful values: `Malawi/_/CONTENTS.org`, "what households
 
 Checks:
 
-- **Cold builds** in private roots, base `555f16471` against the merge `292b45a2c` (the later commit edits
-  text only).  All 29 tables built and 28 are equal.  `plot_inputs` goes from 301,805 to 368,509 rows: none
-  lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
+At `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwise.  Later commits edit text only.
+
+- **Cold builds** in private roots, base `76ab97eab` against `8dc31cf35`.  All 29 tables built and 28 are
+  equal.  `plot_inputs` goes from 301,805 to 368,509 rows: none lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
   column is equal, in the same order.  `Feature('plot_inputs')(['Malawi'])` changes the same way.
 - **Transforms**: `nitrogen_kg`, `seed_kg` and `fertilizer_rate` give equal frames.  Their notes on plots
   without an amount grow, because a purchase row has none: nitrogen 6,190 to 35,076, seed 2,082 to 7,255.
@@ -128,21 +129,36 @@ Checks:
   rows and more `Quantity_purchased` rows, because the new rows have one: 2013-14 none to 2, 2016-17
   5 to 14, 2019-20 5 to 16, 2024-25 16 to 23.  Under `LSMS_QUANTITY_STRICT=1`, 2013-14 raises for the first
   time.
-- **Hashes**, base `726350aa9` against `6485bb7c2`: 28 of 587 tables and 168 of 2,489 waves move, all Malawi;
-  0 of 53 build fingerprints and 0 of 38 framework ones.  Positive control: the same 28.
-- **Tests that changed, with data**, through the CI wrapper: 8 files, 266 passed, 0 skipped.
-- **Other tests that read this table**, with data, one file at a time: 20 files pass.  The mutant list is
-  42 of 42 killed; number 20 (row numbers given after the refresh selection, 2024-25) by
+- **Hashes**, development `dc34b5ec0` against `125339f55`: 29 of 591 tables and 174 of 2,506 waves move, all
+  Malawi; 0 of 55 build fingerprints and 0 of 38 framework ones.  Positive control: the same 29 and 174.
+- **Tests that changed, with data**, through the CI wrapper: 8 files, 266 run and
+  passed, none skipped.
+- **Other tests that read this table**, with data, one file at a time (at `bd287a2e9`): 15 files
+  pass.  The mutant list is 42 of 42 killed (same commit); number 20 (row numbers given after the refresh selection, 2024-25) by
   `test_gh1275_malawi_plot_inputs.py`, the others by the new file.
 - **Unit tier**, whole suite with no credentials, at `bd287a2e9`: 23,592 passed, 7,541 skipped, 4 xfailed, 3
   failed.  All three are time limits on a loaded node (180 s for a subprocess, twice, in
   `test_country_cache_dependencies.py`; 10 s for a `git commit` in `test_pr_docs_lane.py`).  Both files pass when run
   alone at `292b45a2c` (37 passed).
-- **`git merge-tree`** is clean against #2408, #2416, #2418, #2428, #2440, #2441, #2445, #2446 and #2447.
-  #2409 meets it in `.github/pr_data_shards.json`: keep both sides.  #2419 meets it in the script digests of
-  `data_scheme.yml` and `country.py`: whoever merges second renews them.
-- **Payments too large**: the rule used for Ethiopia, run by wave, input and unit, with and without a coupon,
-  finds no group.  `CONTENTS.org` has the 222 high fertilizer prices; 221 are errors of the quantity.
+- **`git merge-tree`** is clean against #2408, #2428, #2441, #2446, #2450 and #2454.  #2447 and #2418 have
+  conflicts with development, in files this branch does not touch.
+- **Payments too large**: the rule used for Ethiopia, run by wave, input (seed by crop) and unit, with and
+  without a coupon, finds no group.  `CONTENTS.org` has the 222 high fertilizer prices, 221 of them errors of the
+  quantity, and the 157 high seed prices, where five single payments would be usual after a division by 100.
+
+**Units in words, for the change of #2457 that follows this one.**  2,267 released purchase lines have the unit
+"Other (specify)" and a text (28 / 445 / 776 / 1,018 in 2010-11, 2016-17, 2019-20 and 2024-25); 2,242 have a payment above 0, together
+10.8 million kwacha.  Most are seed: "TINA" on 683.  99 state a weight or a volume in figures.  2013-14 ships no
+text, and one coupon line has one (2019-20).  Here the unit stays `Other (Specify)`.
+What that change must keep in mind:
+
+- The payment never changes, only the kilograms one unit stands for.  So a text that is read changes the price
+  per kilogram and nothing else on the row.
+- A seed purchase has its unit in `Acquisition_unit` on the purchase row and again in `Unit_purchased` on the
+  planted-seed row: read the text in both or in neither.
+- Some texts correct the quantity: "THE UNIT IS 0.5KG NOT 5KG BUT BECAUSE THERE IS NO DECIMAL POINT".
+- Four lines have a text beside the code for a kilogram; there the code wins.
+- The scale check above compares prices within one unit, so it saw these lines as one mixed group.
 
 Not checked: the World Bank panel and EPAR for the same payments; whether the 40 pairs above are one purchase
 or two.
@@ -225,6 +241,9 @@ bag purchases have 20 bags or more.
 > - 222 fertilizer lines cost 30 times the usual price per kg or more.  In 221 the quantity is the likely error
 >   ("grams" that are kg, "kg" that count 50 kg bags), not the payment.  So no payment is divided by 100 here,
 >   unlike in Ethiopia.
+> - 157 seed lines cost 30 times the usual price or more; 137 of them are in grams, with the quantity the
+>   likely error.  Five single payments of 2010-11 and 2019-20 (334,500 kwacha) would be usual if they were 100
+>   times too large.  They are served as recorded and named in `CONTENTS.org`.
 > - 40 coupon purchases have the same input, kilograms and payment as a purchase without a coupon in the same
 >   household.  They may be one purchase told twice; both are served.
 > - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
