@@ -655,8 +655,11 @@ def attach_food_factors(df, table, items, by='item', food='i'):
 
 
 def _specify_text(value):
-    """An other-specify text for exact comparison: upper case, single spaces."""
-    return pd.NA if pd.isna(value) else ' '.join(str(value).upper().split())
+    """An other-specify text for comparison: case, spaces and brackets aside.
+
+    'Pail (Small)' and 'PAIL SMALL' are one unit; 'PAILS' and 'PAIL' are two.
+    """
+    return pd.NA if pd.isna(value) else re.sub(r'[()\s]+', '', str(value).upper()).strip('.')
 
 
 def _states_metric_amount(label):
@@ -675,46 +678,38 @@ def specify_text_factors(factors, items, by='item'):
     The IHS5 file prints code 23 once per specify text (``Otherunit``), not
     once per food.  Returns two Series like :func:`published_food_factors`'s,
     whose ``unit`` level is a text: the file's own code-23 texts, and the names
-    of units that have their own code.  A name printed with two codes for one
-    food and region is left out of the second.
+    of the units that have their own code.  A name printed with two codes for
+    one food and region is left out of the second.
     """
     other = is_other_specify_code(factors['unit_code'])
-    cells = factors.assign(unit_code=factors['Otherunit'].where(
-        other, factors['unit_name']).map(_specify_text))
-    named = cells[~other]
-    named = named[~named.duplicated(['region', 'item_name', 'unit_code'], keep=False)]
-
-    def keyed(part):
-        listed = items[items['factor_item'].isin(part['item_name']) | items['factor_item'].isna()]
-        return published_food_factors(part, listed, by=by)
-    return keyed(cells[other]), keyed(named)
+    text = factors['Otherunit'].map(_specify_text).where(other)
+    name = factors['unit_name'].map(_specify_text).mask(other)
+    twice = factors.assign(name=name)[name.notna()].duplicated(['region', 'item_name', 'name'], keep=False)
+    name = name.mask(twice.reindex(name.index, fill_value=False))
+    return tuple(published_food_factors(factors.assign(unit_code=key), items, by=by)
+                 for key in (text, name))
 
 
-def attach_specify_factors(df, table, by_text, by_name, food='i', *, keep_average):
+def attach_specify_factors(df, by_text, by_name, food='i'):
     """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
 
-    ``table`` is keyed on the unit code, and its code-23 entry can only be an
-    average over texts: soya flour in grams was given the weight of a bucket.
-    In order: the file's figure for exactly this text; for a text that states
-    a metric amount none, so that the library reads the label; the figure of
-    the unit with exactly this name; otherwise the average, as before, if
-    ``keep_average``, and none if not (decision B of GH #2457).
+    In order: the file's figure for this text; for a text that states a metric
+    amount none, so that the library reads the label; the figure of the unit
+    with this name; otherwise none (GH #2457, decision B).  There is no average
+    over texts: it gave soya flour in grams the weight of a bucket.
     Call it before :func:`handling_unusual_units`, which rewrites the texts.
     """
     region, foods = df['m'].astype('string'), df[food].astype('string')
     for src in ('consumed', 'bought', 'produced', 'gifted'):
         other = is_other_specify_code(df[f'unitcode_{src}']).to_numpy()
         text = df[f'unitsdetail_{src}'].map(_specify_text).astype('string')
-        key = pd.MultiIndex.from_arrays([region, foods, text], names=table.index.names)
-        own = by_text.reindex(key).to_numpy()
-        name = by_name.reindex(key).to_numpy()
+        key = pd.MultiIndex.from_arrays([region, foods, text], names=by_text.index.names)
+        own = by_text.reindex(key).to_numpy(dtype=float)
+        name = by_name.reindex(key).to_numpy(dtype=float)
         metric = (df[f'unitsdetail_{src}'].map(_clean_freetext_unit)
                   .map(_states_metric_amount).to_numpy(dtype=bool))
-        average = df[f'cfactor_{src}'].to_numpy(dtype=float)
-        by_rule = np.select([~np.isnan(own), metric, ~np.isnan(name)],
-                            [own, np.nan, name],
-                            default=average if keep_average else np.nan)
-        df[f'cfactor_{src}'] = np.where(other, by_rule, average)
+        by_rule = np.where(np.isnan(own), np.where(metric, np.nan, name), own)
+        df[f'cfactor_{src}'] = np.where(other, by_rule, df[f'cfactor_{src}'].to_numpy(dtype=float))
     return df
 
 

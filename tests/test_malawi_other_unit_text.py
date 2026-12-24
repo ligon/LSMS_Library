@@ -2,6 +2,7 @@
 
 The IHS5 factor file prints code 23 once per written text.  The build averaged
 those texts, so 109 lines of soya flour in grams were served as 64 tonnes.
+A text the file does not print has no published weight (GH #2457, decision B).
 The rule and its order are in ``malawi.attach_specify_factors`` (GH #2457).
 """
 from __future__ import annotations
@@ -42,23 +43,22 @@ PUBLISHED = pd.DataFrame([
     ("North", "FLOUR", "9", "PIECE", "", 0.2),
     ("North", "FLOUR", "51", "PACKET", "", 0.3),
     ("North", "FLOUR", "60", "PACKET", "", 0.6),
+    ("North", "FLOUR", "4A", "PAIL SMALL", "", 2.0),
     ("North", "MANGO", "9", "PIECE", "", 0.25),
     ("North", "MANGO", "8", "BUNCH", "", 1.5),
 ], columns=["region", "item_name", "unit_code", "unit_name", "Otherunit", "factor"])
 
 
-def _factors(malawi, lines, keep_average=True):
+def _factors(malawi, lines):
     """``lines`` = [(region, item number, unit code, text)]."""
     df = pd.DataFrame(lines, columns=["m", "item_code", "code", "text"])
     for src in SOURCES:
         df[f"unitcode_{src}"], df[f"unitsdetail_{src}"] = df.code, df.text
-    other = PUBLISHED.unit_code.eq("23")
-    mean = PUBLISHED[other].groupby(["region", "item_name", "unit_code"], as_index=False).factor.mean()
-    table = malawi.published_food_factors(pd.concat([PUBLISHED[~other], mean]), ITEMS, by="item_code")
+    coded = PUBLISHED.assign(unit_code=PUBLISHED.unit_code.mask(PUBLISHED.unit_code.eq("23")))
+    table = malawi.published_food_factors(coded, ITEMS, by="item_code")
     df = malawi.attach_food_factors(df, table, ITEMS, by="item_code", food="item_code")
     by_text, by_name = malawi.specify_text_factors(PUBLISHED, ITEMS, by="item_code")
-    df = malawi.attach_specify_factors(df, table, by_text, by_name, food="item_code",
-                                       keep_average=keep_average)
+    df = malawi.attach_specify_factors(df, by_text, by_name, food="item_code")
     got = [[None if pd.isna(x) else round(x, 6) for x in df[f"cfactor_{src}"]] for src in SOURCES]
     assert all(g == got[0] for g in got)
     return got[0]
@@ -74,23 +74,18 @@ def _factors(malawi, lines, keep_average=True):
     (("North", "1", "23", "PACKET OF 125 GRAMS"), None),
     (("North", "1", "23", "PIECE"), 0.2),          # a unit with its own code
     (("North", "2", "23", "BUNCH"), 1.5),          # ... where the food had no figure
-    (("North", "1", "23", "PACKET"), 2.5),         # two codes have this name: the average
-    (("North", "1", "23", "PLATE"), 2.5),          # printed for another region: the average
-    (("North", "1", "23", "PIECES"), 2.5),         # only an exact name
-    (("North", "1", "23", None), 2.5),             # masked later, as Unknown (GH #1074)
+    (("North", "1", "23", "PACKET"), None),        # two codes have this name
+    (("North", "1", "23", "PLATE"), None),         # printed for another region
+    (("North", "1", "23", "PIECES"), None),        # another word
+    (("North", "1", "23", "PAIL (SMALL)"), 2.0),   # brackets and spaces aside
+    (("North", "1", "23", "PAIL"), None),
+    (("North", "1", "23", "SATCHET"), None),       # no average over other texts
+    (("North", "1", "23", None), None),
     (("North", "2", "23", "BASIN"), None),
     (("North", "1", "9", "GRAMS"), 0.2),           # the text counts beside code 23 only
 ])
 def test_the_order(malawi, line, want):
     assert _factors(malawi, [line]) == [want]
-
-
-def test_without_the_average(malawi):
-    """The other answer to decision B of GH #2457 touches only unprinted texts."""
-    lines = [("North", "1", "23", t) for t in ("CUP", "GRAMS", "PIECE", "SATCHET")]
-    lines.append(("North", "1", "9", None))
-    assert _factors(malawi, lines) == [0.5, None, 0.2, 2.5, 0.2]
-    assert _factors(malawi, lines, keep_average=False) == [0.5, None, 0.2, None, 0.2]
 
 
 # --- what is served ----------------------------------------------------------

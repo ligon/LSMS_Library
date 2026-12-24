@@ -14,10 +14,14 @@ from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
 
-# A specify text for which the factor file prints nothing keeps the average over
-# the texts it does print (GH #1074).  False gives those lines no published
-# weight, so that theirs is inferred: decision B of GH #2457, still open.
-KEEP_AVERAGE = True
+# Specify texts (unit 23) read as something else than written, one by one.
+# The amounts are clear; 350 litres of juice is a slip whose meaning is not
+# recorded, so that line has no usable unit.
+SPECIFY_TEXTS = {
+    '90 ZZGRAM PACKET': '90 GRAM PACKET', 'KKILOGRAM': 'KILOGRAM', '1 KG PACKET': '1KG PACKET',
+    "LITRE'S": 'LITRES', 'HALF LITER': '0.5 LITRE', 'HALF LITR': '0.5 LITRE',
+    'QUOTER LITRE BOTTLE': '0.25 LITRE BOTTLE', 'QUOTER LITTLER BOTTLE': '0.25 LITRE BOTTLE',
+    'MILTERS': 'MILLILITRES', 'MILLTRE': 'MILLILITRE', '350L BOTTLE': pd.NA}
 
 df = get_dataframe('../Data/Cross_Sectional/HH_MOD_G1.dta', convert_categoricals=True)
 
@@ -76,32 +80,22 @@ df['unitcode_gifted'] = df['unitcode_gifted'].str.upper()
 
 # Published kilograms per unit, by region, food number and unit.  The file has
 # one factor per cell except unit 23, OTHER (SPECIFY), where it has one per
-# specify text.  A line reads the figure of its own text; the average over the
-# texts remains only for texts the file does not print (attach_specify_factors).
+# specify text: a line reads the figure of its own text (attach_specify_factors).
 conversions['region'] = conversions['region'].replace({'South': 'Southern'})
 by_text, by_name = specify_text_factors(conversions, factor_items, by='item_code')
-other = conversions['unit_code'].eq('23')
-conversions = pd.concat([
-    conversions.loc[~other, ['region', 'item_name', 'unit_code', 'factor']],
-    conversions[other].groupby(['region', 'item_name', 'unit_code'],
-                               as_index=False)['factor'].mean()])
-factors = published_food_factors(conversions, factor_items, by='item_code')
-df = attach_food_factors(df.reset_index(), factors, factor_items, by='item_code',
+conversions['unit_code'] = conversions['unit_code'].mask(is_other_specify_code(conversions['unit_code']))
+df = attach_food_factors(df.reset_index(),
+                         published_food_factors(conversions, factor_items, by='item_code'),
+                         factor_items, by='item_code',
                          food='item_code')
-# One juice line reads '350L BOTTLE' (5 of them): 350 litres is a slip and what
-# was meant is not recorded, so the line has no usable unit.
 for s in ['consumed', 'bought', 'produced', 'gifted']:
-    df[f'unitsdetail_{s}'] = df[f'unitsdetail_{s}'].replace('350L BOTTLE', pd.NA)
-df = attach_specify_factors(df, factors, by_text, by_name,
-                            food='item_code', keep_average=KEEP_AVERAGE).set_index(['j', 'i'])
+    df[f'unitsdetail_{s}'] = df[f'unitsdetail_{s}'].replace(SPECIFY_TEXTS)
+df = attach_specify_factors(df, by_text, by_name, food='item_code').set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed','bought','produced','gifted'])
 
 # GH #1074 ruling (@ligon 2026-11-03): a row served u = 'Unknown' ("no unit
-# recorded") does NOT keep the conversion table's code-23 OTHER (SPECIFY)
-# factor.  The factor was merged above on the RAW code, so a code-23 row
-# whose specify text is absent, 'N/A' or names a food (handling_unusual_units)
-# still carried that table's factor for an unnamed unit -- e.g. 10.99 kg per
-# mango.  Code-23 rows whose text names a unit keep their factor.
+# recorded") has no code-23 OTHER (SPECIFY) factor.  The factor is read above
+# from the raw text; handling_unusual_units decides what names no unit.
 for s in ['consumed', 'bought', 'produced', 'gifted']:
     no_unit = (df[f'u_{s}'].eq(U_UNKNOWN).fillna(False).to_numpy()
                & is_other_specify_code(df[f'unitcode_{s}']).to_numpy())

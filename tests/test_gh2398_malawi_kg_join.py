@@ -309,7 +309,7 @@ def test_2019_20_script_reads_the_specify_text(monkeypatch, malawi):
     flour = ("Soyabean flour", "23", None)
     assert _run(monkeypatch, malawi, "2019-20", [
         (*flour, "CUP"), (*flour, "GRAMS"), (*flour, "PIECE"), (*flour, "SATCHET"), (*flour, "350L BOTTLE"),
-        ("Okra / therere", "23", None, "CUP")], published) == [0.5, None, 0.2, 2.5, None, 3.0]
+        ("Okra / therere", "23", None, "CUP")], published) == [0.5, None, 0.2, None, None, None]
 
 
 # --- cache keys --------------------------------------------------------------
