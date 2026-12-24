@@ -2860,11 +2860,38 @@ here.  It suggests, and does not establish, that the deployed C8 choice
 list was the household card's.  The other W3 card note is in "Post-planting
 community prices (GH #587)" ("W3's native unit card lacks 31 and 42").
 
-Until the producer's CAPI choice list or a crosswalk settles it: keep the
-recorded =c8q2= code and its label as served, treat the W3 C8 container
-units as uncertain for any cross-module price comparison, and never
-re-map a code to the household card by number alone.  Counts and method:
-=.coder/ledger/sweep-agw-docs-20261221.md=.
+** 2026-12-24 -- the rows are marked, and the evidence on the numbering
+
+*Served.*  The recorded label and price stay.  =UnitCodeConflict= is True on
+the 20,455 of 26,586 rows of 2016Q1 whose number is 11 to 112 (location 1:
+15,167; location 2: 5,288; all 487 clusters), False on the other rows of that
+round, and NA in every other round.  True says that the number means another
+container on the household card, or is not on it.  It does not say which card
+the enumerators followed.
+
+*Do not join a marked price to household units*, by label or by number: the
+two cards disagree about it, and no record says which one was in use.
+
+*What the evidence says* (measured cold at =864f6fc01=; counts, method and
+limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
+
+- Only the 2016Q1 community card and the labels of its two files carry this
+  numbering.  The community form and files of 2015Q3, both household forms of
+  the wave, and the four W4 files checked number these containers like the
+  household card.
+- Matched by number, 13,912 household purchases have a median price ratio of
+  1.00 and 83% are within a factor of two.  Matched by printed unit and size,
+  1,031 are, with 54% within two.
+- For the same cluster, food and location slot, 2015Q3 and 2016Q1 repeat the
+  number in 9,301 of 14,526 pairs and the printed container in 409.
+- Where the two readings differ in weight by half or more, the price per kilogram
+  fits the household card in 77% of 2,681 rows against the cluster's
+  purchases, and in 81% of 3,242 rows against 2015Q3.  No state, and no
+  location slot, clearly followed the community card.
+
+So the enumerators most likely used the household numbering.  Whether to serve
+that container instead is the maintainer's decision; the producer's choice list
+would settle it.
 
 * crop_production: two reported price fields the build does not carry
 
