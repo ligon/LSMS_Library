@@ -144,6 +144,12 @@ def test_malawi_food_quantities_kg_total_preserved():
     to the last digit once #1509's purchases-only evidence and EHCVM-2 are
     merged too.  #1604 had not run this file.
 
+    2026-12-23, GH #2398: 3.2197e6 (-1.8%, from 3,280,013 measured cold at
+    #2389).  Each food line reads its own food's published kilograms: 38,820
+    lines of 2013-14, 11,587 of 2019-20 and 2,904 of 2016-17 gain a factor;
+    2,235 had another food's, of which 1,406 now read their own and 829 none.  The rest of the move is the
+    inferred factors, which are estimated over every wave (2004-05 -6.9%).
+
     Skips when the Malawi food data isn't available."""
     import warnings as _w
     import lsms_library as ll
@@ -155,4 +161,4 @@ def test_malawi_food_quantities_kg_total_preserved():
         import pytest
         pytest.skip('Malawi food data unavailable')
     total = float(fq.xs('kg', level='u')['Quantity'].sum())
-    assert abs(total - 3.2858e6) / 3.2858e6 < 0.005, f"kg total drifted: {total}"
+    assert abs(total - 3.2197e6) / 3.2197e6 < 0.005, f"kg total drifted: {total}"
