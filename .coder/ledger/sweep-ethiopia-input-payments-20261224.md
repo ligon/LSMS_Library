@@ -110,8 +110,9 @@ moves no Ethiopia table's hash (0 of 29), and the changed tests and `test_deriva
 - **15 other files that read this table**, with data: 521 passed, 11 skipped (other countries' caches), none failed.
 - **Mutants**: 42 of 42 killed, 17 of them for the parts added since the review.
 - **Unit tier**, whole suite with no credentials: 23,720 passed, 7,597 skipped, 4 xfailed, 8 failed.  The
-  eight are time limits of 45 to 75 seconds on a loaded node, in tests of builds of six countries.  Their files
-  pass when run alone (26 passed).
+  node was overloaded.  Seven are time limits of 45 to 75 seconds.  The eighth is a child process that stopped
+  (`test_gh1831_tanzania_crop_publication.py`); it also waits 45 seconds at most, but its message was not kept.
+  The eight files pass when run alone (26 passed).
 - **`git merge-tree`** is clean against #2408, #2416, #2419, #2428, #2441 and #2450.  #2447 meets it in
   `.github/pr_data_shards.json`: keep both sides.  The other conflicts of #2447 and #2418 are with development.
 
