@@ -116,7 +116,7 @@ interviews: nine in 2013Q1, 20 in 2015Q3, two in 2018Q3, three in 2019Q1 and one
 ### Foods with no answer recorded
 
 In 2013Q1, 70 lines of 28 households are not in the released file. Household 140122 lacks
-14 foods, 240125 nine, 120079 seven, 310002 six, and 140100 and 240075 four each; the other
+16 foods, 240125 nine, 120079 seven, 310002 six, and 140100 and 240075 four each; the other
 22 households lack one or two. One line is in the file with a blank answer (household
 280064, Other alcoholic beverages). In 2015Q3 one line is not in the file (household 190071,
 Other alcoholic beverages). In the result of `derivation_inputs`, `InFile` tells the two
@@ -195,8 +195,9 @@ or exceed the total.
 An amount without a unit of its own has `u` `Unknown`, as in `food_acquired`: 539 in 2013Q1
 (474 of them eggs), those seven in 2015Q3 and two in 2016Q1, Cocoyam in household 160028 (a gift) and Condiments in
 household 330008 (from purchases). In 2023Q3 and 2024Q1 `Unknown` is mostly a unit written
-in by hand that is not on the survey's card. In 2013Q1, ten foods have one source with a unit
-and one without, so their total is split over two rows.
+in by hand that is not on the survey's card. In 2013Q1, ten foods have two
+sources in different units, so the total above gives two rows for each. In nine of them one
+source has no unit; the tenth is Bread in household 230041, in kg and in g.
 
 ## Kilograms
 

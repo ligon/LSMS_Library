@@ -295,7 +295,8 @@ W5 PP pp. 77-97 and PH pp. 65-85.
     Another unit, 142.  Neither the source nor the total has a unit, 440, mostly eggs (items 83
     and 84); only the source lacks one, 98; only the total, 19.
     No stated total, one: 10032/145.
-    Ten foods have one source with a unit and one without, so two rows with different =u=.
+    Ten foods have two sources with different =u=: nine because one source has no unit, and
+    230041/25 in kg and in g.
   - 2016Q1: except on those three and four more, served as recorded: 10042 (item 52, 75 of
     75.5 cl) and 320007 (items 51, 72, 146, half the total each).
   - 2015Q3: except on the 129 and 59 more (household/item), served as recorded.

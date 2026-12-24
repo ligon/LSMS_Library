@@ -55,7 +55,7 @@ NOT_RECORDED = 'Nigeria::food_consumed::answer-not-recorded'
 NO_LINE = {'2015Q3': {'190071': 1}, '2013Q1': {
     '30005': 1, '30075': 1, '40036': 1, '40130': 2, '100075': 1, '100077': 1, '100078': 1,
     '100092': 1, '100093': 1, '100094': 1, '100112': 1, '120047': 1, '120072': 1, '120079': 7,
-    '140100': 4, '140114': 1, '140122': 14, '160122': 2, '190003': 1, '190082': 1, '240075': 4,
+    '140100': 4, '140114': 1, '140122': 16, '160122': 2, '190003': 1, '190082': 1, '240075': 4,
     '240083': 1, '240125': 9, '300101': 1, '300226': 1, '310002': 6, '350098': 1, '370015': 1}}
 pytestmark = pytest.mark.filterwarnings('ignore')
 NA = np.nan
@@ -305,12 +305,13 @@ def test_every_released_amount_is_served_once(served, released, t):
     assert got.index.is_unique and got.index.get_level_values('v').notna().all()
     assert got.index.get_level_values('s').value_counts()[SOURCES].tolist() == COUNTS[t][0]
     assert int(got['Quantity_kg'].isna().sum()) == COUNTS[t][2]
-    # One unit per household and food, so its sources can be added.  In ten foods of
-    # 2013Q1 one source has no unit.
+    # One unit per household and food, so its sources can be added.  In nine foods of
+    # 2013Q1 one source has no unit, and one food is in kg and in g.
     units = got.reset_index().groupby(['i', 'j'])['u'].agg(set)
     mixed = units[units.map(len).gt(1)]
     assert len(mixed) == (10 if t == '2013Q1' else 0)
-    assert all('Unknown' in u and len(u) == 2 for u in mixed)
+    assert mixed[~mixed.map(lambda u: 'Unknown' in u)].to_dict() == (
+        {('230041', 'Bread'): {'Kg', 'g'}} if t == '2013Q1' else {})
     got = got['Quantity'].droplevel(['v', 'u']).reorder_levels(['i', 'j', 's']).sort_index()
     pd.testing.assert_series_equal(got.astype(float), want, check_index_type=False,
                                    check_exact=True)
