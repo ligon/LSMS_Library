@@ -116,6 +116,7 @@
   "tests/test_civ_2021_wave.py": 231,
   "tests/test_community_prices_variety.py": 145,
   "tests/test_consumption_data.py": 153,
+  "tests/test_consumption_stage2.py": 400,
   "tests/test_conversion.py": 117,
   "tests/test_coping.py": 721,
   "tests/test_core_shocks_purchases_stock.py": 30,
