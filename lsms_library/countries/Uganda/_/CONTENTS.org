@@ -3240,8 +3240,8 @@ None has a recorded harvest.  In 2005-06, whose harvest has no plot, those house
 no harvest line without a crop or under 890.  The six lines of 2011-12 do have two signs of
 a crop.  Five have a planting date, always January (2010 on two, 2011 on three; one "fallow"
 line has none), and the five of visit A have a harvest line that says only that the crop is "still immature".
-All six say that no seed was used, and 52% of all visit A lines without seed have January as the month of
-planting, so the dates look filled in.  The stands, shares and seed answers on them
+All six say that no seed was used.  Of the visit A lines without seed that have a date, 52%
+say January, against 4% of those with seed, so the dates look filled in.  The stands, shares and seed answers on them
 are also common on coded fallow lines.  Two lines of 2015-16 visit A read "forest" and stay
 as =Other Crop=.  "Forest" can mean planted trees, which the table keeps (codes 960 and
 990), so the text does not say clearly that nothing was planted.  That is a judgement:
