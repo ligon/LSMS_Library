@@ -553,8 +553,10 @@ def test_section_2e_plot_key_corresponds_to_section_1(niger, wave):
 #: non-null; Area from the estimate.  All 5,634 2014-15 parcels are served
 #: since the Section 1 attributes (four with no area and flag code 9 carried
 #: no content before and were dropped by the read's dropna(how='all')).
-SERVED = {"2011-12": (6664, 6590, 3139, 6645, 3448),
+SERVED = {"2011-12": (6664, 6590, 3139, 6645, 3451),
           "2014-15": (5634, 5526, 3706, 5615, 1820)}  # the 999,998 and 999 parcels: estimate
+
+SECOND_VISIT_AREA = "Niger::plot_features::second-visit-gps-area"
 
 #: Section 1 attributes served per ECVMA wave (cold build, second ruling).
 SECTION_1_SERVED = {
@@ -596,8 +598,14 @@ def test_served_ecvma_parcels():
         fb = s["MeasuredArea"].isna() & s["Area"].notna()
         assert int(fb.sum()) == estimate
         assert (s.loc[fb, "Area"] == s.loc[fb, "AreaSelfReported"]).all()
-        assert (s.loc[s["MeasuredArea"].notna(), "Area"]
-                == s.loc[s["MeasuredArea"].notna(), "MeasuredArea"]).all()
+        # Area is MeasuredArea except on the ten parcels whose Area is the
+        # second visit's figure (GH #2364), and on every one of those it is not.
+        ruled = s["Derivation"].eq(SECOND_VISIT_AREA).fillna(False).astype(bool)
+        assert int(ruled.sum()) == (10 if wave == "2011-12" else 0)
+        gps = s["MeasuredArea"].notna()
+        assert gps[ruled].all()
+        assert (s.loc[gps & ~ruled, "Area"] == s.loc[gps & ~ruled, "MeasuredArea"]).all()
+        assert (s.loc[ruled, "Area"] != s.loc[ruled, "MeasuredArea"]).all()
         assert set(s["AreaUnit"].dropna()) == {"square metres"}
         assert s["Area"].max() < 100  # no 999999 m^2 served as 100 ha
     # EHCVM (ruling 2026-12-21): MeasuredArea is Area wherever it is served,

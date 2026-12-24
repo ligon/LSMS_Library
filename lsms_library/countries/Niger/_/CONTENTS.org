@@ -6167,7 +6167,7 @@ then: 457 / 4,913 / 1,294 and 298 / 4,578 / 758.
 |-+-+-|
 | Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
 | rows served | 6,664 | 5,634 (5,630 before the Section 1 attributes) |
-| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,706 / 1,820 / 108 |
+| =Area= from GPS / from the estimate / NA | 3,139 / 3,451 / 74 (3,142 / 3,448 until 2026-12-23, GH #2364) | 3,706 / 1,820 / 108 |
 | flagged measured with no reading (code + zero) | 136 (39 + 97) | 209 (37 + 172) |
 | =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 19 (15 of 5,630 before) |
 | =AreaSelfReported= | 6,499 | 5,460 |
