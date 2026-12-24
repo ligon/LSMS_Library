@@ -131,7 +131,10 @@ Not built; for the maintainer to decide.
 
 - `nigeria.W3_PH_HOUSEHOLD_UNIT_CARD`, `nigeria.unit_code_conflict`, the `household_card`
   entry of a price frame, and `UnitCodeConflict` in both schemas.
-- 20,455 marked rows: 15,167 at location 1 and 5,288 at location 2.
+- The household numbering is the printed card plus the four numbers only the file's label
+  list has (15, 22, 32, 33). A number in neither is not judged (NA; no such row).
+- 20,447 marked rows: 15,162 at location 1 and 5,285 at location 2. The 8 rows with 22 and
+  33 are False (ruling of the scrum master, 2026-12-24).
 - Nigeria's caches rebuild once; no other country's.
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`check.py`,
