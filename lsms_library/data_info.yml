@@ -52,6 +52,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
@@ -179,6 +181,10 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2293: one row per crop on the planting roster of a plot and visit,
+    # harvested or not.  `planting_obs` separates varieties that share `j`.
+    # `v` is kept for crop_production's reason.
+    plantings: (t, v, i, plot_id, j, season, planting_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
     # columns, not levels: each use carries its own unit and state.  `use` is a closed
@@ -434,6 +440,9 @@ Index Info:
       plot_id: Farm-level
       season: unknown_season
       production_obs: unresolved_observation
+    plantings:
+      season: unknown_season
+      planting_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -2829,7 +2838,13 @@ Columns:
           processed_for_sale -- the design note's eight;
           input_repayment, paid_in_kind, other -- uses an instrument groups
           its own way (Ethiopia section 11, GH #2125), served as asked, never
-          re-cut.
+          re-cut;
+          share_consumed, share_sold, share_seed, share_paid_in_kind,
+          share_animal_feed, share_other -- "what proportion of your crop
+          product have you used for ..." (GH #2125, rulings 2026-12-21 and
+          2026-12-23).  These rows hold `Percent`, with `percent_of` naming what it
+          is a share of, and no amount: never add one to anything but its own
+          line's shares.  Ethiopia.
         `given` is one token (ruling 2026-12-21): where an instrument puts
         in-kind payments in the same question as gifts, they are in `given`,
         and the country's data_scheme.yml says so.
@@ -2847,6 +2862,12 @@ Columns:
         input_repayment: []
         paid_in_kind: []
         other: []
+        share_consumed: []
+        share_sold: []
+        share_seed: []
+        share_paid_in_kind: []
+        share_animal_feed: []
+        share_other: []
     Quantity:
       type: float
       required: true
@@ -2952,8 +2973,40 @@ Columns:
       type: float
       optional: true
       note: |
-        A share of the harvest the instrument records for the use instead of,
-        or beside, a quantity, in percent.
+        A share the instrument records for the use instead of, or beside, a
+        quantity, in percent; `percent_of` says of what.  On a `share_*` row it is
+        the whole answer.  As recorded, a few above 100; a line's shares need
+        not add up to 100.  A W1 section 12 loss is recorded in tenths and
+        served times ten, keyed `Ethiopia::crop_disposition::
+        sect12-loss-tenths`.
+    percent_of:
+      type: str
+      optional: true
+      note: |
+        What `Percent` is a share of: `production` (the crop harvested or
+        produced) or `stock` (what is in storage at the interview).  Set
+        wherever `Percent` is, and on every `share_*` row; NA on a row with no
+        `Percent`.  A `Percent` with NA here is one whose denominator the
+        country has not recorded: none is served today (Mali and Burkina Faso
+        declare `Percent` and serve it empty).  Never compare a share of one
+        with a share of the other.  Ethiopia; ruling 2026-12-21.
+      spellings:
+        production: []
+        stock: []
+    use_timing:
+      type: str
+      optional: true
+      note: |
+        Whether the use has happened, not a time span: `realised` (what was done, or is so at the
+        interview), `realised-or-planned` (one answer to "was (or will be)":
+        the two cannot be told apart) or `planned` (what the household will
+        do).  From the wording of the wave's form, the same on every row of a
+        use in a wave and section.  Ethiopia; NA where a country has not
+        recorded it.
+      spellings:
+        realised: []
+        realised-or-planned: []
+        planned: []
     Response:
       type: str
       required: true
@@ -2997,7 +3050,9 @@ Columns:
         `Burkina_Faso::crop_disposition::emc-plate-kg`.  Ethiopia (ruling Q3
         (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
         `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
-        (`Quantity_kg`).  Two keys on one row are joined by '+'.
+        (`Quantity_kg`); on its section 12 rows `::sect12-period` (an answer
+        about another period than the season's) and `::sect12-loss-tenths`
+        (`Percent`).  Two keys on one row are joined by '+'.
     harvest_finished:
       type: bool
       optional: true
@@ -3066,7 +3121,8 @@ Columns:
       optional: true
       note: |
         Valued calls only.  Why a row has no `Value`, the first that
-        applies: `contradicts_gate` (the amount contradicts its gate; no
+        applies: `share_not_amount` (a `share_*` row: a proportion, never
+        valued), `contradicts_gate` (the amount contradicts its gate; no
         ruling says which to believe, so it neither is valued nor donates),
         `not_reported` (coded, gate-yes-blank or blank: no amount),
         `quantity_zero_kg_positive` (a 0 beside positive instrument
@@ -3078,6 +3134,37 @@ Columns:
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+  plantings:
+    # GH #2293; guide: docs/guide/plantings.md.
+    PlotAreaPlanted:
+      type: float
+      required: true
+      note: |
+        The planted area of the whole PLOT at this visit, in HECTARES, as
+        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
+        crops: take one value per plot and visit.  An implausible value is
+        served; the quantity screen flags only the largest.  NA where not recorded.
+    AreaUnit:
+      type: str
+      required: true
+      note: |
+        The original survey unit before conversion to hectares, as on
+        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
+    intercropped:
+      type: bool
+      optional: true
+      note: |
+        The plot's crop stand at this visit: True mixed, False pure, NA not
+        recorded.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot's area under this crop, as recorded and
+        never renormalised: a plot's answers need not sum to 100.  NA is no
+        answer.  On a pure stand the question is skipped, so `intercropped`
+        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        100 on most pure stands.
   plot_labor:
     Derivation:
       type: str

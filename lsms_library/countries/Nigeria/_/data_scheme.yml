@@ -1040,12 +1040,13 @@ Data Scheme:
     # unchanged.  `m` is gone -- a region level is added on demand by
     # `_add_market_index()` when the caller passes `market=`.
     #
-    # NO RecallWindow, and that is a KNOWN GAP rather than a statement about
-    # the survey: sect8a-e and sect11a-e are different recall windows (the
-    # instrument asks over 7 days for one sub-module and longer for the
-    # others), and this table pools them.  Togo carries `RecallWindow` for
-    # exactly this reason.  Populating it here needs the instrument read
-    # sub-module by sub-module; see GH #817's follow-up note.
+    # RecallWindow (GH #2326): the window the amount was asked over, by round
+    # and submodule, from the instrument (7 days / 30 days / 6 months /
+    # 12 months).  A column, not an index level: in every round each label has
+    # one item code in one submodule, so (t, j) determines both the submodule
+    # and the window.  `Expenditure` is NOT annualised.
+    # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
     index: (t, i, j)
     Expenditure: float
+    RecallWindow: str
     materialize: make

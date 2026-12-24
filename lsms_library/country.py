@@ -3767,10 +3767,11 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # Renewed for GH #1275 (R22/R25 added 2024-25 to the livestock and
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
-# _has_country_builder).  Any executable Makefile edit must renew it, after
+# _has_country_builder).  Renewed again for GH #2369 (food_acquired lists the
+# IHS3 factor file) after the same recheck.  Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
@@ -8539,15 +8540,15 @@ class Country:
         try:
             source = compiler.read_bytes()
             if (hashlib.sha256(source).hexdigest()
-                    != '9d400aad9b349acc7bc2203c1a4c1319f7d642e64941f8a53eb4d5c19f9ab3c8'):
+                    != '5c8393d0ad3410d7380a4027ac360626f165c319fe0a5b73b74fd30460030cd3'):
                 return None
             # The country concat trusts the four leaves' labels. A changed
             # older Wave can add a visit even if the concat is unchanged.
             leaves = (
-                ('2010-11', 'd118772ff598bca1a3f6dbf9b1b0eb7819acd7b0c8f3517340263fca91b88387'),
-                ('2012-13', '337d752975e5d45eacb50addf89b14272315a5f1ae95c073bda942c41f965442'),
-                ('2015-16', '335c765c7eff2c80a119dfe8359965aef408631b18bd284f0cf1cdfd32be3274'),
-                ('2018-19', '7cb094610400e30a5e43869b5fdd18ad1ce255e5365d22b5b1a1b8b3f1cd4cb2'),
+                ('2010-11', '36da046d5d0e1401d84ef0950bf432766dad9d17d97708a925b1b51351a9f9f7'),
+                ('2012-13', '07045a226e496245fb4ead593a9727e23f0a6df0a5245cbc5b1fc257dc8f021b'),
+                ('2015-16', '561c5af33243b5943cb51f8f91e2faf6e06908d80bf3e12f1112977e91b524d2'),
+                ('2018-19', '5a6b9b7d80a5b061d72e554d1168bbfcafea3eaa72c5200640f428fa16dc00cf'),
             )
             for folder, digest in leaves:
                 script = self.file_path / folder / '_' / compiler.name
