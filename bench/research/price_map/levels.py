@@ -723,18 +723,19 @@ def write(a):
 
     lo, hi, se = basic(B['country'], base['country'])
     lof, hif, sef = basic(B['country_f'], base['country'])
-    C = st.cts.to_frame(index=False).assign(Region='', level=np.exp(base['country']), lo90=np.exp(lo), hi90=np.exp(hi), rel_national=1.,
+    C = st.cts.to_frame(index=False).assign(Region='', level=np.exp(base['country']), lo90=np.exp(lof), hi90=np.exp(hif), rel_national=1.,
         n_foods=(base['W'] > 0).sum(1), n_households=st.hh[st.hh.region >= 0].groupby('ct').size().to_numpy(), year_mid=mid,
-        lo90_foods=np.exp(lof), hi90_foods=np.exp(hif), se_log=se, se_log_foods=sef, n_foods_priced=np.isfinite(base['P']).sum(1),
+        lo90_sampling=np.exp(lo), hi90_sampling=np.exp(hi), se_log=se, se_log_foods=sef, n_foods_priced=np.isfinite(base['P']).sum(1),
         spend_cover=np.where(base['W'] > 0, base['S'], 0).sum(1) / st.all_food)        # share of all food purchase spending behind the level
     C.to_parquet(a.out / 'levels_country.parquet', index=False)
     L = base['region']
     lo, hi, se = basic(B['region_level'], base['region_level'])
+    lof, hif, _ = basic(B['region_level_f'], base['region_level'])
     rlo, rhi, rse = basic(B['region'], L)
     flo, fhi, fse = basic(B['region_f'], L)
-    R = st.regions.assign(level=np.exp(base['region_level']), lo90=np.exp(lo), hi90=np.exp(hi), rel_national=np.exp(L),
+    R = st.regions.assign(level=np.exp(base['region_level']), lo90=np.exp(lof), hi90=np.exp(hif), rel_national=np.exp(L),
         n_foods=((st.n_hh['region'] >= MIN_HH) & np.isfinite(base['Y'])).sum(1), n_households=counts('region').to_numpy(), year_mid=mid[ct],
-        rel_lo90=np.exp(rlo), rel_hi90=np.exp(rhi), se_rel=rse, rel_lo90_foods=np.exp(flo), rel_hi90_foods=np.exp(fhi), se_rel_foods=fse,
+        lo90_sampling=np.exp(lo), hi90_sampling=np.exp(hi), rel_lo90=np.exp(rlo), rel_hi90=np.exp(rhi), se_rel=rse, rel_lo90_foods=np.exp(flo), rel_hi90_foods=np.exp(fhi), se_rel_foods=fse,
         rel_raw=np.exp(pt['V']['raw regional medians']['region']), spend_share=base['S_region'] / np.bincount(ct, base['S_region'])[ct])
     R[R.Region.ne(NOWHERE)].to_parquet(a.out / 'levels_region.parquet', index=False)
     g = pd.DataFrame(pt['groups'], columns=['kind', 'food_group', 'ct', 'x', 'component', 'n_foods'])
@@ -742,8 +743,8 @@ def write(a):
     g = g.sort_values(['kind', 'food_group', 'ct'], kind='stable').reset_index(drop=True)
     lo, hi, se = basic(B['group'][:, here], g.x.to_numpy())
     lof, hif, _ = basic(B['group_f'][:, here], g.x.to_numpy())
-    g = g.assign(country=st.cts.get_level_values(0)[g.ct], t=st.cts.get_level_values(1)[g.ct], level=np.exp(g.x), lo90=np.exp(lo), hi90=np.exp(hi),
-                 lo90_foods=np.exp(lof), hi90_foods=np.exp(hif), year_mid=mid[g.ct])
+    g = g.assign(country=st.cts.get_level_values(0)[g.ct], t=st.cts.get_level_values(1)[g.ct], level=np.exp(g.x), lo90=np.exp(lof), hi90=np.exp(hif),
+                 lo90_sampling=np.exp(lo), hi90_sampling=np.exp(hi), year_mid=mid[g.ct])
     g.drop(columns=['ct', 'x']).to_parquet(a.out / 'levels_class.parquet', index=False)
 
     # typical prices of the main foods, with model.py's own 90% range for a market price
@@ -843,8 +844,12 @@ def write(a):
         G['d_' + a_ + '_se'] = np.nanstd(B['gain'][:, :, j] - B['gain'][:, :, i], axis=0, ddof=1)
     rk = R.assign(nom=M, real=M / np.exp(L)).dropna(subset=['nom', 'real'])
     rk['a'], rk['b'] = (rk.groupby(CT)[c].rank() for c in ('nom', 'real'))
+    has = np.isfinite(st.hh.hh_spend_pc.to_numpy(float)) & (st.hh.region.to_numpy() >= 0)
+    G['households'] = pd.Series(has).groupby(st.hh.ct.to_numpy()).mean().to_numpy()      # share of sampled households in this block
     G['ranks_changed'] = rk.groupby(CT).apply(lambda q: (q.a != q.b).mean()); G['spearman'] = rk.groupby(CT).apply(lambda q: q.a.corr(q.b))
     print(G.round(4).to_string()); print('means', G.mean().round(4).to_dict())
+    print('means, waves with 90% of households or more', int((G.households >= .9).sum()), G[G.households >= .9].mean().round(4).to_dict())
+    step = (rk.a - rk.b).abs(); print('of the regions that change rank, share by one place at most', round((step[step > 0] <= 1).mean(), 2))
     for k, name in (('gain_raw', 'raw regional medians'), ('gain_side', 'region x urban or rural'), ('gain_district', 'Malawi districts')):
         if pt[k] is not None:
             z = pd.DataFrame(pt[k][0], columns=GAINS, index=st.cts)
