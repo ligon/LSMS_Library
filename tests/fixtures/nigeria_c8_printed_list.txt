@@ -23,18 +23,18 @@ code,printed_item,unit_2011Q1,unit_2013Q1,label,priced_2011Q1,priced_2013Q1
 36,Sweet potatoes,PIECE,KG,Sweet potatoes,289,254
 37,Irish Potatoes,PIECE,KG,Potatoes,84,62
 38,Fufu/Cassava dough (akpu),KG,KG,Fufu/Cassava dough (akpu),198,140
-50,Cow peas/brown/white,KG,KG,Brown beans,188,232
+50,Cow peas/brown/white,KG,KG,Cowpeas (brown or white),188,232
 51,Soya beans,KG,KG,Soya beans,211,224
 52,Moi moi,PIECE,PIECE,Moi moi,401,416
 53,Akara (bean cake),PIECE,PIECE,Akara (bean cake),450,451
 54,Kulikuli (groundnut cake),KG,KG,Kulikuli (groundnut cake),265,253
 55,Locust bean (dawadawa),KG,KG,Locust bean,251,234
 60,Bambara nuts,KG,KG,Bambara nut,101,98
-61,Groundnuts,KG,,Groundnuts (shelled),416,0
+61,Groundnuts,KG,,Groundnuts,416,0
 611,Groundnuts (shelled),,KG,Groundnuts (shelled),0,407
 612,Groundnuts (unshelled),,KG,Groundnuts (unshelled),0,245
 62,Kola nuts,KG,KG,Kola nut,307,295
-63,Palm nuts,KG,KG,Palm kernel,103,126
+63,Palm nuts,KG,KG,Palm nuts,103,126
 64,Cashew nuts,KG,BOTTLE,Cashew nut,76,68
 65,Coconuts,PIECE,PIECE,Coconut,261,273
 70,Palm oil,LITRE,LITRE,Palm oil,466,472
@@ -61,7 +61,7 @@ code,printed_item,unit_2011Q1,unit_2013Q1,label,priced_2011Q1,priced_2013Q1
 103,Garden eggs/egg plant,PIECE,PIECE,Garden eggs/egg plant,291,308
 104,Okra - fresh,TRAY,TRAY,Okra--fresh,362,364
 105,Okra - dried,TRAY,TRAY,Okra--dried,265,268
-106,Pepper,TRAY,,Fresh Pepper,441,0
+106,Pepper,TRAY,,Pepper,441,0
 1061,Fresh Pepper,,TRAY,Fresh Pepper,0,378
 1062,Dried Pepper,,TRAY,Dry Pepper,0,234
 107,Cabbage lettuce,BUNDLE,BUNDLE,Cabbage,103,92

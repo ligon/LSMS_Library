@@ -70,7 +70,8 @@ def test_only_a_stated_measure_has_a_weight():
     weight = {}
     for unit in set(WORDS.values()):
         assert unit.lower() not in declared
-        weight[unit] = KNOWN_METRIC.get(unit.lower(), _parse_explicit_metric(unit))
+        kg = KNOWN_METRIC.get(unit.lower(), _parse_explicit_metric(unit))
+        weight[unit] = kg if kg is None else round(kg, 9)
     assert {u: w for u, w in weight.items() if w is not None} == {
         'Kg': 1, 'l': 1, '35 cl': .35, '50 cl': .5, '75 cl': .75}
 

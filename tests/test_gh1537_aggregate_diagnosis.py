@@ -95,11 +95,13 @@ def r16_ogbono_cell(table):
 
 
 def gh2360_price_items(table):
-    """``table`` with GH #2360's two community price-list items after code 4016."""
+    """``table`` with GH #2360's four community price-list items after code 4016."""
     at = table.index[table['Code'].map(format_id).eq('4016')]
     assert len(at) == 1
     kunu, added = table.loc[at[0]], []
-    for code, label, aggregate in ((4017, 'Fish--fried', 'Fish'), (4018, 'Soya milk', 'Soya milk')):
+    for code, label, aggregate in (
+            (4017, 'Fish--fried', 'Fish'), (4018, 'Soya milk', 'Soya milk'),
+            (4019, 'Cowpeas (brown or white)', 'Cowpea'), (4020, 'Palm nuts', 'Palm nuts')):
         row = kunu.replace('Kunu', label)
         row['Code'], row['Aggregate Label'] = type(kunu['Code'])(code), aggregate
         added.append(row)
@@ -174,7 +176,7 @@ def test_proposed_rows_leave_complete_quarter_decoders_unchanged(curation, monke
                '2015Q3', '2016Q1', '2018Q3', '2019Q1']}
     from lsms_library import local_tools
     # The live table also carries GH #587's Semovita change (cell + row),
-    # made after this baseline, and GH #2360's two items; apply both so the
+    # made after this baseline, and GH #2360's four items; apply both so the
     # comparison stays exact.
     proposed = gh587_semovita(proposal(gh2360_price_items(curation)))
     monkeypatch.setattr(local_tools, 'df_from_orgfile', lambda *a, **k: proposed.copy())

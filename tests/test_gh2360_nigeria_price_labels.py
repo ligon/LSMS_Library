@@ -31,9 +31,7 @@ OTHER_GOOD = {611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
 SHARED = {'Maize': {3, 4},                          # white, yellow
           'Butter/Margarine': {73, 78},
           'Wild game meat': {123, 134},             # game birds, wild game meat
-          'Beer (local and imported)': {900, 901},  # beer, stout
-          'Groundnuts (shelled)': {61, 611},        # one good, two lists
-          'Fresh Pepper': {106, 1061}}
+          'Beer (local and imported)': {900, 901}}  # beer, stout
 
 
 @pytest.fixture(scope='module')
@@ -74,15 +72,18 @@ def test_every_label_is_registered_with_an_aggregate(nigeria):
     assert sorted(set(nigeria._W1W2_PRICE_ITEM.values()) - set(groups)) == []
     assert groups['Fish--fried'] == groups['Fish--fresh'] == ['Fish']
     assert groups['Soya milk'] == ['Soya milk']
+    assert groups['Cowpeas (brown or white)'] == ['Cowpea']
+    assert groups['Palm nuts'] == ['Palm nuts']
 
 
 # Served rows by round: the relabelled items, the items they were confused with, all rows.
 SERVED = {
     '2011Q1': {'Fish--fried': 210, 'Fish--fresh': 217, 'Soya milk': 64, 'Fresh milk': 123,
-               'Fresh Pepper': 441, 'Groundnuts (shelled)': 416, 'all': 30628},
+               'Pepper': 441, 'Fresh Pepper': 0, 'Groundnuts': 416,
+               'Cowpeas (brown or white)': 188, 'Brown beans': 0, 'Palm nuts': 103, 'Palm kernel': 0, 'all': 30628},
     '2013Q1': {'Fish--fried': 134, 'Fish--fresh': 223, 'Soya milk': 87, 'Fresh milk': 123,
                'Fresh Pepper': 378, 'Dry Pepper': 234, 'Groundnuts (shelled)': 407,
-               'Groundnuts (unshelled)': 245, 'all': 31239},
+               'Groundnuts (unshelled)': 245, 'Cowpeas (brown or white)': 232, 'Palm nuts': 126, 'all': 31239},
 }
 
 

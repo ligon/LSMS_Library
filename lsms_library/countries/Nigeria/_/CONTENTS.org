@@ -2534,11 +2534,14 @@ last two as 61 / 61b).  Five items had another good's label.  Only =j= moved:
 The new labels are =harmonize_food= codes 4017 and 4018.  No household card has
 either item.  Aggregate: Fish, and Soya milk.
 
+Approved follow-up, 2026-12-23: four labels said more or other than the list.
+106 "Pepper" was =Fresh Pepper=, now =Pepper= (441 / -).  61 "Groundnuts" was
+=Groundnuts (shelled)=, now =Groundnuts= (416 / -).  50 "Cow peas/brown/white" was
+=Brown beans=, now =Cowpeas (brown or white)=, code 4019, Aggregate Cowpea
+(188 / 232).  63 "Palm nuts" was =Palm kernel=, now =Palm nuts=, code 4020, own
+Aggregate (103 / 126).
+
 *Open, not changed* (rows 2011Q1 / 2013Q1):
-- Labels that say more or other than the list: 61 "Groundnuts" is served as
-  =Groundnuts (shelled)= (416 / -); 106 "Pepper" as =Fresh Pepper= (441 / -);
-  50 "Cow peas/brown/white" as =Brown beans= (188 / 232); 63 "Palm nuts" as
-  =Palm kernel= (103 / 126).
 - W2 items with no entry, so not served though priced: salt 1911 / 1912 (612),
   ogbono 1921 / 1922 (347), melon 1931 / 1932 (345).
 - Broader labels, kept apart by =variety=: guinea fowl in =Other domestic
