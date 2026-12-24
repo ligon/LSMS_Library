@@ -8523,7 +8523,10 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
   factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
   Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
 - /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
-  baseline EA, so 152 rows of 57 households in Northern clusters moved too.
+  baseline EA, so 152 rows of 57 households in Northern clusters moved too.  Grouped by =cluster_features.Region=,
+  a factor can therefore be a mix of regions: salt by the satchet in the Centre is served at 0.26 (one
+  row) and at 0.28, the South's (one row, a household now in the South).  Since GH #2398 gave 2013-14 its
+  factors, this holds for 2,526 of the 51,366 rows that have one (177 households).
 - =Quantity_kg= changed on 84,334 / 7,745 / 64,248 rows (median 15-19%); the totals hardly move because
   the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
   because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
