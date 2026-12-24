@@ -33,3 +33,5 @@
 - `ag3b_38` / `ag3b_40` sit in the short-rains section 3B and ask about the
   LONG rains.  They are no evidence on `ag2a_12`; section 4B's crops are.
 - No `Independent Wave Leaves` entry, as for the other three countries.
+- The 2019-20 reason sits in `farm_participation_spine.json`, a build input:
+  rewording it re-warms Tanzania.
