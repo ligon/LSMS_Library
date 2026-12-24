@@ -258,8 +258,7 @@ def inputs_borrowed_food(wave='2024-25'):
 
 # Native producer recovered from 83a; raw operands additionally retained.
 from malawi import (CS_24, drop_ihps24_refreshed, handling_unusual_units,
-                    normalize_food_label, apply_harmonize_food, _norm_unit_code,
-                    recorded_food_lines)
+                    recorded_food_lines, normalize_food_label, apply_harmonize_food, _norm_unit_code)
 
 columns_dict = {'case_id': 'j', 'y5_hhid': 'j', 'hh_g02': 'i', 'hh_g05': 'expenditure'}
 for source, stem in SOURCES.items():

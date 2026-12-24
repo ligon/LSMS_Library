@@ -49,6 +49,10 @@ $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/food_acquired.parquet: ../2024-25/_/food_
 # folder.  Prerequisite only, as above.
 $(foreach r,2010-11 2013-14 2016-17,$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/food_acquired.parquet): ../2010-11/_/ihs3_conversions.csv
 
+# GH #2398: each of these waves lists in its own folder which published food a
+# household food reads.  Prerequisite only, as above.
+$(foreach r,2010-11 2013-14 2016-17 2019-20,$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/food_acquired.parquet): $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/food_acquired.parquet: ../%/_/kg_factor_items.csv
+
 # --- non-FIES food security (GH #332) -------------------------------------
 # food_coping and months_food_inadequate are built only for the four IHS3+/
 # IHPS waves carrying Module H (2010-11, 2013-14, 2016-17, 2019-20).  Each

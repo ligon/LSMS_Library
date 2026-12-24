@@ -6020,8 +6020,8 @@ physical-absence check of the GH #1831 mixed route
 (=Country._owned_mixed_wave_absences=), asked of every registered visit, as
 Tanzania's old crop answer asks its own; each requested visit must be one it
 certifies.  The answer is written nowhere and stamps no coverage.  It is called
-from =Country._serve_with_proven_empty_visits=, beside the Nigeria W5
-nonfood answer, outside the fingerprinted orchestrator
+from =Country._serve_with_proven_empty_visits=, outside the fingerprinted
+orchestrator
 (=Country._niger_ecvma_plot_features_answer= is in =_EXCLUDED_CALLABLES=).
 
 *Not changed.*  A mixed or EHCVM-only request; =assume_cache_fresh=True=; and

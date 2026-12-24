@@ -3769,11 +3769,11 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
 # _has_country_builder).  Renewed again for GH #2369 (food_acquired lists the
-# IHS3 factor file) after the same recheck, and for GH #2395 (plot_inputs lists the two
-# 2024-25 Module F sidecars), rechecked likewise.  Any executable Makefile edit must renew it, after
+# IHS3 factor file) after the same recheck, and for GH #2395 (plot_inputs lists the four
+# 2024-25 Module E and F sidecars), rechecked likewise.  Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '1c309a469515e1dc234c3ffde2392a6287e4adf917c7173d89cb7f03285edf82'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
