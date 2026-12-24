@@ -20,8 +20,8 @@ between foods or food-waves. The 1,242 visible cells hold only 42 foods, and eas
 
 **Fix.** The 5% and 95% points now count each food once, and each food's errors are scaled by a fit that left it out. The 10% widening for
 new places went, since the fix replaces it. The 15% for a wave with no market price stays as it was: without it
-the folds that leave out a country and foods cover 90% of cells, with it 94%. It was kept because the main test covered less than the folds had. No
-number was tuned to the main test.
+the folds that leave out a country and foods cover 90% of cells, with it 94%. Its value is unchanged,
+but the choice to keep it was made knowing that the main test had covered less than the folds. No number was fitted to the main test.
 
 Coverage of cells left out of the calibration. The second figure in each pair counts each food equally:
 
@@ -44,7 +44,8 @@ Median width of the ranges (log):
 What was ruled out: hiding foods and places together costs only another 1 to 2 points; the hidden foods have as many
 purchases, and no more spread, than the visible ones; and weighting the visible foods to the hidden foods' mix of food groups changes coverage by 1 point. Cells with 3 to 7 readings are covered less (83% to 87% in version 1), but the number of
 readings of a target is not known, so the ranges cannot use it. **The folds showed 87% to 89% for version 1 where the test gave 80% to 81%, so the
-cause explains part of the miss, not all of it.**
+cause explains part of the miss, not all of it.** Malawi is the least explained: 77% on the test, 93% to 95% in the folds under both versions.
+Whether its districts are the reason was not tested; the transfer test has no districts.
 
 ## Result
 
@@ -164,7 +165,8 @@ None of their market prices was seen. Nothing was changed after their household 
 
 **Read coverage in two parts.** The pass rule counts all cells alike, and the seven empty waves will be covered almost whatever the
 truth is. If they all are, and thin cells fall evenly, the other cells must be covered 80% to 93% of the time for the total to land in 85% to 95%.
-So the total could pass while the real ranges are too narrow, or fail for being too wide because of the empty waves. Report the waves with purchases on their own.
+So the total could pass while the real ranges are too narrow, or fail for being too wide because of the empty waves. The folds give about 94% for a
+new country, which would make about 95.5% in all, just over the limit. The ranges were not narrowed to avoid that. Report the waves with purchases on their own.
 
 ## Run
 
