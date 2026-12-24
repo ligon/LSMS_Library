@@ -47,6 +47,9 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     assert len(one) == len(curation) + 4
     # GH #2000 appends two codebooks. The four label-only rows still
     # carry no item assignments in either new visit.
+    # GH #2325 adds the opt-in Demand Label, checked in its own test.
+    demand = one.pop('Demand Label')
+    assert demand.astype('string').str.strip().fillna('').ne('').all()
     assert list(one.columns) == [*curation.columns, *W5]
     assert one.iloc[-4:][list(W5)].isna().all().all()
     # Empty numeric cells promote Code to float; every old numeric code is
