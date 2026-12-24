@@ -11,6 +11,8 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
 
 - a sale priced more than 10x above or below the median of at least three OTHER households
   prices nothing: its own household's uses are blank and counted, and nobody else reads it;
+- approved by the maintainer on 2026-12-24: a sale is kept when its price is within 3 times of the
+  median of at least three other households in its cluster;
 - a use priced from fewer than three sellers keeps its value and is counted under its own name.
 
 ## §2 Existing machinery
@@ -39,6 +41,14 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
   price-flagged sale does not. The two rulings differ; both are applied as given.
 - Sales of a household under `holdout=` neither vote nor are judged: a holdout must predict.
 - `ethiopia_gross_output.py` weighs a harvest without the failing sales, as the uses are weighed.
+- The neighbours are judged on the basis that failed the sale (per unit, else per kilogram), same wave,
+  crop and state, one vote per household. They vote even if their own sales fail, or a
+  cluster with its own price level could not come back; sales Site Q rejects do not vote. A household
+  with no cluster has no neighbours. Kept sales are ordinary sales: they are in every median, carry no mark,
+  and are counted (`donors.kept_by_neighbours`, and the same in Ethiopia's section 12 record).
+- Within 3 times and not 10: at 10 the rule kept all 26 Ugandan sales that no neighbour's median came
+  within 3 times of, and 51 more rows in Ethiopia, teff at 100 times the country's price among them;
+  one or more of those spread coffee's prices per kilogram again, and 262 uses lost their weight.
 - Failing sales leave the price-implied weights too. That step refuses a crop or unit whose prices
   spread more than 10x, and one absurd sale is often the whole spread (Burkina Faso sorghum per kilogram: 91x
   to 5x with one sale out). More uses get kilograms: Uganda 5,259, Burkina Faso 1,420, Ethiopia
@@ -53,30 +63,32 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
 | | sales failing (high, low) | uses blank (own, only failing) | total before | after |
 |---|---|---|---:|---:|
 | Uganda | 877 (363, 514) | 631, 47 | 31.74 bn | 9.06 bn |
-| Ethiopia | 384 (392 rows marked: 144, 248) | 363, 0 | 569.5 m | 113.9 m |
+| Ethiopia | 319 (321 rows marked: 100, 221) | 321, 0 | 569.5 m | 114.2 m |
 | Mali | 24 (9, 15) | 29, 0 | 1,006.7 m | 1,013.4 m |
 | Burkina Faso | 21 (5, 16) | 26, 13 | 527.8 m | 529.5 m |
 
 Ethiopia's section 12 sales donate through `crop_production`; the table's own copies are judged so
-that their rows say so, but never donate. 191 of the 384 are the table's own, 193 section 12's; 201
-copies are marked. Nine copies have no failing twin (eight none among the donors' rows, one a twin
+that their rows say so, but never donate. 161 of the 319 are the table's own, 158 section 12's.
+Without the neighbours 384 sales failed, 193 of them section 12's, and 201 copies were marked: nine copies have no failing twin (eight none among the donors' rows, one a twin
 that may not donate) and one twin no marked copy, so no marked sale prices anything (`twin.py`).
 
 Uses priced from fewer than three sellers: 6,878, 4,643, 200, 883, the proposal's counts,
 all at the national step with fewer than ten sales.
 Differences from the proposal's trial: it did not judge Ethiopia's section 12 sales (256 uses
-there, 363 here), let sacks with the F4 signature vote per kilogram (Mali, 25 sales and 30 uses),
+there, 363 here before the neighbours), let sacks with the F4 signature vote per kilogram (Mali, 25 sales and 30 uses),
 and kept the old weights (Uganda, 3 uses: with a new
 weight their household's own failing sale per kilogram is what would have priced them).
 
 The "before" frames are of `74df2a8fd`; between it and `386da1360` the valuation changed only in
 how its input rows are stored, and the default tables are equal.
 
-**Probably true prices left out.** Sellers are compared nationally. Marked sales within 10x of
-the median of at least three other households of the same cluster (`local.py`): Ethiopia 123 of
-392 (most of them chat; median ratio to the neighbours 0.94), Uganda 26 of 877 (median ratio 0.11, at
-the band's edge), Mali and Burkina Faso 0. They blank 111 uses in Ethiopia (0.58 m birr, 0.5% of
-the new total) and 11 in Uganda. Sparing a sale its neighbours support would keep them; not ruled, not built.
+**What the neighbours keep.** Ethiopia 71 rows (65 sales; 69 rows chat, 2 teff), 42 uses, 0.32 m birr;
+Uganda, Mali and Burkina Faso none. The chat cluster 130101088801304 of 2013-14: ten sales, all marked
+without the exception; nine kept, the tenth (6 kg for 37,600 birr) 14 times its neighbours' median.
+Known limit: teff in cluster 070205088801302, 2015-16. Three of five sellers report about the price of
+a quintal as that of a kilogram (650, 700, 1,400 birr against 12.5 and 15). The first two are kept,
+with 165,500 birr of uses (0.14% of the total, half of what the neighbours bring back); the third
+is not. No special rule. Uganda's half-kilogram tins of 2013-14 are not touched: they already pass.
 
 **Not caught.** A sale is judged per unit first. Where that price is ordinary and the recorded
 kilograms are not (Mali: 15 sacks of 100 kg, 5 kg), the price per kilogram is absurd and prices the

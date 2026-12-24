@@ -216,7 +216,11 @@ sales. Some recorded sales give an absurd price: "2 grams" of yam for 70,000
 shillings. So each sale's price is first compared with the median price of at
 least three other households, one vote each: same wave, crop, condition and unit,
 or else per kilogram. More than 10 times above or below it, the sale stays as
-recorded but prices nothing. Nothing changes unless you ask for the valuation.
+recorded but prices nothing. The exception is a true local price: a sale is kept
+when its price is within 3 times of the median of at least three other households
+in its cluster, on the same basis (per unit or per kilogram) as the comparison it
+failed. Those neighbours count even if their own prices are far from the
+country's. Nothing changes unless you ask for the valuation.
 
 Each case has a name, the same in the columns, in the counts by wave
 (`df.attrs['crop_disposition_valuation']`) and in the warning:
@@ -229,6 +233,9 @@ Each case has a name, the same in the columns, in the counts by wave
 | `valuation_caution`, use rows | `own_sale_price_not_compared` | Too few others sold the crop to judge the household's own price. The value is kept. |
 | `valuation_caution`, sale rows | `sale_price_implausibly_high`, `sale_price_implausibly_low` | The sale failed the comparison. |
 | `valuation_caution`, sale rows | `sale_price_not_compared` | Too few other sellers. The sale keeps its price. |
+
+A sale kept because of its neighbours is an ordinary sale and has no mark. The
+counts by wave give their number: `donors` → `kept_by_neighbours`.
 
 Totals of the valued uses, in millions of local currency, by round. The last
 column is the share of the new total priced from one or two selling households.
@@ -243,9 +250,9 @@ column is the share of the new total priced from one or two selling households.
 | Uganda 2019-20 | 2,288 | 1,889 | 6% | 5% |
 | Ethiopia 2011-12 | 10.8 | 10.8 | 5% | 1% |
 | Ethiopia 2013-14 | 21.1 | 20.4 | 4% | 0% |
-| Ethiopia 2015-16 | 21.8 | 21.2 | 6% | 7% |
-| Ethiopia 2018-19 | 476.6 | 27.0 | 17% | 8% |
-| Ethiopia 2021-22 | 39.2 | 34.5 | 14% | 6% |
+| Ethiopia 2015-16 | 21.8 | 21.4 | 6% | 7% |
+| Ethiopia 2018-19 | 476.6 | 27.1 | 17% | 7% |
+| Ethiopia 2021-22 | 39.2 | 34.6 | 14% | 6% |
 
 Mali and Burkina Faso 2021-22 change by less than 1%. A few absurd prices no
 longer decide a total. These errors can still be in one:
@@ -259,11 +266,13 @@ longer decide a total. These errors can still be in one:
   that we found, about 1% of Uganda's total and less than that in the others.
 - **A wrong quantity in the use itself.** Only extreme amounts are left out. In
   the rounds where ten uses hold more than a tenth of the total, look at them.
-- **A true local price that is left out.** Sellers are compared across the whole
-  country. In Ethiopia 123 of the 392 marked sales, mostly of chat, agree with at
-  least three neighbours in the same survey cluster. They leave 111 uses blank;
-  their values would add 0.5% to the total. We found 26 such sales in Uganda and none in Mali
-  or Burkina Faso.
+- **An error that neighbours share.** In one Ethiopian cluster in 2015-16, three
+  of the five households that sold teff by the kilogram report 650 to 1,400 birr
+  a kilogram, about the price of a quintal (100 kg). Two of them support each
+  other enough to be kept, and add 165,500 birr, or 0.1% of the country's total.
+- **A true local price without support.** A sale needs three neighbours who sold
+  the same crop in the same condition and unit. Without them it is judged by the
+  country's price alone.
 - **Prices with too few other sellers** to compare: at most 2% of any round.
 
 Report a median beside a total. The valued uses are not the whole harvest either:
