@@ -1824,6 +1824,44 @@ five cells are =age4= = 83.25, times 12.
   code 999 would match no cell, and one on 83.25 would blank five real
   ages.
 
+* 2026-12-24 — 1994b and 1995 food households that =demo123= lacks (GH #1883)
+=sample= came only from =demo123.dta=, so 3 households of =food2.dta= (1994b)
+and 17 of =food3.dta= (1995) had no =v= and no Woreda: 19 and 111 rows of
+=food_expenditures=, 28 and 150 of =food_acquired=, 4 and 15 of
+=crop_production=.  Three are in both waves, so 17 households.
+
+=sample= now also lists the wave's food file.  Each of these households gets
+one row: =v= is the =q1c= recorded on its food rows, =strata= is =v= as for
+every ERHS row, and =weight= and =panel_weight= are blank, because the uniform
+1.0 of the other rows is this library's and not the survey's.  A weighted
+result still leaves these households out.  No roster row is made.  The hook
+raises (=FoodVillageError=) if a food row has no =q1c=, if a household has two,
+or if =q1c= disagrees with the household key.  Each village has one =q1b=
+(woreda) in both food files; villages 17-20 share one.
+
+*This corrects two older statements above.*  The first is that the gap is "not
+fixable without a different roster source": the village is on the food rows.
+The second is that there is no such source.  =_dataverse_archive= holds the raw
+modules of rounds 2 and 3, and the household record of the round (=r2p1s1a=,
+=r3p1s1a3=) has all 3 households of 1994b and these 12 of 1995: =6_50=, =6_52=,
+=6_53=, =6_326=, =6_327=, =10_103=, =10_104=, =14_132=, =14_134=, =14_135=,
+=14_136=, =14_137=.  Whether the archive's person files could give them roster
+rows is not examined.
+
+*Five of the 1995 households are probably misnumbered.*  =8_62=, =10_23=,
+=10_38=, =10_86= and =10_527= are in =food3.dta= and in no raw round-3 module;
+=consumptionaggregates_123456.tab= has food for them and no total consumption.
+(=8_62= is also a number in 1997's =demo4.dta=, the only later round file with
+any of the five.)
+In the same two villages, six households are in the round's household record and
+have no food rows: =8_45=, =8_49=, =8_61=, =10_40=, =10_64= and =10_528=.  The
+likely reading is a wrong household number in the food file.  Nothing held
+says which belongs to which, so no number is reassigned.  The village holds
+either way, but =sample= may count up to five households twice in 1995.
+
+Left as they are: 200 food households of 1989, one crop household of 2004
+(=7_29=), and 215 crop households and one =hhsize= household (=14_50=) of 2009.
+
 * 2026-12-16 — 2004 and 2009 household numbers (GH #1983)
 Keep the long run of nines in =hhid= as part of the association and
 household key. The nine index declarations cover seven Stata files

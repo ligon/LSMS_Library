@@ -75,9 +75,19 @@ food_acquired:
 # Sampling design (GH #271 follow-up: market='Region').  ERHS has no
 # HH-level cover file -> extracted from the per-person roster; the
 # sample/cluster_features df_edit hooks in _/ethiopiarhs.py dedup to
-# the (i)/(v) grain.  No design weights (purposive panel) -> NaN.
+# the (i)/(v) grain.  No design weights (purposive panel): the hook
+# gives the demo123.dta households a uniform 1.0.
+# food3.dta is listed for its households that demo123.dta lacks (GH #1883):
+# the hook adds one row each, with the recorded q1c and blank weights.
+# `food_row` marks that file's rows.
 sample:
-    file: demo123.dta
+    file:
+        - demo123.dta
+        - food3.dta:
+            i:
+                - q1c
+                - q2
+            food_row: q1c
     converted_categoricals: False
     idxvars:
         i:

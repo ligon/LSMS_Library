@@ -366,6 +366,51 @@ def food_acquired(df):
     return out
 
 
+class FoodVillageError(Exception):
+    """A food household's recorded village cannot be read (GH #1883).
+
+    Not a ``ValueError`` / ``RuntimeError``: no reader may take it for a
+    failed build and serve the wave without its villages.
+    """
+
+
+def food_row(_value):
+    """Mark a row that ``sample`` reads from a food file (GH #1883)."""
+    return True
+
+
+def _food_only_households(food, held):
+    """One ``(i, v)`` row per food household that ``held`` lacks (GH #1883).
+
+    ``food`` is the food file at item grain: ``i`` = (q1c, household number)
+    and ``v`` = the recorded ``q1c``.  Raises :class:`FoodVillageError` when
+    a row has no ``q1c``, a household has two, or ``v`` disagrees with the
+    village in the household key.  The key is only checked against ``v``,
+    never read to supply it.  A row with a village and no household number
+    has no household (one row of food3.dta) and adds nothing.
+    """
+    if food.empty:
+        raise FoodVillageError('EthiopiaRHS sample: the food file gave no rows.')
+    n_blank = int(food['v'].isna().sum())
+    if n_blank:
+        raise FoodVillageError(
+            f'EthiopiaRHS sample: {n_blank} food row(s) have no q1c, so the '
+            "household's village is not recorded.")
+    food = food[food['i'].notna()].assign(v=lambda x: x['v'].map(tools.format_id))
+    n_values = food.groupby('i')['v'].nunique()
+    if (n_values > 1).any():
+        raise FoodVillageError(
+            'EthiopiaRHS sample: more than one q1c in the food file for '
+            f'{sorted(n_values.index[n_values > 1])[:10]}.')
+    key = food['i'].astype(str).str.rpartition('_')[0]
+    wrong = key != food['v']
+    if wrong.any():
+        raise FoodVillageError(
+            'EthiopiaRHS sample: q1c disagrees with the household key for '
+            f"{sorted(food.loc[wrong, 'i'].unique())[:10]}.")
+    return food.loc[~food['i'].isin(held), ['i', 'v']].drop_duplicates('i')
+
+
 def sample(df):
     """Dedup the per-person / per-HH extract to one row per household.
 
@@ -388,8 +433,18 @@ def sample(df):
     dropped so the 230 out-of-round HH are not carried into the 2004
     sample (matches the consumption block's R6 filter).  Waves that do
     not provide `_present` (1989-1999, 2009) are unaffected.
+
+    FOOD-ONLY HOUSEHOLDS (1994b, 1995; GH #1883).  Those waves also list
+    their food file, whose rows carry `food_row`.  A food household that
+    demo123.dta lacks gets a row after the others: the village recorded in
+    its own q1c, and `weight` / `panel_weight` NA, because the 1.0 above is
+    ours and not the survey's.  No roster row is made.
     """
     flat = df.reset_index()
+    food = None
+    if 'food_row' in flat.columns:
+        is_food = flat['food_row'].notna()
+        food, flat = flat[is_food], flat[~is_food]
     if '_present' in flat.columns:
         flat = flat[flat['_present'].notna()]
     flat = flat[flat['i'].notna()].drop_duplicates(subset='i', keep='first')
@@ -400,6 +455,9 @@ def sample(df):
     flat['v'] = flat['v'].map(tools.format_id)
     flat['weight'] = 1.0
     flat['panel_weight'] = 1.0
+    if food is not None:
+        flat = pd.concat([flat, _food_only_households(food, flat['i'])],
+                         ignore_index=True)
     flat['strata'] = flat['v'].astype('string')
     flat['Rural'] = 'Rural'
     return flat.set_index(['i'])[['v', 'weight', 'panel_weight',
