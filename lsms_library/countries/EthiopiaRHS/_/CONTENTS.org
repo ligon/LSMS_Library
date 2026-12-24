@@ -2065,7 +2065,7 @@ rows of all four rounds.
 Until 2026-12-24 =harmonize_community_food= lacked every item that the 2009 price
 file does not name, so their rows were dropped.  No decision was on record except
 for codes above 100.  22 items were added under their names in =harmonize_food=:
-180 village prices, nearly all of 1997.  Kilogram prices paid by households agree
+145 village prices, 133 of 1997 and 12 of 2004.  Kilogram prices paid by households agree
 where there are any (macaroni 5.25 in the survey, 4.50 paid; honey 13.00 and
 16.00; medians of 1997).  Still dropped:
 - 83 Spices, 72 rows of 1994a to 1997.  In 58 of 60 readings the price is exactly
