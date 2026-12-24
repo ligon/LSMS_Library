@@ -10,6 +10,10 @@ confidential / redacted and are not emitted.
 GH #2097: one row per plot and season.  The long-rains rows are the merge
 above; the short-rains rows take ag_sec_3b answers and no area (the roster
 measured the plot once, on its long-rains row).  See tanzania_nps_plots.py.
+
+GH #2427: the long-rains rows also carry how the plot was used that season
+(ag3a_03) and, from the plot history ag_sec_01, whether the household still
+holds a plot it listed in an earlier interview (ag01_04) and why not (ag01_11).
 """
 import importlib.util
 from pathlib import Path
@@ -25,6 +29,8 @@ _exec_declared_source_module(_spec, _tanzania)
 plot_features_for_wave = _tanzania.plot_features_for_wave
 
 
+sec01 = get_dataframe('../Data/ag_sec_01.dta', convert_categoricals=False)[
+    ['y5_hhid', 'plot_id', 'ag01_01', 'ag01_04', 'ag01_11']]
 sec02 = get_dataframe('../Data/ag_sec_02.dta', convert_categoricals=False)
 sec3a = get_dataframe('../Data/ag_sec_3a.dta', convert_categoricals=False)
 sec3b = get_dataframe('../Data/ag_sec_3b.dta', convert_categoricals=False)
@@ -60,7 +66,8 @@ colmap3b = dict(
 # roster's ag2a_05a only names itself in SourceMember).
 df, report = modern_plot_features('2020-21', 5639, sec02, sec3a, sec3b, colmap, colmap3b,
                                   ('ag2a_05a', 'ag3b_00'), plot_features_for_wave,
-                                  ('ag_sec_02.dta', 'ag_sec_3a.dta', 'ag_sec_3b.dta'))
+                                  ('ag_sec_02.dta', 'ag_sec_3a.dta', 'ag_sec_3b.dta'),
+                                  history=sec01)
 assert df.index.is_unique, "plot_features 2020-21: (t,i,plot_id,season) not unique"
 assert len(df) > 0
 to_parquet(df, 'plot_features.parquet')

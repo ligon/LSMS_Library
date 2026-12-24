@@ -35,7 +35,7 @@ MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
 ELSEWHERE = {
     'build one country\'s tables': '''build_transforms calendars consumption coping
         crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
-        missing_codes nigeria_harvest shock_events recall_table coordinates''',
+        missing_codes nigeria_harvest planned_crop_sales shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
         currency derivations diagnostics null_index_audit null_read_audit population recall
         sampling unknown_age_audit''',

@@ -3042,7 +3042,18 @@ _COMMUNITY_PRICE_CONTENT = ['v', 'j', 'u', 'variety', 'visit', 'slot',
 #        here): the label does not decide Riz du Niger versus Autre Riz local.
 # Keyed on the cs07q02 CODE, which is identical in all three CS07 files (the
 # labels are not).  `variety` and `Description` are unchanged.
-_CS07_VARIETY_J = {'7031': 'Riz importé non parfumé'}
+#
+# Pepper, palm oil and bread (maintainer ruling, 2026-12-24): the household form
+# of these waves has ONE item for what EHCVM later splits, so both varieties take
+# the wave's food name (table `ecvma_food`) and join food_acquired on `j`.
+# harmonize_food would give the narrower EHCVM names (`Piment frais`, `Huile de
+# palme rouge`, `Pain traditionnel`), which 2018-19 keeps.
+_CS07_VARIETY_J = {
+    '7031': 'Riz importé non parfumé',
+    '7111': 'Pain', '7112': 'Pain',                      # baguette, local bread
+    '7461': 'Piment', '7462': 'Piment',                  # fresh, dried
+    '7791': 'Huile de palme', '7792': 'Huile de palme',  # refined, unrefined
+}
 
 
 #: The (price, quantity, unit) columns of each CS07 observation slot.  2011-12
