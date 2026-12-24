@@ -7,10 +7,14 @@ first four countries.  Tiers as there: synthetic, config, and data-gated
 """
 from __future__ import annotations
 
+import ast
+
 import pandas as pd
 import pytest
+import yaml
 
 from lsms_library import farm_participation as fp
+from lsms_library.paths import countries_root
 
 YES_NO = {'1': 'Yes', '2': 'No'}
 
@@ -97,3 +101,345 @@ def test_copies_may_leave_a_cell_blank_but_not_contradict():
     wrong = _screen('R', [('a', {'x': 2}), ('b', {'x': 2})])
     with pytest.raises(ValueError, match='1 of 2'):
         fp.assert_copies_equal(left, wrong, [('x', 'x')], blank_ok=True)
+
+
+# ---------------------------------------------------------------------------
+# config
+# ---------------------------------------------------------------------------
+
+def _scheme(country):
+    loader = type('L', (yaml.SafeLoader,), {})
+    loader.add_multi_constructor('!', lambda l, s, n: None)
+    path = countries_root() / country / '_' / 'data_scheme.yml'
+    return yaml.load(path.read_text(encoding='utf-8'), Loader=loader)
+
+
+NIGERIA_ROUNDS = {'2010Q3', '2011Q1', '2012Q3', '2013Q1', '2015Q3', '2016Q1',
+                  '2018Q3', '2019Q1', '2023Q3', '2024Q1'}
+NIGERIA_SCRIPT = countries_root() / 'Nigeria' / '_' / 'farm_participation.py'
+
+
+class TestRegistration:
+    @pytest.mark.parametrize('country', ['Uganda', 'Nigeria'])
+    def test_declared_like_the_other_countries(self, country):
+        entry = _scheme(country)['Data Scheme']['farm_participation']
+        assert entry['index'].replace(' ', '') == '(t,i,activity,reference,instrument,visit)'
+        assert entry['materialize'] == 'make'
+        assert set(entry) - {'index', 'materialize'} == set(fp.COLUMNS)
+
+    def test_uganda_spine_names_the_waves_that_build(self):
+        root = countries_root() / 'Uganda'
+        scripts = {p.parent.parent.name for p in root.glob('*/_/farm_participation.py')}
+        assert scripts == set(fp.load_spine(root)) and len(scripts) == 8
+
+    def test_nigeria_is_one_country_script_over_ten_rounds(self):
+        # The Makefile's text is pinned by reviewed digests, so there is no rule.
+        root = countries_root() / 'Nigeria'
+        assert not list(root.glob('*/_/farm_participation.py'))
+        assert set(fp.load_spine(root)) == NIGERIA_ROUNDS
+        assert 'farm_participation' in _scheme('Nigeria')['Country Fallback Scripts']
+        assert 'farm_participation' not in (root / '_' / 'Makefile').read_text(encoding='utf-8')
+        text = NIGERIA_SCRIPT.read_text(encoding='utf-8')
+        assert '# LSMS_COUNTRY_FALLBACK: owned-output-v1' in text
+        rounds = next(n for n in ast.parse(text).body
+                      if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == 'ROUNDS')
+        assert len(rounds.value.elts) == len(NIGERIA_ROUNDS)
+
+
+# ---------------------------------------------------------------------------
+# data-gated
+# ---------------------------------------------------------------------------
+
+def _wave(cover, outside, not_interviewed, responses, disagreements=None):
+    return {'cover': cover, 'outside_cover': outside, 'not_interviewed': not_interviewed,
+            'households': cover + outside, 'responses': responses,
+            'disagreements': disagreements or {}}
+
+
+# As DELIVERED in tests/test_farm_participation.py: each wave's whole record,
+# matched exactly.  Every served code was compared with its raw cell (2026-12-24).
+DELIVERED = {
+    'Uganda': {
+        '2005-06': _wave(3123, 0, 0, {
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1562, 'not-asked': 753, 'unobserved': 40, 'yes': 768},
+            'crops/12_months/cover/1': {'no': 805, 'no-answer': 1, 'unobserved': 7, 'yes': 2310},
+            'crops/season_pair/cover/1': {'no': 823, 'unobserved': 3, 'yes': 2297},
+            'livestock_or_fishing/12_months/cover/1': {'no': 1296, 'unobserved': 3, 'yes': 1824},
+            'poultry/3_months/agriculture-module/1': {
+                'no': 899, 'no-answer': 17, 'not-asked': 753, 'unobserved': 22, 'yes': 1432},
+            'small_animals/6_months/agriculture-module/1': {
+                'no': 993, 'not-asked': 753, 'unobserved': 46, 'yes': 1331},
+        }),
+        '2009-10': _wave(2975, 0, 0, {
+            'cattle_and_pack_animals/unstated/agriculture-module/1': {
+                'no': 1510, 'no-answer': 11, 'not-asked': 529, 'unobserved': 18, 'yes': 907},
+            'crops/season_1/agriculture-module/1': {
+                'no': 67, 'no-answer': 68, 'not-asked': 529, 'unobserved': 18, 'yes': 2293},
+            'crops/season_2/agriculture-module/2': {
+                'no': 179, 'no-answer': 126, 'not-asked': 529, 'unobserved': 18, 'yes': 2123},
+            'crops/unstated/cover/1': {'no': 615, 'no-answer': 19, 'yes': 2341},
+            'livestock_or_fishing/unstated/cover/1': {'no': 982, 'no-answer': 19, 'yes': 1974},
+            'poultry/unstated/agriculture-module/1': {
+                'no': 859, 'no-answer': 10, 'not-asked': 529, 'unobserved': 18, 'yes': 1559},
+            'small_animals/unstated/agriculture-module/1': {
+                'no': 972, 'no-answer': 11, 'not-asked': 529, 'unobserved': 18, 'yes': 1445},
+        }),
+        '2010-11': _wave(2716, 0, 0, {
+            'agriculture/unstated/cover/1': {'no': 508, 'yes': 2208},
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1296, 'no-answer': 61, 'not-asked': 508, 'yes': 851},
+            'crops/season_1/agriculture-module/1': {
+                'no': 53, 'no-answer': 46, 'not-asked': 508, 'yes': 2109},
+            'crops/season_2/agriculture-module/2': {
+                'no': 130, 'no-answer': 49, 'not-asked': 508, 'unobserved': 119, 'yes': 1910},
+            'poultry/3_months/agriculture-module/1': {
+                'no': 769, 'no-answer': 60, 'not-asked': 508, 'yes': 1379},
+            'small_animals/6_months/agriculture-module/1': {
+                'no': 847, 'no-answer': 76, 'not-asked': 508, 'yes': 1285},
+        }),
+        '2011-12': _wave(2850, 57, 0, {
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1452, 'unobserved': 630, 'yes': 825},
+            'poultry/3_months/agriculture-module/1': {
+                'no': 986, 'no-answer': 3, 'unobserved': 630, 'yes': 1288},
+            'small_animals/12_months/agriculture-module/1': {
+                'no': 937, 'unobserved': 630, 'yes': 1340},
+        }),
+        '2013-14': _wave(3119, 0, 0, {
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1713, 'no-answer': 4, 'not-asked': 622, 'unobserved': 2, 'yes': 778},
+            'crops/season_pair/cover/1': {'no': 673, 'yes': 2446},
+            'livestock/12_months/cover/1': {'no': 1289, 'yes': 1830},
+        }),
+        '2015-16': _wave(3305, 72, 0, {
+            'cattle_and_pack_animals/unstated/agriculture-module/1': {
+                'no': 1894, 'no-answer': 5, 'not-asked': 640, 'unobserved': 43, 'yes': 795},
+            'crops/season_pair/cover/1': {'no': 691, 'unobserved': 73, 'yes': 2613},
+            'livestock/12_months/cover/1': {'no': 1389, 'unobserved': 73, 'yes': 1915},
+            'poultry/unstated/agriculture-module/1': {
+                'no': 1417, 'no-answer': 4, 'not-asked': 640, 'unobserved': 43, 'yes': 1273},
+            'small_animals/unstated/agriculture-module/1': {
+                'no': 1377, 'no-answer': 5, 'not-asked': 640, 'unobserved': 43, 'yes': 1312},
+        }),
+        '2018-19': _wave(3176, 66, 0, {
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1086, 'no-answer': 139, 'not-asked': 1119, 'unobserved': 88, 'yes': 810},
+            'crops/season_1/agriculture-module/2': {
+                'no': 38, 'no-answer': 448, 'not-asked': 553, 'unobserved': 51, 'yes': 2152},
+            'crops/season_2/agriculture-module/1': {
+                'no': 215, 'no-answer': 212, 'not-asked': 553, 'unobserved': 25, 'yes': 2237},
+            'crops/season_pair/cover/1': {'no': 553, 'unobserved': 67, 'yes': 2622},
+            'livestock/12_months/cover/1': {
+                'no': 1119, 'no-answer': 48, 'unobserved': 67, 'yes': 2008},
+            'poultry/3_months/agriculture-module/1': {
+                'no': 587, 'no-answer': 140, 'not-asked': 1119, 'unobserved': 89, 'yes': 1307},
+            'small_animals/6_months/agriculture-module/1': {
+                'no': 561, 'no-answer': 139, 'not-asked': 1119, 'unobserved': 89, 'yes': 1334},
+        }),
+        '2019-20': _wave(3098, 0, 0, {
+            'cattle_and_pack_animals/12_months/agriculture-module/1': {
+                'no': 1074, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 884},
+            'crops/season_1/agriculture-module/2': {
+                'no': 66, 'no-answer': 63, 'not-asked': 569, 'unobserved': 21, 'yes': 2379},
+            'crops/season_2/agriculture-module/1': {
+                'no': 270, 'no-answer': 34, 'not-asked': 569, 'unobserved': 21, 'yes': 2204},
+            'crops/season_pair/cover/1': {'no': 569, 'no-answer': 21, 'yes': 2508},
+            'livestock/12_months/cover/1': {'no': 1091, 'no-answer': 21, 'yes': 1986},
+            'poultry/3_months/agriculture-module/1': {
+                'no': 658, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 1300},
+            'small_animals/6_months/agriculture-module/1': {
+                'no': 561, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 1397},
+        }),
+    },
+    'Nigeria': {
+        '2010Q3': _wave(4997, 0, 3, {
+            'crops/since_year_start/plot-roster/1': {
+                'no': 83, 'no-answer': 93, 'not-asked': 1647, 'unobserved': 61, 'yes': 3113},
+            'crops/unstated/cover/1': {'no': 1798, 'no-answer': 26, 'yes': 3173},
+            'land_not_cultivated/since_year_start/plot-roster/1': {
+                'no': 2233, 'no-answer': 97, 'not-asked': 1647, 'unobserved': 61, 'yes': 959},
+            'land_not_cultivated/unstated/cover/1': {'no': 3186, 'no-answer': 30, 'yes': 1781},
+        }),
+        '2011Q1': _wave(4917, 0, 22, {
+            'fishing/since_last_interview/agriculture-module/1': {
+                'no': 112, 'unobserved': 4751, 'yes': 54},
+        }),
+        '2012Q3': _wave(4746, 21, 113, {
+            'agriculture/unstated/cover/1': {'no': 1524, 'unobserved': 21, 'yes': 3222},
+            'crops/since_year_start/plot-roster/1': {
+                'no': 158, 'no-answer': 4, 'not-asked': 1504, 'unobserved': 152, 'yes': 2949},
+            'land_not_cultivated/since_year_start/plot-roster/1': {
+                'no': 2313, 'no-answer': 2, 'not-asked': 1504, 'unobserved': 152, 'yes': 796},
+            'land_not_cultivated/unstated/cover/1': {'no': 3967, 'unobserved': 21, 'yes': 779},
+        }),
+        '2013Q1': _wave(4770, 0, 84, {
+            'fishing/since_last_interview/agriculture-module/1': {
+                'no': 2975, 'unobserved': 1728, 'yes': 67},
+        }),
+        '2015Q3': _wave(4611, 0, 85, {
+            'agriculture/unstated/cover/1': {'no': 1619, 'yes': 2992},
+            'crops/current_season/plot-roster/1': {
+                'no': 180, 'no-answer': 6, 'not-asked': 1595, 'yes': 2830},
+            'land_not_cultivated/current_season/plot-roster/1': {
+                'no': 2279, 'no-answer': 7, 'not-asked': 1595, 'yes': 730},
+            'land_not_cultivated/unstated/cover/1': {'no': 3844, 'yes': 767},
+        }),
+        '2016Q1': _wave(4580, 0, 12, {
+            'agriculture/unstated/cover/1': {'conflict': 1, 'no': 1683, 'yes': 2896},
+            'fishing/12_months/agriculture-module/1': {'no': 2863, 'not-asked': 1674, 'yes': 43},
+            'land_not_cultivated/unstated/cover/1': {'conflict': 8, 'no': 4044, 'yes': 528},
+        }),
+        '2018Q3': _wave(5053, 0, 210, {
+            'crops/current_season/cover/1': {'no': 1539, 'yes': 3514},
+            'land_not_cultivated_own_or_use/current_season/cover/1': {
+                'no': 2398, 'no-answer': 1, 'yes': 2654},
+            'livestock/12_months/cover/1': {'no': 2736, 'no-answer': 1, 'yes': 2316},
+            'livestock_not_kept/current/cover/1': {'no': 4330, 'no-answer': 1, 'yes': 722},
+        }),
+        '2019Q1': _wave(4980, 0, 45, {
+            'fishing/12_months/cover/1': {'no': 4826, 'yes': 154},
+        }),
+        '2023Q3': _wave(4771, 0, 296, {
+            'crops/current_season/cover/1': {'no': 1369, 'yes': 3402},
+            'crops/past_5_seasons/cover/1': {'no': 1655, 'yes': 3116},
+            'crops/retro_1/cover/1': {'no': 205, 'not-asked': 1655, 'yes': 2911},
+            'crops/retro_2/cover/1': {'no': 254, 'not-asked': 1655, 'yes': 2862},
+            'crops/retro_3/cover/1': {'no': 260, 'not-asked': 1655, 'yes': 2856},
+            'crops/retro_4/cover/1': {'no': 315, 'not-asked': 1655, 'yes': 2801},
+            'crops/retro_5/cover/1': {'no': 352, 'not-asked': 1655, 'yes': 2764},
+            'land_not_cultivated_own_or_use/current_season/cover/1': {'no': 1276, 'yes': 3495},
+            'livestock/12_months/cover/1': {'no': 2833, 'yes': 1938},
+            'livestock_not_kept/current/cover/1': {'no': 4069, 'yes': 702},
+        }),
+        '2024Q1': _wave(4717, 0, 54, {
+            'fishing/12_months/cover/1': {'no': 4481, 'no-answer': 1, 'yes': 235},
+        }),
+    },
+}
+
+_BUILT = {}
+
+
+def _delivered(country):
+    """The served table, built once a session.  Skip ONLY where the microdata is
+    absent: a refusal must fail the test (review of PR #2267, F2)."""
+    import lsms_library as ll
+    if country not in _BUILT:
+        try:
+            _BUILT[country] = ll.Country(country).farm_participation()
+        except FileNotFoundError as e:           # pragma: no cover - no microdata
+            pytest.skip(f'{country} farm_participation: microdata not here: {e}')
+    return _BUILT[country]
+
+
+def _raw(path):
+    from lsms_library.local_tools import get_dataframe
+    return get_dataframe(str(countries_root() / path), convert_categoricals=False,
+                         missing_codes=False)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country', ['Uganda', 'Nigeria'])
+def test_delivered(country):
+    df = _delivered(country)
+    assert df.index.is_unique
+    assert df.index.get_level_values('v').notna().all()
+    assert set(df['Response']) <= set(fp.RESPONSES)
+    assert df['Retrospective'].notna().all()
+    rec, want = df.attrs[fp.ATTRS_KEY][country], DELIVERED[country]
+    assert set(rec) == set(want)
+    for t in want:
+        assert rec[t] == want[t], t
+
+
+@pytest.mark.requires_s3
+def test_uganda_2010_11_serves_no_second_visit_answer_without_a_second_visit():
+    # ruling F1 on PR #2267: 34 No, 5 Yes and 49 blanks under "Not done"
+    raw = _raw('Uganda/2010-11/Data/AGSEC1.dta')
+    held = raw.loc[raw['a1bq7s'].eq(3), 'a4bq1']
+    assert held.value_counts().to_dict() == {2: 34, 1: 5} and held.isna().sum() == 49
+    flat = _delivered('Uganda').reset_index()
+    gate = flat[flat['t'].eq('2010-11') & flat['reference'].eq('season_2')]
+    assert set(gate['visit']) == {2}
+    # 88 not visited, and the 31 blanks of the 127 with no visit-2 status
+    assert gate['Response'].eq('unobserved').sum() == 88 + 31
+    assert gate.loc[gate['Response'].eq('unobserved'), 'Code'].isna().all()
+
+
+@pytest.mark.requires_s3
+def test_uganda_a_no_to_one_question_is_not_a_no_to_another():
+    wave = _delivered('Uganda').reset_index()
+    wave = wave[wave['t'].eq('2018-19') & wave['instrument'].eq('agriculture-module')]
+    by = wave[wave['visit'].eq(1)].pivot(index='i', columns='activity', values='Response')
+    assert (by['cattle_and_pack_animals'].eq('no') & by['small_animals'].eq('yes')).any()
+    assert (by['crops'].eq('no') & by['poultry'].eq('yes')).any()
+
+
+@pytest.mark.requires_s3
+def test_uganda_not_asked_names_the_answers_that_say_so():
+    flat = _delivered('Uganda').reset_index()
+    skipped = flat[flat['Response'].eq('not-asked')]
+    assert skipped['Routing'].notna().all()
+    # 2011-12 releases no link answer: nothing certifies a skip
+    assert '2011-12' not in set(skipped['t'])
+    # the households without an agriculture form need a No to both link questions
+    assert set(skipped.loc[skipped['t'].eq('2013-14'), 'Routing']) == {
+        'GSEC19.h19q1 = 2 & GSEC19.h19q2 = 2'}
+
+
+NIGERIA_COVERS = {
+    '2010Q3': ('2010-11/Data/Post Planting Wave 1/Household/secta_plantingw1.dta', 'saq22a', 2),
+    '2012Q3': ('2012-13/Data/Post Planting Wave 2/Household/secta_plantingw2.dta', 'saq22a', 2),
+    '2015Q3': ('2015-16/Data/secta_plantingw3.dta', 'saq22a', 2),
+    '2023Q3': ('2023-24/Data/Post Planting Wave 5/Household/secta_plantingw5.dta',
+               'interview_result', 3)}
+
+
+@pytest.mark.requires_s3
+def test_nigeria_serves_no_household_the_cover_did_not_interview():
+    from lsms_library.local_tools import format_id
+    flat = _delivered('Nigeria').reset_index()
+    filled = {}
+    for t, (path, result, last) in NIGERIA_COVERS.items():
+        raw = _raw(f'Nigeria/{path}')
+        out = raw[~raw[result].between(1, last)]
+        assert not set(out['hhid'].map(format_id)) & set(flat.loc[flat['t'].eq(t), 'i']), t
+        filled[t] = (len(out), int(out['ag1'].notna().sum()))
+    # the covers hold an answer for many of them
+    assert filled == {'2010Q3': (3, 1), '2012Q3': (113, 113), '2015Q3': (85, 71),
+                      '2023Q3': (296, 8)}
+
+
+@pytest.mark.requires_s3
+def test_nigeria_land_not_cultivated_is_two_questions():
+    # until 2015Q3 the forms ask about land OWNED, from 2018Q3 "own or use"
+    flat = _delivered('Nigeria').reset_index()
+    rounds = flat.groupby('activity')['t'].agg(set)
+    assert rounds['land_not_cultivated'] == {'2010Q3', '2012Q3', '2015Q3', '2016Q1'}
+    assert rounds['land_not_cultivated_own_or_use'] == {'2018Q3', '2023Q3'}
+
+
+@pytest.mark.requires_s3
+def test_nigeria_recalled_seasons_stay_in_the_round_that_asked():
+    flat = _delivered('Nigeria').reset_index()
+    recalled = flat[flat['Retrospective'].eq(True)]
+    assert set(recalled['t']) == {'2023Q3'}
+    assert recalled.groupby('reference')['Season'].unique().map(
+        lambda s: [x for x in s if pd.notna(x)]).to_dict() == {
+        'past_5_seasons': [], 'retro_1': ['2022/23'], 'retro_2': ['2021/22'],
+        'retro_3': ['2020/21'], 'retro_4': ['2019/20'], 'retro_5': ['2018/19']}
+
+
+@pytest.mark.requires_s3
+def test_malawi_serves_the_livestock_gate_only_where_it_can_say_no():
+    flat = _delivered('Malawi').reset_index()
+    gate = flat[flat['activity'].eq('livestock') & flat['instrument'].eq('agriculture-module')]
+    assert set(gate['t']) == {'2004-05', '2010-11', '2013-14'}
+    later = gate[gate['t'].ne('2004-05') & gate['Response'].eq('not-asked')]
+    assert later.groupby('t')['Routing'].nunique().max() <= 2
+    # everyone the form does not hold said No to Module X's livestock item
+    cover = flat[flat['activity'].eq('livestock') & flat['instrument'].eq('cover')]
+    both = later.merge(cover, on=['t', 'i'], suffixes=('', '_cover'))
+    assert len(both) == len(later) == 1870 + 781
+    assert set(both['Response_cover']) == {'no'}

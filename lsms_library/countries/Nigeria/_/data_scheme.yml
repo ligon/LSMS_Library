@@ -7,6 +7,7 @@ Country: Nigeria
 Country Fallback Scripts:
   - anthropometry
   - crop_production
+  - farm_participation
   - livestock
   - people_last7days
   - plot_inputs
@@ -1049,4 +1050,27 @@ Data Scheme:
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, ROUND and participation question: the
+    # AG items of the household covers, the two questions heading Section 11A
+    # of the post-planting agriculture form (2010Q3 to 2015Q3), and the
+    # post-harvest fishing questions.  A No to one is never "does not farm".
+    # Built for every round by _/farm_participation.py; wordings, counts and
+    # what is not served: _/CONTENTS.org; mapping and rulings:
+    # SkunkWorks/farm_participation.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

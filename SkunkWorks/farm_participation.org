@@ -106,6 +106,11 @@ Settled on the plan for the panel countries; each is a choice the PR puts to the
 9. Nigeria W4/W5 post-harvest crop and land answers (open question 7) are withheld: the answers never change between visits, so they are read as carried over.
 10. Nigeria W3's two post-harvest copies, where they disagree, are =conflict=.
 11. New tokens: the activities and references above and =since_last_interview= (Nigeria W1 and W2 fishing).
+12. A Nigerian household its own round's cover records as not interviewed has no rows, although several covers hold answers for such households (all 113 in 2012-13 post-planting, nearly all No).  The note gives stage 1's rule for refusals and did not foresee answers beside one.
+13. Uganda 2010-11's second-season gate is =unobserved= for the 88 households whose second visit was "Not done" (34 No, 5 Yes), as ruling F1 of PR #2267 decided for Malawi.
+14. Nigeria W1 and W2 fishing: a household with no row is =unobserved=, never =not-asked=.  61 of W1's 166 fishing rows belong to households the agriculture form's own cover file lacks, and no routing answer is released.
+
+Nigeria is built by one country script, not wave scripts: a Make rule would change its Makefile, whose text is pinned by reviewed digests.
 
 The builder gained routing from another file (=Source.absent=, and a =(screen, variable)= routing variable): a household with no row in an agriculture file is =not-asked= only where a released answer says so, and =unobserved= otherwise.
 
