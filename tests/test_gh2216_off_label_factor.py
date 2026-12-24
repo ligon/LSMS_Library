@@ -5,6 +5,9 @@ Ruling @ligon 2026-12-20, in every country.  The rule lives in
 ``KgFactor``, a shipped table's factor and a sale's ``KgFactor_sold`` alike,
 each against the unit it is applied to.  Mass labels only: a volume, an
 unsized container, a missing unit and a declared ``u_kg`` are not judged.
+
+One exception: a report of exactly 1 below the band is served and stays named in
+``kg_used_off_label``, because the count is then probably in kilograms already.
 """
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import pandas as pd
 import pytest
 
 from lsms_library.transformations import (
-    KG_FACTOR_REFUSED_ATTR, KG_SOLD_REFUSED_ATTR, SURVEY_KG_LABEL_BAND,
+    KG_FACTOR_REFUSED_ATTR, KG_SOLD_REFUSED_ATTR, KG_USED_OFF_LABEL_ATTR, SURVEY_KG_LABEL_BAND,
     SURVEY_MEDIAN_MIN_REPORTS, _reported_factor_rules, _screen_reported_factors,
     harvest_kg, harvest_kg_factors, sold_kg_factors)
 
@@ -34,6 +37,10 @@ def _frame(rows, **extra):
     ("Sack (100 kgs)", 95.0, False),
     ("Basket (2 kg)", 20.0, False),     # 10x, inclusive
     ("Basket (2 kg)", 90.0, True),
+    ("Sack (100 kgs)", 1.0, False),     # exactly 1: the count is probably in kg
+    ("Sack (100 kgs)", 1.01, True),
+    ("Sack (100 kgs)", 0.99, True),
+    ("Gram", 1.0, True),                # the exception is for a LOW report only
     ("Gram", 100.0, True),
     ("Gram", 0.001, False),
     ("Litre", 200.0, False),            # a volume states no mass
@@ -62,6 +69,28 @@ def test_a_refused_report_falls_to_the_median_then_to_the_label():
     rows = [(f"m{k}", "Sack (100 kgs)", 1.0, 80.0) for k in range(SURVEY_MEDIAN_MIN_REPORTS)]
     f = harvest_kg_factors(_frame(rows + [("h", "Sack (100 kgs)", 2.0, 3.0)]))
     assert (f.iloc[-1].KgFactorSource, f.iloc[-1].kg_per_unit) == ("survey_median", 80.0)
+
+
+def test_a_report_of_exactly_one_is_served_and_stays_named():
+    """1,200 "sacks" of maize at 1 kg stay 1,200 kg, not 120,000."""
+    rows = [(f"m{k}", "Sack (100 kgs)", 1.0, 100.0) for k in range(SURVEY_MEDIAN_MIN_REPORTS)]
+    df = _frame(rows + [("h", "Sack (100 kgs)", 1200.0, 1.0), ("x", "Gram", 5.0, 1.0)])
+    f = harvest_kg_factors(df)
+    h, x = f.iloc[-2], f.iloc[-1]
+    assert (h.KgFactorSource, h.kg_per_unit) == ("reported", 1.0)
+    assert h.kg_used_off_label and h.kg_label_ratio == pytest.approx(0.01)
+    assert not h.kg_reported_rejected
+    assert (x.KgFactorSource, x.kg_per_unit) == ("metric", 0.001)
+    rec = f.attrs[KG_USED_OFF_LABEL_ATTR]
+    assert (rec["low"], rec["high"], rec["by_source"]) == (1, 0, {"reported": 1})
+    assert harvest_kg(df)["Harvest_kg"].max() == 1200.0
+
+
+def test_a_sold_factor_of_exactly_one_is_kept_too():
+    df = _frame([("a", "Kg", 1.0, 1.0)], Unit_sold=["Sack (100 kgs)"],
+                Quantity_sold=[700.0], KgFactor_sold=[1.0])
+    f = sold_kg_factors(df)
+    assert (f.KgFactorSoldSource.iloc[0], f.kg_per_sold_unit.iloc[0]) == ("supplied", 1.0)
 
 
 def test_a_refused_report_enters_no_median():

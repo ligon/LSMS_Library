@@ -5560,6 +5560,18 @@ def _screen_reported_factors(df, reported):
        a volume states no mass, a declared mass (``u_kg``) is not a label,
        and a unit whose label states nothing is not judged.
 
+       ONE EXCEPTION: a report of exactly 1 on a unit whose label states more
+       than 10 kg is NOT refused.  It mostly says the COUNT is already in
+       kilograms: 1,200 "Sack (100 kgs)" of maize at 1 kg, of which 700 Kg
+       were sold (Uganda 2019-20).  Of the Uganda rows with such a report
+       and a count of 50 or more, 22 of 27 that sold did so in ``Kg``,
+       against 191 of 15,340 sold sack rows whose report agrees with the
+       label.  The label's mass, or a median of other reports, would make
+       those rows about 100 times too heavy.  Small counts (2 sacks at 1 kg)
+       are more likely a wrong report and stay too light; nothing on the row
+       tells the two apart, and no count threshold is invented.  The row is
+       served 1 and stays named in ``kg_used_off_label``.
+
     A rejected value is NEVER clipped or rescaled -- inventing a weight is
     the failure this whole design exists to avoid.  The row falls through to
     ``shipped`` / ``survey_median`` / ``inferred`` / ``none`` exactly as if it
@@ -5637,7 +5649,10 @@ def _reported_factor_rules(df, values):
         'year_like': (have & ~is_kg & (rep == np.round(rep))
                       & (rep >= lo) & (rep <= hi)),
         'above_max': have & (rep > KG_FACTOR_MAX),
-        'off_label': judged & ((ratio < label_lo) | (ratio > label_hi)),
+        # A report of exactly 1 far BELOW the label is kept: the count is
+        # probably already in kilograms (see _screen_reported_factors, rule 4).
+        'off_label': judged & (((ratio < label_lo) & (rep != 1.0))
+                               | (ratio > label_hi)),
     }
 
 
@@ -6694,7 +6709,8 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, an
         integral calendar year on a non-kg unit is the adjacent-column
         signature, and nothing may be more than 10x from the mass the unit's
-        label states, GH #2216).  A rejected value is never clipped or rescaled -- the row
+        label states, GH #2216; a report of exactly 1 below that band is
+        kept, since the count is then probably in kilograms already).  A rejected value is never clipped or rescaled -- the row
         falls through to the layers below exactly as if it had not reported,
         and the rejection is counted under ``reported_implausible``.
         ``KgFactor`` is REPORTED, never constructed: see the canonical schema
@@ -6889,8 +6905,8 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             :data:`SURVEY_KG_LABEL_BAND`.  Rows ``survey_kg`` serves are left
             NaN and False here: ``kg_survey_off_label`` judges them.  A
             reported or shipped factor outside the band is refused before
-            this column is read (``off_label``, GH #2216), so what is named
-            here is a factor another layer serves.
+            this column is read (``off_label``, GH #2216), except a report of
+            exactly 1 below the band, which is served and named here.
         ``kg_reported`` / ``kg_shipped`` / ``kg_survey_median`` /
         ``kg_metric`` / ``kg_inferred``
             what each layer offered for that row, whether or not it won.
@@ -7229,8 +7245,8 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # `kg_survey_off_label`, which judges the rows `survey_kg` serves; those
     # rows are left out here so no row is judged twice.  Uganda's `Gram`
     # beside a reported 100 kg per unit is 1e5: since GH #2216 the screen
-    # above refuses such a report, so a row flagged here is served by another
-    # layer.  A flag, not a verdict.
+    # above refuses such a report, so what is flagged here is a report of
+    # exactly 1 below the band, or a median of them.  A flag, not a verdict.
     label = _stated_label_mass(df)
     used = np.where(from_survey, np.nan, _valid_factor(resolved))
     label_ratio = np.full(len(df), np.nan)
