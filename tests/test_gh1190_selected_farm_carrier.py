@@ -467,6 +467,9 @@ if wave == '2024-25':
             # native H answers served as text in every wave, read only by
             # _seed_acquisition_block (already exempt above).
             '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
+    # GH #2395 (2026-12-24): the Module F purchase rows, appended after the seed rows.
+    added|={'INPUT_PURCHASE_ROLE','PURCHASE_AFTER_NO','_F_SLOTS','_F_2024_FIELDS',
+            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases'}
     # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
     # and the sidecar reference its production_obs names.  Read only by _harvest_block
     # (already exempt below) and the wave scripts.
@@ -477,9 +480,6 @@ if wave == '2024-25':
     # GH #2023 (2026-12-23): the panel's Visit 2 age, for the roster, working_age and
     # (first_stated_age) the anthropometry block compared above.
     added|={'first_stated_age','fill_visit_2_age'}
-    # GH #2395 (2026-12-24): the Module F purchase rows, appended after the seed rows.
-    added|={'INPUT_PURCHASE_ROLE','PURCHASE_AFTER_NO','_F_SLOTS','_F_2024_FIELDS',
-            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases'}
     # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
     added|={'recorded_food_lines'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
