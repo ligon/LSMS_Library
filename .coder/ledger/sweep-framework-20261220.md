@@ -1885,8 +1885,30 @@ Malawi 2016-17 and Mali 2018-19 time out in both arms at the same durations and
 the other four pass in both.  `gen_data_method_docs.py --check` and the shard
 file are clean.  97 `requires_s3` tests of 21 food, valuation and writer files
 (`fr-s3`, cold private root): 96 passed; the GH #2085 Malawi pin moved to the
-predicted 1,693 rows / MWK 2,826,735.48 and is updated.  Other `requires_s3`
+predicted 1,693 rows / MWK 2,826,735.48 and is updated.  130 more of 19 files
+(`fr-car`, at `6f4b7870c`): 96 passed, 34 skipped (no warm Nigeria
+`crop_production`).  Other `requires_s3`
 tests, and the mutants, have not been run again at the merge.
+
+*AGENTS.md: development sentences this branch replaces.*  Three, each by a
+ruling: "a purchase Site Q flags, below, still donates to them" with its "Only
+Niger 2018-19 ... 19 other ... frame-equal" (Q-2084, Q-2084r); a summed row's
+`Price` "is re-derived from those sums" (Q-2104 (c)); "the `.yml` is not a
+build input" now reads "was", with the GH #2089 clause (coordinator,
+2026-12-21).
+
+*Read, no change needed.*  `_purchase_counts` applies `valuation_withheld` to
+purchased rows only, so withheld recipients do not enter it.  Site Q's cells
+for `food_acquired` are as they were.  `roster_to_characteristics` casts
+`ResidenceMissingCode` through `boolean`, so either stored type works.
+`crop_valuation` writes no `attrs` key that the `valuation` carrier names.
+`tests/test_feature_attrs_carriers.py` pins carriers by position, so the next
+carrier added on development will move `[18]` again without a conflict.
+
+*Numbers to rewrite after the measurement:* the Q-2084 / Q-2084r entries in the
+countries' `CONTENTS.org` (Ethiopia's predate GH #2156), AGENTS.md's
+purchase-gap and GH #871 paragraphs, the guide's Niger "203 more purchases",
+and the close comments drafted below.
 
 *To measure again, development against the merged branch, both arms cold in
 private roots on ONE node (warnings are comparable only so).*
@@ -1895,11 +1917,16 @@ private roots on ONE node (warnings are comparable only so).*
 |---|---|---|---|
 | A | every table through `Country`, cold then warm: values, dtypes, `attrs`, warnings; the writer census in the base arm (`fw_all.sh`, `newc.py`) | all 38 | 3 to 9 table-hours cold (2.2 on a quiet node and 6.6 on a busy one in the 12-20 sweeps, for 456 tables; 585 hashes now), 0.5 warm; with 6 processes about 1 to 2 h |
 | B | `food_expenditures(basis='total')` with `median_price`, `own_price`, both, and `purchase_gap_median`; `attrs` counts (`census2084b.py`, `census2084r.py`, on A's warm roots) | every country with `food_acquired`; old movers: Tanzania, Guatemala, Ethiopia, Malawi, Panama, Nigeria, Mali, GhanaSPS, Niger, Cote d'Ivoire, GhanaLSS, Uganda | about 1 h |
-| C | `Feature('food_acquired')` and the four `food_prices` modes (`census2104c.py`) | GhanaLSS, Guatemala, Panama, Serbia, Uganda, plus Ethiopia, EthiopiaRHS and Nepal, which declare `Price` | about 20 min |
+| C | `Feature('food_acquired')` and the four `food_prices` modes (`census2104c.py`) | the 12-20 list (GhanaLSS, Guatemala, Panama, Serbia, Uganda); who serves `Price` today was only grepped, so take the list from step A's frames | about 20 min |
 | D | `Wave` API dtypes of the columns the census names; Uganda `nutrition` after an edit to `no_kg_factor.yml` | census hits; Uganda | about 15 min |
 | E | every `requires_s3` test, and the mutants of each item | - | not timed; the 21 files took 57 min at `-n 4` |
 
-A to D: about 3 to 4 h with both arms side by side at 12 processors.  Donor and
+A to D: about 3 to 4 h with both arms side by side at 12 processors on a
+quiet node, and up to twice that on one as busy as n0022 and n0128 were on
+12-24 (load 60-95: 44 tables cost 1.25 and 1.44 table-hours, and one step did
+not start in 20 minutes).  No arm can beat its slowest country (17 to 44
+minutes, Malawi and GhanaLSS).  Use n0022 (415 GB free); the 44 tables took
+1.4 GB per arm with their source files, so allow 20 GB for both arms.  Donor and
 recipient rules (rulings Q-2084 and Q-2084r) cannot be told apart by two arms;
 a third arm with the recipient rule reverted repeats B only, about 1 h more.
 #2057 needs nothing: its code is on development in both arms.
