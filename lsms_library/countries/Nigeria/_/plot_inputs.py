@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Build item-level plot_inputs for Nigeria GHS-Panel (GAP 2).
 
-Natural grain (t, i, plot, input, crop): one row per agricultural input
-applied to a plot in the post-planting / post-harvest input modules.
+Natural grain (t, i, plot_id, input, crop, input_obs): one row per seed line
+of the planting roster and one per other agricultural input applied to a plot,
+in the post-planting / post-harvest input modules.
 Stores REPORTED item-level fields ONLY -- no seed_kg / nitrogen_kg
 conversion, no inorganic/organic any-use flags, no fertilizer totals
 (those are transformations over these rows).
@@ -14,7 +15,12 @@ harmonize_input categorical table:
 `crop` (index) is the seed's crop (harmonize_food labels) for seed rows;
 non-seed (crop-agnostic) inputs carry crop = '(not crop-specific)'.
 Constructors carry this source classification separately from legacy keys;
-assembly relabels only after unchanged sorting and keep-first deduplication.
+assembly relabels only after sorting.
+`input_obs` (index, GH #2351) names the seed line, because harmonize_food folds
+several codes onto one label (the yams) and the W1-W3 roster can repeat a code on
+a plot: the roster's `cropid` in W1-W3, the crop code in W4/W5, which ship no line
+id.  Other inputs have one row per plot and carry `unresolved_observation`.  A
+repeated key raises; no line is selected.  See nigeria._crop_line_observations.
 
 Every emitted row carries a REPORTED quantity (a recorded item), never a
 bare any-use flag: chemicals carry the reported quantity+unit; animal
@@ -91,7 +97,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq28a', unit='s11eq28b', purchased=True),   # commercial 2
     ], crop_labels=crop_labels, improved=None,
     purchase_screen=sraw['s11eq14'],    # GH #2273: 1 yes / 2 no; blank -> NA
-    seed_used=sraw['s11eq3']))          # yes keeps a line with nothing else
+    seed_used=sraw['s11eq3'],           # yes keeps a line with nothing else
+    line='cropid'))                     # GH #2351: the roster's own line id
 
 # -- fertilizer (sect11d): leftover/free/comm-1/comm-2, type-per-channel.
 fraw, fdec = _read('../2010-11/Data/Post Planting Wave 1/Agriculture/'
@@ -128,7 +135,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq18a', unit='s11eq18b', purchased=True),
         dict(qty='s11eq30a', unit='s11eq30b', purchased=True),
     ], crop_labels=crop_labels, improved=None,
-    purchase_screen=sraw['s11eq14'], seed_used=sraw['s11eq3']))
+    purchase_screen=sraw['s11eq14'], seed_used=sraw['s11eq3'],
+    line='cropid'))
 
 fraw, fdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
                    'sect11d_plantingw2.dta')
@@ -168,7 +176,8 @@ parts.append(seed_rows_for_wave(
         dict(qty='s11eq18a', unit='s11eq18b', purchased=True),
         dict(qty='s11eq30a', unit='s11eq30b', purchased=True),
     ], crop_labels=crop_labels, improved=improved,
-    purchase_screen=sraw['s11eq14'], seed_used=sraw['s11eq3']))
+    purchase_screen=sraw['s11eq14'], seed_used=sraw['s11eq3'],
+    line='cropid'))
 
 # Fertilizer: post-harvest secta11d.  leftover/free/purch-1/purch-2 +
 # organic.  Organic recorded with its own qty/unit (s11dq37a/b).
