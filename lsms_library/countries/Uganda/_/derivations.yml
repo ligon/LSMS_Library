@@ -673,6 +673,37 @@ Uganda::plot_inputs::seed-visit-b-repeat:
   contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
   since: '2026-12-20'
 
+# BABIES WHO JOINED AFTER THE RECORDED INTERVIEW (ruled 2026-12-23): the 0 is inferred
+# from the end of fieldwork, not worked out from a birth date and a known visit.
+Uganda::household_roster::age-joined-after-interview:
+  waves: ['2013-14']
+  columns: [Age]
+  rule: >-
+    A person with no age by any other route (no stated age h2q8, none from the birth date,
+    none from local_tools.infant_age), born in 2014 (h2q9c), in a household whose recorded
+    interview (GSEC1 year) is in 2013, is served with Age 0, and the row carries this key.
+    30 people, in households interviewed from October to December 2013.  They were
+    born after that and joined the roster at a later visit, which is not recorded.
+  function: lsms_library.countries.Uganda.2013-14._.mapping:joined_after_interview
+  inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_joined_after_interview
+  raw_variables: [h2q8, h2q9a, h2q9b, h2q9c, h2q6, GSEC1.year, GSEC1.month]
+  assumptions:
+    - text: >-
+        The person was under one when added to the roster.  The date of that visit is not
+        recorded.  The last interview in GSEC1 is in October 2014, so somebody born in
+        2014 was at most nine months old at any visit.
+      basis: derived-from-data
+      evidence: >-
+        29 of the 30 are "New born" in h2q6 (the other is blank).  AGSEC1 records a second
+        agricultural visit in 2014 for 21 of the 30 (year_v2); for the other 9 it records
+        none.  Ruling @ligon 2026-12-23: serve 0.
+  validated_against: >-
+    The key is on exactly the 30 rows whose Age it sets; the inputs join them at
+    (t, i, pid); nobody with a stated age matches the other two conditions
+    (tests/test_infant_ages.py).
+  contents: 'Uganda/_/CONTENTS.org, "household_roster: babies born in the year of the visit are 0 in 2013-14 and 2011-12 (2026-12-23)"'
+  since: '2026-12-23'
+
 # An UNKNOWN AGE (ruling U14, 2026-12-19, GH #2068): a decode conditional on another
 # column, so a registered derivation in the roster build, not a missing-code entry.
 Uganda::household_roster::age-99-unknown:

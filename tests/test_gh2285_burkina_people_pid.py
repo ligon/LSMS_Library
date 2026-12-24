@@ -43,8 +43,8 @@ def test_the_builder_serves_the_roster_composite():
     people = pd.DataFrame({'grappe': [1.0, 1.0, 472.0], 'menage': [4.0, 4.0, 141.0],
                            's01q00a': [1.0, 12.0, 2.0]})
     s04 = people.assign(s04q06=1, s04q07=2, s04q08=2)
-    s01 = people.assign(s01q04a=[30, 5, 41], s01q03c=9999)
-    out = _builder(pid)(s04, s01, WAVE, survey_year=2018)
+    s01 = people.assign(age=[30, 5, 41])
+    out = _builder(pid)(s04, s01, WAVE)
     expected = [pid(row) for _, row in people.iterrows()]
     assert expected == ['1004001', '1004012', '4720141002']
     assert out['pid'].tolist() == expected
@@ -59,7 +59,8 @@ def test_every_work_record_is_a_roster_member():
     keys = ['t', 'v', 'i', 'pid']
     work = country.people_last7days(waves=[WAVE]).reset_index()[keys]
     roster = country.household_roster(waves=[WAVE]).reset_index()[keys]
-    assert len(work) == 45_332 and len(roster) == 45_612
+    # 280 babies born in 2019 have had a row since 2026-12-23: a known age (0) earns one.
+    assert len(work) == len(roster) == 45_612
     assert not work.duplicated().any() and not work.isna().any().any()
     matched = work.astype('string').merge(roster.astype('string'), on=keys, how='inner')
     assert len(matched) == len(work)

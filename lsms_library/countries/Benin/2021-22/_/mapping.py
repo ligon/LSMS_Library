@@ -87,6 +87,22 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Members only, with Age from the stated years, else the birth date.
 
@@ -104,13 +120,7 @@ def household_roster(df):
     # 2018-19's, so the concat does not widen that wave's column.
     df['MonthsSpent'] = df['MonthsSpent'].astype('int64')
 
-    def age(row):
-        stated, d, m, y = row['Age']
-        result = tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                   interview_date=row['interview_date'], interview_year=2021)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop(columns=['interview_date', 'StillMember'])
 
 

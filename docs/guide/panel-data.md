@@ -37,6 +37,32 @@ panel = tools.panel_attrition(uga.household_characteristics(), uga.waves)
 # Off-diagonal = overlap between waves
 ```
 
+## Cluster Locations
+
+`cluster_features` serves one coordinate pair per cluster and round. It is one
+household's pair, not an average. For some waves you can see how many households
+stand behind it, and whether their released pairs agree:
+
+```python
+from lsms_library.cluster_agreement import cluster_coordinate_agreement
+
+n = cluster_coordinate_agreement('Ethiopia')   # index (t, v)
+n[n.distinct_pairs > 1]                        # clusters whose households disagree
+n[n.households > 1]                            # a cluster of one cannot disagree
+```
+
+The columns are `households`, `households_with_pair` and `distinct_pairs`. No
+coordinate is returned. The pairs are offset for confidentiality, so a
+disagreement is not evidence of a move or of an error.
+
+It answers only for waves whose pairs were checked against the raw files:
+Ethiopia and Nigeria (every wave), Malawi 2010-11 (`waves=['2010-11']`) and
+Niger 2021-22 (`waves=['2021-22']`). Elsewhere the library may have blanked a
+household's pair, joined one point to the whole cluster or carried it from
+another wave, and a count would show agreement that the raw files do not. Any
+other wave raises `ValueError`, which gives the reason and lists the waves of
+that country that can be counted.
+
 ## Panel IDs
 
 The `panel_ids` and `updated_ids` properties provide the raw ID mappings:

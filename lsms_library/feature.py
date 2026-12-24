@@ -1464,6 +1464,8 @@ class Feature:
         kwargs.update({k: checked[k] for k in gated})
         if checked["metrology"] is not None:
             raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
+        if checked["holdout"] is not None:
+            checked["holdout"].require_countries()   # GH #2289
         if currency is not None and currency not in {'index', 'column'}:
             raise ValueError(
                 f"currency must be 'index', 'column', or None; got {currency!r}"
@@ -1478,6 +1480,11 @@ class Feature:
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
+        if checked["holdout"] is not None:
+            # A country named and not read would withhold nothing, silently.
+            # One that does not declare the table is not read either.
+            targets = list(targets)
+            checked["holdout"].require_read(c for c in targets if c in self.countries)
         if checked["units"] == "iu":
             # These are selections. Repeated country labels must not double
             # the totals, and all countries must see the same wave iterator.

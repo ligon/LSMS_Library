@@ -201,6 +201,32 @@ Per-country curation remains open under #787.
 Reaggregation can sum an unmatched label into a target with the same spelling,
 so inspect the warning before using the result.
 
+### Nigeria: `labels='Demand'` keeps fish and okra by form (GH #2325)
+
+`labels='Aggregate'` pools fresh, frozen, smoked and dried fish into `Fish`, and
+fresh and dried okra into `Okra`. Their estimated demand elasticities differ, so
+Nigeria also has a `Demand Label` column:
+
+```python
+ng = ll.Country('Nigeria')
+ng.food_expenditures(labels='Demand')
+```
+
+It is the Aggregate grouping with two changes:
+
+- fish and okra keep the form the household reported;
+- `Pepper` (all that the first three visits recorded) and `Fresh Pepper` share
+  `Pepper (fresh or unspecified)`, so that no row is given a form it did not
+  report. Aggregate calls both `Fresh Pepper`.
+
+Regrouping moves no money: each household-visit's total is the same under every
+grouping. Other countries have no such column, so `Feature` drops them with a
+warning.
+
+Use it on the food tables. `crop_production` keeps its crops in the `crop` level,
+which `labels='Demand'` does not touch, and the crop recorded as "Okro" is
+already served there as `Okra--fresh`. Do not read a form from that label.
+
 ## Which decode path this extends — and which three it does not
 
 A raw survey code becomes a label by one of **four** routes. `labels=` extends
