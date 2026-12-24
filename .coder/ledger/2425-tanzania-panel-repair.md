@@ -80,6 +80,17 @@ own number say 2446-001) and not to 2450-001-01 (shares 6).
 on by the gap, two years' tolerance). The 86 consecutive 2008-15 links to cut agree for 24% of persons, the same
 as households paired at random (27%); links kept 94%; links the repair makes 91% (cut) and 89% (add).
 
+An average can hide a single right link, so the 18 cut links where two or more persons agree were read one by one
+(`results/review_checks.txt`). Eight are reused numbers: the two households are in different regions. In nine, the people
+who agree, all but at most one, are known by number as members of the sibling the cover names. One is not explained:
+
+**For a ruling: 0771-001 (2012-13), id 07010080050024.** By person number it shares nobody with the 2010-11 holder
+0701008005002401. It is a woman of 49 with three grandchildren, recorded as new members: a boy of 13, a boy of 9, a girl
+of 7. The holder had a boy of 11, a boy of 7 and a girl of 4 in 2010-11, in the same cluster, and was not interviewed in
+2012-13. They are probably the same children under new numbers. Recommendation: leave this link as it is. It is in both
+change lists, marked in the column `for_ruling`; no other row depends on it. No other cut link inside a family has two
+or more new members who match (`results/new_members.txt`).
+
 **For a ruling: two links that share one person** ("almost nobody"). Not touched in either variant.
 - 1605-001 (2012-13) holds 09020160030115. It shares 1 of 6 with the 2010-11 holder, and its cover names that
   holder's sibling 0902016003011502 (shares 4). All four 2008-09 members live in 1605-001. The 2010-11
@@ -125,8 +136,8 @@ Every row, with raw id, old and new served id, reason, and persons shared with e
 
 Both variants: no consecutive link shares nobody, and no right consecutive link is lost.
 
-**Recommendation: `cut`.** `add` would link 67 households to split-offs that the present rule leaves unlinked for
-about 1,000 others in the same position (section 4). Those belong in one change, with the policy of issue 2430.
+**Recommendation: `cut`.** `add` makes 80 new consecutive links and `cut` 19. The other 61 are links to split-offs that
+the present rule leaves out for about 1,000 households in the same position (section 4). Those belong in one change, with the policy of issue 2430.
 The cost of `cut` is that some of these households are renamed twice if that change comes.
 
 ## 3. Collisions, and what cannot be kept
@@ -138,8 +149,13 @@ The cost of `cut` is that some of these households are renamed twice if that cha
   (`results/right_links_lost_*.csv`): 37 from 2008-09 and 3 from 2010-11. In each, the later household is a
   split-off of the 2008-09 household, and the 2010-11 holder keeps the id. They cannot be kept while 2008-09 and
   2010-11 stay as they are.
-- 24 links (cut) or 23 (add) between rounds that are not consecutive share nobody and stay. In all of them
-  each step between shares someone: members left one after the other.
+- 24 links (cut) or 23 (add) between rounds that are not consecutive share nobody. In all of them each step between
+  shares someone: members left one after the other. Three of the 24 are new, 2008-09 to 2012-13: 0686-001, 1120-001
+  and 2947-001. Two are new with `add`: 1120-001 and 2947-001.
+- Four ids now end although members of the last holder were interviewed, because those members are in a household whose
+  suffix is not 001. 08010010030103: 1310-002 (2012-13) and then 0295-001 (2014-15) share 5 with the 2010-11 holder.
+  09020013600001: 0332-004 shares 1. 09030200040347: 1663-002 shares 1. 18050140030115: 3007-004 shares 1. The
+  present rule does not link these; the first is a true continuation that somebody should decide on.
 - Following the head gives no other answer for any household changed here: the head of the last holder is in the
   household that now has the id, or was not interviewed. The two ruling cases are the exceptions.
 - 2019-20 and 2020-21: the households that follow the former head into a split-off (7 and 65 in the brief, not counted
@@ -196,10 +212,12 @@ Household 1 was not in the 2014-15 sample, so household 2 moved up to rank 1.
 
 - **Where the rule goes**: `panel_ids.py`. `tanzania.py` is pinned whole by the issue 905 digest
   (`tests/test_tanzania_labor_singletons_20261109.py`), so nothing there is edited or pinned again. New inputs, all
-  held: `upd4_hh_b.dta`, the round 3 cover, the Extended round 4 cover. `panel-ids` is run by hand only.
+  held: `upd4_hh_b.dta`, the round 3 cover, the Extended round 4 cover. The person numbers of `upd4_hh_b.dta` alone give
+  the same crosswalk in both variants, and every cover household of the four rounds has roster rows. `panel-ids` is run by hand only.
 - **Issue 1497 test**: two rows of `tests/test_gh1497_tanzania_original_fallback.py` quote an id that changes,
   0228-001 and 0627-001 (07010211740071 and 17040230010020-s02). The household chosen does not change, only the
-  2014-15 id it inherits. The same two rows are in `CONTENTS.org`, lines 4402 and 4434.
+  2014-15 id it inherits. The same two rows are in `CONTENTS.org`, lines 4402 and 4434. Line 3910 there says the round 4
+  chain has 636 entries: 626 with `cut`, 638 with `add`.
 - **`sampling.yml`, `CONTENTS.org` (2724-2768) and `tests/test_sampling.py` (958-960)**: linked and changed-`v`
   counts. From the raw covers: 2012-13, 2,904 / 591 now, 2,892 / 588 cut, 2,941 / 601 add; 2014-15, 556 / 108 now,
   502 / 58 cut, 514 / 60 add; 2019-20 and 2020-21 do not change. The note on 35 Refresh links goes: none is left.

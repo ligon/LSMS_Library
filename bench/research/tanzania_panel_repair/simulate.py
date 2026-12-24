@@ -23,6 +23,7 @@ for name,add in (('cut',False),('add',True)):
     for k,i in nw.items(): byn[i].append(k)
     ev=lambda by,i,k:'; '.join(f"{t} {h}: {share(min(k,(t,h)),max(k,(t,h)))}" for t,h in sorted(by[i]) if t!=k[0])
     ch=pd.DataFrame([dict(round=t,raw_id=h,old_served_id=old[(t,h)],new_served_id=nw[(t,h)],reason=why[(t,h)],persons_shared_with_other_rounds_under_old_id=ev(byo,old[(t,h)],(t,h)),persons_shared_with_other_rounds_under_new_id=ev(byn,nw[(t,h)],(t,h))) for t,h in H if old[(t,h)]!=nw[(t,h)]])
+    ch['for_ruling']=ch.raw_id.eq('0771-001').map({True:'members recorded as new match the earlier holder: link may be genuine',False:''})
     ch.to_csv(OUT+f'changed_{name}.csv',index=False); json.dump(N,open(OUT+f'updated_ids_{name}.json','w'),indent=1)
     print('=====',name,len(ch),ch['round'].value_counts().sort_index().to_dict()); print(ch.groupby(['round','reason']).size().to_string())
     k=['t0','t1','raw0','raw1']; m=a0.merge(a1,on=k,how='outer',suffixes=('_0','_1'),indicator=True)
