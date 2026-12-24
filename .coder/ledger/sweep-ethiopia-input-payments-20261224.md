@@ -12,6 +12,8 @@ Serve what the household paid for each bought input in Ethiopia `plot_inputs` as
 payment apart from a zero; count a household payment once; keep the purchase's quantity and unit
 beside it; move no other column, row or wave.  Doubtful values are served and listed, not decided.
 
+The maintainer answered the five questions of the first version on 2026-12-24 (§6); this is the second.
+
 ## §2 Existing machinery
 
 | symbol | path | what it does | reuse / extend / new |
@@ -21,7 +23,10 @@ beside it; move no other column, row or wave.  Doubtful values are served and li
 | one-plot rule for section 5 | same helper, "SALES GRAIN CAVEAT" | attaches a (holder, crop) purchase only where it has one plot | reuse unchanged |
 | `sum(min_count=1)` | same helper, GH #1184 | all-missing sum stays missing | reuse |
 | `Value_purchased` in Niger, Burkina Faso, Mali, Uganda | #2260, #2371, #2123 | the contract and the oracle tests | the model |
-| Mali `Farm-level` rows (P8, GH #2214) | `Mali` `plot_inputs` | a household purchase with no plot, served once on its own row | not used; option B in §6 |
+| Mali `Farm-level` rows (P8, GH #2214) | `Mali` `plot_inputs` | a household purchase with no plot, served once on its own row | followed for seed from 2013-14 |
+| `birr-plus-decimal`, Tanzania `r1-short-sale-kg-hundredfold` | `ethiopia.py`, `tanzania.py` | a registered correction with a stated band and a pinned count | the model for `payment-hundredfold` |
+| `Other Inorganic Fertilizer` | Nigeria `plot_inputs` | label of a chemical fertilizer that is not named | reuse for the ESS blends |
+| `Other Fertilizer` | Tanzania, Malawi | the same, with a nitrogen share of 0 in `_NITROGEN_CONTENT` | not used: a blend's content is not known |
 
 ## §3 Definitions in force
 
@@ -31,35 +36,42 @@ beside it; move no other column, row or wave.  Doubtful values are served and li
 
 ## §4 The country idiosyncrasies that bear on this
 
-- Section 5 (seed) is per (holder, crop) from 2013-14, with no field.  In 2011-12 it is per field.
+- Section 5 (seed) is per (holder, crop) from 2013-14, with no field.  In 2011-12 the form says to list
+  each seed once, but the file has one line per field, with different payments.
 - 2021-22 asks the value of fertilizer *used*, estimated if none was bought (form and manual pp. 74-75);
   the file has it only for purchases.
 - `s3q21d` (Urea, 2018-19) is a text column.
+- 2013-14 asks no quantity of other inorganic fertilizer, and its six payments copy the DAP payment.
+- `pp_s3q20c` is the payment for other fertilizer in both 2013-14 and 2015-16, not a quantity.
 
-CONTENTS.org is not contradicted.  It says fertilizer rows carry `j = 'Whole Plot'`; the served
-label has been `(not crop-specific)` since #1119, so that sentence is out of date (not edited).
+CONTENTS.org said fertilizer rows carry `j = 'Whole Plot'`; the served label has been
+`(not crop-specific)` since #1119.  Corrected.
 
 ## §5 What changed
 
-- `_purchase_value(df, col)`: Float64, `errors='coerce'`; `KeyError` if a named column is not in the file.
-- Seed `pp_s5q08` (2011-12 to 2015-16), `s5q07` (2018-19, 2021-22).  Fertilizer `pp_s3q16d`, `pp_s3q19d`,
-  `pp_s3q20a_5`, and `s3q21d` / `s3q22d` / `s3q23d`.
-- The payment is in neither row filter, so it admits no row, and it is not masked by the purchase
-  flag.  Rows are chosen by order (keep-first), not by completeness, so it cannot change which is kept.
-- `data_scheme.yml` declares the column optional.  `data_info.yml` is untouched.
+- `Value_purchased` in every wave: seed `pp_s5q08`, `s5q07`; Urea, DAP, NPS and other inorganic from section 3.
+- `_farm_level_seed`: one `Farm-level` row per household and crop for the section 5 lines that are on no
+  plot row, with `Purchased`, `Quantity_purchased` and `Value_purchased`, and no `Quantity`.
+- `derive_payment_hundredfold`, `inputs_payment_hundredfold`, key `Ethiopia::plot_inputs::payment-hundredfold`,
+  counts in `PAYMENT_HUNDREDFOLD` (`PaymentScaleError` if a file gives others).
+- `OTHER_FERTILIZER`, code 9 of `harmonize_input`; `other_*` colmap keys.
+- `Derivation` is written by the builder.  It is canonical in `data_info.yml` (not edited), and a test
+  forbids naming it in `data_scheme.yml`.
+- Existing rows: every value outside `Value_purchased` is unchanged.
+- Three existing tests pinned "two plots: the purchase is nowhere"; they now also check the Farm-level row.
 
-## §6 Open questions for the human
+## §6 Questions
 
-1. **Seed bought for several plots.**  3,685 payments (1,528,360 Birr) belong to a holder's crop on
-   more than one plot, and 345 (38,151 Birr) to a crop with no plot row.  Neither is served.
-   (A) leave as is; (B) one `Farm-level` seed row per household and crop with the purchase once, as in
-   Mali (recommended; adds rows); (C) split over plots, which would be a construction.
-2. **Other inorganic ("blended") fertilizer** has no row in any wave.  1,021 payments (481,089 Birr) in 2021-22,
-   256 (46,643) in 2018-19, 6 in 2013-14 and 5 in 2015-16.  Serve it as a new input?
-3. **56 NPS payments of 2015-16 about 100 times too large** (71 percent of that wave's NPS Birr), and
-   about 30 more of the same kind in Urea and DAP.  Leave, blank or divide?
-4. **2021-22 fertilizer**: accept the recorded value as the payment, given the form's wording?
-5. **2011-12 seed grams** look ten times too small in `Quantity_purchased` (already served).
+Answered (2026-12-24, relayed by the coordinator): seed for several plots or none, one `Farm-level` row;
+payments 100 times too large in 2015-16, and later the same day in 2013-14 and 2018-19 too, divide,
+marked; other chemical fertilizer, its own input;
+2021-22 fertilizer value, accepted as the payment; 2011-12 seed grams, an issue of its own (#2432).
+
+Nothing is open.  Five payments above 30 times the usual price stay as recorded (list in the PR body).
+
+Choices made here, for review: a plain "did not buy" makes no `Farm-level` row; the row's `u` is `Kg`,
+since this table has no `Unit_purchased`; the three Urea lines of one holder are in by the price other holders
+of the EA paid (coordinator, 2026-12-24).
 
 ## §7 Measurements
 
@@ -67,45 +79,65 @@ Counts per wave and input, and the doubtful values: `Ethiopia/_/CONTENTS.org`, "
 
 Checks:
 
-- **Cold builds**, base `d302d4a1f` against `b46a23c2f`, private data roots: 30 table names each.  All
-  28 other tables that return a frame are `assert_frame_equal` (exact); `panel_ids` is a property the
-  script cannot call, on either side.  `plot_inputs` is 180,526 rows on both sides and exactly equal on
-  every base column, and so are the five wave parquets.  `Feature('plot_inputs')` is equal on its base
-  columns.  `nitrogen_kg`, `seed_kg` and `fertilizer_rate` are equal.  Grain, Site Q and null reports are
-  the same.
-- `4f2b15ce5` adds the column to the organic and pesticide frames (the build raised on a frame holding
-  only those rows; two existing test files caught it, no survey wave is one).  Its cold `plot_inputs`
-  is exactly equal to `b46a23c2f`'s.
-- **Hashes**, base against `b46a23c2f`: `Country._table_cache_hash` 30 of 585 and `Wave._input_hash` 150
-  of 2,475, all Ethiopia; `build_transforms_fingerprint` 0 of 53, `framework_imports_fingerprint` 0 of
-  38.  Positive control (one no-op line in the 2018-19 driver): 30 and 30, all Ethiopia.
-- **Tests**: the two changed files through the CI shard wrapper at `4f2b15ce5`: 40 of 40, 0 skipped.
-  Twenty existing files that touch this table: green but for the two files above, fixed since.
-- **Mutants**, 11 of 11 caught: transport cost or up-front payment instead of the value, Urea's value on
-  DAP rows, blank as 0, payment blanked on a No, plain sum, payment copied to every plot, a payment that
-  admits a seed or a fertilizer row, letters in text amounts read as digits, 98 and 99 blanked.  The
-  data tests catch all but one: a payment that admits a seed row is caught by the synthetic test only
-  (no such line is in the files).
-- **Unit tier** with credentials hidden, `4f2b15ce5`: 23,163 passed, 7,443 skipped, 4 xfailed, 0 failed.  An
-  earlier run at `3b250409f` on an overloaded node lost two workers and failed one test on a git
-  timeout; neither recurred.
-- `git merge-tree` is clean against #2418 (`bdab86810`) and development (`e6b0f78b5`).
+- **Cold builds** in private roots, base `d302d4a1f` against `ce6cc21e8` (the later commit edits tests only).
+  All 30 tables built.  29 are equal.  `plot_inputs` goes from 180,526 to 185,737 rows: none lost, 5,211
+  added (1,386 other fertilizer, 3,825 `Farm-level` seed; 1,212 / 1,002 / 1,168 / 1,829 from 2013-14 on, none in
+  2011-12).  On the shared rows every earlier column is equal, in the same order.
+  `Feature('plot_inputs')(['Ethiopia'])` changes the same way.
+- **Transforms**: `nitrogen_kg`, `seed_kg` and `fertilizer_rate` give equal frames.  Only their notes on
+  plots without an amount move: nitrogen lines 69,024 to 70,410, plots with some 5,142 to 6,059, plots with
+  none 24,249 to 24,427; seed plots with none 24,997 to 27,790.
+- **Reports**: grain, null and missing-code reports are the same; the quantity screen names the same rows.
+- **Hashes**, base against head: 30 of 585 tables and 150 of 2,475 waves move, all Ethiopia; 0 of 53 build
+  fingerprints and 0 of 38 framework ones.  Positive control, a no-op in `ethiopia.py`: 30 tables, all Ethiopia.
+- **Tests that changed, with data**, through the CI wrapper at `6f88da3c2`: 5 files, 130 passed, 0 skipped.
+- **Other tests that read this table**, with data, at `be3e32659`: 788 passed, 16 skipped, and one failure in
+  `test_ethiopia_crop_codes_1252_wave_meaning.py`, updated since and in the row above.  The nitrogen test on
+  a warm Ethiopia (`test_867`) passes at `6f88da3c2`.
+- **Mutants**: 25 of 25 killed.  Number 23 (2015-16 other fertilizer, payment read as kilograms) survived at
+  first, and `test_the_other_fertilizer_rows_are_the_recorded_answers` was added for it.
+- **Unit tier**, whole suite with no credentials, at `ce6cc21e8`: 23,188 passed, 7,455 skipped, 4
+  xfailed, none failed.  The one test added after it is in the row above.
+- **`git merge-tree`** is clean against development `48d407485` and #2408, #2416, #2418, #2419 and #2428.
+
+Not checked: the World Bank panel and EPAR for the same payments, and whether the rest of the 2021-22
+fertilizer payments are on the scale of the other waves (the maintainer accepted them).
 
 ## Draft PR body
 
 > Addresses #2395 (step 1, Ethiopia).
 >
 > Ethiopia's `plot_inputs` now has `Value_purchased`: what the household says it paid, in Birr, for seed
-> (all five waves) and for Urea, DAP and NPS (from 2013-14).  Nothing is imputed: a blank is missing and
-> a recorded zero is zero.  Every other value, row and table is unchanged.
+> (all five waves), for Urea and DAP (from 2013-14), and for NPS and other inorganic fertilizer (from 2015-16).
+> Nothing is imputed: a blank is missing and a recorded zero is zero.
 >
-> - From 2013-14 the seed purchase is recorded per holder and crop, not per plot.  It is served only
->   where that crop is on one plot, like the purchased quantity already is.  3,685 payments for crops on
->   several plots are not served yet.
+> - **Seed.**  From 2013-14 the purchase is recorded per holder and crop, not per plot.  Where the crop is on
+>   one plot, that row has it.  Otherwise it is on one new row per household and crop, with
+>   `plot_id = 'Farm-level'`, the quantity bought and the payment (3,825 rows, 1,566,606 Birr).  A household's
+>   seed total is the sum of its rows, and equals the released one.
+> - **Other inorganic fertilizer** (blends) is a new input, `Other Inorganic Fertilizer`: 1,386 rows, 1,055 of
+>   them in 2021-22.  Its nitrogen content is not known, so `nitrogen_kg` leaves it out and names the plots,
+>   and `fertilizer_rate` leaves it out of both rates.
+> - **88 fertilizer payments were 100 times too large and are divided by 100.**  Each is marked in `Derivation`,
+>   and `derivation_inputs` gives the recorded amount.  2015-16: NPS 56, Urea 19, DAP 1; 2013-14: Urea 7, DAP 1;
+>   2018-19: DAP 4.  A payment is divided only if its price per kg is 30 times the usual one or more, and is
+>   normal after dividing: half to twice the usual price, or what another holder of the village paid.
+> - Five payments above 30 times the usual price do not fit and stay as recorded:
+>
+>   | Wave | Input | Kg used | Kg bought | Birr | Why |
+>   |---|---|---|---|---|---|
+>   | 2013-14 | DAP | 31 | 0.31 | 472 | the kg bought are wrong, not the payment |
+>   | 2015-16 | DAP | 12 | 0.12 | 163 | the same |
+>   | 2018-19 | NPS | 10 | 1 | 1,240 | this holder's Urea lines point to the kg |
+>   | 2021-22 | Urea | 2 | 2 | 1,300 | a third of the usual price after dividing |
+>   | 2021-22 | NPS | 8 | 8 | 9,000 | this holder pays about twice the divided price |
+>
 > - 2011-12 did not ask what was paid for fertilizer.  No wave asked for manure, compost or pesticide.
-> - 56 NPS payments of 2015-16 look 100 times too large.  They are served as recorded.
+> - 2013-14's six payments for other fertilizer are copies of the DAP payment on the same fields and are not
+>   served.
 >
-> The new tests compare every payment served with the released files, wave by wave.
+> Every row and value that was there before is unchanged, and so is every other table.  The tests compare
+> every payment, and every household's seed total, with the released files, wave by wave.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
