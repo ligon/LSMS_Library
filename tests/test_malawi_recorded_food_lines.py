@@ -1,4 +1,4 @@
-"""Malawi's food scripts drop the empty Module G lines before reading the text."""
+"""Malawi's food scripts drop the empty food lines before reading the text."""
 from __future__ import annotations
 
 import importlib.util
@@ -16,7 +16,7 @@ def _malawi():
     return module
 
 
-def test_lines_with_no_quantity_and_no_payment_are_dropped_early():
+def test_lines_with_no_quantity_acquired_and_no_payment_are_dropped_early():
     """Only those: what food_acquired_to_canonical would drop at the end."""
     def line(**amounts):
         blank = dict.fromkeys(["quantity_bought", "quantity_produced", "quantity_gifted", "expenditure"])
