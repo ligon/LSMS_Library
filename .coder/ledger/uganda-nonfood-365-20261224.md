@@ -8,4 +8,6 @@
   Rounds with their own numbering are recoded in their wave scripts.
 - Not done: Part E (non-consumption spending); `lorenz_curve(value='nonfood_expenditures')` adds up
   all windows, as it already did for Ethiopia, Nigeria and Togo.
+- After review: an education total that the education module contradicts leaves no remainder
+  (`total_contradicted`, 86 households; `education-total-contradicted` returns them).
 - Evidence: Uganda/_/CONTENTS.org, "The 365-day section".

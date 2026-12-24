@@ -217,9 +217,9 @@ UGANDA_12_MONTHS = {
     '2010-11': 2350988995.0,
     '2011-12': 2526830650.0,
     '2013-14': 3354672075.0,
-    '2015-16': 3939538602.0,
-    '2018-19': 4551846168.0,
-    '2019-20': 4243583630.0,
+    '2015-16': 3921320102.0,
+    '2018-19': 4180628668.0,
+    '2019-20': 4093583730.0,
 }
 
 
@@ -340,6 +340,27 @@ def test_what_a_total_holds_beyond_its_items():
     assert got.to_dict() == {'above': 20., 'no-items': 7., 'other-item': 4.}
 
 
+def test_a_total_the_member_questions_contradict_leaves_nothing():
+    from lsms_library.countries.Uganda._.uganda import derive_not_itemised
+    # household: (items, recorded total, total of the member questions)
+    said = {'agrees-with-total': (100., 1000., 1000.), 'no-module': (100., 1000., None),
+            'module-zero': (100., 1000., 0.), 'neither': (100., 700., 300.),
+            'below-8': (100., 799., 102.), 'above-12': (100., 1300., 104.),
+            'items-agree': (100., 130., 100.), 'ten-times': (90., 1000., 105.)}
+    rows = pd.DataFrame([(h, c, v) for h, (items, total, _) in said.items()
+                         for c, v in ((1, items), (9, total))], columns=['h', 'item', 'amount'])
+    module = pd.Series({h: m for h, (_, _, m) in said.items()}, dtype='float64')
+    served = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1,), module)
+    left = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1,), module, contradicted=True)
+    assert left.to_dict() == {'items-agree': 30., 'ten-times': 910.}
+    assert set(served.index) == set(said) - set(left.index)
+
+
+#: Households whose education total is contradicted, and what it holds beyond the items.
+UGANDA_CONTRADICTED = {'2015-16': (33, 18_218_500), '2018-19': (46, 371_217_500),
+                       '2019-20': (7, 149_999_900)}
+
+
 #: The items a recorded total adds up, by group: (code of the total, labels, rounds).
 UGANDA_TOTALS = {
     'health': (507, {'Consultation Fees', 'Medicines', 'Hospital/Clinic Charges',
@@ -375,7 +396,14 @@ def test_uganda_totals_are_counted_once(built, group, wave):
     j = df.index.get_level_values('j')
     served = df[j.isin(items | {REST[group]})].groupby(level='i')['Expenditure'].sum()
     assert not set(total.index) - set(served.index), 'a household lost its spending'
-    assert (served.reindex(total.index) >= total - 0.5).all()
+    short = (total - served.reindex(total.index)).loc[lambda s: s > 0.5]
+    if group == 'education':   # the member questions contradict these totals
+        left = uga.derivation_inputs(
+            'Uganda::nonfood_expenditures::education-total-contradicted', wave=wave)
+        assert set(short.index) == set(left.index.get_level_values('i'))
+        assert (len(short), short.sum()) == UGANDA_CONTRADICTED[wave]
+    else:
+        assert short.empty
 
     rest = df[j == REST[group]]
     key = f'Uganda::nonfood_expenditures::{group}-not-itemised'

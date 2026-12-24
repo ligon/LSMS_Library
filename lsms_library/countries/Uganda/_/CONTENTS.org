@@ -4844,17 +4844,17 @@ items is =Education Expenses, Not Itemised=.
 | households with a total                 |         2,199 |         2,240 |         2,191 |
 | total equals the items served           |         1,792 |         1,532 |         2,074 |
 | total above them: households            |           245 |           609 |            90 |
-| ... served as not itemised, UGX         |   152,494,852 |   813,607,696 |   205,586,032 |
+| ... by, UGX                             |   152,494,852 |   813,607,696 |   205,586,032 |
 | total below them: households            |           162 |            99 |            27 |
 | ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
 
 The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
 differs from the module, and by the whole gap, in 29, 49 and 15 of those households.
 
-*Much of "not itemised" is an error in the total, not spending.*  Counted in money, with the education
+*Much of what a total holds beyond its items is an error in the total, not spending.*  Counted in money, with the education
 module (=GSEC4=, =h4q15g= summed over the household) as the check:
 
-| served as not itemised                         |      2015-16 |       2018-19 |       2019-20 |
+| total above the items                          |      2015-16 |       2018-19 |       2019-20 |
 |------------------------------------------------+--------------+---------------+---------------|
 | all: households                                |          245 |           609 |            90 |
 | ... UGX                                        |  152,494,852 |   813,607,696 |   205,586,032 |
@@ -4873,13 +4873,22 @@ household's own items shows less: in six 2018-19 households the total is 9 to 11
 
 The largest amounts are such totals.  In 2019-20 three are exactly ten times their items:
 
-| recorded total |      items |     module | served as not itemised |
+| recorded total |      items |     module |      total minus items |
 |----------------+------------+------------+------------------------|
 |    136,660,000 | 13,666,000 | 13,666,000 |            122,994,000 |
 |     19,686,000 |  1,968,600 |  1,950,600 |             17,717,400 |
 |     10,035,000 |  1,003,500 |  1,003,500 |              9,031,500 |
 
-122,994,000 is the second largest amount of the whole 365-day list.  In 2018-19 the five largest (62.6, 59.8,
+*These households have no "not itemised" row*: those of the last two groups, 33, 46 and 7, with UGX
+18,218,500, 371,217,500 and 149,999,900.  What is served is UGX 134,276,352 (212 households), 442,390,196 (563)
+and 55,586,132 (83).  The rule is =total_contradicted= in =uganda.py=: the module has an amount, and equals the
+items within 1 shilling, or the total is 8 to 12 times the module's.  In two 2018-19 households (total 63,575,000
+and 60,929,000) the module has 5.4 and 5.1 million more than the items; that is not served either.  Read
+the 86 households back with
+=derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')=.  Health totals are served as
+before: in 2019-20 the illness module contradicts one household of 73 (UGX 31,500), and 2018-19 releases none.
+
+122,994,000 would be the second largest amount of the whole 365-day list.  In 2018-19 the five largest (62.6, 59.8,
 57.2, 53.7 and 36.0 million) come from totals 8.8 to 10 times the module's.
 
 *Two households have school fees that are far too high,* served as recorded.  In 2010-11 one has 243,000,000,

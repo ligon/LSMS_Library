@@ -24,7 +24,7 @@ myvars['last_365_days'] = dict(
         purchased='CED03', produced='CED04', given='CED05',
         # Bed sheets have a code of their own (3031), so 303 is curtains only.
         recode={303: 3032},
-        total=recorded_total('education', round))
+        total=recorded_total('education', round, '../Data/GSEC4.dta'))
 
 x = nonfood_expenditures(**myvars)
 

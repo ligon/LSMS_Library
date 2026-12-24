@@ -224,13 +224,13 @@ ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-tot
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
 ```
 
-**Be careful with `Education Expenses, Not Itemised`.** A large part of that money is not spending but
-recorded totals with a digit too many. Checked against the questions asked for each child, such
-totals make 10% of the amount in 2015-16, 45% in 2018-19 and 73% in 2019-20, where one row alone
-is UGX 122,994,000. Leave the item out if a few very large amounts would matter to you:
+Some education totals are wrong, often by a digit too many. The form also asks for education spending
+child by child. Where those answers equal the items, or the total is about ten times (8 to 12
+times) what they add up to, there is no `Education Expenses, Not Itemised` row: 86 households, UGX 539
+million. To see them, with the recorded total:
 
 ```python
-df[df.index.get_level_values('j') != 'Education Expenses, Not Itemised']
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')
 ```
 
 Some items have another name here than in the released files, because the amounts contradict the

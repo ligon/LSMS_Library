@@ -24,7 +24,7 @@ myvars = dict(fn='../Data/HH/gsec15c.dta',
 myvars['last_365_days'] = dict(
         fn='../Data/HH/gsec15d.dta', item='CED02', HHID='hhid',
         purchased='CED03', produced='CED04', given='CED05',
-        total=recorded_total('education', round))
+        total=recorded_total('education', round, '../Data/HH/gsec4.dta'))
 
 x = nonfood_expenditures(**myvars)
 
