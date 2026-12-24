@@ -160,6 +160,28 @@ def test_the_implied_weight_reads_no_implausible_sale():
     assert value(out, 'h1', 'stored')['KgSource'] == 'none'      # four sales, not five
 
 
+def test_the_implied_weight_is_from_the_sales_that_pass():
+    """Eleven Tas at 40 and nine at 60, a median of 40; a kilogram at 2: 20 kg.  Two at
+    9,000 would make the median 50, and would not make the spread too wide."""
+    rows = (sellers(6, price=2.0, u='Kg') + sellers(11, price=40.0, start=20)
+            + sellers(9, price=60.0, start=40) + sellers(2, price=9000.0, start=60)
+            + [row('h1', 'stored', 3.0, 'Tas')])
+    use = value(valued(rows), 'h1', 'stored')
+    assert (use['KgSource'], use['Quantity_kg']) == ('price_implied', pytest.approx(60.0))
+
+
+def test_a_sack_whose_kilograms_are_not_its_total_does_not_vote_per_kilogram():
+    """Ten sacks of 100 kg recorded as 100 kg (the F4 signature): 1,000 a kilogram by
+    the record, 100 in truth.  h1's 100 a kilogram is not held against them."""
+    rows = [row(f's{k}', 'sold', 10.0, 'Sac (100 Kg)', value=100000.0, kg=100.0) for k in range(4)]
+    rows += [row('h1', 'sold', 50.0, 'Kg', value=4000.0, kg=50.0),
+             row('h1', 'stored', 3.0, 'Kg')]
+    out = valued(rows)
+    assert counts(out)['donors']['f4_signature'] == 4
+    assert value(out, 'h1', 'sold')['valuation_caution'] == UNSEEN
+    assert value(out, 'h1', 'stored')['Value'] == 240.0
+
+
 def test_ethiopias_section_12_sales_are_compared_once():
     cp = pd.DataFrame([dict(t=E1, v='A', i=f's{k}', j='Avocado', production_obs='reported:s12:1:1',
                             Quantity_sold=1.0, Unit_sold='Kg', Value_sold=p, Derivation=S12)

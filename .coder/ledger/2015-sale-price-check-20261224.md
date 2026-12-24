@@ -1,0 +1,70 @@
+# Prior-Art Ledger: sale prices compared with other sellers (issue 2015)
+
+> Branch `sweep/sale-price-screen-20261224`, from development `386da1360`. Inherits
+> `sweep-crop-disposition-value-20261222.md` and `sweep-crop-valuation-checks-20261223.md`.
+
+**Search tier used:** ripgrep+git floor (GitNexus unavailable on Savio).
+
+## §1 Task, restated
+
+Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x both ways):
+
+- a sale priced more than 10x above or below the median of at least three OTHER households
+  prices nothing: its own household's uses are blank and counted, and nobody else reads it;
+- a use priced from fewer than three sellers keeps its value and is counted under its own name.
+
+## §2 Existing machinery
+
+| symbol | path | use |
+|---|---|---|
+| `SURVEY_KG_PRICE_BAND` (0.1, 10) | `quantity_audit.py` | reused: the library's band for a price comparison (#1559) |
+| `_other_sellers` | `crop_valuation.py` (#2263) | reused as it is: one vote per household, own household left out |
+| `_median_ladder`, `_own_prices` | `crop_valuation.py` | reused; their donors lose the failing sales |
+| `median_price_valuation` | `transformations.py` | not touched: country hashes fold it |
+| `audit_quantities` (Site Q) | `quantity_audit.py` | not extended: it judges against a p90, finds no low price, and leaves UGX 1.9 billion more in Uganda |
+
+## §3 Definitions
+
+- Comparison, first that has three others: same wave, crop, state and unit; same wave, crop and
+  state per kilogram; same wave and crop per kilogram. The last only judges, it never prices.
+- Kilograms are the record's own or a stated mass, never a factor the caller passes, so
+  `shipped_factors=` moves no verdict. A sale with the F4 sack signature has no price per kilogram.
+- The verdict is on sales; `valuation_caution` names it. `valuation_withheld` names the blank uses.
+
+## §4 Choices
+
+- A use whose own failing sale would have priced it is blank even where the same household has
+  no other sale; where it has another sale that passes, that one prices it.
+- A sale Site Q flags still leaves its household's uses to the median (ruling Q6, #2263). A
+  price-flagged sale does not. The two rulings differ; both are applied as given.
+- Sales of a household under `holdout=` neither vote nor are judged: a holdout must predict.
+- `ethiopia_gross_output.py` weighs a harvest without the failing sales, as the uses are weighed.
+- Failing sales leave the price-implied weights too. Their cells then agree better, so more units
+  get a weight: Burkina Faso 6,211 to 7,631 uses, Ethiopia 9,728 to 10,300 in all.
+
+## §5 Results
+
+| | sales failing (high, low) | uses blank (own, only failing) | total before | after |
+|---|---|---|---:|---:|
+| Uganda | 877 (363, 514) | 631, 47 | 31.74 bn | 9.06 bn |
+| Ethiopia | 392 (144, 248) | 363, 0 | 569.5 m | 113.9 m |
+| Mali | 24 (9, 15) | 29, 0 | 1,006.7 m | 1,013.4 m |
+| Burkina Faso | 21 (5, 16) | 26, 13 | 527.8 m | 529.5 m |
+
+Uses priced from fewer than three sellers: 6,878, 4,643, 200, 883, the proposal's counts.
+Differences from the proposal's trial: it did not judge Ethiopia's section 12 sales (256 uses
+there, 363 here), let sacks with the F4 signature vote per kilogram (Mali, 25 sales and 30 uses),
+and used the median where a second price existed (Uganda, 3 uses).
+
+The "before" frames are of `74df2a8fd`; between it and `386da1360` the valuation changed only in
+how its input rows are stored, and the default tables are equal.
+
+**Not caught.** A sale is judged per unit first. Where that price is ordinary and the recorded
+kilograms are not (Mali: 15 sacks of 100 kg, 5 kg), the price per kilogram is absurd and prices the
+household's uses in other units: 18 uses in Uganda (1.2% of the value), 7 in Mali (0.5%), 6 in Burkina Faso
+(0.7%), 0 in Ethiopia, counted as own prices more than 10x above three or more others per
+kilogram. Judging the price per kilogram as well would catch these; not ruled, not built.
+
+## §6 Proof
+
+PROOF

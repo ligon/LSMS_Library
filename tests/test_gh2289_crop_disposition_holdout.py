@@ -184,9 +184,9 @@ def test_omitted_the_frame_and_its_record_are_as_before():
 # --- one sale source --------------------------------------------------------
 
 def test_a_withheld_household_is_priced_by_the_others():
-    """h1 sells at 1000 a Tas; the other twelve at 10.  Its own sale prices its
+    """h1 sells at 90 a Tas; the other twelve at 10.  Its own sale prices its
     use until it is withheld; its sale row is served either way."""
-    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=1000.0),
+    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=90.0),
                                       row('h1', 'consumed', 2.0, 'Tas')]
     df = frame(rows)
     plain = valued(FakeCountry(geo=GEO), df)
