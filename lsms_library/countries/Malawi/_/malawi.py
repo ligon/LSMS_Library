@@ -654,6 +654,68 @@ def attach_food_factors(df, table, items, by='item', food='i'):
     return df
 
 
+def _specify_text(value):
+    """An other-specify text for exact comparison: upper case, single spaces."""
+    return pd.NA if pd.isna(value) else ' '.join(str(value).upper().split())
+
+
+def _states_metric_amount(label):
+    """Does the library read kilograms off this unit label ('Grams', '50 Kg')?"""
+    from lsms_library.transformations import KNOWN_METRIC, _parse_explicit_metric
+    if pd.isna(label):
+        return False
+    return (str(label).strip().lower() in KNOWN_METRIC
+            or _metric_kg_factor(label) is not None
+            or _parse_explicit_metric(label) is not None)
+
+
+def specify_text_factors(factors, items, by='item'):
+    """Published factors keyed by what an OTHER (SPECIFY) line wrote.
+
+    The IHS5 file prints code 23 once per specify text (``Otherunit``), not
+    once per food.  Returns two Series like :func:`published_food_factors`'s,
+    whose ``unit`` level is a text: the file's own code-23 texts, and the names
+    of units that have their own code.  A name printed with two codes for one
+    food and region is left out of the second.
+    """
+    other = is_other_specify_code(factors['unit_code'])
+    cells = factors.assign(unit_code=factors['Otherunit'].where(
+        other, factors['unit_name']).map(_specify_text))
+    named = cells[~other]
+    named = named[~named.duplicated(['region', 'item_name', 'unit_code'], keep=False)]
+
+    def keyed(part):
+        listed = items[items['factor_item'].isin(part['item_name']) | items['factor_item'].isna()]
+        return published_food_factors(part, listed, by=by)
+    return keyed(cells[other]), keyed(named)
+
+
+def attach_specify_factors(df, table, by_text, by_name, food='i'):
+    """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
+
+    ``table`` is keyed on the unit code, and its code-23 entry can only be an
+    average over texts: soya flour in grams was given the weight of a bucket.
+    In order: the file's figure for exactly this text; for a text that states
+    a metric amount none, so that the library reads the label; the figure of
+    the unit with exactly this name; otherwise the average, as before.
+    Call it before :func:`handling_unusual_units`, which rewrites the texts.
+    """
+    region, foods = df['m'].astype('string'), df[food].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        other = is_other_specify_code(df[f'unitcode_{src}']).to_numpy()
+        text = df[f'unitsdetail_{src}'].map(_specify_text).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, text], names=table.index.names)
+        own = by_text.reindex(key).to_numpy()
+        name = by_name.reindex(key).to_numpy()
+        metric = (df[f'unitsdetail_{src}'].map(_clean_freetext_unit)
+                  .map(_states_metric_amount).to_numpy(dtype=bool))
+        average = df[f'cfactor_{src}'].to_numpy(dtype=float)
+        by_rule = np.select([~np.isnan(own), metric, ~np.isnan(name)],
+                            [own, np.nan, name], default=average)
+        df[f'cfactor_{src}'] = np.where(other, by_rule, average)
+    return df
+
+
 # ---- Food-label normalization & harmonize_food application ----------------
 #
 # Three flavors of mangled en-dash show up in the raw food-item .dta values

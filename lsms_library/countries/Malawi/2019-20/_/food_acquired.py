@@ -9,7 +9,7 @@ import numpy as np
 import json
 from malawi import (handling_unusual_units, published_food_factors, attach_food_factors,
                     food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
-                    is_other_specify_code)
+                    is_other_specify_code, specify_text_factors, attach_specify_factors)
 from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
@@ -71,17 +71,24 @@ df['unitcode_gifted'] = df['unitcode_gifted'].str.upper()
 
 # Published kilograms per unit, by region, food number and unit.  The file has
 # one factor per cell except unit 23, OTHER (SPECIFY), where it has one per
-# specify text; those are averaged, as before (GH #1074).
+# specify text.  A line reads the figure of its own text; the average over the
+# texts remains only for texts the file does not print (attach_specify_factors).
 conversions['region'] = conversions['region'].replace({'South': 'Southern'})
+by_text, by_name = specify_text_factors(conversions, factor_items, by='item_code')
 other = conversions['unit_code'].eq('23')
 conversions = pd.concat([
     conversions.loc[~other, ['region', 'item_name', 'unit_code', 'factor']],
     conversions[other].groupby(['region', 'item_name', 'unit_code'],
                                as_index=False)['factor'].mean()])
-df = attach_food_factors(df.reset_index(),
-                         published_food_factors(conversions, factor_items, by='item_code'),
-                         factor_items, by='item_code',
-                         food='item_code').set_index(['j', 'i'])
+factors = published_food_factors(conversions, factor_items, by='item_code')
+df = attach_food_factors(df.reset_index(), factors, factor_items, by='item_code',
+                         food='item_code')
+# One juice line reads '350L BOTTLE' (5 of them): 350 litres is a slip and what
+# was meant is not recorded, so the line has no usable unit.
+for s in ['consumed', 'bought', 'produced', 'gifted']:
+    df[f'unitsdetail_{s}'] = df[f'unitsdetail_{s}'].replace('350L BOTTLE', pd.NA)
+df = attach_specify_factors(df, factors, by_text, by_name,
+                            food='item_code').set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed','bought','produced','gifted'])
 
 # GH #1074 ruling (@ligon 2026-11-03): a row served u = 'Unknown' ("no unit
