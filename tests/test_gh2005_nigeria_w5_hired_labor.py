@@ -11,9 +11,11 @@ import pandas as pd
 import pytest
 
 from lsms_library.countries.Nigeria._ import nigeria as ng
-from lsms_library.derivations import records_for
+from lsms_library.derivations import records_for, union_keys
+from lsms_library.labor_days import WORKERS_TIMES_DAYS
 
 KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
+PRODUCT_KEY = '::plot_labor::workers-times-days'
 FAMILY_KEY = 'Nigeria::plot_labor::w5-family-days-per-week'
 T = '2024Q1'
 
@@ -48,11 +50,10 @@ def test_days_are_workers_times_days_and_pay_is_that_times_the_rate(hired, roste
 
 def test_only_a_plot_of_the_phone_study_carries_the_window_key(hired, roster):
     out = ng.derive_w5_hired_labor(hired, roster)
-    assert out.Derivation.isna().tolist() == [True, False]
-    assert out.Derivation.iloc[1] == KEY
+    assert out.Derivation.tolist() == [PRODUCT_KEY, union_keys([KEY, PRODUCT_KEY])]
     # The key marks the window.  It changes no number.
     other = ng.derive_w5_hired_labor(hired, roster.assign(mm_plot=2))
-    assert other.Derivation.isna().all()
+    assert other.Derivation.eq(PRODUCT_KEY).all()
     pd.testing.assert_frame_equal(out[['PersonDays', 'Wage']], other[['PersonDays', 'Wage']])
 
 
@@ -77,6 +78,8 @@ def test_the_registry_names_both():
     assert 'LOWER BOUND' in records[KEY].rule
     assert records[FAMILY_KEY].rows == 0
     assert ng.W5_HIRED_WINDOW_KEY == KEY
+    assert ng.WORKERS_TIMES_DAYS_KEY == WORKERS_TIMES_DAYS == PRODUCT_KEY
+    assert 'Nigeria' in records[PRODUCT_KEY]['countries']
 
 
 # ---------------------------------------------------------------------------
@@ -162,10 +165,12 @@ def test_no_family_and_no_exchange_row_is_served(served):
 def test_the_short_windows_are_marked_and_their_answers_returned(served):
     import lsms_library as ll
     w5 = _w5(served)
-    marked = w5[w5.Derivation.notna()]
-    assert set(marked.Derivation) == {KEY}
+    both = union_keys([KEY, PRODUCT_KEY])
+    assert set(w5.Derivation) == {PRODUCT_KEY, both}
+    marked = w5[w5.Derivation == both]
     assert len(marked) == 712 and marked.PersonDays.sum() == 8554
     counts = served.attrs['derivations']['Nigeria']
+    assert counts[PRODUCT_KEY]['rows'] == 3434
     assert counts[KEY]['rows'] == 712 and counts[FAMILY_KEY]['rows'] == 0
 
     c = ll.Country('Nigeria')
@@ -179,3 +184,17 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
     weekly = c.derivation_inputs(FAMILY_KEY)
     assert len(weekly) == 14005 and weekly.sa2aq2.between(1, 7).all()
     assert set(weekly.index.get_level_values('source')) == {'family'}
+
+
+@pytest.mark.requires_s3
+def test_the_product_key_returns_the_answers_of_every_hired_row(served):
+    import lsms_library as ll
+    from lsms_library.labor_days import workers_times_days
+    w5 = _w5(served)
+    raw = ll.Country('Nigeria').derivation_inputs(PRODUCT_KEY)
+    w5 = w5.reorder_levels(raw.index.names).sort_index()
+    raw = raw.sort_index()
+    assert raw.index.is_unique and raw.index.tolist() == w5.index.tolist()
+    days = workers_times_days(raw[[f'sa2bq2_{k}' for k in (1, 2, 3)]],
+                              raw[[f'sa2bq3_{k}' for k in (1, 2, 3)]])
+    assert days.tolist() == w5.PersonDays.tolist()

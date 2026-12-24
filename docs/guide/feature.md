@@ -210,7 +210,8 @@ holds it only for plots that also hired.
 **The days cover two different windows.** On 712 of the 3,434 plots they are
 counted from the household's last phone interview (median 64 days), on the
 others from the planting visit (median 188 days). The 712 rows carry
-`Nigeria::plot_labor::w5-hired-since-last-phone-call` in `Derivation`. For the
+`Nigeria::plot_labor::w5-hired-since-last-phone-call` in `Derivation`, next to
+the key for workers times days, which every row of the round has. For the
 season, their days and pay are a lower bound.
 
 ```python

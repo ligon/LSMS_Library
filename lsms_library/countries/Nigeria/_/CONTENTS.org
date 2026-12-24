@@ -7695,7 +7695,8 @@ completed call.  =secta1_harvestw5= holds both facts per plot: =mm_plot= and
 (21 households have plots of both kinds.)  What the 712 plots hired between
 the planting visit and that call was asked by phone; the BID announces files
 for the calls and we hold none.  So their days and pay are a lower bound for
-the season; they carry =w5-hired-since-last-phone-call= in =Derivation=.
+the season; they carry =w5-hired-since-last-phone-call= in =Derivation=, beside
+=::plot_labor::workers-times-days=, which every 2024Q1 row carries.
 
 *Family time is not a total.*  2018-19 asked on how many days a member worked
 on the plot since the last interview.  2023-24 asks days PER WEEK (=sa2aq2=,

@@ -891,10 +891,12 @@ Data Scheme:
     # of weeks (_/derivations.yml, w5-family-days-per-week: 0 rows served, the
     # answers are its inputs).  Exchange labour is released only for plots
     # that also hired, so it is not served either.
-    #   Derivation  on 712 of the 3,434 W5 rows: the days are counted from the
+    #   Derivation  on every W5 row: PersonDays is workers x days
+    #               (::plot_labor::workers-times-days).  On 712 of the 3,434
+    #               a second key says that the days are counted from the
     #               last phone call and not from the planting visit, so they
     #               are a lower bound for the season
-    #               (w5-hired-since-last-phone-call).  NA on every other row.
+    #               (w5-hired-since-last-phone-call).  NA on the earlier rounds.
     #               Declared in lsms_library/data_info.yml, not here.
     index: (t, i, plot_id, source)
     PersonDays: float

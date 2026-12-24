@@ -1790,7 +1790,7 @@ Nigeria::plot_labor::w5-hired-since-last-phone-call:
     mixed-mode phone interview, not from the planting visit.  PersonDays is
     workers x days of a typical worker, summed over men, women and children
     (sa2bq2 x sa2bq3), and Wage is that times the pay per person per day
-    (sa2bq5), exactly as on the 2024Q1 rows without the key.  What differs is
+    (sa2bq5), exactly as on the 2024Q1 rows without this key.  What differs is
     the window: a median of 64 days before the interview against 188 days
     for the other plots.  Hired work between the planting visit and that last
     call is in no file held here, so for the season these days and this pay
