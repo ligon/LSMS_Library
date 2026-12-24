@@ -159,7 +159,7 @@ def test_owned_wave_writer_seed_and_input_semantics(modern_plot, monkeypatch):
     f = rows[rows.Carrier_role.eq('reported_F_purchase').fillna(False)]
     assert f[['i', 'input', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased']].values.tolist() == [
         ['cs-24-shared', 'Urea Fertilizer', 50, 'Kilogramme', 900],
-        ['retained-last', 'Insecticide', 100, 'Millilitre', 0]]
+        ['retained-last', 'Insecticide', 100, 'Milliliter', 0]]
     assert f.input_obs.str.extract(r':(\d+/field:\w+)$')[0].tolist() == ['0/field:ag_f07a', '1/field:ag_f07a']
     # Module E: the same, on rows of its own; 24, "any other input", names none.
     e = rows[rows.Carrier_role.eq('reported_E_coupon_purchase').fillna(False)]
