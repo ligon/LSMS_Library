@@ -336,7 +336,7 @@ GLSS3 and GLSS4 (one form) speak one vocabulary.  Verbatim source wording:
 | Oil (coconut)                  | Oils, Fats                     |      28 | Coconut oil                                     |      27 | Coconuts oil                   |
 | Oil (groundnut)                | Oils, Fats                     |      29 | Groundnut oil                                   |         |                                |
 | Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |         |                                |
-| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
+| Oil (palm)                     | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
 | Shea Butter                    | Oils, Fats                     |      32 | Shea butter                                     |         |                                |
 | Margarine                      | Oils, Fats                     |      33 | Margarine                                       |         |                                |
 | Other Oils                     | Oils, Fats                     |      34 | Other Vegetable oil & fats                      |         |                                |
@@ -477,7 +477,7 @@ code 5 (Rice imported vs Sorghum, n=50) and codes 47-49, flagged in =Note=.
 | 19   | Groundnuts (shelled)                                            | Groundnut                        | yes  | Kilogram     | 1     | GLSS4 code 20                                                                |
 | 20   | Groundnut oil (1 beer bottle)                                   | Oil (groundnut)                  | yes  | Beer Bottle  | 1     | GLSS4 code 21                                                                |
 | 21   | Palm kernel oil (1 beer bottle)                                 | Oil (palm kernel)                | yes  | Beer Bottle  | 1     | GLSS4 code 22                                                                |
-| 22   | Palm oil (1 beer bottle)                                        | Oil (red palm)                   | yes  | Beer Bottle  | 1     | GLSS4 code 23                                                                |
+| 22   | Palm oil (1 beer bottle)                                        | Oil (palm)                       | yes  | Beer Bottle  | 1     | GLSS4 code 23                                                                |
 | 23   | Margarine (Blue Band)                                           | Margarine                        | yes  | Kilogram     | 1     | GLSS4 code 24                                                                |
 | 24   | Avocado pear                                                    | Avocado                          | yes  | Kilogram     | 1     | GLSS4 code 25                                                                |
 | 25   | Banana                                                          | Banana                           | yes  | Kilogram     | 1     | GLSS4 code 26                                                                |
