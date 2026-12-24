@@ -1,5 +1,4 @@
 |  Code | Preferred Label                                | Aggregate Label                    |
-|-------+------------------------------------------------+------------------------------------|
 |   201 | Men's Clothing                                 | Clothing and Footwear              |
 |   202 | Women's Clothing                               | Clothing and Footwear              |
 |   203 | Children's Clothing                            | Clothing and Footwear              |
