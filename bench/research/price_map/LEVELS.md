@@ -2,7 +2,7 @@
 
 `levels.py` turns the cell prices of `model.py` into one food price level for each country-wave and each region-wave: how
 much local currency buys one common unit of food. No outside price, exchange rate, CPI or PPP is used, and `score.py` was not
-run. The levels are in `$S/pm`, not in git. This file has the method, the checks and what can move the result.
+run. The levels are in `$S/pm`; the regional ones over 30 or more households are also in `tables/`. This file has the method, the checks and what can move the result.
 
 **To compare countries, use the second index** (`levels_between.parquet`, next section). The first index, described after it, is kept beside it.
 The regional index is unchanged.
