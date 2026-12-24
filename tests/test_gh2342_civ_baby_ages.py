@@ -33,6 +33,7 @@ def test_the_age_rule(wave):
     age = get_formatting_functions(ROOT / wave / '_' / 'mapping.py', 'mapping')['Age']
     people = [  # AGEY, AGEM, YB, served
         (NONE, 0.0, NONE, 0), (NONE, 11.0, NONE, 0), (NONE, 11.0, year - 1, 0),
+        (NONE, 12.0, NONE, 1), (NONE, 30.0, NONE, 2),   # in no file so far
         (NONE, NONE, year, 0),                  # the birth year alone
         (NONE, NONE, year - 3, 3),
         (NONE, NONE, year + 1, None),           # born after the survey's first year

@@ -21,6 +21,7 @@ _tools._exec_declared_source_module(_spec, _ihps_country)
 ihps_baseline_status = _ihps_country.ihps_baseline_status
 _ihps_panel_cluster_features = _ihps_country.ihps_panel_cluster_features
 _carry_ihps_stratum = _ihps_country.carry_ihps_stratum
+_fill_visit_2_age = _ihps_country.fill_visit_2_age
 
 from malawi_sample_component import ihs_component, ihps_component
 
@@ -178,3 +179,8 @@ def interview_date(df):
     from _malawi_interview_dates import parsed_interview_dates
 
     return parsed_interview_dates(df, '2016-17', panel_visit=True, sentinels=('##N/A##',))
+
+
+def household_roster(df):
+    """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
+    return _fill_visit_2_age(df, wave='2016-17')
