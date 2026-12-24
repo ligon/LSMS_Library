@@ -195,7 +195,7 @@ SERVED = {
     ('2012Q3', 'False'): 9707, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1734,
     ('2015Q3', 'False'): 9844, ('2015Q3', 'NA'): 16, ('2015Q3', 'True'): 1812,
     ('2018Q3', 'NA'): 14091,
-    ('2023Q3', 'NA'): 9989,
+    ('2023Q3', 'NA'): 10003,   # 14 of them "other (specify)" crops, GH #2374
 }
 #: Seed rows served with nothing but u = Unknown ("seed used, amount unknown"),
 #: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
