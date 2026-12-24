@@ -655,7 +655,7 @@
 # (2026-12-22): a state conversion (Q3) and a food-purchase price (Q5).
 
 ::crop_disposition::kg-stated-mass:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use with a positive
@@ -679,7 +679,7 @@
       evidence: "GH #2015 stage 2, ruling Q2 (a), 2026-12-22; the same layers crop_production's harvest_kg serves"
 
 ::crop_disposition::kg-shipped-factor:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=..., shipped_factors=table), with a
@@ -706,7 +706,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q8-1, 2026-12-22: the caller passes the factors, under their own KgSource; never used by default"
 
 ::crop_disposition::kg-price-implied:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use (not a sale)
@@ -745,7 +745,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q3 (a), 2026-12-22"
 
 ::crop_disposition::value-own-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     Only under crop_disposition(valuation='sale_price').  A reported non-sale
@@ -788,7 +788,7 @@
       evidence: "maintainer rulings Q6 (a) and (b) and Q8-4, 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"
 
 ::crop_disposition::value-own-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-own-sale-price-unit, per kilogram: a use with kilograms whose
@@ -801,7 +801,7 @@
   assumptions: [*crop_value_farmgate, *crop_value_donors]
 
 ::crop_disposition::value-median-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use no own price serves is valued at Quantity times the median price
@@ -815,7 +815,7 @@
   assumptions: [*crop_value_farmgate, *crop_value_donors]
 
 ::crop_disposition::value-thin-national-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-unit where no cell, the national one included,
@@ -836,7 +836,7 @@
       evidence: "maintainer ruling Q4 (a), 2026-12-22"
 
 ::crop_disposition::value-median-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use with kilograms that no own price and no 10-sale cell per unit
@@ -849,7 +849,7 @@
   assumptions: [*crop_value_farmgate, *crop_value_donors]
 
 ::crop_disposition::value-thin-national-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-kg where no cell holds 10 sales: the national

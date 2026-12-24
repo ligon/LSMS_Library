@@ -68,6 +68,13 @@ interview_date:
             datetime: hh_a23_2
             calendar: gregorian
             resolution: day
+    # Dependency-only: mapping.interview_date reads `visit`, the visit that
+    # collected food, from these item-level files (GH #2234).
+    inference_sources:
+        file:
+            - Full_Sample/Household/hh_mod_g1.dta
+            - Full_Sample/Household/hh_mod_g2.dta
+            - Full_Sample/Household/hh_mod_g3.dta
 
 cluster_features:
     dfs:

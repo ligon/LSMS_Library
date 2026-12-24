@@ -61,8 +61,9 @@ Reported columns ONLY:
                      See CONTENTS.org, GLSS7 price survey, and GH #826.
 * ``Description``    the free text the survey attaches to the row beyond
                      ``j``/``u``: the form's own item label (so two items the
-                     ``harmonize_food`` axis folds together -- "Goat (fresh)"
-                     and "Fresh mutton" -> ``Goat`` -- stay distinguishable),
+                     ``harmonize_food`` axis folds together -- "Milo (Tin)"
+                     and "Bournvita (Tin)" -> ``Chocolate Drink`` -- stay
+                     distinguishable),
                      the 2012-13 non-food basis (``s2desc``, "20 PIECES"), the
                      2016-17 brand (``itname``) and other-unit text.
 

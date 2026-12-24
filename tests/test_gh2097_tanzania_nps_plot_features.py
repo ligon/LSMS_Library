@@ -254,6 +254,7 @@ def _modern():
 
 RB, MB = "3885/AG_SEC_02.dta", "3885/AG_SEC_3B.dta"  # roster, module
 MEMBERS = ("AG_SEC_02.dta", "AG_SEC_3A.dta", "AG_SEC_3B.dta")
+CONTROL = ["SeasonUse", "StillHeld", "NoLongerHeldReason"]  # issue 2427
 
 
 def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
@@ -264,8 +265,11 @@ def test_modern_short_rows_take_3b_answers_and_no_area(plot_features_for_wave):
     long = out.xs("long rains", level="season").droplevel("t")
     short = out.xs("short rains", level="season").droplevel("t")
     base = plot_features_for_wave("2019-20", sec02, sec3a, COLMAP).droplevel("t")
-    pd.testing.assert_frame_equal(long.drop(columns=["SourceMember", "Derivation", "season_year"]), base,
-                                  check_dtype=False)
+    pd.testing.assert_frame_equal(
+        long.drop(columns=["SourceMember", "Derivation", "season_year", *CONTROL]), base, check_dtype=False)
+    # Issue 2427: 3A's use on the long row; 2019-20 has no plot history.
+    assert long["SeasonUse"].tolist() == ["cultivated", "cultivated", "fallow", "cultivated"]
+    assert short[CONTROL].isna().all().all() and long[CONTROL[1:]].isna().all().all()
     assert long["Derivation"].tolist() == [pd.NA, AREA, AREA, AREA]
     # 3B decides (ruling S2-Q9, 2026-12-22): 3B answers on 1 and 3.  The roster's
     # yes on 2 and 4 serves nothing (it was the union of 2026-12-21).
@@ -316,6 +320,73 @@ def test_modern_3b_gate_decides_and_names_the_roster(plot_features_for_wave):
                                    "short_rows_masked_unanswered", "module_rule")} == {
         "both": 2, "roster_only": 1, "module_only": 1, "3b_answers_not_served": 1,
         "short_rows_masked_unanswered": 1, "module_rule": "ag3b_00 == 1"}
+
+
+# --- use and control of a plot (issue 2427) -----------------------------------------
+
+def _history():
+    """Plots 1, 2, 4 were listed before; 2 was given up, 4 has no answer, 3 is new."""
+    nan = float("nan")
+    sec02, sec3a, sec3b = _modern()
+    earlier = ["M1", "M2", "", "M4"]
+    sec02, sec3a = sec02.assign(ag2a_05=earlier), sec3a.assign(prevplot_id=earlier)
+    sec02.loc[1, ["ag2a_04", "ag2a_09"]] = nan
+    sec3a.loc[1, [c for c in sec3a if c.startswith("ag3a_")]] = nan
+    # Another row order than the roster's, and NA for the blank earlier number.
+    history = pd.DataFrame({"sdd_hhid": ["s1"] * 4, "plotnum": [4, 3, 2, 1],
+                            "ag01_01": ["M4", pd.NA, "M2", "M1"], "ag01_04": [nan, nan, 2, 1],
+                            "ag01_11": [nan, nan, 5, nan]})
+    return history, sec02, sec3a, sec3b
+
+
+def test_control_answers_reach_their_own_long_row(plot_features_for_wave):
+    history, sec02, sec3a, sec3b = _history()
+    # 3A in another order than the roster: values must follow the plot, not the row.
+    out, _ = T.modern_plot_features("2020-21", 5639, sec02, sec3a.iloc[::-1], sec3b, COLMAP, COLMAP3B,
+                                    ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
+    assert [str(out[c].dtype) for c in CONTROL] == ["string", "boolean", "string"]
+    long = out.xs("long rains", level="season").droplevel(["t", "i"])
+    assert long.index.is_unique and len(long) == 4  # the plot given up keeps its row
+    got = {k: [None if pd.isna(v) else v for v in long.loc[k, CONTROL]] for k in long.index}
+    assert got == {"1": ["cultivated", True, None], "2": [None, False, "given_away"],
+                   "3": ["fallow", None, None], "4": ["cultivated", None, None]}
+    assert out.xs("short rains", level="season")[CONTROL].isna().all().all()
+
+
+def test_use_and_reason_words_are_declared():
+    columns = _canonical()["Columns"]["plot_features"]
+    scheme = load_yaml(TZ / "_/data_scheme.yml")["Data Scheme"]["plot_features"]
+    for column in CONTROL:
+        assert columns[column]["optional"] is True and scheme[column]["optional"] is True
+        assert columns[column]["type"] == scheme[column]["type"]
+    assert list(columns["SeasonUse"]["spellings"]) == list(T.SEASON_USE.values())
+    assert list(columns["NoLongerHeldReason"]["spellings"]) == list(T.NO_LONGER_HELD_REASON.values())
+
+
+@pytest.mark.parametrize("member, change, match", [
+    ("history", lambda f: pd.concat([f, f.iloc[[0]]]), "duplicate plots in ag_sec_01"),
+    ("history", lambda f: f.iloc[1:], "hold different plots"),
+    ("roster", lambda f: f.assign(plotnum=[1, 2, 3, 9]), "ag_sec_02 hold different plots"),
+    ("detail", lambda f: f.assign(prevplot_id=["M2", "M1", "", "M4"]), "ag_sec_3a disagree on the earlier"),
+    ("roster", lambda f: f.assign(ag2a_05=["M1", "", "", "M4"]), "ag_sec_02 disagree on the earlier"),
+    ("history", lambda f: f.assign(ag01_04=[1, 1, 2, 1]), "no earlier number"),
+    ("history", lambda f: f.assign(ag01_11=[5, float("nan"), 5, float("nan")]), "not reported as given up"),
+    ("history", lambda f: f.assign(ag01_04=[3, float("nan"), 2, 1]), "ag01_04 has codes"),
+    ("history", lambda f: f.assign(ag01_11=[float("nan"), float("nan"), 7, float("nan")]), "ag01_11 has codes"),
+])
+def test_control_refuses_members_that_do_not_match(member, change, match):
+    history, sec02, sec3a, _ = _history()
+    frames = {"history": history, "roster": sec02, "detail": sec3a}
+    T.plot_control(**frames, household="sdd_hhid", plot="plotnum")
+    frames[member] = change(frames[member])
+    with pytest.raises(ValueError, match=match):
+        T.plot_control(**frames, household="sdd_hhid", plot="plotnum")
+
+
+def test_an_unknown_use_code_is_refused():
+    assert T.season_use(pd.Series([1.0, None, 6.0], name="ag3a_03")).tolist() == ["cultivated", pd.NA, "other"]
+    with pytest.raises(ValueError, match="ag3a_03 has codes"):
+        T.season_use(pd.Series([1, 7], name="ag3a_03"))
 
 
 def test_modern_acquisition_code_11_is_unknown_ownership(plot_features_for_wave):
@@ -403,6 +474,48 @@ def test_served_flags_and_rented_out_by_round_sample_and_season(served):
                int((g["Tenure"] == "rented_out").sum()))
            for k, g in f.groupby(["t", "season", "catalog"])}
     assert got == SERVED_FLAGS
+
+
+# Issue 2427, long-rains rows: SeasonUse, then StillHeld and its reasons.
+SEASON_USE = {
+    "2019-20": {"cultivated": 1031, "other": 719, "fallow": 216, "rented_out": 25, "forest": 23,
+                "given_out": 16, "<NA>": 275},
+    "2020-21": {"cultivated": 3838, "other": 617, "fallow": 848, "rented_out": 70, "forest": 150,
+                "given_out": 80, "<NA>": 957},
+}
+REASONS = {"taken": 303, "given_away": 208, "stopped_renting": 185, "sold": 170, "abandoned": 71,
+           "redistributed_by_village": 11, "<NA>": 3}
+
+
+def _counts(x):
+    return x.astype("string").fillna("<NA>").value_counts().to_dict()
+
+
+@pytest.mark.requires_s3
+def test_served_use_and_control(served):
+    _, f = served
+    long = f["season"] == "long rains"
+    for t, want in SEASON_USE.items():
+        assert _counts(f.loc[long & (f["t"] == t), "SeasonUse"]) == want
+    assert f.loc[~(long & f["t"].isin(SEASON_USE)), CONTROL].isna().all().all()
+    y5 = f[long & (f["t"] == "2020-21")]
+    assert _counts(y5["StillHeld"]) == {"True": 2834, "False": 951, "<NA>": 2775}
+    assert f.loc[f["t"] != "2020-21", CONTROL[1:]].isna().all().all()
+    gone = y5["StillHeld"].astype("boolean").eq(False).fillna(False)
+    assert _counts(y5.loc[gone, "NoLongerHeldReason"]) == REASONS
+    assert y5.loc[~gone, "NoLongerHeldReason"].isna().all()
+    # A plot given up has neither an area nor a use; it keeps its row.
+    assert y5.loc[gone, ["Area", "SelfReportedArea", "SeasonUse"]].isna().all().all()
+    # The same question as Fallow and as Tenure's rented_out override.
+    modern = f[long & f["t"].isin(SEASON_USE)]
+    assert (modern["SeasonUse"].eq("fallow").fillna(False)
+            == modern["Fallow"].astype("boolean").fillna(False)).all()
+    assert (modern["SeasonUse"].isin(["rented_out", "given_out"]).fillna(False)
+            == modern["Tenure"].eq("rented_out").fillna(False)).all()
+    # 2019-20: earlier plots with neither area nor use, and four new plots.  The
+    # release does not say why, so nothing marks them.
+    y4 = f[long & (f["t"] == "2019-20")]
+    assert int((y4["Area"].isna() & y4["SeasonUse"].isna()).sum()) == 274
 
 
 # Served Tenure by wave, cold build 2026-12-22, after the rulings of that day

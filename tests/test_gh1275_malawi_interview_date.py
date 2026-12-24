@@ -11,6 +11,7 @@ from lsms_library.datetime_parse import DatetimeParseError
 WAVE = '2024-25'
 XS = 'Cross_Sectional/hh_mod_a_filt.dta'
 PANEL = 'Panel/hh_mod_a_filt_24.dta'
+META = 'Cross_Sectional/hh_mod_meta.dta'
 
 
 @pytest.fixture
@@ -36,7 +37,12 @@ def covers(monkeypatch):
             'y5_hhid': ['refresh', 'retained', 'undated'],
             'y4_hhid': ['', 'old-18', 'old-19'],
             'interviewDate': ['2024-02-29', '2024-08-15', ''],
-            'consumption_date': ['2024-03-03', '2024-08-18', '2024-09-20'],
+            'consumption_date': ['2024-03-03T09:10:11', '2024-08-18T07:00:00',
+                                 '2024-09-20T08:00:00'],
+        }),
+        META: pd.DataFrame({
+            'case_id': [11, 12],
+            'moduleG_start_date': ['2024-03-03T09:10:11', '##N/A##'],
         }),
     }
 
@@ -59,7 +65,7 @@ def test_date_spec_and_hook_keep_one_dated_row_per_interview(covers):
     assert set(got.index.get_level_values('t')) == {WAVE}
     assert set(got.index.get_level_values('visit')) == {1}
     assert got.index.is_unique
-    assert list(got.columns) == ['Int_t']
+    assert list(got.columns) == ['Int_t', 'FoodInterviewDate']
     assert str(got['Int_t'].dtype) == 'datetime64[us]'
     assert got.droplevel(['t', 'visit'])['Int_t'].to_dict() == {
         'cs-24-11': pd.Timestamp('2024-02-29'),

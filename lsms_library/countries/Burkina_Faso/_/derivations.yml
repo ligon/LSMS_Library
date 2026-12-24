@@ -1139,3 +1139,29 @@ Burkina_Faso::crop_production::sold-kg-estimate:
     nothing to validate but its rows.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)"'
   since: '2026-12-01'
+
+# GH #2209: the same three codes in planned_crop_sales, by the same function.
+Burkina_Faso::planned_crop_sales::crop-code-from-roster-text:
+  waves: ['2021-22']
+  columns: [crop]
+  rule: >-
+    The served crop of codes 55, 58 and 64 is the label the file's own roster text gives
+    them (55 Anacarde, 58 Banane douce, 64 Soja), as under
+    Burkina_Faso::crop_disposition::crop-code-from-roster-text: the planned sale is asked
+    on the same s16d record, whose three codes the file leaves bare.  Every row of an s16d
+    record of those codes carries this key.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_crop_code_label
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_planned_crop_sales_crop_code_from_text
+  raw_variables: [s16dq01, s16cq04, s16cq03b, s16cq03_autre]
+  assumptions:
+    - text: >-
+        the s16d codes are those of the list s16c's lines use, and the s16c roster text
+        names the crop of the code (the two assumptions of the crop_disposition entry).
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta and s16d_me_bfa2021.dta; see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+  validated_against: >-
+    tests/test_gh2209_planned_crop_sales.py.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "planned_crop_sales: sales the household expects to make"'
+  since: '2026-12-24'

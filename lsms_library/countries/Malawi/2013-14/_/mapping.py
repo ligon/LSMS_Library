@@ -106,9 +106,10 @@ def cluster_features(df):
 
 
 def interview_date(df):
-    from _malawi_interview_dates import parsed_interview_dates
+    from _malawi_interview_dates import parsed_interview_dates, with_food_day_and_month
 
-    return parsed_interview_dates(df, '2013-14', components=True)
+    return with_food_day_and_month(
+        df, lambda wide: parsed_interview_dates(wide, '2013-14', components=True), '2013-14')
 
 
 def household_roster(df):

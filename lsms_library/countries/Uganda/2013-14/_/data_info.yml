@@ -135,3 +135,15 @@ cluster_features:
     final_index:
         - t
         - v
+
+crop_disposition:
+    # GH #2108: what was done with each harvest record (AGSEC5 Q7-Q8 and Q12-Q22).
+    # Built by uganda.py's crop_disposition hook, which reads both files itself; the
+    # block names them so that the wave hash covers them.
+    file:
+        - ../Data/AGSEC5A.dta
+        - ../Data/AGSEC5B.dta
+    idxvars:
+        i: HHID
+    myvars:
+        _frame: HHID

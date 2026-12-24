@@ -476,6 +476,12 @@ if wave == '2024-25':
     # GH #2023 (2026-12-23): the panel's Visit 2 age, for the roster, working_age and
     # (first_stated_age) the anthropometry block compared above.
     added|={'first_stated_age','fill_visit_2_age'}
+    # GH #2011 / #2034 (2026-12-24): the check beside the household's own harvest value.
+    # Called only by assemble_crop_production (already exempt below).
+    added|={'VALUE_CHECK_FACTOR','VALUE_CHECK_MIN_ROWS','VALUE_CHECK_MAX_FAR_SHARE',
+            'harvest_value_check'}
+    # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
+    added|={'recorded_food_lines'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

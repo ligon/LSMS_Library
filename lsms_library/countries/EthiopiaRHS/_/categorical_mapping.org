@@ -203,24 +203,31 @@ alignment); refinements (variant splits/merges) are a documented
 follow-up, mirroring how Uganda's table evolved.  Use
 labels='Aggregate' for the coarse grouping.
 
+A cell is filled only from that round's OWN form, value labels or
+round-1 crosswalk, or from the survey's list for all rounds (GH #2340;
+evidence per code in CONTENTS.org).  1994a 223 is left out and
+served as its number.  Do not copy a code across from another round's
+column.  A label with two codes in one round has
+a second row (Tella, 1995 and 1997).  "Zengada" is Millet.
+
 #+NAME: harmonize_food
 | Preferred Label        | Aggregate       | Bellemare-etal13 Label | 1989 | 1994a | 1994b | 1995 | 1997 |
 |------------------------+-----------------+------------------------+------+-------+-------+------+------|
-| Adenguare              | Vegetables      | Vegetables             | ---  | 127   | ---   | ---  | 44   |
+| Adenguare              | Vegetables      | Vegetables             | ---  | 127   | 44    | 44   | 44   |
 | Araqi/Katikala         | Beverages       | Beverages              | 85   | 164   | 73    | 73   | 73   |
-| Avocado                | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 30   |
-| Banana                 | Fruit           | Fruit                  | ---  | 199   | ---   | ---  | 19   |
+| Avocado                | Fruit           | Fruit                  | ---  | ---   | 30    | ---  | 30   |
+| Banana                 | Fruit           | Fruit                  | ---  | 199   | 19    | 19   | 19   |
 | Barley                 | Cereals         | Barley                 | 3    | 101   | 3     | 3    | 3    |
 | Beef                   | Meat            | Meat                   | ---  | 142   | 61    | 61   | 61   |
 | Beer (Birra)           | Beverages       | Beverages              | ---  | 162   | 72    | 72   | 72   |
 | Beetroot               | Vegetables      | Vegetables             | 56   | 207   | 55    | 55   | 55   |
-| Berbere                | Condiments      | Condiments             | ---  | ---   | 85    | 83   | 85   |
+| Berbere                | Condiments      | Condiments             | ---  | ---   | 85    | 85   | 85   |
 | Biscuits               | Other           | Other                  | 81   | ---   | ---   | ---  | ---  |
 | Bread                  | Cereals         | Cereals                | ---  | 191   | 86    | 86   | 86   |
 | Bula                   | Roots & Tubers  | Roots & Tubers         | ---  | ---   | ---   | ---  | 100  |
 | Butter                 | Oils & Fats     | Oils & Fats            | 46   | 218   | 64    | 64   | 64   |
 | Cabbage                | Vegetables      | Vegetables             | 58   | 208   | 59    | 59   | 59   |
-| Cactus fruit (Beles)   | Fruit           | Fruit                  | ---  | 189   | 91    | ---  | ---  |
+| Cactus fruit (Beles)   | Fruit           | Fruit                  | ---  | 189   | 91    | 91   | 91   |
 | Carrot                 | Vegetables      | Vegetables             | 57   | 209   | 56    | 56   | 56   |
 | Cassava                | Roots & Tubers  | Roots & Tubers         | 94   | ---   | ---   | ---  | ---  |
 | Chat                   | Stimulants      | Stimulants             | 25   | 163   | 17    | 17   | 17   |
@@ -228,89 +235,91 @@ labels='Aggregate' for the coarse grouping.
 | Chick Peas             | Pulses          | Pulses                 | 32   | 124   | 40    | 40   | 40   |
 | Chicken                | Meat            | Meat                   | ---  | 144   | 67    | 67   | 67   |
 | Coffee                 | Beverages       | Coffee                 | 82   | 181   | 16    | 16   | 16   |
-| Coffee leaf/Tea        | Beverages       | Beverages              | ---  | ---   | 90    | ---  | 90   |
+| Coffee leaf/Tea        | Beverages       | Beverages              | ---  | ---   | 90    | 90   | 90   |
 | Cooking Oil            | Oils & Fats     | Oils & Fats            | 38   | 185   | 82    | 82   | 82   |
-| Cow Peas               | Pulses          | Pulses                 | ---  | 123   | 41    | 41   | 41   |
-| Dagusa (finger millet) | Cereals         | Cereals                | ---  | 110   | ---   | ---  | 24   |
+| Cow Peas               | Pulses          | Pulses                 | 31   | 123   | 41    | 41   | 41   |
+| Dagusa (finger millet) | Cereals         | Cereals                | ---  | 110   | 24    | 24   | 24   |
 | Dengollo               | Cereals         | Cereals                | ---  | 106   | ---   | ---  | ---  |
 | Eggs                   | Animal Products | Animal Products        | ---  | 145   | 68    | 68   | 68   |
 | Enset                  | Roots & Tubers  | Roots & Tubers         | 91   | 194   | 18    | 18   | 18   |
-| Eucalyptus             | Other           | Other                  | ---  | ---   | ---   | ---  | 22   |
+| Eucalyptus             | Other           | Other                  | ---  | ---   | 22    | ---  | 22   |
 | Fasolia (haricot)      | Pulses          | Pulses                 | 33   | ---   | 35    | 35   | 35   |
 | Fenugreek (Abish)      | Condiments      | Condiments             | 34   | 204   | 54    | 54   | 54   |
 | Field Peas             | Pulses          | Pulses                 | 80   | ---   | 53    | 53   | 53   |
-| Flour                  | Cereals         | Cereals                | ---  | ---   | 92    | ---  | 92   |
-| Fruit                  | Fruit           | Fruit                  | 89   | 217   | 36    | 36   | 91   |
+| Fish                   | Animal Products | Animal Products        | ---  | 251   | ---   | ---  | ---  |
+| Flour                  | Cereals         | Cereals                | ---  | 245   | 92    | 92   | 92   |
+| Fruit                  | Fruit           | Fruit                  | 89   | 217   | 36    | 36   | 36   |
 | Garlic                 | Vegetables      | Vegetables             | 62   | 206   | 33    | 33   | 33   |
-| Gesho (hops)           | Beverages       | Beverages              | ---  | ---   | ---   | ---  | 21   |
+| Gesho (hops)           | Beverages       | Beverages              | ---  | ---   | 21    | 21   | 21   |
 | Ginger                 | Condiments      | Condiments             | 86   | 212   | 57    | 57   | 57   |
 | Goat Meat              | Meat            | Meat                   | 98   | ---   | ---   | ---  | ---  |
-| Godere (taro)          | Roots & Tubers  | Roots & Tubers         | ---  | ---   | ---   | ---  | 43   |
-| Grass                  | Other           | Other                  | ---  | ---   | ---   | ---  | 20   |
+| Godere (taro)          | Roots & Tubers  | Roots & Tubers         | ---  | ---   | 43    | 43   | 43   |
+| Grass                  | Other           | Other                  | ---  | ---   | ---   | 20   | 20   |
 | Green Vegetables       | Vegetables      | Vegetables             | ---  | 195   | 15    | 15   | 15   |
-| Groundnut              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | ---  | 11   |
-| Guava                  | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 47   |
-| Hamicho                | Roots & Tubers  | Roots & Tubers         | ---  | ---   | ---   | ---  | 38   |
-| Haricot Beans          | Pulses          | Pulses                 | ---  | 129   | ---   | ---  | 52   |
+| Groundnut              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | 11   | 11   |
+| Hamicho                | Roots & Tubers  | Roots & Tubers         | ---  | ---   | 38    | 38   | 38   |
+| Haricot Beans          | Pulses          | Pulses                 | ---  | 129   | 52    | 52   | 52   |
 | Honey                  | Sugar           | Sugar                  | ---  | 183   | 76    | 76   | 76   |
 | Horse Beans            | Pulses          | Beans                  | 30   | 122   | 9     | 9    | 9    |
-| Injera                 | Cereals         | Cereals                | ---  | 105   | ---   | ---  | 93   |
+| Injera                 | Cereals         | Cereals                | ---  | 105   | ---   | 93   | 93   |
 | Injera+Wot             | Prepared        | Prepared               | ---  | ---   | 93    | ---  | ---  |
 | Intochi                | Other           | Other                  | ---  | ---   | ---   | ---  | 101  |
-| Juice                  | Beverages       | Beverages              | ---  | ---   | ---   | ---  | 94   |
-| Kale (Gomen)           | Vegetables      | Vegetables             | 88   | 216   | 49    | 49   | ---  |
-| Karia (chilli)         | Condiments      | Condiments             | 36   | ---   | ---   | ---  | 84   |
-| Karibo/Keredo          | Beverages       | Beverages              | ---  | 166   | 88    | ---  | 88   |
-| Kiba-Nueg              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | ---  | 98   |
-| Kocho                  | Roots & Tubers  | Roots & Tubers         | ---  | 196   | ---   | ---  | 39   |
+| Juice                  | Beverages       | Beverages              | ---  | ---   | ---   | 94   | 94   |
+| Kale (Gomen)           | Vegetables      | Vegetables             | 88   | 216   | 49    | 49   | 49   |
+| Karia (chilli)         | Condiments      | Condiments             | 36   | ---   | 84    | 84   | 84   |
+| Karibo/Keredo          | Beverages       | Beverages              | ---  | 166   | 88    | 88   | 88   |
+| Kiba-Nueg              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | 98   | 98   |
+| Kocho                  | Roots & Tubers  | Roots & Tubers         | ---  | 196   | 39    | 39   | 39   |
 | Kundo Berbere          | Condiments      | Condiments             | ---  | ---   | ---   | ---  | 13   |
 | Lentils                | Pulses          | Pulses                 | 16   | 121   | 14    | 14   | 14   |
 | Lettuce                | Vegetables      | Vegetables             | 87   | 214   | 58    | 58   | 58   |
 | Linseed                | Oilseeds        | Oilseeds               | 10   | 201   | 10    | 10   | 10   |
 | Macaroni/Spaghetti     | Cereals         | Cereals                | 96   | 192   | 87    | 87   | 87   |
 | Maize                  | Cereals         | Maize                  | 5    | 103   | 5     | 5    | 5    |
-| Mango                  | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 37   |
-| Meat                   | Meat            | Meat                   | 48   | ---   | ---   | ---  | 62   |
+| Mango                  | Fruit           | Fruit                  | ---  | ---   | 37    | 37   | 37   |
+| Meat                   | Meat            | Meat                   | 48   | ---   | ---   | ---  | ---  |
 | Merara                 | Other           | Other                  | ---  | ---   | ---   | ---  | 97   |
 | Milk                   | Dairy           | Dairy                  | 45   | 141   | 65    | 65   | 65   |
 | Milk (sour)            | Dairy           | Dairy                  | 92   | ---   | ---   | ---  | ---  |
-| Millet                 | Cereals         | Cereals                | 7    | ---   | ---   | ---  | ---  |
-| Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | ---  |
-| Noug/Suf               | Oilseeds        | Oilseeds               | ---  | 126   | ---   | ---  | 48   |
-| Oats                   | Cereals         | Cereals                | ---  | ---   | ---   | ---  | 8    |
+| Millet                 | Cereals         | Cereals                | 7    | ---   | 7     | 7    | 7    |
+| Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | 62   |
+| Noug                   | Oilseeds        | Oilseeds               | ---  | 222   | ---   | 48   | 48   |
+| Oats                   | Cereals         | Cereals                | ---  | ---   | 8     | 8    | 8    |
 | Onion                  | Vegetables      | Vegetables             | 53   | 205   | 31    | 31   | 31   |
-| Orange                 | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 42   |
-| Pineapple              | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 29   |
+| Orange                 | Fruit           | Fruit                  | ---  | ---   | 42    | 42   | 42   |
+| Other                  | Other           | Other                  | ---  | 151   | 95    | ---  | ---  |
+| Pineapple              | Fruit           | Fruit                  | ---  | ---   | 29    | ---  | 29   |
 | Potato                 | Roots & Tubers  | Roots & Tubers         | 52   | 193   | 26    | 26   | 26   |
-| Pumpkin                | Vegetables      | Vegetables             | ---  | 197   | ---   | ---  | 60   |
-| Rice                   | Cereals         | Cereals                | ---  | 128   | ---   | ---  | 50   |
+| Pumpkin                | Vegetables      | Vegetables             | ---  | 197   | 60    | ---  | 60   |
+| Rice                   | Cereals         | Cereals                | ---  | 128   | 50    | 50   | 50   |
 | Salt                   | Condiments      | Condiments             | 50   | 184   | 81    | 81   | 81   |
 | Salt (Amole)           | Condiments      | Condiments             | ---  | 187   | ---   | ---  | ---  |
-| Sesame                 | Oilseeds        | Oilseeds               | ---  | ---   | ---   | ---  | 12   |
-| Shiferaw (moringa)     | Vegetables      | Vegetables             | ---  | 240   | ---   | ---  | 23   |
-| Shiro                  | Pulses          | Pulses                 | ---  | 125   | ---   | ---  | 63   |
-| Sinnar                 | Cereals         | Cereals                | ---  | ---   | ---   | ---  | 51   |
+| Sesame                 | Oilseeds        | Oilseeds               | ---  | ---   | 12    | ---  | 12   |
+| Shiferaw (moringa)     | Vegetables      | Vegetables             | ---  | 240   | 23    | 23   | 23   |
+| Shiro                  | Pulses          | Pulses                 | ---  | 125   | 63    | 63   | 63   |
+| Sinnar                 | Cereals         | Cereals                | ---  | ---   | 51    | 51   | 51   |
 | Soft Drinks            | Beverages       | Beverages              | ---  | 165   | 74    | 74   | 74   |
 | Sorghum                | Cereals         | Sorghum                | 6    | 104   | 6     | 6    | 6    |
-| Spices                 | Condiments      | Condiments             | 37   | 186   | 83    | ---  | 83   |
+| Spices                 | Condiments      | Condiments             | 37   | 186   | 83    | 83   | 83   |
 | Spinach                | Vegetables      | Vegetables             | 63   | ---   | 32    | 32   | 32   |
 | Sugar                  | Sugar           | Sugar                  | 40   | 182   | 75    | 75   | 75   |
-| Sugarcane              | Sugar           | Sugar                  | 90   | 252   | ---   | ---  | 27   |
-| Sunflower              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | ---  | 25   |
-| Sweet Potato           | Roots & Tubers  | Roots & Tubers         | 20   | 253   | ---   | ---  | 45   |
+| Sugarcane              | Sugar           | Sugar                  | 90   | 252   | 27    | 27   | 27   |
+| Sunflower              | Oilseeds        | Oilseeds               | ---  | 126   | 25    | 25   | 25   |
+| Sweet Potato           | Roots & Tubers  | Roots & Tubers         | 20   | 253   | 45    | 45   | 45   |
 | Tea                    | Beverages       | Beverages              | 35   | 188   | ---   | ---  | ---  |
 | Teff                   | Cereals         | Teff                   | ---  | 100   | 1     | 1    | ---  |
 | Teff (black)           | Cereals         | Teff                   | 2    | ---   | 2     | 2    | 2    |
 | Teff (white)           | Cereals         | Teff                   | 1    | ---   | ---   | ---  | 1    |
-| Tej                    | Beverages       | Beverages              | 83   | ---   | ---   | ---  | 71   |
-| Tella                  | Beverages       | Beverages              | 84   | 161   | 71    | 71   | 70   |
-| Tobacco                | Other           | Other                  | ---  | ---   | ---   | ---  | 28   |
-| Tomato                 | Vegetables      | Vegetables             | 51   | 198   | ---   | ---  | 46   |
-| Turmeric               | Condiments      | Condiments             | ---  | ---   | 89    | ---  | 89   |
+| Tej                    | Beverages       | Beverages              | 83   | ---   | ---   | ---  | ---  |
+| Tella                  | Beverages       | Beverages              | 84   | 161   | 71    | 71   | 71   |
+| Tella                  | Beverages       | Beverages              | ---  | ---   | ---   | 70   | 70   |
+| Tobacco                | Other           | Other                  | ---  | ---   | 28    | ---  | 28   |
+| Tomato                 | Vegetables      | Vegetables             | 51   | 198   | 46    | 46   | 46   |
+| Turmeric               | Condiments      | Condiments             | ---  | ---   | 89    | 89   | 89   |
+| Vetch                  | Pulses          | Pulses                 | ---  | ---   | 47    | 47   | 47   |
 | Wheat                  | Cereals         | Wheat                  | 4    | 102   | 4     | 4    | 4    |
-| Wine                   | Beverages       | Beverages              | ---  | ---   | ---   | ---  | 96   |
+| Wine                   | Beverages       | Beverages              | ---  | ---   | ---   | 96   | 96   |
 | Yam                    | Roots & Tubers  | Roots & Tubers         | ---  | ---   | 34    | 34   | 34   |
-| Zengada                | Cereals         | Cereals                | ---  | ---   | ---   | ---  | 7    |
 
 * harmonize_unit
 
@@ -461,16 +470,19 @@ Item-code -> Preferred Label for the ERHS community/market PRICE
 instruments (price1234_rev R1-R4, rd6_kgpr_Mkt R6, price2009 R7).  =Code=
 is the consistent low =item1234= scheme (1=white teff, 2=black teff, ...),
 which is stable across R1-R7.  =Original Label= is the R7 (price2009)
-=foodtype= text (the cleanest in-data label).  =Preferred Label= is the
+=foodtype= text (the cleanest in-data label), or the =price1234_rev= value label
+for an item priced only before 2009.  =Preferred Label= is the
 harmonized j, ALIGNED with the existing =harmonize_food= vocabulary where
 the item overlaps (so a priced food joins food_acquired / crop_production
-on j) -- e.g. Teff (white)/(black), Barley, Coffee, Enset, Araqi/Katikala,
-Coffee leaf/Tea match harmonize_food exactly.
+on j).  Every Preferred Label here is also one there; a test holds this.
+Some codes still have another name in some household round, on purpose or
+unresolved: see "Price labels and household labels" in CONTENTS.org.
 
 DRAFT -- the items flagged below are judgement calls (local Amharic names);
 Preferred Labels are the maintainer's curation domain.  Items NOT in this
-table (the high =code= 100+/300+/500+ aggregate codes, ~11% of R1-R4 price
-rows) are dropped by the community_prices script with a logged count.
+table are dropped by the community_prices script with a logged count:
+codes above 100, Spices (83) and malt (77).  See "Prices that are not
+served" in CONTENTS.org before adding one.
 
 #+NAME: harmonize_community_food
 | Code | Original Label             | Preferred Label       |
@@ -482,39 +494,63 @@ rows) are dropped by the community_prices script with a logged count.
 |    5 | Maize (Bekolo/Bahismashla) | Maize                 |
 |    6 | Sorghum (Mashila)          | Sorghum               |
 |    7 | Millet (Zengada)           | Millet                |
+|    8 | Aja                        | Oats                  |
 |    9 | Horse Beans (Bakela)       | Horse Beans           |
+|   10 | linseed                    | Linseed               |
+|   11 | groundnuts                 | Groundnut             |
+|   12 | sesame                     | Sesame                |
 |   14 | Lentils (Misir)            | Lentils               |
 |   16 | Coffee                     | Coffee                |
 |   17 | Chat                       | Chat                  |
 |   18 | Enset                      | Enset                 |
-|   21 | Gesho                      | Gesho                 |
-|   26 | Potatoes                   | Potatoes              |
-|   28 | Salata                     | Lettuce (Salata)      |
-|   31 | Onions                     | Onions                |
+|   19 | bananas                    | Banana                |
+|   21 | Gesho                      | Gesho (hops)          |
+|   23 | shiferaw/haleko            | Shiferaw (moringa)    |
+|   24 | dagussa                    | Dagusa (finger millet) |
+|   25 | sunflower                  | Sunflower             |
+|   26 | Potatoes                   | Potato                |
+|   28 | Salata                     | Lettuce               |
+|   29 | pineapple                  | Pineapple             |
+|   31 | Onions                     | Onion                 |
+|   32 | spinach(qosta)             | Spinach               |
 |   33 | Nech Shinkuri (garlic)     | Garlic                |
-|   35 | Fasolia                    | Haricot Beans (Fasolia) |
+|   34 | yam                        | Yam                   |
+|   35 | Fasolia                    | Fasolia (haricot)     |
+|   39 | kocho                      | Kocho                 |
 |   40 | Chick Peas (Shimbra)       | Chick Peas            |
 |   41 | Cow Peas (Ater)            | Cow Peas              |
-|   46 | Tomatoes                   | Tomatoes              |
+|   42 | orange                     | Orange                |
+|   44 | adenguare                  | Adenguare             |
+|   46 | Tomatoes                   | Tomato                |
 |   47 | Vetch                      | Vetch                 |
 |   48 | Nueg                       | Noug                  |
 |   49 | Gommen                     | Kale (Gomen)          |
+|   52 | haricot beans              | Haricot Beans         |
 |   53 | Field Peas                 | Field Peas            |
-|   54 | Fenugreek (abish)          | Fenugreek             |
+|   54 | Fenugreek (abish)          | Fenugreek (Abish)     |
+|   55 | beet root                  | Beetroot              |
+|   56 | carrot                     | Carrot                |
 |   57 | Jinjibel (ginger)          | Ginger                |
+|   58 | selata(lettuce)            | Lettuce               |
 |   59 | Tikl Gommen (cabbage)      | Cabbage               |
 |   61 | Beef (yekebit siga)        | Beef                  |
-|   62 | Goat Meat (yefiyel siga)   | Goat Meat             |
+|   62 | Goat Meat (yefiyel siga)   | Mutton/Goat           |
+|   63 | shiro/kollo                | Shiro                 |
 |   64 | Butter                     | Butter                |
 |   65 | Milk                       | Milk                  |
 |   67 | Chicken                    | Chicken               |
 |   68 | Eggs                       | Eggs                  |
+|   70 | tella                      | Tella                 |
 |   71 | Tej                        | Tej                   |
+|   72 | birra(bottled)             | Beer (Birra)          |
 |   73 | Araqi/Kathikala            | Araqi/Katikala        |
+|   74 | soft drinks                | Soft Drinks           |
 |   75 | Sugar                      | Sugar                 |
+|   76 | honey                      | Honey                 |
 |   81 | Salt                       | Salt                  |
 |   82 | Cooking Oil                | Cooking Oil           |
-|   84 | Karia                      | Chili Pepper (Karia)  |
+|   84 | Karia                      | Karia (chilli)        |
 |   85 | Berbere                    | Berbere               |
-|   86 | Bread (dabo)               | Bread (Dabo)          |
+|   86 | Bread (dabo)               | Bread                 |
+|   87 | macaroni/spaghetti         | Macaroni/Spaghetti    |
 |   90 | Coffee leag                | Coffee leaf/Tea       |

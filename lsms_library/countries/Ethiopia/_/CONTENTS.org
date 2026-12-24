@@ -7761,7 +7761,8 @@ boxes for seed and feed, and Q27 has neither.
     Neither is altered.
 - *Section 12* (tree, fruit and root crops, W1-W3), coordinate
   =production_obs = reported:s12:<holder>:<code>=.  Lines served: 6,671 / 7,463 / 7,335.  10
-  of W2's have shares only; 1,201 wholly blank lines of W1's file get no row.  Uses: =sold=
+  of W2's have shares only; 1,201 lines of W1's file with none of these questions answered
+  get no row.  Uses: =sold=
   (Q6-Q8), =lost= (Q10, Q12), =stored= (Q14-Q15), and in W2 and W3 =consumed= (Q10a).
   - Loss is asked as a share, so a loss is =Percent= with =percent_of= =production= and no quantity
     (a "No" is =Quantity= 0, as elsewhere).

@@ -4762,63 +4762,112 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** WAITING No =RecallWindow=, and the window is ITEM-SPECIFIC -- a real gap
+** =RecallWindow= is 30 days on every row, in every round
 
-*Do not read the absent column as "Uganda uses one window".*  An earlier draft
-of this section said exactly that and it is *false*.  The evidence is in the
-=.dta='s own variable labels (=pyreadstat.read_dta(..., metadataonly=True)=,
-2013-14 =GSEC15C.dta=, verbatim):
+/Recorded 2026-12-24.  Until then this section said the window varied by item and was
+unknown./  Every round reads one section, and its heading gives one window:
+"Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
-: h15cq2  In the past [RECALL] did household purchase any [ITEM]?
-: h15cq5  How much came from purchases in the past [RECALL]? VALUE
-: h15cq7  How much came from own-production in the past [RECALL]? VALUE
-: h15cq9  How much came from gifts\in-kind sources in the past [RECALL]? VALUE
+| round   | file      | source (PDF pages)                                                  |
+|---------+-----------+---------------------------------------------------------------------|
+| 2005-06 | =GSEC14B= | household questionnaire pp. 20--21; interviewer manual p. 34        |
+| 2009-10 | =GSEC15c= | no form is held; the catalogue's file description, DDI p. 45 (and p. 15) |
+| 2010-11 | =GSEC15c= | household questionnaire pp. 32--33; manual p. 121                   |
+| 2011-12 | =GSEC15C= | household questionnaire pp. 29--30; manual p. 123                   |
+| 2013-14 | =GSEC15C= | household questionnaire pp. 13--14                                  |
+| 2015-16 | =gsec15c= | household questionnaire pp. 15--16                                  |
+| 2018-19 | =GSEC15C= | household questionnaire pp. 20--22, heading and every question      |
+| 2019-20 | =gsec15c= | household questionnaire pp. 20--22; manual pp. 25--26; basic information document p. 16 |
 
-=[RECALL]= is a *CAPI fill*, exactly like =[ITEM]= beside it: the recall period
-*varies by item* and the label is the un-substituted template.  2011-12 carries
-the identical labels.  So Uganda's non-food module is the same shape as Togo's
-section 9 -- amounts reported over item-specific windows -- and this table sums
-them.
+*The "[RECALL]" in the labels of 2010-11 to 2015-16 is filled by section, not by item.*
+The food file =GSEC15B= has the same words, "How much came from own-production in the past
+[RECALL]?", and its form says 7 days for every food.  The 2010-11 and 2011-12 manuals
+call the two screens "Household Food Consumption in last 7 days" and "FREQUENT NON-FOOD
+EXPENDITURES (1 MONTH)".
 
-The window is *not in the shipped extract*: no wave's file carries a recall
-variable (2013-14 ships =HHID itmcd h15cq2..h15cq10 wgt_X= and nothing else),
-and =nonfood_items.org= has only =Code / Preferred Label / Aggregate Label=.
-2018-19 / 2019-20 dropped the placeholder from the labels entirely (=CEC05.
-Value purchased=), so those waves say even less.
+*Those two manuals contradict themselves on one point.*  Their notes for own production and
+gifts (T6nfQ3, T6nfQ4; pp. 122 and 124) say "during the past 7 days".  The words are the
+food section's, and the general rule one page earlier says 30 days for all three sources.
+The amounts agree with 30 days.  At 7 days, own-produced and free items should fall to about
+a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amounts):
 
-Recovering it means reading the questionnaire item list per wave and adding a
-recall column to =nonfood_items.org=.  =RecallWindow= is declared
-=optional: true= in =lsms_library/data_info.yml= precisely so that can be done
-later without a migration.  *Out of scope for GH #817, which was about shape.*
-Same gap, same class, as Nigeria's =sect8= / =sect11= pooling.
+|                          | 2009-10 | 2010-11 | 2011-12 | 2013-14 |
+|--------------------------+---------+---------+---------+---------|
+| firewood, own production |   8,000 |  10,000 |  12,000 |  12,000 |
+| firewood, free           |   9,000 |  10,000 |  10,000 |  12,000 |
+| washing soap, free       |   2,000 |   2,600 |   4,000 |   4,000 |
 
-*** The 2019-20 PRINTED form states one window for all of Part C -- evidence, not a verdict (2026-09-12)
+A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
+value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-The paragraph above rests on the =[RECALL]= CAPI fill in the 2011-12 /
-2013-14 variable labels.  The 2019-20 household questionnaire
-(=2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf=, pp. 20--22) prints a
-*single* window, on the banner of every Part C page and inside every Part C
-prompt:
+** The health total is not an item (2018-19 and 2019-20)
 
-#+begin_quote
-Part C: Non-Durable Goods and Frequently Purchased Services (During the last 30 days)
-#+end_quote
+/Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
+last is a total of the others.  The value labels do not say so correctly: they call both
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).
 
-#+begin_quote
-CECO 4  How many [CECO 3] of [ITEM] did your household purchased during the
-        last 30 days?
-#+end_quote
+| code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
+|------+----------------------------------------+--------------------------------------+-------------------------------------|
+|  505 | others                                 | "other" in 287 of 325 households     | outpatient care                     |
+|  506 | transport to and from health facility  | "transport" in 547 of 570            | passenger transport by road         |
+|  507 | total                                  | "total" in 1,739 of 1,796            | inpatient care                      |
 
-with Part D printing "(During the last 365 days)" the same way.
+The illness module, =GSEC5= Q12 of 2019-20, asks the same 30-day amounts of each member.  507
+equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,700 of 1,796 in
+2019-20.  The households where it does not:
 
-*This does not settle the question, and does not retire the entry above.*  Two
-readings survive it: the item-specific fill was replaced by a fixed 30-day
-window by 2019-20, or the printed paper form is the *un-substituted template*
-and CAPI still varied the window per item -- which is exactly what made
-=[RECALL]= a placeholder in the first place.  What would settle it is the
-2019-20 CAPI instrument (the item roster with its per-item recall attribute),
-which is not among the shipped documentation.  Until then the window for this
-table stays *recorded as unknown, with this evidence attached*.
+|                                       | 2018-19 | 2019-20 |
+|---------------------------------------+---------+---------|
+| total above its items                 |     145 |      59 |
+| total and no item at all              |      33 |      14 |
+| total below its items                 |      49 |      23 |
+| items and no total (not in the 1,600) |     185 |      16 |
+
+In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
+the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
+
+What the table serves:
+- 507 is not served.  What it holds beyond the items is, as =Health Expenditure, Not Itemised=
+  (=Derivation= =Uganda::nonfood_expenditures::health-not-itemised=).  All totals can be read back with
+  =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
+- 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
+  gives it has no amounts.
+- In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
+  not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+  Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** Item codes that no form names
+
+Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
+rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
+is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
+UGX 10,500) have no label and are not on the form either.
+
+** In 2019-20, code 4651 is motorcycle taxi fares
+
+The forms of 2018-19 and 2019-20 print code 465_1 twice: "Maintenance and repair of vehicles,
+motorcycles and bicycles" (p. 21) and "Public transport -- Bodaboda Motorcycle" (p. 22).  The
+file's label for 4651 is the repairs one in both rounds.  In 2019-20 that label is wrong:
+
+|                                        | 2018-19: 4651        | 2019-20: 4624        | 2019-20: 4651               |
+|----------------------------------------+----------------------+----------------------+-----------------------------|
+| rows                                   | 519                  | 493                  | 1,343                       |
+| UGX                                    | 16,355,600           | 15,839,900           | 21,638,500                  |
+| product class in the file              | repair of vehicles   | none                 | passenger transport by road |
+| payers owning a vehicle or bicycle     | 96%                  | 97%                  | 40%                         |
+| ... and all households                 | 40%                  | 39%                  | 39%                         |
+
+So repairs moved to 4624, and 4651 is fares.  Earlier rounds have the fares under 465: 1,183 rows
+and UGX 15,838,000 in 2013-14, 1,226 and 16,638,000 in 2015-16, median 8,000 (10,000 here).
+The wave script serves 4651 as 465, =Public Transport (Bodaboda/Bicycle)=, the name of those
+rounds.  465 itself (bicycle taxis, 47 rows, UGX 814,900) has the same name, as the older rounds do
+not separate the two.  2018-19 keeps 4651 as repairs.
+
+** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
+
+The 2018-19 form lists them (pp. 20--22: 463, 465, 465_1, 108, 109, 467_1, 467_2, 450_1, 451_1, 452_1).
+=GSEC15C= of that round has no amount for any.  In 2019-20 they are UGX 85 million.  So the round's
+total is too low by comparison with the others.
 
 ** =labels='Aggregate'= silently does nothing on this table
 
@@ -9960,3 +10009,113 @@ Who else it could reach: nobody.  The nearest cases in the raw file, all served 
 - born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
 - born in 2013 with no stated age: 10, already 0 by the nominal year;
 - no usable birth year (201 twice, 31, 1892): 4, still with no age.
+
+* crop_disposition: the uses on the harvest record (GH #2108, 2026-12-23)
+
+Built by =uganda.crop_disposition_for_wave= from AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to
+2019-20.  Rulings @ligon 2026-12-21 (GH #2108; design =SkunkWorks/crop_disposition.org=).  One row per
+harvest record and use the file ships, for every record that answers a use: 130,180 records, 998,546 rows.
+Visits are not calendar seasons (GH #2151).
+
+| use                  | question                                                            |
+|----------------------+---------------------------------------------------------------------|
+| =sold=               | Q7a, value Q8; the sale's own unit and state                        |
+| =given=              | Q12, gifts and payments in kind                                     |
+| =consumed=           | Q13                                                                 |
+| =processed_for_sale= | Q14a                                                                |
+| =animal_feed=        | Q14b, =a5?q114b= in 2011-12 A and in 2015-16 A and B                |
+| =seed=               | Q15                                                                 |
+| =lost=               | Q16, a percentage of the harvest                                    |
+| =stored=             | Q22 in 2009-10 and 2010-11 (Q21 there is the purpose); Q21 from 2011-12 |
+
+Checked against the printed forms of 2010-11, 2011-12, 2013-14, 2018-19 and 2019-20 and the 2009-10
+data description.  The agriculture forms of 2009-10 and 2015-16 are not held here, so here 2015-16 rests on its
+variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45967 and, the manual, 45972; entry
+3460, download 46595).  The review of PR #2405 read them, and they confirm every column.
+
+*A record links to =crop_production= by its keys, but not every one does.*
+
+| wave    | records | in =crop_production= | harvest and sale all blank | crop not known |
+|---------+---------+----------------------+----------------------------+----------------|
+| 2009-10 |  20,519 |               20,461 |                         46 |             12 |
+| 2010-11 |  20,541 |               20,356 |                        185 |              0 |
+| 2011-12 |  19,525 |               19,524 |                          1 |              0 |
+| 2013-14 |  17,290 |               17,276 |                          0 |             14 |
+| 2015-16 |  19,649 |               19,639 |                          0 |             10 |
+| 2018-19 |  15,622 |               15,622 |                          0 |              0 |
+| 2019-20 |  17,034 |               17,034 |                          0 |              0 |
+| all     | 130,180 |              129,912 |                        232 |             36 |
+
+- The 268 without a row there are served here: =crop_production= has no row for a record with no harvest
+  and no sale, nor for one whose crop is blank or not in the crop table (=unknown_crop= here).
+- Six visit-B records of 2019-20 (two households, crop codes 811 and 812, both =Coffee=) share a plot, crop
+  and condition slot.  =crop_production= tells them apart by unit and state, which are columns here, so here
+  they take its suffix for a repeated identity, =/row:<file row>=.  Strip it to link them.
+- =sold= is the sale =crop_production= serves (=Quantity_sold=, =Value_sold=, =Unit_sold=,
+  =Condition_sold=).  Never add the two tables.
+
+*The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
+=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual names
+both the harvest's and the sale's column there ("6a and 7c").  Of the 3,360 records there with a positive Q12, 1,187 have both units
+and 37 have two different ones (21 in visit A, 16 in visit B), served in the harvest's unit as ruled.
+Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
+
+*Blank is not zero.*  =Response= says =reported= or =blank=.  50 records linked to =crop_production= have a
+positive use and no harvest quantity, and 3 have one beside a harvest of 0.  50 sales have a value and no
+quantity (=blank=, with the =Value=).
+
+*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.  They look like
+damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 162, 163 or 211.  The other two
+(300 and 320) equal what the other uses leave of the harvest, so they are quantities.
+*Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
+one unit throughout), the loss equals that part as a quantity only in 186, as a percentage only in 95, either way in
+29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
+
+*99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
+is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
+where there was no harvest and no loss, the visit-A form (p. 11) does not; 26 of the 28 have a blank harvest
+and no other use; the next largest seed answer is 210.  Not to be confused with Q6's 99999 in 2009-10 (GH #861).
+
+*2018-19 visit A ships only Q7, Q8 and Q12.*  Its form asks the other six uses (pp. 14-15), so they were
+asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs['crop_disposition_uses']=
+carries it.
+
+*=u_native= and =condition_native= are often a bare code*, =UML=<code>=: the 2009-10 and 2010-11 files ship no
+value labels for units or states (all their rows), and later files leave some unit codes unlabelled: 2013-14 (3,392
+rows in visit A, 84 in B), 2015-16 (28) and 2018-19 visit B (1,265).  States too: 2011-12 (18), 2013-14 (214) and
+2015-16 (3,205, nearly all visit B).  =u= and =condition= are decoded through the country's crop tables in every wave.
+
+*The uses overlap*: Q12 includes gifts still expected (three manuals) and Q15 seed still in store (2010-11 manual,
+p. 20, and 2011-12; the 2019-20 manual says only "saved for seed"),
+so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
+one unit throughout (2018-19 visit A left out), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
+every wave.  So the answers are on the scale of the harvest's number, as they should be in its unit.  It is no proof of the
+unit: of 1,594 records whose sale names another unit than the harvest, 80% add up within a tenth too, raw number to
+raw number, so some answers may have been made to add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
+=realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
+four waves, for which none is held (the catalogue's 2009-10 manual says it too, so that wave could be filled).
+
+*Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
+quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
+4 sale values as too high, so every wave raises under =LSMS_QUANTITY_STRICT=1=.
+
+*Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
+for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
+and losses, 133,202 are valued and 36,978 are not.  Weak points:
+- uses are priced in the harvest's unit, which they have only by the ruling above;
+- uses that overlap are each valued, so do not add up the values;
+- kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
+- *a few absurd own-sale prices dominate the totals*.  The valued uses add up to UGX 31.7 billion, and 100 of them
+  hold 73% of it.  The twelve largest hold 67%: they belong to seven households whose own sale is recorded in
+  grams or in a few kilograms (one sold 2 grams of yam for 70,000, so three 50 kg sacks are valued at 5.25 billion;
+  another sold 2 kg of pigeon peas for 560,000).  The rule does not ask whether an own-sale price is plausible.
+  Medians are usable; do not use a total until such prices are screened.  Ethiopia's table has the same problem;
+- *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
+  priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
+Check: on 22,165 records with a sale and a valued use in the same unit (38,967 uses), the price used over the
+record's own sale price has median 1.00, tenth to ninetieth percentile 0.92 to 1.10.  Most of that is the household's own price.
+With each household's sales withheld in turn (five groups, 38,370 uses) it is 1.00, 0.56 to 1.95, and 86% are
+within a factor of two; medians by wave are 1.00 to 1.04.
+
+Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
+(GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.

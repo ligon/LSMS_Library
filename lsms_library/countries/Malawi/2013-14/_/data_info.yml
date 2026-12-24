@@ -27,17 +27,41 @@ sample:
         District: district
 
 interview_date:
-    file: HH_MOD_A_FILT_13.dta
-    idxvars:
-        i: y2_hhid
-    myvars:
-        # Attempt 1 of each of two distinct visits, not two attempts.
-        int_t_y: hh_a23a_3
-        int_t_m: hh_a23a_2
-        int_t_d: hh_a23a_1
-        int_t_v2_y: hh_a37a_3
-        int_t_v2_m: hh_a37a_2
-        int_t_v2_d: hh_a37a_1
+    # food_day and food_month (GH #2234) are the enumerator's start date of
+    # Module G, food consumption, which has no year box.  Not hh_g_start: that
+    # is the data-entry clock.  The year is a registered derivation.
+    dfs: [cover, food_module, consumption_file]
+    merge_on: [i]
+    merge_how: left
+    output_inputs:
+        FoodInterviewDate: [food_day, food_month, food_file_year]
+    final_index: [t, i]
+    cover:
+        file: HH_MOD_A_FILT_13.dta
+        idxvars:
+            i: y2_hhid
+        myvars:
+            # Attempt 1 of each of two distinct visits, not two attempts.
+            int_t_y: hh_a23a_3
+            int_t_m: hh_a23a_2
+            int_t_d: hh_a23a_1
+            int_t_v2_y: hh_a37a_3
+            int_t_v2_m: hh_a37a_2
+            int_t_v2_d: hh_a37a_1
+    food_module:
+        file: HH_META_13.dta
+        idxvars:
+            i: y2_hhid
+        myvars:
+            food_day: hh_g_start_day
+            food_month: hh_g_start_month
+    consumption_file:
+        # Year of interview "(for consumption)": checks the year, never supplies it.
+        file: Round 2 (2013) Consumption Aggregate.dta
+        idxvars:
+            i: y2_hhid
+        myvars:
+            food_file_year: intyear
 
 cluster_features:
     dfs:
@@ -278,3 +302,12 @@ food_security:
             - hh_t19
             - hh_t20
             - mapping: fies_score
+
+household_residence:
+    # GH #2291: km from the 2010 location, banded by the hook
+    # (_/malawi_household_residence.py).  Every household here is a panel household.
+    file: HH_MOD_A_FILT_13.dta
+    idxvars:
+        i: y2_hhid
+    myvars:
+        _dist_to_IHS3location: dist_to_IHS3location

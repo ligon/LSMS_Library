@@ -19,6 +19,8 @@ CS_24, ihps24_refreshed, _melt_interview_dates = _leaf.load_bindings(
 ihs_component, ihps_component = _leaf.load_bindings(
     _COUNTRY_FORMATTERS / 'malawi_sample_component.py',
     callables=('ihs_component', 'ihps_component'))
+with_food_date = _leaf.load_callable(
+    _COUNTRY_FORMATTERS / '_malawi_interview_dates.py', 'with_food_date')
 experienced_shocks = _leaf.load_callable(
     _COUNTRY_FORMATTERS / 'malawi_shocks.py', 'experienced_shocks')
 
@@ -226,8 +228,13 @@ def interview_date(df):
     if not dates.reindex(list(refreshed)).reset_index(drop=True).equals(
             dates.reindex(targets).reset_index(drop=True)):
         raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh dates disagree')
+    if 'food_date' in df:
+        food = pd.Series(df['food_date'].astype('string').fillna('').array, index=ids)
+        if food.reindex(list(refreshed)).tolist() != food.reindex(targets).tolist():
+            raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh food dates disagree')
 
-    return _melt_interview_dates(df[~ids.isin(refreshed)])
+    return with_food_date(df[~ids.isin(refreshed)], _melt_interview_dates, '2024-25',
+                          format='%Y-%m-%dT%H:%M:%S', sentinels=('##N/A##',))
 
 
 def panel_ids(df):

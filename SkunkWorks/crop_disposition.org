@@ -71,7 +71,7 @@ A closed set; =use= is never NA.
 | =animal_feed= | Q14b =a5?q14b= (=a5?q114b= in 2011-12 A and 2015-16 A and B) | not asked | not asked |
 | =processed_for_sale= | Q14a =a5?q14a= | not asked | not asked |
 
-Out of scope, as not dispositions of the harvest: planned sales (=s16cq26=, =s16dq17=), residue sales (=s16dq09/10=), a stock's purpose (=s16cq23=, =s16dq14=),
+Out of scope, as not dispositions of the harvest: planned sales (=s16cq26=, =s16dq17=; served by =planned_crop_sales=, GH #2209), residue sales (=s16dq09/10=), a stock's purpose (=s16cq23=, =s16dq14=),
 UNPS storage method (Q18-Q20), loss reason (Q17) and residue (Q23), and Mali 2021-22's seed applied (=s16cq10a=, an input for =plot_inputs=).
 UNPS 2019-20's PART slots (=_11=, =_21=) stay out, following the =crop_production= default
 (GH #647; ruling of 2026-11-04, Uganda =CONTENTS.org=).
@@ -139,7 +139,8 @@ Uses recorded in a smaller unit than Q6 (kg against a sack) would put a large sh
 Proposal: serve the record's Q6 unit and condition as the use's =u= / =condition=, with =u_source = harvest-record=.
 That column is the per-row disclosure, so no =Derivation= key is added (one carrier per row, CLAUDE.md "Derived Values").
 The unit is documented for Q12 and read across to the block; the state is inferred.
-Uganda 2018-19 A ships no harvest unit (its =u= is =Unknown=), so its one shipped use inherits =Unknown=.
+Uganda 2018-19 A ships no harvest unit (its =u= is =Unknown=), so its one shipped use has =u= NA, and =u_source= NA with it
+(coordinator, 2026-12-24; this note first said it would inherit =Unknown=).
 The alternative is =u= NA, with the unit left to a join on =production_obs=.
 Open question 2.
 

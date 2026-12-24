@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""2010–11 bindings for the existing plot-input deletion (issue 1174)."""
+"""2010–11 hooks: the food module's date (GH #2234) and the existing
+plot-input deletion (issue 1174)."""
+from pathlib import Path
+
+import lsms_library._formatting_leaf as _leaf
+
+_COUNTRY_FORMATTERS = Path(__file__).absolute().parents[2] / '_'
+_melt_interview_dates, = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / 'malawi.py', callables=('interview_date',))
+with_named_visit_date, = _leaf.load_bindings(
+    _COUNTRY_FORMATTERS / '_malawi_interview_dates.py', callables=('with_named_visit_date',))
+
+
+def interview_date(df):
+    return with_named_visit_date(df, _melt_interview_dates)
 
 
 def derive_nonseed_group_no_payload(plot_inputs):
