@@ -197,5 +197,25 @@ class WaveWorkerError(Exception):
         self.original_type = original_type
 
 
+class LostWaveError(Exception):
+    """A rebuild ended without an answer for a requested wave that declares the table.
+
+    The wave is neither in the recorded coverage nor in the frame, so nobody
+    knows whether it has rows: its file was removed while this process was
+    building (another process on the same data root), or its script succeeded
+    without writing it.  Serving the table without it would read as "the survey
+    has no rows here" (GH #1748).
+
+    Subclasses ``Exception``, not a builtin the derived-table paths take for a
+    failed build (GH #1532).  Attributes: ``country``, ``table``, ``waves``.
+    """
+
+    def __init__(self, message, country=None, table=None, waves=()):
+        super().__init__(message)
+        self.country = country
+        self.table = table
+        self.waves = tuple(waves)
+
+
 class FoodExpenditureCoverageWarning(UserWarning):
     """Explicit total-basis expenditures still lack values for observed acquisitions."""

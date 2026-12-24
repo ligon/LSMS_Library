@@ -85,7 +85,7 @@ from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
-                     LabelUnavailableError, UnitsUnavailableError,
+                     LabelUnavailableError, LostWaveError, UnitsUnavailableError,
                      UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import (
     build_transform, build_transforms_fingerprint,
@@ -136,6 +136,7 @@ import stat
 import warnings
 from pathlib import Path
 import shutil
+import threading
 import subprocess
 import tempfile
 import json
@@ -6143,6 +6144,7 @@ class Country:
 
         if isinstance(df, dict):
             return df
+        self._refuse_lost_waves(df, method_name)
 
         if isinstance(df, pd.DataFrame):
             # GH #1234: a missing `u` is U_UNKNOWN on EVERY route, cold or warm.
@@ -6949,6 +6951,9 @@ class Country:
         moves no build fingerprint.
         """
         reason = miss_reason or "unknown"
+        watch = self.__dict__.get("_wave_watch", {}).get((threading.get_ident(), method_name))
+        if watch is not None:
+            watch["rebuilt"] = True  # GH #1748: _refuse_lost_waves judges this call
         if reason.startswith("LSMS_NO_CACHE"):
             return  # requested, and expected on every call
         now = frozenset(str(w) for w in build_waves)
@@ -7063,6 +7068,9 @@ class Country:
         """
         if _borrowed_input and _recover_unreadable:
             raise ValueError('Borrowed Make input admission cannot evict a live cache')
+        # GH #1748: what this call asks for, for _refuse_lost_waves.
+        self.__dict__.setdefault("_wave_watch", {})[threading.get_ident(), method_name] = {
+            "asked": [str(w) for w in waves], "rebuilt": False}
         cache_exists = cache_path.exists()
 
         # v0.7.0/v0.8.0: best-effort cache read.  If a parquet exists
@@ -7482,6 +7490,12 @@ class Country:
         Deleting them forces the descent's ``grab_data`` to run the recipe.
         Stamped parquets, including YAML outputs and the opted-in Uganda
         crop scripts, have their own Wave gates and are left alone.
+
+        So is a script output whose launch stamp (GH #2079) names the current
+        inputs of every visit of its folder: the Wave gate serves exactly that
+        file, and another process on this root may have written it a moment
+        ago and not have read it yet.  Deleting it there lost the wave
+        (GH #1748).
         """
         country_root = data_root(self.name)
         if not country_root.exists():
@@ -7492,11 +7506,98 @@ class Country:
             if p.parent.parent.name in ("_", "var"):
                 continue
             try:
-                if read_parquet_cache_hash(p) is None:
+                if (read_parquet_cache_hash(p) is None
+                        and not self._wave_file_is_current(p, method_name)):
                     p.unlink()
                     logger.debug(f"v0.8.0 evicted hashless stale wave cache: {p}")
             except OSError:
                 pass
+
+    def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
+        """Does *path*'s launch stamp prove the current inputs of all its visits?
+
+        Never for a table with declared ``Cache Dependencies`` (the stamp does
+        not cover the sibling table), nor under ``LSMS_NO_CACHE`` in a country
+        with no ``_/Makefile``, where this eviction is what makes the lever
+        rebuild (GH #479); elsewhere the Wave gate itself applies the lever.
+        """
+        if (method_name in self._country_cache_dependencies
+                or (_no_cache() and not (self.file_path / "_" / "Makefile").exists())):
+            return False
+        folder = path.parent.parent.name
+        visits = [self[w] for w in self.waves
+                  if self.wave_folder_map.get(w, w) == folder
+                  and method_name in self[w].data_scheme]
+        try:
+            with open(path, "rb") as stream:
+                footer = _CountryCacheFooter(stream)
+                return bool(visits) and all(
+                    _script_wave_key(visit, method_name) is not None
+                    and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
+                    for visit in visits)
+        except (OSError, ValueError):  # unreadable: evict it, as before
+            return False
+
+    def _refuse_lost_waves(self, df: Any, method_name: str) -> None:
+        """Raise if this call's rebuild has no answer for a wave it asked for.
+
+        GH #1748.  A wave that declares the table is answered if the country
+        parquet's recorded coverage names it (a zero-row output counts, GH
+        #1590), or it has rows in *df*, or its own current file holds no row
+        of it: a concurrent writer may have replaced the country parquet, or a
+        date lookup may not have published one.  Anything else is a wave lost
+        during the build, not an absence.
+
+        Judges only a call that rebuilt through the default backend: the make
+        backend records no coverage.  Reached only from ``_finalize_result``,
+        which no build fingerprint includes.
+        """
+        watch = self.__dict__.get("_wave_watch", {}).pop(
+            (threading.get_ident(), method_name), None)
+        if (watch is None or not watch["rebuilt"] or method_name in JSON_CACHE_METHODS
+                or not isinstance(df, pd.DataFrame) or _is_constructed_empty(df)):
+            return
+        served = (set(df.index.get_level_values("t").unique().map(str))
+                  if "t" in df.index.names else set())
+        missing = [w for w in dict.fromkeys(watch["asked"])
+                   if w not in served and method_name in self[w].data_scheme]
+        if not missing:
+            return
+        covered = read_parquet_cache_waves(data_root(self.name) / "var" / f"{method_name}.parquet")
+        if covered is None:
+            return  # nothing recorded: no evidence either way
+        covered = set(map(str, covered))
+        date_lookup = method_name == "interview_date" and _CONVERSION_DATE_LOOKUP.get() is self
+
+        def answered(w):
+            if w in covered:
+                return True
+            if (self[w].resources or {}).get(method_name):
+                # In memory, so nobody can remove it; a date lookup may leave
+                # the country parquet, and its coverage, as it found them.
+                return date_lookup
+            for path in self[w]._script_parquet_candidates(method_name):
+                if path.is_file() and self._wave_file_is_current(path, method_name):
+                    import pyarrow.parquet as pq
+                    try:
+                        rows = pq.read_table(path, columns=["t"])
+                    except (OSError, ValueError):
+                        return False
+                    if "t" not in rows.column_names:
+                        return rows.num_rows == 0
+                    return w not in set(map(str, rows["t"].unique().to_pylist()))
+            return False
+
+        lost = [w for w in missing if not answered(w)]
+        if lost:
+            raise LostWaveError(
+                f"{self.name}/{method_name}: this build has no output for "
+                f"{', '.join(lost)}, which {'declares' if len(lost) == 1 else 'declare'} "
+                f"the table; refusing to serve the table without it.  Another process "
+                f"on the same data root may have removed the wave's file: call again.  "
+                f"If it recurs, use a data root of your own (LSMS_DATA_DIR), or check "
+                f"that the wave's script writes {method_name}.parquet (GH #1748).",
+                country=self.name, table=method_name, waves=lost)
 
     def _evict_stale_country_cache(self, method_name: str) -> None:
         """Delete the L2-country parquet before the COUNTRY-level fallback runs.
