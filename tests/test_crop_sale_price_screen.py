@@ -54,7 +54,7 @@ def chat(n, *, price=440.0, v='E', start=50, **kw):
 
 
 def test_a_cluster_whose_ten_sales_all_fail_comes_back():
-    """Ethiopia 2013-14, chat in cluster 13010101304: ten sellers near 440 birr a kilogram,
+    """Ethiopia 2013-14, chat in cluster 130101088801304: ten sellers near 440 birr a kilogram,
     about 27 in the country.  Each supports the others, though the country rule fails all."""
     rows = sellers(30, price=27.0, u='Kg') + chat(10, u='Kg')
     rows += [row('s50', 'stored', 3.0, 'Kg', v='E'), row('h1', 'stored', 3.0, 'Kg', v='E')]
@@ -117,6 +117,34 @@ def test_support_is_on_the_basis_that_failed():
     # sold in the same sack elsewhere, it fails per sack, and nobody near sold that sack
     elsewhere = sellers(4, price=50.0, u='Sac (50 Kg)', start=80)
     assert value(out(440.0, elsewhere), 'h1', 'sold')['valuation_caution'] == HIGH
+
+
+def test_a_sale_with_an_impossible_quantity_is_not_judged():
+    """Its price is as unreliable as its quantity: Site Q leaves it out, unjudged and
+    no vote, and by the earlier ruling its household's use gets the median."""
+    rows = sellers(40, price=5.0) + [row('h1', 'sold', 5000.0, 'Tas', value=50.0),
+                                     row('h1', 'stored', 3.0, 'Tas')]
+    out = valued(rows)
+    assert pd.isna(value(out, 'h1', 'sold')['valuation_caution'])
+    use = value(out, 'h1', 'stored')
+    assert (use['ValuationSource'], use['Value']) == ('median_sale_unit', 15.0)
+    donors = counts(out)['donors']
+    assert donors['excluded_site_q'] == 1 and donors['excluded_sale_price'] == 0
+
+
+@pytest.mark.parametrize('other', [{'t': '2018-19'}, {'condition': 'Cob'}, {'crop': 'Riz'}])
+def test_other_rounds_conditions_and_crops_judge_no_sale_by_the_unit(other):
+    rows = [{**r, **other} for r in sellers(5, price=5.0)]
+    rows += [row('h1', 'sold', 1.0, 'Tas', value=500.0)]
+    assert value(valued(rows), 'h1', 'sold')['valuation_caution'] == UNSEEN
+
+
+def test_a_frame_of_several_countries_is_refused():
+    both = pd.concat({c: frame(sellers(4, price=5.0)) for c in ('Mali', 'Uganda')},
+                     names=['country'])
+    with pytest.raises(ValueError, match='2 countries .*Mali, Uganda'):
+        V.value_disposition(FakeCountry(), both)
+    assert len(V.value_disposition(FakeCountry(), both.xs('Mali', level='country'))) == 4
 
 
 def test_a_withheld_neighbour_supports_nobody():

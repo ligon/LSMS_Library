@@ -913,6 +913,9 @@ def test_a_valued_call_changes_no_default_value(country):
                                                 if s not in V._KG_DERIVED])]
     assert len(priced) and set(key(priced)) <= sale_keys
     record = valued.attrs[V.ATTRS_KEY][country]
+    marks = valued['valuation_caution'].dropna().astype(str).value_counts().to_dict()
+    assert {k: marks.get(k, 0) for k in V.SALE_PRICE_CAUTIONS + V.USE_CAUTIONS} == dict(zip(
+        V.SALE_PRICE_CAUTIONS + V.USE_CAUTIONS, PINNED_MARKS[country]))
     # Counts are provisional until #2261 merges: say which state this is.
     from lsms_library import transformations
     if not hasattr(transformations, 'PRICE_IMPLIED_CATCH_ALL_UNITS'):
@@ -1232,6 +1235,14 @@ def test_a_one_wave_valued_call_is_the_slice_of_the_all_waves_call():
 # pinned (the post-#2261 head, warm root, 2026-12-22; ledger section 9)
 # ---------------------------------------------------------------------------
 
+#: Rows by ``valuation_caution``, in the order ``SALE_PRICE_CAUTIONS + USE_CAUTIONS``
+#: (rulings of 2026-12-24).
+PINNED_MARKS = {
+    'Mali': (9, 15, 38, 200, 29),
+    'Burkina_Faso': (5, 16, 33, 883, 12),
+    'Ethiopia': (100, 221, 1687, 4643, 1193),
+    'Uganda': (363, 514, 3975, 6878, 994)}
+
 #: Per wave, the positive reported non-sale uses: how many, how many valued,
 #: where their kilograms come from and why the rest are not valued.  Pinned so
 #: that any change is seen; re-measure and re-pin with the ledger.
@@ -1292,12 +1303,12 @@ PINNED_COVERAGE = {
         },
         '2015-16': {
             'recipients': 19540,
-            'valued': 17717,
+            'valued': 17723,
             'kg': {'metric': 9022, 'none': 4424, 'price_implied': 6094},
             'withheld': {
                 'kg_no_kg_sale_in_state': 33,
                 'no_sale_of_crop': 63,
-                'own_sale_price_implausible': 72,
+                'own_sale_price_implausible': 66,
                 'quantity_implausibly_high': 6,
                 'sale_in_state_other_unit_no_kg': 1272,
                 'unit_catch_all_no_kg': 375,
@@ -1306,12 +1317,12 @@ PINNED_COVERAGE = {
         },
         '2018-19': {
             'recipients': 15117,
-            'valued': 12532,
+            'valued': 12536,
             'kg': {'metric': 6933, 'none': 6503, 'price_implied': 1681},
             'withheld': {
                 'kg_no_kg_sale_in_state': 43,
                 'no_sale_of_crop': 49,
-                'own_sale_price_implausible': 47,
+                'own_sale_price_implausible': 43,
                 'quantity_implausibly_high': 6,
                 'sale_in_state_other_unit_no_kg': 1886,
                 'unit_catch_all_no_kg': 554,
@@ -1319,12 +1330,12 @@ PINNED_COVERAGE = {
         },
         '2021-22': {
             'recipients': 11342,
-            'valued': 9709,
+            'valued': 9724,
             'kg': {'metric': 6457, 'none': 3460, 'price_implied': 1425},
             'withheld': {
                 'kg_no_kg_sale_in_state': 18,
                 'no_sale_of_crop': 32,
-                'own_sale_price_implausible': 66,
+                'own_sale_price_implausible': 51,
                 'sale_in_state_other_unit_no_kg': 1165,
                 'unit_catch_all_no_kg': 352,
             },
@@ -1343,11 +1354,11 @@ PINNED_COVERAGE_SECTION_12 = {
     },
     '2013-14': {
         'recipients': 7925,
-        'valued': 7816,
+        'valued': 7832,
         'kg': {'metric': 1332, 'none': 46, 'survey_kg': 6547},
         'withheld': {
             'no_sale_of_crop': 13,
-            'own_sale_price_implausible': 47,
+            'own_sale_price_implausible': 31,
             'quantity_implausibly_high': 3,
             'sale_in_state_other_unit_no_kg': 17,
             'unit_unusable_no_kg': 29,
@@ -1355,12 +1366,12 @@ PINNED_COVERAGE_SECTION_12 = {
     },
     '2015-16': {
         'recipients': 7408,
-        'valued': 6106,
+        'valued': 6107,
         'kg': {'metric': 2390, 'none': 3918, 'price_implied': 1100},
         'withheld': {
             'kg_no_kg_sale_in_state': 4,
             'no_sale_of_crop': 9,
-            'own_sale_price_implausible': 60,
+            'own_sale_price_implausible': 59,
             'sale_in_state_other_unit_no_kg': 868,
             'unit_catch_all_no_kg': 359,
             'unit_unusable_no_kg': 2,

@@ -10029,7 +10029,7 @@ and losses, 132,524 are valued and 37,656 are not.  Weak points:
   matoke in bunches of 2013-14, because one absurd sale no longer keeps the prices too far apart for a
   weight.  One new weight is wrong: cassava in 20-litre tins, 2013-14, 125 kg a tin (34 uses, valued per tin);
 - *an error most sellers share passes the comparison*.  In 2013-14 several households sold maize "dry, with shell
-  and stalk" in half-kilogram tins at 80,000 to 140,000 a tin, 160 to 280 times the price of maize per kilogram.
+  and stalk" in half-kilogram tins at 80,000 to 140,000 a kilogram, 160 to 280 times the price of maize per kilogram.
   They agree with each other, so their own uses in 100 kg sacks are still valued at that price.  Over all waves, 27
   uses (UGX 114 million, 1.3%) are still priced above 10 times the wave's median price per kilogram of the crop in
   any state, of the 100,906 that have kilograms and at least five sellers to compare with;

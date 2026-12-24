@@ -46,6 +46,10 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
   cluster with its own price level could not come back; sales Site Q rejects do not vote. A household
   with no cluster has no neighbours. Kept sales are ordinary sales: they are in every median, carry no mark,
   and are counted (`donors.kept_by_neighbours`, and the same in Ethiopia's section 12 record).
+- A failing sale also votes in the country medians that judge the others. If it did not, the reviewer
+  counts 51 other verdicts in Uganda, 45 in Ethiopia, 1 in Burkina Faso, most of them "not compared".
+- `value_disposition` refuses a frame of several countries (it pooled their prices; the only caller,
+  `Country`, passes its own frame).
 - Within 3 times and not 10: at 10 the rule kept all 26 Ugandan sales that no neighbour's median came
   within 3 times of, and 51 more rows in Ethiopia, teff at 100 times the country's price among them;
   one or more of those spread coffee's prices per kilogram again, and 262 uses lost their weight.

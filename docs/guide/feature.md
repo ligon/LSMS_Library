@@ -219,8 +219,8 @@ or else per kilogram. More than 10 times above or below it, the sale stays as
 recorded but prices nothing. The exception is a true local price: a sale is kept
 when its price is within 3 times of the median of at least three other households
 in its cluster, on the same basis (per unit or per kilogram) as the comparison it
-failed. Those neighbours count even if their own prices are far from the
-country's. Nothing changes unless you ask for the valuation.
+failed. The neighbours are compared within one round, and count even
+if their own sales failed the comparison too. Nothing changes unless you ask for the valuation.
 
 Each case has a name, the same in the columns, in the counts by wave
 (`df.attrs['crop_disposition_valuation']`) and in the warning:
@@ -262,8 +262,8 @@ longer decide a total. These errors can still be in one:
   kilogram. They agree with each other, so their prices pass.
 - **A wrong weight on a sale whose price per sack is ordinary.** One household in
   Mali sold 15 sacks of 100 kg and recorded 5 kg. Its sale passes, and prices its
-  50 kg of groundnuts at 1.5 million. This and the case above concern 31 uses
-  that we found, about 1% of Uganda's total and less than that in the others.
+  50 kg of groundnuts at 1.5 million. This and the case above concern about 30
+  uses that we found, priced per kilogram by the household's own sale, about 1% of Uganda's total and less than that in the others.
 - **A wrong quantity in the use itself.** Only extreme amounts are left out. In
   the rounds where ten uses hold more than a tenth of the total, look at them.
 - **An error that neighbours share.** In one Ethiopian cluster in 2015-16, three
@@ -271,8 +271,9 @@ longer decide a total. These errors can still be in one:
   a kilogram, about the price of a quintal (100 kg). Two of them support each
   other enough to be kept, and add 165,500 birr, or 0.1% of the country's total.
 - **A true local price without support.** A sale needs three neighbours who sold
-  the same crop in the same condition and unit. Without them it is judged by the
-  country's price alone.
+  the same crop in the same condition and unit. Half of the marked sales in
+  Ethiopia and four in five in Uganda have fewer, and are judged by the country's
+  price alone.
 - **Prices with too few other sellers** to compare: at most 2% of any round.
 
 Report a median beside a total. The valued uses are not the whole harvest either:

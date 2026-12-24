@@ -92,7 +92,8 @@ stays as recorded and prices nothing:
 - a use its own household's implausible sale would have priced, where no other sale
   of the household prices it, is left blank, not given the median
   (``own_sale_price_implausible``);
-- it leaves every median and the price-implied kilograms; a use that only such sales
+- it leaves every median that prices a use, and the price-implied kilograms (it still
+  votes in the medians the other sales are compared with); a use that only such sales
   could price is left blank too (``only_implausible_sale_prices``).
 A price outside the band is kept all the same where the sale's NEIGHBOURS support it
 (ruling, 2026-12-24): where it is within 3 times (:data:`NEIGHBOUR_BAND`) of the median of
@@ -158,6 +159,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ._pooled import refuse_pooled
 from .crop_disposition_uses import is_share
 from .quantity_audit import SURVEY_KG_PRICE_BAND
 
@@ -1079,6 +1081,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     (GH #2289; :func:`read_holdout`); every row is still served.
     """
     from . import quantity_audit as qa
+    refuse_pooled(df, 'value_disposition', 'one call values the sales of one country, '
+                  "the one named; Feature('crop_disposition')(valuation='sale_price') does several")
     check_valuation(valuation)
     check_shipped_factors(shipped_factors, valuation)
     holdout = read_holdout(holdout, valuation)
