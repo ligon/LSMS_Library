@@ -7900,6 +7900,10 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
   days" in 2011-12 and "Total number of days" from 2013-14 (not in the post-harvest
   exchange block).  Days are fewer than workers, impossible for a total, on 22,385 of the
   62,090 cells with both.
+- /Nobody hired/: the form has "record 0 if none hired" and leaves the days blank.  A row
+  whose lines are all such zeros carries =::plot_labor::gate-zero=; the 0 was served
+  before.  34 lines have a worker count of 0 beside positive days; the product, 0, is
+  served, where Uganda's ruling serves the days.
 - The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
   =derivation_inputs= uses too.
 - /Not changed/: in 2013-14's post-planting file the days of member slot 7 are

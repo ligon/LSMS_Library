@@ -16,7 +16,8 @@ derivations (``lsms_library/derivations.yml``), stamped country by country:
     and the key names, 2026-12-20)
     A "did this source work on the plot?" question gates its day cells: the
     hire question; in Uganda 2009-10 and 2010-11, the family worker count,
-    whose 0 is No; in the Uganda 2019-20 family rosters, each member's own
+    whose 0 is No; in Nigeria and Ethiopia, the hired and exchange worker
+    counts, likewise (:func:`nobody_worked`; keys only, GH #2142); in the Uganda 2019-20 family rosters, each member's own
     answer, over that member's cell (a plot summed from such zeros alone
     carries the key too: Q2, Q6); and in Tanzania, the three family task
     gates, whose No is all three answered No (Q5).  Reported days win: a "No" fills 0 only where every day
@@ -53,7 +54,7 @@ __all__ = [
     "member_day_sum", "gate_days", "derivation_keys", "plot_labor_inputs",
     "line_keys", "union_line_keys",
     "WORKERS_TIMES_DAYS", "workers_times_days", "said_no_beside",
-    "WEEKS_TIMES_DAYS", "weeks_times_days", "ehcvm_labor_inputs",
+    "WEEKS_TIMES_DAYS", "weeks_times_days", "ehcvm_labor_inputs", "nobody_worked",
 ]
 
 MEMBER_DAY_SUM = "::plot_labor::member-day-sum"
@@ -190,6 +191,21 @@ def weeks_times_days(weeks, days_per_week) -> pd.Series:
     each slot is one person.  The function of ``::plot_labor::weeks-times-days``.
     """
     return workers_times_days(weeks, days_per_week)
+
+
+def nobody_worked(workers, days):
+    """The gate of a worker-count question: a positional numpy bool array, True
+    where every recorded count is 0 (at least one is recorded) and every day
+    cell is blank.  A count of 0 is the answer No, as Uganda's family worker
+    count is (ruling Q1 (b), 2026-12-20); a positive count with no days beside
+    it is a missing answer, not No.  *workers* and *days* hold one column per
+    category.  For :data:`GATE_ZERO` in Nigeria and Ethiopia (GH #2142).
+    """
+    a, b = (pd.DataFrame(x).apply(pd.to_numeric, errors="coerce").to_numpy(
+        dtype=float, na_value=float("nan")) for x in (workers, days))
+    if len(a) != len(b):
+        raise ValueError(f"workers has {len(a)} rows, days {len(b)}")
+    return (a == 0).any(axis=1) & ~(a > 0).any(axis=1) & pd.isna(b).all(axis=1)
 
 
 def said_no_beside(gate, amounts):

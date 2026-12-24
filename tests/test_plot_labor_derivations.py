@@ -209,7 +209,8 @@ def test_the_gate_keys_are_scoped_to_the_countries_that_stamp_them():
     fr = D.framework_records()
     # Niger and Mali EHCVM by ruling G8 (keys only): Niger's ECVMA stamps the
     # gate zero, the EHCVM builders and Mali's EAC-I the overruled No.
-    expected = {L.GATE_ZERO: ["Niger", "Tanzania", "Uganda"],
+    # Nigeria and Ethiopia by GH #2142: a hired worker count of 0.
+    expected = {L.GATE_ZERO: ["Ethiopia", "Niger", "Nigeria", "Tanzania", "Uganda"],
                 L.GATE_OVERRULED: ["Mali", "Niger", "Tanzania", "Uganda"]}
     for key, countries in expected.items():
         assert list(fr[key].countries) == countries

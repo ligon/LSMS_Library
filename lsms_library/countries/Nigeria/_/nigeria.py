@@ -4,7 +4,7 @@ import re
 import pandas as pd
 import numpy as np
 from lsms_library.labor_days import (MEMBER_DAY_SUM, WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS,
-                                     line_keys)
+                                     line_keys, nobody_worked)
 
 if __name__ == '__main__':
     import sys
@@ -3174,12 +3174,15 @@ def _family_wide_keys(df, slots=('a', 'b', 'c', 'd')):
 
 
 def _mwc_keys(df, n_cols, d_cols):
-    """Registry key of each :func:`_mwc_days` row (GH #2142): some category has
-    both its worker count and its days."""
+    """Registry key of each :func:`_mwc_days` row (GH #2142): a workers x days
+    sum where some category has both cells; a gate zero where every recorded
+    worker count is 0 and no days are.  A 0 served beside a positive count with
+    no days carries no key."""
     product = pd.Series(False, index=df.index)
     for nc, dc in zip(n_cols, d_cols):
         product |= _num(df, nc).notna() & _num(df, dc).notna()
-    return line_keys(product, {WORKERS_TIMES_DAYS: True})
+    nobody = nobody_worked(df[list(n_cols)], df[list(d_cols)])
+    return line_keys(product | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
 
 
 def _hired_cash(df, n_cols, d_cols, w_cols):

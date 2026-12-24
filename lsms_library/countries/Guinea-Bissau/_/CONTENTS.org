@@ -1488,10 +1488,11 @@ unknown to the table, and only a known age or an answer earns a row.
 * 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
 
 =Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
-value, row or index moved.  Family rows: =::plot_labor::member-day-sum=, the members'
-day cells over the three phases (16A.33 / 35 / 37).  Hired rows:
-=::plot_labor::workers-times-days=, =s16aq39a= x =b= and 41, 43, by category.  The form ("número total de dias trabalhado por cada categoria")
-asks =b= as the category's total days, so the product conflicts with it, as in Mali,
-Niger and Burkina Faso; but =b= is below the number of workers, impossible for a total,
-on 7,745 of the 11,296 cells with both.  The gates' No's hold no day cells here, so no gate key is stamped.
-=derivation_inputs= returns the 16A cells.
+value, row or index moved. Family rows: =::plot_labor::member-day-sum=, the members' day
+cells over the three phases (16A.33 / 35 / 37). Hired rows:
+=::plot_labor::workers-times-days=, =s16aq39a= x =b= and 41, 43, by category. The form
+("número total de dias trabalhado por cada categoria") asks =b= as the category's total
+days, so the product conflicts with it, as in Mali, Niger and Burkina Faso; but =b= is
+below the number of workers, impossible for a total, on 7,745 of the 11,296 cells with
+both. No gate answered No has a recorded day, and such a plot gets no row, so there is
+no gate key. =derivation_inputs= returns the 16A cells.

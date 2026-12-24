@@ -59,6 +59,7 @@ the entry.
 |---|---|---|
 | member-day sum, workers x days | reuse the two entries, countries added | same operation |
 | weeks x days per week | new entry `::plot_labor::weeks-times-days`, function `labor_days.weeks_times_days` | a different operation; "says so", as the task asks |
+| a recorded worker count of 0 (Nigeria 2010-11 to 2015-16, Ethiopia) | reuse `::plot_labor::gate-zero`, new `labor_days.nobody_worked`, in a commit of its own | the Uganda ruling Q1 (b), 2026-12-20, by analogy: a count of 0 is the answer No. **The maintainer's choice**: revert that commit and the rows carry no key |
 | EHCVM reader | new `labor_days.ehcvm_labor_inputs`, one call per country | the five modules differ only in file and household id |
 | Ethiopia's column maps | moved from five wave scripts to `ethiopia.plot_labor_colmap` | the reader needs the same map |
 

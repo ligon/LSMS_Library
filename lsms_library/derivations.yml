@@ -604,7 +604,7 @@
       evidence: "as ::plot_labor::member-day-sum; the rule is the builders', unchanged (GH #2142)"
 
 ::plot_labor::gate-zero:
-  countries: [Niger, Tanzania, Uganda]
+  countries: [Ethiopia, Niger, Nigeria, Tanzania, Uganda]
   columns: [PersonDays, Wage]
   rule: >-
     A question that gates a labour source's day cells is answered No and
@@ -639,6 +639,21 @@
     here, a row summing only such lines (and blank ones) is keyed here, and
     the hired Wage is never filled.  A No beside a recorded day serves the
     day (::plot_labor::gate-overruled; ruling Q2, 2026-12-21).
+    Nigeria (hired, 2010-11 to 2015-16) and Ethiopia (hired and exchange,
+    all five waves; keys only, 2026-12-24, GH #2142) have no Yes / No
+    question here: the gate is the worker count of the men, women and
+    children columns.  Every recorded count is 0, at least one is recorded,
+    and every day cell is blank, which is how the forms record that nobody
+    was hired (Ethiopia: "IF NONE HIRED: RECORD 0 FOR NUMBER OF MEN / WOMEN /
+    CHILDREN (AND LEAVE DAYS AND WAGE BLANK)"; Nigeria 2015-16: "IF NONE,
+    RECORD ZERO" and skip the days).  An Ethiopian row sums a post-planting
+    line and one post-harvest line per crop, and carries this key only where
+    every line it sums is such a zero.  A positive count with no days beside
+    it is not a No: its row carries no key.  A count of 0 beside recorded
+    days is not this case either, and there the days do not win: the row
+    serves the product, 0 (::plot_labor::workers-times-days where the two
+    cells are one category's; 10 Nigerian and 34 Ethiopian lines have
+    positive days).  The Wage is never filled by the gate.
   function: lsms_library.labor_days:gate_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -661,6 +676,9 @@
       as02aq34a / 42a over as02aq34b-d / 42b-d; 2014-15 ECVMA2_AS2AP1
       AS02AQ24A, AS02AQ23A and ECVMA2_AS2AP2 AS02AQ35A, 43A, 34A, 42A over
       their B-D cells, likewise
+    - Nigeria the worker counts sa2q{2,5,8} over sa2q{3,6,9}; Ethiopia the
+      worker counts over the day cells listed under
+      ::plot_labor::workers-times-days
   assumptions:
     - text: >-
         a household that answered it hired no labour on the plot, and left
@@ -674,6 +692,11 @@
       basis: variable-label
       evidence: "Uganda 2009-10 a3aq38 'How many household members worked on this plot during the fi[rst season]' (label truncated in the file), a3bq38 the same for the second season; 2010-11 a3aq38 'How many household members worked on this plot during the first season of 2010', a3bq38 '... second season of 2010?'.  The variables carry no value labels; the count runs 0, 1, 2, ..."
     - text: >-
+        Nigeria and Ethiopia: a hired or exchange worker count of 0 is the
+        answer No
+      basis: questionnaire
+      evidence: "Ethiopia post-planting forms of all five waves: 'IF NONE HIRED: RECORD 0 FOR NUMBER OF MEN / WOMEN / CHILDREN (AND LEAVE DAYS AND WAGE BLANK)'; post-harvest: 'RECORD 0 IF NONE HIRED'; exchange: 'IF NONE, RECORD ZERO'.  Nigeria 2015-16: 'IF NONE, RECORD ZERO' and a skip; 2012-13 prints the skip alone.  Count of 2026-12-24 (.coder/ledger/sweep-plot-labor-keys-20261224.md): of the lines whose recorded counts are all 0, the days are all blank on 7,894 of 9,555 in Nigeria (287 of 1,945 in 2010-11, where the days are mostly recorded zeros) and 297,513 of 303,184 in Ethiopia"
+    - text: >-
         a household that reported no household member working on the plot,
         and left the family day cell blank, gave it no family days
       basis: derived-from-data
@@ -682,7 +705,7 @@
         reported days win over the gate; the gate fills a 0 only where nothing
         was recorded
       basis: modelling-choice
-      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20; to Niger, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org)"
+      evidence: "maintainer ruling A1 / U17 option (c), 2026-12-19 (GH #2115), extended to the Uganda family gate by ruling Q1 (b), the Uganda 2019-20 roster plots by Q2 (b) and Q6, and the Tanzania family task gates by Q5, 2026-12-20; to Niger, keys only, by ruling G8, 2026-12-20 (packet DECISIONS.org).  To the Nigeria and Ethiopia worker counts, keys only, by analogy with Q1 (b), 2026-12-24 (GH #2142): the served 0 was there before"
 
 ::plot_labor::gate-overruled:
   countries: [Mali, Niger, Tanzania, Uganda]

@@ -5,7 +5,7 @@ from cfe.df_utils import use_indices
 import warnings
 import json
 from lsms_library.labor_days import (WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS, line_keys,
-                                     union_line_keys)
+                                     nobody_worked, union_line_keys)
 from lsms_library.local_tools import get_dataframe, DVCFS, format_id, df_from_orgfile, age_in_months
 import os
 
@@ -4923,7 +4923,9 @@ def _labor_line_keys(df, colmap, block):
     """Registry key of each line of one labour block (GH #2142): a sum of
     weeks x days a week for a family block (a slot whose member id is 0 is
     nobody's and adds nothing), else of workers x days, where some pair has
-    both cells.  A 0 served over no such pair carries no key."""
+    both cells.  A hired or other line whose worker counts are 0 and whose days
+    are blank -- how the form records that nobody was hired -- is a gate zero.
+    Any other 0 served over no pair carries no key."""
     num = lambda col: pd.to_numeric(df[col], errors='coerce').astype('Float64')
     pair = pd.Series(False, index=df.index)
     if block.endswith('_f'):
@@ -4933,7 +4935,9 @@ def _labor_line_keys(df, colmap, block):
     for who in ('m', 'w', 'c'):
         pair |= (num(colmap[f'{block}_n_{who}']).notna()
                  & num(colmap[f'{block}_d_{who}']).notna())
-    return line_keys(pair, {WORKERS_TIMES_DAYS: True})
+    cells = lambda x: df[[colmap[f'{block}_{x}_{who}'] for who in ('m', 'w', 'c')]]
+    nobody = nobody_worked(cells('n'), cells('d'))
+    return line_keys(pair | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
 
 
 def plot_labor_inputs(wave=None):

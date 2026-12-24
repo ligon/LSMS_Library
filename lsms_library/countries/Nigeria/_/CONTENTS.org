@@ -7685,6 +7685,10 @@ hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_finger
 - /A 0 with no answer behind it carries no key/: 261 family rows of 2010-11 and 341 of
   2012-13 name a member (or a member id of 0: 6 and 252 of them) but record no days, and
   11 hired rows (1, 8, 2) give a worker count and no days.
+- /Nobody hired/: a hired row whose recorded worker counts are all 0 and whose days are
+  blank carries =::plot_labor::gate-zero= (287, 3,816 and 3,791 rows of 2010-11, 2012-13
+  and 2015-16; the 0 was served before).  On 10 other rows a count of 0 has days beside
+  it (29 days); the product, 0, is served, where Uganda's ruling serves the days.
 - /What 2015-16 does not read/: its post-harvest file has eight member slots and a second
   family question.  The builder reads slots 1 to 4 (242,931 days).  Slots 5 to 8 hold
   17,458 days, and the block on work between planting and harvesting (=sa2q1b_*=) 548,092.

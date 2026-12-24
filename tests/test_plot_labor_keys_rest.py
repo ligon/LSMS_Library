@@ -27,14 +27,15 @@ from lsms_library.paths import countries_root
 D = import_module("lsms_library.derivations")
 L = import_module("lsms_library.labor_days")
 NAN = np.nan
-MDS, WTD, WPD = L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS
+MDS, WTD, WPD, GZ = (L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS,
+                     L.GATE_ZERO)
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3
 
 EHCVM = ("Benin", "CotedIvoire", "Guinea-Bissau", "Senegal", "Togo")
 #: country -> the keys its rows carry
 KEYS = {**{c: {MDS, WTD} for c in EHCVM}, "Malawi": {MDS, WPD},
-        "Nigeria": {MDS, WTD, WPD}, "Ethiopia": {WTD, WPD}, "GhanaSPS": {WTD}}
+        "Nigeria": {MDS, WTD, WPD, GZ}, "Ethiopia": {WTD, WPD, GZ}, "GhanaSPS": {WTD}}
 
 
 def _module(country):
@@ -66,10 +67,16 @@ def test_weeks_times_days_sums_complete_slots():
     assert out.iloc[0] == 14 and pd.isna(out.iloc[1]) and out.iloc[2] == 21
 
 
+def test_nobody_worked_is_a_recorded_zero_over_blank_days():
+    workers = pd.DataFrame({"a": [0, 0, 0, 3, NAN, 0], "b": [0, NAN, 2, 0, NAN, 0]})
+    days = pd.DataFrame({"x": [NAN, NAN, NAN, NAN, NAN, 0], "y": [NAN] * 6})
+    assert L.nobody_worked(workers, days).tolist() == [True, True, False, False, False, False]
+
+
 def test_the_registry_names_each_country_under_its_own_keys():
     fr = D.framework_records()
     for country, keys in KEYS.items():
-        for key in (MDS, WTD, WPD):
+        for key in (MDS, WTD, WPD, GZ):
             assert (country in fr[key].countries) == (key in keys), (country, key)
     assert list(fr[WPD].countries) == ["Ethiopia", "Malawi", "Nigeria"]
     assert D.resolve_callable(fr[WPD].function) is L.weeks_times_days
@@ -106,6 +113,8 @@ def test_nigeria_wide_waves_key_each_construction():
         "no member": {"sa2q1a2": 2, "sa2q1a3": 5},
         "hired": {"sa2q2": 3, "sa2q3": 2, "sa2q5": 0},
         "hired, days blank": {"sa2q2": 3},
+        "nobody hired": {"sa2q2": 0, "sa2q5": 0},
+        "0 hired beside days": {"sa2q2": 0, "sa2q3": 4},
         "exchange": {"sa2q12a": 2, "sa2q12b": 1},
     })
     got = _by_source(_module("Nigeria").plot_labor_wide("2011Q1", df))
@@ -116,6 +125,8 @@ def test_nigeria_wide_waves_key_each_construction():
     assert row("no member", "family") is None
     assert row("hired", "hired") == (6.0, WTD)
     assert row("hired, days blank", "hired") == (0.0, None)
+    assert row("nobody hired", "hired") == (0.0, GZ)
+    assert row("0 hired beside days", "hired") == (0.0, WTD)
     assert row("exchange", "other") == (3.0, MDS)
 
 
@@ -133,14 +144,16 @@ def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
     who, weeks, days = c["pp_f_members"][0]
     ph_who, ph_weeks, ph_days = c["ph_f_members"][0]
     pp = frame([{"household_id": "a", who: 1, weeks: 2, days: 6, c["pp_h_n_m"]: 2, c["pp_h_d_m"]: 3},
-                {"household_id": "b", who: 0, weeks: 2, days: 6, c["pp_h_n_m"]: 0}])
+                {"household_id": "b", who: 0, weeks: 2, days: 6, c["pp_h_n_m"]: 0},
+                {"household_id": "c", c["pp_h_n_m"]: 2}])
     ph = frame([{"household_id": "a", ph_who: 2, ph_weeks: 1, ph_days: 1,
-                 c["ph_o_n_w"]: 2, c["ph_o_d_w"]: 2}])
+                 c["ph_o_n_w"]: 2, c["ph_o_d_w"]: 2, c["ph_h_n_w"]: 0}])
     got = _by_source(eth.plot_labor_for_wave("2018-19", pp, ph, c))
     assert got[("a", "family")] == (13.0, WPD)
     assert got[("a", "hired")] == (6.0, WTD)
     assert got[("a", "other")] == (4.0, WTD)
     assert got[("b", "family")] == (0.0, None)
+    assert got[("b", "hired")] == (0.0, GZ)
 
 
 def test_malawi_keys_days_and_not_a_wage_kept_alone():
@@ -172,6 +185,13 @@ def _num(frame, cols):
     return frame[cols].apply(lambda s: pd.to_numeric(s, errors="coerce")).astype(float)
 
 
+def _by_count(rows, source, workers, days, piece):
+    """Workers x days, and the lines whose recorded counts are all 0."""
+    yield piece(rows, source, L.workers_times_days(rows[workers], rows[days]), WTD)
+    nobody = L.nobody_worked(rows[workers], rows[days])
+    yield piece(rows, source, np.where(nobody, 0.0, NAN), GZ)
+
+
 def _ehcvm(flat, piece):
     days = [c for c in flat if re.fullmatch(r"s16aq3[357]b_\d+", c)]
     a = [f"s16aq{q}a_{k}" for q in (39, 41, 43) for k in range(1, 5)]
@@ -186,8 +206,8 @@ def _nigeria(flat, piece):
     slots = [f"sa2q1{s}" for s in "abcd"]
     yield piece(wide, "family", L.weeks_times_days(
         wide[[f"{s}2_summed" for s in slots]], wide[[f"{s}3" for s in slots]]), WPD)
-    yield piece(wide, "hired", L.workers_times_days(
-        wide[["sa2q2", "sa2q5", "sa2q8"]], wide[["sa2q3", "sa2q6", "sa2q9"]]), WTD)
+    yield from _by_count(wide, "hired", ["sa2q2", "sa2q5", "sa2q8"],
+                         ["sa2q3", "sa2q6", "sa2q9"], piece)
     yield piece(wide, "other", L.member_day_sum(wide[["sa2q12a", "sa2q12b", "sa2q12c"]]), MDS)
     yield piece(split, "family", L.member_day_sum(split[["sa2aq1b"]]), MDS)
     yield piece(split, "hired", L.workers_times_days(
@@ -209,7 +229,7 @@ def _ethiopia(flat, piece):
                 weeks, g[[d for _, _, d in members]]), WPD)
             for block, source in (("h", "hired"), ("o", "other")):
                 cells = [[c[f"{part}_{block}_{x}_{w}"] for w in "mwc"] for x in "nd"]
-                yield piece(g, source, L.workers_times_days(g[cells[0]], g[cells[1]]), WTD)
+                yield from _by_count(g, source, *cells, piece)
 
 
 def _malawi(flat, piece):
@@ -259,7 +279,8 @@ def _expected(country, inputs, levels):
         rows["source"] = rows["source"].map(lambda s: labels.get(s, s))
     grouped = rows.groupby(levels, sort=True)
     out = grouped["PersonDays"].sum().to_frame()
-    out["Derivation"] = grouped["Derivation"].agg(D.union_keys)
+    out["Derivation"] = grouped["Derivation"].agg(lambda ks: D.union_keys(
+        [k for k in ks if k != GZ] or [GZ]))   # a gate zero counts only alone
     return out
 
 
