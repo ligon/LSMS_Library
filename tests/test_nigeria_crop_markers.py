@@ -159,38 +159,34 @@ def test_explicit_provenance_relabels_without_rescuing_hollow_payload(nigeria, l
     assert _finalize_invented(out).empty
 
 
-@pytest.mark.parametrize('hollow_first', [True, False])
-def test_same_identity_keep_first_precedes_hollow_drop(nigeria, hollow_first):
+def test_same_identity_repeat_is_refused_not_selected(nigeria):
+    """GH #2351: a keep-first dedup used to pick one of these two rows."""
     hollow = part(crop='n/a', label=nigeria.NO_CROP)
     observed = part(crop='n/a', label=nigeria.NO_CROP, Purchased=[False])
-    parts = [hollow, observed] if hollow_first else [observed, hollow]
-    out = nigeria.assemble_plot_inputs('2018Q3', parts)
-    assert len(out) == 1
-    served = _finalize_invented(out)
-    assert len(served) == (0 if hollow_first else 1)
-    if not hollow_first:
-        assert served.Purchased.tolist() == [False]
-        assert served.index.get_level_values('crop').tolist() == [nigeria.NO_CROP]
+    with pytest.raises(ValueError, match='does not identify every source line.*#2351'):
+        nigeria.assemble_plot_inputs('2018Q3', [hollow, observed])
 
 
 @pytest.mark.parametrize('null_key', [None, 'i', 'plot_id', 'input'])
-def test_conflicting_desired_identities_refuse_before_legacy_keep_first(nigeria, null_key):
+def test_conflicting_desired_identities_refuse_before_the_repeat_check(nigeria, null_key):
     frame = pd.concat([part(crop='n/a', label='Crop A', Quantity=[2.]),
                        part(crop='n/a', label=nigeria.NO_CROP, Quantity=[3.])], ignore_index=True)
     if null_key is not None:
         frame[null_key] = pd.NA
-    with pytest.raises(ValueError, match='legacy crop dedup conflates.*1119/#1120'):
+    with pytest.raises(ValueError, match='legacy crop key conflates.*1119/#1120'):
         nigeria.assemble_plot_inputs('2018Q3', [frame])
 
 
-def test_relabel_does_not_move_legacy_sort_or_duplicate_winner(nigeria):
+def test_relabel_does_not_move_legacy_sort_or_payload(nigeria):
     frame = pd.DataFrame({'i': ['synthetic'] * 4, 'plot_id': ['p'] * 4,
                           'input': ['Seed'] * 4, 'crop': ['z', 'n/a', 'a', 'n/a'],
                           '_crop_label': ['a', nigeria.NO_CROP, 'z', nigeria.NO_CROP],
+                          'input_obs': ['line:1', 'line:2', 'line:3', 'line:4'],
                           'Quantity': pd.array([7., 1., 9., 2.], dtype='Float64')})
     out = nigeria.assemble_plot_inputs('2018Q3', [frame])
-    assert out.Quantity.tolist() == [9., 1., 7.]
-    assert out.index.get_level_values('crop').tolist() == ['z', nigeria.NO_CROP, 'a']
+    assert out.Quantity.tolist() == [9., 1., 2., 7.]
+    assert out.index.get_level_values('crop').tolist() == [
+        'z', nigeria.NO_CROP, nigeria.NO_CROP, 'a']
     assert not any(c.startswith('_crop') for c in out)
 
 
