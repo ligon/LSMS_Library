@@ -486,7 +486,7 @@ Measured in a scratch checkout, one edit at a time, over 484 country tables, 2,0
 
 (18 wave tables have no hash in any arm.)
 
-**The branch as built**, against its base `48d407485` (`hash_head.py`, at `f2211a6dc`; later commits change tests, documents and layout only): 0 of 484, 0 of 2,071 and 0 of 48. The control on top of the branch moves 484, 2,053 and 48.
+**The branch as built**, against its base `48d407485` (`hash_head.py`, at MEASURED): 0 of 484, 0 of 2,071 and 0 of 48. The control on top of the branch moves 484, 2,053 and 48.
 
 **Where the table is listed.** `crop_disposition` is listed because each country declares it in its `data_scheme.yml`. That way is closed here: a calculated table must not be declared there, and the entry would move all of that country's hashes. `Country.data_scheme` in `country.py`, where the derived food tables are listed, would move everything. So:
 - index and columns go in `lsms_library/data_info.yml`, as for `crop_disposition` (0 hashes);
@@ -523,7 +523,7 @@ Left as it is, for Sue to know:
 - Seed in Kg looks first at sales in Kg, then at every sale the survey gives in kilograms. With proposal 2 in place, one pool of both gives 138.6 instead of 140.8 million in Mali 2014-15 and 1,035.4 instead of 1,038.1 in 2017-18, where it moves about 7,500 rows a little (`sales10.py`, before the cotton rule). I keep the order of the design and cannot say which is better.
 - The branch `sweep/ehcvm-payments-20261223`: I read its diff at `f5391bec7`, where it changed no served row in these countries, and did not rebuild on it. Step 2 is stacked on its head, so every number here is measured again there.
 - Whether a better Metrology fit would beat the local medians. Only the plain one was tried (§6).
-- What the EHCVM payments change will do to these numbers. They are from before it.
+- These numbers are from before the EHCVM payments change (§13).
 
 ## §13 Step 2, the plan and what was done
 
@@ -536,8 +536,8 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 **Done**, all of the above. That a Niger 2014-15 purchase will price once `plot_inputs` serves its payment follows from the general rules; no test names that round.
 - *Tests.* `tests/test_crop_expenditures.py`: 101, of which 25 read the served tables, built cold in a private root.
 - *Faults.* 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
-- *Neighbours.* 1,039 of 1,049 tests passed at first. Four pinned the list of report carriers and now name this one. Six were Malawi and GhanaLSS builds killed for want of memory; run alone, they pass.
-- *Merge.* The payments head `8709dc69a` merges without conflict and touches no `plot_inputs` script of the three countries. It is not merged yet.
+- *Neighbours* (at `103348a93`, cold). 1,039 of 1,049 tests passed at first. Four pinned the list of report carriers and now name this one. Six were Malawi and GhanaLSS builds killed for want of memory; run alone, they pass (`c18f737fc`).
+- *Merge.* The payments head `8709dc69a` merges without conflict (tried with `git merge-tree`, not made). For the three countries it changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. So these numbers should stay; they are measured again after the merge.
 
 ## §14 Draft PR body
 
@@ -572,7 +572,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 >
 > **Caches:** no hash moves: 0 of 484 country tables, 0 of 2,071 wave tables, 0 of 48 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 484, 2,053 and 48.
 >
-> **Tests:** 101 for this table: 76 on made-up rows and 25 on the served rounds, which hold the totals above. 62 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too (about 1,050).
+> **Tests:** 101 for this table: 76 on made-up rows and 25 on the served rounds, which hold the totals above. 62 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too.
 >
 > Rules, evidence and what could not be checked: `.coder/ledger/2395-crop-expenditures.md`. Guide: `docs/guide/crop-expenditures.md`.
 >

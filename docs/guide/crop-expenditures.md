@@ -19,11 +19,15 @@ or doubtful, most by 5 times or more. The one percent of rows with the largest
 values holds 12 to 28% of a round's total. So use medians, or look at the largest
 rows yourself.
 
-Rows with something to know about them carry a `Price_note`. To leave them all out:
+Rows with something to know about them carry a `Price_note`. To leave their values out:
 
 ```python
-clean = costs[costs.Price_note.isna()]
+value = costs.Value[costs.Price_note.isna()]
 ```
+
+Do this for values only. Dropping the whole rows would also drop payments: 219 of
+the 1,016 million CFA paid in Mali, for the most part purchases without a use in the
+same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
 household's total with its answers per plot. In an earlier reading it found 11 of 38
