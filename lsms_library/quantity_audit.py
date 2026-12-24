@@ -16,6 +16,11 @@ None of them asks whether what it holds is **possible**.  Tanzania's
 The value is present, non-null, correctly typed, on a unique index, in a table
 that grades ``sane``, and nothing anywhere says a word about it (GH #857).
 
+WHAT IT PRINTS (GH #2354).  Counts, never a row: a warning or strict error gives
+its class, country, wave, table, field and counts, so an ordinary job's log
+stays short and readable.  :func:`quantity_reports` holds the rows, and
+``LSMS_QUANTITY_DETAIL=1`` prints examples.
+
 WHAT THIS DOES NOT DO -- and it is the first thing to say.  It **counts and
 NAMES**.  It never clips, never rescales, never NaNs, never drops.  That is
 the same contract ``transformations._screen_reported_factors`` states for the
@@ -481,6 +486,11 @@ __all__ = [
 
 
 _QUANTITY_STRICT_ENV = "LSMS_QUANTITY_STRICT"
+#: GH #2354 (ruling @ligon 2026-12-23): emitted text is aggregate only; ``1``,
+#: ``true`` or ``yes`` adds the example rows.  Anything else keeps them out.
+_QUANTITY_DETAIL_ENV = "LSMS_QUANTITY_DETAIL"
+#: The default, in this one place: ``"1"`` would make row detail the default.
+_QUANTITY_DETAIL_DEFAULT = ""
 _SITE_Q_AUDIT_SUMMARY = ContextVar("lsms_site_q_audit_summary", default=False)
 
 
@@ -779,6 +789,24 @@ def _quantity_strict() -> bool:
     Identical ``{1,true,yes}`` spelling, so knowing one is knowing all three.
     """
     return os.environ.get(_QUANTITY_STRICT_ENV, "").lower() in {"1", "true", "yes"}
+
+
+def _quantity_detail() -> bool:
+    """Whether emitted text may show rows: keys, quantities and prices (GH #2354).
+
+    Text only.  What is flagged, the strict decision, the served frame and
+    :func:`quantity_reports` do not depend on it.  An environment variable, so
+    ``make`` children and wave workers inherit it.
+    """
+    return (os.environ.get(_QUANTITY_DETAIL_ENV, _QUANTITY_DETAIL_DEFAULT).lower()
+            in {"1", "true", "yes"})
+
+
+def _failure_text(exc: Exception) -> str:
+    """A failed screen's error.  Its message can quote a cell, so only with detail."""
+    if _quantity_detail():
+        return f"{type(exc).__name__}: {exc}"
+    return f"{type(exc).__name__}; {_QUANTITY_DETAIL_ENV}=1 adds its message"
 
 
 # ---------------------------------------------------------------------------
@@ -2280,7 +2308,37 @@ def _count_text(report: dict[str, Any]) -> str:
     return f"{report['n_implausible']:,} of {report['rows']:,} row(s)"
 
 
+def _format_aggregate_report(report: dict[str, Any]) -> str:
+    """The default text (GH #2354): where, which field, how many.  No row of it."""
+    where = f"{report['country']}/{report['table']}"
+    if report.get("wave"):
+        where = f"{where} {report['wave']}"
+    site = report.get("site")
+    high = report.get("direction", "high") == "high"
+    if site in _COMPARABLE_SET_SITES:
+        rule = f"above its row's '{report['compared_to']}'"
+    elif site in (_SURVEY_KG_PRICE_SITE, _REPORTED_KG_FACTOR_PRICE_SITE):
+        rule = (f"{'above' if high else 'below'} the {report['band'][0]:g}-"
+                f"{report['band'][1]:g}x band around what the wave's crop sales imply")
+    else:
+        rule = (f"more than {report['k']:,.0f}x {'above' if high else 'below'} the "
+                f"{report['reference_quantile'] * 100:.0f}th percentile of comparable rows")
+    judged = (f" ({report['n_judged']:,} judged)"
+              if "n_judged" in report and "counted" not in report else "")
+    return (
+        f"{where}: {_count_text(report)}{judged} "
+        f"report a '{report['column']}' {rule}. "
+        f"NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they are "
+        f"stored. A flag, not a verdict. This message names no row: in this process "
+        f"quantity_reports(country={report['country']!r}, table={report['table']!r}) "
+        f"returns them, and {_QUANTITY_DETAIL_ENV}=1 adds examples here. "
+        f"Set {_QUANTITY_STRICT_ENV}=1 to make this fatal."
+    )
+
+
 def _format_quantity_report(report: dict[str, Any]) -> str:
+    if not _quantity_detail():
+        return _format_aggregate_report(report)
     if report.get("site") == _SURVEY_KG_PRICE_SITE:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
@@ -2444,7 +2502,8 @@ def quantity_reports(country: str | None = None,
     ``country.grain_reports`` -- for tests, for ``bench/feature_audit``, and
     for an analyst who wants the offending rows as data rather than as prose.
     Each report carries an ``offenders`` list naming every flagged row, even
-    though the warning text shows only the first few.
+    though the warning text shows none, or the first few under
+    ``LSMS_QUANTITY_DETAIL=1`` (GH #2354).
 
     Findings are filed against the SOURCE table, not the one that triggered
     the read: a warning surfaced by ``Country.food_quantities()`` or
@@ -2492,6 +2551,9 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
     if not columns:
         return df
     reports: list[dict[str, Any]] = []
+    # Each guard warns AFTER its except block: warnings turned into errors would
+    # otherwise chain the failure, and its message can quote a cell (GH #2354).
+    failure = None
     try:
         near_zero = _NEAR_ZERO_COLUMNS.get(str(table), ())
         for column in columns:
@@ -2506,33 +2568,41 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
         # broken audit must never break a read, though: the read is the job.
         # Its partial findings are dropped, as they always were; the price
         # screen below still runs.
+        failure = _failure_text(exc)
+        reports = []
+    if failure:
         warnings.warn(
             f"{country}/{table}: quantity plausibility audit could not run "
-            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"({failure}). The table itself is unaffected, "
             f"but its quantities are NOT known to be plausible.",
             QuantityImplausibleWarning, stacklevel=2)
-        reports = []
     # GH #1559: the survey's kilograms against their sale prices.  After the
     # distributional screens, so a frame's reports keep their old order, and in
     # its OWN guard, both ways: a failure here cannot silence those screens'
     # findings, and a failure there cannot skip this one (red team F6).
+    failure = None
     try:
         reports.extend(audit_survey_kg_prices(df, country=country, table=table))
     except Exception as exc:                                   # noqa: BLE001
+        failure = _failure_text(exc)
+    if failure:
         warnings.warn(
             f"{country}/{table}: survey-kilogram price screen could not run "
-            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"({failure}). The table itself is unaffected, "
             f"but its survey kilograms are NOT known to agree with its sale prices.",
             SurveyKgPriceWarning, stacklevel=2)
     # GH #1755: a reported KgFactor against the same sale prices.  Last, so the
     # older screens' reports keep their order, and in its own guard, so a
     # failure here cannot silence their findings and theirs cannot skip it.
+    failure = None
     try:
         reports.extend(audit_reported_kg_factor_prices(df, country=country, table=table))
     except Exception as exc:                                   # noqa: BLE001
+        failure = _failure_text(exc)
+    if failure:
         warnings.warn(
             f"{country}/{table}: reported-KgFactor price screen could not run "
-            f"({type(exc).__name__}: {exc}). The table itself is unaffected, "
+            f"({failure}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
     # Ruling A5: a part above its whole (sold above harvested, purchased above
