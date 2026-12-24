@@ -3795,10 +3795,16 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
   state a =Fresh Pepper= harvest, so the two are one Farm-level row, 13 sacks and N72,500, and the
   sweet pepper sale leaves plot 1.  The value sold in the round does not change.
 
-*Lines still without a label* (every crop code the two builds read now has one):
-- 2010-11 seed, 9 lines with a blank code.  Three name a tree in =s11eq1= and record seedlings
-  (=TICK TREE= 300 left over and 180 free, =MALAINA= 100, =TEAK TREE= 100).  The other six record
-  no seed, and four of them no name.
+*2010-11 seed lines with a blank crop code* (maintainer, 2026-12-23).  Nine lines of
+=sect11e_plantingw1= have no code in =s11eq2=.
+- Three name a tree in =s11eq1=, say seed was used and record seedlings: =TICK TREE= (household
+  290173: 300 left over, 180 free), =MALAINA= (290179: 100 free) and =TEAK TREE= (290179: 100 free).
+  They are served as =Other Crop=, key =Nigeria::plot_inputs::seed-named-crop-blank-code=.
+  *This reads a blank code*: the list has no timber tree, so the crop is one it lacks.
+- The other six answer nothing and stay out.  Two of them have a name, =RAFFIA PALM= and
+  =FALLOW LAND=.
+
+Every crop code the two builds read now has a label.
 
 * plot_inputs retained missing units: Country and Feature agree (GH #1118)
 

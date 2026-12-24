@@ -120,3 +120,25 @@ def test_the_named_2018_crops_are_served_with_their_sales():
         assert sold['plot_id'].eq('Farm-level').item() == both
     assert served['Value_sold'].sum() == sales['sa3iiq6'].sum()
     assert not served['crop'].str.isupper().any()
+
+
+@pytest.mark.requires_s3
+def test_named_2010_seed_lines_without_a_code():
+    """Three lines name a tree and record seedlings; the six that record nothing stay out."""
+    from lsms_library import Country
+    nigeria = Country('Nigeria')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        served = nigeria.plot_inputs()
+    keyed = served[served['Derivation'].notna()]
+    assert set(keyed['Derivation']) == {'Nigeria::plot_inputs::seed-named-crop-blank-code'}
+    got = keyed.reset_index()
+    assert set(got['t']) == {'2010Q3'} and set(got['crop']) == {'Other Crop'}
+    assert dict(zip(zip(got['i'], got['plot_id'], got['input_obs']), got['Quantity'])) == {
+        ('290173', '2', 'reported:crop_id:1'): 480, ('290179', '3', 'reported:crop_id:1'): 100,
+        ('290179', '3', 'reported:crop_id:2'): 100}
+    inputs = nigeria.derivation_inputs(
+        'Nigeria::plot_inputs::seed-named-crop-blank-code', '2010-11')
+    assert sorted(inputs['s11eq1']) == ['MALAINA', 'TEAK TREE', 'TICK TREE']
+    levels = list(inputs.index.names)
+    assert set(inputs.index) == set(keyed.reset_index().set_index(levels).index)

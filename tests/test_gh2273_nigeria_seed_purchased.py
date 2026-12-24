@@ -193,7 +193,8 @@ def test_plot_inputs_reads_the_screen_in_w1_to_w3_only():
 #: Re-pinned by GH #2351, which serves the 788 answered lines a keep-first dedup
 #: dropped (215 / 152 / 126 / 184 / 111; tests/test_gh2351_nigeria_seed_lines.py).
 SERVED = {
-    ('2010Q3', 'False'): 8572, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2541,
+    ('2010Q3', 'False'): 8575,   # 3 of them named trees with no code, GH #2374
+    ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2541,
     ('2012Q3', 'False'): 9820, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1773,
     ('2015Q3', 'False'): 9932, ('2015Q3', 'NA'): 17, ('2015Q3', 'True'): 1849,
     ('2018Q3', 'NA'): 14275,
