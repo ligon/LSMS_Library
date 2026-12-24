@@ -11710,8 +11710,9 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     minimum if you need them.
     """
     if has_country(assets):
-        return per_country(asset_index, assets, absent=('Quantity',), split=split, value_col=value_col,
-                           ag_items=ag_items, n_components=n_components)
+        return per_country(asset_index, assets, absent=('Quantity',), split=split,
+                           value_col=value_col, ag_items=ag_items,
+                           n_components=n_components)
     from sklearn.decomposition import PCA  # local import; heavy dep
 
     df = assets

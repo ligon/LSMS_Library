@@ -232,7 +232,9 @@ KEEPS = {
 REFUSES = {
     'valuation_support': (food, food_audit.valuation_support),
     'purchase_influence': (food, food_audit.purchase_influence),
-    'prepare_demand_inputs': (demand, lambda d: demands.prepare_demand_inputs(d, d)),
+    'prepare_demand_inputs': (demand, lambda d: demands.prepare_demand_inputs(
+        d, d.groupby(level=[n for n in d.index.names if n not in 'js']).first()
+        .rename(columns={'Expenditure': 'log HSize'}))),
     'disagreements': (farm_answers, farm_participation.disagreements),
     'population_pyramid': (roster, lambda d: visualizations.population_pyramid(d, weights=False)),
     'lorenz_curve': (food, lambda d: visualizations.lorenz_curve(d, per='household', weights=False)),
