@@ -4,8 +4,8 @@ design: the design as first approved.  +carts, list, seed: Burkina's carts as on
 list, Mali 2017-18 seed at its own payment.  +unit slips: no price up a size band; the 100-times rule.  +cotton: no crop
 sale prices cotton seed.  +own price: the refined ten-times rules.  All approved on 2026-12-24.  "less doubtful"
 leaves out the rows whose unit is doubtful (doubt.py).  "sales screened" is +own price with the ten-times screen on
-crop sales too; "no vegetables" leaves out sales of vegetables and melons; "all proposed" is these three together.
-The last four are proposals.
+crop sales too; "no vegetables" leaves out sales of vegetables and melons; "all proposed" is Sue's three proposals (doubtful units, sales screened,
+watermelon sales left out); "and vegetables" adds all vegetables and melons.  The last five are proposals.
 """
 import sys
 
@@ -20,7 +20,7 @@ from saleskg import sales_kg
 pd.set_option("display.width", 250, "display.max_columns", 60, "display.max_rows", 300)
 KEY = ["t", "i", *pt.GOOD, "u"]
 VEGETABLE = "Pastèque|Melon|Gombo|Tomate|Oignon|Piment|Poivron|Courge|Carotte|Chou|Salade|Aubergine|Jaxatu|Oseille|Betterave"
-ORDER = ["design", "+carts, list, seed", "+unit slips", "+cotton", "+own price", "less doubtful", "sales screened", "no vegetables", "all proposed"]
+ORDER = ["design", "+carts, list, seed", "+unit slips", "+cotton", "+own price", "less doubtful", "sales screened", "no vegetables", "all proposed", "and vegetables"]
 
 
 def carts(flat, country):
@@ -41,9 +41,9 @@ def seed_paid(x, flat, country):
     return x.assign(Value=x.Value.where(~pay, x.paid + rest), Price_source=x.Price_source.mask(pay, "payment_for_use"), level=x.level.mask(pay))
 
 
-def dry(sale):
+def dry(sale, crops=None):
     """Crop sales without vegetables and melons: what is sold is the fruit, root or leaf, what is sown is another good."""
-    return [s[~s.crop.str.contains(VEGETABLE, regex=True)] for s in sale]
+    return [s[~s.crop.str.contains(crops or VEGETABLE, regex=True)] for s in sale]
 
 
 def screened_sales(sale):
@@ -83,13 +83,14 @@ if __name__ == "__main__":
         for name, flat, sold, kw in (("design", raw, sale, {}), ("+carts, list, seed", new, sale, settled), ("+unit slips", new, sale, slips),
                                      ("+cotton", new, grain, slips), ("+own price", new, grain, price), ("less doubtful", new, grain, price),
                                      ("sales screened", new, screened_sales(grain), price),
-                                     ("no vegetables", new, dry(grain), price), ("all proposed", new, dry(screened_sales(grain)), price)):
+                                     ("no vegetables", new, dry(grain), price), ("all proposed", new, dry(screened_sales(grain), "Pastèque"), price),
+                                     ("and vegetables", new, dry(screened_sales(grain)), price)):
             x = pt.value(pt.household(flat, country), pt.purchases(flat, country), place, sold, country, **kw)
             if name != "design":
                 x = seed_paid(x, flat, country)
             x = x[x.Quantity.gt(0)].copy()
             hit = implausible(x)
-            if name in ("less doubtful", "all proposed"):
+            if name in ("less doubtful", "all proposed", "and vegetables"):
                 x["Value"] = x.Value.mask(doubtful(x, pt.evidence(pt.purchases(flat, country), place)[0]))
             if "guard" in kw:
                 blanked = x.Value.notna() & hit
