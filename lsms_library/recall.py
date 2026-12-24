@@ -114,10 +114,12 @@ __all__ = [
 #: ``df.attrs`` key holding ``{country: {wave: RecallRecord}}``.
 ATTRS_KEY = "recall"
 
-#: Tables that state their window on every row (``RecallWindow``) where the country's
-#: record describes another question.  The record has no table axis, so they carry none.
-#: Nigeria's describes the purchases in ``food_acquired``; ``food_consumed`` is what was
-#: eaten in 7 days (GH #2352).
+#: Tables that do not carry the country's record.  Only ``food_consumed`` (GH #2352): it is
+#: 7 days for every source and says so on every row (``RecallWindow``), while Nigeria's
+#: record describes ``food_acquired``, with purchases (30 days from 2018Q3) beside own
+#: production and gifts (7 days).  The record has no table axis, so every other table still
+#: carries it, also where it is about another question: ``nonfood_expenditures`` states its
+#: own windows on its rows (Uganda's does not) and carries the food record.
 TABLES_WITHOUT_RECORD = frozenset({"food_consumed"})
 
 # A private, single Feature invocation may finish the unconverted result after

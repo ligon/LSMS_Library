@@ -3,6 +3,8 @@ name: Documentation verification
 on:
   pull_request:
     branches: [development, master]
+    # A draft PR runs nothing; `ready_for_review` starts the check.
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 permissions:
@@ -11,7 +13,11 @@ permissions:
 jobs:
   # Branch rulesets for development and master should require this job name
   # from GitHub Actions. Code-only PRs can change documented behavior.
-  docs-check:
+  # The check is named `docs-check`.  A skipped required job counts as passed,
+  # so on a draft neither its name nor its job id may be that; see `unit` in ci.yml.
+  documentation:
+    name: ${{ github.event.pull_request.draft == true && 'docs-check (draft, not run)' || 'docs-check' }}
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
