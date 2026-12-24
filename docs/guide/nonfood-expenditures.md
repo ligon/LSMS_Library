@@ -142,8 +142,11 @@ One more NA row, in 2016Q1, has an answer no document explains (`undocumented`).
 amounts are beside a No (2 in 2011Q1, 34 in 2012Q3, 1 in 2013Q1); `Answer` is `no` there.
 
 Nearly all the blank questions of 2012-13 are whole lists left blank. 95 households in 2012Q3
-and 31 in 2013Q1 have every list blank, so all their rows are NA. Most
-are marked as completed interviews, so the reason is not known.
+and 31 in 2013Q1 have every list blank, so all their rows are NA. **Add up a
+household with `sum(min_count=1)`: a plain `sum()` turns these households into zero
+spenders.** In 2012Q3 nearly all are marked as completed interviews, so the reason is not
+known. In 2013Q1, 19 of the 31 did not complete the interview (moved or refused, for
+example). Those 19 are in `sample()` but not in `household_roster()`.
 
 ### Did the household say No, or not answer?
 
