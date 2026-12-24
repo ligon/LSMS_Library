@@ -206,7 +206,8 @@ KEEPS = {
                 d, no_kg=dict.fromkeys('AB', [('Rice', 'Tas')]),
                 unit_kg=dict.fromkeys('AB', {'bol': 2.})))],
     'food_quantities_from_acquired': [
-        (food, lambda d, u=u: T.food_quantities_from_acquired(d, u)) for u in ('kgs', 'units')],
+        (lambda k: food(k).assign(Quantity=lambda d: d['Quantity'] * k),
+         lambda d, u=u: T.food_quantities_from_acquired(d, u)) for u in ('kgs', 'units')],
     'food_prices_from_acquired': [
         (food, lambda d, u=u: T.food_prices_from_acquired(d, u))
         for u in ('kgvalue', 'unitvalue', 'kgprice', 'unitprice')],
