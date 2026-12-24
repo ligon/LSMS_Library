@@ -3863,15 +3863,15 @@ them as =currency=, so GLSS1-3 serve no =unitvalue= rows; this trap is about
 | 1987-88 |           50,830 |                    50,830 |
 | 1988-89 |           49,312 |                    49,312 |
 | 1991-92 |          394,835 |                   394,835 |
-| 1998-99 |          561,708 |                   561,708 |
+| 1998-99 |          561,732 |                   561,732 |
 | 2005-06 |          966,597 |                   966,597 |
 | 2012-13 |        1,511,750 |                 1,511,750 |
 | 2016-17 |           90,791 |                    90,791 |
-| total   |        3,625,823 |               *3,625,823* |
+| total   |        3,625,847 |               *3,625,847* |
 
 (The "~4.33M" this trap used to quote is the old table's 4,375,274 - 44,112,
 i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Since
-GH #2376 all 4,508,358 purchased rows lack a Price and 3,625,823 of them carry
+GH #2376 all 4,508,382 purchased rows lack a Price and 3,625,847 of them carry
 =u='Value'=; the rest have a physical unit and so do not collapse to 1.0.)
 
 Either way it happens silently, and with the audit correctly reporting
@@ -4934,9 +4934,9 @@ a toilet roll, =Apple [ln 812]= a wrist watch, =Sony [ln 640]= a corded
 phone, =Sony [ln 669]= a radio) wherever a non-food name is also a food
 label, recurs across blocks, or is an "OTHER (SPECIFY)" line: 80 such codes
 in 2016-17, none elsewhere.  Where the axis folds two
-price items together (Goat (fresh) + Fresh mutton -> =Goat=; Onion +
-Shallots -> =Onion=; palm wine -> =Wine=, pito -> =Beer=) both are kept and
-=Description= tells them apart.  (Three 2016-17 price-item labels -- codes
+price items together (Onion + Shallots -> =Onion=; palm wine -> =Wine=) both
+are kept and =Description= tells them apart.  Mutton and pito are foods of
+their own on the axis and in the price table (GH #2393).  (Three 2016-17 price-item labels -- codes
 309 / 326 / 348 -- carried cp1252-as-latin-1 C1 controls until 2026-10-14;
 see "=g7sec9a.dta= is a format-118 file whose strings MIX cp1252 bytes with
 ASCII" under =nonfood_expenditures=, GH #926.)  The overlap with =food_acquired().j= was
@@ -6116,13 +6116,17 @@ item is close to 1991-92's: smoked fish 85% and 91%, crustaceans 10% and 8%, tom
 83% and 81%, onions 91% and 85%, beef 45% and 47%.  Section 9B has no quantities or
 prices, so prices cannot be compared.
 
-*Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
-1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
+=labels='1991-92'= has no name for condensed milk, so those rows keep their usual name in
+every year: 602 in 1998-99, 411 in 2005-06, 864 in 2012-13 and 67 in 2016-17.  Before the
+split those of 2005-06 and later read "Milk (tinned, unsweetened)".
+
+*Palm oil.*  =Code_8h= 21 "Palm Oil" was palm kernel oil here and in 1991-92.  Corrected
+under GH #2393, below.
 
 *Typing slips.*  Some amounts among codes 108-125 look like typing errors: 7 of 116,099, each
 at least 300 times the item's median, add up to 16.4 of the 152.4 million cedis gained.
-They are served as recorded, like the 19 in the older codes; the quantity screen names
-all seven.
+They are served as recorded, like the 19 in the older codes.  The quantity warning only
+counts such rows; =quantity_reports()= lists them, all seven included.
 
 *Aggregate groups.*  =ghana_gate.py= was run again on 1998-99 purchases (2026-12-23); its
 older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes from 1.51 to
@@ -6130,3 +6134,32 @@ older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes fro
 Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.14).  The two
 tinned milks fail (1.04), as in 2005-06 and 2012-13.  No group changes, because Beer/Pito
 and Goat/Mutton fail other years.
+
+* 2026-12-24 -- One name for palm oil, mutton and pito (GH #2393)
+
+*Own-produced palm oil.*  Section 8H of GLSS3 (=G3QPartB.pdf=, p. 10) and GLSS4 (household
+questionnaire, p. 70) prints "Palm oil", 021, and no palm kernel oil.  Both waves served it
+as =Oil (palm kernel)=.  It is now =Oil (palm)=: 4,718 rows in 1991-92, and 1,654 rows worth
+2.36 million old cedis in 1998-99.  The forms do not say "red".  Later waves ask about both
+oils, and there 93% to 97% of the own-production rows are palm oil.  Prices do not help: the
+market price of a beer bottle was the same for both oils.
+
+No total moves in =food_acquired= or =food_expenditures=.  One estimate for the weight of a
+unit of palm oil now also uses these rows, so own-produced palm oil in kilograms changes a
+little in four waves: 483 to 564 kg in 1991-92, 765 to 855 in 1998-99, 1,766 to 1,733 in
+2005-06 and 2,187 to 1,971 in 2012-13.  No other food's factor moves.
+
+*Nutrition.*  In 1991-92 and 1998-99 these rows now use the food table's red palm oil, which
+is rich in vitamin A, and not palm kernel oil, which has none.  The waves' vitamin A rises
+by 65% and 61%, and vitamin E by 6% and 7%.  Iron falls by 1.3%; energy moves by at most
+0.15%.  In 2005-06 and 2012-13 only the kilograms move: vitamin A falls by 0.9% and 4.5%.
+
+*Market prices.*  The price tables put mutton under =Goat= and pito under =Beer= (=Wine= in
+2012-13).  Both have their own name now, as in =food_acquired=, and so does red palm oil,
+=Oil (palm)=.  The 1991-92 item numbers of goat (38), mutton (39) and pito (61) are inferred
+from the 1998-99 form, as for the whole of that list; goat and mutton have the same median
+price there, so prices cannot confirm which is which.  =obs= is renumbered for these items.
+
+*Still two names.*  Other price items differ from the name =food_acquired= serves, for
+example =Tomato= and =Tomato (fresh)=, =Chocolate Drink= and =Chocolate=, =Pepper (dry)= and
+=Pepper (dried)=.  The full list is in =.coder/ledger/2393-ghana-food-names.md=.

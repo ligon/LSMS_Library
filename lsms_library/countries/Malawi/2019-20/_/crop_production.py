@@ -25,6 +25,9 @@ plot's text onto G on (household, gardenid, plotid) where the plot has
 exactly one, and ``crop_text=`` hands it to the harvest block, so a line whose
 text says COW PEAS is served ``Cowpea (Khobwe)`` (code 48 stays the recorded
 code).  A plot with two texts keeps 'Other'.
+
+Estimated value (GH #2011): ``ag_g13_1`` of Module G is served as
+``Value_harvested``, as entered.  Modules I, P and Q ask no such question.
 """
 import sys
 
@@ -61,7 +64,7 @@ def _half(d, g, p, i_mod, q, hh_of, *, perennial_source, keep_other_slot=False):
                        plant_m='ag_g05a', plant_y='ag_g05b', harv_m='ag_g12b',
                        intercrop='ag_g01', perennial=False, t=WAVE,
                        unit_text='ag_g13b_oth', crop_text=D20_TEXT_COL,
-                       crop_text_reason=D20_REASON_COL),
+                       crop_text_reason=D20_REASON_COL, value='ag_g13_1'),
         _harvest_block(p, hhid='hhid', plotkey='plotkey', cropcode=p_crop,
                        qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                        harv_m='ag_p06c', perennial=True, t=WAVE,
