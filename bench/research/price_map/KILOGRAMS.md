@@ -41,6 +41,9 @@ producer kilograms (2010-11, 2013-14, 2016-17), by a median of about 15%, 21% an
 scripts with the columns corrected: every compared line agrees. 1,555 lines in 2016-17 fit
 two units with different answers and are dropped. The library file itself is unchanged.
 
+The repair first reads one cell to see which way round the file is, so it exchanges nothing once the library is corrected (issue #2369). Tested on the
+523,907 lines of the three waves with the corrected file of pull request #2389: no line changes.
+
 ### 2. Malawi 2019-20 gives every "other" unit of a food the same weight
 
 The wave script averages factors over region, item and unit code. Code 23 is "other

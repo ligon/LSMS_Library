@@ -159,7 +159,8 @@ def repair_malawi(df, hh_region):
        cells where the two differ).  2010-11, 2013-14 and 2016-17 read it.
        The served factor is looked up in the table and replaced by the other
        region's.  A factor that fits two units with different answers is
-       marked ambiguous and dropped.
+       marked ambiguous and dropped.  Where the library's file already has
+       the columns right (GH #2369), nothing is exchanged.
     2. ``2019-20/_/food_acquired.py:67`` averages the IHS5 factors over
        (region, item, unit_code), so every OTHER (SPECIFY) unit of an item
        (code 23: a sachet, a basin, a spoon) shares one factor.  Refused.
@@ -175,6 +176,12 @@ def repair_malawi(df, hh_region):
     df["_r"] = hh_region
 
     csv = pd.read_csv(root / "2010-11/_/ihs3_conversions.csv")
+    # In Appendix D, unit 4 of this flour weighs 5.13 in the CENTRAL region and 5.15 in the SOUTH.
+    cell = csv[csv["item_name"].eq("Maize ufa mgaiwa normal flour") & csv["unit_code"].astype(str).eq("4")]
+    where = set(cell.loc[(cell["factor"] - 5.13).abs() < 1e-9, "region"]) & {"Central", "Southern"}
+    if len(where) != 1:
+        raise RuntimeError(f"ihs3_conversions.csv: cannot tell whether Central and Southern are exchanged ({where})")
+    exchanged = where == {"Southern"}
     for wave in ("2010-11", "2013-14", "2016-17"):
         rows = has & df["t"].eq(wave) & df["_r"].isin(["Central", "Southern"])
         if not rows.any():
@@ -183,9 +190,10 @@ def repair_malawi(df, hh_region):
         wide = tab.pivot_table(index=["j", "code", "ulab"], columns="Region",
                                values="factor", dropna=False).reset_index()
         wide = wide.dropna(subset=["Central", "Southern"])
+        other = {"Central": "Southern", "Southern": "Central"} if exchanged else {"Central": "Central", "Southern": "Southern"}
         look = pd.concat([
-            wide.assign(_r="Central", f0=wide["Central"], f1=wide["Southern"]),
-            wide.assign(_r="Southern", f0=wide["Southern"], f1=wide["Central"])])
+            wide.assign(_r="Central", f0=wide["Central"], f1=wide[other["Central"]]),
+            wide.assign(_r="Southern", f0=wide["Southern"], f1=wide[other["Southern"]])])
         u = df.loc[rows, ["j", "u", "_r", "_f"]].drop_duplicates()
         c = u.merge(look[["j", "_r", "ulab", "f0", "f1"]], on=["j", "_r"])
         c = c[(c["_f"] - c["f0"]).abs() < 1e-6 * c["f0"].clip(lower=1)]
