@@ -1097,7 +1097,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        shipped_factors=None, harmonised=False) -> dict:
+                        shipped_factors=None, holdout=None, harmonised=False) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1106,7 +1106,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     fires before anything is read.
 
     Returns the kwargs as they are to be passed on, ``{parameter: value}``
-    for every parameter.  They are the values given, except that a ONE-SHOT
+    for every parameter.  They are the values given, except that ``holdout=``
+    comes back read into sets of household ids, and that a ONE-SHOT
     iterator given as ``valuation=`` or ``age_cuts=`` comes back as a tuple:
     the ``valuation=`` check below reads it, and so does every country
     ``Feature`` forwards it to, so a generator passed through untouched would
@@ -1224,6 +1225,17 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             )
         from .crop_valuation import check_shipped_factors
         check_shipped_factors(shipped_factors, valuation)
+    if holdout is not None:
+        # GH #2289: households whose sales price nothing.  Read once here, so
+        # a one-shot iterator is not spent by the first country.
+        if name != 'crop_disposition':
+            raise TypeError(
+                f"{name}() got an unexpected keyword argument 'holdout'; only "
+                "'crop_disposition' accepts it, with valuation=.  For a "
+                "Metrology fit pass it to Metrology.capeau_dercon_sales()."
+            )
+        from .crop_valuation import read_holdout
+        holdout = read_holdout(holdout, valuation)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1251,7 +1263,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
                 volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
-                harmonised=harmonised)
+                holdout=holdout, harmonised=harmonised)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -11689,7 +11701,7 @@ class Country:
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
                        metrology=None, allow_inferred=True, shipped_factors=None,
-                       harmonised=False):
+                       holdout=None, harmonised=False):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11700,8 +11712,12 @@ class Country:
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
                     allow_inferred=allow_inferred, shipped_factors=shipped_factors,
-                    harmonised=harmonised)
+                    holdout=holdout, harmonised=harmonised)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
+                if checked['holdout'] is not None:
+                    # GH #2289: a mapping naming a country this call does not
+                    # read is refused here, before anything is read.
+                    checked['holdout'].require_read((self.name,))
                 # `labels` has two faces; see _split_labels_arg.  `j_labels`
                 # is the historical scalar (food's fine->coarse rename of the
                 # `j` level); `map_labels` is the {target: variant} selection
@@ -12227,7 +12243,8 @@ class Country:
                     from .crop_valuation import value_disposition
                     result = value_disposition(self, result, valuation=valuation,
                                                waves=waves,
-                                               shipped_factors=shipped_factors)
+                                               shipped_factors=shipped_factors,
+                                               holdout=checked['holdout'])
                 return _finish_legacy_result(result)
             doc_parts = [
                 f"Return {name} as a DataFrame, aggregated across *waves*.\n\n",
@@ -12331,6 +12348,16 @@ class Country:
                     "    served as KgSource='shipped'.  Never used by default.  A\n"
                     "    factor of 0 or below is no offer; one the plausibility\n"
                     "    screen refuses blocks the price-implied kilograms.\n"
+                    "holdout : households, or {country: households}, optional\n"
+                    "    With valuation=, households whose sales price nothing,\n"
+                    "    their own uses included: household ids as served in the\n"
+                    "    index level i.  Their rows, recorded sale amounts\n"
+                    "    included, are still served, and their uses are valued\n"
+                    "    from other households' sales.  Reaches sales read from\n"
+                    "    crop_production too (Ethiopia's section 12).  Counts\n"
+                    "    are in the valuation record under 'holdout'.  Feature\n"
+                    "    takes the {country: households} form only.  Every country\n"
+                    "    named must be one the call reads (GH #2289).\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(

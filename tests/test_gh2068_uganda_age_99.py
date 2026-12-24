@@ -56,7 +56,7 @@ def _raw_rows(m):
             [98., np.nan, np.nan, np.nan],      # 98, not the code   -> kept
             [40., 1., 6., 1971.]]
     idx = pd.MultiIndex.from_arrays([['1'] * 6, [f'1{k}' for k in range(6)]], names=['i', 'pid'])
-    df = pd.DataFrame({'Age': [m.Age(pd.Series(r)) for r in rows], 'Sex': ['M'] * 6}, index=idx)
+    df = pd.DataFrame({'Age': [m.Age(pd.Series(r)) for r in rows], 'Sex': ['M'] * 6, 'VisitYear': 2012}, index=idx)
     return df
 
 

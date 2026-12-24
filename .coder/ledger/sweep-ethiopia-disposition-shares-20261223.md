@@ -73,15 +73,19 @@ Cold builds in private roots, base `4c6257649` against this branch.
 - Mutants: 10 of 11 code changes undone make a test fail.  The 11th drops the call to
   `derive_sect12_period`, an identity, so nothing changes.
 
-## §7 With PR #2332 and PR #2298 (`50b4fa008`, `7aed80171`), in a scratch clone
+## §7 With PR #2332 and PR #2298 (`50b4fa008`, `7aed80171`)
 
-- One conflict, `crop_valuation.py`, two hunks; keep both sides.
+Measured first in a scratch clone holding all three.  PR #2332 then merged, and development
+`74a1a3f92` is merged here; PR #2298 is still separate.
+
+- Conflict with PR #2332: `crop_valuation.py`, two hunks, both sides kept.  None with PR #2298.
 - Valuation: as here.  Holdout: a withheld household's section 12 sale is counted once, under
   `section_12_sales`.  That PR's served test counts sold rows of the frame and must leave out
-  the `reported:s12:` ones.
+  the `reported:s12:` ones (edited here).
 - `sale_kg_check`: no share row enters; 7,525 section 12 sales are added, none compared (their
   kilograms are the quantity itself, or absent); the section 11 lines are unchanged.
 - `household_crop_check`, 2018-19 and 2021-22: a blank share box reads as an unknown use and
   takes 2 of 8,860 compared household-crops out (both 2018-19).  One line that drops share
   rows restores them; the result then equals the one without the new rows.
+  That line and its test belong to whichever of the two PRs lands second.
 - With both edits the three PRs' tests pass together.

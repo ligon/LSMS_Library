@@ -5593,6 +5593,31 @@ def age_handler(age = None, interview_date = None, interview_year = None, format
     else:
         return np.nan
 
+def infant_age(age, birth_year, visit):
+    """``age``, or 0 where it is unknown and the person was born in the year of the visit.
+
+    A second step after :func:`age_handler`, for a baby it leaves without an age: a
+    wave's fieldwork can run into a second year, and with no month of birth, or a
+    stand-in date of birth that falls after the visit, age_handler subtracts the birth
+    year from the wave's ONE nominal year and gets -1.  Such a baby is under one,
+    whatever the month (ruling 31(a), @ligon 2026-12-22).  A known age is returned
+    unchanged, so nobody else's age can move.  Kept apart from age_handler so that only
+    the waves which call it rebuild.
+
+    ``visit`` is the household's own visit date, or just its year as a number; never
+    the wave's nominal year.
+    """
+    if pd.notna(age):
+        return age
+    born = pd.to_numeric(birth_year, errors='coerce')
+    if isinstance(visit, (int, float, np.number)):
+        year = visit
+    else:
+        date_of_visit = pd.to_datetime(visit, errors='coerce')
+        year = np.nan if pd.isna(date_of_visit) else date_of_visit.year
+    # A missing year equals nothing, itself included.
+    return 0 if pd.notna(born) and born == year else age
+
 def age_handler_wrapper(df, interview_date = None, interview_year = None, format_interv = None, age = None, dob = None, format_dob = None, m = None, d = None, y = None):
     '''
     a function that calculates ages for rows in a dataframe by calling age_handler 

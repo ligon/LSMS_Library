@@ -10,7 +10,6 @@ food-purchase rung is refused (Q5).  Q8-1: kilograms from a factor table only
 the caller passes (``shipped_factors=``); Q8-4: Ethiopia's section 12 sales of
 W1-W3 donate, and add no rows.
 """
-import contextlib
 import json
 import subprocess
 import warnings
@@ -21,26 +20,10 @@ import pytest
 
 from lsms_library import crop_valuation as V
 from lsms_library.country import _check_table_kwargs
+from tests.served_data import held as _held
 
 INDEX = ['t', 'v', 'i', 'crop', 'use']
 W = '2021-22'
-
-
-@contextlib.contextmanager
-def _held(what):
-    """Skip a served-data test ONLY where a source file is not held here.
-
-    ``get_dataframe`` raises ``FileNotFoundError`` for a source it cannot
-    fetch.  Any other exception from the served calls fails the test: a crash
-    in the valuation, a refusal (``DonorOverlapError``), a failed wave script
-    (``CalledProcessError``).  Missing credentials are the ``requires_s3``
-    mark's to skip, not this helper's.  PR #2287 review, F1; the precedent
-    is ``test_farm_participation._delivered`` (PR #2267 review, F2).
-    """
-    try:
-        yield
-    except FileNotFoundError as exc:              # pragma: no cover - no microdata
-        pytest.skip(f'{what}: a source file is not held here: {exc}')
 
 
 def test_a_served_call_skips_only_for_a_source_not_held():
@@ -51,7 +34,8 @@ def test_a_served_call_skips_only_for_a_source_not_held():
     # helper's skip through as this test's own skip: catch it and fail.
     for exc in (ZeroDivisionError('injected'), V.DonorOverlapError('counted twice'),
                 V.DonorDerivationMissingError('no Derivation'), RuntimeError('rebuild failed'),
-                KeyError('Value'), subprocess.CalledProcessError(2, 'make')):
+                KeyError('Value'), PermissionError('read-only root'),
+                subprocess.CalledProcessError(2, 'make')):
         try:
             with _held('Mali crop_disposition'):
                 raise exc
@@ -344,13 +328,16 @@ S11 = 'Ethiopia::crop_production::hh-crop-sale-single-row'
 
 
 def s12(n, *, price, crop='Avocado', u='Kg', start=0, t=E1, obs='reported:s12:1:', v='A',
-        key=S12, plot='Farm-level', unit_sold=None, hh=None):
-    """n keyed section 12 sales; ``u`` is the row's harvest unit, ``unit_sold``
-    (default ``u``) the sale's, and ``hh`` (default ``p<k>``) the household."""
+        key=S12, plot='Farm-level', unit_sold=None, hh=None, quantity=1.0, **more):
+    """n keyed section 12 sales of *quantity* units at *price* a unit.  ``u`` is
+    the row's harvest unit, ``unit_sold`` (default ``u``) the sale's, ``hh``
+    (default ``p<k>``) the household; *more* overrides or adds columns.  The
+    harvest is 8 units and never the sale's quantity, so a donor read from the
+    harvest is priced wrongly (PR #2314 review, N4)."""
     return [dict(t=t, i=hh or f'p{start + k}', v=v, plot_id=plot, j=crop, u=u,
-                 production_obs=f'{obs}{start + k}', Quantity=1.0, Quantity_sold=1.0,
-                 Unit_sold=u if unit_sold is None else unit_sold, Value_sold=price,
-                 Derivation=key) for k in range(n)]
+                 production_obs=f'{obs}{start + k}', Quantity=8.0, Quantity_sold=quantity,
+                 Unit_sold=u if unit_sold is None else unit_sold, Value_sold=price * quantity,
+                 Derivation=key, **more) for k in range(n)]
 
 
 def cp_frame(rows):
@@ -532,6 +519,68 @@ def test_a_served_donor_wave_with_no_keyed_row_warns():
         V.value_disposition(country, eth_frame([eth_row('h3', 'stored', 2.0, t='2018-19')]))
     assert country.asked == []                    # 2018-19 is no donor wave: nothing read
     assert issubclass(V.DonorSalesMissingWarning, UserWarning)
+
+
+@pytest.mark.parametrize('lost', ['Value_sold', 'Quantity_sold', 'Unit_sold'])
+def test_a_served_donor_wave_whose_keyed_rows_lost_the_sale_warns(lost):
+    """PR #2314 review, N3.  Keyed rows that no longer hold a quantity, a value
+    and a unit donate nothing, and look like a wave with no outside sales.
+    Emptied or absent, the lost column is warned about once, naming the wave;
+    a wave with one usable donor left does not warn."""
+    E3 = '2015-16'
+    rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'consumed', 3.0, t=E3)]
+    good, bad = s12(12, price=4.0), s12(12, price=4.0, t=E3)
+    emptied = cp_frame(good + [{**r, lost: None} for r in bad])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        V.value_disposition(EthiopiaLike(emptied), eth_frame(rows))
+    got = _donor_warnings(caught)
+    assert len(got) == 1 and f'row of {E3} carrying {S12} has' in got[0], got
+    assert f'row of {E1}' not in got[0]
+    gone = cp_frame(good + bad).drop(columns=lost)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        V.value_disposition(EthiopiaLike(gone), eth_frame(rows))
+    got = _donor_warnings(caught)
+    assert len(got) == 1 and f'row of {E1}, {E3} carrying' in got[0], got
+    one_left = cp_frame(good + bad[:1] + [{**r, lost: None} for r in bad[1:]])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', V.DonorSalesMissingWarning)
+        V.value_disposition(EthiopiaLike(one_left), eth_frame(rows))
+
+
+def test_an_unkeyed_wave_and_an_unusable_one_share_one_warning():
+    E2, E3 = '2015-16', '2011-12'
+    rows = [eth_row('h1', 'consumed', 3.0), eth_row('h2', 'consumed', 3.0, t=E2),
+            eth_row('h3', 'consumed', 3.0, t=E3)]
+    cp = cp_frame(s12(12, price=4.0) + s12(2, price=4.0, t=E2, key=None)
+                  + s12(2, price=4.0, t=E3, unit_sold='Unknown'))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    got = _donor_warnings(caught)
+    assert len(got) == 1, got
+    assert f'row of {E2} carries {S12}' in got[0] and f'row of {E3} carrying {S12}' in got[0]
+
+
+def test_a_section_12_donor_keeps_the_state_it_was_sold_in():
+    """PR #2314 review, N4.  Ethiopia records no crop state, so no served row
+    shows this: a donor's ``Condition_sold`` is its state, and it prices only a
+    use in that state."""
+    cp = cp_frame(s12(12, price=4.0, Condition_sold='Dry'))
+    rows = [{**eth_row('h1', 'consumed', 3.0), 'condition': 'Dry'},
+            {**eth_row('h2', 'consumed', 3.0), 'condition': 'Fresh'}]
+    out = V.value_disposition(EthiopiaLike(cp), eth_frame(rows))
+    assert value(out, 'h1', 'consumed', crop='Avocado')['Value'] == 12.0
+    h2 = value(out, 'h2', 'consumed', crop='Avocado')
+    assert pd.isna(h2['Value']) and h2['valuation_withheld'] == 'no_sale_in_state'
+
+
+def test_a_section_12_donors_quantity_is_the_sales_not_the_harvests():
+    """PR #2314 review, N4: 5 units sold for 20 price a unit at 4, not 20 / 8."""
+    cp = cp_frame(s12(12, price=4.0, quantity=5.0))
+    out = V.value_disposition(EthiopiaLike(cp), eth_frame([eth_row('h1', 'consumed', 3.0)]))
+    assert value(out, 'h1', 'consumed', crop='Avocado')['Value'] == 12.0
 
 
 class EthiopiaWhoseReadFails(EthiopiaLike):

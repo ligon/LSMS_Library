@@ -88,6 +88,10 @@ def household_roster(df):
     stated = [c[0] for c in comps]
     year = [c[3] for c in comps]
     df = _mod.run_household_roster(df, interview_year=INTERVIEW_YEAR)
+    # A baby with no age, born in the year of the household's visit, is 0 (ruling 31(a),
+    # @ligon 2026-12-22): one here.  Nobody else's age uses the visit year.
+    df['Age'] = [_tools.infant_age(*person) for person in zip(df['Age'], year, df['VisitYear'])]
+    df = df.drop(columns='VisitYear')
     hit = unknown_age_rows(stated, year)
     df['Age'] = withhold_unknown_age(pd.to_numeric(df['Age'], errors='coerce'), stated, year).to_numpy()
     df['Derivation'] = pd.Series(np.where(hit, KEY_AGE_99_UNKNOWN, None),

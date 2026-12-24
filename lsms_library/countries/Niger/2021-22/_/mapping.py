@@ -312,7 +312,8 @@ def _birth_month(value):
 
 def roster_age(stated, day, month, year, visit):
     '''
-    One person's age: the stated age, else the birth date at the household's visit.
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
 
     ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
     the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
@@ -324,8 +325,8 @@ def roster_age(stated, day, month, year, visit):
         age=None if pd.isna(stated) else stated,
         d=day, m=_birth_month(month), y=year,
         interview_date=visit, interview_year=2021)
-    # A birth date after the visit gives a negative age: unknown.
-    return np.nan if (pd.notna(age) and age < 0) else age
+    # A baby born in the year of the visit is 0 (ruling 31(a)).
+    return tools.infant_age(age, year, visit)
 
 
 def household_roster(df):
