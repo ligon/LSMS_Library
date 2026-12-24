@@ -10025,7 +10025,9 @@ and losses, 132,524 are valued and 37,656 are not.  Weak points:
   leaves the household's own uses blank (631) and prices nobody else's (47 more blank).  The total goes from UGX
   31.7 billion to 9.06 billion, and the 100 largest uses hold 11% of it (they held 73%).  6,878 uses (4.8% of the
   value) are priced from fewer than three sellers and 994 (0.6%) from an own sale nobody could be compared with:
-  kept, and named in =valuation_caution=;
+  kept, and named in =valuation_caution=.  5,259 more uses get =price_implied= kilograms, 3,607 of them
+  matoke in bunches of 2013-14, because one absurd sale no longer keeps the prices too far apart for a
+  weight.  One new weight is wrong: cassava in 20-litre tins, 2013-14, 125 kg a tin (34 uses, valued per tin);
 - *an error most sellers share passes the comparison*.  In 2013-14 several households sold maize "dry, with shell
   and stalk" in half-kilogram tins at 80,000 to 140,000 a tin, 160 to 280 times the price of maize per kilogram.
   They agree with each other, so their own uses in 100 kg sacks are still valued at that price.  Over all waves, 27

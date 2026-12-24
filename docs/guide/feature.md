@@ -259,6 +259,11 @@ longer decide a total. These errors can still be in one:
   that we found, about 1% of Uganda's total and less than that in the others.
 - **A wrong quantity in the use itself.** Only extreme amounts are left out. In
   the rounds where ten uses hold more than a tenth of the total, look at them.
+- **A true local price that is left out.** Sellers are compared across the whole
+  country. In Ethiopia 123 of the 392 marked sales, mostly of chat, agree with at
+  least three neighbours in the same survey cluster. They leave 111 uses blank,
+  which were 0.5% of the total. We found 26 such sales in Uganda and none in Mali
+  or Burkina Faso.
 - **Prices with too few other sellers** to compare: at most 2% of any round.
 
 Report a median beside a total. The valued uses are not the whole harvest either:

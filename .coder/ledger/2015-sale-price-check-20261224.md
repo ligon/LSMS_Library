@@ -39,8 +39,14 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
   price-flagged sale does not. The two rulings differ; both are applied as given.
 - Sales of a household under `holdout=` neither vote nor are judged: a holdout must predict.
 - `ethiopia_gross_output.py` weighs a harvest without the failing sales, as the uses are weighed.
-- Failing sales leave the price-implied weights too. Their cells then agree better, so more units
-  get a weight: Burkina Faso 6,211 to 7,631 uses, Ethiopia 9,728 to 10,300 in all.
+- Failing sales leave the price-implied weights too. That step refuses a crop or unit whose prices
+  spread more than 10x, and one absurd sale is often the whole spread (Burkina Faso sorghum per kilogram: 91x
+  to 5x with one sale out). More uses get kilograms: Uganda 5,259, Burkina Faso 1,420, Ethiopia
+  572, Mali 0, none loses them. In all but one of the 40 new cells the spread falls below 10x on
+  the side that was too wide. The other (Uganda 2013-14, fresh cassava per 20-litre tin, 34 uses,
+  125 kg a tin) is not explained by my rebuild of the gate, and its weight is wrong; those uses
+  are valued per tin. A few new weights also change which price is used, own or median per
+  kilogram for a thin median per unit: 518 uses in Uganda, 213 in Ethiopia, 282 in Burkina Faso.
 
 ## §5 Results
 
@@ -56,13 +62,21 @@ that their rows say so, but never donate. 191 of the 384 are the table's own, 19
 copies are marked. Nine copies have no failing twin (eight none among the donors' rows, one a twin
 that may not donate) and one twin no marked copy, so no marked sale prices anything (`twin.py`).
 
-Uses priced from fewer than three sellers: 6,878, 4,643, 200, 883, the proposal's counts.
+Uses priced from fewer than three sellers: 6,878, 4,643, 200, 883, the proposal's counts,
+all at the national step with fewer than ten sales.
 Differences from the proposal's trial: it did not judge Ethiopia's section 12 sales (256 uses
 there, 363 here), let sacks with the F4 signature vote per kilogram (Mali, 25 sales and 30 uses),
-and used the median where a second price existed (Uganda, 3 uses).
+and kept the old weights (Uganda, 3 uses: with a new
+weight their household's own failing sale per kilogram is what would have priced them).
 
 The "before" frames are of `74df2a8fd`; between it and `386da1360` the valuation changed only in
 how its input rows are stored, and the default tables are equal.
+
+**Probably true prices left out.** Sellers are compared nationally. Marked sales within 10x of
+the median of at least three other households of the same cluster (`local.py`): Ethiopia 123 of
+392 (most of them chat; median ratio to the neighbours 0.94), Uganda 26 of 877 (median ratio 0.11, at
+the band's edge), Mali and Burkina Faso 0. They blank 111 uses in Ethiopia (0.58 m birr, 0.5% of
+the total) and 11 in Uganda. Sparing a sale its neighbours support would keep them; not ruled, not built.
 
 **Not caught.** A sale is judged per unit first. Where that price is ordinary and the recorded
 kilograms are not (Mali: 15 sacks of 100 kg, 5 kg), the price per kilogram is absurd and prices the
@@ -84,4 +98,4 @@ kilogram. Judging the price per kilogram as well would catch these; not ruled, n
   Ethiopia harvest check without a table (`test_gh2298_*`: 24 and 17 household-crops more compared).
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`spsframes.py`, `sps.py`,
-`spsmut.py`, `ethpin.py`); frames in `out/sps/`, base frames in `out/osp/`.
+`spsmut.py`, `ethpin.py`, `local.py`, `twin.py`); frames in `out/sps/`, base frames in `out/osp/`.
