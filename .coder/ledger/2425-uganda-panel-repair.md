@@ -163,7 +163,7 @@ The coordinator counted 27; I have not reproduced that number.
 4. The 17 replaced links resting on one person who was not the head: replace (proposed), or give the household no earlier id.
 5. H22110-04-01: replace (proposed) or keep.
 
-## §9 What else moves
+## §9 What else moves (expected before the build; section 14 has the measured counts and replaces the figures here)
 
 - `v`, `Rural`, weights: joined by round and household, so no value changes; rows move with their ids. `panel_weight` of 2013-14 already
   follows the people (section 4).
@@ -273,7 +273,7 @@ The rule is registered as `Uganda::panel_ids::links-by-person-number`. `make pan
 `panel_ids.json` and `updated_ids.json` equal the simulation of section 12, so its counts of links before and after hold for the build.
 
 **Cold builds, base 48d407485 against this branch** (`compare_builds.py`, `results/log_compare_builds.txt`). 39 calls: every declared Uganda table, the derived tables, and the
-other modes of the food tables. After the approved renaming every row and every value is equal in all 39 (5.7 million rows). No row was dropped or collapsed, before or after. No table serves an id the crosswalk renames,
+other modes of the food tables. After the approved renaming every row and every value is equal in all 39 (5.7 million rows), bit for bit in the 37 that name households; in `nutrition` 0 of 356,655 cells differ. No row was dropped or collapsed, before or after. No table serves an id the crosswalk renames,
 including the 13 whose scripts read `updated_ids.json` themselves.
 
 | table | rows | households renamed 2013-14 / 15-16 / 18-19 / 19-20 |
@@ -334,13 +334,17 @@ Control: one line added to `uganda.py` moves the same 34 and 272.
 
 | | before | after |
 |---|---|---|
-| 2011-12 to 2013-14, linked households (none keeps `v`, a parish against an enumeration area) | 1,717 | 1,735 |
+| 2011-12 to 2013-14, linked households in `sample()` (none keeps `v`, a parish against an enumeration area) | 1,738 | 1,758 |
+| the same, in both rosters | 1,717 | 1,736 |
 | 2013-14 to 2015-16, linked households that keep `v` | 2,537 of 2,872 | 2,591 of 2,913 |
 | households with an enumeration area on both sides, 2011-12 to 2013-14 | 1,717, 212 pairs one to one | 1,736, the same 212 pairs |
 | the same, 2013-14 to 2015-16 | 2,872, all keep it | 2,913, all keep it |
 | households in the roster of all eight rounds | 1,186 | 1,212 |
 | `panel_weight` on both sides, 2011-12 to 2013-14 | 1,614 of 1,738 | 1,631 of 1,758 |
 | the same, 2013-14 to 2015-16 | 1,817 of 2,872 | 1,842 of 2,913 |
+
+`sampling.yml` has 1,735 for 2011-12 to 2013-14: its count, pinned by `test_sampling.py`, leaves out household 2107100010610, whose 2013-14 cover gives no location. At 2013-14 to 2015-16, 322 of 2,913 change `v` (335 of 2,872 before), over 269 pairs of clusters.
+A household keeps its `v` and its weights in every round; only the id beside them changes. No boundary changes its kind in `sampling.yml`.
 
 **Found while building: the 2009-10 `ea` fill.** `Uganda::sample::ea-same-household` (GH #1536) takes 22 of its 514 labels from 2013-14 through `HHID_old`. For 9 of the 22 that is another household of
 the family. The value is right all the same, because a family has one enumeration area, and nothing served changed. The notes now say "family". One more 2009-10 household, 208100010910, could take a
@@ -382,9 +386,15 @@ Addresses #2425.
 - Links between neighbouring rounds in which no person is shared: 256 before, 1 after (H22110-04-01).
 - Ids carried by a household that does not descend from the first holder: 274 before, 0 after.
 - Households in the roster of all eight rounds: 1,186 before, 1,212 after.
-- Over all pairs of rounds, 2,217 right links are gained and 226 are lost. Of the 226, 9 are between neighbouring rounds. `lost_links.csv` lists them.
+- Over all pairs of rounds, 2,217 right links are gained and 226 are lost. Of the 226, 9 are between neighbouring rounds. In 191 of them the earlier household is now linked to another household of the split family; 182 of the 226 rest on one person. `lost_links.csv` lists them.
 
-**Effect on the tables.** Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming: no row is lost or added, and no other value moves. The tables were built again after merging #2424: the nonfood table equals development's after the renaming, and the others did not move.
+**Effect on the tables**
+
+- Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming, to the last bit. No row is lost or added.
+- `fct` has no household. Its values are the same, but its food columns come in another order, because they follow the order of the households.
+- The tables were built again after merging #2424. The nonfood table equals development's after the renaming, and the others did not move.
+- A household keeps its weights and its cluster `v` in every round. More of them can now be compared: `panel_weight` is there on both sides for 1,631 households from 2011-12 to 2013-14 (was 1,614), and for 1,842 from 2013-14 to 2015-16 (was 1,817).
+- `sampling.yml`: still no linked household keeps `v` into 2013-14, and 88.9% keep it into 2015-16 (was 88.3%). No boundary changes its kind.
 
 **If you have used the old ids,** `changed_ids_final_suggested.csv` gives the old and the new id of each household.
 
@@ -401,7 +411,7 @@ The csv files are in `bench/research/uganda_panel_repair/results/`; `household_l
 - Warm reads, `assume_cache_fresh` and `Feature()` serve the same ids as a cold build. A request for one round equals that round's part of the full table.
 - Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
 - `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
-- `uganda_baseline.json`: 14 content hashes move; no shape, column or type does.
+- `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
 - The tests that read Uganda data pass. The unit tests without credentials: UNITPR
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

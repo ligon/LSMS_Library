@@ -427,7 +427,8 @@ Sampling:
           No movement classification was applied; the net count is unknown.
           This concerns served `v`, not the separately recorded design PSU
           `sample.ea` (GH #689).  `sample()` links 1,758 in all: it also serves
-          households only on the agriculture cover, which this count leaves out.
+          22 households that are not in both rosters, and 2107100010610, whose 2013-14
+          cover gives no location; this count leaves those 23 out.
         source_type: derived-from-data
         confidence: high
         locator: 'tests/test_sampling.py, test_the_curated_size_matches_the_served_sample (2026-12-24); before issue 2425: 79f5979cf8022e64928c5150950dfb00456994da:lsms_library/countries/Uganda/_/sampling.yml, Sampling.2013-14.panel.cluster_id_note (historical measurement 2026-10-19); lsms_library/countries/Uganda/_/CONTENTS.org, "v across waves: three different defects (GH #942)"; reviewed GH #1135 source f1cf7d06f30367cd1e34a4b3db4012f951b2e497, supplied COUNTRY-INPUT.json rows[2].measurement_text; historical one-to-one pairs measured 2026-10-23: slurm_logs/isa_backlog_2026-10-21/1135-measurement-record/oracle.json (locator retained from reviewed record, not rerun)'
@@ -492,9 +493,10 @@ Sampling:
       cluster_id_note: |-
         Parish code both sides (`h1aq4a` 2013-14, `parish_code` 2015-16).  Measured:
         2,591 of 2,913 linked households (88.9%) keep `v` (2026-12-24, with the links of
-        issue 2425; 2,537 of 2,872 before); the 321 that change are
-        spread over 268 cluster pairs of one or two households each -- household-level
-        moves or recodes, not a renumbering of clusters.
+        issue 2425; 2,537 of 2,872 before); the 322 that change are
+        spread over 269 cluster pairs, 259 of them of one or two households and the
+        largest of eight -- household-level moves or recodes, not a renumbering of
+        clusters.  One of the 322, 2107100010610, has no located parish in 2013-14.
       source_type: derived-from-data
       confidence: medium
       source_file: null
