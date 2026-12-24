@@ -625,8 +625,9 @@ CotedIvoire::shocks::code25-rank-inferred:
   since: '2026-12-20'
 
 # GH #2214 (maintainer rulings 2026-12-24, in the session, relayed by the coordinator: "Yes, go on
-# the 16 payments", and for 2021-22 grappe 1062 menage 10 "correct it").  Sixteen s16b purchase
-# lines, two operations, a pinned list in _/cotedivoire.py.  CONTENTS.org, 2026-12-24 entry.
+# the 16 payments", and for 2021-22 grappe 1062 menage 10 "correct it"; 2021-22 grappe 1021
+# menage 11 by a later ruling that day).  Seventeen s16b purchase lines, two operations, a pinned
+# list in _/cotedivoire.py.  CONTENTS.org, 2026-12-24 entry.
 CotedIvoire::plot_inputs::herbicide-purchase-thousandfold:
   waves: ['2018-19']
   columns: [Quantity_purchased, Value_purchased]
@@ -672,27 +673,30 @@ CotedIvoire::plot_inputs::herbicide-purchase-thousandfold:
     served row carries the key and the filed values divided by 1,000, no other row or column
     moves, derivation_inputs returns the filed values on the served index, and an edited pin
     raises.
-  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: sixteen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: seventeen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
   since: '2026-12-24'
 
 CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price:
   waves: ['2018-19', '2021-22']
   columns: [Value_purchased]
   rule: >-
-    Fifteen applied lines of inorganic fertilizer (s16bq01 3 urea, 5 NPK) bought by the kilogram
-    (s16bq09b 2), 125 to 1,450 kg, are served with Value_purchased equal to the filed s16bq09c
-    divided by 50: eleven in s16b_me_CIV2018.dta (grappe/menage 761/3, 1037/2 twice, 789/1 twice,
-    785/2 twice, 1049/9 twice, 1037/1 twice) and four in s16b_me_civ2021.dta (620/10, 1016/6,
-    1031/10, 1062/10).  The quantity, its unit and every other line are served as filed.  Each
-    line is pinned by its key and its filed s16bq08, s16bq09a, s16bq09b and s16bq09c; a file
-    that no longer holds them raises PurchaseCorrectionError, as does a pinned line on a
-    repeated 2021-22 key.
+    Sixteen applied lines of inorganic fertilizer (s16bq01 3 urea, 5 NPK) are served with
+    Value_purchased equal to the filed s16bq09c divided by 50.  Fifteen were bought by the
+    kilogram (s16bq09b 2), 125 to 1,450 kg: eleven in s16b_me_CIV2018.dta (grappe/menage 761/3,
+    1037/2 twice, 789/1 twice, 785/2 twice, 1049/9 twice, 1037/1 twice) and four in
+    s16b_me_civ2021.dta (620/10, 1016/6, 1031/10, 1062/10).  The sixteenth, 2021-22 1021/11 (NPK),
+    was bought as 10 Sac(50kg) (s16bq09b 8) and used as 500 Kilogramme (s16bq03a, s16bq03b 2).
+    The quantity, its unit and every other line are served as filed.  Each line is pinned by its
+    key and its filed s16bq08, s16bq09a, s16bq09b and s16bq09c, and 1021/11 by its s16bq03a and
+    s16bq03b too; a file that no longer holds them raises PurchaseCorrectionError, as does a
+    pinned line on a repeated 2021-22 key.
   function: lsms_library.countries.CotedIvoire._.cotedivoire:derive_fertilizer_payment_at_sack_price
   inputs: lsms_library.countries.CotedIvoire._.cotedivoire:inputs_fertilizer_payment_at_sack_price
   raw_variables: [grappe, menage, s16bq01, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
   assumptions:
     - text: >-
-        the payment is the kilograms times a sack's price.  The lines' prices are 12,000 to 25,000
+        the payment is the kilograms times a sack's price.  The fifteen bought by the kilogram:
+        their prices are 12,000 to 25,000
         CFA a kilogram, 34 to 74 times the median price per kilogram of the same input in the same
         wave (urea 300 and NPK 310 in 2018-19, 350 and 340 in 2021-22), and 0.69 to 1.47 times
         fifty times that median; 2021-22's fertilizer purchases by the Sac(50kg) unit have a
@@ -715,6 +719,19 @@ CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price:
         maintainer ruling 2026-12-24 ("correct it"), on the coordinator's measurements of that
         day (crop_production and s16b, 2021-22).
     - text: >-
+        2021-22 1021/11 states its quantity twice, in two units, and the two agree: 10 Sac(50kg)
+        bought and 500 kg used, as the wave's 755 fertilizer purchases by the Sac(50kg) whose use
+        is in kilograms agree at the median (50 kg used a sack).  So 7,500,000 is 750,000 a sack,
+        45 times the median of NPK bought by the Sac(50kg) (16,500, 467 purchases), and no other
+        fertilizer purchase by a sack unit is at 20 or more times its median.  Divided by 50 it is
+        15,000 a sack, 300 a kilogram (the median by the kilogram is 340).  A price no reading of
+        the unit makes ordinary.
+      basis: derived-from-data
+      evidence: >-
+        maintainer ruling 2026-12-24, relayed by the coordinator (to correct the line as a
+        derivation, the evidence being the quantity stated twice); .coder/ledger/
+        sweep-ehcvm-payments-20261223.md, section 7b.
+    - text: >-
         the sack is 50 kg, the only sack size the EHCVM unit cards print beside 100 kg
         (2021-22's s16bq09b: Sac(50kg), Sac(100kg)); 2018-19's card prints no sack at all
         (Gramme, Kilogramme, Tonne, Litre, Charrette), so a purchase of sacks had no unit of its
@@ -734,10 +751,10 @@ CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price:
         122-123, Q16B.09.
   validated_against: >-
     tests/test_gh2214_civ_purchase_corrections.py: the pins hold in the released files and
-    match the search they came from, each of the fifteen served rows carries the key and the
+    match the searches they came from, each of the sixteen served rows carries the key and the
     filed payment divided by 50, no other row or column moves, derivation_inputs returns the
     filed values on the served index, and an edited pin raises.
-  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: sixteen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: seventeen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
   since: '2026-12-24'
 
 # RELATIONSHIP CODES 7 AND 10, 1985-89 (ruled 2026-12-24): one key per branch.  The rule is one

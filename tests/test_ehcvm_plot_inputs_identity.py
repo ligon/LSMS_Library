@@ -143,7 +143,7 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     monkeypatch.syspath_prepend(str(root / '_'))
     monkeypatch.delitem(sys.modules, country.lower(), raising=False)
     if country == 'CotedIvoire':
-        # GH #2214: the country module pins sixteen lines of the released files, and a pin
+        # GH #2214: the country module pins seventeen lines of the released files, and a pin
         # its file does not hold raises; these source-shaped lines hold none of them.
         import importlib
         module = importlib.import_module('cotedivoire')

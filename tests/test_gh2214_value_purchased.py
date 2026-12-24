@@ -16,7 +16,7 @@ line); Feature supplies the structural plot_id 'Farm-level'.  A payment of exact
 decoded to missing at the read, on both sides of the oracle: Senegal 2021-22 since GH #2161, and
 Togo 2018, Benin 2021-22 and Senegal 2018-19 since the maintainer's ruling of 2026-12-24 (tier B
 in each country's missing_codes.yml; the purchase, its quantity and unit stay).  Cote d'Ivoire's
-sixteen corrected purchase lines (maintainer, 2026-12-24; two registered derivations) are applied
+seventeen corrected purchase lines (maintainer, 2026-12-24; two registered derivations) are applied
 to the recorded side of the oracle, from the country module's own pins; the lines themselves are
 pinned in tests/test_gh2214_civ_purchase_corrections.py.  Cote d'Ivoire 2021-22's
 38 damaged households, whose file lost which input each line is (_/CONTENTS.org), are compared

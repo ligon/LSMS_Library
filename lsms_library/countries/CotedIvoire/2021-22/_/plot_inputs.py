@@ -30,8 +30,9 @@ it kept the 50 kg purchase instead of the 1 kg gift, and seven other columns mov
 repeated key s16bq09c is served only on the row core keeps without it; the other rows'
 payments are discarded with those rows, as their quantities are.
 
-FOUR PAYMENTS ARE CORRECTED (maintainer, 2026-12-24): fertilizer bought by the kilogram and paid
-at a 50 kg sack's price per kilogram, divided by 50 and stamped
+FIVE PAYMENTS ARE CORRECTED (maintainer, 2026-12-24): fertilizer paid at a 50 kg sack's price
+per kilogram, four lines bought by the kilogram and 1021/11's 10 Sac(50kg) (500 kg used), divided
+by 50 and stamped
 `CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price` (the country module's pinned list).
 Applied last, so they choose no row; none is on a repeated key, and the function raises if one is.
 """

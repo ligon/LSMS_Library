@@ -1,4 +1,4 @@
-"""GH #2214 (maintainer rulings 2026-12-24): sixteen Cote d'Ivoire purchase lines corrected.
+"""GH #2214 (maintainer rulings 2026-12-24): seventeen Cote d'Ivoire purchase lines corrected.
 
 "Yes, go on the 16 payments": correct them, marked, with the original available.  Two
 operations, two registered derivations (``CotedIvoire/_/derivations.yml``), one pinned list
@@ -10,9 +10,11 @@ operations, two registered derivations (``CotedIvoire/_/derivations.yml``), one 
 * ``fertilizer-payment-at-sack-price``: fifteen inorganic fertilizer lines bought by the
   kilogram and paid at a 50 kg sack's price per kilogram (eleven in 2018-19, four in 2021-22,
   1062/10 among them by its own ruling, "correct it"), served with the payment divided by 50.
+  A sixteenth, ruled later the same day: 2021-22 1021/11, 10 Sac(50kg) of NPK bought and
+  500 kg used, for 7,500,000 (750,000 a sack); its pin also holds the quantity used.
 
-A pinned list, not a rule: the ruling names the lines, and the search that found them (here
-``_search``) would move with the medians and already takes in a line nobody ruled on (Mali
+A pinned list, not a rule: the ruling names the lines, and the searches that found them (here
+``_search`` and ``_sack_search``) would move with the medians and already takes in a line nobody ruled on (Mali
 2018-19 414/4, which stays as filed; ``test_gh2214_value_purchased.py``'s oracle serves Mali's
 payments as recorded).  Each pin carries the filed answers it must still find, so an edited
 source file raises rather than correcting another line.
@@ -62,9 +64,14 @@ RULED = {
     ("2021-22", 1016, 6, 5): (SACK, 1250.0, 31250000.0),
     ("2021-22", 1031, 10, 3): (SACK, 350.0, 6650000.0),
     ("2021-22", 1062, 10, 3): (SACK, 125.0, 1500000.0),
+    ("2021-22", 1021, 11, 5): (SACK, 10.0, 7500000.0),
 }
-#: Unit bought on each ruled line: 4 Litre for the herbicide, 2 Kilogramme for the rest.
+#: Unit bought on each ruled line: 4 Litre for the herbicide, 2 Kilogramme for the rest but
+#: 1021/11, which bought 8 Sac(50kg).
 UNIT = {HERBICIDE: 4, SACK: 2}
+SACK_UNIT = {("2021-22", 1021, 11, 5): 8}
+#: The quantity used and its unit, pinned where the ruling's reason is the quantity stated twice.
+USED = {("2021-22", 1021, 11, 5): (500.0, 2)}
 #: What each operation divides: (quantity bought, payment).
 DIVIDE = {HERBICIDE: (1000, 1000), SACK: (1, 50)}
 
@@ -80,22 +87,23 @@ def _module_pins():
     for key, pins in ((HERBICIDE, names["HERBICIDE_PURCHASES"]),
                       (SACK, names["SACK_PRICE_PAYMENTS"])):
         for wave, lines in pins.items():
-            for grappe, menage, code, quantity, unit, paid in lines:
+            for grappe, menage, code, quantity, unit, paid, *used in lines:
                 assert (wave, grappe, menage, code) not in out, "a line pinned twice"
-                out[wave, grappe, menage, code] = (key, quantity, paid, unit)
+                out[wave, grappe, menage, code] = (key, quantity, paid, unit, tuple(used))
     return out
 
 
 class TestPins:
 
-    def test_the_pins_are_the_ruled_sixteen_lines(self):
+    def test_the_pins_are_the_ruled_seventeen_lines(self):
         pins = _module_pins()
         assert {k: v[:3] for k, v in pins.items()} == RULED
-        assert all(v[3] == UNIT[v[0]] for v in pins.values())
-        assert len(pins) == 16
+        assert all(v[3] == SACK_UNIT.get(k, UNIT[v[0]]) for k, v in pins.items())
+        assert {k: v[4] for k, v in pins.items() if v[4]} == USED
+        assert len(pins) == 17
         assert sum(v[0] == HERBICIDE for v in pins.values()) == 1
         assert sum(k[0] == "2018-19" and v[0] == SACK for k, v in pins.items()) == 11
-        assert sum(k[0] == "2021-22" for k in pins) == 4
+        assert sum(k[0] == "2021-22" for k in pins) == 5
 
     def test_both_operations_are_registered(self):
         records = derivation_records("CotedIvoire")
@@ -111,8 +119,10 @@ class TestPins:
 
 
 def _codes(rows):
-    return pd.DataFrame(rows, columns=["grappe", "menage", "s16bq01", "s16bq08", "s16bq09a",
-                                       "s16bq09b", "s16bq09c"])
+    columns = ["grappe", "menage", "s16bq01", "s16bq08", "s16bq09a", "s16bq09b", "s16bq09c",
+               "s16bq03a", "s16bq03b"]
+    return pd.DataFrame([row + (None,) * (len(columns) - len(row)) for row in rows],
+                        columns=columns)
 
 
 def _frame(codes, index=None):
@@ -180,6 +190,26 @@ class TestDerive:
             with pytest.raises(names["PurchaseCorrectionError"], match="applied lines, not 1"):
                 names["derive_herbicide_purchase_thousandfold"](_frame(codes), codes, "2018-19")
 
+    def test_a_pin_with_the_quantity_used_checks_it(self, monkeypatch):
+        """1021/11: the reason is the quantity stated twice, so its pin holds the use too."""
+        names = _names()
+        line = (1021, 11, 5, 1, 10.0, 8, 7500000.0, 500.0, 2)
+        monkeypatch.setitem(names, "SACK_PRICE_PAYMENTS",
+                            {"2021-22": ((1021, 11, 5, 10.0, 8, 7500000.0, 500.0, 2),)})
+        codes = _codes([STRANGER, line])
+        out = names["derive_fertilizer_payment_at_sack_price"](_frame(codes), codes, "2021-22")
+        assert out["Value_purchased"].tolist() == [7500.0, 150000.0]
+        assert out["Derivation"].tolist()[1] == SACK
+        for column, value in (("s16bq03a", 50.0), ("s16bq03b", 8)):
+            edited = codes.copy()
+            edited.loc[1, column] = value
+            with pytest.raises(names["PurchaseCorrectionError"], match="s16bq03a, s16bq03b"):
+                names["derive_fertilizer_payment_at_sack_price"](_frame(edited), edited, "2021-22")
+        monkeypatch.setitem(names, "SACK_PRICE_PAYMENTS",
+                            {"2021-22": ((1021, 11, 5, 10.0, 8, 7500000.0, 500.0),)})
+        with pytest.raises(names["PurchaseCorrectionError"], match="6 or 8 fields"):
+            names["derive_fertilizer_payment_at_sack_price"](_frame(codes), codes, "2021-22")
+
     def test_a_line_pinned_twice_raises(self, monkeypatch):
         """1037/1 and 1037/2 file identical lines; a mistyped pin must not find the other."""
         names = _names()
@@ -228,6 +258,23 @@ def _search(native, labels):
                    native.loc[hit, "s16bq01"].astype(int)))
 
 
+def _sack_search(native, labels):
+    """How 1021/11 was found: an applied purchase of inorganic fertilizer bought by a sack unit
+    (Sac(50kg), Sac(100kg)) at 20 or more times the median price per sack of the same input and
+    unit."""
+    q = pd.to_numeric(native["s16bq09a"], errors="coerce")
+    v = pd.to_numeric(native["s16bq09c"], errors="coerce")
+    k = (q > 0) & (v > 0) & native["s16bq02"].eq(1) & native["s16bq08"].eq(1)
+    sack = labels["s16bq09b"].astype("string").str.contains(r"^Sac\(", regex=True).fillna(False)
+    fertilizer = labels["s16bq01"].astype("string").str.lower().str.contains(
+        r"inorg|ur[ée]e|npk|\bdap\b|phosphat", regex=True).fillna(False)
+    price = (v / q).where(k & sack.to_numpy() & fertilizer.to_numpy())
+    ratio = price / price.groupby([native["s16bq01"], native["s16bq09b"]]).transform("median")
+    hit = ratio.ge(20).fillna(False)
+    return set(zip(native.loc[hit, "grappe"].astype(int), native.loc[hit, "menage"].astype(int),
+                   native.loc[hit, "s16bq01"].astype(int)))
+
+
 _SERVED = {}
 
 
@@ -257,13 +304,15 @@ class TestReleased:
             mask = names["_pinned_lines"](native[applied], pins.get(wave, ()), wave, "test")
             assert int(mask.sum()) == len(pins.get(wave, ()))
         fertilizer = {(g, m, c) for (w, g, m, c), v in RULED.items() if w == wave and v[0] == SACK}
-        assert _search(native, labels) == fertilizer
+        sacks = {(g, m, c) for (w, g, m, c) in SACK_UNIT if w == wave}
+        assert _search(native, labels) == fertilizer - sacks
+        assert _sack_search(native, labels) == sacks
 
     def test_exactly_the_ruled_rows_are_marked_and_corrected(self):
         served = _served()
         marked = served[served["Derivation"].notna()]
-        assert len(marked) == 16
-        assert marked["Derivation"].value_counts().to_dict() == {SACK: 15, HERBICIDE: 1}
+        assert len(marked) == 17
+        assert marked["Derivation"].value_counts().to_dict() == {SACK: 16, HERBICIDE: 1}
         got = {}
         rows = marked.reset_index()   # the served index is (i, t, v, ...): read it by name
         for t, i, key, q, v in zip(rows["t"], rows["i"], rows["Derivation"],
