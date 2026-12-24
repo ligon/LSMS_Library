@@ -297,7 +297,7 @@ def test_what_a_total_holds_beyond_its_items():
     assert got.to_dict() == {'above': 20., 'no-items': 7., 'other-item': 4.}
 
 
-HEALTH_ITEMS = {'Consultation Fees', 'Medicines etc', 'Hospital/Clinic Charges',
+HEALTH_ITEMS = {'Consultation Fees', 'Medicines', 'Hospital/Clinic Charges',
                 'Traditional Doctors Fees/Medicines', 'Other Health/Medical Care',
                 'Transport to and From Health Facility', 'Health Expenditure, Not Itemised'}
 
