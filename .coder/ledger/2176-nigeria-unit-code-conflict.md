@@ -119,7 +119,9 @@ Not built; for the maintainer to decide.
   Bowl 338, Tiya to Derica 332, Bunch to Stalk 276, Cigarette cup to Tin 47, Bowl to
   Kobiowu 26. The 47 rows need the choice below.
 - The 8 rows with 22 and 33 would keep Mudu and Derica: the household file's label list has
-  the same containers.
+  the same containers. That list is not independent evidence: the four numbers it adds to
+  the printed card are exactly those the community card has and the household card lacks, and
+  no household record uses them.
 - No two rows would share a key. Each community file has one row per cluster and food.
 - Prices would not change, only what they are the price of.
 - The printed label would be kept in a column of its own, for example `u_recorded`, and the
@@ -138,10 +140,12 @@ What the tables serve today:
 | `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` |
 | `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` |
 
-The evidence says that number 14 is a tin and not a derica:
+The evidence says that number 14 follows the household numbering (a tin, not a cigarette
+cup), and that a tin is not a derica:
 
-- The survey's weights for 2015-16 give number 14 about 9.6 kg (median of the foods
-  concerned) and a derica 0.13 to 0.84 kg.
+- The survey's 2015-16 weights exist for three of the foods concerned: number 14 is 19.5 kg
+  (rice), 9.5 (dry pepper) and 9.6 (melon), and a derica 0.04 to 2.0 kg. Only these weights
+  say that a tin is not a derica.
 - Milk powder at number 14 costs 800 (3 rows). Household purchases of number 14 cost 850 (7).
 - Of 27 rows with a 2015Q3 price for the same place, food and slot, 8 have number 14 there
   and none has 13, the household card's cigarette cup.

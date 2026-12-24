@@ -2894,7 +2894,9 @@ limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
 
 So the enumerators most likely used the household numbering.  Whether to serve
 that container instead is the maintainer's decision; the producer's choice list
-would settle it.
+would settle it.  Until then keep the recorded =c8q2= code and its label as
+served, and never re-map a code to the household card by number alone.  The two
+cards were first compared in =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * crop_production: two reported price fields the build does not carry
 

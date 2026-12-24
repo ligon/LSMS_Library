@@ -1,8 +1,8 @@
 """GH #2176: Nigeria 2016Q1 community prices mark the conflicting unit numbers.
 
 The post-harvest round of 2015-16 printed two unit cards.  The community card
-(C8 food prices) and the household card give the numbers 11 to 112 to different
-containers.  The recorded label is served, and ``UnitCodeConflict`` marks the row.
+(C8 food prices) and the household card give most of the numbers 11 to 112 to
+different containers.  The recorded label is served, and ``UnitCodeConflict`` marks the row.
 The built table is checked in test_gh637_nigeria_w3_obs.py, which builds it.
 """
 import importlib.util

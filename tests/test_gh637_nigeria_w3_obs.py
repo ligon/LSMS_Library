@@ -217,8 +217,10 @@ class TestBuilt:
         label = get_dataframe(path)['s10bq3b']
         pairs = pd.DataFrame({'code': code, 'label': label.astype('string')}).dropna().drop_duplicates()
         assert len(pairs) > 30
-        assert not nigeria_module.unit_code_conflict(
-            pairs['code'], pairs['label'], nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD).any()
+        got = nigeria_module.unit_code_conflict(
+            pairs['code'], pairs['label'], nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD)
+        # NA would mean a recorded number that the code does not list.
+        assert got.notna().all() and not got.any()
 
     def test_derivation_inputs_join_the_served_grain(self):
         path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'
