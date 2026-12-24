@@ -6134,3 +6134,28 @@ older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes fro
 Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.14).  The two
 tinned milks fail (1.04), as in 2005-06 and 2012-13.  No group changes, because Beer/Pito
 and Goat/Mutton fail other years.
+
+* 2026-12-24 -- One name for palm oil, mutton and pito (GH #2393)
+
+*Own-produced palm oil.*  Section 8H of GLSS3 (=G3QPartB.pdf=, p. 10) and GLSS4 (household
+questionnaire, p. 70) prints "Palm oil", 021, and no palm kernel oil.  Both waves served it
+as =Oil (palm kernel)=.  It is now =Oil (palm)=: 4,718 rows in 1991-92, and 1,654 rows worth
+2.36 million old cedis in 1998-99.  The forms do not say "red".  Later waves ask about both
+oils, and there 93% to 97% of the own-production rows are palm oil.  Prices do not help: the
+market price of a beer bottle was the same for both oils.
+
+No total moves in =food_acquired= or =food_expenditures=.  One estimate for the weight of a
+unit of palm oil now also uses these rows, so own-produced palm oil in kilograms changes a
+little in four waves: 483 to 564 kg in 1991-92, 765 to 855 in 1998-99, 1,766 to 1,733 in
+2005-06 and 2,187 to 1,971 in 2012-13.  No other food's factor moves.  =nutrition= follows:
+energy by at most 0.15% of a wave's total, iron by 1.3%.
+
+*Market prices.*  The price tables put mutton under =Goat= and pito under =Beer= (=Wine= in
+2012-13).  Both have their own name now, as in =food_acquired=, and so does red palm oil,
+=Oil (palm)=.  The 1991-92 item numbers of goat (38), mutton (39) and pito (61) are inferred
+from the 1998-99 form, as for the whole of that list; goat and mutton have the same median
+price there, so prices cannot confirm which is which.  =obs= is renumbered for these items.
+
+*Still two names.*  Other price items differ from the name =food_acquired= serves, for
+example =Tomato= and =Tomato (fresh)=, =Chocolate Drink= and =Chocolate=, =Pepper (dry)= and
+=Pepper (dried)=.  The full list is in =.coder/ledger/2393-ghana-food-names.md=.
