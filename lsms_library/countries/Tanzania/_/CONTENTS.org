@@ -6201,6 +6201,12 @@ longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
 the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
 of this stops being true.
 
+The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
+=plot_inputs=.  They are in 694 households, 100 of which list no other plot.
+=transformations.nb_plots= counts them (6,560 plots; 5,609 without them).
+Their =Certificate= is False because the build sets False where the question
+is blank, as it did before; it is not an answer.
+
 *2019-20 has no such question.*  270 plots from the earlier roster have
 neither an area nor a use.  It is the same pattern as the 951, so giving them
 up is likely, but it is NOT recorded, and nothing is derived for them.  Two

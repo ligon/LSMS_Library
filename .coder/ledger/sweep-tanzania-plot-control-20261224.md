@@ -17,3 +17,12 @@ Base 48d407485. Findings and counts: `Tanzania/_/CONTENTS.org`, entry of 2026-12
 
 ## Left for a ruling
 - `SeasonUse` on short-rains rows (3B) and in rounds 1-4: same six codes; not built.
+- `nb_plots` counts the 951 (6,560 against 5,609), and their `Certificate` is False from a blank. Both
+  as before; neither changed here.
+
+## Measured
+Cold, private roots, base 48d407485 against this branch:
+- 40,753 rows both; the 14 existing columns equal in value, order and dtype in all six rounds.
+- Hashes moved, Tanzania only: 28 of 587 `_table_cache_hash`, 168 of 2,489 `Wave._input_hash`,
+  6 of 148 wave `framework_imports_fingerprint`; 0 of 53 `build_transforms_fingerprint`.
+  The canonical `data_info.yml` edit moves none.
