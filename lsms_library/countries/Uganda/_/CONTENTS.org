@@ -9972,7 +9972,7 @@ variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45
 =harvest-record=).  The manuals speak of the unit under Q12 (gifts) only, and all four name both the harvest's
 and the sale's column there: 2010-11, 2011-12 and the catalogue's 2009-10 "columns 6a and 7a", 2019-20 "6a and
 7c".  So the unit is a ruling, not the manuals' word.  Harvest and sale have two different units in 402 of the
-30,832 gifts of the seven waves (96, 47, 42, 110, 45, 25 and 37 by wave).  They are
+30,832 gifts of the seven waves (96, 47, 42, 110, 45, 25 and 37 by wave), of 8,897 with both units.  They are
 served in the harvest's unit as ruled.
 Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
 
@@ -10027,8 +10027,9 @@ and losses, 133,202 are valued and 36,978 are not.  Weak points:
   another sold 2 kg of pigeon peas for 560,000).  The rule does not ask whether an own-sale price is plausible.
   Medians are usable; do not use a total until such prices are screened.  Ethiopia's table has the same problem;
 - *medians from one or two sellers can be absurd too*.  In 2013-14, 17 millet uses in one state are priced at UGX
-  200,000 per kg, 243 million in all, from the only two sales in that state (two half-kilogram tins for 200,000, two
-  cups for 160,000); most millet that year sold near 1,000 per kg.  6,884 of the 133,202 values rest on fewer than
+  200,000 per kg, 243 million in all, from the one sale in that state with a kilogram weight (two half-kilogram
+  tins for 200,000; the only other sale there, two cups for 160,000, has none).  In the other states the median is
+  1,000 per kg.  6,884 of the 133,202 values rest on fewer than
   three selling households (806 million, 2.5% of the total);
 - *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
   priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
