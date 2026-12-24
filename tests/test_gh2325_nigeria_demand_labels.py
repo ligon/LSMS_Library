@@ -13,6 +13,7 @@ from lsms_library.paths import countries_root
 
 ORG = countries_root() / 'Nigeria/_/categorical_mapping.org'
 FISH = {f'Fish--{form}' for form in ('fresh', 'frozen', 'smoked', 'dried')}
+PRICED_ONLY = {'Fish--fried'}    # on the 2011Q1 and 2013Q1 community price lists, no food card
 OKRA = {'Okra--fresh', 'Okra--dried'}
 PEPPER = 'Pepper (fresh or unspecified)'
 
@@ -36,18 +37,18 @@ def test_every_preferred_label_has_one_demand_group(table):
 def test_demand_is_the_aggregate_except_fish_okra_and_pepper(table):
     moved = table[table['Demand Label'] != table['Aggregate Label']]
     assert dict(zip(moved['Preferred Label'], moved['Demand Label'])) == {
-        **{label: label for label in FISH | OKRA},
+        **{label: label for label in FISH | PRICED_ONLY | OKRA},
         'Pepper': PEPPER, 'Fresh Pepper': PEPPER}
     # The Aggregate column itself still pools them.
     pooled = dict(zip(moved['Preferred Label'], moved['Aggregate Label']))
-    assert pooled == {**dict.fromkeys(FISH, 'Fish'), **dict.fromkeys(OKRA, 'Okra'),
+    assert pooled == {**dict.fromkeys(FISH | PRICED_ONLY, 'Fish'), **dict.fromkeys(OKRA, 'Okra'),
                       'Pepper': 'Fresh Pepper', 'Fresh Pepper': 'Fresh Pepper'}
 
 
 def test_no_other_group_is_split_or_joined(table):
     rest = table[~table['Aggregate Label'].isin(['Fish', 'Okra', 'Fresh Pepper'])]
     assert (rest['Demand Label'] == rest['Aggregate Label']).all()
-    assert not set(rest['Demand Label']) & (FISH | OKRA | {PEPPER, 'Fish', 'Okra'})
+    assert not set(rest['Demand Label']) & (FISH | PRICED_ONLY | OKRA | {PEPPER, 'Fish', 'Okra'})
 
 
 @pytest.fixture(scope='module')
