@@ -86,6 +86,7 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
         'Purchased': pd.array([False], dtype='boolean'),
         'Quantity_purchased': pd.array([111.], dtype='Float64'),
         'Unit_purchased': pd.array(['Charrette'], dtype='string'),
+        'Value_purchased': pd.array([11100.], dtype='Float64'),
         'Received_as_gift': pd.array([True], dtype='boolean'),
         'Quantity_received_as_gift': pd.array([2.5], dtype='Float64'),
         'Unit_received_as_gift': pd.array(['Litre'], dtype='string'),
