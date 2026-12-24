@@ -8,7 +8,7 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
-# Issue 2425, maintainer approval 2026-12-24: 252 / 285 / 252 / 239 household ids change in the last
+# Issue 2425 (links approved by the maintainer, 2026-12-24): 252 / 285 / 252 / 239 household ids change in the last
 # four waves, so the rows sort differently.  Cold builds in private roots, one per single-thread
 # OpenBLAS kernel; the same builds at 48d407485 reproduced the #1990 pair 3ca437e8... / 76f7f704....
 # After the renaming every value is equal (.coder/ledger/2425-uganda-panel-repair.md, section 14).

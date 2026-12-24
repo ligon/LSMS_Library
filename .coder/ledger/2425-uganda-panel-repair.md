@@ -183,9 +183,10 @@ The coordinator counted 27; I have not reproduced that number.
 
 ## §10 Not checked
 
-- Nothing has been built: the counts are for cover households, not table rows.
-- The 138 households of 2015-16 with nobody known, and whether some are returning households.
-- Uganda's cache keys: `updated_ids.json` is a build input, so every Uganda table will rebuild.
+- Whether the 138 households of 2015-16 with nobody known include returning households.
+- Links that no person number bears on: 4 recorded links into 2013-14 and 9 into 2015-16 (section 13).
+- 2018-19 and 2019-20 households that are only on the farm cover (section 13).
+- Who takes the plain id where a 2015-16 household splits in 2018-19 or later: file order, as before (issue 2430).
 
 ## §12 The variant chosen (coordinator, 2026-12-24)
 
@@ -262,9 +263,49 @@ get a new id. After the repair **45 remain**. `reconcile.py`; `results/reconcili
 the family: H12905-05-02 (in -05-03), H19504-05-02 (-05-01), H25609-05-04 (-05-03), H26206-05-02 (-05-03), H32104-05-02 (-05-01). Giving the link to the household with the
 head would change the approved list, so it is left for a decision. In step A there is no such case.
 
+## §14 What was built, and the checks
+
+**Files.** `panel_ids.py` holds the rule and refuses a release whose counts differ, an id given twice, or an id that is both renamed and a target. It writes
+`panel_ids.json`, `updated_ids.json` and `household_links.csv`, one line per household with its evidence. `uganda.Waves` no longer names a column for 2013-14 and 2015-16.
+The rule is registered as `Uganda::panel_ids::links-by-person-number`. `make panel-ids` reproduces the three files byte for byte.
+
+**The list.** The built crosswalk changes 252 / 285 / 252 / 239 ids, and the changed ids are exactly `changed_ids_final_suggested.csv` (1,028 lines), in the json and in the served `sample()`.
+`panel_ids.json` and `updated_ids.json` equal the simulation of section 12, so its counts of links before and after hold for the build.
+
+**Cold builds, base 48d407485 against this branch** (`compare_builds.py`, `results/log_compare_builds.txt`). 38 calls: every declared Uganda table, the derived tables, and the
+other modes of the food tables. After the approved renaming every row and every value is equal in all 38. No row was dropped or collapsed, before or after. No table serves an id the crosswalk renames,
+including the 13 whose scripts read `updated_ids.json` themselves.
+
+| table | rows | households renamed 2013-14 / 15-16 / 18-19 / 19-20 |
+|---|---|---|
+TABLE
+**Other reads.** WARMLINE
+
+**Cache keys.** All 34 Uganda table keys and all 272 Uganda wave keys move, and no key of another country (587 tables, 2,489 waves, 53 build and 38 import fingerprints).
+Control: one line added to `uganda.py` moves the same 34 and 272.
+
+**Counts that moved in the notes.**
+
+| | before | after |
+|---|---|---|
+| 2011-12 to 2013-14, linked households (none keeps `v`, a parish against an enumeration area) | 1,717 | 1,735 |
+| 2013-14 to 2015-16, linked households that keep `v` | 2,537 of 2,872 | 2,591 of 2,913 |
+| households with an enumeration area on both sides, 2011-12 to 2013-14 | 1,717, 212 pairs one to one | 1,736, the same 212 pairs |
+| the same, 2013-14 to 2015-16 | 2,872, all keep it | 2,913, all keep it |
+| `panel_weight` on both sides, 2011-12 to 2013-14 | 1,614 of 1,738 | 1,631 of 1,758 |
+| the same, 2013-14 to 2015-16 | 1,817 of 2,872 | 1,842 of 2,913 |
+
+**Found while building: the 2009-10 `ea` fill.** `Uganda::sample::ea-same-household` (GH #1536) takes 22 of its 514 labels from 2013-14 through `HHID_old`. For 9 of the 22 that is another household of
+the family. The value is right all the same, because a family has one enumeration area, and nothing served changed. The notes now say "family". One more 2009-10 household, 208100010910, could take a
+label (141) by its repaired link. Neither is changed here.
+
+**Tests.** `tests/test_gh2425_uganda_panel_links.py`: 27 tests, 8 of them with data, which look every person up again with separate code. Ten mutants, all caught: the old crosswalk put back, the recorded link always kept, a link
+dropped when nobody is known, a link on one person, the head not first, people who left counted, a link to a household already carried, the decision on H22110-04-01 dropped, `HHID_old` offered again, one line of the table edited.
+TESTLINE
+
 ## §11 Draft PR body
 
-Addresses #2425. (To be written after the build phase: links by person number for 2013-14 and 2015-16, counts before and after, changed ids.)
+PRBODY
 
 ## Scripts
 
