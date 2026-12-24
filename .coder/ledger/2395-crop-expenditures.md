@@ -301,6 +301,32 @@ Burkina Faso, the trial's own household folds, 12,558 of its 12,692 purchases fo
 
 Without the screen, the two agree to the last digit wherever every purchase was found again (fungicide, manure, maize, cotton 2021-22, cowpea 2021-22, groundnut, pesticide 2021-22). All other differences are .006 or less. This replaces the comparison in the first version, which hid one purchase at a time and so was not like for like. The trial scored purchases, not uses, so it could not see the unit slips of §4.2.
 
+### 4.9 Two more marks, asked for by Sue with the go for step 2
+
+**`plots disagree`** (`disagree.py`). In the six EHCVM rounds the household gave its total and, on another form, an answer per plot. A row is marked when the two differ more than 10 times. They can be compared when every unit on both sides states a size in kg or in L, or is the same label. A bare sack states no size. For mineral fertilizer it is taken as anything from 25 to 50 kg, because 2,056 of the 2,066 purchases in a sack of stated size are; otherwise as 25 to 100. The row is marked only if no size in the range brings the two within 10 times. The other four rounds have no second answer.
+
+| | rows that can be compared | marked, with a value | million | share of the round | without them | the value is just the payment: rows, million | total too high, other price: rows, million |
+|---|---|---|---|---|---|---|---|
+| Burkina Faso 2018-19 | 6,497 of 22,877 | 131 | 38.0 | 7.0% | 502.9 | 95, 6.1 | 12, 31.4 |
+| Burkina Faso 2021-22 | 3,687 of 12,218 | 29 | 6.8 | 2.3% | 287.9 | 20, 5.9 | 5, 0.9 |
+| Mali 2018-19 | 5,326 of 12,504 | 267 | 23.0 | 4.1% | 541.6 | 191, 17.5 | 26, 5.0 |
+| Mali 2021-22 | 4,526 of 12,401 | 163 | 24.6 | 4.4% | 533.2 | 124, 10.3 | 7, 13.9 |
+| Niger 2018-19 | 1,463 of 13,401 | 7 | 0.3 | 0.2% | 110.2 | 4, 0.1 | 1, 0.2 |
+| Niger 2021-22 | 1,477 of 12,408 | 6 | 1.1 | 1.7% | 63.0 | 4, 0.2 | 1, 0.9 |
+
+Most marked rows are "35 Kg" for 36 sacks, with the payment for 36 sacks: the unit is wrong, the value is right. The values that are wrong are 52 rows and 52.3 million. The mark finds 11 of the 38 rows judged wrong in §4.7. With sacks of up to 100 kg it would find less (23.2, 14.8 and 18.4 million in the first and the two Mali rounds) and miss household 3290160.
+
+**A price unlike the other rounds** (`rounds.py`). A cell (input, crop, grade, unit; 5 or more purchases) whose median is more than 10 times off the median of the same country's other rounds. Of 175 cells in recorded units that can be compared it marks 7, and 2 more per kg:
+
+| cell | medians, CFA (purchases) | rows priced from it, million |
+|---|---|---|
+| Mali, manure, Kg, 2014-15 | 250 (26), against 10 (9), 12 (17), 7 (5) | 91, 63.3 |
+| Mali, herbicide, Gramme, 2021-22 and 2018-19 | 1,000 (27) and 40 (28) | 11, 8.4 and 9, 0.1 |
+| Niger, `Autre crop` seed, Boîte, 2018-19 and 2021-22 | 3,333 (21) and 300 (5) | 35, 0.07 and 10, 0.02 |
+| Mali, `Autres semences`, Gramme, 2018-19 and 2021-22 | 1,070 (10) and 40 (5) | none, own prices only |
+
+The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) and 80 (7), own prices only. With two rounds the rule marks both and cannot say which is off. Of 265 comparable cells of crop sales it marks none. Manure is 88% of the value it marks.
+
 ## §5 The internal lookup
 
 Two plain functions behind one object. Neither knows about Metrology.
