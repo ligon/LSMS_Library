@@ -135,3 +135,18 @@ def test_relabelling_neither_merges_nor_drops_a_row(food):
     got = df.groupby('t').agg(rows=('j', 'size'), birr=('Expenditure', 'sum'))
     assert {t: (int(r.rows), round(float(r.birr), 1))
             for t, r in got.iterrows()} == SERVED
+
+
+@pytest.mark.requires_s3
+def test_village_prices_served_per_round():
+    """One price per village and food; 2009 includes the six rows whose name is
+    typed without a code (CONTENTS.org, "Prices that are not served")."""
+    import lsms_library as ll
+    df = ll.Country('EthiopiaRHS').community_prices().reset_index()
+    assert not df.duplicated(['t', 'v', 'j', 'u']).any()
+    assert df.groupby('t').size().to_dict() == {
+        '1994a': 324, '1994b': 324, '1995': 324, '1997': 709,
+        '2004': 610, '2009': 623}
+    typed = df[(df['t'] == '2009') & df['j'].isin(['Lettuce', 'Oats'])]
+    # two of the seven lettuce prices carry code 28 in the file
+    assert typed.groupby('j').size().to_dict() == {'Lettuce': 7, 'Oats': 1}

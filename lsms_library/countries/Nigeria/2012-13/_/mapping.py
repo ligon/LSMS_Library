@@ -1,8 +1,8 @@
 # Formatting Functions for Nigeria GHS-Panel 2012-13 (W2)
 #
 # Every callable defined or imported here becomes a formatting function for
-# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the two table hooks
-# below (`individual_education`, `shocks`).
+# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the table hooks below
+# (`individual_education`, `shocks`, `food_consumed`).
 import os
 import re
 import sys
@@ -68,3 +68,13 @@ def shocks(df):
     """
     from nigeria_shocks import experienced_shocks
     return experienced_shocks(df, '2012-13')
+
+
+def food_consumed(df):
+    """Food eaten in seven days at both visits, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

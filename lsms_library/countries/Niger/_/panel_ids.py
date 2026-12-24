@@ -388,6 +388,8 @@ def check(links, own, baseline, current):
              'a crosswalk key is no 2021-22 household, or is both linked and unlinked')
     named = {_id(k): _id(v) for k, v in LINKED_BY_PEOPLE.items() if v and _id(k) in cur}
     _require(named.items() <= links.items(), 'a household is not linked to the one its people are')
+    _require(all(v is None or k[0] == v[0] for k, v in LINKED_BY_PEOPLE.items()),
+             'a household is linked by its people to one of another grappe')
     _require(all(k == v or k in named or v not in cur and k not in base for k, v in links.items()),
              'a link to another number: its target is a 2021-22 raw id, or its own number is a 2018-19 id')
     _require(set(links.values()) <= base, 'a target is not a 2018-19 household')
@@ -492,6 +494,8 @@ if __name__ == '__main__':
     ecvma = ecvma_links()
     links, own, baseline, current, counts = ehcvm_crosswalk(*_sources())
     check(links, own, baseline, current)
+    absent = {_id(k) for k in (*LINKED_BY_PEOPLE, *OTHER_PEOPLE)} - set(current)
+    _require(not absent, f'named in this script, but no 2021-22 household: {sorted(absent)}')
     _require(counts == EXPECTED,
              f'the release no longer gives the counts the crosswalk was ruled on: {counts} '
              f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')

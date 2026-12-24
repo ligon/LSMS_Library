@@ -81,6 +81,17 @@ food_consumed:
     file:
         - sect10b_harvestw4.csv:
             t: '2019Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - sect7b_plantingw4.csv:
+            t: '2018Q3'
+            Q1: s7bq1
+            purchased: s7bq5a
+            produced: s7bq6a
+            inkind: s7bq7a
+            Unit: s7bq2b
+            Other: s7bq2b_os
+            Size: s7bq2c
+            Factor: s7bq2_cvn
     idxvars:
         t: hhid
         i: hhid

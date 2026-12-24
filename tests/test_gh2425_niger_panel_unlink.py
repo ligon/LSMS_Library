@@ -249,6 +249,12 @@ class TestCommitted:
         with pytest.raises(AssertionError, match=message):
             gen.check(*change(*good))
 
+    def test_the_generator_refuses_a_link_into_another_grappe(self, gen, monkeypatch):
+        good = gen.ehcvm_crosswalk(self.BASE, self.COVER, self.ROSTER)[:4]
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(95, 11): (479, 6)})
+        with pytest.raises(AssertionError, match="another grappe"):
+            gen.check(*good)
+
     def test_the_grounds_are_registered(self, gen):
         from lsms_library.derivations import derivation_records, resolve_callable
         records = derivation_records("Niger")
@@ -401,6 +407,7 @@ class TestAgainstTheFiles:
         links, own, base, cur, counts = gen.ehcvm_crosswalk(*gen._sources())
         gen.check(links, own, base, cur)
         assert counts == gen.EXPECTED
+        assert {gen._id(k) for k in (*gen.LINKED_BY_PEOPLE, *gen.OTHER_PEOPLE)} <= set(cur)
         assert (links, own) == _committed()[2:]
         assert gen.ecvma_links() == _committed()[0]["2014-15"]
 

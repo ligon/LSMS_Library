@@ -107,3 +107,38 @@ individual_education:
         Educational Attainment:
             - s2aq9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+food_consumed:
+    # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
+    # gifts and other sources (Q7), each with its own unit; see
+    # ../../_/nigeria_food_consumed.py.  Not Q3, the quantity purchased.  The factor
+    # tables are named under `conversion` so that they enter this table's cache hash.
+    file:
+        - sect10b_harvestw2.csv:
+            t: '2013Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - sect7b_plantingw2.csv:
+            t: '2012Q3'
+            Q1: s7bq1
+            purchased: s7bq5a
+            purchased_Unit: s7bq5b
+            produced: s7bq6a
+            produced_Unit: s7bq6b
+            inkind: s7bq7a
+            inkind_Unit: s7bq7b
+    conversion:
+        file:
+            - food_conv_w2ph.csv
+            - food_conv_w2pp.csv
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Q1: s10bq1
+        purchased: s10bq5a
+        purchased_Unit: s10bq5b
+        produced: s10bq6a
+        produced_Unit: s10bq6b
+        inkind: s10bq7a
+        inkind_Unit: s10bq7b

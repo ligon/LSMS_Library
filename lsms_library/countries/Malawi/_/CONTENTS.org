@@ -654,6 +654,91 @@ both ages get the Visit 2 age there, and for 1,429 of them it is a different one
 | 2019-20 |     3 | panel people with a Visit 2 status; the form asks a Visit 2 age, not released |
 | 2024-25 |     2 | see the 2026-11-25 entry                                                 |
 
+* 2026-12-23 -- interview_date: =FoodInterviewDate=, the recorded date of the food module (GH #2234)
+
+=FoodInterviewDate= is the date the release gives for collecting Module G, food
+consumption over the past week, which =food_acquired= reads.  It is one date per
+household, repeated on each recorded visit: a two-visit household has it twice.  The
+visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records a time.
+
+*What the source field is, by wave and sample*
+
+| Wave    | Sample        | Source                                                         |
+|---------+---------------+----------------------------------------------------------------|
+| 2010-11 | all           | the cover date of the visit named by the food file (derived)   |
+| 2013-14 | IHPS          | Module G's start day and month (=HH_META_13.dta=); the year is derived |
+| 2016-17 | cross-section | Module G's start date (=hh_metadata.dta=, =moduleG_start_date=) |
+| 2016-17 | IHPS          | =consumption_date= on the cover, the date of one cover visit   |
+| 2019-20 | cross-section | Module G's start date (=HH_MOD_META.dta=)                      |
+| 2019-20 | IHPS          | =consumption_date=, equal to Module G's start date for all 3,178 |
+| 2024-25 | cross-section | Module G's start date and time (=hh_mod_meta.dta=)             |
+| 2024-25 | retained IHPS | =consumption_date=, equal to Module G's start for all 2,763 cover rows, one of them blank |
+
+- *No document explains =consumption_date=.*  Its label is "Date consumption data
+  collected".  The printed forms have a box for the start date of Module G.
+- *2016-17 IHPS is the one that is not a module start.*  =consumption_date= is the
+  =interviewDate= of the food file (=hh_mod_g1_16.dta=) for all 2,508 households, and the
+  cover date of Visit 1 for Panel A or of Visit 2 for Panel B and combined visits, as the
+  information document says (=ihps_2016_bid_updated_final.pdf=, section 5.20).  Module G's
+  own start date (=hh_meta_16.dta=) exists for 2,345 of them and differs on about 100 of
+  its 2,348 rows, 14 by more than 30 days.  In 11 of those 14 it is the household's other
+  cover visit, so the sources disagree about which visit asked.  The rows need no flag:
+  they are the 2016-17 ids without the =cs-17-= prefix.
+- *2004-05 has none.*  It had one visit, and no field of its cover or food file
+  (=sec_i.dta=) dates the food module.
+- *2010-11: the visit is recorded, and its date is the cover's.*  The food file (=hh_mod_g1.dta=) has
+  =visit=, "Panel Visit", one value for each of the 12,271 households; =hh_mod_g2.dta= and
+  =hh_mod_g3.dta= agree.  The cover dates that visit (=hh_a23_1= or =hh_a23_2=) for all of
+  them.  It is Visit 1 for the 10,656 households of the cross-section and Panel A, and
+  Visit 2 for the 1,615 of Panel B, a median 104 days after Visit 1 and in another
+  calendar month for 1,596 of them.  The date is the registered derivation
+  =Malawi::interview_date::food-date-of-named-visit=, named on every row it dates.  The
+  build stops at a visit other than 1 or 2, and where the three food files disagree.
+- *2010-11, checked against the panel's consumption file:* its month and year of interview
+  are the served date's for 1,631 of 1,631 households with food at Visit 1 and for 1,611
+  of 1,615 at Visit 2.  For the other four the cover dates Visit 2 on 31 May or 1 June 2011
+  and the consumption file says August to October 2010, so the cover's date is probably
+  wrong; it is served as recorded, as =Int_t= is.
+
+*Against the cover's visit dates* (households)
+
+| Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
+|-----------------------+------------+----------------+-------------+------------------------------------+---------|
+| 2010-11, all          |     12,271 |         12,271 |           0 |                                  0 |       0 |
+| 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 26 |       3 |
+| 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
+| 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |
+| 2019-20 cross-section |     11,434 |         10,620 |         814 |                                  5 |       0 |
+| 2019-20 IHPS          |      3,178 |          2,942 |         236 |                                  6 |       0 |
+| 2024-25 cross-section |     12,888 |         11,660 |       1,223 |                                  3 |       5 |
+| 2024-25 retained IHPS |      1,947 |          1,725 |         221 |                                  1 |       1 |
+
+Most of the dates that equal no visit are the day after one: the questionnaire was begun
+on the cover's date and Module G on the next.  In 2013-14 only 47 of the 153 are, and 33
+equal the cover's second or third attempt at a visit, which =Int_t= does not serve.  Those more than 30 days away are probably
+slips in one of the two dates (18 of the 26 in 2013-14 are exactly 31 days off, as a
+wrong month would be); they are served as recorded.  =docs/guide/recall.md=
+shows how to list them.
+
+- *2013-14: the form has no year box* for the start of Module G (=hh_g_start_day=,
+  =hh_g_start_month=).  The year is the household's own cover year, the registered
+  derivation =Malawi::interview_date::food-date-year-from-cover=, named on every row it
+  dates.  Every cover year is 2013, and so is =intyear=, "Year of interview (for
+  consumption)", for all 4,000 households of the published consumption file; the build
+  stops if the two ever differ.  =hh_g_start= is not used: it is the data-entry clock, a
+  median 10 days later, and some of its dates are in 2014.
+- *2013-14, the three households with no date*: 1333-001 is blank, 1691-001 has month 57,
+  2887-001 has a day and no month.
+- *2013-14, five dates before the first recorded visit*, 13 April 2013: one in February,
+  two in March and two on 3 April.  They are served as recorded.
+- *2024-25, one household not served.*  1,948 households are retained.  =0301-001= has a
+  food date (25 July 2024) and a blank cover date, so it has no visit row, and none is made.
+- *2024-25, a second start date.*  =moduleG2_start_date= is another day for 74
+  cross-section and 18 panel households.  =food_acquired= reads =hh_mod_g1= alone, so
+  =moduleG_start_date= is the one served.
+- *2024-25, the 815 refreshed IHPS households* are served under their IHS6 ids.  Both files
+  carry the same food date for all 815, and the build stops if they ever differ.
+
 * 2026-11-26 -- Parse the five existing civil interview-date waves (GH #1045)
 
 The API serves an interview date per reported visit, not the separate start
@@ -675,7 +760,8 @@ The 2024-25 cover wiring is separate (GH #1275).
   ISO day strings. The file supplies the Visit-2 scope, not an ID convention.
   Only the 2016-17 panel Visit-2 field carries five =##N/A##= markers.
   Cross-section cases without a Visit-2 question do not count as missing.
-  The separate consumption-date field is not used.
+  The separate consumption-date field is not used for =Int_t=; since GH #2234 it is
+  =FoodInterviewDate= (entry above).
 
 * 2026-11-27 -- Nseula is documented as cowpea; survey routing unchanged (GH #1228)
 
@@ -8531,6 +8617,52 @@ Neither the form nor the manual says the field may be entered in any unit but Kw
 Equality alone does not show a coding error, and the files do not say what the equal rows record.
 No Malawi script reads =ag_g13_1= (=2019-20/_/crop_production.py=, =2024-25/_/crop_production.py=), so nothing is served.
 Serving it (GH #2011) and any flag for these rows await rulings.
+[2026-12-24: served since GH #2011, with a check column; next entry.]
+
+* 2026-12-24 -- =Value_harvested= and =Value_harvested_check= (GH #2011, #2034)
+
+=ag_g13_1= is served as =Value_harvested= on its own Module G line, as entered, for 2019-20 and 2024-25, both files.
+It is the household's estimate, not a receipt: never pool it with =Value_sold=.
+Sale rows on =Farm-level= and tree-crop rows have none.
+Nothing else in the table moves: a cold build at =864f6fc01= and at the change agree on every earlier column, for all waves, each wave alone, =labels==, =currency==, and =Feature= with Nigeria.
+
+*Who asks.*  Only the rainy-season module of the IHS5 form (PDF p. 28) and the IHS6 form (p. 24).
+Modules G, M (dry season) and P (tree crops) of the IHS3, IHPS 2013 and IHS4 forms, and M and P of IHS5 and IHS6, print no value question; Modules I, O and Q ask the value of sales.
+The variable labels of every held =ag_mod_*= file say the same.
+
+*Zero, blank, not asked.*
+
+| wave    | amounts > 0 | recorded 0 | blank beside a positive quantity |
+|---------+-------------+------------+----------------------------------|
+| 2019-20 |      39,663 |        308 |                               11 |
+| 2024-25 |      32,397 |         74 |                                0 |
+
+At no harvest the form says "RECORD ZERO FOR QUANTITY AND >> NEXT", so a line with quantity 0 was not asked; no line with quantity 0 or blank has a value.
+The 382 zeros all stand beside a positive quantity.
+So an empty =Value_harvested= beside a positive quantity on a =reported:G:= row of these two waves is a blank answer, and beside 0 or no quantity it was not asked.
+
+*The check column.*  =malawi.harvest_value_check= compares each amount per unit with the median of the same wave, crop and =u=, both files together (at least 30 lines with both numbers positive).
+Below 1/30 of it a line is =low_per_unit=, or =low_per_unit_equals_count= where the amount is the same number as the count.
+=not_judged= is a line with no usable median: a small cell, a unit =Other (Specify)= or none, or a cell with more than 30% of its lines over 30 times away from its median.
+The rule, the factor and the name are the maintainer's to confirm.
+
+| lines                       | 2019-20 | 2024-25 |
+|-----------------------------+---------+---------|
+| amount and count positive   |  39,663 |  32,397 |
+| =low_per_unit=              |   2,707 |   1,221 |
+| =low_per_unit_equals_count= |   1,981 |     149 |
+| =not_judged=                |     782 |     995 |
+| ... of these, amount equals count | 51 | 12 |
+| households with a marked line | 1,719 of 10,959 | 742 of 10,681 |
+
+- Why 1/30: ordinary and low amounts form two groups with few lines between about 1/60 and 1/18.  At 1/100, the factor of the quantity screens, 4,239 and 1,289 lines would be marked, and 110 lines of 2019-20 whose amount equals the count would not (mostly sorghum and nkhwani at 1 MK per kg).
+- A mark says that amount and count do not fit, not which is wrong, nor why.  The files do not say what a low amount records.
+- Empty means not marked, NOT verified.  An amount equal to its count but not low is not marked (none occurs in a judged cell), nor is a recorded 0.
+- *High amounts are not marked.*  In judged cells 98 and 153 lines lie over 30 times above the median, 12 and 3 of them over 100 times; most are maize or pigeon pea in kilogrammes.  The largest amount, 75,000,000 MK for 5 bales of tobacco (2019-20), is 300 times the median.
+- The median includes the low lines.  It is not one of them: the largest share of low lines in a judged cell is 29% (cotton in 50 kg bags, 2019-20: 34 lines, 35th percentile already 1,387 MK, median 6,650).  Leaving the marked lines out raises no median by more than 1.6 times.  In the 100 of 131 judged cells with at least 10 sales the median is 0.19 to 1.67 times the median sale price.
+- A line's mark depends on the other lines of its wave, and on no other wave: it is computed when the wave is built.  A request for one wave carries the same marks as a request for all (=tests/test_gh2011_malawi_harvest_value.py=).
+
+*Between waves.*  The median amount rises from 8,500 to 50,000 MK, 5.9 times, and that of a 50 kg bag of maize about as prices did (7,500 to 35,000, above).  The coverage matrix's scale check has a tolerance of 5 and so prints a =scale_ratio= note on both waves; it changes no grade.
 
 * 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
 

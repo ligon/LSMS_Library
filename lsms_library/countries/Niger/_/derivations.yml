@@ -1164,8 +1164,8 @@ Niger::panel_ids::linked-by-people-not-number:
   assumptions:
     - text: >-
         the people, matched one to one on sex and birth year within one year (age where no
-        birth year was recorded, as mostly in 2018-19).  None of the four has anybody of its
-        own number.  95-11 has 5 of the 6 of (95, 4), 3 exactly: a man born 1968 (head), his
+        birth year was recorded, as mostly in 2018-19).  By this match none of the four has anybody
+        of its own number.  95-11 has 5 of the 6 of (95, 4), 3 exactly: a man born 1968 (head), his
         wife (1983, then 1982), children (2006; 2009, then 2008 or 2010; 2015); a girl of 1 is
         missing.  104-2 has 3 of the 4 of (104, 10), 2 exactly: a woman born 1993 (wife, now
         head), her husband (1988, then 1989) and a daughter (2014); a son born 2016 is missing.
@@ -1190,6 +1190,14 @@ Niger::panel_ids::linked-by-people-not-number:
         born 1995 and 2003 and a daughter born 1998; then a man born 1988, his wife (1993) and
         children (2014, 2016).  Nor does it fit another household of the grappe (at most 1).  Against
         this, the roster records all four as "still a member".
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        the roster's own answer (s01q00aa = 1, "still a member") speaks against the three links
+        too, and is taken to be wrong.  95-11: both people of its own number are recorded as still
+        there (a man born 1990 and a woman born 1997), and the two in those places were born 1968
+        and 1982.  104-2: one of two (a woman born 1963; now 1993).  479-11: the only one (a man
+        born 1991; now 1981).
       basis: derived-from-data
       evidence: the same files and variables, 2026-12-24.
     - text: >-
