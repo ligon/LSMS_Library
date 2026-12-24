@@ -6063,9 +6063,14 @@ follows the questionnaire and prints 079 twice.
 money in the section.  A code without a label now stops the build
 (=ghanalss.decode_food_codes=), as 2005-06 already did.  No code lacks one today.
 
-*Choices.*  Sweetened tinned milk is served as =Milk (tinned, condensed/unsweetened)=
-together with 069, because that is the name 2005-06's "tinned milk (condensed)" has.
-Bushmeat is =Other Meat=, as in 1991-92.
+*Choices.*  Bushmeat is =Other Meat=, as in 1991-92.  Tinned milk is two foods (@ligon,
+2026-12-23), as in 2005-06 and later.  Unsweetened, code 069 in 1991-92 and 1998-99, is
+=Milk (evaporated)=, and so is the price survey's "Evaporated milk (Ideal)" of those years.
+Sweetened, 070 in 1998-99, is =Milk (tinned, condensed/unsweetened)=, the name of 2005-06's
+"tinned milk (condensed)".  Despite its name, that food is now condensed or sweetened milk:
+070 in 1998-99, 48 in 2005-06 and 2012-13, 401 and 402 in 2016-17 (402 is "other tinned
+milk").  1987-88 and 1988-89 have one code for all milk; their price survey's "Evaporated
+milk IDEAL" is served as =Milk=.
 
 *Not affected.*  Section 8H (own production) has its own code list, =Code_8h=, which
 agrees with the questionnaire and the guide.  The price survey has its own list too.
@@ -6079,9 +6084,6 @@ prices, so prices cannot be compared.
 *Suspect, not changed.*  =Code_8h= 21 "Palm Oil" is mapped to =Oil (palm kernel)= in
 1991-92 and 1998-99; the price survey maps "Palm oil" to red palm oil.
 
-The new row for sweetened milk stands *above* the older one in the country table:
-the last row of a food gives the name that =labels='1998-99'= serves, in every year.
-
 *Typing slips.*  Some amounts among codes 108-125 look like typing errors: 7 of 116,099, each
 at least 300 times the item's median, add up to 16.4 of the 152.4 million cedis gained.
 They are served as recorded, like the 19 in the older codes; the quantity screen names
@@ -6089,6 +6091,7 @@ all seven.
 
 *Aggregate groups.*  =ghana_gate.py= was run again on 1998-99 purchases (2026-12-23); its
 older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes from 1.51 to
-0.21 and passes this year, Goat/Mutton can now be tested and passes (0.49),
-Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.01).  No
-group changes, because the first two fail other years.
+0.20 and passes this year, Goat/Mutton can now be tested and passes (0.46),
+Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.14).  The two
+tinned milks fail (1.04), as in 2005-06 and 2012-13.  No group changes, because Beer/Pito
+and Goat/Mutton fail other years.

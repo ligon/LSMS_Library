@@ -1,7 +1,7 @@
 wave: 1998-99
 basis: purchased
 n_sample: 5998
-n_foods: 114
+n_foods: 115
 n_missing_market: 0
 n_missing_characteristics: 2
 n_positive_households_outside_sample: 0

@@ -44,8 +44,8 @@ library's existing monetary derivation without additional valuation.
 | 2016-17 |     14009 |         178 |               25 |           28 |             0.150 |         0.164 |
 
 The 1998-99 figures here and in the inventory's files are older than GH #2376, which
-corrected that year's purchased-food labels.  A run on 2026-12-23 gives 114 food labels,
-medians of 27 and 30, and densities of 0.242 and 0.272; the files were not replaced.
+corrected that year's purchased-food labels.  A run on 2026-12-23 gives 115 food labels,
+medians of 27 and 30, and densities of 0.240 and 0.269; the files were not replaced.
 
 Only the per-wave label counts moved against the pre-#935 inventory
 (2005-06 111 -> 113, 2012-13 112 -> 114, 2016-17 176 -> 178, the early

@@ -385,7 +385,7 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 | Milk (fresh)                   | Milk                           |      66 | Fresh milk                                      |      71 | Milk                           |
 | Milk (powder)                  | Milk                           |      67 | Milk powder                                     |         |                                |
 | Baby Milk                      | Milk                           |      68 | Baby milk                                       |         |                                |
-| Milk (tinned, unsweetened)     | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
+| Milk (evaporated)              | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
 | Milk (tinned, sweetened)       | Milk                           |      70 | Milk tinned (Sweetened)                         |         |                                |
 | Other Milk Products            | Milk                           |      71 | Other milk products (Including butter & cheese) |         |                                |
 | Fish (smoked)                  | Fish                           |      72 | Smoked fish                                     |         |                                |
@@ -505,7 +505,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 45   | Live Chicken (Local)                                            | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 46   | Live Chicken (Poultry)                                          | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 47   | Chicken eggs                                                    | Egg                              | yes  | Kilogram     | 1     | KG-column item on the GLSS3/4 form (1987 priced each)         |
-| 48   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (tinned, unsweetened)       | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation                          |
+| 48   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (evaporated)                | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation                          |
 | 49   | White granulated sugar                                          | Sugar                            | yes  | Kilogram     | 1     |                                                               |
 | 50   | Salt                                                            | Salt                             | yes  | Kilogram     | 1     |                                                               |
 | 51   | Nescafe (Tin)                                                   | Coffee                           | yes  | Kilogram     | 1     |                                                               |

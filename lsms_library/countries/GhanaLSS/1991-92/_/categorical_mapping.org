@@ -379,7 +379,7 @@ GLSS3 and GLSS4 (one form) speak one vocabulary.  Verbatim source wording:
 | Milk (fresh)                   | Milk                           |      66 | Fresh milk                                      |      71 | Milk                           |
 | Milk (powder)                  | Milk                           |      67 | Milk powder                                     |         |                                |
 | Baby Milk                      | Milk                           |      68 | Baby milk                                       |         |                                |
-| Milk (tinned, unsweetened)     | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
+| Milk (evaporated)              | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
 | Other Milk Products            | Milk                           |      70 | Other milk products (Including butter & cheese) |         |                                |
 | Snail                          | Snail                          |      58 | Snail                                           |         |                                |
 | Fish (smoked)                  | Fish                           |      71 | Smoked fish                                     |         |                                |
@@ -500,7 +500,7 @@ code 5 (Rice imported vs Sorghum, n=50) and codes 47-49, flagged in =Note=.
 | 42   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     | on the 1991-92 axis; GLSS4 code 44                  |
 | 43   | Live Chicken (Local)                                            | Chicken                          | yes  | Kilogram     | 1     | GLSS4 code 45                                                                |
 | 44   | Chicken eggs                                                    | Egg                              | yes  | Kilogram     | 1     | KG-column item on the GLSS3/4 form (1987 priced each); GLSS4 code 47         |
-| 45   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (tinned, unsweetened)       | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation; GLSS4 code 48                          |
+| 45   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (evaporated)                | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation; GLSS4 code 48                          |
 | 46   | White granulated sugar                                          | Sugar                            | yes  | Kilogram     | 1     | GLSS4 code 49                                                                |
 | 47   | Salt                                                            | Salt                             | yes  | Kilogram     | 1     | alignment: GLSS4 code 52 (Nescafe sachet) absent from GLSS3                  |
 | 48   | Nescafe (Tin)                                                   | Coffee                           | yes  | Kilogram     | 1     | alignment: GLSS4 code 54 (Bournvita sachet) absent from GLSS3                |

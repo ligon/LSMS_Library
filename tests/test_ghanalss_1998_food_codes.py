@@ -75,7 +75,7 @@ CODE_TO_FOOD = {
     66: 'Milk (fresh)',  # Fresh milk
     67: 'Milk (powder)',  # Milk powder
     68: 'Baby Milk',
-    69: 'Milk (tinned, condensed/unsweetened)',  # Milk tinned (unsweetened)
+    69: 'Milk (evaporated)',  # Milk tinned (unsweetened)
     70: 'Milk (tinned, condensed/unsweetened)',  # Milk tinned (Sweetened)
     71: 'Other Milk Products',  # Other milk products (Including butter & cheese)
     72: 'Fish (smoked)',  # Smoked fish
@@ -224,13 +224,25 @@ def _decode():
     return ns['decode_food_codes']
 
 
-def test_other_years_do_not_take_the_sweetened_milk_name():
-    """``labels='1998-99'`` renames a food in every year, and where a food has two
-    rows the last one gives the name.  Unsweetened milk is the food other years have."""
-    t = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'categorical_mapping.org',
-                        name='harmonize_food', encoding='ISO-8859-1')
-    milk = t.loc[t['Preferred Label'] == 'Milk (tinned, condensed/unsweetened)', '1998-99']
-    assert list(milk) == ['Milk (tinned, sweetened)', 'Milk (tinned, unsweetened)']
+def test_unsweetened_tinned_milk_has_one_name():
+    """The food question and the price survey name the same tin in both years, and
+    a call for a year's own names does not call other years' milk something else."""
+    G = countries_root() / 'GhanaLSS'
+
+    def table(where, name):
+        t = df_from_orgfile(G / where / '_' / 'categorical_mapping.org', name=name,
+                            encoding='ISO-8859-1')
+        return t.apply(lambda c: c.astype(str).str.strip())
+
+    country = table('.', 'harmonize_food').set_index('Preferred Label')
+    evaporated, condensed = country.loc['Milk (evaporated)'], country.loc['Milk (tinned, condensed/unsweetened)']
+    for wave, item in (('1991-92', '45'), ('1998-99', '48')):
+        food, price = table(wave, 'harmonize_food'), table(wave, 'harmonize_price_item')
+        assert set(food.loc[food['Code_9b'] == '69', 'Preferred Label']) == {'Milk (evaporated)'}
+        assert set(price.loc[price['Code'] == item, 'Preferred Label']) == {'Milk (evaporated)'}
+        assert evaporated[wave] == 'Milk (evaporated)'
+    assert condensed['1998-99'] == 'Milk (tinned, sweetened)'
+    assert condensed['1991-92'] in ('', 'nan', 'None')
 
 
 def test_every_purchase_code_has_its_food():
@@ -316,9 +328,11 @@ class TestServed:
         # Sum of s9bq1..s9bq6 over all 167,803 rows of SEC9B.DTA, old cedis.
         assert bought['Expenditure'].sum() == pytest.approx(SEC9B_TOTAL)
 
-    def test_1991_milk_is_called_unsweetened_under_the_1998_names(self):
+    def test_1991_unsweetened_milk_is_evaporated_milk(self):
         import lsms_library as ll
-        fa = ll.Country('GhanaLSS').food_acquired(waves=['1991-92'], labels='1998-99')
-        n = fa.index.get_level_values('j').value_counts()
-        assert n['Milk (tinned, unsweetened)'] == 4252
-        assert 'Milk (tinned, sweetened)' not in n
+        c = ll.Country('GhanaLSS')
+        n = c.food_acquired(waves=['1991-92']).index.get_level_values('j').value_counts()
+        assert n['Milk (evaporated)'] == 4252
+        assert 'Milk (tinned, condensed/unsweetened)' not in n
+        p = c.community_prices(waves=['1991-92']).index.get_level_values('j')
+        assert (p == 'Milk (evaporated)').sum() == 742
