@@ -3514,7 +3514,8 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 # resolves a data code by trying the code itself, then `code // 10`.
 # W2 also prints four codes whose last digit is NOT a size but another good:
 # 1061 / 1062 and 611 / 612 (61 / 61b on the form), so each has its own entry
-# (GH #2360).
+# (GH #2360).  Salt, ogbono and melon seed (191x-193x) are on W2's list only and
+# are entered code by code: no base code 191-193 is printed.
 _W1W2_PRICE_ITEM = {
     1: 'Guinea corn/sorghum', 2: 'Millet', 3: 'Maize', 4: 'Maize',
     5: 'Rice--local', 6: 'Rice--local', 7: 'Rice--imported', 8: 'Bread',
@@ -3557,6 +3558,8 @@ _W1W2_PRICE_ITEM = {
     203: 'Soft drinks (Coca Cola, spirit, etc)', 204: 'Kunu',
     611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
     1061: 'Fresh Pepper', 1062: 'Dry Pepper',
+    1911: 'Salt', 1912: 'Salt', 1921: 'Ground Ogbono', 1922: 'Unground Ogbono',
+    1931: 'Melon (shelled)', 1932: 'Melon (unshelled)',
     900: 'Beer (local and imported)', 901: 'Beer (local and imported)',
     903: 'Palm wine', 904: 'Pito', 905: 'Other alcoholic beverages',
     906: 'Gin',
@@ -3596,6 +3599,8 @@ _W1W2_PRICE_UNIT = {
     201: 'cl (size not printed)', 202: '75 cl', 2031: '35 cl', 2032: '50 cl',
     2033: 'Bottle/Can', 204: 'Bottle/Can',
     611: 'Kg', 612: 'Kg', 1061: 'Small tray', 1062: 'Small tray',
+    1911: 'Wrap', 1912: 'Container', 1921: 'Wrap', 1922: 'Milk cup',
+    1931: 'Milk cup', 1932: 'Milk cup',
     900: 'Bottle/Can', 901: 'Bottle/Can', 903: 'Bottle/Can',
     904: 'Bottle/Can', 905: 'Bottle/Can', 906: 'Bottle/Can',
 }

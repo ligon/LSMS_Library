@@ -24,11 +24,14 @@ PLAIN = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 20, 21, 22, 23, 24, *range(30, 39), *ra
 # Codes whose last digit is a size or container of the item before it.
 SIZED = {151: 3, 153: 3, 155: 3, 160: 2, 161: 3, 162: 2, 180: 2, 190: 2, 200: 3, 203: 3,
          900: 4, 901: 4}
-# Codes on the 2013Q1 list whose last digit is another good.
+# Codes on the 2013Q1 list only, each with its own entry.
 OTHER_GOOD = {611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
-              1061: 'Fresh Pepper', 1062: 'Dry Pepper'}
+              1061: 'Fresh Pepper', 1062: 'Dry Pepper',
+              1911: 'Salt', 1912: 'Salt', 1921: 'Ground Ogbono', 1922: 'Unground Ogbono',
+              1931: 'Melon (shelled)', 1932: 'Melon (unshelled)'}
 # Different printed items under one label on purpose.
 SHARED = {'Maize': {3, 4},                          # white, yellow
+          'Salt': {1911, 1912},                     # wrap, container
           'Butter/Margarine': {73, 78},
           'Wild game meat': {123, 134},             # game birds, wild game meat
           'Beer (local and imported)': {900, 901}}  # beer, stout
@@ -83,7 +86,8 @@ SERVED = {
                'Cowpeas (brown or white)': 188, 'Brown beans': 0, 'Palm nuts': 103, 'Palm kernel': 0, 'all': 30628},
     '2013Q1': {'Fish--fried': 134, 'Fish--fresh': 223, 'Soya milk': 87, 'Fresh milk': 123,
                'Fresh Pepper': 378, 'Dry Pepper': 234, 'Groundnuts (shelled)': 407,
-               'Groundnuts (unshelled)': 245, 'Cowpeas (brown or white)': 232, 'Palm nuts': 126, 'all': 31239},
+               'Groundnuts (unshelled)': 245, 'Cowpeas (brown or white)': 232, 'Palm nuts': 126, 'Salt': 612, 'Ground Ogbono': 141,
+               'Unground Ogbono': 206, 'Melon (shelled)': 217, 'Melon (unshelled)': 128, 'all': 32543},
 }
 
 

@@ -2541,9 +2541,12 @@ Approved follow-up, 2026-12-23: four labels said more or other than the list.
 (188 / 232).  63 "Palm nuts" was =Palm kernel=, now =Palm nuts=, code 4020, own
 Aggregate (103 / 126).
 
+Also approved: six W2 items had no entry and were not served though priced.  Now
+served, 1,304 rows: salt by the wrap 1911 (403) and container 1912 (209), ground
+ogbono by the wrap 1921 (141), unground ogbono 1922 (206), shelled melon 1931
+(217) and unshelled melon 1932 (128) by the milk cup.
+
 *Open, not changed* (rows 2011Q1 / 2013Q1):
-- W2 items with no entry, so not served though priced: salt 1911 / 1912 (612),
-  ogbono 1921 / 1922 (347), melon 1931 / 1932 (345).
 - Broader labels, kept apart by =variety=: guinea fowl in =Other domestic
   poultry=, game birds in =Wild game meat=, yoghurt in =Other milk products=,
   stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in

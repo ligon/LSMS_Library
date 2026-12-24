@@ -121,12 +121,12 @@ code,printed_item,unit_2011Q1,unit_2013Q1,label,priced_2011Q1,priced_2013Q1
 184,Ice cream,LITRE,LITRE,Ice cream,61,41
 1901,Condiments,WRAP,WRAP,"Condiments (salt, spices, pepper, etc)",341,210
 1902,Condiments,CONTAINER,CONTAINER,"Condiments (salt, spices, pepper, etc)",149,75
-1911,Salt,,WRAP,,0,403
-1912,Salt,,CONTAINER,,0,209
-1921,Ground Ogbono,,WRAP,,0,141
-1922,Unground Ogbono,,MILK CUP,,0,206
-1931,Mellon (shelled),,MILK CUP,,0,217
-1932,Mellon (unshelled),,MILK CUP,,0,128
+1911,Salt,,WRAP,Salt,0,403
+1912,Salt,,CONTAINER,Salt,0,209
+1921,Ground Ogbono,,WRAP,Ground Ogbono,0,141
+1922,Unground Ogbono,,MILK CUP,Unground Ogbono,0,206
+1931,Mellon (shelled),,MILK CUP,Melon (shelled),0,217
+1932,Mellon (unshelled),,MILK CUP,Melon (unshelled),0,128
 2001,Bottled water - Small,BOTTLE,BOTTLE,Bottled water,256,190
 2002,Bottled water - Medium,BOTTLE,BOTTLE,Bottled water,212,175
 2003,Bottled water - Large,BOTTLE,BOTTLE,Bottled water,159,141
