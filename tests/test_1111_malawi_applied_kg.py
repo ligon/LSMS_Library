@@ -112,7 +112,8 @@ def drive(monkeypatch):
                 'ag_h29': [pd.NA],
                 'ag_h07a': [pd.NA] if wave == '2010-11' else [5.0],
                 'ag_h07b': [4],
-                'ag_h09': [pd.NA], 'ag_h10': [10.0], 'ag_h38a': [pd.NA],
+                'ag_h09': [pd.NA],
+                'ag_h10': [pd.NA] if wave == '2010-11' else [10.0], 'ag_h38a': [pd.NA],
                 'ag_h38b': [pd.NA], 'ag_h40': [pd.NA],
             })
 

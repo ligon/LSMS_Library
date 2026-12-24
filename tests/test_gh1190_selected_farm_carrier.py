@@ -79,6 +79,10 @@ def components(mw, h, wave='2013-14', half='single', positions=None, ref=None):
         row_positions=list(range(len(h))) if positions is None else positions)
 
 
+def plain(x):
+    return None if pd.isna(x) else x
+
+
 def oracle(h, wave, half, positions, ref):
     cropcol = 'ag_h0b' if wave == '2010-11' else 'ag_h0c' if wave == '2013-14' else 'crop_code'
     slots = list(SLOTS[half])
@@ -87,15 +91,17 @@ def oracle(h, wave, half, positions, ref):
     slots += [('ag_h38a', 'ag_h38b', None, 'gift')]
     expected = []
     for pos, (_, r) in zip(positions, h.iterrows()):
-        if pd.isna(r[cropcol]):
-            continue
         for q, u, v, kind in slots:
-            if q not in h or pd.isna(r[q]):
+            if q not in h:
                 continue
-            if v and (v not in h or pd.isna(r[v]) or r[v] == 0):
+            # A purchase needs a quantity or a payment, 0 included, and no crop name
+            # (rulings 2026-12-24, #2395); the others need a quantity and a crop.
+            if pd.isna(r[q]) and (v is None or v not in h or pd.isna(r[v])):
                 continue
-            unit = 'Unknown' if pd.isna(r[u]) else UNITS[r[u]]
-            expected.append((f'row:{ref}:{pos}/field:{q}', r[q], unit,
+            if v is None and pd.isna(r[cropcol]):
+                continue
+            unit = None if pd.isna(r[q]) else 'Unknown' if pd.isna(r[u]) else UNITS[r[u]]
+            expected.append((f'row:{ref}:{pos}/field:{q}', plain(r[q]), unit,
                              r[v] if v else pd.NA, kind, pos, q))
     return expected
 
@@ -117,8 +123,8 @@ def test_independent_source_row_field_oracle(mw, wave, half):
     got = components(mw, h, wave, half, positions)
     expected = oracle(h, wave, half, positions, source(mw, wave, half))
     assert got.index.get_level_values('input_obs').tolist() == [x[0] for x in expected]
-    assert got.Acquisition_quantity.tolist() == [x[1] for x in expected]
-    assert got.Acquisition_unit.tolist() == [x[2] for x in expected]
+    assert [plain(x) for x in got.Acquisition_quantity] == [x[1] for x in expected]
+    assert [plain(x) for x in got.Acquisition_unit] == [x[2] for x in expected]
     assert got.Acquisition_kind.tolist() == [x[4] for x in expected]
     assert got.Source_row.tolist() == [x[5] for x in expected]
     assert got.Component_field.tolist() == [x[6] for x in expected]
@@ -145,7 +151,7 @@ def test_independent_source_row_field_oracle(mw, wave, half):
 @pytest.mark.parametrize('quantity', [0., -2., 1.5, None])
 def test_literal_third_and_gift_flags_decoys(mw, flag, quantity):
     h = hframe(1)
-    h['ag_h16a'] = np.nan; h['ag_h26a'] = np.nan
+    h[['ag_h16a', 'ag_h19', 'ag_h26a', 'ag_h29']] = np.nan
     h['ag_h0c'] = 1
     for q, f in [('ag_h36a','ag_h34'), ('ag_h38a','ag_h37')]:
         h[q] = quantity; h[f] = flag
@@ -698,6 +704,8 @@ def test_an_empty_native_h_column_is_dropped_only_while_blank_in_the_file(mw, co
     wave, half = H_EMPTY_IN_RELEASE.get(col, ('2010-11', 'Full_Sample'))
     h = hframe()
     h[col] = np.array(values, dtype=object)   # positional: hframe's index is [44] * n
+    # The last row names no crop and, here, buys nothing, so no row carries it.
+    h.iloc[-1, [h.columns.get_loc(c) for q in SLOTS['Full_Sample'] for c in (q[0], q[2])]] = np.nan
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = components(mw, h, wave, half)

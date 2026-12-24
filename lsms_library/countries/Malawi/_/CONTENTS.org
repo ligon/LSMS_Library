@@ -89,14 +89,25 @@ Ruling of 2026-12-24: serve them on rows of their own, marked, with what the hou
   input or more, and 418 a tenth or less.  Two lines have a quantity of 0.
 
 *Seed: Module H.*  The seed rows (=reported_H_component=) held the payment already, as
-=Acquisition_value=.  =Value_purchased= now repeats it on the same row (40,670 rows), so that one column
-holds payments in every country.
+=Acquisition_value=.  =Value_purchased= now repeats it on the same row, so that one column
+holds payments in every country.  41,131 rows have a payment, 441 of them 0.
 - *It is the same money.  Never add the two columns.*  Free seed has neither.
 - Its quantity is =Acquisition_quantity=.  Where the crop is on one plot, the plot row's
   =Quantity_purchased= is that same purchase again.
-- *492 seed purchases have no row:* 451 record a payment of 0 and 41 a quantity but no payment.  The
-  2026-11-10 rule (GH #1190) gives a row to a purchase with a payment above 0 only.  Whether
-  they should have one is with the maintainer.  So a payment of 0 shows for Module F and not for seed.
+- *500 purchases have a row since 2026-12-24 that had none.*  The ruling of that day widens the one of
+  2026-11-10 (GH #1190), which gave a row to a first or second purchase only with a crop, a quantity and a
+  payment other than 0.  Now a quantity or a payment is enough, and a payment of 0 is 0.
+
+| New seed rows                     | 2010-11 | 2013-14 | 2016-17 | 2019-20 | 2024-25 | All |
+|-----------------------------------+---------+---------+---------+---------+---------+-----|
+| Payment of 0                      |      28 |      22 |     137 |     141 |     113 | 441 |
+| Quantity, payment missing         |      13 |      23 |       1 |       0 |       2 |  39 |
+| Payment, quantity missing         |      14 |       2 |       1 |       3 |       0 |  20 |
+
+- The ruling spoke of 451 payments of 0.  Ten of them are 2024-25 households held by both files, served once.
+- One payment of 0 (2013-14) has no quantity either, and 11 have a quantity of 0.  Two 2010-11 payments
+  name no crop and are =unknown_crop=.
+- Free seed (H26, H37, H38) and the panel's third source (H36) keep their rules.
 
 *Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
 no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
@@ -8014,7 +8025,8 @@ outside the selected quantity-bearing support.
 
 Four existing drivers append these rows AFTER unchanged G/D assembly. First/second
 purchases keep their exact recorded quantity + own recorded nonzero value gate
-(including negative value and zero/negative quantity). Gift keeps recorded quantity
+(including negative value and zero/negative quantity).  [Widened by the ruling of 2026-12-24, top entry: a
+quantity or a payment, 0 included, is enough.] Gift keeps recorded quantity
 and native crop regardless of H37. Third keeps recorded H36 quantity/native crop
 regardless of H34, where its own block exists; later XS blocks are not invented.
 No G match or unique plot owner is required for these household observations.

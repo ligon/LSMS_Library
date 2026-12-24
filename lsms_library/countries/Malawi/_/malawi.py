@@ -4764,7 +4764,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
 
     Reuse the historical bindings and the closed 2024-25 H07/H38 binding
     (ledgers 1190-selected-farm-carrier and 1275-malawi-plot-inputs, §§2–5).
-    First/second purchases retain their own nonzero recorded-value gate;
+    A first/second purchase is a row where it records a quantity or a payment, and a
+    payment of 0 is 0 (rulings 2026-12-24, #2395; 2026-11-10 asked for one above 0);
     gift and third quantities retain contradictory/missing flags. No reduction.
     Raw H scalars stay under their native names, including source answers whose
     semantic binding is unresolved. H36_1 payers and transport are never values.
@@ -4821,13 +4822,15 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         quantity = pd.to_numeric(raw[qcol], errors='coerce').astype('Float64')
         value = (pd.to_numeric(raw[vcol], errors='coerce').astype('Float64')
                  if vcol in raw else pd.Series(pd.NA, index=raw.index, dtype='Float64'))
-        keep = native.notna() & quantity.notna()
-        if vcol is not None:
-            keep &= value.notna() & value.ne(0)
+        # Two 2010-11 payments name no crop: they are served as unknown_crop.
+        keep = quantity.notna() | value.notna()
+        if vcol is None:
+            keep &= native.notna()
         codes = (_int_codes(raw[ucol]) if ucol in raw
                  else pd.Series(pd.NA, index=raw.index, dtype='Int64'))
         unit = codes.map(_MWI_PURCH_UNIT_LABELS).astype('string')
         unit = unit.fillna('Seed unit code ' + codes.astype('string')).fillna(U_UNKNOWN)
+        unit = unit.where(quantity.notna())
         status = ('held_v01_field_binding' if modern
                   else 'existing_field_binding;raw_source_answers_uninterpreted')
         if t == '2013-14':

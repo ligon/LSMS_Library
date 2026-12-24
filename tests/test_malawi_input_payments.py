@@ -50,6 +50,8 @@ COUPON_FILES = {
                 ('Panel/ag_mod_e2_19.dta', 'y4_hhid', '')],
     '2024-25': [('Cross_Sectional/ag_mod_e2.dta', 'case_id', 'cs-24-'),
                 ('Panel/ag_mod_e2_24.dta', 'y5_hhid', '')]}
+SEED_FILES = {w: [(re.sub('ag_mod_e2?', 'ag_mod_h', f).replace('MOD_E2', 'MOD_H'), h, p) for f, h, p in v]
+              for w, v in COUPON_FILES.items()}
 # (quantity, unit, value) of each source a file can hold; the third has no value question.
 SOURCES = [('ag_f07a', 'ag_f07b', 'ag_f10'), ('ag_f16a', 'ag_f16b', 'ag_f19'),
            ('ag_f26a', 'ag_f26b', 'ag_f29'), ('ag_f36a', 'ag_f36b', None)]
@@ -77,6 +79,10 @@ COUPON_COUNTS = {'2010-11': (11092, 11088, 348, 5177990.0, 0, 0),
                  '2016-17': (6215, 6213, 953, 11687554.0, 0, 73),
                  '2019-20': (3143, 3142, 1049, 12310065.0, 0, 0),
                  '2024-25': (3427, 3427, 327, 47406302.0, 0, 0)}
+# Seed bought without a coupon (Module H), lines that had no row before 2026-12-24:
+# wave -> (payment of 0, quantity and no payment, payment and no quantity).
+SEED_ADDED = {'2010-11': (28, 13, 14), '2013-14': (22, 23, 2), '2016-17': (137, 1, 1),
+              '2019-20': (141, 0, 3), '2024-25': (113, 2, 0)}
 # Lines that record a purchase and name no input: wave -> (Module E, Module F).
 NO_INPUT = {'2010-11': (34, 0), '2013-14': (27, 1), '2016-17': (1, 0), '2024-25': (39, 0)}
 NO_INPUT_KEY = 'Malawi::plot_inputs::purchase-line-no-input'
@@ -312,6 +318,22 @@ def _purchases_in_the_files(wave, role):
     return want, unnamed
 
 
+SEED_SLOTS = [('ag_h07a', 'ag_h10'), ('ag_h16a', 'ag_h19'), ('ag_h26a', 'ag_h29')]
+
+
+def _seed_in_the_files(wave):
+    """{(file, release row, quantity field): (household, crop code, quantity, value)} of Module H."""
+    want = {}
+    for name, hhid, prefix in SEED_FILES[wave]:
+        raw, take = _held(wave, name)
+        code = _num(raw, {'2010-11': 'ag_h0b', '2013-14': 'ag_h0c'}.get(wave, 'crop_code'))
+        for q, v in SEED_SLOTS:
+            x = pd.DataFrame({'i': _ids(raw[hhid]).radd(prefix), 'c': code, 'q': _num(raw, q), 'v': _num(raw, v)})
+            for row in x[take & x[['q', 'v']].notna().any(axis=1)].itertuples():
+                want[name, row.Index, q] = (row.i, row.c, row.q, row.v)
+    return want
+
+
 @pytest.fixture(scope='module')
 def country():
     import lsms_library as ll
@@ -376,11 +398,27 @@ class TestReleased:
         assert flat['plot_id'].eq('Farm-level').all() and flat['u'].eq('Unknown').all()
         assert (flat['crop'].eq('(not crop-specific)') == flat['input'].ne('Seed')).all() and served.index.is_unique
 
+    @pytest.mark.parametrize('wave', WAVES)
+    def test_every_seed_purchase_has_a_row(self, served, country, wave):
+        # The payment as recorded, 0 included, beside its quantity; free seed is not a purchase.
+        moved, want = country.updated_ids.get(wave, {}), _seed_in_the_files(wave)
+        got = {k: r for k, r in self._rows(served, country, wave, SEED_ROLE).items() if k[2] in dict(SEED_SLOTS)}
+        assert set(got) == set(want)
+        for key, (i, code, qty, paid) in want.items():
+            r = got[key]
+            assert r.i == moved.get(i, i) and r.input == 'Seed' and r.plot_id == 'Farm-level', key
+            assert _same(r.Acquisition_quantity, qty) and _same(r.Value_purchased, paid), key
+            assert pd.isna(r.Acquisition_unit) == pd.isna(qty) and pd.isna(r.Quantity), key
+            assert r.crop == 'unknown_crop' if pd.isna(code) else float(r.Native_crop) == code, key
+        q, v = pd.Series([x[2] for x in want.values()]), pd.Series([x[3] for x in want.values()])
+        assert (int(v.eq(0).sum()), int((q.notna() & v.isna()).sum()),
+                int((q.isna() & v.gt(0)).sum())) == SEED_ADDED[wave]
+
     def test_the_seed_payment_is_the_acquisition_value(self, served):
         # The same money in two columns; free seed and the third source have none.
         rows = served[~served['Carrier_role'].isin([ROLE, COUPON])]
         paid = rows['Value_purchased']
-        assert paid.notna().sum() == 40670
+        assert paid.notna().sum() == 40670 + 441 + 20
         seed = rows['Carrier_role'].eq(SEED_ROLE).fillna(False)
         assert paid[~seed].isna().all()
         pd.testing.assert_series_equal(paid[seed].astype(float), rows.loc[seed, 'Acquisition_value'].astype(float),

@@ -203,7 +203,8 @@ def test_owned_wave_writer_seed_and_input_semantics(modern_plot, monkeypatch):
     assert rows['Derivation'].isna().all()
 
     h = rows[rows.Carrier_role.eq('reported_H_component')]
-    assert len(h) == 7 and h.plot_id.eq('Farm-level').all()
+    assert len(h) == 8 and h.plot_id.eq('Farm-level').all()
+    assert h[h.i.eq('cs-24-cost-only')][['Acquisition_quantity', 'Value_purchased']].values.tolist() == [[7, 0]]
     assert set(h.Acquisition_kind) == {'purchase:first', 'gift'}
     assert list(h[h.i.eq('retained-first')].Acquisition_value.dropna()) == [-20]
     assert h[['Quantity', 'Applied', 'Purchased', 'Quantity_purchased',
