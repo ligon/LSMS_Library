@@ -33,7 +33,10 @@ quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
 
 Columns (reported): Quantity + u (native unit), Purchased (bool) +
-Quantity_purchased, Improved (bool, seed rows).
+Quantity_purchased, Improved (bool, seed rows).  One construction: 2012-13's
+free fertilizer amount is read in hundredths of a kilogram (ruling 2026-12-23,
+GH #2373), and every row it reaches carries `Derivation` =
+Nigeria::plot_inputs::w2-free-fertilizer-hundredths (NA on every other row).
 
 Per-wave source structure
 -------------------------
@@ -65,19 +68,15 @@ from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
                      fert_rows_long_typed, fert_rows_wide_typed, chem_rows,
                      assemble_plot_inputs, INPUT_NPK, INPUT_UREA,
                      INPUT_FERT_OTHER, INPUT_ORGANIC, INPUT_PESTICIDE,
-                     INPUT_HERBICIDE, INPUT_ANIMAL)
+                     INPUT_HERBICIDE, INPUT_ANIMAL, FERT_TYPE_LABELS,
+                     FERT_LONG_SOURCES)
 
 crop_labels = _crop_labels()
 
-# Fertilizer TYPE label -> harmonized input label (W1-W3 one-type-per-channel).
-# The W1-W3 type columns' own value labels, matched by label, never by code
-# (GH #2373): W1 {1 npk, 2 urea, 3 composite manure, 4 other (specify)}, W2 the
-# same capitalised, W3 with the code prefixed ('1. NPK').  Composite manure is
-# an organic fertilizer; harmonize_input names "other (specify)" Other Inorganic
-# Fertilizer.  A type answer whose label is not here stops the build.
-FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
-                    'composite manure': INPUT_ORGANIC,
-                    'other (specify)': INPUT_FERT_OTHER}
+# W1-W3 fertilizer: the file, its channels (left over, free, first and second
+# purchase, one type answer and one amount each) and the type labels live in
+# nigeria.py (FERT_LONG_SOURCES, FERT_TYPE_LABELS), where the derivation inputs
+# read the same columns (GH #2373).
 
 
 def _read(f):
@@ -108,16 +107,10 @@ parts.append(seed_rows_for_wave(
     line='cropid'))                     # GH #2351: the roster's own line id
 
 # -- fertilizer (sect11d): leftover/free/comm-1/comm-2, type-per-channel.
-fraw, fdec = _read('../2010-11/Data/Post Planting Wave 1/Agriculture/'
-                   'sect11d_plantingw1.dta')
-parts.append(fert_rows_long_typed(
-    fraw, fdec, 'hhid', 'plotid',
-    channels=[
-        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
-        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
-        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
-        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
-    ], type_labels=FERT_TYPE_LABELS))
+file, channels = FERT_LONG_SOURCES['2010-11']
+fraw, fdec = _read('../2010-11/Data/' + file)
+parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
+                                  type_labels=FERT_TYPE_LABELS))
 
 # -- pesticide / herbicide / traction (sect11c).
 praw, pdec = _read('../2010-11/Data/Post Planting Wave 1/Agriculture/'
@@ -145,19 +138,13 @@ parts.append(seed_rows_for_wave(
     purchase_screen=sraw['s11eq14'], seed_used=sraw['s11eq3'],
     line='cropid'))
 
-fraw, fdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
-                   'sect11d_plantingw2.dta')
-# W2 asks who paid before each purchase (Q13, Q25), so its purchase questions
-# sit one or two later than W1's: type/kg Q15/Q16 from the first source, Q27/Q28
-# from the second (questionnaire pp. 20 and 22; GH #2373).
-parts.append(fert_rows_long_typed(
-    fraw, fdec, 'hhid', 'plotid',
-    channels=[
-        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
-        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
-        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
-        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
-    ], type_labels=FERT_TYPE_LABELS))
+# W2's purchase questions sit later than W1's (Q15/Q16, Q27/Q28), and its free
+# amount is read in hundredths of a kilogram, a registered derivation stamped on
+# the rows it reaches (Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
+file, channels = FERT_LONG_SOURCES['2012-13']
+fraw, fdec = _read('../2012-13/Data/' + file)
+parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
+                                  type_labels=FERT_TYPE_LABELS))
 
 praw, pdec = _read('../2012-13/Data/Post Planting Wave 2/Agriculture/'
                    'sect11c2_plantingw2.dta')
@@ -191,15 +178,10 @@ parts.append(seed_rows_for_wave(
 
 # Fertilizer: post-harvest secta11d.  leftover/free/purch-1/purch-2 +
 # organic.  Organic recorded with its own qty/unit (s11dq37a/b).
-fraw, fdec = _read('../2015-16/Data/secta11d_harvestw3.dta')
-parts.append(fert_rows_long_typed(
-    fraw, fdec, 'hhid', 'plotid',
-    channels=[
-        dict(type='s11dq3', qty='s11dq4a', unit='s11dq4b', purchased=False),
-        dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
-        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
-        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
-    ], type_labels=FERT_TYPE_LABELS))
+file, channels = FERT_LONG_SOURCES['2015-16']
+fraw, fdec = _read('../2015-16/Data/' + file)
+parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
+                                  type_labels=FERT_TYPE_LABELS))
 # Organic fertilizer (separate qty/unit block, no type code).
 parts.append(fert_rows_wide_typed(
     fraw, fdec, 'hhid', 'plotid',
@@ -292,6 +274,7 @@ pieces.append(assemble_plot_inputs(t, parts))
 
 # ============================== combine =============================
 df = pd.concat(pieces, axis=0)
+df['Derivation'] = df['Derivation'].astype('string')   # NA where no rule ran
 df = df.sort_index()
 
 to_parquet(df, country_script_output('../var/plot_inputs.parquet', sys.argv))

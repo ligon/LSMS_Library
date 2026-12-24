@@ -14,7 +14,14 @@ read as a fertilizer type.
 ``fert_rows_long_typed`` now maps a type by the value label the file gives it,
 never by the bare code, and stops the build (``FertilizerChannelError``) on a
 channel the file does not label as a type and a quantity.  A positive amount
-with no type answer is not served and is counted (``FertilizerChannelWarning``).
+with no type answer is not served and is counted (``FertilizerChannelWarning``,
+and the ``rows: 0`` entry ``Nigeria::plot_inputs::fertilizer-untyped-not-served``).
+
+W2's free amount ``s11dq8`` is read in hundredths of a kilogram (ruling
+2026-12-23): ``Nigeria::plot_inputs::w2-free-fertilizer-hundredths``, stamped on
+every row whose Quantity takes a corrected amount.  The channels live in
+``nigeria.FERT_LONG_SOURCES``, which the script and the derivation inputs both
+read.
 
 Unit tier: synthetic frames and the script's own text.  Data tier
 (``requires_s3``): the real files' labels for every channel the script reads,
@@ -41,12 +48,21 @@ W2_CHANNELS = [('s11dq3', 's11dq4'), ('s11dq7', 's11dq8'),
 W2_OLD_PURCHASES = [('s11dq14', 's11dq15'), ('s11dq25a', 's11dq26')]
 
 
-@pytest.fixture(scope='module')
-def ng():
+def _load_ng():
     spec = importlib.util.spec_from_file_location('nigeria_2373', NIGERIA / '_' / 'nigeria.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+NG = _load_ng()
+FREE_KEY = 'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'
+UNTYPED_KEY = 'Nigeria::plot_inputs::fertilizer-untyped-not-served'
+
+
+@pytest.fixture(scope='module')
+def ng():
+    return NG
 
 
 LABELS = {'npk': 'NPK', 'urea': 'Urea', 'composite manure': 'Organic Fertilizer',
@@ -137,6 +153,64 @@ def test_a_plot_on_two_rows_stops_the_build(ng):
         build(ng, raw, dec)
 
 
+def two_channels(ng, rows, derivation=FREE_KEY):
+    """A free channel under the rule and a purchase, one line per row:
+    rows = [(hh, free type, free amount, bought type, bought amount)]."""
+    raw = pd.DataFrame(rows, columns=['hh', 'ft', 'fq', 'bt', 'bq']).assign(plot=1)
+    code = {'NPK': 1., 'UREA': 2., None: None}
+    raw_codes = raw.assign(ft=raw['ft'].map(code), bt=raw['bt'].map(code))
+    channels = [dict(type='ft', qty='fq', unit=None, purchased=False, derivation=derivation),
+                dict(type='bt', qty='bq', unit=None, purchased=True)]
+    return ng.fert_rows_long_typed(raw_codes, raw, 'hh', 'plot', channels, LABELS)
+
+
+def test_the_free_rule_divides_by_100(ng):
+    out = ng.derive_w2_free_fertilizer_kg(pd.Series([5000., 100., None, 0., 430000.]))
+    assert out.tolist() == [50., 1., pd.NA, 0., 4300.]
+
+
+def test_a_free_amount_not_a_multiple_of_100_stops_the_build(ng):
+    with pytest.raises(ng.FertilizerChannelError, match=r'1 positive free amounts are not multiples'):
+        ng.derive_w2_free_fertilizer_kg(pd.Series([5000., 150.]))
+
+
+def test_every_row_taking_a_corrected_amount_carries_the_key(ng):
+    out = two_channels(ng, [
+        ('a', 'NPK', 50000., 'NPK', 400.),    # free and bought, one type: summed, stamped
+        ('b', None, None, 'NPK', 100.),       # bought only: no key
+        ('c', 'UREA', 5000., 'NPK', 50.),     # two types: the urea row only
+        ('d', 'NPK', 0., 'NPK', 25.),         # a zero free amount reaches nothing
+    ]).set_index(['i', 'input'])
+    assert out['Quantity'].to_dict() == {('a', 'NPK'): 900., ('b', 'NPK'): 100.,
+                                         ('c', 'NPK'): 50., ('c', 'Urea'): 50.,
+                                         ('d', 'NPK'): 25.}
+    assert out['Quantity_purchased'].to_dict() == {('a', 'NPK'): 400., ('b', 'NPK'): 100.,
+                                                   ('c', 'NPK'): 50., ('c', 'Urea'): pd.NA,
+                                                   ('d', 'NPK'): 25.}
+    stamped = out['Derivation'].eq(FREE_KEY).fillna(False)
+    assert sorted(out.index[stamped]) == [('a', 'NPK'), ('c', 'Urea')]
+    assert out.loc[~stamped, 'Derivation'].isna().all()
+    assert str(out['Derivation'].dtype) == 'string'
+
+
+def test_a_channel_with_no_rule_adds_no_column(ng):
+    raw, dec = frames([1.], ['NPK'], [10.])
+    assert 'Derivation' not in build(ng, raw, dec).columns
+
+
+def test_an_unregistered_rule_stops_the_build(ng):
+    with pytest.raises(ng.FertilizerChannelError, match=r'no rule registered for x'):
+        two_channels(ng, [('a', 'NPK', 100., None, None)], derivation='x')
+
+
+def test_the_key_rides_through_assembly_beside_the_payload(ng):
+    part = two_channels(ng, [('a', 'NPK', 5000., None, None), ('b', None, None, 'NPK', 10.)])
+    out = ng.assemble_plot_inputs('2012Q3', [part])
+    assert list(out.columns) == ['Quantity', 'u', 'Purchased', 'Quantity_purchased',
+                                 'Improved', 'Derivation']
+    assert out['Derivation'].tolist() == [FREE_KEY, pd.NA]
+
+
 def test_the_error_is_never_read_as_a_failed_build(ng):
     # A Failure Must Not Read as Absence (GH #1546): not one of the builtins
     # the derived-table handlers catch.
@@ -151,13 +225,23 @@ def test_the_error_is_never_read_as_a_failed_build(ng):
 def script_calls():
     """Every input constructor call in plot_inputs.py, in order: (wave, file,
     constructor, [spec dicts]), the file being the last `_read` bound to the
-    call's first argument."""
+    call's first argument.  A W1-W3 fertilizer call reads its file and channels
+    from `FERT_LONG_SOURCES[wave]`, which is where they are taken from."""
     tree = ast.parse(SCRIPT.read_text())
-    files, calls = {}, []
+    files, calls, source = {}, [], None
     for node in tree.body:
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
+                and getattr(node.value.value, 'id', None) == 'FERT_LONG_SOURCES'):
+            source = node.value.slice.value
+            assert [e.id for e in node.targets[0].elts] == ['file', 'channels']
         if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
                 and getattr(node.value.func, 'id', None) == '_read'):
-            path = node.value.args[0].value
+            arg = node.value.args[0]
+            if isinstance(arg, ast.BinOp):
+                assert arg.left.value == f'../{source}/Data/' and arg.right.id == 'file'
+                path = arg.left.value + NG.FERT_LONG_SOURCES[source][0]
+            else:
+                path = arg.value
             for name in node.targets[0].elts:
                 files[name.id] = path
         call = node.value if isinstance(node, ast.Expr) else None
@@ -168,6 +252,13 @@ def script_calls():
             if func not in ('fert_rows_long_typed', 'fert_rows_wide_typed', 'chem_rows'):
                 continue
             listing = next(k.value for k in inner.keywords if k.arg in ('channels', 'specs'))
+            if isinstance(listing, ast.Name):
+                assert func == 'fert_rows_long_typed' and listing.id == 'channels'
+                path = files[inner.args[0].id]
+                wave = re.match(r'\.\./(\d{4}-\d{2})/', path).group(1)
+                assert wave == source
+                calls.append((wave, path[3:], func, NG.FERT_LONG_SOURCES[wave][1]))
+                continue
             specs = []
             for d in listing.elts:
                 spec = {}
@@ -188,6 +279,10 @@ def test_the_w2_block_reads_the_questionnaires_columns():
     assert path == W2_FILE
     assert [(s['type'], s['qty']) for s in specs] == W2_CHANNELS
     assert [s['purchased'] for s in specs] == [False, False, True, True]
+    # The hundredths rule is on W2's free channel and nowhere else.
+    ruled = [(w, s['qty']) for w, _, ss in long for s in ss if s.get('derivation')]
+    assert ruled == [('2012-13', 's11dq8')]
+    assert specs[1]['derivation'] == FREE_KEY
 
 
 # --------------------------------------------------------------------------
@@ -314,11 +409,13 @@ def test_every_w2_amount_is_served_from_its_own_channel():
     ids = country.updated_ids.get('2012Q3', {})
     parts = []
     for n, (typ, qty) in enumerate(W2_CHANNELS):
+        kg = pd.to_numeric(raw[qty], errors='coerce')
         part = pd.DataFrame({
             'i': raw['hhid'].map(format_id).map(lambda x: ids.get(x, x)),
             'plot_id': raw['plotid'].map(format_id),
             'input': dec[typ].astype('string').str.casefold().map(LABELS),
-            'kg': pd.to_numeric(raw[qty], errors='coerce'),
+            'kg': kg / 100 if qty == 's11dq8' else kg,     # the hundredths rule
+            'free': qty == 's11dq8',
             'purchase': n >= 2})
         parts.append(part[part['input'].notna() & (part['kg'] > 0)])
     want = pd.concat(parts)
@@ -336,3 +433,49 @@ def test_every_w2_amount_is_served_from_its_own_channel():
     pd.testing.assert_series_equal(served.loc[bought.index, 'Quantity_purchased'].astype('float64'),
                                    bought, check_names=False)
     assert served.loc[bought.index, 'Purchased'].eq(True).all()
+    # The key: on exactly the rows a corrected free amount reaches (52 lines),
+    # in 2012Q3 and nowhere else.
+    freed = set(want[want['free']].set_index(key).index)
+    assert len(freed) == 52
+    stamped = served['Derivation'].eq(FREE_KEY).fillna(False)
+    assert set(served.index[stamped]) == freed
+    assert served.loc[~stamped, 'Derivation'].isna().all()
+    assert flat.loc[flat['t'].ne('2012Q3'), 'Derivation'].isna().all()
+    # Rows the review named: summed with a purchase, with the same digits left
+    # over, and a plot whose other type carries no key.
+    def row(hh, plot, inp):
+        return served.loc[(ids.get(hh, hh), plot, inp)]
+    assert (row('360014', '1', 'NPK')[['Quantity', 'Quantity_purchased']].tolist(), row('360014', '1', 'NPK')['Derivation']) == ([900., 400.], FREE_KEY)
+    assert (row('150019', '1', 'Organic Fertilizer')['Quantity'], row('150019', '1', 'Organic Fertilizer')['Derivation']) == (8600., FREE_KEY)
+    assert row('50154', '1', 'NPK')['Derivation'] == FREE_KEY and row('50154', '1', 'NPK')['Quantity'] == 50.
+    assert pd.isna(row('50154', '1', 'Urea')['Derivation']) and row('50154', '1', 'Urea')['Quantity'] == 100.
+    assert row('310087', '1', 'Other Inorganic Fertilizer')['Quantity'] == 1.    # "ONE TONE", by the rule
+
+
+@pytest.mark.requires_s3
+def test_derivation_inputs_return_what_the_build_read():
+    """`derivation_inputs` gives back the recorded free amounts (the 52 lines,
+    with which the served Quantity is rebuilt) and the 17 untyped lines."""
+    from lsms_library.country import Country
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        country = Country('Nigeria')
+        served = country.plot_inputs().reset_index()
+        free = country.derivation_inputs(FREE_KEY)
+        untyped = country.derivation_inputs(UNTYPED_KEY)
+    assert len(free) == 52 and free['s11dq8'].gt(0).all()
+    assert free['s11dq8'].mod(100).eq(0).all() and (free['free_kg'] == free['s11dq8'] / 100).all()
+    # The file's own type codes (value labels of s11dq3/7/15/27, GH #2373).
+    code = {1: 'NPK', 2: 'Urea', 3: 'Organic Fertilizer', 4: 'Other Inorganic Fertilizer'}
+    assert {NG.FERT_TYPE_LABELS[NG._fert_type_label(x)] for x in free['s11dq7_label']} \
+        == set(free.index.get_level_values('input'))
+    got = served.set_index(['t', 'i', 'plot_id', 'input'])['Quantity']
+    for k, line in free.iterrows():
+        total = line['free_kg'] + sum(
+            line[qty] for typ, qty in W2_CHANNELS if typ != 's11dq7'
+            and pd.notna(line[typ]) and pd.notna(line[qty]) and code.get(int(line[typ])) == k[3])
+        assert float(got.loc[k].sum()) == pytest.approx(float(total)), k
+    counts = untyped.reset_index().groupby('t').size().to_dict()
+    assert counts == {'2010Q3': 10, '2012Q3': 5, '2015Q3': 2}
+    by_channel = {(t, c): n for (t, c), n in untyped.reset_index().groupby(['t', 'channel']).size().items()}
+    assert sum(by_channel.values()) == sum(UNTYPED.values())

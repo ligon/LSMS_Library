@@ -2079,6 +2079,91 @@ _LINE_NAMES = {'i': 'household', 'plot_id': 'plot', 'input': 'input',
                'crop': 'crop', 'input_obs': 'line'}
 
 
+#: Fertilizer TYPE label -> harmonized input (W1-W3, one type per channel).
+#: The type columns' own value labels, matched by label, never by code (GH
+#: #2373): W1 {1 npk, 2 urea, 3 composite manure, 4 other (specify)}, W2 the
+#: same capitalised, W3 with the code prefixed ('1. NPK').  Composite manure is
+#: an organic fertilizer; harmonize_input names "other (specify)" Other
+#: Inorganic Fertilizer.  A type answer whose label is not here stops the build.
+FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
+                    'composite manure': INPUT_ORGANIC,
+                    'other (specify)': INPUT_FERT_OTHER}
+
+#: The 2012-13 free fertilizer amount, read as hundredths of a kilogram
+#: (ruling 2026-12-23, GH #2373); the registry entry is in _/derivations.yml.
+W2_FREE_FERT_KEY = 'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'
+#: Positive amounts with no type answer: not served (rows: 0).
+FERT_UNTYPED_KEY = 'Nigeria::plot_inputs::fertilizer-untyped-not-served'
+
+#: W1-W3 fertilizer, one type answer and one amount per acquisition channel
+#: (left over, free, first and second purchase): {folder: (file under Data/,
+#: channels)}.  _/plot_inputs.py builds from these, and the derivation inputs
+#: below read them, so the two cannot read different columns.  W2 asks who paid
+#: before each purchase (Q13, Q25), so its purchase questions sit later than
+#: W1's: type/kg Q15/Q16 from the first source, Q27/Q28 from the second
+#: (questionnaire pp. 20 and 22; GH #2373).  A channel's `derivation` names the
+#: registered rule its amount passes through (_CHANNEL_DERIVATIONS).
+FERT_LONG_SOURCES = {
+    '2010-11': ('Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta', [
+        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
+        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
+        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
+        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
+    ]),
+    '2012-13': ('Post Planting Wave 2/Agriculture/sect11d_plantingw2.dta', [
+        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
+        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False,
+             derivation=W2_FREE_FERT_KEY),
+        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
+        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
+    ]),
+    '2015-16': ('secta11d_harvestw3.dta', [
+        dict(type='s11dq3', qty='s11dq4a', unit='s11dq4b', purchased=False),
+        dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
+        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
+        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
+    ]),
+}
+
+
+def derive_w2_free_fertilizer_kg(s11dq8):
+    """Kilograms of free fertilizer from 2012-13's `s11dq8`: the answer / 100.
+
+    The form asks for kilograms, but every one of the 52 positive answers is a
+    multiple of 100, 20 of them 5,000, and per hectare they come to 100 times
+    what W1, W3 and W2's own purchases report; divided by 100 the median is one
+    50 kg bag.  No document says so: the factor is a modelling choice (ruling
+    2026-12-23, GH #2373; evidence in Nigeria/_/CONTENTS.org).  A positive
+    answer that is not a multiple of 100 stops the build, because then the file
+    is not the one this rule was measured on.
+    """
+    q = pd.to_numeric(s11dq8, errors='coerce').astype('Float64')
+    off = (q.fillna(0) > 0) & (q.fillna(0) % 100 != 0)
+    if off.any():
+        raise FertilizerChannelError(
+            f"plot_inputs fertilizer s11dq8: {int(off.sum())} positive free amounts are "
+            f"not multiples of 100 ({sorted(q[off].astype(float).tolist())[:8]}), so "
+            f"{W2_FREE_FERT_KEY} no longer describes this file")
+    return q / 100
+
+
+#: The rule behind each channel `derivation` key.
+_CHANNEL_DERIVATIONS = {W2_FREE_FERT_KEY: derive_w2_free_fertilizer_kg}
+
+
+def _fert_answered(raw_type):
+    """A type column holds an answer: not missing, not blank."""
+    return raw_type.notna() & raw_type.astype('string').str.strip().ne('').fillna(False)
+
+
+def _fert_untyped(df, ch):
+    """A positive amount on this channel with no type answer: the lines
+    `fert_rows_long_typed` does not serve and `inputs_fertilizer_untyped`
+    returns."""
+    q = pd.to_numeric(df[ch['qty']], errors='coerce')
+    return (q.fillna(0) > 0) & ~_fert_answered(df[ch['type']])
+
+
 def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     """Build fertilizer rows for waves where each acquisition channel
     records a fertilizer TYPE code + a single quantity/unit (W1/W2/W3).
@@ -2097,7 +2182,10 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     A plot that appears on two rows of the file stops the build too: rows are
     grouped by (plot, type) below, which would sum the two silently.  A
     positive amount with no type answer is not served and is counted, with
-    its lines named, in a `FertilizerChannelWarning`.
+    its lines named, in a `FertilizerChannelWarning`
+    (`Nigeria::plot_inputs::fertilizer-untyped-not-served`).  A channel with a
+    `derivation` key passes its amount through that registered rule, and every
+    row whose Quantity takes such an amount carries the key in `Derivation`.
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
     dec : decoded frame (convert_categoricals=True; type and unit LABELS).
@@ -2130,9 +2218,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                 f"{where}: {ch['qty']} is not an unlabelled number (raw "
                 f"{df[ch['qty']].dtype}, decoded {dec[ch['qty']].dtype}), so it "
                 "is not a quantity")
-        raw_type = df[ch['type']]
-        answered = (raw_type.notna()
-                    & raw_type.astype('string').str.strip().ne('').fillna(False))
+        answered = _fert_answered(df[ch['type']])
         typ = dec[ch['type']].map(_fert_type_label).map(type_labels).astype('string')
         unmatched = answered & typ.isna()
         if unmatched.any():
@@ -2141,7 +2227,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                 f"{where}: {int(unmatched.sum())} type answers name no fertilizer "
                 f"type in {sorted(type_labels)}: {dict(seen.head(8))}")
         q = pd.to_numeric(df[ch['qty']], errors='coerce').astype('Float64')
-        untyped = (q.fillna(0) > 0) & ~answered
+        untyped = _fert_untyped(df, ch)
         if untyped.any():
             import warnings
             named = base.assign(amount=q)
@@ -2150,6 +2236,11 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                 "and are not served: " + _name_lines(
                     named, untyped, {'i': 'household', 'plot_id': 'plot',
                                      'amount': 'amount'}, limit=10)), stacklevel=2)
+        key = ch.get('derivation')
+        if key is not None:
+            if key not in _CHANNEL_DERIVATIONS:
+                raise FertilizerChannelError(f"{where}: no rule registered for {key}")
+            q = _CHANNEL_DERIVATIONS[key](q)
         u = (_canon_units(dec[ch['unit']], canon=_canon_input_unit,
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
@@ -2158,6 +2249,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
             'i': base['i'].values, 'plot_id': base['plot_id'].values,
             'type': typ.values, 'qty': q.values, 'u': u.values,
             'purchased': bool(ch.get('purchased', False)),
+            'derivation': pd.Series(key, index=df.index, dtype='string').values,
         }, index=df.index))
     if not chan_frames:
         return pd.DataFrame(columns=['i', 'plot_id', 'input', 'crop', 'Quantity',
@@ -2167,10 +2259,14 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     long = long[long['type'].notna() & long['i'].notna() & long['plot_id'].notna()]
 
     # One row per (i, plot, type): sum same-unit quantities, purchased = any
-    # positive purchased-channel quantity.
+    # positive purchased-channel quantity.  A row whose Quantity takes an amount
+    # a channel rule produced carries that rule's key (summed with a purchase
+    # or not); the column exists only where a channel has a rule.
+    stamps = any(ch.get('derivation') for ch in channels)
     recs = []
     for (i_, p_, typ), g in long.groupby(['i', 'plot_id', 'type']):
         gg = g[g['qty'].notna() & (g['qty'] > 0)]
+        used = gg
         if len(gg):
             units = gg['u'].dropna().unique()
             if len(units) == 1:
@@ -2178,6 +2274,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
             else:
                 row = gg.loc[gg['qty'].astype(float).idxmax()]
                 qty = row['qty']; uu = row['u']
+                used = gg.loc[[row.name]]
         else:
             qty = pd.NA
             uu = g['u'].dropna().iloc[0] if g['u'].notna().any() else pd.NA
@@ -2185,18 +2282,83 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
         pqsum = pq.sum() if len(pq) else pd.NA
         purchased = (pd.NA if (pqsum is pd.NA or pd.isna(pqsum))
                      else (True if pqsum > 0 else False))
-        recs.append({'i': i_, 'plot_id': p_, 'input': typ,
-                     'crop': _LEGACY_NO_CROP, '_crop_label': NO_CROP,
-                     'Quantity': qty, 'u': uu, 'Purchased': purchased,
-                     'Quantity_purchased': pqsum, 'Improved': pd.NA})
+        rec = {'i': i_, 'plot_id': p_, 'input': typ,
+               'crop': _LEGACY_NO_CROP, '_crop_label': NO_CROP,
+               'Quantity': qty, 'u': uu, 'Purchased': purchased,
+               'Quantity_purchased': pqsum, 'Improved': pd.NA}
+        if stamps:
+            from lsms_library.derivations import MULTI_SEP
+            keys = sorted(set(used['derivation'].dropna()))
+            rec['Derivation'] = MULTI_SEP.join(keys) if keys else pd.NA
+        recs.append(rec)
     out = pd.DataFrame.from_records(recs)
     if len(out):
+        if stamps:
+            out['Derivation'] = out['Derivation'].astype('string')
         out['Quantity'] = out['Quantity'].astype('Float64')
         out['Quantity_purchased'] = out['Quantity_purchased'].astype('Float64')
         out['u'] = out['u'].astype('string')
         out['Purchased'] = out['Purchased'].astype('boolean')
         out['Improved'] = out['Improved'].astype('boolean')
     return out
+
+
+def _fert_long_lines(wave):
+    """The W1-W3 fertilizer file of `wave` (a folder), raw and decoded, with its
+    channels, as `_/plot_inputs.py` reads them."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in FERT_LONG_SOURCES:
+        raise ValueError(f'no W1-W3 fertilizer file for {wave!r}')
+    file, channels = FERT_LONG_SOURCES[wave]
+    raw = get_dataframe(_data_path(wave, file), convert_categoricals=False)
+    dec = get_dataframe(_data_path(wave, file), convert_categoricals=True)
+    return raw, dec, channels
+
+
+def _fert_line_index(raw, wave, extra=None):
+    arrays = [[PP_QUARTER[wave]] * len(raw), raw['hhid'].map(format_id).tolist(),
+              raw['plotid'].map(format_id).tolist()]
+    names = ['t', 'i', 'plot_id']
+    if extra is not None:
+        arrays.append(list(extra)); names.append(extra.name)
+    return pd.MultiIndex.from_arrays(arrays, names=names)
+
+
+def inputs_w2_free_fertilizer_hundredths(wave):
+    """Every 2012-13 line whose free fertilizer amount `s11dq8` the rule divided,
+    with the answer as recorded, its type (`s11dq7`, code and label) and the
+    line's other three channels, so the served Quantity can be rebuilt: the
+    channels whose type matches the row's input, summed, the free one / 100.
+    Indexed (t, i, plot_id, input) as the served rows are."""
+    raw, dec, channels = _fert_long_lines(wave)
+    free = [ch for ch in channels if ch.get('derivation') == W2_FREE_FERT_KEY]
+    if len(free) != 1:
+        raise ValueError(f'{W2_FREE_FERT_KEY}: {wave!r} has no free channel under the rule')
+    free = free[0]
+    q = pd.to_numeric(raw[free['qty']], errors='coerce')
+    take = (q.fillna(0) > 0) & _fert_answered(raw[free['type']])
+    cols = ['hhid', 'plotid'] + [c for ch in channels for c in (ch['type'], ch['qty'])]
+    trace = raw.loc[take, cols].copy()
+    trace[free['type'] + '_label'] = dec.loc[take, free['type']].astype('string')
+    trace['free_kg'] = derive_w2_free_fertilizer_kg(trace[free['qty']])
+    served = dec.loc[take, free['type']].map(_fert_type_label).map(FERT_TYPE_LABELS)
+    trace.index = _fert_line_index(raw.loc[take], wave,
+                                   pd.Series(served.values, name='input'))
+    return trace.sort_index()
+
+
+def inputs_fertilizer_untyped_not_served(wave):
+    """The W1-W3 fertilizer lines with a positive amount and no type answer,
+    which `fert_rows_long_typed` does not serve: the whole source line, under
+    its own variable names, once per such channel (`channel` names the amount's
+    variable).  The predicate is the build's own (`_fert_untyped`)."""
+    raw, _, channels = _fert_long_lines(wave)
+    parts = []
+    for ch in channels:
+        hit = raw.loc[_fert_untyped(raw, ch)].copy()
+        hit.index = _fert_line_index(hit, wave, pd.Series([ch['qty']] * len(hit), name='channel'))
+        parts.append(hit)
+    return pd.concat(parts).sort_index()
 
 
 def fert_rows_wide_typed(df, dec, hhid, plot, specs):
@@ -2347,6 +2509,8 @@ def assemble_plot_inputs(t, parts):
     out['_crop_label'] = out['_crop_label'].astype('string')
     out['input'] = out['input'].astype('string')
     out['input_obs'] = out['input_obs'].astype('string')
+    if 'Derivation' in out:
+        out['Derivation'] = out['Derivation'].astype('string')
     # Preserve the existing finalizer's all-payload-NA boundary: a sentinel
     # must not make an otherwise hollow record eligible (ledger #1118 §8).
     # False/zero and recorded unit strings remain observed payloads.
@@ -2400,7 +2564,9 @@ def assemble_plot_inputs(t, parts):
         raise ValueError(
             f'Nigeria plot_inputs {t}: crop relabel creates duplicate source '
             'identities; cannot merge them (GH #1119/#1120)')
-    return out[payload]
+    # A constructor's registry keys ride beside the payload; they never make a
+    # hollow record eligible (retained_payload above reads the payload only).
+    return out[payload + (['Derivation'] if 'Derivation' in out else [])]
 
 
 # ---------------------------------------------------------------------
