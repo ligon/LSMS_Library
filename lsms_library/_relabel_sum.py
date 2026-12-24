@@ -32,6 +32,12 @@ the identical unit label meet; a placeholder (``other specify``,
    2026-12-21), naming the country, table and each wave with its number of
    groups; ``Feature`` then meets it with its own loud collapse where its
    index must align.
+3. A group in which one source crop is on two or more rows beside another
+   crop is left too, and warns the same way: the relabel put a crop on a key
+   the first crop already repeated, and summing would also merge those
+   repeated rows, which the relabel did not make.  It is counted as
+   ``left_mixed``; a key repeated by one source crop only is
+   ``left_one_source_crop`` and does not warn.
 
 The additive columns are those declared ``additive: true`` under the table in
 ``lsms_library/data_info.yml``; ``Derivation`` (and a ``u`` column, part of the
@@ -90,11 +96,12 @@ class LabelCollisionWarning(RuntimeWarning):
     """``labels=`` put rows of distinct source crops on one key, and they were
     left there (GH #1964, ruling 2026-12-21).
 
-    The rows differ in a column that is not ``additive: true``, so they are
-    not summed: the frame carries the key twice (or more),
-    as the relabel served it.  Raised on every call that serves such a group,
-    naming the country, table and each wave with its number of groups; the
-    counts are in ``attrs['labels_collisions']`` (``left_disagree``, and per
+    The rows differ in a column that is not ``additive: true``, or one of the
+    crops is on more rows than one, so they are not summed: the frame carries
+    the key twice (or more), as the relabel served it.  Raised on every call
+    that serves such a group, naming the country, table and each wave with
+    its number of groups; the counts are in ``attrs['labels_collisions']``
+    (``left_disagree`` and ``left_mixed``, and per
     wave under ``by_wave``), which ``Feature`` carries.
 
     Its own class, and a sibling of ``LabelPassThroughWarning`` and
@@ -158,8 +165,11 @@ def collision_groups(before: pd.DataFrame, after: pd.DataFrame, *, table: str,
            .ngroup().to_numpy())
     size = np.bincount(gid)
     src = np.asarray(before.index.get_level_values(level), dtype=object)[pos]
-    distinct = (pd.Series(src).astype(str).groupby(gid).nunique(dropna=False).to_numpy()
-                == size)
+    crops = pd.Series(src).astype(str).groupby(gid).nunique(dropna=False).to_numpy()
+    distinct = crops == size
+    # Two or more source crops, one of them on more rows than one: the relabel
+    # put a crop on a key another crop already repeated.  Left, and warned.
+    mixed = (crops >= 2) & ~distinct
     declared = set(additive_columns(table))
     additive = [c for c in after.columns
                 if c in declared and pd.api.types.is_numeric_dtype(after[c])]
@@ -176,7 +186,8 @@ def collision_groups(before: pd.DataFrame, after: pd.DataFrame, *, table: str,
     if additive:
         identical &= ~(_spread(sub[additive], gid) > 1).any(axis=1)
     return {"key": key, "pos": pos, "gid": gid, "size": size, "src": src,
-            "distinct": distinct, "additive": additive, "must_agree": must_agree,
+            "distinct": distinct, "mixed": mixed, "additive": additive,
+            "must_agree": must_agree,
             "disagree": disagree, "agrees": agrees, "identical": identical}
 
 
@@ -239,24 +250,35 @@ def sum_relabel_collisions(before: pd.DataFrame, after: pd.DataFrame, *,
 def _warn_left(report: dict[str, Any], *, country: str, table: str) -> None:
     """Warn when the frame serves a group of distinct source crops left on one key.
 
-    A key repeated by rows of one source crop was not made by the relabel and
-    does not warn.  No strict lever (ruling 2026-12-21).
+    Two kinds are left: rows of distinct source crops that differ in a column
+    that is not additive (``left_disagree``), and a group in which one source
+    crop is on more rows than one beside another crop (``left_mixed``: a key
+    that crop already repeated, which the relabel did not make and the sum
+    does not merge).  A key repeated by rows of one source crop only was not
+    made by the relabel and does not warn.  No strict lever (ruling
+    2026-12-21).
     """
-    n = report["left_disagree"]
-    if not n:
+    nd, nm = report["left_disagree"], report.get("left_mixed", 0)
+    if not (nd or nm):
         return
-    waves = ", ".join(f"{w}: {rec['left_disagree']}"
+    waves = ", ".join(f"{w}: {rec['left_disagree'] + rec.get('left_mixed', 0)}"
                       for w, rec in sorted(report["by_wave"].items())
-                      if rec["left_disagree"])
-    columns = ", ".join(f"{c} ({k})" for c, k in report["left_columns"].items())
+                      if rec["left_disagree"] or rec.get("left_mixed", 0))
+    columns = ", ".join(f"{c} ({k})" for c, k in report["left_columns"].items()) or "none"
+    what = []
+    if nd:
+        what.append(f"{nd} group(s) of rows of distinct source crops share a key after "
+                    f"the relabel of {report['level']!r} and differ in a column that "
+                    f"is not additive")
+    if nm:
+        what.append(f"{nm} group(s) put a source crop on a key another crop's rows "
+                    f"already repeated, so they are not summed")
     msg = (
-        f"{country} {table}(labels={report['labels']!r}): {n} group(s) of rows "
-        f"of distinct source crops share a key after the relabel of "
-        f"{report['level']!r} and differ in a column that is not additive, so "
+        f"{country} {table}(labels={report['labels']!r}): {'; and '.join(what)}; "
         f"they are served as the relabel left them, on a repeated index "
         f"(groups by wave, {waves}; differing columns, groups: {columns}).  "
         f"Counted in result.attrs[{ATTRS_KEY!r}][{country!r}][{table!r}] "
-        f"('left_disagree', and per wave under 'by_wave')."
+        f"('left_disagree', 'left_mixed', and per wave under 'by_wave')."
     )
     warnings.warn(msg, LabelCollisionWarning, stacklevel=3)
 
@@ -284,6 +306,8 @@ def _stamp(out, after, pos, gid, first, merged, keyed, *, sum_key):
 def _report(g, merged, keyed, *, labels, level) -> dict[str, Any]:
     key, pos, gid, size, src = g["key"], g["pos"], g["gid"], g["size"], g["src"]
     distinct, disagree, must_agree = g["distinct"], g["disagree"], g["must_agree"]
+    mixed = g["mixed"]
+    one = ~distinct & ~mixed
     identical = g["identical"]
     left = ~merged
     t = (key["t"].iloc[pos].astype(str).to_numpy() if "t" in key.columns
@@ -295,7 +319,7 @@ def _report(g, merged, keyed, *, labels, level) -> dict[str, Any]:
     for grp in range(len(size)):
         rec = by_wave.setdefault(str(group_t[grp]), {
             "summed": 0, "summed_identical": 0, "keyed_sum": 0, "rows_merged": 0,
-            "left": 0, "rows_left": 0, "left_disagree": 0})
+            "left": 0, "rows_left": 0, "left_disagree": 0, "left_mixed": 0})
         if merged[grp]:
             rec["summed"] += 1
             rec["summed_identical"] += int(identical[grp])
@@ -305,9 +329,10 @@ def _report(g, merged, keyed, *, labels, level) -> dict[str, Any]:
             rec["left"] += 1
             rec["rows_left"] += int(size[grp])
             rec["left_disagree"] += int(distinct[grp])
+            rec["left_mixed"] += int(mixed[grp])
     left_columns: dict[str, int] = {}
     for j, col in enumerate(must_agree):
-        n = int((disagree[:, j] & distinct).sum())
+        n = int((disagree[:, j] & (distinct | mixed)).sum())
         if n:
             left_columns[col] = n
     examples = []
@@ -316,7 +341,8 @@ def _report(g, merged, keyed, *, labels, level) -> dict[str, Any]:
         examples.append({"key": {k: (None if pd.isna(v) else str(v)) for k, v in row.items()},
                          "source": sorted(str(s) for s in src[gid == grp]),
                          "columns": [c for j, c in enumerate(must_agree) if disagree[grp, j]],
-                         "one_source_crop": bool(not distinct[grp])})
+                         "mixed": bool(mixed[grp]),
+                         "one_source_crop": bool(one[grp])})
     return {
         "labels": labels, "level": level, "key": list(key.columns),
         "additive": list(g["additive"]),
@@ -327,7 +353,8 @@ def _report(g, merged, keyed, *, labels, level) -> dict[str, Any]:
         "rows_merged": int((size[merged] - 1).sum()),
         "left": int(left.sum()), "rows_left": int(size[left].sum()),
         "left_disagree": int((left & distinct).sum()),
-        "left_one_source_crop": int((~distinct).sum()),
+        "left_mixed": int((left & mixed).sum()),
+        "left_one_source_crop": int(one.sum()),
         "left_columns": left_columns, "by_wave": by_wave, "left_examples": examples,
     }
 

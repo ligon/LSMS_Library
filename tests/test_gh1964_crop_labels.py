@@ -100,6 +100,29 @@ def test_the_alias_is_the_declared_one():
 
 
 @pytest.mark.parametrize("table", ["crop_production", "plot_inputs"])
+def test_a_second_plain_call_parses_no_yaml(installed, table):
+    """Review of #2365, finding 1: the crop branch runs on every call (the
+    default is labels='Preferred'), so it must read the cached aliases.  On
+    the reviewed head it parsed data_info.yml on each call (0.17 s), making
+    small tables 3 to 6 times slower."""
+    import yaml
+    real = yaml.safe_load
+    parses = []
+
+    def counting(stream, *args, **kwargs):
+        parses.append(getattr(stream, "name", type(stream).__name__))
+        return real(stream, *args, **kwargs)
+
+    with phase():
+        c = Country("Nigeria")
+        first = getattr(c, table)()                # warms every cached reader
+        with patch.object(yaml, "safe_load", counting):
+            again = getattr(c, table)()
+    assert parses == []
+    assert_frame_equal(again, first)
+
+
+@pytest.mark.parametrize("table", ["crop_production", "plot_inputs"])
 def test_country_relabels_the_crop_level(installed, table):
     with phase():
         c = Country("Nigeria")

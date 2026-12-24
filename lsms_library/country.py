@@ -13749,10 +13749,13 @@ def _sum_relabel_collisions(before, after, **kwargs):
 def _j_alias_level(table: str, df: pd.DataFrame) -> str | None:
     """The index level of *df* that ``Index Info: level_aliases`` maps to
     ``j`` for *table* (``crop`` on ``crop_production`` / ``plot_inputs``), or
-    ``None``.  GH #1964: ``labels=`` relabels it as it relabels ``j``."""
-    from .feature import _level_aliases  # lazy: feature imports country
+    ``None``.  GH #1964: ``labels=`` relabels it as it relabels ``j``.
+
+    Runs on every table call, ``labels=`` or not (the default is
+    ``'Preferred'``), so it reads the cached
+    :func:`_canonical_index_level_aliases`, never ``data_info.yml`` itself."""
     names = list(df.index.names or [])
-    for alias, canonical in _level_aliases(table).items():
+    for alias, canonical in _canonical_index_level_aliases().get(table, {}).items():
         if canonical == 'j' and alias in names and 'j' not in names:
             return alias
     return None

@@ -235,6 +235,29 @@ def test_rows_of_one_source_crop_are_not_a_relabel_collision():
     out = run(before, NUTS)
     assert len(out) == 2
     assert record(out)["left_one_source_crop"] == 1
+    assert record(out)["left_mixed"] == 0
+
+
+def test_a_mixed_group_is_left_warned_and_counted_as_mixed():
+    """Review of #2365, finding 2: two rows of one source crop and one of
+    another on one key.  The relabel put the second crop on a key the first
+    already repeated, so the group is not summed (that would also merge the
+    repeated rows, which the relabel did not make); it is left, it warns, and
+    it is counted as `left_mixed`, not as one source crop."""
+    before = nigeria().iloc[[2, 2, 3]].copy()      # shelled twice, unshelled once
+    out, seen = collisions(lambda: run(before, NUTS))
+    assert len(out) == 3                           # left as the relabel served it
+    assert out["Quantity"].tolist() == [2.0, 2.0, 4.0]
+    assert len(seen) == 1
+    msg = str(seen[0].message)
+    for part in ("1 group(s) put a source crop on a key", "2015Q3: 1", "'left_mixed'"):
+        assert part in msg, part
+    report = record(out)
+    assert (report["left"], report["left_mixed"], report["left_disagree"],
+            report["left_one_source_crop"], report["summed"]) == (1, 1, 0, 0, 0)
+    assert report["by_wave"]["2015Q3"]["left_mixed"] == 1
+    assert report["left_examples"][0]["mixed"] is True
+    assert report["left_examples"][0]["one_source_crop"] is False
 
 
 def test_an_area_sums_with_the_harvest():
