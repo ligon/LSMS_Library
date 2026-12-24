@@ -173,16 +173,33 @@ def test_no_market_level_declared(country):
 # Data tier -- skips when a country cannot be built
 # ---------------------------------------------------------------------------
 
+class _ByCountry(dict):
+    """``make(country)``, run when a test first asks for that country and kept.
+
+    A cold build counts against the time limit of the test that asks for it.
+    One fixture that builds every country puts them all in the first test's.
+    """
+
+    def __init__(self, make):
+        super().__init__()
+        self._make = make
+
+    def __missing__(self, country):
+        self[country] = made = self._make(country)
+        return made
+
+
 @pytest.fixture(scope='module')
 def built():
+    """``built(country)``: its table, or the error its build raised; built once."""
     from lsms_library.country import Country
-    out = {}
-    for country in sorted(DECLARERS):
+
+    def make(country):
         try:
-            out[country] = Country(country).nonfood_expenditures()
+            return Country(country).nonfood_expenditures()
         except Exception as exc:                               # pragma: no cover
-            out[country] = exc
-    return out.get
+            return exc
+    return _ByCountry(make).__getitem__
 
 
 def _frame(built, country):
