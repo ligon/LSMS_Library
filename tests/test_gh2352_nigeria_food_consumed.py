@@ -21,13 +21,14 @@ from lsms_library.transformations import S_VALUES
 from lsms_library.yaml_utils import load_yaml
 
 NGA = countries_root() / 'Nigeria'
-ROUNDS = {'2013Q1': '2012-13', '2015Q3': '2015-16', '2016Q1': '2015-16', '2018Q3': '2018-19',
+ROUNDS = {'2012Q3': '2012-13', '2013Q1': '2012-13', '2015Q3': '2015-16', '2016Q1': '2015-16', '2018Q3': '2018-19',
           '2019Q1': '2018-19', '2023Q3': '2023-24', '2024Q1': '2023-24'}
 SOURCES = ['purchased', 'produced', 'inkind']
 KEY = 'Nigeria::food_consumed::w3-no-source-stated'
 GUIDE = Path(__file__).resolve().parents[1] / 'docs' / 'guide' / 'food-consumed.md'
 #: Counted on the raw files: rows by source, foods eaten, rows without kilograms.
-COUNTS = {'2013Q1': ([63659, 9816, 3807], 77153, 732),
+COUNTS = {'2012Q3': ([56775, 9337, 3207], 69313, 635),
+          '2013Q1': ([63659, 9816, 3807], 77153, 732),
           '2015Q3': ([70307, 10566, 4587], 85167, 1589),
           '2018Q3': ([76779, 11912, 6577], 94609, 1796),
           '2023Q3': ([70031, 10579, 5808], 85958, 277),
@@ -42,6 +43,15 @@ NO_SOURCE_2015Q3 = {
     '40165': 27, '90008': 20, '60058': 13, '60017': 11, '60046': 10, '60024': 8, '60057': 8,
     '90058': 7, '60070': 5, '90119': 5, '240158': 4, '80003': 3, '320007': 3, '30020': 1,
     '90098': 1, '180118': 1, '190191': 1, '240120': 1}
+#: 2012Q3: 999 is a missing-value code on nine lines.
+CODED_999 = {'purchased': [('30081', '151'), ('30110', '151'), ('70114', '140'), ('90057', '72'),
+                           ('310058', '74')],
+             'produced': [('90057', '77'), ('90062', '60')],
+             'inkind': [('70119', '103'), ('300026', '94')]}
+#: 2012Q3 households with more than five foods without a source, and those with no row for it.
+NO_SOURCE_2012Q3 = {'350070': 16, '350078': 13, '350056': 11, '170002': 9, '150077': 9,
+                    '350099': 9, '150079': 6, '80035': 6, '350119': 6}
+NO_ROW_2012Q3 = {'170002', '350056', '350070', '350078', '350099'}
 #: 2013Q1: foods with no source, and the listed foods with no Yes or No.
 NO_SOURCE_2013Q1 = [
     ('100027', '83'), ('100096', '83'), ('100098', '83'), ('100129', '145'), ('120017', '142'),
@@ -50,9 +60,9 @@ NO_SOURCE_2013Q1 = [
     ('280104', '43'), ('300102', '110'), ('300120', '72'), ('300124', '130'), ('310006', '42'),
     ('50130', '155'), ('80044', '78')]
 #: The visits with either: foods without a source, or without an answer.
-NO_SOURCE_KEYS = ('2013Q1', '2015Q3', '2016Q1')
+NO_SOURCE_KEYS = ('2012Q3', '2013Q1', '2015Q3', '2016Q1')
 NOT_RECORDED = 'Nigeria::food_consumed::answer-not-recorded'
-NO_LINE = {'2015Q3': {'190071': 1}, '2013Q1': {
+NO_LINE = {'2012Q3': {'40079': 1, '60010': 1, '60039': 4}, '2015Q3': {'190071': 1}, '2013Q1': {
     '30005': 1, '30075': 1, '40036': 1, '40130': 2, '100075': 1, '100077': 1, '100078': 1,
     '100092': 1, '100093': 1, '100094': 1, '100112': 1, '120047': 1, '120072': 1, '120079': 7,
     '140100': 4, '140114': 1, '140122': 16, '160122': 2, '190003': 1, '190082': 1, '240075': 4,
@@ -139,16 +149,18 @@ def test_wave_3_reads_each_sources_own_unit_and_the_release_table(monkeypatch, t
     assert litre['u'] == 'l' and pd.isna(litre['Quantity_kg']) and pd.isna(litre['KgFactorSource'])
 
 
-def test_wave_2_reads_each_sources_own_unit_and_says_where_the_factor_is_from(monkeypatch):
+@pytest.mark.parametrize('t, file, unit', [('2012Q3', 'food_conv_w2pp.csv', 's7bq2b'),
+                                           ('2013Q1', 'food_conv_w2ph.csv', 'nsu_cd')])
+def test_wave_2_reads_each_sources_own_unit_and_says_where_the_factor_is_from(monkeypatch, t, file, unit):
     table = pd.DataFrame([(10, 5, 1200.0, 1), (72, 5, 100.0, 0), (50, 5, 127.2, 0), (113, 12, 15.0, 1)],
-                         columns=['item_cd', 'nsu_cd', 'conv', 'g_cl'])
+                         columns=['item_cd', unit, 'conv', 'g_cl'])
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda fn, **kw: {
-        'food_conv_w2ph.csv': table}[Path(fn).name])
-    rows = pd.DataFrame([dict.fromkeys(_source('2013Q1')[1], NA) | {'j': j, 'Q1': 1} | cells for j, cells in {
+        file: table}[Path(fn).name])
+    rows = pd.DataFrame([dict.fromkeys(_source(t)[1], NA) | {'j': j, 'Q1': 1} | cells for j, cells in {
         '10': {'purchased': 2.0, 'purchased_Unit': 5, 'produced': 500.0, 'produced_Unit': 2, 'inkind': 1.0},
         '72': {'produced': 3.0, 'produced_Unit': 5}, '50': {'inkind': 1.0, 'inkind_Unit': 5},
         '113': {'purchased': 2.0, 'purchased_Unit': 12, 'inkind': 1.0, 'inkind_Unit': 5}}.items()])
-    out = _hook('2013Q1')(rows.assign(t='2013Q1', i='h').set_index(['t', 'i', 'j']))
+    out = _hook(t)(rows.assign(t=t, i='h').set_index(['t', 'i', 'j']))
     out = out.reset_index().set_index(['j', 's'])
     got = {(j, s): (r['u'], None if pd.isna(r['Quantity_kg']) else round(float(r['Quantity_kg']), 6),
                     None if pd.isna(r['KgFactorSource']) else r['KgFactorSource'])
@@ -182,7 +194,8 @@ def test_a_line_that_would_make_a_missing_row_ambiguous_is_refused(what, rows, t
     assert not isinstance(caught.value, (KeyError, ValueError, RuntimeError))
 
 
-@pytest.mark.parametrize('t, refused', [('2019Q1', True), ('2016Q1', True), ('2013Q1', False)])
+@pytest.mark.parametrize('t, refused', [('2019Q1', True), ('2016Q1', True),
+                                        ('2013Q1', False), ('2012Q3', False)])
 def test_a_food_without_a_line_is_refused_where_it_is_not_registered(monkeypatch, t, refused):
     empty = dict.fromkeys(_source(t)[1], NA) | {'Q1': 2}
     rows = pd.DataFrame([{'i': 'a', 'j': '10'} | empty, {'i': 'a', 'j': '13'} | empty,
@@ -205,9 +218,23 @@ def test_a_food_without_a_line_is_refused_where_it_is_not_registered(monkeypatch
                     hook(blank)
 
 
+def test_one_named_line_has_an_amount_and_no_answer(monkeypatch):
+    def line(i='310028', j='10', q1=NA, t='2012Q3'):
+        row = dict.fromkeys(_source(t)[1], NA) | {'t': t, 'i': i, 'j': j, 'Q1': q1, 'purchased': 5.0}
+        return pd.DataFrame([row]).set_index(['t', 'i', 'j'])
+
+    hook = _hook('2012Q3')
+    monkeypatch.setattr('nigeria_food_consumed._source', lambda t, s, flat: flat.assign(
+        t=t, u='mudu', s=s)[['t', 'i', 'j', 'u', 's', s]].dropna())
+    assert hook(line())['purchased'].dropna().tolist() == [5.0]
+    for other in (line(i='310029'), line(j='11'), line(q1=2), line(t='2013Q1')):
+        with pytest.raises(Exception, match='1 lines record an amount and do not answer'):
+            hook(other)
+
+
 @pytest.mark.parametrize('key, visits', [
-    ('w2-no-source-stated', ['2013Q1']), ('w3-no-source-stated', ['2015Q3', '2016Q1']),
-    ('answer-not-recorded', ['2013Q1', '2015Q3'])])
+    ('w2-no-source-stated', ['2012Q3', '2013Q1']), ('w3-no-source-stated', ['2015Q3', '2016Q1']),
+    ('answer-not-recorded', ['2012Q3', '2013Q1', '2015Q3'])])
 def test_a_key_refuses_a_visit_that_is_not_its_own(key, visits):
     nga = ll.Country('Nigeria', preload_panel_ids=False)
     own = {*visits, *(ROUNDS[t] for t in visits)}
@@ -222,7 +249,8 @@ def test_declarations():
     assert declared == set(ROUNDS.values())
     # The amounts eaten.  Not the purchase: W2 and W3 q3, W4 q9, W5 q7.  Each visit reads one file.
     read = {t: [_source(t)[1][s] for s in SOURCES] for t in ROUNDS}
-    assert read == {'2013Q1': ['s10bq5a', 's10bq6a', 's10bq7a'],
+    assert read == {'2012Q3': ['s7bq5a', 's7bq6a', 's7bq7a'],
+                    '2013Q1': ['s10bq5a', 's10bq6a', 's10bq7a'],
                     '2015Q3': ['s7bq5a', 's7bq6a', 's7bq7a'],
                     '2016Q1': ['s10bq5a', 's10bq6a', 's10bq7a'],
                     '2018Q3': ['s7bq5a', 's7bq6a', 's7bq7a'],
@@ -233,7 +261,8 @@ def test_declarations():
     # visit names its own: one section, and units of the eaten amounts.
     asked = {t: {re.match(r's(\d+b)q(\d+)', v).groups() for k, v in _source(t)[1].items()
                  if k not in [*SOURCES, 'Q1', 'Zone']} for t in ROUNDS}
-    assert asked == {'2013Q1': {('10b', '5'), ('10b', '6'), ('10b', '7')},
+    assert asked == {'2012Q3': {('7b', '5'), ('7b', '6'), ('7b', '7')},
+                     '2013Q1': {('10b', '5'), ('10b', '6'), ('10b', '7')},
                      '2015Q3': {('7b', '5'), ('7b', '6'), ('7b', '7')},
                      '2016Q1': {('10b', '5'), ('10b', '6'), ('10b', '7')},
                      '2018Q3': {('7b', '2')}, '2019Q1': {('10b', '2')},
@@ -241,7 +270,8 @@ def test_declarations():
     # The wave 3 factor table is part of that wave's cache hash, and so are both files.
     paths = set(_collect_file_paths_from_block(_block('2016Q1')))
     assert {'food_conv_w3.dta', 'sect10b_harvestw3.csv', 'sect7b_plantingw3.csv'} <= paths
-    assert 'food_conv_w2ph.csv' in _collect_file_paths_from_block(_block('2013Q1'))
+    assert {'food_conv_w2ph.csv', 'food_conv_w2pp.csv', 'sect10b_harvestw2.csv',
+            'sect7b_plantingw2.csv'} <= set(_collect_file_paths_from_block(_block('2013Q1')))
 
 
 def test_it_has_the_layout_of_food_acquired():
@@ -299,6 +329,11 @@ def released(nga):
                               'Q1': _numbers(raw[names['Q1']]), 'Total': _numbers(raw[total]),
                               **{s: _numbers(raw[names[s]]).fillna(0) for s in SOURCES}})
         lines['j'] = lines['Code'].map(labels)
+        if t == '2012Q3':
+            for s, coded in CODED_999.items():
+                hit = lines[s].eq(999)
+                assert sorted(zip(lines['i'][hit], lines['Code'][hit])) == sorted(coded)
+                lines.loc[hit, s] = 0
         ids = nga.updated_ids.get(t, {})
         lines['i'] = lines['i'].map(lambda x: ids.get(x, x))
         out[t] = lines
@@ -324,13 +359,16 @@ def test_every_released_amount_is_served_once(served, released, t):
     assert got.index.is_unique and got.index.get_level_values('v').notna().all()
     assert got.index.get_level_values('s').value_counts()[SOURCES].tolist() == COUNTS[t][0]
     assert int(got['Quantity_kg'].isna().sum()) == COUNTS[t][2]
-    # One unit per household and food, so its sources can be added.  In nine foods of
-    # 2013Q1 one source has no unit, and one food is in kg and in g.
+    # One unit per household and food, so its sources can be added.  In 21 foods of 2012Q3
+    # and nine of 2013Q1 one source has no unit; the rest have two units.
     units = got.reset_index().groupby(['i', 'j'])['u'].agg(lambda u: '|'.join(sorted(set(u))))
     mixed = units[units.str.contains('|', regex=False)]
-    assert len(mixed) == (10 if t == '2013Q1' else 0)
+    assert len(mixed) == {'2012Q3': 25, '2013Q1': 10}.get(t, 0)
     assert mixed[~mixed.str.contains('Unknown')].to_dict() == (
-        {('230041', 'Bread'): 'Kg|g'} if t == '2013Q1' else {})
+        {'2013Q1': {('230041', 'Bread'): 'Kg|g'},
+         '2012Q3': {('180034', 'Okra--fresh'): 'Kg|g', ('80126', 'Bread'): 'Kg|tiya',
+                    ('30133', 'Other vegetables (fresh or canned)'): 'Kg|g',
+                    ('30139', 'Gari--yellow'): 'Kg|g'}}.get(t, {}))
     got = got['Quantity'].droplevel(['v', 'u']).reorder_levels(['i', 'j', 's']).sort_index()
     pd.testing.assert_series_equal(got.astype(float), want, check_index_type=False,
                                    check_exact=True)
@@ -341,12 +379,16 @@ def test_every_released_amount_is_served_once(served, released, t):
 def test_the_sources_add_up_to_the_stated_total(released, t):
     eaten = released[t].query('Q1 == 1')
     assert len(eaten) == COUNTS[t][1]
-    assert int((~eaten['Total'].gt(0)).sum()) == {'2013Q1': 8, '2015Q3': 5}.get(t, 0)
+    assert int((~eaten['Total'].gt(0)).sum()) == {'2012Q3': 48, '2013Q1': 8, '2015Q3': 5}.get(t, 0)
     parts = eaten[SOURCES].sum(axis=1)
     off = eaten[~((parts - eaten['Total']).abs() <= 1e-4 * eaten['Total'].clip(lower=1))]
     if t == '2015Q3':
         # Beside the 129 without a source: 25 short, 4 over, 7 with another amount and unit.
         assert int(parts[off.index].gt(0).sum()) == 25 + 4 + 7
+        return
+    if t == '2012Q3':
+        # 216 short, 72 over, 95 with another or no unit, 16 without a total.
+        assert int(parts[off.index].gt(0).sum()) == 216 + 72 + 95 + 16
         return
     if t == '2013Q1':
         # 53 short, 14 over, 22 with another or no unit, five without a total.
@@ -361,6 +403,10 @@ def _expected_no_source(released, t):
     lines = released[t].query('Q1 == 1 and purchased + produced + inkind == 0')
     if t == '2015Q3':
         assert lines['i'].value_counts().to_dict() == NO_SOURCE_2015Q3
+    elif t == '2012Q3':
+        found = lines['i'].value_counts()
+        assert (len(lines), len(found)) == (245, 130)
+        assert found[found > 5].to_dict() == NO_SOURCE_2012Q3
     else:
         assert sorted(zip(lines['i'], lines['Code'])) == {
             '2013Q1': NO_SOURCE_2013Q1, '2016Q1': NO_SOURCE}.get(t, [])
@@ -368,17 +414,18 @@ def _expected_no_source(released, t):
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('t, q', [('2013Q1', 's10bq'), ('2015Q3', 's7bq'), ('2016Q1', 's10bq')])
+@pytest.mark.parametrize('t, q', [('2012Q3', 's7bq'), ('2013Q1', 's10bq'), ('2015Q3', 's7bq'), ('2016Q1', 's10bq')])
 def test_the_foods_without_a_source_are_returned(nga, served, released, t, q):
-    key = KEY.replace('w3', 'w2') if t == '2013Q1' else KEY
+    key = KEY.replace('w3', 'w2') if ROUNDS[t] == '2012-13' else KEY
     inputs = nga.derivation_inputs(key)
     assert set(inputs.index.get_level_values('t')) == (
-        {'2013Q1'} if t == '2013Q1' else {'2015Q3', '2016Q1'})
+        {'2012Q3', '2013Q1'} if ROUNDS[t] == '2012-13' else {'2015Q3', '2016Q1'})
     inputs = inputs.xs(t, level='t')
     assert inputs.index.is_unique and set(inputs.index) == _expected_no_source(released, t)
-    assert not inputs[[f'{q}5a', f'{q}6a', f'{q}7a']].gt(0).to_numpy().any()
-    # Eight have no total either.
-    assert int((~inputs[f'{q}2a'].gt(0)).sum()) == {'2013Q1': 3, '2015Q3': 5}.get(t, 0)
+    # Nine of 2012Q3 have an amount, the missing-value code, and it is shown.
+    amounts = inputs[[f'{q}5a', f'{q}6a', f'{q}7a']].fillna(0).to_numpy()
+    assert sorted(amounts[amounts != 0]) == ([999.0] * 9 if t == '2012Q3' else [])
+    assert int((~inputs[f'{q}2a'].gt(0)).sum()) == {'2012Q3': 32, '2013Q1': 3, '2015Q3': 5}.get(t, 0)
     assert served.attrs['derivations']['Nigeria'][key]['rows'] == 0
 
 
@@ -393,9 +440,19 @@ def test_the_foods_without_an_answer_are_returned(nga, served, released):
         assert set(got.index) == set(want.index[want])
         absent = got[~got['InFile'].astype(bool)].index.get_level_values('i')
         assert absent.value_counts().to_dict() == NO_LINE.get(t, {})
-        assert not served.xs(t, level='t').reset_index().set_index(['i', 'j']).index.isin(got.index).any()
-    # The one line of the file without an answer.
-    assert lines.index[lines['InFile'].astype(bool)].tolist() == [
+        rows = served.xs(t, level='t').reset_index().set_index(['i', 'j'])
+        both = rows[rows.index.isin(got.index)]
+        if t == '2012Q3':
+            assert (len(got), int(got['InFile'].astype(bool).sum())) == (9466, 9460)
+            blank = got.groupby('i').size().eq(96)
+            assert (int(blank.sum()), int((~blank).sum())) == (96, 31)
+            assert both.index.tolist() == [('310028', 'Guinea corn/sorghum')]
+            assert both[['s', 'u', 'Quantity']].values.tolist() == [['purchased', 'mudu', 5.0]]
+        else:
+            assert both.empty
+    # Elsewhere one line of the file is without an answer.
+    later = lines[lines.index.get_level_values('t') != '2012Q3']
+    assert later.index[later['InFile'].astype(bool)].tolist() == [
         ('2013Q1', '280064', 'Other alcoholic beverages')]
     assert served.attrs['derivations']['Nigeria'][NOT_RECORDED]['rows'] == 0
 
@@ -407,12 +464,12 @@ def test_a_missing_row_means_no_except_those(served, released, t):
     rows = served.xs(t, level='t').reset_index().set_index(['i', 'j']).index.unique()
     missing = lines[~lines.index.isin(rows)]
     assert set(missing.index[missing['Q1'].eq(1)]) == _expected_no_source(released, t)
-    assert int(missing['Q1'].isna().sum()) == (1 if t == '2013Q1' else 0)
+    assert int(missing['Q1'].isna().sum()) == {'2012Q3': 9459, '2013Q1': 1}.get(t, 0)
 
 
-def _guide_example():
+def _guide_example(marker='def ate'):
     code = [c for c in re.findall(r'```python\n(.*?)```', GUIDE.read_text(encoding='utf-8'), re.S)
-            if 'def ate' in c]
+            if marker in c]
     assert len(code) == 1
     return code[0]
 
@@ -433,6 +490,24 @@ def test_the_guides_yes_no_table_is_the_released_answers(nga, released, t):
     scope = {'nga': nga, 'pd': pd}
     exec(_guide_example(), scope)
     _check_answers(scope['ate'](t), released, t)
+
+
+@pytest.mark.requires_s3
+def test_the_guides_averages_leave_out_the_households_that_answered_nothing(nga, served, released):
+    scope = {'nga': nga, 'pd': pd}
+    exec(_guide_example() + _guide_example('foods_eaten ='), scope)
+    lines = released['2012Q3']
+    everyone, asked = set(lines['i']), set(lines['i'][lines['Q1'].notna()])
+    assert set(scope['answers'].index) == asked and (len(everyone), len(asked)) == (4697, 4601)
+    # Recomputed from the file and the served rows; then with the 96 as zeros.
+    foods, kilos = int(lines['Q1'].eq(1).sum()), served.xs('2012Q3', level='t')['Quantity_kg'].sum()
+    np.testing.assert_allclose(scope['foods_eaten'], foods / 4601)
+    np.testing.assert_allclose(scope['kg_eaten'], kilos / 4601)
+    assert [round(float(x), 1) for x in (foods / 4601, kilos / 4601, foods / 4697, kilos / 4697)] == [
+        15.1, 42.9, 14.8, 42.0]
+    # These ate something and have no row, because none of it has a source.
+    eaters = set(lines['i'][lines['Q1'].eq(1)])
+    assert eaters - set(served.xs('2012Q3', level='t').index.get_level_values('i')) == NO_ROW_2012Q3
 
 
 #: The guide's example as a user runs it: a new process, everything already built.
@@ -468,7 +543,7 @@ def warm_cache():
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('t', ['2013Q1', '2015Q3', '2016Q1'])
+@pytest.mark.parametrize('t', NO_SOURCE_KEYS)
 def test_the_guides_example_runs_in_a_new_process_on_a_warm_cache(warm_cache, released, tmp_path, t):
     out = tmp_path / 'ate.pkl'
     _new_process(FRESH.format(example=_guide_example(), t=t), str(out))
@@ -496,7 +571,7 @@ def test_own_production_and_gifts_equal_the_other_tables(nga, served, table):
     np.testing.assert_allclose(got['Quantity_kg'][both], want['Quantity_kg'][both], rtol=1e-6)
     # food_acquired leaves the kilograms of a metric unit to the unit's name (waves 2 and 3).
     only = got.index[got['Quantity_kg'].notna() & want['Quantity_kg'].isna()]
-    assert set(only.get_level_values('t')) <= {'2013Q1', '2015Q3', '2016Q1'}
+    assert set(only.get_level_values('t')) <= set(NO_SOURCE_KEYS)
     assert set(only.get_level_values('u')) <= {'Kg', 'g', 'l', 'cl'}
     assert not (got['Quantity_kg'].isna() & want['Quantity_kg'].notna()).any()
 
@@ -532,7 +607,7 @@ def test_country_wave_and_feature_serve_the_same_rows(nga, served):
     pd.testing.assert_series_equal(
         feature['Quantity'].astype(float),
         served['Quantity'].reorder_levels(feature.index.names).sort_index().astype(float))
-    assert len(nga.food_consumed(waves=['2012Q3'])) == 0
+    assert len(nga.food_consumed(waves=['2010Q3'])) == 0
 
 
 @pytest.mark.requires_s3

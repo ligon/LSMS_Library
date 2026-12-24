@@ -1691,13 +1691,16 @@ Nigeria::food_consumed::w2-no-source-stated:
   columns: [Quantity]
   rows: 0
   rule: >-
-    NOT SERVED.  The rule of w3-no-source-stated, in 2013Q1: 22 foods answered Yes and
-    record 0 or nothing from purchases (Q5), own production (Q6) and gifts and other
-    sources (Q7).  They have no row.  derivation_inputs returns the released lines, with
-    the stated total and its unit; three have no total either.
+    NOT SERVED.  The rule of w3-no-source-stated, in wave 2: 245 foods of 2012Q3 and 22 of
+    2013Q1 answered Yes and record no amount from purchases (Q5), own production (Q6) and
+    gifts and other sources (Q7).  On nine lines of 2012Q3 the only amount is 999, which
+    _/missing_codes.yml reads as missing.  They have no row.  derivation_inputs returns the
+    released lines, the 999 included, with the stated total and its unit; 32 of 2012Q3 and
+    three of 2013Q1 have no total either.
   function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
   inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_w2_no_source_stated
-  raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq5a, s10bq6a, s10bq7a]
+  raw_variables: [hhid, item_cd, s7bq1, s7bq2a, s7bq2b, s7bq5a, s7bq6a, s7bq7a, s10bq1,
+    s10bq2a, s10bq2b, s10bq5a, s10bq6a, s10bq7a]
   assumptions:
     - text: >-
         No source is named for the food, and none is inferred from the quantity purchased
@@ -1717,7 +1720,11 @@ Nigeria::food_consumed::answer-not-recorded:
   rows: 0
   rule: >-
     NOT SERVED.  A missing row means that the household did not eat the food.  For these
-    listed foods it does not: whether the household ate them is not recorded.  2013Q1 has 71:
+    listed foods it does not: whether the household ate them is not recorded.  2012Q3 has
+    9,466: 96 households have no answer for any of the 96 foods, and 31 more lack 1 to 80.
+    9,460 of the lines have a blank answer and six are not in the released file.  One of
+    them (310028, Guinea corn/sorghum) records 5 mudu from purchases, and that row is served.
+    2013Q1 has 71:
     70 in 28 households have no line in the released file, and one line (280064,
     Other alcoholic beverages) has a blank answer.  2015Q3 has one (190071, the same
     food), without a line.  derivation_inputs returns them, one row per household
@@ -1731,8 +1738,8 @@ Nigeria::food_consumed::answer-not-recorded:
         an absent line is an answer that was not recorded, not a No.
       basis: derived-from-data
       evidence: >-
-        4,731 of the 4,759 households of 2013Q1 have a line for all 104 foods, and 4,590
-        of the 4,591 of 2015Q3 for all 116, with an explicit No wherever nothing was eaten.
+        4,694 of the 4,697 households of 2012Q3 have a line for all 96 foods, 4,731 of the
+        4,759 of 2013Q1 for all 104, and 4,590 of the 4,591 of 2015Q3 for all 116, with an explicit No wherever nothing was eaten.
   validated_against: >-
     tests/test_gh2352_nigeria_food_consumed.py: exactly these foods have no Yes or No, and
     the build refuses such a line in every other visit.

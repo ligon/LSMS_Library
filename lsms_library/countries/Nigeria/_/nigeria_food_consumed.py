@@ -1,9 +1,9 @@
 """Nigeria ``food_consumed``: food eaten in seven days, by source (issue 2352).
 
-The food section of 2013Q1 and of both visits of waves 3 to 5 asks whether the household
-ate each listed item in the past 7 days (Q1), how much in total (Q2), and how much of that
-came from purchases, own production, and gifts and other sources.  A row is one source
-with a positive amount.  A No has no row.
+The food section of both visits of waves 2 to 5 asks whether the household ate each listed
+item in the past 7 days (Q1), how much in total (Q2), and how much of that came from
+purchases, own production, and gifts and other sources.  A row is one source with a
+positive amount.  A No has no row.
 
 ``s='purchased'`` is the amount EATEN from purchases.  ``food_acquired`` serves another
 question there, the amount BOUGHT (W2 and W3 Q3; W4 Q9 and W5 Q7, the last purchase in 30
@@ -41,22 +41,32 @@ METRIC = {1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01}
 
 # KgFactorSource.  The first two are the World Bank's; none is an estimate from prices.
 FROM_LINE = 'food-file'          # the line's own *q2_cvn (W4, W5)
-FROM_TABLE = 'conversion-table'  # the release's food_conv_w2ph or food_conv_w3, by item and unit
-# Two more in 2013Q1.  W2's table has no metric rows, and its grams / centilitres flag is
+FROM_TABLE = 'conversion-table'  # the release's own table (CONVERSION), by item and unit
+# Two more in wave 2.  W2's table has no metric rows, and its grams / centilitres flag is
 # read the other way on the cells nigeria.food_conversion_table names (GH #1502).
 FROM_TABLE_REREAD = 'conversion-table-rescaled'
 FROM_UNIT = 'metric-unit'
+W2 = ('2012Q3', '2013Q1')
+CONVERSION = {'2012Q3': '2012-13/Data/food_conv_w2pp.csv',
+              '2013Q1': '2012-13/Data/food_conv_w2ph.csv',
+              '2015Q3': '2015-16/Data/food_conv_w3.dta',
+              '2016Q1': '2015-16/Data/food_conv_w3.dta'}
 
-# Foods eaten whose three source amounts are all 0 or blank have no row: 22 in 2013Q1, 129
-# in 2015Q3 and three in 2016Q1.  The registry entries `w2-no-source-stated` and
-# `w3-no-source-stated` return them.  Any other round refuses such a line.
-NO_SOURCE_FILES = {'2013Q1': ('2012-13', 'sect10b_harvestw2.csv', 's10bq'),
+# Foods eaten whose three source amounts are all 0 or blank have no row: 245 in 2012Q3 (nine
+# of them 999, a missing-value code), 22 in 2013Q1, 129 in 2015Q3 and three in 2016Q1.  The
+# registry entries `w2-no-source-stated` and `w3-no-source-stated` return them.  Any other
+# round refuses such a line.
+NO_SOURCE_FILES = {'2012Q3': ('2012-13', 'sect7b_plantingw2.csv', 's7bq'),
+                   '2013Q1': ('2012-13', 'sect10b_harvestw2.csv', 's10bq'),
                    '2015Q3': ('2015-16', 'sect7b_plantingw3.csv', 's7bq'),
                    '2016Q1': ('2015-16', 'sect10b_harvestw3.csv', 's10bq')}
-# Listed foods with no Yes or No: a line that is not in the file (70 in 2013Q1, one in
-# 2015Q3) or a blank answer (one in 2013Q1).  The entry `answer-not-recorded` returns them.
-# Any other round refuses them.
-NOT_RECORDED = frozenset({'2013Q1', '2015Q3'})
+# Listed foods with no Yes or No: a line that is not in the file (six in 2012Q3, 70 in
+# 2013Q1, one in 2015Q3) or a blank answer (9,460 in 2012Q3, one in 2013Q1).  The entry
+# `answer-not-recorded` returns them.  Any other round refuses them.
+NOT_RECORDED = frozenset({'2012Q3', '2013Q1', '2015Q3'})
+# The one line with a blank answer and an amount: sorghum, 5 mudu from purchases.  The amount
+# is served as recorded, and `answer-not-recorded` returns the line too.
+AMOUNT_WITHOUT_ANSWER = frozenset({('2012Q3', '310028', '10')})
 
 
 class NigeriaFoodConsumedError(Exception):
@@ -103,13 +113,12 @@ def _table_factor(t, item, unit, other, zone):
     from lsms_library.paths import countries_root
     from nigeria import food_conversion_match
 
-    file = '2012-13/Data/food_conv_w2ph.csv' if t == '2013Q1' else '2015-16/Data/food_conv_w3.dta'
-    path = countries_root() / 'Nigeria' / file
+    path = countries_root() / 'Nigeria' / CONVERSION[t]
     table = get_dataframe(str(path), convert_categoricals=False)
     match = food_conversion_match(table, t, item, unit, other, zone)
     factor = match['kg_per_unit'].astype('float64')
     source = pd.Series(FROM_TABLE, index=item.index, dtype='string')
-    if t == '2013Q1':
+    if t in W2:
         source = source.mask(match['as_grams'] | match['as_centilitres'], FROM_TABLE_REREAD)
         metric = factor.isna() & unit.isin(list(METRIC))
         return factor.mask(metric, unit.map(METRIC)), source.mask(metric, FROM_UNIT)
@@ -165,11 +174,13 @@ def _round(t, flat):
     gate = _number(flat['Q1'])
     amounts = flat[list(SOURCES)].apply(_number)
     recorded = gate.isna() if t in NOT_RECORDED else False
+    named = np.array([(t, *key) in AMOUNT_WITHOUT_ANSWER for key in zip(flat['i'], flat['j'])],
+                     dtype=bool)
     _refuse(t, 'lines have no Yes or No answer', ~(gate.isin([1, 2]) | recorded))
     _refuse(t, 'amounts are negative or not finite',
             (amounts.lt(0) | np.isinf(amounts)).any(axis=1))
     _refuse(t, 'lines record an amount and do not answer Yes',
-            ~gate.eq(1) & amounts.gt(0).any(axis=1))
+            ~gate.eq(1) & amounts.gt(0).any(axis=1) & ~(gate.isna() & named))
     if t not in NO_SOURCE_FILES:
         _refuse(t, 'foods eaten have no amount from any source', no_source_stated(gate, amounts))
     flat = flat.assign(label=_label(t, flat['j']))
@@ -219,11 +230,14 @@ def _keys(t, hhid, item):
 
 def _no_source_lines(wave, key, visits):
     """The released lines, with the stated total and its unit.  Each visit's lines fill
-    the columns of its own file."""
+    the columns of its own file.  A missing-value code is no amount, and is shown."""
+    from lsms_library.missing_codes import decode
     out = []
     for t, q, raw in _released(wave, key, visits):
         amounts = [f'{q}5a', f'{q}6a', f'{q}7a']
-        raw = raw[no_source_stated(raw[f'{q}1'], raw[amounts])]
+        folder, file, _ = NO_SOURCE_FILES[t]
+        read, _, _ = decode(raw, 'Nigeria', f'{folder}/Data/{file}')
+        raw = raw[no_source_stated(read[f'{q}1'], read[amounts])]
         names = ['hhid', 'item_cd', f'{q}1', f'{q}2a', f'{q}2b', f'{q}2b_os', *amounts]
         out.append(raw[[c for c in names if c in raw]]
                    .set_axis(_keys(t, raw['hhid'], raw['item_cd'])))
@@ -232,7 +246,7 @@ def _no_source_lines(wave, key, visits):
 
 def inputs_w2_no_source_stated(wave):
     """Registry ``inputs`` of ``w2-no-source-stated``."""
-    return _no_source_lines(wave, 'w2-no-source-stated', ['2013Q1'])
+    return _no_source_lines(wave, 'w2-no-source-stated', ['2012Q3', '2013Q1'])
 
 
 def inputs_w3_no_source_stated(wave):

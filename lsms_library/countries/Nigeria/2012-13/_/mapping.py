@@ -71,7 +71,7 @@ def shocks(df):
 
 
 def food_consumed(df):
-    """Food eaten in seven days at 2013Q1, by source (issue 2352).
+    """Food eaten in seven days at both visits, by source (issue 2352).
 
     The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
     module level, for the reason given on ``shocks``.

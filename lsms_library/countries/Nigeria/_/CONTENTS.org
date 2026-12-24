@@ -225,7 +225,7 @@ spelling but are in no =data_scheme.yml= or =Makefile=.
 * food_consumed: food eaten in seven days, by source (issue 2352, 2026-12-23)
 
 =Country('Nigeria').food_consumed()= serves the seven-day amounts of the food section at
-2013Q1 and at both visits of waves 3 to 5, in the layout of =food_acquired=.
+both visits of waves 2 to 5, in the layout of =food_acquired=.
 Guide: =docs/guide/food-consumed.md=.  Code: =_/nigeria_food_consumed.py=, bound by each
 wave's =mapping.py=.
 
@@ -238,6 +238,7 @@ over =s=.
 
 | round  | file (=.csv=; W5 =.dta=) | from purchases, own, gifts        | unit and size          | kg factor            |
 |--------+--------------------------+-----------------------------------+------------------------+----------------------|
+| 2012Q3 | =sect7b_plantingw2=      | =s7bq5a=, =s7bq6a=, =s7bq7a=      | each source's own =b=  | =food_conv_w2pp=     |
 | 2013Q1 | =sect10b_harvestw2=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | each source's own =b=  | =food_conv_w2ph=     |
 | 2015Q3 | =sect7b_plantingw3=      | =s7bq5a=, =s7bq6a=, =s7bq7a=      | each source's own =b=  | table =food_conv_w3= |
 | 2016Q1 | =sect10b_harvestw3=      | =s10bq5a=, =s10bq6a=, =s10bq7a=   | each source's own =b=  | table =food_conv_w3= |
@@ -246,11 +247,12 @@ over =s=.
 | 2023Q3 | =sect6b_plantingw5=      | =s6bq3=, =s6bq4=, =s6bq5=         | Q2's, =s6bq2b=, =2c=   | Q2's, =s6bq2_cvn=    |
 | 2024Q1 | =sect5b_harvestw5=       | =s5bq3=, =s5bq4=, =s5bq5=         | Q2's, =s5bq2b=, =2c=   | Q2's, =s5bq2_cvn=    |
 
-Forms: household PDFs, W2 PH p. 62 on, W3 PP pp. 32-38 and PH pp. 47-52, W4 PP pp. 28-34 and PH pp. 45-51,
+Forms: household PDFs, W2 PP p. 56 on and PH p. 62 on, W3 PP pp. 32-38 and PH pp. 47-52, W4 PP pp. 28-34 and PH pp. 45-51,
 W5 PP pp. 77-97 and PH pp. 65-85.
 
 | round  |   lines |  eaten | from purchases |    own | gifts, other | rows without kg |
 |--------+---------+--------+----------------+--------+--------------+-----------------|
+| 2012Q3 | 450,906 | 69,313 |         56,775 |  9,337 |        3,207 |             635 |
 | 2013Q1 | 494,866 | 77,153 |         63,659 |  9,816 |        3,807 |             732 |
 | 2015Q3 | 532,555 | 85,167 |         70,307 | 10,566 |        4,587 |           1,589 |
 | 2016Q1 | 531,280 | 80,711 |         67,930 |  8,968 |        4,321 |           1,175 |
@@ -259,35 +261,134 @@ W5 PP pp. 77-97 and PH pp. 65-85.
 | 2023Q3 | 529,470 | 85,958 |         70,031 | 10,579 |        5,808 |             277 |
 | 2024Q1 | 509,220 | 80,702 |         63,590 | 11,133 |        6,417 |             212 |
 
-- *No row means No.*  Every line has a Yes or a No, no No has an amount, and no household has
+- *No row means No,* but for the exceptions below.  No No has an amount, and no household has
   a food twice.  The first exceptions are Yes lines that record 0 or nothing from every
   source.  They have no row; =derivation_inputs= returns them, under
-  =Nigeria::food_consumed::w2-no-source-stated= (22 in 2013Q1) and =...::w3-no-source-stated=
+  =Nigeria::food_consumed::w2-no-source-stated= (245 in 2012Q3, 22 in 2013Q1) and =...::w3-no-source-stated=
   (129 in 2015Q3, three in 2016Q1).  Serving
   them as =s='other'= was not chosen: there it means another recorded source.
   - 2016Q1: households 90109 (item 75), 130008 (42) and 360054 (28).
   - 2015Q3: 114 of the 129 are in ten households (40165 alone has 27 of its 38 foods).  On
     122 lines Q3, the quantity bought, equals the total in amount and unit.  Five have no
     positive total: 60070 (items 10, 11, 90, 130, blank) and 320007 (77, zero).
+  - 2012Q3 (household/item), 245 in 130 households; 32 have no total either.  Five households
+    (170002, 350056, 350070, 350078, 350099) have no source for anything they ate, so no row.
+    30004/71; 30081/151; 30110/151; 30139/32; 40009/35; 40023/130; 40034/102; 50033/30, 34, 36;
+    50090/50, 140; 50106/76; 60020/60, 61; 60022/33; 60043/100; 60048/100; 70114/140;
+    70119/103; 70144/71; 80008/31; 80032/34; 80034/30; 80035/14, 25, 30, 33, 36, 74; 80040/93;
+    80042/93; 80046/52; 80049/26, 31, 32; 80070/21; 80098/73; 80099/25; 80102/52; 80147/76;
+    80172/100; 80187/13; 90011/14; 90037/33; 90057/72, 77; 90062/60; 90066/74; 100093/71, 72;
+    100105/14; 100113/14; 100125/71; 100134/13; 130023/130; 150005/121; 150008/33; 150012/41,
+    44, 66, 122; 150029/36, 42, 130; 150034/34; 150036/83, 100; 150039/72; 150040/71;
+    150042/122; 150043/14; 150052/14, 72; 150053/11, 16; 150055/14; 150056/73; 150057/74;
+    150058/13, 32, 42; 150060/16; 150066/16, 42, 43; 150068/40; 150069/50, 52, 70, 72, 152;
+    150077/13, 31, 32, 36, 42, 50, 52, 121, 132; 150079/50, 72, 74, 84, 91, 130; 150080/14, 16,
+    42, 50; 160091/122; 160158/71; 170002/10, 11, 30, 32, 70, 72, 73, 76, 77; 170009/13, 25,
+    30; 170095/13; 190009/83; 190020/130; 190111/21; 190117/33; 200061/70; 210015/113;
+    210034/75; 210086/30; 220021/43; 230024/17; 240058/43; 240071/14; 240154/83; 270012/52;
+    270047/35; 280008/32; 280023/42; 280047/32; 280112/41; 290007/25; 290011/113; 290012/31;
+    290015/35; 290018/151; 290019/25; 290030/50, 78, 101, 140; 290031/101; 290052/41;
+    290071/17, 70; 290072/76; 290080/76; 290089/31; 290113/140; 290117/70; 290140/60;
+    290178/44; 300026/94; 300217/140; 310058/74; 310068/36; 310073/160; 310092/50; 310093/153;
+    320107/164; 320190/83; 320198/83; 350019/10; 350054/72, 74, 76, 140; 350056/10, 11, 13, 21,
+    43, 52, 70, 80, 90, 110, 130; 350059/130; 350064/11; 350068/11, 36, 130; 350070/11, 13, 25,
+    31, 36, 41, 50, 52, 61, 72, 74, 76, 93, 100, 110, 130; 350078/13, 21, 25, 42, 51, 70, 72,
+    74, 76, 100, 111, 130, 140; 350089/11, 13; 350093/103; 350099/13, 21, 41, 50, 52, 72, 76,
+    103, 130; 350119/14, 25, 70, 103, 110, 140; 360009/83.
   - 2013Q1 (household/item): 50130/155, 80044/78, 100027/83, 100096/83, 100098/83, 100129/145,
     120017/142, 150059/83, 180082/84, 190009/75, 190071/77, 190100/43, 190192/14, 240148/19,
     260065/52, 270046/32, 280089/72, 280104/43, 300102/110, 300120/72, 300124/130, 310006/42.
     240148, 280089 and 300124 have no total either.
+- *999 in 2012Q3.*  Q5 to Q7 hold 999 on nine Yes lines, each with 999 in the total.  =s7bq6a=
+  (90057/77, 90062/60) and =s7bq7a= (70119/103, 300026/94) were already read as missing for
+  =food_acquired= (issue 2161, below).  =s7bq5a= (30081/151, 30110/151, 70114/140, 90057/72,
+  310058/74) has 999 in Q3 too, which is also read as missing, so it now is as well, by its own
+  block in =_/missing_codes.yml=.  The nine are among the 245.  Eight of the nine are in grams and
+  could be a kilogram in a three-digit field; the ruling is followed.
 - *The other exceptions are foods with no answer recorded,* returned by
   =derivation_inputs('Nigeria::food_consumed::answer-not-recorded')=.  A line that is not in
-  the file: 70 in 2013Q1, in 28 households, and one in 2015Q3 (190071, item 164).  A blank
-  answer: one in 2013Q1 (280064, item 164).  Every other household has a line for every food,
-  and at the other five visits the build refuses a file where that is not so.
+  the file: six in 2012Q3, 70 in 2013Q1, in 28 households, and one in 2015Q3 (190071, item 164).
+  A blank answer: 9,460 in 2012Q3 and one in 2013Q1 (280064, item 164).  Every other household
+  has a line for every food, and at the other five visits the build refuses a file where that is not so.
+  - 2012Q3: 96 households answered nothing (9,216 lines).  88 are Completed interviews, one is
+    Partially completed and seven have no result; all have a roster.  Counting them as zero lowers an
+    average by 2.0%; the guide's example drops them.
+    10083, 30029, 30064, 30095, 30150, 50140, 60032, 60033, 60046, 60053, 60056, 60060, 60067,
+    80161, 90103, 120031, 120033, 120087, 120096, 130001, 130004, 130005, 130008, 130019,
+    130020, 130026, 130044, 130045, 130053, 130059, 130072, 130074, 130075, 140029, 140075,
+    140081, 140095, 140108, 160136, 160138, 160139, 160141, 170037, 170113, 170114, 180107,
+    180110, 180118, 180119, 180120, 190052, 190092, 190191, 210059, 230075, 230088, 270003,
+    270023, 270029, 270067, 270089, 280001, 280003, 280009, 280034, 280035, 280064, 280067,
+    280069, 280077, 280082, 280089, 280091, 280104, 280105, 280106, 280107, 290068, 300010,
+    300030, 300038, 300040, 300093, 300102, 300118, 300120, 300124, 320002, 320004, 320008,
+    320021, 320025, 320028, 320046, 320060, 370036.
+    31 more lack 1 to 80 foods, 250 together; six of these lines are not in the file (40079/114,
+    60010/164, 60039/161-164):
+    20020/150 to 164 (11 items); 40079/114; 40122/65; 40207/44; 50018/76; 60010/164; 60039/161,
+    162, 163, 164; 80008/71; 80036/131 to 164 (15 items); 80038/131 to 164 (15 items);
+    80043/131 to 164 (15 items); 80044/150 to 164 (11 items); 80048/102 to 164 (31 items);
+    80050/150 to 164 (11 items); 80141/154, 155, 160, 161, 162, 163, 164; 80143/153 to 164 (8
+    items); 80146/150 to 164 (11 items); 80172/150 to 164 (11 items); 80187/131; 80191/14;
+    110107/10; 190096/41; 190164/32; 200187/153; 240034/29, 30, 31; 240044/44; 240052/105;
+    240062/29 to 164 (80 items); 290065/71; 310028/10; 370032/150.
+    310028, item 10, has a blank answer and 5 mudu from purchases, equal to its total and its
+    purchase.  The row is served, and the key returns the line too.  The code names it
+    (=AMOUNT_WITHOUT_ANSWER=); another such line is refused.
   - The 70 of 2013Q1 (household/items):
     30005/162; 30075/151; 40036/80; 40130/120, 121; 100075/53; 100077/51; 100078/146;
     100092/164; 100093/122; 100094/164; 100112/34; 120047/33; 120072/80; 120079/34-38, 40,
     41; 140100/146, 150-152; 140114/71; 140122/142-146, 150-155, 160-164; 160122/16, 17;
     190003/66; 190082/35; 240075/161-164; 240083/150; 240125/152-155, 160-164; 300101/142;
     300226/106; 310002/155, 160-164; 350098/111; 370015/78.
-- 13 households in 2013Q1, seven in 2015Q3 and ten in 2016Q1 said No to every food, so they have no row at
+- 13 households in 2012Q3, 13 in 2013Q1, seven in 2015Q3 and ten in 2016Q1 said No to every food, so they have no row at
   all; the guide names them.  =InterviewResult= does not find them in 2015Q3: 20 more
   Completed households are not in the food file.
 - *The sources add up to the stated total* (Q2) at every visit from 2018Q3.
+  - 2012Q3: except on the 245 and 850 more, served as recorded.
+    Less than the total, 216:
+    10078/35, 10096/76, 30066/33, 30084/61, 30094/140, 30119/102, 30128/28, 30135/78,
+    30138/140, 30144/61, 30145/140, 30146/50, 30146/111, 30149/28, 40173/35, 40197/36,
+    50056/100, 50071/140, 50073/36, 50116/74, 50157/70, 60002/140, 60009/73, 60010/153,
+    60017/111, 60020/101, 60022/103, 60027/160, 60045/34, 60045/105, 60048/104, 60049/121,
+    60062/101, 60066/83, 60068/160, 70083/50, 80004/28, 80004/75, 80005/70, 80006/75, 80021/75,
+    80025/11, 80025/25, 80027/72, 80028/21, 80042/43, 80043/43, 80045/16, 80045/75, 80050/75,
+    80068/74, 80086/21, 80093/153, 80098/11, 80105/43, 80114/52, 80120/140, 80123/76, 80126/14,
+    80172/11, 80186/72, 80200/76, 90021/70, 90029/13, 90038/13, 90064/74, 90069/35, 90082/102,
+    100076/33, 100097/163, 100130/52, 100130/64, 110003/32, 110007/31, 110065/90, 110103/20,
+    110103/76, 120088/101, 120098/28, 120100/83, 130014/50, 130025/53, 130071/72, 140003/50,
+    140054/73, 150002/42, 150012/16, 150012/25, 150015/72, 150024/74, 150034/74, 150045/10,
+    150054/37, 150070/31, 150077/16, 150079/13, 150079/16, 160083/72, 160108/50, 170039/25,
+    170074/25, 180054/74, 190037/11, 190048/13, 190050/10, 190061/74, 200057/75, 220083/50,
+    240006/83, 240040/83, 240041/83, 240117/83, 240143/83, 260020/130, 260105/114, 260121/74,
+    260134/25, 270041/140, 270084/18, 280004/27, 280004/140, 280005/153, 280006/140, 280007/27,
+    280007/34, 280007/140, 280008/140, 280011/72, 280011/140, 280012/130, 280012/140,
+    280016/50, 280017/50, 280017/71, 280017/113, 280017/130, 280020/71, 280021/121, 280036/70,
+    280037/72, 280037/140, 280039/111, 280039/122, 280039/132, 280043/70, 280055/25, 280066/32,
+    280066/70, 280084/14, 280084/78, 280092/76, 280101/72, 280102/100, 280111/50, 290001/70,
+    290003/151, 290014/90, 290036/78, 290039/27, 290073/70, 290080/153, 290090/25, 290094/25,
+    290096/140, 290105/50, 290107/151, 290124/35, 290157/132, 300006/25, 300055/25, 300107/160,
+    300148/28, 300184/50, 300195/102, 300196/140, 320017/113, 320048/152, 320080/90,
+    320084/140, 320086/140, 320102/76, 320109/83, 320139/121, 320157/103, 320180/90, 330005/64,
+    330019/64, 330029/73, 330057/73, 340001/31, 340004/72, 340010/30, 340051/102, 340052/13,
+    340085/50, 350016/76, 350076/70, 350076/100, 350076/102, 350079/31, 350079/36, 350079/70,
+    350079/72, 350079/130, 350079/150, 350084/102, 350088/36, 350097/43, 350114/11, 350115/11,
+    350117/11, 350118/52, 350118/102, 350118/130, 350130/50, 370011/50.
+    More, 72:
+    30087/78, 30091/33, 30092/161, 30099/36, 30113/140, 30133/14, 30145/121, 50086/72,
+    50147/100, 60031/52, 60061/121, 80034/21, 80038/28, 80045/41, 80045/43, 80047/10, 80059/75,
+    80062/52, 80119/13, 80119/73, 80126/74, 80126/75, 80129/90, 80129/91, 80137/140, 80148/74,
+    80175/41, 80200/130, 90009/76, 90105/50, 90114/31, 100055/30, 100074/140, 100079/31,
+    100086/33, 100119/72, 100131/153, 110076/140, 150012/73, 150019/51, 150023/11, 150026/11,
+    150036/37, 150039/13, 150052/31, 150054/72, 150076/13, 180042/25, 190032/42, 190037/32,
+    230067/75, 260145/70, 260153/32, 280013/90, 290024/17, 290077/14, 290114/35, 300008/50,
+    300209/70, 310064/76, 320010/50, 320010/52, 340039/151, 350021/11, 350059/75, 350060/50,
+    350062/140, 350076/130, 350077/100, 350098/103, 350118/25, 350120/11.
+    Another unit, 383.  Only the source lacks a unit, 106; only the total, 18; neither, 39.
+    No stated total, 16: 30002/77, 30010/51, 50137/42, 80157/130, 110001/81, 110001/84, 170106/42,
+    180032/60, 270047/34, 290116/51, 320096/32, 350046/10, 350046/11, 350127/10, 350127/11,
+    350127/42.
+    25 foods have two sources with different =u=: 21 because one source has no unit,
+    three in kg and g (30133/78, 30139/33, 180034/74) and 80126/25 in kg and tiya.
   - 2013Q1: except on the 22 and 767 more, served as recorded.
     Less than the total, 53: 10075/145, 10096/50, 20116/44, 30023/145, 30030/103, 30044/60,
     30044/71, 30050/35, 30054/33, 40100/50, 50023/31, 50067/79, 60042/105, 70139/77, 70159/70,
@@ -321,7 +422,8 @@ W5 PP pp. 77-97 and PH pp. 65-85.
     190126/42, 200096/72.
 - Two 2016Q1 amounts have a blank unit, served =Unknown=: 160028 (item 34, gift) and 330008
   (item 140, from purchases).
-- The amount 99 is not a missing-value code: it occurs in 59 totals of 2015Q3, 50 of 2016Q1
+- The amount 99 is not a missing-value code: it occurs in 76 totals of 2012Q3 (in cl; five more
+  in g), 59 of 2015Q3, 50 of 2016Q1
   and four of 2018Q3, always in centilitres, and the parts sum to it in 2016Q1.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
@@ -329,14 +431,15 @@ W5 PP pp. 77-97 and PH pp. 65-85.
   has no =Quantity_kg= on them.  The table has one for every metric food served here but one
   (2015Q3, 140052, a litre of item 101, which gets no kilograms), at 1,
   0.001, 1 and 0.01 in every zone, and that is what =food_consumed= serves.
-- *2013Q1's kilograms.*  =food_conv_w2ph.csv= has no metric rows at all, and 56,889 of the
-  77,282 amounts are in kg, g, l or cl.  They get the unit's own scale, 1 l = 1 kg, labelled
+- *Wave 2's kilograms.*  =food_conv_w2pp.csv= and =food_conv_w2ph.csv= have no metric rows at
+  all, and 52,951 of the 69,319 amounts of 2012Q3 and 56,889 of the 77,282 of 2013Q1 are in kg,
+  g, l or cl.  They get the unit's own scale, 1 l = 1 kg, labelled
   =metric-unit=.  W2's =g_cl= flag is read the other way on some cells, as in =food_acquired=
-  (GH #1502); those 678 rows are labelled =conversion-table-rescaled=.
+  (GH #1502); those 950 and 678 rows are labelled =conversion-table-rescaled=.
 - W4 and W5 also release =item_cd_alt= and =item_os_cd=, which recode foods written in under
   "other".  =food_consumed=, like =food_acquired=, serves the item the form lists.
 
-*** TODO 2010Q3, 2011Q1 and 2012Q3: what a missing row could mean
+*** TODO 2010Q3 and 2011Q1: what a missing row could mean
 
 Not served.  Counted on the released =.csv= files, 2026-12-23.
 
@@ -344,7 +447,6 @@ Not served.  Counted on the released =.csv= files, 2026-12-23.
 |--------+---------------------+---------+--------+----------------+------------------------------------|
 | 2010Q3 | =sect7b_plantingw1= |  72,928 | 72,928 |          2,041 | 70,670 of 70,670                   |
 | 2011Q1 | =sect10b_harvestw1= |  71,026 | 71,026 |          1,697 | 65,238 of 69,324                   |
-| 2012Q3 | =sect7b_plantingw2= | 450,906 | 69,313 |            236 | 68,226 of 68,514                   |
 
 - *2010Q3 and 2011Q1.*  The files hold only the Yes lines.  A missing row could be a No, a
   question nobody answered, or a food nobody asked about.  101 and 87 Completed interviews
@@ -352,11 +454,6 @@ Not served.  Counted on the released =.csv= files, 2026-12-23.
   question: Q3 is the quantity purchased in the past 7 days.  Yet Q3, own production and
   gifts add up to the total eaten, always in 2010Q3 and mostly in 2011Q1.
   Recommendation: do not serve them here.  =food_acquired= already has all three amounts.
-- *2012Q3.*  Asks the questions of 2013Q1 (form p. 56 on).  9,460 lines have no Yes or No: 96 households,
-  88 of them Completed, answered nothing, and 28 more left 1 to 80 lines blank (244
-  together).  Six lines are not in the file.  310028, item 10, has no Yes or No but records
-  5 from purchases.  For those households a missing row would mean "not answered".
-  Recommendation: serve it only with a way to return the unanswered lines.
 
 * food_acquired unit codes (GH #223 Layer 2)
 
