@@ -588,14 +588,13 @@ Data Scheme:
       optional: true
     materialize: make
   farm_participation:
-    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
-    # one row per household, wave and Module X screen question ("Filter
-    # questions for agriculture and fishery questionnaires"), 2010-11 to
-    # 2024-25.  Each wave script maps the wave's own variables, from their
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household, wave and screen question: Module X ("Filter
+    # questions for agriculture and fishery questionnaires") from 2010-11 to
+    # 2024-25, the agriculture form's livestock gate (Module R, ag_r00) in
+    # 2010-11 and 2013-14, and IHS2's gates (Filters.dta) in 2004-05.  Each wave script maps the wave's own variables, from their
     # labels; the shared builder is lsms_library/farm_participation.py, the
-    # reviewed spine counts _/farm_participation_spine.json.  2004-05 (IHS2)
-    # is not served: its screens sit in Filters.dta (o01, r02, t01, u01),
-    # not yet mapped (stage 2).  `v` is joined from sample() at read time.
+    # reviewed spine counts _/farm_participation_spine.json.  `v` is joined from sample() at read time.
     # `visit` is the visit that asked.  The 2024 IHPS made one visit, so every
     # 2024-25 question is visit 1, although its form prints a PANEL VISIT 2
     # column (ruling G1, 2026-12-22).

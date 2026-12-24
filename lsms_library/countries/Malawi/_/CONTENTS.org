@@ -1129,6 +1129,45 @@ serves acquisitions, so it carries none of the 54, and the column is blank on ev
 row.  That is #1190's scope, not a wiring error.  Whether left-over seed should be served
 is outside this issue.
 
+* 2026-12-24 -- farm_participation: IHS2's gates, and the agriculture form's livestock gate (GH #2211)
+
+*2004-05 is served* (11,280 households, the whole cover =sec_a=).  IHS2 has no Module X: its
+screens head the agriculture modules of the one household questionnaire and are released together
+in =Filters.dta= (11,252 households), =instrument= =agriculture-module=.
+
+| variable | question | served as | Yes | No | no-answer | unobserved |
+|----------+----------+-----------+-----+----+-----------+------------|
+| =o01= | rainfed farming in the last completed rainy season | =crops= / =rainy= | 9,787 | 1,462 | 3 | 28 |
+| =r02= | a dimba garden in the last completed dry season | =crops= / =dimba= | 3,622 | 7,630 | 0 | 28 |
+| =t01= | "harvest any tree crops in the [LAST COMPLETED HARVEST SEASON FOR THE TREE CROP]" | =permanent_crops= / =unstated= | 4,524 | 6,728 | 0 | 28 |
+| =u01= | raised or owned livestock, last 12 months | =livestock= / =12_months= | 7,061 | 4,191 | 0 | 28 |
+
+- The seasons are each household's own answer: =sec_n.n02= for the rainy one (2002/03 or 2003/04;
+  blank on 1,304) and =Filters.r01= for the dry one (2003 or 2004).
+- 28 cover households are not in =Filters=.  Nothing released says why, so they are =unobserved=.
+- One =o01= holds code 0, which has no label: =no-answer=, with its =Code=.
+- *N01 is not served* (=sec_n.n01=, "Do you engage in any agricultural activity or do you own
+  agricultural land?", 10,032 Yes / 1,248 No).  Of the 1,248, 11 then say Yes to O01, 20 to R02, 77 to
+  T01 and 170 to U01, so its No does not mean what it says.
+- =ihs2_ag.dta= holds flags computed from the rosters, not answers; not used.
+
+*The agriculture form's livestock gate* (Module R, =ag_r00=, "Did you or anyone in your household
+own any livestock in the last 12 months?"; repeated on every animal line and constant within a
+household) is served for 2010-11 and 2013-14 as =livestock= / =12_months= / =agriculture-module=.
+| wave | Yes | No | no-answer | not-asked |
+|------+-----+----+-----------+-----------|
+| 2010-11 | 5,710 | 4,689 | 2 | 1,870 |
+| 2013-14 | 1,888 | 1,252 | 79 | 781 |
+- Every household the Module R file does not hold said No to Module X's livestock item, and that
+  item is its =Routing=.  The 2010-11 =Panel= copy repeats the =Full_Sample= one, equal on every
+  household (asserted).
+- The two forms disagree on 407 households in 2010-11 (131 Yes on Module X then No, 276 No then
+  Yes) and 2 in 2013-14, counted in =attrs['farm_participation']=.
+- *Not served from 2016-17 on.*  There Module R was given only to the households that said Yes on
+  Module X, and all but one answer Yes again (5,012 Yes / 1 No and 1,198 / 0 in 2016-17; 5,187 and 1,388
+  in 2019-20; 5,817 and 1,210 in 2024-25, no No).  A column that can only say Yes measures
+  nothing; Module X's livestock item, which is served, carries the answer.
+
 * 2026-12-21 -- farm_participation: Module X, every wave but 2004-05 (GH #2211)
 
 *What is served.*  =farm_participation= (stage 1 of GH #2211; design and the fifteen rulings
@@ -1137,9 +1176,8 @@ Module X screen question, index =(t, i, activity, reference, instrument, visit)=
 from =sample()=.  Each wave script (={wave}/_/farm_participation.py=) maps its variables and
 calls =lsms_library/farm_participation.py=; there is no country concatenator.  Served
 households per wave equal =sample()='s: 12,271 / 4,000 / 14,955 / 14,612 / 14,836, all with a
-=v= (cold build, private root, 2026-12-21).  2004-05 is deferred to stage 2 (ruling Q8,
-2026-12-22): its screens are in =Filters.dta= (=o01= rainfed, =r01= / =r02= dry season and
-dimba, =t01= tree crops, =u01= livestock), not in a Module X, and =sec_x.dta= there is gifts.
+=v= (cold build, private root, 2026-12-21).  2004-05, deferred to stage 2 by ruling Q8
+(2026-12-22), is served since 2026-12-24 (entry above); its =sec_x.dta= is gifts.
 The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
 =sweep-agw-participation-20261221= (section 6) and =SkunkWorks/farm_participation.org=.
 
