@@ -1034,6 +1034,12 @@ Data Scheme:
     Size:
       type: str
       optional: true
+    # GH #2176, filled in 2016Q1 only: the label the price file gives the
+    # recorded unit number.  `u` there is the container of the HOUSEHOLD
+    # form's numbering (Derivation w3-c8-household-numbering where they differ).
+    u_native:
+      type: str
+      optional: true
     materialize: make
 
   nonfood_expenditures:

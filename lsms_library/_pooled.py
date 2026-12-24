@@ -84,8 +84,18 @@ def _carried(value, inherited) -> bool:
         return False
 
 
+def is_record(value) -> bool:
+    """Is *value* a declared record of the form ``{country: declaration}``?
+
+    A plain unit table maps labels to numbers and plain no-kg cells are a list of
+    pairs, so a mapping to anything but numbers can only be keyed by country.
+    """
+    return (isinstance(value, Mapping) and bool(value)
+            and all(isinstance(v, (Mapping, list, tuple)) for v in value.values()))
+
+
 def per_country(fn, frame, *, rows=False, data=(), definitions=(),
-                absent=(), what=None, **kwargs):
+                records=(), absent=(), served=None, what=None, **kwargs):
     """``fn(frame, **kwargs)`` for each country of *frame*, put back together.
 
     ``rows=False``: *fn* reduces.  It sees a country-less frame, and the results
@@ -96,6 +106,9 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
     *data* and *definitions* name the *kwargs* that :func:`one_country_input`
     resolves (refused, or shared, when they name no country).  ``attrs`` that *fn*
     wrote become ``{country: value}``; those it only passed on stay as they were.
+    *records* names those that declare something for some countries only
+    (:func:`is_record`); a country the record does not name has none.
+    *served* masks the rows *fn* returns, with ``rows=True``, when it leaves some out.
     *absent* names columns whose presence *fn* branches on: one that is all NA for a
     country, which is how ``Feature`` fills a column its table lacks, is taken out
     of that country's rows.
@@ -121,6 +134,9 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
                                   if c in part.columns and part[c].isna().all()])
         part.attrs = {**inherited, 'country': country}
         given = dict(kwargs)
+        for name in records:
+            given[name] = (given[name].get(country) if is_record(given[name]) else
+                           one_country_input(given[name] or None, country, labels, name, what))
         for name in (*data, *definitions):
             given[name] = one_country_input(given[name], country, labels, name, what,
                                             required=name in data)
@@ -135,7 +151,7 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         got = got.copy(deep=False)
         got.attrs = {}
         parts[country] = got
-        places.append(place)
+        places.append(place if served is None else place[served[place]])
     if not labels:                      # no row, so no country to call *fn* for
         out = fn(frame, **kwargs)
         return out if rows else _under_country(out)
@@ -143,9 +159,7 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         out = pd.concat(list(parts.values()))
         order = np.concatenate(places)
         if not (order[1:] > order[:-1]).all():
-            back = np.empty(len(order), dtype=np.intp)
-            back[order] = np.arange(len(order))
-            out = out.iloc[back]
+            out = out.iloc[np.argsort(order)]
     else:
         held = {c: p for c, p in parts.items() if len(p)}
         out = (pd.concat(held, names=['country']) if held
