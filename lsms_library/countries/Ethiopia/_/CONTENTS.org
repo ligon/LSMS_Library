@@ -1835,7 +1835,9 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 - 2013-14 has payments beside "did not buy" (56 seed, 21 Urea, 12 DAP).
 - *63 seed lines of 2013-14 say "did not buy" and record kilograms*, 2,367.5 in all; 40 also have a payment.
   Since 2026-12-24 (ruling, as for Malawi 2016-17) the kilograms are served as recorded, with =Purchased=
-  False.  Before, =Quantity_purchased= was 0 there.  60 rows hold them, 41 on a plot and 19 =Farm-level=.
+  False.  60 rows hold them, 41 on a plot and 19 =Farm-level=; the kg of one line are added to a bought
+  line of the same household and crop (=010307088800709115=, wheat).  On the plot rows
+  =Quantity_purchased= was 0 before.
   A No without kilograms is still served as 0 kg.  The other waves have no such line.
 - =s3q21d= (Urea, 2018-19) is text.  Five answers are not numbers and are served NA: =21o=, =6o=,
   =15o=, =6,3= and =2o=.
