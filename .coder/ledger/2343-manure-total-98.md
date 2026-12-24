@@ -205,7 +205,7 @@ release classes plus the Senegal driver test; 47 pass unmutated):
 | no key on the row | `test_the_stamp_blanks_the_quantity_only` |
 | blank the unit too | `test_the_stamp_blanks_the_quantity_only` |
 | drop the recorded-value check on a named line | `test_a_named_line_the_release_does_not_hold_refuses[...99.0]` |
-| drop Togo's named exception | `test_the_named_exception_is_togos_one_line` (and `TestServed`'s Togo count, 8) |
+| drop Togo's named exception | `test_the_named_exception_is_togos_one_line` (`TestServed` was not in the mutant run) |
 | Senegal's script skips the rule | 4 cases of `test_actual_driver_only_one_numeric_source_and_no_write_before_gate` |
 
 On the 2021-22 releases alone, neither the plot nor the organic condition changes a count
