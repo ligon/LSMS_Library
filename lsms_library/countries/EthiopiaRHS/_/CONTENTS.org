@@ -1777,6 +1777,9 @@ label in one round, so no two rows merged.
 - 1994a, 126 "SUF" (11 rows): Sunflower, not Noug/Suf.  The recode sends 126 to
   25 (SUNFLOWER).  1994a 222 stays Noug/Suf: the recode sends it to 48 (NUEG).
 
+Millet has no 1994a rows: round 1 has one code for both grains, 104
+"SORGHUM/MILLET", served as Sorghum.
+
 /Dagusa (finger millet)/ stays its own food.  The code lists print DAGUSSA 24
 beside ZENGADA 7, and round 1 has its own code for it, 110.  One thing on the
 forms disagrees: the printed food row 6 reads "Sorghum (Mashila; dagusa)", so
