@@ -317,6 +317,7 @@
   "tests/test_gh2184_work_flag_dtype.py": 93,
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
+  "tests/test_gh2234_malawi_food_interview_date.py": 35,
   "tests/test_gh2294_ethiopia_malawi_household_rainfall.py": 68,
   "tests/test_gh2325_nigeria_demand_labels.py": 142,
   "tests/test_gh2354_site_q_aggregate_text.py": 61,
