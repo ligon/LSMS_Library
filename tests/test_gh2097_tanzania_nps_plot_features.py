@@ -553,11 +553,34 @@ def test_served_certificate(served):
     got = {k: (int(g.eq(True).sum()), int(g.eq(False).sum()), int(g.isna().sum()))
            for k, g in c.groupby([f["t"], f["season"]])}
     assert got == SERVED_CERTIFICATE
-    # No acquisition answer (Owned and Tenure are blank with it): never False.
-    blank = f["t"].isin(["2019-20", "2020-21"]) & f["Owned"].isna() & f["Tenure"].isna()
-    assert f[blank & (f["season"] == "long rains")].groupby("t").size().to_dict() == {
-        "2019-20": 275, "2020-21": 961}
-    assert c[blank].isna().all()
+
+
+@pytest.mark.requires_s3
+def test_certificate_groups_in_the_released_answers():
+    """Rows with no acquisition or title answer, then village-council land with no 28a answer."""
+    from lsms_library.local_tools import get_dataframe
+
+    def read(path, *columns):
+        return get_dataframe(str(TZ / path), convert_categoricals=False)[list(columns)]
+
+    got = {}
+    for name, path, keys, q, catalog, gate in (
+            ("2019-20 long", "2019-20/Data/AG_SEC_3A.dta", ["sdd_hhid", "plotnum"], "ag3a", 3885, []),
+            ("2020-21 long", "2020-21/Data/ag_sec_3a.dta", ["y5_hhid", "plot_id"], "ag3a", 5639, []),
+            ("2020-21 short", "2020-21/Data/ag_sec_3b.dta", ["y5_hhid", "plot_id"], "ag3b", 5639, ["ag3b_00"])):
+        d = read(path, *keys, *gate, f"{q}_25", f"{q}_28a", f"{q}_28d").set_index(keys)
+        if gate:
+            d = d[d["ag3b_00"] == 1]
+        colmap = {"acquire": f"{q}_25", "legal_cert": f"{q}_28a", "cert_other": f"{q}_28d"}
+        blank = T.certificate_unknown(d, colmap)
+        land = T.certificate_unknown(d, colmap, T.CERTIFICATE_UNANSWERED.get(catalog, frozenset())) & ~blank
+        assert d.loc[land, f"{q}_25"].eq(4).all() and d.loc[land, f"{q}_28d"].notna().all()
+        got[name] = (int(blank.sum()), int(land.sum()))
+        if name == "2020-21 long":
+            asked = read("2020-21/Data/ag_sec_01.dta", *keys, "ag01_04").set_index(keys)["ag01_04"]
+            gone = asked.eq(2).reindex(d.index)
+            assert int((blank & gone).sum()) == int(gone.sum()) == 951 and not (land & gone).any()
+    assert got == {"2019-20 long": (275, 0), "2020-21 long": (961, 187), "2020-21 short": (0, 33)}
 
 
 # Issue 2427, long-rains rows: SeasonUse, then StillHeld and its reasons.
