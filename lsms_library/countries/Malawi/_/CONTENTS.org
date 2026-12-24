@@ -111,8 +111,8 @@ holds payments in every country.  41,131 rows have a payment, 441 of them 0.
 
 *Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
 no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
-for a plot with no quantity: =plots_none= goes from 6,191 to 35,077.  =attrs['seed_partial_plots']= does the same for coupon
-seed: from 3,282 to 8,455.  Leave these rows out before reading them.
+for a plot with no quantity: =plots_none= goes from 6,190 to 35,076.  =attrs['seed_partial_plots']= does the same for coupon
+seed: from 2,082 to 7,255.  Leave these rows out before reading them.
 
 *Payments without a coupon that look wrong are served as recorded.*  Of 34,000 fertilizer
 purchases with a price per kilogram, 226 cost 10 times the wave's usual price for the input or more, and

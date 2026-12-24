@@ -1,7 +1,6 @@
 # Prior-Art Ledger — sweep/malawi-input-payments-20261224 (issue 2395, step 1, Malawi)
 
 Branch from GitHub development `726350aa9`.  Second of three (Ethiopia first, Tanzania after).
-**Census only: nothing is built.  §6 needs answers first.**
 
 **Search tier used:** ripgrep+git floor (GitNexus not available on this node; substitutes per
 CLAUDE.md "Code intelligence").
@@ -38,30 +37,117 @@ purchase's quantity and unit beside it; move no other column, row or wave.
 
 ## §5 What changed
 
-Nothing.
+- `malawi.py`: `_input_purchase_block` reads modules F and E; `_append_input_purchases` adds their rows after
+  every row the table had.  One `Farm-level` row per recorded purchase, told apart by `input_obs`.
+  `Carrier_role` is `reported_F_purchase` without a coupon and `reported_E_coupon_purchase` with one.
+- The five wave scripts name the module F and E files and fields.
+- Seed (module H): `Value_purchased` on the `Farm-level` row of a purchase, beside `Acquisition_value`;
+  `_seed_acquisition_block` gives a row to every purchase with a quantity or a payment, 0 included.
+- `derivations.yml`: `purchase-line-no-input` (a deletion, 102 lines) and `coupon-seed-from-text` (187 rows).
+- `data_scheme.yml`: the column and its note, the script hashes, the Makefile digest; `country.py`: the same digest.
+- CONTENTS.org and the comment in `data_scheme.yml` no longer say 2004-05 has no plot-input roster.
 
-## §6 Open questions for the human
+## §6 Decisions (relayed by Sue, 2026-12-24)
 
-1. **Seed.**  The payment is served already, in `Acquisition_value` on the `Farm-level` row of the
-   purchase (all six cells of the waves from 2010-11).  Leave it (recommended), or also give it as
-   `Value_purchased`, so that one column holds payments in every country?  If both, on the same row, and
-   the totals of the two columns must never be added.
-2. **Fertilizer, manure, chemicals** (none served; 38,765 commercial lines).  (A) leave out; (B) one
-   `Farm-level` row per household and input with the purchase once, as ruled for Ethiopia seed
-   (recommended); (C) split over the plots that used it, which would be a construction.
-3. **Coupon purchases** (20,437 lines): the payment is the subsidised price, 4 to 33 percent of the
-   commercial one.  Leave out, or serve on rows of their own, marked as coupon?
-4. **2016-17**: 1,515 payments of module F follow a "No" to the purchase question (panel 1,253 of 1,705,
-   cross-section 262 of 6,962).  `Malawi/_/CONTENTS.org` ("2016-17 Module F", #2006) already has a rule
-   for a reader of this module: keep the answer and the amount as recorded and flag the contradiction.
-   The recorded No in `Purchased` beside the payment would do that.  Follow it?
-5. **Recorded payments of 0**: 451 seed purchases record 0 and `Acquisition_value` leaves them missing.
-   A zero should stay a zero under this task's rule; that changes a served column.
-6. **2004-05** is not in `plot_inputs`.  `CONTENTS.org` says the wave has no plot-input roster; its
-   `sec_o.dta` is one: 20,856 plots, fertilizer on 8,526 with amount, unit and one payment per plot, and
-   purchased seed on 6,543 with a payment and no quantity.  A new wave, or later?
+1. Seed: the payment is in `Value_purchased` too, on the same row; `Acquisition_value` stays.  They are the
+   same money and are never added.
+2. Fertilizer, manure and chemicals bought without a coupon: one `Farm-level` row per recorded purchase.
+3. 2016-17 after a "No" to the purchase question: served, `Purchased` False,
+   `Binding_status` `recorded_after_No_to_purchase`.
+4. A payment of 0 is served as 0 (module F).
+5. Doubtful payments: served as recorded, listed, none corrected.
+
+6. Coupon purchases: served on marked rows of their own, seed included, never on a row with a purchase
+   without a coupon.  The note says that the payment is a subsidised price.
+7. Seed purchases with a payment of 0, or with only a quantity or only a payment: served.  This widens the
+   ruling of 2026-11-10 (#1190) for these rows.
+8. Coupon lines without a usable input name: no row, registered as a deletion.
+9. 2004-05 (`sec_o.dta`): its own branch and PR, later.
+
+Numbers that differ from the ones ruled on, because the ruling used a first census of the released lines:
+
+| Group | Census | Served | Why |
+|---|---|---|---|
+| seed, payment of 0 | 451 | 441 | 10 are 2024-25 households held by both files |
+| seed, quantity and no payment | 41 | 39 | the census was wrong by 2 |
+| seed, payment and no quantity | about 20 | 20 | |
+| coupon fertilizer and chemicals | 20,437 | 20,203 | 187 are legume seed by their text; the rest name no input |
+| coupon seed | about 6,500 | 6,710 | the 187 are here |
+| coupon lines without an input | 55 | 101 | 28 "chemicals" of 2010-11 and 16 of 2013-14 name none |
+
+Chosen here: the payment is E15 in 2024-25 too, although the release prints another question's text as its
+label (questionnaire; `CONTENTS.org`); a coupon purchase is `Purchased` True unless E06 says it was not redeemed.
 
 ## §7 Measurements
+
+Served counts and the doubtful values: `Malawi/_/CONTENTS.org`, "what households paid".  By input:
+
+| Wave | Input | Rows | Payment | Quantity | Unit | All three | Zero |
+|---|---|---|---|---|---|---|---|
+| 2010-11 | chemicals, no coupon | 234 | 234 | 234 | 234 | 234 | 0 |
+| 2010-11 | fertilizer, no coupon | 6,491 | 6,477 | 6,491 | 6,486 | 6,473 | 0 |
+| 2010-11 | manure, compost, no coupon | 124 | 122 | 124 | 124 | 122 | 0 |
+| 2010-11 | seed, no coupon | 6,611 | 6,598 | 6,597 | 6,596 | 6,583 | 28 |
+| 2010-11 | chemicals, coupon | 8 | 8 | 8 | 7 | 7 | 2 |
+| 2010-11 | fertilizer, coupon | 8,721 | 8,718 | 8,719 | 8,718 | 8,715 | 26 |
+| 2010-11 | seed, coupon | 2,363 | 2,362 | 2,363 | 2,363 | 2,362 | 320 |
+| 2013-14 | chemicals, no coupon | 71 | 70 | 71 | 71 | 70 | 3 |
+| 2013-14 | fertilizer, no coupon | 2,348 | 2,344 | 2,344 | 2,341 | 2,340 | 27 |
+| 2013-14 | manure, compost, no coupon | 69 | 67 | 69 | 67 | 67 | 3 |
+| 2013-14 | seed, no coupon | 2,237 | 2,214 | 2,234 | 2,234 | 2,211 | 22 |
+| 2013-14 | fertilizer, coupon | 2,045 | 2,045 | 2,045 | 2,045 | 2,045 | 113 |
+| 2013-14 | seed, coupon | 991 | 986 | 991 | 991 | 986 | 477 |
+| 2016-17 | chemicals, no coupon | 488 | 403 | 403 | 396 | 396 | 7 |
+| 2016-17 | fertilizer, no coupon | 8,439 | 7,996 | 8,001 | 7,935 | 7,930 | 87 |
+| 2016-17 | manure, compost, no coupon | 373 | 371 | 372 | 369 | 368 | 9 |
+| 2016-17 | seed, no coupon | 8,753 | 8,752 | 8,752 | 8,691 | 8,690 | 137 |
+| 2016-17 | fertilizer, coupon | 4,280 | 4,278 | 4,280 | 4,280 | 4,278 | 513 |
+| 2016-17 | seed, coupon | 1,935 | 1,935 | 1,935 | 1,934 | 1,934 | 440 |
+| 2019-20 | chemicals, no coupon | 706 | 706 | 705 | 697 | 697 | 11 |
+| 2019-20 | fertilizer, no coupon | 9,514 | 9,511 | 9,513 | 9,425 | 9,423 | 106 |
+| 2019-20 | manure, compost, no coupon | 373 | 373 | 373 | 371 | 371 | 2 |
+| 2019-20 | seed, no coupon | 10,544 | 10,544 | 10,541 | 10,481 | 10,481 | 141 |
+| 2019-20 | fertilizer, coupon | 2,075 | 2,075 | 2,075 | 2,075 | 2,075 | 385 |
+| 2019-20 | seed, coupon | 1,068 | 1,067 | 1,068 | 1,068 | 1,067 | 664 |
+| 2024-25 | chemicals, no coupon | 976 | 976 | 976 | 959 | 959 | 7 |
+| 2024-25 | fertilizer, no coupon | 8,407 | 8,405 | 8,405 | 8,299 | 8,297 | 66 |
+| 2024-25 | manure, compost, no coupon | 678 | 678 | 678 | 671 | 671 | 5 |
+| 2024-25 | seed, no coupon | 13,025 | 13,023 | 13,025 | 12,912 | 12,910 | 113 |
+| 2024-25 | fertilizer, coupon | 3,074 | 3,074 | 3,074 | 3,074 | 3,074 | 251 |
+| 2024-25 | seed, coupon | 353 | 353 | 353 | 353 | 353 | 76 |
+
+Checks:
+
+- **Cold builds** in private roots, base `555f16471` against the merge `292b45a2c` (the later commit edits
+  text only).  All 29 tables built and 28 are equal.  `plot_inputs` goes from 301,805 to 368,509 rows: none
+  lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
+  column is equal, in the same order.  `Feature('plot_inputs')(['Malawi'])` changes the same way.
+- **Transforms**: `nitrogen_kg`, `seed_kg` and `fertilizer_rate` give equal frames.  Their notes on plots
+  without an amount grow, because a purchase row has none: nitrogen 6,190 to 35,076, seed 2,082 to 7,255.
+- **Reports**: grain and missing-code reports are the same.  The quantity screen names the same `Quantity`
+  rows and more `Quantity_purchased` rows, because the new rows have one: 2013-14 none to 2, 2016-17
+  5 to 14, 2019-20 5 to 16, 2024-25 16 to 23.  Under `LSMS_QUANTITY_STRICT=1`, 2013-14 raises for the first
+  time.
+- **Hashes**, base `726350aa9` against `6485bb7c2`: 28 of 587 tables and 168 of 2,489 waves move, all Malawi;
+  0 of 53 build fingerprints and 0 of 38 framework ones.  Positive control: the same 28.
+- **Tests that changed, with data**, through the CI wrapper: 8 files, 266 passed, 0 skipped.
+- **Other tests that read this table**, with data, one file at a time: 15 files pass.  The mutant list is
+  42 of 42 killed; number 20 (row numbers given after the refresh selection, 2024-25) by
+  `test_gh1275_malawi_plot_inputs.py`, the others by the new file.
+- **Unit tier**, whole suite with no credentials, at `bd287a2e9`: 23,592 passed, 7,541 skipped, 4 xfailed, 3
+  failed.  All three are time limits on a loaded node (180 s for a subprocess, twice, in
+  `test_country_cache_dependencies.py`; 10 s for a `git commit` in `test_pr_docs_lane.py`).  Both files pass when run
+  alone at `292b45a2c` (37 passed).
+- **`git merge-tree`** is clean against #2408, #2416, #2418, #2428, #2440, #2441, #2445, #2446 and #2447.
+  #2409 meets it in `.github/pr_data_shards.json`: keep both sides.  #2419 meets it in the script digests of
+  `data_scheme.yml` and `country.py`: whoever merges second renews them.
+- **Payments too large**: the rule used for Ethiopia, run by wave, input and unit, with and without a coupon,
+  finds no group.  `CONTENTS.org` has the 222 high fertilizer prices; 221 are errors of the quantity.
+
+Not checked: the World Bank panel and EPAR for the same payments; whether the 40 pairs above are one purchase
+or two.
+
+### First census of the released files, before anything was built (corrected above)
 
 Module F (commercial) and E (coupon): lines with a payment, a quantity, a unit, all three, and a recorded
 payment of 0.  Households that the panel file repeats from the cross-section are counted once.
@@ -113,3 +199,40 @@ Seed (module H), lines with a payment / quantity / unit / all three, of the line
 Doubtful values, none decided: no payment is 9999.  Against the usual price of the wave, input and unit,
 227 commercial payments are 10 times or more and 399 a tenth or less; for coupons 69 and 351.  140
 bag purchases have 20 bags or more.
+
+## Draft PR body
+
+> Addresses #2395 (step 1, Malawi).
+>
+> Malawi's `plot_inputs` now has `Value_purchased`: what the household says it paid, in kwacha, for the
+> fertilizer, manure, chemicals and seed it bought, in the five waves from 2010-11.
+> Nothing is imputed: a blank is missing and a recorded zero is zero.
+>
+> - Fertilizer, manure and chemicals without a coupon: 39,291 new rows, one per purchase, with quantity, unit and payment.
+>   The survey asks these purchases of the household and not of the plot, so the rows have
+>   `plot_id='Farm-level'` and no amount used.
+> - **Purchases with a coupon: 26,913 new rows** (fertilizer 20,195, seed 6,710, chemicals 8), 26,901 with a
+>   payment and 3,267 of those 0.  The payment is a subsidised price, 4 to 32 percent of the price without
+>   a coupon.  These rows have `Carrier_role == 'reported_E_coupon_purchase'`.  Leave them out before using
+>   `Value_purchased` as a price.
+> - Seed without a coupon: the payment was already in `Acquisition_value`.  It is now in `Value_purchased`
+>   too, on the same 40,670 rows.  It is the same money: never add the two columns.
+> - **500 seed purchases that had no row now have one:** 441 with a payment of 0, 39 with a quantity and no
+>   payment, 20 with a payment and no quantity.
+> - 2016-17: 1,558 purchases follow a "No" to the purchase question, and 73 coupon purchases a "No" to
+>   redeeming the coupon.  They are served with `Purchased` False and marked in `Binding_status`.
+> - Doubtful payments are served as recorded.  56 of them look 1,000 times too small.
+> - 222 fertilizer lines cost 30 times the usual price per kg or more.  In 221 the quantity is the likely error
+>   ("grams" that are kg, "kg" that count 50 kg bags), not the payment.  So no payment is divided by 100 here,
+>   unlike in Ethiopia.
+> - 40 coupon purchases have the same input, kilograms and payment as a purchase without a coupon in the same
+>   household.  They may be one purchase told twice; both are served.
+> - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
+>
+> Every existing row and every other column is unchanged, and so is every other table.  `nitrogen_kg`,
+> `seed_kg` and `fertilizer_rate` give the same numbers; the counts of rows without a plot in their notes
+> rise.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+>
+> https://claude.ai/code/session_01HmzFWoGG8DRRg34nQsFnAE
