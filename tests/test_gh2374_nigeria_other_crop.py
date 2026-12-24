@@ -44,6 +44,28 @@ def raw(path, **kwargs):
         return get_dataframe(str(NIGERIA / path), **kwargs)
 
 
+def _module():
+    spec = importlib.util.spec_from_file_location('nigeria_2374', NIGERIA / '_/nigeria.py')
+    nigeria = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nigeria)
+    return nigeria
+
+
+def test_a_blank_code_is_read_only_with_a_name_and_seed_used():
+    """In the files, every blank-code line with seed used has a name, so only this checks the name."""
+    lines = pd.DataFrame([
+        # code, name, seed used, served label
+        (pd.NA, 'TICK TREE', 1, 'Other Crop'),
+        (pd.NA, '', 1, pd.NA), (pd.NA, '  ', 1, pd.NA), (pd.NA, None, 1, pd.NA),
+        (pd.NA, 'RAFFIA PALM', 2, pd.NA), (pd.NA, 'FALLOW LAND', None, pd.NA),
+        (1080, 'MAIZE', 1, 'Maize')], columns=['code', 'name', 'used', 'want'])
+    code = lines['code'].astype('Int64')
+    label = code.map({1080: 'Maize'}).astype('string')
+    got, take = _module().derive_seed_named_crop(label, code, lines['name'], lines['used'], 'Other Crop')
+    assert take.tolist() == [True] + [False] * 6
+    pd.testing.assert_series_equal(got, lines['want'].astype('string'), check_names=False)
+
+
 def test_both_codes_have_one_label():
     table = df_from_orgfile(NIGERIA / '_/categorical_mapping.org', name='harmonize_food')
     rows = table[table['Code'].map(format_id).isin(['9996', '9999'])]
@@ -54,9 +76,7 @@ def test_both_codes_have_one_label():
 
 @pytest.mark.requires_s3
 def test_every_crop_code_has_a_label():
-    spec = importlib.util.spec_from_file_location('nigeria_2374', NIGERIA / '_/nigeria.py')
-    nigeria = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(nigeria)
+    nigeria = _module()
     labels, missing = nigeria._crop_labels_from_anywhere(), {}
     for path, column in CROP_CODES:
         code = pd.to_numeric(raw(path, convert_categoricals=False)[column], errors='coerce').dropna()

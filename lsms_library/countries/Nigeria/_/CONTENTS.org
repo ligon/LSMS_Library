@@ -3250,6 +3250,9 @@ placed once per household and served crop.
 | two records, one unit: quantity and value summed | 60 | 22 | 26 |
 | two records, two units: value summed, quantity withheld | 13 | 14 | 7 |
 
+These are the counts when it landed.  GH #1433 and GH #2374 moved them; for 2019Q1 now, see
+"2023-24 calls other (specify) 9996".
+
 The partition is per SERVED row, on the one line per (plot, crop) served then; the sweep's earlier
 figures (749 / 1,050 / 683 on two or more plots) were per raw plot.  Against the first
 build, which counted served rows whatever they stated, ruling A moves 64 / 94 / 57
@@ -3396,7 +3399,8 @@ over W3.  W1/W2, also with no factor, have far more
 metric sales (2,249 and 991).
 
 *Coverage and residuals.*  =KgFactor_sold= is on 3,669 of 3,789 (W4) and 3,585 of 3,714
-(W5) sale rows.  The 249 without: 224 lone records whose factor is blank, 21 two-unit
+(W5) sale rows (W4 3,668 of 3,788 since GH #2374).  The 249 without: 224 lone records whose
+factor is blank, 21 two-unit
 rows, 4 summed rows whose factors disagree.  One =Kg= row reports a factor other than 1;
 it is served as reported and the consumer's screen rejects it
 (=supplied_factor_rejected=: 1).
@@ -3463,6 +3467,8 @@ harvest, and the rows are now every line.
 | Farm-level, two or more state a harvest | 750 | 997 | 665 |
 | Farm-level, rows but none states one | 2 | 0 | 0 |
 | Farm-level, no served row | 0 | 7 | 3 |
+
+(2019Q1 since GH #2374: 2,790 / 998 / 0 / 0.)
 
 - 2 W4 household-crops (N6,500) move onto their line.  Their kept line said no and the
   discarded twin stated the harvest.
@@ -3759,12 +3765,30 @@ builder now maps through =_canon_units=, which raises an
 
 - Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
   seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
-  none.  No column holds the name of the crop; the =_os= texts belong to the units.
+  none.  *No column asks for the name of the crop, but on five of the 14 plots a text
+  for "other unit" holds one*.  (Searched 2026-12-24: every text column of the 2023-24 files for these 13
+  households, and every crop file of the earlier rounds.)
+
+  | household, plot | column | text | other evidence |
+  |-+-+-+-|
+  | 279082, 2 | =sa3iq9b_os= (harvest unit) | BAAKA (HERBAL PRODUCTS) | harvested =BAKA= (9001) in 2018-19 |
+  | 99040, 1 | =s11fq5b_os=, =s11fq24c_os= (seed unit, expected harvest unit) | BUSH MANGO | its members' work descriptions (=s4aq40=, =s4aq41=) name it too |
+  | 90096, 1 | =s11fq5b_os=, =s11fq24c_os= | GROUND BEANS | =s4aq40= / =s4aq41= say "ground beans", and also "groundnut" |
+  | 349060, 1 | =s11fq5b_os= | GROUNDNUT | the list has its own code, 1060 |
+  | 30122, 2 | =sa3iq15b_os= | CASSAVA | the list has its own code, 1020 |
+
+  They are served as =Other Crop= like the other nine; the texts are not read.  Bush mango was
+  coded 3190 (=Unground Ogbono=) on both seed and both harvest lines that name it in 2015-16.
 - 2024Q1 counts quoted in older entries of this file predate these 14 lines: annual lines and
   =planting_month= go from 10,057 to 10,071, =intercropped= from 7,041 / 3,016 to 7,049 / 3,022,
   =harvest_start_month= and =Value_harvested= from 8,619 to 8,627.
 - Served under code 9999 before: 2015Q3 7 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
   (2012Q3 had 3 and 2015Q3 had 10 until GH #2273 dropped seed lines that record nothing.)
+- Those rounds often do name the crop.  2012-13 and 2015-16 have =cropname=: the eight 2013Q1 lines
+  are =SCENT LEAF=, =UGU LEAVE=, =LALLE=, =LEAVE=, =MILLENA TREE=, =TICK-TREE=, and two that are no
+  crop, =FALLLOW= and =LEFT FALLOW=.  In 2018-19 the seed variety (=s11fq3c=) names some:
+  water melon (49046, plots 1-3), Indian spinach (49077), yellow pepper (19141, plots 2 and 3) and
+  sweet melon (370020).  None of these texts is read.
 
 *2018-19 codes 9001-9012 have labels* (maintainer, 2026-12-23).  They are crops people named that the
 printed crop list (PH agriculture form p. 30) lacks; that list has no shea nut, locust bean, moringa
@@ -3772,7 +3796,7 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
 
 | code | name in the file | label | harvest lines | sales | why |
 |-+-+-+-+-+-|
-| 9001 | BAKA | Baka | 2 | 1 | crop not identified; its own name is kept |
+| 9001 | BAKA | Baka | 2 | 1 | crop not identified; its own name is kept.  One of the two households (279082) reports "BAAKA (HERBAL PRODUCTS)" in 2023-24: a medicinal plant |
 | 9002 | LOCUST BEANS | Locust bean | 4 (tree) | 1 | code 3140 |
 | 9003 | MORINGA | Moringa | 2 | 0 | Niger's label |
 | 9004 | OGBONO | Unground Ogbono | 1 | 0 | code 3190, "Agbono (oro seed)" |
@@ -3785,6 +3809,8 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
 
 - The 22 lines (15 annual, 7 tree) enter =crop_production= in 2019Q1; none is a seed line.
   =production_obs= keeps the source code, so a yellow pepper line can still be told from others.
+  *Seed and harvest do not match by crop here*: each of the 22 has a seed line on its plot, coded
+  9999, so the seed is =Other Crop= and the harvest is, say, =Baka=.  Join these by plot.
 - 2019Q1 counts quoted in older entries predate them: annual lines go from 14,182 to 14,197 and
   tree lines from 1,055 to 1,062; =Value_harvested= and =harvest_start_month= from 11,726 to
   11,739; =KgFactor= from 11,531 to 11,540.  Planting months, intercropping and percent planted do
@@ -3794,6 +3820,9 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
   also sold sweet pepper (5.5 sacks, N27,500), which has the same label.  Three of its rows now
   state a =Fresh Pepper= harvest, so the two are one Farm-level row, 13 sacks and N72,500, and the
   sweet pepper sale leaves plot 1.  The value sold in the round does not change.
+- Household-crops with a sale in 2019Q1, after this: 3,788 (3,789 before); on the one row that
+  states a harvest 2,790 (2,785); Farm-level with two or more 998 (997); no served row 0 (7);
+  records summed 23 (22).  Farm-level rows without a key 961 (968); =KgFactor_sold= on 3,668 (3,669).
 
 *2010-11 seed lines with a blank crop code* (maintainer, 2026-12-23).  Nine lines of
 =sect11e_plantingw1= have no code in =s11eq2=.
@@ -3803,6 +3832,14 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
   *This reads a blank code*: the list has no timber tree, so the crop is one it lacks.
 - The other six answer nothing and stay out.  Two of them have a name, =RAFFIA PALM= and
   =FALLOW LAND=.
+
+*2010-11 harvest lines with a blank crop code: not served.*  33 lines of =secta3_harvestw1= have no
+code in =sa3q2=.
+- 26 are fallow land by their name (=sa3q1=, or =sa3q4b= on one).  Three are the trees above
+  (290173 =TICK TREE=; 290179 =MILIANA= and =TICK TREE=), not harvested.
+- *Four record a harvest and name no crop*, all in Yobe: household 350021 plots 4, 5 and 6 (100,
+  100 and 1,500 kg) and 350117 plot 3 (300 kg).  Neither household has a seed line on these plots.
+  They are reported here, not served.
 
 Every crop code the two builds read now has a label.
 
@@ -5495,7 +5532,9 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 Ogbono=, matching food code 142.
 
 *The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
-rows) and the crop codes (1010-3260 and 9999 "Other Crop", 130 rows; 141 since GH #2374) in one table.  66 crop rows
+rows) and the crop codes (1010-3260 and 9999 "Other Crop", 114 rows; 125 since GH #2374,
+with 9001-9012 and 9996; the price-list rows 4001-4020 bring the rows from code 1000 up to 145)
+in one table.  66 crop rows
 REUSE a food row's Preferred Label, 41 distinct labels between them
 (=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
 last-row-wins, and the crop rows come after the food rows.  So for a shared
@@ -7475,9 +7514,10 @@ not move.  An analyst who wants the old grain sums over =input_obs= within one
 *2015Q3 "no" lines.*  Seven more lines that answer no to =s11eq3= and no to
 =s11eq14= come back, so 899 rows say "no seed used, none bought", not 892.
 
-*Still lost, for another reason.*  Lines whose crop has no label fail the crop
-gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
-The second needs a =harmonize_food= row (GH #2374).  Not built.
+*Lost for another reason, until GH #2374.*  Lines whose crop has no label fail the
+crop gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
+Since 2026-12-23 the 14 and three of the nine are served as =Other Crop=.  The other
+six blank-code lines record nothing and stay out.
 
 *Channels within one line are still collapsed.*  A W1-W3 line can record
 left-over, free and purchased seed separately; 766 / 409 / 653 lines record more

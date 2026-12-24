@@ -268,7 +268,7 @@ PLANTING = {
 #: roster (cold build; oracle re-implemented from source, see _/CONTENTS.org).
 SERVED_PLANTING = {
     "2019Q1": {"matched_with_month": 14127, "matched_month_missing": 20,
-               "ambiguous": 0, "unmatched": 35},
+               "ambiguous": 0, "unmatched": 50},
     "2024Q1": {"matched_with_month": 10071, "matched_month_missing": 0,
                "ambiguous": 0, "unmatched": 0},
 }

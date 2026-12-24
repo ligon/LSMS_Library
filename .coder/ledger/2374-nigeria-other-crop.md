@@ -3,7 +3,10 @@
 - Machinery reused: `harmonize_food` in `Nigeria/_/categorical_mapping.org`, read by
   `_crop_labels()`; a crop code without a row fails the gate and its line is dropped.
 - One row added: 9996 -> `Other Crop`, the label 9999 has had in the earlier rounds.
-- Not `unknown_crop`: that is an unrecorded crop. No column ships the crop's name.
+- Not `unknown_crop`: that is an unrecorded crop. No column asks for the crop's name,
+  but on five of the 14 plots an "other unit" text holds one (listed in CONTENTS.org). Not read;
+  whether to use them is an open question for the maintainer.
+- Reported, not served: four 2010-11 harvest lines with a blank code, no name and a harvest.
 - Evidence for every label: `Nigeria/_/CONTENTS.org`, GH #2374.
 - Tests: `tests/test_gh2374_nigeria_other_crop.py`; `gh2374_other_crop` states the row for the
   #1537 comparison. Pinned 2024Q1 counts in the #1045 and #2179 tests rise by the 14 lines.
