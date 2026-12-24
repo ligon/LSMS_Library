@@ -221,3 +221,8 @@ In 13 linked households with two or more people still there, half or fewer agree
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
 > https://claude.ai/code/session_01HmzFWoGG8DRRg34nQsFnAE
+
+**After the review of `60c637a54` (2026-12-24).** The review asked for one change: `tests/test_ehcvm_plot_inputs_identity.py`
+built its expected 2021-22 ids from grappe and menage and failed with data for the renamed households. Without credentials it is
+skipped, so the unit tier does not show it, and this ledger's list of tests did not name it. The expected ids now go through
+`updated_ids`. The served data and the crosswalk did not change.
