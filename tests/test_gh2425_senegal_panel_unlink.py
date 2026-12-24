@@ -349,6 +349,8 @@ class TestAgainstTheFiles:
         self._has_raw_variables(name, got)
         assert len(ids) == KEYS[name]
         assert got["head_s01q00d"].groupby(level="i").nunique(dropna=False).eq(1).all()
+        head = got[got["s01q02"].eq(1) & got["s01q00aa"].ne(2)]      # the present head's own code
+        assert head["head_s01q00d"].equals(head["s01q00d"].rename("head_s01q00d"))
         assert ids <= set(own.values() if name.endswith("not-linked") else links)
         assert (got["PanelHH"].astype(str) == "Nouveau Ménage").all()
         assert {"all-preloaded-left-not-linked": lambda s: set(s.dropna()) == {2},

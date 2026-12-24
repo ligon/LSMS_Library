@@ -78,7 +78,29 @@ By people (people of 2018-19 matched on sex and birth year within one year / exa
 
 Each is alone the best fit of its grappe. 404-12 is not in 2021-22.
 
-(Builds, hashes and mutants of the final crosswalk: filled in after the runs.)
+Builds and tests of `c9827bec8` against `98642e781` (2026-12-24; the head after it corrects one line of
+the new test):
+
+- Cold, all 23 tables: after renaming the 78 ids in base's 2021-22 rows, every table is equal, row for
+  row and value for value; `Feature()` serves the same number of rows.
+- Warm, a second time in the process, and with `assume_cache_fresh=True`: equal to the cold build.
+  Cold requests of 2021-22 alone: equal to the slice of the full build; `plot_inputs` and `shocks`
+  alone differ from it in dtypes or lack columns only 2018-19 has, and equal base's once the ids are
+  renamed.
+- Cache hashes (every country, config only): 24 of 588 country-table and 48 of 2,495 wave-table
+  hashes move, all Senegal's and all of its; 0 of 53 build fingerprints. That it moves is the
+  positive control.
+- Blank forms: 404-12, the number of no 2021-22 household and now the id of 404-3, is in no 2021-22 file.
+- Issue 2401 has no Senegal table. No conflict with it (`4f3d1f62d`) or with development `555f16471`.
+- Tests with data: 925 passed, 2 skipped (two Uganda tests that say so). One line of the new test was
+  wrong at `c9827bec8` (it expected 585-3 and 585-10 among the plots; neither has one) and is corrected;
+  the new test file was run again whole.
+- Mutants, 13; each must fail the new tests. Caught by the served-table test alone: an unlinked household left on its
+  2018-19 id, a link missing from `panel_ids.json`. Caught by the tests on files and rule: an own id
+  of another form; an unlinked household linked again; "anybody gone" for "everybody gone"; the stray
+  check removed; 585-3 and 585-10, or 404-3, back on their own numbers; 495-5 unlinked; a fifth household
+  by name; 404-3 linked to another household; links to other numbers allowed; `head_s01q00d` taken
+  from any member (this one survived first; the test now compares the head's own row)
 
 ## 5 Not done
 
