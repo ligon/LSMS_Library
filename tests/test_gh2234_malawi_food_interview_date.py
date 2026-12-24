@@ -132,14 +132,12 @@ def _against_visits(frame):
 @pytest.mark.slow
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave,want', [
-    ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': None}),
-    ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': None}),
-    ('2024-25', {'households': 14835, 'dated': 14830, 'equal': 13385, 'over_30': None}),
+    ('2016-17', {'households': 14955, 'dated': 14953, 'equal': 14552, 'over_30': 4}),
+    ('2019-20', {'households': 14612, 'dated': 14612, 'equal': 13562, 'over_30': 11}),
+    ('2024-25', {'households': 14835, 'dated': 14829, 'equal': 13385, 'over_30': 4}),
 ])
 def test_delivered_counts(served, wave, want):
-    got = _against_visits(served.xs(wave, level='t'))
-    want = {k: v for k, v in want.items() if v is not None}
-    assert {k: got[k] for k in want} == want
+    assert _against_visits(served.xs(wave, level='t')) == want
 
 
 @pytest.mark.slow

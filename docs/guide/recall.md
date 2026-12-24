@@ -44,6 +44,47 @@ purchases describe the most recent transaction in the previous 30 days.
 Own production and in-kind food refer to seven days. There is no common
 duration for conversion, and the last purchase does not measure a 30-day sum.
 
+## When the food questions were asked
+
+A recall window ends on the day the questions were asked. `interview_date()`
+gives the days a household was visited. In a survey with two visits that does not
+say at which visit, or on which day, food was asked about. Where the source
+records it, the optional column `FoodInterviewDate` does:
+
+> the date the source gives for collecting the food consumption module.
+
+Malawi serves it for 2016-17, 2019-20 and 2024-25:
+
+| Wave | Cross-section (IHS) | Panel (IHPS) |
+|---|---|---|
+| 2016-17 | start of the food module | `consumption_date`: the cover date of the visit that collected food |
+| 2019-20 | start of the food module | `consumption_date`: the start of the food module |
+| 2024-25 | start of the food module | `consumption_date`: the start of the food module |
+
+In the 2016-17 panel the start of the food module was also recorded, and it
+differs from `consumption_date` for about 100 of 2,348 households. Those rows are the 2016-17
+households whose `i` does not begin with `cs-17-`.
+
+It is one date per household, repeated on each of its `visit` rows. Keep one row
+per household before counting or merging:
+
+```python
+import pandas as pd
+
+dates = ll.Country('Malawi').interview_date()
+food = dates.groupby(['t', 'i'])['FoodInterviewDate'].first()
+```
+
+It need not equal any visit's date. Usually it is then one day later. A few are
+months away from every visit, probably a slip in one of the two dates, and are
+served as recorded. To list them:
+
+```python
+gap = (dates['FoodInterviewDate'] - dates['Int_t']).abs()
+nearest = gap.groupby(['t', 'i']).min()
+far = nearest[nearest > pd.Timedelta(days=30)]
+```
+
 ## Unavailable waves
 
 `Country` raises `lsms_library.errors.PeriodUnavailableError` if a requested

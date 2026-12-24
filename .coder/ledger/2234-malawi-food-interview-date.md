@@ -1,0 +1,33 @@
+# Prior-Art Ledger -- #2234 Malawi's recorded date of the food module
+
+Base `b6fdf86d2`. Search tier: git + ripgrep. Inherits STANDING.md sections 2-4.
+
+## 1 Task
+
+Serve, on `interview_date`, the date the release gives for collecting the food consumption module, where a source states it. Visits, their keys and `Int_t` do not change.
+
+## 2 Existing machinery
+
+| Need | Anchor | Decision |
+| --- | --- | --- |
+| Visit rows | `Malawi/_/_malawi_interview_dates.py`, `local_tools.melt_visit_intervals` | Reuse. The melt drops other columns, so the food date is carried through it by source row. |
+| Date parsing | `datetime_parse.parse_datetime` | Reuse, in the hook. A per-file override of a YAML `datetime:` spec is refused, and the two samples name the field differently. |
+| Two source files | `dfs:` with `merge_on: [i]`, `merge_how: left` | Reuse. A food date without a visit row adds none. |
+| Refresh copies, 2024-25 | `2024-25/_/mapping.py`, `ihps24_refreshed` | Reuse the agree-then-keep check, extended to the food date. |
+| A name | canonical `data_info.yml`, #2231 (Uganda) | None exists or is proposed. New: `FoodInterviewDate`. |
+
+## 3 Definitions
+
+- `FoodInterviewDate`: the date the source gives for collecting the food consumption module. One per household, a day.
+- What the source field is, by wave and sample: `Malawi/_/CONTENTS.org` and `docs/guide/recall.md`.
+- Not used: `hh_g_start` (2013-14), which is the data-entry clock, a median 10 days later than the enumerator's date.
+
+## 4 Invariants
+
+No visit is added. Blank stays missing. A date far from every visit is served as recorded and counted. `interview_date` without the new column equals the base in keys, `Int_t` and `Derivation`.
+
+## 5 Alternatives not taken
+
+- A date per visit row, or an assignment to one visit: the food date can equal neither visit.
+- A new table: the date is a fact about the interview.
+- A per-row source flag: the source is fixed by wave and sample, and the 2016-17 panel is recognisable by its ids.

@@ -544,6 +544,57 @@ were measured.
 | 2019-20 |     3 | panel people with a Visit 2 status; the form asks a Visit 2 age, not released |
 | 2024-25 |     2 | see the 2026-11-25 entry                                                 |
 
+* 2026-12-23 -- interview_date: =FoodInterviewDate=, the recorded date of the food module (GH #2234)
+
+=FoodInterviewDate= is the date the release gives for collecting Module G, food
+consumption over the past week, which =food_acquired= reads.  It is one date per
+household, repeated on each recorded visit: a two-visit household has it twice.  The
+visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records a time.
+
+*What the source field is, by wave and sample*
+
+| Wave    | Sample        | Source                                                         |
+|---------+---------------+----------------------------------------------------------------|
+| 2016-17 | cross-section | Module G's start date (=hh_metadata.dta=, =moduleG_start_date=) |
+| 2016-17 | IHPS          | =consumption_date= on the cover, the date of one cover visit   |
+| 2019-20 | cross-section | Module G's start date (=HH_MOD_META.dta=)                      |
+| 2019-20 | IHPS          | =consumption_date=, equal to Module G's start date for all 3,178 |
+| 2024-25 | cross-section | Module G's start date and time (=hh_mod_meta.dta=)             |
+| 2024-25 | retained IHPS | =consumption_date=, equal to Module G's start for all 2,763 cover rows |
+
+- *No document explains =consumption_date=.*  Its label is "Date consumption data
+  collected".  The printed forms have a box for the start date of Module G.
+- *2016-17 IHPS is the one that is not a module start.*  =consumption_date= is the
+  =interviewDate= of the food file (=hh_mod_g1_16.dta=) for all 2,508 households, and the
+  cover date of Visit 1 for Panel A or of Visit 2 for Panel B and combined visits, as the
+  information document says (=ihps_2016_bid_updated_final.pdf=, section 5.20).  Module G's
+  own start date (=hh_meta_16.dta=) exists for 2,345 of them and differs on about 100 of
+  its 2,348 rows, 14 by more than 30 days.  The rows need no flag: they are the
+  2016-17 ids without the =cs-17-= prefix.
+- *2004-05 and 2010-11 have none.*  No held data file dates the food module.  The
+  2010-11 consumption file has only a month and year "of interview".
+
+*Against the cover's visit dates* (households)
+
+| Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
+|-----------------------+------------+----------------+-------------+------------------------------------+---------|
+| 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
+| 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |
+| 2019-20 cross-section |     11,434 |         10,620 |         814 |                                  5 |       0 |
+| 2019-20 IHPS          |      3,178 |          2,942 |         236 |                                  6 |       0 |
+| 2024-25 cross-section |     12,888 |         11,660 |       1,223 |                                  3 |       5 |
+| 2024-25 retained IHPS |      1,947 |          1,725 |         221 |                                  1 |       1 |
+
+Most of the dates that equal no visit are the day after one: the questionnaire was begun
+on the cover's date and Module G on the next.  Those more than 30 days away are probably
+slips in one of the two dates; they are served as recorded.  =docs/guide/recall.md=
+shows how to list them.
+
+- *2024-25, one household not served.*  1,948 households are retained.  =0301-001= has a
+  food date (25 July 2024) and a blank cover date, so it has no visit row, and none is made.
+- *2024-25, the 815 refreshed IHPS households* are served under their IHS6 ids.  Both files
+  carry the same food date for all 815, and the build stops if they ever differ.
+
 * 2026-11-26 -- Parse the five existing civil interview-date waves (GH #1045)
 
 The API serves an interview date per reported visit, not the separate start
@@ -565,7 +616,8 @@ The 2024-25 cover wiring is separate (GH #1275).
   ISO day strings. The file supplies the Visit-2 scope, not an ID convention.
   Only the 2016-17 panel Visit-2 field carries five =##N/A##= markers.
   Cross-section cases without a Visit-2 question do not count as missing.
-  The separate consumption-date field is not used.
+  The separate consumption-date field is not used for =Int_t=; since GH #2234 it is
+  =FoodInterviewDate= (entry above).
 
 * 2026-11-27 -- Nseula is documented as cowpea; survey routing unchanged (GH #1228)
 
