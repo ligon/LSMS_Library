@@ -75,6 +75,40 @@ def inputs_c8_unrecorded_size_drop(wave):
     return _c8_raw_inputs(_folder(wave), keep='dropped')
 
 
+def inputs_c8_household_numbering(wave='2015-16'):
+    """The registry `inputs` callable for `w3-c8-household-numbering` (GH #2176).
+
+    One row per priced C8 record whose served `u` is not the container the price file
+    prints: the recorded number ``c8q2``, its printed label, the household numbering's
+    label and the price, indexed by the served (t, v, j, u, variety, obs).
+    """
+    import nigeria as ng
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    folder = _folder(wave)
+    foods, pieces = ng._crop_labels_from_anywhere(), []
+    for sp in ng._C8_SOURCE[folder]:
+        fn = str(countries_root() / 'Nigeria' / folder / sp['fn'])
+        raw = get_dataframe(fn, convert_categoricals=False)
+        label = get_dataframe(fn)[sp['unit']].astype('string')
+        code = pd.to_numeric(raw[sp['unit']], errors='coerce')
+        out = pd.DataFrame({
+            't': ng.PH_QUARTER[folder],
+            'v': raw.apply(lambda r: ng.cluster_id(r['state'], r['lga'], r['ea']), axis=1),
+            'j': pd.to_numeric(raw[sp['item']], errors='coerce').astype('Int64')
+                   .map(foods).astype('string'),
+            'u': ng.derive_c8_household_unit(code),
+            'variety': ng.C8_NO_VARIETY, 'obs': int(sp['obs']),
+            'item_cd': raw[sp['item']], 'c8q2': code, 'c8q2_label': label,
+            'household_label': code.map(ng.W3_PH_HOUSEHOLD_UNIT_CARD).astype('string'),
+            'c8q3': pd.to_numeric(raw[sp['price']], errors='coerce')})
+        printed = label.map(ng._canon_community_unit).astype('string')
+        keep = (out[['v', 'j', 'u']].notna().all(axis=1) & printed.notna()
+                & printed.ne(out['u']) & out['c8q3'].gt(0)).fillna(False)
+        pieces.append(out[keep])
+    return pd.concat(pieces).set_index(['t', 'v', 'j', 'u', 'variety', 'obs']).sort_index()
+
+
 def shocks(df):
     """W3 shocks: one row per experienced shock (GH #1917).
 
