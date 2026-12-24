@@ -294,9 +294,7 @@ Nigeria::community_prices::w3-c8-household-numbering:
     price, unchanged.  `u_native` keeps the label printed for the price form,
     size included.  Only rows whose container differs carry this key: 20,447 of
     26,586.  A number the two give the same container, such as 22 (Mudu) and 33
-    (Derica), keeps it.  Number 14 is "Tin" on the household form and is
-    served as `tin`, as in food_acquired; 2015Q3 and 2018Q3 serve their "TIN"
-    as Derica.
+    (Derica), keeps it.
   function: lsms_library.countries.Nigeria._.nigeria:derive_c8_household_unit
   inputs: lsms_library.countries.Nigeria.2015-16._.mapping:inputs_c8_household_numbering
   raw_variables: [c8q2, c8q3, item_cd, state, lga, ea]

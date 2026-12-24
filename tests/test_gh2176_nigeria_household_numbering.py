@@ -76,7 +76,7 @@ def test_u_is_the_household_container_and_u_native_the_printed_label(ng):
     # The key is on the rows whose container moved, and on no other.
     moved = out['u'].ne(plain['u'].reindex(out.index))
     assert out['Derivation'].eq(KEY).fillna(False).tolist() == moved.tolist()
-    assert {c for c in codes if moved[c]} == {c for c in codes if 11 <= c <= 112} - {22, 32, 33}
+    assert {c for c in codes if moved[c]} == {c for c in codes if 11 <= c <= 112} - {15, 22, 32, 33}
     assert out['Price'].eq(100.0).all()
 
 
@@ -110,6 +110,21 @@ def test_the_other_round_of_the_folder_is_untouched(ng):
     assert other[['u_native', 'Derivation']].isna().all(axis=None)
     assert set(other.index.get_level_values('u')) == {'Congo', 'Kg'}
     assert 'u_native' not in combine_rounds(ph.drop(columns='u_native'), pp)
+
+
+def test_a_tin_is_not_a_derica_in_any_round(ng):
+    import sys
+    path = str(countries_root() / 'Nigeria' / '_')
+    sys.path.insert(0, path)
+    try:
+        import pp_community_prices as pp
+    finally:
+        sys.path.remove(path)
+    for source in ('W3-first', 'W3-second', 'W4'):
+        assert pp.pp_unit_map(source)[14] == 'tin' and pp.pp_unit_map(source)[40] == 'Derica'
+    # The joint label of 2019Q1 stays; so does the harvest decoder's reading.
+    assert ng._canon_community_unit('40. DERICA/TIN') == 'Derica'
+    assert ng._canon_unit('14. TIN') == 'Derica'
 
 
 def test_the_column_is_declared_optional():

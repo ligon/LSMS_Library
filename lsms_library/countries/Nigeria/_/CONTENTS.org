@@ -2932,15 +2932,16 @@ recorded number.  That moves =u= on 20,447 of the round's 26,586 rows (location 
 15,162; location 2: 5,285; all 487 clusters).  Each carries the key
 =Nigeria::community_prices::w3-c8-household-numbering=.  =u_native= keeps the
 label the price files give the number, size included, on every row of the round.
-No price and no row changes, and no other round does.  Eight rows with a number
+No price and no row changes, and in the other rounds only the tins do (below).  Eight rows with a number
 from 11 to 112 keep their container: 22 (Mudu Large) and 33 (Derica Very Large)
 are not on the printed household card, but the label list of =s10bq3b= in
 =sect10b_harvestw3.dta= gives them the community card's.
 
-*Number 14 is =tin= in this round only.*  The household card prints "Tin", and
-=food_acquired= serves it as =tin=.  47 rows.  The 170 rows of 2015Q3 and 2018Q3
-with number 14, "TIN", are served as Derica, as before; whether they should be
-=tin= too has not been decided.
+*Number 14, "Tin", is =tin= in every round of this table* (second ruling,
+2026-12-24), as =food_acquired= serves it: 47 rows of 2016Q1, and 39 of 2015Q3
+and 131 of 2018Q3 that were served as Derica.  The survey's weights say a tin is
+not a derica (ledger).  2019Q1's number 40, "DERICA/TIN", stays Derica.
+=crop_production= still reads a harvest unit "TIN" as Derica (=_canon_unit=).
 
 *Joining to household units* now rests on this: both sides follow one numbering, by
 inference from the prices below.  No document states which list the enumerators

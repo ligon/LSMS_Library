@@ -239,7 +239,6 @@ class TestBuilt:
         assert len(pairs) > 30
         got = nigeria_module.derive_c8_household_unit(pairs['code'])
         want = pairs['label'].map(nigeria_module._canon_community_unit).astype('string')
-        want = want.mask(pairs['code'].isin([14, 15]), 'tin')
         assert got.notna().all() and got.eq(want).all()
 
     def test_household_numbering_is_the_files_whole_label_list(self, nigeria_module):

@@ -5,6 +5,9 @@ form's numbering; the printed label is kept in a column of its own; every change
 marked; prices do not change. It replaces the first ruling of the same day (keep the
 recorded labels and mark the rows), which was never merged.
 
+Second ruling (maintainer, 2026-12-24, "Derica->Tin"): number 14, "TIN", is `tin` in 2015Q3
+and 2018Q3 too.
+
 ## Baseline
 
 - `community_prices.u` was the community file's own label, without its size.
@@ -157,17 +160,19 @@ more); clusters where only one unit is recorded are not judged; numbers without 
 
 ### Number 14: "Tin" or "Derica"
 
-`tin` here, because the household card prints Tin and `food_acquired` serves `tin`. The
-other rounds of this table are left alone; the maintainer has not been asked about them:
+`tin` in every round of this table since the second ruling:
 
-| table and round | source | served |
-|---|---|---|
-| `community_prices` 2016Q1, 47 rows | number 14, household card "Tin" | `tin` |
-| `community_prices` 2015Q3, 39 priced records | number 14, "TIN" | Derica |
-| `community_prices` 2018Q3, 131 priced records | number 14, "TIN" | Derica |
-| `community_prices` 2019Q1 | number 40, "DERICA/TIN" | Derica |
-| `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` |
-| `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` |
+| table and round | source | before | served |
+|---|---|---|---|
+| `community_prices` 2016Q1, 47 rows | number 14, household card "Tin" | Cigarette cup | `tin` |
+| `community_prices` 2015Q3, 39 rows | number 14, "TIN" | Derica | `tin` |
+| `community_prices` 2018Q3, 131 rows | number 14, "TIN" | Derica | `tin` |
+| `community_prices` 2019Q1 | number 40, "DERICA/TIN" | Derica | Derica |
+| `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` | `tin` |
+| `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` | `tin` |
+
+The change is one entry in `_COMMUNITY_UNIT_LABELS`, which only `community_prices` reads. The
+harvest decoder `_canon_unit` still reads "TIN" as Derica in `crop_production`; not asked.
 
 A tin is not a derica:
 
@@ -178,9 +183,6 @@ A tin is not a derica:
   and none has 13, the household card's cigarette cup.
 - The size of the tin is not recorded and plainly varies: 19 coconut oil rows cost about 120,
   one row of rice 4,500. No single weight fits.
-
-Serving `tin` in 2015Q3 and 2018Q3 too would give one rule and equal `food_acquired`. It is a
-separate question.
 
 ## Proof
 

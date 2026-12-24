@@ -989,6 +989,10 @@ _COMMUNITY_UNIT_LABELS = {
     # Preferred Labels (codes 251 and 4).
     'bag of 20 sachets': 'Bag of 20 Sachets',
     'centlitres (cl)': 'cl',
+    # GH #2176 (ruling @ligon 2026-12-24): a tin is not a derica.  `tin` is
+    # food_acquired's label for the same number 14 (2015Q3, 2016Q1, 2018Q3).
+    # W4 PH's joint '40. DERICA/TIN' stays Derica.
+    'tin': 'tin',
 }
 
 
@@ -3772,11 +3776,11 @@ def derive_c8_household_unit(code, card=None):
     (GH #2176; ruling @ligon 2026-12-24).
 
     ``card`` is ``{number: label}``, by default :data:`W3_PH_HOUSEHOLD_UNIT_CARD`.
-    Decoded as every C8 unit is, without its size, but a card's "Tin" is `tin`, as in
-    `food_acquired`, and not `Derica`.  NA where ``card`` has no such number.
+    Decoded as every C8 unit is, without its size.  NA where ``card`` has no such
+    number.
     """
     card = W3_PH_HOUSEHOLD_UNIT_CARD if card is None else card
-    units = {k: 'tin' if v == 'Tin' else _canon_community_unit(v) for k, v in card.items()}
+    units = {k: _canon_community_unit(v) for k, v in card.items()}
     return pd.to_numeric(code, errors='coerce').map(units).astype('string')
 
 
