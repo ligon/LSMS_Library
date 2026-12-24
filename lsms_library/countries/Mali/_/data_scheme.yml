@@ -386,7 +386,8 @@ Data Scheme:
     # EHCVM (GH #1483): own s16b household input slots, q02=1 only, on
     # plot_id='Farm-level'. No amount gate, parcel allocation or EACI reducer.
     # Quantity/u=q03a/b, Purchased/Quantity_purchased=q08/q09a; gifts and
-    # purchase units have independent optional carriers below. q09c stays raw.
+    # purchase units have independent optional carriers below. q09c is
+    # Value_purchased (GH #2214) and also stays raw.
     # Input_native/input_code_native retain own type identity; the injective
     # source-label projection preserves each known slot on this existing key.
     # DAP catch-all stays literal, never pure DAP; NPK grade is not inferred.
@@ -469,11 +470,13 @@ Data Scheme:
     # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
     # parcel rows keep the group-only interpretation above. Improved is NA in
     # s16b and s16a and remains REQUIRED/loud.
-    # The purchase unit.  EHCVM s16b rows: s16bq09b as recorded (not through the
-    # u table).  2014-15 Farm-level rows: s2dq09b, the one unit the pair's lines
+    # The purchase unit.  EHCVM s16b rows: s16bq09b through Mali's u table, as
+    # are Unit_received_as_gift (s16bq07b) and the applied u, so the card's code
+    # 5 reads Charretée (GH #2299, "Charretée everywhere" 2026-12-23).
+    # 2014-15 Farm-level rows: s2dq09b, the one unit the pair's lines
     # with an amount agree on (GH #2214, ruling (c) 2026-12-22), through Mali's
     # u table, in the plot u spellings (Kg, Charretée, ...; ruling 3,
-    # 2026-12-22).  2017-18's s7bq09b is not served.
+    # 2026-12-22).  2017-18 Farm-level rows: s7bq09b by the same rule (GH #2299).
     Unit_purchased:
       type: str
       optional: true
@@ -482,7 +485,8 @@ Data Scheme:
     # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
     # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,998 / 999,999
     # decoded per line at the read (tier B; rulings (c) and 2, 2026-12-22;
-    # 999,998 since the round-3 review of PR #2260, R1).
+    # 999,998 since the round-3 review of PR #2260, R1); EHCVM s16b rows
+    # (2018-19, 2021-22), s16bq09c, the amount paid for the quantity bought.
     # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
     Value_purchased:
       type: float

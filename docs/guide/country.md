@@ -551,6 +551,27 @@ serves. A summary count of 0 means nothing was found only where
 `judged` is positive. Each count is a lead to check against the
 questionnaire, not a finding of error.
 
+## Implausible quantities and prices
+
+Reading a table can warn that some of its quantities, areas, hours or prices are
+implausible (`QuantityImplausibleWarning` and its subclasses). The rows are
+served unchanged. The message gives the country, wave, table, field and number
+of rows, and no example rows, which keeps a job's log short and readable. The
+rows themselves are one call away:
+
+```python
+from lsms_library.quantity_audit import quantity_reports
+crops = ll.Country('Nigeria').crop_production()
+rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['offenders']]
+```
+
+The reports end with the process, so a batch job must read them before it exits.
+
+| Variable | Effect of `1`, `true` or `yes` |
+|---|---|
+| `LSMS_QUANTITY_DETAIL` | The messages also print up to a dozen example rows, with household ids and amounts. |
+| `LSMS_QUANTITY_STRICT` | The first finding raises `QuantityImplausibleError`. Its text follows the same rule. |
+
 ## Supported Countries
 
 Countries are organized under `lsms_library/countries/` (or the tree named by
@@ -595,7 +616,10 @@ never need it.
 On the command line, `lsms-library waves|tables --country <name>` prints the
 refusal and exits 1. `lsms-library countries` lists exactly `ll.countries()`.
 
-*Known exception (#915-a, undecided).* An entry that is a symlink to a
-directory **outside** the root is listed by `ll.countries()` but refused as
-path traversal. A relative or symlinked `LSMS_COUNTRIES_ROOT` is fine; only
-the entry escaping the root is affected.
+*An entry symlinked out of the root (GH #1085, ruling (a), 2026-12-21).* An
+entry that is a symlink to a directory **outside** the root is neither listed
+by `ll.countries()` nor accepted: `Country()` refuses it as path traversal.
+Both read one predicate, `catalog._resolves_within`. A symlinked entry whose
+target stays inside the root is listed and accepted like its target, and a
+relative or symlinked `LSMS_COUNTRIES_ROOT` is fine. Until #1085, such an
+entry was listed and then refused.

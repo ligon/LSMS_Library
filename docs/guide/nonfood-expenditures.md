@@ -124,7 +124,7 @@ says nothing about this table; use `RecallWindow`.
 ## Nigeria
 
 `t` is the visit: two per wave, after planting and after harvest. The 6-month and
-12-month windows of the later visit reach back past the earlier one, so do not add a
+12-month windows of the later visit can reach back past the earlier one, so do not add a
 household's two visits for those items.
 
 Rows and `Answer` mean what they mean for Ethiopia: an amount, 0 where 0 was recorded beside
@@ -141,8 +141,8 @@ rows with an amount above 0, not all rows.**
 One more NA row, in 2016Q1, has an answer no document explains (`undocumented`). 37 of the
 amounts are beside a No (2 in 2011Q1, 34 in 2012Q3, 1 in 2013Q1); `Answer` is `no` there.
 
-Nearly all the blank questions of 2012-13 are whole lists left blank. 95 households in 2012Q3
-and 31 in 2013Q1 have every list blank, so all their rows are NA. **Add up a
+Nearly all the blank questions of 2012-13 are from households with a whole list blank. 95
+households in 2012Q3 and 31 in 2013Q1 have every list blank, so all their rows are NA. **Add up a
 household with `sum(min_count=1)`: a plain `sum()` turns these households into zero
 spenders.** In 2012Q3 nearly all are marked as completed interviews, so the reason is not
 known. In 2013Q1, 19 of the 31 did not complete the interview (moved or refused, for
@@ -175,7 +175,8 @@ households = nonfood.reset_index()[['t', 'i']].drop_duplicates()
 kerosene = kerosene.reindex(households.set_index(['t', 'i']).index, fill_value=0)
 ```
 
-For poles and for thatch the amount is the value of what the household gathered or bought.
+For poles and for thatch the amount is the value of what the household consumed, whether
+gathered or bought.
 
 ### Wave 5 asks another list
 

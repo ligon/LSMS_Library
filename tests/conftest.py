@@ -72,8 +72,8 @@ def aws_creds_available() -> bool:
     (GH #1031).  ``DVCFileSystem`` never reads it (``local_tools._build_dvcfs``
     overrides ``credentialpath``), so a file there opened this gate on
     credentials the reader never sees; CI now writes (2), as a user has it.
-    ``data_access._check_remote_access`` still accepts it as a legacy
-    fallback (GH #1064).
+    ``data_access._check_remote_access`` no longer counts it either (GH #1064,
+    ruling 2026-12-21).
 
     ``s3_creds_path`` is loaded from ``lsms_library/config.py`` BY FILE, not
     imported: ``import lsms_library.config`` runs the package ``__init__``
@@ -200,6 +200,12 @@ def _build_keys_end_with_the_file():
     registry = sys.modules.get("lsms_library._build_registry")
     if registry is not None:
         registry.clear_caches()
+
+
+@pytest.fixture
+def site_q_detail(monkeypatch):
+    """Row detail in Site Q's messages, for a test of that text (GH #2354)."""
+    monkeypatch.setenv("LSMS_QUANTITY_DETAIL", "1")
 
 
 @pytest.fixture

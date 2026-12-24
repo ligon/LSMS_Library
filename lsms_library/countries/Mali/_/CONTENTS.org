@@ -4110,6 +4110,78 @@ hook now serves =d= in vague 1 and =e= in vague 2, and raises =ShockLayoutError=
 release stops showing this layout.  True share 0.632 -> 0.736; 2,197 of 9,837 rows change, all in
 vague 2.  So =AffectedConsumption= is comparable across vagues and with 2021-22 only
 from this change on.
+* 2026-12-21 -- =labels== with a wave column on the crop tables relabels every crop to =x= (GH #1964)
+
+/Superseded, 2026-12-23: by the maintainer's ruling of that day an =x= or
+=---= cell is a missing label, so a wave column relabels nothing.  Every
+count below describes the behaviour before that ruling; the last paragraph
+gives the behaviour since.  (Superseded in part before that, 2026-12-22: the
+rulings of that day sum a group whose rows agree in every column, retiring
+the =relabel-dedup= keys, and declare =crop_production='s =Area_ha=
+additive.)/
+
+=harmonize_food='s columns =2014-15=, =2018-19= and =2021-22= hold =x= where
+the item occurs in that wave and =---= where it does not (the org reader
+reads =---= as missing); they are not labels.  =u=, =harmonize_input=,
+=harmonize_labor_source= and =harmonize_industry= have wave columns of the
+same kind.
+=labels== accepts any text column (the GH #787 contract refuses numeric
+columns only), so since GH #1964 made =labels== relabel the =crop= level,
+=crop_production(labels='2014-15')= serves 50,116 of 50,752 rows with crop
+=x=, and =plot_inputs(labels='2014-15')= 41,754 of 294,636 (most of the rest
+is =(not crop-specific)=).  The food tables rename =j= through the same table;
+they were not measured here.
+
+The GH #1964 merge (maintainer's rulings, 2026-12-21,
+=lsms_library/_relabel_sum.py=) then treats every crop of one plot as one
+key.  Measured cold in private roots, before and after the serve-once
+change, under
+=2014-15= / =2018-19= / =2021-22=:
+
+| table           | groups              | served once    | summed              | left (rows)                                   |
+|-----------------+---------------------+----------------+---------------------+-----------------------------------------------|
+| crop_production | 827 / 775 / 796     | 229 / 217 / 224 | 297 / 278 / 286    | 301 / 280 / 286 (658 / 591 / 614)             |
+| plot_inputs     | 3,026 / 2,722 / 2,723 | 79 / 76 / 76  | 669 / 622 / 623    | 2,278 / 2,024 / 2,024 (5,904 / 4,760 / 4,760) |
+
+Under the rulings of 2026-12-22 (cold, on development =dec18ef52=,
+before and after the build,
+2026-12-22) the identical groups are summed with the rest, so the summed
+column becomes 526 / 495 / 510 on =crop_production= and 748 / 698 / 699 on
+=plot_inputs=, 229 / 217 / 224 and 79 / 76 / 76 of them identical.  The
+left groups, and the rows each call serves, are unchanged.
+
+=Input_native= and =input_code_native= (the native input label) veto 2,235 /
+1,984 / 1,984 =plot_inputs= groups.  The groups served once are all different
+crops sharing the marker, never forms of one crop: Haricots secs/Mil 27-28,
+Mil/Sorgho 26, Haricots secs/Sorgho 24, Arachide/Sorgho 14 and so on; the
+full list is in =.coder/ledger/sweep-framework-small-20261221.md=.  These
+counts measure the marker, not a grouping of crops.  Before the
+ruling of 2026-12-23, =Feature= dropped Mali under =LSMS_GRAIN_STRICT=1= for
+every one of the three columns, on both tables, and such a call warned
+=LabelCollisionWarning= for the groups it left.
+
+Since the maintainer's ruling of 2026-12-23 ("The '---' label (and the 'x',
+which I think *should* be '---' are meant to indicate that the label doesn't
+appear in a given column (such as '2018-19') and should be parsed as
+missing") an =x= or =---= cell is a missing label wherever
+=labels== resolves a column.  So a wave column renames nothing: the item keeps
+its Preferred Label and is reported in =labels_unmatched= with
+=LabelPassThroughWarning= (=LSMS_LABELS_STRICT= makes it fatal).  Measured
+cold, before and after the marker change, under each of the three
+columns:
+=food_acquired=, =community_prices=, =crop_production=, =plot_inputs= and
+=crop_disposition= each equal the Preferred view (=crop_production= 50,752
+rows, =plot_inputs= 309,317, =crop_disposition= 20,272, each with 0
+repeated keys, where =crop_disposition= used to serve 5,476 to 6,004);
+=food_expenditures= and =food_quantities= equal it after =sort_index= (their
+=reaggregate= groupby sorts, as on every =labels== call), where every food
+of a wave used to be summed into one =x= row (=food_expenditures= 44,158 to
+52,089 rows against 297,264).  In the dictionary form
+(=food_acquired(labels={'u': '2018-19'})=) a marker serves the Preferred
+Label, where it served =x= (113,995 to 118,320 rows) or NaN (80,186 to
+84,511).  The cells themselves are unchanged: here =x= marks
+the waves an item DOES occur in, so rewriting it to =---= would erase that.
+
 * 2026-11-05 -- 2018-19 food labels reach =harmonize_food= (GH #1513)
 
 Every =s07bq01= label of 2018-19 carries seven leading spaces, and the =mappings:= lookup in =data_info.yml= is exact, so =j= was served
@@ -4997,7 +5069,8 @@ were types s7b says were NOT used; their purchase was not asked, and they are no
 
 *Residuals.*
 - =s7bq09b= (the purchase unit) is not served, and 5 =(i, input)= groups sum lines recorded in
-  different units.
+  different units.  /Superseded in part 2026-12-23 (GH #2299, below): =s7bq09b= is served as
+  =Unit_purchased=, NA on those 5 groups, whose quantity is still the sum./
 - s7d and s7b disagree on use: of 11,968 =(i, input)= pairs with a positive plot quantity, s7b
   answers "used" for 10,252, "not used" for 1,663 (so =s7bq08= was not asked) and nothing for
   53.  Of those 1,716, two are =EACI17_649004='s DAP and Herbicide (served True, above); the
@@ -5149,6 +5222,7 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   finds no other: =s2dq09a='s 9, on 11 phytosanitary lines in litres with a value paid, is a
   quantity.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
+  /Superseded 2026-12-23 (GH #2299, below): 2017-18 serves it by the same rule./
 - Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
 - s2d's unqualified =Charretée= (115 rows) and its =Tonne= (13) have no counterpart among the
   wave's plot =u= spellings, which record donkey or ox carts (=Cart (donkey)=, =Cart (ox)=) and no
@@ -5158,13 +5232,101 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   =Charrette=, ...), outside the =u= table, so 2014-15 reads =Kg= and =Charretée= where the later
   waves read =Kilogramme= and =Charrette=.  Togo, Benin, Senegal, Côte d'Ivoire and Tanzania
   convert theirs (round-3 review of PR #2260, §2.4).  A follow-up for Mali's purchase units as a
-  whole.
+  whole.  /Superseded 2026-12-23 (GH #2299, below): all three s16b units go through the table./
 - With =Unit_purchased= served, Site Q's plot-purchase screen now judges 2014-15's purchases:
   1,574 rows, in six cells of at least 30 (=Kg= Urea 630, DAP 308, Other inorganic 254, NPK 96,
   Manure 32; =Charretée= Manure 89; re-measured after ruling 3).  It files no report on the
   served data.  As a positive control, one =Kg= Urea purchase set to 1,000 times its cell's p90
   (400 kg) is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity=
   offenders it already had.
+
+
+* 2026-12-23 -- =plot_inputs=: the s16b amount paid is =Value_purchased= (GH #2214)
+
+Sue (EHCVM purchases owner).  Ordered by the maintainer on 2026-12-23, on #2260's terms.
+
+*The idiosyncrasy.*  EHCVM section 16B is household x input with no parcel, so each applied
+line (=s16bq02= = 1) is already the Farm-level row that holds the household's purchase.  The
+payment is served once, on that row, with nothing summed; the s16a parcel rows carry NA.
+
+- *Source.*  =s16bq09c=, the amount paid for the quantity bought, as recorded.  Wording:
+  2018-19 "16B.09c. Montant (CFA)" under "Quelles sont la quantité et la valeur totale de
+  [INTRANT] achetées?"; 2021-22 "16B.09c. Quelle est la valeur totale [INTRANT] achetée?".
+  Both printed forms have a MONTANT (F CFA) column (2018-19 =.xls=, 2021-22 PDF p.85).
+- *Codes.*  None: no zero, no code-shaped value, and =get_dataframe= decodes nothing in
+  =s16bq09c=, so =missing_codes.yml= is untouched.  Missing stays NA.
+- *Served* (cold, against development =29b828c5a=): 2018-19 5,362 rows, CFA 334,003,785
+  (largest 10,334,000, for 4,700 kg of NPK, about 2,200 CFA per kg, which looks like an extra
+  digit; served as recorded, and no screen covers amounts; 4 Oui lines record no amount); 2021-22 4,801
+  rows, CFA 315,575,332.  =Quantity=, =Quantity_purchased=, =Purchased= and the row counts
+  do not move.
+- *2021-22 "did not buy" with an amount* (ruling, 2026-12-23: serve as recorded, the GH #2006
+  rule; never read Non as a known zero).  11 lines answer 16B.08 Non and still record an
+  amount, with no quantity or unit: 7 households, CFA 946,580.  One household holds four
+  of them (CFA 779,080, the largest 337,500 for herbicide).  They are served beside
+  =Purchased= False.  2018-19 has none.
+- *The one 2 CFA amount* (2021-22): 429 tonnes of urea bought for 2 CFA,
+  beside 1,000 tonnes used.  Served as recorded; it is the only amount in either wave off the
+  five-franc grid.
+- Seen, not acted on: 2021-22 =s16bq03a= (quantity used) holds 98 four times and 99 once, not
+  decoded.
+
+Counts: =.coder/ledger/sweep-ehcvm-purchases-20261223.md=.  Tests:
+=tests/test_gh2214_value_purchased.py=.
+
+* 2026-12-23 -- =plot_inputs=: the purchase unit in every wave, through the =u= table (GH #2299)
+
+Sue (EHCVM purchases owner).  Ordered by the maintainer on 2026-12-23; ruling "Charretée
+everywhere" the same day.
+
+*The idiosyncrasy.*  The three 16B unit questions (=s16bq03b= used, =s16bq07b= gift,
+=s16bq09b= purchase) share one card: Gramme, Kilogramme, Tonne, Litre and code 5, which the
+released files of both EHCVM waves label *Charrette*.  All four printed forms (2018-19 =.xls=
+vagues 1 and 2; 2021-22 PDF p.85, both vagues) print *05=Charretée* at 16B.03 (used) and 16B.09
+(bought), and *05=Charrettée* at 16B.07 (gift).  The =u= table had no
+=Charrette= row, so the applied =u= passed through as =Charrette= at read time, while the
+2014-15 purchase unit read =Charretée= and the s16b purchase and gift units were served raw.
+EAC-I 2017-18 recorded its purchase unit (=s7bq09b=) and did not serve it.
+
+*What changed.*
+- The =u= table gains =Charrette | Charretée=.  =Unit_purchased= and =Unit_received_as_gift=
+  go through it at build time (=mali.ehcvm_acquisition_units=, which refuses a recorded label
+  with no row); the applied =u= keeps its read-time mapping and so reads =Charretée= too.
+- *A key change in =Feature=, a column change in =Country=.*  The rows recorded in code 5
+  move from =u= = Charrette to Charretée: 2,550 rows in 2018-19 and 2,108 in 2021-22.
+  =Country('Mali').plot_inputs()= declares =(t, i, plot_id, input, crop)= and serves =u= as a
+  column, so there those rows change a column value and no key moves.
+  =Feature('plot_inputs')= has =u= as an index level, so there the same rows change key.  No
+  two rows land on one key (after the move the key sets of development and this branch are
+  identical, in =Country= and in =Feature=), and =Quantity=, =Quantity_purchased= and the row
+  counts are unchanged.
+- =Unit_purchased=: Kilogramme -> Kg 3,704 (2018-19) and 3,117 (2021-22); Charrette ->
+  Charretée 78 and 29.  =Unit_received_as_gift=: Kilogramme -> Kg 263 and 115; Charrette ->
+  Charretée 261 and 109.  Gramme, Litre and Tonne are spelled as before.
+- *2017-18*: =s7bq09b= is coded (Gramme, Kilogramme, Tonne, Litre, Sac, Sachet, Charette asine,
+  Charette bovine, Bidon, Boîte, Autre; no missing-value code), every label has a row, and
+  every line with an amount has a unit.  By 2014-15's rule a pair takes the one unit every
+  amount line gives: of 5,061 Farm-level rows with a quantity bought, 5,056 get a unit (Sac
+  2,985, Litre 809, Bidon 567, Kg 357, Sachet 243, Boite 36, Cart (donkey) 35, Tonne 8, Cart
+  (ox) 7, Gramme 7, Autre 2) and 5 get NA, all =Other inorganic=, which pools six s7b types:
+  four households bought a Complexe céréale in Kilogramme and a Complexe coton in Sac, and one
+  bought in carts and in Sac.  Their =Quantity_purchased= stays the sum as recorded.
+- *Site Q.*  With a unit served, 2017-18's purchases are judged for the first time: one new
+  report, 4 =Quantity_purchased= rows over 100x their cell's p90.  The units are right; the
+  quantity box holds something else (review 8ea10b90, F3, re-read from =eaci17_s07bp2.dta=):
+  - Herbicide, Litre: 4,000 bought for CFA 8,000, 2 litres used; the cell's median price is
+    4,000 CFA per litre, so the box holds the price.
+  - Herbicide, Sachet: 4,000 bought for CFA 4,000, 3 sachets used: the box holds the amount paid.
+  - Fungicide, Sachet: 1,075 bought for CFA 1,075, and 1,075 used: both boxes hold the amount.
+  - DAP, Sac: 6,000 bought for CFA 11,000, about the price of one sack (median 11,500), with
+    30 kg used.  A slip of another kind; what 6,000 stands for is not clear.
+  Nothing is changed; the slips were in the file before, and serving the unit lets the screen
+  see them.  Under =LSMS_QUANTITY_STRICT=1= Mali 2017-18 =plot_inputs= now raises.
+- Every other Mali table, and 2014-15, are frame-equal to development: no other table serves
+  =Charrette= (=crop_production='s =u= and =Unit_sold= already read =Charretée=).
+
+Counts: =.coder/ledger/sweep-ehcvm-purchases-20261223.md=.  Tests:
+=tests/test_gh2299_mali_purchase_units.py=, =tests/test_gh2214_mali_farm_level_purchase.py=.
 
 
 * 2026-11-10 -- current served-strata source trace (GH #1577)
@@ -5936,8 +6098,9 @@ Mali 2018-19's household-refuse answer (16A.25-26) and inorganic application cou
 
 =SourceProductCode= keeps the recorded =s05q01= product code, not an optional label and not the household crosswalk's =Code= column.
 Under the Preferred view, =variety= is the native code when distinct s05 products share =j= and is =unknown_variety= otherwise.
-The optional =2018-19= selector can rename different Preferred items to the same coverage flag, such as =x=.
+An optional label column that gives different Preferred items one label puts them on one key.
 Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
+The =2018-19= column no longer does this: its =x= and =---= cells are missing labels (maintainer ruling, 2026-12-23), so =labels='2018-19'= serves the Preferred view with every item reported, and =tests/test_gh821_mali_s05_community_prices.py= tests the grouping with an injected column of shared labels.
 The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
 This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.
 

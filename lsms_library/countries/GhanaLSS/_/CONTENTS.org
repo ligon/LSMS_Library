@@ -5477,6 +5477,41 @@ FIXED six-row list, so a zero means the household spent nothing on that
 category) but NOT in the per-crop blocks above, where a crop is listed only
 when it had an expense.
 
+** =Area_ha= overlaps where a household intercrops (GH #1964, 2026-12-22)
+
+=crop_production.Area_ha= (1987-88, 1988-89) is CROPH Q2, "acres harvested",
+times 0.404686, per household-crop line; =intercropped= is CROPD Q13.
+Measured 2026-12-22 (cold, private root), a household's crop
+areas against =Y09A.ACRFRM= (acres farmed; 31,776 of 37,280 rows matched;
+3,106 households with a positive crop area and a positive farm): they sum to
+a median 2.00 times the farm where any line is intercropped (2,370 of 2,960
+households above it), 1.00 where none is (18 of 146).  So the areas on
+intercropped lines overlap, as they would if each crop of a mixed field
+reported the field's area: Q2 is not a crop's share.  They are seldom the
+farm area repeated, though: all of a household's areas are equal in 596 of
+4,569 households with two or more crop lines, and 860 of 37,132 such lines
+equal the farm.  The mechanism is an inference; the overlap is measured.
+The 1.00 median where nothing is intercropped is the check that =ACRFRM= is
+a fair denominator.  Sum =Area_ha= over a household's crops only with this
+in mind.
+
+The maintainer's ruling of 2026-12-22 declared =Area_ha= additive in the
+canonical =data_info.yml=, so a =labels== call sums it where a relabel puts
+two crops on one key (=lsms_library/_relabel_sum.py=).  That fits
+EthiopiaRHS, whose area is each crop's share of its plots (one 1994a
+household's sum exceeds its land, served as summed by a further ruling of
+that day; EthiopiaRHS's =CONTENTS.org=), and
+would double-count here.  It cannot happen today: no label column of
+=harmonize_food= (=Aggregate Label=, the seven wave columns, =FCT Code=)
+gives two of the 32 =agric_crop= labels one label, measured on the data (0
+groups) and pinned on the config
+(=tests/test_gh1964_relabel_sum.py::test_ghanalss_crops_map_one_to_one_under_every_label_column=).
+A crosswalk edit that buckets two GhanaLSS crops would sum their areas;
+that test fails first.  Re-checked 2026-12-22 on PR B merged with
+development =48660b937= (cold, private root): 0 groups under
+each of the 9 columns, and the same household figures (3,106 households;
+2,388 over the farm, median 1.93).
+
 ** Feature assembly drops null-key food rows separately from visit summation (2026-10-14)
 
 =Country('GhanaLSS').food_acquired()= retains the integer =visit= axis

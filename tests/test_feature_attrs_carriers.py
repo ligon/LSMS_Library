@@ -64,15 +64,15 @@ class TestTheRegistry:
         # `sampling` for GH #793; `period` for GH #851 Phase II;
         # `coordinates_withheld` for GH #1943; `labels_ambiguous` for GH #787
         # item 1 (ruling R15 (a)); `missing_codes` for GH #1983;
-        # `crop_disposition_valuation` (GH #2015 stage 2) and
-        # `crop_disposition_uses` (GH #2264); `consumption_harmonised` for
-        # GH #2212; `farm_participation` for GH #2211; `unknown_age_members`
+        # `labels_collisions` for GH #1964; `crop_disposition_valuation` (GH #2015
+        # stage 2) and `crop_disposition_uses` (GH #2264); `consumption_harmonised`
+        # for GH #2212; `farm_participation` for GH #2211; `unknown_age_members`
         # for GH #2023.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
              "coordinates_withheld", "labels_ambiguous", "iu_coverage",
-             "missing_codes", "crop_disposition_valuation",
+             "missing_codes", "labels_collisions", "crop_disposition_valuation",
              "crop_disposition_uses", "consumption_harmonised",
              "farm_participation", "unknown_age_members"]
 
@@ -102,9 +102,11 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[10].per_country
         assert F._ATTRS_CARRIERS[11].keys == ("missing_codes",)
         assert not F._ATTRS_CARRIERS[11].per_country
-        assert F._ATTRS_CARRIERS[15].keys == ("farm_participation",)
-        assert not F._ATTRS_CARRIERS[15].per_country
-        assert F._ATTRS_CARRIERS[16].keys == ("unknown_age_members",)
+        assert F._ATTRS_CARRIERS[12].keys == ("labels_collisions",)
+        assert not F._ATTRS_CARRIERS[12].per_country
+        assert F._ATTRS_CARRIERS[17].keys == ("unknown_age_members",)
+        assert not F._ATTRS_CARRIERS[17].per_country
+        assert F._ATTRS_CARRIERS[16].keys == ("farm_participation",)
         assert not F._ATTRS_CARRIERS[16].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
@@ -118,7 +120,7 @@ class TestTheRegistry:
             "labels_unmatched", T.UNIT_KG_ATTRS_KEY, S.ATTRS_KEY,
             S.ATTRS_RESOLUTION_KEY, R.PERIOD_ATTRS_KEY, "market_fallback",
             "coordinates_withheld", "labels_ambiguous", "iu_coverage",
-            "missing_codes", "crop_disposition_valuation",
+            "missing_codes", "labels_collisions", "crop_disposition_valuation",
             "crop_disposition_uses", "consumption_harmonised",
             "farm_participation", "unknown_age_members"}
 
@@ -145,9 +147,11 @@ class TestTheRegistry:
                                 sys.modules["lsms_library.metrology._food"].merge_iu_coverage),
                                (F._ATTRS_CARRIERS[11],
                                 sys.modules["lsms_library.missing_codes"].merge_attrs),
-                               (F._ATTRS_CARRIERS[15],
-                                sys.modules["lsms_library.farm_participation"].merge_attrs),
+                               (F._ATTRS_CARRIERS[12],
+                                sys.modules["lsms_library._relabel_sum"].merge_attrs),
                                (F._ATTRS_CARRIERS[16],
+                                sys.modules["lsms_library.farm_participation"].merge_attrs),
+                               (F._ATTRS_CARRIERS[17],
                                 sys.modules["lsms_library.unknown_age_audit"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \

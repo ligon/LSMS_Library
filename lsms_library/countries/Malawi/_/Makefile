@@ -45,6 +45,10 @@ $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/food_acquired.parquet: ../%/_/food_acquired.py 
 # pattern rule above still supplies the recipe (GH #1237 class).
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/food_acquired.parquet: ../2024-25/_/food_borrowing.py ../2024-25/_/borrow_dictionaries.json
 
+# GH #2369: three waves read the IHS3 kilogram factors, kept in 2010-11's
+# folder.  Prerequisite only, as above.
+$(foreach r,2010-11 2013-14 2016-17,$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/food_acquired.parquet): ../2010-11/_/ihs3_conversions.csv
+
 # --- non-FIES food security (GH #332) -------------------------------------
 # food_coping and months_food_inadequate are built only for the four IHS3+/
 # IHPS waves carrying Module H (2010-11, 2013-14, 2016-17, 2019-20).  Each
