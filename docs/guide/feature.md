@@ -387,29 +387,47 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 
 Household ids, wave labels, units and prices are local to a country. `lsms_library.transformations`
 treats a frame that has a `country` index level (or column) accordingly: the result for each country
-is what that country's rows alone would give, with `country` in the index.
+is what a call on that country's own table gives, with `country` in the index. That holds for a
+frame with one country too: `Feature(...)(['Mali'])` keeps its `country` level.
 
 ```python
 labour = ll.Feature('plot_labor')(['Ethiopia', 'Malawi', 'Nigeria'])
 days = total_labor_days(labour)            # indexed (country, t, i)
-days.xs('Malawi', level='country')         # the same as from Malawi's rows alone
+days.xs('Malawi', level='country')         # Malawi's own totals
 ```
 
 | On a frame of several countries | Functions |
 |---|---|
 | Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `lorenz_curve` and `population_pyramid` (unless `by='country'`), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
-| **Not yet**: countries are merged | `conversion_to_kgs`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired`. Use `Feature('food_quantities')` and `Feature('food_prices')`, which work country by country |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
+
+**Four functions still merge countries, without a warning:** `conversion_to_kgs`, `food_kg_factors`,
+`food_quantities_from_acquired` and `food_prices_from_acquired`; use `Feature('food_quantities')` and
+`Feature('food_prices')`, which work country by country.
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
   Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
   `{country: definition}`.
-- **`attrs` a function writes** (its counts) come back as `{country: record}`.
+- **Counts in `attrs`** come back as `{country: record}` from `food_acquired_valued`,
+  `food_expenditures_from_acquired`, `nb_plots` and `sale_kg_check`. `median_price_valuation`,
+  `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+  `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:
   `livestock_sales_value()` on Ethiopia and Malawi has no Ethiopian rows, because Ethiopia records no
   value per animal.
-- To use a refused function, select a country first: `frame.xs('Malawi', level='country')`.
+- **A bare slice is not a country's own table.** `frame.xs('Ethiopia', level='country')` loses the
+  country's name, so a function cannot find Ethiopia's unit weights among those of all the
+  countries in `attrs['unit_kg']`, and uses none. `median_price_valuation` then gives another value
+  for 30,480 of Ethiopia's 98,350 harvests; the pooled values are the right ones. Take the table
+  from `ll.Country('Ethiopia')`, or put the name back:
+
+  ```python
+  one = frame.xs('Ethiopia', level='country')
+  one.attrs = {**one.attrs, 'country': 'Ethiopia'}
+  ```
+
+  Do the same to use a refused function on one country.
 
 `tests/test_pooled_country_transforms.py` classifies every public function of these modules.

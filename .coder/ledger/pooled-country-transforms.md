@@ -20,7 +20,8 @@ GhanaLSS and Uganda).
 - `_pooled.per_country` runs the unchanged function on each country's rows, so a pooled result is
   the separate results by construction. A frame without `country` never reaches it.
 - `country` comes first in the index. A missing country label raises. An error names its country.
-- `attrs` a function writes become `{country: record}`; those it passes on stay.
+- `attrs` a function writes become `{country: record}`; those it passes on stay. The crop, input and
+  `tlu` functions, which kept `country` before, still write one record for the whole frame.
 - A side input holding one country's data (`geo=`, `price=`) must be keyed by `country` when the
   frame holds several. A definition (`groups=`, `weights=`) may be shared.
 - `median_price_valuation` takes `country` as a grouping key instead: one pass over the frame.
@@ -56,9 +57,13 @@ Even where no household id is shared (E+M+N) base dropped the `country` level of
 whose rows it merges.
 - `sold_kg_factors`, `nitrogen_kg`, `seed_kg`: 0 rows differ in either set; the fault shows on
   synthetic frames only. `fertilizer_rate`, `hdds`, `fcs`: synthetic only, not run on real ones.
-- `rcsi` raises on the real frames before and after: some countries field strategies outside the
-  five-term battery.
-- Head: every function above equals its separate calls on both sets, 0 rows differing.
+- `rcsi` raises on these two frames before and after: some countries field strategies outside the
+  five-term battery. On Burkina Faso and Mali together it works, and equals the separate calls.
+- Head: every function above equals its separate calls on both sets, 0 rows differing. A separate
+  call is one on the country's rows with `attrs['country']` set. A bare `.xs()` slice can differ:
+  without the name, `median_price_valuation` finds no `unit_kg` table and gives another value for
+  30,480 of Ethiopia's 98,350 harvests, `fertilizer_rate` by parcel loses rows (Malawi 14,909 of
+  47,308 left), and `asset_index` gives no row where `Quantity` is all empty.
   `crop_disposition.summary` gives 0 for a response a country never has, where one country alone
   has no such column.
 - Without `country`: 516 calls (each country's own frame, and its slice) give a frame and `attrs`
