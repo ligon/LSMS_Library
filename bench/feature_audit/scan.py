@@ -255,16 +255,19 @@ WARNING_TAXONOMY: list[tuple[str, str, bool]] = [
 # Site Q messages can contain survey row identities. Do not pass their text to
 # Finding.detail, which cluster.py forwards as an example for issue filing.
 # Either class can also mean that its screen failed to run.
+# The warning itself gives counts only (GH #2354), so say which call has the rows.
+_SITE_Q_ROWS = ("For the rows, repeat the read and call "
+                "lsms_library.quantity_audit.quantity_reports() in the same process.")
 _SITE_Q_WARNING_TAXONOMY: tuple[tuple[type[Warning], str, str], ...] = (
     # GH #1970: a subclass of SurveyKgPriceWarning (GH #1755), so it must sit
     # ahead of its parent or it is filed as survey_kg_price.
     (ReportedKgFactorPriceWarning, "reported_kg_factor_price",
      "Site Q reported crop KgFactor versus sale-price screen warned (GH #1755). "
-     "Inspect the local warning for details."),
+     + _SITE_Q_ROWS),
     (SurveyKgPriceWarning, "survey_kg_price",
-     "Site Q survey-kilogram versus sale-price screen warned. Inspect the local warning for details."),
+     "Site Q survey-kilogram versus sale-price screen warned. " + _SITE_Q_ROWS),
     (QuantityImplausibleWarning, "quantity_implausible",
-     "Site Q quantity plausibility screen warned. Inspect the local warning for details."),
+     "Site Q quantity plausibility screen warned. " + _SITE_Q_ROWS),
 )
 
 # GH #1906: the other report-ledger guards' warnings, classified by TYPE the

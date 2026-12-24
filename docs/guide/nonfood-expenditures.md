@@ -17,6 +17,7 @@ before you add items together.
 | Ethiopia | `30 days` or `12 months`, by item. The forms before 2021-22 say "one month" |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
+| Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items |
 
 Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
@@ -118,3 +119,18 @@ two contribution items of the last row in 2018-19.
 
 `df.attrs['recall']` on an Ethiopia table describes the food questions (7 days). It
 says nothing about this table; use `RecallWindow`.
+
+## Nigeria
+
+`t` is the visit: two per wave, after planting and after harvest. The 6-month and
+12-month windows of the later visit can reach back past the earlier one, so do not add a
+household's two visits for those items.
+
+Only amounts above 0 are served, so there is no NA and no 0. **A missing row does not
+always mean the household said No.** In the released files 382 items were answered Yes
+with the amount blank or 0, and 11,079 have the Yes/No question blank. These have no row. In
+Ethiopia the same cases are rows, with NA or 0. Nearly all the blank questions belong to
+households in 2012-13 whose whole list is blank. 37 served amounts stand beside a No.
+
+For poles and for thatch the amount is the value of what the household consumed, whether
+gathered or bought.

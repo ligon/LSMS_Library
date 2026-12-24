@@ -4110,6 +4110,78 @@ hook now serves =d= in vague 1 and =e= in vague 2, and raises =ShockLayoutError=
 release stops showing this layout.  True share 0.632 -> 0.736; 2,197 of 9,837 rows change, all in
 vague 2.  So =AffectedConsumption= is comparable across vagues and with 2021-22 only
 from this change on.
+* 2026-12-21 -- =labels== with a wave column on the crop tables relabels every crop to =x= (GH #1964)
+
+/Superseded, 2026-12-23: by the maintainer's ruling of that day an =x= or
+=---= cell is a missing label, so a wave column relabels nothing.  Every
+count below describes the behaviour before that ruling; the last paragraph
+gives the behaviour since.  (Superseded in part before that, 2026-12-22: the
+rulings of that day sum a group whose rows agree in every column, retiring
+the =relabel-dedup= keys, and declare =crop_production='s =Area_ha=
+additive.)/
+
+=harmonize_food='s columns =2014-15=, =2018-19= and =2021-22= hold =x= where
+the item occurs in that wave and =---= where it does not (the org reader
+reads =---= as missing); they are not labels.  =u=, =harmonize_input=,
+=harmonize_labor_source= and =harmonize_industry= have wave columns of the
+same kind.
+=labels== accepts any text column (the GH #787 contract refuses numeric
+columns only), so since GH #1964 made =labels== relabel the =crop= level,
+=crop_production(labels='2014-15')= serves 50,116 of 50,752 rows with crop
+=x=, and =plot_inputs(labels='2014-15')= 41,754 of 294,636 (most of the rest
+is =(not crop-specific)=).  The food tables rename =j= through the same table;
+they were not measured here.
+
+The GH #1964 merge (maintainer's rulings, 2026-12-21,
+=lsms_library/_relabel_sum.py=) then treats every crop of one plot as one
+key.  Measured cold in private roots, before and after the serve-once
+change, under
+=2014-15= / =2018-19= / =2021-22=:
+
+| table           | groups              | served once    | summed              | left (rows)                                   |
+|-----------------+---------------------+----------------+---------------------+-----------------------------------------------|
+| crop_production | 827 / 775 / 796     | 229 / 217 / 224 | 297 / 278 / 286    | 301 / 280 / 286 (658 / 591 / 614)             |
+| plot_inputs     | 3,026 / 2,722 / 2,723 | 79 / 76 / 76  | 669 / 622 / 623    | 2,278 / 2,024 / 2,024 (5,904 / 4,760 / 4,760) |
+
+Under the rulings of 2026-12-22 (cold, on development =dec18ef52=,
+before and after the build,
+2026-12-22) the identical groups are summed with the rest, so the summed
+column becomes 526 / 495 / 510 on =crop_production= and 748 / 698 / 699 on
+=plot_inputs=, 229 / 217 / 224 and 79 / 76 / 76 of them identical.  The
+left groups, and the rows each call serves, are unchanged.
+
+=Input_native= and =input_code_native= (the native input label) veto 2,235 /
+1,984 / 1,984 =plot_inputs= groups.  The groups served once are all different
+crops sharing the marker, never forms of one crop: Haricots secs/Mil 27-28,
+Mil/Sorgho 26, Haricots secs/Sorgho 24, Arachide/Sorgho 14 and so on; the
+full list is in =.coder/ledger/sweep-framework-small-20261221.md=.  These
+counts measure the marker, not a grouping of crops.  Before the
+ruling of 2026-12-23, =Feature= dropped Mali under =LSMS_GRAIN_STRICT=1= for
+every one of the three columns, on both tables, and such a call warned
+=LabelCollisionWarning= for the groups it left.
+
+Since the maintainer's ruling of 2026-12-23 ("The '---' label (and the 'x',
+which I think *should* be '---' are meant to indicate that the label doesn't
+appear in a given column (such as '2018-19') and should be parsed as
+missing") an =x= or =---= cell is a missing label wherever
+=labels== resolves a column.  So a wave column renames nothing: the item keeps
+its Preferred Label and is reported in =labels_unmatched= with
+=LabelPassThroughWarning= (=LSMS_LABELS_STRICT= makes it fatal).  Measured
+cold, before and after the marker change, under each of the three
+columns:
+=food_acquired=, =community_prices=, =crop_production=, =plot_inputs= and
+=crop_disposition= each equal the Preferred view (=crop_production= 50,752
+rows, =plot_inputs= 309,317, =crop_disposition= 20,272, each with 0
+repeated keys, where =crop_disposition= used to serve 5,476 to 6,004);
+=food_expenditures= and =food_quantities= equal it after =sort_index= (their
+=reaggregate= groupby sorts, as on every =labels== call), where every food
+of a wave used to be summed into one =x= row (=food_expenditures= 44,158 to
+52,089 rows against 297,264).  In the dictionary form
+(=food_acquired(labels={'u': '2018-19'})=) a marker serves the Preferred
+Label, where it served =x= (113,995 to 118,320 rows) or NaN (80,186 to
+84,511).  The cells themselves are unchanged: here =x= marks
+the waves an item DOES occur in, so rewriting it to =---= would erase that.
+
 * 2026-11-05 -- 2018-19 food labels reach =harmonize_food= (GH #1513)
 
 Every =s07bq01= label of 2018-19 carries seven leading spaces, and the =mappings:= lookup in =data_info.yml= is exact, so =j= was served
@@ -6026,8 +6098,9 @@ Mali 2018-19's household-refuse answer (16A.25-26) and inorganic application cou
 
 =SourceProductCode= keeps the recorded =s05q01= product code, not an optional label and not the household crosswalk's =Code= column.
 Under the Preferred view, =variety= is the native code when distinct s05 products share =j= and is =unknown_variety= otherwise.
-The optional =2018-19= selector can rename different Preferred items to the same coverage flag, such as =x=.
+An optional label column that gives different Preferred items one label puts them on one key.
 Those optional item groups use the native code in =variety= across the wave, even where the products happen to be quoted in different clusters.
+The =2018-19= column no longer does this: its =x= and =---= cells are missing labels (maintainer ruling, 2026-12-23), so =labels='2018-19'= serves the Preferred view with every item reported, and =tests/test_gh821_mali_s05_community_prices.py= tests the grouping with an injected column of shared labels.
 The same two FCFA quote slots, repeat observations, sized units, prices, and missing quantities survive.
 This changes neither EAC-I 2014-15's recorded varieties nor the evidence requirements for the separate 2021-22 release.
 

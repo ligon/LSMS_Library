@@ -247,3 +247,13 @@ def shocks(df):
     out['HowCopedSet'] = pd.array(sets, dtype='string')
     from nigeria_shocks import experienced_shocks
     return experienced_shocks(out, '2018-19')
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

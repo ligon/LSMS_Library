@@ -210,6 +210,14 @@ def test_an_unknown_use_makes_the_sum_unknown(monkeypatch, response):
     assert one(out, 'a')['reason'] == 'use_amount_unknown'
 
 
+def test_a_share_row_is_no_use_even_when_blank(monkeypatch):
+    """Issue 2125: a share_* row is a proportion.  A blank one does not make the uses unknown."""
+    uses = [use('h1', 6.0), use('h1', None, None, use='share_consumed', response='blank'),
+            use('h1', None, None, use='share_sold')]
+    got = one(run(monkeypatch, uses, [harvest('h1', 10.0)]), 'h1')
+    assert (got['status'], got['uses'], got['uses_positive']) == (G.COMPARED, 6.0, 1)
+
+
 @pytest.mark.parametrize('differs', [{'lines': 2}, {'quantity': 3.0},
                                      {'quantity': 1.2}])
 def test_a_flag_or_line_that_does_not_join_is_counted_not_passed_over(monkeypatch, differs):

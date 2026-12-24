@@ -894,6 +894,27 @@ def unrecorded_unit_to_count(df, wave):
 _ADDITIVE_MEASURES = ('Expenditure',)
 
 
+def decode_food_codes(codes, labels, where):
+    """Survey food codes -> the wave's food labels; an unlabelled code raises.
+
+    ``labels`` is ``{code: Preferred Label}``.  Same rule as 2005-06's
+    ``_assert_decoded``: a code the table lacks is a gap in the table, so it
+    stops the build and is named, rather than being dropped (GH #2376: 1998-99
+    lost every purchase of meat and vegetables that way).  For a section whose
+    codes are all food; do not use it where non-food codes are to be dropped.
+    """
+    known = {float(k): v for k, v in labels.items()}
+    j = pd.to_numeric(codes, errors='coerce').astype(float).map(known)
+    lost = codes[j.isna()]
+    if len(lost):
+        n = lost.value_counts(dropna=False)
+        raise ValueError(
+            f'GhanaLSS {where}: {len(lost):,} rows carry {len(n)} food code(s) '
+            f'with no label in harmonize_food: {dict(n.head(20))}. Add the '
+            f'code, with its source, to the wave\'s categorical_mapping.org.')
+    return j
+
+
 def reduce_duplicate_food_rows(df, keys, quantity='Quantity', price='Price'):
     """Collapse rows sharing ``keys``: ``quantity`` SUMS, ``price`` becomes the
     QUANTITY-WEIGHTED MEAN.
