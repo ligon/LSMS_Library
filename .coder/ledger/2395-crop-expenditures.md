@@ -533,7 +533,11 @@ Registry: framework entries for own purchase, local median, stated size and crop
 
 Tests, each with a mutant that must fail: own household left out; 3 others; `District` keyed with `Region`; no price up a band, and still down; the 100-times rule and its floor; both parts of the 10-times rule and both exceptions; cotton; the two cart entries in their round only, and Niger's carts never; the mixed list read and not calculated; a payment for use never prices another household; `pair`; totals never added to plots; an unclassified payment key never prices; thin sizes refused; `holdout` refused against a fit that used the household; a Niger round priced as soon as `plot_inputs` serves payments with a unit; every `Price_note` counted in `attrs`.
 
-Then the hidden-purchase test through the public call in all three countries, with Burkina Faso scored on the trial's own folds against its column A; and the hash probe again, with its control.
+**Done**, all of the above. That a Niger 2014-15 purchase will price once `plot_inputs` serves its payment follows from the general rules; no test names that round.
+- *Tests.* `tests/test_crop_expenditures.py`: 101, of which 25 read the served tables, built cold in a private root.
+- *Faults.* 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
+- *Neighbours.* 1,039 of 1,049 tests passed at first. Four pinned the list of report carriers and now name this one. Six were Malawi and GhanaLSS builds killed for want of memory; run alone, they pass.
+- *Merge.* The payments head `8709dc69a` merges without conflict and touches no `plot_inputs` script of the three countries. It is not merged yet.
 
 ## §14 Draft PR body
 
@@ -568,7 +572,7 @@ Then the hidden-purchase test through the public call in all three countries, wi
 >
 > **Caches:** no hash moves: 0 of 484 country tables, 0 of 2,071 wave tables, 0 of 48 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 484, 2,053 and 48.
 >
-> **Tests:** TESTS
+> **Tests:** 101 for this table: 76 on made-up rows and 25 on the served rounds, which hold the totals above. 62 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too (about 1,050).
 >
 > Rules, evidence and what could not be checked: `.coder/ledger/2395-crop-expenditures.md`. Guide: `docs/guide/crop-expenditures.md`.
 >

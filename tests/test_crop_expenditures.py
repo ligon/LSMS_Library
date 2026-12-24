@@ -239,6 +239,12 @@ def seeds(crop, **kw):
     return line('h', 2, input='Seed', crop=crop, **kw)
 
 
+def test_labels_that_differ_in_capitals_only_stay_apart():
+    """Niger 2021-22: nobody has shown that its two ox carts are one unit (GH #1751)."""
+    rows = [line('h', 2, input='Manure', u='Charrette bovine'), *buyers(3, 1000, input='Manure', u='Charrette Bovine')]
+    assert notes(of(table(rows), 'h')) == [X.OTHER_UNITS] and not X.rules_for('Niger').units_alike
+
+
 def test_crop_sales_price_seed_last_and_only_seed():
     sold = [sale(f's{k}', 'Mil', 10, 2000) for k in range(3)]
     row = of(table([seeds('Mil')], sold), 'h')
