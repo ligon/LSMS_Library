@@ -3890,7 +3890,7 @@ For items that have such unit conversions already done, they were scaled by the 
 - IHS2 (2004-05) has no conversion information :: The earliest wave
   lacks any unit-to-kg conversion factors entirely.
 - Item name mismatches :: Food item names in the conversion tables do
-  not perfectly align with labels in =food_acquired=.  *DONE 2026-12-24
+  not perfectly align with labels in =food_acquired=.  *DONE 2026-12-23
   (GH #2398)*: each wave lists the published food every household food
   reads, in =<wave>/_/kg_factor_items.csv=.  Do not match names by spelling.
 - Incomplete quantity coverage :: Only consumption and expenditure
@@ -8439,7 +8439,7 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
   2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
   Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
   factor that was exchanged now has the right region.  (Whether a line has its own food's factor is another
-  matter: see the entry of 2026-12-24, GH #2398.)
+  matter: see the entry of 2026-12-23, GH #2398.)
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
   its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
   factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
@@ -8454,7 +8454,7 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
 
 Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
 
-* 2026-12-24 -- each food line reads its own food's published kilograms (GH #2398)
+* 2026-12-23 -- each food line reads its own food's published kilograms (GH #2398)
 
 Two published tables give =food_acquired.Quantity_kg= its factors by region, food and unit: the IHS3
 document (2010-11, 2013-14, 2016-17) and the IHS5 file (2019-20).  They were joined on the raw unit code and on

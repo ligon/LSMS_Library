@@ -18,7 +18,7 @@ and unit are in the published table gets that factor; no line gets another food'
 
 ## §3 Definitions in force
 - Published factors: `2010-11/_/ihs3_conversions.csv` (ledger 2369) and 2019-20's `ihs_foodconversion_factor_2020.dta`.
-- Which food reads which: `<wave>/_/kg_factor_items.csv`; the reasons are in `CONTENTS.org`, 2026-12-24.
+- Which food reads which: `<wave>/_/kg_factor_items.csv`; the reasons are in `CONTENTS.org`, 2026-12-23.
 
 ## §4 Invariants
 - The list and the published table name the same foods; two published cells never answer one line. Both raise.

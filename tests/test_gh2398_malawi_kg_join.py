@@ -211,7 +211,7 @@ def _run(monkeypatch, malawi, wave, lines, factors=None):
     two units of each bought in the North.  Returns [kilograms per unit].  A
     third entry is the item number, where the name does not settle it."""
     names = dict(_items(wave).dropna(subset=["item"])[["item", "item_code"]].itertuples(index=False))
-    codes = [int(line[2] if len(line) > 2 else names[line[0]]) for line in lines]
+    codes = [int(line[2] if len(line) > 2 else names[line[0].capitalize()]) for line in lines]
     lines = [line[:2] for line in lines]
     inputs, ids = {"ihs_foodconversion_factor_2020.dta": factors}, []
     for food_file, cover, key in HALVES[wave]:
