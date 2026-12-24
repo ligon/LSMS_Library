@@ -179,6 +179,24 @@ def test_36_own_slots_literal_tail_and_full_catchall(adapter):
     assert module.HEADER_SHA256 == '883e269e3ee2a47c473ad347efc10ff648fb2599650277d634019e36b48c80f7'
 
 
+def test_the_check_columns_survive_a_round_that_lacks_them(adapter, tmp_path):
+    """As plain bool they were stored as the text 'False', which is true in a filter."""
+    from lsms_library.local_tools import get_dataframe, to_parquet
+    module, _ = adapter
+    rows = module.s16b_rows(all_yes(3))
+    names = [c for c in rows if c.endswith('_unlisted')]
+    assert len(names) == 7
+    earlier = pd.DataFrame({'Quantity': [1.0]})
+    cold = pd.concat([earlier, rows[['Quantity', *names]]], ignore_index=True)
+    path = tmp_path / 'joined.parquet'
+    to_parquet(cold, path, absolute_path=True)
+    warm = get_dataframe(str(path))
+    for name in names:
+        assert cold[name].dtype == warm[name].dtype == 'boolean', name
+        assert warm[name].isna().tolist() == [True, False, False, False]
+        assert not warm[name].fillna(False).any()
+
+
 def test_all_three_unit_namespaces_have_independent_literal_oracles(adapter):
     module, _ = adapter
     raw = all_yes(10)
