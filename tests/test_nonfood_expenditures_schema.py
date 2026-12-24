@@ -334,6 +334,20 @@ def test_uganda_health_spending_is_counted_once(built, wave):
 
 
 @pytest.mark.requires_s3
+def test_uganda_motorcycle_taxi_fares_are_not_repairs(built):
+    """Code 4651 is fares in 2019-20 (repairs are 4624 there) and repairs in 2018-19."""
+    df = _frame(built, 'Uganda').reset_index()
+    got = df.astype({'j': str}).groupby(['t', 'j'])['Expenditure'].agg(['size', 'sum'])
+    fares = 'Public Transport (Bodaboda/Bicycle)'
+    repairs = 'Maintenance/Repair (Vehicles, Motorcycles, Bicycles)'
+    # 4651 (1,343 households) and 465 (47), 9 of them with both.
+    assert got.loc[('2019-20', fares)].tolist() == [1381, 21_638_500 + 814_900]
+    assert got.loc[('2019-20', repairs)].tolist() == [493, 15_839_900]
+    assert got.loc[('2018-19', repairs)].tolist() == [519, 16_355_600]
+    assert ('2018-19', fares) not in got.index
+
+
+@pytest.mark.requires_s3
 def test_feature_assembles_across_declarers():
     """The point of the whole exercise: one table, three countries, one column."""
     import lsms_library as ll

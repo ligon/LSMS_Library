@@ -15,7 +15,9 @@ myvars = dict(fn='../Data/HH/gsec15c.dta',
               given='CEC09',
               # 506 is transport to and from a health facility here, and 507 the health total
               # (_/CONTENTS.org, "The health total is not an item").
-              recode={506: 5041},
+              # 4651 is motorcycle taxi fares in this round, whatever its label says; repairs are
+              # 4624 (_/CONTENTS.org, "In 2019-20, code 4651 is motorcycle taxi fares").
+              recode={506: 5041, 4651: 465},
               total=HEALTH_TOTAL[round])
 
 x = nonfood_expenditures(**myvars)

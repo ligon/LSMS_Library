@@ -4806,13 +4806,25 @@ rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no lab
 is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
 UGX 10,500) have no label and are not on the form either.
 
-** TODO In 2019-20 the item =Maintenance/Repair= is probably motorcycle taxi fares
+** In 2019-20, code 4651 is motorcycle taxi fares
 
-The 2019-20 form prints code 465_1 twice: "Maintenance and repair of vehicles" (p. 21) and
-"Public transport -- Bodaboda Motorcycle" (p. 22).  The file's 4651 (1,343 rows, UGX 21,638,500)
-has the product class "Passenger transport by road".  Repairs have a code of their own there, 4624
-(493 rows).  In 2018-19 the product class of 4651 is maintenance and repair, so that round is right.
-The label is served as it was.
+The forms of 2018-19 and 2019-20 print code 465_1 twice: "Maintenance and repair of vehicles,
+motorcycles and bicycles" (p. 21) and "Public transport -- Bodaboda Motorcycle" (p. 22).  The
+file's label for 4651 is the repairs one in both rounds.  In 2019-20 that label is wrong:
+
+|                                        | 2018-19: 4651        | 2019-20: 4624        | 2019-20: 4651               |
+|----------------------------------------+----------------------+----------------------+-----------------------------|
+| rows                                   | 519                  | 493                  | 1,343                       |
+| UGX                                    | 16,355,600           | 15,839,900           | 21,638,500                  |
+| product class in the file              | repair of vehicles   | none                 | passenger transport by road |
+| payers owning a vehicle or bicycle     | 96%                  | 97%                  | 40%                         |
+| ... and all households                 | 40%                  | 39%                  | 39%                         |
+
+So repairs moved to 4624, and 4651 is fares.  Earlier rounds have the fares under 465: 1,183 rows
+and UGX 15,838,000 in 2013-14, 1,226 and 16,638,000 in 2015-16, median 8,000 (10,000 here).
+The wave script serves 4651 as 465, =Public Transport (Bodaboda/Bicycle)=, the name of those
+rounds.  465 itself (bicycle taxis, 47 rows, UGX 814,900) has the same name, as the older rounds do
+not separate the two.  2018-19 keeps 4651 as repairs.
 
 ** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
 
