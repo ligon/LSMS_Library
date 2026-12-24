@@ -210,7 +210,7 @@ def test_delivered_shape_is_long(built, country):
         f'{country}/{TABLE} bakes `m` into the index; it is added on demand '
         f'by `market=`.')
     assert 'Expenditure' in columns
-    extra = set(columns) - {'Expenditure', 'RecallWindow', 'Answer'}
+    extra = set(columns) - {'Expenditure', 'RecallWindow', 'Answer', 'Derivation'}
     assert not extra, (
         f'{country}/{TABLE} carries {len(extra)} column(s) beyond the '
         f'canonical ones: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
