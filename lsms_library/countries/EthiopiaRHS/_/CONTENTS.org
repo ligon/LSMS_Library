@@ -1855,11 +1855,15 @@ outside documents.  The archived questionnaires name nearly all of them.
   support, not proof: it also sends 67 Chicken to 181 COFFEE and 89 Turmeric to
   166 KARIBO.
 - =Codepridc1item1234.SPS= recodes round-1 codes (written for =q36_15b=, the
-  same 1994a list) to the numbering used from 1994b on.
+  same 1994a list) to the numbering used from 1994b on.  It is not free of
+  errors: it sends 208 cabbage to 49 and 216 gomen to 59, the reverse of the
+  forms and of =q36_1bw1=.  =q36_1bw1= confirms the names taken from it for 126,
+  151, 222 and 245.
 
 ** 1994b and 1995
 Rows are served rows, with positive purchases in parentheses, before the
-change.
+change.  A served row is one food of one household, so it can hold two purchases;
+the sections on 83 and 84 count purchases in the released file.
 
 | Code | Label                  | 1994b rows (pos.) | 1995 rows (pos.) | Printed on the form               | Round-1 code in the file |
 |------+------------------------+-------------------+------------------+-----------------------------------+--------------------------|
@@ -1916,7 +1920,7 @@ bottle.
 
 ** The other rounds
 - 1989, 31 (4 rows): Cow Peas, on the form's page E3.1.
-- 1994a, 245 (3 rows): Flour.  The form leaves 220-224 blank for write-ins and
+- 1994a, 245 (3 rows): Flour.  The form leaves 220-223 blank for write-ins and
   does not list 245.  The recode sends it to 92, and =q36_1bw1= sends 92 back.
 - 1994a, 222 (1 row): Noug.  The recode sends it to 48 (NUEG), and the 1995
   file sends 48 back.
@@ -1936,27 +1940,38 @@ bottle.
 223 is a blank write-in line on the form.  No label, recode or list names it.
 
 ** 1995 code 83 is Spices, not Berbere
-The 1995 file labels 83 "Berbere" and leaves 85 unlabelled.  Both lists on the
-1995 form print 83 SPICES and 85 BERBERE, as the 1994b file and form do.  Unit
-prices agree: 83 costs 3.0 birr a tassa and 0.5 a medeb, as Spices do in 1994b;
-85 costs 1.0 a tassa, as Berbere does.  Serving both as Berbere would put 24
+The 1995 file labels 83 "Berbere" and leaves 85 unlabelled.  The two full code
+lists on the 1995 form print 83 SPICES and 85 BERBERE, as do the 1994b file and
+form and the all-rounds list.  Two units separate the codes: 83 costs 3.0 birr a
+tassa and 0.5 a medeb, as Spices do in 1994b; 85 costs 1.0 a tassa, as Berbere
+does, and 2.0 a medeb.  By the sini or the kilogram they cost much the same.
+Spices holds some berbere: the printed food row and a third list (pp. 65, 66;
+1994b pp. 80, 81; the row in 1997, p. 84) read "spices/karia/berbere 83".
+Serving both as Berbere would put 24
 household entries on one key: core would sum them, and three identical ones
 would be dropped as double punches.  So 797 rows (2,502 birr) that were served
 as Berbere are now Spices.
 
 ** Code 84 probably holds some bread
-The 1994b and 1995 forms contradict themselves.  Their printed food rows
-(1994b p. 80, 1995 p. 65) and a second list (pp. 81, 66) have bread 84 and
-macaroni 85.  The files follow the first list: 86 and 87 are labelled bread and
+The 1994b, 1995 and 1997 forms contradict themselves.  Their printed food rows
+(1994b p. 80, 1995 p. 65, 1997 p. 84) and, in 1994b and 1995,
+a third list (pp. 81, 66) have bread 84 and macaroni 85.  The files follow the first list: 86 and 87 are labelled bread and
 macaroni, and =q36_1bw1= sends 84 and 85 to 186 SPICES.  So 84 is Karia.  But
 some 84 purchases look like bread:
 - 33 of 178 in 1994b (42 of 144 birr) and 69 of 198 in 1995 (139 of 286 birr)
-  are in pieces, at a median 0.20-0.25 birr, as bread (86) is.  Most others are
-  in medeb.
+  are in pieces, at a median 0.20-0.25 birr, as bread (86) is.  So are 38 of 216
+  in 1997, by the piece or by number (179 of 330 birr).  Most others are in
+  medeb.
+- The unit nearly separates them.  None of the 1994b and 1995 households that
+  bought 84 by the piece also bought 86.
 - In village 8, bread by the piece falls from 39 rows in 1994b to none in 1995,
   while 84 by the piece rises from 4 to 16.
-- Code 85 in village 8 in 1995 may hold some macaroni in the same way.
-Nothing in the files marks these rows, so they are not split.
+- Code 85 in village 8 in 1995 is probably macaroni: 11 of its 12 purchases are
+  by the kilogram, at a median 5 birr.  Macaroni costs 4 to 5 there and
+  elsewhere, berbere 12 outside villages 8 and 10.  Ten purchases in village 10,
+  also at 5, are doubtful.
+No code or label marks these rows, so they are not split.  Splitting by unit
+would be a derivation.
 
 ** Four labels the forms contradicted (maintainer ruling, 2026-12-23)
 These rows already had a name.  No household had both the old and the new
