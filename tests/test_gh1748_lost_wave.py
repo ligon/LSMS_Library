@@ -247,3 +247,129 @@ def test_the_error_crosses_a_process_boundary():
     assert (str(copy), copy.country, copy.table, copy.waves) == ("text", NAME, "facts", (B,))
     # Not one of the builtins the derived-table paths read as a failed build.
     assert not isinstance(error, (OSError, KeyError, ValueError, RuntimeError))
+
+
+# -- what the kept file's stamp proves (GH #479) ------------------------------
+
+READER = """
+from pathlib import Path
+import sys
+sys.path.append("../../_/")
+import pandas as pd
+import helper
+import country_helper
+from lsms_library.local_tools import to_parquet
+here = Path(".").resolve().parent
+source = "../Data/literal.dta"  # named in one literal
+built = f"../Data/{{'built'}}.dta"  # not seen by the key
+with open(here / "_/runs.log", "a") as log:
+    log.write("run\\n")
+index = pd.MultiIndex.from_tuples([("{wave}", "invented")], names=["t", "i"])
+to_parquet(pd.DataFrame({{"x": [helper.X + country_helper.X]}}, index=index), "facts.parquet")
+"""
+TABLE = "#+name: harmonize_food\n| Code | Preferred Label |\n|------+-----------------|\n| 1    | {} |\n"
+SIDECAR = "outs:\n- md5: {}\n  size: 1\n  hash: md5\n  path: {}\n"
+
+
+@pytest.fixture
+def reader(survey):
+    """B's script imports a wave and a country helper and names a source."""
+    wave, country = survey.script.parent, survey.script.parents[2] / "_"
+    (wave.parent / "Data").mkdir()
+    survey.files = {
+        "wave script": survey.script,
+        "wave helper": wave / "helper.py",
+        "country helper": country / "country_helper.py",
+        "wave org table": wave / "categorical_mapping.org",
+        "country org table": country / "categorical_mapping.org",
+        "conversion table": country / "conversions.csv",
+        "Makefile": country / "Makefile",
+        "data_scheme.yml": country / "data_scheme.yml",
+        "source sidecar": wave.parent / "Data/literal.dta.dvc",
+        "sidecar of a built path": wave.parent / "Data/built.dta.dvc",
+    }
+    survey.script.write_text(READER.format(wave=B))
+    for helper in ("wave helper", "country helper"):
+        survey.files[helper].write_text("X = 0.5\n")
+    for org in ("wave org table", "country org table"):
+        survey.files[org].write_text(TABLE.format("Maize"))
+    survey.files["conversion table"].write_text("u,kg\nbag,50\n")
+    for name in ("literal", "built"):
+        (wave.parent / f"Data/{name}.dta.dvc").write_text(SIDECAR.format("a" * 32, f"{name}.dta"))
+    log = wave / "runs.log"
+    survey.runs = lambda: log.read_text().count("run") if log.exists() else 0
+    return survey
+
+
+def _edit(path):
+    """A change of content; the mtime is set back so Make sees no newer file."""
+    import os
+    before = path.stat()
+    text = path.read_text()
+    new = {".py": text + "\n# edited\n", ".org": text.replace("Maize", "Rice"),
+           ".csv": text.replace("50", "60"), ".dvc": text.replace("a" * 32, "b" * 32),
+           ".yml": text + "# edited\n", "": text + "# edited\n"}[path.suffix]
+    assert new != text
+    path.write_text(new)
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+
+INPUTS = ["wave script", "wave helper", "country helper", "wave org table",
+          "country org table", "conversion table", "Makefile", "data_scheme.yml",
+          "source sidecar"]
+
+
+@pytest.mark.parametrize("route", ["warm", "var missing", "no cache", "no cache, var missing"])
+@pytest.mark.parametrize("name", INPUTS)
+def test_an_edit_to_any_hashed_input_runs_the_script_again(reader, monkeypatch, name, route):
+    assert _values(lambda: reader.country().facts()) == {A: 1.0, B: 1.0}
+    assert reader.runs() == 1
+    _edit(reader.files[name])
+    if "var missing" in route:
+        reader.country_file.unlink()
+    if "no cache" in route:
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    assert _values(lambda: reader.country().facts()) == {A: 1.0, B: 1.0}
+    assert reader.runs() == 2
+
+
+def test_an_edited_value_is_the_one_served(reader):
+    reader.country().facts()
+    reader.files["wave helper"].write_text("X = 7.5\n")
+    reader.country_file.unlink()
+    assert _values(lambda: reader.country().facts()) == {A: 1.0, B: 8.0}
+
+
+def test_no_cache_runs_the_script_again_without_an_edit(reader, monkeypatch):
+    reader.country().facts()
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    reader.country().facts()
+    assert reader.runs() == 2
+
+
+def test_without_an_edit_a_missing_country_file_runs_no_script(reader):
+    reader.country().facts()
+    reader.country_file.unlink()
+    assert _values(lambda: reader.country().facts()) == {A: 1.0, B: 1.0}
+    assert reader.runs() == 1
+
+
+def test_a_source_whose_path_is_built_is_not_seen(reader, monkeypatch):
+    """The stated limit of the key: no read notices this sidecar.  Clearing the
+    table, or LSMS_NO_CACHE, still runs the script."""
+    from lsms_library.cli import app
+    from typer.testing import CliRunner
+    reader.country().facts()
+    _edit(reader.files["sidecar of a built path"])
+    reader.country().facts()
+    reader.country_file.unlink()
+    reader.country().facts()
+    assert reader.runs() == 1
+    done = CliRunner().invoke(app, ["cache", "clear", "--country", NAME, "--method", "facts"])
+    assert done.exit_code == 0, done.output
+    assert not reader.wave_file.exists()
+    reader.country().facts()
+    assert reader.runs() == 2
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    reader.country().facts()
+    assert reader.runs() == 3
