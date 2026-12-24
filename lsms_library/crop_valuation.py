@@ -996,7 +996,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         if holdout is not None:
             out.attrs[ATTRS_KEY][name]['holdout'] = _holdout_record(
                 withheld_ids, none, none, none, np.array([], dtype=bool), None)
-        return settle_derivations(out, name, {})
+        settle_derivations(out, name, {})
+        _replace_inputs(name, {})
+        return out
     flat = df.reset_index()
     n = len(flat)
     crop_col = _crop_axis(flat)
@@ -1251,13 +1253,14 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     if holdout_record is not None:
         record['holdout'] = holdout_record
     out.attrs[ATTRS_KEY] = {name: record}
-    _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
-                 price, basis, ncell, implied)
     counts = {key: int(np.sum(vsource == src)) for src, key in DERIVATION_KEYS.items()
               if src not in _KG_DERIVED}
     for src in _KG_DERIVED:
         counts[DERIVATION_KEYS[src]] = int(np.sum(kg_source == src))
     settle_derivations(out, name, counts)
+    # Last: a call that raises above leaves the previous call's rows stored.
+    _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
+                 price, basis, ncell, implied)
     return out
 
 
@@ -1411,6 +1414,7 @@ def merge_attrs(frames: Iterable[Any]) -> dict[str, Any]:
 # the registry: entries listed only on calls that ran them, and their inputs
 # ---------------------------------------------------------------------------
 
+#: The rows of each country's latest valued call, by ``(country, wave)``.
 _INPUTS: dict[tuple[str, str], pd.DataFrame] = {}
 
 _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Value',
@@ -1418,6 +1422,13 @@ _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Valu
                   'valuation_basis', 'valuation_sales', 'kg_price_rung',
                   'kg_price_implied', 'kg_price_unit_price', 'kg_price_kg_price',
                   'kg_price_n_unit', 'kg_price_n_kg')
+
+
+def _replace_inputs(country, by_wave):
+    """Make *by_wave* all that is stored for *country*: one call's rows, never two calls'."""
+    for key in [key for key in _INPUTS if key[0] == country]:
+        del _INPUTS[key]
+    _INPUTS.update({(country, wave): rows for wave, rows in by_wave.items()})
 
 
 def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
@@ -1444,8 +1455,9 @@ def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
     for name in _IMPLIED_NUMBERS:
         data[f'kg_price_{name}'] = np.where(served, implied[name][pos], np.nan)
     frame = pd.DataFrame(data, columns=['country'] + keys + list(_INPUT_COLUMNS))
-    for wave in pd.unique(flat['t'].astype(str)):
-        _INPUTS[(country, str(wave))] = frame[frame['t'].astype(str) == str(wave)].reset_index(drop=True)
+    _replace_inputs(country, {
+        str(wave): frame[frame['t'].astype(str) == str(wave)].reset_index(drop=True)
+        for wave in pd.unique(flat['t'].astype(str))})
 
 
 def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
@@ -1465,6 +1477,15 @@ def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
     price).  The donors are the served sold rows of
     the same wave (module docstring).  Household ids are the served, walked
     ids, so the frame is flagged ``id_converted``.  Empty before a valued call.
+
+    Each valued call replaces ALL of its country's rows, whatever waves,
+    ``holdout=`` or ``shipped_factors=`` it was given, so the rows are always
+    those of one call and agree with its ``attrs['derivations']`` counts: a
+    call for one wave leaves that wave only, and a call that serves no rows
+    leaves none.  A valuation that raises leaves the previous call's rows as
+    they were; if a later step of the call raises (``market=``, say), the rows
+    are the new valuation's, whole.  Another country's rows, and every row on a call without
+    ``valuation=`` (which values nothing), are left alone.
     """
     frames = [f for (c, w), f in sorted(_INPUTS.items())
               if (wave is None or str(w) == str(wave))
