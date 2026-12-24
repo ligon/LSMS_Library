@@ -165,6 +165,9 @@ The rankings depend on the loss. These exploratory comparisons support
 testing partial pooling of prices **within wave** and give little evidence
 for a large incremental retail price gain from actual sales.
 
+The [geographic price comparison](metrology_prices.md) tests that
+proposal, including a separate evaluation on Ethiopian market quotes.
+
 ## Can we recover physical quantities?
 
 Use the survey's reported harvest kg per package (K) as a separate target.
