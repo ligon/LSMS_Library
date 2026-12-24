@@ -24,7 +24,7 @@ Serve, on `interview_date`, the date the release gives for collecting the food c
 
 ## 4 Invariants
 
-No visit is added. Blank stays missing. A date far from every visit is served as recorded and counted. `interview_date` without the new column equals the base in keys, `Int_t` and `Derivation`.
+No visit is added. Blank stays missing. A date far from every visit is served as recorded and counted. `interview_date` without the new column equals the base in keys and `Int_t`, and in `Derivation` outside 2013-14, where the rows with a food date (7,964 of 7,970) also name the derived year.
 
 ## 5 Alternatives not taken
 

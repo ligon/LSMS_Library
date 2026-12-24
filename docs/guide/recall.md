@@ -67,7 +67,9 @@ differs from `consumption_date` for about 100 of 2,345 households. Those rows ar
 households whose `i` does not begin with `cs-17-`.
 
 The 2013-14 form has no box for the year. The rows it dates name the derivation
-`Malawi::interview_date::food-date-year-from-cover` in `Derivation`.
+`Malawi::interview_date::food-date-year-from-cover` in `Derivation`. That is
+nearly every row of the wave, so look for a derivation's name there, not for any
+value. Three rows also name the derivation of a missing day in `Int_t`.
 
 It is one date per household, repeated on each of its `visit` rows. Keep one row
 per household before counting or merging:

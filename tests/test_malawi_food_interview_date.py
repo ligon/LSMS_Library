@@ -48,8 +48,8 @@ def split_wave(wave, blank):
             'interviewdate_v1': [f'{y}-06-01', '', f'{y}-06-03', ''],
             'interviewdate_v2': [f'{y}-09-01', f'{y}-09-02', '', ''],
             'consumption_date': [f'{y}-06-02', f'{y}-09-02', blank, f'{y}-07-07']}),
-        META[wave]: pd.DataFrame({'case_id': ['c2', 'c1'],
-                                  'moduleG_start_date': [f'{y}-08-21', '']}),
+        META[wave]: pd.DataFrame({'case_id': ['c2', 'c1', 'not on the cover'],
+                                  'moduleG_start_date': [f'{y}-08-21', '', f'{y}-08-22']}),
     }
 
 
@@ -113,18 +113,18 @@ YEAR = 'Malawi::interview_date::food-date-year-from-cover'
 PADDED = '::interview_date::date-day-imputed'
 
 
-def y13(file_year=2013, second_year=2013):
+def y13(file_year=2013, second_year=2013, first_year=2013):
     """2013-14 records the food module's day and month, and no year."""
     return {
         'HH_MOD_A_FILT_13.dta': pd.DataFrame({
             'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
             'hh_a23a_1': [None, None, 3, 4, 5], 'hh_a23a_2': [None, 'MAY', 'MAY', 'MAY', 'MAY'],
-            'hh_a23a_3': [None, 2013, 2013, 2013, 2013],
+            'hh_a23a_3': [None, first_year, 2013, 2013, 2013],
             'hh_a37a_1': [4, 9, None, None, None], 'hh_a37a_2': ['AUGUST', 'AUGUST', None, None, None],
             'hh_a37a_3': [2013, second_year, None, None, None]}),
         'HH_META_13.dta': pd.DataFrame({
             'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'],
-            'hh_g_start_day': [4., 10., 1., 8., None], 'hh_g_start_month': [8., 5., None, 57., None],
+            'hh_g_start_day': [4., 10., 1., 8., None], 'hh_g_start_month': [8., 5., None, 57., 6.],
             'hh_g_start': ['09/01/14 10:00:00'] * 5}),
         'Consumption Aggregate.dta': pd.DataFrame({
             'y2_hhid': ['late', 'padded', 'half', 'odd', 'none'], 'intyear': [file_year] * 5}),
@@ -136,13 +136,13 @@ def test_2013_takes_the_covers_year_and_says_so_on_each_row(build):
     assert got[FOOD].dropna().to_dict() == {
         ('late', 2): pd.Timestamp('2013-08-04'),                       # only Visit 2 has a year
         ('padded', 1): pd.Timestamp('2013-05-10'), ('padded', 2): pd.Timestamp('2013-05-10')}
-    # A blank month, an impossible one and a blank date are missing, never padded.
+    # A blank month, an impossible one and a blank day are missing, never padded.
     assert got['Derivation'].fillna('').to_dict() == {
         ('late', 2): YEAR, ('padded', 1): f'{PADDED}+{YEAR}', ('padded', 2): YEAR,
         ('half', 1): '', ('odd', 1): '', ('none', 1): ''}
 
 
-@pytest.mark.parametrize('years', [{'file_year': 2014}, {'second_year': 2014}])
+@pytest.mark.parametrize('years', [{'file_year': 2014}, {'second_year': 2014}, {'first_year': 2014}])
 def test_2013_stops_where_the_years_disagree(build, years):
     with pytest.raises(ValueError, match='differs from the cover year'):
         build('2013-14', y13(**years))
@@ -176,7 +176,6 @@ def _against_visits(frame):
             'over_30': int(by.gt(30).sum())}
 
 
-@pytest.mark.slow
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave,want', [
     ('2013-14', {'households': 4000, 'dated': 3997, 'equal': 3844, 'over_30': 26}),
@@ -188,7 +187,6 @@ def test_delivered_counts(served, wave, want):
     assert _against_visits(served.xs(wave, level='t')) == want
 
 
-@pytest.mark.slow
 @pytest.mark.requires_s3
 def test_waves_without_a_food_module_date_are_missing(served):
     t = served.index.get_level_values('t')
@@ -198,7 +196,6 @@ def test_waves_without_a_food_module_date_are_missing(served):
     assert (first.count().isin([0]) | first.count().eq(first.size())).all()
 
 
-@pytest.mark.slow
 @pytest.mark.requires_s3
 def test_the_2013_year_is_registered_and_its_inputs_join(served):
     keyed = served[served['Derivation'].fillna('').str.contains(YEAR, regex=False)]
