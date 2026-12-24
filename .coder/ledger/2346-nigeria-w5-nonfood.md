@@ -22,7 +22,17 @@ Base: 968d5dfac (PR #2385, GH #2326), itself on development ead9c1d5a.
   116. Health care, the clothing-material residual, rain gear, sports equipment and the
   clothes and shoes by sex have changed content and get other names. Evidence and
   tables: Nigeria's `CONTENTS.org`, "Wave 5 asks another list".
+- The 54 new labels were compared with every label of Ethiopia, GhanaLSS, Togo and
+  Uganda. Three were spelled as in GhanaLSS. Raincoat and musical instruments are the same
+  thing there. "Other insurance" is not, because GhanaLSS lists vehicle and building
+  cover separately, so W5's says what it leaves out.
 - Zero and unanswered items: W5 has none, so serving them as Ethiopia does (the open
   question from #2326) would add no row here.
 
-@@MEASURED@@
+## §6 Measured
+
+Private data roots, cold, 968d5dfac against fe2790d87:
+
+- 2023Q3 66,482 rows and 2024Q1 67,822: every positive amount of the six files, once,
+  summing to 417,956,695 and 502,996,856 naira.
+- The eight earlier rounds: 464,930 rows. Later commits change one label and text.
