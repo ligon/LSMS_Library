@@ -37,8 +37,9 @@ amount, 258,187 rows.
 | three 2016Q1 foods with no source are not served | they are registered with `rows: 0`, and `derivation_inputs` returns them. Not `s='other'`: in `food_acquired` that is another recorded source |
 | four 2016Q1 foods whose sources fall short stay as recorded | a remainder would be an amount nobody stated |
 | `Consumed`, `QuantityStatus`, `UnitCode` and the like are gone | the layout says the first two; the unit is decoded as in `food_acquired` |
-| `KgFactor`, `KgFactorSource`, `RecallWindow` stay | a 2016Q1 factor is from another file, and `attrs['recall']` describes purchases |
-| a line without a Yes or No, an amount on a No, a repeated key, or a Yes without a source outside 2016Q1 raises | each would make a missing row ambiguous |
+| `KgFactor`, `KgFactorSource`, `RecallWindow` stay | a 2016Q1 factor is from another file, and the country's recall record describes purchases |
+| no `attrs['recall']` on this frame | the record has one entry per country and wave, so a second one for this table needs a new axis in a generated file; `RecallWindow` already says 7 days |
+| a line without a Yes or No, an amount on a No, a negative or infinite amount, a blank household or food key, a repeated key, or a Yes without a source outside 2016Q1 raises | each would make a missing row ambiguous |
 
 ## §4 Invariants
 
@@ -63,7 +64,7 @@ tests of this table also ran after the merge of `ead9c1d5a`.
 - **No other Nigeria table moves**: 25 tables, 5,573,879 rows, frame-equal. `food_acquired`,
   `food_own_gift_7d` and the derived food tables are also equal with this module
   replaced by one that raises. 24 of 24 mutants of the module and the three blocks are killed.
-- **Hashes.** Nigeria only: 26 of 580 tables, 260 of 2,446 wave tables; build fingerprint 1 of
+- **Hashes.** Nigeria only: 26 of 581 tables, 260 of 2,451 wave tables; build fingerprint 1 of
   52 (the new table), framework imports 0 of 38.
 - **Cost.** Warm 1.5 s, 26 MB (the first version: 7.2 s, 293 MB).
 - **Other countries' shares** in the guide are measured on the raw files, in units that match.

@@ -63,7 +63,8 @@ positive amount. Food names and units are spelled as in `food_acquired`.
 | `Quantity_kg` | `Quantity` times `KgFactor` |
 | `RecallWindow` | `7 days` |
 
-`attrs['recall']` describes `food_acquired`. For this table read `RecallWindow`.
+There is no `attrs['recall']`: that record is about the purchases in `food_acquired`. Read
+`RecallWindow`.
 
 `labels='Aggregate'` renames the foods and adds nothing up, as it does for
 `food_acquired`. A household can then have several rows under one name.
@@ -100,8 +101,8 @@ def ate(t):
 
 Every listed food was eaten by some household, so no column is missing. Build one visit
 at a time, because the lists differ (108 to 116 foods). A household that is in `sample()`
-but not in this table did not answer the food section. That includes some completed
-interviews: 20 in 2015Q3, two in 2018Q3, three in 2019Q1 and one in 2023Q3.
+but not in the Yes/No table did not answer the food section. That includes some
+completed interviews: 20 in 2015Q3, two in 2018Q3, three in 2019Q1 and one in 2023Q3.
 
 ### Foods that were eaten and have no source
 
