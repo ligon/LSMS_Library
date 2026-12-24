@@ -1629,17 +1629,56 @@ def food_acquired_to_canonical(df):
     return out
 
 
+#: Totals the 30-day section records beside their own parts.  ``total`` is the code of the
+#: total, ``parts`` the codes it adds up, ``source`` where the wave script reads them.
+HEALTH_TOTAL = {
+    '2018-19': {'source': ('GSEC15C.dta',), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+    '2019-20': {'source': ('HH', 'gsec15c.dta'), 'hhid': 'hhid', 'item': 'CEC02',
+                'values': ('CEC05', 'CEC07', 'CEC09'), 'total': 507,
+                'parts': (501, 502, 503, 504, 505, 506, 5041),
+                'key': 'Uganda::nonfood_expenditures::health-not-itemised'},
+}
+
+
+def derive_not_itemised(rows, hhid, item, value, total, parts):
+    """What a recorded total holds beyond its own parts, per household.
+
+    ``rows`` has one amount per (household, item).  Returns total minus the sum of ``parts``
+    where that is positive.  A total equal to its parts, or below them, leaves nothing: the
+    parts are served as they are."""
+    amount = rows.groupby([hhid, item])[value].sum(min_count=1).reset_index()
+    whole = amount[amount[item] == total].set_index(hhid)[value]
+    itemised = amount[amount[item].isin(parts)].groupby(hhid)[value].sum()
+    rest = whole - itemised.reindex(whole.index).fillna(0)
+    return rest[rest > 0]
+
+
 def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
-                         given=None, item='item', HHID='HHID'):
+                         given=None, item='item', HHID='HHID',
+                         recode=None, total=None):
     """Uganda non-food expenditures from a single .dta file, LONG.
 
     Aggregates across three or four source columns (purchased, away,
     produced, given) at the (household, item) level and returns the
     canonical long frame: index ``(i, j)`` -- ``i`` the household id,
-    ``j`` the ``nonfood_items.org`` Preferred Label -- and one column
-    ``Expenditure``.  The caller (the wave script) stamps ``t`` and sets
+    ``j`` the ``nonfood_items.org`` Preferred Label -- and the columns
+    ``Expenditure`` and ``RecallWindow``.  The caller (the wave script) stamps ``t`` and sets
     the ``(t, i, j)`` index, exactly as the sibling ``food_acquired``
     path does (``Uganda/2013-14/_/food_acquired.py``).
+
+    ``RecallWindow`` is '30 days' on every row: *fn* is always the section
+    headed "Non-Durable Goods and Frequently Purchased Services (During the
+    last 30 days)", GSEC14B in 2005-06 and GSEC15C later.  The 365-day
+    section (GSEC14C / GSEC15D) must not be read through this function.
+    Sources by round: CONTENTS.org, "RecallWindow is 30 days".
+
+    ``recode`` maps a round's own item codes to the codes of ``nonfood_items.org`` where the
+    round uses a number for something else.  ``total`` (an entry of ``HEALTH_TOTAL``) names a
+    code that is a total of other codes: only the part no item accounts for is served, with
+    its ``Derivation`` key, so that adding up a household's items counts nothing twice.
 
     SPARSITY (GH #817).  A household that did not report an item has NO
     ROW.  This used to return a wide HHID x item matrix built with
@@ -1703,6 +1742,18 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     except (ValueError, AttributeError, IndexError):
         pass
 
+    active_sources = list(source_cols.keys())
+    df['total'] = df[active_sources].sum(axis=1, min_count=1)
+
+    if total is not None:
+        rest = derive_not_itemised(df, 'HHID', 'itmcd', 'total', total['total'], total['parts'])
+        rest = rest.rename('total').rename_axis('HHID').reset_index().assign(
+            itmcd=total['total'], Derivation=total['key'])
+        df = df[df['itmcd'] != total['total']].assign(Derivation=None)
+        df = pd.concat([df, rest], ignore_index=True)
+    if recode:
+        df['itmcd'] = df['itmcd'].replace(recode)
+
     # Replace itmcd codes with preferred labels BEFORE groupby so that
     # items sharing a label are merged naturally by the groupby.
     # Keep only rows with a recognized item code.
@@ -1714,8 +1765,6 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     # stays NaN, and so does a (household, item) group made only of such
     # rows.  Without it pandas returns 0.0 for an all-NaN group and the
     # sparsity distinction is lost before it can be used.
-    active_sources = list(source_cols.keys())
-    df['total'] = df[active_sources].sum(axis=1, min_count=1)
     long = df.groupby(['HHID', 'itmcd'])['total'].sum(min_count=1)
 
     # Keep reported, positive expenditures only (GH #817).  NaN is "not
@@ -1728,6 +1777,10 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     out = long.rename('Expenditure').reset_index()
     out = out.rename(columns={'HHID': 'i', 'itmcd': 'j'})
     out = out.set_index(['i', 'j'])[['Expenditure']]
+    out['RecallWindow'] = '30 days'
+    if total is not None:
+        keyed = df.dropna(subset=['Derivation']).set_index(['HHID', 'itmcd'])['Derivation']
+        out['Derivation'] = keyed.reindex(out.index).astype('string')
 
     # `j` is an index level, so two items sharing a Preferred Label would be
     # silently pooled by the framework collapse (GH #323, harmonize_seed_crop).
@@ -1737,6 +1790,53 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     assert out.index.is_unique, (
         f'{fn}: non-unique (i, j) in nonfood_expenditures')
     return out
+
+
+def _health_total_rows(wave, which):
+    """GSEC15C's health rows, as the file holds them, indexed ``(t, i)``.
+
+    ``which`` is ``'not-itemised'`` (every health row of the households with a served
+    remainder) or ``'total'`` (every recorded total).  Households are chosen on the read the
+    build makes, with the missing codes decoded."""
+    from lsms_library import missing_codes as _mc
+    from lsms_library.paths import countries_root
+    if wave is not None and wave not in HEALTH_TOTAL:
+        raise ValueError(f'the health total is recorded in {sorted(HEALTH_TOTAL)}, not {wave!r}')
+    frames = []
+    for w in ([wave] if wave else HEALTH_TOTAL):
+        spec = HEALTH_TOTAL[w]
+        path = str(countries_root().joinpath('Uganda', w, 'Data', *spec['source']))
+        hhid, item, values = spec['hhid'], spec['item'], list(spec['values'])
+        rows = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        code = pd.to_numeric(rows[item], errors='coerce')
+        recorded = rows[values].fillna(0).ne(0).any(axis=1)
+        if which == 'total':
+            rows = rows[code.eq(spec['total']) & recorded]
+        else:
+            token = _mc._NATIVE.set(False)
+            try:
+                read = get_dataframe(path, convert_categoricals=False)
+            finally:
+                _mc._NATIVE.reset(token)
+            read = read.assign(amount=read[values].sum(axis=1, min_count=1))
+            rest = derive_not_itemised(read, hhid, item, 'amount', spec['total'], spec['parts'])
+            rows = rows[code.isin([spec['total'], *spec['parts']]) & recorded
+                        & rows[hhid].isin(rest.index)]
+        rows = rows.copy()
+        rows.index = pd.MultiIndex.from_arrays(
+            [[w] * len(rows), rows[hhid].to_numpy()], names=['t', 'i'])
+        frames.append(rows)
+    return pd.concat(frames)
+
+
+def inputs_health_not_itemised(wave=None):
+    """The health rows, total included, of each household with a served remainder."""
+    return _health_total_rows(wave, 'not-itemised')
+
+
+def inputs_health_total(wave=None):
+    """Every recorded health total (code 507), as the file holds it."""
+    return _health_total_rows(wave, 'total')
 
 
 def id_walk(df, updated_ids, hh_index='i'):

@@ -930,3 +930,59 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
     reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-22'
+
+# A recorded total is not an item.  What it holds beyond its items is served; the total is not.
+Uganda::nonfood_expenditures::health-not-itemised:
+  waves: ['2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    `Health Expenditure, Not Itemised` is the recorded total of the household's 30-day health
+    spending (code 507) minus the sum of its health items (501 to 506 and 5041), where that is
+    positive.  Amounts are purchases, own production and gifts added up.  Where the total
+    equals the items or is below them there is no such row, and the items are served as
+    recorded.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_not_itemised
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.  The 2019-20 value label says "Total expenditure on health".
+      basis: derived-from-data
+      evidence: >-
+        In 2019-20 the illness module (GSEC5, h5q12a to h5q12g) asks the same 30-day amounts for
+        each member.  Summed over the household, its total equals code 507 in 1,739 of 1,796
+        households, its transport equals 506 in 547 of 570, and its "other" equals 505 in 287
+        of 325.  507 equals the sum of 501 to 506 in 1,700 of 1,796 households, and in 1,373 of
+        1,600 in 2018-19.
+    - text: The excess of the total over the items is health spending the household could not split.
+      basis: derived-from-data
+      evidence: >-
+        GSEC5 2019-20 has "expenditures that cannot be broken down" (h5q12f_1), and GSEC15C has
+        no item for it.  It equals the excess exactly in 67 of the 73 households that have one.
+        2018-19 releases no such variable, so there the reading rests on 2019-20.
+    - text: Where the total is below its items (49 and 23 households) the items are right.
+      basis: modelling-choice
+      evidence: >-
+        In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
+        of these items are probably too high.  The files do not say which item, so nothing is
+        changed.  The items exceed the total by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::health-total-not-served:
+  waves: ['2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  Code 507, the recorded total of the health items, is not served as an item:
+    beside its own parts it would count health spending twice.  What it holds beyond them is
+    served (Uganda::nonfood_expenditures::health-not-itemised).  derivation_inputs returns
+    every recorded total.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_total
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.
+      basis: derived-from-data
+      evidence: See Uganda::nonfood_expenditures::health-not-itemised.
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
