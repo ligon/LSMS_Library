@@ -315,10 +315,10 @@ including the 13 whose scripts read `updated_ids.json` themselves.
 A table lists fewer households than 252 / 285 / 252 / 239 where it does not record them all. `cluster_features` has no household; `household_geovariables` and `household_rainfall` stop at 2011-12.
 
 **Other reads**, each against the cold frame, in fresh processes, for the same 39 calls. Warm: equal. `assume_cache_fresh=True`: equal. `Feature()`: the same number of rows and the same ids.
-One-wave requests: equal to the slice of the all-wave call, for every table with a round. A one-wave frame leaves out a column that is blank in the whole round (`Derivation` in `household_roster`, `plot_features` and `cluster_features`; the coordinates in `cluster_features` 2019-20).
+One-wave requests: equal to the slice of the all-wave call, for every table with a round. A one-wave frame leaves out a column that is blank in the whole round (`Derivation` in `household_roster`, `plot_features` and `cluster_features`; the coordinates in `cluster_features` 2019-20). Development does the same, in the same rounds.
 
 **`id_walk`.** On 9 tables read four ways (cold, again, `assume_cache_fresh`, `Feature()`), each round is renamed once when it is built and not again, and no served id is one the map renames (0 of 36 reads).
-In `nutrition` the later reads put 23,760 rows in another order; no id changes. `check_panel_consistency`: no failure; the same two warnings as before the repair, with fewer inconsistent endpoints (579 of 9,504 earlier ones, was 631 of 9,510). The served roster has 24,405 households before and after, the same number in each round.
+In `nutrition` the later reads put 23,760 rows in another order; no id changes. `check_panel_consistency`: no failure; the same two warnings as before the repair, with fewer inconsistent endpoints (579 of 9,504 earlier ones, was 631 of 9,510). The served roster has 24,405 households before and after, the same number in each round. Both sides were read through the API from a fresh root.
 
 **Merged with development twice.** At 98642e781 (shared changes that concern frames of several countries) a cold build of all 39 calls equals the build before it, cell for cell.
 At 555f16471, which holds #2424, 38 of 39 are again equal and `nonfood_expenditures` differs, as #2424 intends. That table was built on development 555f16471 too: 249,735 rows, equal after the renaming,
@@ -356,7 +356,9 @@ label (141) by its repaired link. Neither is changed here.
 dropped when nobody is known, a link on one person, the head not first, people who left counted, a link to a household already carried, the decision on H22110-04-01 dropped, `HHID_old` offered again, one line of the table edited.
 The served tests fail on the frames of the old crosswalk, two of three.
 At 591476b49, after CI's own Uganda prebuild and through the shard plugin: 426 passed, 5 skips, all declared (new file, pins, tables, derivations, nonfood, enumeration areas, `id_walk`, crosswalk files). With all 17 pinned tables built, the pin file has 67 passed and no skip.
-The other Uganda data tests at 618ffd8b8: 480 and 573 passed, no failure, every listed file ran. `test_sampling.py`: 453 passed. Unit tier without credentials: UNITLINE
+The other Uganda data tests at 618ffd8b8: 480 and 573 passed, no failure, every listed file ran. `test_sampling.py`: 453 passed. Unit tier without credentials: at 591476b49, 1,037 files and 31,245 cases: 23,663 passed, 7,573 skipped, 4 expected failures, 5 failed.
+All 5 ran out of a fixed time limit on busy nodes, and none concerns the links: two `git` calls over 10 s (`test_pr_docs_lane.py`), two Mali builds over 75 s, and one cache test over 180 s (`test_country_cache_dependencies.py`, which development fails too, in two cases).
+Each passes on this branch in a rerun; the Mali and cache cases with the limit raised (96 and 111 s; 120 s).
 Two larger runs were killed for memory partway and are not counted; what they left out was run again in smaller parts.
 
 ## §11 Draft PR body
@@ -412,7 +414,7 @@ The csv files are in `bench/research/uganda_panel_repair/results/`; `household_l
 - Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
 - `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
 - `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
-- The tests that read Uganda data pass. The unit tests without credentials: UNITPR
+- The tests that read Uganda data pass. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
