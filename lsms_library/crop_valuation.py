@@ -227,7 +227,8 @@ EXTRA_SALE_DONORS = {
 #: its ``Region``, so a District code repeated in two Regions names two cells.
 #: No served District repeats today: Ethiopia's carries its Region since GH
 #: #2156 (``'RRZZ'``), and in step ``cdb-s7-chk`` no District of Ethiopia or
-#: Burkina Faso, in any wave, is in more than one Region (Mali serves none).
+#: Burkina Faso, in any wave, is in more than one Region (Mali serves none),
+#: nor is any of Uganda (2026-12-23, the served ``cluster_features``).
 #: The pair is kept, as ``transformations.PURCHASE_GAP_QUALIFIED_GEO`` keeps it.
 #: A row missing a rung's geography pools with no other row there.
 _GEO_RUNGS = ('v', 'District', 'Region')
@@ -1810,10 +1811,11 @@ _DERIVED_HARVEST = 'harvest-from-dispositions'
 GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
 #: Countries :func:`gross_output_check` returns no rows for, and why.  Its check is
-#: #2015's, on EHCVM's per-crop finished question, which Ethiopia does not ask.  GH
+#: #2015's, on EHCVM's per-crop finished question, which neither asks.  GH
 #: #2298 (rulings @ligon 2026-12-23) reports Ethiopia's 2018-19 and 2021-22 on its own
 #: population, "not known unfinished", in ``ethiopia_gross_output``; each reason states
-#: why another wave is not checked, with the ``waves`` it holds for.
+#: why another wave is not checked, with the ``waves`` it holds for.  Uganda (GH #2108)
+#: has no report of its own: ``reported_by`` is None.
 #: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
@@ -1844,6 +1846,22 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "condition of the harvested crop (W4, ruling 6; W5 by an "
                      "extension of it, not a ruling).  W1 (2011-12) has no such "
                      "code"},
+        ),
+    },
+    'Uganda': {
+        'ruling': 'none',
+        'issue': 'GH #2108',
+        'reported_by': None,
+        'waves_reported': (),
+        'reasons': (
+            {'code': 'no_household_crop_finished_question', 'waves': 'all',
+             'text': "no wave asks, per household and crop, whether the harvest was "
+                     "finished; from 2018-19 AGSEC5 Q5.3 asks it per plot and crop, "
+                     "and is served as crop_production.harvest_status"},
+            {'code': 'uses_overlap', 'waves': 'all',
+             'text': "the uses need not add up to the harvest: the manuals held "
+                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12, and "
+                     "those of 2010-11 and 2011-12 seed still in store under Q15"},
         ),
     },
 }
@@ -1904,7 +1922,7 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
     EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
-    for Ethiopia (below).
+    for Ethiopia and Uganda (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1938,12 +1956,12 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia) is not an error.  Its
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia, Uganda) is not an error.  Its
     rows are left out of the result, and ``attrs['crop_gross_output_not_built']`` =
     ``{country: {'built': False, 'status': 'reported separately', 'reported_by',
     'waves_reported', 'ruling', 'issue', 'reasons', 'waves', 'rows',
-    'summary_missing'}}`` says why, and which function reports its 2018-19 and
-    2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
+    'summary_missing'}}`` says why, and which function, if any, reports
+    it: Ethiopia's 2018-19 and 2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
     *crop_production* holds Ethiopia's rows, that report's counts are in
     ``attrs['crop_gross_output']['Ethiopia']``, per wave and in their own shape;
     otherwise ``summary_missing`` says why not.  *shipped_factors* is the table the
@@ -1979,7 +1997,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "gross_output_check returns no rows for " + "; ".join(
                 f"{c} (ruling {r['ruling']}; {r['issue']}: "
                 + ", ".join(x['code'] for x in r['reasons'])
-                + f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                + (f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                   if r['reported_by'] else ")")
                 for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
               f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",

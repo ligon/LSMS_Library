@@ -27,6 +27,7 @@ def modern(tmp_path, monkeypatch):
     for folder, names in (
         ('', ('data_scheme.yml', 'categorical_mapping.org', 'mapping.py', 'malawi.py',
               'malawi_shocks.py', 'malawi_household_rainfall.py',
+              'malawi_household_residence.py',
               'malawi_sample_component.py')),
         (WAVE, ('data_info.yml', 'mapping.py')),
     ):

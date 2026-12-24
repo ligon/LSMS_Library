@@ -118,43 +118,72 @@ All 1985-89 waves use =i = [CLUST, NH]= formatted via the =cotedivoire.i()= func
 
 ** Key Variable Mapping (1985-89 roster)
 
-REL codes (F01A / SEC01A):
-| Code | Label                      | Kinship tuple              |
-|------+----------------------------+----------------------------|
-|    1 | Head                       | [0, 0, consanguineal]      |
-|    2 | Spouse                     | [0, 0, affinal]            |
-|    3 | Son/Daughter               | [-1, 0, consanguineal]     |
-|    4 | Son/Daughter-In-Law        | [-1, 0, affinal]           |
-|    5 | Grandchild                 | [-2, 0, consanguineal]     |
-|    6 | Parent Of Head Or Spouse   | [1, 0, null]               |
-|    7 | Sibling                    | [0, 1, consanguineal]      |
-|    8 | Other Relative             | [null, null, consanguineal] |
-|    9 | Visitor                    | [0, 0, guest]              |
-|   10 | Foster Child               | [-1, 0, foster]            |
-|   11 | Servant                    | [0, 0, servant]            |
-|   12 | Nephew/Niece               | [-1, 1, consanguineal]     |
-|   13 | Other Relative             | [null, null, consanguineal] |
+REL codes (F01A / SEC01A), as question 3 of section 1A prints them in all four years:
+| Code | Questionnaire                             | Label                            | Kinship tuple          |
+|------+-------------------------------------------+----------------------------------+------------------------|
+|    1 | CHEF                                      | Head                             | [0, 0, consanguineal]  |
+|    2 | EPOUSE OU MARI                            | Spouse                           | [0, 0, affinal]        |
+|    3 | ENFANT DU CHEF                            | Son/Daughter                     | [-1, 0, consanguineal] |
+|    4 | PERE OU MERE                              | Parent                           | [1, 0, consanguineal]  |
+|    5 | SOEUR OU FRERE                            | Sibling                          | [0, 1, consanguineal]  |
+|    6 | NIECE OU NEVEU                            | Nephew/Niece                     | [-1, 1, consanguineal] |
+|    7 | BEAU-FILS/BELLE-FILLE                     | Son/Daughter-In-Law (see below)  | [-1, 0, affinal]       |
+|    8 | BEAU-FRERE/BELLE-SOEUR                    | Brother/Sister-In-Law            | [0, 1, affinal]        |
+|    9 | BEAU-PERE/BELLE-MERE                      | Father/Mother-In-Law             | [1, 0, affinal]        |
+|   10 | AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI | Other Relative Of Head Or Spouse | [null, null, null]     |
+|   11 | DOMESTIQUE DU MENAGE OU SES PARENTS       | Servant                          | [0, 0, servant]        |
+|   12 | PENSIONNAIRE OU SES PARENTS               | Lodger/Lodger's Relative         | [0, 0, guest]          |
+|   13 | AUTRE PERSONNE NON-APPARENTEE             | Other Non-Relative               | [0, 0, unrelated]      |
 
-Tuples as SERVED, corrected 2026-10-19.  Two rows of this table were stale:
-=Other Relative= (codes 8 and 13) has been [null, null, consanguineal] -- a
-blood relative of unrecorded generation and distance -- since 2026-09-07
-(GH #698/#797; it used to sit on Head's cell), and the table was never
-updated.  Code 6, =Parent Of Head Or Spouse=, is [1, 0, null] since
-2026-10-19: a parent of the SPOUSE is a parent-in-law, and the code does not
-say which, so Affinity is unknown (GH #698, @ligon 2026-10-18).  3,161 people
-across 1985-86 .. 1988-89 (1,086 / 888 / 669 / 518), all =consanguineal=
-before.  Read-time only: no cache hash and no =household_characteristics=
-number moved (measured).
+*** The labels of nine codes were wrong until 2026-12-23 (issue 2366)
 
-*** TODO The REL labels above do not match the questionnaire (found 2026-12-23, not fixed)
+Codes 4 to 10, 12 and 13 were served under another list's labels, whose origin is not recorded: a parent as
+=Son/Daughter-In-Law=, a sibling as =Grandchild=, a nephew as =Parent Of Head Or Spouse=, and so on, 14,327 people in the
+four waves.  =Generation=, =Distance= and =Affinity= follow the label, so they were wrong too.  Any result that used
+them for these waves before that date should be redone.
 
-Question 3 of section 1A has the same code list in all four years: 4 =PERE OU MERE=, 5 =SOEUR OU FRERE=,
-6 =NIECE OU NEVEU=, 7 =BEAU-FILS/BELLE-FILLE=, 8 =BEAU-FRERE/BELLE-SOEUR=, 9 =BEAU-PERE/BELLE-MERE=,
-10 =AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI=, 11 =DOMESTIQUE DU MENAGE OU SES PARENTS=, 12 =PENSIONNAIRE OU SES
-PARENTS=, 13 =AUTRE PERSONNE NON-APPARENTEE=.  The table and the four =data_info.yml= files give codes 4 to 10, 12 and
-13 other meanings.  The ages side with the form: people with code 4, served as a son- or daughter-in-law, have a
-median age of 65 to 68.  Codes 1, 2, 3 and 11 agree.  Until it is fixed, do not use =Relationship=, =Generation=,
-=Distance= or =Affinity= of these waves for those codes.
+The data follow the form in each wave, not only pooled:
+
+| what the file says                                   | 1985-86  | 1986-87  | 1987-88  | 1988-89 |
+|------------------------------------------------------+----------+----------+----------+---------|
+| code 4: median years older than the head             |       24 |       25 |       23 |      24 |
+| code 9: median years older than the head             |       20 |     19.5 |       18 |    17.5 |
+| code 6: median years younger than the head           |       32 |       31 |       29 |      30 |
+| code 5: median years younger than the head           |       11 |       12 |       10 |      12 |
+| parents the head points to (F01B), code 4 / all      |  174/178 |  173/173 |  123/123 | 112/112 |
+| spouses code 7 points to (SID), code 3 / all         |   84/113 |   99/114 |    70/76 |   53/61 |
+| spouses code 8 points to (SID), code 5 / all         |    60/82 |    41/50 |    25/29 |   13/13 |
+| codes 11 and 12: members of the household (MEMB = 1) | 2 of 357 | 0 of 148 | 0 of 100 | 0 of 42 |
+
+- Code 11 covers the servant's relatives as well.  The label =Servant= is unchanged.
+
+*** Codes 7 and 10: read from the parents and the spouse (2026-12-24)
+
+The form has no code for a grandchild or a stepchild.  Grandchildren are in code 10, and code 7 (=beau-fils/belle-fille=)
+means a stepchild or a child-in-law.  Section 1B gives the line numbers of a father and own mother who live in the
+household, and section 1A that of the spouse, so many people can be told apart.  =Relationship= is then a derived value:
+its key is in =Derivation=, and =Country('CotedIvoire').derivation_inputs(key)= returns the recorded code (=REL=) and
+the links.  The rule is =_/cotedivoire_roster.py=.
+
+| code | what the household shows                              | served as                 | people | 1985-86 | 1986-87 | 1987-88 | 1988-89 |
+|------+-------------------------------------------------------+---------------------------+--------+---------+---------+---------+---------|
+|   10 | a parent is the head's child                          | Grandchild                |  1,954 |     533 |     574 |     452 |     395 |
+|   10 | a parent is the head's spouse, and the head is not one | Stepchild                |    177 |      46 |      60 |      30 |      41 |
+|   10 | anything else                                         | as recorded, blank tuple  |  4,636 |   1,472 |   1,438 |     885 |     841 |
+|    7 | a parent is the head's spouse, and the head is not one | Stepchild                |     25 |       4 |       1 |       9 |      11 |
+|    7 | the spouse is the head's child, nephew or sibling     | Son/Daughter-In-Law       |    349 |     103 |     111 |      74 |      61 |
+|    7 | none of these, but has been married                   | Son/Daughter-In-Law       |     47 |      23 |      10 |       6 |       8 |
+|    7 | anything else                                         | Stepchild Or Child-In-Law |     59 |      42 |       4 |       8 |       5 |
+
+- *It works only when the relative lives in the household.*  So the grandchildren and stepchildren served are a lower
+  bound: 3,462 people of code 10 have no link at all, or no section 1B answers.
+- 401 people of code 10 look like children or grandchildren of the head's nephew or niece.  They are left as recorded: it rests on
+  code 6 meaning the head's own nephew.
+- *45 people of code 7 are wives of the head's nephew (30) or brother (15)*, not of a son.  They are served as recorded.
+  =Generation= -1 is right for the nephews' wives, whose =Distance= should be 1.  It is wrong for the brothers' wives, who belong in
+  code 8 (=Generation= 0, =Distance= 1), like 139 other siblings' spouses.
+- Stepchildren also sit in codes 3 (31), 5 (4), 6 (82), 8 (3) and 13 (17).  Those codes are served as recorded.  For code 6 both can be true,
+  if a man married his brother's widow.
 
 ** Ages of babies, 1985-89 (2026-12-23, issue 2342)
 
@@ -298,9 +327,9 @@ two *different* instrument designs correlate at r=0.79 (log r=0.77), with
 several exact agreements (4056↔4056, 500↔500).
 
 *That is evidence, and it is not proof.*  C4 — the questionnaire — is
-*unrunnable* here: all twelve CILSS questionnaire PDFs are image-only scans
-with no text layer and no OCR available (see /Where the statements live/
-below).  There is no =.DCT= label layer either: the dictionaries carry
+not done yet: the twelve CILSS questionnaire PDFs are scans with no text
+layer, so they cannot be searched, but they can be read once rendered as
+images (see /Where the statements live/ below).  There is no =.DCT= label layer either: the dictionaries carry
 variable names and nothing else.  The #704 sweep's own hard-won lesson
 applies directly — /"a questionnaire question number is not evidence that
 the shipped variable is what you think it is.  Open the column."/ — and it
@@ -380,8 +409,9 @@ What is in the repo instead, per wave =Documentation/=:
   =cot17.pdf=, =cot24A_V2.pdf=, =cot24B.pdf=, =cot08.pdf=, =cot23_V2.pdf=,
   =cot23B.pdf=, =cot25A_V2.pdf=, =cot25B.pdf=, =cot30A_V2.pdf=,
   =cot30B.pdf=) plus =SOURCE.org= and =LICENSE.org=.  *All twelve PDFs are
-  image-only scans with no text layer*, and no OCR tool was available on
-  the extraction host, so they could not be searched textually.  They are
+  image-only scans with no text layer*, so they cannot be searched as text.
+  They can be read once rendered as images: section 1 was, in all four
+  years (2026-12-23; page numbers under "Ages of babies").  They are
   questionnaires, not reports; a universe statement would not normally
   live in them.  No Basic Information Document is DVC-tracked here.
 - 2018-19 :: questionnaires and code nomenclatures only
@@ -491,7 +521,7 @@ This section lists all people w ho normally live and eat their meals together in
 (The " w ho" and the doubled spaces are in the source; quoted as printed.)
 
 Note for consumers of =household_roster=: this file's REL code table maps
-code 11 to =Servant=, which sits oddly beside "CILSS always excludes
+code 11 to =Servant= and code 12 to a lodger, which sits oddly beside "CILSS always excludes
 servants and boarders from household membership".  The two are
 reconciled by the first sentence above -- the roster *lists* people who
 "cannot otherwise be considered household members" -- so a servant row can
@@ -744,11 +774,11 @@ rule.  =sample.strata= is wired from the cover-page region code
 - 1985-86, 1986-87, 1987-88, 1988-89 :: *no universe statement exists.*
   Not in the catalog (=study_info.universe= is =null= in all four API
   records, checked 2026-07-21), not in the 1996 Basic Information
-  Document's sample-design chapter, and not searchable in the twelve
-  local questionnaire PDFs because they are image-only scans with no text
-  layer and no OCR tool was available.  The GH #601 survey tags all four
+  Document's sample-design chapter.  The twelve local questionnaire PDFs
+  are scans with no text layer: they can be read once rendered, but only
+  section 1 and a few other pages have been.  The GH #601 survey tags all four
   =national-claimed=: a coverage claim exists, a population statement does
-  not.  *If OCR becomes available, the twelve scans are the one unsearched
+  not.  *The rest of the twelve scans is the one unread
   local source* -- though a universe statement would be unusual in a
   questionnaire.
 - 2018-19 :: a universe statement exists but is template text (2.2), and

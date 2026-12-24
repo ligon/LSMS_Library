@@ -86,6 +86,17 @@ food_consumed:
     file:
         - Post Harvest Wave 5/Household/sect5b_harvestw5.dta:
             t: '2024Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - Post Planting Wave 5/Household/sect6b_plantingw5.dta:
+            t: '2023Q3'
+            Q1: s6bq1
+            purchased: s6bq3
+            produced: s6bq4
+            inkind: s6bq5
+            Unit: s6bq2b
+            Other: s6bq2b_os
+            Size: s6bq2c
+            Factor: s6bq2_cvn
     converted_categoricals: false
     idxvars:
         t: hhid

@@ -179,6 +179,19 @@ def test_36_own_slots_literal_tail_and_full_catchall(adapter):
     assert module.HEADER_SHA256 == '883e269e3ee2a47c473ad347efc10ff648fb2599650277d634019e36b48c80f7'
 
 
+def test_the_check_columns_stay_boolean_beside_a_round_that_lacks_them(adapter):
+    """A plain bool became a mixed column, and the cache stores those as text ('False')."""
+    module, _ = adapter
+    rows = module.s16b_rows(all_yes(3))
+    names = [c for c in rows if c.endswith('_unlisted')]
+    assert len(names) == 7
+    earlier = pd.DataFrame({'Quantity': [1.0]})
+    joined = pd.concat([earlier, rows[['Quantity', *names]]], ignore_index=True)
+    for name in names:
+        assert joined[name].dtype == 'boolean', name
+        assert joined[name].isna().tolist() == [True, False, False, False]
+
+
 def test_all_three_unit_namespaces_have_independent_literal_oracles(adapter):
     module, _ = adapter
     raw = all_yes(10)
