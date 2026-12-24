@@ -1,6 +1,6 @@
 """Market price per kg (or litre) of each food, place and wave, from what households paid.
 
-    python model.py --targets PATH --lines PATH --out PATH [--market PATH] [--foods PATH]   # run from $S/pm
+    python model.py --targets PATH --lines PATH [PATH] --out PATH [--market PATH] [--foods PATH]   # run from $S/pm
 
 The estimate of one cell (country, wave, Region[, District], food) is built in three steps:
 
@@ -38,12 +38,12 @@ NOISE, NOISE_N, NU = .010, 4.33, 3.0          # var = NOISE + NOISE_N * sd^2 / n
 K_PRIOR, K_NATION, K_STATED, K_STATED_PLACE, GAP = 5., 10., 20., 20., .5
 # Step 3: variance of the food-wave offset, V0 + V1 / (national purchases + 5), and of one market cell about it.
 V0, V1, MARKET, MARKET_N, PLACE_N = .0236, 4.5, .0027, 8.0, .136
-# Ranges.  log(error scale) is linear in evidence(); then the 5% and 95% points of (market - prediction) / scale.
+# Ranges (version 2, made after the main test was scored: MODEL.md).  log(error scale) is linear in evidence(); then the
+# 5% and 95% points of (market - prediction) / scale, each FOOD counting once and scaled without itself: a food's cells err together.
 # SEEN: the food has visible market prices elsewhere in the wave.  A wave with none at all gets ranges NEW_WAVE wider.
-# NEW_PLACE: remote places were covered less than others in the folds, and hidden places hold more of them.
-SEEN = [-2.501, .071, -.159, -.006, 1.618, .223, .529], [-2.57, 2.41]
-UNSEEN = [-1.801, .051, -.137, -.089, 1.096, 1.448], [-3.17, 2.23]
-NEW_WAVE, NEW_PLACE = 1.15, 1.10
+SEEN = [-2.501, .071, -.159, -.006, 1.618, .223, .529], [-2.84, 2.77]
+UNSEEN = [-1.801, .051, -.137, -.089, 1.096, 1.448], [-3.40, 2.96]
+NEW_WAVE = 1.15
 # A wave with no usable purchase: its price level is read off the country's other waves (standard error of the log level).
 DRIFT, LEVEL_SE, LEVEL_SE_YEAR = .10, .15, .10
 
@@ -196,7 +196,7 @@ def ranges(e):
     lo, hi = np.zeros(len(e)), np.zeros(len(e))
     seen = e.n_market.gt(0).to_numpy()
     for mask, flag, (b, q) in ((seen, True, SEEN), (~seen, False, UNSEEN)):
-        s = np.exp(evidence(e[mask], flag) @ np.array(b)) * (NEW_PLACE if flag else np.where(e.new_wave[mask], NEW_WAVE, 1.))
+        s = np.exp(evidence(e[mask], flag) @ np.array(b)) * np.where(e.new_wave[mask], NEW_WAVE, 1.)
         lo[mask], hi[mask] = q[0] * s, q[1] * s
     extra = 1.645 * e.level_se.to_numpy(float)
     return e.log_price - np.hypot(lo, extra), e.log_price + np.hypot(hi, extra)
@@ -221,13 +221,17 @@ def main():
     root = Path('.')
     a = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     a.add_argument('--targets', type=Path, default=root / 'targets.parquet')
-    a.add_argument('--lines', type=Path, default=root / 'household_lines.parquet')
+    a.add_argument('--lines', type=Path, nargs='+', default=[root / 'household_lines.parquet'], help='one file or more')
     a.add_argument('--market', default=str(root / 'visible_market.parquet'), help="'' for none")
     a.add_argument('--foods', type=Path, default=root / 'foods_frozen.csv')
     a.add_argument('--out', type=Path, default=root / 'predictions.parquet')
     a = a.parse_args()
     warnings.filterwarnings('ignore', category=pd.errors.PerformanceWarning)
-    lines = pd.read_parquet(a.lines, columns=['country', 't', 'Region', 'District', 'food', 'log_uv', 'iu_source'])
+    cols = ['country', 't', 'Region', 'District', 'food', 'log_uv', 'iu_source']
+    parts = [pd.read_parquet(p, columns=cols) for p in a.lines]
+    if sum(p.country.nunique() for p in parts) != len(set().union(*(p.country.unique() for p in parts))):
+        raise ValueError('a country is in two files of lines')
+    lines = pd.concat(parts, ignore_index=True)
     market = pd.read_parquet(a.market) if a.market else pd.DataFrame(columns=CELL + ['log_price'])
     p = fit_predict(lines, market, pd.read_parquet(a.targets), pd.read_csv(a.foods))
     p.to_parquet(a.out, index=False)

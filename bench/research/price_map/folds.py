@@ -44,25 +44,44 @@ def folds(M):
     return out
 
 
-def calibrate(d, seen):
-    X, e = Q.evidence(d, seen), d.signed.to_numpy(float)
+def scale(X, e):
     ridge = np.diag([0] + [3.] * (X.shape[1] - 1))
-    b = np.linalg.solve(X.T @ X + ridge, X.T @ np.log(np.abs(e) + .03))
-    return b, np.quantile(e / np.exp(X @ b), [.05, .95])
+    return np.linalg.solve(X.T @ X + ridge, X.T @ np.log(np.abs(e) + .03))
 
 
-def coverage(d, seen, by):
-    """Share covered when the ranges are calibrated without the group `by`."""
-    g, c = d.groupby(by).ngroup().to_numpy(), np.zeros(len(d))
-    if g.max() > 14:
-        g = np.random.default_rng(0).permutation(g.max() + 1)[g] % 8
-    for k in np.unique(g):
-        t = g == k
-        b, q = calibrate(d[~t], seen)
-        z = d.signed[t] / np.exp(Q.evidence(d[t], seen) @ b)
-        w = Q.NEW_PLACE if seen else Q.NEW_WAVE if by == ['country'] else 1
-        c[t] = z.between(w * q[0], w * q[1])
-    return c
+def calibrate(d, seen):
+    """Coefficients of the error scale, and the 5% and 95% points of error / scale.
+
+    A food's cells err together, so cells are not separate evidence of what a new food does.  Each food counts once in
+    the points (each of its waves equally within it), and its errors are divided by a scale fitted without it.
+    """
+    X, e, z = Q.evidence(d, seen), d.signed.to_numpy(float), np.zeros(len(d))
+    for f in d.food.unique():
+        t = d.food.eq(f).to_numpy()
+        z[t] = e[t] / np.exp(X[t] @ scale(X[~t], e[~t]))
+    w = 1 / d.groupby(['food', 'ct']).signed.transform('size') / d.groupby('food').ct.transform('nunique')
+    i, w = np.argsort(z, kind='stable'), w.to_numpy(float)
+    c = (np.cumsum(w[i]) - w[i] / 2) / w.sum()
+    return scale(X, e), np.interp([.05, .95], c, z[i])
+
+
+def coverage(d, seen, out, draws=40):
+    """Leave out groups, calibrate on cells sharing none of them, check those sharing all.  A third of the foods or
+    places is drawn each time; countries are taken in turn.  Shares covered: by cell, and with each food equal."""
+    rng, got = np.random.default_rng(1), []
+    for s in range(draws):
+        test, train = np.ones(len(d), bool), np.ones(len(d), bool)
+        for g in out:
+            u = np.array(sorted(d[g].unique()))
+            m = d[g].isin([u[s % len(u)]] if g == 'country' else rng.choice(u, len(u) // 3, replace=False)).to_numpy()
+            test, train = test & m, train & ~m
+        if test.sum() < 5:
+            continue
+        b, q = calibrate(d[train], seen)
+        w = Q.NEW_WAVE if 'country' in out else 1
+        c = (d.signed[test] / np.exp(Q.evidence(d[test], seen) @ b)).between(w * q[0], w * q[1])
+        got.append((c.mean(), c.groupby(d.food[test]).mean().mean()))
+    return np.mean(got, 0).round(3)
 
 
 def main():
@@ -117,14 +136,18 @@ def main():
 
     seen = R[R.kind.eq('new place') & R.n_market.gt(0)].reset_index(drop=True)
     unseen = R[R.kind.eq('new country')].reset_index(drop=True)
-    for name, d, flag in (('SEEN', seen, True), ('UNSEEN', unseen, False)):
+    for name, d, flag, outs in (('SEEN', seen, True, (['cp'], ['cp', 'food'])),
+                                ('UNSEEN', unseen, False, (['food'], ['cp', 'food'], ['country', 'food']))):
+        d['cp'] = d.country + ' ' + d.place
         b, q = calibrate(d, flag)
         print(name, b.round(3).tolist(), q.round(2).tolist())
-        for by in (['country', 'place'], ['food'], ['ct'], ['country']):
-            c = pd.Series(coverage(d, flag, by))
-            print('   calibrated without its', by[-1], round(c.mean(), 3), c.groupby(d.country).mean().round(2).to_dict())
-        lo, hi = Q.ranges(d.assign(log_price=d.model))
-        print('   shipped ranges cover', round(d.y.between(lo, hi).mean(), 3), 'median width', round((hi - lo).median(), 2))
+        for out in outs:
+            print('   left out', out, 'coverage by cell, by food:', coverage(d, flag, out).tolist())
+        for wide in ((False, True) if name == 'UNSEEN' else (False,)):
+            lo, hi = Q.ranges(d.assign(log_price=d.model, new_wave=wide))
+            c = d.y.between(lo, hi)
+            print('   shipped ranges', '(new wave)' if wide else '', 'cover', round(c.mean(), 3), 'each food equal', round(c.groupby(d.food).mean().mean(), 3),
+                  c.groupby(d.country).mean().round(2).to_dict(), 'median width', round((hi - lo).median(), 2))
 
 
 if __name__ == '__main__':

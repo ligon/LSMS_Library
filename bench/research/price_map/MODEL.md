@@ -2,7 +2,49 @@
 
 `model.py` predicts the market price per kilogram or litre of a food, in a place and a survey wave, from what
 households paid. This file says what it does, how it did in cross-validation, and what was dropped. Every
-figure here comes from the visible cells. No hidden price was seen, and `score.py` was read but not run.
+figure here comes from the visible cells unless it says otherwise. No hidden price was seen, and `score.py` was read but not run.
+
+## Version 2: ranges only
+
+**Version 2 was made after the main test was scored, so the main test can no longer judge its ranges.** The transfer test,
+still sealed, will. Version 1 is commit efd0cb573. Its scores on the main test stand:
+
+- Median error 0.126 on 1,758 hidden cells, against 0.294 (B1), 0.182 (B2) and 0.157 (B3). All three differences exclude zero.
+- The ranges covered 84.2% of cells, under the 85% the rule asks for. **That is a fail.** Hidden places were at 87%, hidden foods at 81%.
+
+Version 2 changes no predicted price: the 1,895 values are byte-identical. Only `lo90` and `hi90` differ.
+
+**Cause.** The cells of one food err together, and version 1 counted them as separate evidence. Of the variance of the errors, 56% lies
+between foods or food-waves. The 1,242 visible cells hold only 42 foods, and easy foods with many cells set the tails. Malawi's
+304 cells hold 8 foods. So 90% of visible cells were covered but only 86% of an average food's, and a new food is a draw of foods.
+
+**Fix.** The 5% and 95% points now count each food once, and each food's errors are scaled by a fit that left it out. The 10% widening for
+new places went, since the fix replaces it. The 15% for a wave with no market price stays as it was: without it
+the folds that leave out a country and foods cover 90% of cells, with it 94%. It was kept because the main test covered less than the folds had. No
+number was tuned to the main test.
+
+Coverage of cells left out of the calibration. The second figure in each pair counts each food equally:
+
+| left out | version 1 | version 2 |
+|---|---|---|
+| a third of the foods | 89%, 85% | 92%, 89% |
+| a third of the foods and of the places | 87%, 83% | 91%, 88% |
+| a country and a third of the foods | 91%, 90% | 94%, 93% |
+| a third of the places, food priced elsewhere | 92%, 89% | 92%, 90% |
+
+Median width of the ranges (log):
+
+| | version 1 | version 2 |
+|---|---|---|
+| all 1,895 targets | 0.76 | 0.86 |
+| food priced elsewhere in the wave | 0.75 | 0.76 |
+| food not priced in the wave | 0.73 | 0.86 |
+| Mali 2021-22, no market price | 0.93 | 1.09 |
+
+What was ruled out: hiding foods and places together costs only another 1 to 2 points; the hidden foods have as many
+purchases, and no more spread, than the visible ones; and weighting the visible foods to the hidden foods' mix of food groups changes coverage by 1 point. Cells with 3 to 7 readings are covered less (83% to 87% in version 1), but the number of
+readings of a target is not known, so the ranges cannot use it. **The folds showed 87% to 89% for version 1 where the test gave 80% to 81%, so the
+cause explains part of the miss, not all of it.**
 
 ## Result
 
@@ -44,8 +86,7 @@ market prices, the raw regional median is as good.
 
 **Ranges.** The 90% range covers the market cell's own median, noise included. Its width depends on the number of purchases,
 how spread out the food's prices are, and how far the national median is from the prior. The 5% and 95% points come from
-cross-validation errors. Ranges are then made 15% wider in a wave with no market price at all, and 10% wider where a
-market correction is used.
+cross-validation errors, each food counted once. In a wave with no market price at all the range is 15% wider.
 
 ## What each part adds
 
@@ -85,20 +126,6 @@ Also tried and dropped:
 
 The learned-gap rows were run on an earlier version of step 2 (0.134).
 
-## Do the ranges hold?
-
-Share of cells covered when the ranges are calibrated without the group being checked:
-
-| | without its places | without its foods | without its wave | without its country | lowest and highest country, in that last column |
-|---|---|---|---|---|---|
-| food priced elsewhere in the wave | 92% | 92% | 92% | 92% | Mali 89%, Ethiopia 94% |
-| no market price used | 90% | 89% | 90% | 93% | Mali 87%, Ethiopia 97% |
-
-The first line includes the 10% widening, and the last figure of the second line the 15%. Without them coverage was 90% over all,
-but 84% to 86% in Mali. The 10% was added because remote places (such as Kidal, Tombouctou and Agadez) were covered only 82% of the time.
-They are now at 86%, cities at 91% and other places at 94%. Remote places also have larger errors, 0.18 against 0.10. The hidden places
-include more of them, and three capitals. In the predictions, the middle range runs from 0.65 to 1.39 times the predicted price.
-
 ## Limits
 
 - The constants were set by hand or by maximum likelihood on all visible cells, not inside each fold, so the scores are slightly
@@ -107,22 +134,52 @@ include more of them, and three capitals. In the predictions, the middle range r
 - **A wave with no usable purchase has no price level of its own.** It is read off the country's other waves, with a much wider
   range. Hiding five waves in turn gave level errors of 0 to 0.8 (log). A new currency between waves (Ghana 2007) is not known to the model; only
   the range widens. Treat such cells as guesses. The four-country test has none.
-- Foods nobody bought in the wave have errors near 0.29 with no market price. Their ranges still held (87% to 93% of 60 cells).
+- Foods nobody bought in the wave have errors near 0.29 with no market price.
 - Mali 2021-22 has a different kind of truth, a market price survey. Its ranges were set on community prices.
-- On eight new countries the code was run only without household lines, so matching of their region names is untested.
-  Check how many targets find a purchase in their own region.
 - Month and urban or rural predictions are not made.
+
+## Transfer test
+
+Version 2 was frozen for this test before any score. The eight countries have no market price in the inputs, so every cell gets steps 1 and 2 only.
+None of their market prices was seen. Nothing was changed after their household lines arrived.
+
+| country | wave | targets | bought in the same region | bought anywhere in the wave |
+|---|---|---|---|---|
+| Benin | 2018-19 | 406 | 66% | 88% |
+| Burkina Faso | 2018-19 | 269 | 92% | 95% |
+| EthiopiaRHS | 1994a to 1997 (4) | 290 | 58% to 77% | 76% to 93% |
+| EthiopiaRHS | 2004, 2009 | 210 | **0%** | **0%** |
+| GhanaLSS | 1987-88 to 2012-13 (5) | 1,940 | **0%** | **0%** |
+| GhanaLSS | 2016-17 | 796 | **31%** | 62% |
+| Guinea-Bissau | 2018-19 | 313 | 77% | 98% |
+| Nigeria | 2010Q3 to 2024Q1 (10) | 2,211 | 81% to 95% | 83% to 100% |
+| Senegal | 2018-19 | 619 | 98% | 100% |
+| Tanzania | 2019-20, 2020-21 | 1,421 | 85%, 93% | 100% |
+| all | | 8,475 | 60% | 69% |
+
+- **Region names line up.** In each wave that has purchases, every target region is also in the lines. All labels follow the frozen food map.
+- **Seven waves have no usable purchase** (2,150 targets, 25%). Their prices are guesses. The median range there is 9.7 (log), which says nothing.
+- GhanaLSS 2016-17 matches poorly because about 3% of its lines state kilograms or litres. 32 of its 85 foods have none, maize among them.
+- Median width where the wave has purchases: 1.10 with version 1, 1.29 with version 2.
+
+**Read coverage in two parts.** The pass rule counts all cells alike, and the seven empty waves will be covered almost whatever the
+truth is. If they all are, and thin cells fall evenly, the other cells must be covered 80% to 93% of the time for the total to land in 85% to 95%.
+So the total could pass while the real ranges are too narrow, or fail for being too wide because of the empty waves. Report the waves with purchases on their own.
 
 ## Run
 
-From `$S/pm`: `python model.py` writes `predictions.parquet` for `targets.parquet`. `--targets`, `--lines`, `--foods`, `--market` and `--out` take
-other files; `--market ''` means none. For the transfer test use `--foods foods_transfer.csv --targets transfer_targets.parquet`, with
-lines that hold all countries. `python folds.py` prints the first two tables, the ranges table and the range constants.
+From `$S/pm`: `python model.py --out predictions_v2.parquet` for the main targets. For the transfer test:
+`python model.py --lines household_lines.parquet household_lines_rest.parquet --targets transfer_targets.parquet --foods foods_transfer.csv --market '' --out transfer_predictions.parquet`.
+`--market ''` means no market price. `python folds.py` prints the score tables, the coverage of left-out cells and the range constants.
 
 ## Frozen
 
 | file | sha256 |
 |---|---|
-| `model.py` | `f216388544c9206dcdfb1436f9034d48fc53a6b266dfef86fc18b0acc65911c7` |
-| `predictions.parquet` (1,895 rows) | `e7e28f7215d61610202822695cc27e1e39f093edbfa6ce53d73e6973b0c68465` |
+| version 2 `model.py` | `b0bd4ad9159b39c43025fb284df9ae8f7d04fc7907cb9951ca0c74236080c8e3` |
+| `transfer_predictions.parquet` (8,475 rows) | `50ccdb4c4911a3c3e0c2f048c0a4e60b0c26bcfa684cf3aafc38b29522928dff` |
+| `predictions_v2.parquet` (1,895 rows) | `ba97d01ee3543280784c3d979d8e5dfb231899b0735b361a63109b32062792b3` |
 | `household_lines.parquet` used | `6f298c1c5995ef4fd2ced4accc2971b7c9991f6b3f2f75f98a7aab91f929a95a` |
+| `household_lines_rest.parquet` used | `21448c85e62e8c9463c144c5da074139a6e0f99f6f536a3136f66ad8bb1e41ab` |
+| version 1 `model.py`, scored on the main test | `f216388544c9206dcdfb1436f9034d48fc53a6b266dfef86fc18b0acc65911c7` |
+| version 1 `predictions.parquet`, scored on the main test | `e7e28f7215d61610202822695cc27e1e39f093edbfa6ce53d73e6973b0c68465` |
