@@ -47,8 +47,8 @@
 ## After review round 1 of PR #2428
 
 - `visit_record`, `if_visited` and `asked_after` in `uganda_participation.py`.
-- 1,082 Uganda rows change from `no-answer` to `unobserved`; no other cell of
-  Uganda's 135,202 rows changes.  972 are choice 15, 106 choice 16 (one of them
+- 1,080 Uganda rows change from `no-answer` to `unobserved`; no other cell of
+  Uganda's 135,202 rows changes.  970 are choice 15, 106 choice 16 (one of them
   2005-06's), 4 have a blank or missing link answer.
 - Every `Season` of Uganda and Nigeria, and Malawi 2004-05's, is pinned.
 

@@ -11,8 +11,9 @@ are ruling U6's.
 Of the 86 households on the agriculture form that said No to crops, 48 answer
 the first crop gate and 28 the second, so that No does not show that a blank one
 was skipped: it is ``unobserved``.  A blank animal gate is ``no-answer``: every
-such household said Yes to a link question, and the form before (2005-06) and
-after (2010-11) asks the animal sections after either Yes.
+such household said Yes to a link question, and either Yes leads to the animal
+sections by the 2005-06 and 2010-11 instructions and by the 2010-11 and 2011-12
+manuals' text, which names this round's 2009 seasons.
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
     animal_gates, asked_after, build_wave, crop_gates, link_questions, no_to_both, raw, screen)

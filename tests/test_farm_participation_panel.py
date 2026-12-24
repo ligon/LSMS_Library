@@ -236,7 +236,7 @@ DELIVERED = {
         }),
         '2018-19': _wave(3176, 66, 0, {
             'cattle_and_pack_animals/12_months/agriculture-module/1': {
-                'no': 1086, 'no-answer': 32, 'not-asked': 1119, 'unobserved': 195, 'yes': 810},
+                'no': 1086, 'no-answer': 33, 'not-asked': 1119, 'unobserved': 194, 'yes': 810},
             'crops/season_1/agriculture-module/2': {
                 'no': 38, 'not-asked': 553, 'unobserved': 499, 'yes': 2152},
             'crops/season_2/agriculture-module/1': {
@@ -245,7 +245,7 @@ DELIVERED = {
             'livestock/12_months/cover/1': {
                 'no': 1119, 'no-answer': 48, 'unobserved': 67, 'yes': 2008},
             'poultry/3_months/agriculture-module/1': {
-                'no': 587, 'no-answer': 33, 'not-asked': 1119, 'unobserved': 196, 'yes': 1307},
+                'no': 587, 'no-answer': 34, 'not-asked': 1119, 'unobserved': 195, 'yes': 1307},
             'small_animals/6_months/agriculture-module/1': {
                 'no': 561, 'no-answer': 33, 'not-asked': 1119, 'unobserved': 195, 'yes': 1334},
         }),
@@ -461,14 +461,16 @@ def test_uganda_2018_19_a_blank_gate_is_no_answer_only_with_a_record_of_its_visi
             for n in 'AB'}
     first = form.index.isin(held['A']) | form['hh_crp2'].notna()
     second = form.index.isin(held['B']) | form['hh_crp1'].notna()
+    # one animal gate answered shows that the page was used
+    animals = first | form[['lvstck', 'hh_anm', 'hh_plty']].notna().any(axis=1)
     flat = _delivered('Uganda').reset_index()
     flat = flat[flat['t'].eq('2018-19') & flat['instrument'].eq('agriculture-module')]
     for (activity, reference), var, asked, visited, kept, unseen in (
             (('crops', 'season_2'), 'hh_crp2', 's19q01', first, 8, 204),
             (('crops', 'season_1'), 'hh_crp1', 's19q01', second, 0, 448),
-            (('cattle_and_pack_animals', '12_months'), 'lvstck', 's19q02', first, 32, 107),
-            (('small_animals', '6_months'), 'hh_anm', 's19q02', first, 33, 106),
-            (('poultry', '3_months'), 'hh_plty', 's19q02', first, 33, 107)):
+            (('cattle_and_pack_animals', '12_months'), 'lvstck', 's19q02', animals, 33, 106),
+            (('small_animals', '6_months'), 'hh_anm', 's19q02', animals, 33, 106),
+            (('poultry', '3_months'), 'hh_plty', 's19q02', animals, 34, 106)):
         blank = form[var].isna() & link[asked].eq(1)
         assert ((blank & visited).sum(), (blank & ~visited).sum()) == (kept, unseen), var
         gate = flat[flat['activity'].eq(activity) & flat['reference'].eq(reference)]

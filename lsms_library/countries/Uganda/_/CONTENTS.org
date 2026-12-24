@@ -9998,26 +9998,30 @@ gate says nothing about goats, and a No for one season nothing about the other.
   answered Yes to =a4aq1=, so part of the form was asked.
 - *2018-19: a blank gate is =no-answer= only with a record of its visit* (2026-12-24, issue 2211).  The form has a
   response code for each visit and the release does not.  A record is a row in a section the form prints for that visit
-  alone (3A, 4A, 5A "FIRST VISIT"; 3B, 4B, 5B "SECOND VISIT"), or an answer to that visit's crop gate.
+  alone (3A, 4A, 5A "FIRST VISIT"; 3B, 4B, 5B "SECOND VISIT"), or an answer to that visit's crop gate; for an animal
+  gate also an answer to either of the other two.
   Blanks after a Yes to the link question:
 
   | gate | visit | blank | with a record, =no-answer= | without, =unobserved= | what the release shows |
   |------+-------+-------+---------------------------+----------------------+------------------------|
   | =hh_crp1=, 2018 S1 | 2 | 448 | 0 | 448 | 435 have a first-visit row; 412 interviewed in Feb-Mar 2018 |
   | =hh_crp2=, 2017 S2 | 1 | 212 | 8 | 204 | 210 have a second-visit row; 188 interviewed in Aug-Oct 2018 |
-  | =lvstck= | 1 | 139 | 32 | 107 | 133 have a second-visit row; all interviewed in Aug-Oct 2018 |
+  | =lvstck= | 1 | 139 | 33 | 106 | 133 have a second-visit row; all interviewed in Aug-Oct 2018 |
   | =hh_anm= | 1 | 139 | 33 | 106 | the same |
-  | =hh_plty= | 1 | 140 | 33 | 107 | the same |
+  | =hh_plty= | 1 | 140 | 34 | 106 | the same |
 
-  The form does not say at which visit the animal sections were asked.  The gates are served at visit 1 and follow its
-  record: of the 1,798 households with one that said Yes to livestock, 32 have a blank cattle gate; of the 210 without, 107.
-  Sections 2, 8, 9 and 10 are not tied to one visit and are no record.
-- The same test is not applied to 2019-20 or 2009-10: their blanks are not concentrated in any month (2019-20), and most have a row
-  of the gate's own visit.  2019-20: 29 of 63 (visit 2), 25 of 34 (visit 1), 21 of 28 on each animal gate.  2009-10, after a
-  Yes: 24 of 29 (visit 1) and 61 of 68 (visit 2).  The rest are =no-answer= on the link question's Yes alone.
+  The form does not say at which visit the animal sections were asked; the gates are served at visit 1.  The 106 are the same
+  households on each gate: they left all three blank and have no row in Sections 6 or 10.  Of the 1,798 livestock households with
+  a first-visit record, 31 left all three blank; of the 210 without one, 106.  Four of the 106 said No to crops, so no crop
+  row could exist for them and its absence says less.  Sections 2, 8, 9 and 11 are not tied to one visit and are no record.
+- The same test is not applied to 2019-20 or 2009-10: in 2019-20 the blanks are not concentrated in any month, and
+  many have a row of the gate's own visit.  2019-20: 29 of 63 (visit 2), 25 of 34 (visit 1), 21 of 28 on each animal gate.
+  2009-10, after a Yes: 24 of 29 (visit 1) and 61 of 68 (visit 2).  The rest (2019-20 34, 9 and 7 on each animal gate; 2009-10
+  5 and 7) are =no-answer= on the link question's Yes alone.
 - *2010-11's blank gates* (46 at 4A, 49 at 4B with a visit 2, and 61, 76 and 60 animal gates) are =no-answer=.  The wave releases
   only =AGhh=, crops or livestock, which sends a household to the form and not to a section; 28 of
-  them left all five gates blank.
+  them left all five gates blank.  Only a visit recorded "Not done" makes a gate =unobserved= (ruling F1); 24 of the 46 have no
+  first-visit status at all, which is not that.
 - *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank) and =hh_crp2= (2,208 / 9 / 477).  No 2015-16
   agriculture form is held and no label says what period or question they answer.  Nor is 2018-19's =culcrp= ("cultivated
   crops", 2,634 / 608, no blank), which matches no printed question.
