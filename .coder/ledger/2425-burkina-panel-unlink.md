@@ -72,7 +72,28 @@ By name (then / matched on sex and birth year within one year):
 
 Stratum changes across the boundary: 42 households, none among the 15, so 42 of 3,212.
 
-(Builds, hashes and mutants of the final crosswalk: filled in after the runs.)
+Builds and tests of `a545e8983` against `98642e781` (2026-12-24):
+
+- Cold, all 27 tables: after renaming the 17 ids in base's 2021-22 rows, every table is equal, row for
+  row and value for value; `Feature()` serves the same number of rows.
+- Warm, a second time in the process, and with `assume_cache_fresh=True`: equal to the cold build.
+  Cold requests of 2021-22 alone hold the same rows and values as that slice of the full build; five
+  tables order them differently and `crop_production` lacks four columns only other waves have. Base
+  does the same, and its one-wave frames equal the head's once the ids are renamed.
+- Cache hashes (every country, config only): 28 of 588 country-table and 84 of 2,495 wave-table
+  hashes move, all Burkina Faso's and all of its; 0 of 53 build fingerprints. That it moves is the
+  positive control.
+- Issue 2401's new table (`planned_crop_sales`), on a scratch merge with `4f3d1f62d`: 6 of the 15 appear
+  under their `E2_` id, none under the raw one, and no 2021-22 id outside the crosswalk equals a
+  2018-19 id. No conflict with it or with development `555f16471`.
+- Tests with data: 899 passed, 2 skipped (two Uganda tests that say so).
+- Mutants, 11; each must fail the new tests. Caught by the served-table test alone: an unlinked household left on its
+  2018-19 id, a link missing from `panel_ids.json`. Caught by the tests on files and rule: an own id
+  of another form; an unlinked household linked again; "anybody gone" for "everybody gone"; 457-40 and
+  457-42, or 166-41, back on the cover's number; a fourth household by name; 457-42 linked to 457-85.
+  Two survive. Without the generator's last check on stray ids nothing changes, as no input reaches
+  it. `head_s01q00d` taken from the last member instead of the head gives the same values: only three of
+  the 14 households have mixed codes, and in those the last member has the head's.
 
 ## 5 Not done
 
