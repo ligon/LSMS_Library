@@ -45,6 +45,7 @@ PUBLISHED = pd.DataFrame([
     ("North", "FLOUR", "51", "PACKET", "", 0.3),
     ("North", "FLOUR", "60", "PACKET", "", 0.6),
     ("North", "FLOUR", "4A", "PAIL SMALL", "", 2.0),
+    ("North", "FLOUR", "36", "PACKET 500G", "", 0.48),
     ("North", "MANGO", "9", "PIECE", "", 0.25),
     ("North", "MANGO", "8", "BUNCH", "", 1.5),
 ], columns=["region", "item_name", "unit_code", "unit_name", "Otherunit", "factor"])
@@ -73,6 +74,7 @@ def _factors(malawi, lines):
     (("North", "1", "23", "GRAMS"), None),
     (("North", "1", "23", "90 GRAM"), None),
     (("North", "1", "23", "PACKET OF 125 GRAMS"), None),
+    (("North", "1", "23", "PACKET 500G"), None),   # the amount it states, before the unit's figure
     (("North", "1", "23", "PIECE"), 0.2),          # a unit with its own code
     (("North", "2", "23", "BUNCH"), 1.5),          # ... where the food had no figure
     (("North", "1", "23", "PACKET"), None),        # two codes have this name
@@ -92,7 +94,8 @@ def test_the_order(malawi, line, want):
 def test_the_texts_read_as_something_else(malawi):
     """Each is a clear amount; 350 litres of juice is left without a unit."""
     tree = ast.parse((ROOT / "2019-20" / "_" / "food_acquired.py").read_text())
-    node, = [n.value for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SPECIFY_TEXTS"]
+    node, = [n.value for n in tree.body if isinstance(n, ast.Assign)
+             and getattr(n.targets[0], "id", "") == "SPECIFY_TEXTS"]
     read = {k.value: getattr(v, "value", None) if isinstance(v, ast.Constant) else None
             for k, v in zip(node.keys, node.values)}
     assert read.pop("350L BOTTLE") is None
@@ -105,8 +108,8 @@ def test_the_texts_read_as_something_else(malawi):
 
 @pytest.fixture(scope="module")
 def food():
-    if not (data_root("Malawi") / "2019-20" / "_" / "food_acquired.parquet").exists():
-        pytest.skip("Malawi 2019-20 food is not built here")
+    if not (data_root("Malawi") / "var" / "food_acquired.parquet").exists():
+        pytest.skip("Malawi food is not built here")
     return Country("Malawi", preload_panel_ids=False).food_acquired(waves=["2019-20"])
 
 
