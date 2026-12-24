@@ -97,6 +97,8 @@ every step shares its head. That was wrong.) Example: the head of 09020160030115
 ## 5. Checks
 
 Base is change 1 (fe9f356b1). The two crosswalk files are the same in every commit named here.
+- **Lists.** `results/changed_ids.csv` is the final list. `changed_ids_A.csv`, `_B` and `_C` were written by `simulate.py` for the plan, and other scripts read them; `_C`
+  names the same 1,300 ids.
 - **Crosswalk.** The 1,300 changed ids are exactly `results/changed_ids.csv` (`check_crosswalk.py`), and the generator writes both committed files again. No
   id is served twice in a round.
 - **Tables** (46bcbce61 against fe9f356b1; every table built cold in private data roots): 27 tables and 4 further calls (`market=`, `basis=`, `units=`). After giving the
