@@ -122,14 +122,14 @@ class TestCheck:
     @pytest.mark.parametrize('u, n', [('50 kg Bag', 29), ('Other (Specify)', 40), (pd.NA, 40)])
     def test_no_usable_median_is_not_judged(self, mw, u, n):
         got = mw.harvest_value_check(_rows([600.0] * n, [2.0] * n, u=u))
-        assert got.eq('not_judged').all()
+        assert got.tolist() == ['not_judged'] * len(got)
 
     @pytest.mark.parametrize('low', [13, 27])
     def test_a_cell_whose_median_may_be_low_is_not_judged(self, mw, low):
         """13 of 40 low: the share is too large.  27 of 40: the median is itself low, and the
         ordinary lines are the far ones."""
         got = mw.harvest_value_check(_rows([2.0] * low + [600.0] * (40 - low), [2.0] * 40))
-        assert got.eq('not_judged').all()
+        assert got.tolist() == ['not_judged'] * len(got)
 
     def test_cells_are_one_crop_and_unit(self, mw):
         two = pd.concat([_rows(*USUAL), _rows([2.0] * 40, [1.0] * 40, crop='Nkwani')],
