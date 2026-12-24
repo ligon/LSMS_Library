@@ -13,7 +13,10 @@ the first crop gate and 28 the second, so that No does not show that a blank one
 was skipped: it is ``unobserved``.  A blank animal gate is ``no-answer``: every
 such household said Yes to a link question, and either Yes leads to the animal
 sections by the 2005-06 and 2010-11 instructions and by the 2010-11 and 2011-12
-manuals' text, which names this round's 2009 seasons.
+manuals' text, which names this round's 2009 seasons.  Against this, the 2011-12
+household form names the same seasons and gives only the crop questionnaire after
+a Yes to crops alone.  That leaves 10 blanks after a No to livestock open (3, 3
+and 4 by gate); they are kept ``no-answer`` (CONTENTS.org).
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
     animal_gates, asked_after, build_wave, crop_gates, link_questions, no_to_both, raw, screen)

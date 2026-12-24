@@ -43,6 +43,9 @@
 - A printed skip is not evidence that a household was skipped; count the
   answers given after it first, by both link answers and by round.
 - A manual can carry an earlier round's text (Uganda 2019-20's names 2004).
+- Split blanks by whether the visit left a record before looking for a month
+  pattern.  Uganda 2019-20 `hh_crp1`: 21 of the 34 without one were interviewed
+  in March-May 2019; all 63 together hide it.
 
 ## After review round 1 of PR #2428
 
@@ -51,6 +54,10 @@
   Uganda's 135,202 rows changes.  970 are choice 15, 106 choice 16 (one of them
   2005-06's), 4 have a blank or missing link answer.
 - Every `Season` of Uganda and Nigeria, and Malawi 2004-05's, is pinned.
+- Build keys against development `98642e781`: 203 of its 588 tables, and the two
+  new ones, so 205 of 590, in the same seven countries.
+- Round 2 corrected two reasons (text only): the 2019-20 month pattern, and the
+  2011-12 form's evidence against the 10 animal rows of 2009-10.
 
 ## Verification (2026-12-24)
 
