@@ -1874,7 +1874,38 @@ decode is a choice for the reviewer (PR text).
 non-additive value on which the merged rows agree; ruling Q-2104 (c) blanks a
 summed food row's `Price` even where the quotes agree.  No code is shared.
 
-*Tests at the merge:* @@TST@@
+*Tests at the merge:* both halves without `requires_s3` (`fr-h0`, `fr-h1`,
+at `16bbf8c9e`, n0022, load 60-95): 12,296 + 11,181 passed, 15 + 28 skipped, 4
+xfailed, 7 failed.  One was a silent merge error, fixed: git merged
+`_ATTRS_CARRIERS[12].attach is F._attach_valuation` without a conflict although
+the entry is now 18.  Six are 75 s child timeouts (Malawi 2010 and 2019-20
+`plot_labor`, Malawi 2016-17, Mali 2018-19 and 2021-22 `plot_features`, Niger
+`plot_inputs`); run again beside `d302d4a1f` on one node (`fr-ub` / `fr-uh`),
+Malawi 2016-17 and Mali 2018-19 time out in both arms at the same durations and
+the other four pass in both.  `gen_data_method_docs.py --check` and the shard
+file are clean.  97 `requires_s3` tests of 21 food, valuation and writer files
+(`fr-s3`, cold private root): 96 passed; the GH #2085 Malawi pin moved to the
+predicted 1,693 rows / MWK 2,826,735.48 and is updated.  Other `requires_s3`
+tests, and the mutants, have not been run again at the merge.
+
+*To measure again, development against the merged branch, both arms cold in
+private roots on ONE node (warnings are comparable only so).*
+
+| step | what | countries | cost per arm |
+|---|---|---|---|
+| A | every table through `Country`, cold then warm: values, dtypes, `attrs`, warnings; the writer census in the base arm (`fw_all.sh`, `newc.py`) | all 38 | 3 to 9 table-hours cold (2.2 on a quiet node and 6.6 on a busy one in the 12-20 sweeps, for 456 tables; 585 hashes now), 0.5 warm; with 6 processes about 1 to 2 h |
+| B | `food_expenditures(basis='total')` with `median_price`, `own_price`, both, and `purchase_gap_median`; `attrs` counts (`census2084b.py`, `census2084r.py`, on A's warm roots) | every country with `food_acquired`; old movers: Tanzania, Guatemala, Ethiopia, Malawi, Panama, Nigeria, Mali, GhanaSPS, Niger, Cote d'Ivoire, GhanaLSS, Uganda | about 1 h |
+| C | `Feature('food_acquired')` and the four `food_prices` modes (`census2104c.py`) | GhanaLSS, Guatemala, Panama, Serbia, Uganda, plus Ethiopia, EthiopiaRHS and Nepal, which declare `Price` | about 20 min |
+| D | `Wave` API dtypes of the columns the census names; Uganda `nutrition` after an edit to `no_kg_factor.yml` | census hits; Uganda | about 15 min |
+| E | every `requires_s3` test, and the mutants of each item | - | not timed; the 21 files took 57 min at `-n 4` |
+
+A to D: about 3 to 4 h with both arms side by side at 12 processors.  Donor and
+recipient rules (rulings Q-2084 and Q-2084r) cannot be told apart by two arms;
+a third arm with the recipient rule reverted repeats B only, about 1 h more.
+#2057 needs nothing: its code is on development in both arms.
+Riders of the same rebuild go in before A: issue 2142 (`plot_labor` keys), part
+3 of issue 1748 if the maintainer says yes, and the open follow-up that
+`Country(...)[wave]` names the food item level `i`, not `j`.
 
 **Every served count above this entry was measured on 2026-12-20 / 21, before
 this merge, and none is current** until the corpus comparison is run again.
