@@ -108,11 +108,54 @@ numbers 1 to 12, grappe 464 up to 14). Both are Niamey Urbain in both rounds. `p
 Stratum changes across the boundary: 35 households, none among the 28 or the five linked to another number,
 so 35 of 5,029.
 
-(Builds, hashes and mutants of the final crosswalk: filled in after the runs.)
+Builds of `f3d00c2ee` against `98642e781` (2026-12-24); hashes at `7403059e0`, whose code is the same:
+
+- Cold, all 25 tables: after renaming the 33 ids in base's 2021-22 rows, every table is equal, row for
+  row and value for value; `Feature()` serves the same number of rows.
+- Warm, a second time in the process, and with `assume_cache_fresh=True`: equal to the cold build.
+  Cold requests of 2021-22 alone: equal to the slice of the full build, except
+  that in `plot_features`, `plot_inputs`, `sample` and `shocks` alone some columns or dtypes differ, as they
+  do in base; the four equal base's once the ids are renamed.
+- Cache hashes (every country, config only): 26 of 588 country-table and 104 of 2,495 wave-table
+  hashes move, all Niger's and all of its; 0 of 53 build fingerprints. That it moves is the
+  positive control.
+- Issue 2401's new table (`planned_crop_sales`), on a scratch merge with `4f3d1f62d`: 14 of the 28 appear
+  under their `E2_` id, none under the raw one, and no 2021-22 id outside the crosswalk equals a
+  2018-19 id. No conflict with it or with development `555f16471`.
+- The first cold build failed in `subjective_well_being`: s20a has blank rows for 95-4 and 479-6, which
+  are now other households' ids, and `id_walk` refused the wave. Base served 6,545 rows and none of
+  them blank. The wave now drops rows without an answer before the walk (`f3d00c2ee`); the test
+  reads the raw form. Burkina Faso has no number off the cover and Senegal none that is a target.
+- Tests with data: 489 passed, 3 skipped (two Uganda tests and one about Burkina Faso's rankings, which
+  say so), at `06e78c9f1`; the new tests and `test_ehcvm_7day.py` again at `f3d00c2ee`: 252 passed.
+- Mutants, 16, each caught in the end (failed tests): an unlinked household left on its 2018-19 id (1, in the
+  served tables alone), a link missing from `panel_ids.json` (1, likewise), an own id in another form
+  (5), an unlinked household linked again (7), the rule with anybody gone for everybody (10), no guard against
+  stray ids (2), 104-2 back on its number (7), 95-11 and 479-11 back (5), 104-10 left on its number (8),
+  476-8 linked (4), a fifth household by name (2), 95-11 linked to 95-3 (2), any household allowed to
+  change its id (3), two households allowed under one id (1), `subjective_well_being` keeping the blank
+  rows (1), and `head_s01q00d` taken from any member: this one passed at first, and `7403059e0` compares
+  the head's own code (2).
 
 One existing test changed. `test_gh1917_ehcvm_shocks_occurrence.py` invents a Niger household 7-1,
 one of the 27. Its expected frame did not have the crosswalk applied and the country read does, so
 the unit tier failed there (and only there).
+
+### The linked households whose lists agree least
+
+Asked because in Mali 11 households looked like other families under a panel number. 302 of the 5,029
+linked have nobody left whose sex and birth year match within one year. Most are the same families with a
+badly recorded age: of their 605 people recorded as still members, taken by their place in the list,
+98.3% have the sex of 2018-19 and 87% the relation to the head, and 20% a birth year within two. (The other
+linked: 99.4%, 96% and 86%. A random household of the grappe: 62.6%, 75% and 21%.)
+
+In 13 linked households with two or more people still there, half or fewer agree in sex. Read one by one:
+
+- the same family, by relations and the order of the children: 19-12, 46-6, 67-2, 107-3, 411-12, 451-12,
+  453-12, 465-10, 467-6, 493-3;
+- unclear, and they keep their link: 86-11, 474-5;
+- 100-10 has two other people: a man of 30 and his wife of 20 in 2018-19; now a woman born 1965 and her
+  daughter born 2004. The roster records both as "still a member". Linked here; put to the maintainer.
 
 ## 5 Not done
 
@@ -145,6 +188,11 @@ the unit tier failed there (and only there).
 > The files do not show that another family lives in the 26: 16 of their present heads are coded
 > "forgotten in 2018-19". The entries and the documentation say so, and the inputs mark each
 > household.
+>
+> The 2021-22 files also hold blank forms under 347 numbers that are not on the cover. Two of those
+> numbers, 95-4 and 479-6, are now the ids of today's 95-11 and 479-11. A blank form has no answer and
+> was never served; `subjective_well_being` now drops it before the ids are linked, and no table
+> keeps one under the new id.
 >
 > In a cold build only the ids of these 33 households change: no row or value moves, and the three
 > earlier waves are untouched. The script that writes the crosswalk refuses one that leaves another
