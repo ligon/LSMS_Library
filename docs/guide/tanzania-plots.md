@@ -36,11 +36,11 @@ The reasons for the 951 are `taken` 303, `given_away` 208, `stopped_renting` 185
 form's answer covers sharecropping too), `sold` 170, `abandoned` 71 and
 `redistributed_by_village` 11; 3 have no reason. The survey does not say who took a plot.
 
-These plots have no crops, labour or inputs in 2020-21. Counting rows of `plot_features`
-as the farm's plots therefore counts plots the household no longer has: `nb_plots` gives
-6,560 plots in 2020-21, or 5,609 after dropping them, and 100 households then have none.
-They also carry `Certificate` False, which the build sets where the question was blank; it
-is not an answer about these plots.
+These plots have no crops, labour or inputs in 2020-21, and their `Certificate` is NA.
+Counting rows of `plot_features` as the farm's plots counts plots the household no longer
+has. `transformations.nb_plots` leaves them out: 5,609 plots in 2020-21, not 6,560. In 100
+households every listed plot was given up. They have no row in its result, like any
+household that lists no plot; reindex on `sample()` if you need a 0 for both.
 
 ## 2019-20: the same pattern, with no question behind it
 

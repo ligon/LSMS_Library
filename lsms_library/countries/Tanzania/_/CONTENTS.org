@@ -5565,7 +5565,8 @@ on every long row.  The round-4 code-11 plots (10 Refresh, 2 Extended) skip
 both title questions, so their Certificate is NA.  Kept from before: in
 2019-20 and 2020-21 a plot with no acquisition answer (275 and 961 long
 rows; both title questions blank) is served Certificate False; the WB code
-leaves it missing.
+leaves it missing.  [2026-12-24: NA on the 951 of 2020-21 that were given up,
+GH #2427; 275 and 10 rows remain.]
 
 *Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
 corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
@@ -5766,6 +5767,8 @@ household by household (index and values).
 | 2014-15 |               7,708 | 5,656 |                 1,228 |
 | 2019-20 |               2,520 | 2,305 |                   156 |
 | 2020-21 |               7,405 | 6,560 |                   581 |
+
+[2026-12-24: 5,609 in 2020-21, without the plots given up (GH #2427).]
 
 In 2019-20 and 2020-21 the plot count equals the long-rains rows (2,305 and
 6,560): after S2-Q9 every modern short-rains plot is also a long-rains plot.
@@ -6203,9 +6206,8 @@ of this stops being true.
 
 The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
 =plot_inputs=.  They are in 694 households, 100 of which list no other plot.
-=transformations.nb_plots= counts them (6,560 plots; 5,609 without them).
-Their =Certificate= is False because the build sets False where the question
-is blank, as it did before; it is not an answer.
+=transformations.nb_plots= leaves them out, and their =Certificate= is NA
+(next entry).
 
 *2019-20 has no such question.*  270 plots from the earlier roster have
 neither an area nor a use.  It is the same pattern as the 951, so giving them
@@ -6222,3 +6224,41 @@ plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
 the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
 
 Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.
+
+* 2026-12-24 -- plots given up: not counted, and Certificate NA (GH #2427)
+
+Both follow the maintainer's approval of 2026-12-24.  They concern the 951
+plots of 2020-21 with =StillHeld= False.  The 270 plots of 2019-20 are not
+touched: that they were given up is only likely.
+
+*nb_plots.*  A plot with =StillHeld= False is not counted.  2020-21 goes from
+6,560 plots to 5,609 and changes for 694 households.  In 100 of them every
+listed plot was given up.  They get no row, not a 0: the table has never
+served a 0, because a household that lists no plot has no =plot_features= row.
+=attrs['given_up_excluded']= gives both numbers.  =farm_size=, =yield_kg= and
+=fertilizer_rate= use only rows with a positive area, so these plots never
+entered them.
+
+*Certificate.*  NA on the 951 long-rains rows, False before.
+=plot_features_for_wave= sets False wherever the acquisition question
+(=ag3a_25=) is blank, and a plot given up was asked nothing in 3A.
+
+*Other rows with False from a blank question* (long rains / short rains):
+
+| t       | not owned, question not asked | acquisition blank too |
+|---------+-------------------------------+-----------------------|
+| 2008-09 | 827 / 64                      | 0                     |
+| 2010-11 | 902 / 25                      | 0                     |
+| 2012-13 | 1,132 / 21                    | 0                     |
+| 2014-15 | 1,509 / 18                    | 0                     |
+| 2019-20 | 534 / 52                      | 275 / 0               |
+| 2020-21 | 1,538 / 200                   | 10 / 0                |
+
+The first column is right by the routing: the certificate question is put to
+owners only.  In 2019-20 and 2020-21 =ag3a_28a= is answered on plots
+inherited, given, bought or owned in shares (codes 1, 2, 5, 9) and on none
+of the others, which got the documents question (=ag3a_28d=) instead.  The
+second column is not supported by any routing: how the plot was acquired is
+not known, so neither is whether the question applied.  Those 285 rows are
+unchanged (the World Bank's code leaves them missing).  The 275 are the plots
+of 2019-20 with no use; the 10 are 9 new plots and =3018-001-02= plot 1.
