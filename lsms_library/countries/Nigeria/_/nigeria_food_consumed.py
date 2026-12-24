@@ -1,9 +1,9 @@
 """Nigeria ``food_consumed``: food eaten in seven days, by source (issue 2352).
 
-The post-harvest food section asks whether the household ate each listed item in the
-past 7 days (Q1), how much in total (Q2), and how much of that came from purchases,
-own production, and gifts and other sources.  A row is one source with a positive
-amount.  A No has no row.
+The food section of both visits of waves 3 to 5 asks whether the household ate each
+listed item in the past 7 days (Q1), how much in total (Q2), and how much of that came
+from purchases, own production, and gifts and other sources.  A row is one source with a
+positive amount.  A No has no row.
 
 ``s='purchased'`` is the amount EATEN from purchases.  ``food_acquired`` serves another
 question there, the amount BOUGHT (W3 Q3; W4 Q9 and W5 Q7, the last purchase in 30
@@ -33,10 +33,12 @@ METRIC = {1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01}
 FROM_LINE = 'food-file'          # the line's own *q2_cvn (W4, W5)
 FROM_TABLE = 'conversion-table'  # the release's food_conv_w3, by item, unit and zone
 
-# Foods eaten whose three source amounts are all 0 or blank have no row.  2016Q1 has
-# three, and this registry entry returns them.  Any other round refuses such a line.
+# Foods eaten whose three source amounts are all 0 or blank have no row.  Wave 3 has 129
+# in 2015Q3 and three in 2016Q1, and this registry entry returns them.  Any other round
+# refuses such a line.
 KEY_NO_SOURCE = 'Nigeria::food_consumed::w3-no-source-stated'
-NO_SOURCE_ROUND = '2016Q1'
+NO_SOURCE_FILES = {'2015Q3': ('sect7b_plantingw3.csv', 's7bq'),
+                   '2016Q1': ('sect10b_harvestw3.csv', 's10bq')}
 
 
 class NigeriaFoodConsumedError(Exception):
@@ -62,7 +64,7 @@ def _unit(t, unit, size, other):
     from nigeria import food_unit_labels, format_id, sized_food_unit, w5_food_unit
 
     labels = food_unit_labels(t)
-    if t == '2024Q1':
+    if t in ('2023Q3', '2024Q1'):
         u = w5_food_unit(unit, size, other, labels)
     else:
         u = sized_food_unit(unit, size, labels)
@@ -71,7 +73,7 @@ def _unit(t, unit, size, other):
 
 
 def _table_factor(t, item, unit, other, zone):
-    """2016Q1: the release's own conversion table, at the household's own zone."""
+    """Wave 3: the release's own conversion table, at the household's own zone."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     from nigeria import food_conversion_kg_per_unit
@@ -131,7 +133,7 @@ def _round(t, flat):
     _refuse(t, 'amounts are negative or not finite',
             (amounts.lt(0) | np.isinf(amounts)).any(axis=1))
     _refuse(t, 'lines answer No and record an amount', gate.eq(2) & amounts.gt(0).any(axis=1))
-    if t != NO_SOURCE_ROUND:
+    if t not in NO_SOURCE_FILES:
         _refuse(t, 'foods eaten have no amount from any source', no_source_stated(gate, amounts))
     flat = flat.assign(label=_label(t, flat['j']))
     _refuse(t, 'lines have a blank or repeated (household, item) key',
@@ -143,7 +145,7 @@ def food_consumed(df):
     """One row per household, item and source with a positive amount.
 
     Raises on a line without a Yes or No, an amount on a No, a negative amount, a Yes
-    without a source outside 2016Q1, and a blank or repeated ``(t, i, j)`` key: with any
+    without a source outside wave 3, and a blank or repeated ``(t, i, j)`` key: with any
     of these a missing row would no longer mean No.
     """
     flat = df.reset_index()
@@ -153,18 +155,24 @@ def food_consumed(df):
 
 def inputs_no_source_stated(wave):
     """Registry ``inputs`` of :data:`KEY_NO_SOURCE`: the released lines, with the stated
-    total and its unit."""
+    total and its unit.  ``wave`` is the folder, or one of its two visits.  Each visit's
+    lines fill the columns of its own file."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     from nigeria import format_id
 
-    if wave not in ('2015-16', NO_SOURCE_ROUND):
+    visits = list(NO_SOURCE_FILES) if wave == '2015-16' else [wave]
+    if not set(visits) <= set(NO_SOURCE_FILES):
         raise ValueError(f'{KEY_NO_SOURCE} is on 2015-16, not {wave!r}')
-    raw = get_dataframe(str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.csv'))
-    amounts = ['s10bq5a', 's10bq6a', 's10bq7a']
-    raw = raw[no_source_stated(raw['s10bq1'], raw[amounts])]
-    index = pd.MultiIndex.from_arrays(
-        [[NO_SOURCE_ROUND] * len(raw), raw['hhid'].map(format_id),
-         _label(NO_SOURCE_ROUND, raw['item_cd'].map(format_id))], names=['t', 'i', 'j'])
-    names = ['hhid', 'item_cd', 's10bq1', 's10bq2a', 's10bq2b', 's10bq2b_os', *amounts]
-    return raw[names].set_axis(index)
+    out = []
+    for t in visits:
+        file, q = NO_SOURCE_FILES[t]
+        raw = get_dataframe(str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / file))
+        amounts = [f'{q}5a', f'{q}6a', f'{q}7a']
+        raw = raw[no_source_stated(raw[f'{q}1'], raw[amounts])]
+        index = pd.MultiIndex.from_arrays(
+            [[t] * len(raw), raw['hhid'].map(format_id),
+             _label(t, raw['item_cd'].map(format_id))], names=['t', 'i', 'j'])
+        names = ['hhid', 'item_cd', f'{q}1', f'{q}2a', f'{q}2b', f'{q}2b_os', *amounts]
+        out.append(raw[names].set_axis(index))
+    return pd.concat(out)

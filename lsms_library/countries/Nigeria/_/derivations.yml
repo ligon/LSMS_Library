@@ -1661,23 +1661,28 @@ Nigeria::food_consumed::w3-no-source-stated:
   columns: [Quantity]
   rows: 0
   rule: >-
-    NOT SERVED.  food_consumed has one row per source with a positive amount.  In
-    2016Q1 three foods answered Yes, with a stated total (Q2), record 0 from purchases
-    (Q5), own production (Q6) and gifts and other sources (Q7).  They have no row.
-    derivation_inputs returns the three released lines, with the total and its unit.
+    NOT SERVED.  food_consumed has one row per source with a positive amount.  In wave 3
+    some foods answered Yes and record 0 or nothing from purchases (Q5), own production
+    (Q6) and gifts and other sources (Q7): 129 in 2015Q3, 114 of them in ten
+    households, and three in 2016Q1.  They have no row.  derivation_inputs returns the
+    released lines, with the stated total and its unit; five of 2015Q3 have no positive
+    total either.
   function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
   inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
-  raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
+  raw_variables: [hhid, item_cd, s7bq1, s7bq2a, s7bq2b, s7bq2b_os, s7bq5a, s7bq6a, s7bq7a,
+    s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
   assumptions:
     - text: >-
-        No source is named for the stated total.  s='other' is another recorded source
+        No source is named for the food.  In 2015Q3, 122 of the 129 lines record a purchase
+        (Q3) equal to the total, so most were probably eaten from purchases; that is an
+        inference, and it is not made here.  s='other' is another recorded source
         in food_acquired, not a source that nobody stated.
       basis: modelling-choice
       evidence: >-
         The layout decided on 2026-12-23, "no source, no row" (issue 2352).
   validated_against: >-
-    tests/test_gh2352_nigeria_food_consumed.py: exactly these three foods answered Yes
-    and have no row; 2019Q1 and 2024Q1 have none, and the build refuses one there.
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods answered Yes and have
+    no row; waves 4 and 5 have none, and the build refuses one there.
   contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
   since: '2026-12-23'
 
