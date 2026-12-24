@@ -74,7 +74,10 @@ removed from the generator.
 
 ## 5 Not done
 
-- `panel_weight` stays `poids` for all 6,622 households: no ruling covers Niger.
+- `panel_weight` stays `poids` for all 6,622 households; one ruling for the EHCVM countries
+  together is pending.
+- `E_476008`, the one linked household without a pre-loaded roster: the head was a woman born in
+  1949 and is now a man born in 1959; 0 of 7 members match (2 in the best other household).
 
 ## 6 Draft PR body
 
@@ -96,7 +99,8 @@ removed from the generator.
 > 2018-19.
 >
 > In a cold build only those 26 ids change: no row or value moves, and the three earlier waves are
-> untouched. `panel_weight` is unchanged. Every Niger cache rebuilds once; no other country's does.
+> untouched. `panel_weight` is unchanged; one ruling for the EHCVM countries together is pending.
+> Every Niger cache rebuilds once; no other country's does.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
