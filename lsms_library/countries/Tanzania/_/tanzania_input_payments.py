@@ -61,7 +61,7 @@ def with_payments(table, t, sec3a, sec4a, colmap):
     (ruling @ligon 2026-10-23, GH #637).  Those payments are added too.
     """
     lines = payment_lines(sec3a, sec4a, colmap)
-    paid = lines.groupby(KEYS)['Value_purchased'].sum()
+    paid = lines.groupby(KEYS, dropna=False)['Value_purchased'].sum()
     rows = pd.MultiIndex.from_frame(table.index.to_frame(index=False)[KEYS].astype('string'))
     if rows[rows.isin(paid.index)].duplicated().any():
         raise ValueError(f'plot_inputs {t}: a payment matches more than one row')

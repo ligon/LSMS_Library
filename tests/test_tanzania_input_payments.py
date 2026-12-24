@@ -110,6 +110,9 @@ class TestSynthetic:
     def test_a_payment_without_a_row_is_refused(self):
         with pytest.raises(ValueError, match='1 payments have no row'):
             _build([UREA, {**UREA, 'plot': 2, 'ag3a_47': 2}])
+        # Nor is one lost because its line names no plot.
+        with pytest.raises(ValueError, match='1 payments have no row'):
+            _build([UREA, {**UREA, 'plot': None, 'ag3a_47': 2}])
         # A 0 for an input that was not used is not a payment.
         assert len(_build([UREA, {**UREA, 'plot': 2, 'ag3a_47': 2, 'ag3a_51': 0}])[1]) == 1
 
