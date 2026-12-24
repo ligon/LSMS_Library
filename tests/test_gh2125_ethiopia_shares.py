@@ -333,6 +333,29 @@ class TestServed:
         assert {int(boxes[k]) for k in boxes.index if k[0] in W123} == {6}
         assert {int(boxes[k]) for k in boxes.index if k[0] in W45} == {4}
 
+    def test_a_crop_in_both_sections_is_served_in_both(self, flat):
+        """Two of 2013-14's crops are on two section 12 lines each."""
+        lines = flat.drop_duplicates(['t', 'i', 'production_obs'])
+        crop = lines['production_obs'].str.split(':').str[2:4].str.join(':')
+        key = pd.Series(list(zip(lines['t'], lines['i'], crop)), index=lines.index)
+        both = set(key[lines['section'].eq(11)]) & set(key[lines['section'].eq(12)])
+        got = {w: (sum(k[0] == w for k in both),
+                   int((key.isin(both) & lines['t'].eq(w) & lines['section'].eq(12)).sum()))
+               for w in W123}
+        assert got == {'2011-12': (0, 0), '2013-14': (62, 64), '2015-16': (40, 40)}
+
+    def test_shares_of_a_stock_the_line_does_not_report(self, flat):
+        """Served as recorded, and counted in the notes: (lines, with a share above 0)."""
+        line = ['t', 'i', 'j', 'production_obs']
+        stock = flat[flat['t'].isin(W45)]
+        kept = stock[stock['use'].eq('stored')].set_index(line)
+        none = kept.index[(kept['Response'].eq('gate-no') | kept['Quantity'].eq(0)).fillna(False)]
+        top = stock[stock['share']].groupby(line)['Percent'].max()
+        top = top[top.index.isin(none)]
+        got = {w: (int((top.index.get_level_values('t') == w).sum()),
+                   int((top[top.index.get_level_values('t') == w] > 0).sum())) for w in W45}
+        assert got == {'2018-19': (23, 23), '2021-22': (37, 36)}
+
     def test_a_sum_over_a_use_has_no_share_in_it(self, flat):
         """Any sum of any amount column, by any use, is the sum without the shares."""
         for column in ('Quantity', 'Quantity_kg', 'Quantity_g', 'Value'):
@@ -435,6 +458,8 @@ class TestServed:
         alone = valued(served[~is_share(use) & ~s12])
         assert whole.loc[alone.index, columns].equals(alone[columns])
         record = [x.attrs[V.ATTRS_KEY]['Ethiopia'] for x in (whole, no_share)]
+        assert record[0]['extra_sale_donors']['own_table_copies'] == {
+            '2011-12': 1940, '2013-14': 2713, '2015-16': 2627}
         for wave, mine in record[0]['waves'].items():
             assert mine['donors'] == record[1]['waves'][wave]['donors']
             assert mine['value'] == record[1]['waves'][wave]['value']

@@ -2301,8 +2301,8 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         comparison = (
             "same country, wave, use, unit and crop where that cell holds at "
             f"least {report['min_cell']} positive rows, else the same use and "
-            "unit, else the same use; uses are never pooled; zeros never set "
-            "the scale")
+            "unit, else the same use; uses are never pooled, nor two questions "
+            "on one use; zeros never set the scale")
         source = "use's own question and its unit label"
     elif report["table"] == "market_prices":
         comparison = (

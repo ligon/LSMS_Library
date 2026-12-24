@@ -48,7 +48,7 @@ existing rows keep their values.
    answers (510, all 0 to 10, median 3, against medians of 20 and 30 in the later waves).
    The printed form and the label disagree: the English form says "Out of 100 %".
 3. Section 12's value of the loss (Q13) is not served: `Value` on this table is a sale's.
-4. Where a holder lists a crop in both sections (61 lines in 2013-14, 40 in 2015-16), both are
+4. Where a holder lists a crop in both sections (62 crops in 2013-14, 40 in 2015-16), both are
    served.  The forms do not say whether they are the same harvest.
 5. Section 12 sales donate from `crop_production` as ruled, not from the new rows.  The new
    rows hold a few more (2,713 against 2,594 in 2013-14; 2,627 against 2,608 in 2015-16).

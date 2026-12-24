@@ -71,10 +71,12 @@ nothing may add or value it as one.
   ``percent_of = 'stock'``, ``use_timing = 'planned'``.  Its reimbursements box is
   ``share_paid_in_kind`` and its "other use (seed, gift, animal feed etc.)" box
   ``share_other``, as Q19 and Q20 are for the amounts.
+- The sale box of W2 and W3 is "raw or as by-product", in both sections.
 - The letter of a box means different uses in different waves and sections, so each is
   listed by its label.  The "Total" box is a check, not a use: it has no row.
 - A line gets share rows where it answers at least one; a box it leaves blank is
-  ``blank``.  A W4/W5 line with no stock was not asked and has none.
+  ``blank``.  A few W4/W5 lines that report no stock have shares of it all the same
+  (23 in 2018-19, 37 in 2021-22); they are served as recorded.
 
 A loss recorded as a percentage stays on its ``lost`` row, with ``percent_of`` beside it.
 

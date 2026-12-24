@@ -56,7 +56,8 @@ positive value.  Ethiopia's section 12 sales of W1-W3 (tree and root crops)
 donate too (ruling Q8-4, 2026-12-22): ``crop_production`` serves each on the
 row whose ``Derivation`` carries ``Ethiopia::crop_production::sect12-sale-period``,
 the crop's one section 9 row or a Farm-level row of its own, and they are read
-by that key.  Donors only, they add no use rows (:data:`EXTRA_SALE_DONORS`).
+by that key.  The lines read there only set prices; they add no row to the table
+(:data:`EXTRA_SALE_DONORS`).
 ``crop_disposition`` serves the same sales as ``sold`` rows of its own
 (``production_obs`` ``reported:s12:``, GH #2125); those keep their recorded value and do
 not donate, so none donates twice.  A sale ``crop_production`` attaches nowhere donates
@@ -207,8 +208,8 @@ DERIVATION_KEYS = {
 #: frame with rows and no ``Derivation`` column, whose donors cannot be told,
 #: raises :class:`DonorDerivationMissingError`.  A donor wave the call serves in
 #: which no row carries the key warns :class:`DonorSalesMissingWarning` and is
-#: valued without them.  Donors only: they add no use
-#: rows (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
+#: valued without them.  Donors only: the lines read there add no row to
+#: the table (ruling Q8-4, @ligon 2026-12-22).  A sale Site Q
 #: flags in ``crop_production`` donates nothing, as for the table's own sales.
 EXTRA_SALE_DONORS = {
     'Ethiopia': {'table': 'crop_production',
