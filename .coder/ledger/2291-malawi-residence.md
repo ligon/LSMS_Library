@@ -42,7 +42,24 @@ Serve each panel household's distance from its 2010 location as a band, for 2013
 
 ## §5 Measured
 
-MEASURED
+Whole-country cold builds of Malawi, base `e73e1dfe1` against `94ed071d7`.
+
+- 27 tables, 7,898,270 rows: frame-equal, with the same `attrs` and warning kinds. They
+  include `sample` (keys and weights) and `cluster_features` (coordinates, issue 1260).
+- New: 33,567 rows, 4,000 / 14,955 / 14,612; 9,682 carry the key. Its only warnings are the
+  "Issue with categorical mapping" ones that other tables reading these covers give.
+- Hashes moved: 29 of 583 country tables and 174 of 2,458 wave tables, all Malawi's.
+- Nine changes to the rule or the wiring, and unbinding the hook, each fail a test. With the
+  distance misspelled in 2019-20, `Country('Malawi').household_residence()` raises.
+
+2019-20, the 2,136 households recorded at 0 km, by what the 2016-17 cover says:
+
+| since 2016 | 2016-17 distance | households |
+|---|---|---|
+| not moved | at most 1 km | 1,631 |
+| not moved | over 1 to 5 km | 362 |
+| not moved | over 5 km | 72 |
+| moved | any | 71 |
 
 ## §6 Draft for the issue, about 2024-25
 
