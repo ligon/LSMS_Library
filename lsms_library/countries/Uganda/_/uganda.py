@@ -4106,17 +4106,23 @@ PLANTING_COLMAPS['2009-10'] = {
     visit: dict(hhid='HHID', parcel=f'a4{v}q2', plot=f'a4{v}q4', crop=f'a4{v}q6',
                 area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
     for visit, v in (('A', 'a'), ('B', 'b'))}
+#: The area of visit B is the farmer's estimate.  The GPS area beside it
+#: (`a4bq3a`, visit B only) is not served.
+PLANTING_COLMAPS['2005-06'] = {
+    visit: dict(hhid='HHID', parcel=f'a4{v}q1', plot=f'a4{v}q2', crop=f'a4{v}q5b',
+                area=area, stand=f'a4{v}q4', share=f'a4{v}q6')
+    for visit, v, area in (('A', 'a', 'a4aq3'), ('B', 'b', 'a4bq3b'))}
 PLANTING_COLMAPS['2010-11'] = {
     visit: dict(hhid='HHID', parcel='prcid', plot='pltid', crop='cropID',
                 area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
     for visit, v in (('A', 'a'), ('B', 'b'))}
 
 #: Codes of the crop list that name a use of land and not a crop: natural and
-#: improved pasture, fallow, bush, natural forest.  Of the rounds served, only
-#: 2009-10 and 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
+#: improved pasture, fallow, bush, natural forest.  2005-06, 2009-10 and
+#: 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
 _PLANTING_LAND_USE = (910, 920, 930, 940, 950)
-#: The one roster that holds codes its crop list does not have.
-_PLANTING_UNLISTED_CODES = {('2009-10', 'B')}
+#: The rosters that hold codes their crop list does not have.
+_PLANTING_UNLISTED_CODES = {('2005-06', 'A'), ('2005-06', 'B'), ('2009-10', 'B')}
 
 #: "What type of crop stand was on the plot?"
 _PLANTING_STAND = {1: False, 2: True}
@@ -4135,8 +4141,8 @@ def _planting_lines(t, season, df, cm):
 def planting_lines_left_out(t, season, lines):
     """The lines ``plantings`` does not serve: ``{derivation name: mask}``.
 
-    ``empty-lines-left-out``: no area, stand or share, and no crop; in 2009-10
-    visit B a code outside the crop list names no crop either.
+    ``empty-lines-left-out``: no area, stand or share, and no crop; in
+    ``_PLANTING_UNLISTED_CODES`` a code outside the crop list names no crop either.
     ``land-use-lines-left-out``: ``_PLANTING_LAND_USE``.
     """
     crop = lines['code'].notna()
