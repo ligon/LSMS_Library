@@ -2633,6 +2633,10 @@ and unit in the same wave (at least 5 purchases), 10 / 74 payments are 10 times 
   probably entered in thousands.  Malawi has the same pattern.
 - Many of the others are herbicide and pesticide whose unit looks wrong (500 "litres" for 13,000 shillings, 10
   "millilitres" for 5,000), and seed whose unit is =Unknown=.
+- *No group of payments 100 or 1,000 times too high was found*, unlike Ethiopia's 2015-16.  20 payments, all
+  of 2020-21, are 30 times the usual price or more.  Four would be ordinary if divided by 100, each a
+  different case: 352,800 shillings for 0.15 kg of vegetable seed, 600,000 for 10 kg of urea, 1,250,000 for 1 litre of
+  pesticide, and 40,000 for pulse seed whose unit is =Unknown=.  In three others the "millilitres" of pesticide are litres.
 
 *Not served, and asked by the survey:*
 - The short rains (=AG_SEC_3B= / =4B=): 122 / 676 payments, 1.4 / 20.2 million shillings.  =plot_inputs= holds
