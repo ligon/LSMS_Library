@@ -2768,17 +2768,16 @@ Columns:
       type: float
       required: true
       note: |
-        The planted area of the whole PLOT at this visit, in `AreaUnit`, as
-        recorded.  REPEATED on every crop of the plot, so never sum it over
+        The planted area of the whole PLOT at this visit, in HECTARES, as
+        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
         crops: take one value per plot and visit.  An implausible value is
         served and named by the quantity screen.  NA where not recorded.
     AreaUnit:
       type: str
       required: true
       note: |
-        The unit `PlotAreaPlanted` IS in (`acres` for Uganda; 1 acre =
-        0.404686 ha).  On `plot_features` the column of this name is the unit
-        before conversion, and `Area` is in hectares.
+        The original survey unit before conversion to hectares, as on
+        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
     intercropped:
       type: bool
       optional: true

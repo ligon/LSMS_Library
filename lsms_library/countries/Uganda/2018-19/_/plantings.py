@@ -2,7 +2,7 @@
 """plantings for Uganda UNPS 2018-19 (GH #2293).
 
 One row per line of the plot-crop roster of each visit, with the planted area
-of the plot (Q7, acres), the crop stand (Q8) and the crop's percent of the plot
+of the plot (Q7, in hectares), the crop stand (Q8) and the crop's percent of the plot
 (Q9), as recorded.  See uganda.plantings_for_wave.
 """
 import sys

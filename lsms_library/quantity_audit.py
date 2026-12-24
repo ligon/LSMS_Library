@@ -2323,7 +2323,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         comparison = (
             "same country, wave and visit, each plot counted once; "
             f"at least {report['min_cell']} positive areas; zeros never set the scale")
-        source = "plot's planted area on the crop roster and its unit"
+        source = "plot's planted area on the crop roster, in hectares"
     elif report["table"] == "market_prices":
         comparison = (
             f"same wave, unit and item where at least {report['min_cell']} such "

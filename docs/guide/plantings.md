@@ -13,16 +13,16 @@ import lsms_library as ll
 planted = ll.Country('Uganda').plantings()
 
 plot_visit = ['t', 'i', 'plot_id', 'season']
-plot_area = planted['PlotAreaPlanted'].groupby(plot_visit).first()   # acres
+plot_area = planted['PlotAreaPlanted'].groupby(plot_visit).first()   # hectares
 
-# Total by wave and visit, without the few plots recorded at 50 acres or more.
-total = plot_area[plot_area < 50].groupby(['t', 'season']).sum()
+# Total by wave and visit, without the few plots recorded at 20 hectares or more.
+total = plot_area[plot_area < 20].groupby(['t', 'season']).sum()
 ```
 
-| unweighted acres, plots under 50 acres | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
+| unweighted hectares, plots under 20 hectares | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
 |---|---|---|---|---|
-| one value per plot (`total`) | 4,114 | 3,722 | 4,292 | 4,828 |
-| summed over crops, which is wrong | 6,461 | 5,522 | 6,669 | 7,464 |
+| one value per plot (`total`) | 1,665 | 1,506 | 1,737 | 1,954 |
+| summed over crops, which is wrong | 2,614 | 2,235 | 2,699 | 3,021 |
 
 ## Which countries and waves
 
@@ -49,14 +49,14 @@ The index is `(t, v, i, plot_id, j, season, production_obs)`.
 
 | column | what it holds |
 |---|---|
-| `PlotAreaPlanted` | the planted area of the whole plot at this visit, repeated on each of its crops |
-| `AreaUnit` | the unit of `PlotAreaPlanted`: `acres` |
+| `PlotAreaPlanted` | the planted area of the whole plot at this visit, in hectares, repeated on each of its crops |
+| `AreaUnit` | the unit the survey asked in, before conversion: `acres` |
 | `intercropped` | the plot's stand: `True` mixed, `False` pure, `NA` not recorded |
 | `percent_planted` | the crop's share of the plot, in percent |
 
-**These are acres.** `plot_features` serves `Area` in hectares, and its `AreaUnit`
-names the unit before conversion. To compare the two, multiply `PlotAreaPlanted` by
-0.404686. `plot_features` in Uganda describes parcels, which can hold several plots,
+**The area is in hectares**, and `AreaUnit` names the unit before conversion, both as
+on `plot_features`. The survey asks for acres. To get the recorded acres back, divide
+`PlotAreaPlanted` by 0.404685642. `plot_features` in Uganda describes parcels, which can hold several plots,
 and is about land the household holds or uses. `plantings` is about land under crops.
 
 ## Shares
@@ -87,8 +87,9 @@ answers = planted['PlotAreaPlanted'].groupby(plot_visit).nunique()
 disagree = answers[answers > 1]
 ```
 
-A few areas in 2018-19 cannot be right, such as 2,017 and 2,018 acres. They are served
-as recorded. Reading the table raises a `QuantityImplausibleWarning` that names each
-plot whose area is more than 100 times the 90th percentile of its wave and visit,
+A few areas in 2018-19 cannot be right, such as 2,017 and 2,018 acres (about 816
+hectares). They are served converted but otherwise unchanged. Reading the table raises a `QuantityImplausibleWarning` that names each
+plot whose area is more than 100 times the 90th percentile of its wave and visit, or
+more than 100 hectares where that percentile is under one hectare, as it is here,
 counting a plot once however many crops it has.
 `lsms_library.quantity_audit.quantity_reports(table='plantings')` returns the same list.

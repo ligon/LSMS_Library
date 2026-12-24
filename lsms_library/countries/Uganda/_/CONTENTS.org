@@ -3123,8 +3123,9 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
 =plantings= serves every line of the plot-crop roster in 2018-19 and 2019-20:
-=AGSEC4A= for visit A, =AGSEC4B= for visit B.  Questions 7 to 9 are served as
-recorded.  Guide: =docs/guide/plantings.md=.
+=AGSEC4A= for visit A, =AGSEC4B= for visit B.  Question 7 is asked in acres and served
+in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
+Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 
 *What to know before using it.*
 
@@ -3154,18 +3155,18 @@ recorded.  Guide: =docs/guide/plantings.md=.
 | plots | 5,955 | 5,067 | 5,785 | 6,367 |
 | lines with an area | 8,715 | 6,981 | | |
 | plots with several areas recorded that disagree | 0 | 0 | 0 | 0 |
-| acres, one value per plot, areas under 50 | 4,114 | 3,722 | 4,292 | 4,828 |
-| acres summed over crops, which is wrong | 6,461 | 5,522 | 6,669 | 7,464 |
+| hectares, one value per plot, areas under 20 | 1,665 | 1,506 | 1,737 | 1,954 |
+| hectares summed over crops, which is wrong | 2,614 | 2,235 | 2,699 | 3,021 |
 | mixed-stand lines without a share | 7 | 23 | 0 | 3 |
 | mixed plots with every share recorded | 1,875 | 1,560 | | |
 | of these, shares add to 100 | 1,804 | 1,213 | | |
 
-*Areas that cannot be right.*  2018-19 holds the values 2017 (three plots, visit A)
-and 2018 (one plot, visit B).  They equal the year of the season each visit asks
+*Areas that cannot be right.*  2018-19 holds the acres 2017 (three plots, visit A)
+and 2018 (one plot, visit B), about 816 hectares.  They equal the year of the season each visit asks
 about, so the year was probably typed in the area field.  That is an inference:
-nothing in the release says so, and the true areas are not known.  They are served
-as recorded and the quantity screen names them, counting each plot once per visit.
-2019-20 has no area above 14 acres.
+nothing in the release says so, and the true areas are not known.  They are served,
+converted, and the quantity screen names them, counting each plot once per visit.
+2019-20 has no area above 14 acres (5.7 hectares).
 
 *Other waves are not served.*  The same questions exist, with problems that need a
 decision first.  Plots whose areas disagree across crops, visit A / visit B:

@@ -416,7 +416,7 @@ Data Scheme:
     # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
     # 2018-19 and 2019-20.  One row per crop listed on a plot at a visit,
     # harvested or not.  PlotAreaPlanted is the whole PLOT's planted area in
-    # ACRES, repeated on each of its crops: never sum it over crops.
+    # HECTARES (asked in acres, AreaUnit), repeated on each of its crops: never sum it over crops.
     # production_obs is `reported:crop_code:<n>`, the roster's crop code; it is
     # not crop_production's coordinate of the same name.  Join the two tables
     # on (t, i, plot_id, j, season).  See uganda.plantings_for_wave, CONTENTS.org

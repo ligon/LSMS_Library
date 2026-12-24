@@ -23,8 +23,8 @@ registered table: the plot's planted area, its crop stand and the crop's share, 
 
 - `intercropped` and `percent_planted` keep the meaning they have on `crop_production`.
   Never renormalised (`lsms_library/data_info.yml`).
-- `plot_features.Area` is hectares and its `AreaUnit` is the unit before conversion. Here
-  `AreaUnit` is the unit the area is in.
+- `plot_features.Area` is hectares and its `AreaUnit` is the unit before conversion.
+  `PlotAreaPlanted` and `AreaUnit` follow it, with the same constant (`HECTARES_PER_ACRE`).
 - `season` is the visit (GH #2151).
 
 ## §4 Invariants
@@ -48,7 +48,9 @@ Readers of `production_obs` in the package (`crop_valuation`, `comparable_sets`,
 
 ## §6 Open questions for the human
 
-The five choices in the PR text.
+The two choices in the PR text: `production_obs` for the crop code, and how impossible
+areas are served. The maintainer decided the name `plantings`, hectares and the two waves
+on 2026-12-23.
 
 ## §7 Verification (2026-12-23, savio3 node, private data roots, base `4c6257649`)
 
@@ -65,5 +67,9 @@ The five choices in the PR text.
 - Cache: 0 of 51 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. All
   32 Uganda country hashes move, and no other country's (32 of 579 country, 256 of 2,436 wave).
 - `LSMS_QUANTITY_STRICT=1` raises for 2018-19 and not for 2019-20.
-- Ten code changes were tried: a lost code, swapped stands, pure stands filled with 100, hectares, extremes
+- Ten code changes were tried: a lost code, swapped stands, pure stands filled with 100, a wrong unit factor, extremes
   dropped, a wrong share column, and four on the screen. The new tests fail on each.
+- The area was first served in acres and moved to hectares on the maintainer's decision. The
+  quantity screen names the same four plots. The 90th percentile (1.5 acres, 0.61 ha) is now
+  under the screen's one-unit floor, so the bar is 100 ha (247 acres) and was 150 acres. No
+  plot lies between the two; the next largest is 100 acres.

@@ -20,6 +20,7 @@ from lsms_library.countries.Uganda._ import uganda as ug
 
 ROOT = Path(__file__).resolve().parents[1]
 PLOT_VISIT = ['t', 'i', 'plot_id', 'season']
+HA = ug.HECTARES_PER_ACRE
 
 
 def _aws_creds_available() -> bool:
@@ -63,8 +64,17 @@ def test_shares_kept_and_plot_counted_once_per_visit(monkeypatch):
     assert plot.xs('A', level='season').tolist() == [60.0, 40.0]
     assert plot.xs('B', level='season').tolist() == [30.0, 70.0]
     area = out['PlotAreaPlanted'].groupby(PLOT_VISIT).first().groupby('season').sum()
-    assert area.to_dict() == {'A': 3.5, 'B': 2.0}
-    assert out['PlotAreaPlanted'].groupby('season').sum()['A'] == 6.5
+    assert area.to_dict() == pytest.approx({'A': 3.5 * HA, 'B': 2.0 * HA})
+    assert out['PlotAreaPlanted'].groupby('season').sum()['A'] == pytest.approx(6.5 * HA)
+    assert set(out['AreaUnit']) == {'acres'}
+
+
+def test_hectares_divided_by_the_factor_are_the_recorded_acres(monkeypatch):
+    out = _build(monkeypatch, A, B)
+    recorded = [row[4] for row in A + B]
+    assert HA == pytest.approx(0.404685642)
+    acres = (out['PlotAreaPlanted'] / HA).astype(float).tolist()
+    assert acres == pytest.approx(recorded, nan_ok=True)
     assert set(out['AreaUnit']) == {'acres'}
 
 
@@ -101,7 +111,7 @@ def test_disagreeing_areas_are_served_and_detectable(monkeypatch):
     out = _build(monkeypatch, rows, B)
     answers = out['PlotAreaPlanted'].groupby(PLOT_VISIT).nunique()
     assert (answers > 1).sum() == 1
-    assert sorted(out.xs('A', level='season')['PlotAreaPlanted']) == [2.0, 9.0]
+    assert sorted(out.xs('A', level='season')['PlotAreaPlanted']) == pytest.approx([2 * HA, 9 * HA])
 
 
 @pytest.mark.parametrize('row, message', [
@@ -177,6 +187,18 @@ def _by_visit(series):
     return [int(got.get(k, -1)) for k in KEYS]
 
 
+def _differs_from_raw(frame):
+    """Per KEYS: values that, divided by the factor, are not the file's acres."""
+    from lsms_library.local_tools import get_dataframe
+    acres, out = (frame['PlotAreaPlanted'] / HA).astype(float), []
+    for t, season in KEYS:
+        raw = get_dataframe(f'Uganda/{t}/Data/AGSEC4{season}.dta', convert_categoricals=False)
+        raw = np.sort(raw[f's4{season.lower()}q07'].dropna().to_numpy(float))
+        got = np.sort(acres.xs((t, season), level=('t', 'season')).dropna().to_numpy())
+        out.append(int((~np.isclose(got, raw)).sum()) if len(got) == len(raw) else -1)
+    return out
+
+
 class _Served:
     """Counts and totals by wave and visit of the served table."""
 
@@ -187,6 +209,7 @@ class _Served:
             harvest = ll.Country('Uganda').crop_production(waves=['2018-19'])
         self.warned = sum('PlotAreaPlanted' in str(w.message) for w in caught
                           if issubclass(w.category, qa.QuantityImplausibleWarning))
+        self.named = sum(r['n_implausible'] for r in qa.quantity_reports('Uganda', 'plantings'))
         self.levels, self.columns = sorted(frame.index.names), list(frame.columns)
         assert self.levels == sorted([*LINE, 'v', 'production_obs'])
         assert self.columns == ['PlotAreaPlanted', 'AreaUnit', 'intercropped', 'percent_planted']
@@ -198,10 +221,11 @@ class _Served:
             'rows': area.eq(area) | area.isna(), 'areas': area.notna(),
             'mixed': mixed, 'pure': pure, 'mixed without share': mixed & share.isna(),
             'pure with share': pure & share.notna(), 'pure at 100': pure & share.eq(100)}.items()}
-        rows = area[area.lt(50).fillna(False)].groupby(['t', 'season']).sum()
-        self.acres_over_rows = [round(float(rows[k])) for k in KEYS]
+        rows = area[area.lt(20).fillna(False)].groupby(['t', 'season']).sum()
+        self.hectares_over_rows = [round(float(rows[k])) for k in KEYS]
         plots = area.groupby(PLOT_VISIT).first()
-        self.years = _by_visit(plots.isin([2017, 2018]))
+        self.years = _by_visit((plots / HA).round(6).isin([2017, 2018]))
+        self.raw_differs = _differs_from_raw(frame)
         harvest_levels = list(harvest.index.names)
         assert set(LINE) <= set(harvest_levels)
         planted = frame.reset_index()[LINE].query("t == '2018-19'")
@@ -229,6 +253,11 @@ def test_rows_and_answers_by_wave_and_visit(served):
 
 
 @needs_data
+def test_served_hectares_are_the_files_acres(served):
+    assert served.raw_differs == [0, 0, 0, 0]
+
+
+@needs_data
 def test_shares_as_recorded(served):
     assert served.n['mixed without share'] == [7, 23, 0, 3]
     assert served.n['pure with share'] == [0, 2958, 0, 0]
@@ -245,8 +274,8 @@ def test_the_guide_counts_each_plot_once(served):
         for block in re.findall(r'```python\n(.*?)```', text, flags=re.S):
             exec(block, scope)
     once = [round(float(scope['total'][k])) for k in KEYS]
-    assert once == [4114, 3722, 4292, 4828]
-    assert served.acres_over_rows == [6461, 5522, 6669, 7464]
+    assert once == [1665, 1506, 1737, 1954]
+    assert served.hectares_over_rows == [2614, 2235, 2699, 3021]
     disagree = len(scope['disagree'])
     assert disagree == 0
 
@@ -256,8 +285,9 @@ def test_extremes_are_served_and_named(served):
     assert served.years == [3, 1, 0, 0]
     assert served.warned > 0
     named = {(r['wave'], o['season']): 0 for r in qa.quantity_reports('Uganda', 'plantings')
-             for o in r['offenders'] if o['value'] in (2017.0, 2018.0)}
+             for o in r['offenders'] if round(o['value'] / HA, 6) in (2017, 2018)}
     assert sorted(named) == KEYS[:2]
+    assert served.named == 4
 
 
 @needs_data
