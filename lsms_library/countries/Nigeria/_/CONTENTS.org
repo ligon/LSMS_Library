@@ -7275,9 +7275,10 @@ differ only the largest is served (71 / 55 / 53), the older rule of
 question too early.  It takes =s11dq14=, the supplier's institution, as the
 fertilizer type, and =s11dq15=, the type, as the quantity.  The file's labels
 put the type in =s11dq15= and the kilograms in =s11dq16= (2,014 positive
-amounts, median 100; 1,373 NPK and 562 urea).  The second source is off in the
-same way: =s11dq25a= / =s11dq26= are read, =s11dq27= / =s11dq28= hold the type
-and quantity (58 amounts).  So 2012Q3 serves 155 NPK and 46 urea rows against
+amounts, median 100; 1,373 NPK and 562 urea).  The second source is misread
+too: =s11dq25a= (which household member paid) and =s11dq26= (the second
+institution) are read, while =s11dq27= / =s11dq28= hold the type and quantity
+(58 amounts).  So 2012Q3 serves 155 NPK and 46 urea rows against
 1,358 and 679 in 2010Q3, and =nitrogen_kg= covers 141 plots against 1,985.
 Do not use 2012Q3 fertilizer until this is fixed.  Fixing it changes served
 values, so it needs its own issue.
@@ -7397,9 +7398,9 @@ so the canonical CONSUMER RULE counts 39 more unknown-unit rows.
 
 | wave   | =s11eq3= no | served | how |
 |--------+------------+--------+-----|
-| 2010Q3 | 847        | 0      | 845 record nothing; 2 lose the keep-first dedup to a yes line on their key |
+| 2010Q3 | 847        | 0      | none records anything the table reads |
 | 2012Q3 | 840        | 1      | =Purchased= False from =s11eq14= = 2, nothing else |
-| 2015Q3 | 934        | 892    | the same: =s11eq14= = 2, no quantity, no unit |
+| 2015Q3 | 934        | 892 (899 since GH #2351) | the same: =s11eq14= = 2, no quantity, no unit |
 
 In 2015Q3, 899 of the 934 lines also answer =s11eq14= = 2 (in 2010Q3 every
 no line leaves =s11eq14= blank), and the purchase rule serves that explicit no

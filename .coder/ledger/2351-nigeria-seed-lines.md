@@ -98,9 +98,9 @@ the sentinel; identical lines dropped; the `line` argument ignored.
 question too early. It uses `s11dq14` (the supplier's institution) as the fertilizer
 type and `s11dq15` (the type) as the quantity. By the file's own labels the type is
 `s11dq15` and the kilograms are `s11dq16`: 2,014 positive amounts, median 100, of
-which 1,373 are NPK and 562 urea. The second source has the same fault: `s11dq25a`
-and `s11dq26` are read, but `s11dq27` and `s11dq28` hold the type and quantity (58
-amounts). The institution code does not match a fertilizer name, so the rows are
+which 1,373 are NPK and 562 urea. The second source is misread too:
+`s11dq25a` (which household member paid) and `s11dq26` (the second institution) are
+read, but `s11dq27` and `s11dq28` hold the type and quantity (58 amounts). The institution code does not match a fertilizer name, so the rows are
 dropped without a warning. 2012Q3 serves 155 NPK and 46 urea rows, against 1,358 and
 679 in 2010Q3. `nitrogen_kg` covers 141 plots in 2012Q3 against 1,985.
 
