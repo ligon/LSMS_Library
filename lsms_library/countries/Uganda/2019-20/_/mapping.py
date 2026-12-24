@@ -143,3 +143,49 @@ def District(value):
     """
     pair = _district_parish(value)
     return None if pair is None else pair[0]
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'nrrexp30': ('total', 'household', 'month', 'spatially adjusted', None),
+        'cpexp30': ('total', 'household', 'month', 'real', '2009/10'),
+        'welfare': ('total', 'per adult equivalent', 'month', 'real', '2009/10'),
+    },
+    'household_size': 'hsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'nrrexp30': {
+        'Basis, Period': ('variable-label', 'Monthly household expenditures in nominal prices'),
+        'Prices': ('derived-from-data',
+             'rebuilt from the raw sections, nrrexp30 = index x 7-day food x '
+             '30/7 + 30-day items + yearly items x 30/365, with one index per '
+             'region and urban/rural (0.86 to 1.11), to 0.1% for 57% of the 633'
+             ' households without home-produced food and to 5% for 86% of them.'
+             ' So food is regionally deflated, although the label says '
+             '"nominal". The 2013-14 label of the same series says "after '
+             'regional price adjustments"'),
+    },
+    'cpexp30': {
+        'Basis, Period, Prices, PriceBase': ('variable-label',
+             'Monthly household expenditures in 2009/10 constant prices'),
+    },
+    'welfare': {
+        'Basis, Period, Prices, PriceBase': ('derived-from-data',
+             'welfare = cpexp30 / equiv exactly, and equiv is the adult '
+             'equivalence scale'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

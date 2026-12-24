@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
+from lsms_library import consumption
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root
 
@@ -327,3 +328,84 @@ def test_tanzania_later_served(wave, served):
 def test_tanzania_harmonised(served):
     _check_harmonised(served("Tanzania", True), "Tanzania", {
         "2014-15": ("expm", 4340), "2019-20": ("expm", 1184), "2020-21": ("expm", 4709)})
+
+
+# ---------------------------------------------------------------------------
+# Uganda
+# ---------------------------------------------------------------------------
+
+UGANDA = {"2013-14": ("Data/UNPS 2013-14 Consumption Aggregate.dta", "HHID", 3117),
+          "2019-20": ("Data1/pov2019_20.dta", "hhid", 3074)}
+
+
+def _uganda(wave):
+    d = _raw(f"Uganda/{wave}/{UGANDA[wave][0]}")
+    return d.drop_duplicates()
+
+
+def test_uganda_identities():
+    for wave, base in (("2013-14", "poor_13"), ("2019-20", "poor_2020")):
+        d = _uganda(wave)
+        d = d[d.nrrexp30.notna()]
+        _same(d.welfare, d.cpexp30 / d.equiv)
+        assert ((d.welfare < d.spline) == (d[base] == 1)).all(), wave
+
+
+def test_uganda_2019_20_nrrexp30_is_not_nominal():
+    """The label says nominal; the food part carries a regional price index."""
+    u = _uganda("2019-20").query("nrrexp30 > 0").set_index("hhid")
+
+    def total(section, item, leave_out, columns):
+        d = _raw(f"Uganda/2019-20/Data1/HH/{section}.dta")
+        d = d[~d[item].isin(leave_out)]
+        return d.groupby("hhid")[columns].sum().sum(axis=1).reindex(u.index).fillna(0)
+
+    food = total("gsec15b", "CEB01", [], ["CEB07", "CEB09", "CEB11", "CEB013"])
+    own = total("gsec15b", "CEB01", [], ["CEB11"])
+    month = total("gsec15c", "CEC02", [507], ["CEC05", "CEC07", "CEC09"])
+    year = total("gsec15d", "CED02", [606], ["CED03", "CED04", "CED05"])
+    ratio = (u.nrrexp30 - month - year * 30 / 365) / (food * 30 / 7)
+    index = {(1, 0): .9468, (1, 1): .8580, (2, 0): 1.0218, (2, 1): .8922,
+             (3, 0): 1.1082, (3, 1): .9959, (4, 0): 1.0866, (4, 1): 1.0563}
+    want = pd.Series([index[k] for k in zip(u.region, u.urban)], index=u.index)
+    bought = (food > 0) & (own == 0)
+    assert int(bought.sum()) == 633
+    gap = (ratio / want - 1).abs()[bought]
+    assert (gap < 0.001).mean() > 0.55 and (gap < 0.05).mean() > 0.85
+    assert ((ratio[bought] - 1).abs() < 0.001).sum() == 0
+
+
+@pytest.mark.parametrize("wave", UGANDA)
+def test_uganda_served(wave, served):
+    raw = _uganda(wave)
+    assert int(raw.nrrexp30.notna().sum()) == UGANDA[wave][2]
+    _check_served("Uganda", served("Uganda"), wave, raw, UGANDA[wave][1],
+                  _spec("Uganda", wave), walk=ll.Country("Uganda").updated_ids.get(wave))
+
+
+def test_uganda_exact_repeat_is_listed_and_counted(served):
+    """GH #2166: the build warns once, and every read lists what it dropped."""
+    key = "Uganda::consumption::exact-repeat-dropped"
+    raw = _raw("Uganda/2013-14/" + UGANDA["2013-14"][0])
+    spec = _spec("Uganda", "2013-14")
+    used = [*spec["series"], spec["household_size"]]
+    frame = raw[["HHID", *used]].rename(columns={"HHID": "i"}).set_index("i")
+    with pytest.warns(consumption.ConsumptionRepeatWarning) as caught:
+        consumption.melt_aggregates(frame, **spec)
+    uganda = ll.Country("Uganda")
+    dropped = uganda.derivation_inputs(key)
+    assert len(dropped) == 1 == len(raw) - len(raw.drop_duplicates())
+    assert str(caught[0].message).startswith(f"consumption: {len(dropped)} exact repeated")
+    assert served("Uganda").attrs["derivations"]["Uganda"][key]["rows"] == 0
+    # The household it repeats is served, with the same amounts.
+    got = served("Uganda").xs("2013-14", level="t").reset_index()
+    kept = got[got.i == dropped.index.get_level_values("i")[0]].set_index("Variable")
+    _same(kept.loc[list(spec["series"]), "Consumption"], dropped.iloc[0][list(spec["series"])])
+
+
+def test_uganda_harmonised_serves_none(served):
+    h = served("Uganda", True)
+    assert len(h) == 0
+    rep = h.attrs["consumption_harmonised"]["Uganda"]
+    assert {w: r["not_served"]["no_eligible_total"] for w, r in rep.items()} == {
+        w: n for w, (_, _, n) in UGANDA.items()}

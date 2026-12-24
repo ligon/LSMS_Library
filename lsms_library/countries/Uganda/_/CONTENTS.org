@@ -4507,8 +4507,8 @@ are separate, unwired inputs" above).  In =pov2019_20=,
 records and zero or negative on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
 
-What a reader of these files must do (none exists; the producer-aggregate
-packet, GH #2212, would add one):
+*Both files are served since 2026-12-24*, by =consumption()= (GH #2212; next section),
+which keeps to these rules:
 - drop only rows that are identical on every column, and refuse a key
   whose rows disagree;
 - check one aggregate row per household before joining, and refuse a
@@ -4522,6 +4522,43 @@ Not established: whether the 2019-20 differences come from a sample
 definition (for example interviews completed after the aggregate was
 built) or a documented crosswalk.  No producer document was read for this
 note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Two waves ship one; we hold none for 2005-06, 2009-10, 2010-11, 2011-12, 2015-16 and
+2018-19.  Amounts are shillings per MONTH; size is =hsize=.  Each wave's =mapping.py= names
+the series and their evidence; =tests/test_consumption_stage2.py= checks them on the files.
+
+| series     | what                                  | prices                                  |
+|------------+---------------------------------------+-----------------------------------------|
+| =nrrexp30= | household total                       | spatially adjusted (food, by region)    |
+| =cpexp30=  | household total                       | constant: 2005/06 in 2013-14, 2009/10 in 2019-20 |
+| =welfare=  | =cpexp30= per adult equivalent, exact | the same                                |
+
+- *The 2019-20 label of =nrrexp30= says "nominal prices"; the amounts are not.*  Rebuilt from
+  the raw sections (7-day food times 30/7, 30-day items, yearly items times 30/365), the food
+  part stands to the reported food in one ratio per region and urban/rural:
+
+  | region   | rural |  urban |
+  |----------+-------+--------|
+  | Central  | 0.9468 | 0.8580 |
+  | Eastern  | 1.0218 | 0.8922 |
+  | Northern | 1.1082 | 0.9959 |
+  | Western  | 1.0866 | 1.0563 |
+
+  Of the 633 households with no home-produced food, 57% sit on that ratio to within 0.1%
+  and 86% to within 5%; none sits on 1 to within 0.1%.  In each of the eight groups the
+  ratio is where the households are densest.  Among all 3,053 households 46% are within 5%:
+  home-produced food takes a higher value than reported (a median 1.2 times), as if priced at
+  market.  That is what the 2013-14 label of the same series says: "in market prices & after
+  regional price adjustments".
+- The rebuild leaves out items 606 and 507; with them few households fit.
+- =consumption(harmonised=True)= serves *no* Uganda household: no undeflated total is
+  released, and the library does not undo the producer's deflator.
+- 2013-14: one household is on two identical lines; one is dropped, listed as
+  =Uganda::consumption::exact-repeat-dropped=.
+- 2019-20: 25 lines carry no amount and give no row: the 24 that match no cover household
+  and one that does.  3,074 households are served, 12 with a total of zero, as released.
 
 * nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
 

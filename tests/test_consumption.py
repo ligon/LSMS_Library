@@ -35,7 +35,7 @@ K = sys.modules["lsms_library.consumption"]
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
 #: Stage 2: each wired wave's module names its own series and their evidence.
-STAGE2 = ["Ethiopia", "Malawi", "Tanzania"]
+STAGE2 = ["Ethiopia", "Malawi", "Tanzania", "Uganda"]
 WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 
@@ -529,7 +529,8 @@ def test_every_stated_convention_has_evidence(name, series, evidence):
 def test_registry_entries():
     recs = D.framework_records()
     h, a, p = (recs[k] for k in K.HARMONISE_KEYS)
-    assert sorted(h.countries) == WIRED
+    # Uganda releases no undeflated total, so harmonised=True serves none of it.
+    assert sorted(h.countries) == [c for c in WIRED if c != "Uganda"]
     assert a.countries == ["EthiopiaRHS"]
     assert p.countries == []
     for rec in (h, a, p):

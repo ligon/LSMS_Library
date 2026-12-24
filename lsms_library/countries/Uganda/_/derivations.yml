@@ -673,6 +673,29 @@ Uganda::plot_inputs::seed-visit-b-repeat:
   contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
   since: '2026-12-20'
 
+# GH #2166 rule 1, on the one wired file it applies to (GH #2212).
+Uganda::consumption::exact-repeat-dropped:
+  waves: ['2013-14']
+  columns: [Consumption]
+  rows: 0
+  rule: >-
+    A DELETION.  One household is on two lines of the released 2013-14
+    consumption aggregate file, identical in the household size and in every
+    served amount.  One line is served; the other is dropped.  The build warns
+    (ConsumptionRepeatWarning); this entry lists the drop on every read, and
+    derivation_inputs returns the dropped line.  Two lines that differ would
+    stop the build (ConsumptionKeyError).
+  function: lsms_library.consumption:melt_aggregates
+  inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_consumption_exact_repeat
+  raw_variables: [HHID, nrrexp30, cpexp30, welfare, hsize]
+  assumptions:
+    - text: the two identical lines are one record written twice, not two households.
+      basis: derived-from-data
+      evidence: >-
+        They carry the same HHID, which the household cover (GSEC1) holds once.
+  contents: 'Uganda/_/CONTENTS.org, "2026-12-21 -- The producer''s consumption aggregates: keys and coverage (GH #2166)"'
+  since: '2026-12-24'
+
 # BABIES WHO JOINED AFTER THE RECORDED INTERVIEW (ruled 2026-12-23): the 0 is inferred
 # from the end of fieldwork, not worked out from a birth date and a known visit.
 Uganda::household_roster::age-joined-after-interview:

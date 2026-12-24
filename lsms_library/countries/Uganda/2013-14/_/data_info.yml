@@ -93,6 +93,20 @@ sample:
     merge_on: [i]
     final_index: [t, i]
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One household is recorded twice, identically; the hook keeps one row and warns
+# (GH #2166; Uganda::consumption::exact-repeat-dropped).
+consumption:
+    file: UNPS 2013-14 Consumption Aggregate.dta
+    idxvars:
+        i: HHID
+    myvars:
+        nrrexp30: nrrexp30
+        cpexp30: cpexp30
+        welfare: welfare
+        hsize: hsize
+
 cluster_features:
     dfs:
         - locating_cover
