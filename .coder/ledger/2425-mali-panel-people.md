@@ -11,6 +11,9 @@ to the number stated on the cover, and 105012 to 105011. 2. New ids for 684001 a
 it into the one Mali branch, so that ids change once. Replace the occupied-number guard as described,
 with its mutant. The 42 unclear and 16 that fit neither stay as they are, counted in CONTENTS.org; the
 households where nobody remains are held for #2430."
+Then, after 97 linked households had been read by hand (5b): each of the twelve that are other people "gets
+an id of its own", "in separate entries, each with its evidence": eleven with nobody recorded as still a
+member, and 45-2. "The 41 unclear ones keep their link and are listed."
 
 ## 2 Prior art
 
@@ -24,24 +27,25 @@ households where nobody remains are held for #2430."
 - Four tests pin the SHA-256 of `updated_ids.json`, so that nobody changes the approved map unreviewed
   (`test_gh1528_mali_sold_namespace.py`, `test_gh824_mali_ehcvm_crop_production.py`,
   `test_mali_crop_survey_kg.py`, `test_mali_namespace_oracle.py`). This change is the reviewed one: the
-  pins name the new map, and `test_gh1494_mali_eaci_namespace.py` counts 5,035.
+  pins name the new map, and `test_gh1494_mali_eaci_namespace.py` counts 5,023.
 
 ## 3 What was done
 
 - `_/panel_ids.py` can be imported (its decisions are functions; it reads and writes only as a
   script). A flagged household goes to its own number; `LINKED_BY_PEOPLE` (21 linked, 2 not) and
-  `OWN_AGAINST_FLAG` (9) come before that.
-- 5,035 links, before 5,011: 17 + 9 new, 684-1 and 1084-12 gone, four targets changed (740-9, 740-10,
-  1145-10, 105-12). 5,014 go to the own number.
+  `OWN_AGAINST_FLAG` (9), `OTHER_PEOPLE` (11) and `OTHER_PEOPLE_STILL_THERE` (45-2) come before that.
+- 5,023 links, before 5,011: 17 + 9 new, 684-1, 1084-12 and the twelve gone, four targets changed (740-9,
+  740-10, 1145-10, 105-12). 5,002 go to the own number. 1,120 are not linked. The flag has the same totals
+  (5,023 "Oui", 1,120 "Non") by chance: 17 linked ones are "Non", and 17 "Oui" are not linked.
 - The stated number with its grappe is no longer followed by rule. It never was in effect: the guard
   dropped all 11 that state another. 9 are now linked by name; 244-8 and 705-2 stay unlinked.
 - The guard of GH #536 is replaced by "no two households linked to one". No raw 2021-22 id is
   anybody's 2018-19 id, so `id_walk` can tell a walked frame from a raw one whatever it holds, chains
   and swap included.
-- Two registry entries, with both rounds' rosters as inputs. `sampling.yml`: 420 of 5,035 linked
+- Four registry entries, with both rounds' rosters as inputs. `sampling.yml`: 420 of 5,023 linked
   households change stratum (was 415 of 5,011; the five more are in regions that were relabelled).
 
-Evidence for each of the 32: the two tables in `Mali/_/CONTENTS.org`, recounted by the new test.
+Evidence for each of the 44: the three tables and the notes in `Mali/_/CONTENTS.org`, recounted by the new test.
 
 *Judgements.* 684-1 may be a branch of 684-3 (4 of its 7 listed people are 684-3's, the head too, but
 today's 684-3 has three others with its own head). One id cannot serve both. The weakest links are
@@ -53,21 +57,26 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 
 ## 5 Not done
 
+- Three blank forms of the 2018-19 food file (household number 0 in grappes 1, 2 and 5; served as `1000`, `2000`
+  and `5000`) are not on the cover. They are in development too and are left as they are. The new
+  test names them.
 - 42 households linked to their own number while the cover states another are unclear, and 16 fit
-  neither (at most one person each); 27 clearly fit their own. All as before.
+  neither (at most one person each; two of these, 1129-6 and 1129-11, are now unlinked); 27 clearly
+  fit their own. The others as before.
 - Of the 160 that state another number and had an id of their own, six pass one test weakly: 39-6,
   81-7, 134-7, 515-12, 660-3, 781-3. 469-11 and 1059-1 fit their own number by the people but have no
   list. All unlinked, as before.
 - Nobody remains (held for GH #2430). Mali's file has no code for "gone", so the rule of the other
-  countries cannot be applied. 153 linked households have nobody recorded as "still a member"; in 117 of
+  countries cannot be applied. 142 linked households have nobody recorded as "still a member"; in 110 of
   them people are coded forgotten or new, mostly in whole grappes (321, 423, 776, 1101) whose people do
-  match. Of the 153, 21 have no person matched within one year of birth, 15 within two, 13 within three.
+  match. Of the 142, 10 have no person matched within one year of birth, 5 within two, 5 within three.
 - Sex and birth year alone cannot tell a replaced household. Nobody matches within one year of birth
-  in 400 of the 5,035 (235 within two, 158 within three). The coordinator compared members by number
-  and found most of the 400 to be the same families with badly recorded ages; recounted here, the same: sex
+  in 388 of the 5,023 (224 within two, 149 within three). The coordinator compared members by number
+  and found most of them (400 then, with the twelve) to be the same families with badly recorded
+  ages; recounted here, the same: sex
   agrees for 96% of the members (all others 97%, a random household of the grappe 64%), the relation to
-  the head for 88% (90%, 72%), the birth year within two for 12% (73%, 17%). In 340 of the 376 with a
-  member still there every sex agrees. The sex is asked again in 2021-22 (questionnaire, question 1.01;
+  the head for 88% (90%, 71%), the birth year within two for 12% (73%, 18%). In 340 of the 375 that can
+  be compared every sex agrees. The sex is asked again in 2021-22 (questionnaire, question 1.01;
   manual, "Demandez au répondant ... Ne vous fiez pas au nom"; 2.8% differ), so the agreement is evidence.
   Whether the tablet showed the earlier answer is stated nowhere.
   (The first version of this ledger gave 22, 16 and 14 as if for all linked households; they were for the
@@ -76,7 +85,7 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
   has a household number that is not on the cover, and the prefix would keep it apart.
 - `panel_weight` unchanged; one ruling for the EHCVM countries together is pending.
 
-## 5b 97 linked households looked at by hand (no link changed)
+## 5b 97 linked households looked at by hand (the 12 marked "another" lost their link)
 
 Asked for by the coordinator, 2026-12-24, for GH #2430: both rosters read side by side (member number, sex,
 birth year, relation to the head). "Same" = at least two people found again within two years of birth
@@ -91,21 +100,22 @@ before 2018 were not there in 2018-19; the rest is unclear. One reading, not a r
     550-1, 550-7, 633-11, 674-5, 743-7, 757-9, 757-11, 757-12, 797-8, 877-8, 878-8, 887-3, 905-7, 972-10,
     1015-5, 1031-1, 1082-2, 1082-3, 1129-1, 1145-1, 1145-2 (442-6 counts one person of the same birth year
     with the other sex)
-  - another: 45-2
+  - another: 45-2 (now unlinked)
   - unclear: 43-5, 45-4, 57-12, 64-9, 120-9, 120-12, 164-10, 309-1, 335-1, 346-4, 582-6, 583-6, 608-12,
     621-9, 624-12, 649-10, 675-11, 706-7, 853-2, 932-9, 1109-4, 1119-3, 1249-12
-- *24 of the 400 without a match in which nobody is recorded as still a member.* Same family 0, another 11,
-  unclear 13.
-  - another: 27-10, 95-4, 423-11, 630-12, 668-9, 688-5, 810-6, 810-9, 932-2, 1129-6, 1129-11
+- *24 of the 400 without a match in which nobody recorded as still a member can be compared:* in 21 nobody is
+  recorded so, in 289-4, 335-10 and 1099-9 one is, with a number the 2018-19 list does not have. Same
+  family 0, another 11, unclear 13.
+  - another: 27-10, 95-4, 423-11, 630-12, 668-9, 688-5, 810-6, 810-9, 932-2, 1129-6, 1129-11 (now unlinked)
   - unclear: 1-9, 60-1, 194-6, 221-9, 289-4, 335-10, 452-12, 461-4, 776-4, 843-2, 843-3, 859-12, 1099-9
 
 ## 6 Draft PR body
 
-> **Mali 2021-22: 32 households linked, or not, by their people**
+> **Mali 2021-22: 44 households linked, or not, by their people**
 >
 > Addresses #2425.
 >
-> Mali's 2021-22 households are linked to the 2018-19 household of the same number. For 32 of them the
+> Mali's 2021-22 households are linked to the 2018-19 household of the same number. For 44 of them the
 > people say otherwise. The maintainer decided each by name.
 >
 > - 21 have the people of another number's household and now get its id in every table. 19 say so
@@ -113,8 +123,10 @@ before 2018 were not there in 2018-19; the rest is unclear. One reading, not a r
 > - 9 were not linked, because they are flagged "Non" (not a panel household), but have the people of
 >   their own number. They are linked.
 > - 2 lose their link. 684-1 has none of its number's 12 people. 1084-12 is one person who matches nobody.
+> - 12 more lose their link because other people live there. In 11 the roster records nobody as still a member.
+>   In 45-2 it records two, but a man born 1977 cannot now be a woman born 1974.
 >
-> 5,035 households are linked (before: 5,011) and 1,108 are not. Where a number is now another
+> 5,023 households are linked (before: 5,011) and 1,120 are not. Where a number is now another
 > household's 2018-19 id, the household that has it today keeps its own `EHCVM21_` id.
 >
 > The script that writes the links no longer leaves out a link because the number is in use in
@@ -124,8 +136,11 @@ before 2018 were not there in 2018-19; the rest is unclear. One reading, not a r
 > which is right, and those stay as they were. Households where nobody seems to remain wait for #2430:
 > Mali's roster has no code for "gone", and birth years are too badly recorded to tell.
 >
-> In a cold build only the ids of these 32 households change: no row or value moves, and the three earlier
+> In a cold build only the ids of these 44 households change: no row or value moves, and the three earlier
 > waves are untouched. Every Mali cache rebuilds once; no other country's does.
+>
+> Four older tests pin the checksum of `updated_ids.json`, so that nobody changes the approved links
+> unreviewed. This change is the reviewed one, so they now pin the new file. What they check is the same.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >

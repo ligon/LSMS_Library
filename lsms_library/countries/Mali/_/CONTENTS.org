@@ -3306,7 +3306,7 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,035 entries, 21 of
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,023 entries, 21 of
 them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
@@ -6895,8 +6895,9 @@ and gift quantity is served as recorded.
 * 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
 Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
-household of its own number; 32 households are decided by name, by their people.  5,035 are linked
-(before: 5,011), 5,014 of them to their own number, and 1,108 are not.
+household of its own number; 44 households are decided by name, by their people.  5,023 are linked
+(before: 5,011), 5,002 of them to their own number, and 1,120 are not.  (That the flag has the same two
+totals is chance: 17 linked households are flagged Non, and 17 flagged Oui are not linked.)
 
 *Two readings of the rosters.*  /People/: those of 2018-19 matched one to one with today's on sex and
 birth year within one year ("exactly" = the same year).  /List/: of the people pre-loaded from
@@ -6958,6 +6959,31 @@ table could show.  1084-12 is one person who matches nobody; its number's people
 |    1229-4 |      - |      6 of 11 / 2 | 6 of 6 |
 |    1229-6 |      - |      7 of 15 / 2 | 6 of 7 |
 
+*Twelve flagged Oui are other people*, and are linked to nobody (maintainer, 2026-12-24).  "Match" is one
+to one on sex and birth year, within 1 / 5 / 10 years:
+
+| household | people in 2018-19 -> now | match       | head in 2018-19 | head now     | people now coded               |
+|-----------+--------------------------+-------------+-----------------+--------------+--------------------------------|
+|     27-10 | 4 -> 3                   | 0 / 0 / 1   | man, 1975       | man, 1953    | 3 forgotten                    |
+|      95-4 | 5 -> 5                   | 0 / 1 / 3   | man, 1985       | man, 1951    | 2 forgotten, 3 new             |
+|    423-11 | 1 -> 3                   | 0 / 0 / 0   | man, 1979       | man, 1993    | not asked; replacement         |
+|    630-12 | 8 -> 4                   | 0 / 2 / 2   | woman, 1944     | man, 1954    | not asked; replacement         |
+|     668-9 | 3 -> 7                   | 0 / 0 / 0   | man, 1979       | man, 1965    | not asked                      |
+|     688-5 | 8 -> 3                   | 0 / 0 / 1   | woman, 1969     | woman, 1961  | not asked; replacement         |
+|     810-6 | 7 -> 3                   | 0 / 1 / 2   | man, 1968       | man, 1987    | 2 forgotten, 1 new             |
+|     810-9 | 3 -> 5                   | 0 / 0 / 2   | man, 1984       | man, 1970    | 5 forgotten                    |
+|     932-2 | 1 -> 4                   | 0 / 0 / 0   | man, 1958       | woman, 1999  | 3 forgotten, 1 new             |
+|    1129-6 | 2 -> 8                   | 0 / 1 / 2   | man, 1980       | man, 1972    | 8 forgotten                    |
+|   1129-11 | 3 -> 9                   | 0 / 0 / 3   | man, 1958       | man, 1965    | 9 forgotten                    |
+|      45-2 | 6 -> 3                   | 0 / 0 / 3   | man, 1977       | woman, 1974  | 2 *still members*, 1 forgotten |
+
+- In the first eleven nobody is recorded as still a member.  "Replacement": the cover calls the household
+  a "ménage de remplacement" (=s00q08=), and still flags it Oui.
+- In 45-2 the survey says that two members are still there, number 1 and number 6.  Number 1 was a man
+  born 1977 and is now a woman born 1974; number 6 was a man born 2000 and is now a boy born 2006, a
+  grandchild.  It has an entry of its own, because here the survey is contradicted, not only silent.
+- 1129-6 and 1129-11 state another number, 3 and 8; at most one person fits there either.
+
 *The number a cover states.*  5,392 covers, those of the "ménages sélectionnés", give a 2018-19 number
 (=s00q07f2=).  Share of the 2018-19 people found again in the household that names them: own number and
 flagged Oui 54% (4,907 households); another number 26% (Oui, 99) and 21% (Non, 148); own number and
@@ -6966,7 +6992,8 @@ nothing, and another number than the own one is seldom right.
 
 *Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
 number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
-it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number.  Of the 160
+it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number,
+but for 1129-6 and 1129-11 of the 16 (above).  Of the 160
 with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
 271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
 469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
@@ -6976,19 +7003,19 @@ list, and no other household as many.)
 *Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
 member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
 grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2; 321, 423, 776 and 1101 among
-them) although the people match.  Nobody is recorded as still a member in 153 linked households.
+them) although the people match.  Nobody is recorded as still a member in 142 linked households.
 
-/Sex and birth year alone cannot tell either./  In 400 of the 5,035 linked households nobody matches within
+/Sex and birth year alone cannot tell either./  In 388 of the 5,023 linked households nobody matches within
 one year of birth.  Compared by member number (=membres__id= with 2018-19's =s01q00a=), those recorded as
 still members, most are the same families with badly recorded ages:
 
 | linked households                  | members | same sex | born within 2 years | same relation to the head |
 |------------------------------------+---------+----------+---------------------+---------------------------|
-| the 400 (376 have a member there)  |   1,181 |      96% |                 12% |                       88% |
+| the 388 (375 can be compared)      |   1,179 |      96% |                 12% |                       88% |
 | all others                         |  26,563 |      97% |                 73% |                       90% |
-| a random household of the grappe   |  27,744 |      64% |                 17% |                       72% |
+| a random household of the grappe   |  27,742 |      64% |                 18% |                       71% |
 
-In 340 of the 376 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
+In 340 of the 375 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
 list of persons and puts question 1.01 to all of them, the interviewers' manual (EHCVM2, held in
 Burkina Faso's folder) says to ask and not to go by the name, and 2.8% of the sexes do differ.  Whether the
 tablet showed the earlier answer is stated nowhere.
@@ -6997,7 +7024,7 @@ tablet showed the earlier answer is stated nowhere.
 today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
 two households linked to one.
 
-Grounds: =Mali::panel_ids::linked-by-people-not-number= and
-=Mali::panel_ids::own-number-against-flag-linked= in =_/derivations.yml=;
+Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
+=own-number-against-flag-linked=, =other-people-not-linked= and =other-people-against-roster-not-linked=;
 =Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Cost: a Mali re-warm.  Ledger:
 =.coder/ledger/2425-mali-panel-people.md=.

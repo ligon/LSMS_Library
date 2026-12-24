@@ -1,7 +1,8 @@
-"""GH #2425: 32 Mali 2021-22 households whose 2018-19 household is decided by name.
+"""GH #2425: 44 Mali 2021-22 households whose 2018-19 household is decided by name.
 
 Maintainer, 2026-12-24: 21 have the people of another number's household, nine flagged "Non" have
-those of their own number, and two flagged "Oui" are linked to nobody.  The guard of GH #536
+those of their own number, and fourteen flagged "Oui" are linked to nobody, twelve of them because
+other people live there.  The guard of GH #536
 (no link to a number in use) gave way to what must hold: no two households linked to one.
 
 ``TestCommitted`` reads the committed files and invented frames; ``TestAgainstTheFiles``
@@ -25,7 +26,9 @@ OLD, NEW = "2018-19", "2021-22"
 RAW = "EHCVM21_"
 PEOPLE_KEY = "Mali::panel_ids::linked-by-people-not-number"
 FLAG_KEY = "Mali::panel_ids::own-number-against-flag-linked"
-LINKED = 5035
+OTHER_KEY = "Mali::panel_ids::other-people-not-linked"
+STILL_KEY = "Mali::panel_ids::other-people-against-roster-not-linked"
+LINKED = 5023
 
 # (grappe, number now): (number then, people of 2018-19 found again within one year of birth,
 # in the same year, people then, of today's pre-loaded list how many are that household's, list).
@@ -43,6 +46,14 @@ AGAINST_FLAG = {
     (271, 8): (8, 3, 3, 6, 3, 4), (1225, 4): (4, 4, 4, 4, 4, 4), (1225, 6): (6, 3, 0, 4, 3, 3),
     (1226, 5): (5, 4, 2, 4, 4, 4), (1229, 4): (4, 6, 2, 11, 6, 6), (1229, 6): (6, 7, 2, 15, 6, 7)}
 NOT_LINKED = {(684, 1), (1084, 12)}
+# {(grappe, number): (people then, people now, of today's how many are coded forgotten, how many
+# new; matches within one, five and ten years of birth)}.  Nobody is recorded as still a member.
+OTHER = {
+    (27, 10): (4, 3, 3, 0, 0, 0, 1), (95, 4): (5, 5, 2, 3, 0, 1, 3), (423, 11): (1, 3, 0, 0, 0, 0, 0),
+    (630, 12): (8, 4, 0, 0, 0, 2, 2), (668, 9): (3, 7, 0, 0, 0, 0, 0), (688, 5): (8, 3, 0, 0, 0, 0, 1),
+    (810, 6): (7, 3, 2, 1, 0, 1, 2), (810, 9): (3, 5, 5, 0, 0, 0, 2), (932, 2): (1, 4, 3, 1, 0, 0, 0),
+    (1129, 6): (2, 8, 8, 0, 0, 1, 2), (1129, 11): (3, 9, 9, 0, 0, 0, 3)}
+STILL = {(45, 2): (6, 3, 1, 0, 0, 0, 3)}         # two of the three are recorded as still members
 
 
 def _id(grappe, number, prefix=""):
@@ -96,7 +107,7 @@ class TestCommitted:
         assert updated[NEW] == links and len(links) == LINKED
         assert {k: v for k, v in links.items() if k != RAW + v} == MOVED
         assert {_id(*k, RAW) for k in AGAINST_FLAG} <= set(links)
-        assert not {_id(*k, RAW) for k in NOT_LINKED | {(1145, 12), (244, 8), (705, 2), (515, 12)}} & set(links)
+        assert not {_id(*k, RAW) for k in NOT_LINKED | set(OTHER) | set(STILL) | {(1145, 12), (244, 8), (705, 2), (515, 12)}} & set(links)
         assert all(not updated[w] for w in ("2014-15", "2017-18", OLD))
         assert all(k.startswith(RAW) and not v.startswith(RAW) for k, v in links.items())
 
@@ -138,6 +149,11 @@ class TestCommitted:
         monkeypatch.setattr(gen, "OWN_AGAINST_FLAG", frozenset({(1, 4)}))
         assert gen.linked_by_people(cover) == {"1001": "1002", "1002": "1009", "1003": None}
         assert gen.crosswalk(base, cover) == ({"1001": "1002", "1002": "1009", "1004": "1004"}, 1)
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {})
+        monkeypatch.setattr(gen, "OTHER_PEOPLE", frozenset({(1, 2)}))
+        monkeypatch.setattr(gen, "OTHER_PEOPLE_STILL_THERE", frozenset({(1, 3)}))
+        assert (gen.other_people(cover), gen.other_people_still_there(cover)) == ({"1002": None}, {"1003": None})
+        assert gen.crosswalk(base, cover) == ({"1004": "1004"}, 2)
 
     @pytest.mark.parametrize("people, against, message", [
         ({(1, 1): (1, 2)}, set(), "linked to one 2018-19 household"),
@@ -151,16 +167,33 @@ class TestCommitted:
         with pytest.raises(AssertionError, match=message):
             gen.crosswalk(*self._covers())
 
+    @pytest.mark.parametrize("name", ["OTHER_PEOPLE", "OTHER_PEOPLE_STILL_THERE"])
+    def test_only_a_flagged_household_can_be_other_people(self, gen, monkeypatch, name):
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {})
+        monkeypatch.setattr(gen, "OWN_AGAINST_FLAG", frozenset())
+        monkeypatch.setattr(gen, name, frozenset({(1, 4)}))
+        with pytest.raises(AssertionError, match="flagged Non"):
+            gen.crosswalk(*self._covers())
+
+    def test_write_gives_the_committed_files(self, gen, monkeypatch, tmp_path):
+        monkeypatch.setattr(gen, "_HERE", tmp_path)
+        gen.write({k.removeprefix(RAW): v for k, v in _committed()[1].items()})
+        for name in ("panel_ids.json", "updated_ids.json"):
+            assert (tmp_path / name).read_bytes() == (C_DIR / "_" / name).read_bytes(), name
+
     def test_the_names_are_the_ruled_ones(self, gen):
         assert gen.LINKED_BY_PEOPLE == {**{k: (k[0], v[0]) for k, v in PEOPLE.items()},
                                         **dict.fromkeys(NOT_LINKED)}
         assert gen.OWN_AGAINST_FLAG == set(AGAINST_FLAG)
-        assert gen.EXPECTED == {"linked": LINKED, "by_people": 21, "against_flag": 9, "not_confirmed": 2}
+        assert gen.OTHER_PEOPLE == set(OTHER) and gen.OTHER_PEOPLE_STILL_THERE == set(STILL)
+        assert gen.EXPECTED == {"linked": LINKED, "by_people": 21, "against_flag": 9, "other_people": 12,
+                                "not_confirmed": 2}
 
     def test_the_registry(self):
         from lsms_library.derivations import derivation_records
         contents = (C_DIR / "_/CONTENTS.org").read_text()
-        for key, name in ((PEOPLE_KEY, "linked_by_people"), (FLAG_KEY, "own_number_against_flag")):
+        for key, name in ((PEOPLE_KEY, "linked_by_people"), (FLAG_KEY, "own_number_against_flag"),
+                          (OTHER_KEY, "other_people"), (STILL_KEY, "other_people_still_there")):
             record = derivation_records("Mali")[key]
             assert record.rows == 0 and record.resolve().__name__ == name
             assert '* ' + record.contents.split('"')[1] in contents
@@ -182,7 +215,7 @@ class TestAgainstTheFiles:
         assert {RAW + k: v for k, v in links.items()} == _committed()[1] and not_confirmed == 2
         flag = covers[1].set_index([covers[1]["grappe"].astype(int), covers[1]["menage"].astype(int)])["PanelHH"]
         assert Counter(flag[k] for k in PEOPLE) == {"Oui": 13, "Non": 8}
-        assert {flag[k] for k in AGAINST_FLAG} == {"Non"} and {flag[k] for k in NOT_LINKED} == {"Oui"}
+        assert {flag[k] for k in AGAINST_FLAG} == {"Non"} and {flag[k] for k in NOT_LINKED | set(OTHER) | set(STILL)} == {"Oui"}
 
     def test_what_the_cover_states(self, covers):
         """The counts in the generator's header."""
@@ -222,7 +255,42 @@ class TestAgainstTheFiles:
         for k in NOT_LINKED:
             assert _fits(_people(old, k, 2018), _people(new, k, 2021)) == 0, k
 
-    @pytest.mark.parametrize("key, names", [(PEOPLE_KEY, set(PEOPLE) | NOT_LINKED), (FLAG_KEY, set(AGAINST_FLAG))])
+    def test_the_other_people(self, rosters, covers):
+        """The registered evidence of the twelve."""
+        old, new = rosters
+        cover = covers[1].set_index(["grappe", "menage"])["s00q08"].astype(str)
+        for k, want in {**OTHER, **STILL}.items():
+            a, b = _people(old, k, 2018), _people(new, k, 2021)
+            now = new[new["grappe"].eq(k[0]) & new["menage"].eq(k[1])]
+            assert (len(a), len(b), now["s01q00d"].eq(2).sum(), now["s01q00d"].eq(1).sum(),
+                    *(_fits(a, b, w) for w in (1, 5, 10))) == want, k
+            assert now["s01q00aa"].eq(1).sum() == (2 if k in STILL else 0), k
+        assert {k for k in OTHER if "remplacement" in cover[k]} == {(423, 11), (630, 12), (688, 5)}
+        # 45-2: the two recorded as still members, by number, then and now (sex, birth year).
+        was = old[old["grappe"].eq(45) & old["menage"].eq(2)].set_index("s01q00a")
+        now = new[new["grappe"].eq(45) & new["menage"].eq(2) & new["s01q00aa"].eq(1)].set_index("membres__id")
+        pair = lambda f, n: (int(f.loc[n, "s01q01"]), int(f.loc[n, "s01q03c"]))
+        assert {int(n): (pair(was, n), pair(now, n)) for n in now.index} == {
+            1: ((1, 1977), (2, 1974)), 6: ((1, 2000), (1, 2006))}
+
+    def test_who_is_still_a_member_of_the_linked(self, rosters):
+        """142 linked households have nobody recorded as still a member; in ten of them, and in 388
+        of all linked ones, nobody matches."""
+        _, links = _committed()
+        old, new = rosters
+        bare = {_id(int(g), int(m)): (int(g), int(m)) for f in rosters
+                for g, m in zip(f["grappe"], f["menage"])}
+        then, now = ({(int(g), int(m)): f for (g, m), f in frame.groupby(["grappe", "menage"])}
+                     for frame in rosters)
+        silent = {k for k in links if not now[bare[k.removeprefix(RAW)]]["s01q00aa"].eq(1).any()}
+        nobody = {k for k, v in links.items() if not _fits(
+            _people(then[bare[v]], bare[v], 2018),
+            _people(now[bare[k.removeprefix(RAW)]], bare[k.removeprefix(RAW)], 2021))}
+        assert (len(silent), len(nobody), len(silent & nobody)) == (142, 388, 10)
+
+    @pytest.mark.parametrize("key, names", [
+        (PEOPLE_KEY, set(PEOPLE) | NOT_LINKED), (FLAG_KEY, set(AGAINST_FLAG)), (OTHER_KEY, set(OTHER)),
+        (STILL_KEY, set(STILL))])
     def test_derivation_inputs_hold_both_rounds(self, key, names):
         from lsms_library.derivations import derivation_records
         with warnings.catch_warnings():
@@ -245,8 +313,10 @@ class TestAgainstTheFiles:
         ids = {t: {w: set(d.index.get_level_values("i")[d.index.get_level_values("t") == w])
                    for w in (OLD, NEW)} for t, d in tables.items()}
         now, then = ids["sample"][NEW], ids["sample"][OLD]
+        assert ids["food_acquired"][OLD] - then == {"1000", "2000", "5000"}      # household number 0
+        ids["food_acquired"][OLD] &= then
         assert (len(now), len(then)) == (6143, 6602) and now & then == set(links.values())
-        assert {_id(*k, RAW) for k in NOT_LINKED | {(1145, 12)}} | {"1084012", "1145012"} <= now
+        assert {_id(*k, RAW) for k in NOT_LINKED | set(OTHER) | set(STILL) | {(1145, 12)}} | {"1084012", "1145012"} <= now
         for t in tables:
             assert ids[t][NEW] <= now and ids[t][OLD] <= then and not ids[t][NEW] & set(links), t
         size = tables["household_roster"].groupby(level=["t", "i"]).size()

@@ -74,6 +74,6 @@ def test_an_unreviewed_map_is_refused_before_it_can_change_expected_keys(panel, 
 
 
 def test_both_oracles_bind_the_committed_approved_map():
-    approved = "d5a2ab7c90c0f0ff11bc91a8286632a0c0666daabd6855f0a7570ffbf152d244"
+    approved = "9fb34a0a4637749b94d76fa657cc24e9f1ef2e506039abc21422d09c879c3a82"
     assert crop.UPDATED_IDS_SHA256 == survey.UPDATED_IDS_SHA256 == approved
     assert hashlib.sha256((crop._root() / "_" / "updated_ids.json").read_bytes()).hexdigest() == approved

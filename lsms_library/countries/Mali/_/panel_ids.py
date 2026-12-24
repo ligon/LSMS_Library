@@ -42,12 +42,17 @@ where the people decide (maintainer, 2026-12-24):
    the one their cover states.  Two more fit nobody and are not linked: 684-1, and
    1084-12, whose people are today's 1084-10.
 2. ``OWN_AGAINST_FLAG``: nine flagged ``'Non'`` have the people of their own number.
-3. The other flagged ones go by their own number, 85 of them although the cover states
+3. ``OTHER_PEOPLE`` and ``OTHER_PEOPLE_STILL_THERE``: twelve flagged ``'Oui'`` are other people
+   and are not linked.  In eleven the roster records nobody as still a member; in 45-2 it
+   records two, whose sexes and ages are not those of 2018-19.
+4. The other flagged ones go by their own number, 83 of them although the cover states
    another: the people settle it for few of these.  Left out are 244-8 and 705-2, whose cover
    states another number and its grappe, which the people do not confirm; and 515-12, whose
    own number has no 2018-19 household.
 
-So 5,035 households are linked, 5,014 of them under their own number.  No two may be linked
+So 5,023 households are linked, 5,002 of them under their own number, and 1,120 are not.  (The
+flag has the same totals, 5,023 ``'Oui'`` and 1,120 ``'Non'``.  That is chance: 17 linked ones are
+flagged ``'Non'``, and 17 flagged ``'Oui'`` are not linked.)  No two may be linked
 to one 2018-19 household; that is all the script has to check.  (Until 2026-12-24 it also
 left out every link to a number that is in use in 2021-22, GH #536.  Since GH #1494 every
 raw 2021-22 id has a prefix, so such a link cannot collide with the household that has the
@@ -94,8 +99,17 @@ LINKED_BY_PEOPLE = {
 OWN_AGAINST_FLAG = frozenset({(99, 2), (144, 6), (270, 6), (271, 8), (1225, 4), (1225, 6),
                               (1226, 5), (1229, 4), (1229, 6)})
 
+#: Flagged ``'Oui'``, but other people than those of their number, and nobody is recorded as still
+#: a member: not linked (maintainer, same day).
+OTHER_PEOPLE = frozenset({(27, 10), (95, 4), (423, 11), (630, 12), (668, 9), (688, 5), (810, 6),
+                          (810, 9), (932, 2), (1129, 6), (1129, 11)})
+
+#: The same, although the roster records two of 2018-19 as still members (maintainer, same day).
+OTHER_PEOPLE_STILL_THERE = frozenset({(45, 2)})
+
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
-EXPECTED = {'linked': 5035, 'by_people': 21, 'against_flag': 9, 'not_confirmed': 2}
+EXPECTED = {'linked': 5023, 'by_people': 21, 'against_flag': 9, 'other_people': 12,
+            'not_confirmed': 2}
 
 
 def _canonical_i(grappe, menage) -> str | None:
@@ -130,10 +144,32 @@ def own_number_against_flag(cover_21) -> dict[str, str]:
     return {i: i for i in (_canonical_i(*k) for k in sorted(OWN_AGAINST_FLAG)) if i in current}
 
 
+def _not_linked(cover_21, names) -> dict[str, None]:
+    current = _bare_ids(cover_21)
+    return {i: None for i in (_canonical_i(*k) for k in sorted(names)) if i in current}
+
+
+def other_people(cover_21) -> dict[str, None]:
+    """``{bare id: None}``: flagged ``'Oui'``, nobody recorded as still a member, other people.
+
+    Registered function of ``Mali::panel_ids::other-people-not-linked``.
+    """
+    return _not_linked(cover_21, OTHER_PEOPLE)
+
+
+def other_people_still_there(cover_21) -> dict[str, None]:
+    """``{bare id: None}``: other people, although two are recorded as still members.
+
+    Registered function of ``Mali::panel_ids::other-people-against-roster-not-linked``.
+    """
+    return _not_linked(cover_21, OTHER_PEOPLE_STILL_THERE)
+
+
 def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
     """``({bare 2021-22 id: 2018-19 id}, households whose stated number is not confirmed)``."""
     baseline_ids = _bare_ids(cover_18)
     named, against = linked_by_people(cover_21), own_number_against_flag(cover_21)
+    others = other_people(cover_21) | other_people_still_there(cover_21)
     links: dict[str, str] = {}
     not_confirmed = 0
     for _, row in cover_21.iterrows():
@@ -141,7 +177,11 @@ def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
         if cur is None:
             continue
         panel = str(row['PanelHH']).strip() == 'Oui'
-        if cur in named:
+        if cur in others:
+            if not panel:
+                raise AssertionError(f'{cur} is named as flagged Oui, and is flagged Non')
+            continue
+        elif cur in named:
             prev = named[cur]
         elif cur in against:
             if panel:
@@ -190,7 +230,7 @@ def _inputs(now_keys, then_keys):
     cover = _sources()[1]
     cover.index = pd.Index(list(zip(cover['grappe'].astype(int), cover['menage'].astype(int))),
                            tupleize_cols=False)
-    for col in ('PanelHH', 's00q07e', 's00q07f1', 's00q07f2'):
+    for col in ('PanelHH', 's00q07e', 's00q07f1', 's00q07f2', 's00q08'):
         now[col] = cover[col].reindex(keys).to_numpy()
     return pd.concat([then, now]).set_index(['t', 'i'])
 
@@ -205,6 +245,16 @@ def inputs_linked_by_people():
 def inputs_own_number_against_flag():
     """Registered inputs: the nine households of ``OWN_AGAINST_FLAG`` in both rounds."""
     return _inputs(OWN_AGAINST_FLAG, OWN_AGAINST_FLAG)
+
+
+def inputs_other_people():
+    """Registered inputs: the eleven households of ``OTHER_PEOPLE`` in both rounds."""
+    return _inputs(OTHER_PEOPLE, OTHER_PEOPLE)
+
+
+def inputs_other_people_still_there():
+    """Registered inputs: household 45-2 in both rounds."""
+    return _inputs(OTHER_PEOPLE_STILL_THERE, OTHER_PEOPLE_STILL_THERE)
 
 
 def write(links):
@@ -233,6 +283,7 @@ if __name__ == '__main__':
     counts = {'linked': len(links),
               'by_people': sum(then is not None for then in linked_by_people(cover_21).values()),
               'against_flag': len(own_number_against_flag(cover_21)),
+              'other_people': len(other_people(cover_21) | other_people_still_there(cover_21)),
               'not_confirmed': not_confirmed}
     if counts != EXPECTED:
         raise AssertionError(f'the release no longer gives the counts the crosswalk was ruled on: '
@@ -240,4 +291,4 @@ if __name__ == '__main__':
                              f'before updating EXPECTED')
     write(links)
     print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked ({counts['by_people']} by "
-          f"their people to another number, {counts['against_flag']} against the flag)")
+          f"their people to another number, {counts['against_flag']} against the flag), {counts['other_people']} not linked by name")
