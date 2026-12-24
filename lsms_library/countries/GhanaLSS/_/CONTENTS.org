@@ -4934,9 +4934,9 @@ a toilet roll, =Apple [ln 812]= a wrist watch, =Sony [ln 640]= a corded
 phone, =Sony [ln 669]= a radio) wherever a non-food name is also a food
 label, recurs across blocks, or is an "OTHER (SPECIFY)" line: 80 such codes
 in 2016-17, none elsewhere.  Where the axis folds two
-price items together (Goat (fresh) + Fresh mutton -> =Goat=; Onion +
-Shallots -> =Onion=; palm wine -> =Wine=, pito -> =Beer=) both are kept and
-=Description= tells them apart.  (Three 2016-17 price-item labels -- codes
+price items together (Onion + Shallots -> =Onion=; palm wine -> =Wine=) both
+are kept and =Description= tells them apart.  Mutton and pito are foods of
+their own, in 1991-92 and 1998-99 also in the price table (GH #2393).  (Three 2016-17 price-item labels -- codes
 309 / 326 / 348 -- carried cp1252-as-latin-1 C1 controls until 2026-10-14;
 see "=g7sec9a.dta= is a format-118 file whose strings MIX cp1252 bytes with
 ASCII" under =nonfood_expenditures=, GH #926.)  The overlap with =food_acquired().j= was

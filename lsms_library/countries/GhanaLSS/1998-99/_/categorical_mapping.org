@@ -498,7 +498,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 38   | Tomato (paste)                                                  | Tomato (paste)                   | yes  | Kilogram     | 1     |                                                               |
 | 39   | Fresh beef (with bones)                                         | Beef                             | yes  | Kilogram     | 1     |                                                               |
 | 40   | Goat (fresh)                                                    | Goat                             | yes  | Kilogram     | 1     |                                                               |
-| 41   | Fresh mutton                                                    | Goat                             | yes  | Kilogram     | 1     | axis folds Fresh Mutton into Goat; Description keeps it apart |
+| 41   | Fresh mutton                                                    | Mutton                           | yes  | Kilogram     | 1     |                                                               |
 | 42   | Pork                                                            | Pork                             | yes  | Kilogram     | 1     |                                                               |
 | 43   | Bushmeat (smoked) - Grass cutter                                | Other Meat                       | yes  | Kilogram     | 1     | axis codes Bushmeat as Other Meat                             |
 | 44   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     |                                                               |
@@ -524,7 +524,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 64   | Sardine (Titus)                                                 | Fish (canned)                    | yes  | Kilogram     | 1     |                                                               |
 | 65   | Fanta/Coke/Pepsi (standard 300 ml bottle)                       | Soft Drinks                      | yes  | Fanta Bottle | 1     | the standard 300 ml bottle                                    |
 | 66   | Palm wine (1 beer bottle)                                       | Wine                             | yes  | Beer Bottle  | 1     | axis codes Palm Wine as Wine                                  |
-| 67   | Pito (1 beer bottle)                                            | Beer                             | yes  | Beer Bottle  | 1     | axis codes Pito as Beer                                       |
+| 67   | Pito (1 beer bottle)                                            | Pito                             | yes  | Beer Bottle  | 1     |                                                               |
 | 68   | Akpeteshie (1 beer bottle)                                      | Akpeteshie                       | yes  | Beer Bottle  | 1     |                                                               |
 | 69   | Gin (Local) (720 ml)                                            | Gin                              | yes  | Milliliter   | 720   | form basis 720 ml                                             |
 | 70   | Jam (Specify)                                                   | Jam                              | yes  | Kilogram     | 1     |                                                               |
