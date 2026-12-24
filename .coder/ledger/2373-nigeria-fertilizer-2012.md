@@ -201,6 +201,11 @@ label there.
 network code (text N1-N7), `s11dq25a` a roster id (1: 50, 2: 6), `s11dq26` the
 second supplier's code (text, empty).
 
+*The figures from here to Phase 3b are the purchase-column fix alone, before
+the rulings of 2026-12-23; Phase 3b supersedes the 2012Q3 free amounts,
+nitrogen, rate, Site Q and the checks (`bffffbbf7` was that round's final
+head).*
+
 **Evidence** (base `4a7d444f2`, head `4bf436714`, and the final head `bffffbbf7`,
 whose 24 Nigeria tables equal `4bf436714`'s and whose measurements are identical;
 cold, private data roots;
@@ -335,6 +340,23 @@ Per hectare of the plot (positive amount and positive area):
 | largest 2012Q3 nitrogen | 1,150 kg (210023, 2,500 kg of urea bought), 920 on both plots of 190134 |
 | other waves | unchanged (all rows outside the 52 frame-equal) |
 
+**A gap the first refactor opened, and closed** (found at review, 2026-12-23).
+`22eda8936` moved the W1-W3 fertilizer files into `nigeria.FERT_LONG_SOURCES`
+and had the script build each path (`'../2012-13/Data/' + file`). The cache
+hash takes a source's DVC sidecar only from a string literal in the table
+script (`local_tools.scan_script_data_refs`, via
+`_country_script_dvc_hash_parts`), so the three `sect11d` sidecars left Nigeria
+`plot_inputs`' hash: a new release of those files would not have rebuilt the
+table, and the multiple-of-100 guard would not have run on it. The hash probe
+could not show this, since the script edit moves the same keys either way.
+Measured directly (`sidecar_probe.sh`: edit each file's `.dvc` md5 in a scratch
+worktree, rehash in a fresh process): at development `ae209093a` all three move
+the table hash; at `22eda8936` none does; at `c1a180f48` all three do. The fix
+writes each path out in the script again (`_fert_file(wave, '<literal>')`,
+which refuses a path `FERT_LONG_SOURCES` does not name), and
+`test_each_fertilizer_file_is_a_literal_in_the_script` asserts the scanner
+finds all three.
+
 **Checks for the rulings** (scripts in `/global/scratch/users/ligon/tmp/sue-compute/scripts-ngf/`):
 
 | check | result |
@@ -363,6 +385,8 @@ warning, so 2012Q3 served 155 NPK rows and no purchase.
 - 2012Q3 fertilizer goes from 326 to 2,244 rows: NPK 1,423, Urea 621, Organic
   150, Other Inorganic 50; 2,054 with `Purchased` True (none before). 7 rows
   that held only a payer's roster id leave. Nothing else in Nigeria changes.
+- **Nigeria `plot_inputs` gains a `Derivation` column** (string; NA on every row
+  but the 52 below).
 - **W2's free fertilizer (`s11dq8`) is read in hundredths of a kilogram**, by
   the maintainer's ruling, as the registered derivation
   `Nigeria::plot_inputs::w2-free-fertilizer-hundredths` (basis
