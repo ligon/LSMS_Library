@@ -8498,3 +8498,31 @@ line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met 
 It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
 20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
 Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
+
+* 2026-12-23 -- the IHS3 kilogram factors had Central and Southern exchanged (GH #2369)
+
+=2010-11/_/ihs3_conversions.csv= is Appendix D ("Regional mean item unit conversion factors") of
+=2010-11/Documentation/Malawi_IHS3_Food_Item_Conversion_Factors.pdf=, pp. 17-21.  *Three waves read it*:
+2010-11, 2013-14 and 2016-17 (2019-20 and 2024-25 have the IHS5 factors).  It gave each Central factor to
+the South and each Southern factor to the Centre.  Only the labels were exchanged: all 831 cells (277
+item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
+
+- /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
+  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
+  Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
+  factor that was exchanged now has the right region.  That is not to say every
+  served factor equals the PDF's: 2016-17 groundnut flour does not, because the item-name match also sends the CSV's =Groundnut= to it and the script averages
+  the two (unit 6A, Central 0.085 and Southern 0.065, against 0.08 and 0.05 in the PDF).
+- /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
+  its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
+  factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
+  Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
+- /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
+  baseline EA, so 152 rows of 57 households in Northern clusters moved too.
+- =Quantity_kg= changed on 84,334 / 7,745 / 64,248 rows (median 15-19%); the totals hardly move because
+  the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
+  because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
+- The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
+  key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
+
+Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
