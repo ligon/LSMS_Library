@@ -5,6 +5,13 @@ OWN application gate, roster slots, crop and native unit. Transport reported
 amounts verbatim under2011-12; no cycle scaling, parcel allocation or annual
 comparability is inferred. In3C,05b is the unit and08b is TOTALFCFA, never a
 unit/factor. See ledger1529-niger-native3c §§2–5 and NigerCONTENTS.
+
+08b, "Montant (En FCFA)" ("valeur totale des intrants achetés, y compris les
+paiements en nature"), is Value_purchased on the row of its own line (GH #2395):
+as recorded, blank missing, zero zero, never a reason to serve a row. The code
+999,999 of 2C is decoded at the read (_/missing_codes.yml). 08a has no unit of
+its own: the form asks for the unit of use, 05b. Section 3D is other costs
+(farm_cost_operands.py), not these payments.
 """
 from pathlib import Path
 
@@ -61,6 +68,8 @@ def _build_input_source(src, srcn, *, source_path, input_map, unit_map, crop_map
         'Quantity': pd.to_numeric(srcn[p + '05a'], errors='coerce').values,
         'Purchased': purchased.values,
         'Quantity_purchased': pd.to_numeric(srcn[p + '08a'], errors='coerce').values,
+        # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
+        'Value_purchased': pd.to_numeric(srcn[p + '08b'], errors='coerce').values,
     })
     return _finish_plot_inputs(df, '2011-12')
 

@@ -35,6 +35,9 @@ def test_actual_driver_preserves_slots_payload_and_eligibility(monkeypatch, wave
         pre+suffix('05b'): [1]*5,
         pre+'07': [2, 2, 9, 1, 1],
         pre+suffix('08a'): [np.nan, np.nan, np.nan, 999, 1.25],
+        # GH #2395: 08b is the FCFA paid in 2011-12 and the unit in 2014-15, 08C the FCFA.
+        pre+suffix('08b'): [np.nan, np.nan, np.nan, 50, 1500] if early else [3]*5,
+        'AS02CQ08C': [np.nan, np.nan, np.nan, 50, 1500],
     })
     labelled = numeric.copy()
     labelled[pre+'02'] = ['semences']*4 + ['engrais organique']
@@ -61,6 +64,8 @@ def test_actual_driver_preserves_slots_payload_and_eligibility(monkeypatch, wave
     assert result.Quantity.tolist()[:2] == [0, 0]
     assert pd.isna(result.Quantity.iloc[2])
     assert result.Quantity_purchased.iloc[3] == 1.25
+    assert result.Value_purchased.isna().tolist() == [True, True, True, False]
+    assert result.Value_purchased.iloc[3] == 1500
     assert result.Purchased.isna().tolist() == [False, False, True, False]
     assert result.index.get_level_values('i').tolist() == (['703']*4 if early else ['70032']*4)
     tokens = result.index.get_level_values('input_obs')

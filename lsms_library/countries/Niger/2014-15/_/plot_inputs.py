@@ -1,14 +1,20 @@
 """Build plot_inputs for Niger ECVMA 2014-15 (GAP 2, item-level).
 
 Single source file: ECVMA2_AS02CP1.dta — the household agricultural-input
-roster, one row per (crop, input-type) the household was asked about.  Same
-layout as 2011-12 but UPPERCASE columns:
+roster, one row per (crop, input-type) the household was asked about.  The
+layout of 2011-12 in UPPERCASE columns, except question 8, whose 08B is the
+amount in 2011-12 and the unit here:
   AS02CQ02  input type (organic / inorganic fert / phyto / 7 seed slots)
   AS02CQ03  USED this input? (1=Oui / 2=Non) — the application gate
   AS02CQ04  crop (same crop codes as the harvest module)
   AS02CQ05A / AS02CQ05B   quantity used + native unit
   AS02CQ07  purchased? (1=Oui / 2=Non)
-  AS02CQ08A quantity purchased (native purchased-unit, AS02CQ08B)
+  AS02CQ08A quantity purchased, in the purchase's own unit AS02CQ08B (not
+            served; on 143 lines it is not the unit of use `u`)
+  AS02CQ08C amount paid, FCFA ("valeur totale des intrants achetés, y compris
+            les paiements en nature") = Value_purchased (GH #2395), as
+            recorded: blank missing, zero zero, never a reason to serve a row.
+            The code 99,999,999 is decoded at the read (_/missing_codes.yml).
 
 Only the rows the household actually applied are reported inputs, so we
 keep AS02CQ03==1.  i is built from (GRAPPE, MENAGE, EXTENSION) via niger.i
@@ -66,6 +72,8 @@ df = pd.DataFrame({
     'Quantity':           pd.to_numeric(srcn['AS02CQ05A'], errors='coerce').values,
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['AS02CQ08A'], errors='coerce').values,
+    # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['AS02CQ08C'], errors='coerce').values,
 })
 
 df = _finish_plot_inputs(df, '2014-15')

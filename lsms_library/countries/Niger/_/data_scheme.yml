@@ -20,8 +20,8 @@ Independent Wave Leaves:
   plot_inputs:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
-      "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
+      "2011-12": "2ac866d27c1d349b3bf14709c7219d4bdfd893e4223180436956e09b1990bca2"
+      "2014-15": "32ebe567a526368d45b2a286e1621def8dc98e9c454b3d481150885b5108d541"
       "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
       "2021-22": "0a88843a641e236753e1b393d8550a0dc6dd2c35c0d7ec21302602b98802d2ae"
 
@@ -499,8 +499,10 @@ Data Scheme:
       type: str
       optional: true
     # What the household paid for the purchase, CFA (GH #2214, ruling U11
-    # 2026-12-21, Uganda's column): s16bq09c, EHCVM waves only.  Served as
-    # recorded; monetary (`currency._DEFAULT_MONETARY`).  NA on the ECVMA waves.
+    # 2026-12-21, Uganda's column): s16bq09c in the EHCVM waves.  Since GH #2395
+    # the ECVMA waves too: as02cq08b and as03cq08b (2011-12), AS02CQ08C
+    # (2014-15; AS02CQ08B there is the unit).  Served as recorded; monetary
+    # (`currency._DEFAULT_MONETARY`).  The ECVMA labels count payments in kind.
     Value_purchased:
       type: float
       optional: true

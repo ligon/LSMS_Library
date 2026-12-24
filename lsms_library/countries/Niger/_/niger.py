@@ -1901,9 +1901,13 @@ def inputs_survey_kg_estimate(wave):
 # crop / unit labels arrive as the strings the harmonize_* tables key on):
 #   2011-12  ecvmaas2c_p1  : (hid, crop, input-type) — as02cq02 input,
 #                            as02cq04 crop, as02cq05a/b qty+unit,
-#                            as02cq03 purchased(1/2), as02cq08a purchased qty.
-#   2014-15  ECVMA2_AS02CP1: same layout, UPPERCASE columns (AS02CQ*),
-#                            i from (GRAPPE, MENAGE).
+#                            as02cq03 used(1/2) gate, as02cq07 purchased(1/2),
+#                            as02cq08a purchased qty (in the unit of use),
+#                            as02cq08b amount paid, FCFA.  ecvmaas3c_p1 is the
+#                            same for the 2010/11 dry season (as03cq*).
+#   2014-15  ECVMA2_AS02CP1: UPPERCASE columns (AS02CQ*), i from (GRAPPE,
+#                            MENAGE, EXTENSION).  Not the same question 8:
+#                            AS02CQ08B is the purchase UNIT, AS02CQ08C the FCFA.
 #   2018-19  s16b_me_ner2018: (grappe, menage, input-type) — s16bq01 input
 #                            (crop embedded in seed label -> harmonize_seed_crop),
 #                            s16bq03a/b qty+unit, s16bq05 purchased(Oui/Non),
@@ -2006,6 +2010,11 @@ def _finish_plot_inputs(df, t):
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
+    # The amount paid (GH #2395), only where the caller has it: the ECVMA leaves.  The
+    # EHCVM leaves attach theirs with the other acquisition columns, and parcels have none.
+    paid = [col for col in ['Value_purchased'] if col in df.columns]
+    for col in paid:
+        df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
@@ -2032,7 +2041,7 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased', 'Applied']
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + paid + ['Applied']
     return df[keep].set_index(_PLOT_INPUT_KEYS)
 
 

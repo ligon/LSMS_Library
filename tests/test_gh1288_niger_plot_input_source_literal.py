@@ -37,11 +37,34 @@ from niger import (i as niger_i, _input_maps, _input_labels,
 
 
 """
+# GH #2395 added the amount paid: (text now, text before).
+PAYMENT = [
+    ("""The
+layout of 2011-12 in UPPERCASE columns, except question 8, whose 08B is the
+amount in 2011-12 and the unit here:
+""", """Same
+layout as 2011-12 but UPPERCASE columns:
+"""),
+    ("""quantity purchased, in the purchase's own unit AS02CQ08B (not
+            served; on 143 lines it is not the unit of use `u`)
+  AS02CQ08C amount paid, FCFA ("valeur totale des intrants achetés, y compris
+            les paiements en nature") = Value_purchased (GH #2395), as
+            recorded: blank missing, zero zero, never a reason to serve a row.
+            The code 99,999,999 is decoded at the read (_/missing_codes.yml).
+""", """quantity purchased (native purchased-unit, AS02CQ08B)
+"""),
+    ("""    # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['AS02CQ08C'], errors='coerce').values,
+""", ""),
+]
 SIDECAR_SHA256 = '01c06d0fc063fc39b66591c6d1a7fc08f6ae2fa15a98684d1380b240a0c90fdb'
 
 
 def literal_fix_source(candidate):
-    """Reverse only the later source-binding preamble, not the literal fix."""
+    """Reverse only the later payment and source-binding preamble, not the literal fix."""
+    for now, before in PAYMENT:
+        assert candidate.count(now) == 1
+        candidate = candidate.replace(now, before)
     start = candidate.index('from pathlib import Path\n')
     body = candidate.index("base = '../Data/NER_2014_ECVMA-II_v02_M_STATA8/'\n", start)
     restored = candidate[:start] + LEGACY_IMPORTS + candidate[body:]

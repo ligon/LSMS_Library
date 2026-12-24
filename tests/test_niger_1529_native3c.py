@@ -73,6 +73,7 @@ def original_2c(driver, src, srcn):
         'Quantity': pd.to_numeric(srcn['as02cq05a'], errors='coerce').values,
         'Purchased': purchased.values,
         'Quantity_purchased': pd.to_numeric(srcn['as02cq08a'], errors='coerce').values,
+        'Value_purchased': pd.to_numeric(srcn['as02cq08b'], errors='coerce').values,  # GH #2395
     })
     return driver._finish_plot_inputs(df, '2011-12')
 
@@ -108,6 +109,7 @@ def test_dry_own_gate_unit_money_zero_missing_and_literal99(driver):
     assert actual.Purchased.dtype == pd.BooleanDtype()
     assert 'Expenditure' not in actual.columns and 'Quantity_kg' not in actual.columns
     assert not any('50000' in str(x) for x in actual.index.get_level_values('u'))
+    assert actual.Value_purchased.tolist() == [50000]*4  # GH #2395: 08b is the FCFA paid
     assert_frame_equal(labeled, before_l, check_exact=True)
     assert_frame_equal(numeric, before_n, check_exact=True)
 
