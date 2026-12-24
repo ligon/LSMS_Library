@@ -223,10 +223,13 @@ def test_plot_inputs_missing_unit_is_filled_after_the_collapse():
     out = nigeria.assemble_plot_inputs('2018Q3', [seeds])
     u = out.reset_index().set_index('i')['u']
     q = out.reset_index().set_index('i')['Quantity']
-    assert out['u'].notna().all()
+    assert u.drop('3').notna().all()
     assert u['1'] == 'Kg'
     assert u['2'] == U_UNKNOWN
-    assert pd.isna(q['3']) and u['3'] == U_UNKNOWN
+    # Row 3 records nothing.  Its only payload was Purchased=False from the
+    # old seed fill; since GH #2273 that is NA, so the row is hollow: no
+    # unit is filled, and the finalizer's dropna(how='all') removes it.
+    assert pd.isna(q['3']) and pd.isna(u['3'])
     # a per-CHANNEL fill would hand row 4 channel 0's 'Unknown' instead; a
     # recorded unit on a row with no amount is kept as recorded
     assert u['4'] == 'Kg'
