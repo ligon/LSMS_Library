@@ -77,6 +77,17 @@ class TestRoutingFromAnotherFile:
         got, _, _ = _one([('b', {'g': 1})], skip=fp.route((self.q1, [2])), absent=())
         assert got['b'] == 'yes'
 
+    def test_every_copy_must_explain_a_missing_row(self):
+        """A question released in two files is not-asked only where both routes say so."""
+        empty = [_screen(n, [('a', {'g': 1})], {'g': YES_NO}) for n in ('one', 'two')]
+        q = fp.Question('crops', 'season_1', 'agriculture-module',
+                        (fp.Source('one', 'g', absent=fp.route((self.q1, [2]))),
+                         fp.Source('two', 'g', absent=fp.route((self.q2, [2])))))
+        df, _ = fp.build('2020', list('abc'), {'S19': COVER, 'one': empty[0], 'two': empty[1]}, [q])
+        assert df.reset_index().set_index('i')['Response'].to_dict() == {
+            'a': 'yes', 'b': 'not-asked', 'c': 'unobserved', 'd': 'unobserved',
+            'e': 'unobserved'}
+
     def test_a_missing_routing_variable_or_screen_is_refused(self):
         with pytest.raises(ValueError, match="GSEC19 lacks"):
             _one([('a', {'g': 1})], absent=fp.route((('S19', 'nope'), [2])))
