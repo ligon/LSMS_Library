@@ -215,9 +215,10 @@ then gives their purchases with what they paid (averages of four random splits):
 | Niger | 2018-19 | 4,557 | 98% | 1.20 | 1.0% |
 | | 2021-22 | 3,593 | 98% | 1.20 | 0.4% |
 
-Prices more than 10 times off are mostly payments with a wrong unit or digit, not
-bad medians. The test says nothing about inputs that nobody buys, about seed priced
-by crop sales, or about wrong quantities.
+Many of the prices more than 10 times off are recorded payments with a wrong unit or
+digit, so the last column says as much about the survey as about the medians. The test
+says nothing about inputs that nobody buys, about seed priced by crop sales, or about
+wrong quantities.
 
 ## See also
 

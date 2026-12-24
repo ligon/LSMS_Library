@@ -411,7 +411,7 @@ Today the keys on `plot_inputs` in the three countries concern quantities (`Mali
 
 ## §6 How a Metrology fit plugs in
 
-`crop_expenditures(metrology=fit)` puts an adapter in the place of either step. The adapter turns `request` into the contract's `UNIT_KEY` and calls `fit.conversions(targets)`: `good` = the input, or `Seed: <crop>`; `form` = `grade`; `stage` = `farm_input`; `market` = the place the fit used; `u` as recorded. It reads `native_price` for the price step, or `price_equivalent` for the size step.
+`crop_expenditures(metrology=fit)` puts an adapter in the place of either step. The adapter turns `rows` into the contract's `UNIT_KEY` and calls `fit.conversions(targets)`: `good` = the input, or `Seed: <crop>`; `form` = `grade`; `stage` = `farm_input`; `market` = the place the fit used; `u` as recorded. It reads `native_price` for the price step, or `price_equivalent` for the size step.
 
 **One small real fit** (`fit.py`): Burkina Faso urea, from the purchase view as it stands.
 
@@ -431,6 +431,22 @@ For example, a 50 kg sack in cluster 104, 2021-22: the fit says 19,709 CFA from 
 - **The fit counts reports, not households, and includes the asking household.** `price_n` cannot fill `Price_households`, which stays NA; a fitted price has to be labelled as such.
 - **`holdout=` cannot un-train a fit.** With both given, the adapter compares the withheld households with the fit's own reports and refuses if any was used. A fit made without them is accepted.
 - **Places.** Today each place level is one fit, so `metrology=` also accepts a list, narrowest first. PR #2312 (read at `360bfbf78`) leaves the contract file unchanged and pools national to village prices in one fit; one fit is then enough, and nothing here changes.
+
+**The same through the public call, for all inputs** (`fit.py COUNTRY ROUND`; fits by cluster, district, region and country). The last two columns hide a fifth of the households, fit again without them, and compare prices with what those households paid: median absolute log error, local medians / fit.
+
+| | value, million: local medians / fitted prices | uses valued | hidden purchases priced | median error |
+|---|---|---|---|---|
+| Burkina Faso 2018-19 | 509.2 / 507.7 | 21,801 / 21,773 | 1,476 / 1,472 of 1,551 | .128 / .152 |
+| Burkina Faso 2021-22 | 293.8 / 292.5 | 11,156 / 11,155 | 923 / 920 of 975 | .174 / .189 |
+| Mali 2018-19 | 560.0 / 573.0 | 10,923 / 10,920 | 1,006 / 1,006 of 1,041 | .128 / .176 |
+| Mali 2021-22 | 543.6 / 550.7 | 11,209 / 11,205 | 938 / 937 of 975 | .184 / .229 |
+| Niger 2018-19 | 110.2 / 107.9 | 13,167 / 13,150 | 876 / 867 of 892 | .191 / .198 |
+| Niger 2021-22 | 63.1 / 61.1 | 10,070 / 9,984 | 696 / 694 of 723 | .157 / .178 |
+
+- The local medians come closer in all six rounds. This is one random fifth per round and a plain fit, so it says that the plug works, not which method is better.
+- Fitted *sizes* serve few rows (54 in Burkina Faso 2021-22, 29 in Niger 2018-19) and move no total by more than 0.1 million: nearly every purchase is in a unit that states its size.
+- A fit made with purchases of the withheld households was refused in every round.
+- A fit knows the label that purchases carry. Burkina Faso's cart is `Charrettée` in use and `Charrette` in purchases, so the adapter asks for the second. Before that, 3,735 rows of 2018-19 stayed blank.
 
 ## §7 What `plot_inputs` does not carry
 
@@ -487,19 +503,13 @@ These will not see the table unless taught, and step 2 teaches the first two onl
 - `Value_purchased` is "not a price": divide only where payment and quantity are one purchase (`data_info.yml`, Columns, `plot_inputs`).
 - `attrs` records die at `Feature`'s concat unless they are in `feature._ATTRS_CARRIERS`.
 
-## §11 What is still open
+## §11 What was decided last
 
-Proposed to the maintainer by Sue on 2026-12-24, no answer yet. The code will have one switch for each, so step 2 does not have to wait.
+The six points that stood here are settled. The maintainer approved the first four on 2026-12-24: doubtful units, far-off crop sales, vegetables and melons (the wider version), and no value for the manure rows, stated as a general rule (§4.10). For the other two, Sue settled: `Autre tubercule` is no exception to the list's bar, with both scores in the registry; `Derivation` stands beside `Price_source`.
 
-1. **Should the 68 rows with a doubtful unit (§4.6) have no value until `plot_inputs` is corrected?** Mali 2017-18 goes from 1,017.1 to 879.9 million (67 rows), 2021-22 from 557.9 to 557.5 (1 row). *I recommend yes: a sack price on kilograms is wrong about 50 times over.*
-2. **Should a crop sale more than 10 times off its country median price nobody?** It is the approved rule for purchases, applied to sales, in cells of 5 or more. A sale is compared per container with sales in that container, and per kilogram where the survey gives its kilograms. A sale that is off in either form prices nothing in any form. That drops 51 of 756 sale lines in Mali 2014-15, 20 of 749 in 2017-18, and 53 of 1,711 and 37 of 1,075 in Niger's first two rounds (`sale_lines.py`; judging each form by itself gives the same totals). Mali 2014-15 goes from 183.2 to 139.4 million and no row goes blank. Niger 2011-12 loses 0.1 million, Mali 2018-19 gains 0.5. *I recommend yes.*
-3. **Should watermelon sales stop pricing watermelon seed?** 23 rows and 1,875 CFA in Mali 2014-15, 29 rows and 5,917 CFA in 2017-18, none elsewhere (§4.5). *I recommend yes.* I would go further and say all vegetables and melons, which has not been put to the maintainer: the reason given for cotton fits them all, and carrot, cabbage and beet are as far off as watermelon. The wider rule costs 785 rows and 0.7 million CFA in four rounds; Niger 2011-12 loses the most (0.4 of 26.6 million). Two cautions: apart from watermelon and okra every ratio rests on 7 payments or fewer, and okra (3.8) is no further off than maize.
-
-For Sue:
-
-4. **`Autre tubercule` in Mali 2018-19.** It passes the bar there (44 / .255). In 2021-22 it has 21 purchases, too few to count, with an error of 1.386. *I would leave it at own prices in both rounds:* 59 rows, 4.4 million CFA (`sale_lines.py`). `Other organic` in Mali is the same kind of case (34 / .103 against 12 / .778); I would keep that one, because 12 purchases say little.
-5. **`Derivation` for corrected payments** (§2, §5): may it stand beside `Price_source`? *I recommend yes.*
-6. **Manure in Kg, Mali 2014-15** (§4.7): 97 rows, 63.4 million, a price 20 times that of later rounds. No rule catches it, since the purchases agree with each other. *I would add no rule, and name it in the guide.* It would be 45% of the round if proposal 2 is accepted.
+Left as it is, for Sue to know:
+- three of the 91 manure rows had a sound own price (§4.10);
+- compost in Kg, Mali 2014-15, is priced and doubtful (§4.10).
 
 ## §12 What I could not check
 
@@ -510,11 +520,12 @@ For Sue:
 - Mali 2014-15 and Niger 2011-12 and 2014-15 against any second answer about payments: there is none.
 - Seed in Kg looks first at sales in Kg, then at every sale the survey gives in kilograms. With proposal 2 in place, one pool of both gives 138.6 instead of 140.8 million in Mali 2014-15 and 1,035.4 instead of 1,038.1 in 2017-18, where it moves about 7,500 rows a little (`sales10.py`, before the cotton rule). I keep the order of the design and cannot say which is better.
 - The branch `sweep/ehcvm-payments-20261223`: I read its diff at `f5391bec7`, where it changed no served row in these countries, and did not rebuild on it. Step 2 is stacked on its head, so every number here is measured again there.
-- Metrology on anything but urea and manure.
+- Whether a better Metrology fit would beat the local medians. Only the plain one was tried (§6).
+- What the EHCVM payments change will do to these numbers. They are from before it.
 
-## §13 Step 2, after the go
+## §13 Step 2, the plan and what was done
 
-On the EHCVM payments head. Module, registry entries, guide page, `data_info.yml` entries.
+Built on `48d407485`; the EHCVM payments head is merged when Sue sends it. Module, registry entries, guide page, `data_info.yml` entries, and the rounds' special cases in `countries/{C}/_/crop_expenditures.yml`.
 
 Registry: framework entries for own purchase, local median, stated size and crop sales; `Burkina_Faso::crop_expenditures::manure-cart-labels-pooled` and `::compost-cart-labels-pooled`, with the round in `waves:`; `Mali::crop_expenditures::seed-payment-for-use`; the mixed-category list with its scores; the crops never priced by their sales.
 
@@ -524,13 +535,40 @@ Then the hidden-purchase test through the public call in all three countries, wi
 
 ## §14 Draft PR body
 
-> Adds `crop_expenditures`: what a household paid for crop inputs, and what the inputs it used were worth, bought or not. Calculated when asked for; `plot_inputs` and every cached table stay as they are.
+> Adds `crop_expenditures`: what a household paid for crop inputs, and what the inputs it used were worth, bought or not. It is calculated when asked for. `plot_inputs` and every cached table stay as they are.
 >
-> - Burkina Faso, Mali and Niger. Payments and values in columns of their own; each value says where its price came from and how many other households stand behind it.
-> - `view='purchases'` gives one row per recorded purchase, the evidence for the prices, in the form Metrology fits.
-> - `metrology=` replaces the local medians or the unit sizes with a fit. `holdout=` hides households, to score any method on the same payments.
+> ```python
+> ll.Country('Mali').crop_expenditures()                  # one row per household, input, crop, unit
+> ll.Country('Mali').crop_expenditures(view='purchases')  # one row per recorded purchase
+> ll.Feature('crop_expenditures')()                       # Burkina Faso, Mali, Niger
+> ```
 >
-> [scores, counts by step and hash cost to be filled at step 2]
+> - `Expenditure` is what was paid, as recorded. `Value` is what the use was worth: at the household's own price, else the median of at least three other households nearby, else (seed only) at what others sold the crop for. Each row says which, and how many households stand behind it.
+> - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`.
+> - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. `holdout=` hides households, to test any method on the same payments.
+>
+> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 39 of the 63 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
+>
+> | | round | paid, million CFA | value of the use | uses with a value | hidden purchases: half priced within a factor of |
+> |---|---|---|---|---|---|
+> | Burkina Faso | 2018-19 | 336.9 | 509.2 | 21,801 of 22,877 | 1.14 |
+> | | 2021-22 | 219.5 | 293.8 | 11,156 of 12,218 | 1.20 |
+> | Mali | 2014-15 | 72.6 | 76.2 | 5,897 of 9,604 | 1.08 |
+> | | 2017-18 | 294.3 | 879.9 | 27,549 of 28,970 | 1.03 |
+> | | 2018-19 | 334.0 | 560.0 | 10,923 of 12,504 | 1.14 |
+> | | 2021-22 | 315.6 | 543.6 | 11,209 of 12,401 | 1.20 |
+> | Niger | 2011-12 | not served | 26.1, seed only | 5,565 of 9,161 | |
+> | | 2014-15 | not served | 17.3, seed only | 5,259 of 8,111 | |
+> | | 2018-19 | 43.2 | 110.2 | 13,167 of 13,401 | 1.20 |
+> | | 2021-22 | 26.3 | 63.1 | 10,070 of 12,408 | 1.20 |
+>
+> On the Metrology trial's own folds in Burkina Faso, the prices are as close as the trial's local medians, within .02 for every input compared.
+>
+> **Caches:** HASHES
+>
+> **Tests:** TESTS
+>
+> Rules, evidence and what could not be checked: `.coder/ledger/2395-crop-expenditures.md`. Guide: `docs/guide/crop-expenditures.md`.
 >
 > Addresses #2395
 
