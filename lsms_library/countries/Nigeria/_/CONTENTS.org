@@ -7684,7 +7684,8 @@ hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_finger
   in 2018-19.
 - /A 0 with no answer behind it carries no key/: 261 family rows of 2010-11 and 341 of
   2012-13 name a member (or a member id of 0: 6 and 252 of them) but record no days, and
-  11 hired rows (1, 8, 2) give a worker count and no days.
+  11 hired rows (1, 8, 2) give a worker count and no days.  On 19 more hired rows (18 in
+  2010-11, 1 in 2012-13) the only days are in a category with no worker count.
 - /Nobody hired/: a hired row whose recorded worker counts are all 0 and whose days are
   blank carries =::plot_labor::gate-zero= (287, 3,816 and 3,791 rows of 2010-11, 2012-13
   and 2015-16; the 0 was served before).  On 10 other rows a count of 0 has days beside

@@ -8605,7 +8605,7 @@ value, row or index moved.  This supersedes "No =Derivation= key is stamped" in 
 - /Hired/ and /other/: =::plot_labor::member-day-sum=, the days of men, women and
   children.  =derivation_inputs= gives those cells again as =<name>_summed=: blank where
   the builder used the form's other question (D46 against D47 / 48, D50 against D52 / 54).
-- A hired row kept for its wage alone is served =PersonDays= 0 on a plot with a known id
-  and carries no key: no day was recorded.  Not changed here.
+- 73 hired rows are served 0 days beside a wage (11 in 2013-14, 62 in 2016-17).  Each
+  has a recorded 0, so it carries the key; no row in the four waves has a wage and no day.
 - Days per week above 7 are multiplied as recorded: 74 cells in 2010-11, 11 in 2013-14,
   159 in the 2016-17 Panel file, 497 (Cross_Sectional) and 131 (Panel) in 2019-20.

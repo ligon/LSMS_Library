@@ -65,7 +65,15 @@ the entry.
 
 ## §4 Rows with no key, and why
 
-Counted in §5 once both commits are built.
+| rows | count | why |
+|---|---|---|
+| GhanaSPS `self` | 28,815 | reported days, not a construction |
+| Ethiopia family, 2011-12 to 2015-16 | 1,864 (470, 736, 658) | served 0: 1,765 have only member ids of 0, 99 a real id without weeks and days |
+| Ethiopia hired and other, same waves | 108 (24, 78, 6) | served 0: a count without days, or days without a count |
+| Nigeria family | 602 (2010-11 261, 2012-13 341) | served 0: 344 have a real member id (255, 89), 258 only ids of 0 (6, 252) |
+| Nigeria hired, positive count, no days | 11 (1, 8, 2) | served 0 |
+| Nigeria hired, days only where the count is blank | 19 (18, 1, 0) | served 0 |
+| Senegal hired | 2 | `PersonDays` is NA |
 
 A 0 where nothing was recorded is not a construction from an answer, so none of
 these is keyed. Whether they should be served as missing is a question for the
@@ -73,7 +81,26 @@ maintainer (issue draft handed over, not posted).
 
 ## §5 Verification
 
-Filled in by the last commit of this branch.
+Cold builds of base `7cb0322d0` and head `af3a2d315` in private data roots, one
+process each (`scripts-plk2/dump.py`, `cmp.py`):
+
+- With `Derivation` removed, `Country(C).plot_labor()` is frame-equal
+  (`check_exact`) in all nine countries, 610,922 rows; so are
+  `Feature('plot_labor')` over the nine and all 28 `plot_labor` parquets. A
+  second, warm call equals the cold one.
+- `tests/test_plot_labor_keys_rest.py`: the registered functions over
+  `derivation_inputs` give every keyed row's days and key, and key no row that is
+  not served, in all nine countries.
+- Gate-zero rows: Nigeria 7,894 (287, 3,816, 3,791); Ethiopia 137,045 (hired
+  74,521, other 62,524).
+- Hashes: 211 of 583 table and 922 of 2,460 wave input hashes move, in these
+  nine countries only; `build_transforms_fingerprint` 0 of 52;
+  `framework_imports_fingerprint` 9 of 38.
+
+GH #2005 (PR #2413) keys Nigeria 2023-24 and defines its own
+`plot_labor_inputs`. Git merges the two definitions without a conflict and the
+later one wins; `test_each_country_defines_one_reader_and_refuses_an_unknown_wave`
+fails then. The reader must cover all five rounds.
 
 ## §6 Found on the way, not changed
 

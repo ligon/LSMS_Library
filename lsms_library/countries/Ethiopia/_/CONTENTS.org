@@ -7904,6 +7904,9 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
   whose lines are all such zeros carries =::plot_labor::gate-zero=; the 0 was served
   before.  34 lines have a worker count of 0 beside positive days; the product, 0, is
   served, where Uganda's ruling serves the days.
+- /A 0 with no answer behind it carries no key/: 1,864 family rows of the first three
+  waves (470, 736, 658), of which 1,765 have only member ids of 0 and 99 name a member
+  with no weeks and days; and 108 hired or exchange rows (24, 78, 6).
 - The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
   =derivation_inputs= uses too.
 - /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
