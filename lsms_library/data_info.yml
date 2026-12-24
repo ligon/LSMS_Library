@@ -2335,6 +2335,7 @@ Columns:
     Value_harvested:
       optional: true
       additive: true
+      monetary: true
       note: The household's own valuation of the line's harvest (Nigeria, Malawi).
     Value_harvested_check:
       type: str
