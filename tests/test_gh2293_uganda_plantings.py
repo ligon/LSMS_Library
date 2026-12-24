@@ -167,7 +167,8 @@ def test_the_warning_counts_plots_not_rows():
                        _screen_frame([1.0] * 50, crops=2).assign(t='other')])
     frame = frame.set_index(['t', 'i', 'plot_id', 'j', 'season'])
     with pytest.warns(qa.QuantityImplausibleWarning, match=r'w: 1 of 41 plot\(s\) ') as caught:
-        qa.check_quantities(frame, country='Uganda', table='plantings')
+        # Not 'Uganda': the reports of a process are kept by country.
+        qa.check_quantities(frame, country='Testland', table='plantings')
     assert len(caught) == 1
 
 
