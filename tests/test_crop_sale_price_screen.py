@@ -3,8 +3,8 @@
 Maintainer ruling, 2026-12-24 (issue 2015): a sale priced more than 10 times above or
 below the median of at least three other households prices nothing, neither its own
 household's uses (left blank, not given the median) nor anybody else's; a use priced
-from fewer than three sellers keeps its value and is marked.  A sale at least three
-other households of its own cluster support is kept (ruling of the same day).
+from fewer than three sellers keeps its value and is marked.  A sale within 3 times of
+the median of at least three other households of its cluster is kept (ruled the same day).
 """
 import json
 
@@ -71,8 +71,8 @@ def test_a_cluster_whose_ten_sales_all_fail_comes_back():
 
 @pytest.mark.parametrize('neighbours,price,kept', [
     (3, 440.0, True), (2, 440.0, False),                  # three others, not two
-    (3, 44.0, True), (3, 43.9, False),                    # within 10 times of them
-    (3, 4400.0, True), (3, 4401.0, False)])
+    (3, 147.0, True), (3, 146.0, False),                  # within 3 times of them
+    (3, 1319.0, True), (3, 1321.0, False)])
 def test_how_many_neighbours_and_how_close(neighbours, price, kept):
     rows = (sellers(20, price=1.0) + chat(neighbours, price=price)
             + [row('h1', 'sold', 1.0, 'Tas', value=440.0, v='E'),

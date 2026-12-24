@@ -95,9 +95,9 @@ stays as recorded and prices nothing:
 - it leaves every median and the price-implied kilograms; a use that only such sales
   could price is left blank too (``only_implausible_sale_prices``).
 A price outside the band is kept all the same where the sale's NEIGHBOURS support it
-(ruling, 2026-12-24): where it lies within the same band of the median of at least three
-other households of the sale's own cluster (``v``), same wave, crop and state, on the
-basis that failed it (per unit, else per kilogram).  The neighbours vote whether or not
+(ruling, 2026-12-24): where it is within 3 times (:data:`NEIGHBOUR_BAND`) of the median of
+at least three other households of the sale's own cluster (``v``), same wave, crop and
+state, on the basis that failed it (per unit, else per kilogram).  The neighbours vote whether or not
 their own sales are outside the band, so a cluster whose prices really differ from the
 country's comes back whole; so does one whose sellers share an error.  A kept sale is an
 ordinary one: it prices uses, votes in every median and has no ``valuation_caution``.
@@ -179,10 +179,11 @@ SALE_PRICE_BAND = SURVEY_KG_PRICE_BAND
 MIN_SELLERS = 3
 
 #: A sale outside the band is kept where at least :data:`MIN_NEIGHBOURS` other
-#: households of its cluster sold at a median price within :data:`NEIGHBOUR_BAND` of its
-#: own (ruling, 2026-12-24; the band is the one the question to the maintainer counted with).
+#: households of its cluster sold, at a median price it is within 3 times of (ruling,
+#: 2026-12-24).  Not 10: a sale 11 times off the country's price and 9 times off its
+#: neighbours' would then be kept, which is what all 26 such sales of Uganda were like.
 MIN_NEIGHBOURS = 3
-NEIGHBOUR_BAND = SALE_PRICE_BAND
+NEIGHBOUR_BAND = (1 / 3, 3.0)
 
 #: What a sale's price was compared with, in order.
 SALE_PRICE_COMPARISONS = ('unit_same_state', 'kg_same_state', 'kg_any_state')
