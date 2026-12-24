@@ -2893,12 +2893,11 @@ Columns:
       type: str
       optional: true
       note: |
-        Where `u` comes from: `recorded` (the use's own unit question), or
+        Where `u` comes from: `recorded` (the use's own unit question),
         `instrument` (the question fixes the unit: Ethiopia's kilo + gram
-        questions).  NA where the row has no unit.  The rulings' third value,
-        `harvest-record` (a use with no unit question of its own takes the
-        harvest record's: Uganda, ruling Q2), is served by no country yet; it
-        arrives with the Uganda build.
+        questions), or `harvest-record` (a use with no unit question of its own
+        takes the harvest record's: Uganda's uses other than the sale, ruling
+        Q2).  NA where the row has no unit.
     condition:
       type: str
       optional: true
