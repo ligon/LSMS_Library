@@ -80,6 +80,16 @@ def test_the_new_columns_use_the_shared_names():
         ug._use_timing('2023-24', 'given')
 
 
+def test_the_valuation_entries_name_every_country_with_the_table():
+    from lsms_library.derivations import framework_records
+    countries = Path(countries_root())
+    declaring = {p.parts[-3] for p in countries.glob('*/_/data_scheme.yml')
+                 if '\n  crop_disposition:' in p.read_text()}
+    assert 'Uganda' in declaring
+    for key in V.DERIVATION_KEYS.values():
+        assert set(framework_records()[key]['countries']) == declaring, key
+
+
 def test_gross_output_is_not_built_for_uganda():
     frame = pd.DataFrame({'t': ['2009-10'], 'i': ['h'], 'j': ['Maize'], 'use': ['consumed'],
                           'country': ['Uganda'], 'Response': ['reported'], 'Quantity': [1.0],

@@ -211,7 +211,8 @@ EXTRA_SALE_DONORS = {
 #: its ``Region``, so a District code repeated in two Regions names two cells.
 #: No served District repeats today: Ethiopia's carries its Region since GH
 #: #2156 (``'RRZZ'``), and in step ``cdb-s7-chk`` no District of Ethiopia or
-#: Burkina Faso, in any wave, is in more than one Region (Mali serves none).
+#: Burkina Faso, in any wave, is in more than one Region (Mali serves none),
+#: nor is any of Uganda (2026-12-23, the served ``cluster_features``).
 #: The pair is kept, as ``transformations.PURCHASE_GAP_QUALIFIED_GEO`` keeps it.
 #: A row missing a rung's geography pools with no other row there.
 _GEO_RUNGS = ('v', 'District', 'Region')
