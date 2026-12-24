@@ -5,6 +5,7 @@ Item-level (t, i, pid) body-measurement feature.  Source:
     Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in this module.
     Keyed on (y2_hhid, PID), where PID is the long string id ('000101').
   * HH_MOD_B_13 -- Module B roster, for Age_months (cage logic) and Sex.
+    A person with no Visit 1 age gets the Visit 2 age by the same logic.
 
 ID NOTE: household_roster for 2013-14 uses pid: hh_b01 (the within-HH
 person line number 1,2,3...), NOT the long-string PID.  So pid =
@@ -43,6 +44,7 @@ piece = _anthropometry_block(
     health, roster, t=WAVE,
     hh_id_health='y2_hhid', pid_health='hh_b01',
     hh_id_roster='y2_hhid', pid_roster='hh_b01',
+    age_visit2=('hh_b06_3a', 'hh_b06_3b'),
 )
 
 df = assemble_anthropometry(WAVE, [piece])

@@ -551,6 +551,27 @@ serves. A summary count of 0 means nothing was found only where
 `judged` is positive. Each count is a lead to check against the
 questionnaire, not a finding of error.
 
+## Implausible quantities and prices
+
+Reading a table can warn that some of its quantities, areas, hours or prices are
+implausible (`QuantityImplausibleWarning` and its subclasses). The rows are
+served unchanged. The message gives the country, wave, table, field and number
+of rows, and no example rows, which keeps a job's log short and readable. The
+rows themselves are one call away:
+
+```python
+from lsms_library.quantity_audit import quantity_reports
+crops = ll.Country('Nigeria').crop_production()
+rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['offenders']]
+```
+
+The reports end with the process, so a batch job must read them before it exits.
+
+| Variable | Effect of `1`, `true` or `yes` |
+|---|---|
+| `LSMS_QUANTITY_DETAIL` | The messages also print up to a dozen example rows, with household ids and amounts. |
+| `LSMS_QUANTITY_STRICT` | The first finding raises `QuantityImplausibleError`. Its text follows the same rule. |
+
 ## Supported Countries
 
 Countries are organized under `lsms_library/countries/` (or the tree named by
