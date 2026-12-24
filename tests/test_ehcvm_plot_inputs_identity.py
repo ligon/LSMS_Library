@@ -256,7 +256,8 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
                    & pd.Series([k in coded for k in zip(raw['grappe'], raw['menage'])],
                                index=raw.index))
         assert int(unknown.sum()) == 23
-        qty = qty.mask(unknown)
+    else:
+        unknown = pd.Series(False, index=raw.index)
     purchased = raw['s16bq08'].map({1: True, 2: False})
     qpur = pd.to_numeric(raw['s16bq09a'], errors='coerce')
     gift = raw['s16bq05'].map({1: True, 2: False})
@@ -264,6 +265,7 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     keep = ~(qty.isna() & purchased.isna() & qpur.isna() & gift.isna() & qgift.isna()
              & raw['s16bq09b'].isna() & raw['s16bq07b'].isna())
     assert int((~keep).sum()) == HOLLOW.get((country, wave), 0)
+    qty = qty.mask(unknown)    # after the hollow test: a blanked line is still served
     ic = [_expected_input_crop(country, wave, c) for c in raw['s16bq01']]
     expected = collections.Counter(
         (_HHID[country](g, m), inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))
