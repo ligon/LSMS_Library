@@ -1818,7 +1818,7 @@ Nigeria::plot_labor::w5-hired-since-last-phone-call:
     workers x days of a typical worker, summed over men, women and children
     (sa2bq2 x sa2bq3), and Wage is that times the pay per person per day
     (sa2bq5), exactly as on the 2024Q1 rows without this key.  What differs is
-    the window: a median of 64 days before the interview against 188 days
+    the window: a median of 63.5 days before the interview against 188 days
     for the other plots.  Hired work between the planting visit and that last
     call is in no file held here, so for the season these days and this pay
     are a LOWER BOUND.  Nothing is scaled up.
@@ -1826,7 +1826,7 @@ Nigeria::plot_labor::w5-hired-since-last-phone-call:
   inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_hired_since_last_phone_call
   raw_variables: [sa2bq1_1, sa2bq1_2, sa2bq1_3, sa2bq2_1, sa2bq2_2, sa2bq2_3,
                   sa2bq3_1, sa2bq3_2, sa2bq3_3, sa2bq5_1, sa2bq5_2, sa2bq5_3,
-                  mm_plot, last_interview_plot]
+                  mm_plot, last_interview_plot, ppVisitDate, ppVisitDate2]
   assumptions:
     - text: >-
         sa2bq3 is the days of ONE typical worker over the whole window, so
@@ -1838,7 +1838,11 @@ Nigeria::plot_labor::w5-hired-since-last-phone-call:
         TYPE] work on [PLOT]?"; ghs_panel_w5_ph_interviewer_manual.pdf p. 89,
         Q3: "ONE (typical) PERSON ONLY, not the total"
     - text: >-
-        mm_plot = 1 marks the plots whose date is the last phone interview
+        the plots counted from the last phone interview are those with
+        mm_plot = 1 whose last_interview_plot is not the household's planting
+        visit (ppVisitDate, ppVisitDate2 in secta_harvestw5).  mm_plot = 1
+        alone also takes in household 189131, plots 1 and 2, whose date is
+        the planting visit
       basis: questionnaire
       evidence: >-
         The Basic Information Document, section 5.1: for the targeted
@@ -1846,8 +1850,9 @@ Nigeria::plot_labor::w5-hired-since-last-phone-call:
         completed interview (including the monthly phone calls ...)".  The
         plot roster's own labels: mm_plot "WAS THIS PLOT COVERED IN THE MM
         STUDY", last_interview_plot "LAST INTERVIEW DATE DEPENDING ON MM PLOTS
-        OR NOT".  Of the 712 plots 689 have a date in December 2023; no
-        plot with mm_plot = 2 does.
+        OR NOT".  The 710 dates run from 14 October to 21 December 2023; every
+        one of the 2,722 plots with mm_plot = 2 has the planting-visit date.
+        Why the form showed that date for household 189131 is not recorded.
   validated_against: >-
     No recorded day count exceeds its plot's window (3,434 plots).
   contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"

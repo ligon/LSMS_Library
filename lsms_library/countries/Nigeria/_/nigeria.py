@@ -3210,8 +3210,9 @@ def _mwc_days_direct(df, d_cols):
 
 
 def _hired_cash(df, n_cols, d_cols, w_cols):
-    """Cash paid to hired labor = Sigma over (man, woman, child) of
-    (daily wage * hired person-days).  hired person-days for a group =
+    """Pay of hired labor = Sigma over (man, woman, child) of
+    (daily wage * hired person-days).  In 2023-24 the wage includes the
+    estimated value of pay in kind (manual, A2b Q5).  hired person-days for a group =
     #hired * days.  NaN where no group reports both a wage and days."""
     total = pd.Series(0.0, index=df.index)
     any_pay = pd.Series(False, index=df.index)
@@ -3338,39 +3339,67 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
 W5_HIRED_WINDOW_KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
 # = lsms_library.labor_days.WORKERS_TIMES_DAYS (a test holds them equal).
 WORKERS_TIMES_DAYS_KEY = '::plot_labor::workers-times-days'
-_W5_LABOR = 'Post Harvest Wave 5/Agriculture/'
+_W5_PH = 'Post Harvest Wave 5/'
 _W5_HIRED = [f'sa2bq{q}_{k}' for q in (1, 2, 3, 5) for k in (1, 2, 3)]
+_W5_WINDOW = ['mm_plot', 'last_interview_plot', 'ppVisitDate', 'ppVisitDate2']
 
 
-def derive_w5_hired_labor(hired_df, roster_df):
+def _w5_date(col):
+    """'August 21, 2023', 'December 12 2023' and '2023-08-21' as dates."""
+    text = col.astype('string').str.replace(',', '')
+    named = pd.to_datetime(text, format='%B %d %Y', errors='coerce')
+    return named.fillna(pd.to_datetime(text, format='%Y-%m-%d', errors='coerce'))
+
+
+def _w5_with_window(hired_df, roster_df, cover_df):
+    """The hired answers, with the facts that say what their days count from.
+
+    ``since_call`` is True where that is a phone interview: a plot of the
+    phone study (``mm_plot`` = 1) whose date (``last_interview_plot``) is not
+    the household's planting visit (``ppVisitDate`` / ``ppVisitDate2`` of
+    secta_harvestw5).  Household 189131 is in the study and its two plots show
+    the planting visit.  A plot where that cannot be told is refused.
+    """
+    plots = ['hhid', 'plotid']
+    raw = hired_df.merge(roster_df[plots + _W5_WINDOW[:2]], on=plots, how='left',
+                         validate='one_to_one')
+    raw = raw.merge(cover_df[['hhid'] + _W5_WINDOW[2:]], on='hhid', how='left',
+                    validate='many_to_one')
+    start, *visits = (_w5_date(raw[c]) for c in _W5_WINDOW[1:])
+    study = raw['mm_plot'] == 1
+    undated = start.isna() | (visits[0].isna() & visits[1].isna())
+    unknown = ~raw['mm_plot'].isin([1, 2]) | (study & undated)
+    if unknown.any():
+        raise ValueError(f'Nigeria plot_labor 2023-24: {int(unknown.sum())} hired plots '
+                         'have no start date for their days (secta1_harvestw5 mm_plot, '
+                         'last_interview_plot; secta_harvestw5 ppVisitDate)')
+    return raw.assign(since_call=study & (start != visits[0]) & (start != visits[1]))
+
+
+def derive_w5_hired_labor(hired_df, roster_df, cover_df):
     """W5's hired days and pay per plot, and the key of the short windows.
 
     The post-harvest form asks, since the date shown on the screen, how many
     [person type] were hired on the plot (sa2bq2), how many days ONE typical
-    person worked (sa2bq3) and the pay per person per day (sa2bq5).  So
+    person worked (sa2bq3) and the pay per person per day (sa2bq5; the manual
+    has the interviewer add the value of pay in kind, without food).  So
     PersonDays = sum of workers x days, and Wage = sum of workers x days x
     rate, as in W4.
 
-    The date shown is the planting visit, or, for a plot of the mixed-mode
-    phone study, the last phone call.  ``mm_plot`` in the plot roster
-    (secta1_harvestw5) says which: 1 yes, 2 no.  The numbers are served as
-    recorded either way.  Every row carries :data:`WORKERS_TIMES_DAYS_KEY`; a
+    The date shown is the planting visit, or, for most plots of the mixed-mode
+    phone study, the last phone call (:func:`_w5_with_window`).  The numbers
+    are served as recorded either way.  Every row carries :data:`WORKERS_TIMES_DAYS_KEY`; a
     row counted from the last call carries :data:`W5_HIRED_WINDOW_KEY` too.
     Its earlier hired days are in no held file.
 
     Returns PersonDays, Wage and Derivation at (t, i, plot_id, source).
-    Refuses a hired plot the roster does not hold, or one with no yes or no
-    in ``mm_plot``: its window would be unknown.
+    Refuses a hired plot whose window is unknown.  The files are release v02:
+    v03 has neither ``last_interview_plot`` nor ``ppVisitDate``, so the build
+    stops there.
     """
     from lsms_library.derivations import union_keys
     t = PH_QUARTER['2023-24']
-    plots = ['hhid', 'plotid']
-    raw = hired_df.merge(roster_df[plots + ['mm_plot']], on=plots, how='left',
-                         validate='one_to_one')
-    unknown = ~raw['mm_plot'].isin([1, 2])
-    if unknown.any():
-        raise ValueError(f'Nigeria plot_labor 2023-24: {int(unknown.sum())} hired plots '
-                         'have no start date for their days (secta1_harvestw5 mm_plot)')
+    raw = _w5_with_window(hired_df, roster_df, cover_df)
     n, d, w = ([f'sa2bq{q}_{k}' for k in (1, 2, 3)] for q in (2, 3, 5))
     out = pd.DataFrame({
         't': t,
@@ -3381,18 +3410,18 @@ def derive_w5_hired_labor(hired_df, roster_df):
         'Wage': _hired_cash(raw, n, d, w),
         'Derivation': pd.Series(WORKERS_TIMES_DAYS_KEY, index=raw.index, dtype='string'),
     })
-    out.loc[raw['mm_plot'] == 1, 'Derivation'] = union_keys(
+    out.loc[raw['since_call'], 'Derivation'] = union_keys(
         [WORKERS_TIMES_DAYS_KEY, W5_HIRED_WINDOW_KEY])
     out = out[out['PersonDays'].notna()]
     return out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
 
 
 def _w5_labor_source(wave, stem):
-    """One W5 post-harvest agriculture file, codes as numbers."""
+    """One W5 post-harvest file (``stem`` with its folder), codes as numbers."""
     from lsms_library.local_tools import get_dataframe
     if wave not in ('2023-24', PH_QUARTER['2023-24']):
         raise KeyError(f'Nigeria plot_labor: no W5 labour answers for {wave!r}')
-    return get_dataframe(_data_path('2023-24', _W5_LABOR + stem + '.dta'),
+    return get_dataframe(_data_path('2023-24', _W5_PH + stem + '.dta'),
                          convert_categoricals=False)
 
 
@@ -3407,21 +3436,25 @@ def plot_labor_inputs(wave=None):
     """The answers behind the rows keyed ``::plot_labor::workers-times-days``.
 
     2023-24 is the one keyed round.  One row per served row, native names,
-    with ``last_interview_plot``, the date the days are counted from.
+    with ``last_interview_plot``, the date the days are counted from, and the
+    dates of the planting visit.
     """
     wave = '2023-24' if wave is None else wave
-    raw = _w5_labor_source(wave, 'secta2b_harvestw5')
-    roster = _w5_labor_source(wave, 'secta1_harvestw5')
-    raw = raw.merge(roster[['hhid', 'plotid', 'mm_plot', 'last_interview_plot']],
-                    on=['hhid', 'plotid'], how='left', validate='one_to_one')
-    out = raw[['hhid', 'plotid', *_W5_HIRED, 'mm_plot', 'last_interview_plot']]
+    return _w5_hired_answers(wave).drop(columns='since_call')
+
+
+def _w5_hired_answers(wave):
+    raw = _w5_with_window(*(_w5_labor_source(wave, stem) for stem in (
+        'Agriculture/secta2b_harvestw5', 'Agriculture/secta1_harvestw5',
+        'Household/secta_harvestw5')))
+    out = raw[['hhid', 'plotid', *_W5_HIRED, *_W5_WINDOW, 'since_call']]
     return out.set_index(_w5_labor_index(raw, LABOR_HIRED)).sort_index()
 
 
 def inputs_w5_hired_since_last_phone_call(wave='2023-24'):
     """The hired answers of the plots whose window starts at the last call."""
-    out = plot_labor_inputs(wave)
-    return out[out['mm_plot'] == 1]
+    out = _w5_hired_answers(wave)
+    return out[out['since_call']].drop(columns='since_call')
 
 
 def inputs_w5_family_days_per_week(wave='2023-24'):
@@ -3431,7 +3464,7 @@ def inputs_w5_family_days_per_week(wave='2023-24'):
     WEEK and sa2aq3 hours per day; no file gives the number of weeks, so
     neither is a total and their product is not one either.
     """
-    raw = _w5_labor_source(wave, 'secta2a_harvestw5')
+    raw = _w5_labor_source(wave, 'Agriculture/secta2a_harvestw5')
     raw = raw[raw['sa2aq1'] == 1]
     out = raw[['hhid', 'plotid', 'indiv', 'sa2aq1', 'sa2aq2', 'sa2aq3']]
     return out.set_index(_w5_labor_index(raw, LABOR_FAMILY)).sort_index()

@@ -14,7 +14,8 @@ Stores REPORTED item-level fields (and Derivation, W5's window key):
               (family = Sigma slots #workers*days; hired/other = Sigma
               man/woman/child #*days; mirrors the WB per-group products
               BEFORE the rowtotal/total collapse).
-  Wage        cash paid to hired labor = Sigma man/woman/child of
+  Wage        pay of hired labor (W5: with the estimated value of
+              pay in kind) = Sigma man/woman/child of
               (reported daily wage * hired days).  NaN for family/other.
 NO total_labor_days / total_family_labor_days / total_hired_labor_days /
 hired_labor_value -- those are SUM / median-wage transformations over
@@ -40,7 +41,8 @@ Per-wave source structure:
               exchange block (sa2bq7-sa2bq11) is released only for plots that
               also hired.  A W5 plot total is therefore hired labour alone.
               secta1_harvestw5 says from which date each plot's days are
-              counted (nigeria.derive_w5_hired_labor).
+              counted, and secta_harvestw5 when the planting visit was
+              (nigeria.derive_w5_hired_labor).
 
 PP-round plot labor (sect11c1_planting{wN}, W2-W5) is NOT included: it is
 a second round of the same source on the same plot; folding it onto the
@@ -89,7 +91,9 @@ hire = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Agriculture/secta2b_ha
                      convert_categoricals=False)
 roster = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Agriculture/secta1_harvestw5.dta',
                        convert_categoricals=False)
-pieces.append(derive_w5_hired_labor(hire, roster))
+cover = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Household/secta_harvestw5.dta',
+                      convert_categoricals=False)
+pieces.append(derive_w5_hired_labor(hire, roster, cover))
 
 # ----------------------------- combine -------------------------------
 df = pd.concat(pieces, axis=0)

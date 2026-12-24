@@ -38,38 +38,54 @@ def hired():
 
 @pytest.fixture
 def roster():
-    return pd.DataFrame({'hhid': [10005] * 4, 'plotid': [1, 2, 3, 4], 'mm_plot': [2, 1, 2, 1]})
+    return pd.DataFrame({'hhid': [10005] * 4, 'plotid': [1, 2, 3, 4], 'mm_plot': [2, 1, 2, 1],
+                         'last_interview_plot': ['August 21, 2023', 'December 12 2023'] * 2})
 
 
-def test_days_are_workers_times_days_and_pay_is_that_times_the_rate(hired, roster):
-    out = ng.derive_w5_hired_labor(hired, roster)
+@pytest.fixture
+def cover():
+    return pd.DataFrame({'hhid': [10005], 'ppVisitDate': ['August 21, 2023'],
+                         'ppVisitDate2': ['2023-08-21']})
+
+
+def test_days_are_workers_times_days_and_pay_is_that_times_the_rate(hired, roster, cover):
+    out = ng.derive_w5_hired_labor(hired, roster, cover)
     assert list(out.index) == [(T, '10005', '1', 'hired'), (T, '10005', '2', 'hired')]
     assert out.PersonDays.tolist() == [3 * 4 + 2 * 5, 6]
     assert out.Wage.tolist() == [3 * 4 * 2000 + 2 * 5 * 500, 6000]
 
 
-def test_only_a_plot_of_the_phone_study_carries_the_window_key(hired, roster):
-    out = ng.derive_w5_hired_labor(hired, roster)
+def test_only_a_plot_of_the_phone_study_carries_the_window_key(hired, roster, cover):
+    out = ng.derive_w5_hired_labor(hired, roster, cover)
     assert out.Derivation.tolist() == [PRODUCT_KEY, union_keys([KEY, PRODUCT_KEY])]
     # The key marks the window.  It changes no number.
-    other = ng.derive_w5_hired_labor(hired, roster.assign(mm_plot=2))
+    other = ng.derive_w5_hired_labor(hired, roster.assign(mm_plot=2), cover)
     assert other.Derivation.eq(PRODUCT_KEY).all()
     pd.testing.assert_frame_equal(out[['PersonDays', 'Wage']], other[['PersonDays', 'Wage']])
+
+
+@pytest.mark.parametrize('unread', ['ppVisitDate', 'ppVisitDate2'])
+def test_a_study_plot_dated_from_the_planting_visit_has_no_window_key(hired, roster, cover, unread):
+    """Household 189131: in the phone study, and its date is the planting visit."""
+    roster = roster.assign(last_interview_plot='August 21, 2023')
+    out = ng.derive_w5_hired_labor(hired, roster, cover.assign(**{unread: ''}))
+    assert out.Derivation.eq(PRODUCT_KEY).all()
 
 
 @pytest.mark.parametrize('broken', [
     lambda r: r[r.plotid != 2],
     lambda r: r.assign(mm_plot=r.mm_plot.where(r.plotid != 2)),
     lambda r: r.assign(mm_plot=r.mm_plot.where(r.plotid != 2, 9)),
-], ids=['plot not in the roster', 'blank', 'other code'])
-def test_a_plot_with_an_unknown_window_is_refused(hired, roster, broken):
+    lambda r: r.assign(last_interview_plot=''),
+], ids=['plot not in the roster', 'blank', 'other code', 'no date'])
+def test_a_plot_with_an_unknown_window_is_refused(hired, roster, cover, broken):
     with pytest.raises(ValueError, match='no start date'):
-        ng.derive_w5_hired_labor(hired, broken(roster))
+        ng.derive_w5_hired_labor(hired, broken(roster), cover)
 
 
-def test_a_repeated_plot_is_refused(hired, roster):
+def test_a_repeated_plot_is_refused(hired, roster, cover):
     with pytest.raises(pd.errors.MergeError):
-        ng.derive_w5_hired_labor(hired, pd.concat([roster, roster]))
+        ng.derive_w5_hired_labor(hired, pd.concat([roster, roster]), cover)
 
 
 def test_the_reader_refuses_a_round_it_does_not_hold():
@@ -110,7 +126,7 @@ EARLIER = {
 
 def _source(stem):
     from lsms_library.local_tools import get_dataframe
-    return get_dataframe(ng._data_path('2023-24', f'Post Harvest Wave 5/Agriculture/{stem}.dta'),
+    return get_dataframe(ng._data_path('2023-24', f'Post Harvest Wave 5/{stem}.dta'),
                          convert_categoricals=False)
 
 
@@ -137,7 +153,7 @@ def test_the_earlier_rounds_are_as_they_were(served):
 
 @pytest.mark.requires_s3
 def test_every_hired_plot_is_served_once_at_the_recorded_numbers(served):
-    raw = _source('secta2b_harvestw5')
+    raw = _source('Agriculture/secta2b_harvestw5')
     days = sum((raw[f'sa2bq2_{k}'] * raw[f'sa2bq3_{k}']).fillna(0) for k in (1, 2, 3))
     pay = sum((raw[f'sa2bq2_{k}'] * raw[f'sa2bq3_{k}'] * raw[f'sa2bq5_{k}']).fillna(0)
               for k in (1, 2, 3))
@@ -157,9 +173,9 @@ def test_no_family_and_no_exchange_row_is_served(served):
     """The weekly figures reach no row, under any source."""
     w5 = _w5(served)
     assert set(w5.index.get_level_values('source')) == {'hired'}
-    family = _source('secta2a_harvestw5')
+    family = _source('Agriculture/secta2a_harvestw5')
     only_family = (set(zip(family.hhid.astype(int).astype(str), family.plotid.astype(int).astype(str)))
-                   - set(zip(*[_source('secta2b_harvestw5')[c].astype(int).astype(str)
+                   - set(zip(*[_source('Agriculture/secta2b_harvestw5')[c].astype(int).astype(str)
                                for c in ('hhid', 'plotid')])))
     assert len(only_family) == 2607
     assert not only_family & set(zip(w5.index.get_level_values('i'),
@@ -173,16 +189,31 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
     both = union_keys([KEY, PRODUCT_KEY])
     assert set(w5.Derivation) == {PRODUCT_KEY, both}
     marked = w5[w5.Derivation == both]
-    assert len(marked) == 712 and marked.PersonDays.sum() == 8554
+    assert len(marked) == 710 and marked.PersonDays.sum() == 8549
+    other = w5[w5.Derivation == PRODUCT_KEY]
+    assert len(other) == 2724 and other.PersonDays.sum() == 41587
+    homes = [set(d.index.get_level_values('i')) for d in (marked, other)]
+    assert [len(h) for h in homes] == [442, 1678] and len(homes[0] & homes[1]) == 21
+    assert '189131' in homes[1] - homes[0]
     counts = served.attrs['derivations']['Nigeria']
     assert counts[PRODUCT_KEY]['rows'] == 3434
-    assert counts[KEY]['rows'] == 712 and counts[FAMILY_KEY]['rows'] == 0
+    assert counts[KEY]['rows'] == 710 and counts[FAMILY_KEY]['rows'] == 0
 
     c = ll.Country('Nigeria')
     raw = c.derivation_inputs(KEY)
     marked = marked.reorder_levels(raw.index.names).sort_index()
     assert raw.index.is_unique and set(raw.index) == set(marked.index)
-    assert raw.mm_plot.eq(1).all() and raw.last_interview_plot.notna().all()
+    assert raw.mm_plot.eq(1).all()
+    called, visit, visit2 = (ng._w5_date(raw[k]) for k in (
+        'last_interview_plot', 'ppVisitDate', 'ppVisitDate2'))
+    assert (called > visit).all() and (visit == visit2).all()
+    rest = c.derivation_inputs(PRODUCT_KEY).drop(raw.index)
+    assert (ng._w5_date(rest.last_interview_plot) == ng._w5_date(rest.ppVisitDate)).all()
+    end = _source('Household/secta_harvestw5').set_index('hhid').InterviewStart
+    for rows, median in ((raw, 63.5), (rest, 188)):
+        days = (pd.to_datetime(rows.hhid.map(end)).dt.normalize()
+                - ng._w5_date(rows.last_interview_plot)).dt.days
+        assert days.median() == median
     days = sum((raw[f'sa2bq2_{k}'] * raw[f'sa2bq3_{k}']).fillna(0) for k in (1, 2, 3))
     assert days.sort_index().tolist() == marked.PersonDays.tolist()
 

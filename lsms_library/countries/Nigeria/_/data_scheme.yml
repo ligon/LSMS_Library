@@ -905,7 +905,7 @@ Data Scheme:
     # answers are its inputs).  Exchange labour is released only for plots
     # that also hired, so it is not served either.
     #   Derivation  on every W5 row: PersonDays is workers x days
-    #               (::plot_labor::workers-times-days).  On 712 of the 3,434
+    #               (::plot_labor::workers-times-days).  On 710 of the 3,434
     #               a second key says that the days are counted from the
     #               last phone call and not from the planting visit, so they
     #               are a lower bound for the season

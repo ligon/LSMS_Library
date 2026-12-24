@@ -22,8 +22,10 @@ manuals, the BID (5.1 and its list of question changes), the 2010-11 to
 2018-19 forms.
 
 ## Findings beyond the issue
-1. The window differs by plot: 712 of 3,434 are counted from the last phone
-   call (`mm_plot`, `last_interview_plot` in `secta1_harvestw5`).
+1. The window differs by plot: 710 of 3,434 are counted from the last phone
+   call: `mm_plot` = 1 (`secta1_harvestw5`) and a `last_interview_plot` that is not
+   the planting visit (`ppVisitDate`, `secta_harvestw5`).  `mm_plot` alone gave
+   712; household 189131, plots 1 and 2, shows the planting visit (review 9158af26).
 2. `secta2b_harvestw5` holds only plots that hired, so its exchange block lacks
    the plots with exchange labour alone.  `other` is not served.
 3. The BID lists the family question as re-numbered, not re-worded, although
@@ -31,7 +33,7 @@ manuals, the BID (5.1 and its list of question changes), the 2010-11 to
 
 ## Refused
 - days per week x hours, or x an assumed number of weeks: no source for weeks.
-- scaling the 712 plots up to the longer window.
+- scaling the 710 plots up to the longer window.
 - the planting visit (`sect11c1b_plantingw5`): no round serves it.
 
 ## Left open (drafted for the coordinator)

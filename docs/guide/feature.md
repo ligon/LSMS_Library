@@ -207,12 +207,13 @@ In Nigeria 2023-24 a plot with no hired row was not reported as hiring. It is
 not a plot without work. Exchange labour is left out too, because the release
 holds it only for plots that also hired.
 
-**The days cover two different windows.** On 712 of the 3,434 plots they are
-counted from the household's last phone interview (median 64 days), on the
-others from the planting visit (median 188 days). The 712 rows carry
+**The days cover two different windows.** On 710 of the 3,434 plots they are
+counted from the household's last phone interview (median 63.5 days), on the
+others from the planting visit (median 188 days). The 710 rows carry
 `Nigeria::plot_labor::w5-hired-since-last-phone-call` in `Derivation`, next to
 the key for workers times days, which every row of the round has. For the
-season, their days and pay are a lower bound.
+season, their days and pay are a lower bound. `Wage` in this round includes the
+estimated value of pay in kind, without food.
 
 ```python
 c = ll.Country('Nigeria')
