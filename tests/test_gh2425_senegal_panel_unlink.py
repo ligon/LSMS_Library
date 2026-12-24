@@ -178,7 +178,8 @@ class TestAgainstTheFiles:
 
     def test_495005_is_the_2018_19_household(self, files):
         """The registered evidence: current members with a birth year, matched one to one to
-        each 2018-19 household of grappe 495 on sex and birth year within one year."""
+        each 2018-19 household of grappe 495 on sex and birth year within one year.  Pairing
+        in sorted order gives the most matches; file order would give 9, not 10."""
         old = get_dataframe(C_DIR / OLD / "Data" / "s01_me_sen2018.dta", convert_categoricals=False)
 
         def people(frame, menage, codes):
@@ -187,8 +188,8 @@ class TestAgainstTheFiles:
             # Relationship codes 1-7 mean the same in both rounds; 8 and up do not.
             f = f[f["s01q02"].le(7) | (codes is None)]
             kin = f["s01q02"] if codes else [0] * len(f)
-            return [(int(k), int(s), int(b)) for k, s, b in zip(kin, f["s01q01"], f["born"])
-                    if 1900 <= b <= 2022]
+            return sorted((int(k), int(s), int(b)) for k, s, b in zip(kin, f["s01q01"], f["born"])
+                          if 1900 <= b <= 2022)
 
         def matched(codes):
             out = {}
@@ -203,7 +204,7 @@ class TestAgainstTheFiles:
             return out.pop(5), max(out.values())
 
         assert len(people(files[2], 5, None)) == 17
-        assert matched(None) == (9, 7)            # sex and birth year
+        assert matched(None) == (10, 7)           # sex and birth year
         assert matched(True) == (9, 3)            # and relationship to the head
         assert (1, 1, 1971) in people(old, 5, True) and (1, 1, 1971) in people(files[2], 5, True)
 

@@ -102,9 +102,11 @@ sex and birth year, `s01q02` = 1 in both rosters; "members" is current members m
 | 116011 | man 1925 | man 2003 | 0/4 | 2 |
 | 533006 | woman 1999 | man 1988 | 0/4 | 3 |
 
-495005 in detail. Of 17 current members with a birth year, 9 match its own 2018-19 roster (33
-people) and 7 that of 495-10 (15 people), the best other one. The question put to the maintainer
-said 5 for the best other; the files give 7 (495-6 has 5). The count alone is therefore weak. With
+495005 in detail. Of 17 current members with a birth year, 10 match its own 2018-19 roster (33
+people) and 7 that of 495-10 (15 people), the best other one. With exactly the same birth year it
+is 7 against 5. So the count alone is weak. (The question put to the maintainer said 9 against 5:
+5 is the exact count, and 9 comes from pairing people in file order, as the audit and the group
+table above do; the best pairing gives 10. The ruling's basis does not change.) With
 the relationship to the head matched as well (codes 1 to 7, which mean the same in both rounds), it
 is 9 against 3 (495-6): the head, a brother born 1978, two sons, and all five daughters (1997, 2002,
 2006, 2012, 2017, then 1998, 2002, 2006, 2013, 2017). 495-10 matches nobody that way, and in
