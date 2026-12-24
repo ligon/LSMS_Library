@@ -145,15 +145,18 @@ def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
     ph_who, ph_weeks, ph_days = c["ph_f_members"][0]
     pp = frame([{"household_id": "a", who: 1, weeks: 2, days: 6, c["pp_h_n_m"]: 2, c["pp_h_d_m"]: 3},
                 {"household_id": "b", who: 0, weeks: 2, days: 6, c["pp_h_n_m"]: 0},
-                {"household_id": "c", c["pp_h_n_m"]: 2}])
+                {"household_id": "c", c["pp_h_n_m"]: 0}])
     ph = frame([{"household_id": "a", ph_who: 2, ph_weeks: 1, ph_days: 1,
-                 c["ph_o_n_w"]: 2, c["ph_o_d_w"]: 2, c["ph_h_n_w"]: 0}])
+                 c["ph_o_n_w"]: 2, c["ph_o_d_w"]: 2, c["ph_h_n_w"]: 0},
+                {"household_id": "c", c["ph_h_n_m"]: 0, c["ph_h_n_w"]: 3}])
     got = _by_source(eth.plot_labor_for_wave("2018-19", pp, ph, c))
     assert got[("a", "family")] == (13.0, WPD)
     assert got[("a", "hired")] == (6.0, WTD)
     assert got[("a", "other")] == (4.0, WTD)
     assert got[("b", "family")] == (0.0, None)
     assert got[("b", "hired")] == (0.0, GZ)
+    # nobody at one visit, three women with no days at the other: not a No
+    assert got[("c", "hired")] == (0.0, None)
 
 
 def test_malawi_keys_days_and_not_a_wage_kept_alone():
@@ -186,10 +189,14 @@ def _num(frame, cols):
 
 
 def _by_count(rows, source, workers, days, piece):
-    """Workers x days, and the lines whose recorded counts are all 0."""
-    yield piece(rows, source, L.workers_times_days(rows[workers], rows[days]), WTD)
+    """Workers x days, the lines whose recorded counts are all 0, and any other
+    line with a count of 0 and no product, which is served 0 without a key."""
+    product = L.workers_times_days(rows[workers], rows[days])
     nobody = L.nobody_worked(rows[workers], rows[days])
+    other = _num(rows, workers).eq(0).any(axis=1).to_numpy() & ~nobody & product.isna().to_numpy()
+    yield piece(rows, source, product, WTD)
     yield piece(rows, source, np.where(nobody, 0.0, NAN), GZ)
+    yield piece(rows, source, np.where(other, 0.0, NAN), pd.NA)
 
 
 def _ehcvm(flat, piece):
@@ -279,9 +286,11 @@ def _expected(country, inputs, levels):
         rows["source"] = rows["source"].map(lambda s: labels.get(s, s))
     grouped = rows.groupby(levels, sort=True)
     out = grouped["PersonDays"].sum().to_frame()
-    out["Derivation"] = grouped["Derivation"].agg(lambda ks: D.union_keys(
-        [k for k in ks if k != GZ] or [GZ]))   # a gate zero counts only alone
-    return out
+    # a gate zero counts only where every line is one
+    out["Derivation"] = grouped["Derivation"].agg(
+        lambda ks: GZ if ks.eq(GZ).fillna(False).all()
+        else D.union_keys(k for k in ks.dropna() if k != GZ))
+    return out[out["Derivation"].notna()]
 
 
 @requires_s3

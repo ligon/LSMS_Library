@@ -93,6 +93,9 @@ process each (`scripts-plk2/dump.py`, `cmp.py`):
   not served, in all nine countries.
 - Gate-zero rows: Nigeria 7,894 (287, 3,816, 3,791); Ethiopia 137,045 (hired
   74,521, other 62,524).
+- EHCVM gates: in all seven files, no row whose gate 16A.32 to 42 is answered No
+  has a day, worker or pay cell recorded (`scripts-plk2/claims.py`), so no gate
+  key applies.
 - Hashes: 211 of 583 table and 922 of 2,460 wave input hashes move, in these
   nine countries only; `build_transforms_fingerprint` 0 of 52;
   `framework_imports_fingerprint` 9 of 38.
