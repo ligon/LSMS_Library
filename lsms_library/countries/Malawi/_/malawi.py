@@ -6525,7 +6525,8 @@ def inputs_community_prices_struck_one_unit(wave):
 # IHPS (the Integrated Household Panel Survey) gives each panel household its
 # CURRENT, displaced location and tracks movers, so a panel EA's households
 # can sit hundreds of km apart.  The households still at their baseline (IHS3
-# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover --
+# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover, which in
+# 2019-20 selects its zeros and means under about 5 km (GH #2291) --
 # share EXACTLY ONE coordinate per EA: the EA's displaced fix.  It is the same
 # coordinate in every IHPS round (2013-14, 2016-17, 2019-20, for the 102 EAs
 # of the long-term panel) and equals the EA's 2010-11 coordinate (all 204 IHPS
