@@ -433,12 +433,13 @@ def test_mali_2021_22_forecasts_behind_a_blank_answer(served):
     assert int((d["Response"].eq("planned")).sum()) == 348 + 7
 
 
-#: 2018-19 stocks kept for sale, from the raw file: (vague, purpose) ->
-#: (with any answer to a plan question, with none).  Purpose 2 is a higher price, 3 other needs.
+#: 2018-19 stocks kept for sale, from the raw file: (vague, purpose) -> (said yes, said no,
+#: no answer to any plan question).  Purpose 2 is a higher price, 3 other needs.
 KEPT_FOR_SALE = {
-    "Burkina_Faso": {(1, 2): (40, 0), (1, 3): (66, 0), (2, 2): (245, 0), (2, 3): (0, 262)},
-    "Mali": {(1, 2): (38, 0), (1, 3): (36, 0), (2, 2): (35, 0), (2, 3): (0, 72)},
-    "Niger": {(1, 2): (3, 0), (1, 3): (0, 13), (2, 2): (24, 0), (2, 3): (0, 65)},
+    "Burkina_Faso": {(1, 2): (30, 10, 0), (1, 3): (52, 14, 0),
+                     (2, 2): (224, 21, 0), (2, 3): (0, 0, 262)},
+    "Mali": {(1, 2): (35, 3, 0), (1, 3): (27, 9, 0), (2, 2): (29, 6, 0), (2, 3): (0, 0, 72)},
+    "Niger": {(1, 2): (3, 0, 0), (1, 3): (0, 0, 13), (2, 2): (22, 2, 0), (2, 3): (0, 0, 65)},
 }
 
 
@@ -451,12 +452,14 @@ def test_the_unanswered_stocks_are_whole_vagues_of_one_purpose(country):
         str(countries_root() / country / "2018-19" / "Data" / FILES[country, "2018-19"]),
         convert_categoricals=False, missing_codes=False))
     kept = raw[raw["s16cq21"].eq(1) & raw["s16cq23"].isin([2, 3])]
-    answered = kept[["s16cq24", "s16cq25", "s16cq26a", "s16cq26b", "s16cq26c", "s16cq27"]
-                    ].notna().any(axis=1)
-    got = {(int(v), int(p)): (int(a.sum()), int((~a).sum()))
-           for (v, p), a in answered.groupby([kept["vague"], kept["s16cq23"]])}
+    blank = kept[["s16cq24", "s16cq25", "s16cq26a", "s16cq26b", "s16cq26c", "s16cq27"]
+                 ].isna().all(axis=1)
+    said = pd.DataFrame({"yes": kept["s16cq24"].eq(1), "no": kept["s16cq24"].eq(2), "none": blank})
+    assert said.sum(axis=1).eq(1).all()
+    got = {(int(v), int(p)): tuple(int(n) for n in d.sum())
+           for (v, p), d in said.groupby([kept["vague"], kept["s16cq23"]])}
     assert got == KEPT_FOR_SALE[country]
-    assert sum(none for _, none in got.values()) == COUNTS[country, "2018-19"][3]
+    assert sum(none for *_, none in got.values()) == COUNTS[country, "2018-19"][3]
 
 
 @pytest.mark.requires_s3
