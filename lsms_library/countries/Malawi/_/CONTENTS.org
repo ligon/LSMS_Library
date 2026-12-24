@@ -465,8 +465,8 @@ have no months, all aged 6 or more.
 (=ihps_2016_bid_updated_final.pdf=, p. 8, Table 4 on p. 9, and p. 27) gives Panel A the full
 household questionnaire, Module V included, at Visit 1 and Panel B at Visit 2, and a
 household found only at Visit 2 everything in one sitting.  The 2013-14 data show the same:
-Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among people in two-visit
-households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
+Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among measured people in
+two-visit households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
 Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
 
 | The 167, by =interview_status=    | 2013-14 | 2016-17 | Measured at    |
