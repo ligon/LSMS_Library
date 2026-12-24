@@ -222,3 +222,12 @@ Cells 8475, scored 7207.
 - `pm/transfer_targets.parquet` `3b5724f9966ef64afbf9229350b33b368b76219774b08acc27d73a09ef7396cf`
 - `pm/food_map_transfer.csv` `9cdb3797ec67912356b7acaf3af82d85f64f2ba7cd90491b48a3b15510cb7bd7`
 - `pm/foods_transfer.csv` `811d1d808a6f452022e3aad0f4344a83c4372fd4f563b6526259d2024937ef2c`
+
+## Amendment to the transfer test, 2026-12-24, before it was scored
+
+Written after the main test's score was known and before any transfer score. Seven waves (GhanaLSS 1987-88 to 2012-13, EthiopiaRHS 2004
+and 2009; 2,150 of 8,475 hidden cells) have no household purchase in a stated or weighed amount. The map publishes no price for such a
+wave, so its guesses there, with ranges of about 10 in logs, are not claims the test should judge.
+**The verdict is therefore read on waves with at least one usable purchase** (`waves with purchases` in the scorer; same pass rule, plain
+coverage). The original line over all waves is printed and reported beside it, whichever way either falls.
+Version 2 of the model changes the ranges only; it was made after the main score, which it therefore cannot be judged on.

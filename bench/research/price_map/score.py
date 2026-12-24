@@ -278,6 +278,9 @@ def main():
     if new:
         seen = t.food.isin(pd.read_parquet(a.root / 'pm' / 'visible_market.parquet', columns=['food']).food)
         fcfa = t.country.isin(['Benin', 'Burkina_Faso', 'Senegal', 'Guinea-Bissau'])
+        ok = hh[hh.food.notna() & hh.log_uv.notna()]
+        has = pd.Series([k in set(zip(ok.country, ok.t)) for k in zip(t.country, t.t)], t.index)
+        cuts += [('waves with purchases', has, 'err'), ('waves without', ~has, 'err')]
         cuts += [('without EthiopiaRHS', t.country.ne('EthiopiaRHS'), 'err'), ('EHCVM countries', fcfa, 'err'), ('other countries', ~fcfa, 'err'),
                  ('2008 or later', t.t.str[:4].astype(int).ge(2008), 'err'), ('foods with a visible price', seen, 'err'), ('foods without', ~seen, 'err')]
     else:
@@ -323,6 +326,10 @@ def main():
                 w = country_weights(o.assign(food=''), one) if new else weights((o.country + o.t).to_numpy(dtype=str), one)
                 print(f'\nby {lv} (secondary): {len(o)} cells, median error {wmed(o.e.to_numpy(float), w)[0]:.3f}')
 
+    if new:     # HOLDOUT.md, amendment of 2026-12-24
+        c = r[r.cut.eq('waves with purchases')].iloc[0]
+        print(f"\nVERDICT LINE, waves with purchases: PASS {bool(c.B1_ratio <= .75 and .85 <= c.coverage90_raw <= .95 and not lost)}; "
+              f"beats B2 {bool(c.B2_diff_hi < 0)}. The next line is over all waves.")
     h = r.iloc[0]
     passed = bool(h.get('B1_ratio', np.nan) <= .75 and .85 <= h.coverage90_raw <= .95 and not lost)
     useful = bool(passed and h.get('B2_diff_hi', np.nan) < 0)
