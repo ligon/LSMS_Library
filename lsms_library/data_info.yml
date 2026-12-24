@@ -3464,6 +3464,8 @@ Columns:
       spellings:
         food-file: []         # released on the same line as the amount
         conversion-table: []  # the release's own table, by item, unit and place
+        conversion-table-rescaled: []  # that table, read at another scale than its flag says
+        metric-unit: []       # the unit's own scale; a litre counts as 1 kg
     Quantity_kg:
       type: float
       optional: true
