@@ -10047,8 +10047,8 @@ more than 10x above or below the mass its unit's label states ("Sack (100 kgs)",
 row goes on down the ladder unchanged: the wave's median report for the unit, then
 the label.  =KgFactor= itself is served as recorded.
 
-*A report of exactly 1 below the band is kept* (built as its own commit; the
-maintainer had not ruled on it when this was written).  THE IDIOSYNCRASY: on a
+*A report of exactly 1 below the band is kept* (ruling @ligon
+2026-12-24, "Option B").  THE IDIOSYNCRASY: on a
 sized sack, a reported 1 usually means that the COUNT is already in kilograms:
 "540 Sack (100 kgs)" of maize at 1 kg a sack is 540 kg, not 54,000.  Of the 27
 such rows here with a count of 50 or more that also sold, 22 sold in =Kg=, against

@@ -131,7 +131,7 @@ def _harvest_frame(df):
 
 #: ``(wave, visit): (served rows, rows with a positive factor, refusals by reason)``,
 #: cold, 2026-12-24.  Under the rule with no exception for a report of exactly 1,
-#: ``off_label`` would be 9 / 14 (2005-06) and 22 / 24 (2009-10).
+#: ``off_label`` would be 8 / 15 (2005-06, visits A / B) and 31 / 15 (2009-10).
 HELD = {
     ('2005-06', 'A'): (10714, 9677, {'above_max': 37, 'off_label': 8}),
     ('2005-06', 'B'): (11473, 10568, {'kg_unit_not_one': 42, 'above_max': 4, 'off_label': 7}),

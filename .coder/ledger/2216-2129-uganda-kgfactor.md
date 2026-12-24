@@ -17,12 +17,12 @@
 2. the exception: a report of exactly 1 below the band is kept (option B);
 3. 2009-10's Q6d and 2005-06's Q3d wired as `KgFactor`; `KgFactor_raw` removed.
 
-Options put to the maintainer on 2026-12-24: **A** = commit 1 alone; **B** = with commit 2
-(recommended, and what the tests pin); **C** = keep a 1 only where the count is 50 or more.
+Ruled @ligon 2026-12-24, "Option B": the rule, with reports of exactly 1 left as they are
+and listed. Not taken: **A**, commit 1 alone (Uganda 53.93M kg, Burkina Faso 2014 19.91M).
 
-## Figures under A and B, all three commits, cold
+## Figures, all three commits, cold
 
-| | no rule | A | B |
+| | no rule | A, not taken | B, served |
 |---|---|---|---|
 | Uganda `harvest_kg` rows | 103,386 | 103,386 | 103,386 |
 | Uganda `harvest_kg` kg | 52,797,517.92 | 53,925,008.12 | 52,888,867.02 |

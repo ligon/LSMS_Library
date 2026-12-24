@@ -5560,7 +5560,8 @@ def _screen_reported_factors(df, reported):
        a volume states no mass, a declared mass (``u_kg``) is not a label,
        and a unit whose label states nothing is not judged.
 
-       ONE EXCEPTION: a report of exactly 1 on a unit whose label states more
+       ONE EXCEPTION (ruling @ligon 2026-12-24, "Option B"): a report of
+       exactly 1 on a unit whose label states more
        than 10 kg is NOT refused.  It mostly says the COUNT is already in
        kilograms: 1,200 "Sack (100 kgs)" of maize at 1 kg, of which 700 Kg
        were sold (Uganda 2019-20).  Of the Uganda rows with such a report
@@ -6309,8 +6310,8 @@ _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LAB
 #: survey looks right there.  A unit with no stated mass (``Tiya``, ``Botte``, ``Autre``)
 #: cannot fire at all, and that is most of Niger's kilograms: GH #1559.  Site Q cannot do
 #: this: it judges a total against totals, not against the row's own quantity.
-#: The same band REFUSES a reported or shipped FACTOR (``off_label``, GH #2216, ruling
-#: @ligon 2026-12-20); a ``Quantity_kg`` total stays report only.
+#: The same band REFUSES a reported or shipped FACTOR (``off_label``, GH #2216, rulings
+#: @ligon 2026-12-20 and 2026-12-24); a ``Quantity_kg`` total stays report only.
 SURVEY_KG_LABEL_BAND = (0.1, 10.0)
 
 
