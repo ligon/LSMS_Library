@@ -140,9 +140,13 @@ REFS = {'A': 'dvc:AGSEC4A.dta:abc', 'B': 'dvc:AGSEC4B.dta:def'}
 def _build_older(monkeypatch, a, b=(), refs=REFS, t='2015-16'):
     """One of the rounds that pass source references."""
     monkeypatch.setattr(ug, '_crop_label_map', lambda: {
-        130: 'Maize', 210: 'Beans', 930: 'Fallow', 960: 'Plantation Trees', 990: 'Other Forest'})
+        130: 'Maize', 210: 'Beans', 930: 'Fallow', 960: 'Plantation Trees', 990: 'Other Forest',
+        890: 'Other Crop'})
     cm = ug.PLANTING_COLMAPS[t]
     names = ['hhid', 'parcel', 'plot', 'crop', 'area', 'stand', 'share']
+    if 'text' in cm['A']:
+        names.append('text')
+        a, b = ([row if len(row) == 8 else (*row, '') for row in rows] for rows in (a, b))
     rosters = {s: pd.DataFrame(list(rows), columns=[cm[s][k] for k in names])
                for s, rows in (('A', a), ('B', b))}
     return ug.plantings_for_wave(t, rosters, cm, source_refs=refs)
@@ -331,6 +335,10 @@ def _differs_from_raw(frame):
         raw = get_dataframe(f'Uganda/{t}/Data/{name}', convert_categoricals=False)
         cm = ug.PLANTING_COLMAPS[t][season]
         raw = raw[~raw[cm['crop']].isin(ug._PLANTING_LAND_USE)]
+        if 'text' in cm:
+            text = raw[cm['text']].astype(str).str.strip().str.lower()
+            crop = raw[cm['crop']].isin(list(ug._crop_label_map())) & raw[cm['crop']].ne(890)
+            raw = raw[crop | ~text.isin(ug._PLANTING_LAND_USE_TEXTS)]
         raw = np.sort(raw[cm['area']].dropna().to_numpy(float))
         got = np.sort(acres.xs((t, season), level=('t', 'season')).dropna().to_numpy())
         out.append(int((~np.isclose(got, raw)).sum()) if len(got) == len(raw) else -1)
@@ -488,8 +496,23 @@ def test_2005_06_joins_its_harvest_by_household_and_crop(served):
 
 
 def test_2005_06_serves_the_farmers_area_and_not_the_gps_one(monkeypatch):
-    a = [('x', 1, 1, 130, 2.0, 1, 100.0), ('x', 1, 2, 930, 1.0, 1, 100.0)]
-    out = _build_older(monkeypatch, a, [('x', 1, 1, 743, 3.0, 2, 10.0)], t='2005-06')
-    assert ug.PLANTING_COLMAPS['2005-06']['B']['area'] == 'a4bq3b'
-    assert out.index.get_level_values('j').tolist() == ['Maize', 'unknown_crop']
-    assert (out['PlotAreaPlanted'] / HA).tolist() == pytest.approx([2.0, 3.0])
+    b = pd.DataFrame({'HHID': ['x'], 'a4bq1': 1, 'a4bq2': 1, 'a4bq5b': 743, 'a4bq5a': 'MATOOKE',
+                      'a4bq3a': 9.0, 'a4bq3b': 3.0, 'a4bq4': 2, 'a4bq6': 10.0})
+    monkeypatch.setattr(ug, '_crop_label_map', lambda: {130: 'Maize'})
+    cm = {'B': ug.PLANTING_COLMAPS['2005-06']['B']}
+    out = ug.plantings_for_wave('2005-06', {'B': b}, cm, source_refs=REFS)
+    assert out.index.get_level_values('j').tolist() == ['unknown_crop']
+    assert (out['PlotAreaPlanted'] / HA).tolist() == pytest.approx([3.0])
+
+
+@pytest.mark.parametrize('t', ['2005-06', '2011-12', '2015-16'])
+def test_land_use_written_out_is_left_out_unless_the_code_is_a_crop(monkeypatch, t):
+    """Whole values only, and only where the code is missing, not in the list or 890."""
+    monkeypatch.setattr(ug, '_PLANTING_UNLISTED_CODES', {(t, 'A')})
+    a = [('x', 1, 1, 890, 2.0, 1, 100.0, 'Lemon grass'), ('x', 1, 2, 930, 1.0, 1, 100.0, ''),
+         ('x', 1, 3, 90, 1.0, 1, 100.0, 'FALLOW'), ('x', 1, 4, np.nan, 1.0, 2, np.nan, 'Under fallow '),
+         ('x', 1, 5, np.nan, 1.0, 1, np.nan, 'MILLET'), ('x', 1, 6, 210, 1.0, 1, np.nan, 'fallow'),
+         ('x', 1, 7, 890, 1.0, 1, 100.0, 'GRAZING LAND'), ('x', 1, 8, 890, 1.0, 1, 100.0, 'forest')]
+    out = _build_older(monkeypatch, a, t=t)
+    assert [p[-1] for p in out.index.get_level_values('plot_id')] == ['1', '5', '6', '8']
+    assert ug._PLANTING_LAND_USE_TEXTS == ('fallow', 'under fallow', 'grass', 'pasture', 'grazing land')

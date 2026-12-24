@@ -4202,6 +4202,12 @@ PLANTING_COLMAPS.update({
                        area=f'a4{v}q7', stand=f'a4{v}q8', share=f'a4{v}q9')
            for visit, v in (('A', 'a'), ('B', 'b'))}
     for wave in ('2011-12', '2013-14', '2015-16')})
+#: `text` is the crop as written, for _PLANTING_LAND_USE_TEXTS.  The other rounds
+#: have no such column, or write no land use on a line without a crop.
+for _v, _text in (('A', 'Crop_Other1'), ('B', 'Crop_Other2')):
+    PLANTING_COLMAPS['2011-12'][_v]['text'] = _text
+    for _wave in ('2013-14', '2015-16'):
+        PLANTING_COLMAPS[_wave][_v]['text'] = 'cropID_other'
 PLANTING_COLMAPS['2009-10'] = {
     visit: dict(hhid='HHID', parcel=f'a4{v}q2', plot=f'a4{v}q4', crop=f'a4{v}q6',
                 area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
@@ -4210,7 +4216,7 @@ PLANTING_COLMAPS['2009-10'] = {
 #: (`a4bq3a`, visit B only) is not served.
 PLANTING_COLMAPS['2005-06'] = {
     visit: dict(hhid='HHID', parcel=f'a4{v}q1', plot=f'a4{v}q2', crop=f'a4{v}q5b',
-                area=area, stand=f'a4{v}q4', share=f'a4{v}q6')
+                area=area, stand=f'a4{v}q4', share=f'a4{v}q6', text=f'a4{v}q5a')
     for visit, v, area in (('A', 'a', 'a4aq3'), ('B', 'b', 'a4bq3b'))}
 PLANTING_COLMAPS['2010-11'] = {
     visit: dict(hhid='HHID', parcel='prcid', plot='pltid', crop='cropID',
@@ -4221,6 +4227,11 @@ PLANTING_COLMAPS['2010-11'] = {
 #: improved pasture, fallow, bush, natural forest.  2005-06, 2009-10 and
 #: 2010-11 list them.  Plantation trees (960) and other forest trees (990) stay.
 _PLANTING_LAND_USE = (910, 920, 930, 940, 950)
+#: The same written out on a line that has no code of a crop.  These are values
+#: found in the files, compared whole.  "forest" (2015-16, two lines) is not
+#: among them: one has a harvest that was sold, the other a year of planting.
+_PLANTING_LAND_USE_TEXTS = ('fallow', 'under fallow', 'grass', 'pasture', 'grazing land')
+_PLANTING_OTHER_CROP = 890
 #: The rosters that hold codes their crop list does not have.
 _PLANTING_UNLISTED_CODES = {('2005-06', 'A'), ('2005-06', 'B'), ('2009-10', 'B')}
 
@@ -4235,7 +4246,9 @@ def _planting_lines(t, season, df, cm):
     parcel, plot = (column[k].apply(format_id) for k in ('parcel', 'plot'))
     return pd.DataFrame({
         'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'code': _to_int_code(column['crop']),
-        **{k: pd.to_numeric(column[k], errors='coerce') for k in ('area', 'stand', 'share')}})
+        **{k: pd.to_numeric(column[k], errors='coerce') for k in ('area', 'stand', 'share')},
+        'text': (column['text'].astype('string').str.strip().str.lower()
+                 if 'text' in column else pd.NA)})
 
 
 def planting_lines_left_out(t, season, lines):
@@ -4243,14 +4256,19 @@ def planting_lines_left_out(t, season, lines):
 
     ``empty-lines-left-out``: no area, stand or share, and no crop; in
     ``_PLANTING_UNLISTED_CODES`` a code outside the crop list names no crop either.
-    ``land-use-lines-left-out``: ``_PLANTING_LAND_USE``.
+    ``land-use-lines-left-out``: ``_PLANTING_LAND_USE``, or one of
+    ``_PLANTING_LAND_USE_TEXTS`` where the code is missing, not in the list, 0 or
+    "Other Crop".
     """
+    known = lines['code'].isin(list(_crop_label_map()))
     crop = lines['code'].notna()
     if (t, season) in _PLANTING_UNLISTED_CODES:
-        crop = lines['code'].isin(list(_crop_label_map()))
+        crop = known
     return {'empty-lines-left-out':
                 ~crop & lines[['area', 'stand', 'share']].isna().all(axis=1),
-            'land-use-lines-left-out': lines['code'].isin(_PLANTING_LAND_USE)}
+            'land-use-lines-left-out': lines['code'].isin(_PLANTING_LAND_USE) | (
+                (~known | lines['code'].isin((0, _PLANTING_OTHER_CROP)))
+                & lines['text'].isin(_PLANTING_LAND_USE_TEXTS))}
 
 
 def plantings_for_wave(t, rosters, colmap, source_refs=None):
