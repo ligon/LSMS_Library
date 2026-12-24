@@ -468,3 +468,50 @@ Senegal::shocks::code25-rank-inferred:
         slot, registered"; GH #1731 extends it to Senegal.
   contents: 'Senegal/_/CONTENTS.org, "2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)"'
   since: '2026-12-18'
+
+# GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
+# from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
+# 98 is in derivation_inputs.
+Senegal::plot_inputs::organic-total-98-unknown:
+  waves: ['2021-22']
+  columns: [Quantity]
+  rule: >-
+    A household line of s16b_me_sen2021.dta whose input s16bq01 is an organic fertilizer (1
+    "Engrais organiques - déchets d'animaux", 2 "Engrais organiques - Ordures ménagères"),
+    used (s16bq02 = 1), with a total s16bq03a of exactly 98, is served with Quantity NA
+    when at least one of the same household's (grappe, menage) parcel amounts s16aq24a in
+    s16a_me_sen2021.dta is exactly 98 ('Parcage directe/Ne sait pas').  The unit u and
+    every other column are served as recorded.
+    28 rows (28 animal-waste lines).
+  function: lsms_library.ehcvm:derive_unknown_manure_total
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_unknown_manure_total
+  raw_variables: [grappe, menage, s16aq24a, s16bq01, s16bq02, s16bq03a, s16bq03b]
+  assumptions:
+    - text: >-
+        98 at 16A.24 is the questionnaire's code for a manure quantity the respondent
+        cannot state under direct or indirect corralling, and 16B.03 prints no such code;
+        a household total of exactly 98 beside a coded plot is that code carried up from the
+        plot, not a quantity.  A household 98 with no coded plot is served as recorded.
+      basis: questionnaire
+      evidence: >-
+        the 2021-22 household questionnaire, PDF p. 74, 16A.24 "Quelle quantité de
+        fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour les cas de parcage
+        diect ou indirect où le répondant ne peut déterminer la quantité]"; PDF p.
+        83-84, 16B.03 "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée
+        durant la campagne 2021/2022 ?", with no code for an unknown quantity.
+    - text: >-
+        the line is kept with Quantity blank rather than dropped or decoded at the read:
+        the code is only identifiable through the household's s16a parcels, so a per-file
+        missing-value decision on s16bq03a would also blank real totals of 98 (Burkina Faso
+        2018-19 grappe 489 menage 81: its plots hold 20, 32 and 46) and the seed, NPK and
+        herbicide quantities of 98 and 99 that the ruling serves as recorded.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-23 on GH #2343 (items 1 and 3),
+        on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
+  validated_against: >-
+    tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
+    every keyed row, every other row equal to the released s16bq03a, and derivation_inputs
+    returning the released 98 on rows that join to the served index.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
+  since: '2026-12-23'

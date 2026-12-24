@@ -623,11 +623,13 @@ Data Scheme:
     # haz06/waz06/whz06/bmiz06).  We keep the PRE-zscore RAW measures:
     #   Weight      (hh_v08, kg),
     #   Height      (hh_v09, cm),
-    #   Age_months  (the .do `cage`: roster years hh_b05a x 12, falling back
-    #                to infant months-of-age hh_b05b -- self-describing for
-    #                the z-score transform; 2013-14 and the 2016-17 panel
-    #                read Visit 2, hh_b06_3a / hh_b06_3b, where Visit 1 has
-    #                neither),
+    #   Age_months  (roster years hh_b05a x 12 + the months beyond them,
+    #                hh_b05b; the .do `cage` leaves the months out, GH #2355.
+    #                The data hold months under age 6, in 2019-20 too, where
+    #                the form says under 5; without months, as for nearly
+    #                everyone older, it is years x 12.  In 2013-14 and the
+    #                2016-17 panel, people measured at Visit 2 have the Visit 2
+    #                age, hh_b06_3a / hh_b06_3b, as do those without a Visit 1 age),
     #   Sex         (roster hh_b03, normalised to F/M).
     # NO MUAC column: Module V records no mid-upper-arm circumference in any
     # IHS/IHPS wave (we carry only the columns the source actually records;
