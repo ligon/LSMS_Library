@@ -1,0 +1,11 @@
+# 2374: Nigeria 2023-24 crop code 9996, "other (specify)"
+
+- Machinery reused: `harmonize_food` in `Nigeria/_/categorical_mapping.org`, read by
+  `_crop_labels()`; a crop code without a row fails the gate and its line is dropped.
+- One row added: 9996 -> `Other crop`, the label 9999 has had in the earlier rounds. No code change.
+- Not `unknown_crop`: that is an unrecorded crop. No column ships the crop's name.
+- Evidence and codes still without a label: `Nigeria/_/CONTENTS.org`, GH #2374.
+- Tests: `tests/test_gh2374_nigeria_other_crop.py`; `gh2374_other_crop` states the row for the
+  #1537 comparison. Pinned 2024Q1 counts in the #1045 and #2179 tests rise by the 14 lines.
+- Open for the maintainer: `Other Crop` spelling, 2018-19 codes 9001-9012, nine blank 2010-11 lines.
+- The same branch settles text points left by the #2367 review (price list notes, two ledgers).

@@ -2566,7 +2566,12 @@ ogbono by the wrap 1921 (141), unground ogbono 1922 (206), shelled melon 1931
   stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
   =Leaves=, butter 73 and margarine 78 in =Butter/Margarine=, white 3 and yellow 4
   maize in =Maize=, "Cabbage lettuce" in =Cabbage=, and W2's "Condiments (spices,
-  etc)" in a label that also names salt, which W2 prices separately.
+  etc)" 1901 / 1902 (210 + 75 rows) in =Condiments (salt, spices, pepper, etc)=,
+  W1's printed name.  W2 prices salt separately, so its rows hold no salt.
+- Cowpeas meet no household food label.  Household food has =Brown beans= and
+  =White beans=; the price lists have one item for both, so its 420 rows meet
+  only the crop =Cowpea=, and only under =labels='Aggregate'= or ='Demand'=.
+  Compare them with the two household beans taken together.
 - Codes 6 and 2004 are on neither list (one served row each).
 - *Units.*  Fixed under GH #2367, next section.
 
@@ -2588,7 +2593,9 @@ is served.  The whole list is =tests/fixtures/nigeria_c8_printed_list.txt=.
   and not a centilitre, so it is not served as =cl=.
 - BOTTLE and CAN both take the existing =Bottle/Can=.  The heading of butter,
   cheese and fats says "1 MEDIUM CONTAINER"; the milk, condiment and salt
-  containers have no stated size.
+  containers have no stated size.  Cashew nuts are the only BOTTLE under W2's
+  heading "PULSES, NUTS AND SEEDS (1 KG/1 MEDIUM PIECE OR 75CL BOTTLE)", so that
+  bottle is 75 cl (68 rows, served as =Bottle/Can=).
 
 ** Units (u)
 
@@ -3749,6 +3756,9 @@ builder now maps through =_canon_units=, which raises an
 - Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
   seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
   none.  No column holds the name of the crop; the =_os= texts belong to the units.
+- 2024Q1 counts quoted in older entries of this file predate these 14 lines: annual lines and
+  =planting_month= go from 10,057 to 10,071, =intercropped= from 7,041 / 3,016 to 7,049 / 3,022,
+  =harvest_start_month= and =Value_harvested= from 8,619 to 8,627.
 - Served as =Other crop= before: 2012Q3 3, 2015Q3 10 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
 
 *Codes still without a label* (all other crop codes the two builds read have one):

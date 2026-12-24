@@ -57,7 +57,7 @@ PH_T = {"2010-11": "2011Q1", "2012-13": "2013Q1", "2015-16": "2016Q1",
 #: Served non-null ``harvest_start_month`` per PH quarter.  W4/W5: exactly the
 #: rows that served ``planting_month`` before the ruling (cold build of
 #: 9eccf3c16, the base, compared row for row).  W3: R5 (cold build).
-SERVED_HARVEST_START = {"2016Q1": 10277, "2019Q1": 11726, "2024Q1": 8619}
+SERVED_HARVEST_START = {"2016Q1": 10277, "2019Q1": 11726, "2024Q1": 8627}
 
 
 def _load_nigeria_module():
@@ -269,7 +269,7 @@ PLANTING = {
 SERVED_PLANTING = {
     "2019Q1": {"matched_with_month": 14127, "matched_month_missing": 20,
                "ambiguous": 0, "unmatched": 35},
-    "2024Q1": {"matched_with_month": 10057, "matched_month_missing": 0,
+    "2024Q1": {"matched_with_month": 10071, "matched_month_missing": 0,
                "ambiguous": 0, "unmatched": 0},
 }
 
