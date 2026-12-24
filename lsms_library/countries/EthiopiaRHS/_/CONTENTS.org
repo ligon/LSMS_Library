@@ -556,11 +556,9 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   per wave; no stable ERHS food code scheme, so each wave's
   data_info maps its own code column via
   =mappings: ['harmonize_food','<wave>','Preferred Label']=).
-  ~94.5% of food rows now resolve to names; =labels='Aggregate'=
-  works.  Residual ~5.5% stay numeric -- codes with NO value label
-  in the source survey itself (cannot be named without external
-  food-code documentation; first-pass reconciliation, refinements a
-  follow-up like Uganda's evolving table).  Sex strays (1989 codes
+  =labels='Aggregate'= works.  The codes with no value label (~5.5%
+  of rows) were named in 2026-12 from each round's own form; 15 rows
+  stay numeric (GH #2340, below).  Sex strays (1989 codes
   0/6) -> NA via =erhs_sex=.  (=_/bellemare_etal13.yml= is an
   unreferenced provenance stub -- the Bellemare-etal13 (2013) label
   scheme it documents already lives as the =Bellemare-etal13 Label=
@@ -647,8 +645,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   =area_output= to =country.py= =_no_v_join= so they are fully v-free
   (t,i) like assets/livestock/income (currently they carry a
   framework-joined v + the allowed index_levels_match_scheme warn).
-  Refine =harmonize_food= residual (unlabelled source codes) + variant
-  split/merge; 1989 named geography + 1989 metric-unit distinction
+  =harmonize_food= variant split/merge; 1989 named geography + 1989 metric-unit distinction
   (Codeunit1.SPS covers 1989's codes 1-5 and 8 only, and which of the
   1989 instrument's unit lists the data were entered on is open -- see
   GH #1044 for the test to run first);
@@ -1650,3 +1647,123 @@ The association and household keys are unique within each file across
 10,155 source rows. The repeated pair links active records across the
 modules. The #323 check for repeated lines within a food module
 addresses a separate pattern.
+
+* 2026-12-23 — Food codes with no value label (GH #2340)
+Until this change 46 codes were served as bare numbers on 1,663 positive
+purchases of 1994a-1997.  This file said they could not be named without
+outside documents.  The archived questionnaires name nearly all of them.
+
+- *Rule.* ERHS has no single food code list.  A cell of =harmonize_food= is
+  filled only from that round's own form, value labels, or =q36_1bw1=.  Do not
+  copy a code from another round's column.
+- *The forms.* The 1994b form (PDF pp. 77, 79) and the 1995 form (pp. 62, 64)
+  print the same code list beside question 6.  The 1997 list is on pp. 79, 82
+  and 86.  The 1989 form is a scan; weekly food is on pp. 38-40.
+- *=q36_1bw1=* ("code as in round 1") gives the survey team's round-1 code for
+  most rows of 1994b and 1995, always the same one for a given code.  It is
+  support, not proof: it also sends 67 Chicken to 181 COFFEE and 89 Turmeric to
+  166 KARIBO.
+- =Codepridc1item1234.SPS= recodes round-1 codes (written for =q36_15b=, the
+  same 1994a list) to the numbering used from 1994b on.
+
+** 1994b and 1995
+Rows are served rows, with positive purchases in parentheses, before the
+change.
+
+| Code | Label                  | 1994b rows (pos.) | 1995 rows (pos.) | Printed on the form               | Round-1 code in the file |
+|------+------------------------+-------------------+------------------+-----------------------------------+--------------------------|
+| 7    | Zengada                | 122 (93)          | 151 (70)         | ZENGADA; row "Millet (Zengada) 7" | 104 SORGHUM/MILLET       |
+| 8    | Oats                   | 1 (1)             | 2 (0)            | OATS (Aja)                        | none                     |
+| 11   | Groundnut              | -                 | 2 (2)            | GROUNDNUTS (Lewz)                 | none                     |
+| 12   | Sesame                 | 1 (1)             | -                | SESAME (Selit)                    | none                     |
+| 19   | Banana                 | 8 (3)             | 3 (1)            | BANANAS                           | 199 BANANAS              |
+| 20   | Grass                  | -                 | 0 (0)            | GRASS                             | none                     |
+| 21   | Gesho (hops)           | 26 (23)           | 24 (21)          | GESHO                             | none                     |
+| 22   | Eucalyptus             | 1 (0)             | -                | EUCALYPTUS                        | none                     |
+| 23   | Shiferaw (moringa)     | 41 (27)           | 41 (24)          | SHIFERAW/HALEKO                   | 240 SHIFERAW H.          |
+| 24   | Dagusa (finger millet) | 2 (0)             | 1 (0)            | DAGUSSA                           | 110 DAGUSA               |
+| 25   | Sunflower              | 3 (1)             | 1 (1)            | SUNFLOWER                         | 126 SUF                  |
+| 27   | Sugarcane              | 1 (1)             | 1 (1)            | SUGARCANE                         | 252 SUGARCANE            |
+| 28   | Tobacco                | 5 (4)             | -                | TOBACCO                           | none                     |
+| 29   | Pineapple              | 1 (1)             | -                | PINEAPPLE (Ananas)                | none                     |
+| 30   | Avocado                | 1 (1)             | -                | AVOCADO                           | none                     |
+| 37   | Mango                  | 1 (1)             | 1 (1)            | MANGO                             | 217 FRUIT                |
+| 38   | Hamicho                | 6 (0)             | 6 (0)            | HAMICHO                           | 196 KOCHO                |
+| 39   | Kocho                  | 344 (57)          | 279 (35)         | KOCHO                             | 196 KOCHO                |
+| 42   | Orange                 | 3 (2)             | 1 (1)            | ORANGE                            | 217 FRUIT                |
+| 43   | Godere (taro)          | 27 (20)           | 13 (10)          | GODERE                            | none                     |
+| 44   | Adenguare              | 44 (14)           | 13 (8)           | ADENGUARE                         | 127 ADENGWARE            |
+| 45   | Sweet Potato           | 118 (34)          | 162 (69)         | SWEET POTATOES                    | 253 SWEET POTATO         |
+| 46   | Tomato                 | 15 (3)            | 7 (7)            | TOMATO                            | 198 TOMATO               |
+| 47   | Vetch                  | 50 (14)           | 52 (21)          | GUAYA (Vetch)                     | none                     |
+| 48   | Noug/Suf               | -                 | 1 (1)            | NUEG                              | 222 (no label)           |
+| 50   | Rice                   | 5 (5)             | 2 (2)            | PADDY,RICE                        | 128 RICE                 |
+| 51   | Sinnar                 | 3 (3)             | 7 (5)            | SINAR/GERIMA                      | none                     |
+| 52   | Haricot Beans          | 13 (3)            | 6 (2)            | HARICOT BEANS (Boloke)            | 129 H. BEANS             |
+| 60   | Pumpkin                | 33 (4)            | -                | PUMPKIN (Duba)                    | 197 DUBBA                |
+| 63   | Shiro                  | 51 (13)           | 55 (36)          | SHIRO/KOLLO                       | 125 SHIRO/KOLLO/VETCH    |
+| 70   | Tella                  | -                 | 1 (1)            | TELLA                             | 161 TELLA/TEJ            |
+| 84   | Karia (chilli)         | 208 (177)         | 222 (195)        | KARIA                             | 186 SPICES               |
+| 85   | Berbere                | -                 | 284 (264)        | BERBERE                           | 186 SPICES               |
+| 88   | Karibo/Keredo          | -                 | 12 (12)          | KARIBO/KEREDO                     | 166 KARIBO               |
+| 89   | Turmeric               | -                 | 4 (4)            | TURMERIC (Ird)                    | 166 KARIBO               |
+| 90   | Coffee leaf/Tea        | -                 | 354 (218)        | COFFEE LEAF/TEA/ASHARA            | 188 TEA/ASHARA           |
+| 91   | Cactus fruit (Beles)   | -                 | 3 (3)            | CACTUS (beles fruit/leaves)       | 189 BELES                |
+| 92   | Flour                  | -                 | 10 (9)           | not on the form                   | 245 (no label)           |
+| 93   | Injera                 | -                 | 20 (17)          | not on the form                   | 105 INJERA               |
+| 95   | Other                  | 7 (5)             | -                | OTHER (Specify)                   | 151 (no label)           |
+
+92 and 93 are not on the 1995 form.  93 has the round-1 code of INJERA.  92 has
+round-1 code 245, as in 1994b, whose own file labels 92 "Flour".
+
+** The other rounds
+- 1989, 31 (4 rows): Cow Peas, on the form's page E3.1.
+- 1994a, 245 (3 rows): Flour.  The form leaves 220-224 blank for write-ins and
+  does not list 245.  The recode sends it to 92, and =q36_1bw1= sends 92 back.
+- 1994a, 222 (1 row): Noug/Suf.  The recode sends it to 48 (NUEG), and the 1995
+  file sends 48 back.
+- 1994a, 151 (6 rows): Other.  The recode sends it to 95 (OTHER), and the 1994b
+  file sends 95 back.
+- 1997, 36 (6 rows): Fruit, by the file's label and the form.
+- 1997, 49 (129 rows): Kale (Gomen).  The file's label is "cabbage"; the form
+  prints "CABBAGE(Gomen) 49" and "TIKL GOMMEN 59", and head cabbage is 59.
+
+** Unresolved: served as numbers
+| Wave  | Code | Rows | Positive purchases | Birr |
+|-------+------+------+--------------------+------|
+| 1994a |  223 |    6 |                  5 |  7.5 |
+| 1994a |  251 |    1 |                  1 |  3.0 |
+| 1995  |   94 |    4 |                  4 | 24.0 |
+| 1995  |   96 |    2 |                  2 | 28.0 |
+| 1995  |   98 |    2 |                  2 |  6.5 |
+1997 calls 94, 96 and 98 juice, wine and kiba-nueg, but nothing in the 1995
+form or file says its codes agree.
+
+** 1995 code 83 is Spices, not Berbere
+The 1995 file labels 83 "Berbere" and leaves 85 unlabelled.  Both lists on the
+1995 form print 83 SPICES and 85 BERBERE, as the 1994b file and form do.  Unit
+prices agree: 83 costs 3.0 birr a tassa and 0.5 a medeb, as Spices do in 1994b;
+85 costs 1.0 a tassa, as Berbere does.  Serving both as Berbere would put 24
+household entries on one key: core would sum them, and three identical ones
+would be dropped as double punches.  So 797 rows (2,502 birr) that were served
+as Berbere are now Spices.
+
+** Code 84 probably holds some bread
+The 1994b and 1995 forms contradict themselves.  Their printed food rows
+(1994b p. 80, 1995 p. 65) and a second list (pp. 81, 66) have bread 84 and
+macaroni 85.  The files follow the first list: 86 and 87 are labelled bread and
+macaroni, and =q36_1bw1= sends 84 and 85 to 186 SPICES.  So 84 is Karia.  But
+some 84 purchases look like bread:
+- 33 of 178 in 1994b (42 of 144 birr) and 69 of 198 in 1995 (139 of 286 birr)
+  are in pieces, at a median 0.20-0.25 birr, as bread (86) is.  Most others are
+  in medeb.
+- In village 8, bread by the piece falls from 39 rows in 1994b to none in 1995,
+  while 84 by the piece rises from 4 to 16.
+- Code 85 in village 8 in 1995 may hold some macaroni in the same way.
+Nothing in the files marks these rows, so they are not split.
+
+** Labels the forms contradict, not changed here
+- 1997, 47 (46 rows) is served as Guava.  The form prints GUAYA (Vetch), as
+  1994b and 1995 do, where it is served as Vetch.
+- 1997, 91 (21 rows, one village, all own production) is served as Fruit.  The
+  form prints CACTUS (beles fruit/leaves).
