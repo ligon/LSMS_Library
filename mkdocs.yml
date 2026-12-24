@@ -79,6 +79,7 @@ nav:
       - Caching: guide/caching.md
       - Panel Data: guide/panel-data.md
       - Niger Parcels 2011-15: guide/niger-parcels.md
+      - Tanzania Plots 2019-21: guide/tanzania-plots.md
       - Coverage Matrix: guide/coverage.md
       - Population Record: guide/population.md
       - Derived Values: guide/derivations.md
