@@ -208,7 +208,7 @@ round-1 crosswalk (GH #2340; evidence per code in CONTENTS.org).  A
 code left out here has no such evidence and is served as its number:
 1994a 223 and 251, and 1995 94, 96 and 98.  Do not copy a code across
 from another round's column.  A label with two codes in one round has
-a second row (Fruit, Noug/Suf, Tella).
+a second row (Tella, 1995).  "Zengada" is Millet.
 
 #+NAME: harmonize_food
 | Preferred Label        | Aggregate       | Bellemare-etal13 Label | 1989 | 1994a | 1994b | 1995 | 1997 |
@@ -227,7 +227,7 @@ a second row (Fruit, Noug/Suf, Tella).
 | Bula                   | Roots & Tubers  | Roots & Tubers         | ---  | ---   | ---   | ---  | 100  |
 | Butter                 | Oils & Fats     | Oils & Fats            | 46   | 218   | 64    | 64   | 64   |
 | Cabbage                | Vegetables      | Vegetables             | 58   | 208   | 59    | 59   | 59   |
-| Cactus fruit (Beles)   | Fruit           | Fruit                  | ---  | 189   | 91    | 91   | ---  |
+| Cactus fruit (Beles)   | Fruit           | Fruit                  | ---  | 189   | 91    | 91   | 91   |
 | Carrot                 | Vegetables      | Vegetables             | 57   | 209   | 56    | 56   | 56   |
 | Cassava                | Roots & Tubers  | Roots & Tubers         | 94   | ---   | ---   | ---  | ---  |
 | Chat                   | Stimulants      | Stimulants             | 25   | 163   | 17    | 17   | 17   |
@@ -247,8 +247,7 @@ a second row (Fruit, Noug/Suf, Tella).
 | Fenugreek (Abish)      | Condiments      | Condiments             | 34   | 204   | 54    | 54   | 54   |
 | Field Peas             | Pulses          | Pulses                 | 80   | ---   | 53    | 53   | 53   |
 | Flour                  | Cereals         | Cereals                | ---  | 245   | 92    | 92   | 92   |
-| Fruit                  | Fruit           | Fruit                  | 89   | 217   | 36    | 36   | 91   |
-| Fruit                  | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 36   |
+| Fruit                  | Fruit           | Fruit                  | 89   | 217   | 36    | 36   | 36   |
 | Garlic                 | Vegetables      | Vegetables             | 62   | 206   | 33    | 33   | 33   |
 | Gesho (hops)           | Beverages       | Beverages              | ---  | ---   | 21    | 21   | 21   |
 | Ginger                 | Condiments      | Condiments             | 86   | 212   | 57    | 57   | 57   |
@@ -257,7 +256,6 @@ a second row (Fruit, Noug/Suf, Tella).
 | Grass                  | Other           | Other                  | ---  | ---   | ---   | 20   | 20   |
 | Green Vegetables       | Vegetables      | Vegetables             | ---  | 195   | 15    | 15   | 15   |
 | Groundnut              | Oilseeds        | Oilseeds               | ---  | ---   | ---   | 11   | 11   |
-| Guava                  | Fruit           | Fruit                  | ---  | ---   | ---   | ---  | 47   |
 | Hamicho                | Roots & Tubers  | Roots & Tubers         | ---  | ---   | 38    | 38   | 38   |
 | Haricot Beans          | Pulses          | Pulses                 | ---  | 129   | 52    | 52   | 52   |
 | Honey                  | Sugar           | Sugar                  | ---  | 183   | 76    | 76   | 76   |
@@ -282,10 +280,9 @@ a second row (Fruit, Noug/Suf, Tella).
 | Merara                 | Other           | Other                  | ---  | ---   | ---   | ---  | 97   |
 | Milk                   | Dairy           | Dairy                  | 45   | 141   | 65    | 65   | 65   |
 | Milk (sour)            | Dairy           | Dairy                  | 92   | ---   | ---   | ---  | ---  |
-| Millet                 | Cereals         | Cereals                | 7    | ---   | ---   | ---  | ---  |
+| Millet                 | Cereals         | Cereals                | 7    | ---   | 7     | 7    | 7    |
 | Mutton/Goat            | Meat            | Meat                   | ---  | 143   | 62    | 62   | ---  |
-| Noug/Suf               | Oilseeds        | Oilseeds               | ---  | 126   | ---   | 48   | 48   |
-| Noug/Suf               | Oilseeds        | Oilseeds               | ---  | 222   | ---   | ---  | ---  |
+| Noug/Suf               | Oilseeds        | Oilseeds               | ---  | 222   | ---   | 48   | 48   |
 | Oats                   | Cereals         | Cereals                | ---  | ---   | 8     | 8    | 8    |
 | Onion                  | Vegetables      | Vegetables             | 53   | 205   | 31    | 31   | 31   |
 | Orange                 | Fruit           | Fruit                  | ---  | ---   | 42    | 42   | 42   |
@@ -306,7 +303,7 @@ a second row (Fruit, Noug/Suf, Tella).
 | Spinach                | Vegetables      | Vegetables             | 63   | ---   | 32    | 32   | 32   |
 | Sugar                  | Sugar           | Sugar                  | 40   | 182   | 75    | 75   | 75   |
 | Sugarcane              | Sugar           | Sugar                  | 90   | 252   | 27    | 27   | 27   |
-| Sunflower              | Oilseeds        | Oilseeds               | ---  | ---   | 25    | 25   | 25   |
+| Sunflower              | Oilseeds        | Oilseeds               | ---  | 126   | 25    | 25   | 25   |
 | Sweet Potato           | Roots & Tubers  | Roots & Tubers         | 20   | 253   | 45    | 45   | 45   |
 | Tea                    | Beverages       | Beverages              | 35   | 188   | ---   | ---  | ---  |
 | Teff                   | Cereals         | Teff                   | ---  | 100   | 1     | 1    | ---  |
@@ -318,11 +315,10 @@ a second row (Fruit, Noug/Suf, Tella).
 | Tobacco                | Other           | Other                  | ---  | ---   | 28    | ---  | 28   |
 | Tomato                 | Vegetables      | Vegetables             | 51   | 198   | 46    | 46   | 46   |
 | Turmeric               | Condiments      | Condiments             | ---  | ---   | 89    | 89   | 89   |
-| Vetch                  | Pulses          | Pulses                 | ---  | ---   | 47    | 47   | ---  |
+| Vetch                  | Pulses          | Pulses                 | ---  | ---   | 47    | 47   | 47   |
 | Wheat                  | Cereals         | Wheat                  | 4    | 102   | 4     | 4    | 4    |
 | Wine                   | Beverages       | Beverages              | ---  | ---   | ---   | ---  | 96   |
 | Yam                    | Roots & Tubers  | Roots & Tubers         | ---  | ---   | 34    | 34   | 34   |
-| Zengada                | Cereals         | Cereals                | ---  | ---   | 7     | 7    | 7    |
 
 * harmonize_unit
 

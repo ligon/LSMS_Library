@@ -6,6 +6,7 @@ own questionnaire, value labels or round-1 crosswalk (``q36_1bw1``, "code as in
 round 1").  The evidence for every code is in ``EthiopiaRHS/_/CONTENTS.org``.
 """
 import pytest
+import yaml
 
 from lsms_library.local_tools import df_from_orgfile
 from lsms_library.paths import countries_root
@@ -16,7 +17,7 @@ WAVES = ('1989', '1994a', '1994b', '1995', '1997')
 # Printed with these codes on the lists beside question 6 of BOTH the 1994b
 # (PDF pp. 77, 79) and the 1995 (pp. 62, 64) forms.
 ON_BOTH_FORMS = {
-    '7': 'Zengada', '8': 'Oats', '19': 'Banana', '21': 'Gesho (hops)',
+    '7': 'Millet', '8': 'Oats', '19': 'Banana', '21': 'Gesho (hops)',
     '23': 'Shiferaw (moringa)', '24': 'Dagusa (finger millet)',
     '25': 'Sunflower', '27': 'Sugarcane', '37': 'Mango', '38': 'Hamicho',
     '39': 'Kocho', '42': 'Orange', '43': 'Godere (taro)', '44': 'Adenguare',
@@ -25,8 +26,9 @@ ON_BOTH_FORMS = {
     '84': 'Karia (chilli)',
 }
 RESOLVED = {
-    '1989': {'31': 'Cow Peas'},
-    '1994a': {'151': 'Other', '222': 'Noug/Suf', '245': 'Flour'},
+    '1989': {'7': 'Millet', '31': 'Cow Peas'},
+    '1994a': {'126': 'Sunflower', '151': 'Other', '222': 'Noug/Suf',
+              '245': 'Flour'},
     '1994b': {**ON_BOTH_FORMS, '12': 'Sesame', '22': 'Eucalyptus',
               '28': 'Tobacco', '29': 'Pineapple', '30': 'Avocado',
               '60': 'Pumpkin', '95': 'Other'},
@@ -35,14 +37,15 @@ RESOLVED = {
              '83': 'Spices', '85': 'Berbere',
              '89': 'Turmeric', '90': 'Coffee leaf/Tea',
              '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera'},
-    '1997': {'36': 'Fruit', '49': 'Kale (Gomen)'},
+    '1997': {'7': 'Millet', '36': 'Fruit', '47': 'Vetch', '48': 'Noug/Suf',
+             '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
 }
 # No document of that round names these: {(wave, code): served rows}.
 UNRESOLVED = {('1994a', '223'): 6, ('1994a', '251'): 1,
               ('1995', '94'): 4, ('1995', '96'): 2, ('1995', '98'): 2}
 
 # Served rows and recorded purchases (birr), measured cold at 179d73893, when
-# the codes above were still bare numbers.
+# the codes above were still bare numbers or had another food's name.
 SERVED = {'1989': (2068, 10094.3), '1994a': (13049, 50382.8),
           '1994b': (13370, 58820.7), '1995': (12035, 44533.1),
           '1997': (14383, 72023.3)}
@@ -80,6 +83,28 @@ def test_a_label_has_one_aggregate(table):
     """A second row for a label must not make labels='Aggregate' ambiguous."""
     n = table.groupby('Preferred Label')['Aggregate'].nunique()
     assert n[n > 1].empty
+
+
+def test_one_word_for_millet_and_vetch(table):
+    """The forms print "Millet (Zengada) 7" and "GUAYA (Vetch) 47".  The food
+    table and the community price table must use one word for each."""
+    labels = set(table['Preferred Label'].astype(str).str.strip())
+    assert not labels & {'Zengada', 'Guava'}
+    assert {'Millet', 'Vetch', 'Dagusa (finger millet)'} <= labels
+    prices = df_from_orgfile(str(ERHS / '_' / 'categorical_mapping.org'),
+                             name='harmonize_community_food',
+                             to_numeric=False).astype(str)
+    prices = prices.apply(lambda c: c.str.strip())
+    word = dict(zip(prices.iloc[:, 0], prices['Preferred Label']))
+    assert (word['7'], word['47']) == ('Millet', 'Vetch')
+
+
+def test_bellemare_file_matches_the_table(table):
+    """``bellemare_etal13.yml`` restates one column of the table."""
+    text = (ERHS / '_' / 'bellemare_etal13.yml').read_text()
+    cells = table[['Preferred Label', 'Bellemare-etal13 Label']].astype(str)
+    cells = cells.apply(lambda c: c.str.strip())
+    assert yaml.safe_load(text) == dict(cells.itertuples(index=False))
 
 
 @pytest.fixture(scope='module')

@@ -1672,7 +1672,7 @@ change.
 
 | Code | Label                  | 1994b rows (pos.) | 1995 rows (pos.) | Printed on the form               | Round-1 code in the file |
 |------+------------------------+-------------------+------------------+-----------------------------------+--------------------------|
-| 7    | Zengada                | 122 (93)          | 151 (70)         | ZENGADA; row "Millet (Zengada) 7" | 104 SORGHUM/MILLET       |
+| 7    | Millet                 | 122 (93)          | 151 (70)         | ZENGADA; row "Millet (Zengada) 7" | 104 SORGHUM/MILLET       |
 | 8    | Oats                   | 1 (1)             | 2 (0)            | OATS (Aja)                        | none                     |
 | 11   | Groundnut              | -                 | 2 (2)            | GROUNDNUTS (Lewz)                 | none                     |
 | 12   | Sesame                 | 1 (1)             | -                | SESAME (Selit)                    | none                     |
@@ -1762,10 +1762,22 @@ some 84 purchases look like bread:
 - Code 85 in village 8 in 1995 may hold some macaroni in the same way.
 Nothing in the files marks these rows, so they are not split.
 
-** Labels the forms contradict, not changed here
-- 1997, 47 (46 rows) is served as Guava.  The form prints GUAYA (Vetch), as
-  1994b and 1995 do, where it is served as Vetch.
-- 1997, 91 (21 rows, one village, all own production) is served as Fruit.  The
-  form prints CACTUS (beles fruit/leaves).
-- 1994a, 126 "SUF" (11 rows) is served as Noug/Suf.  The recode sends it to 25
-  (SUNFLOWER), which is served as Sunflower in 1994b and 1995.
+** Four labels the forms contradicted (maintainer ruling, 2026-12-23)
+These rows already had a name.  No household had both the old and the new
+label in one round, so no two rows merged.
+- /Zengada/ is served as Millet: 1994b 122 rows, 1995 151, 1997 112.  The forms
+  print "ZENGADA 7" on the code list and "Millet (Zengada) 7" on the food row.
+  1989 and =community_prices= already said Millet.
+- 1997, 47 (46 rows): Vetch, not Guava.  The form prints GUAYA (Vetch), as in
+  1994b and 1995, and the file's own label is "guaya".  "Guava" was a
+  misreading.  The rows move from the Fruit group to Pulses.
+- 1997, 91 (21 rows, one village, all own production): Cactus fruit (Beles),
+  not Fruit.  The form prints CACTUS (beles fruit/leaves); the file's label is
+  cut short, "fruit /".
+- 1994a, 126 "SUF" (11 rows): Sunflower, not Noug/Suf.  The recode sends 126 to
+  25 (SUNFLOWER).  1994a 222 stays Noug/Suf: the recode sends it to 48 (NUEG).
+
+/Dagusa (finger millet)/ stays its own food.  The code lists print DAGUSSA 24
+beside ZENGADA 7, and round 1 has its own code for it, 110.  One thing on the
+forms disagrees: the printed food row 6 reads "Sorghum (Mashila; dagusa)", so
+some dagusa may be recorded under Sorghum.
