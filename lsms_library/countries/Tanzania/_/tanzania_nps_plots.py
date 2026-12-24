@@ -741,7 +741,8 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     ``(roster, 3a, 3b)`` member names.
 
     Long rows also carry ``SeasonUse`` (3A), and ``StillHeld`` and
-    ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given.
+    ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given;
+    ``Certificate`` is then NA, not False, on a plot given up.
     Short rows leave all three NA (GH #2427).  Returns ``(frame, report)``.
     """
     from lsms_library.local_tools import format_id
@@ -771,6 +772,14 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
         control = plot_control(history, sec02, sec3a, hh, pl).reindex(joined.index)
         for column in control:
             long[column] = control[column].array
+        # plot_features_for_wave serves Certificate False where the acquisition
+        # answer is blank.  A plot given up was asked nothing in 3A, so its
+        # Certificate is unknown (GH #2427).  Other blank plots keep False.
+        blank = pd.Series(
+            pd.concat([_num(sec3a[colmap[c]]) for c in ('acquire', 'legal_cert', 'cert_other')],
+                      axis=1).isna().all(axis=1).to_numpy(), index=use.index)
+        gone = long['StillHeld'].eq(False).fillna(False).to_numpy(dtype=bool)
+        long.loc[gone & blank.reindex(joined.index).eq(True).to_numpy(), 'Certificate'] = pd.NA
     long = _finish(long.reset_index(level='t', drop=True), t, LONG)
 
     b_keys = _keys(zip(sec3b[colmap3b['hhid']].apply(format_id),
