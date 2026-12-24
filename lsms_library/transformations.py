@@ -13,6 +13,7 @@ from pandas import concat, get_dummies, MultiIndex
 from cfe.df_utils import use_indices
 from .local_tools import format_id
 from .errors import UnitsUnavailableError
+from ._pooled import country_codes, has_country, is_pooled, per_country
 
 # Build-path transforms live in build_transforms.py (their output is baked
 # into the cached L2 parquet).  Re-exported here so the country build
@@ -798,6 +799,18 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
     wave's ``household_characteristics`` silently vanishes while its
     ``household_roster`` is fully populated.
     """
+    if has_country(df):
+        # Before the per-wave residence rule: another country's answers in a
+        # wave of the same name say nothing about this one's.
+        order = list(final_index)
+        out = per_country(roster_to_characteristics, df, age_cuts=age_cuts, drop=drop,
+                          final_index=[n for n in order if n != 'country'],
+                          mover_sentinel=mover_sentinel, on_members=on_members)
+        # A bucket nobody in one country falls in is a count of 0 there.
+        counts = [c for c in out.columns if c != 'log HSize']
+        out = out[sorted(counts) + ['log HSize']]
+        out = out.fillna({c: 0 for c in counts}).astype({c: 'int64' for c in counts})
+        return out.reorder_levels(order) if 'country' in order else out
     roster_df = df.copy()
     roster_df.columns = roster_df.columns.str.lower()
     # Clean stringified NA sentinels that leak through from to_parquet/astype(str)
@@ -3946,6 +3959,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     (``Country._FOOD_DERIVED``) and this runs inside that derivation, so no
     parquet ever holds an imputed value.
     """
+    if is_pooled(df, 'food_acquired_valued') or (
+            has_country(df) and geo is not None and 'country' in geo.index.names):
+        return per_country(food_acquired_valued, df, rows=True, data=('geo',),
+                           valuation=valuation, geo=geo, threshold=threshold,
+                           value_col=value_col, quantity_col=quantity_col,
+                           _support=_support)
     rungs = _normalize_valuation_arg(valuation)
     if not rungs:
         raise ValueError("food_acquired_valued: valuation= is required; "
@@ -4803,6 +4822,10 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     the same objection ``harvest_kg``'s docstring makes about its own pooled
     counts.  Ask per country, or group the item-grain frame.
     """
+    if has_country(df):
+        return per_country(food_expenditures_from_acquired, df, data=('geo',),
+                           basis=basis, valuation=valuation, geo=geo,
+                           threshold=threshold, _observe_valuation=_observe_valuation)
     valid_basis = {'purchased', 'total'}
     if basis not in valid_basis:
         raise ValueError(
@@ -6239,7 +6262,7 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
     ``None`` reads attrs; an explicit empty mapping suppresses that record.
     A declaration never supplies a unit to a missing-unit sentinel.
     """
-    fallback = _kg_factor_series(df, volume_as_mass=volume_as_mass)
+    fallback = _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass)
     declared, _ = _declared_kg_factors(df, unit_kg)
     declared = np.where(_unit_sentinel_mask(df), np.nan, declared)
     return pd.Series(np.where(np.isnan(declared), fallback.to_numpy(), declared),
@@ -7967,6 +7990,9 @@ def _labor_days_by_source(plot_labor, source=None, *,
     grain ``(t, i)`` by summing ``PersonDays`` across every plot, season, and
     (when ``source`` is None) labor source.
     """
+    if has_country(plot_labor):
+        return per_country(_labor_days_by_source, plot_labor, what='plot_labor',
+                           source=source, days_col=days_col)
     df = plot_labor
     if days_col not in df.columns:
         raise ValueError(f"plot_labor must have a {days_col!r} column")
@@ -9198,6 +9224,8 @@ def livestock_engaged(livestock):
     the full Yes/No vector by reindexing against the household universe
     (e.g. ``sample()``) and filling absent HH with False.
     """
+    if has_country(livestock):
+        return per_country(livestock_engaged, livestock)
     df = livestock
     group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
     if not group_by:
@@ -9245,6 +9273,9 @@ def dependency_ratio(household_roster, *, working_age=(15, 64),
     fractional ``Age`` when DOB is available, so the band test uses ``<`` /
     ``>`` on continuous ages, not integer bins.
     """
+    if has_country(household_roster):
+        return per_country(dependency_ratio, household_roster,
+                           working_age=working_age, age_col=age_col)
     df = household_roster
     col = age_col if age_col in df.columns else age_col.lower()
     if col not in df.columns:
@@ -9363,6 +9394,9 @@ def rcsi(food_coping, *, weights=None):
     missing so much as one of the strategies named in ``weights`` is
     dropped, not imputed.
     """
+    if has_country(food_coping):
+        # Before the battery check: each country fields its own strategies.
+        return per_country(rcsi, food_coping, definitions=('weights',), weights=weights)
     df = food_coping
     names = list(df.index.names or [])
     if 'Strategy' not in names:
@@ -9507,6 +9541,8 @@ def farm_size(plot_features, *, area_col='Area'):
     area the household holds that no plot row carries (Uganda 2018-19, the
     carried 2015-16 total of parcels whose own rows have none, GH #2126).
     """
+    if has_country(plot_features):
+        return per_country(farm_size, plot_features, area_col=area_col)
     df = plot_features
     if area_col not in df.columns:
         raise ValueError(f"plot_features must have a {area_col!r} column")
@@ -9555,6 +9591,8 @@ def nb_plots(plot_features):
     not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
     is carried forward (GH #2126); its parcels are counted on their own rows.
     """
+    if has_country(plot_features):
+        return per_country(nb_plots, plot_features)
     df = plot_features
     names = list(df.index.names or [])
     group_by = [n for n in ['t', 'i'] if n in names]
@@ -9868,6 +9906,11 @@ def livestock_sales_value(livestock, *, price='reported',
     caller-supplied ``price=`` Series; neither ``'reported'`` nor
     ``'sales_value'`` will resolve.
     """
+    if has_country(livestock):
+        return per_country(livestock_sales_value, livestock,
+                           data=('price',) if isinstance(price, pd.Series) else (),
+                           price=price, price_col=price_col,
+                           sales_value_col=sales_value_col, head_col=head_col)
     df = livestock
     if head_col not in df.columns:
         raise ValueError(
@@ -10163,6 +10206,8 @@ def hdds(food_acquired, *, groups):
     A household with rows but no positive acquisition scores 0; a household
     with no rows at all is absent from the output (never zero-filled).
     """
+    if has_country(food_acquired):
+        return per_country(hdds, food_acquired, definitions=('groups',), groups=groups)
     df = food_acquired
     names = list(df.index.names or [])
     if 'j' in names:
@@ -10254,6 +10299,9 @@ def fcs(food_acquired, *, groups, days, weights=None, cap=7):
     module really is a consumption recall over the whole item list -- see
     :func:`hdds`'s divergence note 2.
     """
+    if has_country(food_acquired):
+        return per_country(fcs, food_acquired, definitions=('groups', 'weights'),
+                           groups=groups, days=days, weights=weights, cap=cap)
     df = food_acquired
     names = list(df.index.names or [])
     w = dict(FCS_WFP_WEIGHTS) if weights is None else dict(weights)
@@ -11414,6 +11462,9 @@ def median_price_valuation(item_df, geo_levels, *,
             if key == 't':
                 raise ValueError("donor_keys cannot substitute the wave key "
                                  "'t'; pool_waves governs wave pooling")
+            if key == 'country':
+                raise ValueError("donor_keys cannot substitute the country: a "
+                                 "price is never another country's")
             if key not in tuple(item_keys):
                 raise ValueError(f"donor_keys key {key!r} is not one of "
                                  f"item_keys {tuple(item_keys)!r}")
@@ -11460,6 +11511,11 @@ def median_price_valuation(item_df, geo_levels, *,
     if (not pool_waves and 't' not in effective_item_keys
             and ('t' in (df.index.names or []) or 't' in df.columns)):
         effective_item_keys.insert(0, 't')
+    if has_country(df):
+        # A price is one country's, whether or not its waves are pooled.
+        country_codes(df, 'median_price_valuation')
+        if 'country' not in effective_item_keys:
+            effective_item_keys.insert(0, 'country')
     item_key_series = [_series(k).astype(str) for k in effective_item_keys]
 
     # Optional survey weight (EPAR's ``[aw=weight]``).  A priced row whose
@@ -11653,6 +11709,9 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     from the result; reindex against the HH universe and fill with the wave
     minimum if you need them.
     """
+    if has_country(assets):
+        return per_country(asset_index, assets, absent=('Quantity',), split=split, value_col=value_col,
+                           ag_items=ag_items, n_components=n_components)
     from sklearn.decomposition import PCA  # local import; heavy dep
 
     df = assets

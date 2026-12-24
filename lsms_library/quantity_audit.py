@@ -975,7 +975,7 @@ def _cell_references(values: np.ndarray,
     axis_width = {a: int(len(keys[a][1])) + 1 for a in keys}
 
     if rungs is None:
-        base = [k for k in ("t",) if k in keys]
+        base = [k for k in ("country", "t") if k in keys]
         rungs = []
         for cols in (base + [k for k in ("u", "j") if k in keys],
                      base + [k for k in ("u",) if k in keys],
@@ -1173,7 +1173,7 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not isinstance(df, pd.DataFrame) or df.empty or column not in df.columns:
         return None
     q = _numeric(df[column])
-    named = {axis: _axis(df, axis) for axis in ("t", "i", "plot", "j", "u")}
+    named = {axis: _axis(df, axis) for axis in ("country", "t", "i", "plot", "j", "u")}
     if table == "plot_features" and column == "Area" and named["plot"] is not None:
         # A ``plot_id == 'Farm-level'`` row is a household's area allocated to
         # no plot (Uganda 2018-19's carried 2015-16 total, GH #2126).  It is
@@ -1186,7 +1186,8 @@ def _screen_cells(df: Any, column: str, *, table: str,
     if not np.isfinite(q).any():
         return None
 
-    keys = {axis: named[axis] for axis in ("t", "u", "j")
+    # A frame of several countries (Feature) is judged country by country.
+    keys = {axis: named[axis] for axis in ("country", "t", "u", "j")
             if named[axis] is not None}
     rungs = None
     if table == "people_last7days" or (table == "plot_features" and column == "Area"):

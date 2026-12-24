@@ -5208,6 +5208,8 @@ def panel_attrition(df: pd.DataFrame, waves: list[str], index: str = 'i', return
     
     Note: First three rounds used same sample. Splits of the main households may happen in different rounds.
     """
+    from ._pooled import refuse_pooled
+    refuse_pooled(df, 'panel_attrition', 'ids and round labels are local to one')
     waves = sorted(waves)
     df_reset = df.reset_index()
     idx_by_wave = df_reset.groupby('t')[index].apply(set).to_dict()

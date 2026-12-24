@@ -51,6 +51,8 @@ from typing import Any
 
 import pandas as pd
 
+from ._pooled import refuse_pooled
+
 __all__ = ["population_pyramid", "coordinate_map", "lorenz_curve", "PALETTE"]
 
 #: The chart palette.  Teal/ochre rather than blue/pink: colour distinguishes
@@ -266,6 +268,8 @@ def population_pyramid(data, wave=None, *, weights=True, by=None, bin_width=5,
 
     pal = {**PALETTE, **(colors or {})}
     roster, label, cname = _resolve_roster(data, wave)
+    if by != "country":
+        refuse_pooled(roster, "population_pyramid", "one pyramid would add their people")
     wave_used = label.split()[-1] if cname else wave
     df, basis = _attach(roster, cname, weights, by)
 
@@ -944,6 +948,8 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                             "food_expenditures(), which a frame has already been")
         cname = None
         long_shape = "j" in frame.index.names
+        if long_shape or (by[0] if isinstance(by, (list, tuple)) else by) != "country":
+            refuse_pooled(frame, "lorenz_curve", "one curve would merge their households")
         if long_shape:
             if per == "person":
                 raise ValueError(
