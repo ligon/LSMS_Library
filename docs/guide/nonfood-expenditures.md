@@ -17,7 +17,7 @@ before you add items together.
 | Ethiopia | `30 days` or `12 months`, by item. The forms before 2021-22 say "one month" |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
-| Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items |
+| Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items, and 2023Q3 and 2024Q1 no 6-month items |
 
 Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
@@ -129,6 +129,24 @@ household's two visits for those items.
 Only amounts above 0 are served, so there is no NA and no 0. **A missing row does not
 always mean the household said No.** In the released files 382 items were answered Yes
 with the amount blank or 0, and 11,079 have the Yes/No question blank, nearly all in
-2012-13. These have no row. In Ethiopia the same cases are rows, with NA or 0.
+2012-13. None is in 2023Q3 or 2024Q1. These have no row. In Ethiopia the same cases are rows, with NA or 0.
 
 For poles and for thatch the amount is the value of what the household gathered or bought.
+
+### Wave 5 asks another list
+
+2023Q3 and 2024Q1 ask 116 items, over 7 days, 30 days or 12 months. An item keeps its
+earlier label only where the forms name the same item (62 items). **Even then the window
+can differ**: clothing materials, utensils, bedding, phones, donations and others were asked
+over 6 months before and are asked over 12 now, and laundry over 30 days. Both visits ask
+the 12-month items, so a household's two amounts overlap.
+
+| before | 2023Q3 and 2024Q1 |
+|---|---|
+| Clothes and shoes for men, women, boys and girls | Clothes for adults and for children; shoes, leather sandals, rubber sandals, other footwear |
+| Health care | Health care (excl. pharmaceutical products); Pharmaceutical products |
+| Other clothing materials | Other clothing materials (excl. cotton, silk, polyester, wool); each of the four |
+| Rain gear | Umbrella; Raincoat |
+| House rent, building materials, marriage and funeral costs, mattresses and others | not asked |
+
+So a total over all items is not comparable with the earlier rounds.

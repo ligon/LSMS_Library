@@ -4490,10 +4490,10 @@ Boolean too, so the parquet and the read agree.
 *Cost.*  =nigeria.py=, =_/people_last7days.py= and =data_scheme.yml= are in
 every Nigeria table's hash: a Nigeria re-warm, shared with GH #2179.
 
-* nonfood_expenditures (sect8a-e / sect11a-e) -- long since GH #817
+* nonfood_expenditures (sect8a-e / sect11a-e; W5 sect7a-c / sect6a-c) -- long since GH #817
 
-Item-level household non-food expenditure from the post-planting (=sect8*=) and
-post-harvest (=sect11*=) modules.  =t= is the *round* (=2010Q3=, =2011Q1=, ...),
+Item-level household non-food expenditure from the post-planting (=sect8*=, W5
+=sect7*=) and post-harvest (=sect11*=, W5 =sect6*=) modules.  =t= is the *round* (=2010Q3=, =2011Q1=, ...),
 never the wave directory -- the standard Nigeria PP/PH rule.  =j= is the
 per-round =nonfood_items.json= label.
 
@@ -4533,7 +4533,7 @@ within one window.
 
 Post-planting amounts are =s8q2= ... =s8q10=, post-harvest =s11aq2= ...
 =s11eq10=.  Each submodule is one source file with its own block of item codes,
-the same in all eight rounds:
+the same in the eight rounds of W1-W4 (Wave 5 is in its own section below):
 
 | submodule | item codes | asks about                         | 2010Q3    | 2011Q1    | 2012Q3    | 2013Q1    | 2015Q3    | 2016Q1    | 2018Q3    | 2019Q1    |
 |-----------+------------+------------------------------------+-----------+-----------+-----------+-----------+-----------+-----------+-----------+-----------|
@@ -4631,21 +4631,64 @@ the rest of its block, so 30 days is served.
   the 12-month one (501-517), which the questionnaire (page 56) and the variable
   labels do.  An omission, not a competing window: served as 12 months.
 
-** Stock coverage and a W5-only request (GH #1288)
+** Wave 5 asks another list (GH #2346, 2026-12-24)
 
-The reviewed country concatenator reads the four W1--W4 physical producers.
-Those scripts supply eight logical PP/PH visits.
-Neither W5 visit, =2023Q3= or =2024Q1=, declares this table in the stock configuration.
+2023Q3 is section 7 of the post-planting questionnaire
+(=ghs_panel_w5_pp_household_questionnaire.pdf=, PDF pp. 101-102) and 2024Q1 is
+section 6 of the post-harvest one (=ghs_panel_w5_ph_household_questionnaire.pdf=,
+pp. 88-89).  The two forms print the same questions and items.
 
-On the ordinary backend, a request restricted to those W5 visits can return the typed empty result without reading older nonfood inputs or building Sample.
-This answer is scoped to the reviewed stock Make recipe, the country compiler and the four Wave sources.
-A configured stage, changed producer, custom Makefile or older visit in the selection keeps ordinary build dispatch.
-The shortcut does not write a cache, stamp coverage or determine whether nonfood expenditure was fielded.
+| file (2023Q3 / 2024Q1) | item codes        | window    | 2023Q3: amounts, naira | 2024Q1: amounts, naira |
+|------------------------+-------------------+-----------+------------------------+------------------------|
+| =sect7a= / =sect6a=    | 101-105           | 7 days    | 5,196, 6,342,220       | 5,183, 8,188,490       |
+| =sect7b= / =sect6b=    | 201-249, 327      | 30 days   | 27,098, 88,051,415     | 26,194, 94,732,520     |
+| =sect7c= / =sect6c=    | 301-326, 328-365  | 12 months | 34,188, 323,563,060    | 36,445, 400,075,846    |
 
-The explicit =make= backend still uses its normal builder and cache-verification route.
-A generated warm check with a valid managed nonfood artifact returned the same empty schema for both W5 visits without rereading nonfood inputs, but rebuilt Sample for all ten logical visits.
-The all-visit Sample rule is unchanged.
-See [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] for the generated checks and the scope of that evidence.
+*Windows.*  There is no 6-month block, in either visit.  The questionnaires, both
+interviewer manuals (PP p. 68, PH p. 62) and the variable labels all say 7 days,
+30 days and 12 months.  The basic information document says the 12-month questions
+are new in this form (pp. 17, 24), but its overview of the post-harvest visit
+(p. 12) still lists "last 6 months": not used.
+
+- Items asked over 6 months in W1-W4 (clothing, utensils, bedding, phones,
+  donations, health) are asked over 12 months, and laundry over 30 days.
+- Both visits ask the 12-month items (as in W1 and W2; W3 and W4 asked them at
+  one), so a household's two 12-month amounts overlap.  Do not add them.
+
+*Items.*  W5 has 116 items, under other codes: 301 is infant clothing here and
+kerosene before.  =nonfood_items.json= has its own map for each round.
+- 62 items keep the earlier label, because the forms print the same item.  In four
+  the words after the name differ: water (the W4 post-harvest form leaves out
+  sachets and bottles), recreational (more examples), laundry (soap named as left
+  out) and vitamin supplements (spelling).
+- 54 have a label of their own.  Some look like an earlier item and are not:
+  | W1-W4                                            | W5                                                                            |
+  |--------------------------------------------------+-------------------------------------------------------------------------------|
+  | men's, women's, boys' and girls' clothes, shoes  | adults' and children's clothes; shoes, two kinds of sandals, other footwear    |
+  | Health care ("excluding insurance")              | Health care (excl. pharmaceutical products), and Pharmaceutical products       |
+  | Other clothing materials                         | the same words, but cotton, silk, polyester and wool are now listed separately |
+  | Rain gear ("Umbrella and raincoat")              | Umbrella, and Raincoat                                                        |
+  | Sport & hobby equipment (instruments, toys)      | Sports equipment, Musical instruments, Other personal sporting goods           |
+- Some shared items have new neighbours, which can take spending from them: tyres
+  and car battery beside motor vehicle repair ("service, repair, or parts"), and
+  beauty salon and barber beside personal care goods.
+- Not asked in W5: house rent, building materials, council rates, auto and home
+  insurance, fines, dowry, marriage and funeral costs, mattress, mats, mosquito
+  nets, linens, carpets and drapes, film and camera, poles, thatch.  Bed sheets,
+  curtains and floor coverings are still asked, under their 6-month-block names.
+  Rent paid is in the housing section of the post-harvest visit, not here.
+- The form also prints code 230, a second "Other recreational".  The released files
+  have 232 only.
+
+*Answers.*  Every household has every item, answered yes or no (4,771 and 4,715
+households).  An amount is there exactly where the answer is yes.  No amount is
+blank, 0 or negative, no question is blank, and the forms have no code for "don't
+know" or "refused".  No amount is all nines.  So here, unlike W1 and W2, a missing
+row always means the household said no.  Large amounts are served as recorded (the
+largest is 2,250,000 naira).
+
+The W5-only shortcut of GH #1288, which answered these two visits with an empty
+table, is removed.
 
 ** =demands.org= describes the PRE-canonical shape and does not run
 
@@ -7185,7 +7228,7 @@ file (=_/missing_codes.yml=):
   so a decision on one of their source files would not have reached the table.
   On the maintainer's ruling of 2026-12-22 (GH #2161, item E) they read
   =../Data/= too; the declarations and their guards are gone, and the W5
-  non-food proof (=Country._nigeria_w5_nonfood_answer=) re-pins the four leaf
+  non-food proof (=Country._nigeria_w5_nonfood_answer=, removed with GH #2346) re-pins the four leaf
   digests (2010-11's comment moved too).  No decision is shipped on those
   files, so the table should not move; the follow-up PR's cold arms check it
   frame-equal, base against head (ledger

@@ -33,7 +33,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 # Country's ordinary structural-absence route reads this literal, which the
 # actual concat below consumes. Update or remove the declaration if the
 # compiler or its Make target gains an input outside these physical folders.
-CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19')
+CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19', '2023-24')
 
 X = []
 for t in CONCAT_PHYSICAL_FOLDERS:
@@ -45,7 +45,7 @@ x = pd.concat(X, axis=0)
 
 # Eliminate infinities.  Kept from the pre-#817 script: the wave-level
 # positivity filter passes +inf (inf > 0), so this is still the only place it
-# would be caught.  Measured 0 occurrences across all eight rounds.
+# would be caught.  Measured 0 occurrences across all ten rounds.
 x = x.replace([np.inf, -np.inf], np.nan)
 x = x.dropna(subset=['Expenditure'])
 

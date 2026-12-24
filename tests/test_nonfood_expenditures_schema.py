@@ -78,6 +78,8 @@ EXPECTED_TOTALS = {
     ('Nigeria', '2016Q1'): 133478140.0,
     ('Nigeria', '2018Q3'): 208182611.0,
     ('Nigeria', '2019Q1'): 248757023.0,
+    ('Nigeria', '2023Q3'): 417956695.0,  # GH #2346: summed on the six released files
+    ('Nigeria', '2024Q1'): 502996856.0,
     ('Togo', '2018'): 715996885.0,  # GH #2161: s09cq03 9,999 decoded (was 716,006,884)
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
     ('Ethiopia', '2011-12'): 9090589.0,  # GH #2327: summed on the ten released files
