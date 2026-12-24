@@ -40,24 +40,39 @@ vars={'hhid': 'i',
       's8q6': 'Expenditure',
       's8q8': 'Expenditure',
       's8q10': 'Expenditure',
-      's11aq2': 'Expenditure',  # Has your household consumed [XX] in the past 7 days. 
-      's11bq4': 'Expenditure',  # Has your household consumed [XX] in the past month.
-      's11cq6': 'Expenditure',  # Has your household consumed [XX] in the past month.
-      's11dq8': 'Expenditure',  # Has your household consumed [XX] in the past month.
-      's11eq10': 'Expenditure',  # Has your household consumed [XX] in the past month.
+      's11aq2': 'Expenditure',
+      's11bq4': 'Expenditure',
+      's11cq6': 'Expenditure',
+      's11dq8': 'Expenditure',
+      's11eq10': 'Expenditure',
       'sector': 'rural',  # 1=Urban; 2=Rural
       't':'t'
       }
 
+# GH #2326: the recall window of each submodule, keyed by round and by the
+# amount question read, as the instrument states it.  Sources, quotes and pages:
+# Nigeria/_/CONTENTS.org, "Recall windows, by round and submodule".
+# Nothing is annualised.
+RECALL_WINDOWS = {
+    '2010Q3': {'s8q2': '7 days', 's8q4': '30 days', 's8q6': '6 months',
+               's8q8': '12 months', 's8q10': '12 months'},
+    '2011Q1': {'s11aq2': '7 days', 's11bq4': '30 days', 's11cq6': '6 months',
+               's11dq8': '12 months', 's11eq10': '12 months'},
+}
+
 for t in files.keys():
     for fn in files[t]:
         df = get_dataframe(fn)
+        # One submodule per file, so exactly one amount question.
+        amount, = [c for c in df.columns if c in RECALL_WINDOWS[t]]
         df = df.rename(columns=vars)
+        df['RecallWindow'] = pd.Series(RECALL_WINDOWS[t][amount],
+                                       index=df.index, dtype='string')
 
         df['t'] = t
         df = df.replace({'j':{int(k):v for k,v in lbls[t].items()}})
 
-        df = df[list(set(vars.values()))]
+        df = df[[*dict.fromkeys(vars.values()), 'RecallWindow']]
         C.append(df)
 
 ###################
@@ -95,21 +110,31 @@ x['i'] = x['i'].astype(int).astype(str)
 # `t` stays per-ROUND (2010Q3 / 2011Q1, ...).  Nigeria is post-planting /
 # post-harvest: each wave directory holds two rounds and they are never pooled
 # (.claude/skills/add-feature/pp-ph/SKILL.md).
-x = x.set_index(['i','t','m','j'])['Expenditure']
+x = x.set_index(['i','t','m','j'])[['Expenditure', 'RecallWindow']]
 
 # Sparsity: a household that did not report an item has NO ROW (the convention
 # transformations.food_expenditures_from_acquired documents).  NaN is "not
 # reported"; an exact 0 is a reported zero and carries no expenditure.  Neither
 # moves any total -- there is not one negative value in the corpus.
-x = x.dropna()
-x = x[x > 0]
+x = x.dropna(subset=['Expenditure'])
+x = x[x['Expenditure'] > 0]
 
-x = x.reset_index().drop(columns='m').set_index(['t','i','j'])[['Expenditure']]
+x = x.reset_index().drop(columns='m').set_index(['t','i','j'])[['Expenditure', 'RecallWindow']]
 
 assert x.index.is_unique, (
     f'{int(x.index.duplicated().sum())} duplicate (t, i, j) rows -- a '
     f'household appears under two zones, so dropping `m` collapsed a real key. '
     f'Fix the key; do NOT reduce here (GH #323).')
+per_item = x.groupby(['t', 'j'])['RecallWindow'].nunique(dropna=False)
+assert (per_item == 1).all(), (
+    f'{int((per_item > 1).sum())} (t, j) items carry more than one recall '
+    f'window: two submodules share a label (GH #2326).')
+labels = pd.MultiIndex.from_tuples(
+    [(t, label) for t in files for label in lbls[t].values() if label])
+unnamed = int((~x.index.droplevel('i').isin(labels)).sum())
+assert unnamed == 0, (
+    f'{unnamed} rows have an item code or label that nonfood_items.json does '
+    f'not name (GH #2326).')
 assert len(x) > 0, 'nonfood_expenditures produced no rows'
 
 to_parquet(x, 'nonfood_expenditures.parquet')

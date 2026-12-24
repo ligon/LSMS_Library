@@ -958,3 +958,44 @@ Niger::shocks::code25-rank-inferred:
         slot, registered".
   contents: 'Niger/_/CONTENTS.org, "shocks: coping strategies, the set and the positions (GH #1562)"'
   since: '2026-11-13'
+
+# GH #2364 (maintainer ruling 2026-12-23): ten named parcels, not a rule.
+Niger::plot_features::second-visit-gps-area:
+  waves: ['2011-12']
+  columns: [Area]
+  rule: >-
+    Area is the GPS figure on the second visit's parcel list (square metres / 10,000)
+    on ten named parcels whose first-visit figure is a slip: household 183-4 (two), 183-6,
+    183-9, 183-10 and 183-18, where it is the second figure cut to its thousands, and
+    the four of 153-6, where it is 10, 100, 1,000 and 1,000 times the second figure.
+    MeasuredArea keeps the first-visit figure as recorded.  No other parcel is touched,
+    and the build raises if a pinned figure changes.
+  function: lsms_library.countries.Niger._.niger:derive_ecvma_second_visit_area
+  inputs: lsms_library.countries.Niger._.niger:inputs_ecvma_second_visit_area
+  raw_variables: [hid, as01q03, as01q05, as01q08, as01q09, as01q13]
+  assumptions:
+    - text: >-
+        the second visit's form tells the interviewer to copy the first visit's parcel
+        columns, GPS area included, and to fill the GPS area only where it was blank.
+      basis: questionnaire
+      evidence: ECVMA_Quest_AGR_P2_V10_eng.pdf, Section 1, the instruction above the parcel columns.
+    - text: >-
+        the second figure is another entry of the first reading, not a second measurement.
+      basis: derived-from-data
+      evidence: >-
+        On all ten the two figures share their leading digits and differ only by digits
+        lost at the end.
+    - text: >-
+        the second figure is the right one of the two on these ten parcels.
+      basis: derived-from-data
+      evidence: >-
+        The farmer's estimate is within a factor of 3 of the second figure on all ten
+        (0.50 to 2.88), against 16 to 2,877 times apart at the first visit.
+    - text: >-
+        no rule carries this to other parcels: where the two figures differ by a power of
+        ten (within 0.01 in log10), the estimate is nearer the first in 57 cases and the
+        second in 42.
+      basis: modelling-choice
+      evidence: 'GH #2364, maintainer ruling 2026-12-23: these ten only.'
+  contents: 'Niger/_/CONTENTS.org, "2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)"'
+  since: '2026-12-23'

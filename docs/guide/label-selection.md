@@ -102,6 +102,32 @@ left 32 of 147 foods unrenamed on 42,206 expenditure rows (6.2%).
 Here `'2004-05'` selects the label vocabulary, not the survey waves.
 [Review results](https://github.com/ligon/LSMS_Library/blob/75a4497447b981471580cad7f51bbbaff47603a4/slurm_logs/backlog_review_2026-10-14/verdicts/labels-relabel-787.md#L8).
 
+A cell holding `x` or `---` is a missing label too (maintainer ruling,
+2026-12-23). Mali's wave columns (in `harmonize_food`, `u`,
+`harmonize_input`, `harmonize_labor_source` and `harmonize_industry`; which
+waves each has differs by table) hold `x` where an item occurs in that wave
+and `---` where it does not; neither is a label. In the scalar form
+such a cell is excluded like a blank, so the item keeps its Preferred Label
+and is reported: `Country('Mali').food_acquired(labels='2018-19')` is the
+Preferred view with every food in `labels_unmatched`, where it used to rename
+every food of that wave to `x`. In the dictionary form
+(`labels={'u': '2018-19'}`) a marker or a null target serves the item's
+Preferred Label; it used to serve `x`, or NaN for `---` (the org reader reads
+`---` as NaN). By the maintainer's ruling of 2026-12-23, any missing label
+in the dictionary form serves the Preferred Label, in every country, so every
+other null target does too, where it used to serve NaN: a blank cell in a
+numeric column, and a key the merged table has no cell for in the column (a
+key the cross-country table adds). Measured on `food_acquired`: Niger's
+`u` under `Code`, 20,080 rows now `Gramme`, `Autre`, `Sac de 50 kg` or
+`Sac de 100 kg`, so that column then mixes numbers and names (numeric codes
+for the units that have one, Preferred Labels for those that do not); and
+Tanzania's `u` under each of its three wave columns, 305,975 rows of `Kg`, a
+key from the global `u` table. A blank cell read as `''` is served as `''`,
+as before. The dictionary form has no pass-through report. The rule is
+applied after the mapper, in `_finalize_result`, because the mapper is in the
+EHCVM build closure (a no-op inside it moves 197 of 575 table hashes); the
+change moves none.
+
 Set `LSMS_LABELS_STRICT=1` (also `true` or `yes`) to raise
 `LabelPassThroughError` before renaming or summing. Null `j` is handled by the
 null-index audit instead. Fully covered crosswalks emit no pass-through report.
@@ -312,6 +338,101 @@ with `if 'j' in result.index.names`, and the derived-food path only reaches it
 for tables that have `j` by construction. It is a defensive guard, and
 weakening a defensive guard to match an unrelated case buys nothing. Pinned by
 `test_relabel_j_no_j_level_stays_a_plain_keyerror`.
+
+### A table that spells `j` as `crop` (GH #1964)
+
+`crop_production` and `plot_inputs` index crops by a level most countries
+call `crop`, which `Index Info: level_aliases` maps to `j` (`Feature` renames
+it on assembly). Until GH #1964 the relabel looked only for `j`, so
+`labels='Aggregate'` was silently ignored there, at both `Country` and
+`Feature` level (Nigeria served its 77 Preferred crop labels unchanged).
+Since the ruling of 2026-12-21, `labels=` relabels the declared alias through
+the same contract, from the same food label table: the level keeps its
+country name (`crop`) on a `Country` call; a crop the column does not label
+passes through with `LabelPassThroughWarning`; a country without the column
+raises `LabelUnavailableError`, and `Feature` drops it under Contract B.
+
+Unlike `food_acquired`, these two tables then merge the rows the relabel puts
+on one key (the served index, plus `u` where `u` is a column), by the
+maintainer's rulings of 2026-12-21 and 2026-12-22
+(`lsms_library/_relabel_sum.py`). Rows of distinct source crops that differ
+only in columns declared `additive: true` in `data_info.yml` are summed
+(`min_count=1`, so a column blank in every row stays blank), and stamped
+`::<table>::relabel-sum` where two or more recorded values were added. Rows
+that agree in every column are summed the same way (ruling 2026-12-22): they
+are two records that happen to agree, not one record entered twice. The
+`::<table>::relabel-dedup` keys of 2026-12-21, which served such rows once,
+are retired. `crop_production`'s `Area_ha` is additive (ruling 2026-12-22), so
+two crops' areas add with their harvests, and a yield is kept. Any other
+group, a missing value against a recorded one included, is left as the
+relabel served it, on a repeated index, and every call that serves such a
+group warns `LabelCollisionWarning` (ruling 2026-12-21; its own class, with no
+strict lever), naming the country, table and each wave with its number of
+groups. So does a group in which one source crop is on two or more rows
+beside another crop: summing it would also merge rows the relabel did not
+put together, so it is left and counted as `left_mixed`. A key repeated by
+one source crop alone was not made by the relabel; it is counted as
+`left_one_source_crop` and does not warn. `attrs['labels_collisions']`
+counts the summed (`summed_identical` among them) and the left per country,
+table and wave, and survives `Feature`. A frame without `labels=` is unchanged, and no cache hash moves
+(read path only). Pinned by `tests/test_gh1964_crop_labels.py` and
+`tests/test_gh1964_relabel_sum.py`.
+
+So a real `Feature` call keeps several countries that pass labels through,
+and the pass-through report, keyed by country, carries all of them:
+`Feature('crop_production')(labels='Aggregate')` kept GhanaLSS and Uganda
+with unmatched labels before this change (at `5b50bfdea`), and keeps Malawi
+and Nigeria beside them since (measured 2026-12-21, under
+`LSMS_GRAIN_STRICT=1`).
+
+`Area_ha` is additive only where it is each crop's own area. EthiopiaRHS's is
+each crop's share of its plots: its land roster divides an intercropped
+plot's area equally among the crops. Its table has no plot level, so a
+summed area can be checked only against the household's land, and only in
+1994a, the one wave with plot areas: no crop line exceeds its household's
+land, and a household's lines total a median 0.77 of it and exceed it in 4
+of 1,369 households, by at most 0.125 ha. One summed group exceeds its
+household's land, in one of those 4 households, and is served as summed
+(maintainer ruling, 2026-12-22: no cap, no blank). GhanaLSS 1987-88 and 1988-89 (Q2, acres
+harvested) overlap where a household intercrops: its crop areas sum to a
+median 2.0 times its farmed acres where any line is intercropped, 1.0 where
+none is. No label column gives two GhanaLSS crops
+one label (measured 2026-12-22, and pinned on the config), so none of its
+areas is summed; a crosswalk edit that bucketed two of its crops would sum
+them.
+
+Measured on a warm root, `labels='Aggregate'` (base `4eb1cf2ea`): Nigeria
+relabels 25,587 of 66,090 `crop_production` rows (77 crop values become 73;
+5 crops, 7 rows, pass through) and 23,681 of 96,620 `plot_inputs` rows;
+Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
+with no null crop on either side). Benin, Burkina Faso, Cote d'Ivoire,
+Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
+have no Aggregate column and now raise, where they used to be served their
+Preferred labels.
+
+Two crops of one key do occur. Measured cold in private roots under the
+2026-12-22 rules (on development `dec18ef52`, before and after the build): EthiopiaRHS's
+`crop_production`, which has no plot level, has 2,965 groups under
+`Aggregate`, all summed, 125 of them identical, so its 17,523 rows are
+served as 14,023 on a unique index. Under the 2026-12-21 rules 2,330 of them
+were left, all because `Area_ha` differed, and 125 were served once.
+On that build Nigeria's `plot_inputs` has 2 groups. Seed
+of `Maize` and `Maize (unshelled, on the cob)` on one plot differ in
+`Purchased` and are left; the two forms of groundnut on another are summed.
+`Feature` promotes Nigeria's `u` from a column into the index and collapses the
+left group with a `GrainCollapseWarning`, so under `LSMS_GRAIN_STRICT=1` it
+drops Nigeria's `plot_inputs` there, and keeps its `crop_production`, which
+repeats no key. Both groups are seed lines. The Nigeria seed-line change
+(issue 2351) gives each seed line a key of its own, so with it Nigeria's
+`plot_inputs` forms no group under `Aggregate`. Uganda's `plot_inputs` has 69 groups: 68 summed, 66 of them
+identical rows whose additive values are all blank, so they keep their
+values and carry no key, and 1 left. A group left on a table whose index
+`Feature` need not align is served on a repeated index, and `Feature` does
+not collapse it: Uganda's `crop_production` leaves 2 (`Unit_sold` and
+`KgFactor` differ). Beside another country, `Feature` excludes EthiopiaRHS
+for its index shape, which has no plot level, with or without `labels=`. Until the 2026-12-21 ruling nothing warned there;
+now `LabelCollisionWarning` does, on the `Country` call and on `Feature`
+alike. Each country's `CONTENTS.org` records its groups.
 
 ---
 

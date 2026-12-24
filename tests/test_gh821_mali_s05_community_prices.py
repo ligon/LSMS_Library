@@ -158,6 +158,38 @@ def optional_quotes(mapping):
     return mapping.community_prices_s05(codes, labels)
 
 
+#: A real label shared by three products, in an injected label column.  Mali's
+#: own wave columns hold presence markers (``x`` / ``---``), which are missing
+#: labels (maintainer ruling 2026-12-23), so they no longer put two products on
+#: one key; this column does, so the #1226 key preservation stays tested.
+SHARED = 'Fruits et légumes'
+
+
+@pytest.fixture
+def shared_labels(monkeypatch):
+    """Give Mali's food crosswalk a ``Shared`` column at class level.
+
+    Class level, so the ``Country`` that ``Feature`` builds sees it too.
+    """
+    from lsms_library import Country
+
+    prop = Country.__dict__['categorical_mapping']
+
+    def fget(self):
+        tables = prop.fget(self)
+        if self.name != 'Mali':
+            return tables
+        tables = dict(tables)
+        food = tables['harmonize_food'].copy()
+        food['Shared'] = food['Preferred Label'].map(
+            {'Ail': SHARED, 'Ananas': SHARED, 'Aubergine, Courge': SHARED})
+        tables['harmonize_food'] = food
+        return tables
+
+    monkeypatch.setattr(Country, 'categorical_mapping', property(fget))
+    return 'Shared'
+
+
 def _with_legacy_wave(native):
     eaci = pd.DataFrame(
         {'Price': [110.0], 'Quantity': [25.0], 'Description': ['EAC-I variety']},
@@ -185,9 +217,9 @@ def _supply_quotes(monkeypatch, quotes):
     return Country('Mali', preload_panel_ids=False)
 
 
-@pytest.mark.parametrize('selector', ['2018-19', '2018-19 Label', {'j': '2018-19'}])
+@pytest.mark.parametrize('selector', ['Shared', 'Shared Label', {'j': 'Shared'}])
 def test_optional_coverage_label_preserves_keys_in_country_and_feature(
-        optional_quotes, monkeypatch, selector):
+        optional_quotes, shared_labels, monkeypatch, selector):
     from lsms_library import Feature
     from lsms_library.country import LabelPassThroughWarning
 
@@ -201,7 +233,7 @@ def test_optional_coverage_label_preserves_keys_in_country_and_feature(
     assert set(current.index.get_level_values('variety')) == {'unknown_variety'}
 
     with pytest.warns(LabelPassThroughWarning):
-        unguarded = mali._relabel_j(current, '2018-19', reaggregate=False)
+        unguarded = mali._relabel_j(current, 'Shared', reaggregate=False)
     assert len(unguarded) == 10 and len(unguarded.index.unique()) == 8
 
     with pytest.warns(LabelPassThroughWarning):
@@ -211,8 +243,8 @@ def test_optional_coverage_label_preserves_keys_in_country_and_feature(
     assert actual.index.is_unique and feature.index.is_unique and len(feature) == 11
     ids = actual.index.to_frame(index=False)
     s05 = ids['t'].eq('2018-19')
-    assert ids.loc[s05 & ids['j'].eq('x'), 'variety'].tolist().count('103') == 2
-    assert set(ids.loc[s05 & ids['j'].eq('x'), 'variety']) == {'101', '102', '103'}
+    assert ids.loc[s05 & ids['j'].eq(SHARED), 'variety'].tolist().count('103') == 2
+    assert set(ids.loc[s05 & ids['j'].eq(SHARED), 'variety']) == {'101', '102', '103'}
     assert set(ids.loc[s05 & ids['j'].eq('Invented uncatalogued product'),
                        'variety']) == {'unknown_variety'}
     assert ids.loc[~s05, ['variety', 'obs']].values.tolist() == [['9991', 3]]
@@ -229,7 +261,7 @@ def test_optional_coverage_label_preserves_keys_in_country_and_feature(
 
 @pytest.mark.parametrize('bad_provenance', [pd.NA, 'guess', '999'])
 def test_optional_relabel_refuses_malformed_provenance(
-        optional_quotes, monkeypatch, bad_provenance):
+        optional_quotes, shared_labels, monkeypatch, bad_provenance):
     from lsms_library.country import LabelPassThroughWarning
 
     changed = optional_quotes.reset_index()
@@ -241,11 +273,12 @@ def test_optional_relabel_refuses_malformed_provenance(
     mali = _supply_quotes(monkeypatch, changed.set_index(optional_quotes.index.names))
     with pytest.warns(LabelPassThroughWarning):
         with pytest.raises(ValueError, match='invalid native product provenance'):
-            mali.community_prices(currency=None, labels='2018-19')
+            mali.community_prices(currency=None, labels='Shared')
 
 
 @pytest.mark.parametrize('mixed', [False, True])
-def test_optional_relabel_preserves_old_all_native_keys(optional_quotes, monkeypatch, mixed):
+def test_optional_relabel_preserves_old_all_native_keys(optional_quotes, shared_labels,
+                                                        monkeypatch, mixed):
     from lsms_library.country import LabelPassThroughWarning
 
     old = optional_quotes.reset_index()
@@ -257,9 +290,9 @@ def test_optional_relabel_preserves_old_all_native_keys(optional_quotes, monkeyp
         old['variety'] = old.pop('SourceProductCode')
     mali = _supply_quotes(monkeypatch, old.set_index(optional_quotes.index.names))
     with pytest.warns(LabelPassThroughWarning):
-        actual = mali.community_prices(currency=None, labels='2018-19')
+        actual = mali.community_prices(currency=None, labels='Shared')
     assert actual.index.is_unique and len(actual) == 10
-    assert set(actual.xs('x', level='j').index.get_level_values('variety')) == {
+    assert set(actual.xs(SHARED, level='j').index.get_level_values('variety')) == {
         '101', '102', '103',
     }
     expected_single = 'unknown_variety' if mixed else '104'
@@ -267,18 +300,19 @@ def test_optional_relabel_preserves_old_all_native_keys(optional_quotes, monkeyp
         'variety').tolist() == [expected_single] * 2
 
 
-def test_optional_relabel_keeps_strict_pass_through(optional_quotes, monkeypatch):
+def test_optional_relabel_keeps_strict_pass_through(optional_quotes, shared_labels,
+                                                    monkeypatch):
     from lsms_library.country import LabelPassThroughError
 
     mali = _supply_quotes(monkeypatch, optional_quotes)
     monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
     with pytest.raises(LabelPassThroughError):
-        mali.community_prices(currency=None, labels='2018-19')
+        mali.community_prices(currency=None, labels='Shared')
 
 
 @pytest.mark.parametrize('ordered', [False, True])
 def test_optional_relabel_preserves_native_codes_from_categorical_roundtrip(
-        tmp_path, monkeypatch, ordered):
+        tmp_path, shared_labels, monkeypatch, ordered):
     from lsms_library import Feature
 
     # Distinct v keeps both observation keys unique even if a bad categorical
@@ -304,12 +338,12 @@ def test_optional_relabel_preserves_native_codes_from_categorical_roundtrip(
 
     mali = _supply_quotes(monkeypatch, restored)
     preferred = mali.community_prices(currency=None)
-    actual = mali.community_prices(currency=None, labels='2018-19')
-    pooled = Feature('community_prices')(['Mali'], currency=None, labels='2018-19')
+    actual = mali.community_prices(currency=None, labels='Shared')
+    pooled = Feature('community_prices')(['Mali'], currency=None, labels='Shared')
     pooled = pooled.xs('Mali', level='country')
     for out in (actual, pooled):
         assert out.index.is_unique and len(out) == 2
-        assert out.index.get_level_values('j').tolist() == ['x', 'x']
+        assert out.index.get_level_values('j').tolist() == [SHARED, SHARED]
         variety = out.index.get_level_values('variety')
         assert isinstance(variety, pd.CategoricalIndex) and variety.ordered == ordered
         assert variety.tolist() == out.SourceProductCode.tolist() == ['101', '102']
@@ -319,3 +353,37 @@ def test_optional_relabel_preserves_native_codes_from_categorical_roundtrip(
         pd.testing.assert_frame_equal(
             out.reset_index(drop=True), preferred[out.columns].reset_index(drop=True),
             check_exact=True)
+
+
+def test_wave_marker_column_serves_the_preferred_view(optional_quotes, monkeypatch):
+    """``labels='2018-19'`` on Mali is the Preferred view, every food reported.
+
+    Mali's ``2018-19`` column holds only ``x`` (the item occurs in that wave)
+    and ``---`` (it does not).  Both are missing labels (maintainer ruling
+    2026-12-23), so every product keeps its Preferred Label and stays
+    distinct, which is what the 1 December #1226 ruling requires.
+    """
+    from lsms_library import Feature
+    from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
+
+    mali = _supply_quotes(monkeypatch, _with_legacy_wave(optional_quotes))
+    preferred = mali.community_prices(currency=None)
+    pooled_preferred = Feature('community_prices')(['Mali'], currency=None)
+    j = preferred.index.get_level_values('j')
+    for selector in ('2018-19', '2018-19 Label', {'j': '2018-19'}):
+        with pytest.warns(LabelPassThroughWarning):
+            actual = mali.community_prices(currency=None, labels=selector)
+        report = actual.attrs['labels_unmatched']
+        assert report['n_unmatched'] == report['n_values'] == j.nunique()
+        assert report['rows'] == len(preferred) == 11
+        a, p = actual.copy(), preferred.copy()
+        a.attrs, p.attrs = {}, {}
+        pd.testing.assert_frame_equal(a, p, check_exact=True)
+        with pytest.warns(LabelPassThroughWarning):
+            pooled = Feature('community_prices')(['Mali'], currency=None, labels=selector)
+        a, p = pooled.copy(), pooled_preferred.copy()
+        a.attrs, p.attrs = {}, {}
+        pd.testing.assert_frame_equal(a, p, check_exact=True)
+    monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
+    with pytest.raises(LabelPassThroughError):
+        mali.community_prices(currency=None, labels='2018-19')
