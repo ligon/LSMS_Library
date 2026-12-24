@@ -301,10 +301,12 @@ all Togo.
    2018-19 414/4 left as filed.  The question as put:  2018-19 761/3: 280,000,000 CFA for 140,000 L of herbicide
    (a third of the wave's payments).  Inorganic fertilizer bought by the kilogram, 50 kg or more,
    at 25-75 times the median price per kg (a sack's price paid per kilogram?): 13 lines in 2018-19
-   (CFA 103,818,185), 5 in 2021-22 (52,017,700); 0 or 1 per wave elsewhere.  [2026-12-24: re-measured,
-   13 and 5 lines again (`out/civ-ext`, `scripts-agwem/civpay/civ_extremes.py`; the
-   median is that of the same input in the same unit) total 98,812,125 and 48,525,000.  The first
-   totals could not be reproduced and are corrected in `CONTENTS.org`.]
+   (CFA 103,818,185), 5 in 2021-22 (52,017,700); 0 or 1 per wave elsewhere.  [2026-12-24: corrected.
+   103,818,185 and 52,017,700 are the payments of all 59 and 57 lines in the 25-75 times band,
+   whatever their quantity (recomputed from `out/pay-facts1/lines`, the pooled median of inorganic
+   fertilizer by the kilogram, 310 and 350).  The 13 and 5 lines of 50 kg or more pay 98,812,125
+   and 48,525,000; each input's own median (`out/civ-ext`, `scripts-agwem/civpay/civ_extremes.py`)
+   selects the same lines.  Corrected in `CONTENTS.org`.]
 3. **Quantity bought equal to the amount paid** (the amount typed twice?), payment 500 or more:
    Togo 6 / 1, CIV 1 / 10, Benin 3 / 4, Senegal 6 / 5, GB 2 / 10 (2018-19 / 2021-22).  This is
    `Quantity_purchased`'s question, not the payment's; the payment looks right on those lines.
@@ -509,7 +511,8 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
   - served CFA: 2018-19 864,661,090 to 490,070,965, 2021-22 655,044,765 to 608,102,765 (§6).
 - The Extremes lines (`out/civ-ext`, `scripts-agwem/civpay/civ_extremes.py`): with the CONTENTS
   criterion (50 kg or more, 25-75 times the median of the same input in the same unit), 13 lines
-  in 2018-19 (CFA 98,812,125) and 5 in 2021-22 (48,525,000); 11 and 4 of them pinned; the other
+  in 2018-19 (CFA 98,812,125) and 5 in 2021-22 (48,525,000), the same lines the 12-23 pooled
+  median selected (§7, Q2); 11 and 4 of them pinned; the other
   three (2018-19 789/3 NPK 75 kg for 1,125,000 and 1044/12 NPK 67.5 kg for 880,875; 2021-22 473/28
   urea 50 kg for 625,000) are below the ruling's 100 kg and stay as filed.  With the search
   (100 kg or more, 20-90 times): 11 and 4, all pinned.  3,650 g used: 109 lines, 92 grappes,
@@ -527,7 +530,14 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
   `lsms_library.derivations.union_keys` and `lsms_library.ehcvm.served_unit_labels`; an edit to
   either will re-warm the country.  The `data_info.yml` note moves nothing.
 - `git merge-tree` of `6a714dd86` (the note) against `sweep/monetary-columns-20261224`
-  (`f9e7c9d51`, which adds 37 lines to `data_info.yml`): clean.
+  (`f9e7c9d51`, which adds 37 lines to `data_info.yml`): clean.  Of `686b1ea12` (the head with the
+  appended `CONTENTS.org` entry): against `f9e7c9d51` and GitHub development `48d407485`, clean;
+  against `sweep/civ-relationship-20261223` (`d15d0ad2b`), `CONTENTS.org` auto-merges and the one
+  conflict, `.github/pr_data_shards.json`, is that branch's with development itself (the same
+  merge-tree from `48d407485` conflicts there); against `sweep/civ-relationship-codes-20261224`
+  (`1786cd3f0`), the same shards conflict and one of this branch's own:
+  `CotedIvoire/_/derivations.yml`, where both branches append entries at the end of the file
+  (resolve by keeping both blocks).
 - Changed test files (`scripts-agwem/civpay/civ_wrap.sh`, at `03af64312`, `out/civ-wrap4`): config
   tier (`-m "not requires_s3"`, the five changed files plus `test_derivations.py`) 152 passed;
   plain, data included, 264 passed; through `scripts/private_ci_check.py` and the shard plugin

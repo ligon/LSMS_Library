@@ -2294,8 +2294,10 @@ its herbicide spending.  Inorganic fertilizer bought by the kilogram at 25 to 75
 median price per kg, on 50 kg or more, looks like a 50 kg sack's price paid per kilogram: 13 lines
 in 2018-19 (CFA 98,812,125, e.g. 1049/9 urea 1,450 kg for 18,850,000 and 1037/1, 1037/2 NPK
 1,000 kg for 13,450,000 each) and 5 in 2021-22 (CFA 48,525,000, e.g. 1016/6 NPK 1,250 kg for
-31,250,000).  [2026-12-24: the two totals re-measured; first written as 103,818,185 and
-52,017,700, which could not be reproduced.  The median is that of the same input in the same unit.]  The other countries have 0 or 1 such line per wave.
+31,250,000).  [2026-12-24: the two totals corrected.  They were first written as 103,818,185
+and 52,017,700, which are the payments of all 59 and 57 lines in the 25-75 times band, whatever
+their quantity.  The median is that of all inorganic fertilizer bought by the kilogram (310 and 350
+a kg); each input's own median selects the same 13 and 5 lines.]  The other countries have 0 or 1 such line per wave.
 
 *Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
 other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
