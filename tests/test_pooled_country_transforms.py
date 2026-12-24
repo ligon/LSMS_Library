@@ -2,8 +2,9 @@
 
 Ids, round labels, units and prices are local to a country, so a transform given
 a ``Feature()`` frame must serve each country what that country alone gives, or
-refuse.  ``REGISTRY`` classifies every public function of ``MODULES``; a new one
-fails ``test_every_public_function_is_classified`` until somebody has.
+refuse.  Every public function of ``MODULES`` is listed in ``KEEPS``, ``REFUSES``
+or ``OTHER``, and every module in ``MODULES`` or ``ELSEWHERE``; a new one
+fails here, with a message that says what to add.
 
 The two synthetic countries share wave, households, clusters, plots, items and
 units, and differ in prices and in what a container weighs.
@@ -44,6 +45,23 @@ ELSEWHERE = {
         config country coverage_matrix data_access dvc_permissions errors feature notes paths
         provenance source_access util yaml_utils''',
 }
+ADD_A_FUNCTION = '''
+{names} (in lsms_library) are not listed in tests/test_pooled_country_transforms.py.
+A Feature() frame holds several countries, whose household ids, waves, units and prices
+mean different things.  Give each function one entry there:
+  KEEPS    it returns, for each country, what that country alone gives.  Add
+           'name': [(maker, call)], where maker(k) builds one country's frame (reuse food,
+           crop, roster, labor, ... above).  _pooled.per_country does the splitting.
+  REFUSES  it raises on several countries: 'name': (maker, call).  See _pooled.refuse_pooled.
+  OTHER    it never receives a frame of several countries, or another test covers that:
+           'name': 'the reason' or 'tests/file.py::test_name'.
+'''
+ADD_A_MODULE = '''
+lsms_library modules {names} are not listed in tests/test_pooled_country_transforms.py.
+If a user can hand a served table to one of the module's functions, add the module to
+MODULES; its public functions then each need an entry too.  Otherwise add its name to the
+line of ELSEWHERE that says why not (for example "build one country's tables").
+'''
 WAVE = '2010-11'
 
 pytestmark = pytest.mark.filterwarnings('ignore')
@@ -68,8 +86,10 @@ def food(k):
                                  Price=kg * price * k))
                 rows.append(dict(key, j=j, u=u, s='produced', Quantity=q,
                                  Expenditure=np.nan, Price=np.nan))
+        # One amount is missing in A and three in B, so their counts differ.
         rows.append(dict(key, j='Rice', u='Tin', s='purchased', Quantity=2.,
-                         Expenditure=np.nan if h == 0 else 5. * k, Price=np.nan))
+                         Expenditure=np.nan if h < (1 if k == 1 else 3) else 5. * k,
+                         Price=np.nan))
     return _frame(rows, ['t', 'v', 'i', 'j', 'u', 's'])
 
 
@@ -299,7 +319,8 @@ OTHER = {
     **dict.fromkeys(['legacy_area_output', 'legacy_locality', 'pp_ph_area_t', 'main',
                      'value_disposition', 'unlist_derivations', 'settle_derivations',
                      'last_purchase_screen', 'section_7b_unit_labels', 'attach_attrs',
-                     'ehcvm_unit_weight_spread', 'load_spine'], 'one country, named'),
+                     'ehcvm_unit_weight_spread', 'load_spine', 'load_not_served',
+                     'report_not_served'], 'one country, named'),
     **dict.fromkeys(['merge_unit_kg_attrs', 'merge_attrs', 'valuation_inputs',
                      'quantity_reports', 'conversion_targets'], 'records, keyed by country'),
     **dict.fromkeys(['read_holdout', 'check_shipped_factors', 'check_valuation',
@@ -321,9 +342,8 @@ def _public(module):
 def test_every_public_function_is_classified():
     names = set().union(*map(_public, MODULES))
     listed = [*KEEPS, *REFUSES, *OTHER]
-    assert not names - set(listed), (
-        'say in this file what these do with a frame of several countries: '
-        f'{sorted(names - set(listed))}')
+    new = sorted(names - set(listed))
+    assert not new, ADD_A_FUNCTION.format(names=', '.join(new))
     assert set(listed) - names == {'panel_attrition'}
     assert len(listed) == len(set(listed))
 
@@ -333,7 +353,8 @@ def test_every_module_is_placed():
     found = {p.stem for p in package.glob('*.py')} | {
         p.parent.name for p in package.glob('*/__init__.py')}
     placed = [*MODULES, *' '.join(ELSEWHERE.values()).split()]
-    assert {m for m in found if not m.startswith('_')} - set(placed) - {'countries'} == set()
+    new = sorted({m for m in found if not m.startswith('_')} - set(placed) - {'countries'})
+    assert not new, ADD_A_MODULE.format(names=', '.join(new))
     assert len(placed) == len(set(placed))
 
 
@@ -507,9 +528,11 @@ def test_what_a_function_records_is_kept_by_country():
     frame.attrs['population'] = {'A': 1, 'B': 2}
     got = T.food_expenditures_from_acquired(frame, basis='total', valuation='own_price')
     assert got.attrs['population'] == {'A': 1, 'B': 2} and 'country' not in got.attrs
-    alone = T.food_expenditures_from_acquired(food(7.), basis='total', valuation='own_price')
-    assert got.attrs['valuation_sources']['B'] == alone.attrs['valuation_sources']
-    assert set(got.attrs['valuation_sources']) == {'A', 'B'}
+    want = {c: T.food_expenditures_from_acquired(
+        food(k), basis='total', valuation='own_price').attrs['valuation_sources']
+        for c, k in (('A', 1.), ('B', 7.))}
+    assert want['A'] != want['B']
+    assert got.attrs['valuation_sources'] == want
 
 
 def test_an_error_names_its_country():

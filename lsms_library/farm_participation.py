@@ -18,7 +18,8 @@ re-warms exactly the participating countries:
 
 Read side -- called from ``Country._finalize_result`` and from
 ``feature._ATTRS_CARRIERS``; in ``_build_registry._EXCLUDED_CALLABLES``, so an
-edit moves no hash: :func:`attach_attrs`, :func:`merge_attrs`.
+edit moves no hash: :func:`attach_attrs`, :func:`report_not_served`,
+:func:`merge_attrs`.
 
 ``Response`` (rulings 1 and 6):
 
@@ -49,6 +50,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+import warnings
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -500,6 +502,47 @@ def attach_attrs(df: pd.DataFrame, country: str, country_dir: str | Path) -> pd.
         rec.update({k: int(v) for k, v in spine.get(str(t), {}).items()})
         record[str(t)] = rec
     df.attrs[ATTRS_KEY] = {country: record}
+    return df
+
+
+class WaveNotServedWarning(UserWarning):
+    """A requested wave has no farm_participation rows, and the country says why."""
+
+
+def load_not_served(country_dir: str | Path) -> dict[str, str]:
+    """``{t: reason}``: the ``_not_served`` entry of the country's spine file,
+    the waves whose form asks and whose release holds no answer to serve."""
+    path = Path(country_dir) / '_' / SPINE_FILE
+    if not path.exists():
+        return {}
+    with path.open() as fh:
+        return {str(t): str(why) for t, why in json.load(fh).get('_not_served', {}).items()}
+
+
+def report_not_served(df: pd.DataFrame, country: str, country_dir: str | Path,
+                      waves: Iterable[str] | None = None) -> pd.DataFrame:
+    """Say why a requested wave has no rows.
+
+    Each such wave gets a record with no households and its ``not_served``
+    reason in ``attrs['farm_participation']``.  A caller who names the wave is
+    also warned (:class:`WaveNotServedWarning`).  No row changes.
+    """
+    if not isinstance(df, pd.DataFrame):
+        return df
+    asked = None if waves is None else {str(w) for w in waves}
+    missing = {t: why for t, why in load_not_served(country_dir).items()
+               if asked is None or t in asked}
+    if not missing:
+        return df
+    held = df.attrs.get(ATTRS_KEY, {}) or {}
+    record = dict(held.get(country, {}))
+    for t, why in missing.items():
+        record[t] = {'households': 0, 'responses': {}, 'disagreements': {}, 'not_served': why}
+    df.attrs[ATTRS_KEY] = {**held, country: record}
+    if asked is not None:
+        for t, why in missing.items():
+            warnings.warn(f'{country}/{TABLE} has no rows for {t}: {why}',
+                          WaveNotServedWarning, stacklevel=6)
     return df
 
 
