@@ -190,12 +190,14 @@ def test_plot_inputs_reads_the_screen_in_w1_to_w3_only():
 #: False as their only payload (no quantity, u filled 'Unknown' because of it).
 #: 3,742 of them are now all-NA and leave the table: 1,178 / 945 / 41 / 1,086 /
 #: 492.  The other 39 answer yes to s11eq3 and stay (ruling 2026-12-23): KEPT.
+#: Re-pinned by GH #2351, which serves the 788 answered lines a keep-first dedup
+#: dropped (215 / 152 / 126 / 184 / 111; tests/test_gh2351_nigeria_seed_lines.py).
 SERVED = {
-    ('2010Q3', 'False'): 8436, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2462,
-    ('2012Q3', 'False'): 9707, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1734,
-    ('2015Q3', 'False'): 9844, ('2015Q3', 'NA'): 16, ('2015Q3', 'True'): 1812,
-    ('2018Q3', 'NA'): 14091,
-    ('2023Q3', 'NA'): 9989,
+    ('2010Q3', 'False'): 8572, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2541,
+    ('2012Q3', 'False'): 9820, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1773,
+    ('2015Q3', 'False'): 9932, ('2015Q3', 'NA'): 17, ('2015Q3', 'True'): 1849,
+    ('2018Q3', 'NA'): 14275,
+    ('2023Q3', 'NA'): 10100,
 }
 #: Seed rows served with nothing but u = Unknown ("seed used, amount unknown"),
 #: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
