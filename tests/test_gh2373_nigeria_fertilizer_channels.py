@@ -233,6 +233,9 @@ def script_calls():
     for node in tree.body:
         if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
                 and getattr(node.value.func, 'id', None) == '_fert_file'):
+            assert all(isinstance(a, ast.Constant) for a in node.value.args), (
+                "plot_inputs.py: _fert_file must name its wave and file as string "
+                "literals, so that the cache hash sees the file's DVC sidecar (GH #2373)")
             source, literal = (a.value for a in node.value.args)
             assert [e.id for e in node.targets[0].elts] == ['path', 'channels']
             assert literal == f'../{source}/Data/' + NG.FERT_LONG_SOURCES[source][0]

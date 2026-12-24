@@ -7731,9 +7731,11 @@ cost under 10 naira per kg (W1 62 of 2,000, W3 92 of 1,950).  2015Q3 household
 1,000, which the mixed-unit rule may leave in different units.
 
 *Cost.*  =nigeria.py= and =plot_inputs.py= are in every Nigeria table's hash,
-so each of the two changes re-warms Nigeria and nothing else: 24 of 567
-L2-country hashes and 240 of 2,371 wave hashes for the purchase columns, 24 of
-570 and 240 of 2,387 for the hundredths rule (against the merge with
-development), each time the set a no-op edit moves; =build_transforms_fingerprint=
-0 of 50 and =framework_imports_fingerprint= 0 of 38.  =derivations.yml= is not a
-build input.  Tests: =tests/test_gh2373_nigeria_fertilizer_channels.py=.
+so the change re-warms Nigeria and nothing else: against development
+(=e73e1dfe1=) 24 of 570 L2-country hashes and 240 of 2,387 wave hashes move,
+the set a no-op edit moves; =build_transforms_fingerprint= 0 of 50 and
+=framework_imports_fingerprint= 0 of 38.  =derivations.yml= is not a build
+input.  The script names each W1-W3 fertilizer file as a string literal
+(=_fert_file=), because the hash takes a source's DVC sidecar only from a
+literal; built from =FERT_LONG_SOURCES=, the three =sect11d= files had left the
+hash.  Tests: =tests/test_gh2373_nigeria_fertilizer_channels.py=.
