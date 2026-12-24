@@ -4844,7 +4844,7 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
             'input_obs': 'row:' + source_ref + ':' + positions.astype('string') + '/field:' + qcol,
             'Carrier_role': SEED_ACQUISITION_ROLE,
             'Acquisition_quantity': quantity, 'Acquisition_unit': unit,
-            'Acquisition_value': value, 'Acquisition_kind': kind,
+            'Acquisition_value': value, 'Value_purchased': value, 'Acquisition_kind': kind,
             'Acquisition_flag': _use_answer(raw, flag),
             'Acquisition_source': raw[source].astype('string') if source in raw else pd.NA,
             'Source_path': path, 'Source_sidecar_sha256': source_ref.rsplit(':', 1)[1],
@@ -4907,6 +4907,87 @@ def _append_seed_acquisitions(legacy, components):
         extra[name] = legacy[name].iloc[:0].reindex(extra.index)
     out = pd.concat([legacy, extra])
     out.attrs = dict(legacy.attrs)
+    return out
+
+
+#: ``Carrier_role`` of a Module F purchase row (#2395).  Coupon purchases (Module E) are
+#: not served; served one day, they need a role of their own.
+INPUT_PURCHASE_ROLE = 'reported_F_purchase'
+
+#: ``Binding_status`` of a purchase recorded after "No, did not buy" (#2006's rule).
+PURCHASE_AFTER_NO = 'recorded_after_No_to_purchase'
+
+#: Module F's purchase sources: quantity, unit, value.  F07/F10 is the cross-section's
+#: one source; F16, F26 and F36 are the panel's three, and the third has no value question.
+_F_SLOTS = (('ag_f07a', 'ag_f07b', 'ag_f10'), ('ag_f16a', 'ag_f16b', 'ag_f19'),
+            ('ag_f26a', 'ag_f26b', 'ag_f29'), ('ag_f36a', 'ag_f36b', None))
+_F_2024_FIELDS = ('ag_f0c', 'ag_f04', 'ag_f07a', 'ag_f07b', 'ag_f10')
+
+#: Module F units, in the spellings ``u`` is served in.
+_MWI_F_UNIT_LABELS = {**_MWI_FERT_UNIT_LABELS, **_MWI_ORGANIC_UNIT_LABELS,
+                      8: 'Litre', 9: 'Millilitre'}
+
+
+def _input_purchase_block(df, *, t, source_ref, row_positions, code):
+    """Module F: fertilizer, manure and chemicals bought without a coupon (#2395).
+
+    One ``Farm-level`` row per recorded purchase (household, input, source), because the
+    survey asks what the household bought and not for which plot.  Nothing is summed or
+    split: the household's total is the sum of its rows.  ``Quantity`` is missing, since
+    the amount used is Module D's.  A blank payment is missing and a recorded 0 is 0.
+
+    A source enters where it records a quantity or a value; a line that says "Yes" (F04)
+    and records nothing gives one row on its first source.  ``Purchased`` is F04 as
+    answered, and a purchase recorded after a "No" is marked :data:`PURCHASE_AFTER_NO`.
+    ``code`` is the input code, 0 for organic; one with no label (one line, 17, in
+    2013-14) makes no row.  ``input_obs`` names the release row and the quantity field.
+    """
+    from lsms_library.transformations import U_UNKNOWN
+
+    raw = df.reset_index(drop=True)
+    codes = _int_codes(pd.Series(code).reset_index(drop=True))
+    label = _input_labels(codes.replace(0, _MWI_INPUT_ORGANIC))
+    bought = _use_answer(raw, 'ag_f04')
+    slots = [s for s in _F_SLOTS if s[0] in raw]
+    number = lambda c: (pd.to_numeric(raw[c], errors='coerce').astype('Float64') if c in raw
+                        else pd.Series(pd.NA, index=raw.index, dtype='Float64'))
+    recorded = pd.DataFrame({q: number(q).notna() | number(v).notna() for q, _, v in slots})
+    recorded[slots[0][0]] |= bought.fillna(False).astype(bool) & ~recorded.any(axis=1)
+    pieces = []
+    for q, u, v in slots:
+        unit = _int_codes(raw[u])
+        name = unit.map(_MWI_F_UNIT_LABELS).astype('string')
+        name = name.fillna('Input unit code ' + unit.astype('string'))
+        name = name.fillna(U_UNKNOWN).where(number(q).notna())
+        piece = pd.DataFrame({
+            't': t, 'i': raw['hhid'].astype('string'), 'plot_id': 'Farm-level',
+            'input': label, 'crop': NOT_CROP_SPECIFIC, 'u': U_UNKNOWN,
+            'input_obs': [f'row:{source_ref}:{p}/field:{q}' for p in row_positions],
+            'Purchased': bought, 'Quantity_purchased': number(q), 'Unit_purchased': name,
+            'Value_purchased': number(v), 'Carrier_role': INPUT_PURCHASE_ROLE,
+            'Binding_status': pd.Series(PURCHASE_AFTER_NO, index=raw.index, dtype='string')
+                                .where(bought.eq(False).fillna(False).astype(bool)),
+        })
+        pieces.append(piece[recorded[q] & label.notna()])
+    out = pd.concat(pieces, ignore_index=True)
+    keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
+    if out['i'].isna().any():
+        raise ValueError('Malawi F purchase lacks household identity')
+    return out.astype({k: 'string' for k in keys}).set_index(keys)
+
+
+def _append_input_purchases(frame, purchases):
+    """Append the Module F rows after the seed rows; no existing row or dtype moves."""
+    extra = pd.concat(purchases)
+    if not extra.index.is_unique or extra.index.isin(frame.index).any():
+        raise ValueError('Malawi F purchase has colliding source keys')
+    extra.index = extra.index.set_levels([
+        level.astype(frame.index.levels[n].dtype) for n, level in enumerate(extra.index.levels)])
+    typed = pd.DataFrame({
+        name: (extra[name].astype(frame[name].dtype) if name in extra
+               else frame[name].iloc[:0].reindex(extra.index)) for name in frame})
+    out = pd.concat([frame, typed])
+    out.attrs = dict(frame.attrs)
     return out
 
 

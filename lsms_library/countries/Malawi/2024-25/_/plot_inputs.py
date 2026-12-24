@@ -1,4 +1,4 @@
-"""Malawi 2024-25 rainy plot inputs (D/G) and seed acquisition (H).
+"""Malawi 2024-25 rainy plot inputs (D/G), seed acquisition (H) and purchases (F, #2395).
 
 Keep the IHS6 interview in full for shared IHPS refreshment households.
 See ledger 1275-malawi-plot-inputs, sections 2-5, for the exact held v01
@@ -13,10 +13,12 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
-from malawi import (CS_24, _H_2024_FIELDS, _H_SLOTS_XS, _append_seed_acquisitions,
+from malawi import (CS_24, _F_2024_FIELDS, _H_2024_FIELDS, _H_SLOTS_XS,
+                    _append_input_purchases, _append_seed_acquisitions,
                     _crop_2024_covers, _crop_2024_ids, _crop_2024_require_columns,
                     _crop_2024_seed_labels, _crop_2024_select, _fertilizer_block,
-                    _organic_block, _pesticide_block, _seed_acquisition_block,
+                    _input_purchase_block, _organic_block, _pesticide_block,
+                    _seed_acquisition_block,
                     _seed_block, _seed_gift_block, _seed_purchase_block,
                     _seed_source_reference, assemble_plot_inputs, derive_seed_line_no_payload)
 
@@ -28,9 +30,11 @@ _D_COLUMNS = ('gardenid', 'plotid', 'ag_d36', 'ag_d37a', 'ag_d37b', 'ag_d38',
 _G_COLUMNS = ('gardenid', 'plotid', 'crop_code', 'ag_g04a', 'ag_g04b', 'ag_g0f')
 _DTA = (
     ('Cross_Sectional', 'case_id', '../Data/Cross_Sectional/ag_mod_d.dta',
-     '../Data/Cross_Sectional/ag_mod_g.dta', '../Data/Cross_Sectional/ag_mod_h.dta'),
+     '../Data/Cross_Sectional/ag_mod_g.dta', '../Data/Cross_Sectional/ag_mod_h.dta',
+     '../Data/Cross_Sectional/ag_mod_f.dta'),
     ('Panel', 'y5_hhid', '../Data/Panel/ag_mod_d_24.dta',
-     '../Data/Panel/ag_mod_g_24.dta', '../Data/Panel/ag_mod_h_24.dta'),
+     '../Data/Panel/ag_mod_g_24.dta', '../Data/Panel/ag_mod_h_24.dta',
+     '../Data/Panel/ag_mod_f_24.dta'),
 )
 _GRAIN = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
 
@@ -74,8 +78,8 @@ def _prefinal():
     pn_cover = _read('../Data/Panel/hh_mod_a_filt_24.dta')
     xs_ids, pn_ids, refresh = _crop_2024_covers(xs_cover, pn_cover, table='plot_inputs')
     owners = ((xs_ids, (), CS_24), (pn_ids, refresh, ''))
-    pieces, purchases, gifts, components, lines = [], [], [], [], []
-    for (half, id_field, d_file, g_file, h_file), owner in zip(_DTA, owners):
+    pieces, purchases, gifts, components, bought, lines = [], [], [], [], [], []
+    for (half, id_field, d_file, g_file, h_file, f_file), owner in zip(_DTA, owners):
         d = _owned(d_file, id_field, _D_COLUMNS, owner)
         g = _owned(g_file, id_field, _G_COLUMNS, owner)
         h = _owned(h_file, id_field, _H_2024_FIELDS, owner)
@@ -100,14 +104,18 @@ def _prefinal():
         components.append(_seed_acquisition_block(
             h, t=WAVE, source_half=half, row_positions=h['_source_row'].tolist(),
             source_ref=_seed_source_reference(h_file, script_path=__file__)))
+        f = _owned(f_file, id_field, _F_2024_FIELDS, owner)
+        bought.append(_input_purchase_block(
+            f, t=WAVE, row_positions=f['_source_row'].tolist(), code=f['ag_f0c'],
+            source_ref=_seed_source_reference(f_file, script_path=__file__)))
 
     plot = assemble_plot_inputs(WAVE, pieces, purchases, gifts)
-    return plot, components, pd.concat(lines, ignore_index=True)
+    return plot, components, bought, pd.concat(lines, ignore_index=True)
 
 
 def build_plot_inputs():
-    plot, components, _ = _prefinal()
-    out = _append_seed_acquisitions(plot, components)
+    plot, components, bought, _ = _prefinal()
+    out = _append_input_purchases(_append_seed_acquisitions(plot, components), bought)
     if list(out.index.names) != _GRAIN or not out.index.is_unique or out.empty:
         raise ValueError('Malawi 2024-25 plot_inputs has empty or non-unique source grain')
     return out
@@ -115,7 +123,7 @@ def build_plot_inputs():
 
 def inputs_seed_deletions():
     """Return the original admitted G fields of unserved, owned seed lines."""
-    plot, _, lines = _prefinal()
+    plot, _, _, lines = _prefinal()
     gone = plot.loc[derive_seed_line_no_payload(plot)].index.get_level_values('input_obs')
     selected = lines.loc[lines['input_obs'].isin(gone)].set_index(['t', 'i', 'input_obs'])
     if len(selected) != len(gone):

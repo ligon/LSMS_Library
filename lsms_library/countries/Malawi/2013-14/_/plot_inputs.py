@@ -14,6 +14,8 @@ Sources (flat Data/):
   * AG_MOD_H_13 -- purchased seed (hh, crop): ag_h16a/b + ag_h19,
     ag_h26a/b + ag_h29; crop ag_h0c.  Seed received for free ag_h38a/b,
     in its own columns (GH #1190).
+  * AG_MOD_F_13 -- fertilizer, manure and chemicals bought (hh, input):
+    Farm-level rows (#2395).  The input is ag_f0d, or organic on line 101.
 
 i = format_id(y2_hhid), aligning with plot_features / crop_production.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
@@ -30,16 +32,19 @@ from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     _seed_block, _seed_purchase_block, _seed_gift_block,
                     assemble_plot_inputs, _seed_source_reference,
-                    _seed_acquisition_block, _append_seed_acquisitions)
+                    _seed_acquisition_block, _append_seed_acquisitions,
+                    _input_purchase_block, _append_input_purchases)
 
 
 WAVE = '2013-14'
 G_SOURCE = '../Data/AG_MOD_G_13.dta'
 H_SOURCE = '../Data/AG_MOD_H_13.dta'
+F_SOURCE = '../Data/AG_MOD_F_13.dta'
 
 d = get_dataframe('../Data/AG_MOD_D_13.dta', convert_categoricals=False)
 g = get_dataframe(G_SOURCE, convert_categoricals=False)
 h = get_dataframe(H_SOURCE, convert_categoricals=False)
+f = get_dataframe(F_SOURCE, convert_categoricals=False)
 g_rows = np.arange(len(g))
 h_rows = np.arange(len(h))
 
@@ -48,6 +53,7 @@ d['plotkey'] = d['ag_d00'].apply(format_id)
 g['hhid'] = g['y2_hhid'].apply(format_id)
 g['plotkey'] = g['ag_g00'].apply(format_id)
 h['hhid'] = h['y2_hhid'].apply(format_id)
+f['hhid'] = f['y2_hhid'].apply(format_id)
 
 # Q39 (IHPS 2013 agriculture questionnaire, PDF/printed p.15) prints, per
 # application, TYPE / QUANTITY / UNIT / ENUMERATOR: TOTAL KGs / NUMBER OF
@@ -89,6 +95,9 @@ df = assemble_plot_inputs(WAVE, pieces, seed_purchase, seed_gift)
 df = _append_seed_acquisitions(df, [_seed_acquisition_block(
     h, t=WAVE, source_half='single', row_positions=h_rows,
     source_ref=_seed_source_reference(H_SOURCE, script_path=__file__))])
+df = _append_input_purchases(df, [_input_purchase_block(
+    f, t=WAVE, row_positions=range(len(f)), code=f['ag_f0d'].mask(f['ag_f0b'].eq(101), 0),
+    source_ref=_seed_source_reference(F_SOURCE, script_path=__file__))])
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"

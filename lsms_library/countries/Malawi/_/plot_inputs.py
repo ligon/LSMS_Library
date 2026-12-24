@@ -9,8 +9,7 @@ _finalize_result.
 
 The five IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
 2019-20, 2024-25).  2004-05
-(IHS2) is DEFERRED: its agricultural file is household-level aggregated,
-with no plot-level input roster.
+(IHS2) is not wired; its ``sec_o.dta`` records inputs per plot (#2395).
 """
 import pandas as pd
 

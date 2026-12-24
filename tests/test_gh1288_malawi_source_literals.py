@@ -15,7 +15,7 @@ CASES = [
     ('crop_production', ('Agriculture/ag_mod_g.dta', 'Agriculture/ag_mod_p.dta',
                          'Agriculture/ag_mod_i.dta', 'Agriculture/ag_mod_q.dta')),
     ('plot_inputs', ('Agriculture/ag_mod_d.dta', 'Agriculture/ag_mod_g.dta',
-                     'Agriculture/ag_mod_h.dta')),
+                     'Agriculture/ag_mod_h.dta', 'Agriculture/ag_mod_f.dta')),
     ('plot_labor', ('Agriculture/ag_mod_d.dta',)),
     ('people_last7days', ('Household/hh_mod_e.dta',)),
 ]

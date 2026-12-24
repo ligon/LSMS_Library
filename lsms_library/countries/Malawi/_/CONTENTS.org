@@ -1,6 +1,73 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
+
+=plot_inputs.Value_purchased= is what the household paid, in kwacha as recorded: a blank is
+missing, a 0 is 0.  Nothing is imputed.  It is on =Farm-level= rows only.
+
+*Fertilizer, manure and chemicals: Module F, 2010-11 to 2024-25, not served before.*
+
+*The idiosyncrasy.*  Modules D and K ask per plot what was used; Module F asks per household what was
+bought, and not for which plot.  So each recorded purchase is one =Farm-level= row (ruling of
+2026-12-24, as Mali's P8), with =Carrier_role= =reported_F_purchase=.
+- It holds =Purchased= (F04), =Quantity_purchased=, =Unit_purchased= and =Value_purchased=.  =Quantity=
+  is missing, because the amount used is Module D's; =u= is =Unknown= for the same reason.
+- One row per purchase, not per household and input: 201 household-inputs have two or three (several
+  sources, or the input listed twice), 38 of them in different units.  =input_obs= names the release row and the
+  quantity question.  The household's total is the sum of its rows; nothing is split or added up.
+- The payment is the value of the input itself (F10; F19 and F29 for the panel's two sources).  The
+  panel's third source has no value question (8 rows).  Transport and up-front payments are separate
+  questions and are not served.
+- *Only purchases without a coupon.*  Module F asks for those.  Coupon purchases are in Module E (20,437
+  lines) at a subsidised price, 4 to 33 percent of the usual one.  They are left out until the
+  maintainer rules; they would be rows of their own with their own =Carrier_role=.  So a household
+  without a row here may have bought with a coupon.
+
+| Wave    |   Rows | With a payment | Payment of 0 | Kwacha      | "Yes", nothing recorded | After a "No" |
+|---------+--------+----------------+--------------+-------------+-------------------------+--------------|
+| 2010-11 |  6,849 |          6,833 |            0 | 53,324,612  |                       0 |            2 |
+| 2013-14 |  2,488 |          2,481 |           33 | 43,168,695  |                       3 |            4 |
+| 2016-17 |  9,300 |          8,770 |          103 | 207,440,004 |                     524 |        1,558 |
+| 2019-20 | 10,593 |         10,590 |          119 | 269,140,614 |                       1 |            0 |
+| 2024-25 | 10,061 |         10,059 |           78 | 891,658,418 |                       0 |            0 |
+
+- *A purchase recorded after "No, did not buy"* (F04) follows the rule of the #2006 entry below.
+  =Purchased= stays False, the purchase is beside it, and =Binding_status= is
+  =recorded_after_No_to_purchase=.  In 2016-17 these are 1,286 rows of the panel and 272 of the
+  cross-section.  55 other rows follow "all of it came by coupon" (F03 Yes); they carry no mark.
+- 2010-11 repeats 26 records exactly, 8 of them with a purchase; each is served once.  One 2013-14
+  purchase has input code 17, which has no label, and makes no row.  In 2024-25 a household held by both
+  files is served from the cross-section, as in the rest of the table.
+- 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
+  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  Not wired.
+
+*Seed: Module H.*  The seed rows (=reported_H_component=) held the payment already, as
+=Acquisition_value=.  =Value_purchased= now repeats it on the same row (40,670 rows), so that one column
+holds payments in every country.
+- *It is the same money.  Never add the two columns.*  Free seed has neither.
+- Its quantity is =Acquisition_quantity=.  Where the crop is on one plot, the plot row's
+  =Quantity_purchased= is that same purchase again.
+- *492 seed purchases have no row:* 451 record a payment of 0 and 41 a quantity but no payment.  The
+  2026-11-10 rule (GH #1190) gives a row to a purchase with a payment above 0 only.  Whether
+  they should have one is with the maintainer.  So a payment of 0 shows for Module F and not for seed.
+
+*Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
+no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
+for a plot with no quantity: =plots_none= goes from 6,191 to 26,373.  Leave these rows out before
+reading it.
+
+*Payments that look wrong are served as recorded.*  Of 34,000 fertilizer
+purchases with a price per kilogram, 226 cost 10 times the wave's usual price for the input or more, and
+397 a tenth or less.  Three groups have one clear cause:
+- 117 fertilizer lines in grams cost what kilograms cost (50 "grams" for 5,500 kwacha): the unit is
+  wrong, not the payment.  104 of them are in 2010-11 and 2013-14.
+- 103 fertilizer lines in 50 kg bags cost what single kilograms cost, 77 of them 50 "bags": again the unit.
+- 56 fertilizer lines in kilograms cost 1,000 times too little (10 kg for 16 kwacha, where 16,000 is
+  usual): 2, 0, 9, 14 and 31 by wave.  The payment was most likely entered in thousands; 54 of them are
+  half to twice the usual price after multiplying.
+- On 49 more lines the payment repeats the quantity.
+
 * 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
 
 =household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
@@ -80,6 +147,7 @@ missing Module X row as NO.  Counts and method:
 
 * 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
 
+[2026-12-24: =plot_inputs= reads Module F now, by the rule at the end; entry above.]
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
 Malawi table reads Agriculture Module F (other inputs) in any wave: the
 only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
@@ -121,7 +189,7 @@ No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
 panel's first-source amounts follow a No that should have ended the row,
 against 3.8% in the cross-section, is not established.
 
-Rule for a future paid-input reader (GH #2006 asks for one; none exists):
+Rule for a paid-input reader (GH #2006 asked for one; =plot_inputs= since 2026-12-24):
 keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
 recorded after F04 = No as contradicting the printed skip rather than
 choosing between them, and never read F04 = No as a known zero or accept
@@ -3542,7 +3610,8 @@ columns =Area= (hectares, float), =AreaUnit= (source unit of =Area=, GH #1967 E)
 offset / redacted in the public release).
 
 Built for the four IHS3+ waves; *2004-05 (IHS2) deferred* -- it has no
-standard plot roster.  Each wave's =Malawi/<wave>/_/plot_features.py=
+standard plot roster.  [2026-12-24: it has one, =sec_o.dta=, with area, soil, tenure and
+inputs per plot; not wired.]  Each wave's =Malawi/<wave>/_/plot_features.py=
 merges Module C (area) with Module D (soil / irrigation / tenure) on
 =(hhid, plotkey)= and calls the shared =malawi.plot_features_for_wave=
 helper; the country-level =Malawi/_/plot_features.py= concatenates them.

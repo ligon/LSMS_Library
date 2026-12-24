@@ -11,16 +11,16 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
+    make: 4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b
     scripts:
-      2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
-      2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
-      2016-17: 684e90270961ebbf8d497db804019f4cb05d43b9296e844ab84e5410e889c658
-      2019-20: a48c3bf93a3448a525a4b05d2571e6b07fa3f9f416faacda1d82867775b93ec2
-      2024-25: ffa8b46c34fce46e85fe80c4ff7dd067b7996dff36fdabbeff4cc1338d1525c9
+      2010-11: 72c928fb0d47ad8b3c9057c57a55d1aea38fda90093a7dea7b954bd1c7c072fc
+      2013-14: 8ccda5dd746b19d305017e0729692431199c763faa5668c4069c427b720dd07e
+      2016-17: a67c60c788e073c3b4fffa6252730e6e331cfa4779760ec008d2ac4077f07253
+      2019-20: e23d02b5a15e75a790c897f6fc154967425cc5f2abc6da34e2904388de8edfba
+      2024-25: 7b2536b05017c4ffa06064285036260b1b6b9f5079a3311254a5f11d434c126b
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
+    make: 4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7"
+    make: "4436f6ee6931713f12ca146183fc85d7d19aa2856bc1bfdf727e7be60e25255b"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -404,7 +404,8 @@ Data Scheme:
     # Module D remains unresolved_observation with its existing reducer.
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
     # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
-    # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows.
+    # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows, and
+    # Module F purchases of fertilizer, manure and chemicals (#2395), Farm-level too.
     # Module D (ag_mod_d) -- inorganic fertilizer in two slots (type +
     # applied quantity + unit), organic-fertilizer use/quantity/unit
     # (ag_d36/ag_d37a/ag_d37b),
@@ -437,8 +438,8 @@ Data Scheme:
     # amount keeps Quantity NA, never 0.
     # Aggregates (seed_kg, nitrogen_kg,
     # household inorganic/organic/pesticide any-flags) are transformations, NOT
-    # stored columns.  2004-05 (IHS2) deferred: household-level aggregated
-    # ag file, no plot-input roster.  See _/malawi.py:assemble_plot_inputs.
+    # stored columns.  2004-05 (IHS2) is not wired; its sec_o.dta does record
+    # inputs per plot (#2395).  See _/malawi.py:assemble_plot_inputs.
     index: (t, i, plot_id, input, crop, u, input_obs)
     Quantity: float
     Purchased: bool
@@ -451,6 +452,17 @@ Data Scheme:
     # summed: Purchased True, with Quantity_purchased and Unit_purchased NA.
     Unit_purchased:
       type: str
+      optional: true
+    # #2395: what the household paid, in kwacha as recorded: blank is missing, 0 is 0.
+    # On Farm-level rows, one per recorded purchase, with Quantity missing.
+    #  - Carrier_role reported_F_purchase: fertilizer, manure and chemicals bought
+    #    WITHOUT A COUPON (Module F).  Coupon purchases (Module E) are left out.
+    #    Binding_status recorded_after_No_to_purchase marks one whose answer to "did
+    #    you buy" is No (Purchased False).
+    #  - reported_H_component: seed, the same money as Acquisition_value.  NEVER add
+    #    the two.  Its quantity is Acquisition_quantity.
+    Value_purchased:
+      type: float
       optional: true
     Improved: bool
     Applied:
@@ -677,8 +689,8 @@ Data Scheme:
     # hired + ag_d4{2,3,4}{b}{n}*{c}{n} family.  The IHS4/IHS5
     # Cross_Sectional halves drop the "other" (ag_d52*/ag_d54*) columns, so
     # those halves carry no `other` rows (reported, not faked).  2004-05
-    # (IHS2) is DEFERRED (household-level aggregated ag file, no plot-labor
-    # roster).  See _/malawi.py:_plot_labor_block / assemble_plot_labor.
+    # (IHS2) is DEFERRED (its sec_o.dta has hired days and pay per plot,
+    # #2395).  See _/malawi.py:_plot_labor_block / assemble_plot_labor.
     # Known plots retain their sum/first reducer. Source-missing plots carry
     # unknown_plot plus sidecar-qualified original-row labor_obs; never join
     # those observations as one physical plot. Current eligibility is unchanged.

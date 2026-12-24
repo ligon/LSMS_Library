@@ -21,6 +21,7 @@ applied to a plot.  Sources (Full_Sample/Agriculture):
 i = format_id(case_id), aligning with plot_features / crop_production.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
 planted Quantity/Applied and all legacy attached fields remain NA on those rows.
+Module F purchases of fertilizer, manure and chemicals are Farm-level rows too (#2395).
 See lsms_library/countries/Malawi/_/malawi.py.
 """
 import sys
@@ -34,20 +35,23 @@ from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     _seed_block, _seed_purchase_block, _seed_gift_block,
                     assemble_plot_inputs, drop_repeated_records,
                     _seed_source_reference, _seed_acquisition_block,
-                    _append_seed_acquisitions)
+                    _append_seed_acquisitions, _input_purchase_block,
+                    _append_input_purchases)
 
 
 WAVE = '2010-11'
 BASE = '../Data/Full_Sample/Agriculture/'
 G_SOURCE = '../Data/Full_Sample/Agriculture/ag_mod_g.dta'
 H_SOURCE = '../Data/Full_Sample/Agriculture/ag_mod_h.dta'
+F_SOURCE = '../Data/Full_Sample/Agriculture/ag_mod_f.dta'
 
 d = get_dataframe('../Data/Full_Sample/Agriculture/ag_mod_d.dta', convert_categoricals=False)
 g = get_dataframe(G_SOURCE, convert_categoricals=False)
 h = get_dataframe(H_SOURCE, convert_categoricals=False)
+f = get_dataframe(F_SOURCE, convert_categoricals=False)
 
 # IHS3 ships exact repeat RECORDS (every column equal): G 9 (the same records
-# crop_production drops -- they carry seed too), H 45, D 0.  A repeat is a
+# crop_production drops -- they carry seed too), H 45, F 26, D 0.  A repeat is a
 # duplicate entry, not a second planting or purchase, so it is dropped on the
 # full raw record before any block projects it (GH #637 tail;
 # malawi.drop_repeated_records).
@@ -55,13 +59,15 @@ h = get_dataframe(H_SOURCE, convert_categoricals=False)
 # unique column that would defeat it. Never use retained DataFrame labels.
 g_rows = np.arange(len(g))[~g.duplicated().to_numpy()]
 h_rows = np.arange(len(h))[~h.duplicated().to_numpy()]
-d, g, h = (drop_repeated_records(df) for df in (d, g, h))
+f_rows = np.arange(len(f))[~f.duplicated().to_numpy()]
+d, g, h, f = (drop_repeated_records(df) for df in (d, g, h, f))
 
 d['hhid'] = d['case_id'].apply(format_id)
 d['plotkey'] = d['ag_d00'].apply(format_id)
 g['hhid'] = g['case_id'].apply(format_id)
 g['plotkey'] = g['ag_g0b'].apply(format_id)
 h['hhid'] = h['case_id'].apply(format_id)
+f['hhid'] = f['case_id'].apply(format_id)
 
 # Q39 (IHS3 agriculture questionnaire p.13) labels d/i TOTAL KGs and
 # e/j MONTH. Keep the selected totals, with kg identity before grouping
@@ -103,6 +109,9 @@ df = assemble_plot_inputs(WAVE, pieces, seed_purchase, seed_gift)
 df = _append_seed_acquisitions(df, [_seed_acquisition_block(
     h, t=WAVE, source_half='Full_Sample', row_positions=h_rows,
     source_ref=_seed_source_reference(H_SOURCE, script_path=__file__))])
+df = _append_input_purchases(df, [_input_purchase_block(
+    f, t=WAVE, row_positions=f_rows, code=f['ag_f0c'],
+    source_ref=_seed_source_reference(F_SOURCE, script_path=__file__))])
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"

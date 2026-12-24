@@ -2,6 +2,7 @@
 import ast
 import importlib.util
 from pathlib import Path
+import re
 import sys
 import warnings
 
@@ -476,6 +477,9 @@ if wave == '2024-25':
     # GH #2023 (2026-12-23): the panel's Visit 2 age, for the roster, working_age and
     # (first_stated_age) the anthropometry block compared above.
     added|={'first_stated_age','fill_visit_2_age'}
+    # GH #2395 (2026-12-24): the Module F purchase rows, appended after the seed rows.
+    added|={'INPUT_PURCHASE_ROLE','PURCHASE_AFTER_NO','_F_SLOTS','_F_2024_FIELDS',
+            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases'}
     # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
     added|={'recorded_food_lines'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
@@ -529,7 +533,10 @@ def driver_inputs(wave,half):
     # row0 repeats at1; row2 equal projected payload but differs in unused field.
     h=h.iloc[[0,0,0,2]].reset_index(drop=True);h['unused']=['a','a','b','c']
     h['ag_h0b']=1;h['ag_h0c']=1;h['crop_code']=1
-    return d,g,h
+    # GH #2395: one purchase, entered twice.
+    f=pd.DataFrame({hh:['h','h'],'ag_f0b':102,'ag_f0c':4,'ag_f0d':4,'ag_f04':1,
+                    'ag_f16a':50.,'ag_f16b':2,'ag_f19':900.})
+    return d,g,h,f
 
 
 def run_driver(mw,monkeypatch,wave,baseline=False):
@@ -542,9 +549,9 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
     def invented_reader(path,**kwargs):
         assert kwargs=={'convert_categoricals':False}
         part='Cross_Sectional' if 'Cross_Sectional' in path else 'Panel' if 'Panel/' in path else 'Full_Sample' if wave=='2010-11' else 'single'
-        d,g,h=driver_inputs(wave,part)
-        kind='d' if 'mod_d' in path.lower() else 'g' if 'mod_g' in path.lower() else 'h'
-        result={'d':d,'g':g,'h':h}[kind]
+        d,g,h,f=driver_inputs(wave,part)
+        kind=re.search('mod_([dghf])',path.lower())[1]
+        result={'d':d,'g':g,'h':h,'f':f}[kind]
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
@@ -571,10 +578,17 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
 def test_actual_extracted_driver_assembly_and_write_boundary(mw,monkeypatch,wave):
     old,raw,reads=run_driver(mw,monkeypatch,wave,baseline=True)
     new,raw2,reads2=run_driver(mw,monkeypatch,wave)
-    assert reads==reads2
+    assert reads==[x for x in reads2 if x[1]!='f']
+    # GH #2395: the Module F rows come last; 2010-11 drops the repeated record.
+    halves=[x[0] for x in reads2 if x[1]=='f']
+    bought=new[new.Carrier_role.eq('reported_F_purchase').fillna(False)]
+    assert len(bought)==len(halves)*(1 if wave=='2010-11' else 2) and halves==list(raw2)
+    assert bought.Value_purchased.eq(900).all() and bought.index.equals(new.index[-len(bought):])
+    new=new.iloc[:-len(bought)]
     exact(new.loc[old.index,old.columns],old)
     extra=new.iloc[len(old):]
     assert extra[list(old)].isna().all().all()
+    pd.testing.assert_series_equal(extra.Value_purchased,extra.Acquisition_value,check_names=False)
     expected=[]
     for half,h in raw2.items():
         positions=np.arange(len(h))
