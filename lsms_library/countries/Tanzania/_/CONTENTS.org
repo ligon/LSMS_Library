@@ -6306,7 +6306,8 @@ with each other or with the 951 plots given up.  A recorded "no certificate"
 
 *Not changed.*  2019-20 has the same land on 30 / 4 rows, but its form skips
 =28a= for them; they stay False.  Round 4 has 86 such long-rains plots with
-=28a= and =28d= both blank, also False.  Rounds 1-3 do not ask how a plot was
+=28a= and =28d= both blank, also False: its Extended form skips =28a= too.
+Rounds 1-3 do not ask how a plot was
 acquired.  In rounds 1-4 a plot with no ownership or acquisition answer is
 already NA unless its title question was answered.
 
