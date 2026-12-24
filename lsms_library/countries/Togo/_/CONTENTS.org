@@ -2060,9 +2060,9 @@ now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased
 masked with a quantity code and never a reason to serve a row.  The question, in both waves'
 forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
 QUANTITÉ / UNITE / MONTANT.  Stata labels: 2018 "16B.09c. Montant (CFA)", 2021-22 "16B.09c.
-Quelle est la valeur totale [INTRANT] achetée?".  The CAPI accepts only a multiple of
-5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas un multiple
-de 5", read in Côte d'Ivoire's 2018-19 CAPI).  Method, extremes and questions:
+Quelle est la valeur totale [INTRANT] achetée?".  Côte d'Ivoire's 2018-19 CAPI
+flags an amount that is not a multiple of 5 or not above 0 ("Le montant renseigné ne s'apparente
+pas à un montant en FCFA car n'est pas un multiple de 5"); this country's CAPI was not read.  Method, extremes and questions:
 =.coder/ledger/sweep-ehcvm-payments-20261223.md=.
 
 *This country:* the 2018 wave directory is =2018= and its s16b is =2018/Data1/s16b_me_tgo2018.dta=

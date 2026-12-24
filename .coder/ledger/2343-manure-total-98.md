@@ -108,7 +108,7 @@ five 2021-22 counts.
 
 | country | rows | keyed rows (2021-22 only) | unkeyed rows | keyed rows, other columns | new column |
 |---|---|---|---|---|---|
-| Niger | 97,346 (97,345 on development `179d73893`, before and after; review of PR #2394) | 23 | frame-equal | equal | `Derivation` |
+| Niger | 97,346 (the review of PR #2394: "on current development it is 97,345, before and after this PR"; not re-measured here) | 23 | frame-equal | equal | `Derivation` |
 | Senegal | 19,284 | 28 | frame-equal | equal | `Derivation` |
 | Togo | 29,772 | 8 (7 + 1 named) | frame-equal | equal | `Derivation` |
 | Benin | 21,973 | 2 | frame-equal | equal | `Derivation` |

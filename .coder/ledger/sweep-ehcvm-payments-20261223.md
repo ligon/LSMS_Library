@@ -108,7 +108,7 @@ equal them except where stated):
 
 No file has a zero, a negative, or a payment on a line that did not buy (16B.08 Non).  The CIV
 2021-22 shortfall (16 lines, 16 payments, CFA 490,500) is the damaged households' discarded rows.
-Per input: `out/pay-cmp{2,3,4,5}/cmp-<C>.txt` ("PER WAVE AND INPUT"); e.g. CIV 2021-22 Seed 731 /
+Per input: §6a below (from `out/pay-cmp{3,4,6,7}/cmp-<C>.txt`, the final head); e.g. CIV 2021-22 Seed 731 /
 726 / 729 / 731 / 724, Urea 929 / 924 / 927 / 929 / 922, NPK 1,295 / 1,290 / 1,295 / 1,295 / 1,290;
 Senegal 2021-22 Seed 1,816 / 1,808 / 1,812 / 1,815 / 1,804 (the 9,999s among them).
 
@@ -136,10 +136,124 @@ Hashes (`out/pay-hash1`), `f2ef7361` against the head: `Country._table_cache_has
 Positive control (one no-op line in `Togo/2018/_/plot_inputs.py`): 23 tables and 23 wave-tables,
 all Togo.
 
+### §6a Served, per country, wave and input (final head; one row per applied s16b line)
+
+| country | wave | input | purchase lines | with a payment | a quantity | a unit | all three | CFA |
+|---|---|---|---|---|---|---|---|---|
+| Togo | 2018 | DAP | 48 | 48 | 48 | 48 | 48 | 633,100 |
+| Togo | 2018 | Fungicide | 38 | 38 | 38 | 38 | 38 | 294,600 |
+| Togo | 2018 | Herbicide | 1,213 | 1,213 | 1,213 | 1,213 | 1,213 | 23,505,095 |
+| Togo | 2018 | NPK | 1,820 | 1,820 | 1,820 | 1,820 | 1,820 | 79,349,535 |
+| Togo | 2018 | Organic compost | 2 | 2 | 2 | 2 | 2 | 9,000 |
+| Togo | 2018 | Organic manure | 37 | 37 | 37 | 37 | 37 | 672,350 |
+| Togo | 2018 | Other phytosanitary | 146 | 146 | 146 | 146 | 146 | 1,622,800 |
+| Togo | 2018 | Pesticide | 655 | 655 | 655 | 655 | 655 | 12,050,290 |
+| Togo | 2018 | Phosphate | 4 | 4 | 4 | 4 | 4 | 65,450 |
+| Togo | 2018 | Seed | 1,371 | 1,371 | 1,371 | 1,367 | 1,367 | 10,318,348 |
+| Togo | 2018 | Urea | 1,794 | 1,794 | 1,794 | 1,792 | 1,792 | 48,400,375 |
+| Togo | 2021-22 | DAP | 6 | 6 | 6 | 6 | 6 | 100,300 |
+| Togo | 2021-22 | Fungicide | 81 | 81 | 81 | 81 | 81 | 1,577,600 |
+| Togo | 2021-22 | Herbicide | 1,786 | 1,786 | 1,786 | 1,786 | 1,786 | 44,240,825 |
+| Togo | 2021-22 | NPK | 2,198 | 2,198 | 2,198 | 2,198 | 2,198 | 82,239,210 |
+| Togo | 2021-22 | Organic compost | 7 | 7 | 7 | 7 | 7 | 57,600 |
+| Togo | 2021-22 | Organic manure | 42 | 42 | 42 | 42 | 42 | 906,200 |
+| Togo | 2021-22 | Other phytosanitary | 115 | 115 | 115 | 115 | 115 | 1,482,500 |
+| Togo | 2021-22 | Pesticide | 467 | 467 | 467 | 467 | 467 | 6,467,475 |
+| Togo | 2021-22 | Phosphate | 4 | 4 | 4 | 4 | 4 | 53,750 |
+| Togo | 2021-22 | Seed | 1,765 | 1,765 | 1,765 | 1,765 | 1,765 | 18,063,610 |
+| Togo | 2021-22 | Urea | 2,129 | 2,129 | 2,129 | 2,129 | 2,129 | 53,260,830 |
+| Côte d'Ivoire | 2018-19 | DAP | 326 | 326 | 326 | 326 | 326 | 20,870,200 |
+| Côte d'Ivoire | 2018-19 | Fungicide | 284 | 284 | 284 | 284 | 284 | 7,427,400 |
+| Côte d'Ivoire | 2018-19 | Herbicide | 3,271 | 3,271 | 3,271 | 3,271 | 3,271 | 407,346,230 |
+| Côte d'Ivoire | 2018-19 | NPK | 1,122 | 1,122 | 1,122 | 1,122 | 1,122 | 236,523,065 |
+| Côte d'Ivoire | 2018-19 | Organic compost | 23 | 23 | 23 | 23 | 23 | 219,530 |
+| Côte d'Ivoire | 2018-19 | Organic manure | 164 | 164 | 164 | 164 | 164 | 11,785,400 |
+| Côte d'Ivoire | 2018-19 | Other phytosanitary | 124 | 124 | 124 | 124 | 124 | 2,438,750 |
+| Côte d'Ivoire | 2018-19 | Pesticide | 1,458 | 1,458 | 1,458 | 1,458 | 1,458 | 49,679,960 |
+| Côte d'Ivoire | 2018-19 | Phosphate | 80 | 80 | 80 | 80 | 80 | 4,787,100 |
+| Côte d'Ivoire | 2018-19 | Seed | 401 | 400 | 401 | 401 | 400 | 6,574,100 |
+| Côte d'Ivoire | 2018-19 | Urea | 881 | 881 | 881 | 881 | 881 | 117,009,355 |
+| Côte d'Ivoire | 2021-22 | DAP | 174 | 174 | 173 | 174 | 173 | 8,617,750 |
+| Côte d'Ivoire | 2021-22 | Fungicide | 222 | 222 | 222 | 222 | 222 | 6,141,300 |
+| Côte d'Ivoire | 2021-22 | Herbicide | 3,547 | 3,545 | 3,546 | 3,547 | 3,544 | 164,662,395 |
+| Côte d'Ivoire | 2021-22 | NPK | 1,295 | 1,290 | 1,295 | 1,295 | 1,290 | 269,232,655 |
+| Côte d'Ivoire | 2021-22 | Organic compost | 12 | 12 | 12 | 12 | 12 | 1,165,500 |
+| Côte d'Ivoire | 2021-22 | Organic manure | 202 | 202 | 202 | 202 | 202 | 22,294,400 |
+| Côte d'Ivoire | 2021-22 | Other phytosanitary | 211 | 210 | 211 | 211 | 210 | 5,237,365 |
+| Côte d'Ivoire | 2021-22 | Pesticide | 1,721 | 1,720 | 1,721 | 1,721 | 1,720 | 53,384,020 |
+| Côte d'Ivoire | 2021-22 | Phosphate | 52 | 52 | 52 | 52 | 52 | 2,340,750 |
+| Côte d'Ivoire | 2021-22 | Seed | 731 | 726 | 729 | 731 | 724 | 21,016,665 |
+| Côte d'Ivoire | 2021-22 | Urea | 929 | 924 | 927 | 929 | 922 | 100,951,965 |
+| Benin | 2018-19 | DAP | 173 | 173 | 173 | 173 | 173 | 3,521,900 |
+| Benin | 2018-19 | Fungicide | 63 | 63 | 63 | 63 | 63 | 1,115,200 |
+| Benin | 2018-19 | Herbicide | 1,068 | 1,068 | 1,068 | 1,068 | 1,068 | 24,059,560 |
+| Benin | 2018-19 | NPK | 1,133 | 1,133 | 1,133 | 1,133 | 1,133 | 51,914,905 |
+| Benin | 2018-19 | Organic compost | 4 | 4 | 4 | 4 | 4 | 67,000 |
+| Benin | 2018-19 | Organic manure | 28 | 28 | 28 | 28 | 28 | 712,300 |
+| Benin | 2018-19 | Other phytosanitary | 19 | 19 | 19 | 19 | 19 | 481,650 |
+| Benin | 2018-19 | Pesticide | 367 | 367 | 367 | 367 | 367 | 7,024,250 |
+| Benin | 2018-19 | Phosphate | 9 | 9 | 9 | 9 | 9 | 322,250 |
+| Benin | 2018-19 | Seed | 725 | 725 | 725 | 724 | 724 | 5,140,625 |
+| Benin | 2018-19 | Urea | 1,130 | 1,130 | 1,130 | 1,130 | 1,130 | 37,406,625 |
+| Benin | 2021-22 | DAP | 6 | 6 | 6 | 6 | 6 | 66,500 |
+| Benin | 2021-22 | Fungicide | 48 | 48 | 48 | 48 | 48 | 477,200 |
+| Benin | 2021-22 | Herbicide | 1,361 | 1,361 | 1,361 | 1,361 | 1,361 | 45,197,370 |
+| Benin | 2021-22 | NPK | 1,274 | 1,274 | 1,274 | 1,274 | 1,274 | 79,268,599 |
+| Benin | 2021-22 | Organic compost | 6 | 6 | 6 | 6 | 6 | 41,200 |
+| Benin | 2021-22 | Organic manure | 27 | 27 | 27 | 27 | 27 | 797,000 |
+| Benin | 2021-22 | Other phytosanitary | 53 | 53 | 53 | 53 | 53 | 818,950 |
+| Benin | 2021-22 | Pesticide | 368 | 368 | 368 | 368 | 368 | 13,342,624 |
+| Benin | 2021-22 | Phosphate | 14 | 14 | 14 | 14 | 14 | 383,000 |
+| Benin | 2021-22 | Seed | 744 | 744 | 744 | 744 | 744 | 7,150,315 |
+| Benin | 2021-22 | Urea | 1,274 | 1,274 | 1,274 | 1,274 | 1,274 | 50,257,265 |
+| Senegal | 2018-19 | DAP | 180 | 180 | 180 | 180 | 180 | 7,611,120 |
+| Senegal | 2018-19 | Fungicide | 164 | 164 | 164 | 164 | 164 | 1,361,850 |
+| Senegal | 2018-19 | Herbicide | 436 | 436 | 435 | 436 | 435 | 7,779,935 |
+| Senegal | 2018-19 | NPK | 722 | 721 | 722 | 722 | 721 | 40,119,363 |
+| Senegal | 2018-19 | Organic compost | 0 | 0 | 0 | 0 | 0 | 0 |
+| Senegal | 2018-19 | Organic manure | 86 | 86 | 86 | 86 | 86 | 3,928,450 |
+| Senegal | 2018-19 | Other phytosanitary | 37 | 37 | 37 | 37 | 37 | 327,050 |
+| Senegal | 2018-19 | Pesticide | 223 | 223 | 223 | 223 | 223 | 2,231,647 |
+| Senegal | 2018-19 | Phosphate | 120 | 120 | 119 | 120 | 119 | 3,407,799 |
+| Senegal | 2018-19 | Seed | 2,230 | 2,227 | 2,227 | 2,230 | 2,224 | 78,318,908 |
+| Senegal | 2018-19 | Urea | 758 | 756 | 758 | 758 | 756 | 26,545,129 |
+| Senegal | 2021-22 | DAP et autres engrais inorganiques | 126 | 126 | 126 | 126 | 126 | 4,820,350 |
+| Senegal | 2021-22 | Fungicide | 246 | 246 | 246 | 246 | 246 | 1,265,700 |
+| Senegal | 2021-22 | Herbicide | 414 | 414 | 413 | 414 | 413 | 10,015,200 |
+| Senegal | 2021-22 | NPK | 644 | 640 | 644 | 644 | 640 | 34,615,100 |
+| Senegal | 2021-22 | Organic compost | 6 | 6 | 6 | 6 | 6 | 73,900 |
+| Senegal | 2021-22 | Organic manure | 74 | 74 | 74 | 74 | 74 | 4,518,700 |
+| Senegal | 2021-22 | Other phytosanitary | 28 | 28 | 28 | 28 | 28 | 445,250 |
+| Senegal | 2021-22 | Pesticide | 271 | 271 | 271 | 271 | 271 | 3,766,750 |
+| Senegal | 2021-22 | Phosphate | 34 | 30 | 34 | 34 | 30 | 671,000 |
+| Senegal | 2021-22 | Seed | 1,816 | 1,808 | 1,812 | 1,815 | 1,804 | 90,754,870 |
+| Senegal | 2021-22 | Urea | 623 | 623 | 623 | 623 | 623 | 22,770,250 |
+| Guinea-Bissau | 2018-19 | Adubos orgânicos - estrume animal | 19 | 19 | 19 | 19 | 19 | 131,500 |
+| Guinea-Bissau | 2018-19 | Adubos orgânicos - lixo doméstico | 2 | 2 | 2 | 2 | 2 | 4,500 |
+| Guinea-Bissau | 2018-19 | DAP e outros adubos inorgânicos | 33 | 33 | 33 | 33 | 33 | 185,950 |
+| Guinea-Bissau | 2018-19 | NPK | 38 | 38 | 38 | 38 | 38 | 162,550 |
+| Guinea-Bissau | 2018-19 | Outras sementes | 300 | 300 | 300 | 300 | 300 | 3,607,900 |
+| Guinea-Bissau | 2018-19 | Outros Sementes de cereais | 20 | 20 | 20 | 20 | 20 | 215,350 |
+| Guinea-Bissau | 2018-19 | Outros produtos fitossanitários | 14 | 14 | 14 | 14 | 14 | 98,400 |
+| Guinea-Bissau | 2018-19 | Phosphate | 49 | 49 | 49 | 49 | 49 | 359,050 |
+| Guinea-Bissau | 2018-19 | Plantas, cordas/caules de tuberculos | 139 | 139 | 139 | 139 | 139 | 1,862,325 |
+| Guinea-Bissau | 2018-19 | Produtos fitossanitários - Fungicidas | 7 | 7 | 7 | 7 | 7 | 28,750 |
+| Guinea-Bissau | 2018-19 | Produtos fitossanitários - Herbicidas | 46 | 46 | 46 | 46 | 46 | 381,600 |
+| Guinea-Bissau | 2018-19 | Produtos fitossanitários - Pesticidas | 36 | 36 | 36 | 36 | 36 | 373,850 |
+| Guinea-Bissau | 2018-19 | Sementes de  milho preto | 41 | 41 | 41 | 41 | 41 | 110,800 |
+| Guinea-Bissau | 2018-19 | Sementes de algodão | 1 | 1 | 1 | 1 | 1 | 2,000 |
+| Guinea-Bissau | 2018-19 | Sementes de arroz | 157 | 157 | 157 | 157 | 157 | 2,187,875 |
+| Guinea-Bissau | 2018-19 | Sementes de feijão | 93 | 93 | 93 | 93 | 93 | 285,950 |
+| Guinea-Bissau | 2018-19 | Sementes de milho bacil | 27 | 27 | 27 | 27 | 27 | 123,450 |
+| Guinea-Bissau | 2018-19 | Sementes de milho cavalo | 35 | 35 | 35 | 35 | 35 | 131,400 |
+| Guinea-Bissau | 2018-19 | Sementes de sésamo | 15 | 15 | 15 | 15 | 15 | 56,300 |
+| Guinea-Bissau | 2018-19 | Urea | 159 | 159 | 159 | 159 | 159 | 1,012,025 |
+
 ## §7 Questions for the maintainer (served as recorded meanwhile)
 
-1. **9,999 payments.**  The only amounts off the five-franc grid in any of the ten files (the CAPI
-   requires a multiple of 5): Togo 2018 2 of 7,128, Benin 2021-22 2 of 5,175, Senegal 2018-19 9 of
+1. **9,999 payments.**  The only amounts off the five-franc grid in any of the ten files (Côte
+   d'Ivoire's 2018-19 CAPI flags an amount that is not a multiple of 5; the other countries' CAPI
+   was not read): Togo 2018 2 of 7,128, Benin 2021-22 2 of 5,175, Senegal 2018-19 9 of
    4,950 (served as 9,999), Senegal 2021-22 16 of 4,282 (decoded, GH #2161 census rank 103: the
    census queue was built over served columns, and `s16bq09c` was served only there).  Burkina's
    unserved 2021-22 cross-section holds four more (`Burkina_Faso/_/CONTENTS.org`).  Each line
