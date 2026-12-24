@@ -7,6 +7,7 @@ household joins to ``sample()``, and what ``harmonised=True`` serves.
 from __future__ import annotations
 
 import ast
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -28,12 +29,17 @@ def _raw(path):
                          missing_codes=False)
 
 
-def _spec(country, folder):
+def _spec(country, folder, name="_CONSUMPTION"):
     for p in (Path(countries_root()) / country / folder / "_").glob("*.py"):
         for node in ast.parse(p.read_text()).body:
-            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_CONSUMPTION":
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == name:
                 return ast.literal_eval(node.value)
     raise KeyError((country, folder))
+
+
+@lru_cache(maxsize=None)
+def _sample(country):
+    return ll.Country(country).sample()
 
 
 def _same(a, b):
@@ -52,7 +58,7 @@ def served():
     return get
 
 
-def _check_served(frame, t, raw, key, spec, *, prefix="", walk=None, n_unmatched=0):
+def _check_served(country, frame, t, raw, key, spec, *, prefix="", walk=None):
     """Every released value is on its own household, and nothing else is served."""
     got = frame.xs(t, level="t")
     ids = raw[key].map(format_id).map(lambda x: prefix + x)
@@ -76,9 +82,12 @@ def _check_served(frame, t, raw, key, spec, *, prefix="", walk=None, n_unmatched
                   pd.Series(raw[size].to_numpy(float), index=ids.to_numpy()).reindex(want.index))
         else:
             assert have["HouseholdSize"].isna().all()
-    # An aggregate `sample()` has no household for would be served with v NA.
+    # Every household joins to `sample()`, and takes its cluster from there.
+    clusters = _sample(country).xs(t, level="t")["v"]
     households = got.reset_index()[["i", "v"]].drop_duplicates()
-    assert int(households["v"].isna().sum()) == n_unmatched, t
+    assert households["i"].is_unique and set(households["i"]) <= set(clusters.index), t
+    want_v = clusters.reindex(households["i"]).to_numpy(dtype=object, na_value="")
+    assert (households["v"].to_numpy(dtype=object, na_value="") == want_v).all(), t
 
 
 def _check_harmonised(frame, country, want):
@@ -164,7 +173,7 @@ def test_malawi_2016_17_label_is_wrong():
 @pytest.mark.parametrize("wave", MALAWI)
 def test_malawi_served(wave, served):
     _, key, prefix = MALAWI[wave]
-    _check_served(served("Malawi"), wave, _malawi(wave), key, _spec("Malawi", wave), prefix=prefix,
+    _check_served("Malawi", served("Malawi"), wave, _malawi(wave), key, _spec("Malawi", wave), prefix=prefix,
                   walk=ll.Country("Malawi").updated_ids.get(wave))
 
 
@@ -185,3 +194,60 @@ def test_malawi_wave_without_a_household_size(served, monkeypatch):
     assert len(ll.Country("Malawi").consumption(waves=["2019-20"])) == 3 * 11434
     with pytest.raises(ll.null_read_audit.NullReadError):
         ll.Country("Malawi").consumption(waves=["2010-11"])
+
+
+# ---------------------------------------------------------------------------
+# Ethiopia
+# ---------------------------------------------------------------------------
+
+ETHIOPIA = {
+    "2011-12": ("cons_agg_w1.dta", "household_id", 3832),
+    "2013-14": ("cons_agg_w2.dta", "household_id2", 5071),
+    "2015-16": ("cons_agg_w3.dta", "household_id2", 4717),
+    "2018-19": ("cons_agg_w4.dta", "household_id", 6770),
+    "2021-22": ("cons_agg_w5.dta", "household_id", 4959),
+}
+
+
+def _ethiopia(wave):
+    return _raw(f"Ethiopia/{wave}/Data/{ETHIOPIA[wave][0]}")
+
+
+@pytest.mark.parametrize("wave", ETHIOPIA)
+def test_ethiopia_identities(wave):
+    d = _ethiopia(wave)
+    late = wave in ("2018-19", "2021-22")
+    parts = ["food_cons_ann", "nonfood_cons_ann", "educ_cons_ann"]
+    if late:
+        parts += ["fafh_cons_ann", "utilities_cons_ann"]
+    d = d[d.total_cons_ann.notna()]
+    assert len(d) == ETHIOPIA[wave][2]
+    _same(d.total_cons_ann, d[parts].sum(axis=1))
+    _same(d.nom_totcons_aeq, d.total_cons_ann / d.adulteq)
+    if late:
+        # Not a rescaling of the nominal series: the index is not in the file.
+        ratio = d.spat_totcons_aeq / d.nom_totcons_aeq
+        assert ratio.round(4).nunique() > 5
+
+
+@pytest.mark.parametrize("wave,module,item,spent", [
+    ("2011-12", "sect5a_hh_w1.dta", "household_id", "hh_s5aq04"),
+    ("2018-19", "sect6a_hh_w4.dta", "household_id", "s6aq04")])
+def test_ethiopia_food_is_annual(wave, module, item, spent):
+    """52 weeks of the 7-day purchases is by far the most common food amount."""
+    bought = _raw(f"Ethiopia/{wave}/Data/{module}").groupby(item)[spent].sum()
+    food = _ethiopia(wave).set_index(item)["food_cons_ann"]
+    ratio = (food / bought.reindex(food.index))[bought.reindex(food.index) > 0].round(3)
+    assert ratio.mode().tolist() == [52.0]
+    assert int((ratio == 52).sum()) == {"2011-12": 458, "2018-19": 2050}[wave]
+
+
+@pytest.mark.parametrize("wave", ETHIOPIA)
+def test_ethiopia_served(wave, served):
+    _check_served("Ethiopia", served("Ethiopia"), wave, _ethiopia(wave), ETHIOPIA[wave][1],
+                  _spec("Ethiopia", wave), walk=ll.Country("Ethiopia").updated_ids.get(wave))
+
+
+def test_ethiopia_harmonised(served):
+    _check_harmonised(served("Ethiopia", True), "Ethiopia",
+                      {w: ("total_cons_ann", n) for w, (_, _, n) in ETHIOPIA.items()})

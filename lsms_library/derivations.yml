@@ -159,7 +159,7 @@
 # only by that call: a default consumption() frame does not list them
 # (consumption.unlist_harmonise_entries).
 ::consumption::harmonised-total:
-  countries: [Benin, Burkina_Faso, CotedIvoire, EthiopiaRHS, Guinea-Bissau, Malawi, Mali, Niger, Senegal, Togo]
+  countries: [Benin, Burkina_Faso, CotedIvoire, Ethiopia, EthiopiaRHS, Guinea-Bissau, Malawi, Mali, Niger, Senegal, Togo]
   columns: [Consumption]
   rule: >-
     Only under consumption(harmonised=True).  For each household, one row is
@@ -184,7 +184,8 @@
     - the served consumption rows of Component 'total' (t, v, i, Component,
       Basis, Variable; Consumption, HouseholdSize, Period, Prices) -- EHCVM
       ehcvm_welfare dtot and hhsize; EthiopiaRHS cons6 / hhsize6 (2004) and
-      cons7 / hhsize (2009); Malawi expagg and hhsize
+      cons7 / hhsize (2009); Malawi expagg and hhsize;
+      Ethiopia total_cons_ann and hh_size
   assumptions:
     - text: >-
         a total the producer does not mark as deflated is eligible, whether it

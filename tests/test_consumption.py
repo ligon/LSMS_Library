@@ -35,7 +35,7 @@ K = sys.modules["lsms_library.consumption"]
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
 #: Stage 2: each wired wave's module names its own series and their evidence.
-STAGE2 = ["Malawi"]
+STAGE2 = ["Ethiopia", "Malawi"]
 WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 
@@ -468,6 +468,19 @@ def _module_literal(path, name):
     raise KeyError(name)
 
 
+def _specs(path):
+    """The module-level consumption specs of one wave module, by name."""
+    return {node.targets[0].id: ast.literal_eval(node.value)
+            for node in ast.parse(path.read_text()).body
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id.endswith("_CONSUMPTION")}
+
+
+def _wave_modules(country):
+    return {p.parent.parent.name: p
+            for p in sorted((Path(countries_root()) / country).glob("*/_/*.py")) if _specs(p)}
+
+
 def _spec_cases():
     yield "EHCVM", K.EHCVM_WELFARE, K.EHCVM_WELFARE_EVIDENCE
     erhs = Path(countries_root()) / "EthiopiaRHS" / "_" / "ethiopiarhs.py"
@@ -475,11 +488,10 @@ def _spec_cases():
     for wave, spec in _module_literal(erhs, "_CONSUMPTION").items():
         yield f"EthiopiaRHS-{wave}", spec["series"], evidence
     for country in STAGE2:
-        for path in sorted((Path(countries_root()) / country).glob("*/_/*.py")):
-            if "\n_CONSUMPTION = " in path.read_text():
-                yield (f"{country}-{path.parent.parent.name}",
-                       _module_literal(path, "_CONSUMPTION")["series"],
-                       _module_literal(path, "_CONSUMPTION_EVIDENCE"))
+        for wave, path in _wave_modules(country).items():
+            for name, spec in _specs(path).items():
+                yield (f"{country}-{wave}-{name}", spec["series"],
+                       _module_literal(path, name + "_EVIDENCE"))
 
 
 @pytest.mark.parametrize("name,series,evidence", list(_spec_cases()),
@@ -574,12 +586,6 @@ def test_country_declares_the_long_table(country):
     assert "v" not in t["index"]
 
 
-def _wave_modules(country):
-    return {p.parent.parent.name: p
-            for p in sorted((Path(countries_root()) / country).glob("*/_/*.py"))
-            if "\n_CONSUMPTION = " in p.read_text()}
-
-
 @pytest.mark.parametrize("country", STAGE2)
 def test_stage2_block_names_the_specs_columns(country):
     """A wave's `consumption:` block reads exactly the columns its spec names."""
@@ -587,7 +593,7 @@ def test_stage2_block_names_the_specs_columns(country):
     modules = _wave_modules(country)
     assert modules and set(blocks) <= set(modules)
     for wave, block in blocks.items():
-        spec = _module_literal(modules[wave], "_CONSUMPTION")
+        spec = _specs(modules[wave])["_CONSUMPTION"]
         named = list(spec["series"])
         if spec.get("household_size"):
             named.append(spec["household_size"])
