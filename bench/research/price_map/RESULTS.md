@@ -17,3 +17,22 @@ B1 to B3 are each shown on the cells they cover. On the cells B2 and B3 cover, t
 - On the main test's 317 cells with a World Bank modelled price, that price does about as well (0.111 against 0.121).
 - Transfer weak spots: Nigeria, ranges cover 79%; GhanaLSS 2016-17, error 0.37; Guinea-Bissau and Benin, no better than a raw regional median.
 - A first transfer run was stopped at a time limit before printing a score. The scorer was then made faster; the main test's output is identical.
+
+# Price levels, checked against market prices and the ICP
+
+These checks read the sealed market prices and the ICP's food PPPs outside `score.py`, after both tests had been scored.
+
+- **ICP (`icp_check.py`, details fixed before looking).** Over 16 surveys centred between mid-2016 and 2022, the typical gap is 13%, the largest 28%.
+  Among the eight countries that share the CFA franc the two rankings do not agree (correlation -0.26).
+- **Referee (`referee.py`, exploratory).** Against an index of real market prices in 11 countries, the gap has a standard deviation of 0.123 for
+  `levels.py`, 0.085 for the ICP and 0.045 for household prices of the same foods as the market surveys. So the purchase prices hold up and
+  the first between-country index does not. In the franc zone the countries differ by only about 6%, less than the index's own error, so
+  a ranking of six countries means little either way.
+- **Cause.** Each country keeps its own basket and weights; waves from 1994 to 2024 share one set of food effects; a few cells with unlike goods or wrong pack
+  weights (fresh fish, chili) count fully. Taking these in turn moves 0.123 to 0.113 (same period), 0.098 (common weights), 0.091 (robust).
+- **Fix, chosen for these reasons and written down before it is run by its builder:** the between-country index compares one common basket (food weights the same for every country),
+  among waves centred from mid-2016 to the end of 2022, with cells far from the fit counting less. It was chosen **after** seeing the
+  referee, so the referee cannot confirm it. The first index is kept and reported beside it.
+- **Regions (`REGIONAL_CHECK.md`, declared before running, run once).** 265 regions, 28 waves. Typical error 0.047 against 0.055 for "no regional
+  difference"; the 95% interval of the difference is -0.021 to +0.003, so **the declared rule is not met**. Reported beside it: market on household regional
+  levels has slope 0.93 and correlation 0.61 (plain medians: 0.16 and 0.34). The regional index was not changed afterwards.
