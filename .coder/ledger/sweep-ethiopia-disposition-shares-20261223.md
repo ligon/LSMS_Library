@@ -61,7 +61,7 @@ ones.  Both forms ask what "was saved" for seed and what "was lost": they are `r
 Cold builds in private roots, base `4c6257649` against this branch.
 
 - `crop_disposition`: 310,184 rows -> 671,131.  Every earlier row is equal in every earlier
-  column, dtype and order, default and valued.  New rows: 188,386 section 11 share rows, 93,396
+  column, dtype and order: default, valued, and valued with the shipped factor table.  New rows: 188,386 section 11 share rows, 93,396
   section 12 share rows and 79,165 section 12 use rows.
 - `period` and `basis` are the only new columns; `period` is on every row.
 - The other 25 Ethiopia tables, and Mali's and Burkina Faso's `crop_disposition` (default and
@@ -70,8 +70,7 @@ Cold builds in private roots, base `4c6257649` against this branch.
   0 of 38 framework fingerprints.  Ethiopia rebuilds once.
 - First build of the valued call moved 2 earlier rows of 2015-16 (consumption), because Site Q
   pooled the two sections.  Hence the question in `_screen_cells`; none move now.
-- Mutants: 10 of 11 code changes undone make a test fail.  The 11th drops the call to
-  `derive_sect12_period`, an identity, so nothing changes.
+- Mutants: 13 code changes undone, one at a time, each make a test fail.
 
 ## §7 With PR #2332 and PR #2298 (`50b4fa008`, `7aed80171`)
 
@@ -86,6 +85,9 @@ Measured first in a scratch clone holding all three.  PR #2332 then merged, and 
   kilograms are the quantity itself, or absent); the section 11 lines are unchanged.
 - `household_crop_check`, 2018-19 and 2021-22: a blank share box reads as an unknown use and
   takes 2 of 8,860 compared household-crops out (both 2018-19).  One line that drops share
-  rows restores them; the result then equals the one without the new rows.
-  That line and its test belong to whichever of the two PRs lands second.
+  rows restores them; the result for both waves then equals the one without the new rows
+  (measured with the line).  Without it two of PR #2298's served tests fail, so the line and
+  its test belong to whichever of the two PRs lands second, although git merges them cleanly.
+- Its "not checked" list for the three earlier waves gains section 12's crops: 13,842 -> 15,521,
+  16,674 -> 16,743 and 15,710 -> 15,723 household-crops, with the line.
 - With both edits the three PRs' tests pass together.

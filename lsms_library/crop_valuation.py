@@ -59,7 +59,8 @@ the crop's one section 9 row or a Farm-level row of its own, and they are read
 by that key.  Donors only, they add no use rows (:data:`EXTRA_SALE_DONORS`).
 ``crop_disposition`` serves the same sales as ``sold`` rows of its own
 (``production_obs`` ``reported:s12:``, GH #2125); those keep their recorded value and do
-not donate, so each sale donates once.
+not donate, so none donates twice.  A sale ``crop_production`` attaches nowhere donates
+nothing.
 A served donor wave in which no row carries the key warns
 :class:`DonorSalesMissingWarning`.
 A ``contradicts-gate`` row (an amount beside a gate No, or a 0 beside a Yes)

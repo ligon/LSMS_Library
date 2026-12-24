@@ -7388,7 +7388,9 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
 - *W1 donors are inert*: no crop has both a W1 section 12 sale (Coffee, Chat/Kat, Banana,
   Hops, ...) and a positive W1 use, so W1 serves the same values with or without them.
   Re-checked with the 160 section 12 sales on section 9 rows (Potato, Leafy Greens, Cactus,
-  ...): none of their crops has a W1 use either (step =cdb-s7-w1=).
+  ...): none of their crops has a W1 use either (step =cdb-s7-w1=).  [2026-12-23: true of
+  section 11's uses.  Section 12's own stored rows, served since #2125 below, are valued from
+  these sales: 1,140 of 1,140 in W1.]
 - *Failures and strict levers.*  A valued call serving W1-W3 reads =crop_production=, and a
   failure of that read fails the call; it is not read as "no section 12 sales".  Under
   =LSMS_DATE_STRICT=1=, a valued 2013-14 call raises =DatetimeParseError= from
@@ -7452,7 +7454,10 @@ boxes for seed and feed, and Q27 has neither.
   rows), never a donor, and never reaches =gross_output_check=.  Section 12's sales already
   gave prices through =crop_production= (ruling Q8-4); they still do, once: this table's
   copies are set aside and counted in the donors record (=own_table_copies= 1,940 / 2,713 /
-  2,627, against 1,940 / 2,594 / 2,608 read from =crop_production=).
+  2,627, against 1,940 / 2,594 / 2,608 read from =crop_production=).  The 119 and 19 sales
+  =crop_production= attaches nowhere therefore still price nothing.  Section 12's own uses are
+  valued on the same ladder: 1,140 of 1,140, 7,863 of 7,925 and 6,166 of 7,408.  The coverage
+  figures of 2026-12-22 above are section 11's and still hold.
 - *Site Q* compares a row with rows answering the same question (=source_variable=), so
   section 12 does not set the scale for section 11.  Without that, two consumption rows of
   2015-16 changed verdict and lost or gained a value.  New rows named: 5 quantities and 4
