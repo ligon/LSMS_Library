@@ -59,8 +59,9 @@ Cold builds in private roots; base is development `490f2beb8`.
 - **Own production and gifts equal `food_acquired`** on all 50,748 rows: same key and amount,
   and the same kilograms on the 48,570 where both have them. The 1,650 with kilograms only
   here are 2016Q1's metric units. 2019Q1 equals `food_own_gift_7d` on all 19,909.
-- **`food_acquired` and its derived tables do not move**, even with this table's module
-  replaced by one that raises.
+- **No other Nigeria table moves**: 25 tables, 5,573,879 rows, frame-equal. `food_acquired`,
+  `food_own_gift_7d` and the derived food tables are also equal with this module
+  replaced by one that raises. 24 of 24 mutants of the module and the three blocks are killed.
 - **Hashes.** Nigeria only: 26 of 580 tables, 260 of 2,446 wave tables; build fingerprint 1 of
   52 (the new table), framework imports 0 of 38.
 - **Cost.** Warm 1.5 s, 26 MB (the first version: 7.2 s, 293 MB).
