@@ -18,7 +18,7 @@ for name in ('cut','add'):
         by=C.defaultdict(dict); [by[i].__setitem__(t,h) for (t,h),i in sv.items()]
         return {((x,m[x]),(y,m[y])) for m in by.values() for x,y in zip(sorted(m),sorted(m)[1:]) if y in W[:4]}
     o,n=adj(old),adj(nw); cut={p for p in o-n if not share(*p)}; new=n-o
-    pool=sorted(o&n); 
+    pool=sorted(o&n);
     print(name,'cut links',len(cut),'sex-age agreement',rate(cut),'| links new',len(new),rate(new),'| links kept',rate(pool),'| same rounds paired at random',rate([(a[0],b[1]) for a,b in zip(pool,random.sample(pool,len(pool))) if a[0][0]<b[1][0]]))
     for lo,hi in ((W[1],W[2]),(W[2],W[3])):
         f=lambda S:[p for p in S if p[0][0]==lo and p[1][0]==hi]; print('   ',lo,hi,'cut',rate(f(cut)),'new',rate(f(new)),'kept',rate(f(pool)))

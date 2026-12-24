@@ -6192,7 +6192,8 @@ Pinned: =tests/test_farm_participation.py=.
 
 Approved by the maintainer (@ligon, 2026-12-24).  Until then, 87 of the links between
 a household and the household that next holds its id joined two households with no
-person in common.  128 served ids changed (2012-13: 66, 2014-15: 31, 2019-20: 29,
+person in common.  86 of them are cut and one is kept on purpose (0771-001, below).
+128 served ids changed (2012-13: 66, 2014-15: 31, 2019-20: 29,
 2020-21: 2).  2008-09 and 2010-11 are as before.  In every table the rows of those
 households carry the new id and nothing else moved.  The rule is in =panel_ids.py=
 (=repair_2008_15=); =tanzania.py= is unchanged, because its digest is pinned.
@@ -6205,7 +6206,7 @@ households carry the new id and nothing else moved.  The rule is in =panel_ids.p
   Refresh, 15 Extended).
 - *Ranks that slip, 36 links.*  =map_08_15= ranks the 001 households that descend from
   one 2008-09 household by lowest =UPHI=, afresh in every round.  When the first one is
-  not in a round, the next moves up and takes its id.
+  not in a round, the next moves up and takes its id.  0771-001 is one of the 36.
 - *2020-21, 1 link.*  The 2020-21 roster spells the head's label =head=.
   =_map_with_head_tracking= compares it with =HEAD=, found nobody, and gave every split
   family to its first cover row.  With the label read, one family changes: the id

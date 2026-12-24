@@ -16,7 +16,7 @@ def miss(sv):
     n=C.Counter()
     for k,p in par.items():
         if k[0] in (R3,R4) and one(k) and line(p,k): n[(p[0],k[0],'linked' if sv[p]==sv[k] else 'not linked')]+=1
-        if k[0] in (W[1],R3,R4) and not one(k) and line(p,k): 
+        if k[0] in (W[1],R3,R4) and not one(k) and line(p,k):
             og=ORIG.get(k); hasone=any(one(q) and q[0]==k[0] for q in kids[p]); n[(p[0],k[0],'not 001: '+('ORIGINAL' if og else 'split-off')+(', no 001 sibling' if not hasone else ', has 001 sibling'))]+=1
     return n
 ORIG={(W[2],h):s.startswith('ORIG') for h,s in zip(r3.y3_hhid.replace(FIX),r3.hh_a10)}; ORIG.update({(W[3],h):s.startswith('ORIG') for h,s in zip(X['exta'].y4_hhid,X['exta'].hh_a10)}); ORIG.update({(t,h):s.startswith('ORIG') for t,h,s in zip(A.t,A.r_hhid,A.ha_10) if t==W[1]})

@@ -14,7 +14,7 @@ if group=='food': calls+=[('food_expenditures',{'market':'Region'}),('food_expen
 def same(a,b):
     try: pd.testing.assert_frame_equal(a,b); return True
     except AssertionError as e: return str(e).replace('\n',' ')[:200]
-def canon(d,cols): 
+def canon(d,cols):
     d=d.reset_index(); d=d.reindex(columns=sorted(set(d.columns)|set(cols)))
     s=d.astype('string').fillna('~'); return d.iloc[s.sort_values(list(s.columns)).index].reset_index(drop=True)
 name=lambda t,k: t+''.join(f'__{a}_{b}' for a,b in k.items())
@@ -22,7 +22,7 @@ if mode=='cold':
     for t,k in calls:
         s=time.time()
         try:
-            d=getattr(c,t)(**k); pickle.dump(d,open(f'{out}/{name(t,k)}.pkl','wb')); 
+            d=getattr(c,t)(**k); pickle.dump(d,open(f'{out}/{name(t,k)}.pkl','wb'));
             w=d.index.get_level_values('t').value_counts().sort_index().to_dict() if 't' in d.index.names else {}
             print(f'COLD {name(t,k)} {len(d)} {round(time.time()-s)}s {w}',flush=True)
         except Exception as e: print('COLD-FAIL',name(t,k),repr(e)[:300],flush=True)
@@ -40,7 +40,7 @@ else:
             f=ll.Country('Tanzania',assume_cache_fresh=True); r['assume_cache_fresh']=same(getattr(f,t)(**k),want)
         except Exception as e: r['fail']=repr(e)[:300]
         if 't' in want.index.names:
-            bad=[]; 
+            bad=[];
             for w in c.waves:
                 try: g=getattr(c,t)(waves=[w],**k)
                 except Exception as e: bad.append((w,repr(e)[:120])); continue

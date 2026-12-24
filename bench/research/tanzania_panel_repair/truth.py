@@ -5,7 +5,7 @@ HS=set(H); sv=served(U)
 par={}   # (t,h) -> (t',h') by the number the survey recorded
 for t,h in H:
     if t==W[1]: par[(t,h)]=(W[0],h[:14])
-r3=X['r3a']; 
+r3=X['r3a'];
 for h,p in zip(r3.y3_hhid.replace(FIX),r3.hh_a09): par[(W[2],h)]=(W[1],p)
 for h,p in zip(X['exta'].y4_hhid,X['exta'].hh_a09.replace(FIX)):
     if (W[2],p) in HS: par[(W[3],h)]=(W[2],p)

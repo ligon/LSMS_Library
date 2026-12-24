@@ -20,7 +20,7 @@ def repair(U, y3='Y3-', add=False):
     sid=lambda k:new.get(k[0],{}).get(k[1],k[1])
     def put(k,i,why):
         if sid(k)==i: return False
-        log.append((k[0],k[1],sid(k),i,why)); 
+        log.append((k[0],k[1],sid(k),i,why));
         if i==k[1]: new[k[0]].pop(k[1],None)
         else: new[k[0]][k[1]]=i
         return True
