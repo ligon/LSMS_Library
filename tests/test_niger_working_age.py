@@ -87,8 +87,8 @@ def test_every_served_flag_agrees_with_the_served_age():
     roster = niger.household_roster(waves=['2021-22']).reset_index()
     both = roster[['i', 'pid', 'Age']].merge(
         people[['i', 'pid', 'working_age']], on=['i', 'pid'], how='outer', indicator='where')
-    # Only the five people with no usable age and no answer have no row.
+    # Only the four people with no usable age and no answer have no row.
     assert both.loc[both['where'].ne('both'), 'Age'].isna().all()
-    assert both['where'].value_counts().to_dict() == {'both': 38_749, 'left_only': 5, 'right_only': 0}
+    assert both['where'].value_counts().to_dict() == {'both': 38_750, 'left_only': 4, 'right_only': 0}
     both = both[both['where'].eq('both')]
     assert both['working_age'].astype(bool).equals(both['Age'].astype(float).ge(6))

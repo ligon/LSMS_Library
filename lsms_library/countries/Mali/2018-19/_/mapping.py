@@ -369,7 +369,8 @@ def household_roster(df):
                 interview_date=x["interview_date"],
                 interview_year=2018,
             )
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, y_val, x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')

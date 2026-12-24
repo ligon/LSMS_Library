@@ -5376,6 +5376,45 @@ other country's hash moves, and neither do any of the 45
 cold, and because no build reads the Aggregate column, the rebuild serves the
 same default frames.  Only =labels='Aggregate'= output changes.
 
+** 2026-12-23 -- =Demand Label=, an opt-in food grouping by form (GH #2325)
+
+=harmonize_food= has a third label column, read by =labels='Demand'=.  Preferred
+and Aggregate labels, and every default, are unchanged.  It copies the Aggregate
+except:
+
+| Preferred                                               | Aggregate    | Demand                        | why                                                        |
+|---------------------------------------------------------+--------------+-------------------------------+------------------------------------------------------------|
+| Fish--fresh, Fish--frozen, Fish--smoked, Fish--dried    | Fish         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Okra--fresh, Okra--dried                                | Okra         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Pepper (2010Q3, 2011Q1, 2012Q3), Fresh Pepper (2013Q1-) | Fresh Pepper | Pepper (fresh or unspecified) | the first cards say only "Pepper"; the name claims no form |
+
+*The screen.*  CFE at =fb9bd84c=, purchased food, six visits 2010Q3-2016Q1,
+Preferred labels, region markets.  A group passes when the range of its members'
+elasticities is below 1.348 times the smallest standard error, so range / limit
+should be below 1.  "All" keeps only goods seen in every zone and visit.
+
+| Aggregate group | all     | available | members never bought together               | in Demand |
+|-----------------+---------+-----------+---------------------------------------------+-----------|
+| Fish            | 4.52    | 4.96      | none (fewest: 426 household-visits)         | split     |
+| Okra            | 1.20    | 1.24      | none (676)                                  | split     |
+| Gari            | 1.98    | 0.62      | none (376)                                  | pooled    |
+| Rice            | 0.20    | 0.005     | none (529)                                  | pooled    |
+| Fresh Pepper    | missing | missing   | Pepper with Fresh Pepper                    | pooled    |
+| Maize           | missing | missing   | 6 of 10 pairs                               | pooled    |
+| Groundnuts      | missing | missing   | Groundnuts with either shelled or unshelled | pooled    |
+| Melon           | missing | missing   | none, but at most 5 household-visits a pair | pooled    |
+
+"Missing" is not a pass: fewer than two members could be estimated.  Gari's
+result depends on the coverage rule, and yellow gari is imprecise.
+
+*Rules for the column.*  A label never gets a form more specific than the one
+reported.  Every Preferred Label needs a Demand Label
+(=tests/test_gh2325_nigeria_demand_labels.py= fails on a blank).
+
+*Use it on food tables.*  =labels= does not touch =crop_production=, whose level
+is =crop=.  Crop code 2120, "Okro", already has the Preferred Label
+=Okra--fresh=: do not read a form from it.
+
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
 Bounded diagnosis =6cfbaa73b43351eaae25c3e22e8b692a8957b81b=, independently
@@ -6876,6 +6915,40 @@ The library serves every answer as recorded (=_/crop_production.py=): =Quantity=
 Nothing is flagged, clipped or rescaled.
 A shared report-only diagnostic for sales above the harvest, across countries, awaits a ruling.
 (/2026-12-23:/ both checks are now report-only screens: quantities, "Sale above harvest" 2026-12-20; values, "Sale value above harvest value" 2026-12-23.)
+
+* 2026-12-23 -- Counting how far a cluster's households agree on its fix (GH #2241)
+
+Ruled by the maintainer, 2026-12-23: a separate helper, not a column.
+=lsms_library.cluster_agreement.cluster_coordinate_agreement('Nigeria')=
+returns, per =(t, v)=, the households, the households with a complete
+coordinate pair and the distinct pairs. It reads the household rows, before
+=cluster_features= selects one, and returns no coordinate. It serves nothing
+new and is on no build path.
+
+*The idiosyncrasy it shows.* Each wave has a planting and a harvest round, and
+they are counted apart: a cluster can disagree in one and not in the other.
+An =ea=0= household is normally its own =moved-= cluster of one, so it cannot
+disagree with anyone. The exception: 20 households in 2019Q1 and 31 in 2024Q1
+reuse their planting cluster ("Labelled same-location PH answers" above). In all,
+2,105 of the 7,128 cluster-rounds below have one household; =households > 1=
+leaves the rest. Cold at =23ac02291=:
+
+| round  | clusters | households | with a pair | clusters with 2+ distinct pairs | clusters mixing a pair with none | clusters with none |
+|--------+----------+------------+-------------+---------------------------------+----------------------------------+--------------------|
+| 2010Q3 |      500 |      5,000 |       5,000 |                               0 |                                0 |                  0 |
+| 2011Q1 |      500 |      4,939 |       4,939 |                               0 |                                0 |                  0 |
+| 2012Q3 |      649 |      4,880 |       4,783 |                               5 |                               65 |                  2 |
+| 2013Q1 |      662 |      4,854 |       4,787 |                               6 |                               39 |                  2 |
+| 2015Q3 |      792 |      4,696 |       4,612 |                              24 |                               57 |                  8 |
+| 2016Q1 |      823 |      4,594 |       4,594 |                               4 |                                0 |                  0 |
+| 2018Q3 |      685 |      5,263 |       5,116 |                              50 |                               92 |                 14 |
+| 2019Q1 |      706 |      5,025 |       5,025 |                              27 |                                0 |                  0 |
+| 2023Q3 |      911 |      5,067 |       4,883 |                              34 |                               70 |                 25 |
+| 2024Q1 |      900 |      4,771 |       4,771 |                              31 |                                0 |                  0 |
+The planting rounds 5 / 24 / 50 and the W5 rounds 34 / 31 are the counts given
+above. Two pairs are the same only if both numbers are equal as released: with
+a tolerance of a metre 2018Q3 is 49 and 2019Q1 is 26, and nothing else moves.
+A disagreement is not evidence of a move or of an error.
 
 * 2026-12-20 -- A reused post-planting cluster's =Region= and =District= are not always the household's zone and state (GH #2022)
 

@@ -2,25 +2,43 @@ Country: Uganda
 Wave: 2013-14
 
 household_roster:
-    file: ../Data/GSEC2.dta
-    idxvars:
-        i: HHID
-        pid: PID
-    myvars:
-        Sex: h2q3
-        Relationship: h2q4
-        # Age list = [age, day, month, year] -> the wave-level
-        # household_roster() post-processor reduces it to a scalar
-        # via tools.age_handler(), reconstructing Age from year-of-birth
-        # where the direct h2q8 is null (closes the ~6-8% gap; GH #177).
-        # The Age() formatter cleans Uganda's sentinels (99 day, 'DK'
-        # month, 9999 year) before age_handler sees the components.
-        Age:
-            - h2q8
-            - h2q9a
-            - h2q9b
-            - h2q9c
-        MonthsSpent: h2q5
+    dfs:
+        - df_people
+        - df_visit
+    df_people:
+        file: ../Data/GSEC2.dta
+        idxvars:
+            i: HHID
+            pid: PID
+        myvars:
+            Sex: h2q3
+            Relationship: h2q4
+            # Age list = [age, day, month, year] -> the wave-level
+            # household_roster() post-processor reduces it to a scalar
+            # via tools.age_handler(), reconstructing Age from year-of-birth
+            # where the direct h2q8 is null (closes the ~6-8% gap; GH #177).
+            # The Age() formatter cleans Uganda's sentinels (99 day, 'DK'
+            # month, 9999 year) before age_handler sees the components.
+            Age:
+                - h2q8
+                - h2q9a
+                - h2q9b
+                - h2q9c
+            MonthsSpent: h2q5
+    # The year of the household's own visit, for a baby with no age: fieldwork ran
+    # into a second year.  The hook uses it for nothing else, and drops it.
+    df_visit:
+        file: ../Data/GSEC1.dta
+        idxvars:
+            i: HHID
+        myvars:
+            VisitYear: year
+    merge_on:
+        - i
+    merge_how: left
+    final_index:
+        - i
+        - pid
 
 individual_education:
     file: ../Data/GSEC4.dta

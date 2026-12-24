@@ -40,7 +40,7 @@ visit = pd.to_datetime(s01['s00q23a'], format='%Y-%m-%dT%H:%M:%S')
 s01['age'] = [roster_age(*person) for person in zip(
     s01['s01q04a'], s01['s01q03a'], s01['s01q03b'], s01['s01q03c'], visit)]
 
-df = people_last7days_ehcvm(s04, s01, '2021-22', pid_col='membres__id', age_col='age')
+df = people_last7days_ehcvm(s04, s01, '2021-22', pid_col='membres__id')
 df = _finish_people_last7days(df, '2021-22')
 
 assert len(df) > 0, 'people_last7days 2021-22 produced no rows'
