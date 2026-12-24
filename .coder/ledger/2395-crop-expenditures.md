@@ -353,7 +353,7 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 
 `tests/test_crop_expenditures.py` holds these totals and counts. `parity.py` compared the module with the prototype behind §4.2 to §4.9, before the five points were added: the same rows, and the same value on all but 12. Those 12 are Burkina Faso 2018-19 carts of other inputs than manure and compost, which the prototype pooled and the approved rule does not.
 
-**The largest rows again.** §4.7 found 51 of 71 not right, and a second reading, of the built table, 39 of 63. The two differ mostly because other rows are on top now, and a little because I kept only counts and did not judge alike. So I read both lists again under one definition and kept the verdict and reason for each row (`largest_read.csv`, 131 rows).
+**The largest rows again.** §4.7 found 51 of 71 not right, and a second reading, of the built table, 39 of 63. The two differ mostly because other rows are on top now, and a little because I kept only counts and did not judge alike. So I read both lists again under one definition and kept the verdict and reason for each row (`2395-largest-rows.csv` beside this file, 131 rows; `Value` is the plan's for rows only in its list).
 
 - *Right:* a payment for the whole amount, or plot answers within twice the total, and a price within three times the usual one. Crops named "other" have no usual price.
 - *Wrong or doubtful:* the plots, the payment or the price contradict the value. In Mali 2017-18, fertilizer used by the 150 sacks or more counts as kilograms (§4.6).
@@ -505,7 +505,7 @@ Measured in a scratch checkout, one edit at a time, over 484 country tables, 2,0
 
 (18 wave tables have no hash in any arm.)
 
-**The branch as built**, against its base `48d407485` (`hash_head.py`, at MEASURED): 0 of 484, 0 of 2,071 and 0 of 48. The control on top of the branch moves 484, 2,053 and 48.
+**The branch as built**, against its base `785bec4dd` (`hash_head.py`, at `cf691c691`): 0 of 485 country tables, 0 of 2,077 wave tables and 0 of 49 build fingerprints. The control on top of the branch moves 485, 2,059 and 49; the other 18 wave tables have no hash at either commit. The same probe before the merge, `48d407485` against `e8f60aab3`: 0 of 484, 0 of 2,071 and 0 of 48.
 
 **Where the table is listed.** `crop_disposition` is listed because each country declares it in its `data_scheme.yml`. That way is closed here: a calculated table must not be declared there, and the entry would move all of that country's hashes. `Country.data_scheme` in `country.py`, where the derived food tables are listed, would move everything. So:
 - index and columns go in `lsms_library/data_info.yml`, as for `crop_disposition` (0 hashes);
@@ -553,7 +553,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 
 **Done**, all of the above. That a Niger 2014-15 purchase will price once `plot_inputs` serves its payment follows from the general rules; no test names that round.
 - *Tests.* `tests/test_crop_expenditures.py`: 101, of which 25 read the served tables, built cold in a private root.
-- *Faults.* 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
+- *Faults* (at `e8f60aab3`; the module and its tests are the same since). 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
 - *Neighbours* (at `103348a93`, cold). 1,039 of 1,049 tests passed at first. Four pinned the list of report carriers and now name this one. Six were Malawi and GhanaLSS builds killed for want of memory; run alone, they pass (`c18f737fc`).
 - *Merge.* For the three countries the payments branch changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. It also brings development `555f16471`. Before and after the merge (`e8f60aab3` and `f661d338c`), both built cold in private roots, `plot_inputs`, `crop_production`, `cluster_features` and both views of this table are the same frame, cell for cell, in all three countries (`arm.py`, `armcmp.py`). So the totals and scores above stand.
 
@@ -592,7 +592,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 >
 > On the Metrology trial's own folds in Burkina Faso, the prices are as close as the trial's local medians, within .02 for every input compared.
 >
-> **Caches:** no hash moves: 0 of 484 country tables, 0 of 2,071 wave tables, 0 of 48 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 484, 2,053 and 48.
+> **Caches:** no hash moves against #2463: 0 of 485 country tables, 0 of 2,077 wave tables, 0 of 49 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 485, 2,059 and 49.
 >
 > **Tests:** 101 for this table: 76 on made-up rows and 25 on the served rounds, which hold the totals above. 62 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too.
 >
