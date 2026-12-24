@@ -6141,7 +6141,9 @@ keep no animals.
 
 Not served: =lf12_01= (caught fish, 117 / 130; no value labels) and =lf13_01=
 (fish trading, 139 / 109) come from inside round 3's fishery section.  Of the
-households that answered them, 121 have =lf08_09= blank.  In Extended,
+households that answered them, 121 have =lf08_09= blank, and all 121 said Yes
+to one of the two.  They are =unobserved= beside the 127 served as Yes, so
+round 3's count of fishing households is too low.  In Extended,
 =lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
 
 *Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
@@ -6171,6 +6173,13 @@ key (=1875-105= is =1877-001=, =2431-105= is =2432-006=;
 =plot_features= and =crop_production=).  Six =FILTERS= households are in no
 cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
 =3765-004=): served, counted as =outside_cover=, with no =v=.
+
+*Answers and the plot and crop files.*  The answers are served as given; some
+disagree with the rosters.  2008-09: 88 of the 1,000 long-rains No have a plot
+in the roster.  2020-21: 379 of the 2,133 long-rains No and 167 of the 1,943
+"cultivate" No have a plot in =ag_sec_02=, which is not a long-rains list; 51
+and 23 of them have crops.  2012-13: of the 171 cover households with no
+=FILTERS= row, 89 have long-rains plots.  Counted in the review of PR #2408.
 
 *Two answers that differ.*  Extended asks about long-rains plots on both forms;
 2 households said Yes on one and No on the other.  Both rows are kept (ruling

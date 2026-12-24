@@ -9,7 +9,8 @@ import numpy as np
 import json
 from malawi import (handling_unusual_units, conversion_table_matching,
                     food_acquired_to_canonical, normalize_food_label,
-                    is_other_specify_code)
+                    is_other_specify_code,
+                    recorded_food_lines)
 from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
@@ -52,6 +53,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 match_df, D = conversion_table_matching(df, conversions, conversion_label_name = 'item_name')
 conversions['item_name'] = conversions['item_name'].map(D)

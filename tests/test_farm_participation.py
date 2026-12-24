@@ -908,6 +908,14 @@ def test_tanzania_seasons(tanzania):
         '2012-13': ['long rainy season 2012'], '2014-15': ['long rainy season 2014']}
     short = tanzania[tanzania['reference'].eq('short_rainy') & tanzania['t'].eq('2020-21')]
     assert short['Season'].value_counts().to_dict() == {'OCT-DEC 2019': 971, 'OCT-DEC 2020': 1856}
+    first = tanzania[tanzania['reference'].eq('short_rainy') & tanzania['t'].eq('2008-09')]
+    assert set(first['Season']) == {'short rainy season 2008'} and len(first) == 3265
+
+
+@pytest.mark.requires_s3
+def test_tanzania_asks_about_no_earlier_season(tanzania):
+    # Every question is about now, the last 12 months or one season.
+    assert tanzania['Retrospective'].notna().all() and not tanzania['Retrospective'].any()
 
 
 @pytest.mark.requires_s3
