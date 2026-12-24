@@ -1310,6 +1310,18 @@ def _parquet_covers_waves(path, waves) -> tuple[bool, int, int]:
     return (n > 0 and k == n), k, n
 
 
+def _parquet_is_current(country, table: str, path) -> bool:
+    """Would an ordinary read serve this L2-country parquet (GH #2468)?
+
+    The stored content hash against the current one, graded as the country read
+    gate grades it: ``fresh``, or ``unverifiable`` where no hash can be computed.
+    A parquet without a hash is not current at this tier (GH #809).
+    """
+    from .local_tools import cache_freshness
+    expected = country._table_cache_hash(table, list(country.waves))
+    return cache_freshness(path, expected) in ("fresh", "unverifiable")
+
+
 def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     """Compute a household-level panel spine from scratch, with provenance.
 
@@ -1336,13 +1348,18 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     ``panel_ids_targets_exist`` check reported a 100% miss against a spine
     that simply did not contain the other waves (GH #909).  A parquet with
     no manifest (pre-#891) cannot prove its coverage and is skipped too.
+    Its content hash must be the current one as well (GH #2468): after an edit
+    of ``updated_ids.json`` an outdated parquet still holds the old ids, and
+    the id checks reported a fault that was not there.  Both cached files are
+    held to this; the API path rebuilds the roster.
     """
     parquet_path = data_root(country.name) / "var" / "household_roster.parquet"
     covered, k, n = _parquet_covers_waves(parquet_path, getattr(country, "waves", ()))
     if covered:
         try:
-            df = pd.read_parquet(parquet_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "household_roster", parquet_path)
+            df = pd.read_parquet(parquet_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
@@ -1378,8 +1395,9 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     cf_path = data_root(country.name) / "var" / "cluster_features.parquet"
     if cf_path.exists():
         try:
-            df = pd.read_parquet(cf_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "cluster_features", cf_path)
+            df = pd.read_parquet(cf_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
