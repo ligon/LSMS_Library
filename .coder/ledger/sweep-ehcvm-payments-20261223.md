@@ -81,6 +81,14 @@ can be fetched through `get_dataframe` / `get_data_file`.
   framework edit; the grain report is unchanged (55 destroyed, 31 conflicting groups).  Rejected:
   a framework exclusion (corpus-wide re-warm), choosing rows in the script (changes the grain
   report), NA on every colliding row (masks values core would keep).
+- **9,999 decoded (maintainer ruling 2026-12-24).**  One tier-B decision each in
+  `Togo/_/missing_codes.yml` (`2018/Data1/s16b_me_tgo2018.dta`), `Benin/_/missing_codes.yml`
+  (`2021-22/Data/s16b_me_ben2021.dta`) and `Senegal/_/missing_codes.yml`
+  (`2018-19/Data/s16b_me_sen2018.dta`): `s16bq09c`, code 9999, meaning missing.  Evidence, stated
+  as it is: the multiple-of-5 rule was read only in Côte d'Ivoire's CAPI, and at face value about
+  half the lines are at a plausible price (§7a).  `Burkina_Faso/_/CONTENTS.org`'s note on its four
+  unserved cross-section lines says the same rule applies if that sample is served.  Commits
+  `a0d160de5` (merge of GitHub development `d302d4a1f`) and `1e37f2494`.
 - Tests: `tests/test_gh2214_value_purchased.py` extends #2371's config and oracle tests to the nine
   cells (no `plot_id` level; CIV 2021-22's damaged households compared on their own; E2_887008's
   kept row pinned; Senegal 2021-22's 9,999 NA in both columns).  `test_senegal_1483_s16b.py`,
@@ -94,14 +102,14 @@ equal them except where stated):
 
 | cell | purchase lines (`s16bq08`=1) | with a payment | a quantity | a unit | all three | CFA served |
 |---|---|---|---|---|---|---|
-| Togo 2018 | 7,128 | 7,128 | 7,128 | 7,122 | 7,122 | 176,920,943 |
+| Togo 2018 | 7,128 | 7,126 (7,128 as filed) | 7,128 | 7,122 | 7,120 | 176,900,945 |
 | Togo 2021-22 | 8,600 | 8,600 | 8,600 | 8,600 | 8,600 | 208,449,900 |
 | CIV 2018-19 | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 | 864,661,090 |
 | CIV 2021-22, filed | 9,112 | 9,093 | 9,106 | 9,112 | 9,087 | (655,535,265) |
 | CIV 2021-22, served | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 655,044,765 |
 | Benin 2018-19 | 4,719 | 4,719 | 4,719 | 4,718 | 4,718 | 131,766,265 |
-| Benin 2021-22 | 5,175 | 5,175 | 5,175 | 5,175 | 5,175 | 197,800,023 |
-| Senegal 2018-19 | 4,956 | 4,950 | 4,951 | 4,956 | 4,945 | 171,631,251 |
+| Benin 2021-22 | 5,175 | 5,173 (5,175 as filed) | 5,175 | 5,175 | 5,173 | 197,780,025 |
+| Senegal 2018-19 | 4,956 | 4,941 (4,950 as filed) | 4,951 | 4,956 | 4,938 | 171,541,260 |
 | Senegal 2021-22 | 4,282 | 4,266 (4,282 as filed) | 4,277 | 4,281 | 4,261 | 173,717,070 |
 | GB 2018-19 | 1,231 | 1,231 | 1,231 | 1,231 | 1,231 | 11,321,525 |
 | GB 2021-22 (not wired) | 1,216 | 1,216 | 1,215 | 1,216 | 1,215 | (14,815,960) |
@@ -249,9 +257,11 @@ all Togo.
 | Guinea-Bissau | 2018-19 | Sementes de sésamo | 15 | 15 | 15 | 15 | 15 | 56,300 |
 | Guinea-Bissau | 2018-19 | Urea | 159 | 159 | 159 | 159 | 159 | 1,012,025 |
 
-## §7 Questions for the maintainer (served as recorded meanwhile)
+## §7 Questions for the maintainer
 
-1. **9,999 payments.**  The only amounts off the five-franc grid in any of the ten files (Côte
+1. **9,999 payments.  Ruled 2026-12-24 (maintainer): missing** in Togo 2018, Benin 2021-22 and
+   Senegal 2018-19, as in Senegal 2021-22: tier-B decisions in each `missing_codes.yml`, the
+   purchase, quantity and unit kept (§5, §9).  The question as put:  The only amounts off the five-franc grid in any of the ten files (Côte
    d'Ivoire's 2018-19 CAPI flags an amount that is not a multiple of 5; the other countries' CAPI
    was not read): Togo 2018 2 of 7,128, Benin 2021-22 2 of 5,175, Senegal 2018-19 9 of
    4,950 (served as 9,999), Senegal 2021-22 16 of 4,282 (decoded, GH #2161 census rank 103: the
@@ -360,6 +370,29 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
   auto-merges (both sides kept); the one conflict, `.github/pr_data_shards.json`, is between those
   branches and development `e73e1dfe1` (the same merge-tree from `e73e1dfe1` conflicts there; this
   branch does not touch the file).  #2366 is an issue, not a PR.
+
+### §9a Checks of the 9,999 decode (at `1e37f2494`, after merging development `d302d4a1f`)
+
+- Cold builds of Togo, Benin and Senegal, base `a0d160de5` against `1e37f2494`, private roots
+  (`out/nn-b-*`, `out/nn-h-*`, compared in `out/nn-cmp`): every table of the three equal except
+  `plot_inputs`, where exactly the 13 ruled `Value_purchased` cells move from 9,999 to NA (Togo
+  2018 2, Benin 2021-22 2, Senegal 2018-19 9), in `Country`, `Feature('plot_inputs')` and the wave
+  parquets; every other column of every row equal, `Quantity_purchased` and `Unit_purchased`
+  included.  Grain, Site Q and null reports the same.  The missing-code reports gain one entry
+  each (tier B, `s16bq09c`, 9999, cells 2 / 2 / 9); `attrs['missing_codes']` of Togo goes from
+  none to 2 cells, Benin 6 to 8, Senegal 21 to 30.  `get_dataframe(..., missing_codes=False)`
+  still returns 9,999 on all 13 lines and the decoded read is identical elsewhere
+  (`out/nn-cmp/native.txt`).  No round missing; no "terminate called".
+- Hash census (`out/nn-hash`): `a0d160de5` to `1e37f2494` moves 71 of 585
+  `Country._table_cache_hash` (Benin 24, Senegal 24, Togo 23: every table of the three), 142 of
+  2,475 `Wave._input_hash` (Benin 48, Senegal 48, Togo 46), 0 of 53 `build_transforms_fingerprint`,
+  0 of 38 `framework_imports_fingerprint`; control (a no-op in `Togo/2018/_/plot_inputs.py`): Togo
+  23 and 23.  Against GitHub development `d302d4a1f` the branch moves 116 tables (also CIV 22, GB
+  23) and 209 wave-tables, 0 btf, 0 fwimp.
+- Changed test files with data (the six of §9 plus `test_gh1983_review_fixes.py`) through
+  `scripts/private_ci_check.py` + the shard plugin: junit 341 passed, 0 failures, 0 errors, 0
+  skipped (`out/nn-wrap`).  The 25 related data test files: 1,099 tests, 1,084 passed, 15 skipped
+  within the declared limits, 0 failures (`out/nn-cand`).
 - "terminate called without an active exception": 0 in every step above.
 - Step clones and data roots: removed at each step's end (`step_mem` under `/dev/shm`).
 

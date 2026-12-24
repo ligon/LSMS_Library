@@ -2071,15 +2071,21 @@ question stopped standing in for it.  Both waves are served, one row per applied
 
 | wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
 |-
-| 2018 | 7,128 | 7,128 | 7,128 | 7,122 | 7,122 |
+| 2018 | 7,128 | 7,126 | 7,128 | 7,122 | 7,120 |
 | 2021-22 | 8,600 | 8,600 | 8,600 | 8,600 | 8,600 |
 
-No zero, no negative, no payment on a line that did not buy; CFA 176,920,943 (2018) and
+No zero, no negative, no payment on a line that did not buy; CFA 176,900,945 (2018) and
 208,449,900 (2021-22).  *Two 2018 payments of 9,999* are the only amounts off the five-franc grid:
 113/10 cuttings, 3 Charrette (3,333 a charrette; median of the other 47, 7,500) and 133/4 other
-seeds, 2,000 kg (5 CFA/kg; median 445).  Served as recorded, as development served the
-quantities; whether to decode them is with the maintainer, with the same question in Benin,
-Senegal and Burkina Faso.
+seeds, 2,000 kg (5 CFA/kg; median 445).  *Ruled, 2026-12-24 (maintainer, GH #2214): a payment of
+exactly 9,999 is missing*, here as in Benin 2021-22, Senegal 2018-19 and Senegal 2021-22.  A tier-B
+decision in =_/missing_codes.yml= decodes =s16bq09c= 9,999 in =2018/Data1/s16b_me_tgo2018.dta=;
+the two lines keep their purchase, quantity and unit, and =get_dataframe(...,
+missing_codes=False)= still returns the stored 9,999.  The evidence is the amount's shape: the
+multiple-of-5 rule was read only in Côte d'Ivoire's CAPI (this country's was not read), and one of
+the two lines is at a plausible price.  Measured cold, base =a0d160de5= against =1e37f2494=: only
+these 2 =Value_purchased= cells move (9,999 to NA), in =plot_inputs=, =Feature('plot_inputs')= and
+the 2018 wave parquet; every other cell and table is equal.
 
 *Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
 other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
