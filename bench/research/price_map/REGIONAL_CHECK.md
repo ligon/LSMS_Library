@@ -12,4 +12,4 @@
   3. The same for `rel_raw` (plain regional medians). Reported beside it, whichever is better.
 - With and without Ethiopia, and by country. The market index has its own error, so a correlation of 1 is not reachable.
 - The market prices used have already been opened by the scorer. The regional index was built by an agent that never saw them.
-7642785a52b2c3376d8238dd2d1a2b02893183362714937c97c456912bdf80f8  /tmp/claude-0/s/234018775738/scratchpad/pm/levels_region.parquet
+7642785a52b2c3376d8238dd2d1a2b02893183362714937c97c456912bdf80f8  $S/pm/levels_region.parquet
