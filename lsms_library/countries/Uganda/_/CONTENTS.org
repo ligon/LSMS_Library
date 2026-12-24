@@ -346,7 +346,7 @@ row keeps its values and its round, and only =i= moves.  2005-06 to 2011-12 shar
 because the household they continue has a new one.
 
 *How to read an id.*  Where two households descend from one, the one with the former head has the plain id and
-the other =X_1=.  A household whose link was dropped, or that has none, is served under its own number.
+the other =X_1=.  (In 2018-19 and 2019-20 the first in the file still has it: issue 2430.)  A household whose link was dropped, or that has none, is served under its own number.
 Six of 2015-16 are served in the raw form (=H0840902=), because the =-04-= form would name a 2013-14 household they do not come from.
 
 *Checks that do not read the person numbers' link.*  At the household of their numbers, sex agrees for
