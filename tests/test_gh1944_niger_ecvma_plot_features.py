@@ -32,6 +32,13 @@ TABLE = 'plot_features'
 OLD = ('2011-12', '2014-15')
 POSITIVE = ('2018-19', '2021-22')
 DECLARED = ['Area', 'AreaUnit', 'AreaSelfReported', 'MeasuredArea', 'GPSMeasured',
+            # GH #2361 to #2364
+            'AreaCheck', 'CurrentUse', 'NonUseReason', 'RainySeasonUse', 'RainySeasonArea',
+            'RainySeasonAreaStatus', 'NotMeasuredReason', 'DistanceFromHome', 'TransportMode',
+            'TravelMinutes', 'ParcelSalePrice', 'ParcelSalePriceStatus', 'ParcelRentalValue',
+            'ParcelRentalValueStatus', 'ParcelRentOrPledge', 'ParcelRentOrPledgeStatus',
+            'SecondVisitLink', 'SecondVisitGPSArea', 'SecondVisitGPSStatus',
+            'SecondVisitGPSComparison', 'SecondVisitSurveyedBefore', 'SecondVisitRainySeasonUse',
             'Tenure', 'TenureSystem', 'PlotCertificate', 'SoilType', 'SoilFertility',
             'Irrigated']
 

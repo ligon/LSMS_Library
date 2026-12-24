@@ -4567,6 +4567,49 @@ on exactly the 15,014 rows and only by this key; =food_expenditures=, =food_pric
 =derivation_inputs= returns the 15,264 records (with =s07bq06= in its code); every stamped row
 joins them.  Cost: 24 of 24 Niger table hashes and the 24 2018-19 wave hashes, no other country's.
 
+* 2026-12-21 -- =Metrology.capeau_dercon= leaves the 15,014 flagged 2018-19 purchases out (GH #2016)
+
+Ruling 2026-12-21: the GH #2147 purchase-gap donor rule governs the default
+evidence of =ll.Metrology.capeau_dercon= too.  In 2018-19 every one of the
+15,014 purchased rows carrying =Niger::food_acquired::computed-last-purchase-quantity=
+(12,227 of them also =flagged-purchase-local-median=, the cluster or region
+median of OTHER households' reports: the two GH #1708 sections on either
+side of this one) is a non-donor, so by default it neither trains the fit
+nor receives a validation ratio; it stays
+in the reports with evaluation =unknown=.  9,355 of them have a positive
+quantity and amount, so the estimator would otherwise have used them.
+=eligible== replaces the rule for training only, and
+=validate_non_donors=True= admits these purchases as validation targets
+(round-2 rulings, 2026-12-21); =manifest['options']['provenance']= counts
+the exclusions by key and by Site Q tail.  Round 2 also keeps out a purchase
+whose quantity Site Q flags in either tail, judged within the country (the
+rung's other half): none in 2018-19, 203 across all waves (100 high, 103
+low), 140 of which trained the round-1 fit.
+
+Measured on a warm private root (=out/fws-fit-{base,head}=, base
+=5b50bfdea= against =4eb1cf2ea=; round 2, =fc15025b2=, in
+=out/fws-fit2-new=), one household in five held out (every fifth of the
+sorted household ids):
+
+| fit | observations | held-out purchases checked | prices / conversions |
+|---+---+---+---|
+| 2018-19, default market | 23,973 -> 21,557 | 4,382 -> 3,834 ratios | 10,914 / 48,773 rows, 2.2% of prices change |
+| all waves, =market='country'=, round 1 | 190,519 -> 186,258 | 47,845 -> 46,764 ratios | 456 / 2,984 rows, 2.6% of prices change |
+| all waves, =market='country'=, round 2 (=fc15025b2=) | 190,519 -> 186,118 | 47,845 -> 46,715 ratios | 45 of 456 prices, 135 of 2,984 conversions change |
+
+The excluded eligible rows are 12,006 in 2018-19; 3,002 held-out flagged
+purchases lose their check.  Under round 1, Burkina Faso, Mali, Senegal and
+Uganda kept their fit ID, prices, conversions and checks exactly; with Site
+Q's half, Mali, Burkina Faso and Uganda move a little (Mali: 16 flagged
+purchases had trained the fit, 9 were checked).  With =eligible== everyone
+and =validate_non_donors=True= every fit measured equals base's but for its
+fit ID.  Cote d'Ivoire,
+Guinea-Bissau and Togo hold withheld purchases (no amount), so their prices,
+conversions, observations and check ratios are unchanged and only the
+manifest record, the fit ID and those rows' evaluation (=held_out= ->
+=unknown=: 3,125, 669 and 785 rows) move.  Read path: no cache hash moves.
+Ledger: =.coder/ledger/sweep-framework-small-20261221.md=.
+
 * 2026-11-12 -- 2018-19 flagged purchases revalued at a local median (GH #1708)
 
 /Ruling @ligon 2026-11-12, "Revalue at local median"./  The maintainer asked first whether
@@ -6167,7 +6210,7 @@ then: 457 / 4,913 / 1,294 and 298 / 4,578 / 758.
 |-+-+-|
 | Section 1 parcels (households) | 6,664 (2,339) | 5,634 (2,168) |
 | rows served | 6,664 | 5,634 (5,630 before the Section 1 attributes) |
-| =Area= from GPS / from the estimate / NA | 3,142 / 3,448 / 74 | 3,706 / 1,820 / 108 |
+| =Area= from GPS / from the estimate / NA | 3,139 / 3,451 / 74 (3,142 / 3,448 until 2026-12-23, GH #2364) | 3,706 / 1,820 / 108 |
 | flagged measured with no reading (code + zero) | 136 (39 + 97) | 209 (37 + 172) |
 | =GPSMeasured= True / False / NA | 3,278 / 3,367 / 19 | 3,915 / 1,700 / 19 (15 of 5,630 before) |
 | =AreaSelfReported= | 6,499 | 5,460 |
@@ -6619,3 +6662,89 @@ else's age moves.
 the birth year, and disagreed with the roster for 132 people.
 258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
 =working_age= False: only a known age or an answer earns a row.
+
+* 2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)
+
+21 optional columns on =plot_features=, ECVMA waves (2011-12, 2014-15) only, NA in the
+EHCVM waves.  Builder =niger.py:ecvma_parcel_answers=, after =plot_features_for_ecvma=.
+The area rulings of GH #2364 are at the end of this entry.  User guide: =docs/guide/niger-parcels.md=.
+
+Units.
+- 2011-12: every area is printed in square metres (form, manual Q1.8, Q1.9, Q2A.5, labels).
+- 2014-15 first visit: the form prints no unit beside 1.06 (estimate) and 1.07 (GPS); the
+  variable labels and the second-visit form say square metres.  The area worked, 2A.05, is
+  printed "(en metres carres)" on the first-visit form, so its unit stands on its own.  The
+  worked area over the estimate has median 1 in both rounds.
+
+Routing.
+- 2A.04 (does the household use the parcel in the rains) is a use question, not a harvest
+  question.  No if fallow, lent, rented or pledged out (manual).  No skips the area.  2011-12
+  asks 2A on the Section 1 line; 2014-15 on lines of its own, and 208 roster parcels have none.
+  14 parcels of the 2014-15 Section 2A are not on the Section 1 roster and are not served.
+- CurrentUse changes scope.  2011-12 1.40: "soit au cours de cette saison des pluies, soit au
+  cours de la contre-saison qui vient de passer".  2014-15 1.38: "actuellement (c'est-a-dire
+  au cours de cette saison des pluies)".  So 2011-12's 207 parcels with current use yes and
+  rains no can be dry-season parcels, and none is the other way round.  In 2014-15 both
+  questions are about one season: 24 yes/no and 43 no/yes parcels contradict themselves,
+  although 2A.04 tells the interviewer to check that 1.38 is yes.  Served as recorded.
+- Q1.20 (sale price) and Q1.21 (rent for one campaign, 12 months) are hypothetical and asked
+  of owners: tenure 1 in 2011-12, 1 and 2 (co-owned) in 2014-15.  Q1.22 (what was paid) is
+  asked of renters and pledge-holders: 2 and 3 in 2011-12, 3 and 4 in 2014-15.  Outside its
+  group each amount is blank on every parcel, both rounds.
+- 2014-15 Q1.21: the variable label says "hypotheque"; the form asks the rent.  The form is
+  followed.  2011-12's pledge amount is what is still owed when part is repaid (manual).
+
+Codes.  9999998 is the printed "ne sait pas" of Q1.20 and Q1.21.  Enumerators typed it one or
+two digits short or long, and used all nines for "manquant".  =ECVMA_ANSWER_CODES= says which
+code each is, =missing_codes.yml= carries the evidence, and the build raises if the two
+disagree.  Amounts that only look odd stay as recorded, all in 2014-15: sale prices of 1, 2,
+988888 and 3000003 FCFA, rents of 4, and of 20 and 30 (six parcels of 87-2 and 99-2).
+2014-15 area worked: 999 on 15 parcels is grappe 75's filler and 9999 household 71-13's, beside
+the known GPS 999; 2011-12's 9998 and 99998 (9 parcels) sit beside 999999 areas.
+
+The second visit is mostly a COPY.  Both second-visit forms tell the interviewer to copy the
+first visit's parcel columns, GPS area included, and to fill the GPS only where it was blank;
+new fields and parcels go at the end.  So an equal figure confirms nothing.
+
+| parcels | 2011-12 | 2014-15 |
+|-
+| first-visit roster | 6,664 | 5,634 |
+| on the second roster once | 6,661 | 4,794 |
+| on two second-visit rows (one all blank) | 0 | 10 |
+| household there, parcel not | 3 | 147 |
+| household not in the second file | 0 | 683 |
+| both positive, same figure | 2,661 | 3,061 |
+| both positive, different | 478 | 115 |
+| positive at the second visit only | 1,535 | 401 |
+| second-visit parcels not on the first roster (not served) | 1 | 140 |
+
+The first visit's "measured" flag does not describe the second figure: most of the
+second-only readings are on parcels flagged not measured at the first visit.  7 m2 on 46
+second-visit parcels (grappes 105, 119, 120) and 1 m2 on 5 in each round are fillers.  The
+first visit's codes are read as missing there too: 999999 on 1,467 parcels and 999998 on 3 in
+2011-12, 999999 on 2 and 999 on 1 in 2014-15.  9999 m2 on two 2014-15 parcels (100-5 5_1,
+176-3 2_1) is served as recorded, though the area worked reads 9999 as missing: there it is
+one household's filler, here it is one parcel in each of two grappes.
+
+GPS against the farmer's estimate, more than 1,000 times apart (GH #2364): 11 parcels in each
+round, checked against the forms and raw files.  No unit error holds for a round.
+- 2011-12: seven GPS figures cut to their thousands (69-13 one parcel; grappe 183, households
+  4, 6, 9, 10 and 18), all four parcels of 153-6 too large by 10, 100, 1,000 and 1,000, a
+  filler of 1 m2 (8 parcels), and parcels whose GPS reading seems to stand in the estimate
+  column (73-6, 76-5; the two figures of 181-18's three parcels look exchanged).
+- 2014-15: estimates of 1 to 5 in grappes 260, 270 and household 152-1, 50 in 209-6.  =Area=
+  uses the GPS there.  Hectares is supported for 152-1 only.
+
+Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
+1. GPS = 1 m2 in 2011-12 is a missing code (tier B).  8 parcels; the 3 flagged measured (58-14,
+   69-18, 183-16) take the estimate in =Area=, and =MeasuredArea= is NA.  2014-15 has two such
+   first-visit readings (68-12), both on unmeasured parcels; the ruling does not cover them.
+2. =Area= of ten named parcels (183-4 two, 183-6, 183-9, 183-10, 183-18, and 153-6 four) is the
+   second visit's figure, key =Niger::plot_features::second-visit-gps-area=.  =MeasuredArea=
+   stays as recorded.  Not a rule: where the two figures differ by a power of ten (within
+   0.01 in log10; 2011-12), the estimate is nearer the first in 57 cases and the second in 42.
+3. =AreaCheck= flags 14 parcels whose values stay as recorded: 69-13, 73-6, 76-5
+   (=gps_suspect=), ten of the 2014-15 eleven (=report_suspect=), 209-6 (=unclear=: the
+   estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
+   (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
+   parcels 2_2, 2_3 and 2_4.
