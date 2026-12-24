@@ -388,6 +388,16 @@ def test_uganda_totals_are_counted_once(built, group, wave):
 
 
 @pytest.mark.requires_s3
+def test_uganda_2005_health_codes_keep_their_names(built):
+    """506 is "combined (health + medical care)" and 509 is "others" in the 2005-06 file."""
+    df = _frame(built, 'Uganda').reset_index()
+    df = df[df['t'] == '2005-06'].astype({'j': str})
+    got = df.groupby('j')['Expenditure'].agg(['size', 'sum'])
+    assert got.loc['Health Expenditure, Not Itemised'].tolist() == [51, 1_439_600]
+    assert got.loc['Other Health/Medical Care'].tolist() == [485, 4_031_400]
+
+
+@pytest.mark.requires_s3
 def test_uganda_motorcycle_taxi_fares_are_not_repairs(built):
     """Code 4651 is fares in 2019-20 (repairs are 4624 there) and repairs in 2018-19."""
     df = _frame(built, 'Uganda').reset_index()

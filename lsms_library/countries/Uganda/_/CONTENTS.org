@@ -4768,7 +4768,10 @@ value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
 /Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
 last is a total of the others.  The value labels do not say so correctly: they call both
-506 and 507 "Total expenditure on health" (2018-19 has no label for 507).
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).  The label of 506 is the
+form's own: both forms (p. 21) print "Total expenditure on health" as 506 and "Transport to and From
+Health facility" as 504_1, and neither prints 507.  So the amounts decide, not the form.  In 2018-19,
+of the 515 households with an amount for 506, 507 equals the items with 506 in 399 and without it in 5.
 
 | code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
 |------+----------------------------------------+--------------------------------------+-------------------------------------|
@@ -4787,6 +4790,10 @@ equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,70
 | total below its items                 |      49 |      23 |
 | items and no total (not in the 1,600) |     185 |      16 |
 
+In 2019-20 the 23 households with a total below their items can be checked against the illness module.
+In 21 it agrees with the total, and exactly one item differs from it: by the whole gap in 18, and twice
+the module's amount in 8.  The items are served as recorded all the same.
+
 In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
 the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
 
@@ -4796,8 +4803,8 @@ What the table serves:
   =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
 - 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
   gives it has no amounts.
-- In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
-  not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+- In 2005-06 the form (p. 21) prints 501 to 504 and 509, not 506.  Only the file's value label names it,
+  "combined (health + medical care)" (51 rows, UGX 1,439,600).  It is not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
   Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
 
 ** The 365-day section (GSEC14C in 2005-06, GSEC15D later)
@@ -4833,6 +4840,9 @@ items is =Education Expenses, Not Itemised=.
 | ... served as not itemised, UGX         |   152,494,852 |   813,607,696 |   205,586,032 |
 | total below them: households            |           162 |            99 |            27 |
 | ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
+
+The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
+differs from the module, and by the whole gap, in 34, 51 and 14 of those households.
 
 Single amounts can be wrong by a factor of ten.  In 2019-20 one household's total is 10,035,000 where the
 education module has 1,003,500, so 8.98 million of "not itemised" is a slip.  In 2015-16 another

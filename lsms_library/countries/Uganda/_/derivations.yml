@@ -908,8 +908,11 @@ Uganda::nonfood_expenditures::health-not-itemised:
       basis: modelling-choice
       evidence: >-
         In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
-        of these items are probably too high.  The files do not say which item, so nothing is
-        changed.  The items exceed the total by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
+        of these items are probably too high.  It asks the same items, and in those 21 exactly
+        one differs: by the whole gap in 18, and twice the module's amount in 8.  So in 2019-20
+        the files do name the item; 2018-19 releases no such variables.  The amounts are served
+        as recorded in both rounds.  The items exceed the total by UGX 2,708,700 (2018-19) and
+        386,882 (2019-20).
   contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
   since: '2026-12-24'
 
@@ -961,7 +964,9 @@ Uganda::nonfood_expenditures::education-not-itemised:
       evidence: >-
         GSEC4 agrees with the total more often than with the items (47 against 31 of 157, 83
         against 0 of 99, 23 against 0 of 27), so some of these items are probably too high.
-        Which item is wrong is not recorded, so nothing is changed.
+        GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 34 of
+        162, 51 of 99 and 14 of 27 households; in the others it does not single one out.  The
+        amounts are served as recorded.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
   since: '2026-12-24'
 

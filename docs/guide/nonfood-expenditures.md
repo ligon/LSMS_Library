@@ -8,6 +8,7 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 | `Expenditure` | the amount recorded for the item, over that item's own window |
 | `RecallWindow` | the window the questionnaire asks about; one month is written `30 days` |
 | `Answer` | Ethiopia and Nigeria: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
+| `Derivation` | Uganda: filled only where the library computed the amount; see [Uganda](#uganda) |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
 before you add items together.
@@ -214,13 +215,22 @@ The later forms also ask for the household's total health spending (2018-19 and 
 education spending (2015-16 on). The totals are not in this table, because they would count the
 same spending twice. Where a total is more than its items add up to, the difference is
 `Health Expenditure, Not Itemised` or `Education Expenses, Not Itemised`, and `Derivation` says so
-on those rows. In 2005-06 both items are amounts the form recorded as not split, so `Derivation` is
-empty. To see the recorded totals:
+on those rows. In 2005-06 both items are recorded amounts, so `Derivation` is empty: codes 506 and 610,
+which the form does not print. The file labels 506 "combined (health + medical care)", and
+610 completes the education total of the per-child questions. To see the recorded totals:
 
 ```python
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
 ```
 
-2018-19 has no utensils, public transport, airtime or mobile money in the released files, so its
-total is not comparable with other rounds.
+Two items have another name here than in the released files, because the amounts contradict the
+file's label:
+
+| code | label in the file | served as |
+|---|---|---|
+| 506, in 2018-19 and 2019-20 | Total expenditure on health | `Transport to and From Health Facility` |
+| 4651, in 2019-20 | Maintenance and repair of vehicles | `Public Transport (Bodaboda/Bicycle)` |
+
+2018-19 has no utensils, public transport, airtime, mobile money, internet or detergent in the
+released files, so its total is not comparable with other rounds.
