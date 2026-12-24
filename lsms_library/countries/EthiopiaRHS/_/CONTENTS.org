@@ -80,6 +80,41 @@ bespoke HH-level (t,i) aggregate waves (consumption, livestock, area_output,
 and 2009-only hhsize); the *6-suffixed columns of the pooled R1-R6 aggregate
 files are the R6 slice.
 
+* 2026-12-23 -- =plot_features= serves no =Irrigated=; =q21_7= is the intercrop question (GH #2316)
+
+Until GH #2316, =1994a/_/data_info.yml= served =Irrigated= from =land1all.tab=
+=q21_7=.  The 1994a household questionnaire (=1994a/Documentation/
+ERHS_hhquestionnaire_1994a.pdf=, Part II Section 1 "Land and its use") asks
+in column 7 "Do you intercrop any crops on this plot?  YES...1 NO....2".
+Columns 3 (owned or leased, =q21_3=, =Tenure=) and 5 (Lem, Lem-teuf or
+Teuf, =q21_5=, =SoilType=) match their neighbours, so the column count is
+not off.  No section of Part II asks about a plot's irrigation: the inputs
+sections cover labour, rent, manure, fertiliser and other expenses only.
+1994b asks whether the household used any modern input in the last five
+years, with irrigation as code 9: a household question, not a plot
+attribute, and 1994b's plot sections are not wired.  So =Irrigated= is
+removed from the 1994a wiring and from =_/data_scheme.yml= (ruling of
+2026-12-23, relayed by the coordinator: serve no =Irrigated= for 1994a if no
+question supplies it).  1994a is the only wave wired for =plot_features=, so
+the country serves no =Irrigated= at all; an =optional: true= declaration
+would describe a column nothing builds.  No other wave or table reads
+=q21_7=.
+
+=q21_7= is still read in 1994a, as =_intercrop_q21_7=, and is not served.
+The =plot_features= hook (GH #513, in =ethiopiarhs.py=) drops a zero-area
+row with no plot attribute as a "land TOTAL" placeholder, and it counted
+this answer as an attribute when it was served as =Irrigated=; the hook
+still counts it, then drops the column.  Without it (the first version of
+this change) 17 zero-area rows with no =plot_id=, unit, tenure or soil class became placeholders and went, and
+one household's two equal-area plots swapped =plot_id=, because the hook's sort by area does not keep the
+order of equal areas.  With it, measured cold in private roots against development
+=23ac02291=: =plot_features= is the base frame without =Irrigated=
+(5,299 rows, frame-equal, row order included).  Whether those 17 rows are
+placeholders is a separate question, not decided here.
+
+An =intercropped= column from =q21_7= was not added; what it would take is in
+=.coder/ledger/2316-ethiopiarhs-irrigated.md=, for the maintainer.
+
 * WRONG WAVE: =*lvs5.tab= / =*inc5.tab= are 1989 data served at t='1999'
 
   *Status: WAITING on @ligon.*  Reported 2026-08-24 while investigating

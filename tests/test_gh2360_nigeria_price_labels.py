@@ -1,7 +1,9 @@
 """Nigeria community prices, 2011Q1 and 2013Q1: an item keeps its own label (GH #2360).
 
 The item list is the one printed in Section C8 of the two post-harvest community
-questionnaires and carried by the files' value labels.
+questionnaires.  The value labels of ``item_cd`` in the two released Stata files
+(``Post Harvest Wave N/Community/sectc8_harvestwN.dta``) name the same goods; the CSV
+files read here carry none.
 """
 import importlib.util
 import warnings
