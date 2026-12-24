@@ -1647,10 +1647,11 @@ column; it is not blanked by a purchase answer that contradicts it.
   value of all the fertilizer /used/ on the field, estimated at market price if none was bought.
   The file label says "purchased", and the file has a value only where the purchase answer is Yes.
   Bought equals used on 3,729 of the 3,743 lines.  On the other 14 the value goes with
-  the amount bought: divided by it, 12 give the usual price within 25 percent.  It is served.
+  the amount bought: divided by it, 11 give the usual price within 25 percent.  It is served.
 - Never asked: fertilizer payments in 2011-12, and in every wave payments for manure, compost,
   other organic fertilizer and pesticide.
-- "Other inorganic" fertilizer has payments (2013-14: 6, 2015-16: 5, 2018-19: 256, 2021-22: 1,021,
+- Other inorganic fertilizer ("blended" on the forms from 2018-19, "chemical fertilizers other than
+  Urea, DAP and NPS" in the files) has payments (2013-14: 6, 2015-16: 5, 2018-19: 256, 2021-22: 1,021,
   the last worth 481,089 Birr) but this table has no row for that input in any wave.
 
 *Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  It is one line per holder and crop.
@@ -1686,10 +1687,14 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 | 2021-22 | DAP   |                        3 |              3 |                          3 |            3 |     1,210 |
 | 2021-22 | NPS   |                    1,600 |          1,600 |                      1,600 |        1,600 |   710,788 |
 
-Served can exceed bought because a payment is served beside a missing or No purchase answer.  Seventeen
-seed payments (about 140 Birr) are lost where the crop has no label (3) or where two crop codes on
-one plot share a label and the first row is kept (14), and one Urea payment of 22 Birr has no use
-answer or quantity, so no row.
+- Served can exceed bought because a payment is served beside a missing or No purchase answer.
+- "And quantity" counts a recorded 0 kg as a quantity.
+- Seven seed rows add up the payments of two or more purchase lines of one holder and crop (2 in
+  2013-14, 5 in 2015-16).
+- Ten seed payments are not served though they have a plot: 3 of 2011-12 (43 Birr) are for a crop with
+  no label, and 7 (1, 3 and 3 in 2011-12, 2015-16 and 2018-19; 97 Birr) sit on a second crop code that
+  shares its label and plot with the row that is kept.
+- One Urea payment of 2013-14 (22 Birr) has no use answer or quantity, so it has no row.
 
 *Served as recorded, and doubtful.*  Nothing below is changed.
 - *56 NPS payments of 2015-16 look 100 times too large.*  Divided by 100 they cost 14.5 Birr a kg at
@@ -1710,6 +1715,22 @@ answer or quantity, so no row.
   =Quantity_purchased= already, is not changed here, and makes that wave's prices per kg too high.
 - 2011-12 records the seed purchase per field, but 123 holder-crops give the same payment on each of
   several fields (92 with the same quantity too).  Those may be one purchase written several times.
+- *Fertilizer is asked per field, and some holders give the same payment on every field they bought
+  for.*  Nearly all give the same quantity bought too, and the same quantity used, so equal fields
+  explain them as well as a repeated total does.  Served as recorded.
+
+  | Wave    | Input | Holders paying on 2+ fields | Same payment on all | And same kg bought | But kg used differs |
+  |---------+-------+-----------------------------+---------------------+--------------------+---------------------|
+  | 2013-14 | Urea  |                         836 |                  92 |                 90 |                   0 |
+  | 2013-14 | DAP   |                       1,041 |                 116 |                113 |                   4 |
+  | 2015-16 | Urea  |                         873 |                  97 |                 90 |                   4 |
+  | 2015-16 | DAP   |                         831 |                  81 |                 76 |                   2 |
+  | 2015-16 | NPS   |                         262 |                  20 |                 20 |                   0 |
+  | 2018-19 | Urea  |                         593 |                  57 |                 54 |                   0 |
+  | 2018-19 | DAP   |                         208 |                  32 |                 30 |                   0 |
+  | 2018-19 | NPS   |                         446 |                  34 |                 31 |                   0 |
+  | 2021-22 | Urea  |                         468 |                  36 |                 36 |                   0 |
+  | 2021-22 | NPS   |                         370 |                  27 |                 25 |                   0 |
 
 Tests: =tests/test_gh2395_ethiopia_input_payments.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-input-payments-20261224.md=.

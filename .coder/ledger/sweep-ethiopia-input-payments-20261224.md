@@ -54,7 +54,7 @@ label has been `(not crop-specific)` since #1119, so that sentence is out of dat
    more than one plot, and 345 (38,151 Birr) to a crop with no plot row.  Neither is served.
    (A) leave as is; (B) one `Farm-level` seed row per household and crop with the purchase once, as in
    Mali (recommended; adds rows); (C) split over plots, which would be a construction.
-2. **"Other inorganic" fertilizer** has no row in any wave.  1,021 payments (481,089 Birr) in 2021-22,
+2. **Other inorganic ("blended") fertilizer** has no row in any wave.  1,021 payments (481,089 Birr) in 2021-22,
    256 (46,643) in 2018-19, 6 in 2013-14 and 5 in 2015-16.  Serve it as a new input?
 3. **56 NPS payments of 2015-16 about 100 times too large** (71 percent of that wave's NPS Birr), and
    about 30 more of the same kind in Urea and DAP.  Leave, blank or divide?
