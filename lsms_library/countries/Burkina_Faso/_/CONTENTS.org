@@ -6293,7 +6293,8 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   other selling households prices nothing: 21 sales (5 above, 16 below), 39 uses left blank, so
   10,282 are valued.  The total goes from FCFA 527.8 to 529.5 million.  883 uses (4.7% of the
   value) are priced from fewer than three sellers and 12 (0.04%) from an own sale nobody could be
-  compared with; both are kept, and named in =valuation_caution=.  Not caught: a sale whose price
+  compared with; both are kept, and named in =valuation_caution=.  The prices left agree better,
+  so 7,631 uses have =price_implied= kilograms, not 6,211.  Not caught: a sale whose price
   per unit is ordinary and whose recorded kilograms are not (70 =Plat yorouba= of groundnut, 3
   kg), which prices 6 uses in another unit at 11 to 56 times the usual price per kilogram (0.7%
   of the value).  The counts above are from before this.

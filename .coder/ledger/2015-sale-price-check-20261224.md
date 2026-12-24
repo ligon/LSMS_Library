@@ -67,4 +67,16 @@ kilogram. Judging the price per kilogram as well would catch these; not ruled, n
 
 ## §6 Proof
 
-PROOF
+- Default tables of Uganda, Ethiopia, Mali and Burkina Faso, built cold: `assert_frame_equal` to
+  the base frames, attrs too. In the valued frames the index, every sale row and every reported or
+  zero value are equal, and no use gains a value.
+- Hashes against `386da1360`: 0 of 586 table, 0 of 2,483 wave, 0 of 53 build and 0 of 38 import
+  fingerprints move.
+- 13 mutants of `crop_valuation.py`, all killed: band 100x; low side off; two and four others;
+  own household votes; failing sales still donate; a failed use takes the median; no any-state
+  step; F4 kilograms vote; withheld sales judged; each mark off; implied weights read failing sales.
+- Moved pins: coverage, price-implied kilograms, gross-output classes (`test_gh2015_*`) and the
+  Ethiopia harvest check without a table (`test_gh2298_*`: 24 and 17 household-crops more compared).
+
+Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`spsframes.py`, `sps.py`,
+`spsmut.py`, `ethpin.py`); frames in `out/sps/`, base frames in `out/osp/`.
