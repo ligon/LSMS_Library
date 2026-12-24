@@ -190,10 +190,12 @@ def _by_visit(series):
 def _differs_from_raw(frame):
     """Per KEYS: values that, divided by the factor, are not the file's acres."""
     from lsms_library.local_tools import get_dataframe
+    files = {'2018-19': 'AGSEC4{season}.dta', '2019-20': 'Agric/agsec4{visit}.dta'}
     acres, out = (frame['PlotAreaPlanted'] / HA).astype(float), []
     for t, season in KEYS:
-        raw = get_dataframe(f'Uganda/{t}/Data/AGSEC4{season}.dta', convert_categoricals=False)
-        raw = np.sort(raw[f's4{season.lower()}q07'].dropna().to_numpy(float))
+        raw = get_dataframe(f'Uganda/{t}/Data/' + files[t].format(season=season,
+                            visit=season.lower()), convert_categoricals=False)
+        raw = np.sort(raw[ug.PLANTING_COLMAPS[t][season]['area']].dropna().to_numpy(float))
         got = np.sort(acres.xs((t, season), level=('t', 'season')).dropna().to_numpy())
         out.append(int((~np.isclose(got, raw)).sum()) if len(got) == len(raw) else -1)
     return out
