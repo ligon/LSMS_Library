@@ -8436,7 +8436,8 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
 
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
   2013-14 and 2016-17 from the cover's =region=; each agrees with the district names.  After the fix,
-  277 of 277 (wave, item, unit) factor triples that differ by region follow the PDF; before, none did.
+  277 of the 278 served (wave, item, unit) factors that differ by region follow the PDF; before, none did.
+  The other is 2013-14 salt by the satchet, a mix of regions for the reason of movers, below.
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
   its own regions, and still carries some IHS3 pairs: 32 are as the PDF prints them, 1 is exchanged.
   Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
