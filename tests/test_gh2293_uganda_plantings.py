@@ -265,7 +265,8 @@ def test_a_second_different_value_on_a_plot_is_judged():
 
 
 def _uneven(frame):
-    frame = frame.set_index(['t', 'i', 'plot_id', 'j', 'season'])
+    frame = frame.set_index(['t', 'i', 'plot_id', 'j', 'season'],
+                            append='country' in frame.index.names)
     return qa.audit_uneven_plot_areas(frame, country='Uganda', table='plantings')
 
 
@@ -290,9 +291,9 @@ def test_the_uneven_screen_keeps_countries_apart():
     """The same household and plot ids in two countries are two plots."""
     a = _screen_frame([1.0, 2.0], crops=2).assign(country='A')
     b = _screen_frame([5.0, 6.0], crops=2).assign(country='B')
-    assert _uneven(pd.concat([a, b])) == []
+    assert _uneven(pd.concat([a, b]).set_index('country', append=True)) == []
     b.loc[1, 'PlotAreaPlanted'] = 7.0
-    [report] = _uneven(pd.concat([a, b]))
+    [report] = _uneven(pd.concat([a, b]).set_index('country', append=True))
     assert (report['country'], report['n_implausible'], report['n_judged']) == ('B', 1, 2)
 
 
