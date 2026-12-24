@@ -8,7 +8,14 @@ sentinels, and never a reason to serve a row.  Ruling P8 adds Mali 2017-18 s7bq0
 s7b purchase's own Farm-level rows (tests/test_gh2214_mali_farm_level_purchase.py).  The
 maintainer's 2026-12-23 order adds s16bq09c in Mali 2018-19 and 2021-22 and Burkina Faso
 2018-19 and 2021-22 (Panel): s16b is household x input with no parcel, so each applied s16b
-line is already the Farm-level row that holds the household's purchase, served once.
+line is already the Farm-level row that holds the household's purchase, served once.  The
+order of 2026-12-23 (later the same day) adds s16bq09c in the remaining EHCVM cells that serve
+plot_inputs: Togo 2018 and 2021-22, Cote d'Ivoire, Benin and Senegal 2018-19 and 2021-22, and
+Guinea-Bissau 2018-19.  Their plot_inputs has no plot_id level (one row per household x input
+line); Feature supplies the structural plot_id 'Farm-level'.  Senegal 2021-22's 9,999 is decoded
+to missing at the read (tier B, GH #2161), on both sides of the oracle.  Cote d'Ivoire 2021-22's
+38 damaged households, whose file lost which input each line is (_/CONTENTS.org), are compared
+on their own (test_damaged_households_keep_only_their_own_amounts).
 
 ``TestConfig`` and ``TestFinalize`` read no survey file.  ``TestOracle`` (``requires_s3``)
 compares the served column with the source files, on the s16b cells household by household;
@@ -25,16 +32,32 @@ from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
 ROOT = countries_root()
+# s16b file of each cell, relative to the wave directory.
+S16B = {("Niger", "2018-19"): "Data/s16b_me_ner2018.dta", ("Niger", "2021-22"): "Data/s16b_me_ner2021.dta",
+        ("Mali", "2018-19"): "Data/s16b_me_mli2018.dta", ("Mali", "2021-22"): "Data/s16b_me_mli2021.dta",
+        ("Burkina_Faso", "2018-19"): "Data/s16b_me_bfa2018.dta",
+        # Panel only: R34 decision 4e (Burkina_Faso/_/CONTENTS.org).
+        ("Burkina_Faso", "2021-22"): "Data/Panel/s16b_me_bfa2021.dta",
+        # Togo's 2018 wave directory is `2018`, its sources in Data1/ (Togo/_/CONTENTS.org).
+        ("Togo", "2018"): "Data1/s16b_me_tgo2018.dta", ("Togo", "2021-22"): "Data/s16b_me_tgo2021.dta",
+        ("CotedIvoire", "2018-19"): "Data/Menage/s16b_me_CIV2018.dta",
+        ("CotedIvoire", "2021-22"): "Data/s16b_me_civ2021.dta",
+        ("Benin", "2018-19"): "Data/s16b_me_ben2018.dta", ("Benin", "2021-22"): "Data/s16b_me_ben2021.dta",
+        ("Senegal", "2018-19"): "Data/s16b_me_sen2018.dta", ("Senegal", "2021-22"): "Data/s16b_me_sen2021.dta",
+        ("Guinea-Bissau", "2018-19"): "Data/s16b_me_gnb2018.dta"}
 CELLS = [("Niger", "2018-19"), ("Niger", "2021-22"), ("Mali", "2017-18"),
          ("Mali", "2018-19"), ("Mali", "2021-22"),
-         ("Burkina_Faso", "2018-19"), ("Burkina_Faso", "2021-22")]
-S16B = {("Niger", "2018-19"): "s16b_me_ner2018.dta", ("Niger", "2021-22"): "s16b_me_ner2021.dta",
-        ("Mali", "2018-19"): "s16b_me_mli2018.dta", ("Mali", "2021-22"): "s16b_me_mli2021.dta",
-        ("Burkina_Faso", "2018-19"): "s16b_me_bfa2018.dta",
-        # Panel only: R34 decision 4e (Burkina_Faso/_/CONTENTS.org).
-        ("Burkina_Faso", "2021-22"): "Panel/s16b_me_bfa2021.dta"}
-# GH #2343: the 2021-22 parcel files whose 16A.24 code 98 blanks an organic total.
-GH2343_S16A = {"Niger": "s16a_me_ner2021.dta", "Mali": "s16a_me_mli2021.dta"}
+         ("Burkina_Faso", "2018-19"), ("Burkina_Faso", "2021-22"),
+         *[cell for cell in S16B if cell[0] not in ("Niger", "Mali", "Burkina_Faso")]]
+# The cells with no plot_id level: one row per household x input line.
+NO_PLOT = {"Togo", "CotedIvoire", "Benin", "Senegal", "Guinea-Bissau"}
+# GH #2343: the 2021-22 parcel files whose 16A.24 code 98 blanks an organic total, and the
+# number of those blanked lines that also record a purchase amount.
+GH2343_S16A = {"Niger": ("s16a_me_ner2021.dta", 2), "Mali": ("s16a_me_mli2021.dta", 0),
+               "Togo": ("s16a_me_tgo2021.dta", 0), "Benin": ("s16a_me_ben2021.dta", 0),
+               "Senegal": ("s16a_me_sen2021.dta", 0)}
+# Cote d'Ivoire 2021-22's served household id (CotedIvoire/_/cotedivoire.py `i`, wave prefix E2_).
+CIV21_ID = "E2_{}{:03d}"
 
 
 def _literals(path):
@@ -45,7 +68,7 @@ def _literals(path):
 
 class TestConfig:
 
-    @pytest.mark.parametrize("country", ["Niger", "Mali", "Burkina_Faso"])
+    @pytest.mark.parametrize("country", ["Niger", "Mali", "Burkina_Faso", *sorted(NO_PLOT)])
     def test_declared_optional_float(self, country):
         scheme = load_yaml(ROOT / country / "_" / "data_scheme.yml")
         spec = scheme["Data Scheme"]["plot_inputs"]["Value_purchased"]
@@ -64,7 +87,13 @@ class TestConfig:
 
     @pytest.mark.parametrize("path", ["Mali/_/s16b_header_adapter.py",
                                       "Burkina_Faso/2018-19/_/plot_inputs.py",
-                                      "Burkina_Faso/_/s16b_2021.py"])
+                                      "Burkina_Faso/_/s16b_2021.py",
+                                      "Togo/2018/_/plot_inputs.py", "Togo/2021-22/_/plot_inputs.py",
+                                      "CotedIvoire/2018-19/_/plot_inputs.py",
+                                      "CotedIvoire/2021-22/_/plot_inputs.py",
+                                      "Benin/2018-19/_/plot_inputs.py", "Benin/2021-22/_/plot_inputs.py",
+                                      "Senegal/2018-19/_/plot_inputs.py", "Senegal/_/s16b_2021.py",
+                                      "Guinea-Bissau/2018-19/_/plot_inputs.py"])
     def test_s16b_builders_read_s16bq09c_as_value_purchased(self, path):
         assert {"s16bq09c", "Value_purchased"} <= _literals(ROOT / path)
 
@@ -118,11 +147,23 @@ def _oracle_cell(country, wave):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         served = ll.Country(country).plot_inputs(waves=[wave])
+    damaged = set()
     if (country, wave) in S16B:
-        raw = get_dataframe(str(ROOT / country / wave / "Data" / S16B[country, wave]),
+        raw = get_dataframe(str(ROOT / country / wave / S16B[country, wave]),
                             convert_categoricals=False)
         gate = pd.to_numeric(raw["s16bq02"], errors="coerce").eq(1) & raw["s16bq01"].notna()
         value = pd.to_numeric(raw["s16bq09c"], errors="coerce")
+        if (country, wave) == ("CotedIvoire", "2021-22"):
+            # The script's own rule: fewer than 24 distinct input codes in a household.
+            codes = raw[raw["s16bq01"].notna()].groupby(["grappe", "menage"])["s16bq01"].nunique()
+            damaged = set(codes.index[codes < 24])
+            pair = pd.Series(list(zip(raw["grappe"], raw["menage"])), index=raw.index)
+            ids = {CIV21_ID.format(int(g), int(m)) for g, m in damaged}
+            mine = served.index.get_level_values("i").isin(ids)
+            _DAMAGED["CotedIvoire", wave] = dict(
+                country=country, wave=wave, raw=raw, value=value, n=len(damaged),
+                gate=gate & pair.isin(damaged), served=served[mine])
+            gate, served = gate & ~pair.isin(damaged), served[~mine]
     else:
         raw = get_dataframe(str(ROOT / country / wave / "Data" / "eaci17_s11cp1.dta"),
                             convert_categoricals=False)
@@ -136,6 +177,14 @@ def _oracle_cell(country, wave):
 
 
 _CACHE = {}
+_DAMAGED = {}
+
+
+def _farm(served):
+    """The rows that hold a household's s16b lines: Farm-level, or every row of a no-plot cell."""
+    if "plot_id" not in served.index.names:
+        return served
+    return served[served.index.get_level_values("plot_id") == "Farm-level"]
 
 
 def _number(x):
@@ -170,7 +219,9 @@ class TestOracle:
     def test_only_household_or_seed_rows_carry_it(self, cell):
         served = cell["served"]
         carried = served[served["Value_purchased"].notna()]
-        if (cell["country"], cell["wave"]) in S16B:
+        if cell["country"] in NO_PLOT:
+            assert "plot_id" not in served.index.names and len(carried) > 0
+        elif (cell["country"], cell["wave"]) in S16B:
             assert carried.index.get_level_values("plot_id").isin(["Farm-level"]).all()
         else:
             assert carried.index.get_level_values("input").isin(["Seed"]).all()
@@ -182,9 +233,8 @@ class TestOracle:
 
     def test_one_amount_per_household_input(self, s16b_cell):
         # A household payment is served once: on one Farm-level row per (i, input slot).
-        served = s16b_cell["served"]
-        farm = served[(served.index.get_level_values("plot_id") == "Farm-level")
-                      & served["Value_purchased"].notna()]
+        farm = _farm(s16b_cell["served"])
+        farm = farm[farm["Value_purchased"].notna()]
         assert farm.index.is_unique
         assert int(farm["Value_purchased"].notna().sum()) == int(
             s16b_cell["value"][s16b_cell["gate"]].notna().sum())
@@ -195,39 +245,86 @@ class TestOracle:
         A household is compared as the sorted list of its paying lines, each line the triple
         (quantity used ``s16bq03a``, quantity bought ``s16bq09a``, amount ``s16bq09c``) on the
         raw side and (``Quantity``, ``Quantity_purchased``, ``Value_purchased``) on the served
-        Farm-level rows.  The two collections of households must be equal as multisets, so an
-        amount moved to another line or another household fails, with no household id compared
-        (the served ``i`` is walked and formatted per country).
+        Farm-level rows (every row, in a cell with no plot_id).  The two collections of
+        households must be equal as multisets, so an amount moved to another line or another
+        household fails, with no household id compared (the served ``i`` is walked and
+        formatted per country).
         """
         from collections import Counter
-        raw, gate, value = s16b_cell["raw"], s16b_cell["gate"], s16b_cell["value"]
-        keep = gate & value.notna()
-        used = pd.to_numeric(raw["s16bq03a"], errors="coerce")
-        if s16b_cell["wave"] == "2021-22" and s16b_cell["country"] in GH2343_S16A:
-            # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the
-            # same household coded 98 at 16A.24 is served unknown (Niger 420/3 is the one
-            # such line that also records a purchase amount).
-            from lsms_library.local_tools import get_dataframe
-            s16a = get_dataframe(str(ROOT / s16b_cell["country"] / "2021-22" / "Data"
-                                     / GH2343_S16A[s16b_cell["country"]]),
-                                 convert_categoricals=False)
-            hit = pd.to_numeric(s16a["s16aq24a"], errors="coerce").eq(98)
-            coded = set(zip(s16a.loc[hit, "grappe"], s16a.loc[hit, "menage"]))
-            unknown = (raw["s16bq01"].isin([1, 2]) & used.eq(98) & pd.Series(
-                [k in coded for k in zip(raw["grappe"], raw["menage"])], index=raw.index))
-            assert int((unknown & keep).sum()) == {"Niger": 2, "Mali": 0}[s16b_cell["country"]]
-            used = used.mask(unknown)
-        lines = pd.DataFrame({
-            "hh": raw["grappe"].astype("string") + "/" + raw["menage"].astype("string"),
-            "line": [(_number(a), _number(b), _number(c)) for a, b, c in zip(
-                used,
-                pd.to_numeric(raw["s16bq09a"], errors="coerce"), value)]})[keep]
+        lines = _lines(s16b_cell)
         want = Counter(_household(g) for _, g in lines.groupby("hh")["line"])
-        served = s16b_cell["served"]
-        farm = served[(served.index.get_level_values("plot_id") == "Farm-level")
-                      & served["Value_purchased"].notna()].reset_index()
-        farm["line"] = [(_number(a), _number(b), _number(c)) for a, b, c in zip(
-            farm["Quantity"], farm["Quantity_purchased"], farm["Value_purchased"])]
-        got = Counter(_household(g) for _, g in farm.groupby("i")["line"])
+        served = _served_lines(s16b_cell["served"])
+        got = Counter(_household(g) for _, g in served.groupby("i")["line"])
         assert sum(want.values()) > 0
         assert got == want
+
+    def test_damaged_households_keep_only_their_own_amounts(self):
+        """Cote d'Ivoire 2021-22's 38 damaged households: the file lost which input each line is.
+
+        Their lines collide on the served key and core's audited collapse keeps one row per key
+        (GrainCollapseWarning), so not every amount is served.  Each amount that IS served must be
+        one of that household's own recorded lines, never another household's, and none is
+        invented.
+        """
+        from collections import Counter
+        _oracle_cell("CotedIvoire", "2021-22")
+        cell = _DAMAGED["CotedIvoire", "2021-22"]
+        assert cell["n"] == 38
+        want = {hh: Counter(g) for hh, g in _lines(cell).groupby("hh")["line"]}
+        ids = {CIV21_ID.format(*(int(x) for x in hh.split("/"))): hh for hh in want}
+        served = _served_lines(cell["served"])
+        assert set(served["i"]) <= set(ids)
+        got = {ids[i]: Counter(g) for i, g in served.groupby("i")["line"]}
+        assert got
+        for hh, kept in got.items():
+            assert not (kept - want[hh]), hh
+        assert sum(map(sum, (c.values() for c in got.values()))) < sum(
+            map(sum, (c.values() for c in want.values())))
+
+    def test_senegal_2021_nines_are_missing_in_both_columns(self):
+        """Senegal 2021-22: 9,999 is decoded at the read (tier B, GH #2161), and the raw
+        ``s16bq09c`` that the transport serves equals ``Value_purchased`` row for row."""
+        from lsms_library.local_tools import get_dataframe
+        cell = _oracle_cell("Senegal", "2021-22")
+        served = cell["served"]
+        pd.testing.assert_series_equal(served["Value_purchased"].astype("float64"),
+                                       served["s16bq09c"].astype("float64"), check_names=False)
+        native = get_dataframe(str(ROOT / "Senegal" / "2021-22" / S16B["Senegal", "2021-22"]),
+                               convert_categoricals=False, missing_codes=False)
+        nines = pd.to_numeric(native["s16bq09c"], errors="coerce").eq(9999) & cell["gate"]
+        assert int(nines.sum()) > 0 and cell["value"][nines].isna().all()
+        assert not served["Value_purchased"].astype("float64").eq(9999).any()
+
+
+def _lines(cell):
+    """A cell's recorded paying lines: household ``grappe/menage`` and (used, bought, paid)."""
+    raw, gate, value = cell["raw"], cell["gate"], cell["value"]
+    keep = gate & value.notna()
+    used = pd.to_numeric(raw["s16bq03a"], errors="coerce")
+    if cell["wave"] == "2021-22" and cell["country"] in GH2343_S16A:
+        # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the same
+        # household coded 98 at 16A.24 is served unknown.
+        from lsms_library.local_tools import get_dataframe
+        source, paying = GH2343_S16A[cell["country"]]
+        s16a = get_dataframe(str(ROOT / cell["country"] / "2021-22" / "Data" / source),
+                             convert_categoricals=False)
+        hit = pd.to_numeric(s16a["s16aq24a"], errors="coerce").eq(98)
+        coded = set(zip(s16a.loc[hit, "grappe"], s16a.loc[hit, "menage"]))
+        unknown = (raw["s16bq01"].isin([1, 2]) & used.eq(98) & pd.Series(
+            [k in coded for k in zip(raw["grappe"], raw["menage"])], index=raw.index))
+        assert int((unknown & keep).sum()) == paying
+        used = used.mask(unknown)
+    hh = (raw["grappe"].astype("Int64").astype("string") + "/"
+          + raw["menage"].astype("Int64").astype("string"))
+    return pd.DataFrame({"hh": hh, "line": [
+        (_number(a), _number(b), _number(c)) for a, b, c in zip(
+            used, pd.to_numeric(raw["s16bq09a"], errors="coerce"), value)]})[keep]
+
+
+def _served_lines(served):
+    """The served paying lines: ``i`` and (Quantity, Quantity_purchased, Value_purchased)."""
+    farm = _farm(served)
+    farm = farm[farm["Value_purchased"].notna()].reset_index()
+    farm["line"] = [(_number(a), _number(b), _number(c)) for a, b, c in zip(
+        farm["Quantity"], farm["Quantity_purchased"], farm["Value_purchased"])]
+    return farm

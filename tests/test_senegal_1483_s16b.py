@@ -157,7 +157,7 @@ def test_allrow_exact_inverse_including_extra_column_duplicate_index_and_typed_a
     pd.testing.assert_frame_equal(got[list(raw)], raw, check_exact=True)
     pd.testing.assert_frame_equal(got[list(raw)].isna(), raw.isna())
     for alias, source in [('Quantity', 's16bq03a'), ('Quantity_received_as_gift', 's16bq07a'),
-                          ('Quantity_purchased', 's16bq09a')]:
+                          ('Quantity_purchased', 's16bq09a'), ('Value_purchased', 's16bq09c')]:
         pd.testing.assert_series_equal(got[alias], raw[source], check_names=False, check_exact=True)
     assert type(got.attrs['record']) is AttrRecord and got.attrs == before.attrs
     got.attrs['record']['nested'].append('independent')
@@ -294,7 +294,7 @@ def test_full36_public_projection_preserves_each_slot_and_all_role_payloads(adap
     pd.testing.assert_frame_equal(got[list(raw)].reset_index(drop=True),
                                   raw.reset_index(drop=True), check_exact=True)
     for alias, source in [('Quantity', 's16bq03a'), ('Quantity_received_as_gift', 's16bq07a'),
-                          ('Quantity_purchased', 's16bq09a')]:
+                          ('Quantity_purchased', 's16bq09a'), ('Value_purchased', 's16bq09c')]:
         pd.testing.assert_series_equal(got[alias].reset_index(drop=True),
             raw[source].reset_index(drop=True), check_names=False, check_exact=True)
     assert got.attrs == raw.attrs and type(got.attrs['record']) is AttrRecord
@@ -326,11 +326,11 @@ def test_hollow_nonapplications_do_not_fail_selected_key_gate(adapter, answer):
 def test_selected_amounts_are_not_an_eligibility_filter(adapter, amount):
     module, kwargs = adapter
     raw = all_yes(1)
-    for name in ('s16bq03a', 's16bq07a', 's16bq09a'):
+    for name in ('s16bq03a', 's16bq07a', 's16bq09a', 's16bq09c'):
         raw[name] = np.array([amount], dtype='float64')
     got = module.s16b_plot_inputs(raw, **kwargs)
     assert len(got) == 1
-    for name in ('Quantity', 'Quantity_received_as_gift', 'Quantity_purchased'):
+    for name in ('Quantity', 'Quantity_received_as_gift', 'Quantity_purchased', 'Value_purchased'):
         assert pd.isna(got[name].iloc[0]) if pd.isna(amount) else got[name].iloc[0] == amount
 
 
@@ -423,6 +423,7 @@ def test_empty_exact_schema_and_raw_column_collision_controls(adapter):
     assert got.index.names == ['t', 'i', 'input', 'crop', 'u']
     for bad, text in [(raw.drop(columns='s16bq09c'), 'missing own source'),
                       (raw.assign(Quantity=1), 'collide with adapter aliases'),
+                      (raw.assign(Value_purchased=1), 'collide with adapter aliases'),
                       (raw.assign(input_code_native=1), 'collide with adapter aliases'),
                       (raw.assign(s16bq05=True), 'numeric native field'),
                       (raw.assign(s16bq02='Oui'), 'numeric native field'),
@@ -605,7 +606,8 @@ def test_actual_source_discovery_and_optional_registry_preserve_old_contract():
     scheme = next(value for key, value in tree.value if key.value == 'Data Scheme')
     node = next(value for key, value in scheme.value if key.value == 'plot_inputs')
     got = yaml.safe_load(yaml.serialize(node))
-    additions = {'Unit_purchased': 'str', 'Received_as_gift': 'bool',
+    # GH #2214: Value_purchased (s16bq09c, the CFA paid), optional float.
+    additions = {'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
                  'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
                  'Input_native': 'str', 'input_code_native': 'int'}
     for name, kind in additions.items():
@@ -650,8 +652,11 @@ def test_2018_production_functions_bind_the_purchase_and_keep_the_gift(adapter):
     assert got.index.tolist() == [('2018-19', '1023', 'Seed', 'Arachide', kwargs['unit_map'].get('Gramme', 'Gramme')),
         ('2018-19', '12003', 'Seed', 'Autre tubercule', kwargs['unit_map'].get('Sac', 'Sac'))]
     assert got['Quantity'].tolist() == [0, -7]
+    # GH #2214: the amount paid rides beside the purchase's quantity and unit.
     assert list(got) == ['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']
+                         'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift',
+                         'Unit_received_as_gift']
+    assert got['Value_purchased'].dtype == pd.Float64Dtype() and got['Value_purchased'].isna().all()
     assert got['Quantity'].dtype == pd.Float64Dtype() and got['Purchased'].dtype == pd.BooleanDtype()
     assert got['Received_as_gift'].dtype == pd.BooleanDtype()
     assert got['Quantity_received_as_gift'].dtype == pd.Float64Dtype()
@@ -661,3 +666,4 @@ def test_2018_production_functions_bind_the_purchase_and_keep_the_gift(adapter):
     assert "src['s16bq09b']" in text
     assert "received_as_gift = src['s16bq05']" in text and "srcn['s16bq07a']" in text
     assert "src['s16bq07b']" in text
+    assert "'Value_purchased':    pd.to_numeric(srcn['s16bq09c']" in text
