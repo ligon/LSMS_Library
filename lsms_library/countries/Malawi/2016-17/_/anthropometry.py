@@ -8,7 +8,8 @@ half:
   * Panel/hh_mod_v_16 + hh_mod_b_16 -- keyed i: y3_hhid, pid: id_code.
 Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in Module V.
 Age_months (cage logic) and Sex (hh_b03) come from the matching roster
-half via _anthropometry_block's join.
+half via _anthropometry_block's join.  A panel person with no Visit 1 age
+gets the Visit 2 age by the same logic.
 
 The 'cs-17-' prefix reproduces the roster feature's cs_i so the
 Cross_Sectional i aligns with household_roster (verified 2026-06-14: the
@@ -45,6 +46,7 @@ pn_piece = _anthropometry_block(
     pn_health, pn_roster, t=WAVE,
     hh_id_health='y3_hhid', pid_health='id_code',
     hh_id_roster='y3_hhid', pid_roster='id_code',
+    age_visit2=('hh_b06_3a', 'hh_b06_3b'),
 )
 
 df = assemble_anthropometry(WAVE, [cs_piece, pn_piece])

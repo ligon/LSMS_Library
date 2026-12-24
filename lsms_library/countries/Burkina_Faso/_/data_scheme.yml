@@ -464,6 +464,12 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
+    # GH #2214: s16bq09c, the amount paid for the quantity bought (CFA), as
+    # recorded, on the s16b Farm-level row that holds the purchase (2018-19
+    # and the 2021-22 Panel).  NA where no amount was recorded, never 0.
+    Value_purchased:
+      type: float
+      optional: true
     Received_as_gift:
       type: bool
       optional: true
@@ -594,8 +600,8 @@ Data Scheme:
     # s01q00a) composite, by its own formatter (GH #2285);
     # i via burkina_faso.ehcvm_i (100% reconcile); v auto-joins from
     # sample().  COLUMNS: farm_work / SOB_work / wage_work (s04q06/07/08
-    # 1=Oui/2=Non -> bool) and working_age (roster Age >= 6, Age from
-    # s01q04a else 2018 - s01q03c birth year).  EHCVM's 7-day module
+    # 1=Oui/2=Non -> bool) and working_age (Age >= 6, Age as
+    # household_roster serves it, mapping.roster_age).  EHCVM's 7-day module
     # records no productive-work hours nor the WB 7-day industry section
     # code, so farm_hrs / SB_hrs / wage_hrs / Industry are NA (declared for
     # cross-country schema parity).  2018-19 only.

@@ -177,6 +177,8 @@ def test_complete_literal_frame_keys_types_masks_and_raw_answers(adapter, bindin
         'Quantity_purchased': pd.array([111., 222., None, -9.], dtype='Float64'),
         'Unit_purchased': pd.array(['Charrette', 'Sac (50 kg)', None,
                                     'Unknown [Burkina_Faso 2021-22 s16bq09b=99]'], dtype='string'),
+        # q09c, the amount paid (GH #2214), as recorded: the native amount, never q09a.
+        'Value_purchased': pd.array([11100., 22200., 33300., -900.], dtype='Float64'),
         'Received_as_gift': pd.array([True, False, None, True], dtype='boolean'),
         'Quantity_received_as_gift': pd.array([2.5, None, 4., 0.], dtype='Float64'),
         'Unit_received_as_gift': pd.array(['Litre', 'Brouette', None, 'Kilogramme'], dtype='string'),
@@ -288,6 +290,7 @@ def test_all_22_units_retain_literal_sizes_without_conversion(adapter, bindings,
     ('s16bq03a', 'bad amount', 'numeric source amounts'),
     ('s16bq07a', 'bad amount', 'numeric source amounts'),
     ('s16bq09a', 'bad amount', 'numeric source amounts'),
+    ('s16bq09c', 'bad amount', 'numeric source amounts'),
     ('s16bq09b', 3.5, 'integral numeric'),
 ])
 def test_bad_sources_refuse_without_silent_drop_or_recode(adapter, bindings, field, value, message):

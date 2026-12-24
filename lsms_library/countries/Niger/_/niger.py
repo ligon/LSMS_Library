@@ -2372,8 +2372,7 @@ def _yn_bool(series, yes=1, no=2):
     return out
 
 
-def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
-                           dob_year_col='s01q03c', survey_year=None):
+def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='age'):
     """Build people_last7days for one EHCVM wave (2018-19 / 2021-22).
 
     EHCVM's 7-day labor module (s04) records only the three participation
@@ -2393,15 +2392,13 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     (i, pid, farm_work, SOB_work, wage_work, working_age) frame ready for
     _finish_people_last7days.
 
-    AGE: the EHCVM s01 roster fills age-in-years (`age_col`, s01q04a) for only
-    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest.
-    Prefer reported years, else nominal survey_year - birth_year (9999
-    sentinel -> NA).  working_age is the existing Age >= 6 flag, not the
-    EHCVM Section 4A eligibility rule (GH #1927)."""
+    AGE: the caller adds `age_col` to s01, the age household_roster serves (each
+    wave's mapping.roster_age), so the flag and the roster cannot disagree.
+    working_age is the existing Age >= 6 flag, not the EHCVM Section 4A
+    eligibility rule (GH #1927)."""
     key = ['grappe', 'menage', pid_col]
-    roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
-        s01[key + roster_cols], on=key, how='left')
+        s01[key + [age_col]], on=key, how='left')
 
     hh = merged.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],
                                             index=['grappe', 'menage'])),
@@ -2409,11 +2406,6 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     pid = merged[pid_col].apply(tools.format_id)
 
     age = pd.to_numeric(merged[age_col], errors='coerce')
-    if survey_year is not None:
-        birth = pd.to_numeric(merged[dob_year_col], errors='coerce')
-        birth = birth.where((birth >= 1900) & (birth <= survey_year), pd.NA)
-        age_from_dob = survey_year - birth
-        age = age.where(age.notna(), age_from_dob)
     working_age = (age >= 6)
     # Keep working_age NA where age is entirely unknown (rather than False).
     working_age = working_age.where(age.notna(), pd.NA)

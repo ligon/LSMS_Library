@@ -386,10 +386,19 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         new.body.remove(assignment)
     # Project only these bodies back onto the fixture. The final comparison
     # still checks signatures, decorators, _sum_cols and all livestock code.
-    for name in ('plot_features_for_wave', '_people_last7days_block', 'assemble_people_last7days'):
+    for name in ('plot_features_for_wave', '_people_last7days_block', 'assemble_people_last7days',
+                 '_anthropometry_block'):
         before, = [n for n in old.body if isinstance(n, ast.FunctionDef) and n.name == name]
         after, = [n for n in new.body if isinstance(n, ast.FunctionDef) and n.name == name]
         after.body = before.body
+        if name == '_people_last7days_block':
+            # GH #2023 (2026-12-23): the Visit 2 age column, a last optional keyword.
+            assert after.args.kwonlyargs.pop().arg == 'roster_age_visit2'
+            assert after.args.kw_defaults.pop().value is None
+        if name == '_anthropometry_block':
+            # The same for its two Visit 2 age columns.
+            assert after.args.kwonlyargs.pop().arg == 'age_visit2'
+            assert after.args.kw_defaults.pop().value is None
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     added|={'_CROPS_2024','_H_2024_FIELDS'}
@@ -444,6 +453,8 @@ if wave == '2024-25':
     # GH #2193 (2026-12-21): Module P's fresh / dry answer, ag_p09_1, read into the
     # condition_native column.  Read only by _harvest_block and the crop callers above.
     added|={'P_CONDITION_NATIVE','p_condition_labels','_native_conditions','_condition_word'}
+    # GH #2023 (2026-12-23): the panel's Visit 2 age, for the roster and working_age only.
+    added|={'first_stated_age','fill_visit_2_age'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

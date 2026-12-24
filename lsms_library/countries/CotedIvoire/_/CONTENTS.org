@@ -2193,3 +2193,16 @@ Pinned by =tests/test_gh2295_person_keys.py=.
 person number in that file.  Measured 2026-12-22: in each of the 86 households exactly one line is
 left over on each side, both are the head, sex agrees on 86 of 86 and age on 86 of 86.  So the link
 is recoverable (=numind= 1 with no =membres__id= 1 is the head), but it is a rule, not a rename.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 21 people in 2018-19 and none in 2021-22.  Nobody
+else's age moves.
+
+=people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in each EHCVM wave's =mapping.py=).  Until this date it used the survey's nominal year
+minus the birth year, and disagreed with the roster for 502 people in 2018-19 and 797 in 2021-22.
+499 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.

@@ -2072,6 +2072,34 @@ values (Site Q applies once a table serves it) before summing; never read
 Non as a known zero.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* 2026-12-23 -- =plot_inputs=: =Value_purchased= is s16bq09c, 2018-19 and the 2021-22 PANEL only (GH #2214)
+
+Sue (EHCVM purchases owner).  Ordered by the maintainer on 2026-12-23, on #2260's terms
+(Niger's ruling U11): =Value_purchased= serves =s16bq09c=, the amount paid for the quantity
+bought, as recorded, on the s16b Farm-level row that already holds the purchase.  s16b is
+household x input with no parcel, so each applied line (=s16bq02= = 1) IS that row, and the
+payment is served once, with nothing summed.  Missing stays NA; no file records a zero.
+
+- *Wording.*  2018-19: "16B.09c. Montant (CFA)" under "Quelles sont la quantité et la
+  valeur totale de [INTRANT] achetées?" (printed form and Stata label).  2021-22 Panel:
+  "16B.09c. Montant" under the same question (=%rostertitle%= for [INTRANT]); the printed
+  2021 form p.83 has the column MONTANT (F CFA).
+- *Codes.*  None.  Every value is on the five-franc grid, none is code-shaped, and
+  =get_dataframe= decodes nothing in =s16bq09c=, so =missing_codes.yml= is untouched.
+- *Served* (cold, branch =sweep/ehcvm-purchases-20261223=): 2018-19 7,689 rows, CFA
+  336,932,360 (largest 1,875,000); 2021-22 Panel 5,003 rows, CFA 219,507,720 (largest
+  5,400,000, for 240 sacks of 50 kg urea).  Every value follows a 16B.08 Oui; no "Non" line
+  records one.  Off Farm-level rows (the s16a parcel rows) it is NA.
+- *The 2021-22 CROSS-SECTION is not served*, by R34 decision 4e below ("=plot_inputs=:
+  STOPPED, panel only"), which the maintainer re-affirmed on 2026-12-23.  Its s16b (157,872
+  lines; 24,670 applied, from 4,332 households; 10,069 Oui, CFA 450,324,221) is checked but
+  unread.  Serving it needs a second member in the #1696 receipt binding, its own adapter
+  path (=s16b_2021.build_s16b_candidate= refuses any source but the Panel file) and a ruling
+  on four =s16bq09c= values of 9,999: one sack of urea (twice), one of NPK and 2 L of
+  pesticide.  Each is a plausible price, but they are the only values off the five-franc grid
+  among the file's 10,068, and one of those households records 10,000 CFA on another line.  Left
+  to GH #2214.
+
 * 2026-10-22 -- seed crop names match the native harvest vocabulary (GH #1119)
 
 Only two =harmonize_seed_crop= Preferred Label cells change: =Semences de maïs= now maps to =Maïs= and =Semences de haricots/niébé= to =Niébé=.
@@ -2102,6 +2130,8 @@ Each unit variable uses its own decoded labels and only exact curated formatter 
 The acquisition unit columns do not inherit the name-matched post-read normalization of the =u= axis.
 Missing acquisition flags, quantities and units remain missing; they are not filled with false, zero or the used unit.
 =s16bq09c= is a monetary amount and is not introduced as a quantity or a new monetary field.
+/Superseded 2026-12-23 (GH #2214, above): =s16bq09c= is served as =Value_purchased=, 2018-19 and
+the 2021-22 Panel./
 
 Guarded source-first diagnosis reproduces all 22,877 applied rows, 802 gift yes versus 7,689 purchase yes, 8,297 flag disagreements and 8,371 quantity/mask disagreements.
 Known gift/used and purchase/used unit differences remain 23 and 193.
@@ -5237,16 +5267,16 @@ mismatches.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 The comment in =data_scheme.yml= said the two agreed; it was wrong.
 
 The script now imports the roster's formatter instead of holding a copy.  All 45,332 records match a
-roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster has 280 more people than
-this table, the same 280 as before the fix.  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
+roster member on (=t=, =v=, =i=, =pid=).  No other column moves.  The roster had 280 more people than
+this table, the same 280 as before the fix (until 2026-12-23, below: now none).  Pinned by =tests/test_gh2285_burkina_people_pid.py=.
 
 * 2026-12-11 -- =working_age= keeps the ECVMA threshold, Age >= 6 (GH #1927)
 
 Ruled 2026-12-11 (option (a) of the coordinator's list item R40; maintainer: "defaults").
 =2018-19/_/people_last7days.py= (=people_last7days_ehcvm=, cloned from Niger's; the only Burkina
 Faso wave with this table) sets =working_age= = Age >= 6, ECVMA's threshold, although the printed
-EHCVM Section 4A floor is 5.  Age is the roster's =s01q04a=, else 2018 minus the birth year
-=s01q03c=.  The flag is kept and documented.  It is an age flag, and must never be called Section
+EHCVM Section 4A floor is 5.  Age is the one the roster serves (since 2026-12-23; before,
+=s01q04a=, else 2018 minus the birth year =s01q03c=).  The flag is kept and documented.  It is an age flag, and must never be called Section
 4A eligibility: the 4A gate is completed age at first contact plus a household-membership
 condition, so moving the flag to a reported Age >= 5 (option (b)) would relabel the threshold,
 not reconstruct the gate, and would re-warm Burkina Faso, Niger and the non-ISA EHCVM countries
@@ -6283,6 +6313,13 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
       every one up 1.07-1.57x (median 1.33);
     - 24 from a thin median per unit to the own sale per kilogram: 0.72M -> 0.90M FCFA.
     The wave's valued total goes 790.1M -> 798.3M FCFA (+1.0%).
+- *A sale's two amounts* (#2263, 2026-12-23; =crop_valuation.sale_kg_check=, a report).
+  Of the 242 sales in =Kg=, 224 give the same number twice and 230 are within two; 5 have more
+  than ten times as many kilograms as =Quantity= and 2 fewer than a tenth.  Which of the two
+  answers is wrong is not established.  Of 1,224 compared in a local unit, 1,039 are within
+  two of the other sellers' median; 1,006 have ten or more other sellers, and 32 of those are
+  more than ten times off (10 above, 22 below).  The 4 =emc-plate-kg= weights are the library's
+  own rate times =Quantity= and are never compared.
 - *Gross output* (=crop_valuation.gross_output_check=).  The totals of all 3,952 one-unit
   crops equal =crop_production='s =harvest-from-dispositions= harvest; the #2202 three, which
   =crop_production= derives over an unknown stock, are outside the filter and have no total
@@ -6321,3 +6358,16 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   does here.
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 41 people in 2018-19 and 38 in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 355 people.
+280 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.
