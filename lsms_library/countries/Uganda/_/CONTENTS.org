@@ -10079,6 +10079,11 @@ why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
 GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
 exception).  =crop_disposition= reads no reported factor and does not move.
 
+Sold weights (=KgFactor_sold=, 2015-16 only): 6 more are refused (11 -> 17 rejected) and take the sold unit's
+label; the wave's sold kilograms go 2,601,647 -> 2,608,216, and =median_price_valuation='s default is unchanged.
+The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 high, 5 of them already refused;
+35 low); it judges none in 2005-06.
+
 *Some of the new weights are plainly wrong and are served* (2009-10): cabbage
 1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
 40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
