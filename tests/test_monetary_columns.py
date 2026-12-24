@@ -33,10 +33,7 @@ EXCEPTIONS = {
     ('labor', 'Earnings'): 'money, but `numeraire=` is refused on this table; marking it would '
                            'add a currency level to the default Feature call',
     ('employment', 'Cash_per_day'): 'as labor.Earnings',
-    ('crop_production', 'Value_harvested'): 'money; marked by PR #2416',
 }
-#: Marked by another open pull request: may be marked and listed until this line goes.
-PENDING = {('crop_production', 'Value_harvested')}
 
 
 def _type(meta):
@@ -90,7 +87,7 @@ def test_the_exceptions_are_current():
         table, column = key
         assert key in declared, f'{key} is no longer declared'
         assert _looks_like_money(column, declared[key]), f'{key} no longer needs a line'
-        assert key in PENDING or column not in _monetary_columns(table), f'{key} is marked'
+        assert column not in _monetary_columns(table), f'{key} is marked'
 
 
 @pytest.mark.parametrize('name, kind, note, expected', [
