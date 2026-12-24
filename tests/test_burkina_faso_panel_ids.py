@@ -73,8 +73,14 @@ def _updated_ids():
         return json.load(f)
 
 
-def _crosswalk():
+def _renames():
+    """Every 2021-22 rename: the links, and the own ids of the unlinked (GH #2425)."""
     return _updated_ids()[CUR]
+
+
+def _crosswalk():
+    """The links: ``{2021-22 id: 2018-19 id}``."""
+    return {s: t for s, t in _renames().items() if not t.startswith('E2_')}
 
 
 # --------------------------------------------------------------------------
@@ -123,21 +129,22 @@ def test_crosswalk_is_injective_and_collision_free_under_a_single_pass():
     80 such links are kept.  What a single pass cannot survive is two sources
     on one target, or a target held by a household that keeps its id.
 
-    Every 2021-22 household is a crosswalk source (the cover is 100% panel), so
-    the sources are the whole occupied set."""
-    xw = _crosswalk()
+    Every 2021-22 household is a source (the cover is 100% panel; the 14 of
+    GH #2425 move to an id of their own), so the sources are the whole occupied set."""
+    xw = _renames()
     targets = pd.Series(list(xw.values()))
     assert not targets.duplicated().any()
     held = [t for s, t in xw.items() if t != s and t in xw and xw[t] == t]
     assert not held, f'{len(held)} targets held by a household that keeps its id'
 
 
-def test_every_2021_22_household_is_linked_including_the_80_chained():
-    """Pins the #1245 outcome: 3,227 entries, 80 of them onto an id another
-    2021-22 household moves off (the chain guard used to drop all 80)."""
-    xw = _crosswalk()
-    assert len(xw) == 3227
-    assert sum(1 for s, t in xw.items() if t != s and t in xw) == 80
+def test_every_2021_22_household_is_renamed_including_the_80_chained():
+    """Pins the #1245 outcome: 80 links go onto an id another 2021-22 household
+    moves off (the chain guard used to drop all 80).  Of the 3,227 households 14
+    have nobody left from 2018-19 and are not linked (GH #2425)."""
+    xw, everyone = _crosswalk(), _renames()
+    assert (len(xw), len(everyone)) == (3213, 3227)
+    assert sum(1 for s, t in xw.items() if t != s and t in everyone) == 80
 
 
 # --------------------------------------------------------------------------

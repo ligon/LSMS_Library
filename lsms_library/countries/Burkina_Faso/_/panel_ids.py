@@ -35,6 +35,32 @@ Both ids are therefore built here with the country's own formatters -- the
 target with ``ehcvm_i``, the source with ``i`` (byte-identical to ``hhid`` for
 all 3,227 rows) -- and every target is checked against the 2018-19 cover's
 ``ehcvm_i`` ids, as Mali's and Senegal's ``panel_ids.py`` check theirs.
+
+A HOUSEHOLD WITH NOBODY LEFT IS NOT LINKED (GH #2425; maintainer, 2026-12-24,
+following Benin's rule).  The panel roster pre-loads the 2018-19 members and
+records in ``s01q00aa`` whether each still belongs.  Of the 3,227 panel
+households, 14 have a pre-loaded roster in which every answer is 2 (Non): the
+2018-19 household is gone and another answers under its number, though the cover
+calls all 14 panel households.  They are not in ``panel_ids.json``;
+``Burkina_Faso::panel_ids::all-preloaded-left-not-linked``.  The other 3,213 are
+linked, among them 8 with no pre-loaded roster (nobody is recorded as gone) and
+2018-19 household (457, 85), which looks swapped with another and awaits a ruling.
+
+*The 14's own id.*  ``updated_ids['2021-22']`` renames each from its raw id to
+``E2_`` + that id (``'467019'`` -> ``'E2_467019'``), and ``id_walk`` applies that
+to every 2021-22 table.  Dropping their entries would not do: the raw id 467019 is
+the 2018-19 id of ANOTHER household, linked to from another menage, so two
+2021-22 households would be served as 467019.  So a key of ``updated_ids`` is not
+necessarily a link: the links are ``panel_ids.json``.  No other id starts with
+``E2_`` (2014, 2018-19 and the panel component are digits; the 2021-22
+cross-section starts with ``CS_``).
+
+NO CHAIN GUARD (GH #1245).  2021-22 renumbered ``menage`` within the grappe, so a
+household's 2018-19 id can be another 2021-22 household's raw id: 4021 -> 4065,
+where 4065 itself moves on.  80 entries are such.  ``id_walk`` is a single-pass
+rename, every id to its own target, which survives this.  It cannot survive a
+target held by a household that keeps its id; ``check`` refuses that, and the
+"occupied" set is the whole cover, not only the linked rows (GH #548 / #536).
 """
 
 import json
@@ -43,117 +69,151 @@ import sys
 
 import pandas as pd
 
-sys.path.append('../../_')
-from lsms_library.local_tools import panel_ids, get_dataframe
-# The script's own directory (``_/``) is sys.path[0] when run as
-# ``python panel_ids.py``; Mali's script imports ``from mali import i`` the
-# same way.  Reuse the country's formatters rather than re-implementing them.
+# GH #914: everything is resolved off THIS file, never the process's cwd, so a
+# maintainer running the script from anywhere updates the tracked files.
+_HERE = _Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+
+from lsms_library.local_tools import get_dataframe  # noqa: E402
+# Reuse the country's formatters rather than re-implementing them.
 from burkina_faso import ehcvm_i, i as country_i  # noqa: E402
 
+OLD, NEW = '2018-19', '2021-22'
+PREFIX = 'E2_'
+#: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
+STILL_MEMBER, GONE = 1, 2
 
-def _id_2018_19(grappe, menage):
+#: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
+EXPECTED = {'panel': 3227, 'all_preloaded_left': 14, 'no_preloaded_roster': 8,
+            'linked': 3213, 'chained': 80}
+
+
+def _require(condition, message):
+    """An assertion that survives ``python -O``: these guards are the design."""
+    if not condition:
+        raise AssertionError(message)
+
+
+def _keys(frame, columns=('grappe', 'menage')):
+    return [(int(g), int(m)) for g, m in frame[list(columns)].itertuples(index=False)]
+
+
+def _id_2018_19(key):
     """2018-19 household id, as ``2018-19/_/mapping.py:i`` builds it."""
-    if pd.isna(grappe) or pd.isna(menage):
-        return None
-    return ehcvm_i(int(grappe), int(menage))
+    return ehcvm_i(*key)
 
 
-def _id_2021_22(grappe, menage):
-    """2021-22 household id, as the country-level ``i`` builds it."""
-    if pd.isna(grappe) or pd.isna(menage):
-        return None
-    return country_i(pd.Series([int(grappe), int(menage)]))
+def _id_2021_22(key):
+    """2021-22 panel household id, as the country-level ``i`` builds it."""
+    return country_i(pd.Series(key))
 
 
-# 2018-19 baseline ids, in the 2018-19 tables' format.  A target outside this
-# set would be a phantom (Mali / Senegal precedent); dropped and counted.
-cover_18 = get_dataframe('../2018-19/Data/s00_me_bfa2018.dta')
-baseline_ids = {
-    _id_2018_19(g, m)
-    for g, m in cover_18[['grappe', 'menage']].dropna().drop_duplicates()
-    .itertuples(index=False)
-}
+def all_preloaded_left(roster_21):
+    """The 2021-22 ``(grappe, menage)`` keys whose WHOLE pre-loaded 2018-19 roster is gone.
 
-# Read the 2021-22 cover sheet.  Today every row is a panel household
-# (3,227 rows, all with a non-null grappe_EHCVM1), but do not *assume* that:
-# see the full-cover cur_set below (GH #548).
-df = get_dataframe('../2021-22/Data/Panel/s00_me_bfa2021.dta', convert_categoricals=True)
+    Registered function of ``Burkina_Faso::panel_ids::all-preloaded-left-not-linked``:
+    at least one ``s01`` row answers ``s01q00aa`` and every such row answers 2 (Non).
+    ``roster_21`` is ``Data/Panel/s01_me_bfa2021.dta`` read by CODE.
+    """
+    answered = roster_21[roster_21['s01q00aa'].notna()]
+    codes = set(pd.to_numeric(answered['s01q00aa']).astype(int))
+    _require(codes <= {STILL_MEMBER, GONE},
+             f's01q00aa codes changed: {sorted(codes)}; review the rule')
+    gone = answered['s01q00aa'].eq(GONE).groupby(
+        [answered['grappe'].astype(int), answered['menage'].astype(int)]).all()
+    return set(gone.index[gone])
 
-# Current wave ID, in the 2021-22 tables' format.  The survey's hhid carries
-# the same digits; assert it so a future release that changes either fails
-# here rather than producing sources no 2021-22 table serves.
-df['i'] = [_id_2021_22(g, m) for g, m in
-           df[['grappe', 'menage']].itertuples(index=False)]
-_hhid = df['hhid'].astype(int).astype(str)
-assert (df['i'] == _hhid).all(), (
-    "2021-22 country i(grappe, menage) no longer equals hhid for "
-    f"{int((df['i'] != _hhid).sum())} rows")
 
-# Previous wave ID, in the 2018-19 tables' format, left null for any household
-# without a 2018-19 antecedent.  Such rows are dropped inside panel_ids(); they
-# still count as *occupied* 2021-22 slots for the collision guard below.
-_prev = [_id_2018_19(g, m) for g, m in
-         df[['grappe_EHCVM1', 'menage_EHCVM1']].itertuples(index=False)]
-orphans = sum(p is not None and p not in baseline_ids for p in _prev)
-df['previous_i'] = pd.Series(
-    [p if p in baseline_ids else pd.NA for p in _prev],
-    index=df.index, dtype=object)
+def crosswalk(cover_18, cover_21, roster_21):
+    """``(links, own, baseline, current, counts)`` from the two covers and the roster.
 
-df['t'] = '2021-22'
+    ``links`` is ``{raw 2021-22 id: 2018-19 id}``, ``own`` is ``{raw id: own id}`` of the
+    households with nobody left, ``baseline`` / ``current`` the raw ids of each wave.
+    """
+    for name, cover in (('2018-19', cover_18), ('2021-22 panel', cover_21)):
+        _require(cover[['grappe', 'menage']].notna().all(axis=None)
+                 and not cover.duplicated(['grappe', 'menage']).any(),
+                 f'{name} cover: (grappe, menage) is not a household key')
+    _require(cover_21[['grappe_EHCVM1', 'menage_EHCVM1']].notna().all(axis=None),
+             'the 2021-22 panel cover has a household with no 2018-19 number')
+    keys = _keys(cover_21)
+    current = [_id_2021_22(k) for k in keys]
+    # The survey's hhid carries the same digits; a release that changes either
+    # must fail here rather than produce sources no 2021-22 table serves.
+    _require(current == [str(int(h)) for h in cover_21['hhid']],
+             '2021-22 country i(grappe, menage) no longer equals hhid')
+    left = all_preloaded_left(roster_21)
+    previous = [_id_2018_19(k) for k in _keys(cover_21, ('grappe_EHCVM1', 'menage_EHCVM1'))]
+    links = {c: p for k, c, p in zip(keys, current, previous) if k not in left}
+    own = {c: PREFIX + c for k, c in zip(keys, current) if k in left}
+    preloaded = set(_keys(roster_21[roster_21['s01q00aa'].notna()]))
+    counts = {'panel': len(keys), 'all_preloaded_left': len(own),
+              'no_preloaded_roster': sum(k not in preloaded for k in keys),
+              'linked': len(links),
+              'chained': sum(p != c and p in set(current) for c, p in links.items())}
+    return links, own, [_id_2018_19(k) for k in _keys(cover_18)], current, counts
 
-# Build the panel_ids DataFrame expected by local_tools.panel_ids()
-panel_df = df[['t', 'i', 'previous_i']].drop_duplicates().set_index(['t', 'i'])
 
-# Include a dummy 2018-19 entry so that panel_ids() recognises two waves.
-# Without this, sorted_waves=['2021-22'] and the RecursiveDict stays empty.
-# The 2018-19 row has NaN previous_i and is dropped inside the function.
-dummy = pd.DataFrame({'previous_i': [pd.NA]}, index=pd.MultiIndex.from_tuples(
-    [('2018-19', '__dummy__')], names=['t', 'i']))
-panel_df = pd.concat([dummy, panel_df])
+def check(links, own, baseline, current):
+    """Raise AssertionError unless the crosswalk does what the docstring says."""
+    base, cur = set(baseline), set(current)
+    _require(len(base) == len(baseline) and len(cur) == len(current), 'two households share a raw id')
+    _require(all(i.isdecimal() for i in base | cur), 'a raw id is not digits')
+    _require(set(links) | set(own) == cur and not set(links) & set(own),
+             'a panel household is neither linked nor unlinked, or is both')
+    _require(set(links.values()) <= base, 'a target is not a 2018-19 household')
+    _require(all(v == PREFIX + k for k, v in own.items()), 'an own id is not the prefixed raw id')
+    # What a single pass cannot survive: a target held by a household that keeps its id.
+    rename = {**links, **own}
+    held = sorted(p for c, p in links.items() if p != c and rename.get(p, p) == p and p in cur)
+    _require(not held, f'{len(held)} targets are held by a 2021-22 household that keeps '
+                       f'its id; a single-pass rename would merge them: {held[:5]}')
+    served = {rename[i] for i in cur}
+    _require(len(served) == len(cur), 'two 2021-22 households are served under one id')
+    stray = (served - set(links.values())) & base
+    _require(not stray, f'{len(stray)} 2021-22 households outside the crosswalk are served '
+                        f'under a 2018-19 id: {sorted(stray)[:5]}')
 
-D, updated_ids = panel_ids(panel_df)
 
-# No chain guard (GH #1245).  The 2021-22 ids and the 2018-19 ids are built
-# from (grappe, menage) in one numeric-string namespace, and 2021-22 renumbered
-# menage within the grappe (only 477 of 3,227 keep their 2018-19 menage), so a
-# household's 2018-19 id can be ANOTHER 2021-22 household's current id: 4021
-# -> 4065, where 4065 is itself a 2021-22 household that moves on.  80 of the
-# 3,227 entries are such links.  While id_walk closure-resolved a wave's map,
-# {A: B, B: C} served both A and B as C, so this script dropped all 80 (and 8
-# of those households were then served under a DIFFERENT 2018-19 household's
-# id, GH #1240).  id_walk is now a single-pass rename -- every id to its own
-# target -- and refuses to walk a wave twice, so every entry is kept.
-#
-# What a single pass CANNOT survive is a target held by a 2021-22 household
-# that keeps its id: renaming onto it would merge two households.  That is
-# impossible today (every 2021-22 household is a panel household, and every
-# occupied target's occupant moves on), so assert it rather than drop links
-# silently: a future cover with refreshment households fails here, at
-# regeneration, instead of colliding at read time.  The "occupied" set is the
-# FULL cover, not just panel-linked rows (GH #548 / #536).
-cur_set = set(df['i'].dropna())
-_w21 = updated_ids.get('2021-22', {})
-_held = sorted(prev for cur, prev in _w21.items()
-               if prev != cur and prev in cur_set and _w21.get(prev, prev) == prev)
-assert not _held, (
-    f"{len(_held)} 2021-22 crosswalk target(s) are held by a 2021-22 household "
-    f"that keeps its id; a single-pass rename would merge them: {_held[:5]}")
-chained = sum(1 for cur, prev in _w21.items() if prev != cur and prev in cur_set)
+def _sources():
+    data = _HERE.parent
+    return (get_dataframe(data / OLD / 'Data' / 's00_me_bfa2018.dta'),
+            get_dataframe(data / NEW / 'Data' / 'Panel' / 's00_me_bfa2021.dta'),
+            get_dataframe(data / NEW / 'Data' / 'Panel' / 's01_me_bfa2021.dta',
+                          convert_categoricals=False))
 
-# GH #914: write beside THIS script, never into the process's cwd.  These two
-# files are committed sources; `make panel-ids` regenerates them in place for a
-# maintainer to review as a diff.  Resolving off __file__ means a maintainer who
-# runs the script from somewhere other than `_/` updates the tracked files
-# rather than scattering copies.
-_HERE = _Path(__file__).resolve().parent
 
-with open(_HERE / 'panel_ids.json', 'w') as f:
-    json_ready = {','.join(k): ','.join(v) for k, v in D.data.items()}
-    json.dump(json_ready, f)
+def inputs_all_preloaded_left():
+    """Registered inputs: every 2021-22 ``s01`` row of the 14 households with nobody left,
+    at ``(t, i)`` with the raw id (``Country.derivation_inputs`` re-keys it), beside the
+    cover's panel answers.  Original variable names, codes as the file holds them."""
+    _, cover_21, roster_21 = _sources()
+    left = all_preloaded_left(roster_21)
+    rows = roster_21[[k in left for k in _keys(roster_21)]].copy()
+    cover = cover_21.set_index(pd.Index(_keys(cover_21), tupleize_cols=False))
+    keys = _keys(rows)
+    for col in ('hhid_EHCVM1', 'grappe_EHCVM1', 'menage_EHCVM1', 's00q07d', 's00q07e', 's00q08'):
+        rows[col] = cover[col].reindex(pd.Index(keys, tupleize_cols=False)).to_numpy()
+    rows['t'] = NEW
+    rows['i'] = [_id_2021_22(k) for k in keys]
+    return rows.set_index(['t', 'i'])
 
-with open(_HERE / 'updated_ids.json', 'w') as f:
-    json.dump(updated_ids, f)
 
-print(f"Burkina Faso 2021-22 -> 2018-19: {len(_w21)} linked "
-      f"({chained} onto an id another 2021-22 household moves off, "
-      f"{orphans} targets absent from the 2018-19 cover)")
+def write(links, own):
+    """Write the two committed sources beside this script (GH #914)."""
+    with open(_HERE / 'panel_ids.json', 'w') as f:
+        json.dump({f'{NEW},{c}': f'{OLD},{p}' for c, p in links.items()}, f)
+    with open(_HERE / 'updated_ids.json', 'w') as f:
+        json.dump({OLD: {}, NEW: {**links, **own}}, f)
+
+
+if __name__ == '__main__':
+    links, own, baseline, current, counts = crosswalk(*_sources())
+    check(links, own, baseline, current)
+    _require(counts == EXPECTED,
+             f'the release no longer gives the counts the crosswalk was ruled on: {counts} '
+             f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')
+    write(links, own)
+    print(f"Burkina Faso 2021-22 -> 2018-19: {len(links)} linked ({counts['chained']} onto an "
+          f"id another 2021-22 household moves off), {len(own)} with nobody left given an id "
+          f"of their own")

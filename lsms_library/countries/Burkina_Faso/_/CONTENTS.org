@@ -2402,6 +2402,7 @@ For 8 of the 80, that id is the served 2018-19 id of a DIFFERENT household, and 
 
 *GH #1245 (@ligon's ruling, 2026-10-23).*  =id_walk= is now a single-pass rename: every id goes to its own target, chains are never followed.
 The chain guard is gone and =make panel-ids= links all 3,227 households (80 entries added; 0 changed, 0 removed).
+(Since 2026-12-24 it links 3,213: 14 have nobody left from 2018-19, GH #2425, last entry.)
 Simulated on the 2021-22 cover: 3,227 linked to their own 2018-19 household, 0 to a different one, 0 duplicate ids.
 Under the old closure the same 3,227-entry map would have merged 157 households into 77 ids (80 duplicates).
 For each of the 80, the target is held by another 2021-22 household that moves off it in the same pass.
@@ -3427,8 +3428,8 @@ the rest.  Filed as a residual.
 entry below), recorded as =decoded-code= (the 2026-12-11 entry).  That entry also says what a
 shared label does not mean across EMC and EHCVM.]
 
-*Across the panel.*  Each wave's label is its own cover's.  42 of the 3,227 households in both waves
-change stratum (7 clusters): Plateau-Central Urbain to Rural 30, Nord Urbain to Rural 12.
+*Across the panel.*  Each wave's label is its own cover's.  42 of the 3,213 households in both waves
+(recounted 2026-12-24, GH #2425; none of the 14 unlinked is among them) change stratum (7 clusters): Plateau-Central Urbain to Rural 30, Nord Urbain to Rural 12.
 
 Cost: a Burkina_Faso re-warm.  Other countries' =strata= hold other things: see
 =docs/guide/feature.md=.
@@ -6381,3 +6382,40 @@ parcels is coded, so it is served as recorded.  The rule the ruling applies to B
 Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total=) needs a
 coded parcel; this household is its test case for that condition
 (=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.
+
+* 2026-12-24 -- a household with nobody left from 2018-19 has its own id (GH #2425)
+
+Of the 3,227 households of the 2021-22 panel component, 14 have a pre-loaded 2018-19 roster in
+which every member is recorded as gone (=s01q00aa= = 2 in =Data/Panel/s01_me_bfa2021.dta=).
+Maintainer, 2026-12-24: do what Benin does.  They are no longer in =panel_ids.json=
+(3,227 -> 3,213 links) and are served as =E2_= + their own 2021-22 number.  The rule is
+registered in =_/derivations.yml=, and
+=Country('Burkina_Faso').derivation_inputs('Burkina_Faso::panel_ids::all-preloaded-left-not-linked')=
+returns the rosters.  The cross-section (=CS_=) is not concerned.
+
+Do the current members match the named household's 2018-19 roster (sex, and birth year within
+one year), against the next household of the grappe?  The 14: 9 of 81 (11.1%), against 19.8%.
+The other panel households: 59.9% of 22,214, against 16.1%.
+
+- *The cover disagrees.*  =s00q07d= calls all 14 a panel household interviewed in 2018/2019,
+  and 12 of the 14 say they are in the same dwelling.  The rule follows the roster.
+- *Why a new id, and not only a missing link.*  2021-22 renumbered the households (GH #1245), so
+  a raw 2021-22 number can be another household's 2018-19 id.  One of the 14 is such a case:
+  raw =467019= is the 2018-19 id of a household now numbered otherwise.  Left on its raw
+  number it would have been served under that household's id, twice in one wave.
+- *Eight panel households have no pre-loaded member* (27-7, 27-34, 115-10, -23, -30, -55, -59,
+  -90).  Nobody is recorded as gone, so they stay linked.  26 of their 67 members match
+  (38.8%, against 13.4%); 27-7 matches none of 5.
+- *Not changed: 2018-19 household (457, 85), id =457085=*, now 457-40, where another
+  2018-19 household of the grappe fits far better (GH #2425's audit).  No ruling yet.
+
+=updated_ids.json= does the renaming (='467019'= -> ='E2_467019'=), and =id_walk= applies it to
+every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
+=panel_ids.json=.  =_/panel_ids.py= refuses to write a crosswalk that serves a 2021-22
+household outside it under a 2018-19 id.  One wave's own frame
+(=Country('Burkina_Faso')['2021-22'].housing()=) still carries the raw number, as everywhere.
+
+*=panel_weight= is unchanged*: the 14 keep =hhweight_panel=, because no ruling covers Burkina
+Faso (Benin's "NA for unlinked" is Benin's).
+
+Cost: a Burkina_Faso re-warm.  Ledger: =.coder/ledger/2425-burkina-panel-unlink.md=.
