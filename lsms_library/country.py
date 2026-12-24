@@ -111,7 +111,8 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
-from .farm_participation import attach_attrs as _farm_participation_attrs
+from .farm_participation import (attach_attrs as _farm_participation_attrs,
+                                 report_not_served as _farm_participation_not_served)
 from .coordinates import withhold_zero_pairs
 from . import _parcel_operand
 from . import _parallel_waves
@@ -8502,76 +8503,6 @@ class Country:
         except (AttributeError, KeyError, OSError, TypeError, ValueError, yaml.YAMLError):
             return False
 
-    def _nigeria_w5_nonfood_answer(self, selected, method_name, currency):
-        """Project the Nigeria compiler's explicit support into an answer only."""
-        w5 = {'2023Q3', '2024Q1'}
-        if ((self.name, method_name) != ('Nigeria', 'nonfood_expenditures')
-                or not selected or not set(selected) <= w5 or self.assume_cache_fresh
-                or any(os.getenv(k) for k in ('MAKEFILES', 'MAKEFLAGS', 'GNUMAKEFLAGS', 'MFLAGS'))):
-            return None
-
-        # Four physical script owners, two distinct visits each. This rule does
-        # not extend to a new folder, a custom Make entry point, or a Wave/stage.
-        scope = {'2010Q3': '2010-11', '2011Q1': '2010-11',
-                 '2012Q3': '2012-13', '2013Q1': '2012-13',
-                 '2015Q3': '2015-16', '2016Q1': '2015-16',
-                 '2018Q3': '2018-19', '2019Q1': '2018-19',
-                 '2023Q3': '2023-24', '2024Q1': '2023-24'}
-        if self.wave_folder_map != scope or set(self.waves) != scope.keys():
-            return None
-        scheme = self._materialization_entry(method_name)
-        if (_declared_index_levels(scheme) != ['t', 'i', 'j']
-                or scheme.get('materialize') != 'make' or 'sample' not in self.data_scheme
-                or any(method_name in self[w].data_scheme for w in selected)):
-            return None
-
-        import ast
-
-        country_config = self.file_path / '_'
-        compiler = country_config / 'nonfood_expenditures.py'
-        contract = 'CONCAT_PHYSICAL_FOLDERS'
-        # The compiler declaration proves the stock concat only. A custom
-        # Makefile could supply W5 without changing that declaration; a custom
-        # compiler could do the same while retaining the original loop.
-        if (_wave_leaf_make_digest(country_config / 'Makefile')
-                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'
-                or compiler.is_symlink()):
-            return None
-        try:
-            source = compiler.read_bytes()
-            if (hashlib.sha256(source).hexdigest()
-                    != '5c8393d0ad3410d7380a4027ac360626f165c319fe0a5b73b74fd30460030cd3'):
-                return None
-            # The country concat trusts the four leaves' labels. A changed
-            # older Wave can add a visit even if the concat is unchanged.
-            leaves = (
-                ('2010-11', '36da046d5d0e1401d84ef0950bf432766dad9d17d97708a925b1b51351a9f9f7'),
-                ('2012-13', '07045a226e496245fb4ead593a9727e23f0a6df0a5245cbc5b1fc257dc8f021b'),
-                ('2015-16', '561c5af33243b5943cb51f8f91e2faf6e06908d80bf3e12f1112977e91b524d2'),
-                ('2018-19', '5a6b9b7d80a5b061d72e554d1168bbfcafea3eaa72c5200640f428fa16dc00cf'),
-            )
-            for folder, digest in leaves:
-                script = self.file_path / folder / '_' / compiler.name
-                if script.is_symlink() or hashlib.sha256(script.read_bytes()).hexdigest() != digest:
-                    return None
-            body = ast.parse(source).body  # read the literal without importing the producer
-            declaration, = (node.value for node in body if isinstance(node, ast.Assign)
-                            and any(isinstance(n, ast.Name) and n.id == contract for n in node.targets))
-            if (ast.literal_eval(declaration) != tuple(dict.fromkeys(scope[w] for w in scope if w not in w5))
-                    or not any(isinstance(n, ast.For) and isinstance(n.iter, ast.Name)
-                               and n.iter.id == contract for n in body)
-                    or any(self._resolve_materialize_stages(method_name, [w]) for w in selected)):
-                return None
-        except (OSError, SyntaxError, ValueError, TypeError, AttributeError, yaml.YAMLError):
-            return None
-
-        # Give the transient empty its usual served v level, so normal
-        # finalization need not open all Sample visits for a zero-row join.
-        served_scheme = {**scheme, 'index': '(i, t, v, j)'}
-        empty = _empty_declared_frame(served_scheme)
-        empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
-        return self._finalize_result(empty, served_scheme, method_name, currency=currency)
-
     def _niger_ecvma_plot_features_answer(self, selected, method_name, currency):
         """Answer a request for Niger's ECVMA visits only, with no rows (GH #1944).
 
@@ -8587,8 +8518,8 @@ class Country:
         Make flags) and ``assume_cache_fresh`` keep the ordinary route.
 
         Deliberately OUTSIDE the fingerprinted orchestrator, like
-        :meth:`_nigeria_w5_nonfood_answer`: it decides only whether a request
-        is answered with the declared empty frame, which is written nowhere
+        :meth:`_serve_with_proven_empty_visits`: it decides only whether a
+        request is answered with the declared empty frame, which is written nowhere
         and stamps no coverage, so it determines no cached byte.
         """
         old = frozenset(('2011-12', '2014-15'))
@@ -8613,8 +8544,8 @@ class Country:
         except OSError:
             return None
         scheme = self._materialization_entry(method_name)
-        # The served v level, as the nonfood answer gives it, so finalization
-        # need not open every Sample visit for a zero-row join.
+        # Give the empty its served v level, so finalization need not open
+        # every Sample visit for a zero-row join.
         served_scheme = {**scheme, 'index': '(t, v, i, plot_id)'}
         empty = _empty_declared_frame(served_scheme)
         empty.index = empty.index.set_levels(pd.Index([], dtype=pd.StringDtype()), level='v')
@@ -8660,9 +8591,6 @@ class Country:
         # union can load additional logical waves without asking to serve them.
         backend = os.getenv("LSMS_BUILD_BACKEND", "dvc").lower()
         if backend == "dvc":
-            absent = self._nigeria_w5_nonfood_answer(selected, method_name, currency)
-            if absent is not None:
-                return absent
             absent = self._niger_ecvma_plot_features_answer(selected, method_name, currency)
             if absent is not None:
                 return absent
@@ -12332,6 +12260,11 @@ class Country:
                 _assert_label_targets_present(result, map_labels,
                                               country=self.name, table=name)
                 def _finish_legacy_result(value):
+                    if name == 'farm_participation':
+                        # GH #2211: a wave whose filter answers are not released
+                        # has no rows; say so instead of a bare empty frame.
+                        _farm_participation_not_served(
+                            value, self.name, self.file_path, waves)
                     if name == 'consumption' and isinstance(value, pd.DataFrame):
                         # GH #2212 / #2166: Currency, the many-to-many refusal,
                         # and harmonised=True -- before market= replaces v.
@@ -14642,7 +14575,7 @@ def _nigeria_w5_date_shape_owner(country, ownership):
     wave_dir = country.file_path / '2023-24' / '_'
     if (any(os.path.lexists(wave_dir / name) for name in ('Makefile', 'GNUmakefile', 'makefile'))
             or _wave_leaf_make_digest(country_dir / 'Makefile')
-                != '2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1'):
+                != '3391d1e4dc6dc5116bfc364b3bac2f777ba483098860ec9be4e3366625a39b49'):
         return False
     for script, expected in (
         (wave_dir / 'interview_date.py',

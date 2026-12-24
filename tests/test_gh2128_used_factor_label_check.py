@@ -6,13 +6,16 @@ whichever layer served it; no factor, layer or total moves.
 """
 from __future__ import annotations
 
+import json
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from lsms_library.transformations import (
     KG_USED_OFF_LABEL_ATTR, SURVEY_KG_LABEL_BAND, SURVEY_MEDIAN_MIN_REPORTS,
-    harvest_kg, harvest_kg_factors)
+    harvest_kg, harvest_kg_factors, yield_kg)
 
 IDX = ["t", "i", "plot", "j", "u"]
 
@@ -88,3 +91,58 @@ def test_nothing_served_moves():
     kg = harvest_kg(df)
     assert kg["Harvest_kg"].sum() == pytest.approx(
         5 * 100 + 5 * 1 + 2 * 80 + 2 * 1 + 2 * 95 + 1 * 200 + 2.0)
+
+
+def test_harvest_kg_and_yield_kg_carry_the_record():
+    df = _frame(ROWS)
+    want = harvest_kg_factors(df).attrs[KG_USED_OFF_LABEL_ATTR]
+    kg = harvest_kg(df)
+    assert kg.attrs[KG_USED_OFF_LABEL_ATTR] == want
+    json.dumps(kg.attrs)                            # pandas writes attrs as JSON
+    pf = df.reset_index()[["t", "i", "plot"]].rename(columns={"plot": "plot_id"})
+    pf = pf.assign(Area=2.0).set_index(["t", "i", "plot_id"])
+    got = yield_kg(df, pf, on="plot")
+    assert len(got) == len(df)
+    assert got.attrs[KG_USED_OFF_LABEL_ATTR] == want
+
+
+def test_a_row_left_out_of_the_total_is_still_counted():
+    """``unknown_plot`` rows are not served, and their conflict still shows."""
+    df = _frame(ROWS).rename(index={"g1-1": "unknown_plot"}, level="plot")
+    kg = harvest_kg(df)
+    assert kg.attrs["unknown_plot_excluded"]["rows"] == 1
+    assert kg.attrs[KG_USED_OFF_LABEL_ATTR]["high"] == 1
+
+
+def test_an_empty_frame_carries_an_empty_record():
+    rec = harvest_kg(_frame(ROWS).iloc[:0]).attrs[KG_USED_OFF_LABEL_ATTR]
+    assert (rec["sized"], rec["low"], rec["high"], rec["by_source"]) == (0, 0, 0, {})
+
+
+def test_a_feature_frame_keeps_the_countries_apart(monkeypatch):
+    """The record is made from the pooled rows, so no ``attrs`` has to survive
+    the concat: ``by_wave`` is keyed by country."""
+    import lsms_library as ll
+    from lsms_library import feature
+
+    class _Fake:
+        def __init__(self, name):
+            self.name = name
+
+        def crop_production(self, **kwargs):
+            rows = ROWS if self.name == "Liberia" else [r for r in ROWS if r[0] != "g1"]
+            df = _frame(rows).rename_axis(index={"plot": "plot_id"})
+            return pd.concat({"c1": df}, names=["v"]).reorder_levels(
+                ["t", "v", "i", "plot_id", "j", "u"])
+
+    monkeypatch.setattr(ll, "Country", lambda name, **kw: _Fake(name))
+    f = feature.Feature("crop_production")
+    object.__setattr__(f, "_countries", ["Liberia", "Benin"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        pooled = f(["Liberia", "Benin"], currency=None)
+    rec = harvest_kg(pooled).attrs[KG_USED_OFF_LABEL_ATTR]
+    assert rec["by_wave"] == {
+        "Liberia": {"2009-10": {"sized": 4, "low": 1, "high": 1}},
+        "Benin": {"2009-10": {"sized": 3, "low": 1, "high": 0}}}
+    assert rec["by_source"] == {"reported": 3}

@@ -126,6 +126,9 @@ Index Info:
     # GH #2242: producers' household rainfall.  `Period` is the weather year or
     # `average`, never the survey wave.  No `v`, as for household_geovariables.
     household_rainfall: (t, i, Period, Window)
+    # GH #2291, #2290: where the household lives relative to a baseline wave.
+    # No `v`: `v` is the sampling cluster, which a mover keeps.
+    household_residence: (t, i)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -627,6 +630,49 @@ Columns:
         As under `food_acquired.Derivation`: the registry key of a withheld
         field on this row (its `columns` entry names which one).  First
         instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
+  household_residence:
+    # GH #2291 (Malawi); GH #2290 (Tanzania, not built) adds its own columns.
+    # SkunkWorks/household_geovariables.org.  Every fact here is relative to a
+    # baseline wave.  None is a move between two consecutive interviews, and
+    # none says where the household farms.
+    Arm:
+      type: str
+      required: true
+      note: The part of the sample the household belongs to.
+      spellings:
+        panel: []
+        cross-section: []
+    BaselineWave:
+      type: str
+      optional: true
+      note: |
+        The wave the household's location is compared with.  Blank where there
+        is none, as for a cross-section household.
+    BaselineDistance:
+      type: str
+      optional: true
+      note: |
+        How far the household lives from where it, or the household it split
+        from, lived in BaselineWave: the producer's distance, in bands.  A
+        limit belongs to the nearer band: exactly 1 km is `at most 1 km`.
+        `unrecorded` is a panel household with no distance; `not applicable`
+        has no baseline.  The bands are not one scale across waves.  Malawi
+        2019-20 uses `under 5 km` and `5 km or more`, because its file has
+        nothing between 0 and 5 km; compare it with other waves at 5 km.
+      spellings:
+        at most 1 km: []
+        over 1 to 5 km: []
+        over 5 km: []
+        under 5 km: []
+        5 km or more: []
+        unrecorded: []
+        not applicable: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the band.
+        Blank on `unrecorded` and `not applicable`.
   plot_geovariables:
     SourceMember:
       type: str
@@ -1339,6 +1385,13 @@ Columns:
       type: str
       optional: true
       note: On a not-asked row, what certifies the skip ("file.variable = code", or a form's file).
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of a construction
+        on this row.  First instance: Tanzania 2012-13, two households whose
+        round-3 key the panel release later corrected.
     activity:
       type: str
       note: |
@@ -1385,7 +1438,7 @@ Columns:
       note: |
         cover: a household-questionnaire screen.  agriculture-module: a gate
         inside the agriculture, livestock or fishery form.  plot-roster: the
-        gate heading a plot roster (EHCVM 16A.00).
+        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01).
       spellings:
         cover: []
         agriculture-module: []
@@ -2330,7 +2383,9 @@ Columns:
     # (lsms_library/_relabel_sum.py).  Every column without it must agree
     # inside such a group or the group is left as it is.  The entries below
     # exist only to carry that flag: no `type`, which would recast the
-    # served column (`_load_canonical_dtypes`), and no `monetary`.
+    # served column (`_load_canonical_dtypes`), and no `monetary`, except on
+    # `Value_harvested`, which `numeraire=` would otherwise leave unconverted
+    # (GH #2011).
     Quantity:
       optional: true
       additive: true
@@ -2346,7 +2401,27 @@ Columns:
     Value_harvested:
       optional: true
       additive: true
-      note: The household's own valuation of the line's harvest (Nigeria).
+      monetary: true
+      note: The household's own valuation of the line's harvest (Nigeria, Malawi).
+    Value_harvested_check:
+      type: str
+      optional: true
+      note: >-
+        Marks a line whose `Value_harvested` does not fit its `Quantity`; the
+        values are as recorded. The value per unit is compared with the median
+        for the same wave, crop and unit. `low_per_unit`: far below it.
+        `low_per_unit_equals_count`: far below it, and the value is the same
+        number as the quantity. `not_judged`: no usable median (few lines, or a
+        unit that names none). A mark does not say which of the two is wrong.
+        NA means not marked, NOT verified: a value that equals the quantity
+        without being low is NA, as is a zero or a very high value. The mark
+        depends on the other lines of the wave, never on another wave. The country's
+        data_scheme.yml or CONTENTS.org gives its factor and minimum number of
+        lines. First filled for Malawi 2019-20 and 2024-25 (GH #2034).
+      spellings:
+        low_per_unit: []
+        low_per_unit_equals_count: []
+        not_judged: []
     Value_seed:
       optional: true
       additive: true
@@ -2893,12 +2968,11 @@ Columns:
       type: str
       optional: true
       note: |
-        Where `u` comes from: `recorded` (the use's own unit question), or
+        Where `u` comes from: `recorded` (the use's own unit question),
         `instrument` (the question fixes the unit: Ethiopia's kilo + gram
-        questions).  NA where the row has no unit.  The rulings' third value,
-        `harvest-record` (a use with no unit question of its own takes the
-        harvest record's: Uganda, ruling Q2), is served by no country yet; it
-        arrives with the Uganda build.
+        questions), or `harvest-record` (a use with no unit question of its own
+        takes the harvest record's: Uganda's uses other than the sale, ruling
+        Q2).  NA where the row has no unit.
     condition:
       type: str
       optional: true
@@ -3543,7 +3617,8 @@ Columns:
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
         Rows exist only where the household reported the item.  In Ethiopia
-        an item the household left unanswered is a row too, with NA (GH #2327).
+        and Nigeria an item left unanswered is a row too, with NA (GH #2327,
+        #2346).
     RecallWindow:
       type: str
       optional: true
@@ -3555,13 +3630,21 @@ Columns:
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`.  First instance here:
+        `Uganda::nonfood_expenditures::health-not-itemised`, the part of a
+        recorded total that no item accounts for.
     Answer:
       type: str
       optional: true
       note: |
         The recorded answer to the item's Yes/No question, on the rows served:
         'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
-        A plain No with no amount has no row.  Ethiopia only (GH #2327).
+        A plain No with no amount has no row.  Ethiopia (GH #2327) and Nigeria
+        (GH #2346).
   consumption:
     # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
     # producer's OWN household consumption aggregate, served natively and long:

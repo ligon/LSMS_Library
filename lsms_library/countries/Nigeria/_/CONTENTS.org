@@ -422,9 +422,9 @@ W5 PP pp. 77-97 and PH pp. 65-85.
     190126/42, 200096/72.
 - Two 2016Q1 amounts have a blank unit, served =Unknown=: 160028 (item 34, gift) and 330008
   (item 140, from purchases).
-- The amount 99 is not a missing-value code: it occurs in 76 totals of 2012Q3 (in cl; five more
-  in g), 59 of 2015Q3, 50 of 2016Q1
-  and four of 2018Q3, always in centilitres, and the parts sum to it in 2016Q1.
+- The amount 99 is not a missing-value code: it is the total of 76 foods of 2012Q3, 73 of
+  2013Q1, 59 of 2015Q3, 50 of 2016Q1 and four of 2018Q3 in centilitres, and of five more of
+  2012Q3 and three more of 2013Q1 in grams.  The parts sum to it at every visit.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
 - =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
@@ -2745,9 +2745,9 @@ and all 27,318 2024Q1 price rows now join a =Region= / =District= / =Rural=.
   brown or white cowpeas, palm nuts) are registered in harmonize_food as codes
   4001-4020.  Tobacco / cigarettes
   (non-food, community codes 951/952) are dropped.
-- 118 of the 139 community-price items match a food_acquired Preferred
-  Label, 45 match a crop_production crop label -> j joins consumption and
-  harvest on the canonical label.
+- 121 of the 146 community-price items match a food_acquired Preferred
+  Label, 44 match a crop_production crop label (served tables, 2026-12-23) ->
+  j joins consumption and harvest on the canonical label.
 
 *** W1/W2 post-harvest items read against the printed lists (GH #2360, 2026-12-23)
 
@@ -2799,7 +2799,14 @@ ogbono by the wrap 1921 (141), unground ogbono 1922 (206), shelled melon 1931
   stout in =Beer=, akpeteshie in =Other alcoholic beverages=, cocoyam leaves in
   =Leaves=, butter 73 and margarine 78 in =Butter/Margarine=, white 3 and yellow 4
   maize in =Maize=, "Cabbage lettuce" in =Cabbage=, and W2's "Condiments (spices,
-  etc)" in a label that also names salt, which W2 prices separately.
+  etc)" 1901 / 1902 (210 + 75 rows) in =Condiments (salt, spices, pepper, etc)=,
+  W1's printed name.  W2 prices salt separately, so its rows hold no salt.
+- Cowpeas meet no household food label.  Household food has =Brown beans= and
+  =White beans=; the price lists have one item for both, so its 420 rows meet
+  only the crop =Cowpea=, and only under =labels='Aggregate'= or ='Demand'=.
+  Compare them with the two household beans taken together: households report
+  white beans more often (4,868 rows against 2,050 in these two rounds), and the
+  price per kilogram of the two is close.
 - Codes 6 and 2004 are on neither list (one served row each).
 - *Units.*  Fixed under GH #2367, next section.
 
@@ -2821,7 +2828,9 @@ is served.  The whole list is =tests/fixtures/nigeria_c8_printed_list.txt=.
   and not a centilitre, so it is not served as =cl=.
 - BOTTLE and CAN both take the existing =Bottle/Can=.  The heading of butter,
   cheese and fats says "1 MEDIUM CONTAINER"; the milk, condiment and salt
-  containers have no stated size.
+  containers have no stated size.  Cashew nuts are the only BOTTLE under W2's
+  heading "PULSES, NUTS AND SEEDS (1 KG/1 MEDIUM PIECE OR 75CL BOTTLE)", so that
+  bottle is 75 cl (68 rows, served as =Bottle/Can=).
 
 ** Units (u)
 
@@ -3474,6 +3483,9 @@ placed once per household and served crop.
 | two records, one unit: quantity and value summed | 60 | 22 | 26 |
 | two records, two units: value summed, quantity withheld | 13 | 14 | 7 |
 
+These are the counts when it landed.  GH #1433 and GH #2374 moved them; for 2019Q1 now, see
+"2023-24 calls other (specify) 9996".
+
 The partition is per SERVED row, on the one line per (plot, crop) served then; the sweep's earlier
 figures (749 / 1,050 / 683 on two or more plots) were per raw plot.  Against the first
 build, which counted served rows whatever they stated, ruling A moves 64 / 94 / 57
@@ -3513,7 +3525,8 @@ that.  =Derivation= is declared in the canonical schema, never in =data_scheme.y
   states.  That reading is recorded on the =hh-crop-sale-single-row= entry only; the
   frame alone cannot tell these rows from W3's own-unit answers.
 
-*Five crops appear only on Farm-level rows.*  W4 codes 9001/9002/9006/9007/9008
+*Five crops appear only on Farm-level rows* (until 2026-12-23: GH #2374 gives these
+codes labels, and the seven sales now follow the rule above).  W4 codes 9001/9002/9006/9007/9008
 (=BAKA=, =LOCUST BEANS=, =YELLOW PEPPER=, =SHEA BUTTER=, =SWEET MELON=, 7 sales,
 N378,000) have no =harmonize_food= label.  Base drops their harvest rows as
 unlabelled (still does).  The sale keeps its own label instead of being dropped,
@@ -3619,7 +3632,8 @@ over W3.  W1/W2, also with no factor, have far more
 metric sales (2,249 and 991).
 
 *Coverage and residuals.*  =KgFactor_sold= is on 3,669 of 3,789 (W4) and 3,585 of 3,714
-(W5) sale rows.  The 249 without: 224 lone records whose factor is blank, 21 two-unit
+(W5) sale rows (W4 3,668 of 3,788 since GH #2374).  The 249 without: 224 lone records whose
+factor is blank, 21 two-unit
 rows, 4 summed rows whose factors disagree.  One =Kg= row reports a factor other than 1;
 it is served as reported and the consumer's screen rejects it
 (=supplied_factor_rejected=: 1).
@@ -3686,6 +3700,8 @@ harvest, and the rows are now every line.
 | Farm-level, two or more state a harvest | 750 | 997 | 665 |
 | Farm-level, rows but none states one | 2 | 0 | 0 |
 | Farm-level, no served row | 0 | 7 | 3 |
+
+(2019Q1 since GH #2374: 2,790 / 998 / 0 / 0.)
 
 - 2 W4 household-crops (N6,500) move onto their line.  Their kept line said no and the
   discarded twin stated the harvest.
@@ -3972,6 +3988,96 @@ builder now maps through =_canon_units=, which raises an
 =UnplacedUnitLabelWarning= naming each non-numeric label it cannot place
 (the row is still served =Unknown=).  No crop label triggers it today;
 =plot_inputs= had 1,018 rows that would have (next section).
+
+* 2026-12-23 -- 2023-24 calls "other (specify)" 9996, not 9999 (GH #2374)
+
+*The idiosyncrasy.*  The crop list's "OTHER (SPECIFY)" is code 9999 in 2010-11 to 2018-19 and
+9996 in 2023-24.  9996 had no =harmonize_food= row, so its lines failed the crop gate.  It is now
+=Other Crop=, like 9999: a crop the list lacks, *not* =unknown_crop=.  Both codes were spelled
+=Other crop= at first; the spelling is now the one Tanzania, Uganda and GhanaSPS use.
+
+- Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
+  seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
+  none.  *No column asks for the name of the crop, but on five of the 14 plots a text
+  for "other unit" holds one*.  (Searched 2026-12-24: every text column of the 2023-24 files for these 13
+  households, and every crop file of the earlier rounds.)
+
+  | household, plot | column | text | other evidence |
+  |-+-+-+-|
+  | 279082, 2 | =sa3iq9b_os= (harvest unit) | BAAKA (HERBAL PRODUCTS) | grew =BAKA= (9001) in 2018-19 (harvest deferred, 100 sacks expected) |
+  | 99040, 1 | =s11fq5b_os=, =s11fq24c_os= (seed unit, expected harvest unit) | BUSH MANGO | its members' work descriptions (=s4aq40=, =s4aq41=) name it too |
+  | 90096, 1 | =s11fq5b_os=, =s11fq24c_os= | GROUND BEANS | =s4aq40= / =s4aq41= say "ground beans", and also "groundnut" |
+  | 349060, 1 | =s11fq5b_os= | GROUNDNUT | the list has its own code, 1060 |
+  | 30122, 2 | =sa3iq15b_os= | CASSAVA | the list has its own code, 1020 |
+
+  They are served as =Other Crop= like the other nine; the texts are not read.  Bush mango was
+  coded 3190 (=Unground Ogbono=) on both seed and both harvest lines that name it in 2015-16.
+- 2024Q1 counts quoted in older entries of this file predate these 14 lines: annual lines and
+  =planting_month= go from 10,057 to 10,071, =intercropped= from 7,041 / 3,016 to 7,049 / 3,022,
+  =harvest_start_month= and =Value_harvested= from 8,619 to 8,627.
+- A hint, not used: household 250017, whose 2023-24 line names no crop, harvested turmeric (9011) in
+  2018-19 on another plot.
+- Served under code 9999 before: 2015Q3 7 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+  (2012Q3 had 3 and 2015Q3 had 10 until GH #2273 dropped seed lines that record nothing.)
+- Those rounds sometimes name the crop.  2012-13 and 2015-16 have =cropname=: the eight 2013Q1 lines
+  are =SCENT LEAF=, =UGU LEAVE=, =LALLE=, =LEAVE=, =MILLENA TREE=, =TICK-TREE=, and two that are no
+  crop, =FALLLOW= and =LEFT FALLOW=.  In 2018-19 the seed variety (=s11fq3c=) names some:
+  water melon (49046, plots 1-3), Indian spinach (49077), yellow pepper (19141, plots 2 and 3) and
+  sweet melon (370020).  None of these texts is read.
+
+*2018-19 codes 9001-9012 have labels* (maintainer, 2026-12-23).  They are crops people named that the
+printed crop list (PH agriculture form p. 30) lacks; that list has no shea nut, locust bean, moringa
+or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere.
+
+| code | name in the file | label | harvest lines | sales | why |
+|-+-+-+-+-+-|
+| 9001 | BAKA | Baka | 2 | 1 | crop not identified; its own name is kept.  One of the two households (279082) reports "BAAKA (HERBAL PRODUCTS)" in 2023-24: a medicinal plant |
+| 9002 | LOCUST BEANS | Locust bean | 4 (tree) | 1 | code 3140 |
+| 9003 | MORINGA | Moringa | 2 | 0 | Niger's label |
+| 9004 | OGBONO | Unground Ogbono | 1 | 0 | code 3190, "Agbono (oro seed)" |
+| 9006 | YELLOW PEPPER | Fresh Pepper | 4 | 3 | codes 2140-2142, every pepper but chilli |
+| 9007 | SHEA BUTTER | Shea nuts | 3 (tree) | 1 | code 2210; harvested from trees, in sacks |
+| 9008 | SWEET MELON | Sweet melon | 1 | 1 | a fruit; =Melon= here is egusi, a seed crop |
+| 9009 | SWEET YAM | Yam--roots | 3 | 0 | codes 1120-1124, every yam |
+| 9011 | TUMERY SEED | Turmeric | 1 | 0 | read as a misspelling; Ethiopia's label |
+| 9012 | UNA YAM | Yam--roots | 1 | 0 | codes 1120-1124, every yam |
+
+- The 22 lines (15 annual, 7 tree) enter =crop_production= in 2019Q1; none is a seed line.
+  =production_obs= keeps the source code, so a yellow pepper line can still be told from others.
+  *Seed and harvest do not match by crop here*: each of the 22 has a seed line on its plot, coded
+  9999, so the seed is =Other Crop= and the harvest is, say, =Baka=.  Join these by plot.
+- 2019Q1 counts quoted in older entries predate them: annual lines go from 14,182 to 14,197 and
+  tree lines from 1,055 to 1,062; =Value_harvested= and =harvest_start_month= from 11,726 to
+  11,739; =KgFactor= from 11,531 to 11,540; annual lines with no post-planting line of the same plot
+  and code ("unmatched") from 35 to 50.  Planting months, intercropping and percent planted do
+  not move, because no seed line carries these codes.
+- Their seven sales (N378,000) were on Farm-level rows under the raw name.  Six move to the plot
+  that states the harvest.  The seventh is household 19141's yellow pepper (7.5 sacks, N45,000): it
+  also sold sweet pepper (5.5 sacks, N27,500), which has the same label.  Three of its rows now
+  state a =Fresh Pepper= harvest, so the two are one Farm-level row, 13 sacks and N72,500, and the
+  sweet pepper sale leaves plot 1.  The value sold in the round does not change.
+- Household-crops with a sale in 2019Q1, after this: 3,788 (3,789 before); on the one row that
+  states a harvest 2,790 (2,785); Farm-level with two or more 998 (997); no served row 0 (7);
+  records summed 23 (22).  Farm-level rows without a key 961 (968); =KgFactor_sold= on 3,668 (3,669).
+
+*2010-11 seed lines with a blank crop code* (maintainer, 2026-12-23).  Nine lines of
+=sect11e_plantingw1= have no code in =s11eq2=.
+- Three name a tree in =s11eq1=, say seed was used and record seedlings: =TICK TREE= (household
+  290173: 300 left over, 180 free), =MALAINA= (290179: 100 free) and =TEAK TREE= (290179: 100 free).
+  They are served as =Other Crop=, key =Nigeria::plot_inputs::seed-named-crop-blank-code=.
+  *This reads a blank code*: the list has no timber tree, so the crop is one it lacks.
+- The other six answer nothing and stay out.  Two of them have a name, =RAFFIA PALM= and
+  =FALLOW LAND=.
+
+*2010-11 harvest lines with a blank crop code: not served.*  33 lines of =secta3_harvestw1= have no
+code in =sa3q2=.
+- 26 are fallow land by their name (=sa3q1=, or =sa3q4b= on one).  Three are the trees above
+  (290173 =TICK TREE=; 290179 =MILIANA= and =TICK TREE=), not harvested.
+- *Four record a harvest and name no crop*, all in Yobe: household 350021 plots 4, 5 and 6 (100,
+  100 and 1,500 kg) and 350117 plot 3 (300 kg).  Neither household has a seed line on these plots.
+  They are reported here, not served.
+
+Every crop code the two builds read now has a label.
 
 * plot_inputs retained missing units: Country and Feature agree (GH #1118)
 
@@ -4800,10 +4906,10 @@ Boolean too, so the parquet and the read agree.
 *Cost.*  =nigeria.py=, =_/people_last7days.py= and =data_scheme.yml= are in
 every Nigeria table's hash: a Nigeria re-warm, shared with GH #2179.
 
-* nonfood_expenditures (sect8a-e / sect11a-e) -- long since GH #817
+* nonfood_expenditures (sect8a-e / sect11a-e; W5 sect7a-c / sect6a-c) -- long since GH #817
 
-Item-level household non-food expenditure from the post-planting (=sect8*=) and
-post-harvest (=sect11*=) modules.  =t= is the *round* (=2010Q3=, =2011Q1=, ...),
+Item-level household non-food expenditure from the post-planting (=sect8*=, W5
+=sect7*=) and post-harvest (=sect11*=, W5 =sect6*=) modules.  =t= is the *round* (=2010Q3=, =2011Q1=, ...),
 never the wave directory -- the standard Nigeria PP/PH rule.  =j= is the
 per-round =nonfood_items.json= label.
 
@@ -4843,7 +4949,7 @@ within one window.
 
 Post-planting amounts are =s8q2= ... =s8q10=, post-harvest =s11aq2= ...
 =s11eq10=.  Each submodule is one source file with its own block of item codes,
-the same in all eight rounds:
+the same in the eight rounds of W1-W4 (Wave 5 is in its own section below):
 
 | submodule | item codes | asks about                         | 2010Q3    | 2011Q1    | 2012Q3    | 2013Q1    | 2015Q3    | 2016Q1    | 2018Q3    | 2019Q1    |
 |-----------+------------+------------------------------------+-----------+-----------+-----------+-----------+-----------+-----------+-----------+-----------|
@@ -4922,7 +5028,9 @@ the rest of its block, so 30 days is served.
   (=interview_date=), so a 12-month window at post-harvest reaches back past the
   post-planting visit for nearly every household, and many 6-month windows do too.  Do not add a
   household's two rounds for those windows.  The 7-day and 30-day windows of the
-  two visits do not overlap.
+  two visits do not overlap, except by the recorded dates of 216 households (196 in 2012-13,
+  20 in 2015-16).  For 211 of them the later visit is dated on or before the earlier one,
+  which cannot be right.
 - 2015Q3 and 2018Q3 have no 12-month submodule, so a round total is not
   comparable with the other rounds.  From 2015-16, bed sheets, curtains and
   carpets also appear in the 6-month block (436, 438, 439), beside the 12-month
@@ -4933,31 +5041,113 @@ the rest of its block, so 30 days is served.
   holds the amounts (=s11aq1= is coded 1/2).
 - The 2010-11 files list only the items the household reported; later files
   list every item asked, with its yes or no.
-- Only amounts above 0 are served.  382 items answered yes have a blank or 0
-  amount (244 in 2010-11, 123 in 2012-13, 15 in 2018-19) and 11,079 have a
-  blank yes/no (10,762 in 2012-13, 17 in 2015-16, 300 in 2018-19).  None has a
-  row.  Of the blanks in 2012-13, 10,707 are from households whose whole list is
-  blank.  Ethiopia serves such items as rows (GH #2327).
-- 37 served amounts stand beside a No (34 in 2012Q3, 2 in 2011Q1, 1 in 2013Q1).
+- A No has no row; an unanswered item has one.  See the next section.
 - The W4 post-harvest manual counts "three sub sections" and does not mention
   the 12-month one (501-517), which the questionnaire (page 56) and the variable
   labels do.  An omission, not a competing window: served as 12 months.
 
-** Stock coverage and a W5-only request (GH #1288)
+** What is a row, and what =Answer= says (GH #2346)
 
-The reviewed country concatenator reads the four W1--W4 physical producers.
-Those scripts supply eight logical PP/PH visits.
-Neither W5 visit, =2023Q3= or =2024Q1=, declares this table in the stock configuration.
+Maintainer ruling, 2026-12-23: as in Ethiopia (GH #2327).  Rule:
+=Nigeria/_/nigeria_nonfood.py=.  An NA amount is not evidence of a purchase.
 
-On the ordinary backend, a request restricted to those W5 visits can return the typed empty result without reading older nonfood inputs or building Sample.
-This answer is scoped to the reviewed stock Make recipe, the country compiler and the four Wave sources.
-A configured stage, changed producer, custom Makefile or older visit in the selection keeps ordinary build dispatch.
-The shortcut does not write a cache, stamp coverage or determine whether nonfood expenditure was fielded.
+| round  |   rows | amount above 0 | Yes, amount blank | Yes, amount 0 | Yes/No blank | undocumented | amount beside a No |
+|--------+--------+----------------+-------------------+---------------+--------------+--------------+--------------------|
+| 2010Q3 | 56,531 |         56,412 |                97 |            22 |            0 |            0 |                  0 |
+| 2011Q1 | 52,741 |         52,616 |                91 |            34 |            0 |            0 |                  2 |
+| 2012Q3 | 60,074 |         52,020 |                27 |            12 |        8,015 |            0 |                 34 |
+| 2013Q1 | 57,023 |         54,192 |                74 |            10 |        2,747 |            0 |                  1 |
+| 2015Q3 | 60,765 |         60,763 |                 0 |             0 |            2 |            0 |                  0 |
+| 2016Q1 | 53,542 |         53,526 |                 0 |             0 |           15 |            1 |                  0 |
+| 2018Q3 | 69,448 |         69,412 |                15 |             0 |           21 |            0 |                  0 |
+| 2019Q1 | 66,268 |         65,989 |                 0 |             0 |          279 |            0 |                  0 |
+| 2023Q3 | 66,482 |         66,482 |                 0 |             0 |            0 |            0 |                  0 |
+| 2024Q1 | 67,822 |         67,822 |                 0 |             0 |            0 |            0 |                  0 |
 
-The explicit =make= backend still uses its normal builder and cache-verification route.
-A generated warm check with a valid managed nonfood artifact returned the same empty schema for both W5 visits without rereading nonfood inputs, but rebuilt Sample for all ten logical visits.
-The all-visit Sample rule is unchanged.
-See [[https://github.com/ligon/LSMS_Library/issues/1288][#1288]] for the generated checks and the scope of that evidence.
+The last column is part of "amount above 0".
+
+- *2012-13.*  10,707 of the 10,762 blank questions are in lists left wholly blank, by the 101
+  households in 2012Q3 and 35 in 2013Q1 with a whole list blank.  95 and 31 of these have all five lists
+  blank.  In 2013Q1, 19 of the 31 did not complete the interview (moved, refused and
+  so on) and are not in the roster.  The others are marked completed or partly
+  completed, so the file does not say why.
+- *Undocumented.*  One line of 2016Q1's 30-day list has the answer 0, which is on no
+  form.
+- *Zeros.*  A 0 beside a Yes is served as recorded, as in Ethiopia.  One 0 beside a
+  No (2012Q3) has no row.
+- *Amounts beside a No* are served, with =Answer= =no=: 53,702 naira in all.
+- *Missing lines.*  The 2010-11 files list only what the household reported, so they
+  cannot show an unanswered question.  One household of 2015Q3 lacks one line in
+  each of its three lists.
+
+*Is a missing row a No?*  Households of =household_roster()= with no row at all:
+
+| round                          | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
+|--------------------------------+--------+--------+--------+--------+--------+--------+--------+--------+--------+--------|
+| in the files, No to every item |      - |      - |     21 |     29 |     12 |     18 |      0 |      0 |     26 |      9 |
+| not in the files               |     32 |    105 |     49 |      0 |     20 |      0 |      4 |      1 |      0 |      1 |
+
+For a household with a row, a missing row is a No (in 2010-11, a No or an item the
+interviewer did not list).
+
+** Wave 5 asks another list (GH #2346, 2026-12-24)
+
+2023Q3 is section 7 of the post-planting questionnaire
+(=ghs_panel_w5_pp_household_questionnaire.pdf=, PDF pp. 101-102) and 2024Q1 is
+section 6 of the post-harvest one (=ghs_panel_w5_ph_household_questionnaire.pdf=,
+pp. 88-89).  The two forms print the same questions and items.
+
+| file (2023Q3 / 2024Q1) | item codes        | window    | 2023Q3: amounts, naira | 2024Q1: amounts, naira |
+|------------------------+-------------------+-----------+------------------------+------------------------|
+| =sect7a= / =sect6a=    | 101-105           | 7 days    | 5,196, 6,342,220       | 5,183, 8,188,490       |
+| =sect7b= / =sect6b=    | 201-249, 327      | 30 days   | 27,098, 88,051,415     | 26,194, 94,732,520     |
+| =sect7c= / =sect6c=    | 301-326, 328-365  | 12 months | 34,188, 323,563,060    | 36,445, 400,075,846    |
+
+*Windows.*  There is no 6-month block, in either visit.  The questionnaires, both
+interviewer manuals (PP p. 68, PH p. 62) and the variable labels all say 7 days,
+30 days and 12 months.  The basic information document says the 12-month questions
+are new in this form (pp. 17, 24), but its overview of the post-harvest visit
+(p. 12) still lists "last 6 months": not used.
+
+- Items asked over 6 months in W1-W4 (clothing, utensils, bedding, phones,
+  donations, health) are asked over 12 months, and laundry over 30 days.
+- Both visits ask the 12-month items (as in W1 and W2; W3 and W4 asked them at
+  one), so a household's two 12-month amounts overlap.  Do not add them.
+
+*Items.*  W5 has 116 items, under other codes: 301 is infant clothing here and
+kerosene before.  =nonfood_items.json= has its own map for each round.
+- 62 items keep the earlier label, because the forms print the same item.  In four
+  the words after the name differ: water (the W4 post-harvest form leaves out
+  sachets and bottles), recreational (more examples), laundry (soap named as left
+  out) and vitamin supplements (spelling).
+- 54 have a label of their own.  Some look like an earlier item and are not:
+  | W1-W4                                            | W5                                                                            |
+  |--------------------------------------------------+-------------------------------------------------------------------------------|
+  | men's, women's, boys' and girls' clothes, shoes  | adults' and children's clothes; shoes, two kinds of sandals, other footwear    |
+  | Health care ("excluding insurance")              | Health care (excl. pharmaceutical products), and Pharmaceutical products       |
+  | Other clothing materials                         | the same words, but cotton, silk, polyester and wool are now listed separately |
+  | Rain gear ("Umbrella and raincoat")              | Umbrella, and Raincoat                                                        |
+  | Sport & hobby equipment (instruments, toys)      | Sports equipment, Musical instruments, Other personal sporting goods           |
+- Some shared items have new neighbours, which can take spending from them: tyres
+  and car battery beside motor vehicle repair ("service, repair, or parts"), and
+  beauty salon and barber beside personal care goods.
+- Not asked in W5: house rent, building materials, council rates, auto and home
+  insurance, fines, dowry, marriage and funeral costs, mattress, mats, mosquito
+  nets, linens, carpets and drapes, film and camera, poles, thatch.  Bed sheets,
+  curtains and floor coverings are still asked, under their 6-month-block names.
+  Rent paid is in the housing section of the post-harvest visit, not here.
+- The form also prints code 230, a second "Other recreational".  The released files
+  have 232 only.
+
+*Answers.*  Every household has every item, answered yes or no (4,771 and 4,715
+households).  An amount is there exactly where the answer is yes.  No amount is
+blank, 0 or negative, no question is blank, and the forms have no code for "don't
+know" or "refused".  No amount is all nines.  So for a household in the
+files a missing row always means the household said no.  Large amounts are served as recorded (the
+largest is 2,250,000 naira).
+
+The W5-only shortcut of GH #1288, which answered these two visits with an empty
+table, is removed.
 
 ** =demands.org= describes the PRE-canonical shape and does not run
 
@@ -5747,7 +5937,9 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 Ogbono=, matching food code 142.
 
 *The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
-rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows) in one table.  66 crop rows
+rows) and the crop codes (1010-3260 and 9999 "Other Crop", 114 rows; 125 since GH #2374,
+with 9001-9012 and 9996; the price-list rows 4001-4020 bring the rows from code 1000 up to 145)
+in one table.  66 crop rows
 REUSE a food row's Preferred Label, 41 distinct labels between them
 (=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
 last-row-wins, and the crop rows come after the food rows.  So for a shared
@@ -7498,7 +7690,7 @@ file (=_/missing_codes.yml=):
   so a decision on one of their source files would not have reached the table.
   On the maintainer's ruling of 2026-12-22 (GH #2161, item E) they read
   =../Data/= too; the declarations and their guards are gone, and the W5
-  non-food proof (=Country._nigeria_w5_nonfood_answer=) re-pins the four leaf
+  non-food proof (=Country._nigeria_w5_nonfood_answer=, removed with GH #2346) re-pins the four leaf
   digests (2010-11's comment moved too).  No decision is shipped on those
   files, so the table should not move; the follow-up PR's cold arms check it
   frame-equal, base against head (ledger
@@ -7719,17 +7911,22 @@ lines, not one key.
 plots, 1,377,985 -> 1,381,949 kg (+0.29%), all in 2010Q3 (671,278 -> 674,063)
 and 2012Q3 (676,598 -> 677,776).  W3-W5 do not move, because their recovered
 yams are counted in tubers or pieces, which have no kilogram factor.  Seed in
-native units rises on 203 / 139 / 110 / 167 / 102 plots, by about a factor of
-two at the median, and falls on none.  =nitrogen_kg= and =fertilizer_rate= do
+native units rises on 206 / 143 / 116 / 174 / 109 plots, and falls on none.
+On 203 / 139 / 110 / 167 / 102 of them a unit the plot already served rises, by
+about a factor of two at the median; on the rest the recovered line is in a unit
+the plot did not have (3 / 5 / 6 / 9 / 7 plot-and-unit pairs).  =nitrogen_kg= and =fertilizer_rate= do
 not move.  An analyst who wants the old grain sums over =input_obs= within one
 =u=.
 
 *2015Q3 "no" lines.*  Seven more lines that answer no to =s11eq3= and no to
 =s11eq14= come back, so 899 rows say "no seed used, none bought", not 892.
 
-*Still lost, for another reason.*  Lines whose crop has no label fail the crop
-gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
-The second needs a =harmonize_food= row (GH #2374).  Not built.
+*Lost for another reason, until GH #2374.*  Lines whose crop has no label fail the
+crop gate: 9 lines with a blank code in 2010Q3 and 14 lines of code 9996 in 2023Q3.
+Since 2026-12-23 the 14 and three of the nine are served as =Other Crop=.  The other
+six blank-code lines record nothing and stay out.
+Fertilizer amounts with no type answer are lost too (10 / 5 / 2 in 2010Q3 /
+2012Q3 / 2015Q3); they are listed in the GH #2373 entry below.
 
 *Channels within one line are still collapsed.*  A W1-W3 line can record
 left-over, free and purchased seed separately; 766 / 409 / 653 lines record more
@@ -7749,6 +7946,7 @@ institution) are read, while =s11dq27= / =s11dq28= hold the type and quantity
 1,358 and 679 in 2010Q3, and =nitrogen_kg= covers 141 plots against 1,985.
 Do not use 2012Q3 fertilizer until this is fixed.  Fixing it changes served
 values, so it needs its own issue.
+Fixed under GH #2373 (entry of 2026-12-23, below).
 
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 21 of 476 L2-country
 hashes and 210 of 2,018 wave hashes move, Nigeria only;
@@ -7829,6 +8027,161 @@ per household and crop, with no plot).  Of the dropped tree-crop lines, 289 of
 season, and =s11fq7a= / =s11fq18= (improved or traditional) are answered on
 exactly those lines.  =plot_inputs= does not read those columns, so these
 plantings are not in it.  Reported, not built (ruling 2026-12-23).
+
+* 2026-12-23 -- 2012-13 purchased fertilizer is read from its own columns (GH #2373)
+
+The W2 form (=GHS_Panel_PP_Agriculture.pdf=, Section 11D) asks who in the
+household paid before each purchase (Q13, Q25), and W1's form does not.  So
+the W2 purchase questions come later than W1's, and =plot_inputs.py= had used
+W1's numbers for them:
+
+| purchase      | W1 type / kg          | W2 type / kg                    | W2 read until this fix              |
+|---------------+-----------------------+---------------------------------+-------------------------------------|
+| first source  | =s11dq14= / =s11dq15= | =s11dq15= / =s11dq16= (p. 20)   | =s11dq14= (supplier), =s11dq15= (type) |
+| second source | =s11dq25= / =s11dq26= | =s11dq27= / =s11dq28= (p. 22)   | =s11dq25a= (who paid), =s11dq26= (2nd supplier) |
+
+Every other fertilizer, pesticide, herbicide and animal traction channel of
+all five waves matches its variable label and the questionnaire; the table is
+in =.coder/ledger/2373-nigeria-fertilizer-2012.md=.
+
+*Types are read by label.*  =fert_rows_long_typed= maps a type answer by the
+value label the file gives it (=FERT_TYPE_LABELS=), never by the bare code.
+In W1-W3 the labels are 1 NPK, 2 Urea, 3 Composite Manure (served as Organic
+Fertilizer) and 4 Other (specify) (served as Other Inorganic Fertilizer, which
+has no nitrogen share, GH #867).  The build stops (=FertilizerChannelError=)
+when a channel's columns are missing, when a type answer's label names none
+of the four, or when the quantity column is not an unlabelled number.  Either
+check alone stops the old W2 columns.  It also stops when a plot appears on two
+rows of the file, which the grouping by plot and type would sum (no file has
+one).  The refusals name the household and plot.
+
+*Amounts with no type answer are not served* and are counted, each line named,
+in a =FertilizerChannelWarning=.  Every one of the 17 answers yes to fertilizer
+use and to its channel, and records the amount; only the type is blank.  The
+purchases cost 80 to 160 naira per kg, the price of NPK and urea in these waves
+(medians 84, 106 and 112), so most are probably inorganic fertilizer, but the
+line does not say which.  They stay out (ruling 2026-12-23), registered as the
+deletion =Nigeria::plot_inputs::fertilizer-untyped-not-served= (=rows: 0=);
+=Country('Nigeria').derivation_inputs= of that key returns the 17 lines, by the
+build's own test:
+
+| wave   | household | plot | channel   | kg  | what else the line records                         |
+|--------+-----------+------+-----------+-----+----------------------------------------------------|
+| 2010Q3 | 190027    | 1    | left over | 3   | 150 kg of NPK bought for 9,000 naira               |
+| 2010Q3 | 200093    | 1    | left over | 3   | 100 kg of urea bought for 3,800                    |
+| 2010Q3 | 240165    | 1    | free      | 100 | from N1, transport 1,500; 200 kg NPK left over     |
+| 2010Q3 | 240165    | 2    | free      | 100 | from N1, transport 1,000; 50 kg NPK left over      |
+| 2010Q3 | 260161    | 1    | free      | 100 | from N1, transport 800                             |
+| 2010Q3 | 150030    | 1    | bought    | 150 | from N1 for 18,000                                 |
+| 2010Q3 | 150030    | 2    | bought    | 100 | from N1 for 9,000                                  |
+| 2010Q3 | 210064    | 2    | bought    | 200 | from N1 for 16,000                                 |
+| 2010Q3 | 330014    | 1    | bought    | 50  | from N2 for 8,000                                  |
+| 2010Q3 | 330014    | 2    | bought    | 50  | from N2 for 8,000                                  |
+| 2012Q3 | 180117    | 1    | bought    | 150 | for 16,500; no supplier recorded                   |
+| 2012Q3 | 340075    | 1    | bought    | 100 | from N2 for 12,000                                 |
+| 2012Q3 | 340075    | 2    | bought    | 100 | from N2 for 12,000                                 |
+| 2012Q3 | 360031    | 1    | bought    | 500 | from N1 for 50,000                                 |
+| 2012Q3 | 360037    | 1    | bought    | 800 | from N2 for 80,000                                 |
+| 2015Q3 | 190109    | 2    | bought    | 50  | from N01 for 5,000; 1,000 kg organic fertilizer    |
+| 2015Q3 | 310081    | 1    | bought    | 50  | from N01 for 6,000                                 |
+
+*What changes* (cold, private data roots).  The purchase columns (base
+=4a7d444f2=, head =4bf436714=): 2012Q3 fertilizer rows go from 326 to 2,244:
+NPK 155 to 1,423, Urea 46 to 621, Organic 117 to 150, Other Inorganic 8 to 50.
+Rows with =Purchased= True go from 0 to 2,054.  Seven rows leave: they held a
+payer's roster id read as a type, with no amount.  130 rows add a purchase to
+left-over or free amounts.  The hundredths rule below (=87cabf9d1= to
+=22eda8936=) changes =Quantity= on the 52 rows that take a free amount, and
+nothing else.  At each step every other =plot_inputs= row and the other 23
+Nigeria tables are frame-equal.  With both, =nitrogen_kg= in 2012Q3 covers
+1,986 plots (141 before), median 23 kg, p90 85, total 73,984 kg (2010Q3 17 /
+69 / 60,098; 2015Q3 17 / 54 / 51,504).  =fertilizer_rate= covers 1,963 plots
+(136), median 56.8 kg N per ha, p90 303 (2010Q3 60.1 / 380, 2015Q3 38.8 /
+243).  Site Q names the 12 2012Q3 rows it named before this issue, all of
+them seed; under the purchase columns alone it had added two free-NPK plots
+(household 360014 plot 1, 50,000 free and 400 bought; 360065 plot 1, 40,000
+and 150), which the rule serves as 900 and 550 kg.
+
+*2012-13 free fertilizer is read in hundredths of a kilogram* (ruling
+2026-12-23).  The form gives Q8 (=s11dq8=) in kilograms, as it does every
+other amount, and its 52 positive answers run from 100 to 450,000, median
+5,000.  No document says what unit they are in.  The file shows it:
+
+|                  | W1 free  | W2 free                    | W3 free  | W2 left over | W2 purchase 1 | W2 purchase 2 |
+|------------------+----------+----------------------------+----------+--------------+---------------+---------------|
+| positive answers | 106      | 52                         | 56       | 216          | 2,014         | 58            |
+| multiples of 100 | 38%      | 100%                       | 20%      | 65%          | 37%           | 7%            |
+| median, kg       | 72.5     | 5,000 (50 after the rule)  | 25       | 400          | 100           | 50            |
+| commonest answer | 50 (32)  | 5,000 (20)                 | 50 (14)  | 50 (24)      | 50 (560)      | 50 (30)       |
+
+Per hectare of the plot, the free NPK and urea answers are 12,883 kg at the
+median as recorded and 128.8 after dividing by 100, against 127.5 for W1's
+free fertilizer, 94.6 for W3's and 244.6 for W2's first purchase; free
+composite manure goes from 118,737 to 1,187 kg per ha (W1 772).  Household
+150019 plot 1 records 4,300 kg of left-over composite manure beside 430,000 of
+free composite manure, the same digits.
+
+So =s11dq8= / 100 is served, as the registered derivation
+=Nigeria::plot_inputs::w2-free-fertilizer-hundredths= (basis
+=modelling-choice=).  Every row whose =Quantity= takes a corrected amount
+carries the key in =Derivation=, also where it is summed with a left-over
+amount or a purchase (12 of the 52 rows).  A row of the same plot under
+another type does not: household 50154 plot 1 serves 50 kg of free NPK, keyed,
+and 100 kg of left-over urea, not keyed.  =Quantity_purchased= is unchanged,
+and no other fertilizer row carries a key (three 2010Q3 seed rows carry GH
+#2374's).  =derivation_inputs= returns the 52
+lines with the recorded =s11dq8=, the line's other channels and =free_kg=.  A
+positive answer that is not a multiple of 100 stops the build
+(=FertilizerChannelError=), so a later release of the file is not divided
+silently.  The 32 free NPK and urea answers carried 55,028 of the 128,462 kg of
+2012Q3 nitrogen served under the purchase columns alone; they now carry 550.
+
+The rule is applied to every line.  Household 310087 plot 1 answers "Other
+(specify)", =s11dq7b= "COW DUNG ==>ONE TONE", with 100 recorded; it is served
+1 kg, probably far too little, and (as recorded) as Other Inorganic
+Fertilizer.  Not special-cased.
+
+Not scaled: the transport paid for free fertilizer (=s11dq10=, median 250
+naira, 300 in W1), and the W2 left-over amounts (=s11dq4=), served as recorded
+by the same ruling: composite manure median 800 kg, max 4,300 (W1 200), NPK
+median 100 (W1 50).
+
+The same pattern, in a table the library does not read: W2's tree and
+permanent crop harvest =s11gq8a= (=sect11g_plantingw2.dta=, "how much
+tree/permanent crop did you harvest?") is 98% multiples of 100 over 699
+answers.  In kilograms it is 96% (170 answers, median 15,000), against W1's
+36% (191, median 135).  Every other W2 agriculture column with 80% or more
+multiples of 100 is a value in naira.  Check =s11gq8a= before wiring
+=sect11g=.
+
+*Other-specify.*  Of W2's 43 first-source "Other (specify)" purchases, about 8
+name an NPK grade (20:10:10, 27:13:13) and about 6 superphosphate.  Three W2
+free answers of that type name something else: household 310087 "COW DUNG"
+and 40095 "CHICKEN DROPPING", which are organic, and 110113 "201010", which
+reads like an NPK grade.  All are served as Other Inorganic Fertilizer, as
+recorded (GH #2390).
+
+*Not read or not served* (filed as GH #2390, not for this change).  The amounts
+paid (=s11dq19=, =s11dq29=): Nigeria's =plot_inputs= has no =Value_purchased=
+column.  W3's e-wallet subsidy channel (=s11dq5b= type, =s11dq5c1= /
+=s11dq5c2= quantity and unit; 65 answers, 43 NPK and 21 urea) and W3's
+purchased organic fertilizer (=s11dq38a= / =b=, 239 positive) are not read, so
+W3 organic rows serve =Purchased= NA.  W1's second purchase (=s11dq26=) holds 16
+answers of 99, the column's maximum, beside paid amounts (median 8,100 naira)
+that look like real purchases; served as 99.  131 of 1,984 W2 first purchases
+cost under 10 naira per kg (W1 62 of 2,000, W3 92 of 1,950).  2015Q3 household
+200056 plot 1 serves NPK =Quantity= 3,000 in grams beside =Quantity_purchased=
+1,000, which the mixed-unit rule may leave in different units.
+
+*Cost.*  =nigeria.py= and =plot_inputs.py= are in every Nigeria table's hash,
+so the change re-warms Nigeria and nothing else: against development
+(=d302d4a1f=) 25 of 573 L2-country hashes and 250 of 2,410 wave hashes move,
+the set a no-op edit moves; =build_transforms_fingerprint= 0 of 52 and
+=framework_imports_fingerprint= 0 of 38.  =derivations.yml= is not a build
+input.  The script names each W1-W3 fertilizer file as a string literal
+(=_fert_file=), because the hash takes a source's DVC sidecar only from a
+literal; built from =FERT_LONG_SOURCES=, the three =sect11d= files had left the
+hash.  Tests: =tests/test_gh2373_nigeria_fertilizer_channels.py=.
 
 * 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
 

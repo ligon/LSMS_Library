@@ -11,6 +11,7 @@ reads the five seed files and builds the table (``requires_s3``).
 """
 import ast
 import importlib.util
+import re
 import warnings
 
 import numpy as np
@@ -78,12 +79,16 @@ def test_the_token_does_not_depend_on_row_order(ng):
 
 
 def test_a_repeated_line_is_refused_not_selected(ng):
-    with pytest.raises(ValueError, match='does not identify every source line'):
+    # The refusal names the line (review of 4a7d444f2, note 2).
+    line = 'household synthetic; plot 1; input Seed; crop Maize; line reported:crop_id:1'
+    with pytest.raises(ValueError, match=re.escape(
+            f'does not identify every source line (1 repeated, GH #2351): {line} | {line}')):
         ng.assemble_plot_inputs('2012Q3', [_seed(ng, [(1, 1010, 1, 5.), (1, 1010, 1, 6.)])])
 
 
 def test_a_line_with_no_id_is_refused(ng):
-    with pytest.raises(ValueError, match='has no line id'):
+    with pytest.raises(ValueError, match=re.escape(
+            'has no line id (GH #2351): household synthetic; plot 1; input Seed; crop Maize')):
         ng.assemble_plot_inputs('2012Q3', [_seed(ng, [(1, 1010, None, 5.)])])
 
 
@@ -149,8 +154,8 @@ SOURCES = {
 }
 #: Served seed rows, and how many are second or later lines of one label on a
 #: plot -- the lines the keep-first dedup dropped.
-SERVED = {'2010Q3': (11245, 215), '2012Q3': (11607, 152), '2015Q3': (11798, 126),
-          '2018Q3': (14275, 184), '2023Q3': (10100, 111)}
+SERVED = {'2010Q3': (11248, 216), '2012Q3': (11607, 152), '2015Q3': (11798, 126),
+          '2018Q3': (14275, 184), '2023Q3': (10114, 111)}
 
 
 def _lines(t, labels):
@@ -168,6 +173,8 @@ def _lines(t, labels):
                         'crop': code.map(labels), 'input_obs': prefix + line.astype('string'),
                         'amount': q.max(axis=1).where(q.notna().sum(axis=1).eq(1)),
                         'some': q.notna().any(axis=1)})
+    if t == '2010Q3':   # GH #2374: a used line that names its crop but has no code
+        out.loc[code.isna() & d['s11eq1'].ne('') & d['s11eq3'].eq(1), 'crop'] = 'Other Crop'
     return out.dropna(subset=['i', 'plot_id', 'crop'])
 
 
