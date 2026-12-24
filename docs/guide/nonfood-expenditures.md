@@ -18,8 +18,8 @@ before you add items together.
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
 | Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items |
+| Uganda | `30 days`. The forms' 365-day list (clothes, furniture, school fees and so on) is not in this table |
 
-Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
 An item the household did not buy has no row. It is not served as 0.
 
@@ -134,3 +134,12 @@ households in 2012-13 whose whole list is blank. 37 served amounts stand beside 
 
 For poles and for thatch the amount is the value of what the household consumed, whether
 gathered or bought.
+
+## Uganda
+
+Amounts are what was bought, taken from own production and received free, added up. They
+include the rent an owner-occupier would have paid.
+
+**In 2018-19 and 2019-20, leave out `Total Health Expenditure` when you add up all items.**
+It is mostly a total of the other health items, so keeping it counts health spending twice
+(about 12% of each round's total).

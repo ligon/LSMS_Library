@@ -4725,63 +4725,66 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** WAITING No =RecallWindow=, and the window is ITEM-SPECIFIC -- a real gap
+** =RecallWindow= is 30 days on every row, in every round
 
-*Do not read the absent column as "Uganda uses one window".*  An earlier draft
-of this section said exactly that and it is *false*.  The evidence is in the
-=.dta='s own variable labels (=pyreadstat.read_dta(..., metadataonly=True)=,
-2013-14 =GSEC15C.dta=, verbatim):
+/Recorded 2026-12-24.  Until then this section said the window varied by item and was
+unknown./  Every round reads one section, and its heading gives one window:
+"Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
-: h15cq2  In the past [RECALL] did household purchase any [ITEM]?
-: h15cq5  How much came from purchases in the past [RECALL]? VALUE
-: h15cq7  How much came from own-production in the past [RECALL]? VALUE
-: h15cq9  How much came from gifts\in-kind sources in the past [RECALL]? VALUE
+| round   | file      | source (PDF pages)                                                  |
+|---------+-----------+---------------------------------------------------------------------|
+| 2005-06 | =GSEC14B= | household questionnaire pp. 20--21; interviewer manual p. 34        |
+| 2009-10 | =GSEC15c= | no form is held; the catalogue's file description, DDI p. 45 (and p. 15) |
+| 2010-11 | =GSEC15c= | household questionnaire pp. 32--33; manual p. 121                   |
+| 2011-12 | =GSEC15C= | household questionnaire pp. 29--30; manual p. 123                   |
+| 2013-14 | =GSEC15C= | household questionnaire pp. 13--14                                  |
+| 2015-16 | =gsec15c= | household questionnaire pp. 15--16                                  |
+| 2018-19 | =GSEC15C= | household questionnaire pp. 20--22, heading and every question      |
+| 2019-20 | =gsec15c= | household questionnaire pp. 20--22; manual pp. 25--26; basic information document p. 16 |
 
-=[RECALL]= is a *CAPI fill*, exactly like =[ITEM]= beside it: the recall period
-*varies by item* and the label is the un-substituted template.  2011-12 carries
-the identical labels.  So Uganda's non-food module is the same shape as Togo's
-section 9 -- amounts reported over item-specific windows -- and this table sums
-them.
+*The "[RECALL]" in the labels of 2010-11 to 2015-16 is filled by section, not by item.*
+The food file =GSEC15B= has the same words, "How much came from own-production in the past
+[RECALL]?", and its form says 7 days for every food.  The 2010-11 and 2011-12 manuals
+call the two screens "Household Food Consumption in last 7 days" and "FREQUENT NON-FOOD
+EXPENDITURES (1 MONTH)".
 
-The window is *not in the shipped extract*: no wave's file carries a recall
-variable (2013-14 ships =HHID itmcd h15cq2..h15cq10 wgt_X= and nothing else),
-and =nonfood_items.org= has only =Code / Preferred Label / Aggregate Label=.
-2018-19 / 2019-20 dropped the placeholder from the labels entirely (=CEC05.
-Value purchased=), so those waves say even less.
+*Those two manuals contradict themselves on one point.*  Their notes for own production and
+gifts (T6nfQ3, T6nfQ4; pp. 122 and 124) say "during the past 7 days".  The words are the
+food section's, and the general rule one page earlier says 30 days for all three sources.
+The amounts agree with 30 days.  At 7 days, own-produced and free items should fall to about
+a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amounts):
 
-Recovering it means reading the questionnaire item list per wave and adding a
-recall column to =nonfood_items.org=.  =RecallWindow= is declared
-=optional: true= in =lsms_library/data_info.yml= precisely so that can be done
-later without a migration.  *Out of scope for GH #817, which was about shape.*
-Same gap, same class, as Nigeria's =sect8= / =sect11= pooling.
+|                          | 2009-10 | 2010-11 | 2011-12 | 2013-14 |
+|--------------------------+---------+---------+---------+---------|
+| firewood, own production |   8,000 |  10,000 |  12,000 |  12,000 |
+| firewood, free           |   9,000 |  10,000 |  10,000 |  12,000 |
+| washing soap, free       |   2,000 |   2,600 |   4,000 |   4,000 |
 
-*** The 2019-20 PRINTED form states one window for all of Part C -- evidence, not a verdict (2026-09-12)
+A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
+value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-The paragraph above rests on the =[RECALL]= CAPI fill in the 2011-12 /
-2013-14 variable labels.  The 2019-20 household questionnaire
-(=2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf=, pp. 20--22) prints a
-*single* window, on the banner of every Part C page and inside every Part C
-prompt:
+** TODO Health spending is counted twice in 2018-19 and 2019-20
 
-#+begin_quote
-Part C: Non-Durable Goods and Frequently Purchased Services (During the last 30 days)
-#+end_quote
+/Found 2026-12-24, not changed./  Code 507 is a total of the other health codes, and it is served beside
+them.  It equals the sum of all the others (501--506) for 1,373 of the 1,600 households that
+have it in 2018-19 and 1,700 of 1,796 in 2019-20.  It adds UGX 87,126,250 to
+2018-19 (11.8% of the round) and 93,329,119 to 2019-20 (12.3%).
 
-#+begin_quote
-CECO 4  How many [CECO 3] of [ITEM] did your household purchased during the
-        last 30 days?
-#+end_quote
+Code 506 is labelled "Total expenditure on health" too, but in these two rounds it is one of the
+parts: 507 matches only when 506 is included.  What 506 is, no document we hold
+says.  =nonfood_items.org= gives 506 and 507 one label, =Total Health Expenditure=, so a
+row of that label can be a part, the total, or both added up.  Code 509, which has the
+same label, is "Others" on the 2005-06 form (485 rows, UGX 4,031,400).
 
-with Part D printing "(During the last 365 days)" the same way.
+Until this is settled, leave out =Total Health Expenditure= when you add up all items in
+2018-19 and 2019-20.  That also loses 506 (UGX 6,727,600 and 8,823,900).
 
-*This does not settle the question, and does not retire the entry above.*  Two
-readings survive it: the item-specific fill was replaced by a fixed 30-day
-window by 2019-20, or the printed paper form is the *un-substituted template*
-and CAPI still varied the window per item -- which is exactly what made
-=[RECALL]= a placeholder in the first place.  What would settle it is the
-2019-20 CAPI instrument (the item roster with its per-item recall attribute),
-which is not among the shipped documentation.  Until then the window for this
-table stays *recorded as unknown, with this evidence attached*.
+** Item codes that are in the files and on no form
+
+Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
+rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
+is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
+UGX 10,500) have no label either.
 
 ** =labels='Aggregate'= silently does nothing on this table
 

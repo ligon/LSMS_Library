@@ -114,10 +114,15 @@ def test_canonical_schema_exists():
     assert cols['Expenditure'].get('monetary') is True
     assert cols['Expenditure'].get('type') == 'float'
     # RecallWindow is optional: a survey with one window has nothing to
-    # disambiguate.  It must NOT become required -- that would break Uganda,
-    # which does not record it.
+    # disambiguate.
     assert cols['RecallWindow'].get('optional') is True
     assert not cols['RecallWindow'].get('required')
+
+
+@pytest.mark.parametrize('country', sorted(DECLARERS))
+def test_declarer_states_its_window(country):
+    """An amount without its window cannot be compared with another country's."""
+    assert DECLARERS[country].get('RecallWindow') == 'str', country
 
 
 def test_registered_in_index_info():
@@ -267,6 +272,15 @@ def test_reshaping_moved_no_money(built, country):
 
 
 @pytest.mark.requires_s3
+def test_every_uganda_row_is_30_days(built):
+    """Every round's form heads the section "(During the last 30 days)"."""
+    df = _frame(built, 'Uganda')
+    windows = df.groupby(level='t')['RecallWindow'].agg(lambda w: w.unique().tolist())
+    assert windows.to_dict() == {
+        w: ['30 days'] for (c, w) in EXPECTED_TOTALS if c == 'Uganda'}
+
+
+@pytest.mark.requires_s3
 def test_feature_assembles_across_declarers():
     """The point of the whole exercise: one table, three countries, one column."""
     import lsms_library as ll
@@ -285,3 +299,5 @@ def test_feature_assembles_across_declarers():
     per_country = f.groupby('country')['Expenditure'].count()
     counts = per_country.to_dict()
     assert all(n > 0 for n in counts.values()), counts
+    unstated = int(f['RecallWindow'].isna().sum())
+    assert unstated == 0, f'{unstated} rows do not say over what window'

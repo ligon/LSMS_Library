@@ -1631,10 +1631,16 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     Aggregates across three or four source columns (purchased, away,
     produced, given) at the (household, item) level and returns the
     canonical long frame: index ``(i, j)`` -- ``i`` the household id,
-    ``j`` the ``nonfood_items.org`` Preferred Label -- and one column
-    ``Expenditure``.  The caller (the wave script) stamps ``t`` and sets
+    ``j`` the ``nonfood_items.org`` Preferred Label -- and the columns
+    ``Expenditure`` and ``RecallWindow``.  The caller (the wave script) stamps ``t`` and sets
     the ``(t, i, j)`` index, exactly as the sibling ``food_acquired``
     path does (``Uganda/2013-14/_/food_acquired.py``).
+
+    ``RecallWindow`` is '30 days' on every row: *fn* is always the section
+    headed "Non-Durable Goods and Frequently Purchased Services (During the
+    last 30 days)", GSEC14B in 2005-06 and GSEC15C later.  The 365-day
+    section (GSEC14C / GSEC15D) must not be read through this function.
+    Sources by round: CONTENTS.org, "RecallWindow is 30 days".
 
     SPARSITY (GH #817).  A household that did not report an item has NO
     ROW.  This used to return a wide HHID x item matrix built with
@@ -1723,6 +1729,7 @@ def nonfood_expenditures(fn='', purchased=None, away=None, produced=None,
     out = long.rename('Expenditure').reset_index()
     out = out.rename(columns={'HHID': 'i', 'itmcd': 'j'})
     out = out.set_index(['i', 'j'])[['Expenditure']]
+    out['RecallWindow'] = '30 days'
 
     # `j` is an index level, so two items sharing a Preferred Label would be
     # silently pooled by the framework collapse (GH #323, harmonize_seed_crop).
