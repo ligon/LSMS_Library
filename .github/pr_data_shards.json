@@ -350,6 +350,7 @@
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,
   "tests/test_gh637_malawi_tail.py": 69,
+  "tests/test_gh637_nigeria_w3_obs.py": 53,
   "tests/test_gh637_tanzania_unit_grain.py": 17,
   "tests/test_gh645_to_parquet_null_coercion.py": 225,
   "tests/test_gh675_degraded_build.py": 24,
