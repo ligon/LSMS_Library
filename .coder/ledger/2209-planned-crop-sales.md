@@ -38,7 +38,8 @@ price received or a market price.
 
 ## 5 Site Q on `Price_expected`, measured and not added
 
-One entry in `_SCREENED_COLUMNS` is enough, and no other table changes. It names 2 of the
+One entry in `_SCREENED_COLUMNS` is enough. It moves no cache hash and no other table changes.
+Under `LSMS_QUANTITY_STRICT=1` Burkina Faso 2021-22 would newly raise. It names 2 of the
 2,318 prices: Burkina Faso 2021-22 cotton per kilogram at 810,000 and 270,000 FCFA. It cannot see the
 prices that look like totals: they sit below its threshold of 100 times the 90th percentile.
 Its last rung pools units, and 291 prices would be judged there.
@@ -46,3 +47,11 @@ Its last rung pools units, and 291 prices would be judged there.
 ## 6 Tests
 
 `tests/test_gh2209_planned_crop_sales.py`.
+
+## 7 Measured
+
+- Cold, base against the branch: 79 existing tables, 9,623,598 rows, equal in values, attrs and
+  warnings. Only `planned_crop_sales` is new.
+- Hashes moved: 82 country tables and 164 wave tables, all in the six edited waves; 0 elsewhere.
+- An edit to `planned_crop_sales.py`, or to `crop_disposition.native_units`, moves the same six waves.
+- Every rule of the shared module was broken once; the tests caught each.
