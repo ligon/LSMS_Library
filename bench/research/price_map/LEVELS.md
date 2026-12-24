@@ -1,0 +1,137 @@
+# Food price levels
+
+`levels.py` turns the cell prices of `model.py` into one food price level for each country-wave and each region-wave: how
+much local currency buys one common unit of food. No outside price, exchange rate, CPI or PPP is used, and `score.py` was not
+run. The levels are in `$S/pm`, not in git. This file has the method, the checks and what can move the result.
+
+## Method
+
+1. **Cell prices.** Steps 1 and 2 of `model.py`: household purchases only, no market price. Labels matched `exact` or `close`
+   to a shared food are used. `mixed` labels, which pool unlike foods, are not. A food has a price in a country-wave
+   if 5 households or more bought it in 10 lines or more. The mixed model never supplies a price for a food nobody bought.
+2. **Weights.** Shares of food **purchase** spending, sample-weighted, from every paid line, also those with no usable
+   kilograms. Food that households grow or receive is not in the weights. One variant adds it (below).
+3. **Between country-waves.** A spending-weighted country-product-dummy. The national price of a food is the mean of its regional log
+   prices, weighted by regional spending on it. Foods bought in one survey country only are left out.
+4. **Between regions.** The same index, inside each country-wave, over all its foods, those of one country included. A cell counts if 5
+   households bought the food there, and a region needs 5 foods that other regions price too. The spending-weighted mean of
+   the regional log levels is 0. A region's level is its country-wave's level times that relative level (`rel_national`).
+5. **Base.** The geometric mean over all country-waves is 1. It is no country and no year, so only ratios mean
+   anything. Adding a country changes the base, and other countries' ratios a little.
+6. **Time.** Every wave is in its own currency of the time. Nothing is deflated.
+
+## Errors
+
+300 bootstrap draws. In each stratum of n clusters, n - 1 are drawn and weights are scaled by n / (n - 1). Strata are the survey's; Region
+by urban/rural where it has none. Prices and weights are redrawn together. Ranges are the estimate plus or minus 1.645
+standard errors, in logs.
+
+- **Shortcut.** Step 1 (the mixed model) is fitted once, on the full sample. Step 2 is recomputed in each draw. In 12 draws
+  where step 1 was refitted too, the moves of the levels correlated 0.9997 or better with the shortcut's, and were 0% to 2% larger.
+- The fast version of step 2 gives exactly the numbers of `model.py`, in all 29,815 cells.
+- `lo90` and `hi90` cover **sampling of clusters only**. `lo90_foods` and `hi90_foods` also reweight the foods at random, so they
+  include the luck of which foods are shared. **Between countries, use the second pair.** The median standard error is 1.5% for the
+  first and 6.4% for the second. Neither covers wrong kilograms or unlike goods under one name.
+
+## Output
+
+| file in `$S/pm` | rows | content |
+|---|---|---|
+| `levels_country.parquet` | 68 | `spend_cover` is the share of all food purchase spending behind the level |
+| `levels_region.parquet` | 665 | `rel_national` with its own ranges; `rel_raw` uses plain regional medians. 4 small regions have no level |
+| `levels_class.parquet` | 2,132 | the index inside each food group and each `icp_class`; each has its own base. Compare only rows with one `component` |
+| `top_foods.parquet` | 8,088 | 25 main foods; `lo90`, `hi90` are `model.py`'s range for a market price; `hh_p25`, `hh_p75` are of household prices |
+
+`$S/pm/levels_four/` has the same files for the first four countries alone.
+
+20 surveys, 68 waves. Not covered: GhanaLSS before 2016-17 (no quantities), Guinea-Bissau 2021-22 (rounded quantities), EthiopiaRHS after 1997.
+Panama has a national level only. GhanaSPS 2013-14 and 2017-18 and Panama 1997 have no sample weights, so households count equally.
+
+## Mali against Niger, in francs
+
+Price of food in Mali over Niger, one currency, same waves.
+
+| wave | index | sampling only | foods resampled too | direct Fisher, two countries | shared foods | range over all variants |
+|---|---|---|---|---|---|---|
+| 2014-15 | 0.67 | 0.61 to 0.73 | 0.53 to 0.84 | 0.64 | 30 | 0.58 to 0.83 |
+| 2018-19 | 0.96 | 0.93 to 0.99 | 0.83 to 1.11 | 0.95 | 74 | 0.87 to 1.13 |
+| 2021-22 | 1.04 | 1.02 to 1.06 | 0.89 to 1.21 | 1.03 | 86 | 0.92 to 1.07 |
+
+In the two later waves the two countries cannot be told apart. **2014-15 should not be used.** Niger then has only purchases
+sold by a stated weight, and its millet and maize cost more than twice those of its waves before and after. With market prices the ratio is 0.80.
+
+In 2021-22 one cell alone adds 6%: pasta in Mali comes out at nine times Niger's price, which must be a wrong weight for a
+packet. When odd cells count less, the ratio is 0.95.
+
+## What moves the levels
+
+Root mean square change over the 68 country-waves (log; 0.05 is about 5%).
+
+| change | rms | change | rms |
+|---|---|---|---|
+| only foods of narrow quality | 0.156 | stated units only | 0.045 |
+| equal weights | 0.103 | without fish | 0.032 |
+| without cereals | 0.083 | labels `mixed` too | 0.032 |
+| one common basket for all | 0.068 | odd cells count less | 0.031 |
+| GEKS-Fisher | 0.062 | own-produced and received food in the weights | 0.024 |
+| GEKS-Tornqvist | 0.061 | with visible market prices | 0.022 |
+| without meat | 0.058 | without any other food group | 0.009 to 0.027 |
+| plain regional medians | 0.056 | foods of one country too | 0.004 |
+| `exact` matches only | 0.046 | mean of household shares as weights | 0.033 |
+| without foods of wide quality | 0.033 | | |
+
+- **Which foods matter most, by country** (level when the food is removed, averaged over waves): Mali milk powder, local rice and pasta, 2% each;
+  Niger imported rice 3%, pasta 2%; Malawi maize flour 4%, dried fish 4%; Ethiopia beef -6%; Cambodia local rice 12%;
+  GhanaLSS smoked fish -14%; GhanaSPS imported rice -17%.
+- Own-produced and received food is valued at the regional price, only where its quantity is stated or weighed. That is 12% (Niger
+  2014-15) to 100% of such lines.
+
+## Regions
+
+The figures are over 658 region-waves (Panama left out).
+
+- The median region is 3.7% above or below its nation, and 9% of regions are more than 10% away. The dearest region costs 14% more than
+  the cheapest in the median country-wave.
+- **Larger than sampling error**: 66% of regions lie outside their 90% range around the nation, against 10% expected by chance. With foods resampled it
+  is 38%. The spread of regional levels (standard deviation, median country-wave) is 0.051, and 0.046 net of sampling error.
+- **They last.** A region's relative level correlates 0.68 with that of the country's next wave (435 pairs): 0.75 or more in Benin, Cote d'Ivoire,
+  Ethiopia, Mali, Senegal, Tanzania and Uganda; 0.29 in Niger. Malawi has three regions, and no correlation.
+- **They are shrunk.** `model.py` pulls regional prices to the nation. Plain medians give a spread of 0.087 (0.080 net of
+  error). The truth should lie between: shrinkage predicts market prices better (MODEL.md), but it hides part of the gaps.
+- **Towns are dearer** than the countryside in nearly all waves: usually 1% to 6% inside a region, up to 14% in Malawi. This uses `model.py` on region by urban or
+  rural cells, for which it was not tested.
+- **Regional deflation changes real food spending little.** Purchased food per head changes by 4.1% in the median region (7.6% with plain medians). Dear regions are also
+  regions that spend more (mean correlation 0.52), so the variance of log spending between regions falls by 16%, from 0.099 to 0.083. The Gini
+  coefficient over people falls from 0.474 to 0.469. 30% of regions change rank, nearly always by one place; the
+  mean rank correlation is 0.94.
+
+So regional differences are real, but small beside those between households. A part may be quality. A household that
+spends 10% more pays at most 0.5% more per kilogram (MODEL.md), which explains 1 or 2 points of a gap, not all of it.
+
+## Split halves
+
+Clusters were split at random inside strata, 30 times, and everything but step 1 was redone in each half. The standard error of the difference is
+twice that of the full sample.
+
+| | inside the 90% range | median difference | correlation of the halves |
+|---|---|---|---|
+| country-wave level | 95% | 0.018 | |
+| region relative to nation | 97% | 0.015 | 0.82 |
+| the same, plain medians | 93% | 0.034 | 0.72 |
+
+The halves agree within the stated error; the errors are somewhat too wide. **This test is weak.** It repeats the bootstrap's own logic. Shrinkage
+pulls both halves to the nation, and step 1 is common to them. It cannot see a wrong weight or an unlike good, which both halves share.
+
+## What not to trust
+
+- **Cambodia, GhanaSPS, Togo and Burkina Faso 2014**: the level rests on 20% to 48% of food purchase spending. Cambodia has 12
+  foods, GhanaSPS 14 to 18.
+- **GhanaLSS 2016-17**: only 7% of its purchase spending has a usable quantity (KILOGRAMS.md). The share in `spend_cover` counts the
+  foods, not the lines.
+- **Waves with stated units only** (Mali 2014-15, Niger 2011-12 and 2014-15, Malawi 2004-05, most of Uganda, Benin, Togo and Cote d'Ivoire). Who
+  buys by the kilogram, and in what lot, is not random.
+- **Weighed units in Mali** are dearer than stated ones. Stated units alone lower Mali by about 8%.
+- **Serbia, Guatemala, Panama and Cambodia against Africa**: few foods in common, and those are not the main ones in both places.
+- **Regions of Malawi**: three large ones. By district the spread is about the same.
+- Regions are interviewed in different months in some surveys, so part of a gap can be season or inflation.
+- The levels are for food bought, not for all consumption.
