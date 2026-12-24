@@ -68,7 +68,7 @@ class TestConfig:
 
     def test_the_payment_codes(self):
         from lsms_library.missing_codes import load_decisions
-        got = {(d.file.rsplit('/', 1)[1], d.variable): (d.codes, d.meaning, d.tier, d.when)
+        got = {(d.file.rsplit('/', 1)[1], d.variable): (d.codes, d.meanings, d.tier, d.when)
                for d in load_decisions(ROOT / '_' / 'missing_codes.yml')
                if d.variable.lower() in ('as02cq08b', 'as03cq08b', 'as02cq08c')}
         assert got == {(x[1], x[7]): ((x[8],), ('missing',), 'B', None)
