@@ -539,6 +539,7 @@ served" in CONTENTS.org before adding one.
 |   65 | Milk                       | Milk                  |
 |   67 | Chicken                    | Chicken               |
 |   68 | Eggs                       | Eggs                  |
+|   70 | tella                      | Tella                 |
 |   71 | Tej                        | Tej                   |
 |   72 | birra(bottled)             | Beer (Birra)          |
 |   73 | Araqi/Kathikala            | Araqi/Katikala        |
