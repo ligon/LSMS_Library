@@ -611,3 +611,29 @@ Tanzania::household_residence::district-name-from-round-3:
     tests/test_gh2290_tanzania_household_residence.py.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
   since: '2026-12-24'
+
+Tanzania::household_residence::baseline-distance-band:
+  waves: ['2010-11']
+  columns: [BaselineDistance]
+  rule: >-
+    The producer's distance from the household's 2008-09 location, in kilometres, served
+    as a band: a 0 is `under 5 km` and anything else, always 5 or more, `5 km or more`.  A
+    household with no distance is `unrecorded` and carries no key.
+  function: lsms_library.countries.Tanzania._.tanzania_residence:derive_distance_band
+  inputs: lsms_library.countries.Tanzania._.tanzania_residence:inputs_distance_band
+  raw_variables: [NPS-R2/HH.Geovariables_Y2.dta y2_hhid, dist_Y1Y2]
+  assumptions:
+    - text: >-
+        the distance is from the 2008-09 location.
+      basis: variable-label
+      evidence: '"Distance in (KMs) From Year 1 Location".'
+    - text: >-
+        a distance of 0 means less than about 5 km, not that the household is where it was.
+      basis: derived-from-data
+      evidence: >-
+        3,497 households have 0, 420 have more than 5 km and none is between.  334 of the
+        zeros are households the cover records at a new location.
+  validated_against: >-
+    tests/test_gh2290_tanzania_household_residence.py.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
+  since: '2026-12-24'

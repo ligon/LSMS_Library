@@ -29,6 +29,7 @@ class TanzaniaResidenceError(Exception):
 STATUS_KEY = 'Tanzania::household_residence::status-from-several-answers'
 ADDRESS_KEY = 'Tanzania::household_residence::verified-2014-15-address'
 DISTRICT_KEY = 'Tanzania::household_residence::district-name-from-round-3'
+DISTANCE_KEY = 'Tanzania::household_residence::baseline-distance-band'
 
 SAME, NEW, UNKNOWN, NA_STATUS = 'same location', 'new location', 'unknown', 'not applicable'
 ORIGINAL, SPLIT, NEW_SAMPLE, UNCLEAR = 'original', 'split-off', 'new sample', 'unclear'
@@ -105,6 +106,7 @@ BASELINE = {'2010-11': '2008-09', '2012-13': '2010-11', '2014-15': '2012-13',
 ROUNDS = {2: '2010-11', 3: '2012-13', 4: '2014-15'}
 
 UPD = '2008-15/Data/upd4_hh_a.dta'
+DISTANCE = '2008-15/Data/NPS-R2/HH.Geovariables_Y2.dta'
 COVERS = {**{t: UPD for t in ROUNDS.values()}, '2019-20': '2019-20/Data/HH_SEC_A.dta',
           '2020-21': '2020-21/Data/hh_sec_a.dta'}
 HHID = {**{t: 'r_hhid' for t in ROUNDS.values()}, '2019-20': 'sdd_hhid', '2020-21': 'y5_hhid'}
@@ -182,6 +184,23 @@ def derive_district_name(region_code, district_code, clusterid, names):
     return name.mask(clusterid.map(format_id).isin(CODE_NOT_TRUSTED).to_numpy(dtype=bool))
 
 
+def derive_distance_band(km):
+    """2010-11: the released distance from the 2008-09 location, in two bands.
+
+    The file holds 0 or more than 5 km and nothing between, and 0 for 334 households
+    recorded at a NEW location, so 0 is read as "under 5 km".  The labels are those of
+    Malawi 2019-20, whose field has the same gap (GH #2291).
+    """
+    km = pd.to_numeric(km).astype(float)
+    if km.lt(0).any() or (km.gt(0) & km.lt(5)).any():
+        raise TanzaniaResidenceError('dist_Y1Y2: a distance below 0 or between 0 and 5 km; '
+                                     'the labels rest on there being none')
+    band = pd.Series('unrecorded', index=km.index, dtype='string')
+    band[km.eq(0)] = 'under 5 km'
+    band[km.ge(5)] = '5 km or more'
+    return band
+
+
 def derive_current_address(frame):
     """2019-20 ``Region`` / ``District``, and which come from the 2014-15 address.
 
@@ -239,7 +258,16 @@ def _upd_households(cover):
     return cover.drop_duplicates(['round', 'r_hhid'])
 
 
-def build_upd(path, district_names):
+def _distances(path, households):
+    """``dist_Y1Y2`` of each round 2 household; blank where the file does not hold it."""
+    raw = _raw(path)
+    km = raw.set_index(_ids(raw['y2_hhid']))['dist_Y1Y2']
+    if not km.index.is_unique or not km.index.isin(households).all():
+        raise TanzaniaResidenceError('HH.Geovariables_Y2 does not match the round 2 cover')
+    return pd.Series(households.map(km).to_numpy(dtype=float), index=households.index)
+
+
+def build_upd(path, district_names, distance_path):
     """2010-11, 2012-13 and 2014-15 (both samples) from the Uniform Panel cover."""
     cover = _upd_households(_raw(path))
     region = _text(get_dataframe(path)['ha_01_1']).loc[cover.index]
@@ -255,8 +283,13 @@ def build_upd(path, district_names):
             address['District'] = derive_district_name(
                 c.ha_01_1, c.ha_02_1, c.clusterid, district_names)
             named = address.District.notna()
-        frame = _finish(wave, c.r_hhid, status, address, [
-            (STATUS_KEY, _several_answers(wave, status)), (DISTRICT_KEY, named)])
+        band = pd.Series(pd.NA, index=c.index, dtype='string')
+        if wave == '2010-11':
+            band = derive_distance_band(_distances(distance_path, _ids(c.r_hhid)))
+        measured = band.notna() & band.ne('unrecorded').fillna(False)
+        frame = _finish(wave, c.r_hhid, status.assign(BaselineDistance=band), address, [
+            (STATUS_KEY, _several_answers(wave, status)), (DISTRICT_KEY, named),
+            (DISTANCE_KEY, measured)])
         # ha_07_1 "part of year 3?": the Refresh sample is the NO of round 4.
         refresh = status.HouseholdStatus.eq(NEW_SAMPLE)
         if wave == '2014-15' and (refresh != c.ha_07_1.eq(2)).any():
@@ -264,7 +297,7 @@ def build_upd(path, district_names):
         frame['Arm'] = 'panel' if wave != '2014-15' else refresh.map(
             {True: 'refresh', False: 'extended'}).to_numpy()
         pieces.append(frame)
-    return pd.concat(pieces)[COLUMNS]
+    return pd.concat(pieces)[[*COLUMNS[:-1], 'BaselineDistance', 'Derivation']]
 
 
 def build_2019(path):
@@ -319,6 +352,12 @@ def inputs_verified_address():
     """2019-20, every household: both recorded addresses and the two answers."""
     return _cover('2019-20')[['hh_tracking_status', 'loc_info', 't0_region', 't0_district',
                               'hh_a01_1', 'hh_a02_1']]
+
+
+def inputs_distance_band():
+    """2010-11, each household of the producer's file: its released distance, km."""
+    raw = _raw(str(countries_root() / 'Tanzania' / DISTANCE))
+    return raw.assign(t='2010-11', i=_ids(raw['y2_hhid'])).set_index(['t', 'i'])[['dist_Y1Y2']]
 
 
 def inputs_district_name():

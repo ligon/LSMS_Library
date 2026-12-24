@@ -6133,6 +6133,9 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
   the form.  =panel_ids.py= gives the library's id to the household of the former head.
   32 of the 1,754 =same location= households of 2020-21 therefore have another =i= in
   2014-15.  =derivation_inputs= returns the form's id.
+- =dist_Y1Y2= (2010-11, producer's geovariables) is 0 or more than 5 km, never between, and
+  is 0 for 334 households recorded at a new location.  =BaselineDistance= serves it as
+  =under 5 km= (3,497), =5 km or more= (420) and =unrecorded= (7).
 - =dist_Y1Y3= (2012-13) is measured from 2008-09, not from round 2, and is not served.
 - The Uniform Panel's round 3 cover already has the two corrected keys, so no correction
   is applied here.

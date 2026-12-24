@@ -714,8 +714,9 @@ Columns:
         limit belongs to the nearer band: exactly 1 km is `at most 1 km`.
         `unrecorded` is a panel household with no distance; `not applicable`
         has no baseline.  The bands are not one scale across waves.  Malawi
-        2019-20 uses `under 5 km` and `5 km or more`, because its file has
-        nothing between 0 and 5 km; compare it with other waves at 5 km.
+        2019-20 and Tanzania 2010-11 use `under 5 km` and `5 km or more`, because
+        their files have nothing between 0 and 5 km; compare them with other waves
+        at 5 km.  Blank in Tanzania's other waves.
       spellings:
         at most 1 km: []
         over 1 to 5 km: []

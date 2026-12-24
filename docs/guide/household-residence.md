@@ -61,6 +61,10 @@ same = (r.ResidenceStatus.eq('same location')
 `Arm` is the sample: `panel` up to 2012-13, then `refresh` (drawn in 2014-15), `extended`
 (the part of the old sample that was kept) and `booster` (new in 2020-21).
 
+`BaselineDistance` is filled in 2010-11 only: `under 5 km` or `5 km or more` from the 2008-09
+location. The file has nothing between 0 and 5 km, and 334 households recorded at a new
+location are `under 5 km`, so that band does not mean that the household stayed.
+
 ## The 2014-15 cluster of households that stayed
 
 ```python

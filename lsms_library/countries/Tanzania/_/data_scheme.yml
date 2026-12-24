@@ -95,6 +95,7 @@ Data Scheme:
     ResidenceBasis: str
     Region: {type: str, optional: true}            # blank: 2019-20, answers disagree
     District: {type: str, optional: true}
+    BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make
 
   plot_geovariables:

@@ -100,6 +100,14 @@ def test_district_code_uses_the_households_own_cell():
     assert tza.CODE_NOT_TRUSTED == UPD_DISTRICT_DIGIT_CLUSTERS
 
 
+def test_the_distance_has_two_bands():
+    got = tza.derive_distance_band(pd.Series([0.0, 5, 80, None]))
+    assert got.tolist() == ["under 5 km", "5 km or more", "5 km or more", "unrecorded"]
+    for km in (-1.0, 0.4, 4.9):
+        with pytest.raises(tza.TanzaniaResidenceError, match="between 0 and 5"):
+            tza.derive_distance_band(pd.Series([0.0, km]))
+
+
 # --- configuration -----------------------------------------------------------
 
 def test_every_label_is_in_the_shared_vocabulary():
@@ -194,6 +202,18 @@ def test_the_current_place_is_not_the_clusters(country, served, sample):
 
 
 @pytest.mark.requires_s3
+def test_the_2010_11_distance(served):
+    d = served.loc["2010-11"]
+    assert d.BaselineDistance.value_counts().to_dict() == {
+        "under 5 km": 3497, "5 km or more": 420, "unrecorded": 7}
+    # The reason 0 is not "did not move": 334 households the cover records at a new
+    # location, 7 of them served `unknown` because two rows claim one earlier household.
+    assert int((d.ResidenceBasis.eq("in new location")
+                & d.BaselineDistance.eq("under 5 km")).sum()) == 327
+    assert served.drop("2010-11", level="t").BaselineDistance.isna().all()
+
+
+@pytest.mark.requires_s3
 def test_the_forms_previous_id_finds_the_households_the_panel_id_does_not(
         country, served, sample):
     stay = served.loc["2020-21"].query("ResidenceStatus == 'same location'")
@@ -209,7 +229,8 @@ def test_the_forms_previous_id_finds_the_households_the_panel_id_does_not(
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize("name", ["STATUS_KEY", "ADDRESS_KEY", "DISTRICT_KEY"])
+@pytest.mark.parametrize("name", ["STATUS_KEY", "ADDRESS_KEY", "DISTRICT_KEY",
+                                  "DISTANCE_KEY"])
 def test_each_key_and_its_inputs(country, served, name):
     key = getattr(tza, name)
     record = records_for("Tanzania", "household_residence")[key]
