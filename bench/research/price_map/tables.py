@@ -3,6 +3,7 @@
     tables.py --root $S                                             # reads $S/pm/top_foods.parquet and levels_region.parquet
 
 Only averages over 30 or more households. EthiopiaRHS is left out: it is a village study, and a region there is a few villages.
+The waves in `NO_LICENCE` are left out too: the library holds no licence for them.
 """
 import argparse
 from pathlib import Path
@@ -14,6 +15,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 KEY = ['country', 't', 'Region']
 MIN_HOUSEHOLDS = 30
+NO_LICENCE = [('GhanaSPS', '2013-14'), ('Niger', '2011-12')]
 
 
 def currency(country, t, table=yaml.safe_load((HERE.parents[2] / 'lsms_library/data_info.yml').read_text())['Currency']):
@@ -55,7 +57,8 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('--root', type=Path, required=True)
     pm = a.parse_args().root / 'pm'
-    keep = lambda d: d[(d.n_households >= MIN_HOUSEHOLDS) & d.country.ne('EthiopiaRHS')]
+    keep = lambda d: d[(d.n_households >= MIN_HOUSEHOLDS) & d.country.ne('EthiopiaRHS')
+                       & ~pd.MultiIndex.from_frame(d[['country', 't']]).isin(NO_LICENCE)]
 
     d = keep(pd.read_parquet(pm / 'top_foods.parquet'))
     d = d[~(d.country.eq('GhanaLSS') & d.food.eq('Milk, fresh'))]              # money entered as quantity, KILOGRAMS.md

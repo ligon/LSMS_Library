@@ -21,6 +21,7 @@ The averages in `tables/` are the only survey results here besides the scores an
 `tables/region_food_prices.csv` has 25 main foods and `tables/region_levels.csv` one food price level per region and wave. `t` and `Region` are spelled as in the library.
 
 - Both are averages over 30 or more households (`n_households`). The Ethiopian village study is left out, because a region there is a few villages.
+- GhanaSPS 2013-14 and Niger 2011-12 are left out because no licence for them is on file in the library. `tables.py` skips them.
 - `price` is the model's estimate of what households typically paid per kg or litre, not a plain median, in the `currency` and money of the time. `lo90` to `hi90` is where the model expects 9 in 10
   market prices to fall; those ranges are too narrow in Nigeria. `hh_p25` and `hh_p75` are the quartiles of what households paid.
 - `note` holds the warnings that apply to the row. Malawi's prices use the repaired factors of issue #2369.
@@ -30,7 +31,6 @@ The averages in `tables/` are the only survey results here besides the scores an
 - Read `RESULTS.md` first: the check set beforehand for the regional levels was narrowly missed.
 
 The surveys come from the World Bank Microdata Library and the national statistics offices. The library's terms of use allow reporting aggregated
-results with the source cited, and do not allow passing on the records; none of the survey licences read here bars regional averages. No licence is on
-file for GhanaSPS 2013-14 or Niger 2011-12. Cite each survey you use: `lsms_library/countries/{country}/{wave}/Documentation/` has its source and,
-in most cases, its licence. (Nigeria's two rounds a year and Tanzania 2008-15 share a folder.) Some licences also bar commercial use or ask for copies of
+results with the source cited, and do not allow passing on the records; none of the survey licences read here bars regional averages. Cite each survey you use: `lsms_library/countries/{country}/{wave}/Documentation/` has its source and
+licence. (Nigeria's two rounds a year and Tanzania 2008-15 share a folder.) Some licences also bar commercial use or ask for copies of
 publications, among them several for Malawi and Uganda, and those for Ghana's panel survey, Tanzania 2008-15 and Nigeria 2010-11.
