@@ -77,3 +77,21 @@ on 2026-12-23.
   `counted` and `n_judged` for this; `rows` keeps its meaning.
 - Seven plots of 60 to 100 acres are served and not flagged: the guide and `CONTENTS.org`
   say so. No served value changed.
+
+## 2011-12, 2013-14 and 2015-16 (2026-12-24, base development `e6b0f78b5`)
+
+Built as planned for the coordinator; the three choices are the maintainer's to confirm.
+
+| quantity | decision | reason |
+|---|---|---|
+| builder | `plantings_for_wave` extended with `source_refs` | without it (2018-19, 2019-20) every irregular line still stops the build |
+| line without parcel or plot | `unknown_plot` (`_plot_key`) | canonical sentinel, used by `crop_production`, `plot_inputs`, `plot_labor`, `crop_disposition` |
+| line without crop, or code 0 | `unknown_crop` | canonical sentinel; `crop_disposition` and, for code 0, `plot_inputs` use it |
+| repeated identity | `/row:<source>:<position>` on every member | the `*_obs` rule in `data_info.yml`, and `crop_disposition_for_wave` |
+| code 790 | `Watermelon` in `harmonize_crop` | the files' value label; the spelling of Uganda's food table, Nigeria, Ethiopia, Guatemala and Togo |
+| uneven areas | served as recorded, `UnevenPlotAreaWarning` | nothing in the file says which is right; on the read path, so it is told on a warm read too |
+| one area per plot | guide recipe: plots with one distinct answer, not `unknown_plot` | `first()` picks one of several answers by row order |
+
+- `plot_inputs.j` moves on 11 seed rows, `790` to `Watermelon`. That is the one change to another table.
+- The registry has no "not served" route for this table: `load_not_served` belongs to
+  `farm_participation`. 2005-06's reason is in `CONTENTS.org` and the guide.

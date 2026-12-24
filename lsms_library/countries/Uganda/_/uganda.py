@@ -4085,10 +4085,10 @@ def crop_disposition(df):
 # ---------------------------------------------------------------------------
 #
 # One row per line of the plot-crop roster, AGSEC4A (visit A) and AGSEC4B
-# (visit B), harvested or not.  Q7 is the planted area of the whole PLOT, asked
-# in acres and served in hectares, as plot_features.Area; it is repeated on
+# (visit B), harvested or not.  The area is the planted area of the whole PLOT,
+# asked in acres and served in hectares, as plot_features.Area; it is repeated on
 # every crop of the plot ("answer should not vary across crops on the same
-# plot").  Q8 is the plot's stand; Q9 is the crop's percent of the plot.  Apart
+# plot").  Then the plot's stand, and the crop's percent of the plot.  Apart
 # from the unit of the area all three are served as recorded: nothing is
 # renormalised or filled.  `season` is the visit (CROP_VISIT_REFERENCE).
 PLANTING_COLMAPS = {
@@ -4097,55 +4097,114 @@ PLANTING_COLMAPS = {
            'B': dict(hhid='hhid', parcel='parcelID', plot='pltid', crop='cropID',
                      area='s4bq07', stand='s4bq08', share='s4bq09')}
     for wave in ('2018-19', '2019-20')}
+PLANTING_COLMAPS.update({
+    wave: {visit: dict(hhid='HHID', parcel='parcelID', plot='plotID', crop='cropID',
+                       area=f'a4{v}q7', stand=f'a4{v}q8', share=f'a4{v}q9')
+           for visit, v in (('A', 'a'), ('B', 'b'))}
+    for wave in ('2011-12', '2013-14', '2015-16')})
 
-#: Q8 "What type of crop stand was on the plot?"
+#: "What type of crop stand was on the plot?"
 _PLANTING_STAND = {1: False, 2: True}
 
 
-def plantings_for_wave(t, rosters, colmap):
+def _planting_lines(t, season, df, cm):
+    """One roster's lines: keys, crop code and the three answers, as recorded."""
+    column = {k: _require(df, name, f'plantings {t}/{season}', k) for k, name in cm.items()}
+    hh = _format_agsec_hhid(column['hhid'], t)
+    parcel, plot = (column[k].apply(format_id) for k in ('parcel', 'plot'))
+    return pd.DataFrame({
+        'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'code': _to_int_code(column['crop']),
+        **{k: pd.to_numeric(column[k], errors='coerce') for k in ('area', 'stand', 'share')}})
+
+
+def planting_lines_left_out(lines):
+    """The lines ``plantings`` does not serve: ``{derivation name: mask}``.
+
+    ``empty-lines-left-out``: no crop code, area, stand or share.
+    """
+    return {'empty-lines-left-out': lines[['code', 'area', 'stand', 'share']].isna().all(axis=1)}
+
+
+def plantings_for_wave(t, rosters, colmap, source_refs=None):
     """Build ``plantings`` for one wave.
 
     ``rosters`` and ``colmap`` are keyed by visit, ``'A'`` / ``'B'``: the raw
     AGSEC4A / AGSEC4B frames, read with ``convert_categoricals=False``, and
     ``PLANTING_COLMAPS[t]``.  ``planting_obs`` holds the crop code, because
-    two codes can share one crop label on a plot (Coffee).  A line that cannot
-    be keyed, a code outside its list or a repeated line stops the build;
-    messages give counts only.
+    two codes can share one crop label on a plot (Coffee).
+
+    Without ``source_refs`` a line that cannot be keyed, or a repeated line,
+    stops the build.  The rounds that have such lines pass ``{visit:
+    source_fingerprint(file)}``.  A line without a parcel or plot is then on
+    ``unknown_plot``, as in ``crop_production``.  One without a crop, or with
+    code 0, is ``unknown_crop``, as in ``crop_disposition``.  A repeated
+    identity takes its file row, in each of its members.  A missing household
+    or a code outside its list always stops the build; messages give counts only.
     """
     crop_map = _crop_label_map()
     pieces = []
     for season, cm in colmap.items():
-        df = rosters[season]
-        where = f'plantings {t}/{season}'
-        column = {k: _require(df, name, where, k) for k, name in cm.items()}
-        hh = _format_agsec_hhid(column['hhid'], t)
-        parcel, plot = (column[k].apply(format_id) for k in ('parcel', 'plot'))
-        code = _to_int_code(column['crop'])
-        stand = pd.to_numeric(column['stand'], errors='coerce')
+        lines = _planting_lines(t, season, rosters[season].reset_index(drop=True), cm)
+        ref = (source_refs or {}).get(season)
+        row = 'row:' + str(ref) + ':' + pd.Series(range(len(lines)), dtype='string')
+        left_out = np.logical_or.reduce(list(planting_lines_left_out(lines).values()))
+        lines, row = lines[~left_out], row[~left_out]
+        code = lines['code']
         j = code.map(lambda c: crop_map.get(int(c), pd.NA) if pd.notna(c) else pd.NA)
-        for what, bad in {
-                'a missing household, parcel or plot': hh.isna() | parcel.isna() | plot.isna(),
-                'a missing or unknown crop code': j.isna(),
-                'an unknown crop stand code':
-                    column['stand'].notna() & ~stand.isin(list(_PLANTING_STAND))}.items():
-            if bad.any():
-                raise ValueError(f'Uganda {where}: {int(bad.sum())} line(s) with {what}')
+        no_crop = code.isna() | code.eq(0).fillna(False)
+        bad = {'an unknown crop stand code':
+                   lines['stand'].notna() & ~lines['stand'].isin(list(_PLANTING_STAND))}
+        if ref is None:
+            bad['a missing household, parcel or plot'] = (
+                lines['i'].isna() | lines['plot_id'].eq('unknown_plot'))
+            bad['a missing or unknown crop code'] = j.isna()
+        else:
+            bad['a missing household'] = lines['i'].isna()
+            bad['an unknown crop code'] = j.isna() & ~no_crop
+        for what, flag in bad.items():
+            if flag.any():
+                raise ValueError(f'Uganda plantings {t}/{season}: {int(flag.sum())} '
+                                 f'line(s) with {what}')
         pieces.append(pd.DataFrame({
-            't': t, 'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'j': j,
-            'season': season,
-            'planting_obs': 'reported:crop_code:' + code.astype('string'),
-            'PlotAreaPlanted': (pd.to_numeric(column['area'], errors='coerce')
-                                * HECTARES_PER_ACRE).astype('Float64'),
-            'AreaUnit': pd.Series('acres', index=df.index, dtype='string'),
-            'intercropped': stand.map(_PLANTING_STAND).astype('boolean'),
-            'percent_planted': pd.to_numeric(column['share'], errors='coerce').astype('Float64'),
-        }))
-    out = pd.concat(pieces, ignore_index=True).set_index(
-        ['t', 'i', 'plot_id', 'j', 'season', 'planting_obs'])
-    repeated = int(out.index.duplicated().sum())
-    if repeated:
-        raise ValueError(f'Uganda plantings {t}: {repeated} repeated roster line(s)')
-    return out
+            't': t, 'i': lines['i'], 'plot_id': lines['plot_id'],
+            'j': j.astype('object').where(~no_crop, 'unknown_crop'), 'season': season,
+            'planting_obs': ('reported:crop_code:' + code.astype('string')).fillna(
+                'missing-id:' + row),
+            'PlotAreaPlanted': (lines['area'] * HECTARES_PER_ACRE).astype('Float64'),
+            'AreaUnit': pd.Series('acres', index=lines.index, dtype='string'),
+            'intercropped': lines['stand'].map(_PLANTING_STAND).astype('boolean'),
+            'percent_planted': lines['share'].astype('Float64'),
+            '_row': row}))
+    out = pd.concat(pieces, ignore_index=True)
+    index = ['t', 'i', 'plot_id', 'j', 'season', 'planting_obs']
+    repeated = out.duplicated(index, keep=False)
+    if repeated.any():
+        refs = [(source_refs or {}).get(s) for s in out.loc[repeated, 'season'].unique()]
+        if any(r is None or r.startswith('missing:') for r in refs):
+            raise ValueError(f'Uganda plantings {t}: {int(out.duplicated(index).sum())} '
+                             'repeated roster line(s)')
+        out.loc[repeated, 'planting_obs'] += '/' + out.loc[repeated, '_row']
+    return out.drop(columns='_row').set_index(index)
+
+
+def _planting_lines_not_served(wave, name):
+    """The AGSEC4A / 4B lines left out as *name*, every column as filed, at ``(t, i)``."""
+    frames = []
+    for w in ([wave] if wave is not None else list(PLANTING_COLMAPS)):
+        if w not in PLANTING_COLMAPS:
+            raise ValueError(f'Uganda plantings is built for {sorted(PLANTING_COLMAPS)}, not {w!r}')
+        for (season, cm), path in zip(PLANTING_COLMAPS[w].items(), _seed_roster_paths(w)):
+            raw = get_dataframe(str(path), convert_categoricals=False).reset_index(drop=True)
+            lines = _planting_lines(w, season, raw, cm)
+            out = planting_lines_left_out(lines)[name]
+            frames.append(raw[out].assign(t=w, i=lines.loc[out, 'i'], season=season,
+                                          source=path.name))
+    return pd.concat([f for f in frames if len(f)] or frames[:1]).set_index(['t', 'i'])
+
+
+def inputs_plantings_empty(wave=None):
+    """The roster lines with no crop and no answer, which ``plantings`` leaves out."""
+    return _planting_lines_not_served(wave, 'empty-lines-left-out')
 
 
 # ---------------------------------------------------------------------------

@@ -322,7 +322,7 @@
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
   "tests/test_gh2264_crop_disposition_uses.py": 127,
-  "tests/test_gh2293_uganda_plantings.py": 41,
+  "tests/test_gh2293_uganda_plantings.py": 66,
   "tests/test_gh2294_ethiopia_malawi_household_rainfall.py": 68,
   "tests/test_gh2325_nigeria_demand_labels.py": 142,
   "tests/test_gh2326_nigeria_nonfood_recall.py": 274,

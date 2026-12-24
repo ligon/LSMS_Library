@@ -599,6 +599,7 @@ _SOURCE_TOKEN = "QUANTITY_MIN_CELL"
 _EXCLUDED_ENTRY_POINTS = (
     "lsms_library.quantity_audit.check_quantities",
     "lsms_library.quantity_audit.audit_quantities",
+    "lsms_library.quantity_audit.audit_uneven_plot_areas",
 )
 
 

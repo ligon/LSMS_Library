@@ -294,6 +294,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.quantity_audit.check_quantities",
     "lsms_library.quantity_audit.audit_quantities",
     "lsms_library.quantity_audit.audit_near_zero",
+    # GH #2293: plots whose crops carry different areas.  The same argument.
+    "lsms_library.quantity_audit.audit_uneven_plot_areas",
     # GH #1559: the survey kilogram against the mass its sale prices imply.
     # The same argument: it reads a built frame, names rows and returns
     # nothing that reaches a parquet.  Reached only through `check_quantities`.

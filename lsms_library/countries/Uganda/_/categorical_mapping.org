@@ -801,6 +801,7 @@
 |  760 | Jackfruit        |
 |  770 | Avocado          |
 |  780 | Passion Fruits   |
+|  790 | Watermelon       |
 |  810 | Coffee           |
 |  811 | Coffee           |
 |  812 | Coffee           |

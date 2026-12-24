@@ -875,3 +875,23 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
     reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-22'
+
+Uganda::plantings::empty-lines-left-out:
+  waves: ['2013-14']
+  rows: 0
+  rule: >-
+    A deletion.  A line of the plot-crop roster (AGSEC4A, AGSEC4B) with no crop, no
+    planted area, no crop stand and no crop share says nothing about a planting, and
+    plantings does not serve it: 2 lines, both of 2013-14 visit B.  A line that names a
+    crop stays, with its missing answers NA.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
+  raw_variables: [HHID, parcelID, plotID, cropID, a4bq7, a4bq8, a4bq9]
+  assumptions:
+    - text: >-
+        The line is an unused line of the form and not a planting whose answers were lost.
+        The two hold only a household, a parcel and a line number.
+      basis: modelling-choice
+      evidence: Read in the released 2013-14 AGSEC4B.
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'

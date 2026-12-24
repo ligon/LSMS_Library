@@ -3137,8 +3137,10 @@ Columns:
       note: |
         The planted area of the whole PLOT at this visit, in HECTARES, as
         `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
-        crops: take one value per plot and visit.  An implausible value is
-        served; the quantity screen flags only the largest.  NA where not recorded.
+        crops: take one value per plot and visit.  Where the crops of a plot carry
+        different areas each is served and `UnevenPlotAreaWarning` counts the
+        plots.  An implausible value is served; the quantity screen flags only
+        the largest.  NA where not recorded.
     AreaUnit:
       type: str
       required: true
@@ -3158,7 +3160,7 @@ Columns:
         The percent of the plot's area under this crop, as recorded and
         never renormalised: a plot's answers need not sum to 100.  NA is no
         answer.  On a pure stand the question is skipped, so `intercropped`
-        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        tells a missing share from a pure stand; three visits of Uganda record
         100 on most pure stands.
   plot_labor:
     Derivation:

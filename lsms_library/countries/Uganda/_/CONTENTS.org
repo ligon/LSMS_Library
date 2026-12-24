@@ -3122,18 +3122,25 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
-=plantings= serves every line of the plot-crop roster in 2018-19 and 2019-20:
+=plantings= serves the plot-crop roster in 2011-12, 2013-14, 2015-16, 2018-19 and
+2019-20 (the three earlier rounds since 2026-12-24):
 =AGSEC4A= for visit A, =AGSEC4B= for visit B.  Question 7 is asked in acres and served
 in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
 Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 
 *What to know before using it.*
 
+- *Visit A is not one season.*  It is the first season of the year in 2011-12 and
+  2013-14 and the second season of the year before from 2015-16 on
+  (=CROP_VISIT_REFERENCE=).  Match rounds by season, not by visit letter.
 - *Q7 is the plot's area, repeated on every crop of the plot.*  The
   questionnaires (2018-19 =agriculture_qx.pdf= and 2019-20
   =unps2019_20_ag_questionnaire.pdf=, pp. 12 and 23) ask "What was the total area
   of [PLOT] planted?" in acres, and add "ANSWER SHOULD NOT VARY ACROSS CROPS ON THE
-  SAME PLOT".  It never does in these two waves.  A sum over crops double counts.
+  SAME PLOT".  So do the 2011-12 form (PDF pp. 11 and 19) and the 2015-16 form (World
+  Bank catalogue 3460, not held here).  It never does in 2018-19 and 2019-20.  In the
+  three earlier rounds it does on 231 plots; see /Uneven plots/ below.  A sum over crops
+  double counts.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
   116 plots of 2018-19 visit A list more than one of them.  =planting_obs= holds the code
   (=reported:crop_code:<n>=), so both rows stay.  Join to =crop_production= on
@@ -3144,13 +3151,54 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 - *A missing share is not a pure stand.*  The form skips Q9 on a pure stand
   (the printed skip is ">> 9.1", but ">>9" on p. 23 of the 2019-20 form).  Visit
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
-  it is served.  The other three visits record no share on a pure stand.
-- *A pure stand can list several crops.*  112 plots do (106 in 2018-19 visit A, 5 in
-  visit B, 1 in 2019-20 visit A), 87 of them under different crop labels.  On 5 plots
-  of 2018-19 the stand itself differs between crops of the plot.  Served as recorded.
+  it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
+  2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  The other seven visits
+  record no share on a pure stand.
+- *A pure stand can list several crops.*  280 plots do, 133 of them in 2011-12 and 111 in
+  2018-19.  On 62 plots (43 in 2011-12) the stand itself differs between crops of the
+  plot.  Served as recorded.
 - *Shares are not renormalised.*  See the last two rows below.
 - *Not land held.*  =plot_features= describes parcels, in hectares, and does not
   change.  =plot_id= here is household-parcel-plot, as in =crop_production=.
+
+The three earlier rounds:
+
+| | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
+|-+-----------+-----------+-----------+-----------+-----------+-----------|
+| lines served | 10,938 | 9,060 | 10,550 | 9,144 | 10,823 | 9,691 |
+| lines with an area | 10,938 | 9,032 | 10,550 | 9,133 | 10,823 | 9,678 |
+| plots with an area | 7,153 | 6,222 | 7,247 | 6,586 | 7,508 | 6,628 |
+| uneven plots (largest over twice the smallest) | 11 (6) | 49 (18) | 19 (9) | 67 (28) | 9 (4) | 76 (34) |
+| hectares, one value per even plot, areas under 20 | 2,018 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
+| even plots at 20 hectares or more | 0 | 2 | 4 | 3 | 0 | 1 |
+| largest area recorded, acres | 45 | 80 | 100 | 125 | 25 | 50 |
+| mixed-stand lines without a share | 0 | 1 | 0 | 51 | 0 | 67 |
+| shares above 100 | 0 | 0 | 0 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,607 | 1,209 | 2,886 | 1,618 | 1,888 | 2,227 |
+| harvested plots with a planted area, percent | 99.8 | 99.5 | 99.9 | 99.9 | 100 | 100 |
+
+*Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
+the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
+=quantity_audit=) counts the plots on every read.  Taking the largest, as EPAR does,
+would give the 67 plots of 2013-14 visit B 141 hectares, where their smallest answers add
+up to 10.
+
+*Lines that are hard to key.*
+- Without a parcel or plot number: 14 lines (5 in 2011-12, 4 in 2013-14, 5 in 2015-16),
+  on =unknown_plot= as in =crop_production=.
+- Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
+  code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
+  =plot_inputs= too.
+- A crop listed twice on a plot: 54 lines.  Seven of the 26 groups are code 890,
+  Other Crop, with the name in a text column.  Every one of them has its file row in
+  =planting_obs= (=reported:crop_code:890/row:<file>:<row>=).
+- No crop and no answer: 2 lines of 2013-14 visit B, left out
+  (=Uganda::plantings::empty-lines-left-out=).
+
+*Crop code 790 is Watermelon.*  The value labels of AGSEC4A and AGSEC4B say so in
+2013-14 and 2015-16, and =harmonize_crop= lacked it.  Eleven roster lines carry it and no
+harvest line does.  =plot_inputs= served those 11 seed rows under =j = '790'= and
+now serves =Watermelon=.
 
 | | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
 |-+-----------+-----------+-----------+-----------|
@@ -3161,8 +3209,8 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 | hectares, one value per plot, areas under 20 | 1,665 | 1,506 | 1,737 | 1,954 |
 | hectares summed over crops, which is wrong | 2,615 | 2,235 | 2,699 | 3,021 |
 | mixed-stand lines without a share | 7 | 23 | 0 | 3 |
-| mixed plots with every share recorded | 1,875 | 1,560 | | |
-| of these, shares add to 100 | 1,804 | 1,213 | | |
+| plots with every line mixed and every share recorded | 1,731 | 1,556 | 1,904 | 2,224 |
+| of these, shares add to 100 | 1,677 | 1,212 | 1,863 | 2,145 |
 
 *Areas that cannot be right.*  2018-19 holds the acres 2017 (three plots, visit A)
 and 2018 (one plot, visit B), about 816 hectares.  They equal the year of the season each visit asks
@@ -3176,17 +3224,15 @@ hectares).  No other plot entry of those households, at either visit, is above 4
 acres.  They are probably errors too, which is again an inference.
 2019-20 has no area above 14 acres (5.7 hectares).
 
-*Other waves are not served.*  The same questions exist, with problems that need a
-decision first.  Plots whose areas disagree across crops, visit A / visit B:
+*2005-06 is not served.*  Its roster asks "What is the total area of this plot? (in
+acres)" (questionnaire pp. 6 and 10), and the interviewer manual (pp. 51-52) counts fallow
+in it.  That is another quantity than the planted area.  Visit B holds two of them, by GPS
+(=a4bq3a=) and as the farmer says (=a4bq3b=).  Its harvest is recorded by household, with no
+plot, so the roster would not join =crop_production= either.  The reasons that
+=Country.farm_participation= gives for a wave it does not serve are that table's own;
+=plantings= has no such report, so the reason is here and in the guide.
 
-| wave | disagree | other obstacles |
-|------+----------+-----------------|
-| 2015-16 | 9 / 76 | no agriculture questionnaire held; visit B records a share of 100 on 4,210 pure-stand lines; crop code 790 has no label; repeated crop lines |
-| 2013-14 | 19 / 67 | shares up to 609; crop code 790; 100 recorded on some pure stands |
-| 2011-12 | 11 / 49 | repeated crop lines |
-| 2010-11 | 180 / 93 | Q9 asks the share of the /intercropped/ area |
-| 2009-10 | 238 / 219 | as 2010-11; shares up to 500 / 850; many blank plot and crop codes |
-| 2005-06 | 78 / 148 | asks the plot's total area, not the planted area; visit B has a GPS and an estimated one |
+*2009-10 and 2010-11 are not served.*  They also list fallow, pasture, bush and forest.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of
 this table.
