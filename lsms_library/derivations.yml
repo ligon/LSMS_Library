@@ -781,7 +781,8 @@
         price per kilogram.  Ethiopia's section 12 sales of W1-W3, read from
         crop_production by their key, sect12-sale-period (on the crop's one
         section 9 row, or on a row of its own), donate as the table's own
-        sales do and add no use rows; a sale crop_production's Site Q flags
+        sales do; the lines read there add no row, and the section 12 rows
+        crop_disposition serves itself (GH #2125) set no price; a sale crop_production's Site Q flags
         (Quantity_sold, Sale_price) donates nothing
       basis: modelling-choice
       evidence: "maintainer rulings Q6 (a) and (b) and Q8-4, 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"

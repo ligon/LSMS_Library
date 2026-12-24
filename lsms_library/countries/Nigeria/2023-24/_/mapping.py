@@ -254,3 +254,13 @@ _CONSUMPTION_EVIDENCE = {
 def consumption(df):
     """The wave's released consumption aggregates, one row per household and series."""
     return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

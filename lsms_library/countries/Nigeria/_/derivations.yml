@@ -1654,6 +1654,33 @@ Nigeria::plot_features::gps-floor-withheld:
 # told from a shock the household did not rank: both read Rank NA otherwise.
 # The 1,975 served ranks carry no key (each is the recorded label of every
 # non-empty cell of its row), nor do the 217 rows with no rank recorded.
+# Issue 2352: a food with no row has nowhere to carry a key, so this entry and its
+# `inputs` are the disclosure.
+Nigeria::food_consumed::w3-no-source-stated:
+  waves: ['2015-16']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  food_consumed has one row per source with a positive amount.  In
+    2016Q1 three foods answered Yes, with a stated total (Q2), record 0 from purchases
+    (Q5), own production (Q6) and gifts and other sources (Q7).  They have no row.
+    derivation_inputs returns the three released lines, with the total and its unit.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_no_source_stated
+  raw_variables: [hhid, item_cd, s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
+  assumptions:
+    - text: >-
+        No source is named for the stated total.  s='other' is another recorded source
+        in food_acquired, not a source that nobody stated.
+      basis: modelling-choice
+      evidence: >-
+        The layout decided on 2026-12-23, "no source, no row" (issue 2352).
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these three foods answered Yes
+    and have no row; 2019Q1 and 2024Q1 have none, and the build refuses one there.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-23'
+
 Nigeria::shocks::w1-rank-withheld:
   waves: ['2010-11']
   columns: [Rank]

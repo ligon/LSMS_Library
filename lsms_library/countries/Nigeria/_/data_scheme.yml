@@ -205,6 +205,19 @@ Data Scheme:
     TotalStatus: str
     ItemStatus: str
 
+  food_consumed:
+    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
+    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # s='purchased' is what was eaten FROM purchases, not what was bought, and the
+    # sum over s is the total eaten.  Never add it to food_acquired; no derived food
+    # table reads it.  Contract: docs/guide/food-consumed.md.
+    index: (t, i, j, u, s)
+    Quantity: float
+    KgFactor: float
+    KgFactorSource: str
+    Quantity_kg: float
+    RecallWindow: str
+
   # food_expenditures, food_prices, food_quantities are auto-derived
   # at runtime from food_acquired via _FOOD_DERIVED — do NOT register
   # them here.  Explicit declarations with a non-canonical index spec
@@ -1051,12 +1064,13 @@ Data Scheme:
     # unchanged.  `m` is gone -- a region level is added on demand by
     # `_add_market_index()` when the caller passes `market=`.
     #
-    # NO RecallWindow, and that is a KNOWN GAP rather than a statement about
-    # the survey: sect8a-e and sect11a-e are different recall windows (the
-    # instrument asks over 7 days for one sub-module and longer for the
-    # others), and this table pools them.  Togo carries `RecallWindow` for
-    # exactly this reason.  Populating it here needs the instrument read
-    # sub-module by sub-module; see GH #817's follow-up note.
+    # RecallWindow (GH #2326): the window the amount was asked over, by round
+    # and submodule, from the instrument (7 days / 30 days / 6 months /
+    # 12 months).  A column, not an index level: in every round each label has
+    # one item code in one submodule, so (t, j) determines both the submodule
+    # and the window.  `Expenditure` is NOT annualised.
+    # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
     index: (t, i, j)
     Expenditure: float
+    RecallWindow: str
     materialize: make
