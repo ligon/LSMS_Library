@@ -2,7 +2,10 @@
 
 Synthetic: each wave's hook on hand-built lines.  Config: the declarations.
 Data-gated (``requires_s3``): every served row against the released file."""
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -248,19 +251,52 @@ def test_a_missing_row_means_no_except_those_three(served, released, t):
         NO_SOURCE if t == '2016Q1' else [])
 
 
-@pytest.mark.requires_s3
-@pytest.mark.parametrize('t', list(ROUNDS))
-def test_the_guides_yes_no_table_is_the_released_answers(nga, released, t):
+def _guide_example():
     code = [c for c in re.findall(r'```python\n(.*?)```', GUIDE.read_text(encoding='utf-8'), re.S)
             if 'def ate' in c]
     assert len(code) == 1
-    scope = {'nga': nga}
-    exec(code[0], scope)
+    return code[0]
+
+
+def _check_answers(got, released, t):
     want = released[t].pivot(index='i', columns='j', values='Q1').eq(1)
-    got = scope['ate'](t)
     pd.testing.assert_frame_equal(got.sort_index().sort_index(axis=1),
                                   want.sort_index().sort_index(axis=1),
                                   check_index_type=False, check_column_type=False, check_names=False)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('t', list(ROUNDS))
+def test_the_guides_yes_no_table_is_the_released_answers(nga, released, t):
+    scope = {'nga': nga}
+    exec(_guide_example(), scope)
+    _check_answers(scope['ate'](t), released, t)
+
+
+#: The guide's example as a user runs it: a new process, everything already built.
+FRESH = """
+import sys
+import pandas as pd
+import lsms_library as ll
+nga = ll.Country('Nigeria')
+nga.food_consumed(), nga.interview_date()
+assert 'nigeria' not in sys.modules, 'a wave was built: the cache is not warm'
+{example}
+ate({t!r}).to_pickle(sys.argv[1])
+"""
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('t', ['2016Q1'])
+def test_the_guides_example_runs_in_a_new_process_on_a_warm_cache(nga, served, released, tmp_path, t):
+    nga.interview_date()
+    out = tmp_path / 'ate.pkl'
+    env = {k: v for k, v in os.environ.items() if k != 'LSMS_NO_CACHE'}
+    child = subprocess.run([sys.executable, '-c', FRESH.format(example=_guide_example(), t=t), str(out)],
+                           cwd=Path(ll.__file__).resolve().parents[1], env=env,
+                           capture_output=True, text=True)
+    assert child.returncode == 0, child.stderr[-2000:]
+    _check_answers(pd.read_pickle(out), released, t)
 
 
 @pytest.mark.requires_s3
