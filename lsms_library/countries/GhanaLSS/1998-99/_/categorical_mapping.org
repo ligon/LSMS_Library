@@ -179,6 +179,9 @@ household questionnaire (GH #2376).  The two agree up to 069.  The file then has
 later printed item sits one higher: smoked fish is 071 on the form and 072 in
 the file.  Sources: the Data User Guide's =FDEXPCD= list (070-081), and the GLSS4
 Report's Table A9.14 for every code; see =_/CONTENTS.org=, "GLSS4 Section 9B".
+Codes 109-125 are the 17 meat and vegetable items (043-059) that this wave's
+printed Section 9B leaves out: neither the form nor the guide lists the codes,
+and they are not in the form's order (meats first, corned beef 115 after snail).
 Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 
 #+name: fdexpcd
@@ -275,6 +278,23 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 |  106 | Cigarette                                       |
 |  107 | Tobacco                                         |
 |  108 | Other Tobacco Products                          |
+|  109 | Fresh Beef (Cattle)                             |
+|  110 | Goat (fresh)                                    |
+|  111 | Fresh Mutton                                    |
+|  112 | Pork                                            |
+|  113 | Bushmeat                                        |
+|  114 | Snail                                           |
+|  115 | Corned Beef                                     |
+|  116 | Other Meat (except Poultry)                     |
+|  117 | Cocoyam leaves (kontomire)                      |
+|  118 | Garden eggs                                     |
+|  119 | Okro                                            |
+|  120 | Onions and Shallot                              |
+|  121 | Pepper (Green)                                  |
+|  122 | Tomato                                          |
+|  123 | Other Vegetable (not can)                       |
+|  124 | Tomato Puree                                    |
+|  125 | Other Canned Vegetables                         |
 
 
 
@@ -335,15 +355,18 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 | Other Fruits                   | Other Fruits                   |      40 | Other fruits (not canned)                       |      37 | Other fruits                   |
 | Canned Fruits                  | Canned Fruits                  |      41 | Fruit canned                                    |         |                                |
 | Juice                          | Juice                          |      42 | Fruit juices                                    |         |                                |
-| Tomato                         | Tomato                         |         |                                                 |      40 | Tomatoes                       |
-| Onion                          | Onion                          |         |                                                 |      41 | Onions                         |
+| Cocoyam Leaves                 | Cocoyam Leaves                 |     117 | Cocoyam leaves (kontomire)                      |         |                                |
+| Tomato                         | Tomato                         |     122 | Tomato                                          |      40 | Tomatoes                       |
+| Onion                          | Onion                          |     120 | Onions and Shallot                              |      41 | Onions                         |
 | Carrot                         | Carrot                         |         |                                                 |      42 | Carrots                        |
-| Okra                           | Okra                           |         |                                                 |      43 | Okro                           |
-| Eggplant/Cucumber              | Eggplant/Cucumber              |         |                                                 |      44 | Gardens eggs, Cucumbers        |
-| Pepper                         | Pepper                         |         |                                                 |      45 | Pepper                         |
+| Okra                           | Okra                           |     119 | Okro                                            |      43 | Okro                           |
+| Eggplant/Cucumber              | Eggplant/Cucumber              |     118 | Garden eggs                                     |      44 | Gardens eggs, Cucumbers        |
+| Pepper                         | Pepper                         |     121 | Pepper (Green)                                  |      45 | Pepper                         |
 | Cabbage                        | Cabbage                        |         |                                                 |      46 | Cabbage/Lettuce                |
 | Spinach                        | Spinach                        |         |                                                 |      47 | Spinach/other Leafy vegetables |
-| Other Vegetables               | Other Vegetables               |         |                                                 |      48 | Other vegetables               |
+| Other Vegetables               | Other Vegetables               |     123 | Other Vegetable (not can)                       |      48 | Other vegetables               |
+| Tomato (paste)                 | Tomato (paste)                 |     124 | Tomato Puree                                    |         |                                |
+| Other Canned Vegetables        | Other Canned Vegetables        |     125 | Other Canned Vegetables                         |         |                                |
 | Chicken                        | Chicken                        |      60 | Chicken                                         |      60 | Chicken                        |
 | Duck                           | Duck                           |      61 | Duck                                            |         |                                |
 | Guinea Fowl                    | Guinea Fowl                    |      62 | Guinea fowl                                     |         |                                |
@@ -351,12 +374,14 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 | Other Meat                     | Other Meat                     |         |                                                 |      62 | Game birds                     |
 | Egg                            | Egg                            |      64 | Chicken eggs                                    |      70 | Eggs                           |
 | Other Eggs                     | Other Eggs                     |      65 | Other eggs (not chicken)                        |         |                                |
-| Beef                           | Beef                           |         |                                                 |      63 | Beef                           |
-| Mutton                         | Mutton                         |         |                                                 |      64 | Mutton                         |
-| Pork                           | Pork                           |         |                                                 |      65 | Pork                           |
-| Goat                           | Goat                           |         |                                                 |      66 | Goat                           |
-| Other Meat                     | Other Meat                     |         |                                                 |      67 | Other Domestic meat            |
-| Other Meat                     | Other Meat                     |         |                                                 |      68 | Wild game                      |
+| Beef                           | Beef                           |     109 | Fresh Beef (Cattle)                             |      63 | Beef                           |
+| Beef (corned)                  | Beef                           |     115 | Corned Beef                                     |         |                                |
+| Mutton                         | Mutton                         |     111 | Fresh Mutton                                    |      64 | Mutton                         |
+| Pork                           | Pork                           |     112 | Pork                                            |      65 | Pork                           |
+| Goat                           | Goat                           |     110 | Goat (fresh)                                    |      66 | Goat                           |
+| Snail                          | Snail                          |     114 | Snail                                           |         |                                |
+| Other Meat                     | Other Meat                     |     116 | Other Meat (except Poultry)                     |      67 | Other Domestic meat            |
+| Other Meat                     | Other Meat                     |     113 | Bushmeat                                        |      68 | Wild game                      |
 | Milk (fresh)                   | Milk                           |      66 | Fresh milk                                      |      71 | Milk                           |
 | Milk (powder)                  | Milk                           |      67 | Milk powder                                     |         |                                |
 | Baby Milk                      | Milk                           |      68 | Baby milk                                       |         |                                |
@@ -427,8 +452,8 @@ non-foods 80-123 with a fixed DESCRIPTION and 1ST/2ND/3RD PRICE.
 =Data/Prices/G4PRICE.DTA= ships only the per-unit value =price= (no KG
 column, no labels), so =Basis= is the form's stated basis and becomes
 =NumberOfUnits=.  =Preferred Label= is the 1998-99 =harmonize_food= label
-where the axis names the item; Cocoyam leaves, Tomato paste and Snail are
-not on this wave's axis and keep their own label (=Food=own=).
+where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
+=Food=own= until GH #2376 put them on the axis (purchase codes 117, 124, 114).
 
 #+name: harmonize_price_item
 | Code | Label                                                           | Preferred Label                  | Food | Unit         | Basis | Note                                                          |
@@ -462,7 +487,7 @@ not on this wave's axis and keep their own label (=Food=own=).
 | 27   | Orange                                                          | Orange                           | yes  | Kilogram     | 1     |                                                               |
 | 28   | Pineapple fresh                                                 | Pineapple                        | yes  | Kilogram     | 1     |                                                               |
 | 29   | Pineapple juice                                                 | Juice                            | yes  | Kilogram     | 1     | KG-column item on the form                                    |
-| 30   | Cocoyam leaves                                                  | Cocoyam Leaves                   | own  | Kilogram     | 1     | on the 1991-92 axis; the 1998-99 axis has no kontomire label  |
+| 30   | Cocoyam leaves                                                  | Cocoyam Leaves                   | yes  | Kilogram     | 1     |                                                               |
 | 31   | Garden eggs                                                     | Eggplant/Cucumber                | yes  | Kilogram     | 1     |                                                               |
 | 32   | Okro                                                            | Okra                             | yes  | Kilogram     | 1     |                                                               |
 | 33   | Onion                                                           | Onion                            | yes  | Kilogram     | 1     |                                                               |
@@ -470,13 +495,13 @@ not on this wave's axis and keep their own label (=Food=own=).
 | 35   | Pepper (sweet green)                                            | Pepper                           | yes  | Kilogram     | 1     |                                                               |
 | 36   | Pepper (dried)                                                  | Pepper (dry)                     | yes  | Kilogram     | 1     |                                                               |
 | 37   | Tomato (fresh)                                                  | Tomato                           | yes  | Kilogram     | 1     |                                                               |
-| 38   | Tomato (paste)                                                  | Tomato (paste)                   | own  | Kilogram     | 1     | the 1998-99 axis has no tomato-paste label                    |
+| 38   | Tomato (paste)                                                  | Tomato (paste)                   | yes  | Kilogram     | 1     |                                                               |
 | 39   | Fresh beef (with bones)                                         | Beef                             | yes  | Kilogram     | 1     |                                                               |
 | 40   | Goat (fresh)                                                    | Goat                             | yes  | Kilogram     | 1     |                                                               |
 | 41   | Fresh mutton                                                    | Goat                             | yes  | Kilogram     | 1     | axis folds Fresh Mutton into Goat; Description keeps it apart |
 | 42   | Pork                                                            | Pork                             | yes  | Kilogram     | 1     |                                                               |
 | 43   | Bushmeat (smoked) - Grass cutter                                | Other Meat                       | yes  | Kilogram     | 1     | axis codes Bushmeat as Other Meat                             |
-| 44   | Snail (fresh)                                                   | Snail                            | own  | Kilogram     | 1     | on the 1991-92 axis; not on the 1998-99 axis                  |
+| 44   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     |                                                               |
 | 45   | Live Chicken (Local)                                            | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 46   | Live Chicken (Poultry)                                          | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 47   | Chicken eggs                                                    | Egg                              | yes  | Kilogram     | 1     | KG-column item on the GLSS3/4 form (1987 priced each)         |

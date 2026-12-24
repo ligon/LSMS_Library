@@ -337,6 +337,7 @@
   "tests/test_gh926_named_packaged_org.py": 11,
   "tests/test_gh926_packaged_categorical_encoding.py": 13,
   "tests/test_ghanalss_12b.py": 100,
+  "tests/test_ghanalss_1998_food_codes.py": 60,
   "tests/test_ghanalss_8h_farmgate.py": 198,
   "tests/test_ghanalss_aggregate.py": 381,
   "tests/test_ghanalss_community_prices.py": 38,
