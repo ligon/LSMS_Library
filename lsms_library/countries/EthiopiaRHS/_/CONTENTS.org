@@ -2021,8 +2021,6 @@ These codes keep two names, or have a question open:
   The food row of those forms prints only "Teff 1"; their code list prints WHITE
   TEFF 1.  1994a has one code for teff, 100.
 - 71 is Tella for households and Tej in the prices.  See the next section.
-- Price rows whose code is not in =harmonize_community_food= are dropped, among
-  them 58 Lettuce (1997 and 2004) and 70 Tella/Tej (1994a to 1997).
 
 The names of two more codes needed care:
 - 62 is Mutton/Goat, in every round and in the prices.  The household forms print
@@ -2054,3 +2052,21 @@ as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
 - Only 2 rows have code 70.  No household has both, so no two rows merge.
 Some of the 312 may be tej; nothing marks them.  In the price file 70 and 71 are
 two items, so there 71 stays Tej, and it prices no household food from 1994a on.
+
+** Prices that are not served
+Until 2026-12-24 =harmonize_community_food= lacked every item that the 2009 price
+file does not name, so their rows were dropped.  No decision was on record except
+for codes above 100.  22 items were added under their names in =harmonize_food=:
+180 village prices, nearly all of 1997.  Kilogram prices paid by households agree
+where there are any (macaroni 5.25 in the survey, 4.50 paid; honey 13.00 and
+16.00; medians of 1997).  Still dropped:
+- 83 Spices, 72 rows of 1994a to 1997.  In 58 of 60 readings the price is exactly
+  1.00, and in the other two 2.00.  Households paid 5 to 14 birr a kilogram.  The
+  figure looks like a filler, not a price.
+- 77 malt (bikil), 1 row of 1997.  It has no name in =harmonize_food=.
+- 364, 403, 501, 512, 523 and 524, 15 rows of 1997.  No list names them, and
+  codes above 100 were left out when the table was made.
+- =pricenum= in =price1234_rev.tab=, "price per number/piece" (1997 only).  The
+  table serves prices per kilogram.
+Shiferaw has one price, 0.06 birr a kilogram, which is low but is what the file
+says.

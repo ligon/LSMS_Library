@@ -470,7 +470,8 @@ Item-code -> Preferred Label for the ERHS community/market PRICE
 instruments (price1234_rev R1-R4, rd6_kgpr_Mkt R6, price2009 R7).  =Code=
 is the consistent low =item1234= scheme (1=white teff, 2=black teff, ...),
 which is stable across R1-R7.  =Original Label= is the R7 (price2009)
-=foodtype= text (the cleanest in-data label).  =Preferred Label= is the
+=foodtype= text (the cleanest in-data label), or the =price1234_rev= value label
+for an item priced only before 2009.  =Preferred Label= is the
 harmonized j, ALIGNED with the existing =harmonize_food= vocabulary where
 the item overlaps (so a priced food joins food_acquired / crop_production
 on j).  Every Preferred Label here is also one there; a test holds this.
@@ -479,8 +480,9 @@ unresolved: see "Price labels and household labels" in CONTENTS.org.
 
 DRAFT -- the items flagged below are judgement calls (local Amharic names);
 Preferred Labels are the maintainer's curation domain.  Items NOT in this
-table (the high =code= 100+/300+/500+ aggregate codes, ~11% of R1-R4 price
-rows) are dropped by the community_prices script with a logged count.
+table are dropped by the community_prices script with a logged count:
+codes above 100, Spices (83) and malt (77).  See "Prices that are not
+served" in CONTENTS.org before adding one.
 
 #+NAME: harmonize_community_food
 | Code | Original Label             | Preferred Label       |
@@ -493,38 +495,60 @@ rows) are dropped by the community_prices script with a logged count.
 |    6 | Sorghum (Mashila)          | Sorghum               |
 |    7 | Millet (Zengada)           | Millet                |
 |    9 | Horse Beans (Bakela)       | Horse Beans           |
+|   10 | linseed                    | Linseed               |
+|   11 | groundnuts                 | Groundnut             |
+|   12 | sesame                     | Sesame                |
 |   14 | Lentils (Misir)            | Lentils               |
 |   16 | Coffee                     | Coffee                |
 |   17 | Chat                       | Chat                  |
 |   18 | Enset                      | Enset                 |
+|   19 | bananas                    | Banana                |
 |   21 | Gesho                      | Gesho (hops)          |
+|   23 | shiferaw/haleko            | Shiferaw (moringa)    |
+|   24 | dagussa                    | Dagusa (finger millet) |
+|   25 | sunflower                  | Sunflower             |
 |   26 | Potatoes                   | Potato                |
 |   28 | Salata                     | Lettuce               |
+|   29 | pineapple                  | Pineapple             |
 |   31 | Onions                     | Onion                 |
+|   32 | spinach(qosta)             | Spinach               |
 |   33 | Nech Shinkuri (garlic)     | Garlic                |
+|   34 | yam                        | Yam                   |
 |   35 | Fasolia                    | Fasolia (haricot)     |
+|   39 | kocho                      | Kocho                 |
 |   40 | Chick Peas (Shimbra)       | Chick Peas            |
 |   41 | Cow Peas (Ater)            | Cow Peas              |
+|   42 | orange                     | Orange                |
+|   44 | adenguare                  | Adenguare             |
 |   46 | Tomatoes                   | Tomato                |
 |   47 | Vetch                      | Vetch                 |
 |   48 | Nueg                       | Noug                  |
 |   49 | Gommen                     | Kale (Gomen)          |
+|   52 | haricot beans              | Haricot Beans         |
 |   53 | Field Peas                 | Field Peas            |
 |   54 | Fenugreek (abish)          | Fenugreek (Abish)     |
+|   55 | beet root                  | Beetroot              |
+|   56 | carrot                     | Carrot                |
 |   57 | Jinjibel (ginger)          | Ginger                |
+|   58 | selata(lettuce)            | Lettuce               |
 |   59 | Tikl Gommen (cabbage)      | Cabbage               |
 |   61 | Beef (yekebit siga)        | Beef                  |
 |   62 | Goat Meat (yefiyel siga)   | Mutton/Goat           |
+|   63 | shiro/kollo                | Shiro                 |
 |   64 | Butter                     | Butter                |
 |   65 | Milk                       | Milk                  |
 |   67 | Chicken                    | Chicken               |
 |   68 | Eggs                       | Eggs                  |
 |   71 | Tej                        | Tej                   |
+|   72 | birra(bottled)             | Beer (Birra)          |
 |   73 | Araqi/Kathikala            | Araqi/Katikala        |
+|   74 | soft drinks                | Soft Drinks           |
 |   75 | Sugar                      | Sugar                 |
+|   76 | honey                      | Honey                 |
 |   81 | Salt                       | Salt                  |
 |   82 | Cooking Oil                | Cooking Oil           |
 |   84 | Karia                      | Karia (chilli)        |
 |   85 | Berbere                    | Berbere               |
 |   86 | Bread (dabo)               | Bread                 |
+|   87 | macaroni/spaghetti         | Macaroni/Spaghetti    |
 |   90 | Coffee leag                | Coffee leaf/Tea       |

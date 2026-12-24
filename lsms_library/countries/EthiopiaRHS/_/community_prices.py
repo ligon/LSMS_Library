@@ -17,9 +17,9 @@ is NO household i, so the framework does NOT join v from sample().
 
 j = harmonize_community_food Preferred Label (categorical_mapping.org; DRAFT,
 maintainer-curated), aligned with harmonize_food so a priced food joins
-food_acquired / crop_production on j.  Items absent from that table (high
-aggregate codes 100+/300+/500+, ~11% of R1-R4 price rows) are dropped with a
-logged count -- REPORTED prices only, no imputation.
+food_acquired / crop_production on j.  Items absent from that table (codes
+above 100, Spices and malt; see "Prices that are not served" in CONTENTS.org)
+are dropped with a logged count -- REPORTED prices only, no imputation.
 """
 import sys
 import numpy as np
