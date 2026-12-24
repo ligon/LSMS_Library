@@ -1,8 +1,8 @@
 """Ruled2021 raw namespace: invented operands, actual pure helpers and walk.
 
 No Country/Wave construction, source read, committed-map deserialization or
-producer execution. The generator loader executes only its pure decision
-statements against invented covers, excluding getters and JSON writers.
+producer execution. The generator loader calls only its pure decision
+function on invented covers, not its getters and JSON writers.
 """
 import ast
 from copy import deepcopy
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lsms_library.local_tools import format_id, id_walk, RecursiveDict, IdWalkError
+from lsms_library.local_tools import format_id, id_walk, IdWalkError
 
 ROOT = Path(__file__).resolve().parents[1]
 MALI = ROOT / 'lsms_library/countries/Mali'
@@ -227,23 +227,14 @@ def test_16_disposition_namespace_changes_no_operand(pure):
 
 
 def generator(cover18, cover21, pure):
-    tree = ast.parse((MALI / '_/panel_ids.py').read_text())
-    selected = []
-    names = {'baseline_ids', 'panel_mask', 'panel_21', 'candidates', 'cur_set',
-             'ehcvm_21_to_18', 'skipped_chains', 'updated_ids', 'recursive_D'}
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name == '_canonical_i':
-            selected.append(node)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if any(isinstance(t, ast.Name) and t.id in names for t in targets):
-                selected.append(node)
-        elif isinstance(node, ast.For):
-            selected.append(node)
-    env = {'pd': pd, 'mali_i': pure['i'], 'EHCVM21_PREFIX': pure['EHCVM21_PREFIX'],
-           'RecursiveDict': RecursiveDict, 'cover_18': cover18, 'cover_21': cover21}
-    exec(compile(ast.Module(body=selected, type_ignores=[]), 'actual_panel_decisions.py', 'exec'), env)
-    return env
+    """The generator's own decision, on invented covers (it reads and writes only in __main__)."""
+    spec = importlib.util.spec_from_file_location('_mali1494_panel_ids', MALI / '_/panel_ids.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    links, skipped = module.crosswalk(cover18, cover21)
+    prefix = pure['EHCVM21_PREFIX']
+    return {'ehcvm_21_to_18': links, 'skipped_chains': skipped,
+            'updated_ids': {'2021-22': {prefix + cur: prev for cur, prev in links.items()}}}
 
 
 def test_17_generator_keeps_bare_occupancy_and_approved_membership(pure):
@@ -257,7 +248,6 @@ def test_17_generator_keeps_bare_occupancy_and_approved_membership(pure):
     assert got['skipped_chains'] == 1  # moved target held by Non: old omission retained
     assert got['ehcvm_21_to_18'] == {'1001': '1001', '5001': '5001'}
     assert got['updated_ids']['2021-22'] == {'EHCVM21_1001': '1001', 'EHCVM21_5001': '5001'}
-    assert len(got['recursive_D'].data) == 2
     pd.testing.assert_frame_equal(cover, before)
     # The old overconservative chain omission also survives: prefixing output
     # must not turn a bare-coordinate occupancy test into an always-false one.

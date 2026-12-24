@@ -3306,7 +3306,8 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets), =id_walk= moves no s16a, s16c or s16d row, and
+map (0 non-identity entries, 0 repeated targets) [three non-identity entries since 2026-12-24, GH
+#2425; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
 is in the docstring of =_/plot_features.py=, left as it is because editing a =.py= here moves every
@@ -6888,3 +6889,40 @@ parcel mask of =s16aq24a= 98 in =ehcvm_2021_parcel_inputs= is unchanged.
 Looked at and kept (ruling item 3): grappe 853 menage 6, rice seed, 98 kg, and grappe 313
 menage 9, pesticide, 99 L (neither bought; no parcel amount to compare).  Every purchase
 and gift quantity is served as recorded.
+
+* 2026-12-24 -- three households linked by their people, not by their number (GH #2425)
+
+Maintainer, 2026-12-24.  Three 2021-22 households have the people of another 2018-19 household of
+their grappe, not of their own number.  Matched one to one on sex and birth year within one year:
+
+| 2021-22 | its people are 2018-19's | fit there / exactly | fit under the own number | served id, before | now |
+|---------+--------------------------+---------------------+--------------------------+-------------------+---------|
+|   740-9 | 740-10                   | 4 of 5 / 3          | 1 of 5                   |            740009 |  740010 |
+|  740-10 | 740-9                    | 3 of 5 / 1          | 0 of 5                   |            740010 |  740009 |
+| 1145-10 | 1145-12                  | 4 of 4 / 4          | 1 of 3                   |           1145010 | 1145012 |
+
+- *740-9 and 740-10 changed places.*  Then 740-10: a man born 1950, his wife (1960), a daughter
+  (1988), grandchildren (2011, 2014); all but the granddaughter are now under 740-9.  Then 740-9: a
+  man born 1982 with his wife, daughter, sister and mother; the same five places are now under 740-10.
+- *1145-10.*  A man born 1945, his wife (1958) and sons (1985, 1988).  Its cover gives 12 as its
+  2018-19 number.
+- *Today's 1145-12* is another household: a woman of 73 with five children, marked as a replacement,
+  not linked, and none of its people is in 2018-19's 1145-12.  It keeps =EHCVM21_1145012=, so
+  =1145012= and =EHCVM21_1145012= are two households.  No 2021-22 household has the id =1145010=.
+
+The links are still 5,011, of which 5,008 to the same number.  Grounds:
+=Mali::panel_ids::linked-by-people-not-number= in =_/derivations.yml=;
+=Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Only =_/panel_ids.py= decides
+links; the header there says what the cover states for all 6,143 households.
+
+*The stated number.*  5,392 covers, those of the "ménages sélectionnés", give a 2018-19 number
+(=s00q07f2=); 248 give another than their own.  =_/panel_ids.py= follows it only where the grappe
+(=s00q07f1=) is filled too, and leaves the link out where the stated number is in use in 2021-22.
+Neither the stated number nor the own one is reliable alone.  What to do with these 248 is open.
+
+*"Forgotten" means little here.*  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
+member) and blank.  In some grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2;
+321, 423, 776 and 1101 among them) although the people match the 2018-19 roster, so the code cannot
+tell a replaced household there.
+
+Cost: a Mali re-warm.  Ledger: =.coder/ledger/2425-mali-panel-people.md=.
