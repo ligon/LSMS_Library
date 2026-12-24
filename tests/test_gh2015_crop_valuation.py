@@ -244,8 +244,9 @@ def test_a_shipped_factor_serves_kilograms_only_when_passed():
     h2 = value(out, 'h2', 'stored')
     assert h2['KgSource'] == 'shipped' and h2['Quantity_kg'] == 45.0
     record = out.attrs[V.ATTRS_KEY]['Mali']
-    assert record['shipped_factors'] == {'rows_offered': 2, 'rows_rejected_by_screen': 0,
-                                         'rows_served': 2, 'extra_sale_donors_served': 0}
+    assert record['shipped_factors'] == {
+        'rows_offered': 2, 'rows_rejected_by_screen': 0, 'rows_served': 2,
+        'extra_sale_donors_served': 0, 'table_digest': V.factor_table_digest(table, 'Mali')}
     import json
     json.dumps(out.attrs[V.ATTRS_KEY])                # the record stays JSON
     assert record['waves'][W]['kg']['shipped'] == 2
@@ -1026,21 +1027,21 @@ def ethiopia_valued(rows):
     return df
 
 
-def test_ethiopia_is_not_yet_built_with_what_each_wave_records():
-    """Ruling Q8-5, reopened 2026-12-22: a structured "not yet built" record,
+def test_ethiopia_is_reported_separately_with_what_each_wave_records():
+    """Issue 2298 (rulings 2026-12-23): a structured record pointing at its own report,
     not an error, whose reasons state what the waves record (review 889c06b8:
     W1 asks consumption as a share; section 9 records an unfinished harvest
     per field)."""
     rows = [use('a', 'Maize', 'consumed', 1.0, value=1.0)]
     mali = V.gross_output_check(valued(rows), cp_for_check(rows))
-    with pytest.warns(V.GrossOutputNotBuiltWarning, match='not yet built for Ethiopia'):
+    with pytest.warns(V.GrossOutputNotBuiltWarning, match='no rows for Ethiopia'):
         out = V.gross_output_check(ethiopia_valued(rows), cp_for_check(rows))
     assert len(out) == 0 and list(out.columns) == list(mali.columns)
     assert out.attrs[V.GROSS_OUTPUT_ATTRS_KEY] == {}
     assert V.GROSS_OUTPUT_NOT_BUILT_KEY == 'crop_gross_output_not_built'
     rec = out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia']
-    assert (rec['built'], rec['status']) == (False, 'not yet built')
-    assert rec['ruling'].startswith('Q8-5, reopened') and '#2298' in rec['issue']
+    assert (rec['built'], rec['status']) == (False, 'reported separately')
+    assert '#2298 rulings 1-7' in rec['ruling'] and '#2298' in rec['issue']
     assert [r['code'] for r in rec['reasons']] == [
         'consumption_share_only', 'planned_uses', 'no_household_crop_finished_question']
     assert rec['reasons'][0]['waves'] == ['2011-12']
@@ -1049,6 +1050,7 @@ def test_ethiopia_is_not_yet_built_with_what_each_wave_records():
     assert rec['reasons'][2]['waves'] == 'all'
     assert 'per field' in rec['reasons'][2]['text'] and 's9q12g' in rec['reasons'][2]['text']
     assert (rec['waves'], rec['rows']) == ([W], 1)
+    assert 'KgSource' in rec['summary_missing']        # this frame cannot be reported on
     json.dumps(out.attrs)                         # parquet-safe
     # Without crop_production too.
     with pytest.warns(V.GrossOutputNotBuiltWarning):
@@ -1471,7 +1473,7 @@ def test_coverage_price_implied_kilograms_and_the_gap_are_pinned(country):
     assert got_12 == (PINNED_COVERAGE_SECTION_12 if country == 'Ethiopia' else {})
     record = valued.attrs[V.ATTRS_KEY][country]['price_implied_kg']['waves']
     assert record == PINNED_PRICE_IMPLIED[country]
-    if country == 'Ethiopia':                     # not yet built (Q8-5 reopened)
+    if country == 'Ethiopia':                     # its own report (issue 2298)
         return
     cp = c.crop_production(waves=['2021-22'])
     summary = V.gross_output_check(valued, cp).attrs[V.GROSS_OUTPUT_ATTRS_KEY]

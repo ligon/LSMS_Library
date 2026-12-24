@@ -675,6 +675,26 @@ Data Scheme:
     Quantity: float
     materialize: make
 
+  nonfood_expenditures:
+    # GH #2327: what the household paid for each non-food item, Birr as recorded.
+    # Every wave asks one list over the last month and one over the last 12
+    # months; RecallWindow says which.  Never annualised.  No item is in both
+    # lists, so the window is a column and not an index level.
+    #
+    # An NA Expenditure means the amount is not known.  It is NOT evidence of a
+    # purchase:
+    #                                    2011-12  2013-14  later waves
+    #   Yes/No question left blank         1,368      116            0
+    #   Yes, amount left blank                 0       32  3 (2021-22)
+    # In 2011-12, 1,305 of the blanks are 57 households, most of them not
+    # interviewed.  A No has no row.  Nor has an item the wave did not ask or did
+    # not release, and then the label is nowhere in the wave.  Labels, recorded zeros and what
+    # the forms ask: _/CONTENTS.org.
+    index: (t, i, j)
+    Expenditure: float
+    RecallWindow: str
+    Answer: str   # yes, no, blank or undocumented
+
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.  Do
   # NOT register them here (per CLAUDE.md "Derived Tables").
