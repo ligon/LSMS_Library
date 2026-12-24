@@ -410,7 +410,10 @@ Measured on a warm root, `labels='Aggregate'` (base `4eb1cf2ea`): Nigeria
 relabels 25,587 of 66,090 `crop_production` rows (77 crop values become 73;
 5 crops, 7 rows, pass through) and 23,681 of 96,620 `plot_inputs` rows;
 Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
-with no null crop on either side). Benin, Burkina Faso, Cote d'Ivoire,
+with no null crop on either side). Since GH #2374 named the last raw crop
+codes, Nigeria relabels 25,591 of 66,120 `crop_production` rows (76 crop
+values become 72) and none pass through, so that table has no pass-through
+report for Nigeria (measured 2026-12-24). Benin, Burkina Faso, Cote d'Ivoire,
 Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
 have no Aggregate column and now raise, where they used to be served their
 Preferred labels.
