@@ -541,10 +541,29 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 - Changed test files (`scripts-agwem/civpay/civ_wrap.sh`, at `03af64312`, `out/civ-wrap4`): config
   tier (`-m "not requires_s3"`, the five changed files plus `test_derivations.py`) 152 passed;
   plain, data included, 264 passed; through `scripts/private_ci_check.py` and the shard plugin
-  @@WRAP@@.
+  217 of 217 passed (0 failures, 0 errors, 0 skips).
 - The related data test files (`scripts-agwem/civpay/civ_cand_files.txt`, 24 files, through the CI
-  wrapper, `out/civ-cand2`): @@CAND@@.
-- Unit tier as `ci.yml` runs it (`out/civ-unit`): @@UNIT@@.
+  wrapper, `out/civ-cand4`, at `f5391bec7`, whose code is `03af64312`'s): 1,031 tests, 1,030
+  passed, 0 failures, 0 errors, 1 skip (`test_feature_canonical_index.py`, declared); marked skips
+  0.  A first run at `03af64312`, with six workers, reported one error, which its JUnit file (lost
+  with the work directory) does not name; the rerun with four workers had none.
+- Unit tier as `ci.yml` runs it (`out/civ-unit2`, at `f5391bec7`, eight workers): 23,156 passed,
+  7,509 skipped, 4 xfailed, 3 failed.  A worker crashed, xdist's scheduler then stalled, and the run
+  was stopped at 99%; the six files it never reached pass alone (`out/civ-unit5`, 6 passed).  The
+  three failures, rerun alone at this head and at `9e88bb898` on the same node (`out/civ-unit3`,
+  `civ-unit3b`, `civ-unit4`), fail or skip the same way at both, and neither country's hashes move
+  on this branch:
+  - `test_gh1288_mali_2018_plot_features_named_source` (2 waves) and
+    `test_gh1288_malawi_2016_plot_features_named_source`: each cold build runs in a subprocess with
+    a 75 s limit, and all three time out at both commits under load.  With one worker the Mali pair
+    passes (53 s and 71 s) and the Malawi test times out at its fourth build.
+  - `test_gh2210_metrology_sales::test_malawi_sales_fit_and_withhold_a_household`: its fixture
+    builds Malawi 2019-20 `crop_production` cold, `make` exits 2 at both commits, and the test
+    skips (571 s at the base).  Under load it passed pytest's 600 s limit, which kills the worker.
+
+  A first run at `03af64312` (`out/civ-unit`) stopped at 64% the same way; its failure
+  (`test_niger_make_integration`, `people_last7days`) and the test on its crashed worker
+  (`test_gh1696_parcel_country_carrier`, Mali) both pass in the run above.
 - Mutants (`out/civ-mut`, `scripts-agwem/civpay/civ_mut.py`, at `03af64312`; the CIV tests of five
   files, 51 on the clean tree, all passing): every one killed.
 
@@ -666,7 +685,10 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 >
 >   The positive control moves Togo's 23 and 23.  The `data_info.yml` note alone moves nothing.
 >   So merging re-warms those five countries.
-> - @@TESTS@@
+> - Tests (ledger §9b): the changed files 217 of 217 through the CI wrapper; the 24 related data
+>   files 1,030 of 1,031, with one declared skip; the unit tier 23,156 passed, and its 3 failures
+>   fail or skip the same way at the base; 11 mutants, all killed; no
+>   `terminate called without an active exception`.
 >
 > **Still open for the maintainer** (served as filed; ledger §7):
 > - quantities bought equal to the amount paid;
