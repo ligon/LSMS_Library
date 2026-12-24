@@ -1,6 +1,7 @@
 # GH #2425: Mali 2021-22, which 2018-19 household a household is
 
-Per-task prior-art ledger. Branch `sweep/mali-panel-people-20261224`, from development 555f16471.
+Per-task prior-art ledger. Branch `sweep/mali-panel-people-20261224`, from development 555f16471;
+development dc34b5ec0 merged in on 2026-12-24.
 
 ## 1 Task and rulings
 
@@ -53,7 +54,30 @@ today's 684-3 has three others with its own head). One id cannot serve both. The
 
 ## 4 Checks
 
-(Builds, hashes and mutants: filled in after the runs.)
+All on 2026-12-24, twice: first `abf414f8a` against development `555f16471`, then the merge
+`7933087b4` (with development `dc34b5ec0`, GH #2440's new table included) against `dc34b5ec0`.
+
+- *Cold, every table* (27, then 28): after renaming the 44 ids in base's 2021-22 rows, every table is
+  equal, row for row and value for value, and `Feature()` serves the same number of rows. `planned_crop_sales`
+  has the new ids too.
+- *Warm, a second time in the process, and with `assume_cache_fresh=True`*: equal to the cold build. *2021-22
+  alone, on a second cold root*: equal to the 2021-22 rows of the whole build.
+- *Cache hashes* (every country, config only), against `dc34b5ec0`: 29 of 591 country-table and 116 of
+  2,506 wave-table hashes move, all Mali's and all of its; 0 of 54 build fingerprints. That
+  Mali moves is the positive control. (Against `555f16471`: 28 of 588, 112 of 2,495, 0 of 53.)
+- *Tests with data*, before the merge: the 16 changed or related files through the CI shard plugin, 700 passed,
+  2 skipped (they want a cached Uganda); the four files that pin the map, 141 passed; every other test that
+  names Mali, 1,671 passed, 20 skipped. The step of the last recorded one process killed for memory; no test
+  failed. After the merge: the seven changed test files and ten related ones (planned sales, price names,
+  derivations, consumption, strata, `id_walk`, panel ids and attrition), 643 passed, 2 skipped.
+- *Mutants*, 19, before the merge, all caught: a linked household left on its raw id; a link missing from
+  `panel_ids.json`; 740-9 and 740-10 back; 105-12 back; 684-1 linked again; one of the nine not linked; a 24th
+  by name; a tenth against the flag; two linked to one allowed; a target that does not exist allowed; a named
+  household flagged Oui allowed; the guard of GH #536 back; a stated number with its grappe followed; 27-10
+  left on its 2018-19 id; 45-2 linked again; a 13th unlinked by name; 45-2 put with the eleven; an "other
+  people" household flagged Non allowed; `panel_ids.json` written without the prefix.
+- `check_panel_consistency('Mali')` passes on a current cache (in the tests). On an outdated one it reports
+  mixed ids until `household_roster()` has been read once: it does not check the cached file (development too).
 
 ## 5 Not done
 
@@ -135,6 +159,8 @@ before 2018 were not there in 2018-19; the rest is unclear. One reading, not a r
 > 248 covers state another earlier number than the household's own. For most the people do not settle
 > which is right, and those stay as they were. Households where nobody seems to remain wait for #2430:
 > Mali's roster has no code for "gone", and birth years are too badly recorded to tell.
+>
+> `panel_weight` is unchanged: one ruling for all the EHCVM countries is pending.
 >
 > In a cold build only the ids of these 44 households change: no row or value moves, and the three earlier
 > waves are untouched. Every Mali cache rebuilds once; no other country's does.
