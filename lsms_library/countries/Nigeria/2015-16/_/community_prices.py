@@ -25,6 +25,8 @@ are normalised to per-g / per-cl and the blank g/cl package prices are dropped).
 The blank-size Kg / l rows are SERVED as recorded since GH #587's "Measure PH,
 then align" (2026-11-13): they price per kilogram / per litre, as PP's do.
 t = 2016Q1 (post-harvest quarter).
+`UnitCodeConflict` (GH #2176): the round's household card gives most of the C8 unit
+numbers to other containers.  The recorded label is served and the row is marked.
 
 Post-planting round (GH #587, rulings 2026-11-12): the PP COMMUNITY
 questionnaire prices food too, in Section C2 (sectc2a_plantingw3.dta (1st location, obs 1) + sectc2b_plantingw3.dta (2nd, obs 2)), so
@@ -40,7 +42,8 @@ import sys
 
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
-from nigeria import PH_QUARTER, community_prices_for_wave, _crop_labels
+from nigeria import (PH_QUARTER, W3_PH_HOUSEHOLD_UNIT_CARD, _crop_labels,
+                     community_prices_for_wave)
 from pp_community_prices import combine_rounds, pp_community_prices_for_folder
 
 crop_labels = _crop_labels()
@@ -54,7 +57,7 @@ for obs, f in ((1, '../Data/sectc8a_harvestw3.dta'),
     dec = get_dataframe(f, convert_categoricals=True)
     frames.append(dict(df=raw, dec=dec, ea='ea', item='item_cd',
                        price='c8q3', unit='c8q2', size_text='c8q2b',
-                       obs=obs))
+                       obs=obs, household_card=W3_PH_HOUSEHOLD_UNIT_CARD))
 
 df = community_prices_for_wave(t, frames, mode='codes',
                               crop_labels=crop_labels)

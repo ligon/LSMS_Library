@@ -204,6 +204,22 @@ class TestBuilt:
         assert len(both) == 2852
         assert int((both[1] != both[2]).sum()) == 1134
 
+    def test_unit_code_conflict_marks_2016q1_only(self, cp, nigeria_module):
+        # GH #2176: every C8 number from 11 to 112, whose household container differs.
+        flag = cp['UnitCodeConflict']
+        w3 = cp.index.get_level_values('t') == '2016Q1'
+        assert flag[~w3].isna().all() and flag[w3].notna().all()
+        assert flag[w3].groupby(level='obs').sum().to_dict() == {1: 15167, 2: 5288}
+        # The household file's own labels are the card the mark is read from.
+        from lsms_library.local_tools import get_dataframe
+        path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
+        code = get_dataframe(path, convert_categoricals=False)['s10bq3b']
+        label = get_dataframe(path)['s10bq3b']
+        pairs = pd.DataFrame({'code': code, 'label': label.astype('string')}).dropna().drop_duplicates()
+        assert len(pairs) > 30
+        assert not nigeria_module.unit_code_conflict(
+            pairs['code'], pairs['label'], nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD).any()
+
     def test_derivation_inputs_join_the_served_grain(self):
         path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'
         spec = importlib.util.spec_from_file_location('_ng_w3_mapping_637', path)

@@ -725,7 +725,10 @@ def combine_rounds(ph, pp):
         out[column] = out[column].astype('string')
     out['Price'] = out['Price'].astype('float64')
     out.attrs = {}
-    return out[['Price', 'Derivation', 'Size']]
+    # W3's PH rows only (GH #2176); NA on the PP rows, which were not compared.
+    flag = [c for c in ('UnitCodeConflict',) if c in out]
+    out[flag] = out[flag].astype('boolean')
+    return out[['Price', 'Derivation', 'Size', *flag]]
 
 
 # -------------------------------------------------------- registry inputs ---

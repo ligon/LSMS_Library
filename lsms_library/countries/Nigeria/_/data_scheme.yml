@@ -1022,6 +1022,12 @@ Data Scheme:
     Size:
       type: str
       optional: true
+    # GH #2176, 2016Q1 only (NA in every other round, not compared): the
+    # recorded unit number is another container on that round's household card,
+    # or is not on it.  `u` stays the recorded label.
+    UnitCodeConflict:
+      type: bool
+      optional: true
     materialize: make
 
   nonfood_expenditures:
