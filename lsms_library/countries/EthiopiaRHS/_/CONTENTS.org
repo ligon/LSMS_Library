@@ -2019,9 +2019,7 @@ These codes keep two names, or have a question open:
 - 1 is Teff for households in 1994b and 1995 and Teff (white) in the prices.
   The food row of those forms prints only "Teff 1"; their code list prints WHITE
   TEFF 1.  1994a has one code for teff, 100.
-- 71 is served as Tella in 1994b and 1995 and as Tej in 1997 and in the prices.
-  The code lists print TELLA 70 and TEJ 71, but a printed row reads "tella/tej
-  71" and the 1994b and 1995 files label 71 "Tella/tej".  Not settled.
+- 71 is Tella for households and Tej in the prices.  See the next section.
 - Price rows whose code is not in =harmonize_community_food= are dropped, among
   them 58 Lettuce (1997 and 2004) and 70 Tella/Tej (1994a to 1997).
 
@@ -2041,3 +2039,16 @@ The names of two more codes needed care:
 
 Also in =price2009.tab=: 65 has a Milk line and a Yoghourt line in each village.
 =community_prices= serves their mean as Milk.
+
+** 1997 code 71 is Tella, not Tej
+Until 2026-12-24 its 312 rows were served as Tej, from the file's label "tej" and
+the code list, which prints TELLA 70 and TEJ 71.  But the food row the interviewer
+filled in reads "tella/tej 71" (p. 84), as in 1994b and 1995, where 71 is served
+as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
+- They cost 0.5 birr a tassa and 0.5 a birchiko.  71 cost 0.5 and 0.33 in 1994b
+  and 1995.
+- In the 1997 price survey tej costs 1.16 birr on average, tella 0.60.
+- 202 of the 290 households with 71 in 1997 had it in 1994b or 1995.
+- Only 2 rows have code 70.  No household has both, so no two rows merge.
+Some of the 312 may be tej; nothing marks them.  In the price file 70 and 71 are
+two items, so there 71 stays Tej, and it prices no household food from 1994a on.

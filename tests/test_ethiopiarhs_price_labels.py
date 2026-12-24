@@ -42,7 +42,7 @@ def test_one_code_has_two_names_only_where_contents_org_says_why(food, price):
     assert differ == {
         '1': {'1994b': teff, '1995': teff},
         '28': {'1994b': tobacco, '1997': tobacco},
-        '71': {'1994b': tella, '1995': tella},
+        '71': {'1994b': tella, '1995': tella, '1997': tella},
     }
 
 

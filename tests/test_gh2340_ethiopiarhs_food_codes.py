@@ -40,7 +40,7 @@ RESOLVED = {
              '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera',
              '94': 'Juice', '96': 'Wine', '98': 'Kiba-Nueg'},
     '1997': {'7': 'Millet', '36': 'Fruit', '47': 'Vetch', '48': 'Noug',
-             '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
+             '70': 'Tella', '71': 'Tella', '49': 'Kale (Gomen)', '91': 'Cactus fruit (Beles)'},
 }
 # Served as numbers: {(wave, code): served rows}.
 UNRESOLVED = {('1994a', '223'): 6}

@@ -208,7 +208,7 @@ round-1 crosswalk, or from the survey's list for all rounds (GH #2340;
 evidence per code in CONTENTS.org).  1994a 223 is left out and
 served as its number.  Do not copy a code across from another round's
 column.  A label with two codes in one round has
-a second row (Tella, 1995).  "Zengada" is Millet.
+a second row (Tella, 1995 and 1997).  "Zengada" is Millet.
 
 #+NAME: harmonize_food
 | Preferred Label        | Aggregate       | Bellemare-etal13 Label | 1989 | 1994a | 1994b | 1995 | 1997 |
@@ -310,9 +310,9 @@ a second row (Tella, 1995).  "Zengada" is Millet.
 | Teff                   | Cereals         | Teff                   | ---  | 100   | 1     | 1    | ---  |
 | Teff (black)           | Cereals         | Teff                   | 2    | ---   | 2     | 2    | 2    |
 | Teff (white)           | Cereals         | Teff                   | 1    | ---   | ---   | ---  | 1    |
-| Tej                    | Beverages       | Beverages              | 83   | ---   | ---   | ---  | 71   |
-| Tella                  | Beverages       | Beverages              | 84   | 161   | 71    | 71   | 70   |
-| Tella                  | Beverages       | Beverages              | ---  | ---   | ---   | 70   | ---  |
+| Tej                    | Beverages       | Beverages              | 83   | ---   | ---   | ---  | ---  |
+| Tella                  | Beverages       | Beverages              | 84   | 161   | 71    | 71   | 71   |
+| Tella                  | Beverages       | Beverages              | ---  | ---   | ---   | 70   | 70   |
 | Tobacco                | Other           | Other                  | ---  | ---   | 28    | ---  | 28   |
 | Tomato                 | Vegetables      | Vegetables             | 51   | 198   | 46    | 46   | 46   |
 | Turmeric               | Condiments      | Condiments             | ---  | ---   | 89    | 89   | 89   |
