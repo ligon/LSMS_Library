@@ -225,23 +225,22 @@ def test_the_error_is_never_read_as_a_failed_build(ng):
 def script_calls():
     """Every input constructor call in plot_inputs.py, in order: (wave, file,
     constructor, [spec dicts]), the file being the last `_read` bound to the
-    call's first argument.  A W1-W3 fertilizer call reads its file and channels
-    from `FERT_LONG_SOURCES[wave]`, which is where they are taken from."""
+    call's first argument.  A W1-W3 fertilizer call names its file in
+    `_fert_file(wave, '<literal>')` and takes its channels from
+    `FERT_LONG_SOURCES[wave]`, which `_fert_file` checks the literal against."""
     tree = ast.parse(SCRIPT.read_text())
     files, calls, source = {}, [], None
     for node in tree.body:
-        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
-                and getattr(node.value.value, 'id', None) == 'FERT_LONG_SOURCES'):
-            source = node.value.slice.value
-            assert [e.id for e in node.targets[0].elts] == ['file', 'channels']
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                and getattr(node.value.func, 'id', None) == '_fert_file'):
+            source, literal = (a.value for a in node.value.args)
+            assert [e.id for e in node.targets[0].elts] == ['path', 'channels']
+            assert literal == f'../{source}/Data/' + NG.FERT_LONG_SOURCES[source][0]
+            files['path'] = literal
         if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
                 and getattr(node.value.func, 'id', None) == '_read'):
             arg = node.value.args[0]
-            if isinstance(arg, ast.BinOp):
-                assert arg.left.value == f'../{source}/Data/' and arg.right.id == 'file'
-                path = arg.left.value + NG.FERT_LONG_SOURCES[source][0]
-            else:
-                path = arg.value
+            path = files[arg.id] if isinstance(arg, ast.Name) else arg.value
             for name in node.targets[0].elts:
                 files[name.id] = path
         call = node.value if isinstance(node, ast.Expr) else None
@@ -270,6 +269,28 @@ def script_calls():
             path = files[inner.args[0].id]
             calls.append((re.match(r'\.\./(\d{4}-\d{2})/', path).group(1), path[3:], func, specs))
     return calls
+
+
+def test_each_fertilizer_file_is_a_literal_in_the_script():
+    """The cache hash takes a source's DVC sidecar only from a string literal in
+    the table script (`local_tools.scan_script_data_refs`), so the W1-W3 files
+    must be written out there, not built from FERT_LONG_SOURCES; otherwise a new
+    release of the file would not rebuild the table."""
+    from lsms_library.local_tools import scan_script_data_refs
+    refs = set(scan_script_data_refs(SCRIPT))
+    for wave, (file, _) in NG.FERT_LONG_SOURCES.items():
+        assert f'../{wave}/Data/{file}' in refs, wave
+
+
+def test_the_script_refuses_a_file_its_sources_do_not_name():
+    tree = ast.parse(SCRIPT.read_text())
+    helper = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_fert_file')
+    space = {'FERT_LONG_SOURCES': NG.FERT_LONG_SOURCES}
+    exec(compile(ast.Module(body=[helper], type_ignores=[]), str(SCRIPT), 'exec'), space)
+    w2 = '../2012-13/Data/' + NG.FERT_LONG_SOURCES['2012-13'][0]
+    assert space['_fert_file']('2012-13', w2) == (w2, NG.FERT_LONG_SOURCES['2012-13'][1])
+    with pytest.raises(RuntimeError, match=r'2012-13: the script reads'):
+        space['_fert_file']('2012-13', '../2012-13/Data/Post Planting Wave 2/Agriculture/sect11c2_plantingw2.dta')
 
 
 def test_the_w2_block_reads_the_questionnaires_columns():

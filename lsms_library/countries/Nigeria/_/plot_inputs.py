@@ -85,6 +85,19 @@ def _read(f):
     return raw, dec
 
 
+def _fert_file(wave, path):
+    """The W1-W3 fertilizer file, and its channels.  *path* is written out in
+    full at the call: the cache hash takes a source's DVC sidecar only from a
+    string literal in this script (local_tools.scan_script_data_refs), so a
+    path built from FERT_LONG_SOURCES would let a new release of the file go
+    unnoticed.  It must be the file FERT_LONG_SOURCES gives the wave."""
+    file, channels = FERT_LONG_SOURCES[wave]
+    if path != f'../{wave}/Data/{file}':
+        raise RuntimeError(f'Nigeria plot_inputs {wave}: the script reads {path!r}, '
+                           f'nigeria.FERT_LONG_SOURCES names {file!r} (GH #2373)')
+    return path, channels
+
+
 pieces = []
 
 # ============================ W1 2010-11 =============================
@@ -107,8 +120,9 @@ parts.append(seed_rows_for_wave(
     line='cropid'))                     # GH #2351: the roster's own line id
 
 # -- fertilizer (sect11d): leftover/free/comm-1/comm-2, type-per-channel.
-file, channels = FERT_LONG_SOURCES['2010-11']
-fraw, fdec = _read('../2010-11/Data/' + file)
+path, channels = _fert_file('2010-11', '../2010-11/Data/Post Planting Wave 1/'
+                                       'Agriculture/sect11d_plantingw1.dta')
+fraw, fdec = _read(path)
 parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
                                   type_labels=FERT_TYPE_LABELS))
 
@@ -141,8 +155,9 @@ parts.append(seed_rows_for_wave(
 # W2's purchase questions sit later than W1's (Q15/Q16, Q27/Q28), and its free
 # amount is read in hundredths of a kilogram, a registered derivation stamped on
 # the rows it reaches (Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
-file, channels = FERT_LONG_SOURCES['2012-13']
-fraw, fdec = _read('../2012-13/Data/' + file)
+path, channels = _fert_file('2012-13', '../2012-13/Data/Post Planting Wave 2/'
+                                       'Agriculture/sect11d_plantingw2.dta')
+fraw, fdec = _read(path)
 parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
                                   type_labels=FERT_TYPE_LABELS))
 
@@ -178,8 +193,8 @@ parts.append(seed_rows_for_wave(
 
 # Fertilizer: post-harvest secta11d.  leftover/free/purch-1/purch-2 +
 # organic.  Organic recorded with its own qty/unit (s11dq37a/b).
-file, channels = FERT_LONG_SOURCES['2015-16']
-fraw, fdec = _read('../2015-16/Data/' + file)
+path, channels = _fert_file('2015-16', '../2015-16/Data/secta11d_harvestw3.dta')
+fraw, fdec = _read(path)
 parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
                                   type_labels=FERT_TYPE_LABELS))
 # Organic fertilizer (separate qty/unit block, no type code).
