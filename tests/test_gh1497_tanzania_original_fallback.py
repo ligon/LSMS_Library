@@ -176,12 +176,14 @@ def test_importing_the_generator_reads_and_writes_nothing(monkeypatch):
 #: The 8 links the ruling moved: (family, canonical id, old key, new key).  The
 #: old key is the first-cover-row split-off, the new one the ORIGINAL household.
 #: 0218-001 is the one family outside the ruling's 17 (outside the 238-pair cohort).
+#: GH #2425 corrected the 2014-15 id that 0228-001 passes on (it was 07010211740071), and
+#: that of 0627-001 below (it was 17040230010020-s02).  The households chosen are the same.
 MOVED = (
     ("0067-001", "03020073010086", "0067-001-001", "0067-001-002"),
     ("0106-001", "04060190020673-s02", "0106-001-002", "0106-001-003"),
     ("0175-008", "0175-008", "0175-008-002", "0175-008-003"),
     ("0218-001", "07010163570091", "0218-001-001", "0218-001-003"),
-    ("0228-001", "07010211740071", "0228-001-003", "0228-001-005"),
+    ("0228-001", "0936-001", "0228-001-003", "0228-001-005"),
     ("0467-001", "11060023310075", "0467-001-002", "0467-001-003"),
     ("0610-103", "0610-103", "0610-103-002", "0610-103-007"),
     ("0850-001", "55020180210034", "0850-001-002", "0850-001-003"),
@@ -206,7 +208,7 @@ def test_committed_json_carries_the_eight_moved_links():
 NO_ORIGINAL = (
     ("0129-004", "0129-004", "0129-004-003", "0129-004-004", "first_cover_row_no_former_head"),
     ("0448-002", "0448-002", "0448-002-002", "0448-002-003", "first_cover_row_no_former_head"),
-    ("0627-001", "17040230010020-s02", "0627-001-001", "0627-001-002", "former_head_household"),
+    ("0627-001", "17040230010020-s04", "0627-001-001", "0627-001-002", "former_head_household"),
     ("0684-001", "18060110010040", "0684-001-002", "0684-001-004", "first_cover_row_no_former_head"),
     ("0684-005", "0684-005", "0684-005-001", "0684-005-002", "former_head_household"),
     ("0687-006", "0687-006", "0687-006-001", "0687-006-002", "former_head_household"),
