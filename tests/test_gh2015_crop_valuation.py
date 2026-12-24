@@ -857,7 +857,7 @@ def test_valuation_inputs_returns_the_derived_rows_on_the_served_keys():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia', 'Uganda'])
 def test_a_valued_call_changes_no_default_value(country):
     import lsms_library as ll
     from lsms_library.derivations import ATTRS_KEY
@@ -1192,7 +1192,7 @@ def test_the_check_on_the_served_frames(country):
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia', 'Uganda'])
 def test_derivation_inputs_join_to_the_served_rows(country):
     """Through the public route, the inputs of every valuation entry are exactly
     the served rows that entry stated, on the served frame's own index."""

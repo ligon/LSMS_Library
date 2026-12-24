@@ -10,7 +10,8 @@ locators (--public-test-failures; GH #2145 adds, per failing case, the line
 in that checked-in file where it failed and the exception's class name, each
 published only when validated against the checked-in source: a line number
 within the blob, a builtin exception or a class the revision's Python
-sources define), and, for the Windows script build only,
+sources define; and the ten slowest tests, by the same file/function
+locators, in whole seconds), and, for the Windows script build only,
 pin results (--public-pins, GH #1716; ledger 1294 addendum). A pin line
 repeats an entry of the workflow's own EXPECT variable, which is checked in
 and already public, and adds two things about the child's RESULT line for
@@ -66,6 +67,8 @@ _CLASSNAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 # prints it, read from the private JUnit text only to be validated.
 _EXCEPTION_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){0,15}")
 _MAX_EXCEPTION_LOOKUPS = 8
+_JUNIT_SECONDS = re.compile(r"[0-9]{1,6}(?:\.[0-9]{1,9})?")
+_SLOWEST_TESTS = 10
 # GH #1716 pins: EXPECT="Country:table=rows:digest,..." and the child's line
 # f"RESULT {spec} rows=... cols=... waves=... digest={digest:012x} ({secs:.0f}s)".
 _PIN_STAGE = "windows-script-build"
@@ -295,6 +298,62 @@ def _failure_exception_name(node) -> str | None:
     return name
 
 
+def _checked_in_place(case, root: Path, revision: str | None, cache: dict) -> tuple[str, str] | None:
+    """``(file, function)`` of a JUnit case, only as the revision declares them.
+
+    The parameter ID is cut off first.  ``cache`` holds the sources already
+    read, at most ``_MAX_PUBLIC_LOCATIONS`` of them.
+    """
+    name = case.get("name", "").partition("[")[0]
+    classname = case.get("classname", "")
+    file = case.get("file")
+    if not (revision is not None and re.fullmatch(r"[0-9a-f]{40}", revision)
+            and len(name) <= 128 and _PUBLIC_NAME.fullmatch(name)
+            and len(classname) <= 512
+            and (not classname or _CLASSNAME.fullmatch(classname))
+            and (file is None or (len(file) <= 240 and _PUBLIC_TEST_PATH.fullmatch(file)))):
+        return None
+    components = classname.split(".") if classname else []
+    candidates = ([file] if file is not None else [
+        "/".join(components[:i]) + ".py" for i in range(1, min(len(components), 16) + 1)
+        if components[i - 1].startswith("test_")])
+    for candidate in candidates:
+        if not _PUBLIC_TEST_PATH.fullmatch(candidate):
+            continue
+        module = candidate[:-3].split("/")
+        if components and components[:len(module)] != module:
+            continue
+        classes = tuple(components[len(module):]) if components else ()
+        if candidate not in cache and len(cache) < _MAX_PUBLIC_LOCATIONS:
+            cache[candidate] = _checked_in_source(root, revision, candidate)
+        if (classes, name) in (cache.get(candidate) or ((), 0))[0]:
+            return candidate, name
+    return None
+
+
+def _junit_slowest(path: Path, root: Path, revision: str | None) -> list[tuple[int, str]]:
+    """``(whole seconds, file::function)`` of the slowest tests, slowest first.
+
+    A test's time is that of its slowest case, set-up included, because
+    ``--timeout`` limits each case.  Tests under one second are left out.  The
+    name passes the check a failure's name passes; all tests that do not pass it
+    share one ``(unnamed)`` line, so a slow one is still seen.
+    """
+    document = _junit_root(path)
+    if document is None:
+        return []
+    timed = [(float(case.get("time")), number, case)
+             for number, case in enumerate(document.iter("testcase"))
+             if _JUNIT_SECONDS.fullmatch(case.get("time", ""))]
+    cache, slowest = {}, {}
+    for seconds, _, case in sorted(timed, key=lambda item: (-item[0], item[1])):
+        if seconds < 1 or len(slowest) == _SLOWEST_TESTS:
+            break
+        place = _checked_in_place(case, root, revision, cache)
+        slowest.setdefault("(unnamed)" if place is None else "::".join(place), int(seconds))
+    return [(seconds, name) for name, seconds in slowest.items()]
+
+
 def _junit_failure_locations(path: Path, root: Path, revision: str | None):
     """Return only source-validated file/function identifiers and numeric counts.
 
@@ -322,31 +381,8 @@ def _junit_failure_report(path: Path, root: Path, revision: str | None):
             "failures" if case.find("failure") is not None else None)
         if outcome is None:
             continue
-        matched = None
-        name = case.get("name", "").partition("[")[0]
-        classname = case.get("classname", "")
-        file = case.get("file")
-        if (revision is not None and re.fullmatch(r"[0-9a-f]{40}", revision)
-                and len(name) <= 128 and _PUBLIC_NAME.fullmatch(name)
-                and len(classname) <= 512
-                and (not classname or _CLASSNAME.fullmatch(classname))
-                and (file is None or (len(file) <= 240 and _PUBLIC_TEST_PATH.fullmatch(file)))):
-            components = classname.split(".") if classname else []
-            candidates = ([file] if file is not None else [
-                "/".join(components[:i]) + ".py" for i in range(1, min(len(components), 16) + 1)
-                if components[i - 1].startswith("test_")])
-            for candidate in candidates:
-                if not _PUBLIC_TEST_PATH.fullmatch(candidate):
-                    continue
-                module = candidate[:-3].split("/")
-                if components and components[:len(module)] != module:
-                    continue
-                classes = tuple(components[len(module):]) if components else ()
-                if candidate not in cache and len(cache) < _MAX_PUBLIC_LOCATIONS:
-                    cache[candidate] = _checked_in_source(root, revision, candidate)
-                if (classes, name) in (cache.get(candidate) or ((), 0))[0]:
-                    matched = (outcome, candidate, name)
-                    break
+        place = _checked_in_place(case, root, revision, cache)
+        matched = None if place is None else (outcome, *place)
         if matched is None or (matched not in locations and len(locations) >= _MAX_PUBLIC_LOCATIONS):
             unmapped[outcome] += 1
         else:
@@ -613,6 +649,7 @@ def main(argv: list[str] | None = None) -> int:
     wants_junit = False
     wants_locations = False
     diagnostics = None
+    slowest = []
     wants_receipt = False
     receipt = "wrapper stopped early"
     undeclared = []
@@ -699,6 +736,8 @@ def main(argv: list[str] | None = None) -> int:
                                          _junit_collection_skips(junit), _junit_skips(junit))
                 if isinstance(receipt, dict):
                     undeclared = _undeclared_skips(receipt, source_root)
+            if wants_locations:         # last: it decides nothing
+                slowest = _junit_slowest(junit, source_root, source_head)
     except KeyboardInterrupt:
         status = 130
     except Exception:
@@ -738,7 +777,9 @@ def main(argv: list[str] | None = None) -> int:
                 summary[0] = f"private-ci-check stage={stage} exit={status}"
             # In the summary, so that the public annotation below carries it.
             summary += [f"shard receipt unavailable: {receipt}", *undeclared]
-    print("\n".join(summary + shard_lines))
+    # Not in the summary: the public annotation below is about failures.
+    slow_lines = [f"junit slowest {seconds}s {name}" for seconds, name in slowest]
+    print("\n".join(summary + slow_lines + shard_lines))
     if (wants_locations and stage == "data-tests" and status != 0
             and os.environ.get("GITHUB_ACTIONS") == "true"):
         # The check metadata gets exactly the existing public lines, not child

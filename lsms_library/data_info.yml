@@ -1339,6 +1339,13 @@ Columns:
       type: str
       optional: true
       note: On a not-asked row, what certifies the skip ("file.variable = code", or a form's file).
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of a construction
+        on this row.  First instance: Tanzania 2012-13, two households whose
+        round-3 key the panel release later corrected.
     activity:
       type: str
       note: |
@@ -1385,7 +1392,7 @@ Columns:
       note: |
         cover: a household-questionnaire screen.  agriculture-module: a gate
         inside the agriculture, livestock or fishery form.  plot-roster: the
-        gate heading a plot roster (EHCVM 16A.00).
+        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01).
       spellings:
         cover: []
         agriculture-module: []
@@ -2893,12 +2900,11 @@ Columns:
       type: str
       optional: true
       note: |
-        Where `u` comes from: `recorded` (the use's own unit question), or
+        Where `u` comes from: `recorded` (the use's own unit question),
         `instrument` (the question fixes the unit: Ethiopia's kilo + gram
-        questions).  NA where the row has no unit.  The rulings' third value,
-        `harvest-record` (a use with no unit question of its own takes the
-        harvest record's: Uganda, ruling Q2), is served by no country yet; it
-        arrives with the Uganda build.
+        questions), or `harvest-record` (a use with no unit question of its own
+        takes the harvest record's: Uganda's uses other than the sale, ruling
+        Q2).  NA where the row has no unit.
     condition:
       type: str
       optional: true
@@ -3541,7 +3547,8 @@ Columns:
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
         Rows exist only where the household reported the item.  In Ethiopia
-        an item the household left unanswered is a row too, with NA (GH #2327).
+        and Nigeria an item left unanswered is a row too, with NA (GH #2327,
+        #2346).
     RecallWindow:
       type: str
       optional: true
@@ -3559,7 +3566,8 @@ Columns:
       note: |
         The recorded answer to the item's Yes/No question, on the rows served:
         'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
-        A plain No with no amount has no row.  Ethiopia only (GH #2327).
+        A plain No with no amount has no row.  Ethiopia (GH #2327) and Nigeria
+        (GH #2346).
   consumption:
     # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
     # producer's OWN household consumption aggregate, served natively and long:
