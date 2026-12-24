@@ -270,7 +270,7 @@ unchanged (24, 1, 10, 10).
 | mutants, at `bffffbbf7` | 13 of 13 killed (below); the unmutated control passes 72 of 72 |
 | tests with data, at `bffffbbf7` | every test file that names Nigeria in its file name (72), with the files that reach Nigeria's `plot_inputs`, `nitrogen_kg` or `fertilizer_rate` (`test_867_nitrogen_content`, `test_962_unit_sentinel`, `test_comparable_set_kinds`, `test_a5_sale_above_harvest`, `test_gh1460_crop_level`, `test_feature_canonical_index`, `test_build_transform_hash`), after the builds `.github/pr_data_shards.json` declares for them: 2,052 passed, 10 skipped, 0 failed; 0 files over their declared skips. At `5a47dc83a`, the three further files that name Nigeria and `plot_inputs` (`test_gh866_stale_country_parquet_not_laundered`, `test_missing_codes`, `test_uganda_crop_markers`), after their declared builds: 106 passed, 8 skipped (8 allowed) |
 | unit tier, credentials hidden, at `bffffbbf7` | 22,517 passed, 7,180 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
-| trial merges (`git merge-tree`, at `044dce780`) | 166 of 176 refs clean (development `179d73893`, the open PR heads, the other sweep branches). Of the 10 conflicts, 8 are in files this branch does not touch (`refs/pr/2324` and 7 sweep branches). `sweep/missing-code-followup-20261223b` conflicts in `Nigeria/_/CONTENTS.org`, `nigeria.py` and `plot_inputs.py`; that is the abandoned branch the coordinator said to leave where it is. `sweep/nigeria-crop-9996-20261223` conflicts in `tests/test_gh2273_nigeria_seed_purchased.py`, a file this branch does not change: the base `4a7d444f2` (the approved seed branch) conflicts with it in the same file, so the conflict comes with the base and is for the coordinator to sequence. |
+| trial merges (`git merge-tree`, at `044dce780`; superseded, see the final head) | 166 of 176 refs clean (development `179d73893`, the open PR heads, the other sweep branches). Of the 10 conflicts, 8 are in files this branch does not touch (`refs/pr/2324` and 7 sweep branches). `sweep/missing-code-followup-20261223b` conflicts in `Nigeria/_/CONTENTS.org`, `nigeria.py` and `plot_inputs.py`; that is the abandoned branch the coordinator said to leave where it is. `sweep/nigeria-crop-9996-20261223` conflicts in `tests/test_gh2273_nigeria_seed_purchased.py`, a file this branch does not change: the base `4a7d444f2` (the approved seed branch) conflicts with it in the same file, so the conflict comes with the base and is for the coordinator to sequence. |
 
 **Mutants** (each against `tests/test_gh2373_nigeria_fertilizer_channels.py`, the
 last against `test_gh2351_nigeria_seed_lines.py`): the W2 columns put back;
@@ -367,10 +367,42 @@ finds all three.
 | unit tier, credentials hidden, `22eda8936` | 22,781 passed, 7,322 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed) |
 | mutants, `22eda8936` | 23 of 23 killed; the unmutated control passes 79 of 79. New for the rulings: divide by 1, by 10; the key dropped; the key dropped where a purchase is summed; the key on every row of the plot; the rule on W1's free channel; the rule on W2's left-over channel instead of the free one; the multiple-of-100 guard off; the untyped inputs read for one wave only; the recorded `s11dq8` overwritten by the corrected amount in the inputs. The 13 of the first round, re-anchored (the W2 channels now live in `nigeria.FERT_LONG_SOURCES`) |
 
-**At the final head** (this branch merged with GitHub development `e73e1dfe1`,
-which holds #2381, #2386 and #2387; `9f45cf4a5`, and `01b1f7da2` for the
-literal-path test's message; the checks above at `22eda8936` are superseded
-where this table repeats them):
+**At the final head, `5be114c91`** (this branch merged with GitHub development
+`d302d4a1f`, 2026-12-24). The cold frames were built at the merge `b565ff7cc`;
+the hash probe, the mutants and the 89 test files ran at `fafaf8e2c`. Neither
+differs from `5be114c91` in anything the build reads: `b565ff7cc` ->
+`fafaf8e2c` moves an entry of `CONTENTS.org`, `fafaf8e2c` -> `5be114c91` moves
+two entries of `derivations.yml` and corrects the cost paragraph's numbers in
+`CONTENTS.org` (the hash probe below confirms nothing moves). The merge (`b565ff7cc`) had three conflicts, each
+two additions in one place, both kept: GH #2374's seed entry beside this
+branch's two entries in `derivations.yml`, its paragraph beside this branch's
+sentence in `CONTENTS.org`, and a comment in `nigeria.py`. GH #2374 also stamps
+three 2010Q3 seed rows, so each side's check that no other key exists names the
+other side's key now: `test_gh2373…` counts its key over the whole table (52)
+and requires NA on every other fertilizer row; `test_gh2374…` admits the
+fertilizer key and checks its three rows as before. `fafaf8e2c` moves this
+branch's `CONTENTS.org` entry, unchanged, before the last 2026-12-23 entry,
+because two branches of 2026-12-24 (`participation-rest`, `plot-labor-keys`)
+add theirs at the end of the file too. `c9863649d` moves this branch's two
+`derivations.yml` entries, unchanged, after GH #2374's seed entry at the end of
+the file, because PR #2413 (GH #2005) adds its `plot_labor` entries where they
+sat. `5be114c91` states the cost against `d302d4a1f` in `CONTENTS.org`.
+
+| check | result |
+|---|---|
+| development `d302d4a1f` -> `b565ff7cc`, cold | 24 of 25 Nigeria tables frame-equal; `plot_inputs` 93,683 -> 95,601 rows (7 lost, 1,925 added, all 2012Q3 fertilizer: NPK 1,423, Urea 621, Organic 150, Other Inorganic 50; 2,054 `Purchased` True); every other row frame-equal, `Derivation` included; `Derivation` 52 x `w2-free-fertilizer-hundredths` beside development's 3 x `seed-named-crop-blank-code` |
+| `9f45cf4a5` -> `b565ff7cc`, `plot_inputs` | +17 seed rows (2010Q3 +3, 2023Q3 +14), development's GH #2374; the 2012Q3 nitrogen, rate and Site Q figures are unchanged, so the re-measurement above stands |
+| hashes, `d302d4a1f` -> `fafaf8e2c` | 25 of 573 country, 250 of 2,410 wave, Nigeria only (development now has 25 Nigeria tables); 0 of 52 build fingerprints, 0 of 38 framework-import fingerprints; the no-op control (`ctl5.patch`) moves the same keys. `fafaf8e2c` -> `5be114c91`: nothing moves (0 of 573, 0 of 2,410, 0 of 52, 0 of 38) |
+| sidecars | at `d302d4a1f` and `5be114c91`, editing the md5 of each W1-W3 fertilizer file's `.dvc` moves the table hash |
+| tests with data, `fafaf8e2c` | 89 files (the 88 above and `test_gh2374_nigeria_other_crop`), after their declared builds: 2,326 passed, 18 skipped, 0 failed, 0 files over their declared skips. The one more skip than before is `test_feature_canonical_index`'s `plot_labor` case, "fewer than three plot_labor caches are warm" (2 allowed). At `5be114c91`, `test_derivations`, `test_gh2373…` and `test_gh2374…` with data: 88 passed, 0 skipped |
+| unit tier, credentials hidden, `5be114c91` (`-n 6`) | 23,160 passed, 7,447 skipped, 4 xfailed, 0 failed (`requires_s3` gate closed); no worker lost. A first run at `fafaf8e2c` with `-n 8` lost workers ("node down: Not properly terminated", then an xdist INTERNALERROR) and counted 4 failures among the tests those workers held; the cause was not established, and the rerun is clean |
+| mutants, `fafaf8e2c` | 25 of 25 killed; the unmutated control passes 81 of 81 |
+| trial merges (`git merge-tree`), `c9863649d` | against development `e6b0f78b5`, every PR head and every sweep branch: 225 of 253 clean; each of the 28 conflicts also conflicts with development alone, in the same files, so none comes from this branch. Among them: `sweep/missing-code-followup-20261223b`, the abandoned branch; `sweep/nigeria-w5-hired-labor-20261224` (`0719b7740`), an older head of PR #2413, whose current head `d03738369` merges clean; and `sweep/labor-totals-warning-20261224` and `sweep/nigeria-w3-labor-20261224`, which conflict with development alone in `Nigeria/_/derivations.yml`, the same file. Development `e6b0f78b5` adds Tanzania participation and Uganda disposition, nothing in Nigeria, and merges clean, so it is not merged here |
+| `git diff --check` against development | clean |
+
+*The round before, at `9f45cf4a5`* (merged with development `e73e1dfe1`, which
+holds #2381, #2386 and #2387; and `01b1f7da2` for the literal-path test's
+message):
 
 | check | result |
 |---|---|
@@ -441,8 +473,12 @@ recorded, served 1 kg.
 amounts paid, "other" answers that name a grade, W1's 99s, the cheap purchases
 and household 200056.
 
-Only Nigeria's caches rebuild. Tests: `tests/test_gh2373_nigeria_fertilizer_channels.py`;
-details in `.coder/ledger/2373-nigeria-fertilizer-2012.md`.
+Only Nigeria's caches rebuild (against development `d302d4a1f`: 25 of 573
+country and 250 of 2,410 wave hashes, Nigeria only). Tests:
+`tests/test_gh2373_nigeria_fertilizer_channels.py`. GH #2374's
+`test_named_2010_seed_lines_without_a_code` now admits this key beside its own
+seed key, and checks its three seed rows as before. Details in
+`.coder/ledger/2373-nigeria-fertilizer-2012.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
