@@ -7498,14 +7498,16 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   the uses from W3 (2,725 / 2,983 / 1,629), 1.0-1.4% before.  The 116 =contradicts-gate= uses
   (60, 55, 1) are neither valued nor donors.
 - *Implausible sale prices* (issue 2015, 2026-12-24).  A sale priced more than 10 times above or
-  below the median of at least three other selling households prices nothing: 392 sales (144
-  above, 248 below), those of section 12 included.  363 uses are left blank (23, 95, 132, 47, 66
+  below the median of at least three other selling households prices nothing: 384 sales, 193 of
+  them section 12's.  392 rows are marked (144 above, 248 below): nine are this table's copies of
+  section 12 sales that =crop_production= does not offer as a price, and one sale that it does
+  offer has no marked copy here.  363 uses are left blank (23, 95, 132, 47, 66
   by wave) and 92,827 stay valued.  The total goes from 569.5 to 113.9 million birr; most of the
   difference is 2018-19 (476.6 to 27.0), where one use held 79% of the country's total.  4,643
   uses (5.0% of the value) are priced from fewer than three sellers and 1,193 (0.9%) from an own
   sale nobody could be compared with; both are kept, and named in =valuation_caution=.  The
   counts in the entry above are from before this.  =gross_output_check= weighs a harvest without
-  the 392 sales, as the uses are weighed.  The prices left agree better, so more uses have
+  the marked sales, as the uses are weighed.  The prices left agree better, so more uses have
   =price_implied= kilograms (W3 7,194, W4 1,681, W5 1,425, section 12's included), and 24
   household-crops of 2018-19 and 17 of 2021-22 move from "no common unit" to compared.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).

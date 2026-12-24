@@ -47,9 +47,14 @@ Maintainer rulings, 2026-12-24, on `proposal-own-sale-prices.md` (choice 1, 10x 
 | | sales failing (high, low) | uses blank (own, only failing) | total before | after |
 |---|---|---|---:|---:|
 | Uganda | 877 (363, 514) | 631, 47 | 31.74 bn | 9.06 bn |
-| Ethiopia | 392 (144, 248) | 363, 0 | 569.5 m | 113.9 m |
+| Ethiopia | 384 (392 rows marked: 144, 248) | 363, 0 | 569.5 m | 113.9 m |
 | Mali | 24 (9, 15) | 29, 0 | 1,006.7 m | 1,013.4 m |
 | Burkina Faso | 21 (5, 16) | 26, 13 | 527.8 m | 529.5 m |
+
+Ethiopia's section 12 sales donate through `crop_production`; the table's own copies are judged so
+that their rows say so, but never donate. 191 of the 384 are the table's own, 193 section 12's; 201
+copies are marked. Nine copies have no failing twin (eight none among the donors' rows, one a twin
+that may not donate) and one twin no marked copy, so no marked sale prices anything (`twin.py`).
 
 Uses priced from fewer than three sellers: 6,878, 4,643, 200, 883, the proposal's counts.
 Differences from the proposal's trial: it did not judge Ethiopia's section 12 sales (256 uses
