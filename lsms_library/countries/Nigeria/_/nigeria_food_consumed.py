@@ -198,8 +198,9 @@ def food_consumed(df):
 
     Raises on a line without a Yes or No, a food with no line, an amount on a No, a
     negative or infinite amount, a Yes without a source, and a blank or repeated
-    ``(t, i, j)`` key: with any of these a missing row would no longer mean No.  :data:`NO_SOURCE_FILES` and
-    :data:`NOT_RECORDED` name the rounds where the registry returns such lines instead.
+    ``(t, i, j)`` key: with any of these a missing row would no longer mean No.
+    :data:`NO_SOURCE_FILES` and :data:`NOT_RECORDED` name the rounds where the registry
+    returns such lines instead.
     """
     flat = df.reset_index()
     return (pd.concat([_round(t, part) for t, part in flat.groupby('t')])

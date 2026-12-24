@@ -39,10 +39,10 @@ own, so that it can be left out.
   test therefore checks every declared name against the released columns.
 - `derivation_inputs` reads files with the missing-value codes left in, and the table is built with
   them read as missing. The registry's rule must decode before it looks for a source.
+- Those of the first ledger hold.
 - `j` is `string` here and `str` in `food_acquired`, and `Quantity_kg` is `Float64` here and
   `float64` there. Kept: these are what the library gives a declared column, as in
   `food_own_gift_7d` for `j`. Values compare equal and joins work.
-- Those of the first ledger hold.
 
 ## §5 Verification
 

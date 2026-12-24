@@ -511,14 +511,6 @@ def test_the_guides_averages_leave_out_the_households_that_answered_nothing(nga,
     assert eaters - set(served.xs('2012Q3', level='t').index.get_level_values('i')) == NO_ROW_2012Q3
 
 
-@pytest.mark.requires_s3
-def test_the_guides_example_refuses_a_visit_that_is_not_served(nga):
-    scope = {'nga': nga, 'pd': pd}
-    exec(_guide_example(), scope)
-    with pytest.raises(ValueError, match='food_consumed does not serve 2010Q3'):
-        scope['ate']('2010Q3')
-
-
 #: The guide's example as a user runs it: a new process, everything already built.
 TABLES = """
 import sys
@@ -627,3 +619,11 @@ def test_it_does_not_carry_the_purchase_recall_record(nga, served):
     # Every other table keeps it, and this one keeps its other records.
     assert set(nga.food_acquired().attrs['recall']) == {'Nigeria'}
     assert {'population', 'derivations'} <= set(served.attrs) & set(pooled.attrs)
+
+
+@pytest.mark.requires_s3
+def test_the_guides_example_refuses_a_visit_that_is_not_served(nga):
+    scope = {'nga': nga, 'pd': pd}
+    exec(_guide_example(), scope)
+    with pytest.raises(ValueError, match='food_consumed does not serve 2010Q3'):
+        scope['ate']('2010Q3')
