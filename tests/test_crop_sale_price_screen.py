@@ -106,14 +106,17 @@ def test_the_households_own_sales_are_no_neighbours():
 def test_support_is_on_the_basis_that_failed():
     """h1 fails per kilogram (nobody else sold its unit).  Three neighbours at its price per
     kilogram, in other sacks, support it; three at an ordinary price do not."""
-    def out(price):
+    def out(price, country=()):
         near = [r for k, size in enumerate((20, 30, 40)) for r in
                 chat(1, price=price * size, u=f'Sac ({size} Kg)', start=60 + k)]
-        return valued(sellers(20, price=1.0, u='Kg') + near + [
+        return valued(sellers(20, price=1.0, u='Kg') + list(country) + near + [
             row('h1', 'sold', 1.0, 'Sac (50 Kg)', value=22000.0, v='E'),
             row('h1', 'stored', 1.0, 'Sac (50 Kg)', v='E')])
     assert value(out(440.0), 'h1', 'stored')['Value'] == 22000.0
     assert value(out(1.0), 'h1', 'sold')['valuation_caution'] == HIGH
+    # sold in the same sack elsewhere, it fails per sack, and nobody near sold that sack
+    elsewhere = sellers(4, price=50.0, u='Sac (50 Kg)', start=80)
+    assert value(out(440.0, elsewhere), 'h1', 'sold')['valuation_caution'] == HIGH
 
 
 def test_a_withheld_neighbour_supports_nobody():

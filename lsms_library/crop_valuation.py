@@ -883,8 +883,9 @@ def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, vo
 
     *judged* are the sales to compare and *votes* those the medians are over;
     *per_unit* / *per_kg* say which prices a sale has.  The first of
-    :data:`SALE_PRICE_COMPARISONS` with *least* other households is used; None, and a NaN ratio, where none has.  *within* are further keys of every
-    cell: the cluster, for the neighbours' median.
+    :data:`SALE_PRICE_COMPARISONS` with *least* other households is used; None, and a
+    NaN ratio, where none has.  *within* are further keys of every cell: the cluster,
+    for the neighbours' median.
     """
     ratio = np.full(len(hh), np.nan)
     by = np.full(len(hh), None, dtype=object)
