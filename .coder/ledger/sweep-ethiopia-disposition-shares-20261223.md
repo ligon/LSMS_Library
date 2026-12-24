@@ -82,9 +82,9 @@ Cold builds in private roots, base `4c6257649` against this branch.
 
 ## §7 With PR #2332 and PR #2298 (`50b4fa008`, `7aed80171`)
 
-Measured first in a scratch clone holding all three.  PR #2332 then merged, and development
-`74a1a3f92`, then `490f2beb8`, is merged here; PR #2298 merges first, and its line and test
-follow here once it has.
+Measured first in a scratch clone holding all three.  Both have since merged (the second as
+PR #2359); development `ead9c1d5a`, which holds both, is merged here, and the line
+`household_crop_check` needs is in with its test.
 
 - Conflict with PR #2332: `crop_valuation.py`, two hunks, both sides kept.  None with PR #2298.
 - Valuation: as here.  Holdout: a withheld household's section 12 sale is counted once, under
@@ -95,8 +95,8 @@ follow here once it has.
 - `household_crop_check`, 2018-19 and 2021-22: a blank share box reads as an unknown use and
   takes 2 of 8,860 compared household-crops out (both 2018-19).  One line that drops share
   rows restores them; the result for both waves then equals the one without the new rows
-  (measured with the line).  Without it two of PR #2298's served tests fail, so the line and
-  its test go in here after it merges, although git merges the two cleanly.
+  (measured with the line).  Without it two of PR #2298's served tests fail, although git
+  merges the two cleanly.
 - Its "not checked" list for the three earlier waves gains section 12's crops: 13,842 -> 15,521,
   16,674 -> 16,743 and 15,710 -> 15,723 household-crops, with the line.
 - With both edits the three PRs' tests pass together.
