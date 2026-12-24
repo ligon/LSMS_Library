@@ -3384,6 +3384,8 @@ def anthropometry_for_wave(t, anthro, roster, weight_cols, height_cols,
 #                        person-days.
 #   Wage        cash paid to hired labor on the plot = Sigma over
 #               man/woman/child of (reported daily wage * hired days).
+#               Except W5: its daily rate includes the estimated value of
+#               pay in kind, without food.
 #               NaN for family / other (no cash wage reported).
 # NO total_labor_days / total_family_labor_days / total_hired_labor_days /
 # hired_labor_value -- those are HH / cross-source SUM / median-wage
@@ -3588,6 +3590,7 @@ WORKERS_TIMES_DAYS_KEY = '::plot_labor::workers-times-days'
 _W5_PH = 'Post Harvest Wave 5/'
 _W5_HIRED = [f'sa2bq{q}_{k}' for q in (1, 2, 3, 5) for k in (1, 2, 3)]
 _W5_WINDOW = ['mm_plot', 'last_interview_plot', 'ppVisitDate', 'ppVisitDate2']
+_W5_RELEASE = 'NGA_2023_GHSP-W5_v02_M'
 
 
 def _w5_date(col):
@@ -3604,8 +3607,23 @@ def _w5_with_window(hired_df, roster_df, cover_df):
     phone study (``mm_plot`` = 1) whose date (``last_interview_plot``) is not
     the household's planting visit (``ppVisitDate`` / ``ppVisitDate2`` of
     secta_harvestw5).  Household 189131 is in the study and its two plots show
-    the planting visit.  A plot where that cannot be told is refused.
+    the planting visit.
+
+    Refused: a plot of the study with no ``last_interview_plot`` or no planting
+    visit, and a plot whose ``mm_plot`` is neither 1 nor 2.  ``mm_plot`` = 2 is
+    read as "since the planting visit" and its dates are not checked here (all
+    2,722 such plots in the release agree).
     """
+    for name, frame, wanted in (('Agriculture/secta1_harvestw5', roster_df, _W5_WINDOW[:2]),
+                                ('Household/secta_harvestw5', cover_df, _W5_WINDOW[2:])):
+        lacking = [c for c in wanted if c not in frame]
+        if lacking:
+            raise KeyError(f'Nigeria plot_labor 2023-24: {name} has no {", ".join(lacking)}. '
+                           f'The build needs release {_W5_RELEASE}; v03 lacks them')
+    repeated = int(cover_df['hhid'].duplicated().sum())
+    if repeated:
+        raise ValueError(f'Nigeria plot_labor 2023-24: Household/secta_harvestw5 (release '
+                         f'{_W5_RELEASE}) repeats a household on {repeated} rows')
     plots = ['hhid', 'plotid']
     raw = hired_df.merge(roster_df[plots + _W5_WINDOW[:2]], on=plots, how='left',
                          validate='one_to_one')
@@ -3639,7 +3657,8 @@ def derive_w5_hired_labor(hired_df, roster_df, cover_df):
     Its earlier hired days are in no held file.
 
     Returns PersonDays, Wage and Derivation at (t, i, plot_id, source).
-    Refuses a hired plot whose window is unknown.  The files are release v02:
+    Refuses a phone-study plot whose window is unknown, and a plot not marked
+    in or out of the study (:func:`_w5_with_window`).  The files are release v02:
     v03 has neither ``last_interview_plot`` nor ``ppVisitDate``, so the build
     stops there.
     """

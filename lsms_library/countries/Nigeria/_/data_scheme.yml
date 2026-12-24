@@ -886,7 +886,8 @@ Data Scheme:
     #               BEFORE the WB rowtotal/total collapse).
     #   Wage        cash paid to hired labor = Sigma man/woman/child of
     #               (reported daily wage * hired days).  NaN for
-    #               family / other (no cash wage reported).
+    #               family / other (no cash wage reported).  Except 2024Q1:
+    #               its rate includes the estimated value of pay in kind.
     # NO total_labor_days / total_family_labor_days / total_hired_labor_days
     # / hired_labor_value -- those are SUM / median-wage TRANSFORMATIONS
     # over these rows, NEVER stored here.

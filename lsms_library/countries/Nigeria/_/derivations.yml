@@ -1871,7 +1871,8 @@ Nigeria::food_acquired::w5-metric-conflict:
 
 # GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
 # the household gave them; on a plot of the mixed-mode phone study they are
-# counted from the last phone call.  A value under a name that implies a
+# counted from the last phone call, except household 189131, plots 1 and 2,
+# whose days are counted from the planting visit.  A value under a name that implies a
 # longer window: the function serves the recorded number and adds this key.
 Nigeria::plot_labor::w5-hired-since-last-phone-call:
   waves: ['2023-24']

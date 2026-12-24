@@ -83,9 +83,30 @@ def test_a_plot_with_an_unknown_window_is_refused(hired, roster, cover, broken):
         ng.derive_w5_hired_labor(hired, broken(roster), cover)
 
 
+@pytest.mark.parametrize('broken', [
+    lambda c: c.assign(hhid=10006),
+    lambda c: c.assign(ppVisitDate='', ppVisitDate2=''),
+], ids=['household not in the cover file', 'no visit date'])
+def test_a_study_plot_with_no_planting_visit_is_refused(hired, roster, cover, broken):
+    with pytest.raises(ValueError, match='1 hired plots have no start date'):
+        ng.derive_w5_hired_labor(hired, roster, broken(cover))
+
+
 def test_a_repeated_plot_is_refused(hired, roster, cover):
     with pytest.raises(pd.errors.MergeError):
         ng.derive_w5_hired_labor(hired, pd.concat([roster, roster]), cover)
+
+
+def test_a_repeated_household_is_refused_by_file_and_release(hired, roster, cover):
+    with pytest.raises(ValueError, match='Household/secta_harvestw5.*GHSP-W5_v02_M.*on 1 rows'):
+        ng.derive_w5_hired_labor(hired, roster, pd.concat([cover, cover]))
+
+
+def test_release_v03_is_refused_by_file_and_release(hired, roster, cover):
+    with pytest.raises(KeyError, match='secta1_harvestw5 has no last_interview_plot.*W5_v02_M'):
+        ng.derive_w5_hired_labor(hired, roster.drop(columns='last_interview_plot'), cover)
+    with pytest.raises(KeyError, match='secta_harvestw5 has no ppVisitDate[.].*W5_v02_M'):
+        ng.derive_w5_hired_labor(hired, roster, cover.drop(columns='ppVisitDate'))
 
 
 def test_the_reader_refuses_a_round_it_does_not_hold():
