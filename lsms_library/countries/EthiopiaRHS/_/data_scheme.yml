@@ -217,7 +217,8 @@ Data Scheme:
     AreaUnit: str
     Tenure: str
     SoilType: str
-    Irrigated: bool
+    # No Irrigated (GH #2316): 1994a, the one wired wave, asks no plot
+    # irrigation question; q21_7 is the intercrop question.
 
   # Sampling design.  ERHS is a PURPOSIVE 15-village longitudinal
   # panel, not a weighted national sample -- there are no survey *design*

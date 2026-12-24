@@ -5020,8 +5020,11 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
 - Missing-value codes are recorded per LINE.  On the fertilizer lines read here, =s2dq09a=
   carries 9,999 on 71 (34 =Manquant=, 37 Oui), and the value =s2dq09c= has its own codes,
   999,999 on 50 and 99,999 on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or
-  beside a quantity it cannot have paid for (999,999 FCFA for 10 kg of manure, or for 150 kg
-  of urea).  And 999,998 on 1 (=EACI14_127009=: 10 carts of manure, bought), read as missing
+  beside a recorded quantity.  What marks the last as a code is that the exact value 999,999
+  recurs on 66 lines of the file.  The price it implies does not always: for 10 kg of manure it
+  is 100,000 FCFA/kg and for 150 kg of urea 6,667, but for 700 kg of NPK (1,429 FCFA/kg) or
+  1,100 kg of other organic (909) some uncoded lines cost more (review of PR #2260, note 3).
+  And 999,998 on 1 (=EACI14_127009=: 10 carts of manure, bought), read as missing
   as =EACIS3B_p2.dta='s =s3bq14= 999,998 is under GH #2161; the matching line of
   =EACI14_150009= (10 carts of manure) records 999,999.  This line was missed until the round-3
   review of PR #2260 (R1), and the sentence here said the largest other value was 831,251.
