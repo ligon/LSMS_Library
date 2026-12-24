@@ -36,7 +36,7 @@ One row per household; the household key is unique in every cover.
 | 2019-20 (Extended) | 1,184 | `hh_a10`, `hh_tracking_status`, `loc_info`; blank status for split-offs | 2014-15 |
 | 2020-21 (Refresh, booster) | 4,709 | the same, and `tracking_class` | 2014-15 |
 
-Blanks: 2010-11 has one blank and one undocumented code 6. `hh_tracking_status` is blank
+Blanks: 2010-11 has a few (<5) with a blank or an undocumented code 6. `hh_tracking_status` is blank
 for 1,818 households in 2020-21, 545 of them boosters. The rest are complete.
 
 What the words mean, from the round 4 interviewer manual (questions 10-12):
@@ -56,7 +56,7 @@ location information verified?", and in 2020-21 it is "yes" for 1,063 split-offs
 - Lives now: region and district are complete in every cover except 2019-20. There a
   current address is entered for 542 households. For the other 642 only the address
   preloaded from 2014-15 exists; the interviewer verified it for all 642, but 31 of
-  them are also recorded as found at a *new* location. One household has no district.
+  them are also recorded as found at a *new* location. District is missing for <5 households.
 - 2010-11 district is a code whose name the library constructs (CONTENTS.org, #1441).
 
 ## 3. What can be established
@@ -78,10 +78,10 @@ cluster or district match is ever used as evidence.
 - 2019-20 unknown: 68 "original location" with a re-entered address, 31 "new location"
   with a verified address.
 - 2020-21 unknown: 468 and 55 of the same two kinds; 187 where `hh_a10` and
-  `tracking_class` disagree; 48 tracked but at the original location; 4 with no status;
-  6 more that repeat an original household.
+  `tracking_class` disagree; 48 tracked but at the original location; and 10
+  with no status or repeating an original household.
 - 2010-11, 2012-13 and 2014-15 Extended unknown: 21, 16 and 10 repeat an original
-  household; 2 in 2010-11 have no usable answer.
+  household; the rest of 2010-11's 23 have no usable answer.
 
 What stays unknown for everyone:
 - whether the household left and came back between interviews;
