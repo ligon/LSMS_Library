@@ -183,6 +183,43 @@ def test_git_lookup_timeout_is_count_only(public_repo, tmp_path, monkeypatch, op
     assert timed_out == [operation]
 
 
+def test_slowest_tests_are_named_from_the_checked_in_source_only(public_repo, tmp_path):
+    root, revision, _ = public_repo
+    path = _xml(tmp_path, f'''
+      <testcase classname="tests.test_visible" name="test_top[{SECRET}]" time="12.900"><failure message="{SECRET}">{SECRET}</failure></testcase>
+      <testcase classname="tests.test_visible" name="test_top[other]" time="700.1"><system-out>{SECRET}</system-out></testcase>
+      <testcase classname="tests.test_visible.TestPublic" name="test_method" time="1.000"/>
+      <testcase classname="tests.test_visible" name="test_{SECRET}" time="99.5"/>
+      <testcase classname="tests.{SECRET}" name="test_top" time="98"/>
+      <testcase file="../tests/test_visible.py" name="test_top" time="97"/>
+      <testcase classname="tests.test_visible" name="test_top" time="{SECRET}"/>
+      <testcase classname="tests.test_visible" name="test_top" time="nan"/>
+      <testcase classname="tests.test_visible" name="test_top" time="1e5"/>
+      <testcase classname="tests.test_visible" name="test_top" time="-5"/>
+    ''')
+    # One line per test, at its slowest case; what the revision does not declare shares one.
+    assert wrapper._junit_slowest(path, root, revision) == [
+        (700, 'tests/test_visible.py::test_top'), (99, '(unnamed)'),
+        (1, 'tests/test_visible.py::test_method')]
+    assert wrapper._junit_slowest(path, root, None) == [(700, '(unnamed)')]
+
+
+def test_slowest_tests_stop_at_ten_and_at_one_second(public_repo, tmp_path):
+    root, _, source = public_repo
+    source.write_text(''.join(f'def test_n{n}(): pass\n' for n in range(12)))
+    revision = _commit(root)
+    def slowest(*seconds):
+        return wrapper._junit_slowest(_xml(tmp_path, ''.join(
+            f'<testcase classname="tests.test_visible" name="test_n{n}" time="{t}"/>'
+            for n, t in enumerate(seconds))), root, revision)
+    assert slowest(*range(20, 32)) == [
+        (20 + n, f'tests/test_visible.py::test_n{n}') for n in range(11, 1, -1)]
+    assert slowest(0.999, 0) == []
+    path = tmp_path / 'private.xml'
+    path.write_text('<broken')
+    assert wrapper._junit_slowest(path, root, revision) == []
+
+
 @pytest.mark.parametrize("github_actions", [False, True])
 def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_names(
     public_repo, tmp_path, github_actions,
@@ -197,9 +234,9 @@ def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_n
 
     private = tmp_path / 'private-temp'
     private.mkdir()
-    xml = (f'<testsuite><testcase classname="tests.test_visible" name="test_top[{SECRET}]">'
+    xml = (f'<testsuite><testcase classname="tests.test_visible" name="test_top[{SECRET}]" time="61.5">'
            f'<failure message="{SECRET}">{SECRET}</failure></testcase>'
-           f'<testcase classname="{SECRET}" name="{SECRET}"><error/></testcase></testsuite>')
+           f'<testcase classname="{SECRET}" name="{SECRET}" time="7"><error/></testcase></testsuite>')
     code = ('import pathlib,sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2]); '
             f'print({SECRET!r}); print({SECRET!r},file=sys.stderr); sys.exit(7)')
     env = os.environ.copy()
@@ -217,6 +254,8 @@ def test_real_wrapper_optin_preserves_stream_privacy_cleanup_status_and_static_n
     ]
     lines = result.stdout.splitlines()
     assert lines[:len(expected)] == expected
+    slowest, lines = lines[len(expected):len(expected) + 2], lines[:len(expected)] + lines[len(expected) + 2:]
+    assert slowest == ['junit slowest 61s tests/test_visible.py::test_top', 'junit slowest 7s (unnamed)']
     if github_actions:
         notice, = lines[len(expected):]
         title = "::notice title=LSMS protected test summary::"
