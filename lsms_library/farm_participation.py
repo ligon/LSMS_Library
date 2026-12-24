@@ -59,6 +59,7 @@ from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
+from ._pooled import refuse_pooled
 from .local_tools import get_dataframe
 
 TABLE = 'farm_participation'
@@ -502,6 +503,7 @@ def disagreements(df: pd.DataFrame) -> dict[str, dict[str, dict[str, int]]]:
     a No to X10 (this rainy season), so a Yes there is the design, not a
     disagreement.
     """
+    refuse_pooled(df, 'disagreements', 'the report is keyed by wave alone')
     flat = df.reset_index()
     flat = flat[flat['Response'].isin(['yes', 'no'])]
     if flat.empty:
