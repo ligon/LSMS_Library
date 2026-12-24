@@ -114,6 +114,12 @@ __all__ = [
 #: ``df.attrs`` key holding ``{country: {wave: RecallRecord}}``.
 ATTRS_KEY = "recall"
 
+#: Tables that state their window on every row (``RecallWindow``) where the country's
+#: record describes another question.  The record has no table axis, so they carry none.
+#: Nigeria's describes the purchases in ``food_acquired``; ``food_consumed`` is what was
+#: eaten in 7 days (GH #2352).
+TABLES_WITHOUT_RECORD = frozenset({"food_consumed"})
+
 # A private, single Feature invocation may finish the unconverted result after
 # a typed availability failure without rebuilding it. Direct Country callers
 # get the original immediate error. Reuses the ContextVar convention of
@@ -562,8 +568,10 @@ def records_for_frame(df, country: str) -> dict[str, RecallRecord]:
     return {w: r for w, r in records.items() if w in waves}
 
 
-def attach(df, country: str) -> None:
+def attach(df, country: str, table: str | None = None) -> None:
     """Attach ``df.attrs['recall'] = {country: {wave: RecallRecord}}``.
+
+    A *table* in :data:`TABLES_WITHOUT_RECORD` gets none.
 
     Never raises.  A metadata annotation that can break a data call is worse
     than no annotation -- the rule ``population.attach`` already follows, and
@@ -571,6 +579,8 @@ def attach(df, country: str) -> None:
     ``interview_date`` (which recurses, and which four food countries do not
     have at all).
     """
+    if table in TABLES_WITHOUT_RECORD:
+        return
     try:
         records = records_for_frame(df, country)
         if not records:
