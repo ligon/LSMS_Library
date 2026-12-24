@@ -78,7 +78,8 @@ def test_script_wave_replays_the_opened_file(script, monkeypatch, route, change)
         frame = decode(stream, **kwargs)
         if change == 'evict':
             country._evict_hashless_wave_caches(TABLE)
-            assert not path.exists()
+            assert path.exists()  # its launch stamp is current (GH #1748)
+            path.unlink()  # any other loss of the name while the file is open
         else:
             os.replace(replacement, path)
             assert path.stat().st_ino == alternative.st_ino != admitted.st_ino

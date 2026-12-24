@@ -8,11 +8,14 @@ for the wave file by its data-root name (no rule, exit 2) and for the existing
 ``var/facts.parquet`` (no rule either, but "up to date", exit 0), and takes
 that country file for the wave's output.
 
-The assertions do not choose between the possible repairs: a call may return
-the wave's own rows or raise, but it may not return a table without the wave,
-nor the wave's rows from an earlier build.
+Two repairs are pinned here.  The other process's eviction leaves a wave file
+alone if its launch stamp names the current inputs, and a call whose rebuild
+has no answer for a requested wave raises ``LostWaveError``.  The third part,
+not taking an unproduced country file for the wave's output, moves every cache
+key and is not built yet: its test is a strict expected failure.
 """
 from pathlib import Path
+import pickle
 import subprocess
 import sys
 
@@ -21,6 +24,7 @@ import pytest
 import yaml
 
 from lsms_library import country as C, local_tools as L
+from lsms_library.errors import LostWaveError
 from lsms_library.paths import countries_root, data_root
 
 NAME, A, B = "LostWave1748", "2000", "2001"
@@ -108,8 +112,9 @@ def _values(call):
     """``{wave: x}`` as served, or ``None`` if the call refused."""
     try:
         frame = call()
-    except Exception as error:  # which class it is belongs to the repair
-        assert B in str(error), error
+    except LostWaveError as error:
+        assert (error.country, error.table, error.waves) == (NAME, "facts", (B,))
+        assert all(s in str(error) for s in (NAME, "facts", B, "LSMS_DATA_DIR"))
         return None
     return dict(zip(frame.index.get_level_values("t"), frame["x"]))
 
@@ -122,9 +127,13 @@ def test_a_lost_wave_is_rebuilt_or_refused(survey, how, request_waves):
     got = _values(lambda: survey.country().facts(waves=request_waves))
     assert survey.lost == 1
     want = {B: 1.0} if request_waves else {A: 1.0, B: 1.0}
-    assert got in (None, want), f"served {got}; Make calls {survey.make}"
+    # The eviction no longer removes the file; a plain delete is refused.
+    assert got == (want if how == "eviction" else None), f"Make calls {survey.make}"
+    # Nothing was recorded for the lost wave: the next call builds it.
+    assert _values(lambda: survey.country().facts()) == {A: 1.0, B: 1.0}
 
 
+@pytest.mark.xfail(strict=True, reason="GH #1748 part 3 (run_make_target) is not built")
 def test_an_earlier_build_is_not_served_as_the_lost_wave(survey):
     """The country file on disk holds B, but from B's script before an edit."""
     assert _values(lambda: survey.country().facts()) == {A: 1.0, B: 1.0}
@@ -149,3 +158,92 @@ def test_a_script_that_writes_no_rows_is_an_answer(survey):
     assert _values(lambda: survey.country().facts(waves=[B])) == {}
     assert _values(lambda: survey.country().facts()) == {A: 1.0}
     assert L.read_parquet_cache_waves(survey.country_file) == [A, B]
+
+
+def test_a_script_that_succeeds_without_its_file_is_refused(survey):
+    good = survey.script.read_text()
+    assert _values(lambda: survey.country().facts(waves=[A])) == {A: 1.0}
+    survey.script.write_text("# exits 0 and writes nothing\n")
+    for _ in range(2):  # a second call does not read the first as an answer
+        assert _values(lambda: survey.country().facts(waves=[B])) is None
+        assert _values(lambda: survey.country().facts()) is None
+    assert _values(lambda: survey.country().facts(waves=[A])) == {A: 1.0}
+    survey.script.write_text(good)
+    assert _values(lambda: survey.country().facts()) == {A: 1.0, B: 1.0}
+
+
+@pytest.mark.parametrize("warm", [False, True])
+def test_a_script_that_cannot_read_its_source_fails_as_before(survey, warm):
+    """A machine without the wave's file gets the script's failure, not this error."""
+    if warm:
+        assert _values(lambda: survey.country().facts(waves=[A])) == {A: 1.0}
+    survey.script.write_text("raise FileNotFoundError('../Data/not_here.dta')\n")
+    for waves in ([B], None):
+        with pytest.raises(subprocess.CalledProcessError):
+            survey.country().facts(waves=waves)
+    assert _values(lambda: survey.country().facts(waves=[A])) == {A: 1.0}
+
+
+def test_eviction_keeps_only_a_file_with_the_current_stamp(survey, monkeypatch):
+    survey.country().facts()
+    first = survey.wave_file.stat().st_ino
+    survey.country()._evict_hashless_wave_caches("facts")
+    assert survey.wave_file.stat().st_ino == first
+    # A table that declares sibling tables: the stamp does not cover those.
+    c = survey.country()
+    with monkeypatch.context() as patch:
+        patch.setattr(C.Country, "_country_cache_dependencies", {"facts": ["other"]})
+        assert not c._wave_file_is_current(survey.wave_file, "facts")
+    # The lever: a country with a Makefile leaves it to the Wave gate.
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    assert survey.country()._wave_file_is_current(survey.wave_file, "facts")
+    monkeypatch.delenv("LSMS_NO_CACHE")
+    survey.script.write_text(SCRIPT.format(wave=B, value=2.0))
+    survey.country()._evict_hashless_wave_caches("facts")
+    assert not survey.wave_file.exists()
+
+
+def test_no_cache_still_runs_the_scripts(survey, monkeypatch):
+    survey.country().facts()
+    before = survey.wave_file.stat().st_mtime_ns
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    monkeypatch.setattr(C, "_WAVE_STAMP_SESSION", "another process")
+    assert _values(lambda: survey.country().facts()) == {A: 1.0, B: 1.0}
+    assert survey.wave_file.stat().st_mtime_ns != before
+
+
+@pytest.mark.parametrize("rows", [0, 1])
+def test_a_concurrent_writer_with_less_coverage(survey, monkeypatch, rows):
+    """Another process replaces the country parquet before this call is judged.
+
+    B's own current file says which it is: no rows is B's answer, rows that
+    the frame does not hold are a loss."""
+    if not rows:
+        survey.script.write_text(SCRIPT.format(wave=B, value=1.0).replace(
+            "index=index)", "index=index).iloc[:0]"))
+    whole = survey.country().facts()
+    only_a = whole[whole.index.get_level_values("t") == A]
+    c = survey.country()
+    L.to_parquet(only_a, survey.country_file, absolute_path=True,
+                 cache_hash="another writer", cache_waves=[A])
+
+    def judge(frame):
+        c.__dict__["_wave_watch"] = {(C.threading.get_ident(), "facts"):
+                                     {"asked": [A, B], "rebuilt": True}}
+        c._refuse_lost_waves(frame, "facts")
+    judge(whole)
+    if rows:
+        with pytest.raises(LostWaveError):
+            judge(only_a)
+    else:
+        judge(only_a)
+    # A call that did not rebuild is not judged.
+    c._refuse_lost_waves(only_a, "facts")
+
+
+def test_the_error_crosses_a_process_boundary():
+    error = LostWaveError("text", country=NAME, table="facts", waves=[B])
+    copy = pickle.loads(pickle.dumps(error))
+    assert (str(copy), copy.country, copy.table, copy.waves) == ("text", NAME, "facts", (B,))
+    # Not one of the builtins the derived-table paths read as a failed build.
+    assert not isinstance(error, (OSError, KeyError, ValueError, RuntimeError))

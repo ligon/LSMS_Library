@@ -68,7 +68,8 @@ frame = pd.DataFrame({"x": [1.0]}, index=pd.Index(["invented"], name="i"))
             assert public.is_file() and L.read_parquet_cache_hash(public) is None
             other = C.Country(name, preload_panel_ids=False)
             other._evict_hashless_wave_caches("facts")
-            assert not public.exists()
+            assert public.exists()  # current: not evicted any more (GH #1748)
+            public.unlink()  # the snapshot still has to survive any other loss
             intervened.append(True)
         return result
 
@@ -80,13 +81,16 @@ frame = pd.DataFrame({"x": [1.0]}, index=pd.Index(["invented"], name="i"))
                 c._aggregate_wave_data(None, "facts")
             assert failure.value.returncode == 7
             assert public.is_file() and not composite.exists()
+        elif outcome == "missing":
+            with pytest.raises(C.LostWaveError, match=first):
+                c._aggregate_wave_data(None, "facts")
+            assert L.read_parquet_cache_waves(composite) == [second]
         else:
             got = c._aggregate_wave_data(None, "facts")
             assert intervened == ([True] if outcome == "publication" else [])
             assert set(got.index.get_level_values("t")) == (
                 {first, second} if outcome == "publication" else {second})
-            assert L.read_parquet_cache_waves(composite) == (
-                [second] if outcome == "missing" else [first, second])
+            assert L.read_parquet_cache_waves(composite) == [first, second]
             if outcome == "publication":
                 assert (public.parent / "sibling.parquet").is_file()
         assert not list(data.rglob(".lsms-wave-handoff-*"))
