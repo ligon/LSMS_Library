@@ -15,7 +15,10 @@ Guinea-Bissau 2018-19.  Their plot_inputs has no plot_id level (one row per hous
 line); Feature supplies the structural plot_id 'Farm-level'.  A payment of exactly 9,999 is
 decoded to missing at the read, on both sides of the oracle: Senegal 2021-22 since GH #2161, and
 Togo 2018, Benin 2021-22 and Senegal 2018-19 since the maintainer's ruling of 2026-12-24 (tier B
-in each country's missing_codes.yml; the purchase, its quantity and unit stay).  Cote d'Ivoire 2021-22's
+in each country's missing_codes.yml; the purchase, its quantity and unit stay).  Cote d'Ivoire's
+sixteen corrected purchase lines (maintainer, 2026-12-24; two registered derivations) are applied
+to the recorded side of the oracle, from the country module's own pins; the lines themselves are
+pinned in tests/test_gh2214_civ_purchase_corrections.py.  Cote d'Ivoire 2021-22's
 38 damaged households, whose file lost which input each line is (_/CONTENTS.org), are compared
 on their own (test_damaged_households_keep_only_their_own_amounts).
 
@@ -159,6 +162,9 @@ def _oracle_cell(country, wave):
         raw = get_dataframe(str(ROOT / country / wave / S16B[country, wave]),
                             convert_categoricals=False)
         gate = pd.to_numeric(raw["s16bq02"], errors="coerce").eq(1) & raw["s16bq01"].notna()
+        recorded = pd.to_numeric(raw["s16bq09c"], errors="coerce")
+        if country == "CotedIvoire":
+            raw = _civ_corrected(raw, wave)
         value = pd.to_numeric(raw["s16bq09c"], errors="coerce")
         if (country, wave) == ("CotedIvoire", "2021-22"):
             # The script's own rule: fewer than 24 distinct input codes in a household.
@@ -169,18 +175,36 @@ def _oracle_cell(country, wave):
             mine = served.index.get_level_values("i").isin(ids)
             _DAMAGED["CotedIvoire", wave] = dict(
                 country=country, wave=wave, raw=raw, value=value, n=len(damaged),
-                gate=gate & pair.isin(damaged), served=served[mine])
+                gate=gate & pair.isin(damaged), served=served[mine], recorded=recorded)
             gate, served = gate & ~pair.isin(damaged), served[~mine]
     else:
         raw = get_dataframe(str(ROOT / country / wave / "Data" / "eaci17_s11cp1.dta"),
                             convert_categoricals=False)
-        value = pd.to_numeric(raw["s11cq13"], errors="coerce")
+        value = recorded = pd.to_numeric(raw["s11cq13"], errors="coerce")
         gate = pd.Series(True, index=raw.index)
         # Ruling P8: the s7b value rides on Farm-level rows, oracled in its own file.
         served = served[served.index.get_level_values("plot_id") != "Farm-level"]
     _CACHE[country, wave] = dict(country=country, wave=wave, served=served, raw=raw,
-                                 value=value, gate=gate)
+                                 value=value, gate=gate, recorded=recorded)
     return _CACHE[country, wave]
+
+
+def _civ_corrected(raw, wave):
+    """Cote d'Ivoire's s16b with the two registered corrections applied to their pinned lines
+    (GH #2214, maintainer 2026-12-24): the herbicide's s16bq09a and s16bq09c divided by 1,000,
+    the fertilizer payments s16bq09c by 50.  The pins are the country module's own."""
+    from lsms_library.derivations import resolve_callable
+    names = resolve_callable("lsms_library.countries.CotedIvoire._.cotedivoire:"
+                             "derive_herbicide_purchase_thousandfold").__globals__
+    applied = pd.to_numeric(raw["s16bq02"], errors="coerce").eq(1).to_numpy()
+    out = raw.copy()
+    for pins, divisors in ((names["HERBICIDE_PURCHASES"], {"s16bq09a": 1000, "s16bq09c": 1000}),
+                           (names["SACK_PRICE_PAYMENTS"], {"s16bq09c": 50})):
+        mask = names["_pinned_lines"](raw[applied], pins.get(wave, ()), wave, "oracle")
+        rows = raw.index[applied][mask]
+        for column, divisor in divisors.items():
+            out.loc[rows, column] = pd.to_numeric(raw.loc[rows, column], errors="coerce") / divisor
+    return out
 
 
 _CACHE = {}
@@ -317,9 +341,9 @@ class TestOracle:
         stored = pd.to_numeric(native["s16bq09c"], errors="coerce")
         nines = stored.eq(9999) & cell["gate"]
         assert int(nines.sum()) == NINES.get(key, 0)
-        assert cell["value"][nines].isna().all()
+        assert cell["recorded"][nines].isna().all()
         rest = cell["gate"] & ~nines
-        pd.testing.assert_series_equal(cell["value"][rest].astype("float64"),
+        pd.testing.assert_series_equal(cell["recorded"][rest].astype("float64"),
                                        stored[rest].astype("float64"), check_names=False)
         assert not cell["served"]["Value_purchased"].astype("float64").eq(9999).any()
 

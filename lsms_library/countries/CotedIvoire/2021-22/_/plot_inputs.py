@@ -7,6 +7,7 @@ rows, and 5,396 rows of households with no field.  Keep the applied rows.
   s16bq05, s16bq07a/b        a gift or donation, its quantity and unit
   s16bq08, s16bq09a/b        a purchase, its quantity and unit
   s16bq09c                   the CFA paid for it: Value_purchased (GH #2214), as recorded
+                             except on four pinned lines (below)
 
 THE PURCHASE IS s16bq08 (the Stata labels of both waves; Burkina Faso's GH #1188).
 CotedIvoire 2018-19's script serves s16bq05 and s16bq07a under Purchased and
@@ -28,6 +29,11 @@ its own it would make core keep a different row: on E2_887008's (Seed, Autre tub
 it kept the 50 kg purchase instead of the 1 kg gift, and seven other columns moved.  So on a
 repeated key s16bq09c is served only on the row core keeps without it; the other rows'
 payments are discarded with those rows, as their quantities are.
+
+FOUR PAYMENTS ARE CORRECTED (maintainer, 2026-12-24): fertilizer bought by the kilogram and paid
+at a 50 kg sack's price per kilogram, divided by 50 and stamped
+`CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price` (the country module's pinned list).
+Applied last, so they choose no row; none is on a repeated key, and the function raises if one is.
 """
 import sys
 
@@ -40,6 +46,7 @@ from lsms_library.country import most_complete_row
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mapping import household_ids
+from cotedivoire import derive_fertilizer_payment_at_sack_price
 
 CROP_NA = '(not crop-specific)'
 # A blank used unit s16bq03b (4 applied lines) is the corpus missing-unit
@@ -107,4 +114,6 @@ probe = df.assign(_row=np.arange(len(df)))[collides]
 kept = most_complete_row(probe, list(df.index.names), exclude=['Value_purchased', '_row'])['_row']
 discarded = collides & ~np.isin(np.arange(len(df)), kept.to_numpy())
 df['Value_purchased'] = df['Value_purchased'].mask(discarded)
+# GH #2214 (maintainer, 2026-12-24): the pinned payments, after the masking above.
+df = derive_fertilizer_payment_at_sack_price(df, codes, '2021-22')
 to_parquet(df, 'plot_inputs.parquet')

@@ -20,8 +20,10 @@ now ride in Received_as_gift / Quantity_received_as_gift, as Cote d'Ivoire
 labels and served in the vocabulary the API serves `u` in
 (ehcvm.served_unit_labels).  `u` still describes the quantity USED.
 s16bq09c, the CFA paid for the quantity bought, is Value_purchased (GH #2214, on
-Niger's ruling U11): as recorded, monetary, never masked with a quantity code, and
-never a reason to serve a row.
+Niger's ruling U11): monetary, never masked with a quantity code, and never a reason
+to serve a row.  As recorded except on twelve pinned lines (maintainer, 2026-12-24),
+two registered derivations of the country module: one herbicide purchase, quantity
+bought and payment divided by 1,000, and eleven fertilizer payments divided by 50.
 
 We keep s16bq02==1 (applied) rows.  The EHCVM roster has NO crop column —
 the seed's crop is embedded in the input-type label ('Semences de riz'),
@@ -33,8 +35,13 @@ i is CotedIvoire's EHCVM composite id (grappe + zero-padded(3) menage; NO
 'E_' prefix — CotedIvoire predates the standard EHCVM list), inlined here so
 this wave script is self-contained.
 """
+import sys
+
+sys.path.append('../../_/')
 import pandas as pd
 
+from cotedivoire import (derive_fertilizer_payment_at_sack_price,
+                         derive_herbicide_purchase_thousandfold)
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id, get_categorical_mapping
 
@@ -118,7 +125,7 @@ def _finish_plot_inputs(df, t):
     keep = ['t', 'i', 'input', 'crop', 'u',
             'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift',
-            'Unit_received_as_gift']
+            'Unit_received_as_gift', 'Derivation']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'input', 'crop', 'u'])
     return df
@@ -159,6 +166,11 @@ df = pd.DataFrame({
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,
 })
+
+# GH #2214 (maintainer, 2026-12-24): the pinned purchase lines, each stamped with its key.
+# Positional, so before the tail drops any row; the uniqueness assert below then holds for them.
+df = derive_herbicide_purchase_thousandfold(df, srcn, '2018-19')
+df = derive_fertilizer_payment_at_sack_price(df, srcn, '2018-19')
 
 df = _finish_plot_inputs(df, '2018-19')
 

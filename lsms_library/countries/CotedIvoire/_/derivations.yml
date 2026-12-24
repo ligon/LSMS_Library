@@ -623,3 +623,119 @@ CotedIvoire::shocks::code25-rank-inferred:
         slot, registered"; GH #1731 extends it to Cote d'Ivoire.
   contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks: the occurrence rule, and option 25 registered (GH #1958, #1731)"'
   since: '2026-12-20'
+
+# GH #2214 (maintainer rulings 2026-12-24, in the session, relayed by the coordinator: "Yes, go on
+# the 16 payments", and for 2021-22 grappe 1062 menage 10 "correct it").  Sixteen s16b purchase
+# lines, two operations, a pinned list in _/cotedivoire.py.  CONTENTS.org, 2026-12-24 entry.
+CotedIvoire::plot_inputs::herbicide-purchase-thousandfold:
+  waves: ['2018-19']
+  columns: [Quantity_purchased, Value_purchased]
+  rule: >-
+    One applied line of s16b_me_CIV2018.dta, grappe 761 menage 3, herbicide (s16bq01 8), filed as
+    140,000 litres bought (s16bq09a, s16bq09b 4 Litre) for 280,000,000 CFA (s16bq09c), is served
+    with Quantity_purchased 140 and Value_purchased 280,000: both divided by 1,000.  The quantity
+    used (140,000 Gramme), the units and every other line are served as filed.  The line is
+    pinned by its key and by the filed s16bq08, s16bq09a, s16bq09b and s16bq09c; a file that no
+    longer holds them raises PurchaseCorrectionError.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire:derive_herbicide_purchase_thousandfold
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire:inputs_herbicide_purchase_thousandfold
+  raw_variables: [grappe, menage, s16bq01, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        the quantity bought and the payment are both 1,000 times too large.  The line's price is
+        2,000 CFA a litre, against a median of 2,500 over the wave's 2,809 other herbicide
+        purchases in litres (p99 of the quantity bought, 144); the quantity used on the same line
+        is 140,000 grams, which is 140 kilograms; and 280,000,000 CFA is a third of all the
+        wave's purchase payments.  The cause is inferred from these, not documented.
+      basis: derived-from-data
+      evidence: >-
+        .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7b (stored values,
+        get_dataframe(..., missing_codes=False)); coordinator's finding 1, 2026-12-24.
+    - text: >-
+        the CAPI's bound on the quantity bought (at most the quantity used) applies only when the
+        two are in one unit, and here they are not (Litre, Gramme), so nothing stopped the entry;
+        the payment is an entered integer, checked only as a multiple of 5 above 0, never computed
+        from a unit price.
+      basis: questionnaire
+      evidence: >-
+        CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf,
+        16B.09a and 16B.09c validations.
+    - text: >-
+        divide by 1,000 rather than withhold the line: the ruling's choice, on the price and the
+        quantity used above.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-24 ("Yes, go on the 16 payments": "correct them, marked, with
+        the original available").
+  validated_against: >-
+    tests/test_gh2214_civ_purchase_corrections.py: the pins hold in the released file, the one
+    served row carries the key and the filed values divided by 1,000, no other row or column
+    moves, derivation_inputs returns the filed values on the served index, and an edited pin
+    raises.
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: sixteen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
+  since: '2026-12-24'
+
+CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price:
+  waves: ['2018-19', '2021-22']
+  columns: [Value_purchased]
+  rule: >-
+    Fifteen applied lines of inorganic fertilizer (s16bq01 3 urea, 5 NPK) bought by the kilogram
+    (s16bq09b 2), 125 to 1,450 kg, are served with Value_purchased equal to the filed s16bq09c
+    divided by 50: eleven in s16b_me_CIV2018.dta (grappe/menage 761/3, 1037/2 twice, 789/1 twice,
+    785/2 twice, 1049/9 twice, 1037/1 twice) and four in s16b_me_civ2021.dta (620/10, 1016/6,
+    1031/10, 1062/10).  The quantity, its unit and every other line are served as filed.  Each
+    line is pinned by its key and its filed s16bq08, s16bq09a, s16bq09b and s16bq09c; a file
+    that no longer holds them raises PurchaseCorrectionError, as does a pinned line on a
+    repeated 2021-22 key.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire:derive_fertilizer_payment_at_sack_price
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire:inputs_fertilizer_payment_at_sack_price
+  raw_variables: [grappe, menage, s16bq01, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        the payment is the kilograms times a sack's price.  The lines' prices are 12,000 to 25,000
+        CFA a kilogram, 34 to 74 times the median price per kilogram of the same input in the same
+        wave (urea 300 and NPK 310 in 2018-19, 350 and 340 in 2021-22), and 0.69 to 1.47 times
+        fifty times that median; 2021-22's fertilizer purchases by the Sac(50kg) unit have a
+        median price of 16,000.  Read as sacks, the kilograms of 14 of the lines would mean 633 to
+        25,000 kg a hectare on the household's fields (s16aq09a summed), against a 90th
+        percentile of 155 (2018-19) and 167 (2021-22) on ordinary fertilizer lines, so the
+        kilograms are taken as right and the payment as too large.  The cause is inferred from prices and farm size, not documented.
+      basis: derived-from-data
+      evidence: >-
+        .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7b (stored values); the
+        coordinator's farm-size test, 2026-12-24 (sue-compute/scripts-civpay/area.py).
+    - text: >-
+        2021-22 1062/10 (125 kg of urea, used and bought, for 1,500,000 CFA, on 22 ha) fits either
+        reading by farm size alone (6 kg a hectare as kilograms, 284 as sacks).  It is corrected by
+        a separate ruling: the household's 22 ha of cocoa gave about 1,065 kg, of which 781 kg
+        sold for CFA 488,125, so 1.5 million of urea is not believable; and about 3% of the 398
+        urea users with 10-50 ha report 284 kg a hectare or more (median 22).
+      basis: derived-from-data
+      evidence: >-
+        maintainer ruling 2026-12-24 ("correct it"), on the coordinator's measurements of that
+        day (crop_production and s16b, 2021-22).
+    - text: >-
+        the sack is 50 kg, the only sack size the EHCVM unit cards print beside 100 kg
+        (2021-22's s16bq09b: Sac(50kg), Sac(100kg)); 2018-19's card prints no sack at all
+        (Gramme, Kilogramme, Tonne, Litre, Charrette), so a purchase of sacks had no unit of its
+        own.  The 50 kg size is an assumption, not a recorded fact.
+      basis: modelling-choice
+      evidence: >-
+        value labels of s16bq09b in s16b_me_CIV2018.dta and s16b_me_civ2021.dta; maintainer
+        ruling 2026-12-24.
+    - text: >-
+        the CAPI computes no payment: 16B.09c is an entered integer checked only as a multiple of
+        5 above 0, and the enumerator manual says to record the total value paid; so a payment
+        of quantity times a sack's price was multiplied by the respondent or the enumerator.
+      basis: questionnaire
+      evidence: >-
+        CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf,
+        16B.09c; Burkina_Faso/2021-22/Documentation/manuelagent_ehcvm2_version_v2.pdf, pp.
+        122-123, Q16B.09.
+  validated_against: >-
+    tests/test_gh2214_civ_purchase_corrections.py: the pins hold in the released files and
+    match the search they came from, each of the fifteen served rows carries the key and the
+    filed payment divided by 50, no other row or column moves, derivation_inputs returns the
+    filed values on the served index, and an edited pin raises.
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-24 -- plot_inputs: sixteen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)"'
+  since: '2026-12-24'
