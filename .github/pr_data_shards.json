@@ -16,6 +16,7 @@
   "tests/test_gh1045_nigeria_crop_months.py": ["Nigeria/crop_production"],
   "tests/test_gh1045_nigeria_intercropped.py": ["Nigeria/crop_production"],
   "tests/test_gh1045_parse_datetime.py": ["Mali/interview_date", "Tanzania/interview_date"],
+  "tests/test_gh1228_malawi_cowpea_label.py": ["Malawi/crop_production"],
   "tests/test_gh1502_nigeria_food_conversion.py": ["Nigeria/2012-13/Data/food_conv_w2pp.csv", "Nigeria/2012-13/Data/food_conv_w2ph.csv"],
   "tests/test_gh1518_nigeria_w1_release_kg.py": ["Nigeria/crop_production"],
   "tests/test_gh1944_niger_ecvma_plot_features.py": ["Niger/plot_features"],
