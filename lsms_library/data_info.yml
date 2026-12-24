@@ -2383,7 +2383,9 @@ Columns:
     # (lsms_library/_relabel_sum.py).  Every column without it must agree
     # inside such a group or the group is left as it is.  The entries below
     # exist only to carry that flag: no `type`, which would recast the
-    # served column (`_load_canonical_dtypes`), and no `monetary`.
+    # served column (`_load_canonical_dtypes`), and no `monetary`, except on
+    # `Value_harvested`, which `numeraire=` would otherwise leave unconverted
+    # (GH #2011).
     Quantity:
       optional: true
       additive: true
@@ -2399,7 +2401,27 @@ Columns:
     Value_harvested:
       optional: true
       additive: true
-      note: The household's own valuation of the line's harvest (Nigeria).
+      monetary: true
+      note: The household's own valuation of the line's harvest (Nigeria, Malawi).
+    Value_harvested_check:
+      type: str
+      optional: true
+      note: >-
+        Marks a line whose `Value_harvested` does not fit its `Quantity`; the
+        values are as recorded. The value per unit is compared with the median
+        for the same wave, crop and unit. `low_per_unit`: far below it.
+        `low_per_unit_equals_count`: far below it, and the value is the same
+        number as the quantity. `not_judged`: no usable median (few lines, or a
+        unit that names none). A mark does not say which of the two is wrong.
+        NA means not marked, NOT verified: a value that equals the quantity
+        without being low is NA, as is a zero or a very high value. The mark
+        depends on the other lines of the wave, never on another wave. The country's
+        data_scheme.yml or CONTENTS.org gives its factor and minimum number of
+        lines. First filled for Malawi 2019-20 and 2024-25 (GH #2034).
+      spellings:
+        low_per_unit: []
+        low_per_unit_equals_count: []
+        not_judged: []
     Value_seed:
       optional: true
       additive: true
