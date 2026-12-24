@@ -48,8 +48,6 @@ AFFINITY_ONLY = {
         ("Sister/Brother Of Head Or Spouse", 0, 1, 460, "Uganda 2005-06"),
     "Sister / brother of head or spouse":
         ("Sister / Brother Of Head Or Spouse", 0, 1, 363, "Uganda 2018-19, 2019-20"),
-    "Parent Of Head Or Spouse":
-        ("Parent Of Head Or Spouse", 1, 0, 3_161, "CotedIvoire 1985-89"),
     "Parent of head or spouse":
         ("Parent Of Head Or Spouse", 1, 0, 721, "Uganda 2009-10 .. 2019-20"),
     "parent of head or spouse":

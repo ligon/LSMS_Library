@@ -37,7 +37,7 @@ DECLARING = _declaring()
 
 
 def test_every_country_serving_the_table_has_a_record():
-    assert DECLARING == ['Burkina_Faso', 'Ethiopia', 'Mali']
+    assert DECLARING == ['Burkina_Faso', 'Ethiopia', 'Mali', 'Uganda']
     for country in DECLARING:
         assert U.uses_path(country).exists(), country
 
@@ -159,7 +159,7 @@ def test_attach_names_only_the_waves_served_and_feature_carries_it():
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia', 'Uganda'])
 def test_the_served_frame_asks_what_the_record_says(country):
     """Each wave serves rows for exactly the shipped uses, each use from the
     question the record names, and the attrs describe the served waves."""
@@ -177,5 +177,5 @@ def test_the_served_frame_asks_what_the_record_says(country):
         sections = [rec, *rec.get('also', ())]
         assert set(uses) == {u for s in sections for u in s['shipped']}, wave
         for use, stems in uses.items():
-            assert stems == {s['questions'][use] for s in sections if use in s['questions']}, \
+            assert stems == {s['questions'][use] for s in sections if use in s['shipped']}, \
                 (wave, use, stems)
