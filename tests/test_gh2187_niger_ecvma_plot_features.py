@@ -378,16 +378,18 @@ def test_ehcvm_measured_area_is_area_wherever_served(niger):
 def test_wave_script_reads_section_1_with_its_colmap(wave):
     rel, colmap, _, _ = SOURCES[wave]
     tree = ast.parse((NIGER / wave / "_" / "plot_features.py").read_text())
-    reads = [ast.literal_eval(n.args[0]) for n in ast.walk(tree) if isinstance(n, ast.Call)
-             and getattr(n.func, "id", None) == "get_dataframe"]
-    assert reads == [f"../{rel}"]
+    reads = {n.targets[0].id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+             and getattr(getattr(n.value, "func", None), "id", None) == "get_dataframe"}
+    assert ast.literal_eval(reads["src"].args[0]) == f"../{rel}"
+    # The default read: missing codes decoded (no missing_codes=False).  The
+    # native reads serve ecvma_parcel_answers only (GH #2361-#2363).
+    assert "missing_codes" not in {k.arg for k in reads["src"].keywords}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and getattr(n.func, "id", None) == "plot_features_for_ecvma"]
     assert len(calls) == 1
     assert ast.literal_eval(calls[0].args[0]) == wave
     assert {k.arg: ast.literal_eval(k.value) for k in calls[0].args[3].keywords} == colmap
-    # The default read: missing codes decoded (no missing_codes=False).
-    assert "missing_codes" not in (NIGER / wave / "_" / "plot_features.py").read_text()
+    assert calls[0].args[1].id == "src"
 
 
 def test_registry_enrolls_every_visit_and_declares_no_absence():

@@ -690,19 +690,22 @@ def plot_features_for_ecvma(t, src, hh, colmap):
 #: ``filler_1``      parcels with no first-visit reading.
 ECVMA_ANSWER_CODES = {
     '2011-12': {
-        'rainy_area': {999998: 'dont_know', 999999: 'missing_code'},
+        'rainy_area': {9998: 'dont_know', 99998: 'dont_know', 999998: 'dont_know',
+                       999999: 'missing_code'},
         'sale_price': {9998: 'dont_know', 99998: 'dont_know', 999998: 'dont_know',
                        9999998: 'dont_know', 9999999: 'missing_code',
                        999995: 'code_like', 9999989: 'code_like'},
         'rental_value': {9999998: 'dont_know', 9999999: 'missing_code',
-                         999995: 'code_like', 9999990: 'code_like', 9999995: 'code_like'},
+                         99995: 'code_like', 999995: 'code_like', 9999990: 'code_like',
+                         9999995: 'code_like'},
         'rent_or_pledge': {9999998: 'dont_know', 9999999: 'missing_code'},
         'second_gps': {999998: 'missing_code', 999999: 'missing_code', 1: 'filler_1'},
         'distance': {999: 'missing_code'},
         'minutes': {999: 'missing_code'},
     },
     '2014-15': {
-        'rainy_area': {999998: 'dont_know', 999999: 'missing_code', 999990: 'code_like'},
+        'rainy_area': {999998: 'dont_know', 999: 'missing_code', 9999: 'missing_code',
+                       999999: 'missing_code', 999990: 'code_like'},
         'sale_price': {99998: 'dont_know', 999998: 'dont_know', 9999998: 'dont_know',
                        99999998: 'dont_know', 9999: 'missing_code', 999999: 'missing_code',
                        9999999: 'missing_code', 99999999: 'missing_code',
