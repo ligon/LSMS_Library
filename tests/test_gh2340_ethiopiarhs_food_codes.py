@@ -1,0 +1,105 @@
+"""EthiopiaRHS food codes are decoded round by round (GH #2340).
+
+ERHS has no single food code list, so each round has its own column in the
+country's ``harmonize_food`` table.  A cell may be filled only from that round's
+own questionnaire, value labels or round-1 crosswalk (``q36_1bw1``, "code as in
+round 1").  The evidence for every code is in ``EthiopiaRHS/_/CONTENTS.org``.
+"""
+import pytest
+
+from lsms_library.local_tools import df_from_orgfile
+from lsms_library.paths import countries_root
+
+ERHS = countries_root() / 'EthiopiaRHS'
+WAVES = ('1989', '1994a', '1994b', '1995', '1997')
+
+# Printed with these codes on the lists beside question 6 of BOTH the 1994b
+# (PDF pp. 77, 79) and the 1995 (pp. 62, 64) forms.
+ON_BOTH_FORMS = {
+    '7': 'Zengada', '8': 'Oats', '19': 'Banana', '21': 'Gesho (hops)',
+    '23': 'Shiferaw (moringa)', '24': 'Dagusa (finger millet)',
+    '25': 'Sunflower', '27': 'Sugarcane', '37': 'Mango', '38': 'Hamicho',
+    '39': 'Kocho', '42': 'Orange', '43': 'Godere (taro)', '44': 'Adenguare',
+    '45': 'Sweet Potato', '46': 'Tomato', '47': 'Vetch', '50': 'Rice',
+    '51': 'Sinnar', '52': 'Haricot Beans', '63': 'Shiro',
+    '84': 'Karia (chilli)',
+}
+RESOLVED = {
+    '1989': {'31': 'Cow Peas'},
+    '1994a': {'151': 'Other', '222': 'Noug/Suf', '245': 'Flour'},
+    '1994b': {**ON_BOTH_FORMS, '12': 'Sesame', '22': 'Eucalyptus',
+              '28': 'Tobacco', '29': 'Pineapple', '30': 'Avocado',
+              '60': 'Pumpkin', '95': 'Other'},
+    '1995': {**ON_BOTH_FORMS, '11': 'Groundnut', '20': 'Grass',
+             '48': 'Noug/Suf', '70': 'Tella', '88': 'Karibo/Keredo',
+             '89': 'Turmeric', '90': 'Coffee leaf/Tea',
+             '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera'},
+    '1997': {'36': 'Fruit', '49': 'Kale (Gomen)'},
+}
+# No document of that round names these: {(wave, code): served rows}.
+UNRESOLVED = {('1995', '85'): 284, ('1994a', '223'): 6, ('1994a', '251'): 1,
+              ('1995', '94'): 4, ('1995', '96'): 2, ('1995', '98'): 2}
+
+# Served rows and recorded purchases (birr), measured cold at 179d73893, when
+# the codes above were still bare numbers.
+SERVED = {'1989': (2068, 10094.3), '1994a': (13049, 50382.8),
+          '1994b': (13370, 58820.7), '1995': (12035, 44533.1),
+          '1997': (14383, 72023.3)}
+
+
+@pytest.fixture(scope='module')
+def table():
+    return df_from_orgfile(str(ERHS / '_' / 'categorical_mapping.org'),
+                           name='harmonize_food', to_numeric=False)
+
+
+def _codes(table, wave):
+    cells = table[['Preferred Label', wave]].astype(str)
+    cells = cells.apply(lambda c: c.str.strip())
+    return cells[cells[wave].str.fullmatch(r'\d+')]
+
+
+@pytest.mark.parametrize('wave', WAVES)
+def test_wave_specific_codes(table, wave):
+    cells = _codes(table, wave)
+    assert not cells[wave].duplicated().any(), 'one code, two foods'
+    served = dict(zip(cells[wave], cells['Preferred Label']))
+    assert {c: served.get(c) for c in RESOLVED[wave]} == RESOLVED[wave]
+
+
+def test_a_code_without_evidence_stays_numeric(table):
+    """1997 names 94, 96 and 98 (juice, wine, kiba-nueg).  Nothing says the
+    1995 list agreed, so the name must not be carried back."""
+    for wave, code in UNRESOLVED:
+        assert code not in set(_codes(table, wave)[wave]), (wave, code)
+    assert {'94', '96', '98'} <= set(_codes(table, '1997')['1997'])
+
+
+def test_a_label_has_one_aggregate(table):
+    """A second row for a label must not make labels='Aggregate' ambiguous."""
+    n = table.groupby('Preferred Label')['Aggregate'].nunique()
+    assert n[n > 1].empty
+
+
+@pytest.fixture(scope='module')
+def food():
+    import lsms_library as ll
+    return ll.Country('EthiopiaRHS').food_acquired()
+
+
+@pytest.mark.requires_s3
+def test_only_the_unresolved_codes_are_served_as_numbers(food):
+    df = food.reset_index()
+    num = df[df['j'].astype(str).str.fullmatch(r'\d+(\.\d+)?')]
+    assert num.groupby(['t', 'j']).size().to_dict() == UNRESOLVED
+
+
+@pytest.mark.requires_s3
+def test_relabelling_neither_merges_nor_drops_a_row(food):
+    """Row counts and recorded purchases as they were with bare codes.  Two
+    codes of one round that shared a label would be summed by core, or dropped
+    as a double punch when equal, and move these."""
+    df = food.reset_index()
+    got = df.groupby('t').agg(rows=('j', 'size'), birr=('Expenditure', 'sum'))
+    assert {t: (int(r.rows), round(float(r.birr), 1))
+            for t, r in got.iterrows()} == SERVED
