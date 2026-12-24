@@ -2975,7 +2975,8 @@ def _harvest_answers(df5, cond, ws, unit_map, condition_map):
 # `a5aq8` / `a5bq8` ("What was the value?") are shipped DIVIDED BY 100 in
 # this wave, and in this wave only.  This is a defect in the distributed
 # file, not a survey convention: the 2015-16 Agriculture & Livestock
-# questionnaire asks "What was the value?  UShs" on p.13 (SECTION 5A CONT'D)
+# questionnaire (World Bank catalogue entry 3460; not held in this repository)
+# asks "What was the value?  UShs" on p.13 (SECTION 5A CONT'D)
 # and p.21 (SECTION 5B CONT'D) in words identical to the 2013-14
 # questionnaire's pp.13/21 -- no "in '000", no "in hundreds", no changed
 # answer box; and the DDI ships no variable codebook and an empty
@@ -3919,7 +3920,8 @@ CROP_USES = {
 }
 
 #: Waves whose interviewer manual tells the enumerator to count under Q12 what the
-#: household still expects to give.  No manual is held for the other four.
+#: household still expects to give.  No manual is held for the other four; the
+#: catalogue has 2009-10's (entry 1001), which says the same and is not read yet.
 _GIVEN_MAY_BE_PLANNED = ('2010-11', '2011-12', '2019-20')
 _NO_MANUAL = ('2009-10', '2013-14', '2015-16', '2018-19')
 
