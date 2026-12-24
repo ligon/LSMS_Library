@@ -21,10 +21,16 @@ pooled = ll.Feature('consumption')(harmonised=True)
 | Togo | 2018, 2021-22 | EHCVM `ehcvm_welfare_*.dta` |
 | Cote d'Ivoire | 2021-22 | EHCVM `ehcvm_welfare_*.dta` |
 | EthiopiaRHS | 2004, 2009 | the ERHS R6 and R7 consumption files |
+| Ethiopia | all five, 2011-12 to 2021-22 | `cons_agg_w1` to `cons_agg_w5` |
+| Malawi | all six, 2004-05 to 2024-25 | the IHS and IHPS consumption aggregate files |
+| Nigeria | 2010-11 to 2015-16 (both visits), 2018-19, 2023-24 | `cons_agg_wave*_visit*`, `totcons_final` |
+| Tanzania | 2014-15, 2019-20, 2020-21 | the NPS consumption files |
+| Uganda | 2013-14, 2019-20 | `UNPS 2013-14 Consumption Aggregate`, `pov2019_20` |
 
 The other waves of these countries do not declare the table and serve 0 rows
-(Mali 2014-15 ships an EACI aggregate file, not an EHCVM welfare file). Nigeria
-waits for stage 2 (ruling S4).
+(Mali 2014-15 ships an EACI aggregate file, not an EHCVM welfare file). We hold
+no released aggregate for Tanzania 2008-09, 2010-11 and 2012-13, nor for Uganda
+2005-06, 2009-10, 2010-11, 2011-12, 2015-16 and 2018-19.
 
 ## The table
 
@@ -42,7 +48,10 @@ reorders the levels to the canonical order.
 | `PriceBase` | the base period the producer names, as written; NA where none is stated |
 | `Currency` | ISO 4217 for the wave, added at read time |
 
-`Component` is `total`, `food` or `nonfood`. `Basis` is `household`,
+`Component` is `total`, `food`, `nonfood`, `food away from home`, `education`,
+`utilities`, `rent` or `durables`: the producer's own parts, under one set of
+names. Where `food away from home` is a row of its own, `food` is food at home.
+The parts served need not add up to the total. `Basis` is `household`,
 `per capita` or `per adult equivalent`. A country may carry more columns
 (EthiopiaRHS: `FoodPriceIndex`, `Poor`), repeated on each of a household's rows.
 
@@ -70,19 +79,86 @@ error under 6e-8 on every row. `Prices` and `PriceBase` are NA: see "Open
 questions". The per-capita `pcexp` is not served (ruling S2 a). A cold build
 serves 109,424 households and 328,272 rows over the 15 waves.
 
+### Ethiopia, Malawi, Nigeria, Tanzania and Uganda
+
+| country, wave | total | period | prices | harmonised total |
+|---|---|---|---|---|
+| Ethiopia, all | `total_cons_ann`, household | year | nominal | yes |
+| Malawi 2010-11, 2016-17, 2019-20, 2024-25 | `expagg`, household | year | nominal | yes |
+| Malawi, all | `rexpagg`, household | year | adjusted over space and time | |
+| Malawi 2004-05, 2013-14 | (`rexpagg` only) | | | none |
+| Nigeria 2010-11 to 2015-16 | `totcons`, per person | year | not stated | yes, times `hhsize` |
+| Nigeria 2018-19 | `totcons_pc`, per person | year | nominal | yes, times `hhsize` |
+| Nigeria 2018-19, 2023-24 | `totcons_adj`, per person | year | adjusted over space and time | none in 2023-24 |
+| Tanzania, all | `expm`, household | year | nominal | yes |
+| Uganda, both | `nrrexp30`, household | month | adjusted over space | none |
+| Uganda, both | `cpexp30`, household | month | constant | none |
+
+The labels are not always right, so the scale of each series was checked in the
+data. Malawi 2016-17 labels `rexpagg` "per capita", but it is the household's.
+Uganda 2019-20 labels `nrrexp30` "nominal", but its food part carries a price
+index by region and urban/rural. The checks run in
+`tests/test_consumption_stage2.py`, and each country's `CONTENTS.org` gives the
+numbers.
+
+- **Nigeria 2018-19 and 2023-24 have one amount per household, for the whole
+  year.** The producer built it from both visits. It is served at the
+  post-harvest quarter (`2019Q1`, `2024Q1`). The post-planting quarters
+  `2018Q3` and `2023Q3` are empty for that reason: nothing is missing.
+  2010-11 to 2015-16 have one yearly amount per visit; do not add the two.
+- **Malawi 2010-11 has no household size** in the producer's file.
+  `HouseholdSize` is missing there and is not filled from the roster. A read
+  that includes the wave warns (`NullReadWarning`). With `LSMS_READ_STRICT=1`
+  it stops instead; a read of other waves alone, such as
+  `consumption(waves=['2019-20'])`, does neither.
+
+### What the total includes
+
+The producers do not agree on housing and durables, so **totals of different
+countries, and of some waves, are not on one definition**. This holds for the
+harmonised total too.
+
+| country, wave | rent, with an estimate for owners | use value of durables |
+|---|---|---|
+| EHCVM countries | in | in |
+| EthiopiaRHS 2004 | not mentioned; food, bought meals and direct consumables only | not mentioned |
+| EthiopiaRHS 2009 | not stated | not stated |
+| Ethiopia | out | not stated |
+| Malawi | in | in |
+| Nigeria | in | long-lasting durables out (document of the 2018-19 NLSS, the same method) |
+| Tanzania 2014-15, Refresh sample | in | in |
+| Tanzania 2014-15, Extended sample | out | out |
+| Tanzania 2019-20 | out | out |
+| Tanzania 2020-21 | in | in |
+| Uganda | not stated | not stated |
+
+**Tanzania 2014-15 holds both definitions in one wave.** Its two samples were
+released in two files. Refresh households (3,352) have a `rent` and a
+`durables` row; Extended households (988) have neither, and their total also
+leaves out clothing. To tell them apart:
+
+```python
+df = ll.Country('Tanzania').consumption(waves=['2014-15'])
+household = df.index.get_level_values('i')
+refresh = household[df.index.get_level_values('Component') == 'durables'].unique()
+extended = household.difference(refresh)
+```
+
 ## The reader rules (GH #2166)
 
 1. **An exact repeat** of a household's series row is dropped, with a
    `ConsumptionRepeatWarning`. The warning fires when the table is built; the
-   count is not stamped into the cache, so a warm read does not repeat it.
-   No wired wave has a repeat today.
+   warning is not stamped into the cache, so a warm read does not repeat it.
+   One wired file has a repeat, one line of Uganda 2013-14. It is registered
+   as `Uganda::consumption::exact-repeat-dropped`: `attrs['derivations']`
+   lists it on every read, and `derivation_inputs` returns the dropped line.
 2. **Two different values** for one household and series raise
    `ConsumptionKeyError`.
 3. **A household in one table and not the other.** An aggregate whose
    household `sample()` does not hold is served with `v` NA, which Site I
    reports (`NullIndexKeyWarning`). A `sample()` household with no aggregate
-   is reported by no call; the country's `CONTENTS.org` counts them (0 in every
-   wired wave).
+   is reported by no call; the country's `CONTENTS.org` counts them (0 in the
+   EHCVM countries and EthiopiaRHS, some in the others).
 4. **A many-to-many join** to `sample()` raises `ConsumptionJoinError`.
 
 Each error subclasses `Exception`, so a refusal is never read as a failed

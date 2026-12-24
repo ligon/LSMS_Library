@@ -326,7 +326,7 @@ def serve(df, country, *, harmonised=False):
     does not hold is served with ``v`` NA, which ``_finalize_result``'s Site I
     reports (``NullIndexKeyWarning``).  The opposite, a ``sample()`` household
     with no aggregate, is reported by no call: it is counted only in the
-    ledger and the CONTENTS entries (0 in every wired wave of stage 1).
+    ledger and the CONTENTS entries (0 in every wave of stage 1, some in stage 2).
     """
     if not isinstance(df, pd.DataFrame):
         return df
