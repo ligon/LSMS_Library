@@ -136,6 +136,7 @@
   "tests/test_ethiopia_crop_production_empty_row_filter.py": 25,
   "tests/test_ethiopia_shipped_factors.py": 110,
   "tests/test_failure_is_not_absence.py": 100,
+  "tests/test_farm_participation.py": 131,
   "tests/test_feature.py": 15,
   "tests/test_feature_attrs_carriers.py": 123,
   "tests/test_feature_canonical_index.py": 672,
