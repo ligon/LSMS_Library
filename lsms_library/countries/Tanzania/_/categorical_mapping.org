@@ -64,6 +64,8 @@
 
 * Districts
 
+# The last 57 rows are districts that only movers and split-offs report (household_residence,
+# GH #2290), as recorded: no two names are merged.  No cluster is served one of them.
 #+NAME: District
 | Original Label                           | Preferred Label                          |
 |------------------------------------------+------------------------------------------|
@@ -429,6 +431,63 @@
 | WANGING'OMBE                             | Wanging'ombe                             |
 | WETE                                     | Wete                                     |
 | wete                                     | Wete                                     |
+| BABATI VIJIJINI                          | Babati Vijijini                          |
+| BAHI/DODOMA VIJIJINI                     | Bahi/Dodoma Vijijini                     |
+| BARIADI TOWN                             | Bariadi Town                             |
+| BUCHOSA                                  | Buchosa                                  |
+| BUMBULI                                  | Bumbuli                                  |
+| DODOMA                                   | Dodoma                                   |
+| DODOMA VIJIJINI(BAHI)                    | Dodoma Vijijini(Bahi)                    |
+| GEITA MJINI                              | Geita Mjini                              |
+| IKUNGI(SINGIDA VIJIJINI)                 | Ikungi(Singida Vijijini)                 |
+| ITIGI                                    | Itigi                                    |
+| KAHAMA MJINI                             | Kahama Mjini                             |
+| KAHAMA VIJIJINI                          | Kahama Vijijini                          |
+| KAHAMA VIJIJINI/USHETU                   | Kahama Vijijini/Ushetu                   |
+| KARAGWE VIJIJINI                         | Karagwe Vijijini                         |
+| KIBITI                                   | Kibiti                                   |
+| KILWA MASOKO                             | Kilwa Masoko                             |
+| LINDI MJINI                              | Lindi Mjini                              |
+| LINDI VIJIJINI                           | Lindi Vijijini                           |
+| LUDEKIA                                  | Ludekia                                  |
+| LUSHOTO (BUMBULI)                        | Lushoto (Bumbuli)                        |
+| MADABA                                   | Madaba                                   |
+| MAHENGE/ULANGA                           | Mahenge/Ulanga                           |
+| MALINYI                                  | Malinyi                                  |
+| MASASI TC                                | Masasi Tc                                |
+| MASASI-NAYUMBU                           | Masasi-Nayumbu                           |
+| MBEYA MJINI                              | Mbeya Mjini                              |
+| MBINGA (NYASA)                           | Mbinga (Nyasa)                           |
+| MBINGA NYASA                             | Mbinga Nyasa                             |
+| MBINGA(NYASA)                            | Mbinga(Nyasa)                            |
+| MBOZI (MOMBA)                            | Mbozi (Momba)                            |
+| MBULU TOWN                               | Mbulu Town                               |
+| MFINDI                                   | Mfindi                                   |
+| MIKINDANI                                | Mikindani                                |
+| MISENYE                                  | Misenye                                  |
+| MISENYI                                  | Misenyi                                  |
+| MKINGA                                   | Mkinga                                   |
+| MOROGORO VIJIJINI                        | Morogoro Vijijini                        |
+| MOSHI MJINI                              | Moshi Mjini                              |
+| MPANDA MJINI                             | Mpanda Mjini                             |
+| MPIMBWE                                  | Mpimbwe                                  |
+| MTWARA                                   | Mtwara                                   |
+| MUSOMA MJINI                             | Musoma Mjini                             |
+| MUSOMA VIJIJINI                          | Musoma Vijijini                          |
+| NANYAMBA TOWN                            | Nanyamba Town                            |
+| NEWARA                                   | Newara                                   |
+| NGWALA                                   | Ngwala                                   |
+| NICHRWENI                                | Nichrweni                                |
+| NJOMBE MJINI                             | Njombe Mjini                             |
+| NSIMBO                                   | Nsimbo                                   |
+| RUVUMA MJINI                             | Ruvuma Mjini                             |
+| SONGEA (V)                               | Songea (V)                               |
+| SONGEA MJINI                             | Songea Mjini                             |
+| TANGA MJINI                              | Tanga Mjini                              |
+| TARIME(RORYA)                            | Tarime(Rorya)                            |
+| TUNDUMA                                  | Tunduma                                  |
+| ULANGA/MAHENGE                           | Ulanga/Mahenge                           |
+| URAMBO (KALIUA)                          | Urambo (Kaliua)                          |
 
 #+NAME: Roof
 | Alternate Spelling          | Preferred Label |

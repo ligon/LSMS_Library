@@ -318,6 +318,7 @@
   "tests/test_gh2184_work_flag_dtype.py": 93,
   "tests/test_gh2194_ethiopia_w2_unit_cf.py": 23,
   "tests/test_gh2210_metrology_sales.py": 62,
+  "tests/test_gh2290_tanzania_household_residence.py": 60,
   "tests/test_gh2291_malawi_household_residence.py": 30,
   "tests/test_gh2293_uganda_plantings.py": 41,
   "tests/test_gh2294_ethiopia_malawi_household_rainfall.py": 68,

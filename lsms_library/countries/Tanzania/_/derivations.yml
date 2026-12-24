@@ -512,3 +512,102 @@ Tanzania::plot_features::season-year-conflict-withheld:
     53 have no short-rains row in this table.
   contents: 'Tanzania/_/CONTENTS.org, "The short-rains year is served as =season_year= (GH #2284, 2026-12-23)"'
   since: '2026-12-23'
+
+Tanzania::household_residence::status-from-several-answers:
+  waves: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [HouseholdStatus, ResidenceStatus, ResidenceBasis]
+  rule: >-
+    2019-20 and 2020-21 have no single question on whether a household is where it was,
+    so its status combines the answers of the cover: original or split-off (hh_a10), found
+    at the original or a new location (hh_tracking_status), location information verified
+    (loc_info) and, in 2020-21, tracking_class.  `same location` needs all of them to say
+    so, `new location` likewise (in 2020-21 a tracked household found at a new location
+    needs no loc_info), and a disagreement is `unknown`.  In every wave, where two or more
+    rows claim one previous household as originals, all are `unknown`.  Rows whose status
+    is one recorded answer (2010-11 to 2014-15), split-offs and new samples carry no key.
+  function: lsms_library.countries.Tanzania._.tanzania_residence:derive_residence_status
+  inputs: lsms_library.countries.Tanzania._.tanzania_residence:inputs_residence_status
+  raw_variables:
+    - upd4_hh_a.dta r_hhid, ha_09, ha_10, ha_11 (2010-11, 2012-13, 2014-15)
+    - HH_SEC_A.dta sdd_hhid, y4_hhid, hh_a10, hh_tracking_status, loc_info (2019-20)
+    - hh_sec_a.dta y5_hhid, y4_hhid, hh_a10, tracking_class, hh_tracking_status, loc_info (2020-21)
+  assumptions:
+    - text: >-
+        "original location" with a re-entered address, and "new location" with the old
+        address verified, are not decided.
+      basis: modelling-choice
+      evidence: >-
+        468 and 55 households in 2020-21, 68 and 31 in 2019-20.  The 2019-20 Basic
+        Information Document, p. 14, reads a re-entered address as a new location.  But 402
+        of the 468 have a returning head who reports 8 or more years in the community
+        (hh_b26).  ResidenceBasis names each case.
+    - text: >-
+        loc_info "yes" on a split-off is not read as residence.
+      basis: variable-label
+      evidence: >-
+        Its label is "Was location information verified?".  It is "yes" on more than a
+        thousand of the 1,181 rows hh_a10 calls split-off in 2020-21.
+    - text: >-
+        the household compared is the one whose id the form wrote down as the previous
+        round's, not the library's panel id.
+      basis: questionnaire
+      evidence: >-
+        The library's id follows the former head (_/panel_ids.py).  32 of the 1,754
+        `same location` households of 2020-21 therefore have another `i` in 2014-15.
+        derivation_inputs returns the form's id: ha_09 or y4_hhid.
+  validated_against: >-
+    tests/test_gh2290_tanzania_household_residence.py (counts by wave and answer).
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
+  since: '2026-12-24'
+
+Tanzania::household_residence::verified-2014-15-address:
+  waves: ['2019-20']
+  columns: [Region, District]
+  rule: >-
+    The 2019-20 cover asks for the region and district only where the location information
+    preloaded from 2014-15 was not verified.  A household found at its original location
+    with that information verified is served the preloaded t0_region and t0_district.
+  function: lsms_library.countries.Tanzania._.tanzania_residence:derive_current_address
+  inputs: lsms_library.countries.Tanzania._.tanzania_residence:inputs_verified_address
+  raw_variables: [t0_region, t0_district, hh_a01_1, hh_a02_1, hh_tracking_status, loc_info]
+  assumptions:
+    - text: >-
+        a verified preloaded address is the address at the 2019-20 interview.
+      basis: questionnaire
+      evidence: >-
+        2019-20 Basic Information Document, p. 14: with "YES" the household "has confirmed
+        they are in the same location and the only household location information available
+        will be in the variables with the prefix t0_".
+    - text: >-
+        the 31 households found at a NEW location with the old address verified get no
+        address.
+      basis: modelling-choice
+      evidence: The two answers disagree about where the household lives.
+  validated_against: >-
+    tests/test_gh2290_tanzania_household_residence.py.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
+  since: '2026-12-24'
+
+Tanzania::household_residence::district-name-from-round-3:
+  waves: ['2010-11']
+  columns: [District]
+  rule: >-
+    Round 2 records the district as a code with no name.  The household's own region and
+    district code are named with the table upd_district_code, the one behind
+    cluster_features' key upd-district-name-from-round-3.  A cell the table does not name
+    stays blank, and so do the 16 households of clusters 4115002 and 10506001, whose
+    reported code cluster_features already sets aside (upd-district-name-from-id-digit).
+  function: lsms_library.countries.Tanzania._.tanzania_residence:derive_district_name
+  inputs: lsms_library.countries.Tanzania._.tanzania_residence:inputs_district_name
+  raw_variables: [upd4_hh_a.dta ha_01_1, ha_02_1, clusterid]
+  assumptions:
+    - text: >-
+        a district code names the same district in rounds 2 and 3.
+      basis: derived-from-data
+      evidence: >-
+        2008-15/_/categorical_mapping.org.  Of 3,114 households with a name that round 3
+        records at the same location, 3,093 have the same code in both rounds.
+  validated_against: >-
+    tests/test_gh2290_tanzania_household_residence.py.
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
+  since: '2026-12-24'

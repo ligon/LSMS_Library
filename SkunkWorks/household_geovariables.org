@@ -4,11 +4,11 @@
 
 * Status
 
-*Approved by the maintainer on 2026-12-23* (rulings 21 to 26 of that day's list). Stage 1, Uganda, is built (ledger =.coder/ledger/2242-uganda-rainfall.md=). So are stage 3, Ethiopia, and the rainfall of stage 2 for Malawi's 2016-17 and 2019-20 panel households (ledger =.coder/ledger/2294-ethiopia-malawi-rainfall.md=). So is Malawi's =household_residence= (ledger =.coder/ledger/2291-malawi-residence.md=). The rest is not.
+*Approved by the maintainer on 2026-12-23* (rulings 21 to 26 of that day's list). Stage 1, Uganda, is built (ledger =.coder/ledger/2242-uganda-rainfall.md=). So are stage 3, Ethiopia, and the rainfall of stage 2 for Malawi's 2016-17 and 2019-20 panel households (ledger =.coder/ledger/2294-ethiopia-malawi-rainfall.md=). So is Malawi's =household_residence= (ledger =.coder/ledger/2291-malawi-residence.md=) and stage 4, Tanzania's (ledger =.coder/ledger/2290-tanzania-residence-plan.md=). The rest is not.
 
 | decision | ruling | built? |
 |---+---+---|
-| 1. residence and move facts | (a): =household_residence= for Tanzania and Malawi; Uganda's offset type in =household_geovariables= | Uganda's columns; Malawi's table |
+| 1. residence and move facts | (a): =household_residence= for Tanzania and Malawi; Uganda's offset type in =household_geovariables= | Uganda's columns; Malawi's and Tanzania's tables |
 | 2. =household_rainfall= | yes, shape A, Uganda first | Uganda, Ethiopia, Malawi's 2016 and 2019 panel files |
 | 3. Ethiopia's suspect fields | as recommended | yes |
 | 4. Malawi's distance | the three bands | yes; 2019-20 has two of its own, see below |
@@ -24,6 +24,8 @@ Four readings were settled while building stage 1:
 - =NormalPeriod= is given on =average= rows only.
 
 One changed while building Malawi's distance (issue 2291, ledger =.coder/ledger/2291-malawi-residence.md=). In 2019-20 the field is 0 or at least 5 km, and a 0 covers households the 2016-17 cover puts 1 to 5 km away. So that wave is served =under 5 km= and =5 km or more=, and its row in the table "Malawi's classes" below, which puts 67 percent at most 1 km away, is wrong for the first two columns. The maintainer has been asked to confirm these labels.
+
+Three changed while building Tanzania's =household_residence= (issue 2290). Its status compares with the previous round, not the first one, so =BaselineWave= now means "the wave compared with". =ResidenceStatus= is optional, because Malawi has none. Region and district are served by name, not by code, because the codes were renumbered in 2014-15.
 
 One was settled while building Ethiopia: a withheld start is blank and its row carries a registry key in the optional column =Derivation=. Only Ethiopia has it.
 

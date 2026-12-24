@@ -1,0 +1,89 @@
+# Where a household lives (`household_residence`)
+
+A panel household keeps its sampling cluster `v` when it moves, and so does a household
+that splits off. `household_residence()` says what the survey recorded about where the
+household lives at the interview, one row per household and wave.
+
+```python
+import lsms_library as ll
+
+r = ll.Country('Tanzania').household_residence()
+r = ll.Feature('household_residence')(['Malawi', 'Tanzania'])
+```
+
+| country | what it says | compared with (`BaselineWave`) | waves |
+|---|---|---|---|
+| Malawi | how far the household lives from its first location, in bands | always 2010-11 | 2013-14, 2016-17, 2019-20 |
+| Tanzania | whether it is recorded at the same place, and its current region and district | the previous round of its own sample | 2010-11, 2012-13, 2014-15, 2019-20, 2020-21 |
+
+A blank column means that the country or wave does not say. `unknown` means that the
+survey recorded answers and they do not decide the question.
+
+## `Region` and `District` here are not those of `cluster_features`
+
+| table | `Region`, `District` describe |
+|---|---|
+| `household_residence` | the place where the **household** lives at this interview |
+| `cluster_features` | the **cluster** the household was sampled in |
+
+They differ for households that moved or split off. In Tanzania:
+
+| wave | households | another region | another district |
+|---|---|---|---|
+| 2010-11 | 3,924 | 245 | 446 |
+| 2012-13 | 5,010 | 565 | 1,015 |
+| 2014-15 | 4,341 | 162 | 301 |
+| 2019-20 | 1,184 | 102 | 305 |
+| 2020-21 | 4,709 | 351 | 656 |
+
+Some of the district differences are two spellings, or an old and a new name, of one
+district. When you join the two tables, rename one pair of columns first.
+
+## Tanzania's status
+
+`ResidenceStatus` compares an *original* household with its own previous interview.
+
+| value | meaning |
+|---|---|
+| `same location` | recorded at the same place at both interviews. It does not prove that the household never left in between |
+| `new location` | recorded at a new place, which can be close by, even in the same enumeration area |
+| `unknown` | the answers disagree, are missing, or several rows claim one earlier household |
+| `not applicable` | a split-off household, or one first interviewed in this wave |
+
+`ResidenceBasis` holds the recorded answers. In 2020-21, 468 `unknown` households were found
+at their original location with a re-entered address. To count them as at the same place:
+
+```python
+same = (r.ResidenceStatus.eq('same location')
+        | r.ResidenceBasis.eq('original location, address re-entered'))
+```
+
+`Arm` is the sample: `panel` up to 2012-13, then `refresh` (drawn in 2014-15), `extended`
+(the part of the old sample that was kept) and `booster` (new in 2020-21).
+
+## The 2014-15 cluster of households that stayed
+
+```python
+tza = ll.Country('Tanzania')
+r = tza.household_residence(waves=['2020-21'])
+stay = r[r.ResidenceStatus.eq('same location')]
+
+v = tza.sample(waves=['2014-15'])['v'].droplevel('t')
+stay = stay.assign(cluster_2014=stay.index.get_level_values('i').map(v))
+```
+
+1,722 of the 1,754 households get a cluster. The other 32 are blank. The library's panel id
+`i` follows the former household head, who in these cases left with the split-off, while the
+form calls the household left behind the original. The form's own previous id finds them:
+
+```python
+key = 'Tanzania::household_residence::status-from-several-answers'
+answers = tza.derivation_inputs(key, wave='2020-21')      # y4_hhid is the 2014-15 id
+```
+
+## What it cannot tell you
+
+- Where the household farms.
+- The ward. Ward codes are not served.
+- Whether the weather at the sampled cluster applies. A household at a `new location`, a
+  split-off or an `unknown` can live far from it; its district is the finest area recorded.
