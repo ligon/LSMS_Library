@@ -28,10 +28,11 @@ def _run(monkeypatch, *, missing=False, unit_map=None):
         's16bq07a': [2.5, np.nan, np.nan, 7.0], 's16bq07b': [4, np.nan, np.nan, 4],
         's16bq08': [2, 1, np.nan, 2],
         's16bq09a': [np.nan, 4.5, np.nan, np.nan], 's16bq09b': [np.nan, 5, np.nan, np.nan],
+        's16bq09c': [np.nan, 5000, np.nan, np.nan],
     })
     if missing:
         numeric.loc[:, ['s16bq05', 's16bq07a', 's16bq07b',
-                        's16bq08', 's16bq09a', 's16bq09b']] = np.nan
+                        's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']] = np.nan
     labelled = numeric.copy()
     labelled['s16bq01'] = 'Engrais inorganiques - Urée'
     labelled['s16bq03b'] = 'Charrett\u00e9e'
@@ -90,6 +91,8 @@ def test_purchase_and_gift_use_independent_flags_quantities_and_units(monkeypatc
         'Purchased': pd.array([False, True, pd.NA], dtype='boolean'),
         'Quantity_purchased': pd.array([pd.NA, 4.5, pd.NA], dtype='Float64'),
         'Unit_purchased': pd.array([pd.NA, 'Charrette', pd.NA], dtype='string'),
+        # s16bq09c, the amount paid (GH #2214), as recorded.
+        'Value_purchased': pd.array([pd.NA, 5000, pd.NA], dtype='Float64'),
         'Received_as_gift': pd.array([True, False, pd.NA], dtype='boolean'),
         'Quantity_received_as_gift': pd.array([2.5, pd.NA, pd.NA], dtype='Float64'),
         'Unit_received_as_gift': pd.array(['Litre', pd.NA, pd.NA], dtype='string'),
@@ -108,7 +111,8 @@ def test_missing_acquisition_fields_stay_missing_even_with_known_used_unit(monke
     assert result.drop(columns='Quantity').isna().all(axis=None)
     assert result['Purchased'].dtype == pd.BooleanDtype()
     assert result['Received_as_gift'].dtype == pd.BooleanDtype()
-    for name in ('Quantity', 'Quantity_purchased', 'Quantity_received_as_gift'):
+    for name in ('Quantity', 'Quantity_purchased', 'Quantity_received_as_gift',
+                 'Value_purchased'):
         assert result[name].dtype == pd.Float64Dtype()
     for name in ('Unit_purchased', 'Unit_received_as_gift'):
         assert result[name].dtype == pd.StringDtype()

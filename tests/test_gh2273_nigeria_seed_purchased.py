@@ -122,9 +122,9 @@ def test_seed_used_keeps_a_line_with_nothing_else(nigeria):
 def test_the_seed_marker_rescues_no_empty_row_of_another_input(nigeria):
     """Only a seed line's own yes keeps it.  An empty fertilizer row has no
     marker; concatenated beside a marked seed line its marker is missing, and
-    a missing marker must read as no (review eaaa6774, finding 5).  W1-W3
-    build no such row today (the non-seed constructors keep a row only where
-    its quantity is recorded), so the row here is invented."""
+    a missing marker must read as no (review eaaa6774, finding 5).  No
+    non-seed row is empty today, because every one without a quantity still
+    carries a unit or another value, so the row here is invented."""
     from tests.test_gh1118_nigeria_retained_units import _finalize_invented
     seed = _hollow_lines(nigeria, [1])
     fert = pd.DataFrame({
@@ -190,12 +190,14 @@ def test_plot_inputs_reads_the_screen_in_w1_to_w3_only():
 #: False as their only payload (no quantity, u filled 'Unknown' because of it).
 #: 3,742 of them are now all-NA and leave the table: 1,178 / 945 / 41 / 1,086 /
 #: 492.  The other 39 answer yes to s11eq3 and stay (ruling 2026-12-23): KEPT.
+#: Re-pinned by GH #2351, which serves the 788 answered lines a keep-first dedup
+#: dropped (215 / 152 / 126 / 184 / 111; tests/test_gh2351_nigeria_seed_lines.py).
 SERVED = {
-    ('2010Q3', 'False'): 8436, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2462,
-    ('2012Q3', 'False'): 9707, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1734,
-    ('2015Q3', 'False'): 9844, ('2015Q3', 'NA'): 16, ('2015Q3', 'True'): 1812,
-    ('2018Q3', 'NA'): 14091,
-    ('2023Q3', 'NA'): 9989,
+    ('2010Q3', 'False'): 8572, ('2010Q3', 'NA'): 132, ('2010Q3', 'True'): 2541,
+    ('2012Q3', 'False'): 9820, ('2012Q3', 'NA'): 14, ('2012Q3', 'True'): 1773,
+    ('2015Q3', 'False'): 9932, ('2015Q3', 'NA'): 17, ('2015Q3', 'True'): 1849,
+    ('2018Q3', 'NA'): 14275,
+    ('2023Q3', 'NA'): 10100,
 }
 #: Seed rows served with nothing but u = Unknown ("seed used, amount unknown"),
 #: by wave: the W1-W3 lines whose s11eq3 is yes and that record nothing else.
