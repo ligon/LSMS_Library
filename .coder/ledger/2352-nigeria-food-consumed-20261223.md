@@ -1,7 +1,7 @@
 # 2352: food eaten in seven days, by source (`food_consumed`)
 
 Branch `sweep/nigeria-food-consumed-20261223`, base development `74a1a3f92`; development
-`490f2beb8` merged in once. Contract: `docs/guide/food-consumed.md`. Survey facts and counts:
+`490f2beb8` and `ead9c1d5a` merged in. Contract: `docs/guide/food-consumed.md`. Survey facts and counts:
 `Nigeria/_/CONTENTS.org`, "food_consumed".
 
 **Search tier used:** ripgrep and git; GitNexus is not available here.
@@ -51,7 +51,8 @@ amount, 258,187 rows.
 
 ## §5 Verification
 
-Cold builds in private roots; base is development `490f2beb8`.
+Cold builds in private roots; base is development `490f2beb8`; the
+tests of this table also ran after the merge of `ead9c1d5a`.
 
 - **Every released amount is served once**, with its household, food and source: 81,219,
   95,828 and 81,140 rows. Country, Wave and Feature return the same rows.
