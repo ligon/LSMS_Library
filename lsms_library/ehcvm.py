@@ -1899,7 +1899,10 @@ def _manure_numbers(frame: pd.DataFrame, name: str, source: str) -> pd.Series:
     if name not in frame.columns:
         raise UnknownManureTotalError(f"{source} lacks {name}")
     values = frame[name]
-    if not pd.api.types.is_numeric_dtype(values.dtype) or pd.api.types.is_bool_dtype(values.dtype):
+    if pd.api.types.is_bool_dtype(values.dtype) or (
+            not pd.api.types.is_numeric_dtype(values.dtype)
+            and pd.api.types.infer_dtype(values, skipna=True) not in (
+                "integer", "floating", "mixed-integer-float", "empty")):
         raise UnknownManureTotalError(f"{source} {name} must be read with numeric codes")
     return values.astype("float64")
 

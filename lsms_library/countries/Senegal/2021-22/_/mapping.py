@@ -468,3 +468,29 @@ def household_roster(df):
     df = df.dropna(subset=['Sex', 'Age', 'Relationship'], how='all')
 
     return df
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Senegal::plot_inputs::organic-total-98-unknown).
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.ehcvm import unknown_manure_total_inputs
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Senegal'
+    s16b_plot_inputs = tools.get_formatting_functions(
+        here / '_' / 's16b_2021.py', 's16b_2021')['s16b_plot_inputs']
+    household_id = tools.get_formatting_functions(here / '_' / 'senegal.py', 'senegal')['i']
+    maps = {name: tools.get_categorical_mapping(
+        tablename=name, idxvars='Original Label', dirs=[str(here / wave / '_'), str(here / '_')],
+        **{'Preferred Label': 'Preferred Label'})
+        for name in ('harmonize_input', 'harmonize_seed_crop', 'u')}
+    data = here / wave / 'Data'
+    raw = tools.get_dataframe(str(data / 's16b_me_sen2021.dta'), convert_categoricals=False)
+    s16a = tools.get_dataframe(str(data / 's16a_me_sen2021.dta'), convert_categoricals=False)
+    frame = s16b_plot_inputs(raw, household_id=household_id,
+                             input_map=maps['harmonize_input'],
+                             seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
+    return unknown_manure_total_inputs(frame.reset_index(), s16a, wave)
