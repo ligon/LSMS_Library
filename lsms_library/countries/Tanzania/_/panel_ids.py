@@ -13,6 +13,8 @@ Tanzania needs bespoke handling:
    round's ranking, its split-off moves up and takes its id.  Rounds 3 and 4 also
    use the same number format for unrelated households.  ``repair_2008_15``
    corrects both from 2012-13 on (GH #2425); 2010-11 is served as ranked.
+   ``follow_head`` then gives a household the id of the one its head headed in the
+   round before: from 2012-13 on the id follows the head.
 2. The 2019-20 and 2020-21 waves have ~200 splits each.  When a household
    divides, the split containing the original head (hh_b06 == 1) inherits
    the canonical ID.  Split-offs are new households starting from that wave.
@@ -56,16 +58,6 @@ CORRECTED_ROUND_3 = {'1875-105': '1877-001', '2431-105': '2432-006'}
 #: What a 2012-13 household is served under when 2014-15 gave its number to an
 #: unrelated household.
 REUSED_PREFIX = 'Y3-'
-
-#: Links kept although the two households share no person number: household -> the
-#: earlier holder of its id.  Kept by the coordinator's answer of 2026-12-24 (GH #2425).
-#: 0771-001 is a woman of 49 with three grandchildren recorded as new members: boys of
-#: 13 and 9 and a girl of 7.  In 2010-11 the holder, in the same cluster, had boys of 11
-#: and 7 and a girl of 4, and was not interviewed in 2012-13.  They are taken to be the
-#: same children under new person numbers.  Against it: the woman was in the household
-#: in 2008-09 only.  In 2010-11 she lived alone as head of 0701008005002403, and the
-#: cover names that household as the previous one.
-SAME_PEOPLE_NEW_NUMBERS = {('2012-13', '0771-001'): ('2010-11', '0701008005002401')}
 
 #: The helper's own parameters, so its roster variables are the defaults here too.
 _HELPER = inspect.signature(_map_with_head_tracking).parameters
@@ -182,8 +174,9 @@ def repair_2008_15(linkage, persons, previous):
     takes its previous household's id on the same terms, or else its own number with
     :data:`REUSED_PREFIX`.  Nothing changes in 2008-09 or 2010-11.
 
-    Links the rule leaves out are not added: a split-off served under its own number
+    Links that are missing are not added here: a split-off served under its own number
     does not pass that number on, except to a household linked to it already.
+    :func:`follow_head` adds them.
 
     Args:
         linkage: ``map_08_15(...).reset_index()``, columns ``t``/``i``/``previous_i``.
@@ -192,13 +185,10 @@ def repair_2008_15(linkage, persons, previous):
             the covers of rounds 3 and 4.
 
     Returns:
-        ``(linkage, prefixed)``: the corrected linkage, and ``{number: id}`` of the
-        2012-13 households served under a prefixed number.  Those are not links.
+        ``{(wave, household): id}`` for every household of ``persons``.
 
     Raises:
-        ValueError: if a household has two 01 / 001 households in one later round, if
-            two households would share an id, or if a link named in
-            :data:`SAME_PEOPLE_NEW_NUMBERS` is not as described there.
+        ValueError: if a household has two 01 / 001 households in one later round.
     """
     def share(a, b):
         return bool(persons[a] & persons[b])
@@ -229,7 +219,7 @@ def repair_2008_15(linkage, persons, previous):
         todo = []
         for k in linked:
             before = last.get(served[k]) if k[0] == wave else None
-            if before is not None and not share(before, k) and SAME_PEOPLE_NEW_NUMBERS.get(k) != before:
+            if before is not None and not share(before, k):
                 todo.append(k)
         settled = {}
         while todo:
@@ -250,20 +240,69 @@ def repair_2008_15(linkage, persons, previous):
             new = inherited(k)
             served[k] = new if new and new not in in_2012 else REUSED_PREFIX + k[1]
 
-    for k, before in SAME_PEOPLE_NEW_NUMBERS.items():
-        if k not in persons:
-            continue
-        if share(before, k) or served[k] != served[before]:
-            raise ValueError(f'{k}: no longer the link SAME_PEOPLE_NEW_NUMBERS describes; review it')
+    return served
+
+
+def follow_head(served, heads):
+    """From 2012-13 on, give a household the id of the one its head headed before.
+
+    The id follows the head (@ligon, 2026-12-24, GH #2430, GH #2425).  A household of
+    2012-13 or 2014-15 whose head headed a household of the round before takes that
+    household's id: the same person by number, with sex and age not against it
+    (:func:`same_person`).  This comes before a link to an older household, which
+    ends if nobody else carries it on.  Mostly the household before is a split-off
+    that ``map_08_15`` serves under its own number.
+
+    A household without such a head stays with the household that last held its id.
+    Every household takes its id from exactly one earlier household or keeps its own,
+    so an id is only passed on, never ranked.  Nothing changes in 2008-09 or 2010-11.
+
+    Args:
+        served: :func:`repair_2008_15`'s result.
+        heads: ``{(wave, household): (person, sex, age)}``, one head per household.
+
+    Returns:
+        ``{(wave, household): id}``, as ``served``.
+    """
+    out = dict(served)
+    for n, wave in enumerate(ROUNDS[2:], start=2):
+        last = {}                                    # id -> the household that last held it
+        for t in ROUNDS[:n]:
+            last.update({served[k]: k for k in served if k[0] == t})
+        before = {k: last.get(served[k]) for k in served if k[0] == wave}
+        headed = {heads[k][0]: k for k in before}
+        for p in [k for k in served if k[0] == ROUNDS[n - 1]]:
+            k = headed.get(heads[p][0])
+            if k and same_person(heads[p], heads[k]):
+                before[k] = p
+        out.update({k: out[p] for k, p in before.items() if p})
+    return out
+
+
+def same_person(earlier, later):
+    """Whether two ``(person, sex, age)`` of consecutive rounds, two years apart, may be
+    one person: the same number, no other sex, and a birth year within ten years.  A
+    missing sex or age contradicts nothing."""
+    (a, sex_a, age_a), (b, sex_b, age_b) = earlier, later
+    return a == b and not (sex_a and sex_b and sex_a != sex_b) and not abs(age_b - age_a - 2) > 10
+
+
+def as_linkage(served, linkage):
+    """``served`` in the form :func:`chain` takes, in the order of ``linkage``.
+
+    Returns ``(linkage, prefixed)``: the links, columns ``t``/``i``/``previous_i``, and
+    ``{number: id}`` of the 2012-13 households served under a prefixed number of their
+    own.  Those are not links.  Raises ``ValueError`` if two households share an id.
+    """
     for wave in ROUNDS:
-        ids = [served[k] for k in persons if k[0] == wave]
+        ids = [i for k, i in served.items() if k[0] == wave]
         if len(ids) != len(set(ids)):
             raise ValueError(f'{wave}: two households share an id')
-
-    prefixed = {k[1]: i for k, i in served.items() if i.startswith(REUSED_PREFIX)}
-    order = [(t, i) for t, i in linkage[['t', 'i']].itertuples(index=False)]
-    order += sorted(k for k in persons if served[k] != k[1] and k not in linked)
-    rows = [(t, h, served[(t, h)]) for t, h in order if served[(t, h)] != h and h not in prefixed]
+    prefixed = {h: i for (t, h), i in served.items() if t == ROUNDS[2] and i == REUSED_PREFIX + h}
+    order = list(linkage[['t', 'i']].itertuples(index=False, name=None))
+    order += sorted(served.keys() - set(order))
+    rows = [(t, h, served[(t, h)]) for t, h in order
+            if served[(t, h)] != h and not (t == ROUNDS[2] and h in prefixed)]
     return pd.DataFrame(rows, columns=['t', 'i', 'previous_i']), prefixed
 
 
@@ -290,6 +329,31 @@ def persons_and_previous(roster, cover, cover_round_3, cover_extended):
             if k in persons and before in persons:
                 previous[k] = before
     return persons, previous
+
+
+def heads_2008_15(roster, persons):
+    """``{(wave, household): (person, sex, age)}`` of each household's one head.
+
+    ``roster`` is the Uniform Panel's ``upd4_hh_b``, ``persons`` as in
+    :func:`persons_and_previous`.  A household without exactly one head, and a person
+    who heads two households of a round, are refused.
+    """
+    text = lambda s: s.astype('string').str.strip().str.upper().fillna('')
+    head = roster[text(roster['hb_05']) == 'HEAD']
+    keys = [(ROUNDS[int(r) - 1], h) for r, h in
+            zip(head['round'], head['r_hhid'].astype('string').str.strip())]
+    sex = text(head['hb_02']).str[:1]
+    out, seen = {}, set()
+    for k, person, s, age in zip(keys, head['UPI'], sex, pd.to_numeric(head['hb_04'], errors='coerce')):
+        if k not in persons:
+            continue
+        if k in out or (k[0], person) in seen:
+            raise ValueError(f'{k}: two heads, or a head of two households')
+        seen.add((k[0], person))
+        out[k] = (int(person), s if s in ('M', 'F') else '', float(age))
+    if out.keys() != persons.keys():
+        raise ValueError(f'{len(persons) - len(out)} households have no head; read the roster with its labels')
+    return out
 
 
 def with_head_label(roster, head_var=_HELPER['head_var'].default):
@@ -351,11 +415,14 @@ def build():
     # 2008-15: UPHI-based with composite IDs for household splits (#114)
     cover_08 = get_dataframe('../2008-15/Data/upd4_hh_a.dta')
     linkage_08 = map_08_15(cover_08[['r_hhid', 'round', 'UPHI']], ['r_hhid', 'round', 'UPHI'])
+    roster_08 = get_dataframe('../2008-15/Data/upd4_hh_b.dta')
     persons, previous = persons_and_previous(
-        get_dataframe('../2008-15/Data/upd4_hh_b.dta'), cover_08,
+        roster_08, cover_08,
         get_dataframe('../2008-15/Data/NPS-R3/HH_SEC_A.dta'),
         get_dataframe('../2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_a.dta'))
-    linkage_08, prefixed = repair_2008_15(linkage_08.reset_index(), persons, previous)
+    linkage_08 = linkage_08.reset_index()
+    served = follow_head(repair_2008_15(linkage_08, persons, previous), heads_2008_15(roster_08, persons))
+    linkage_08, prefixed = as_linkage(served, linkage_08)
 
     # 2019-20: head-tracking for splits; the ORIGINAL household takes the
     # fallback (GH #1497).  2020-21's fallback is a separate, unruled question.
