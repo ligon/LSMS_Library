@@ -8,7 +8,7 @@ Base: development `7cb0322d0` plus Malawi's branch at `e1daeea66`. No source was
 
 | plan | build | why |
 |---|---|---|
-| `District` blank for the 31 households of 2019-20 at a new location with the old address verified | `Region` blank too | the only region on file is that same old address |
+| `District` (now `ResidenceDistrict`) blank for the 31 households of 2019-20 at a new location with the old address verified | `Region` blank too | the only region on file is that same old address |
 | 2010-11 `District` named from the code, 13 blank | 29 blank | also blank for the 16 households of clusters 4115002 and 10506001, whose reported code `cluster_features` sets aside (#1441) |
 | names "in `cluster_features`' words" | 57 names added to Tanzania's `District` table | movers and split-offs live in districts no cluster has; without the rows they were served in capitals |
 
@@ -33,8 +33,7 @@ Cold, private data root, no blob fetched by hand.
 - The guide's `sample()` join: 1,722 of 1,754 get a 2014-15 cluster.
   `derivation_inputs` returns 4,709 rows for 2020-21, and the form's previous id is in the
   round 4 cover for all 1,754.
-- `market='Region'` labels a household by its CLUSTER's region, as for every table: in
-  2012-13 that differs from its own `Region` for 565 of 5,010.
+- `market='Region'` labels a household by its CLUSTER's region, as for every table.
 - Own place against the served cluster's:
 
 | wave | households | other region | other district |
@@ -73,12 +72,23 @@ Hashes at `9d79c64d3` (the merge of both bases) against the build:
 
 The plan said 30 tables; the count at this base is 27.
 
-## A clearer name, proposed and not built
+## `ResidenceRegion` and `ResidenceDistrict`
 
-`ResidenceRegion` and `ResidenceDistrict`. They match `ResidenceStatus`, no table uses them,
-and they would not collide with `cluster_features` in a join. The country's `Region` and
-`District` label tables apply by column name, so the new names would need the mapping
-written out.
+The plan and the first commits called them `Region` and `District`, the names
+`cluster_features` uses for the sampled cluster's place. Renamed on 2026-12-24, on the rule
+that one name means one thing across tables. The numbers above are unchanged.
+
+- The read path applies a label table only to a column of the table's own name. The country's
+  `Region` and `District` tables are therefore applied in the build (`_place_label`).
+- Every value equals the frame of `bf676fece`: 19,168 Tanzania rows and the 52,735 rows of
+  `Feature()` with Malawi. `cluster_features` is equal too.
+- `market='Region'` and `market='District'` add the sampled cluster's place as the index
+  level `m`, as in every table, and touch no column. In 2012-13 `m` differs from
+  `ResidenceRegion` for 565 of 5,010 households, the count in the table above. It is blank
+  for 102 and 111 households, whose cluster has no label. `market='ResidenceRegion'` raises
+  a `KeyError` that lists the columns it can use. So `m` is always the cluster and
+  `Residence...` always the household, where the old names put two meanings of `Region` in
+  one frame.
 
 ## Carried over, unrelated
 

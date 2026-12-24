@@ -130,8 +130,10 @@ def test_the_registry_says_what_the_words_do_not_claim():
              for c, v in info["Columns"]["household_residence"].items()}
     assert "does not prove that the household never left" in notes["ResidenceStatus"]
     assert "panel id `i` follows the former household head" in notes["ResidenceStatus"]
-    assert "Not `cluster_features.Region`" in notes["Region"]
-    assert "not `cluster_features.District`" in notes["District"]
+    # GH #2290: one name, one meaning.  cluster_features' names are the sampled cluster's.
+    assert not {"Region", "District"} & set(notes)
+    assert "`cluster_features.Region` describes the cluster" in notes["ResidenceRegion"]
+    assert "sampled cluster's" in notes["ResidenceDistrict"]
     assert "always 2010-11 in Malawi" in notes["BaselineWave"]
 
 
@@ -193,14 +195,15 @@ def test_baseline_wave(served):
 def test_the_current_place_is_not_the_clusters(country, served, sample):
     cluster = _quiet(country.cluster_features).reset_index()[["t", "v", "Region", "District"]]
     d = served.join(sample["v"]).reset_index().merge(
-        cluster, on=["t", "v"], how="left", suffixes=("", "_cluster"))
+        cluster, on=["t", "v"], how="left")
     for column, expected in (("Region", [245, 565, 162, 102, 351]),
                              ("District", [446, 1015, 301, 305, 656])):
-        both = d[[column, f"{column}_cluster"]].notna().all(axis=1)
-        differ = both & d[column].astype(str).ne(d[f"{column}_cluster"].astype(str))
+        own = f"Residence{column}"
+        both = d[[own, column]].notna().all(axis=1)
+        differ = both & d[own].astype(str).ne(d[column].astype(str))
         assert differ.groupby(d.t).sum().tolist() == expected, column
-    assert served.Region.isna().groupby(level="t").sum().tolist() == [0, 0, 0, 31, 0]
-    blank = served.District.isna().groupby(level="t").sum()
+    assert served.ResidenceRegion.isna().groupby(level="t").sum().tolist() == [0, 0, 0, 31, 0]
+    blank = served.ResidenceDistrict.isna().groupby(level="t").sum()
     assert blank.drop("2019-20").tolist() == [29, 0, 0, 0] and blank["2019-20"] >= 31
 
 
@@ -214,6 +217,25 @@ def test_the_2010_11_distance(served):
     assert int((d.ResidenceBasis.eq("in new location")
                 & d.BaselineDistance.eq("under 5 km")).sum()) == 327
     assert served.drop("2010-11", level="t").BaselineDistance.isna().all()
+
+
+@pytest.mark.requires_s3
+def test_the_two_places_use_the_countrys_label_tables(country, served):
+    """The read path labels a column only by a table of its own name; the build does it."""
+    for column in ("Region", "District"):
+        table = country.categorical_mapping[column]
+        names = set(served[f"Residence{column}"].dropna())
+        assert not names & (set(table["Original Label"]) - set(table["Preferred Label"]))
+
+
+@pytest.mark.requires_s3
+def test_market_is_the_clusters_region_not_the_households(country, served):
+    d = _quiet(lambda: country.household_residence(waves=["2012-13"], market="Region"))
+    assert len(d) == 5010 and "m" in d.index.names and "Region" not in d.columns
+    m = d.index.get_level_values("m").astype(str)
+    assert int((m != d.ResidenceRegion.astype(str)).sum()) == 565
+    with pytest.raises(KeyError, match="not in cluster_features columns"):
+        _quiet(lambda: country.household_residence(market="ResidenceRegion"))
 
 
 @pytest.mark.requires_s3
@@ -285,7 +307,7 @@ def test_feature_with_malawi(served):
     malawi = d.xs("Malawi", level="country")
     assert set(malawi.index.get_level_values("t")) == {"2013-14", "2016-17", "2019-20"}
     # blank, not `unknown`: Malawi does not say
-    assert malawi[["ResidenceStatus", "HouseholdStatus", "Region"]].isna().all(axis=None)
+    assert malawi[["ResidenceStatus", "HouseholdStatus", "ResidenceRegion"]].isna().all(axis=None)
     assert set(malawi.BaselineWave.dropna()) == {"2010-11"}
 
 

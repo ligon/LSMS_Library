@@ -19,12 +19,12 @@ r = ll.Feature('household_residence')(['Malawi', 'Tanzania'])
 A blank column means that the country or wave does not say. `unknown` means that the
 survey recorded answers and they do not decide the question.
 
-## `Region` and `District` here are not those of `cluster_features`
+## The household's place and the cluster's place
 
-| table | `Region`, `District` describe |
+| columns | describe |
 |---|---|
-| `household_residence` | the place where the **household** lives at this interview |
-| `cluster_features` | the **cluster** the household was sampled in |
+| `ResidenceRegion`, `ResidenceDistrict` of `household_residence` | the place where the **household** lives at this interview |
+| `Region`, `District` of `cluster_features` | the **cluster** the household was sampled in |
 
 They differ for households that moved or split off. In Tanzania:
 
@@ -37,7 +37,16 @@ They differ for households that moved or split off. In Tanzania:
 | 2020-21 | 4,709 | 351 | 656 |
 
 Some of the district differences are two spellings, or an old and a new name, of one
-district. When you join the two tables, rename one pair of columns first.
+district.
+
+`market='Region'` adds the region of the **cluster** as the index level `m`, in this table
+as in every other. To group by where households live, use the column:
+
+```python
+r.groupby(['t', 'ResidenceRegion']).size()
+```
+
+`market='ResidenceRegion'` raises an error: a market is always a place of the cluster.
 
 ## Tanzania's status
 

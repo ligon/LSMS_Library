@@ -12,13 +12,14 @@ build.  Answers that disagree are ``unknown``.  Where two or more rows claim the
 same previous household as originals, none is decided.  No household id, cluster
 or district match is ever read as evidence of residence.
 
-``sample().v`` is the cluster a household was SAMPLED in; ``Region`` / ``District``
-here are where it LIVES, as recorded at the interview.
+``sample().v`` is the cluster a household was SAMPLED in, and ``cluster_features``'
+``Region`` / ``District`` describe that cluster.  ``ResidenceRegion`` /
+``ResidenceDistrict`` are where the household LIVES, as recorded at the interview.
 """
 import pandas as pd
 
 from lsms_library.derivations import MULTI_SEP
-from lsms_library.local_tools import format_id, get_dataframe
+from lsms_library.local_tools import df_from_orgfile, format_id, get_dataframe
 from lsms_library.paths import countries_root
 
 
@@ -202,7 +203,7 @@ def derive_distance_band(km):
 
 
 def derive_current_address(frame):
-    """2019-20 ``Region`` / ``District``, and which come from the 2014-15 address.
+    """2019-20 region and district as recorded, and which come from the 2014-15 address.
 
     A new address was entered only where ``loc_info`` is not "yes".  A household found
     at its ORIGINAL location with the address verified takes that address (``t0_*``).
@@ -220,6 +221,17 @@ def derive_current_address(frame):
     return out, stayer
 
 
+def _place_label(names, table):
+    """Recorded place names in the words of the country's ``Region`` / ``District`` table.
+
+    The read path applies a label table only to a column of the table's own name, so
+    these two columns are labelled here.  A name the table does not hold is kept.
+    """
+    labels = df_from_orgfile(str(countries_root() / 'Tanzania/_/categorical_mapping.org'),
+                             name=table)
+    return names.replace(dict(zip(labels['Original Label'], labels['Preferred Label'])))
+
+
 def _finish(wave, ids, status, address, keys):
     """The wave's rows.  ``keys``: (registry key, rows) in the order to be named."""
     ids = _ids(ids)
@@ -232,7 +244,8 @@ def _finish(wave, ids, status, address, keys):
     out = status.assign(
         BaselineWave=pd.Series(BASELINE[wave], index=status.index, dtype='string').where(
             status.HouseholdStatus.ne(NEW_SAMPLE)),
-        Region=address['Region'], District=address['District'],
+        ResidenceRegion=_place_label(address['Region'], 'Region'),
+        ResidenceDistrict=_place_label(address['District'], 'District'),
         Derivation=derivation.mask(derivation.eq('')), t=wave, i=ids)
     return out.set_index(['t', 'i'])
 
@@ -327,7 +340,7 @@ def build_2020(path):
 
 
 COLUMNS = ['Arm', 'BaselineWave', 'HouseholdStatus', 'ResidenceStatus', 'ResidenceBasis',
-           'Region', 'District', 'Derivation']
+           'ResidenceRegion', 'ResidenceDistrict', 'Derivation']
 
 
 # --- registry inputs ---------------------------------------------------------

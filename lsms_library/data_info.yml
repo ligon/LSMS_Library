@@ -691,20 +691,20 @@ Columns:
       type: str
       optional: true
       note: The recorded answers behind ResidenceStatus, in the form's own words.
-    Region:
+    ResidenceRegion:
       type: str
       optional: true
       note: |
-        Where the HOUSEHOLD lives at this interview.  Not `cluster_features.Region`,
-        which describes the cluster the household was sampled in: a household that
+        Where the HOUSEHOLD lives at this interview.  `cluster_features.Region`
+        describes the cluster the household was sampled in: a household that
         moved, or split off, keeps its cluster.  Blank: not recorded, or the answers
         disagree about the address.
-    District:
+    ResidenceDistrict:
       type: str
       optional: true
       note: |
-        As Region, one level down, and likewise not `cluster_features.District`.  One
-        name can occur in two regions, so use the pair.
+        As ResidenceRegion, one level down; `cluster_features.District` is the
+        sampled cluster's.  One name can occur in two regions, so use the pair.
     BaselineDistance:
       type: str
       optional: true

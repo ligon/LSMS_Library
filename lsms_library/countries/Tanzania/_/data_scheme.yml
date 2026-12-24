@@ -84,17 +84,17 @@ Data Scheme:
     # GH #2290: is the household recorded where it was in the previous round of its
     # sample (BaselineWave), and which region and district does it live in now?  One row
     # per interviewed household from the second round on.  _/tanzania_residence.py holds
-    # the rule.  `v` is the SAMPLING cluster and is not joined.  Region / District are
-    # the household's own current place, unlike cluster_features', which describe the
-    # sampled cluster.  No ward is served (ruling 16 of 2026-12-23).
+    # the rule.  `v` is the SAMPLING cluster and is not joined.  ResidenceRegion /
+    # ResidenceDistrict are the household's own current place; cluster_features' Region /
+    # District describe the sampled cluster.  No ward is served (ruling 16 of 2026-12-23).
     index: (t, i)
     Arm: str
     BaselineWave: {type: str, optional: true}      # blank: new sample
     HouseholdStatus: str
     ResidenceStatus: str
     ResidenceBasis: str
-    Region: {type: str, optional: true}            # blank: 2019-20, answers disagree
-    District: {type: str, optional: true}
+    ResidenceRegion: {type: str, optional: true}   # blank: 2019-20, answers disagree
+    ResidenceDistrict: {type: str, optional: true}
     BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make
 

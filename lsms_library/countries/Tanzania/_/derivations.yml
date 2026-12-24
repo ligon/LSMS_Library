@@ -562,7 +562,7 @@ Tanzania::household_residence::status-from-several-answers:
 
 Tanzania::household_residence::verified-2014-15-address:
   waves: ['2019-20']
-  columns: [Region, District]
+  columns: [ResidenceRegion, ResidenceDistrict]
   rule: >-
     The 2019-20 cover asks for the region and district only where the location information
     preloaded from 2014-15 was not verified.  A household found at its original location
@@ -590,7 +590,7 @@ Tanzania::household_residence::verified-2014-15-address:
 
 Tanzania::household_residence::district-name-from-round-3:
   waves: ['2010-11']
-  columns: [District]
+  columns: [ResidenceDistrict]
   rule: >-
     Round 2 records the district as a code with no name.  The household's own region and
     district code are named with the table upd_district_code, the one behind

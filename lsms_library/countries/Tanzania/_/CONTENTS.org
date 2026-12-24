@@ -6140,9 +6140,12 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
 - The Uniform Panel's round 3 cover already has the two corrected keys, so no correction
   is applied here.
 
-=Region= and =District= are the household's current place, not the cluster's.  They differ
-from =cluster_features= for 245 / 565 / 162 / 102 / 351 households on region and 446 /
-1,015 / 301 / 305 / 656 on district, by wave.  57 district names that only movers and
+=ResidenceRegion= and =ResidenceDistrict= are the household's current place.  They have
+their own names because =cluster_features='s =Region= and =District= describe the sampled
+cluster.  They take their words from the same label tables, applied in the build, because
+the read path finds a label table by column name.  They differ from
+the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,015 / 301 /
+305 / 656 on district, by wave.  57 district names that only movers and
 split-offs report were added to the =District= table as recorded, with no names merged.
 Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
 =cluster_features= serves a third such form in that wave.
