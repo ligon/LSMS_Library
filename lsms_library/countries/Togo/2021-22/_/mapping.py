@@ -641,3 +641,41 @@ def inputs_harvest_to_date(wave):
     src = src[src['s16cq11'].astype('string').str.strip().eq('Non') & src['s16cq16a'].notna()]
     return src[['t', 'i', 'crop', 's16cq02', 's16cq03', 's16cq11', 's16cq12', 's16cq16a',
                 's16cq16b']].set_index(['t', 'i', 'crop'])
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Togo::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    NamedUnknownTotal as _NamedUnknownTotal,
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: Ruling (2) of 2026-12-23 (GH #2343): this one line is unknown BY NAME.  No other 99 is.
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = (_NamedUnknownTotal(
+    grappe=310, menage=2, input_code=1, recorded=99.0,
+    reason=('named exception, ruling @ligon 2026-12-23 (GH #2343): an animal-waste total '
+            'of 99 kg beside four plots all coded 98 at 16A.24, the source "Animaux dans le '
+            'champ"; 99 is not the printed code')),)
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Togo'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_tgo2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(labels).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
