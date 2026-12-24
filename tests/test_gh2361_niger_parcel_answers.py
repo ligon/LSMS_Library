@@ -1,5 +1,6 @@
 """GH #2361, #2362, #2363: Niger ECVMA (2011-12, 2014-15) parcel use, amounts
-and second visit in ``plot_features``, built by ``niger.ecvma_parcel_answers``.
+and second visit in ``plot_features``, built by ``niger.ecvma_parcel_answers``;
+and the GH #2364 area rulings, ``niger.ecvma_area_rulings``.
 
 1. the builder on synthetic rosters (data-free);
 2. the declarations and the decision list (data-free);
@@ -210,6 +211,62 @@ def test_a_repeated_parcel_in_section_2a_raises(niger):
 
 
 # --------------------------------------------------------------------------
+# 1b. the GH #2364 rulings
+# --------------------------------------------------------------------------
+
+def _ruled_frame(niger, t):
+    """The parcels the rulings name, plus one they do not, at recorded values."""
+    rows = {key: (est / 10000, gps / 10000, NAN)
+            for key, (est, gps, _) in niger.ECVMA_AREA_CHECK[t].items()}
+    if t == "2011-12":
+        rows.update({key: (1.0, first / 10000, second / 10000)
+                     for key, (first, second) in niger.ECVMA_SECOND_VISIT_AREA.items()})
+    rows[("1", "1_1")] = (2.0, 0.0013, 1.3744)      # looks like grappe 183's slip; not named
+    df = pd.DataFrame.from_dict(rows, orient="index",
+                                columns=["AreaSelfReported", "MeasuredArea", "SecondVisitGPSArea"])
+    df.index = pd.MultiIndex.from_tuples([(t, *k) for k in rows], names=["t", "i", "plot_id"])
+    df.insert(0, "Area", df["MeasuredArea"])
+    return df
+
+
+def test_ten_parcels_take_the_second_figure_and_no_other(niger):
+    before = _ruled_frame(niger, "2011-12")
+    out = niger.ecvma_area_rulings("2011-12", before)
+    moved = out.index[out["Area"] != before["Area"]].droplevel("t")
+    assert set(moved) == set(niger.ECVMA_SECOND_VISIT_AREA) and len(moved) == 10
+    keyed = out["Derivation"].notna()
+    assert set(out.index[keyed].droplevel("t")) == set(moved)
+    assert (out.loc[keyed, "Derivation"] == niger.ECVMA_SECOND_VISIT_AREA_KEY).all()
+    assert (out.loc[keyed, "Area"] == out.loc[keyed, "SecondVisitGPSArea"]).all()
+    assert out["MeasuredArea"].equals(before["MeasuredArea"])
+    assert out["AreaSelfReported"].equals(before["AreaSelfReported"])
+
+
+@pytest.mark.parametrize("t,counts", [
+    ("2011-12", dict(gps_suspect=3)), ("2014-15", dict(report_suspect=10, unclear=1))])
+def test_area_check_flags_and_changes_nothing(niger, t, counts):
+    before = _ruled_frame(niger, t)
+    out = niger.ecvma_area_rulings(t, before)
+    assert out["AreaCheck"].value_counts().to_dict() == counts
+    assert out.loc[out["AreaCheck"].notna(), "Derivation"].isna().all()
+    flagged = out["AreaCheck"].notna()
+    assert out.loc[flagged, "Area"].equals(before.loc[flagged, "Area"])
+    assert pd.isna(out.loc[(t, "1", "1_1"), "AreaCheck"])
+
+
+@pytest.mark.parametrize("t,column", [("2011-12", "MeasuredArea"), ("2011-12", "SecondVisitGPSArea"),
+                                      ("2014-15", "AreaSelfReported")])
+def test_a_ruled_figure_that_changed_or_is_gone_raises(niger, t, column):
+    df = _ruled_frame(niger, t)
+    key = next(iter(niger.ECVMA_SECOND_VISIT_AREA if t == "2011-12" else niger.ECVMA_AREA_CHECK[t]))
+    with pytest.raises(ValueError, match="no longer has"):
+        niger.ecvma_area_rulings(t, df.drop(index=(t, *key)))
+    df.loc[(t, *key), column] += 1
+    with pytest.raises(ValueError, match="no longer has"):
+        niger.ecvma_area_rulings(t, df)
+
+
+# --------------------------------------------------------------------------
 # 2. declarations
 # --------------------------------------------------------------------------
 
@@ -243,8 +300,8 @@ SERVED = {
         "ParcelRentOrPledgeStatus": dict(not_asked=6377, recorded=266, zero=15,
                                          missing_code=4, dont_know=2),
         "SecondVisitLink": dict(unique=6661, no_parcel=3),
-        "SecondVisitGPSComparison": dict(same=2661, neither=1928, second_only=1528,
-                                         different=485, first_only=59),
+        "SecondVisitGPSComparison": dict(same=2661, neither=1929, second_only=1535,
+                                         different=478, first_only=58),
     },
     "2014-15": {
         "RainySeasonUse": dict(yes=5126, no=300, no_record=208),
@@ -280,5 +337,26 @@ def test_the_wave_script_on_the_held_files(wave, monkeypatch):
     for column in ("ParcelSalePrice", "ParcelRentalValue", "ParcelRentOrPledge", "RainySeasonArea"):
         served = df[f"{column}Status"].isin(["recorded", "zero"])
         assert (df[column].notna() == served).all(), column
+    flagged = {"2011-12": dict(gps_suspect=3), "2014-15": dict(report_suspect=10, unclear=1)}
+    assert df["AreaCheck"].value_counts().to_dict() == flagged[wave]
+    assert int(df["Derivation"].notna().sum()) == {"2011-12": 10, "2014-15": 0}[wave]
+    if wave == "2011-12":       # GPS = 1: no reading, so Area is the farmer's estimate
+        for key, ha in ((("5814", "3_1"), 1.3375), (("6918", "3_1"), 1.0), (("18316", "2_1"), 1.4107)):
+            row = df.loc[(wave, *key)]
+            assert row["Area"] == pytest.approx(ha) and pd.isna(row["MeasuredArea"])
+            assert bool(row["GPSMeasured"]) and pd.isna(row["Derivation"])
     linked = df["SecondVisitLink"] == "unique"
     assert (df["SecondVisitGPSStatus"].notna() == linked).all()
+
+
+@pytest.mark.requires_s3
+def test_derivation_inputs_reproduce_the_ten_areas(niger):
+    try:
+        rows = niger.inputs_ecvma_second_visit_area("2011-12")
+    except (FileNotFoundError, OSError) as exc:
+        pytest.skip(f"Niger 2011-12 sources unavailable: {exc}")
+    assert set(rows.index.droplevel("t")) == set(niger.ECVMA_SECOND_VISIT_AREA) and len(rows) == 10
+    area = niger.derive_ecvma_second_visit_area(rows["as01q09_second_visit"])
+    for key, (first, second) in niger.ECVMA_SECOND_VISIT_AREA.items():
+        assert area[("2011-12", *key)] == second / 10000
+        assert rows.loc[("2011-12", *key), "as01q09"] == first

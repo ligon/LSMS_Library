@@ -435,8 +435,10 @@ ECVMA_AREA_CODES = (999999, 999998)
 #: A code in one wave's GPS field only: 2014-15 writes 999 m^2 on 39 parcels,
 #: 38 of them flagged unmeasured (ruling @ligon 2026-12-22; tier B in
 #: missing_codes.yml).  Not a code in the estimate fields, where a 999 m^2
-#: estimate would be an area, so it is checked on the GPS field alone.
-ECVMA_GPS_CODES = {'2014-15': (999,)}
+#: estimate would be an area, so it is checked on the GPS field alone.  2011-12
+#: writes 1 m^2 on 8 parcels, 5 of them flagged unmeasured, whose estimates are
+#: 200 to 37,000 m^2 (GH #2364, ruling @ligon 2026-12-23).
+ECVMA_GPS_CODES = {'2011-12': (1,), '2014-15': (999,)}
 
 #: AreaUnit for an ECVMA parcel: both Section 1 areas are asked in m^2.
 ECVMA_AREA_UNIT = 'square metres'
@@ -581,7 +583,7 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     changes ruled for #2187 (@ligon 2026-12-21, option (a)):
 
     - 999999 in either area is missing, as are 2014-15's one GPS 999998 and
-      its 39 GPS 999s.  The read decodes them (tier B); a code reaching this
+      its 39 GPS 999s, and 2011-12's 8 GPS readings of 1 (GH #2364).  The read decodes them (tier B); a code reaching this
       function RAISES.
     - A GPS reading of 0 on a parcel flagged measured is no reading, so
       ``Area`` falls back to the farmer's estimate there.
@@ -917,6 +919,107 @@ ECVMA_PARCEL_COLUMNS = {
     'SecondVisitGPSComparison': 'str', 'SecondVisitSurveyedBefore': 'str',
     'SecondVisitRainySeasonUse': 'str',
 }
+
+
+#: The ten 2011-12 parcels whose first-visit GPS figure is a slip and whose
+#: ``Area`` is the figure on the second visit's parcel list instead (GH #2364,
+#: ruling @ligon 2026-12-23): six of grappe 183 cut to their thousands, and the
+#: four of household 153-6, 10 to 1,000 times too large.  ``(i, plot_id):
+#: (first-visit m^2, second-visit m^2)`` as recorded.  THESE TEN ONLY: across the
+#: round, figures that differ by a power of ten side with the farmer's estimate
+#: sometimes at the first visit and sometimes at the second, so there is no rule.
+ECVMA_SECOND_VISIT_AREA = {
+    ('18304', '1_1'): (82, 82754), ('18304', '2_1'): (24, 24286),
+    ('18306', '1_1'): (13, 13744), ('18309', '1_1'): (18, 18695),
+    ('18310', '1_1'): (22, 22925), ('18318', '1_1'): (80, 80866),
+    ('15306', '1_1'): (485411, 48541), ('15306', '1_2'): (497614, 4976),
+    ('15306', '2_1'): (863198, 863), ('15306', '3_1'): (683722, 683),
+}
+ECVMA_SECOND_VISIT_AREA_KEY = 'Niger::plot_features::second-visit-gps-area'
+
+#: ``AreaCheck``: parcels read one by one for GH #2364, whose GPS and reported
+#: areas differ more than 1,000 times and which stay as recorded.  Per wave,
+#: ``(i, plot_id): (estimate m^2, GPS m^2, word)``.  A parcel not listed is not
+#: flagged; it has not been checked.
+ECVMA_AREA_CHECK = {
+    '2011-12': {
+        ('6913', '2_1'): (3000, 2, 'gps_suspect'),
+        ('7306', '2_1'): (29741, 4, 'gps_suspect'),
+        ('7605', '2_1'): (17888, 5, 'gps_suspect'),
+    },
+    '2014-15': {
+        ('15201', '1_1'): (4, 45747, 'report_suspect'),
+        ('20906', '2_1'): (50, 55643, 'unclear'),
+        ('26001', '2_1'): (2, 64387, 'report_suspect'),
+        ('26006', '2_1'): (4, 326244, 'report_suspect'),
+        ('26006', '3_1'): (5, 508503, 'report_suspect'),
+        ('26007', '1_1'): (1, 386969, 'report_suspect'),
+        ('26008', '2_1'): (2, 3270, 'report_suspect'),
+        ('27003', '1_1'): (1, 189438, 'report_suspect'),
+        ('27006', '2_1'): (2, 102691, 'report_suspect'),
+        ('27006', '3_1'): (1, 123584, 'report_suspect'),
+        ('27008', '1_1'): (2, 843169, 'report_suspect'),
+    },
+}
+
+
+def derive_ecvma_second_visit_area(second_visit_m2):
+    """Hectares from the second visit's GPS figure, in square metres."""
+    return pd.to_numeric(second_visit_m2, errors='coerce').astype('float64') / 10000
+
+
+def inputs_ecvma_second_visit_area(wave):
+    """The registry ``inputs`` callable of second-visit-gps-area: the first visit's
+    estimate and GPS figure and the second visit's GPS figure of the ten parcels,
+    keyed by the served ``(t, i, plot_id)``."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f"second-visit-gps-area is ['2011-12'], not {wave!r}")
+    data = Path(countries_root()) / 'Niger' / wave / 'Data' / 'NER_2011_ECVMA_v01_M_Stata8'
+    frames = []
+    for name, columns in (('ecvmaas1_p1_en.dta', ['hid', 'as01q03', 'as01q05', 'as01q08',
+                                                  'as01q09', 'as01q13']),
+                          ('ecvmaas1_p2_en.dta', ['as01q09'])):
+        raw = tools.get_dataframe(str(data / name), convert_categoricals=False)
+        hh = raw['hid'].apply(lambda x: i(x) if pd.notna(x) else pd.NA)
+        keys = _ecvma_keys(raw, hh, 'as01q03', 'as01q05')
+        frame = raw[columns].set_axis(pd.MultiIndex.from_arrays(
+            [[wave] * len(raw), keys['i'], keys['plot_id']], names=['t', 'i', 'plot_id']))
+        frames.append(frame[frame.index.droplevel('t').isin(list(ECVMA_SECOND_VISIT_AREA))])
+    first, second = frames
+    return first.join(second.rename(columns={'as01q09': 'as01q09_second_visit'}),
+                      validate='one_to_one')
+
+
+def ecvma_area_rulings(t, df):
+    """The GH #2364 rulings on the frame :func:`ecvma_parcel_answers` returned.
+
+    ``Area`` of the ten :data:`ECVMA_SECOND_VISIT_AREA` parcels is the second
+    visit's figure, and ``Derivation`` marks the row.  ``MeasuredArea`` keeps the
+    first visit's figure as recorded, and no other row moves.  ``AreaCheck``
+    flags the parcels of :data:`ECVMA_AREA_CHECK`, whose values do not change.
+    A parcel that is absent, or whose figures are not the ones ruled on, RAISES.
+    """
+    df = df.copy()
+    df['AreaCheck'] = pd.Series(pd.NA, index=df.index, dtype='string')
+    df['Derivation'] = pd.Series(pd.NA, index=df.index, dtype='string')
+
+    def row(key, **recorded):
+        label = (t, *key)
+        for column, m2 in recorded.items():
+            if label not in df.index or not np.isclose(df.at[label, column], m2 / 10000, rtol=1e-9):
+                raise ValueError(f'{t} plot_features: parcel {key} no longer has the {column} '
+                                 f'({m2} m^2) that GH #2364 ruled on')
+        return label
+
+    if t == '2011-12':
+        for key, (first, second) in ECVMA_SECOND_VISIT_AREA.items():
+            label = row(key, MeasuredArea=first, SecondVisitGPSArea=second)
+            df.loc[label, 'Area'] = derive_ecvma_second_visit_area(pd.Series([second])).iloc[0]
+            df.loc[label, 'Derivation'] = ECVMA_SECOND_VISIT_AREA_KEY
+    for key, (estimate, gps, word) in ECVMA_AREA_CHECK[t].items():
+        df.loc[row(key, AreaSelfReported=estimate, MeasuredArea=gps), 'AreaCheck'] = word
+    return df
 
 
 # ---------------------------------------------------------------------------

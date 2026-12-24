@@ -59,14 +59,15 @@ fill it in only where it was blank. Do not count it as a second measurement.
 | `SecondVisitGPSComparison` | 2011-12 | 2014-15 |
 |---|---|---|
 | `same` | 2,661 | 3,061 |
-| `different` | 485 | 115 |
-| `second_only` | 1,528 | 401 |
-| `first_only` | 59 | 42 |
-| `neither` | 1,928 | 1,175 |
+| `different` | 478 | 115 |
+| `second_only` | 1,535 | 401 |
+| `first_only` | 58 | 42 |
+| `neither` | 1,929 | 1,175 |
 
 `second_only` is where the second visit adds something: a figure for a parcel that had
 none. `GPSMeasured` belongs to the first visit and says nothing about it. The survey
-does not record whether or how the second figure was measured. `Area` does not use it.
+does not record whether or how the second figure was measured. `Area` does not use it,
+except on ten parcels (below).
 
 `SecondVisitLink` says whether the parcel is on the second list: `unique`, `ambiguous`
 (on two lines), `no_parcel` or `no_household`. The other `SecondVisit...` columns are
@@ -78,7 +79,21 @@ first-visit answers.
 
 ## Areas that look wrong
 
-GPS and reported area differ more than 1,000 times on 11 parcels in each round. No unit
-error explains a whole round. `Area`, `MeasuredArea` and `AreaSelfReported` serve them as
-recorded; the cases are listed in `lsms_library/countries/Niger/_/CONTENTS.org`
-(2026-12-23, GH #2364).
+GPS and reported area differ more than 1,000 times on 11 parcels in each round (GH #2364).
+No unit error explains a whole round. What the table does:
+
+- A GPS reading of 1 square metre in 2011-12 is a filler. It is missing, and `Area` uses
+  the farmer's report (three parcels).
+- Ten parcels of 2011-12 have a first figure that is a slip. Their `Area` is the second
+  visit's figure, and `Derivation` says so. `MeasuredArea` keeps the first figure, so the
+  two differ there.
+- `AreaCheck` flags 14 other parcels. Their values are as recorded.
+
+| `AreaCheck` | meaning | 2011-12 | 2014-15 |
+|---|---|---|---|
+| `gps_suspect` | `MeasuredArea`, and so `Area`, looks wrong | 3 | 0 |
+| `report_suspect` | `AreaSelfReported` looks wrong; says nothing for the GPS figure | 0 | 10 |
+| `unclear` | both cannot be right, and the record does not say which is wrong | 0 | 1 |
+| blank (NA) | not flagged. It does **not** mean the areas were checked | 6,661 | 5,623 |
+
+Each case is listed in `lsms_library/countries/Niger/_/CONTENTS.org` (2026-12-23).

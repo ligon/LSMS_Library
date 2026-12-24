@@ -169,6 +169,17 @@ def test_999_is_a_code_in_the_2014_gps_field_only(niger, t, column, raises):
         assert r["Area"] == pytest.approx(0.0999 if column == "gps" else 0.8)
 
 
+@pytest.mark.parametrize("t,raises", [("2011-12", True), ("2014-15", False)])
+def test_1_is_a_code_in_the_2011_gps_field_only(niger, t, raises):
+    """GH #2364, ruling 2026-12-23."""
+    rows = [("1", 1, 1, 1, 13375, 1, 1)]
+    if raises:
+        with pytest.raises(ValueError, match="did not fire"):
+            _build(niger, rows, t=t)
+    else:
+        assert _build(niger, rows, t=t).iloc[0]["Area"] == pytest.approx(0.0001)
+
+
 def test_a_row_outside_passage_1_raises(niger):
     with pytest.raises(ValueError, match="passage 1"):
         _build(niger, [("1", 1, 1, 1, 5000, 8000, 1), ("1", 2, 1, 2, 5000, 8000, 1)])
@@ -446,8 +457,9 @@ def test_tier_b_decision_decodes_the_one_999998():
     assert d.meanings == ("missing",)
     kinds = {e["kind"] for e in d.evidence}
     assert {"issue", "field-maximum", "documentation"} <= kinds and "mass-point" not in kinds
-    # The decisions on these four fields are exactly six.
-    assert len(decisions) == 6
+    # The decisions on these four fields are exactly seven (GH #2364's 1 m^2
+    # in 2011-12's GPS field is the seventh).
+    assert len(decisions) == 7
 
 
 def test_tier_b_decision_decodes_999_in_the_2014_gps_field_only():

@@ -6553,8 +6553,8 @@ the birth year, and disagreed with the roster for 132 people.
 * 2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)
 
 21 optional columns on =plot_features=, ECVMA waves (2011-12, 2014-15) only, NA in the
-EHCVM waves.  Builder =niger.py:ecvma_parcel_answers=, after =plot_features_for_ecvma=,
-whose columns do not move.  User guide: =docs/guide/niger-parcels.md=.
+EHCVM waves.  Builder =niger.py:ecvma_parcel_answers=, after =plot_features_for_ecvma=.
+The area rulings of GH #2364 are at the end of this entry.  User guide: =docs/guide/niger-parcels.md=.
 
 Units.
 - 2011-12: every area is printed in square metres (form, manual Q1.8, Q1.9, Q2A.5, labels).
@@ -6594,8 +6594,8 @@ new fields and parcels go at the end.  So an equal figure confirms nothing.
 | household there, parcel not | 3 | 147 |
 | household not in the second file | 0 | 683 |
 | both positive, same figure | 2,661 | 3,061 |
-| both positive, different | 485 | 115 |
-| positive at the second visit only | 1,528 | 401 |
+| both positive, different | 478 | 115 |
+| positive at the second visit only | 1,535 | 401 |
 | second-visit parcels not on the first roster (not served) | 1 | 140 |
 
 The first visit's "measured" flag does not describe the second figure: most of the
@@ -6606,7 +6606,20 @@ GPS against the farmer's estimate, more than 1,000 times apart (GH #2364): 11 pa
 round, checked against the forms and raw files.  No unit error holds for a round.
 - 2011-12: seven GPS figures cut to their thousands (69-13 one parcel; grappe 183, households
   4, 6, 9, 10 and 18), all four parcels of 153-6 too large by 10, 100, 1,000 and 1,000, a
-  filler of 1 m2 (8 parcels), and parcels where the two figures look exchanged (181-18).
+  filler of 1 m2 (8 parcels), and parcels whose GPS reading seems to stand in the estimate
+  column (73-6, 76-5; the two figures of 181-18's three parcels look exchanged).
 - 2014-15: estimates of 1 to 5 in grappes 260, 270 and household 152-1, 50 in 209-6.  =Area=
   uses the GPS there.  Hectares is supported for 152-1 only.
-=Area=, =MeasuredArea= and =AreaSelfReported= serve all of these as recorded.
+
+Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
+1. GPS = 1 m2 in 2011-12 is a missing code (tier B).  8 parcels; the 3 flagged measured (58-14,
+   69-18, 183-16) take the estimate in =Area=, and =MeasuredArea= is NA.  2014-15 has two such
+   first-visit readings (68-12), both on unmeasured parcels; the ruling does not cover them.
+2. =Area= of ten named parcels (183-4 two, 183-6, 183-9, 183-10, 183-18, and 153-6 four) is the
+   second visit's figure, key =Niger::plot_features::second-visit-gps-area=.  =MeasuredArea=
+   stays as recorded.  Not a rule: where the two figures differ by a power of ten, the
+   estimate sides with the first in 60 cases and the second in 46.
+3. =AreaCheck= flags 14 parcels whose values stay as recorded: 69-13, 73-6, 76-5
+   (=gps_suspect=), ten of the 2014-15 eleven (=report_suspect=), 209-6 (=unclear=: the
+   estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18,
+   and 270-4, whose first-visit GPS is a hundredth of the second on three parcels.

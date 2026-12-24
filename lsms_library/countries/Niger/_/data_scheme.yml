@@ -12,8 +12,8 @@ Independent Wave Leaves:
   plot_features:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "67eca52f4d882412d6fa8eafba811b97d4b2b846611b95fab9407adc5ab90f93"
-      "2014-15": "66a96028ee144726f9cdce071bead119853851d09ac77f2f4c8271cc752b56f1"
+      "2011-12": "e26920cbe3b8f88fca43797c0b0dfae12808db1a0082a3f967a9d58e73996107"
+      "2014-15": "ba5773659c9b0072f20a8580a5e116c68d693cc18f80ac5d433a80cf6dbc1c3c"
       "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
       "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
   # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
@@ -219,6 +219,14 @@ Data Scheme:
       optional: true
     GPSMeasured:
       type: bool
+      optional: true
+    # GH #2364 (ruling 2026-12-23): 2011-12 and 2014-15.  Derivation marks the ten
+    # 2011-12 parcels whose Area is the second visit's figure.
+    AreaCheck:
+      type: str
+      optional: true
+    Derivation:
+      type: str
       optional: true
     # GH #2361, #2362, #2363: Section 1 and 2A answers of the first visit and
     # the second visit's parcel roster, ECVMA waves (2011-12, 2014-15) only, NA

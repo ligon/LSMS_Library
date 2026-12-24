@@ -918,7 +918,24 @@ Columns:
         (GH #1967), even where GPS supplies Area. Nigeria treats direct
         GPS readings below 10 m² as missing in both planting and harvest
         visits (GH #1518). Its keys distinguish an estimate substituted
-        for that reading from a plot retained with Area missing.
+        for that reading from a plot retained with Area missing. Niger
+        2011-12 marks ten parcels whose Area is the second visit's GPS figure
+        (GH #2364).
+    AreaCheck:
+      type: str
+      optional: true
+      note: >-
+        Set only on parcels read one by one whose areas look wrong; the
+        values are as recorded. `gps_suspect`: `MeasuredArea`, and so `Area`,
+        looks wrong. `report_suspect`: `AreaSelfReported` looks wrong, which
+        says nothing for the GPS figure. `unclear`: the two cannot both be
+        right and the record does not say which is wrong. NA means not
+        flagged, NOT verified. First declared for Niger 2011-12 and 2014-15
+        (GH #2364), 14 parcels.
+      spellings:
+        gps_suspect: []
+        report_suspect: []
+        unclear: []
     # GH #2361, #2362, #2363.  First declared for Niger's ECVMA waves (2011-12,
     # 2014-15).  Each `*Status` column says why its value is or is not there.
     CurrentUse:

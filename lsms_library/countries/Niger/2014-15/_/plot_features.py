@@ -25,6 +25,7 @@ _country = get_formatting_functions(
 niger_i = _country['i']
 plot_features_for_ecvma = _country['plot_features_for_ecvma']
 ecvma_parcel_answers = _country['ecvma_parcel_answers']
+ecvma_area_rulings = _country['ecvma_area_rulings']
 
 src = get_dataframe('../Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P1.dta',
                     convert_categoricals=False)
@@ -67,6 +68,9 @@ df = ecvma_parcel_answers(
     second=(src2, native2, household(src2), dict(
         field_no='AS01Q01', parcel_no='AS01Q03', area_gps='AS01Q07',
         surveyed_before='AS01Q10A', rainy_use='AS01Q10B')))
+
+# GH #2364: doubtful areas are flagged, none changed.
+df = ecvma_area_rulings('2014-15', df)
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2014-15"
 assert len(df) > 0, "plot_features 2014-15 produced no rows"

@@ -24,6 +24,7 @@ _country = get_formatting_functions(
 niger_i = _country['i']
 plot_features_for_ecvma = _country['plot_features_for_ecvma']
 ecvma_parcel_answers = _country['ecvma_parcel_answers']
+ecvma_area_rulings = _country['ecvma_area_rulings']
 
 src = get_dataframe('../Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p1_en.dta',
                     convert_categoricals=False)
@@ -56,6 +57,9 @@ df = ecvma_parcel_answers(
     second=(src2, native2, hh2, dict(
         field_no='as01q03', parcel_no='as01q05', area_gps='as01q09',
         rainy_use='as02aq04')))
+
+# GH #2364: ten parcels take the second visit's figure in Area; AreaCheck flags three.
+df = ecvma_area_rulings('2011-12', df)
 
 assert df.index.is_unique, "Non-unique (t, i, plot_id) index in plot_features 2011-12"
 assert len(df) > 0, "plot_features 2011-12 produced no rows"
