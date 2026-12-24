@@ -1,7 +1,7 @@
 # Prior-Art Ledger — issue 2395, step 1, Niger 2011-12 and 2014-15
 
-Branch `sweep/niger-input-payments-20261224`, from GitHub development `98642e781`; `555f16471` merged in
-(one conflict, the count of code decisions in `test_gh1983_review_fixes.py`).
+Branch `sweep/niger-input-payments-20261224`, from GitHub development `98642e781`; `555f16471`,
+`dc34b5ec0` and `76ab97eab` merged in.
 
 **Search tier used:** ripgrep+git floor (GitNexus not available on this node; substitutes per
 CLAUDE.md "Code intelligence").
@@ -12,6 +12,7 @@ Serve what households paid for agricultural inputs in the two ECVMA rounds as th
 `plot_inputs.Value_purchased`, as recorded, on the row of the line it was recorded on.  Impute
 nothing, add no row and no other column, move no other table, wave or country.  The maintainer
 approved it on 2026-12-24 as a separate change.  Doubts are counted and listed, not decided.
+Added the same day: the unit of the purchase in 2014-15, in the existing `Unit_purchased`.
 
 ## §2 Existing machinery
 
@@ -45,7 +46,10 @@ No payment is carried twice.
 ## §5 What changed
 
 - `Value_purchased` in both leaves, between `Quantity_purchased` and `Applied`, `Float64`.
-- `_finish_plot_inputs` keeps it where the caller supplies it.  The EHCVM leaves attach theirs
+- `Unit_purchased` in the 2014-15 leaf, from `AS02CQ08B`, in the words of `u`
+  (`ehcvm.served_unit_labels`, as the EHCVM leaves do), on purchases only.  On 270-8-0 slot 12 every
+  purchase answer is the missing code, and its unit code 9 would read as `Sac`.
+- `_finish_plot_inputs` keeps the two where the caller supplies them.  The EHCVM leaves attach theirs
   after this function, and parcels have none, so their frames do not change.
 - `missing_codes.yml`: 999,999 in `as02cq08b` (15 lines), 99,999,999 in `AS02CQ08C` (3 lines).
 - `data_scheme.yml`: the two build keys and the comment.  `CONTENTS.org`: a section and two
@@ -75,18 +79,20 @@ Each cell: lines served / FCFA / of them zero.  In brackets, lines not served be
 | Other phytosanitary | 19 / 352,200 / 0 | 19 / 281,950 / 0 | 24 / 223,850 / 0 |
 | All | 2,693 / 23,380,105 / 5 (15) | 673 / 17,379,150 / 7 | 2,870 / 28,706,000 / 14 (3) |
 
-- **Not served:** the 18 code lines.  If the 6 on real purchases should be served as recorded, one
-  line on each entry does it (`when: {variable: as02cq07, equals: 9}`, and `AS02CQ07`); the totals grow by 3,999,996 and 199,999,998 FCFA.  12 are "Manquant" throughout; 8 of those (2011-12) have no other answer
-  either and, as before, no row in the country table.  6 say the input was bought, with
-  a quantity: 2011-12 hid 11410 (slots 5, 8, 13, 14) and 2014-15 152-18-0 (slots 13, 14).
+- **Not served:** the 18 code lines.  12 are "Manquant" throughout; 8 of those (2011-12) have no other
+  answer either and, as before, no row in the country table.  6 say the input was bought, with a
+  quantity: 2011-12 hid 11410 (slots 5, 8, 13, 14) and 2014-15 152-18-0 (slots 13, 14).  For these 6
+  the maintainer confirmed on 2026-12-24 that the amount is missing and the quantity stays.
 - **Rows:** every payment is on a used line, so none lacks a row and none was added.
-- **Unit of the purchase, 2014-15:** `AS02CQ08B` is not the unit of use on 143 of 2,872 purchases (84
-  of them seed; on 84 the two quantities are the same number).  Recommended: serve it in the
-  existing `Unit_purchased`.
 - **2011-12 quantity bought:** where it differs from the quantity used, it is the line's unit code on
-  388 of 643 lines (2C) and 202 of 249 (3C); 13 lines of 3C say 99.  Recommended: a separate issue.
-- **Same purchase in both seasons, 2011-12:** 78 lines of 43 households, 4,533,000 FCFA.  44 are in
-  grappes 31, 37 and 38.  Recommended: serve both; say it in the notes (done).
+  388 of 643 lines (2C) and 202 of 249 (3C); 13 lines of 3C say 99.  Recommended: a separate issue
+  (drafted).
+- **Same purchase in both seasons, 2011-12:** 78 lines of 43 households, 4,533,000 FCFA; 44 are in
+  grappes 31, 37 and 38.  On 71 the quantity used, unit and crop are the same too.  The maintainer
+  (2026-12-24): "keep for the earlier season, and don't duplicate in later."  *Open:* the
+  documents say the dry season (3C, December 2010 to May 2011) is the earlier one, not the rainy season
+  as the question assumed.  Nothing is withheld yet.  If the rainy rows lose the payment, 2C goes
+  from 23,380,105 to 18,847,105; if the dry rows do, 3C goes from 17,379,150 to 12,846,150.
 - **Far-off amounts:** 191 of 5,765 purchases are 10 or more times off the median price per unit,
   16 of them 100 times below and none 100 times above.  `2395-niger-input-payments/far-off-prices.tsv`.  No round has a
   common factor.  Recommended: leave.

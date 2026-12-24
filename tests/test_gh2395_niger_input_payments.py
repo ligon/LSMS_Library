@@ -282,7 +282,7 @@ class TestReleased:
         served, ids = _served('2014-15')
         coded = raw['AS02CQ07'].eq(9)
         assert list(zip(_household(raw, '2014-15')[coded], raw.loc[coded, 'AS02CQ02'],
-                        raw.loc[coded, 'AS02CQ08B'])) == [('270080', 12, 9)]
+                        raw.loc[coded, 'AS02CQ08B'])) == [('2700080', 12, 9)]
         want = {(ids.get(h, h), int(s)): (UNITS.get(u, 'Unknown'), None if c else UNITS.get(b))
                 for h, s, u, b, c in zip(_household(raw, '2014-15'), raw['AS02CQ02'],
                                          raw['AS02CQ05B'], raw['AS02CQ08B'], coded)}

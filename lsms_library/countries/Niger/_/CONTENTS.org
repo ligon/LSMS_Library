@@ -6881,9 +6881,10 @@ Oui has a payment, and no Non line does.
 - *Unit of the quantity bought, 2011-12.*  Not recorded, so =Unit_purchased= is NA.  The form asks for
   the quantity in the unit of use ("même unité qu'en 2C.5b", 3C.5b in 3C), but the next item shows
   that many of the numbers written are not in that unit.  Do not read the NA as "same unit".
-- *2011-12 quantities bought that look like unit codes.*  Where the quantity bought is not the
-  quantity used, it equals the line's unit code on 388 of 643 lines of 2C and 202 of 249 of 3C,
-  against 180 of 2,022 and 32 of 412 where the two quantities agree.  On such lines the payment sits
+- *2011-12 quantities bought that look like unit codes.*  On lines with a quantity bought and an amount
+  above zero: where the quantity bought is not the quantity used, it equals the line's unit code on
+  388 of 643 lines of 2C and 202 of 249 of 3C, against 180 of 2,023 and 32 of 412 where the two
+  quantities agree.  On such lines the payment sits
   nearer the usual price when divided by the quantity used.  So =Quantity_purchased= is in doubt
   there, not the payment.  Not corrected.
 - *Same purchase in both seasons.*  *A household total for 2011-12 counts these twice.*  On 244
