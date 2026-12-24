@@ -8425,3 +8425,27 @@ line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met 
 It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
 20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
 Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
+
+* 2026-12-23 -- the IHS3 kilogram factors had Central and Southern exchanged (GH #2369)
+
+=2010-11/_/ihs3_conversions.csv= is Appendix D ("Regional mean item unit conversion factors") of
+=2010-11/Documentation/Malawi_IHS3_Food_Item_Conversion_Factors.pdf=, pp. 17-21.  *Three waves read it*:
+2010-11, 2013-14 and 2016-17 (2019-20 and 2024-25 have the IHS5 factors).  It gave each Central factor to
+the South and each Southern factor to the Centre.  Only the labels were exchanged: all 831 cells (277
+item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
+
+- /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
+  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names.  After the fix,
+  277 of 277 (wave, item, unit) factor triples that differ by region follow the PDF; before, none did.
+- /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
+  its own regions, and still carries some IHS3 pairs: 32 are as the PDF prints them, 1 is exchanged.
+  Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
+- /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
+  baseline EA, so 152 rows of 57 households in Northern clusters moved too.
+- =Quantity_kg= changed on 84,334 / 7,745 / 64,249 rows (median 15-19%); the totals hardly move because
+  the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
+  because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
+- The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
+  key).  A direct =make= in this directory does not see it for 2013-14 and 2016-17 (ledger 1237, section 6).
+
+Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
