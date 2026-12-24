@@ -1,0 +1,297 @@
+"""``plot_labor`` registry keys for the nine countries GH #2142 left (2026-12-24).
+
+Benin, Cote d'Ivoire, Guinea-Bissau, Senegal, Togo, Malawi, Nigeria, Ethiopia
+and GhanaSPS.  ``PersonDays`` is a member-day sum, a workers x days sum or a
+weeks x days-per-week sum, and each served row says which.  No served value
+moved (ledger ``sweep-plot-labor-keys-20261224.md``).
+
+Two tiers: data-free (the function, the registry, the readers, and the
+builders on synthetic rows), and served (``requires_s3``): the registered
+functions over ``Country(C).derivation_inputs`` give every keyed row's
+``PersonDays`` and key, both ways.
+"""
+import ast
+import importlib.util
+import re
+import sys
+from importlib import import_module
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import lsms_library as ll
+from lsms_library.paths import countries_root
+
+D = import_module("lsms_library.derivations")
+L = import_module("lsms_library.labor_days")
+NAN = np.nan
+MDS, WTD, WPD = L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS
+ROOT = Path(countries_root())
+requires_s3 = pytest.mark.requires_s3
+
+EHCVM = ("Benin", "CotedIvoire", "Guinea-Bissau", "Senegal", "Togo")
+#: country -> the keys its rows carry
+KEYS = {**{c: {MDS, WTD} for c in EHCVM}, "Malawi": {MDS, WPD},
+        "Nigeria": {MDS, WTD, WPD}, "Ethiopia": {WTD, WPD}, "GhanaSPS": {WTD}}
+
+
+def _module(country):
+    name = country.lower()
+    source = ROOT / country / "_" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"plr_{name.replace('-', '_')}", source)
+    module = importlib.util.module_from_spec(spec)
+    path = list(sys.path)
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path[:] = path
+    return module
+
+
+def _by_source(frame):
+    """{(i, source): (PersonDays, key or None)}"""
+    flat = frame.reset_index()
+    return {(r.i, r.source): (float(r.PersonDays), None if pd.isna(r.Derivation) else r.Derivation)
+            for r in flat.itertuples()}
+
+
+# --- data-free ---------------------------------------------------------------
+
+def test_weeks_times_days_sums_complete_slots():
+    weeks = pd.DataFrame({"a": [2, NAN, 3], "b": [4, 5, NAN]})
+    days = pd.DataFrame({"x": [5, 6, 7], "y": [1, NAN, NAN]})
+    out = L.weeks_times_days(weeks, days)
+    assert out.iloc[0] == 14 and pd.isna(out.iloc[1]) and out.iloc[2] == 21
+
+
+def test_the_registry_names_each_country_under_its_own_keys():
+    fr = D.framework_records()
+    for country, keys in KEYS.items():
+        for key in (MDS, WTD, WPD):
+            assert (country in fr[key].countries) == (key in keys), (country, key)
+    assert list(fr[WPD].countries) == ["Ethiopia", "Malawi", "Nigeria"]
+    assert D.resolve_callable(fr[WPD].function) is L.weeks_times_days
+    assert fr[WPD].inputs == "lsms_library.labor_days:plot_labor_inputs"
+
+
+@pytest.mark.parametrize("country", list(KEYS))
+def test_each_country_defines_one_reader_and_refuses_an_unknown_wave(country):
+    """One definition: a second one in the same module would silently replace
+    the first, and with it the waves only the first one reads."""
+    name = country.lower()
+    tree = ast.parse((ROOT / country / "_" / f"{name}.py").read_text(encoding="utf-8"))
+    defs = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+            and n.name == "plot_labor_inputs"]
+    assert len(defs) == 1, f"{country}: {len(defs)} definitions of plot_labor_inputs"
+    reader = D.resolve_callable(f"lsms_library.countries.{country}._.{name}:plot_labor_inputs")
+    with pytest.raises(KeyError):
+        reader(wave="1900-01")
+
+
+def _nigeria_wide(rows):
+    cols = [f"sa2q1{s}{n}" for s in "abcd" for n in (1, 2, 3)]
+    cols += [f"sa2q{n}" for n in range(2, 11)] + ["sa2q12a", "sa2q12b", "sa2q12c"]
+    df = pd.DataFrame([{**dict.fromkeys(cols, NAN), **r} for r in rows.values()])
+    return df.assign(hhid=range(1, len(df) + 1), plotid=1), list(rows)
+
+
+def test_nigeria_wide_waves_key_each_construction():
+    df, names = _nigeria_wide({
+        "weeks x days": {"sa2q1a1": 1, "sa2q1a2": 2, "sa2q1a3": 5,
+                         "sa2q1b1": 2, "sa2q1b2": 1, "sa2q1b3": 3},
+        "days alone": {"sa2q1a1": 1, "sa2q1a3": 4},
+        "nothing recorded": {"sa2q1a1": 1},
+        "no member": {"sa2q1a2": 2, "sa2q1a3": 5},
+        "hired": {"sa2q2": 3, "sa2q3": 2, "sa2q5": 0},
+        "hired, days blank": {"sa2q2": 3},
+        "exchange": {"sa2q12a": 2, "sa2q12b": 1},
+    })
+    got = _by_source(_module("Nigeria").plot_labor_wide("2011Q1", df))
+    row = lambda name, source: got.get((str(names.index(name) + 1), source))
+    assert row("weeks x days", "family") == (13.0, WPD)
+    assert row("days alone", "family") == (4.0, WPD)
+    assert row("nothing recorded", "family") == (0.0, None)
+    assert row("no member", "family") is None
+    assert row("hired", "hired") == (6.0, WTD)
+    assert row("hired, days blank", "hired") == (0.0, None)
+    assert row("exchange", "other") == (3.0, MDS)
+
+
+def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
+    eth = _module("Ethiopia")
+    c = eth.plot_labor_colmap("2018-19")
+    cells = sorted({v for k, v in c.items() if isinstance(v, str)}
+                   | {x for k in ("pp_f_members", "ph_f_members") for t in c[k] for x in t})
+
+    def frame(rows):
+        out = pd.DataFrame([{**dict.fromkeys(cells, NAN), **r} for r in rows])
+        out["s3q03"] = 1
+        return out.assign(holder_id="h", parcel_id=1, field_id=1)
+
+    who, weeks, days = c["pp_f_members"][0]
+    ph_who, ph_weeks, ph_days = c["ph_f_members"][0]
+    pp = frame([{"household_id": "a", who: 1, weeks: 2, days: 6, c["pp_h_n_m"]: 2, c["pp_h_d_m"]: 3},
+                {"household_id": "b", who: 0, weeks: 2, days: 6, c["pp_h_n_m"]: 0}])
+    ph = frame([{"household_id": "a", ph_who: 2, ph_weeks: 1, ph_days: 1,
+                 c["ph_o_n_w"]: 2, c["ph_o_d_w"]: 2}])
+    got = _by_source(eth.plot_labor_for_wave("2018-19", pp, ph, c))
+    assert got[("a", "family")] == (13.0, WPD)
+    assert got[("a", "hired")] == (6.0, WTD)
+    assert got[("a", "other")] == (4.0, WTD)
+    assert got[("b", "family")] == (0.0, None)
+
+
+def test_malawi_keys_days_and_not_a_wage_kept_alone():
+    mwi = _module("Malawi")
+    cols = [f"ag_d4{q}{x}" for q in (2, 3, 4) for x in "bcfgjkno"]
+    cols += [f"ag_d4{q}{x}" for q in (7, 8) for x in "abcdef"]
+    cols += [f"ag_d5{q}{x}" for q in (2, 4) for x in "abc"]
+    df = pd.DataFrame([
+        {"ag_d42b": 2, "ag_d42c": 3, "ag_d47a": 1, "ag_d48c": 4, "ag_d47b": 50, "ag_d52a": 2},
+        {"ag_d47b": 80}], columns=cols).assign(hh=["a", "b"], plot=["1", "1"])
+    block = mwi._plot_labor_block(df, hhid="hh", plotkey="plot", t="2010-11", hired_suffix="")
+    got = _by_source(mwi.assemble_plot_labor("2010-11", [block]))
+    assert got == {("a", "family"): (6.0, WPD), ("a", "hired"): (5.0, MDS),
+                   ("a", "other"): (2.0, MDS), ("b", "hired"): (0.0, None)}
+
+
+def test_ghanasps_keys_every_source_but_self():
+    gh = _module("GhanaSPS")
+    flat = pd.DataFrame({"t": "2013-14", "i": "1", "plot_id": "1", "season": "last",
+                         "stage": "harvesting", "source": ["self", "hired"],
+                         "PersonDays": [3.0, 8.0]})
+    assert _by_source(gh.finish_labor_frame(flat, "2013-14")) == {
+        ("1", "self"): (3.0, None), ("1", "hired"): (8.0, WTD)}
+
+
+# --- served ------------------------------------------------------------------
+
+def _num(frame, cols):
+    return frame[cols].apply(lambda s: pd.to_numeric(s, errors="coerce")).astype(float)
+
+
+def _ehcvm(flat, piece):
+    days = [c for c in flat if re.fullmatch(r"s16aq3[357]b_\d+", c)]
+    a = [f"s16aq{q}a_{k}" for q in (39, 41, 43) for k in range(1, 5)]
+    yield piece(flat, "family", L.member_day_sum(flat[days]), MDS)
+    yield piece(flat, "hired", L.workers_times_days(
+        flat[a], flat[[c.replace("a_", "b_") for c in a]]), WTD)
+
+
+def _nigeria(flat, piece):
+    wide = flat[flat["t"].isin(["2011Q1", "2013Q1", "2016Q1"])]
+    split = flat[flat["t"].eq("2019Q1")]
+    slots = [f"sa2q1{s}" for s in "abcd"]
+    yield piece(wide, "family", L.weeks_times_days(
+        wide[[f"{s}2_summed" for s in slots]], wide[[f"{s}3" for s in slots]]), WPD)
+    yield piece(wide, "hired", L.workers_times_days(
+        wide[["sa2q2", "sa2q5", "sa2q8"]], wide[["sa2q3", "sa2q6", "sa2q9"]]), WTD)
+    yield piece(wide, "other", L.member_day_sum(wide[["sa2q12a", "sa2q12b", "sa2q12c"]]), MDS)
+    yield piece(split, "family", L.member_day_sum(split[["sa2aq1b"]]), MDS)
+    yield piece(split, "hired", L.workers_times_days(
+        split[["sa2bq2", "sa2bq5", "sa2bq8"]], split[["sa2bq3", "sa2bq6", "sa2bq9"]]), WTD)
+    yield piece(split, "other", L.workers_times_days(
+        split[[f"sa2bq14{g}" for g in "abc"]], split[[f"sa2bq15{g}" for g in "abc"]]), WTD)
+
+
+def _ethiopia(flat, piece):
+    eth = _module("Ethiopia")
+    for wave, g in flat.groupby("t"):
+        c = eth.plot_labor_colmap(wave)
+        for part in ("pp", "ph"):
+            members = [m for m in c[f"{part}_f_members"] if set(m) <= set(flat.columns)]
+            somebody = pd.concat([pd.to_numeric(g[who], errors="coerce").ne(0)
+                                  for who, _, _ in members], axis=1).to_numpy()
+            weeks = _num(g, [f"{w}_summed" for _, w, _ in members]).where(somebody)
+            yield piece(g, "family", L.weeks_times_days(
+                weeks, g[[d for _, _, d in members]]), WPD)
+            for block, source in (("h", "hired"), ("o", "other")):
+                cells = [[c[f"{part}_{block}_{x}_{w}"] for w in "mwc"] for x in "nd"]
+                yield piece(g, source, L.workers_times_days(g[cells[0]], g[cells[1]]), WTD)
+
+
+def _malawi(flat, piece):
+    for wave, g in flat.groupby("t"):
+        slots = ([("b", "c"), ("f", "g"), ("j", "k"), ("n", "o")] if wave < "2016" else
+                 [(f"b{n}", f"c{n}") for n in range(1, 14)])
+        pairs = [(f"ag_d{q}{a}", f"ag_d{q}{b}") for q in (42, 43, 44) for a, b in slots
+                 if f"ag_d{q}{a}" in g and f"ag_d{q}{b}" in g]
+        days = L.weeks_times_days(g[[a for a, _ in pairs]], g[[b for _, b in pairs]])
+        yield piece(g, "family", days.where(days > 0), WPD)
+        for source, stems in (("hired", "4[678]"), ("other", "5[024]")):
+            cells = [c for c in g if re.fullmatch(rf"ag_d{stems}[a-f]\d?_summed", c)]
+            yield piece(g, source, L.member_day_sum(g[cells]), MDS)
+
+
+def _ghanasps(flat, piece):
+    gh = _module("GhanaSPS")
+    first = flat[flat["t"].eq("2009-10")]
+    later = flat[~flat["t"].eq("2009-10")]
+    for stage, _, _, *blocks in gh._W1_STAGE_BLOCKS:
+        for season, (lo, _hi) in zip(("major", "minor"), blocks):
+            g = first[first["stage"].eq(stage) & first["season"].eq(season)]
+            for source, offset in gh._W1_SOURCE_OFFSETS:
+                stems = [f"s4aix_{lo + offset + k}" for k in range(3)]
+                yield piece(g, source, L.workers_times_days(
+                    g[[f"{s}iii_summed" for s in stems]], g[[f"{s}i_summed" for s in stems]]), WTD)
+    for source, pairs in gh._LATER_SOURCE_COLUMNS.items():
+        yield piece(later, source, L.workers_times_days(
+            later[[f"{n}_summed" for n, _ in pairs]], later[[f"{d}_summed" for _, d in pairs]]), WTD)
+
+
+LINES = {**{c: _ehcvm for c in EHCVM}, "Nigeria": _nigeria, "Ethiopia": _ethiopia,
+         "Malawi": _malawi, "GhanaSPS": _ghanasps}
+
+
+def _expected(country, inputs, levels):
+    """Per served index: the registered functions over the inputs, lines summed."""
+    def piece(rows, source, days, key):
+        out = rows[[n for n in levels if n != "source"]].copy()
+        out["source"] = source
+        out["PersonDays"] = np.asarray(days, dtype=float)
+        out["Derivation"] = key
+        return out[out["PersonDays"].notna()]
+    rows = pd.concat(list(LINES[country](inputs.reset_index(), piece)), ignore_index=True)
+    if country == "GhanaSPS":
+        labels = _module("GhanaSPS").labor_source_map()
+        rows["source"] = rows["source"].map(lambda s: labels.get(s, s))
+    grouped = rows.groupby(levels, sort=True)
+    out = grouped["PersonDays"].sum().to_frame()
+    out["Derivation"] = grouped["Derivation"].agg(D.union_keys)
+    return out
+
+
+@requires_s3
+@pytest.mark.parametrize("country", list(KEYS))
+def test_the_inputs_reproduce_every_keyed_row(country):
+    model = ll.Country(country)
+    served = model.plot_labor()
+    levels = [n for n in ("t", "i", "plot_id", "season", "stage", "source", "labor_obs")
+              if n in served.index.names]
+    served = served.reset_index().set_index(levels)
+    assert served.index.is_unique
+    inputs = model.derivation_inputs(sorted(KEYS[country])[0])
+    want = _expected(country, inputs, levels)
+    if country in ("GhanaSPS", "Malawi"):  # a 0 is served only beside a wage (Malawi)
+        want = want[(want["PersonDays"] > 0) | want.index.isin(served.index)]
+    got = served[served["Derivation"].notna()]
+    got = got[got.index.get_level_values("t").isin(set(want.index.get_level_values("t")))]
+    assert set(got["Derivation"].str.split("+").explode()) == KEYS[country]
+    lacking, extra = got.index.difference(want.index), want.index.difference(got.index)
+    assert lacking.empty, f"{len(lacking)} keyed rows not reproduced, e.g. {list(lacking[:3])}"
+    assert extra.empty, f"{len(extra)} rows the inputs key are not served keyed, e.g. {list(extra[:3])}"
+    want = want.loc[got.index]
+    bad = ~np.isclose(got["PersonDays"].astype(float), want["PersonDays"], rtol=1e-12, atol=1e-9)
+    assert not bad.any(), f"{int(bad.sum())} rows differ, e.g. {list(got.index[bad][:3])}"
+    assert (got["Derivation"].astype(object) == want["Derivation"].astype(object)).all()
+    built = set(served.index.get_level_values("t"))
+    assert set(got.index.get_level_values("t")) == built - (
+        {"2023Q3", "2024Q1"} if country == "Nigeria" else set())
+    # an unkeyed row is not a sum: no days, a 0, or (GhanaSPS) the respondent's own
+    rest = served[served["Derivation"].isna()]
+    rest = rest[rest.index.get_level_values("source") != "self"]
+    if country == "Nigeria":
+        rest = rest[~rest.index.get_level_values("t").isin(["2023Q3", "2024Q1"])]
+    assert rest["PersonDays"].fillna(0).eq(0).all()

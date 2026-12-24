@@ -7886,3 +7886,22 @@ measured child, and the months answer is the whole age.  Nothing changes there.
 - 1,534 children aged 5 now have more than 60 months (531, 561, 0 and 442 from 2013-14 on), so
   tables of the WHO child standards that end at 60 months no longer give them a height-for-age,
   weight-for-age or BMI-for-age score.  Weight-for-height does not use the age.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=) in all five
+waves; no served value, row or index moved.  Each row sums a post-planting line and one
+post-harvest line per crop, and carries the keys of the lines with an answer.
+
+- /Family/: =::plot_labor::weeks-times-days=, each member's weeks x days per week.  A slot
+  whose member id is 0 adds nothing.
+- /Hired/ and /other/: =::plot_labor::workers-times-days=.  The form asks "how many days did
+  your household hire men, women and children?"; its days column is headed "Number of
+  days" in 2011-12 and "Total number of days" from 2013-14 (not in the post-harvest
+  exchange block).  Days are fewer than workers, impossible for a total, on 22,385 of the
+  62,090 cells with both.
+- The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
+  =derivation_inputs= uses too.
+- /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
+  =pp_s3q27_ca=; the column map names =pp_s3q27_ka=, so the slot is skipped (11 days on
+  3 plots).

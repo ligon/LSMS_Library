@@ -8590,3 +8590,22 @@ item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 2
   key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
 
 Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  This supersedes "No =Derivation= key is stamped" in the
+2026-12-11 entry (GH #1934).
+
+- /Family/: =::plot_labor::weeks-times-days=.  D42 / 43 / 44 list each member's weeks,
+  days per week and hours per day, so =PersonDays= is weeks x days per week.  The config
+  comments, a docstring and GH #2142's table called it "days x #people"; no head count
+  enters.  The forms of all four waves say "How many weeks did each household member
+  work?" and "... how many days did each household member work per week?".
+- /Hired/ and /other/: =::plot_labor::member-day-sum=, the days of men, women and
+  children.  =derivation_inputs= gives those cells again as =<name>_summed=: blank where
+  the builder used the form's other question (D46 against D47 / 48, D50 against D52 / 54).
+- A hired row kept for its wage alone is served =PersonDays= 0 on a plot with a known id
+  and carries no key: no day was recorded.  Not changed here.
+- Days per week above 7 are multiplied as recorded: 74 cells in 2010-11, 11 in 2013-14,
+  159 in the 2016-17 Panel file, 497 (Cross_Sectional) and 131 (Panel) in 2019-20.

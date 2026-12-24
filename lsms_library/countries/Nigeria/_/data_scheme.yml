@@ -868,9 +868,11 @@ Data Scheme:
     #
     # Stores REPORTED item-level fields ONLY:
     #   PersonDays  reported person-days of that source on the plot
-    #               (family = Sigma worker-slots #workers*days; hired/other
-    #               = Sigma man/woman/child #*days -- the per-group products
-    #               BEFORE the WB rowtotal/total collapse).
+    #               (family = Sigma member slots weeks * days per week, W4
+    #               the member's days; hired = Sigma man/woman/child
+    #               #workers*days; other = their days, W4 #workers*days --
+    #               the per-group products BEFORE the WB rowtotal/total
+    #               collapse).  `Derivation` names which (GH #2142).
     #   Wage        cash paid to hired labor = Sigma man/woman/child of
     #               (reported daily wage * hired days).  NaN for
     #               family / other (no cash wage reported).

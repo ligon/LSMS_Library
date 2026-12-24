@@ -11,9 +11,11 @@ totals total_labor_days / total_family_labor_days / total_hired_labor_days
 
 Stores REPORTED item-level fields ONLY:
   PersonDays  reported person-days of that source on the plot
-              (family = Sigma slots #workers*days; hired/other = Sigma
-              man/woman/child #*days; mirrors the WB per-group products
-              BEFORE the rowtotal/total collapse).
+              (family = Sigma member slots weeks * days per week, W4 the
+              member's days; hired = Sigma man/woman/child #workers*days;
+              other = their days, W4 #workers*days; mirrors the WB per-group
+              products BEFORE the rowtotal/total collapse).
+  Derivation  the registry key of that construction (GH #2142).
   Wage        cash paid to hired labor = Sigma man/woman/child of
               (reported daily wage * hired days).  NaN for family/other.
 NO total_labor_days / total_family_labor_days / total_hired_labor_days /

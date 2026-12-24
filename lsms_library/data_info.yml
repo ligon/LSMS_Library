@@ -3158,7 +3158,7 @@ Columns:
       optional: true
       note: |
         As under `food_acquired.Derivation`: the registry key of the
-        construction behind a served value, NA on a reported row.  Four
+        construction behind a served value, NA on a reported row.  Five
         framework entries (`lsms_library/derivations.yml`), each stamped only
         in the countries its `countries` list names:
         `::plot_labor::member-day-sum` (`PersonDays` summed over the
@@ -3168,11 +3168,14 @@ Columns:
         "did you hire labour?" question, Uganda's family gates and
         Tanzania's three family task gates all answered No; GH #2115 rulings
         A1, Q1, Q2, Q5 and Q6), `::plot_labor::gate-overruled` (a No
-        followed by reported days, which are served) and
+        followed by reported days, which are served),
         `::plot_labor::workers-times-days` (`PersonDays` summed over worker
-        categories of a worker count times days, against a printed form that
-        asks the category's total days; ruling G9 Q1, 2026-12-20).  The `source` index level says
-        which gate.  A row may carry two, joined with `+`.
+        categories of a worker count times days per worker, which in EHCVM
+        and Mali's EAC-I is against a printed form that asks the category's
+        total days; ruling G9 Q1, 2026-12-20) and
+        `::plot_labor::weeks-times-days` (summed over household members, of
+        weeks worked times days per week; GH #2142).  The `source` index
+        level says which gate.  A row may carry two, joined with `+`.
   plot_inputs:
     Derivation:
       type: str

@@ -28,6 +28,8 @@ import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
 from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WEEKS_TIMES_DAYS, line_keys,
+                                     union_line_keys)
 from lsms_library.local_tools import age_in_months
 
 
@@ -5599,8 +5601,8 @@ def _labor_source_code_map():
 
 
 def _sum_products(df, pairs):
-    """Row-wise Sum over a list of (days_col, count_col) pairs of
-    days*count, treating absent columns / NaN as 0; the whole result is NaN
+    """Row-wise Sum over a list of (weeks_col, days_per_week_col) pairs of
+    weeks*days, treating absent columns / NaN as 0; the whole result is NaN
     only when EVERY contributing cell is NaN (matching Stata's
     `egen rowtotal, missing`)."""
     total = pd.Series(0.0, index=df.index)
@@ -5642,14 +5644,18 @@ def _mean_cols(df, cols):
 
 
 def _family_labor_pairs(df):
-    """The (days, count) family-labor column pairs present in ``df``.
+    """The (weeks, days per week) family-labor column pairs present in ``df``.
+
+    One pair per member slot and activity: ag_d42 / 43 / 44 list the member
+    (a), "How many weeks" (b), days per week (c) and hours per day (d), so no
+    head count enters.
 
     Handles both questionnaire layouts:
       * IHS3/IHPS-2013: ag_d4{2,3,4}{b/c, f/g, j/k, n/o} -- four person
-        slots (b*c, f*g, j*k, n*o) across the 2nd/3rd/4th week blocks.
+        slots (b*c, f*g, j*k, n*o) across the three activity blocks.
       * IHS4/IHS5: ag_d4{2,3,4}{b}{n} * ag_d4{2,3,4}{c}{n} -- one (b,c)
-        day*count pair per occurrence-suffix n (n = 1..13).
-    Returns a list of (days_col, count_col) tuples, only those present.
+        weeks*days pair per member slot n (n = 1..13).
+    Returns a list of (weeks_col, days_per_week_col) tuples, only those present.
     """
     pairs = []
     blocks = ('ag_d42', 'ag_d43', 'ag_d44')
@@ -5659,7 +5665,7 @@ def _family_labor_pairs(df):
               if (blk + d) in df.columns and (blk + c) in df.columns]
     if legacy:
         pairs += legacy
-    # IHS4/IHS5 layout: (b{n}, c{n}) day*count per occurrence suffix.
+    # IHS4/IHS5 layout: (b{n}, c{n}) weeks*days per member slot.
     for blk in blocks:
         for n in range(1, 14):
             dcol, ccol = f'{blk}b{n}', f'{blk}c{n}'
@@ -5693,7 +5699,8 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
     reads split D52/D54 days. A driver can explicitly name its owned alternate
     source fields through ``other_day_cols`` (the IHS4/IHS5 XS D50 blocks).
 
-    Returns reported PersonDays and Wage at (t, i, plot_id, source, labor_obs).
+    Returns PersonDays, Wage and the days' Derivation key (GH #2142) at
+    (t, i, plot_id, source, labor_obs).
     Missing plots retain source-qualified original positions; known plots use
     unresolved_observation. No plot or worker identity is inferred. Source
     reference/positions are required only for eligible missing-plot records.
@@ -5708,12 +5715,14 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
 
     rows = []
 
-    # --- family: PersonDays = Sum(days * #people) over the slot/week pairs.
+    # --- family: PersonDays = Sum(weeks * days per week) over the member slots
+    # and activities (GH #2142).
     fam_days = _sum_products(df, _family_labor_pairs(df))
     fam = work.copy()
     fam['source'] = 'family'
     fam['PersonDays'] = fam_days.values
     fam['Wage'] = np.nan
+    fam['Derivation'] = line_keys(fam_days.notna(), {WEEKS_TIMES_DAYS: True}).to_numpy()
     rows.append(fam)
 
     # --- hired: PersonDays = Sum reported man/woman/child day counts across
@@ -5733,6 +5742,8 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
     hired['source'] = 'hired'
     hired['PersonDays'] = _sum_cols(df, day_cols).values
     hired['Wage'] = _mean_cols(df, wage_cols).values
+    # A row kept for its Wage alone has no recorded day and carries no key.
+    hired['Derivation'] = line_keys(hired['PersonDays'].notna(), {MEMBER_DAY_SUM: True})
     rows.append(hired)
 
     # --- other (free / exchange): PersonDays = Sum reported man/woman/child
@@ -5745,6 +5756,8 @@ def _plot_labor_block(df, *, hhid, plotkey, t, hired_suffix,
             other['source'] = 'other'
             other['PersonDays'] = _sum_cols(df, other_cols).values
             other['Wage'] = np.nan
+            other['Derivation'] = line_keys(other['PersonDays'].notna(),
+                                            {MEMBER_DAY_SUM: True})
             rows.append(other)
 
     out = pd.concat(rows, ignore_index=True)
@@ -5785,6 +5798,8 @@ def assemble_plot_labor(t, pieces):
     if 'labor_obs' not in cat.columns:
         cat['labor_obs'] = pd.Series('unresolved_observation', index=cat.index,
                                      dtype='string')
+    if 'Derivation' not in cat.columns:
+        cat['Derivation'] = pd.Series(pd.NA, index=cat.index, dtype='string')
     if (cat.loc[~unknown, 'labor_obs'].ne('unresolved_observation').any()
             or cat.loc[~unknown, 'labor_obs'].isna().any()):
         raise ValueError('Known Malawi labor plots require unresolved_observation')
@@ -5792,7 +5807,7 @@ def assemble_plot_labor(t, pieces):
     if (obs.isna().any() or not obs.str.startswith('row:').all()):
         raise ValueError('Missing Malawi labor plots require source observations')
     keys = ['t', 'i', 'plot_id', 'source', 'labor_obs']
-    native = cat.loc[unknown].set_index(keys)[['PersonDays', 'Wage']]
+    native = cat.loc[unknown].set_index(keys)[['PersonDays', 'Wage', 'Derivation']]
     if not native.index.is_unique:
         raise ValueError('Malawi labor source observation grain is not unique')
     # Known plots keep the exact prior sum/first; source observations retain
@@ -5801,9 +5816,108 @@ def assemble_plot_labor(t, pieces):
         'PersonDays': 'sum',
         'Wage':       'first',
     }).set_index(keys)
+    # The keys of the lines each known plot sums (GH #2142), beside the sums.
+    marks = union_line_keys(cat.loc[~unknown], keys)
+    assert marks.index.equals(grp.index), 'plot_labor: keys and sums are grouped differently'
+    grp['Derivation'] = marks
     out = pd.concat([grp, native])
+    out['Derivation'] = out['Derivation'].astype('string')
     assert out.index.is_unique, f"Non-unique (t,i,plot,source,labor_obs) in plot_labor {t}"
     return out
+
+
+#: plot_labor's Module D files: {wave: [(file, household id column, id prefix,
+#: plot id columns, which rows ask for all activities at once)]}.  ``None``: no
+#: row; ``'switch'``: those the form's switch (D45, D49) sends there; ``'all'``: every row
+#: (GH #1934).  The wave scripts read the same files.
+_PLOT_LABOR_FILES = {
+    '2010-11': [('Data/Full_Sample/Agriculture/ag_mod_d.dta', 'case_id', '',
+                 ('ag_d00',), 'switch')],
+    '2013-14': [('Data/AG_MOD_D_13.dta', 'y2_hhid', '', ('ag_d00',), None)],
+    '2016-17': [('Data/Cross_Sectional/ag_mod_d.dta', 'case_id', 'cs-17-',
+                 ('gardenid', 'plotid'), 'all'),
+                ('Data/Panel/ag_mod_d_16.dta', 'y3_hhid', '', ('gardenid', 'plotid'), None)],
+    '2019-20': [('Data/Cross_Sectional/ag_mod_d.dta', 'case_id', 'cs-19-',
+                 ('gardenid', 'plotid'), 'all'),
+                ('Data/Panel/ag_mod_d_19.dta', 'y4_hhid', '', ('gardenid', 'plotid'), None)],
+}
+
+
+def _labor_days_as_summed(raw, whole):
+    """The hired and other day cells as the builder sums them.
+
+    A form asks for all activities at once (D46 hired, D50 other) or
+    non-harvest and harvest apart (D47 / D48, D52 / D54).  *whole* says which
+    rows may use the first: a row does where its split cells hold no day other
+    than 0 and no wage.  The other question's cells are blanked.
+    """
+    num = lambda cols: raw.reindex(columns=cols).apply(pd.to_numeric, errors='coerce')
+    out = {}
+    layout = '' if 'ag_d47a' in raw.columns else 1
+    for (one, first, second), flag, days, wages in (
+            ((46, 47, 48), 'ag_d45', 'ace' if layout == '' else ('a1', 'a2', 'a3'),
+             'bdf' if layout == '' else ('b1', 'b2', 'b3')),
+            ((50, 52, 54), 'ag_d49', 'abc', '')):
+        together = num([f'ag_d{one}{x}' for x in days])
+        apart = num([f'ag_d{q}{x}' for q in (first, second) for x in days])
+        paid = num([f'ag_d{q}{x}' for q in (first, second) for x in wages])
+        use = ~((apart.notna() & apart.ne(0)).any(axis=1) | paid.notna().any(axis=1))
+        if whole is None:
+            use &= False
+        elif whole == 'switch':
+            use &= pd.to_numeric(raw[flag], errors='coerce').eq(1)
+        for col in together:
+            out[f'{col}_summed'] = together[col].where(use)
+        for col in apart:
+            out[f'{col}_summed'] = apart[col].mask(use)
+    return pd.DataFrame(out, index=raw.index)
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Malawi (GH #2142).
+
+    One row per Module D row, indexed ``(t, i, plot_id, labor_obs)``, cells by
+    their original names: the family slots' weeks and days per week (D42 / 43
+    / 44) and the hired and other day and wage cells (D45 to D54).  The hired
+    and other day cells come again as summed, ``<name>_summed``, blank where
+    the builder uses the form's other question
+    (:func:`_labor_days_as_summed`).  ``labor_obs`` names the source row of a
+    plot with no recorded id, as the served rows do.
+    """
+    import re
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    if wave is not None and str(wave) not in _PLOT_LABOR_FILES:
+        raise KeyError(f'Malawi plot_labor has no wave {wave!r}; '
+                       f'waves: {sorted(_PLOT_LABOR_FILES)}')
+    layout = re.compile(r'ag_d(?:4[234][a-p](?:\d+)?|4[5-9][a-f]?[1-3]?|5[024][a-c]?)$')
+    frames = []
+    for w, halves in _PLOT_LABOR_FILES.items():
+        if wave is not None and str(wave) != w:
+            continue
+        for fn, hhid, prefix, plot_cols, whole in halves:
+            path = countries_root() / 'Malawi' / w / fn
+            if w == '2016-17' and prefix:        # one free-text cell does not decode
+                cells = [f'ag_d{q}{x}{n}' for q in (42, 43, 44) for x in 'bc' for n in range(1, 14)]
+                cells += [f'ag_d{q}{x}{n}' for q in (46, 47, 48) for x in 'ab' for n in (1, 2, 3)]
+                raw = read_module_d_columns(path, [hhid, *plot_cols, *cells,
+                                                   'ag_d50a', 'ag_d50b', 'ag_d50c'])
+            else:
+                raw = get_dataframe(str(path), convert_categoricals=False)
+            out = pd.concat([raw[[c for c in raw.columns if layout.match(c)]],
+                             _labor_days_as_summed(raw, whole)], axis=1)
+            plot = raw[plot_cols[0]].apply(format_id)
+            for col in plot_cols[1:]:
+                plot = plot + '_' + raw[col].apply(format_id)
+            plot = _plot_ids(plot)
+            row = ('row:' + _labor_source_reference(path) + ':'
+                   + pd.Series(np.arange(len(raw)), index=raw.index).astype('string'))
+            out.index = pd.MultiIndex.from_arrays(
+                [[w] * len(raw), (prefix + raw[hhid].apply(format_id)).to_numpy(), plot.to_numpy(),
+                 row.where(_is_unknown_plot(plot), 'unresolved_observation').to_numpy()],
+                names=['t', 'i', 'plot_id', 'labor_obs'])
+            frames.append(out)
+    return pd.concat(frames)
 
 
 # --- people_last7days (GAP 3, individual grain) ---------------------------

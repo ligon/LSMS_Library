@@ -7665,3 +7665,29 @@ this ruling, and not built here: GH #2351 (review eaaa6774; entry above).
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
 0 of 47 and =framework_imports_fingerprint= 0 of 38.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=) in 2010-11 to
+2018-19; no served value, row or index moved.  2023-24 is GH #2005's.
+
+- /Family, 2010-11 to 2015-16/: =::plot_labor::weeks-times-days=.  =sa2q1{a-d}{1,2,3}= are a
+  member's id, weeks and days per week, so =PersonDays= is weeks x days per week.  The
+  docstrings and GH #2142's table said workers x days; no head count enters.  Days per
+  week count alone where the weeks are blank (42 plots in 2010-11, 3 in 2012-13).
+  2010-11 records more than 7 days a week in 1,424 slots (up to 90), multiplied as recorded.
+- /Family, 2018-19/: =::plot_labor::member-day-sum=, one =sa2aq1b= cell per member.
+- /Hired/: =::plot_labor::workers-times-days=.  2018-19 asks the days "a typical hired
+  [PERSON]" worked; the earlier forms ask "how many days did you hire men to work on this
+  plot?", which does not say whether that is each man's days or all men's.
+- /Other/: days of men, women and children (=member-day-sum=) to 2015-16, workers x days
+  in 2018-19.
+- /A 0 with no answer behind it carries no key/: 261 family rows of 2010-11 and 341 of
+  2012-13 name a member (or a member id of 0: 6 and 252 of them) but record no days, and
+  11 hired rows (1, 8, 2) give a worker count and no days.
+- /What 2015-16 does not read/: its post-harvest file has eight member slots and a second
+  family question.  The builder reads slots 1 to 4 (242,931 days).  Slots 5 to 8 hold
+  17,458 days, and the block on work between planting and harvesting (=sa2q1b_*=) 548,092.
+  Its hired and exchange questions for that period (=sa2q1c= to =sa2q1k=, =sa2q1n_*=) are
+  not read either: 65,148 and 3,349 days.  The 2010-11 and 2012-13 forms ask about
+  harvest work alone at this visit, with four slots.

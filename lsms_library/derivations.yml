@@ -358,13 +358,14 @@
 # that does not yet stamp is NOT given the entry, because the attrs summary
 # would list it at rows 0 -- "no row here is summed" -- which is false.  A
 # country joins a list in the change that stamps its rows and defines its
-# `plot_labor_inputs(wave=None)` reader; the other countries' member-day-sum
-# stamps are a residual of #2142.  The two gate keys were first named
+# `plot_labor_inputs(wave=None)` reader.  Benin, Cote d'Ivoire, Guinea-Bissau,
+# Senegal, Togo, Malawi, Nigeria, Ethiopia and GhanaSPS joined on 2026-12-24
+# (GH #2142), with a fifth entry, weeks-times-days.  The two gate keys were first named
 # hire-gate-zero / hire-gate-overruled; the maintainer made them gate-neutral
 # on 2026-12-20 (the `source` index level says hired or family).
 
 ::plot_labor::member-day-sum:
-  countries: [Burkina_Faso, Mali, Niger, Tanzania, Uganda]
+  countries: [Benin, Burkina_Faso, CotedIvoire, Guinea-Bissau, Malawi, Mali, Niger, Nigeria, Senegal, Tanzania, Togo, Uganda]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum of the day cells of ONE labour question on the plot,
@@ -407,6 +408,16 @@
     line 0 (::plot_labor::gate-zero): not a sum, so a row served only such
     lines does not carry this key.  A No beside a recorded day serves the
     sum (ruling Q2, 2026-12-21), which carries this key.
+    Since 2026-12-24 (GH #2142) also: the family rows of the other EHCVM
+    countries (Benin and Togo in both waves, Cote d'Ivoire, Guinea-Bissau,
+    Senegal 2018-19), built as Mali's are; Nigeria 2018-19's family rows
+    (sa2aq1b, one row per member, a plot with one member included) and its
+    2010-11 to 2015-16 exchange rows (days of men, women and children); and
+    Malawi's hired and exchange rows (days of men, women and children, by
+    activity).  Malawi reads one of two forms of the question, all activities
+    at once or non-harvest and harvest apart; its inputs carry the day cells
+    again as summed, under <name>_summed.  A Malawi hired row kept for its
+    wage alone, with no recorded day, carries no key.
   function: lsms_library.labor_days:member_day_sum
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
@@ -419,7 +430,9 @@
       Niger ECVMA 2011-12 as02aq20b-25b, as02aq28b-33b, as02aq36b-41b and
       the non-family cells as02aq{26,27,34,35,42,43}{b,c,d}, 2014-15
       AS02AQ17B-22B, AS02AQ28B-33B, AS02AQ36B-41B and
-      AS02AQ{23,24,34,35,42,43}{B,C,D})
+      AS02AQ{23,24,34,35,42,43}{B,C,D}; the other EHCVM countries as Mali;
+      Nigeria 2018-19 sa2aq1b and 2010-11 to 2015-16 sa2q12{a,b,c}; Malawi
+      ag_d46, ag_d47, ag_d48 hired and ag_d50, ag_d52, ag_d54 exchange)
   assumptions:
     - text: >-
         a blank day cell beside recorded ones means that member or category
@@ -446,23 +459,38 @@
       evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
 
 ::plot_labor::workers-times-days:
-  countries: [Burkina_Faso, Mali, Niger]
+  countries: [Benin, Burkina_Faso, CotedIvoire, Ethiopia, GhanaSPS, Guinea-Bissau, Mali, Niger, Nigeria, Senegal, Togo]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum, over the worker categories (EHCVM's men, women,
-    boys and girls; EAC-I's men, women and children) and over the phases or
+    boys and girls; elsewhere men, women and children) and over the phases or
     passages, of a x b: the number of workers (a, "Effectif") times the
     second column of the grid (b), read as days per worker.  A category whose
-    a or b is blank adds nothing; a row with no such pair is blank.  Served
-    for the EHCVM non-family ("hired") rows of Mali and Niger (2018-19,
-    2021-22) and Burkina Faso (2018-19), 16A.39 / 41 / 43, and for every
+    a or b is blank adds nothing; a row with no such pair is blank or, in
+    Nigeria and Ethiopia, a 0 that is not a sum and does not carry this key.
+    What the form asks for b differs.  AGREES with the form: Nigeria 2018-19
+    hired and exchange rows ("on how many days did a typical hired [PERSON]
+    work on [PLOT]?") and GhanaSPS, all waves ("how many days on average did
+    each of ... work"): its hired, communal and family / relatives / friends
+    rows.  Its `self` rows are the respondent's own reported days and carry
+    no key.  The form DOES NOT SAY: Nigeria's hired rows of 2010-11 to
+    2015-16 ("how many days did you hire men to work on this plot?") and
+    Ethiopia's hired and exchange rows of 2011-12 ("how many days did your
+    household hire men, women and children?", columns "Number of men" and
+    "Number of days").  From 2013-14 on, Ethiopia's form heads the days column
+    "Total number of days" (in the 2013-14 to 2018-19 post-harvest forms for
+    hired labour only; no 2021-22 post-harvest form was read), which can be
+    read as the category's total.
+    Served for the EHCVM non-family ("hired") rows of Mali and Niger (2018-19,
+    2021-22), Burkina Faso, Cote d'Ivoire, Guinea-Bissau and Senegal (2018-19)
+    and Benin and Togo (both waves), 16A.39 / 41 / 43, and for every
     source of Mali's EAC-I 2017-18 (11E.05 / 07 / 09 at post-planting, 7E.05
     to 7E.15 at post-harvest), whose grids share the two-column form, and
     for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
     2F.14): a coordinator extension of the ruling (2026-12-21), because the
     2014-15 forms word the questions as 2017-18's do.
-    This CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
-    asks the registration to say so).  EHCVM asks b as "le nombre de jours
+    For EHCVM and EAC-I this CONFLICTS with the printed forms (ruling G9 Q1,
+    2026-12-20, which asks the registration to say so).  EHCVM asks b as "le nombre de jours
     total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
     for 16A.41, "demander globalement le nombre de jours consacres par
     chaque categorie"); EAC-I 2017-18 heads the column "Nbres Pers-Jours"
@@ -477,19 +505,37 @@
     follow that reading: b is below a (fewer days than workers, impossible
     for a total) on 6,010 of the 11,970 EHCVM category cells with both in
     Mali 2018-19, 4,789 of 7,932 in 2021-22, 2,072 of 6,524 and 1,857 of
-    4,927 in Niger, 6,836 of 11,856 in Burkina Faso; and on 1,578 of 4,091
+    4,927 in Niger, 6,836 of 11,856 in Burkina Faso, 3,728 of 7,678 and 4,082
+    of 8,576 in Benin (2018-19, 2021-22), 8,841 of 19,334 in Cote d'Ivoire,
+    7,745 of 11,296 in Guinea-Bissau, 2,503 of 6,555 in Senegal, 2,278 of
+    14,536 and 4,212 of 16,682 in Togo; and on 1,578 of 4,091
     and 1,150 of 1,848 of Mali's 2017-18 post-planting hired and mutual-aid
     cells (2,030 of 56,770 family cells), and on 1,177 of 2,052 and 806 of
     1,065 of 2014-15's (6,120 of 19,356 family cells).  Mali's EAC-I masks
     a cell of 99, 999, ... before multiplying, and plot_labor_finalize
     blanks a summed line equal to one of those codes again; the EHCVM waves mask nothing.
-    Inputs carry Mali's EAC-I cells again as summed (<name>_summed).
+    Outside those forms b is also often below a, so it is not read as a total
+    there either: on 3,252 of Nigeria's 8,183 hired category cells of 2010-11
+    to 2015-16 with a worker count above 0, and on 22,385 of Ethiopia's 62,090
+    hired and exchange cells (2,301 to 6,180 a wave).
+    Inputs carry Mali's EAC-I cells, and GhanaSPS's (whose builder blanks its
+    sentinels), again as summed (<name>_summed).
   function: lsms_library.labor_days:workers_times_days
   inputs: lsms_library.labor_days:plot_labor_inputs
   raw_variables:
     - EHCVM s16a (s16a_me_mli2018 / mli2021, ner2018 / ner2021, bfa2018)
       s16aq39a_* x s16aq39b_*, s16aq41a_* x s16aq41b_*, s16aq43a_* x
       s16aq43b_*
+    - the same EHCVM cells in s16a_me_ben2018 / ben2021, CIV2018, gnb2018,
+      sen2018, tgo2018 / tgo2021
+    - Nigeria sa2q{2,5,8} x sa2q{3,6,9} hired (2010-11 to 2015-16); 2018-19
+      sa2bq{2,5,8} x sa2bq{3,6,9} hired and sa2bq14{a,b,c} x sa2bq15{a,b,c}
+      exchange
+    - Ethiopia pp_s3q28_ / ph_s10q01_ {a,d,g} x {b,e,h} hired and pp_s3q29_ /
+      ph_s10q03_ {a,c,e} x {b,d,f} exchange (2011-12 to 2015-16); s3q30 /
+      s10q01 and s3q31 / s10q03 with the same letters after
+    - GhanaSPS S4AIX1 (2009-10) and 04m_aglabourquestions (2013-14, 2017-18),
+      the worker and day cells plot_labor_inputs returns
     - Mali EAC-I 2017-18 eaci17_s11ep1 s11eq{05,07,09}{a,b,c}1 x
       s11eq{05,07,09}{a,b,c}2; eaci17_s7ep2 s7eq{05,07,09,11,13,15}{a,b,c}1
       x s7eq{05,07,09,11,13,15}{a,b,c}2
@@ -499,7 +545,9 @@
   assumptions:
     - text: >-
         b is the days each worker of the category gave, not the category's
-        total, against the printed question
+        total: what Nigeria 2018-19 and GhanaSPS ask, a reading of an
+        ambiguous question elsewhere in Nigeria and in Ethiopia, and against
+        the printed question in EHCVM and EAC-I
       basis: modelling-choice
       evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form; extended to Mali EAC-I 2014-15 by the coordinator, 2026-12-21, because the wording is identical (the questions are; the column headings are not, see the rule).  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
     - text: >-
@@ -507,6 +555,53 @@
         plot; if they are unknown the served total is a lower bound
       basis: modelling-choice
       evidence: "as ::plot_labor::member-day-sum; maintainer ruling Q1 (a), 2026-12-20"
+
+::plot_labor::weeks-times-days:
+  countries: [Ethiopia, Malawi, Nigeria]
+  columns: [PersonDays]
+  rule: >-
+    PersonDays is the sum, over the household members listed for the plot
+    (and, where asked apart, over activities or visits), of the weeks a
+    member worked times the days per week in those weeks.  Each slot names
+    one member, so no head count enters.  Served for the family rows of
+    Ethiopia (all five waves, post-planting and post-harvest summed), Malawi
+    (2010-11 to 2019-20: land preparation and planting; weeding, fertilizing
+    and other non-harvest work; harvest) and Nigeria (2010-11, 2012-13 and
+    2015-16, the harvest question of the post-harvest visit, member slots 1
+    to 4).  The forms ask it in these words: "How many weeks did [NAME]
+    work?" and "During those weeks, approximately how many days did [NAME]
+    work per week?".  A slot with either cell blank adds nothing, with one
+    exception: Nigeria counts the days per week alone where the weeks are
+    blank (as the World Bank's NGA_GHS1.do does; 45 plots of 2010-11 and
+    2012-13).  Nigeria skips a slot with no member id, and Ethiopia one
+    whose member id is 0; a Nigerian slot with member id 0 is counted.  A
+    Nigerian or Ethiopian 0 served where no slot holds a pair is not a sum
+    and does not carry this key.  More than 7 days a week is multiplied as
+    recorded (Nigeria 2010-11: 1,424 slots, up to 90; Malawi 11 to 497 a
+    file; Ethiopia 304 in 2011-12 post-planting), although the form asks for
+    days in a week.  Inputs carry the weeks again as used, under
+    <name>_summed, in Nigeria (1 where blank beside days) and Ethiopia (0
+    for member id 0).
+  function: lsms_library.labor_days:weeks_times_days
+  inputs: lsms_library.labor_days:plot_labor_inputs
+  raw_variables:
+    - Ethiopia pp_s3q27_ and ph_s10q02_ (2011-12 to 2015-16), s3q29 and
+      s10q02 (2018-19, 2021-22), member id / weeks / days a week / hours
+      cells in fours
+    - Malawi ag_d42, ag_d43, ag_d44 {b,f,j,n} x {c,g,k,o} (2010-11, 2013-14);
+      {b}n x {c}n (2016-17, 2019-20)
+    - Nigeria sa2q1{a,b,c,d}{2,3}, member id sa2q1{a,b,c,d}1
+  assumptions:
+    - text: >-
+        the days per week a member reports hold for every week reported, so
+        their product is the member's days on the plot
+      basis: questionnaire
+      evidence: "the forms' wording, quoted in the rule: Nigeria post-harvest questionnaires of 2010-11, 2012-13 and 2015-16 (Section A2 q.1), Malawi agriculture questionnaires of 2010-11, 2013-14, 2016-17 and 2019-20 (Module D q.42 to 44), Ethiopia post-planting (Section 3) of all five waves and post-harvest (Section 10) of 2011-12 to 2018-19; read 2026-12-24, .coder/ledger/sweep-plot-labor-keys-20261224.md.  The 2021-22 post-harvest wording rests on the variable labels"
+    - text: >-
+        a member slot whose weeks or days are blank gave no days; if they are
+        unknown the served total is a lower bound
+      basis: modelling-choice
+      evidence: "as ::plot_labor::member-day-sum; the rule is the builders', unchanged (GH #2142)"
 
 ::plot_labor::gate-zero:
   countries: [Niger, Tanzania, Uganda]

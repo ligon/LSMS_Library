@@ -469,9 +469,9 @@ def test_member_day_sum_names_the_three_countries():
         assert MDS in D.records_for(country)
 
 
-def test_workers_times_days_is_registered_for_the_three_countries_only():
+def test_workers_times_days_is_registered_for_the_three_countries():
     rec = D.framework_records()[WTD]
-    assert list(rec.countries) == list(COUNTRIES)
+    assert set(COUNTRIES) <= set(rec.countries)
     assert rec.table == "plot_labor" and list(rec.columns) == ["PersonDays"]
     assert rec.function == "lsms_library.labor_days:workers_times_days"
     assert rec.inputs == "lsms_library.labor_days:plot_labor_inputs"
