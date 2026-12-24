@@ -22,7 +22,8 @@ import pandas as pd
 import numpy as np
 from malawi import (conversion_table_matching, food_acquired_to_canonical,
                     normalize_food_label, _clean_freetext_unit,
-                    is_other_specify_code, other_specify_to_unknown)
+                    is_other_specify_code, other_specify_to_unknown,
+                    recorded_food_lines)
 
 wave = "2010-11"
 
@@ -79,6 +80,7 @@ df['i'] = normalize_food_label(df['i'].astype(str).str.capitalize())
 cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
                   'quantity_produced', 'quantity_gifted']].columns
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
+df = recorded_food_lines(df)
 
 
 match_df, D = conversion_table_matching(df, conversions,
