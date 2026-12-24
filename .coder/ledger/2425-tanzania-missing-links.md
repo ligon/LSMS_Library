@@ -119,7 +119,7 @@ Base is change 1 (fe9f356b1). The two crosswalk files are the same in every comm
 - **Tests**, with data, at b2003ae97: 52 Tanzania files, the two changed ones included: 1,131 passed, none skipped. 8 files on ids, samples, population, dates and derivations: 1,429 passed, 95 skipped, 4
   expected failures. 16 of the 95 are not declared skips: they are GhanaAHIES tests, whose `sample` does not build in my 12 GB steps (also not alone). The
   review of PR #2447 ran them. This change moves nothing of that country.
-  Without data, whole suite: not finished yet.
+  Without data, whole suite, at b2003ae97: 23,603 passed, 7,510 skipped, 4 expected failures, none failed. The five test files that read these notes: again after the last edit of them, 144 passed.
 - **Merge** with development 555f16471: no conflict (`git merge-tree`); no Tanzania file has changed there since the merge in change 1.
 
 **Not checked.** Whether the four probable age errors are errors. `household_residence` (issue 2290) is not on development; its numbers that rest on these ids (section 6 of
