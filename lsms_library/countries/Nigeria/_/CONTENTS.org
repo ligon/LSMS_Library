@@ -7914,8 +7914,8 @@ cost under 10 naira per kg (W1 62 of 2,000, W3 92 of 1,950).  2015Q3 household
 
 *Cost.*  =nigeria.py= and =plot_inputs.py= are in every Nigeria table's hash,
 so the change re-warms Nigeria and nothing else: against development
-(=e73e1dfe1=) 24 of 570 L2-country hashes and 240 of 2,387 wave hashes move,
-the set a no-op edit moves; =build_transforms_fingerprint= 0 of 50 and
+(=d302d4a1f=) 25 of 573 L2-country hashes and 250 of 2,410 wave hashes move,
+the set a no-op edit moves; =build_transforms_fingerprint= 0 of 52 and
 =framework_imports_fingerprint= 0 of 38.  =derivations.yml= is not a build
 input.  The script names each W1-W3 fertilizer file as a string literal
 (=_fert_file=), because the hash takes a source's DVC sidecar only from a
