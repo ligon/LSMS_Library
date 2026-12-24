@@ -1819,16 +1819,23 @@ def inputs_hh_crop_sale_two_units(wave):
 # plot_inputs (GAP 2) -- item-level reported agricultural inputs
 # ---------------------------------------------------------------------
 #
-# Natural grain (t, i, plot, input[, crop]): one row per input applied to
-# a plot in the post-planting / post-harvest input modules.  `input` is a
+# Natural grain (t, i, plot_id, input, crop, input_obs): one row per seed line
+# of the planting roster, and one per other input applied to a plot, in the
+# post-planting / post-harvest input modules.  `input` is a
 # harmonized input-type label (Seed / NPK / Urea / Organic Fertilizer /
 # Other Inorganic Fertilizer / Pesticide / Herbicide / Animal Traction /
 # Tractor-Machinery) carried on the harmonize_input categorical table.
 # A `crop` index level (harmonize_food labels) disambiguates the multiple
 # seed rows a plot can carry (one per crop); non-seed inputs are not
 # crop-specific and carry crop = '(not crop-specific)' (GH #1119).
-# A private legacy key is retained until the existing dedup finishes so the index
-# stays unique and free of null index levels.
+# `input_obs` (GH #2351) names the seed line, because harmonize_food folds several
+# codes onto one label (the yams, 1120-1124) and the W1-W3 roster can repeat one
+# code on a plot.  Same tokens, same helper as crop_production's `production_obs`
+# (`_crop_line_observations`): `reported:crop_id:<cropid>` in W1-W3, where no
+# `cropid` is blank or repeats within a plot, and `reported:crop_code:<code>` in
+# W4/W5, where the code is unique within a plot.  Every other input has one row
+# per plot, reduced over its channels, and carries CROP_OBS_NA.
+# A private legacy crop key keeps the index free of nulls until assembly relabels.
 #
 # Stores REPORTED item-level fields ONLY:
 #   input               harmonized input-type label (index)
@@ -1842,7 +1849,7 @@ def inputs_hh_crop_sale_two_units(wave):
 #
 # The Nigeria GHS input modules organise each input by ACQUISITION CHANNEL
 # (left-over / free / commercial-1 / commercial-2), each channel its own
-# quantity+unit triplet.  We keep ONE row per (plot[,crop], input) and sum
+# quantity+unit triplet.  We keep ONE row per source line and input and sum
 # the reported native-unit quantities across channels ONLY when they share
 # a unit; otherwise we keep the channel with the largest reported quantity
 # and carry its unit (mixed-unit channels can't be summed without a kg
@@ -1929,7 +1936,7 @@ def _pick_channel(channels):
 
 def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
                        purchased_idx=None, improved=None, purchase_screen=None,
-                       seed_used=None):
+                       seed_used=None, line=None):
     """Build item-level seed rows (input='Seed') for one wave.
 
     Parameters
@@ -1959,10 +1966,15 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         2026-12-23, after the GH #2273 review).  It rides in the private
         ``_seed_used`` column and is never served.  None (W4/W5): no such
         question at this grain.
+    line : str | None
+        The roster's own line id (W1-W3 ``cropid``), which names the row in
+        ``input_obs`` (GH #2351).  None (W4/W5): the file ships none, and the
+        crop code names the line.  See ``_crop_line_observations``.
 
     Returns a DataFrame with columns
-        [i, plot, input, crop, Quantity, u, Purchased, Quantity_purchased,
-         Improved], plus the private ``_crop_label`` (and ``_seed_used``).
+        [i, plot, input, crop, input_obs, Quantity, u, Purchased,
+         Quantity_purchased, Improved], plus the private ``_crop_label`` (and
+         ``_seed_used``).
     """
     i = df[hhid].apply(format_id)
     plot_id = df[plot].apply(format_id)
@@ -2010,6 +2022,7 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         'plot_id': plot_id.values,
         'input': INPUT_SEED,
         'crop': crop_lab.values,
+        'input_obs': _crop_line_observations(df, crop, line=line).values,
         'Quantity': pd.Series(qty.values, dtype='Float64'),
         'u': pd.Series(u.values, dtype='string'),
         'Purchased': pd.Series(purchased.values, dtype='boolean'),
@@ -2209,8 +2222,12 @@ def chem_rows(df, dec, hhid, plot, specs):
 
 
 def assemble_plot_inputs(t, parts):
-    """Concatenate the per-module row frames for one wave, attach `t`,
-    drop empties, set the (t, i, plot, input, crop) index and dedup.
+    """Concatenate the per-module row frames for one wave, attach `t`, and set
+    the (t, i, plot_id, input, crop, input_obs) index.  A repeated key raises.
+
+    `input_obs` names each seed line (GH #2351).  A part with no such column
+    (every input but seed: one row per plot) is given CROP_OBS_NA; a seed line
+    whose token is missing is refused.
 
     Constructors carry `_crop_label` separately from their legacy crop key.
     Explicit nonnull labels from direct callers remain supported; an untagged
@@ -2218,10 +2235,10 @@ def assemble_plot_inputs(t, parts):
     """
     parts = [p for p in parts if p is not None and len(p)]
     payload = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
-    cols = ['i', 'plot_id', 'input', 'crop'] + payload
+    grain = ['i', 'plot_id', 'input', 'crop', 'input_obs']
+    cols = grain + payload
     if not parts:
-        return pd.DataFrame(columns=cols).set_index(
-            ['i', 'plot_id', 'input', 'crop'])
+        return pd.DataFrame(columns=cols).set_index(grain)
     classified = []
     for part in parts:
         part = part.copy()
@@ -2237,6 +2254,10 @@ def assemble_plot_inputs(t, parts):
             raise ValueError(
                 f'Nigeria plot_inputs {t}: _crop_label must identify the '
                 'source crop or an explicit crop marker (GH #1119)')
+        if 'input_obs' not in part:
+            part['input_obs'] = CROP_OBS_NA
+        elif part['input_obs'].isna().any():
+            raise ValueError(f'Nigeria plot_inputs {t}: a source line has no line id (GH #2351)')
         classified.append(part)
     out = pd.concat(classified, ignore_index=True)
     for c in cols:
@@ -2246,6 +2267,7 @@ def assemble_plot_inputs(t, parts):
     out['crop'] = out['crop'].fillna(_LEGACY_NO_CROP).astype('string')
     out['_crop_label'] = out['_crop_label'].astype('string')
     out['input'] = out['input'].astype('string')
+    out['input_obs'] = out['input_obs'].astype('string')
     # Preserve the existing finalizer's all-payload-NA boundary: a sentinel
     # must not make an otherwise hollow record eligible (ledger #1118 §8).
     # False/zero and recorded unit strings remain observed payloads.
@@ -2268,19 +2290,22 @@ def assemble_plot_inputs(t, parts):
     missing_u = (out['u'].isna() | out['u'].str.strip().eq('')
                  | out['u'].isin(['nan', '<NA>']))  # map_index's string markers
     out['u'] = out['u'].mask(missing_u & retained_payload, U_UNKNOWN)
-    # Dedup on the index grain (defensive: a handful of duplicate
-    # (i, plot, input, crop) rows can survive the per-module collapse).
-    keys = ['t', 'i', 'plot_id', 'input', 'crop']
+    # input_obs names every line, so a repeat is a defect: raise, never select
+    # one (GH #2351, the #1433 rule).  This used to be a keep-first dedup at
+    # (t, i, plot_id, input, crop), which threw away 788 answered seed lines.
+    keys = ['t'] + grain
     identities = out.groupby(keys, dropna=False, sort=False)['_crop_label']
     if identities.nunique(dropna=False).gt(1).any():
         raise ValueError(
-            f'Nigeria plot_inputs {t}: legacy crop dedup conflates distinct '
+            f'Nigeria plot_inputs {t}: legacy crop key conflates distinct '
             'source crop identities; cannot relabel losslessly (GH #1119/#1120)')
-    out = out.sort_values(['i', 'plot_id', 'input', 'crop'])
-    out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'input', 'crop'],
-                              keep='first')
-    out = out.set_index(['t', 'i', 'plot_id', 'input', 'crop']).sort_index()
-    # Relabel only AFTER the original ordering and keep-first winner settle.
+    repeated = out.duplicated(keys)
+    if repeated.any():
+        raise ValueError(
+            f'Nigeria plot_inputs {t}: input_obs does not identify every source '
+            f'line ({int(repeated.sum())} repeated, GH #2351)')
+    out = out.set_index(keys).sort_index()
+    # Relabel only AFTER the original ordering settles.
     # Replace only crop's dictionary/codes; preserve every other full axis.
     labels = out.pop('_crop_label')
     position = out.index.names.index('crop')

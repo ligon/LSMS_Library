@@ -211,6 +211,7 @@ def test_require_value_false_judges_a_sale_with_no_value(root):
 # The read path: Site Q's channels, report only
 # ---------------------------------------------------------------------------
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_check_quantities_files_a_report_and_changes_nothing(root):
     df = _frame(BUCKET_ROWS)
     before = df.copy()
@@ -246,6 +247,7 @@ def test_a_wave_with_nothing_above_files_no_report(root):
     assert not [r for r in quantity_reports(country="Testland") if r.get("site") == SITE]
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_strict_raises(root, monkeypatch):
     monkeypatch.setenv("LSMS_QUANTITY_STRICT", "1")
     with pytest.raises(QuantityImplausibleError, match="record more sold than harvested"):
