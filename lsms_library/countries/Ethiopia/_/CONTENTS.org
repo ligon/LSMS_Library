@@ -1703,7 +1703,7 @@ The decimal point was lost: 14,725 for 13 kg of Urea is 147.25 Birr.
 - Three of the Urea lines (one holder, 26,250 twice and 2,625 Birr) are 0.44 of the usual price after
   dividing.  They are in by the EA test alone: 5.25 a kg, where two other holders paid 5.20 to 5.30.
 
-Five lines above 30 times the usual price stay as recorded:
+Five lines of Urea, DAP or NPS above 30 times the usual price stay as recorded:
 
 | Wave    | Input | Holder and plot            | Kg used | Kg bought |  Birr | Why not divided                                       |
 |---------+-------+----------------------------+---------+-----------+-------+-------------------------------------------------------|
@@ -1761,7 +1761,8 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
   (22 Birr) with no use answer or quantity.
 
 *Served as recorded, and doubtful.*  Nothing below is changed.
-- 66 fertilizer payments cost 5 to 30 times the usual price per kg, about 10 times on many.
+- 64 payments for Urea, DAP or NPS cost 5 to 30 times the usual price per kg (the median of the wave
+  and input), about 10 times on many.
 - Prices far below the usual one are in every wave, some because the quantity is absurd (12,000 kg
   of NPS for 20,400 Birr in 2021-22).
 - 987 seed rows have a payment above 0 beside a quantity of 0, mostly leafy greens and seedlings.

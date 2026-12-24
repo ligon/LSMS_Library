@@ -98,7 +98,9 @@ Checks:
   first, and `test_the_other_fertilizer_rows_are_the_recorded_answers` was added for it.
 - **Unit tier**, whole suite with no credentials, at `ce6cc21e8`: 23,188 passed, 7,455 skipped, 4
   xfailed, none failed.  The one test added after it is in the row above.
-- **`git merge-tree`** is clean against development `48d407485` and #2408, #2416, #2418, #2419 and #2428.
+- **`git merge-tree`** is clean against development `48d407485` and `98642e781` and #2408, #2416, #2418, #2419 and #2428.
+- **On the tree merged with development `98642e781`** (a scratch copy, no credentials): six files, 798 passed;
+  the three transforms, with that code, give equal frames on the base and head builds.
 
 Not checked: the World Bank panel and EPAR for the same payments, and whether the rest of the 2021-22
 fertilizer payments are on the scale of the other waves (the maintainer accepted them).
@@ -122,7 +124,7 @@ fertilizer payments are on the scale of the other waves (the maintainer accepted
 >   and `derivation_inputs` gives the recorded amount.  2015-16: NPS 56, Urea 19, DAP 1; 2013-14: Urea 7, DAP 1;
 >   2018-19: DAP 4.  A payment is divided only if its price per kg is 30 times the usual one or more, and is
 >   normal after dividing: half to twice the usual price, or what another holder of the village paid.
-> - Five payments above 30 times the usual price do not fit and stay as recorded:
+> - Five payments for Urea, DAP or NPS above 30 times the usual price do not fit and stay as recorded:
 >
 >   | Wave | Input | Kg used | Kg bought | Birr | Why |
 >   |---|---|---|---|---|---|
@@ -135,6 +137,10 @@ fertilizer payments are on the scale of the other waves (the maintainer accepted
 > - 2011-12 did not ask what was paid for fertilizer.  No wave asked for manure, compost or pesticide.
 > - 2013-14's six payments for other fertilizer are copies of the DAP payment on the same fields and are not
 >   served.
+>
+> `nitrogen_kg`, `seed_kg` and `fertilizer_rate` give the same tables as before.  Their notes on plots without an
+> amount count more: each of the 2,793 households with a `Farm-level` seed row counts as one more plot whose
+> seed amount is missing.
 >
 > Every row and value that was there before is unchanged, and so is every other table.  The tests compare
 > every payment, and every household's seed total, with the released files, wave by wave.
