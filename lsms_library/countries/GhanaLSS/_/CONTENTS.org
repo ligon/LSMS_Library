@@ -6147,8 +6147,12 @@ market price of a beer bottle was the same for both oils.
 No total moves in =food_acquired= or =food_expenditures=.  One estimate for the weight of a
 unit of palm oil now also uses these rows, so own-produced palm oil in kilograms changes a
 little in four waves: 483 to 564 kg in 1991-92, 765 to 855 in 1998-99, 1,766 to 1,733 in
-2005-06 and 2,187 to 1,971 in 2012-13.  No other food's factor moves.  =nutrition= follows:
-energy by at most 0.15% of a wave's total, iron by 1.3%.
+2005-06 and 2,187 to 1,971 in 2012-13.  No other food's factor moves.
+
+*Nutrition.*  In 1991-92 and 1998-99 these rows now use the food table's red palm oil, which
+is rich in vitamin A, and not palm kernel oil, which has none.  The waves' vitamin A rises
+by 65% and 61%, and vitamin E by 6% and 7%.  Iron falls by 1.3%; energy moves by at most
+0.15%.  In 2005-06 and 2012-13 only the kilograms move: vitamin A falls by 0.9% and 4.5%.
 
 *Market prices.*  The price tables put mutton under =Goat= and pito under =Beer= (=Wine= in
 2012-13).  Both have their own name now, as in =food_acquired=, and so does red palm oil,

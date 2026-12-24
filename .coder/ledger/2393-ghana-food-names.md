@@ -23,9 +23,10 @@ Cold builds of every GhanaLSS table, and ten more calls with options, one privat
 | `food_quantities` | the same rows, and own-produced palm oil in kg: 1991-92 483 to 564, 1998-99 765 to 855, 2005-06 1,766 to 1,733, 2012-13 2,187 to 1,971 |
 | `food_prices` | the same rows. The sum of `Price` over a wave moves by at most 0.07% |
 | kilogram factors | only palm oil moves; no row of another food changes factor or source |
-| `nutrition` | wave totals. Energy: -0.003% (1991-92), +0.15% (1998-99), -0.03% (2005-06), -0.12% (2012-13). Iron: -1.3% in 1991-92 and 1998-99 |
+| `nutrition` 1991-92, 1998-99 | the rows use food-table entry 11_004 (red palm oil), not 11_012 (palm kernel oil). Wave totals: vitamin A +65% and +61%, vitamin E +6.0% and +6.6%, iron -1.3% both, zinc -0.6% both, energy 0.00% and +0.15%. 390 and 487 households |
+| `nutrition` 2005-06, 2012-13 | only kilograms move. Vitamin A -0.9% and -4.5%, vitamin E -0.2% and -0.9%, energy -0.03% and -0.12%. 4 and 17 households |
 | `community_prices` | the same 660,168 prices. New names: mutton 239, 353, 1,420 and 552 rows and pito 499, 489, 1,764 and 344 rows (1991-92, 1998-99, 2012-13, 2016-17); palm oil 709 and 671 (1991-92, 1998-99). `obs` is renumbered |
-| `labels='1991-92'`, `labels='1998-99'` | palm oil reads "Oil (palm)" in every wave, not "Oil (red palm)" |
+| `labels='1991-92'`, `labels='1998-99'` | palm oil reads "Oil (palm)" in every wave, not "Oil (red palm)": 23,274 purchases of 1991-92 and 1998-99 and 65,526 rows of later years |
 | 15 other tables | frame-equal |
 
 Hash probe: 22 of 584 country tables and 154 of 2,470 wave tables, all GhanaLSS; 0 of 53 build and 0 of 38 import fingerprints.
