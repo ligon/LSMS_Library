@@ -414,12 +414,23 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
   The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
-  `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
+  `{country: declaration}`; a country left out has none, and a name with no rows in the frame
+  brings an `UnmatchedCountryWarning`. Definitions (the `groups=` and `weights=`
   of the food scores) may be shared, or given as `{country: definition}`.
 - **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
   They pass each country's unit declarations; a direct call uses only those you give it.
-- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
-  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+- **Counts in `attrs`** are one record on a single country's own table, and `{country: record}` on a
+  frame with a `country` level, from the food functions, `nb_plots` and `sale_kg_check`:
+
+  ```python
+  one = ll.Country('Malawi').food_acquired()
+  food_quantities_from_acquired(one).attrs['kg_factor_sources']['metric']            # Malawi's count
+  food = ll.Feature('food_acquired')(['Ethiopia', 'Malawi'])
+  food_quantities_from_acquired(food).attrs['kg_factor_sources']['Malawi']['metric']  # the same count
+  ```
+
+  One exception: `food_kg_factors` on a frame with a `country` level but only one country gives the
+  plain record, unless `unit_kg=` or `no_kg=` is given as `{country: declaration}`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:

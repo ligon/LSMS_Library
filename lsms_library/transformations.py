@@ -277,6 +277,12 @@ def _money_only_rows(v, units, expected):
     return all_null & big_enough & q_null & np.asarray(expected, dtype=bool)
 
 
+def _whose_rows(df):
+    """``'Mali: '`` for a frame that says so in ``attrs``, as every split part does."""
+    country = df.attrs.get('country')
+    return f"{country}: " if country else ""
+
+
 def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
     """Drop rows with a 0 / +-inf / NaN Price -- loudly (GH #591).
 
@@ -491,8 +497,8 @@ def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
             if tally['money_only'] else ""
         )
         warnings.warn(
-            f"food_prices(units={units!r}): dropped {lost:,} of {n_expected:,} "
-            f"priceable rows ({lost / n_expected:.1%}) because Price was "
+            f"{_whose_rows(v)}food_prices(units={units!r}): dropped {lost:,} of "
+            f"{n_expected:,} priceable rows ({lost / n_expected:.1%}) because Price was "
             f"inf ({tally['inf']:,}), NaN ({tally['nan']:,}) or zero "
             f"({tally['zero']:,}).  These rows are DROPPED, not returned as "
             f"NaN, so the gap is otherwise invisible.  The causes are "
@@ -2057,7 +2063,8 @@ def _get_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
                                     for lbl, f in sorted(v))
                         for k, v in sorted(contradicting.items()))
                     warnings.warn(
-                        f"_get_kg_factors: {len(contradicting)} unit label(s) "
+                        f"{_whose_rows(df)}_get_kg_factors: "
+                        f"{len(contradicting)} unit label(s) "
                         f"STATE a metric content the price-ratio inference "
                         f"contradicts by more than "
                         f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED "
@@ -3138,7 +3145,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                      f"{item_contradicting} (item, unit) cell(s))"
                      if item_contradicting else "")
         warnings.warn(
-            f"food_kg_factors: {len(contradicting)} unit label(s) "
+            f"{_whose_rows(df)}food_kg_factors: {len(contradicting)} unit label(s) "
             f"STATE a metric content the price-ratio inference "
             f"contradicts by more than "
             f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED factor "
@@ -3198,7 +3205,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                  if c not in read_cells or not read_cells[c].any()]
     if unmatched:
         country = df.attrs.get('country')
-        where = f"{country}: " if country else ""
+        where = _whose_rows(df)
         desc = ', '.join(f"{item!r}/{'every unit' if unit is None else repr(unit)}"
                          for item, unit in unmatched)
         warnings.warn(UnmatchedNoKgCellWarning(
@@ -6483,9 +6490,10 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
         return _kg_factor_series(work, volume_as_mass=volume_as_mass)
     labels = pd.Series(countries).reset_index(drop=True)
     factors = np.full(len(work), np.nan)
-    for positions in labels.groupby(labels, sort=False).indices.values():
-        factors[positions] = _kg_factor_series(
-            work.iloc[positions], volume_as_mass=volume_as_mass).to_numpy()
+    for country, positions in labels.groupby(labels, sort=False).indices.items():
+        part = work.iloc[positions]
+        part.attrs = {**part.attrs, 'country': str(country)}
+        factors[positions] = _kg_factor_series(part, volume_as_mass=volume_as_mass).to_numpy()
     return pd.Series(factors, index=df.index, dtype='float64')
 
 
