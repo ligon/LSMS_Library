@@ -355,6 +355,7 @@ def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, c
 
 
 def summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Rows by (t, use, Response): the measurement the CONTENTS entries quote."""
+    """Rows by ([country,] t, use, Response): the measurement the CONTENTS entries quote."""
     flat = df.reset_index()
-    return flat.groupby(['t', 'use', 'Response']).size().unstack('Response', fill_value=0)
+    by = [n for n in ('country', 't', 'use', 'Response') if n != 'country' or n in flat]
+    return flat.groupby(by).size().unstack('Response', fill_value=0)
