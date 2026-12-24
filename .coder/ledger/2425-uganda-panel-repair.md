@@ -357,7 +357,56 @@ Two larger runs were killed for memory partway and are not counted; what they le
 
 ## §11 Draft PR body
 
-PRBODY
+**Uganda: households are linked across 2013-14 and 2015-16 by the people in them**
+
+Addresses #2425.
+
+**What was wrong.** Uganda's links into 2013-14 used `HHID_old`, and those into 2015-16 used `hh`. When a family has split into several households, `HHID_old` does not say which one a household came from: it follows the order of the list. So a split-off household could be given the main household's id, and the main household a new one. Both columns name the right family.
+
+**What changes.** The link now follows the people. The survey gives each person a number that lasts across rounds.
+
+- A household goes to the earlier household that most of its known people came from.
+- One person is not enough to make a link, unless that person was the head.
+- If several households come from one, the one with the former head takes the plain id.
+- Where nobody in a household can be looked up, the recorded link stays (4 households in 2013-14, 9 in 2015-16).
+- One link is kept by decision: H22110-04-01.
+
+| | 2013-14 | 2015-16 | 2018-19 | 2019-20 |
+|---|---|---|---|---|
+| households whose id changes | 252 | 285 | 252 | 239 |
+
+2018-19 and 2019-20 change only because their links pass through 2015-16. `household_links.csv` lists every link into 2013-14 and 2015-16 with its evidence: the people shared, and where the former head is.
+
+**Effect on the links**
+
+- Links between neighbouring rounds in which no person is shared: 256 before, 1 after (H22110-04-01).
+- Ids carried by a household that does not descend from the first holder: 274 before, 0 after.
+- Households in the roster of all eight rounds: 1,186 before, 1,212 after.
+- Over all pairs of rounds, 2,217 right links are gained and 226 are lost. Of the 226, 9 are between neighbouring rounds. `lost_links.csv` lists them.
+
+**Effect on the tables.** Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming: no row is lost or added, and no other value moves. The tables were built again after merging #2424: the nonfood table equals development's after the renaming, and the others did not move.
+
+**If you have used the old ids,** `changed_ids_final_suggested.csv` gives the old and the new id of each household.
+
+The csv files are in `bench/research/uganda_panel_repair/results/`; `household_links.csv` is in `lsms_library/countries/Uganda/_/`.
+
+**Not in this PR**
+
+- 43 households of 2018-19 still get a new id though they look like true links. They are on the farm cover page but not on the household cover page, which is the one the links read.
+- Five of the nine links kept with nobody known have the former head in another household of the family.
+- Which household takes the plain id after a split in 2018-19 or later: #2430.
+
+**Checks**
+
+- Warm reads, `assume_cache_fresh` and `Feature()` serve the same ids as a cold build. A request for one round equals that round's part of the full table.
+- Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
+- `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
+- `uganda_baseline.json`: 14 content hashes move; no shape, column or type does.
+- The tests that read Uganda data pass. The unit tests without credentials: UNITPR
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01HmzFWoGG8DRRg34nQsFnAE
 
 ## Scripts
 
