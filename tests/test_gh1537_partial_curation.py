@@ -16,8 +16,8 @@ from lsms_library import local_tools
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
-    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
-    r16_ogbono_cell)
+    curation as frozen_curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
+    gh2360_price_items, gh2374_other_crop, r16_ogbono_cell)
 from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
 
 
@@ -25,6 +25,12 @@ ORG = countries_root() / 'Nigeria/_/categorical_mapping.org'
 QUARTERS = ('2010Q3', '2011Q1', '2012Q3', '2013Q1',
             '2015Q3', '2016Q1', '2018Q3', '2019Q1')
 W5 = ('2023Q3', '2024Q1')
+
+
+@pytest.fixture
+def curation(frozen_curation):
+    """The frozen table with GH #2360's four price-list items and GH #2374's crop codes."""
+    return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 
 def test_actual_parsers_only_add_two_label_rows(curation):
@@ -41,6 +47,9 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     assert len(one) == len(curation) + 4
     # GH #2000 appends two codebooks. The four label-only rows still
     # carry no item assignments in either new visit.
+    # GH #2325 adds the opt-in Demand Label, checked in its own test.
+    demand = one.pop('Demand Label')
+    assert demand.astype('string').str.strip().fillna('').ne('').all()
     assert list(one.columns) == [*curation.columns, *W5]
     assert one.iloc[-4:][list(W5)].isna().all().all()
     # Empty numeric cells promote Code to float; every old numeric code is

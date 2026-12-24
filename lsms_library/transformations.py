@@ -725,7 +725,7 @@ def format_interval(interval, compact=True):
 
 def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
                               final_index=['t', 'v', 'i'],
-                              mover_sentinel='Mover'):
+                              mover_sentinel='Mover', on_members=None):
     """Collapse a household roster into household-level sex × age counts.
 
     Drives the derived ``household_characteristics`` table: takes a
@@ -769,6 +769,12 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
         this stage loses households we /can/ still assign to a
         market.  Callers who want the strict legacy drop pass
         ``mover_sentinel=None``.
+    on_members : callable, optional
+        Called with the members the residence filter keeps (column names in
+        lower case), just before those whose ``sex`` or ``age`` is NA are
+        dropped.  The Country method counts the unknown ages with it
+        (GH #2023, :mod:`lsms_library.unknown_age_audit`).  Its return value
+        is ignored.
 
     Returns
     -------
@@ -903,6 +909,8 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
             )
         keep = keep | ~wave_has_ms
         roster_df = roster_df[keep]
+    if on_members is not None:
+        on_members(roster_df)
     roster_df = roster_df.dropna(subset=['sex', 'age'])
     roster_df['age_interval'] = age_intervals(roster_df['age'], age_cuts)
     # All-integer breakpoints (including the 0 left edge and open inf) → compact
@@ -6246,7 +6254,7 @@ SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
 KG_USED_OFF_LABEL_ATTR = 'kg_used_off_label'
 #: ``kg_price_implied`` (GH #1559) is present only under ``price_implied=True``.
 _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR,
-                        'kg_price_implied')
+                        KG_USED_OFF_LABEL_ATTR, 'kg_price_implied')
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
 #: falls outside this multiple of what the unit's own label says it weighs is NAMED, in
@@ -7413,6 +7421,12 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         totals outside :data:`SURVEY_KG_LABEL_BAND` of their unit's label.
         They still contribute. :func:`harvest_kg_factors` names the rows.
 
+        ``result.attrs['kg_used_off_label']`` does the same for the other rows
+        (GH #2128): those whose factor is outside that band of the mass their
+        unit's label states, with ``by_source`` naming the layer that gave the
+        factor.  It counts INPUT rows, ``unknown_plot`` ones included, and
+        removes none.  :func:`yield_kg` carries it too.
+
     Notes
     -----
     **A sum across ``condition`` mixes states.**  ``data_info.yml`` says
@@ -7515,6 +7529,7 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         'kg_factor_declared_from']
     res.attrs[SURVEY_KG_BY_WAVE_ATTR] = factors.attrs[SURVEY_KG_BY_WAVE_ATTR]
     res.attrs[SURVEY_KG_OFF_LABEL_ATTR] = factors.attrs[SURVEY_KG_OFF_LABEL_ATTR]
+    res.attrs[KG_USED_OFF_LABEL_ATTR] = factors.attrs[KG_USED_OFF_LABEL_ATTR]
     if KG_PRICE_IMPLIED_ATTR in factors.attrs:
         res.attrs[KG_PRICE_IMPLIED_ATTR] = factors.attrs[KG_PRICE_IMPLIED_ATTR]
     if 'derivations' in crop_production.attrs:
@@ -8963,12 +8978,12 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
         plots and 9,905 of its 14,095 ``none`` plots omit only lines the
         household answered "No" (measured 2026-12-21, PR #2223 review), so
-        those totals omit nothing.  Nigeria has the same, smaller: about
-        2,600 of its no-quantity seed rows answer "no seed used" (``s11eq3``,
-        ``Nigeria/_/CONTENTS.org``), and at most 222 of its 926 partial
-        plots are named only for such lines (review bound).  A ``partial``
-        total is a lower bound only where an omitted line was an
-        application.
+        those totals omit nothing.  Nigeria has the same, much smaller: 900
+        of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
+        899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
+        its 25,693 ``none`` plots omit only such lines (measured 2026-12-23,
+        GH #2351).  A ``partial`` total is a lower bound only where an
+        omitted line was an application.
 
     Notes
     -----
@@ -11806,7 +11821,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     weight_col, height_col : str
         Measurement columns (kg, cm).
     age_col : str, default 'Age_months'
-        Child age in months.
+        Child age in months.  Malawi and Ethiopia serve years x 12 + months;
+        the WB code uses years x 12 there, so its scores differ (GH #2355).
     sex_col : str, default 'Sex'
         Child sex column, values ``male_value`` / ``female_value``.
     male_value, female_value : default 'M' / 'F'
@@ -11831,7 +11847,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     interpolation between its tabulated ``x`` points (WHO tables are at
     integer months / 0.1 cm — we interpolate linearly in ``x``, as the WHO
     macro does).  Because the reference is an explicit input, results match
-    the WB exactly when fed the same WHO igrowup tables.  ``bmiz06`` uses
+    the WB exactly when fed the same WHO igrowup tables and the same ages.  The
+    ages differ for Malawi and Ethiopia (see ``age_col``).  ``bmiz06`` uses
     ``BMI = weight / (height/100) ** 2``.
     """
     df = anthropometry

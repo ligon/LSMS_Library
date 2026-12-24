@@ -65,6 +65,10 @@ OFF_LADDER = {'Malawi::crop_production::sale-other-unit-single-row',
 #: Not a rung: the GH #1228 relabel's key, on cowpea rows beside any rung key
 #: (MULTI_SEP).  Counted apart, and no row is dropped for carrying it.
 LABEL_KEYS = {'Malawi::crop_production::cowpea-from-crop-text'}
+#: Not Malawi's: the GH #1964 relabel merge's framework entry, registered for every
+#: country's crop_production and stamped only on a ``labels=`` call (its
+#: ``relabel-dedup`` twin was retired by the ruling of 2026-12-22).
+RELABEL_KEYS = {'::crop_production::relabel-sum'}
 SINCE = {OV: '2026-09-25', NR: '2026-09-25'}
 
 #: Delivered ROWS carrying each key, per wave -- first measured on the cold
@@ -812,7 +816,9 @@ class TestDelivered:
 
     def test_registry_lists_every_key(self, country):
         import lsms_library as ll
-        assert set(country.derivations('crop_production')) - OFF_LADDER - LABEL_KEYS == set(KEYS) | {DEL}
+        assert (set(country.derivations('crop_production')) - OFF_LADDER - LABEL_KEYS
+                - RELABEL_KEYS == set(KEYS) | {DEL})
+        assert RELABEL_KEYS <= set(country.derivations('crop_production'))
         tbl = ll.derivations()
         assert set(KEYS) | {DEL} <= set(tbl.index)
 

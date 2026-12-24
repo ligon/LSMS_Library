@@ -57,6 +57,10 @@ from .metrology._food import merge_iu_coverage as _merge_iu_coverage
 # `country` is imported by `__init__` before this module, so this is not a cycle.
 from .country import merge_label_pass_through_reports as _labels_merge_reports
 from .country import merge_label_ambiguity_reports as _labels_ambiguity_merge_reports
+# GH #1964: the `labels=` crop-relabel merge record (`_relabel_sum` imports only
+# `derivations`, already loaded above).
+from ._relabel_sum import ATTRS_KEY as _COLLISIONS_ATTRS_KEY
+from ._relabel_sum import merge_attrs as _collisions_merge_attrs
 # The generated Country method's table-gated / value refusals (GH #1911).  Read
 # from the module, never through `ll.Country`, which tests replace with fakes.
 from .country import _check_table_kwargs
@@ -120,6 +124,7 @@ class _AttrsCarrier(NamedTuple):
 
 
 from .missing_codes import merge_attrs as _missing_codes_merge_attrs  # noqa: E402
+from .unknown_age_audit import merge_attrs as _unknown_age_merge_attrs  # noqa: E402
 from .crop_valuation import ATTRS_KEY as _CROP_VALUATION_ATTRS_KEY  # noqa: E402
 from .crop_valuation import merge_attrs as _crop_valuation_merge_attrs  # noqa: E402
 from .crop_disposition_uses import ATTRS_KEY as _CROP_USES_ATTRS_KEY  # noqa: E402
@@ -233,6 +238,14 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         ("missing_codes",),
         _merge_into("missing_codes", _missing_codes_merge_attrs),
     ),
+    # GH #1964 (rulings 2026-12-21, 2026-12-22): what a `labels=` call did with
+    # the rows its crop relabel put on one key (summed, left), keyed
+    # `{country: {table: ...}}` on the Country frame.
+    _AttrsCarrier(
+        "labels_collisions",
+        (_COLLISIONS_ATTRS_KEY,),
+        _merge_into(_COLLISIONS_ATTRS_KEY, _collisions_merge_attrs),
+    ),
     # GH #2015 stage 2: the per-wave counts of a crop_disposition(valuation=)
     # call, keyed {country: record} on the Country frame.
     _AttrsCarrier(
@@ -258,6 +271,13 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "farm_participation",
         (_FARM_PARTICIPATION_ATTRS_KEY,),
         _merge_into(_FARM_PARTICIPATION_ATTRS_KEY, _farm_participation_merge_attrs),
+    ),
+    # GH #2023: members household_characteristics left out for want of an age,
+    # {country: {wave: counts}}.
+    _AttrsCarrier(
+        "unknown_age_members",
+        ("unknown_age_members",),
+        _merge_into("unknown_age_members", _unknown_age_merge_attrs),
     ),
 )
 
@@ -1444,6 +1464,8 @@ class Feature:
         kwargs.update({k: checked[k] for k in gated})
         if checked["metrology"] is not None:
             raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
+        if checked["holdout"] is not None:
+            checked["holdout"].require_countries()   # GH #2289
         if currency is not None and currency not in {'index', 'column'}:
             raise ValueError(
                 f"currency must be 'index', 'column', or None; got {currency!r}"
@@ -1458,6 +1480,11 @@ class Feature:
         effective_trust_cache = trust_cache if trust_cache is not None else self.trust_cache
         period = kwargs.get("period")
         targets = countries if countries is not None else self.countries
+        if checked["holdout"] is not None:
+            # A country named and not read would withhold nothing, silently.
+            # One that does not declare the table is not read either.
+            targets = list(targets)
+            checked["holdout"].require_read(c for c in targets if c in self.countries)
         if checked["units"] == "iu":
             # These are selections. Repeated country labels must not double
             # the totals, and all countries must see the same wave iterator.

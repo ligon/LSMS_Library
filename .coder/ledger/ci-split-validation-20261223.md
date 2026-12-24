@@ -100,3 +100,16 @@ dropped or weakened. Approved by the maintainer on 2026-12-23.
   causes can fit in the file's allowance when another allowed skip did not happen.
   The build must exit cleanly within 30 minutes and leave rows (a table) or the
   blob (a source file); otherwise the receipt is refused: "build failed: X".
+- **Slowest tests, 2026-12-24** (branch `sweep/ci-slowest-tests-20261224`). `seconds` hides a
+  test that builds a slow table itself: in the run they came from another file had often built
+  it. `private_ci_check.py --public-test-failures` now prints the ten slowest tests. The name
+  passes the check a failure's name passes; the time is that of the slowest case, set-up
+  included, which is what `--timeout` limits. `(unnamed)` stands for tests that do not pass it.
+  A test killed by the timeout has no time in the results file: look for it under the failures.
+- `builds` gained six files whose slowest test built a table itself. Each ran alone and cold on
+  a busy savio3 node, against the 600 s limit: Malawi cowpea 1,012 s; Burkina Faso older rows
+  531; Malawi 2019-20 ids 528; Malawi sale basis 518; the GhanaLSS case of the coverage matrix
+  498; currency-denominated units 414. Where another file needs the same table they share a
+  group, so it is built once. The purchase-gap file joined the Malawi group for that reason only.
+- The other files recorded above 400 s were left alone: they build in a private data root, or
+  spread many smaller builds over their cases.

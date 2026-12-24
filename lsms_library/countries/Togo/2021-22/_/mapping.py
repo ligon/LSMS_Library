@@ -69,18 +69,29 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Age from the stated years, else from the birth date and the interview date.
 
     s01q04a is filled on 2,719 of 28,815 members and s01q03c on the other 26,096,
     with no sentinel in either in this wave.
     '''
-    def age(row):
-        stated, d, m, y = row['Age']
-        return tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                 interview_date=row['interview_date'], interview_year=2021)
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop('interview_date', axis='columns')
 
 
@@ -630,3 +641,41 @@ def inputs_harvest_to_date(wave):
     src = src[src['s16cq11'].astype('string').str.strip().eq('Non') & src['s16cq16a'].notna()]
     return src[['t', 'i', 'crop', 's16cq02', 's16cq03', 's16cq11', 's16cq12', 's16cq16a',
                 's16cq16b']].set_index(['t', 'i', 'crop'])
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Togo::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    NamedUnknownTotal as _NamedUnknownTotal,
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: Ruling (2) of 2026-12-23 (GH #2343): this one line is unknown BY NAME.  No other 99 is.
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = (_NamedUnknownTotal(
+    grappe=310, menage=2, input_code=1, recorded=99.0,
+    reason=('named exception, ruling @ligon 2026-12-23 (GH #2343, item 2): an animal-waste '
+            'total of 99 kg beside four plots all coded 98 at 16A.24; 99 is not the printed '
+            'code, so the rule does not reach it')),)
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Togo'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_tgo2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(labels).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)

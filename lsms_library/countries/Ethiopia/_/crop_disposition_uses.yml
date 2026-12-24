@@ -5,9 +5,10 @@
 # source: the questionnaire held in the wave's Documentation/ and the section
 # its variable prefix names (s16d -> 16D, s11 -> 11); pages not recorded.
 # question / gate: the file's own variable stems (crop_disposition.source_variable),
-# as _/ethiopia_crop_disposition.py WAVES reads them (a test holds the two equal).
-# Section 11 (CROP DISPOSITION) of each wave's post-harvest questionnaire;
-# tree, fruit and root crops are in section 12 and are not read.
+# as _/ethiopia_crop_disposition.py WAVES and SECTION12 read them (a test holds the
+# two equal).  Section 11 (CROP DISPOSITION) of each wave's post-harvest
+# questionnaire; `also` is its section 12 (tree, fruit and root crops), W1-W3.
+# share_*: the proportion question, one box per use (its "Total" box is not a use).
 '2011-12':
   instrument: ESS W1 post-harvest section 11, one line per household, holder and crop; kilos plus grams
   source: Documentation/2b_Post_Harvest_English.pdf, section 11
@@ -20,10 +21,29 @@
     seed: {question: ph_s11q14, shipped: true}
     lost: {question: ph_s11q15, shipped: true}
     stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+    share_consumed: {question: ph_s11q22_a, shipped: true}
+    share_sold: {question: ph_s11q22_c, shipped: true}
+    share_seed: {question: ph_s11q22_b, shipped: true}
+    share_paid_in_kind: {question: ph_s11q22_d, shipped: true}
+    share_animal_feed: {question: ph_s11q22_e, shipped: true}
+    share_other: {question: ph_s11q22_f, shipped: true}
+  also:
+    - instrument: ESS W1 post-harvest section 12 (tree, fruit and root crops), one line per household, holder and crop
+      source: Documentation/2b_Post_Harvest_English.pdf, section 12
+      uses:
+        sold: {question: ph_s12q07, gate: ph_s12q06, shipped: true}
+        lost: {question: ph_s12q12, gate: ph_s12q10, shipped: true}
+        stored: {question: ph_s12q15, gate: ph_s12q14, shipped: true}
+        share_consumed: {question: ph_s12q19_a, shipped: true}
+        share_sold: {question: ph_s12q19_c, shipped: true}
+        share_seed: {question: ph_s12q19_b, shipped: true}
+        share_paid_in_kind: {question: ph_s12q19_d, shipped: true}
+        share_animal_feed: {question: ph_s12q19_e, shipped: true}
+        share_other: {question: ph_s12q19_f, shipped: true}
 '2013-14':
   instrument: ESS W2 post-harvest section 11, one line per household, holder and crop
   source: Documentation/Post_Harvest_Questionnaire_English_wave2.pdf, section 11
-  note: given, consumed and animal feed are what "was (or will be)" put to the use
+  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (use_timing realised-or-planned)
   uses:
     sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
     consumed: {question: ph_s11q10a, shipped: true}
@@ -33,10 +53,30 @@
     seed: {question: ph_s11q14, shipped: true}
     lost: {question: ph_s11q15, shipped: true}
     stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+    share_consumed: {question: ph_s11q22_a, shipped: true}
+    share_sold: {question: ph_s11q22_e, shipped: true}
+    share_seed: {question: ph_s11q22_d, shipped: true}
+    share_paid_in_kind: {question: ph_s11q22_b, shipped: true}
+    share_animal_feed: {question: ph_s11q22_c, shipped: true}
+    share_other: {question: ph_s11q22_f, shipped: true}
+  also:
+    - instrument: ESS W2 post-harvest section 12 (tree, fruit and root crops), one line per household, holder and crop
+      source: Documentation/Post_Harvest_Questionnaire_English_wave2.pdf, section 12
+      uses:
+        sold: {question: ph_s12q07, gate: ph_s12q06, shipped: true}
+        consumed: {question: ph_s12q10a, shipped: true}
+        lost: {question: ph_s12q12, gate: ph_s12q10, shipped: true}
+        stored: {question: ph_s12q15, gate: ph_s12q14, shipped: true}
+        share_consumed: {question: ph_s12q19_a, shipped: true}
+        share_sold: {question: ph_s12q19_f, shipped: true}
+        share_seed: {question: ph_s12q19_e, shipped: true}
+        share_paid_in_kind: {question: ph_s12q19_b, shipped: true}
+        share_animal_feed: {question: ph_s12q19_c, shipped: true}
+        share_other: {question: ph_s12q19_g, shipped: true}
 '2015-16':
   instrument: ESS W3 post-harvest section 11, one line per household, holder and crop
   source: Documentation/ESS3 Post Harvest Questionnaire_English.pdf, section 11
-  note: given, consumed and animal feed are what "was (or will be)" put to the use
+  note: given, input repayment, consumed, animal feed and the shares ask in one answer what was done or will be (use_timing realised-or-planned)
   uses:
     sold: {question: ph_s11q03, gate: ph_s11q01, shipped: true}
     consumed: {question: ph_s11q10a, shipped: true}
@@ -46,10 +86,30 @@
     seed: {question: ph_s11q14, shipped: true}
     lost: {question: ph_s11q15, shipped: true}
     stored: {question: ph_s11q19, gate: ph_s11q17, shipped: true}
+    share_consumed: {question: ph_s11q22_a, shipped: true}
+    share_sold: {question: ph_s11q22_e, shipped: true}
+    share_seed: {question: ph_s11q22_d, shipped: true}
+    share_paid_in_kind: {question: ph_s11q22_b, shipped: true}
+    share_animal_feed: {question: ph_s11q22_c, shipped: true}
+    share_other: {question: ph_s11q22_f, shipped: true}
+  also:
+    - instrument: ESS W3 post-harvest section 12 (tree, fruit and root crops), one line per household, holder and crop
+      source: Documentation/ESS3 Post Harvest Questionnaire_English.pdf, section 12
+      uses:
+        sold: {question: ph_s12q07, gate: ph_s12q06, shipped: true}
+        consumed: {question: ph_s12q10a, shipped: true}
+        lost: {question: ph_s12q12, gate: ph_s12q10, shipped: true}
+        stored: {question: ph_s12q15, gate: ph_s12q14, shipped: true}
+        share_consumed: {question: ph_s12q19_a, shipped: true}
+        share_sold: {question: ph_s12q19_f, shipped: true}
+        share_seed: {question: ph_s12q19_e, shipped: true}
+        share_paid_in_kind: {question: ph_s12q19_b, shipped: true}
+        share_animal_feed: {question: ph_s12q19_c, shipped: true}
+        share_other: {question: ph_s12q19_g, shipped: true}
 '2018-19':
   instrument: ESS W4 post-harvest section 11, one line per household, holder and crop
   source: Documentation/2018_19_ethiopian_socioeconomic_survey_post_harvest_agricultural_questionnaire.pdf, section 11
-  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest
+  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest; the shares are of the stock, what the household will use it for
   uses:
     sold: {question: s11q11, gate: s11q07, shipped: true}
     consumed: {question: s11q18, shipped: true}
@@ -57,10 +117,14 @@
     other: {question: s11q20, shipped: true}
     lost: {question: s11q21, shipped: true}
     stored: {question: s11q25, gate: s11q23, shipped: true}
+    share_sold: {question: s11q27a, shipped: true}
+    share_consumed: {question: s11q27b, shipped: true}
+    share_paid_in_kind: {question: s11q27c, shipped: true}
+    share_other: {question: s11q27d, shipped: true}
 '2021-22':
   instrument: ESS W5 post-harvest section 11, one line per household, holder and crop
   source: Documentation/esps_w5_post_harvest_questionnaire_english_final.xls, section 11
-  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest
+  note: paid_in_kind is land, labour or inputs (no gifts); other is feed, seed, gifts and the rest; the shares are of the stock, what the household will use it for
   uses:
     sold: {question: s11q11, gate: s11q07, shipped: true}
     consumed: {question: s11q18, shipped: true}
@@ -68,3 +132,7 @@
     other: {question: s11q20, shipped: true}
     lost: {question: s11q21, shipped: true}
     stored: {question: s11q25, gate: s11q23, shipped: true}
+    share_sold: {question: s11q27a, shipped: true}
+    share_consumed: {question: s11q27b, shipped: true}
+    share_paid_in_kind: {question: s11q27c, shipped: true}
+    share_other: {question: s11q27d, shipped: true}

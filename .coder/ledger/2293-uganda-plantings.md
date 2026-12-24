@@ -1,0 +1,79 @@
+# GH #2293: Uganda planted area and crop share by visit (`plantings`)
+
+**Search tier used:** ripgrep + git. No GitNexus index here.
+
+Requested by Sue for AgWelfare. Base: development 4c6257649.
+
+## §1 Task, restated
+
+Serve Uganda's plot-crop roster (AGSEC4A, AGSEC4B) for 2018-19 and 2019-20 as a new
+registered table: the plot's planted area, its crop stand and the crop's share, by visit.
+
+## §2 Existing machinery
+
+| symbol | path | use |
+|---|---|---|
+| `_plot_key`, `_format_agsec_hhid`, `_crop_label_map`, `_to_int_code`, `_require` | `Uganda/_/uganda.py` | reused, so the keys join to `crop_production` |
+| `CROP_VISIT_REFERENCE` | same | what `season` A and B mean |
+| `inter_lookup` in `crop_production_for_wave` | same | the same stand question, joined to harvest lines. Unchanged |
+| `_screen_cells`, `_SCREENED_COLUMNS` | `lsms_library/quantity_audit.py` | extended |
+| `2018-19/_/plots.py` | Uganda | legacy, area times share. Unchanged |
+
+## §3 Definitions in force
+
+- `intercropped` and `percent_planted` keep the meaning they have on `crop_production`.
+  Never renormalised (`lsms_library/data_info.yml`).
+- `plot_features.Area` is hectares and its `AreaUnit` is the unit before conversion.
+  `PlotAreaPlanted` and `AreaUnit` follow it, with the same constant (`HECTARES_PER_ACRE`).
+- `season` is the visit (GH #2151).
+
+## §4 Invariants
+
+- One row per roster line. No reducer: a repeated line stops the build.
+- `(t, i, plot_id, j, season)` is not unique, because Coffee has several codes. The code is
+  in `planting_obs`.
+- The area is the plot's. The screen judges it once per plot and visit.
+
+## §5 Reuse decision
+
+| quantity | decision | reason |
+|---|---|---|
+| the table | new | `crop_production` has harvest lines only, `plot_features` parcels only |
+| `planting_obs` | new level | one `*_obs` level per table (`production_obs`, `labor_obs`, `input_obs`), so one name means one thing |
+| one area per plot | guide recipe | one `groupby().first()`; no function needed |
+
+Registered in `index_info`, the level glossary and `missing_level_sentinels`, as the other
+three are. No Python code names it outside `uganda.py`: the quantity screen judges plots, so
+its report does not need the crop line.
+
+## §6 Open questions for the human
+
+How impossible areas are served. The maintainer decided the name `plantings`, hectares and the two waves
+on 2026-12-23.
+
+## §7 Verification (2026-12-23, savio3 node, private data roots, `8fd0fcd74` against development `490f2beb8`)
+
+- Rows served: 8,776 and 7,063 in 2018-19, 8,429 and 9,356 in 2019-20, equal to the raw
+  rosters. Cold, warm in the same process and warm in a new process are equal. The `make`
+  backend, a one-wave request, `Feature` and `market='Region'` serve the same rows. A wave
+  without the table gives 0 rows. `v` is never missing.
+- Every other Uganda table built (31) is frame-equal to the base.
+- The new Makefile rule moved the reviewed Makefile digest under `Independent Wave Leaves` in
+  `data_scheme.yml`, which had turned off the direct one-wave build of `plot_features`.
+  Renewed: the rule adds the `plantings` target and changes no `plot_features` recipe.
+- Cache: 0 of 51 `build_transforms_fingerprint`, 0 of 38 `framework_imports_fingerprint`. All
+  32 Uganda country hashes move, and no other country's (32 of 579 country, 256 of 2,436 wave).
+- `LSMS_QUANTITY_STRICT=1` raises for 2018-19 and not for 2019-20.
+- Ten code changes were tried on earlier commits of the branch: a lost code, swapped stands,
+  pure stands filled with 100, a wrong unit factor, extremes dropped, a wrong share column, and four on the screen. The new tests fail on each.
+- The area was first served in acres and moved to hectares on the maintainer's decision. The
+  quantity screen names the same four plots. The 90th percentile (1.5 acres, 0.61 ha) is now
+  under the screen's one-unit floor, so the bar is 100 ha (247 acres) and was 150 acres. No
+  plot lies between the two; the next largest is 100 acres.
+
+## Review follow-up (2026-12-23)
+
+- The screen's warning counts plots, not crop lines. A `plantings` report carries
+  `counted` and `n_judged` for this; `rows` keeps its meaning.
+- Seven plots of 60 to 100 acres are served and not flagged: the guide and `CONTENTS.org`
+  say so. No served value changed.

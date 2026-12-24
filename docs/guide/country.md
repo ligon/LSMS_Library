@@ -219,6 +219,26 @@ Some tables are computed automatically from others:
 
 You call them the same way -- the derivation is transparent.
 
+`household_characteristics` leaves out a member whose age is unknown: that
+person is in no age group and not in `log HSize`, so the groups still add up to
+the household size. An `UnknownAgeWarning` gives the number by wave, and
+`df.attrs['unknown_age_members']` holds it for the waves concerned, also
+through `Feature`. Without the key, nobody was left out for want of an age,
+unless a warning said that the count could not run. A member with an age and no
+sex is also left out, and is not counted here: 1,302 people in 8 countries, 1,264
+of them in EthiopiaRHS. To set aside the households with a member of unknown age:
+
+```python
+from lsms_library.unknown_age_audit import unknown_age_reports
+hc = ll.Country('Nigeria').household_characteristics()
+incomplete = {(h['t'], h['i']) for r in unknown_age_reports('Nigeria')
+              for h in r['households']}
+```
+
+Some of these people may have left the household, because many surveys do not ask
+a leaver's age; the report cannot tell which. The table itself is the same with and without the report.
+`LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`, also when the count could not run.
+
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
@@ -531,6 +551,31 @@ serves. A summary count of 0 means nothing was found only where
 `judged` is positive. Each count is a lead to check against the
 questionnaire, not a finding of error.
 
+## Implausible quantities and prices
+
+Reading a table can warn that some of its quantities, areas, hours or prices are
+implausible (`QuantityImplausibleWarning` and its subclasses). The rows are
+served unchanged. The message gives the country, wave, table, field and number
+of rows, and no example rows, which keeps a job's log short and readable. The
+rows themselves are one call away:
+
+```python
+from lsms_library.quantity_audit import quantity_reports
+crops = ll.Country('Nigeria').crop_production()
+rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['offenders']]
+```
+
+The reports end with the process, so a batch job must read them before it exits.
+Some tables are built by a script that `make` runs in a child process. A finding
+made there is printed on standard error, but its rows are not in your session's
+`quantity_reports()`. To see example rows, set `LSMS_QUANTITY_DETAIL=1` before
+the build.
+
+| Variable | Effect of `1`, `true` or `yes` |
+|---|---|
+| `LSMS_QUANTITY_DETAIL` | The messages also print up to a dozen example rows, with household ids and amounts. |
+| `LSMS_QUANTITY_STRICT` | The first finding raises `QuantityImplausibleError`. Its text follows the same rule. |
+
 ## Supported Countries
 
 Countries are organized under `lsms_library/countries/` (or the tree named by
@@ -575,7 +620,10 @@ never need it.
 On the command line, `lsms-library waves|tables --country <name>` prints the
 refusal and exits 1. `lsms-library countries` lists exactly `ll.countries()`.
 
-*Known exception (#915-a, undecided).* An entry that is a symlink to a
-directory **outside** the root is listed by `ll.countries()` but refused as
-path traversal. A relative or symlinked `LSMS_COUNTRIES_ROOT` is fine; only
-the entry escaping the root is affected.
+*An entry symlinked out of the root (GH #1085, ruling (a), 2026-12-21).* An
+entry that is a symlink to a directory **outside** the root is neither listed
+by `ll.countries()` nor accepted: `Country()` refuses it as path traversal.
+Both read one predicate, `catalog._resolves_within`. A symlinked entry whose
+target stays inside the root is listed and accepted like its target, and a
+relative or symlinked `LSMS_COUNTRIES_ROOT` is fine. Until #1085, such an
+entry was listed and then refused.

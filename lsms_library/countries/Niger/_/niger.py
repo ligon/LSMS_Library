@@ -435,8 +435,10 @@ ECVMA_AREA_CODES = (999999, 999998)
 #: A code in one wave's GPS field only: 2014-15 writes 999 m^2 on 39 parcels,
 #: 38 of them flagged unmeasured (ruling @ligon 2026-12-22; tier B in
 #: missing_codes.yml).  Not a code in the estimate fields, where a 999 m^2
-#: estimate would be an area, so it is checked on the GPS field alone.
-ECVMA_GPS_CODES = {'2014-15': (999,)}
+#: estimate would be an area, so it is checked on the GPS field alone.  2011-12
+#: writes 1 m^2 on 8 parcels, 5 of them flagged unmeasured, whose estimates are
+#: 200 to 37,000 m^2 (GH #2364, ruling @ligon 2026-12-23).
+ECVMA_GPS_CODES = {'2011-12': (1,), '2014-15': (999,)}
 
 #: AreaUnit for an ECVMA parcel: both Section 1 areas are asked in m^2.
 ECVMA_AREA_UNIT = 'square metres'
@@ -581,7 +583,7 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     changes ruled for #2187 (@ligon 2026-12-21, option (a)):
 
     - 999999 in either area is missing, as are 2014-15's one GPS 999998 and
-      its 39 GPS 999s.  The read decodes them (tier B); a code reaching this
+      its 39 GPS 999s, and 2011-12's 8 GPS readings of 1 (GH #2364).  The read decodes them (tier B); a code reaching this
       function RAISES.
     - A GPS reading of 0 on a parcel flagged measured is no reading, so
       ``Area`` falls back to the farmer's estimate there.
@@ -667,6 +669,359 @@ def plot_features_for_ecvma(t, src, hh, colmap):
     if not df.index.is_unique:
         raise ValueError(f'{t} plot_features: {int(df.index.duplicated().sum())} repeated '
                          '(i, plot_id); Section 1 is one row per parcel')
+    return df
+
+
+# ---------------------------------------------------------------------------
+# ECVMA parcel use, amounts and the second visit (issues 2361, 2362, 2363)
+# ---------------------------------------------------------------------------
+
+#: What a stored number stands for when it is not an answer, per wave and
+#: question.  Every code here is decoded to NA at the read (tier A from the
+#: file's own label, or tier B in missing_codes.yml); the map keeps WHICH one
+#: it was, for the ``*Status`` columns.  A decoded cell the map does not name,
+#: or a mapped code the read did not decode, RAISES (:func:`_ecvma_status`).
+#:
+#: ``dont_know``     "ne sait pas": 9999998 on both questionnaires (Q1.20 /
+#:                   1.20, Q1.21 / 1.21), and the same code typed one digit
+#:                   short or long.
+#: ``missing_code``  "manquant": all nines.
+#: ``code_like``     a figure a nine-filled code explains and an amount does
+#:                   not: 9999995, 9999990, 99999989 ...
+#: ``filler_7``      a second-visit GPS "area" of 7 (or 1) square metres, on
+#: ``filler_1``      parcels with no first-visit reading.
+ECVMA_ANSWER_CODES = {
+    '2011-12': {
+        'rainy_area': {9998: 'dont_know', 99998: 'dont_know', 999998: 'dont_know',
+                       999999: 'missing_code'},
+        'sale_price': {9998: 'dont_know', 99998: 'dont_know', 999998: 'dont_know',
+                       9999998: 'dont_know', 9999999: 'missing_code',
+                       999995: 'code_like', 9999989: 'code_like'},
+        'rental_value': {9999998: 'dont_know', 9999999: 'missing_code',
+                         99995: 'code_like', 999995: 'code_like', 9999990: 'code_like',
+                         9999995: 'code_like'},
+        'rent_or_pledge': {9999998: 'dont_know', 9999999: 'missing_code'},
+        'second_gps': {999998: 'missing_code', 999999: 'missing_code', 1: 'filler_1'},
+        'distance': {999: 'missing_code'},
+        'minutes': {999: 'missing_code'},
+    },
+    '2014-15': {
+        'rainy_area': {999998: 'dont_know', 999: 'missing_code', 9999: 'missing_code',
+                       999999: 'missing_code', 999990: 'code_like'},
+        'sale_price': {99998: 'dont_know', 999998: 'dont_know', 9999998: 'dont_know',
+                       99999998: 'dont_know', 9999: 'missing_code', 999999: 'missing_code',
+                       9999999: 'missing_code', 99999999: 'missing_code',
+                       99999988: 'code_like', 99999989: 'code_like', 99999992: 'code_like'},
+        'rental_value': {9998: 'dont_know', 99998: 'dont_know', 999998: 'dont_know',
+                         9999998: 'dont_know', 99999998: 'dont_know',
+                         99999: 'missing_code', 999999: 'missing_code',
+                         9999999: 'missing_code', 99999999: 'missing_code',
+                         79999998: 'code_like', 89999998: 'code_like',
+                         98999998: 'code_like', 99999992: 'code_like'},
+        'rent_or_pledge': {99999990: 'code_like'},
+        'second_gps': {999999: 'missing_code', 999: 'missing_code',
+                       7: 'filler_7', 1: 'filler_1'},
+        'distance': {999: 'missing_code'},
+        'minutes': {999: 'missing_code'},
+    },
+}
+ECVMA_YES_NO = {1: 'yes', 2: 'no', 9: 'missing_code'}
+#: Why the household does not use the parcel (2011-12 as01q41, 2014-15 AS01Q39).
+ECVMA_NONUSE_REASON = {1: 'fallow', 2: 'lent_out', 3: 'pledged_out', 4: 'rented_out',
+                       5: 'other', 9: 'missing_code'}
+#: Why the parcel was not measured (2011-12 as01q14, 2014-15 AS01Q12).
+ECVMA_NOT_MEASURED_REASON = {1: 'in_locality_too_far', 2: 'outside_locality',
+                             3: 'household_unavailable', 4: 'other', 9: 'missing_code'}
+ECVMA_TRANSPORT = {1: 'on_foot', 2: 'bicycle', 3: 'motorcycle', 4: 'car', 5: 'cart',
+                   6: 'donkey', 7: 'other', 9: 'missing_code'}
+#: Tenure codes the questionnaire routes to each amount.  2011-12: owners
+#: answer Q1.20 and Q1.21, renters and pledge-holders Q1.22.  2014-15: owners
+#: and co-owners answer 1.20 and 1.21, renters and pledge-holders 1.22.
+ECVMA_AMOUNT_ASKED = {
+    '2011-12': {'owner': (1,), 'holder': (2, 3)},
+    '2014-15': {'owner': (1, 2), 'holder': (3, 4)},
+}
+
+
+def _ecvma_status(t, name, decoded, native, asked=None):
+    """``(value, status)`` of one question, from its decoded and native reads.
+
+    ``status`` is ``recorded``, ``zero`` (a recorded 0, served as 0), one of
+    the :data:`ECVMA_ANSWER_CODES` words (value NA), ``not_asked`` (blank, and
+    ``asked`` is False: the questionnaire skips it) or ``blank`` (no answer on
+    a parcel that was asked).  RAISES where the decode and the map disagree.
+    """
+    value = pd.to_numeric(decoded, errors='coerce').astype('Float64')
+    raw = pd.to_numeric(native, errors='coerce').astype('Float64')
+    codes = ECVMA_ANSWER_CODES[t][name]
+    status = raw.astype('float64').map(codes).astype('string')
+    coded = status.notna()
+    wrong = (coded & value.notna()) | (raw.notna() & ~coded & (value.isna() | (value != raw).fillna(True)))
+    if wrong.any():
+        raise ValueError(f'{t} plot_features: {int(wrong.sum())} {name} cell(s) where the read '
+                         f'and ECVMA_ANSWER_CODES disagree, e.g. {raw[wrong].iloc[0]}; keep '
+                         'missing_codes.yml and the map in step')
+    status = status.mask(raw.notna() & ~coded, 'recorded').mask((raw == 0).fillna(False), 'zero')
+    blank = pd.Series('blank', index=raw.index, dtype='string')
+    if asked is not None:
+        blank = blank.mask(~asked, 'not_asked')
+    return value, status.where(raw.notna(), blank)
+
+
+def _ecvma_keys(src, hh, field_no, parcel_no):
+    """``(i, plot_id)`` of each row, NA where the row names no parcel."""
+    keep = src[field_no].notna() & src[parcel_no].notna() & hh.notna()
+    plot = (src[field_no].apply(tools.format_id).astype(str) + '_'
+            + src[parcel_no].apply(tools.format_id).astype(str))
+    return pd.DataFrame({'i': hh.where(keep), 'plot_id': plot.where(keep)}, index=src.index)
+
+
+def ecvma_parcel_answers(t, df, roster, work, second):
+    """Add Section 1 / 2A answers and the second visit to ``df`` (issues 2361-2363).
+
+    ``df`` is the frame :func:`plot_features_for_ecvma` returned.  Every column
+    it already has comes back untouched, with its rows and their order; the new
+    columns are joined on ``(i, plot_id)``.
+
+    Each of ``roster`` (first visit, Section 1), ``work`` (first visit, Section
+    2A) and ``second`` (second visit, Section 1) is ``(decoded, native, hh,
+    colmap)``: the default read, the ``missing_codes=False`` read of the same
+    file, the household id per row, and the source columns.
+
+    First visit:
+
+    - ``CurrentUse`` and ``NonUseReason``.  The question changes scope: 2011-12
+      (1.40) asks about this rainy season or the dry season just past, 2014-15
+      (1.38) about this rainy season only.
+    - ``RainySeasonUse`` and ``RainySeasonArea`` (hectares, from square
+      metres), with ``RainySeasonAreaStatus``.  ``no_record``: the parcel has
+      no Section 2A row (2014-15, where 2A is a file of its own).  The area is
+      asked only where the use answer is yes.
+    - ``NotMeasuredReason``, ``DistanceFromHome`` (km), ``TransportMode``,
+      ``TravelMinutes`` (one way, by that mode).
+    - ``ParcelSalePrice``, ``ParcelRentalValue`` and ``ParcelRentOrPledge``,
+      three different amounts in FCFA, each with its ``Status``.
+
+    Second visit, by the same field and parcel numbers:
+
+    - ``SecondVisitLink``: ``unique``, ``ambiguous`` (the key is on two rows),
+      ``no_parcel`` (the household is on the second roster, the parcel is not)
+      or ``no_household``.  Every other ``SecondVisit*`` column is NA unless
+      the link is ``unique``.
+    - ``SecondVisitGPSArea`` (hectares) and its status.  The form tells the
+      enumerator to COPY the first visit's figure and to fill it only where it
+      was blank, so it is not a second measurement.
+      ``SecondVisitGPSComparison`` sets the two stored figures side by side.
+      The first visit's ``GPSMeasured`` flag says nothing about this figure.
+    - ``SecondVisitSurveyedBefore`` (2014-15 only) and
+      ``SecondVisitRainySeasonUse``.
+    """
+    index = df.index
+    decoded, native, hh, c = roster
+    if len(decoded) != len(native):
+        raise ValueError(f'{t} plot_features: the decoded and native rosters differ in length')
+    keys = _ecvma_keys(native, hh, c['field_no'], c['parcel_no'])
+    text = lambda frame, column, labels: _ecvma_map(t, frame, column, labels, 'string')  # noqa: E731
+    num = lambda s: pd.to_numeric(s, errors='coerce')                                    # noqa: E731
+
+    new = pd.DataFrame(index=native.index)
+    new['CurrentUse'] = text(native, c['current_use'], ECVMA_YES_NO)
+    new['NonUseReason'] = text(native, c['nonuse_reason'], ECVMA_NONUSE_REASON)
+    new['NotMeasuredReason'] = text(native, c['not_measured_reason'], ECVMA_NOT_MEASURED_REASON)
+    new['DistanceFromHome'], _ = _ecvma_status(t, 'distance', decoded[c['distance']],
+                                               native[c['distance']])
+    new['TransportMode'] = text(native, c['transport'], ECVMA_TRANSPORT)
+    new['TravelMinutes'], _ = _ecvma_status(t, 'minutes', decoded[c['minutes']],
+                                            native[c['minutes']])
+    tenure = num(native[c['tenure']])
+    asked = ECVMA_AMOUNT_ASKED[t]
+    for column, name, who in (('ParcelSalePrice', 'sale_price', 'owner'),
+                              ('ParcelRentalValue', 'rental_value', 'owner'),
+                              ('ParcelRentOrPledge', 'rent_or_pledge', 'holder')):
+        new[column], new[f'{column}Status'] = _ecvma_status(
+            t, name, decoded[c[name]], native[c[name]], tenure.isin(asked[who]))
+    gps_first = num(native[c['area_gps']])
+    gps_codes = ECVMA_AREA_CODES + ECVMA_GPS_CODES.get(t, ())
+    new['_first'] = gps_first.where((gps_first > 0) & ~gps_first.isin(gps_codes))
+    out = _ecvma_join(t, 'Section 1', keys, new, index)
+    if out['_joined'].isna().any():
+        raise ValueError(f'{t} plot_features: a served parcel is not on the Section 1 roster')
+
+    decoded, native, hh, c = work
+    keys = _ecvma_keys(native, hh, c['field_no'], c['parcel_no'])
+    use = num(native[c['rainy_use']])
+    w = pd.DataFrame(index=native.index)
+    w['RainySeasonUse'] = text(native, c['rainy_use'], ECVMA_YES_NO).fillna('blank')
+    area, w['RainySeasonAreaStatus'] = _ecvma_status(
+        t, 'rainy_area', decoded[c['rainy_area']], native[c['rainy_area']], use != 2)
+    w['RainySeasonArea'] = area / 10000
+    w = _ecvma_join(t, 'Section 2A', keys, w, index)
+    for column in ('RainySeasonUse', 'RainySeasonAreaStatus'):
+        w[column] = w[column].where(w['_joined'].notna(), 'no_record')
+    out = out.join(w.drop(columns='_joined'))
+
+    decoded, native, hh, c = second
+    keys = _ecvma_keys(native, hh, c['field_no'], c['parcel_no'])
+    s = pd.DataFrame(index=native.index)
+    area, s['SecondVisitGPSStatus'] = _ecvma_status(
+        t, 'second_gps', decoded[c['area_gps']], native[c['area_gps']])
+    s['SecondVisitGPSArea'] = area / 10000
+    s['_second'] = area.where(area > 0)
+    s['SecondVisitSurveyedBefore'] = (
+        text(native, c['surveyed_before'], ECVMA_YES_NO) if 'surveyed_before' in c
+        else pd.Series(pd.NA, index=native.index, dtype='string'))
+    s['SecondVisitRainySeasonUse'] = text(native, c['rainy_use'], ECVMA_YES_NO)
+    named = keys['plot_id'].notna()
+    repeated = named & keys.duplicated(keep=False)
+    twice = pd.MultiIndex.from_frame(keys[repeated])
+    s = _ecvma_join(t, 'second visit', keys[~repeated], s[~repeated], index)
+    pairs = index.droplevel('t')
+    link = pd.Series('no_household', index=index, dtype='string')
+    link = link.mask(pairs.get_level_values('i').isin(set(hh.dropna())), 'no_parcel')
+    link = link.mask(pairs.isin(twice), 'ambiguous').mask(s['_joined'].notna(), 'unique')
+    s.insert(0, 'SecondVisitLink', link)
+    one, two = out['_first'].astype('float64'), s['_second'].astype('float64')
+    comparison = pd.Series('neither', index=index, dtype='string')
+    comparison = comparison.mask(one.notna() & two.isna(), 'first_only')
+    comparison = comparison.mask(one.isna() & two.notna(), 'second_only')
+    comparison = comparison.mask(one.notna() & two.notna() & (one != two), 'different')
+    comparison = comparison.mask(one.notna() & (one == two), 'same')
+    s['SecondVisitGPSComparison'] = comparison.where(link == 'unique', pd.NA)
+    out = out.join(s.drop(columns=['_joined', '_second'])).drop(columns=['_joined', '_first'])
+
+    out = out[list(ECVMA_PARCEL_COLUMNS)].astype(
+        {k: 'float64' if v == 'float' else 'string' for k, v in ECVMA_PARCEL_COLUMNS.items()})
+    return pd.concat([df, out], axis=1)
+
+
+def _ecvma_join(t, what, keys, frame, index):
+    """``frame`` on ``(t, i, plot_id)``, aligned to ``index``; ``_joined`` marks
+    a parcel that has a row.  A repeated key RAISES."""
+    named = keys['plot_id'].notna()
+    frame = frame[named].assign(_joined=1.0)
+    frame.index = pd.MultiIndex.from_arrays(
+        [[t] * int(named.sum()), keys.loc[named, 'i'], keys.loc[named, 'plot_id']],
+        names=['t', 'i', 'plot_id'])
+    if not frame.index.is_unique:
+        raise ValueError(f'{t} plot_features: repeated (i, plot_id) in {what}')
+    return frame.reindex(index)
+
+
+#: The columns :func:`ecvma_parcel_answers` adds, in order.
+ECVMA_PARCEL_COLUMNS = {
+    'CurrentUse': 'str', 'NonUseReason': 'str',
+    'RainySeasonUse': 'str', 'RainySeasonArea': 'float', 'RainySeasonAreaStatus': 'str',
+    'NotMeasuredReason': 'str', 'DistanceFromHome': 'float', 'TransportMode': 'str',
+    'TravelMinutes': 'float',
+    'ParcelSalePrice': 'float', 'ParcelSalePriceStatus': 'str',
+    'ParcelRentalValue': 'float', 'ParcelRentalValueStatus': 'str',
+    'ParcelRentOrPledge': 'float', 'ParcelRentOrPledgeStatus': 'str',
+    'SecondVisitLink': 'str', 'SecondVisitGPSArea': 'float', 'SecondVisitGPSStatus': 'str',
+    'SecondVisitGPSComparison': 'str', 'SecondVisitSurveyedBefore': 'str',
+    'SecondVisitRainySeasonUse': 'str',
+}
+
+
+#: The ten 2011-12 parcels whose first-visit GPS figure is a slip and whose
+#: ``Area`` is the figure on the second visit's parcel list instead (GH #2364,
+#: ruling @ligon 2026-12-23): six of grappe 183 cut to their thousands, and the
+#: four of household 153-6, 10 to 1,000 times too large.  ``(i, plot_id):
+#: (first-visit m^2, second-visit m^2)`` as recorded.  THESE TEN ONLY: across the
+#: round, figures that differ by a power of ten side with the farmer's estimate
+#: sometimes at the first visit and sometimes at the second, so there is no rule.
+ECVMA_SECOND_VISIT_AREA = {
+    ('18304', '1_1'): (82, 82754), ('18304', '2_1'): (24, 24286),
+    ('18306', '1_1'): (13, 13744), ('18309', '1_1'): (18, 18695),
+    ('18310', '1_1'): (22, 22925), ('18318', '1_1'): (80, 80866),
+    ('15306', '1_1'): (485411, 48541), ('15306', '1_2'): (497614, 4976),
+    ('15306', '2_1'): (863198, 863), ('15306', '3_1'): (683722, 683),
+}
+ECVMA_SECOND_VISIT_AREA_KEY = 'Niger::plot_features::second-visit-gps-area'
+
+#: ``AreaCheck``: parcels read one by one for GH #2364, whose GPS and reported
+#: areas differ more than 1,000 times and which stay as recorded.  Per wave,
+#: ``(i, plot_id): (estimate m^2, GPS m^2, word)``.  A parcel not listed is not
+#: flagged; it has not been checked.
+#: ``i`` is the wave script's id (:func:`i`), before the panel re-key: 2014-15's
+#: ``1520010`` is GRAPPE 152, MENAGE 1, EXTENSION 0, served as ``15201``.
+ECVMA_AREA_CHECK = {
+    '2011-12': {
+        ('6913', '2_1'): (3000, 2, 'gps_suspect'),
+        ('7306', '2_1'): (29741, 4, 'gps_suspect'),
+        ('7605', '2_1'): (17888, 5, 'gps_suspect'),
+    },
+    '2014-15': {
+        ('1520010', '1_1'): (4, 45747, 'report_suspect'),
+        ('2090060', '2_1'): (50, 55643, 'unclear'),
+        ('2600010', '2_1'): (2, 64387, 'report_suspect'),
+        ('2600060', '2_1'): (4, 326244, 'report_suspect'),
+        ('2600060', '3_1'): (5, 508503, 'report_suspect'),
+        ('2600070', '1_1'): (1, 386969, 'report_suspect'),
+        ('2600080', '2_1'): (2, 3270, 'report_suspect'),
+        ('2700030', '1_1'): (1, 189438, 'report_suspect'),
+        ('2700060', '2_1'): (2, 102691, 'report_suspect'),
+        ('2700060', '3_1'): (1, 123584, 'report_suspect'),
+        ('2700080', '1_1'): (2, 843169, 'report_suspect'),
+    },
+}
+
+
+def derive_ecvma_second_visit_area(second_visit_m2):
+    """Hectares from the second visit's GPS figure, in square metres."""
+    return pd.to_numeric(second_visit_m2, errors='coerce').astype('float64') / 10000
+
+
+def inputs_ecvma_second_visit_area(wave):
+    """The registry ``inputs`` callable of second-visit-gps-area: the first visit's
+    estimate and GPS figure and the second visit's GPS figure of the ten parcels,
+    keyed by the served ``(t, i, plot_id)``."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f"second-visit-gps-area is ['2011-12'], not {wave!r}")
+    data = Path(countries_root()) / 'Niger' / wave / 'Data' / 'NER_2011_ECVMA_v01_M_Stata8'
+    frames = []
+    for name, columns in (('ecvmaas1_p1_en.dta', ['hid', 'as01q03', 'as01q05', 'as01q08',
+                                                  'as01q09', 'as01q13']),
+                          ('ecvmaas1_p2_en.dta', ['as01q09'])):
+        raw = tools.get_dataframe(str(data / name), convert_categoricals=False)
+        hh = raw['hid'].apply(lambda x: i(x) if pd.notna(x) else pd.NA)
+        keys = _ecvma_keys(raw, hh, 'as01q03', 'as01q05')
+        frame = raw[columns].set_axis(pd.MultiIndex.from_arrays(
+            [[wave] * len(raw), keys['i'], keys['plot_id']], names=['t', 'i', 'plot_id']))
+        frames.append(frame[frame.index.droplevel('t').isin(list(ECVMA_SECOND_VISIT_AREA))])
+    first, second = frames
+    return first.join(second.rename(columns={'as01q09': 'as01q09_second_visit'}),
+                      validate='one_to_one')
+
+
+def ecvma_area_rulings(t, df):
+    """The GH #2364 rulings on the frame :func:`ecvma_parcel_answers` returned.
+
+    ``Area`` of the ten :data:`ECVMA_SECOND_VISIT_AREA` parcels is the second
+    visit's figure, and ``Derivation`` marks the row.  ``MeasuredArea`` keeps the
+    first visit's figure as recorded, and no other row moves.  ``AreaCheck``
+    flags the parcels of :data:`ECVMA_AREA_CHECK`, whose values do not change.
+    A parcel that is absent, or whose figures are not the ones ruled on, RAISES.
+    """
+    df = df.copy()
+    df['AreaCheck'] = pd.Series(pd.NA, index=df.index, dtype='string')
+    df['Derivation'] = pd.Series(pd.NA, index=df.index, dtype='string')
+
+    def row(key, **recorded):
+        label = (t, *key)
+        for column, m2 in recorded.items():
+            if label not in df.index or not np.isclose(df.at[label, column], m2 / 10000, rtol=1e-9):
+                raise ValueError(f'{t} plot_features: parcel {key} no longer has the {column} '
+                                 f'({m2} m^2) that GH #2364 ruled on')
+        return label
+
+    if t == '2011-12':
+        for key, (first, second) in ECVMA_SECOND_VISIT_AREA.items():
+            label = row(key, MeasuredArea=first, SecondVisitGPSArea=second)
+            df.loc[label, 'Area'] = derive_ecvma_second_visit_area(pd.Series([second])).iloc[0]
+            df.loc[label, 'Derivation'] = ECVMA_SECOND_VISIT_AREA_KEY
+    for key, (estimate, gps, word) in ECVMA_AREA_CHECK[t].items():
+        df.loc[row(key, AreaSelfReported=estimate, MeasuredArea=gps), 'AreaCheck'] = word
     return df
 
 
@@ -2372,8 +2727,7 @@ def _yn_bool(series, yes=1, no=2):
     return out
 
 
-def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
-                           dob_year_col='s01q03c', survey_year=None):
+def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='age'):
     """Build people_last7days for one EHCVM wave (2018-19 / 2021-22).
 
     EHCVM's 7-day labor module (s04) records only the three participation
@@ -2393,15 +2747,13 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     (i, pid, farm_work, SOB_work, wage_work, working_age) frame ready for
     _finish_people_last7days.
 
-    AGE: the EHCVM s01 roster fills age-in-years (`age_col`, s01q04a) for only
-    ~27% of people and birth-year (`dob_year_col`, s01q03c) for the rest.
-    Prefer reported years, else nominal survey_year - birth_year (9999
-    sentinel -> NA).  working_age is the existing Age >= 6 flag, not the
-    EHCVM Section 4A eligibility rule (GH #1927)."""
+    AGE: the caller adds `age_col` to s01, the age household_roster serves (each
+    wave's mapping.roster_age), so the flag and the roster cannot disagree.
+    working_age is the existing Age >= 6 flag, not the EHCVM Section 4A
+    eligibility rule (GH #1927)."""
     key = ['grappe', 'menage', pid_col]
-    roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
-        s01[key + roster_cols], on=key, how='left')
+        s01[key + [age_col]], on=key, how='left')
 
     hh = merged.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],
                                             index=['grappe', 'menage'])),
@@ -2409,11 +2761,6 @@ def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
     pid = merged[pid_col].apply(tools.format_id)
 
     age = pd.to_numeric(merged[age_col], errors='coerce')
-    if survey_year is not None:
-        birth = pd.to_numeric(merged[dob_year_col], errors='coerce')
-        birth = birth.where((birth >= 1900) & (birth <= survey_year), pd.NA)
-        age_from_dob = survey_year - birth
-        age = age.where(age.notna(), age_from_dob)
     working_age = (age >= 6)
     # Keep working_age NA where age is entirely unknown (rather than False).
     working_age = working_age.where(age.notna(), pd.NA)

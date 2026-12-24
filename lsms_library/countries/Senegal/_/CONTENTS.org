@@ -1873,3 +1873,44 @@ both; the largest pairs are =Sac gros= sold as =Sac (100 Kg)= (793), =Sac moyen=
 is the follow-up (ledger question Q2210-11). A seeded 10% household holdout of the fit puts
 47.8% of 251 held-out borrowed sales within 1.25x. Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  82 people in
+2018-19 had no age, because the birth date falls after the visit.  2021-22 has none to change.
+Nobody else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 284 people.
+391 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
+
+Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
+parcel question 16A.24, "[Inscrire 98 pour les cas de parcage diect ou indirect où le
+répondant ne peut déterminer la quantité]" (PDF p. 74), and prints no such code at the
+household total 16B.03 (PDF p. 83-84).  So a household organic-fertilizer total =s16bq03a=
+of exactly 98 (input =s16bq01= 1 animal waste or 2 household refuse) is now served with
+=Quantity= NA where at least one of the household's own =s16aq24a= is 98: the code carried
+up from the plot.  The line stays, with its unit and every other column; it carries
+=Derivation= =Senegal::plot_inputs::organic-total-98-unknown=, and
+=Country('Senegal').derivation_inputs(...)= returns the released 98 with the household's
+16A.24 amounts.  One rule for the five EHCVM-2 countries,
+=lsms_library.ehcvm.derive_unknown_manure_total=, applied in =2021-22/_/plot_inputs.py=
+(registry: =_/derivations.yml=; method and alternatives: =.coder/ledger/2343-manure-total-98.md=).
+
+28 animal-waste lines, all in the unit "Autre (à spécifier)" (their =s16bq03b_autre= texts
+name corralling 20 times, "don't know" 6, a gift 2).  That cell's household total goes
+3,401 -> 657 (45 lines -> 17 with a quantity).  =nitrogen_kg= and =seed_kg= are
+frame-equal; =fertilizer_rate= raises the same error before and after (no =plot_id=); every
+other row and the Site Q reports are unchanged.  The raw transport columns of =_/s16b_2021.py=
+are not touched, so a blanked row still shows =s16bq03a= 98 beside =Quantity= NA, as that
+module's lossless contract (GH #1483) requires.
+
+Looked at and kept (ruling item 3): 2021-22 grappe 441 menage 8, groundnut seed, 98 "Sac
+Gros" used and 98 kg bought for 78,400 FCFA; 2018-19 grappe 184 menage 5, herbicide, 98 L;
+grappe 280 menage 1's gift of 98 Charrettée (=s16bq07a=; its =Quantity= 98 is blanked).
+Every purchase and gift quantity is served as recorded.

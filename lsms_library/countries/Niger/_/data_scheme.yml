@@ -12,8 +12,8 @@ Independent Wave Leaves:
   plot_features:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "74d7bd9255563d08e6a9a8c78e40566ed46e3f5c3ab920cb09535e3d0e2b2924"
-      "2014-15": "e7f6e3fc8ba7ee95e1b15e64cb0634636b25fdd6b10f5da5208d7913f8b93aaa"
+      "2011-12": "e26920cbe3b8f88fca43797c0b0dfae12808db1a0082a3f967a9d58e73996107"
+      "2014-15": "ba5773659c9b0072f20a8580a5e116c68d693cc18f80ac5d433a80cf6dbc1c3c"
       "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
       "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
   # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
@@ -23,7 +23,7 @@ Independent Wave Leaves:
       "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
       "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
       "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
-      "2021-22": "00ff6e2150ce689dd7b3cbc0f2fcee36757b6251c929854cb6514be007373cb6"
+      "2021-22": "0a88843a641e236753e1b393d8550a0dc6dd2c35c0d7ec21302602b98802d2ae"
 
 Data Scheme:
   sample:
@@ -219,6 +219,79 @@ Data Scheme:
       optional: true
     GPSMeasured:
       type: bool
+      optional: true
+    # GH #2364 (ruling 2026-12-23): 2011-12 and 2014-15.  The registry key of the ten
+    # 2011-12 parcels whose Area is the second visit's figure is in derivations.yml.
+    AreaCheck:
+      type: str
+      optional: true
+    # GH #2361, #2362, #2363: Section 1 and 2A answers of the first visit and
+    # the second visit's parcel roster, ECVMA waves (2011-12, 2014-15) only, NA
+    # in the EHCVM waves.  Wording, routing and codes: Niger/_/CONTENTS.org,
+    # 2026-12-23; builder niger.py:ecvma_parcel_answers.  The second visit's
+    # GPS area is mostly a COPY of the first visit's, not a second measurement.
+    CurrentUse:
+      type: str
+      optional: true
+    NonUseReason:
+      type: str
+      optional: true
+    RainySeasonUse:
+      type: str
+      optional: true
+    RainySeasonArea:
+      type: float
+      optional: true
+    RainySeasonAreaStatus:
+      type: str
+      optional: true
+    NotMeasuredReason:
+      type: str
+      optional: true
+    DistanceFromHome:
+      type: float
+      optional: true
+    TransportMode:
+      type: str
+      optional: true
+    TravelMinutes:
+      type: float
+      optional: true
+    ParcelSalePrice:
+      type: float
+      optional: true
+    ParcelSalePriceStatus:
+      type: str
+      optional: true
+    ParcelRentalValue:
+      type: float
+      optional: true
+    ParcelRentalValueStatus:
+      type: str
+      optional: true
+    ParcelRentOrPledge:
+      type: float
+      optional: true
+    ParcelRentOrPledgeStatus:
+      type: str
+      optional: true
+    SecondVisitLink:
+      type: str
+      optional: true
+    SecondVisitGPSArea:
+      type: float
+      optional: true
+    SecondVisitGPSStatus:
+      type: str
+      optional: true
+    SecondVisitGPSComparison:
+      type: str
+      optional: true
+    SecondVisitSurveyedBefore:
+      type: str
+      optional: true
+    SecondVisitRainySeasonUse:
+      type: str
       optional: true
     Tenure: str
     TenureSystem: str
@@ -586,8 +659,8 @@ Data Scheme:
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
     #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
-    #       EHCVM uses the reported age; without one, 2018-19 uses 2018 minus
-    #       the birth year and 2021-22 the age household_roster serves. This is not the EHCVM Section 4A filter
+    #       EHCVM uses the age household_roster serves (mapping.roster_age).
+    #       This is not the EHCVM Section 4A filter
     #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;

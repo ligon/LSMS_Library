@@ -68,9 +68,9 @@ was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
 roster and does not carry the answer to "Did you use any seed or seedlings
 for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
 plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
-household answered "No". Nigeria has the same, smaller: at most 222 of its
-926 partial seed plots are named only for lines the household said used no
-seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
+household answered "No". Nigeria has the same, much smaller: 2 of its 789
+partial seed plots, and 230 of its 25,693 `none` seed plots, omit only lines
+the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
 A "plot" is the transform's own key. Where a country has no plot level
 (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo) it is a household,
@@ -181,6 +181,34 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
+
+### Uganda's crop uses sit on the harvest record
+
+`crop_disposition` serves Uganda per plot, crop and visit, with the keys of
+`crop_production`, so the two join on `(t, i, plot_id, j, season,
+production_obs)`. Its `sold` rows are the sale `crop_production` already
+serves: use one or the other. The survey asks no unit for the other uses, so
+they carry the harvest's (`u_source` is `harvest-record`). Losses are a
+percentage in `Percent`; 33 answers in 2009-10 are above 100 and are kept as
+recorded. The uses can overlap (seed still in store, gifts still expected), so
+do not add them up to a harvest. Some losses may be quantities rather than
+percentages, so treat `lost` with care. 268 of the 130,180 records have no
+`crop_production` row, because the household reported a use but neither a
+harvest nor a sale, or no crop the library knows. Six coffee records of 2019-20
+link only after you remove the `/row:...` ending of `production_obs`, and then
+need the unit as well, because two records there share the key.
+
+`crop_disposition(valuation='sale_price')` works for Uganda too, only when you
+ask for it. **Do not use a total of these values yet.** A few households recorded
+their own sale in grams or a few kilograms, which gives an absurd price: 100 of
+the 133,202 valued uses hold 73% of the UGX 31.7 billion. Ethiopia's table has the
+same problem: one use holds 79% of its total. Medians are usable. Three more
+cautions: uses are priced in the harvest's unit, which the
+survey does not state; overlapping uses are each valued, so their values should
+not be added up; and kilograms come from units that state a mass or from
+relative prices, not from the weight the household reported for its unit.
+Almost no use of 2011-12 is valued, because that wave does not record the
+condition in which a crop was sold.
 
 ## Prices and international units
 
@@ -294,6 +322,12 @@ The checks run in a fixed order: an unknown table name first (with a
 suggestion), then these kwargs, then `currency=` and `numeraire=`, as in
 `Country`. A keyword no table method takes at all (`foo=1`) is ignored with a
 warning.
+
+A table is monetary for every country once one of its columns is declared monetary.
+`plot_features` became so with Niger's parcel values and rents, so its pooled frame has
+a `currency` index level everywhere; `currency=None` leaves it out
+([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly

@@ -1,13 +1,13 @@
-"""Nigeria W1–W3 nonfood declarations: metadata and guard checks only.
+"""Nigeria W1-W5 nonfood sources: metadata checks only.
 
 No native producer, survey source, Country constructor or cache is used.
-The original countries-root reader arguments remain authoritative in
-2012-13, 2015-16 and 2018-19.  2010-11 reads its sources through ``../Data/``
-since GH #2161 (maintainer ruling 2026-12-21), so that a missing-value
-decision on a source file reaches the read; it has no separate declaration.
+Every wave reads its sources through ``../Data/`` (2010-11 since the
+GH #2161 ruling of 2026-12-21, the other three since that of 2026-12-22), so
+that a missing-value decision on a source file reaches the read.  The
+countries-root reader arguments and their checked declarations (GH #1288)
+are gone.
 """
 import ast
-from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -45,30 +45,25 @@ CASES = [
       'sect11c_harvestw4.csv', 'sect11d_harvestw4.csv'),
      ('sect8a_plantingw4.csv', 'sect8b_plantingw4.csv',
       'sect8c_plantingw4.csv')),
+    # GH #2346.  The planting visit is read first, so it takes the `ph` slot.
+    ('2023-24', '2023Q3', '2024Q1',
+     tuple(f'Post Planting Wave 5/Household/sect7{s}_plantingw5.dta' for s in 'abc'),
+     tuple(f'Post Harvest Wave 5/Household/sect6{s}_harvestw5.dta' for s in 'abc')),
 ]
 PARAMETERS = 'wave,ph,pp,harvest,planting'
-#: Waves whose reader reads ``../Data/`` directly (GH #2161): no guard.
-DIRECT = {'2010-11'}
-GUARDED = [case for case in CASES if case[0] not in DIRECT]
 
 
 @pytest.mark.parametrize(PARAMETERS, CASES)
 def test_scanner_resolves_all_original_sources(wave, ph, pp, harvest, planting):
     script = COUNTRY / wave / '_/nonfood_expenditures.py'
-    refs = {ref for ref in scan_script_data_refs(script) if ref.endswith('.csv')}
+    refs = {ref for ref in scan_script_data_refs(script) if ref.endswith(('.csv', '.dta'))}
     names = harvest + planting
-    reader_refs = {f'Nigeria/{wave}/Data/{name}' for name in names}
     declared_refs = {f'../Data/{name}' for name in names}
-    if wave in DIRECT:
-        reader_refs = set()
-    # The original strings stay intact, including their old missing markers.
-    assert refs == reader_refs | declared_refs
+    assert refs == declared_refs
     for ref in declared_refs:
         beside_script = (script.parent / ref).resolve()
         under_wave_data = (COUNTRY / wave / 'Data' / ref).resolve()
         assert beside_script == under_wave_data
-        if wave not in DIRECT:
-            assert beside_script in {COUNTRIES / path for path in reader_refs}
         assert beside_script.with_name(beside_script.name + '.dvc').is_file()
 
 
@@ -97,36 +92,19 @@ def test_private_preparation_collects_all_sources(wave, ph, pp, harvest, plantin
         MetadataOnly(), 'nonfood_expenditures', _with_sources=True)
     names = harvest + planting
     expected = {COUNTRY / wave / 'Data' / name for name in names}
-    # Existing root-qualified literals and the country compiler's format
-    # string remain discoverable artifacts. Do not hide their missing markers.
-    legacy = {COUNTRY / wave / '_' / 'Nigeria' / wave / 'Data' / name
-              for name in names} if wave not in DIRECT else set()
+    # The country compiler's format string remains a discoverable artifact.
+    # Do not hide its missing marker.
     compiler_fragment = COUNTRY / '%s/_/nonfood_expenditures.parquet'
-    assert sources == expected | legacy | {compiler_fragment}
+    assert sources == expected | {compiler_fragment}
     assert record == {'tables': {}, 'sources': {
-        str(path): f'missing:{path.name}'
-        for path in legacy | {compiler_fragment}}}
+        str(compiler_fragment): f'missing:{compiler_fragment.name}'}}
 
 
-def _declarations(wave):
-    """Extract only literal metadata and its actual guard, never a producer."""
-    script = COUNTRY / wave / '_/nonfood_expenditures.py'
-    tree = ast.parse(script.read_text())
-    assignments = {node.targets[0].id: node for node in tree.body
-                   if isinstance(node, ast.Assign)
-                   and isinstance(node.targets[0], ast.Name)}
-    declaration = assignments['_DECLARED_NONFOOD_SOURCES']
-    guard = tree.body[tree.body.index(declaration) + 1]
-    assert isinstance(guard, ast.If)
-    return (script, ast.literal_eval(assignments['files'].value),
-            ast.literal_eval(declaration.value), guard)
-
-
-def test_2010_11_reads_its_sources_through_data():
-    """GH #2161: the 2010-11 reader's files are the ../Data/ literals, in the
-    order the other waves' guards pin, and no countries-root literal is left."""
-    wave, ph, pp, harvest, planting = CASES[0]
-    assert wave in DIRECT
+@pytest.mark.parametrize(PARAMETERS, CASES)
+def test_reads_its_sources_through_data(wave, ph, pp, harvest, planting):
+    """GH #2161: each older reader's files are the ../Data/ literals, in round
+    and file order, with no declaration, no guard and no countries-root
+    literal left."""
     script = COUNTRY / wave / '_/nonfood_expenditures.py'
     tree = ast.parse(script.read_text())
     assignments = {node.targets[0].id: node for node in tree.body
@@ -137,43 +115,4 @@ def test_2010_11_reads_its_sources_through_data():
     assert list(files.items()) == [(ph, [f'../Data/{name}' for name in harvest]),
                                    (pp, [f'../Data/{name}' for name in planting])]
     assert f'Nigeria/{wave}/Data/' not in script.read_text()
-
-
-@pytest.mark.parametrize(PARAMETERS, GUARDED)
-def test_guard_preserves_ordered_reader_arguments(wave, ph, pp, harvest, planting):
-    script, reader_files, declarations, guard = _declarations(wave)
-    expected = [(ph, [f'Nigeria/{wave}/Data/{name}' for name in harvest]),
-                (pp, [f'Nigeria/{wave}/Data/{name}' for name in planting])]
-    assert list(reader_files.items()) == expected
-    original = deepcopy(reader_files)
-    scope = {'files': reader_files, '_DECLARED_NONFOOD_SOURCES': declarations}
-    exec(compile(ast.Module(body=[guard], type_ignores=[]), str(script), 'exec'), scope)
-    assert list(reader_files.items()) == list(original.items())
-
-
-@pytest.mark.parametrize('wave', [case[0] for case in GUARDED])
-@pytest.mark.parametrize('drift', ['reader_path', 'declaration_path', 'declaration_anchor',
-                                  'file_order', 'round_order'])
-@pytest.mark.parametrize('optimize', [0, 2])
-def test_drift_refuses_before_getter(wave, drift, optimize):
-    script, reader_files, declarations, guard = _declarations(wave)
-    first = next(iter(reader_files))
-    if drift == 'reader_path':
-        reader_files[first][0] = 'Nigeria/other-wave/Data/other-source.csv'
-    elif drift == 'declaration_path':
-        declarations[first][0] = '../Data/other-source.csv'
-    elif drift == 'declaration_anchor':
-        declarations[first][0] = declarations[first][0].removeprefix('../')
-    elif drift == 'file_order':
-        reader_files[first].reverse()
-    else:
-        reader_files = dict(reversed(list(reader_files.items())))
-    # A sentinel immediately after the actual guard stands for entering the
-    # unchanged getter loop. No reader or scientific processing is executed.
-    sentinel = ast.parse('getter_entered = True').body[0]
-    scope = {'files': reader_files, '_DECLARED_NONFOOD_SOURCES': declarations}
-    code = compile(ast.Module(body=[guard, sentinel], type_ignores=[]),
-                   str(script), 'exec', optimize=optimize)
-    with pytest.raises(RuntimeError, match='source declaration differs from files'):
-        exec(code, scope)
-    assert 'getter_entered' not in scope
+    assert not any(isinstance(node, ast.If) for node in tree.body)

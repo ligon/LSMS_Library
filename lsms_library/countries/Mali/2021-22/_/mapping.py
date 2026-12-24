@@ -181,8 +181,8 @@ def household_roster(df):
         y_val = None if (pd.notna(y_raw) and float(y_raw) >= 9999) else y_raw
         result = tools.age_handler(age=age_val, d=d_val, m=m_val, y=y_val,
                                    interview_date=x["interview_date"], interview_year=2021)
-        # Null out any negative result (e.g. dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, y_val, x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')
@@ -613,3 +613,23 @@ def market_prices(df):
     foods = tools.df_from_orgfile(str(root / '_' / 'categorical_mapping.org'), name='harmonize_food')
     foods = foods.dropna(subset=['Code', 'Preferred Label']).set_index('Code')['Preferred Label']
     return market_price_observations(lab, num, tools.source_fingerprint(path), foods.to_dict())
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Mali::plot_inputs::organic-total-98-unknown).
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from lsms_library.ehcvm import unknown_manure_total_inputs
+    from lsms_library.paths import countries_root
+    here = _Path(countries_root()) / 'Mali'
+    adapter = tools.get_formatting_functions(here / '_' / 's16b_header_adapter.py',
+                                             's16b_header_adapter')
+    country = tools.get_formatting_functions(here / '_' / 'mali.py', 'mali')
+    data = here / wave / 'Data'
+    raw = tools.get_dataframe(str(data / 's16b_me_mli2021.dta'), convert_categoricals=False)
+    s16a = tools.get_dataframe(str(data / 's16a_me_mli2021.dta'), convert_categoricals=False)
+    household = adapter['s16b_plot_inputs_for_wave'](raw, wave,
+                                                     household_id=country['ehcvm21_i'])
+    return unknown_manure_total_inputs(country['applied_s16b_lines'](raw, household), s16a,
+                                       wave)

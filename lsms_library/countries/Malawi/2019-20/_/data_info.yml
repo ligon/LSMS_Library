@@ -394,3 +394,20 @@ assets:
         Value: hh_l05
         Purchased Recently: hh_l06
         Purchase Price: hh_l07
+
+household_rainfall:
+    # GH #2292: the PANEL file alone, by the panel household's id.  A field's year is the
+    # year its July-June period ENDS (_/malawi_household_rainfall.py).
+    file: Panel/householdgeovariables_y4.dta
+    idxvars:
+        i: y4_hhid
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2018_tot: h2018_tot
+        h2018_wetQ: h2018_wetQ
+        h2018_wetQstart: h2018_wetQstart
+        h2019_tot: h2019_tot
+        h2019_wetQ: h2019_wetQ
+        h2019_wetQstart: h2019_wetQstart

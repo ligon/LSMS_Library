@@ -28,6 +28,7 @@ import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
 from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import age_in_months
 
 
 class SaleAttachmentWarning(UserWarning):
@@ -574,6 +575,23 @@ def harmonize_food_labels(df, level='i'):
             unify.setdefault(v_str.capitalize(), p)
 
     return df.rename(index=unify, level=level)
+
+def recorded_food_lines(df):
+    """The food lines (Module G; Module I in 2004-05) that record an acquisition.
+
+    The files hold a line for every food in every household, most of them
+    empty.  :func:`food_acquired_to_canonical` keeps a source where its quantity
+    or the expenditure is positive, so a line with no quantity acquired and no
+    payment serves nothing; dropping it before the text columns are decoded
+    leaves the table as it is and the build shorter.  A line with only a
+    quantity consumed is such a line.
+
+    The matching of food names to the factor files now sees only the foods on
+    kept lines.  Today that is every food, in every wave.
+    """
+    amounts = df[['quantity_bought', 'quantity_produced', 'quantity_gifted', 'expenditure']]
+    return df[(amounts > 0).any(axis=1)]
+
 
 def conversion_table_matching(df, conversions, conversion_label_name, num_matches=3, cutoff=0.6):
     return conversion_table_matching_global(df, conversions, conversion_label_name,
@@ -5398,10 +5416,13 @@ def assemble_livestock(t, pieces):
 # any IHS/IHPS wave, so Malawi anthropometry carries no MUAC column -- we
 # store only the columns the source actually records.
 #
-# Age_months reproduces the .do `cage`: years-of-age (hh_b05a) x 12, falling
-# back to the infant months-of-age (hh_b05b) where years is missing -- both
-# read from the roster (Module B), joined on the wave's native HH+person
-# id keys.  Sex is the roster's hh_b03 (Female/Male), normalised to F/M.
+# Age_months is years x 12 + the months beyond them (hh_b05a, hh_b05b), both
+# read from the roster (Module B), joined on the wave's native HH+person id
+# keys.  The .do `cage` above leaves the months out (GH #2355).  Sex is the
+# roster's hh_b03 (Female/Male), normalised to F/M.  2013-14 and the 2016-17
+# panel ask the age at two visits.  People measured at Visit 2 get the Visit 2
+# age, others the Visit 1 age; where that one is blank, the other visit's.
+# CONTENTS.org, 2026-12-23.
 
 
 _SEX_TO_FM = {
@@ -5417,25 +5438,11 @@ def _norm_sex(x):
     return _SEX_TO_FM.get(str(x).strip().lower(), pd.NA)
 
 
-def _age_months(years, months):
-    """Reproduce the .do `cage`: age-in-years*12, else infant months-of-age.
-
-    ``years`` = roster hh_b05a (whole years); ``months`` = roster hh_b05b
-    (months-of-age for under-1s).  Returns months as a float, NaN if both
-    are missing.
-    """
-    if pd.notna(years):
-        return float(years) * 12.0
-    if pd.notna(months):
-        return float(months)
-    return np.nan
-
-
 def _anthropometry_block(health, roster, *, t,
                          hh_id_health, pid_health,
                          hh_id_roster, pid_roster,
                          weight='hh_v08', height='hh_v09',
-                         i_prefix=None):
+                         i_prefix=None, age_visit2=None, measured_visit2=None):
     """Build one wave-half's reported (i, pid) anthropometry block.
 
     Parameters
@@ -5461,6 +5468,14 @@ def _anthropometry_block(health, roster, *, t,
         formatted ids (the roster half is read with the matching prefix
         applied too, so the join is internally consistent), then the
         prefix is applied to the emitted ``i``.
+    age_visit2 : (str, str) | None
+        The roster's Visit 2 years and months columns, where the half has
+        them.  Read for a person with no Visit 1 age at all, and for those
+        ``measured_visit2`` names.
+    measured_visit2 : str | None
+        The roster's ``interview_status`` label of the people measured at
+        Visit 2 (Panel B with two visits).  They get the Visit 2 age, or the
+        Visit 1 age where that is blank.  Goes with ``age_visit2``.
 
     Returns
     -------
@@ -5492,9 +5507,18 @@ def _anthropometry_block(health, roster, *, t,
     r['Sex'] = r['hh_b03'].apply(_norm_sex)
     years = r['hh_b05a'] if 'hh_b05a' in r.columns else pd.Series(pd.NA, index=r.index)
     months = r['hh_b05b'] if 'hh_b05b' in r.columns else pd.Series(pd.NA, index=r.index)
-    r['Age_months'] = [
-        _age_months(y, m) for y, m in zip(years, months)
-    ]
+    r['Age_months'] = age_in_months(years, months)
+    if age_visit2 is not None:
+        # A missing column is a KeyError; an empty one must not pass either.
+        empty = [c for c in age_visit2 if r[c].isna().all()]
+        if empty:
+            raise ValueError(f'Malawi {t} anthropometry: no values read for {empty}')
+        later = r['interview_status'] == measured_visit2
+        if not later.any():
+            raise ValueError(f'Malawi {t} anthropometry: no interview_status {measured_visit2!r}')
+        visit2 = age_in_months(*(r[c] for c in age_visit2))
+        r['Age_months'] = first_stated_age(
+            r['Age_months'].mask(later & visit2.notna()), visit2)
     r = r[['i', 'pid', 'Sex', 'Age_months']].drop_duplicates(['i', 'pid'])
 
     out = h.merge(r, on=['i', 'pid'], how='left')
@@ -5835,6 +5859,8 @@ def assemble_plot_labor(t, pieces):
 #     SOB   = hh_e08 (+ hh_e09)                        -> SOB_work/SB_hrs
 #     wage  = hh_e11 (wage) + hh_e10 (ganyu)           -> wage_work/wage_hrs
 #     working_age = (roster age hh_b05a >= 5), NA for an unknown age.
+#     The 2016-17 panel uses the Visit 2 age hh_b06_3a where hh_b05a is
+#     blank, as household_roster does.
 # Industry hh_e20b is omitted by the 2024-25 driver (no release dictionary).
 
 # WB hh_e20b industry-range bins (MWI_IHPS{1-4}.do): code -> label.
@@ -5908,9 +5934,32 @@ def _summed_hours_rows(hours, layout):
     return hours[totals].notna().any(axis=1)
 
 
+def first_stated_age(visit1, visit2):
+    """The Visit 1 age; where it is blank, the Visit 2 age; else missing.
+
+    The IHPS asks the age at both visits (``hh_b05a``, ``hh_b06_3a``).  A
+    Visit 1 answer is never replaced, and no age is worked out from the birth
+    date.  ``household_roster`` serves this age, ``people_last7days.working_age``
+    tests it.  ``anthropometry`` blanks the Visit 1 age of people measured at
+    Visit 2 first.  CONTENTS.org, 2026-12-23.
+    """
+    return visit1.where(visit1.notna(), visit2)
+
+
+def fill_visit_2_age(df, *, wave):
+    """Roster hook of the IHPS waves that ship a Visit 2 age (GH #2023)."""
+    # In a two-file block a misspelled variable arrives as a column of NaN.
+    if '_age_visit2' not in df or df['_age_visit2'].isna().all():
+        raise ValueError(f'Malawi {wave} household_roster: no Visit 2 age '
+                         'was read (hh_b06_3a)')
+    df['Age'] = first_stated_age(df['Age'], df['_age_visit2'])
+    return df.drop(columns='_age_visit2')
+
+
 def _people_last7days_block(labor, *, t, hhid, pid, layout,
                             i_prefix=None, roster=None,
-                            roster_hhid=None, roster_pid=None):
+                            roster_hhid=None, roster_pid=None,
+                            roster_age_visit2=None):
     """Build one wave-half's reported (i, pid) 7-day time-use block.
 
     Parameters
@@ -5929,6 +5978,9 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
     roster, roster_hhid, roster_pid : optional -- the Module B roster half
         (convert_categoricals=False) used to derive working_age = age>=5 in
         the 'modern' layout.  Ignored for 'legacy'.
+    roster_age_visit2 : str | None -- the roster's Visit 2 age column, where the
+        half has one; it is tested where ``hh_b05a`` is blank, as the roster
+        serves it (``first_stated_age``).
 
     Returns a DataFrame [i, pid, farm_work, SOB_work, wage_work, farm_hrs,
     SB_hrs, wage_hrs, wage_industry, working_age] (index reset).
@@ -5970,6 +6022,12 @@ def _people_last7days_block(labor, *, t, hhid, pid, layout,
         # The roster must supply the age field. Within it, a missing age
         # leaves eligibility unknown instead of recording a known child.
         age = pd.to_numeric(r['hh_b05a'], errors='coerce').astype('Float64')
+        if roster_age_visit2 is not None:
+            visit2 = pd.to_numeric(r[roster_age_visit2], errors='coerce').astype('Float64')
+            if visit2.isna().all():
+                raise ValueError(f'Malawi {t} people_last7days: no Visit 2 age '
+                                 f'was read ({roster_age_visit2})')
+            age = first_stated_age(age, visit2)
         r['_wa'] = age.ge(5)
         key = r[['_i', '_pid', '_wa']].drop_duplicates(['_i', '_pid'])
         merged = out.merge(key, left_on=['i', 'pid'],

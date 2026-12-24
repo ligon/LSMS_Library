@@ -194,6 +194,8 @@ def test_actual_two_source_driver_keep_households_exact(driver, monkeypatch):
                          's16aq18': 1, 's16aq17': 1, 's16aq19': 1, 's16aq20': 1}.items():
         parcel[field] = value
     old = driver.s16b_plot_inputs_for_wave(farm, WAVE, household_id=driver.household_id)
+    # GH #2299: the s16b purchase and gift units are then read through Mali's u table.
+    old = driver.ehcvm_acquisition_units(old, WAVE)
     reads, writes = [], {}
 
     def read(path, *, convert_categoricals):
@@ -208,7 +210,10 @@ def test_actual_two_source_driver_keep_households_exact(driver, monkeypatch):
     assert reads == ['../Data/s16b_me_mli2021.dta', '../Data/s16a_me_mli2021.dta']
     got = writes['plot_inputs.parquet']
     kept = got.iloc[:len(old)]
-    pd.testing.assert_frame_equal(kept, old, check_exact=True)
+    # GH #2343: the household lines carry the organic-total key column; no total here is
+    # a 98 beside a coded parcel, so it is empty and every other column is unchanged.
+    assert kept['Derivation'].isna().all()
+    pd.testing.assert_frame_equal(kept.drop(columns='Derivation'), old, check_exact=True)
     assert kept.attrs == old.attrs
     assert got.index.is_unique and len(got) == len(old) + 3
     land = got.iloc[len(old):]

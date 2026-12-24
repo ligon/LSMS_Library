@@ -188,6 +188,7 @@ def test_coverage_partitions_the_rows(root, kind, frame):
       "rows recording a purchase", "1 with no purchase value",
       "3 with no purchased quantity (or Purchased not answered yes)", "keep part of an input"]),
 ])
+@pytest.mark.usefixtures("site_q_detail")
 def test_a_report_on_site_q_and_an_unchanged_frame(root, kind, table, frame, category, words):
     before = frame.copy()
     with warnings.catch_warnings(record=True) as caught:
@@ -219,6 +220,7 @@ def test_a_purchase_report_names_its_own_axes(root):
 @pytest.mark.parametrize("table,frame,words", [
     ("crop_production", _crops(CROP_ROWS), "more sale value than"),
     ("plot_inputs", _inputs(INPUT_ROWS), "more purchased than used")])
+@pytest.mark.usefixtures("site_q_detail")
 def test_strict_raises(root, monkeypatch, table, frame, words):
     monkeypatch.setenv("LSMS_QUANTITY_STRICT", "1")
     with pytest.raises(QuantityImplausibleError, match=words):

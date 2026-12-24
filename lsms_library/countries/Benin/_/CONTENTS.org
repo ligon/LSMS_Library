@@ -1788,6 +1788,15 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   out by the rule's other conditions); 5,237 derived rows before and after;
   the 2 sales keep their value and serve =Quantity_sold= NA.  The count reaches
   the wave parquet's =attrs=, not the Country API's (the wave concat drops it).
+  Since 2026-12-22 (maintainer ruling, item D) the refusal is also registered as a
+  deletion, =Benin::crop_production::harvest-from-dispositions-refused= (=rows: 0=,
+  =_/derivations.yml=), so =ll.derivations('Benin')= and
+  =crop_production().attrs['derivations']= name it, and =derivation_inputs= returns
+  the refused pairs' =s16d= records (none in 2021-22).  The pairs are recomputed on
+  the decoded values (=2021-22/_/mapping.py= =refused_harvest_pairs=), because
+  =derivation_inputs= reads natively, and a 9,999 read as stored is a positive
+  disposition, which can change which pairs the rule keeps (in Cote d'Ivoire it
+  gives a different set).
 
 * 2026-12-18 -- =plot_features= refuses a declared wave with no parquet (GH #1736)
 
@@ -1868,3 +1877,37 @@ the list each code belongs to, the sold unit differs from the harvest unit on 30
 (ledger question Q2210-11). A seeded 10% household holdout of the fit puts 44.0% of 357
 held-out borrowed sales within 1.25x, against 58.1% of 415 recorded ones (2021-22). Ledger:
 =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age: the birth date, or the mid-year stand-in for a missing day or month, falls after the visit.
+That is 24 people in 2018-19 and 2 in 2021-22.  Nobody else's age moves.
+
+=people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in each wave's =mapping.py=).  Until this date it used the survey's nominal year minus
+the birth year, and disagreed with the roster for 424 people in 2018-19 and 567 in 2021-22.
+
+* 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
+
+Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
+parcel question 16A.24, "[Inscrire 98 pour les cas de parcage diect ou indirect où le
+répondant ne peut déterminer la quantité]" (PDF p. 76), and prints no such code at the
+household total 16B.03 (PDF p. 85).  So a household organic-fertilizer total =s16bq03a=
+of exactly 98 (input =s16bq01= 1 animal waste or 2 household refuse) is now served with
+=Quantity= NA where at least one of the household's own =s16aq24a= is 98: the code carried
+up from the plot.  The line stays, with its unit and every other column; it carries
+=Derivation= =Benin::plot_inputs::organic-total-98-unknown=, and
+=Country('Benin').derivation_inputs(...)= returns the released 98 with the household's
+16A.24 amounts.  One rule for the five EHCVM-2 countries,
+=lsms_library.ehcvm.derive_unknown_manure_total=, applied in =2021-22/_/plot_inputs.py=
+(registry: =_/derivations.yml=; method and alternatives: =.coder/ledger/2343-manure-total-98.md=).
+
+2 animal-waste lines (grappe 218, menages 23 and 51).  Household lines, before -> after:
+Tonne 146 -> 48 (1 line), Charrette 1,398 -> 1,300 (1).  =nitrogen_kg= and =seed_kg= are
+frame-equal; =fertilizer_rate= raises the same error before and after (no =plot_id=); every
+other row and the Site Q reports are unchanged.
+
+Looked at and kept (ruling item 3): grappe 251 menage 57, cereal seed, 99 kg.  Every
+purchase and gift quantity is served as recorded.

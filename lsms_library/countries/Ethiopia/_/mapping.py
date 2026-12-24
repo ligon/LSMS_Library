@@ -5,6 +5,9 @@ declared table is that table's df_edit hook in every YAML wave, and one named
 after a YAML variable becomes that variable's formatter.  So this namespace
 binds the hooks and nothing else callable; helpers live in their own modules.
 
+- ``nonfood_expenditures``: the last-month and last-12-months item lists
+  (GH #2327, ``ethiopia_nonfood.py``), the hook of every wave's
+  nonfood_expenditures block.
 - ``shocks``: the GH #1917 occurrence/rank rule (``ethiopia_shocks.py``), the
   hook of every wave's shocks block.
 - ``crop_disposition``: the section 11 uses (GH #2125,
@@ -12,10 +15,15 @@ binds the hooks and nothing else callable; helpers live in their own modules.
   block.
 - ``food_away``: meals and drinks away from home (GH #2323,
   ``ethiopia_food_away.py``), the hook of the W2-W5 food_away blocks.
+- ``household_rainfall``: the producer's household rainfall (GH #2294,
+  ``ethiopia_household_rainfall.py``), the hook of the W1 and W3-W5 blocks.
 """
 import pathlib as _pathlib
 
 import lsms_library._formatting_leaf as _leaf
+
+nonfood_expenditures = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_nonfood.py'), 'nonfood_expenditures')
 
 shocks = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_shocks.py'), 'experienced_shocks')
@@ -25,3 +33,6 @@ crop_disposition = _leaf.load_callable(
 
 food_away = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_food_away.py'), 'food_away')
+
+household_rainfall = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_household_rainfall.py'), 'household_rainfall')

@@ -169,6 +169,17 @@ def test_999_is_a_code_in_the_2014_gps_field_only(niger, t, column, raises):
         assert r["Area"] == pytest.approx(0.0999 if column == "gps" else 0.8)
 
 
+@pytest.mark.parametrize("t,raises", [("2011-12", True), ("2014-15", False)])
+def test_1_is_a_code_in_the_2011_gps_field_only(niger, t, raises):
+    """GH #2364, ruling 2026-12-23."""
+    rows = [("1", 1, 1, 1, 13375, 1, 1)]
+    if raises:
+        with pytest.raises(ValueError, match="did not fire"):
+            _build(niger, rows, t=t)
+    else:
+        assert _build(niger, rows, t=t).iloc[0]["Area"] == pytest.approx(0.0001)
+
+
 def test_a_row_outside_passage_1_raises(niger):
     with pytest.raises(ValueError, match="passage 1"):
         _build(niger, [("1", 1, 1, 1, 5000, 8000, 1), ("1", 2, 1, 2, 5000, 8000, 1)])
@@ -378,16 +389,18 @@ def test_ehcvm_measured_area_is_area_wherever_served(niger):
 def test_wave_script_reads_section_1_with_its_colmap(wave):
     rel, colmap, _, _ = SOURCES[wave]
     tree = ast.parse((NIGER / wave / "_" / "plot_features.py").read_text())
-    reads = [ast.literal_eval(n.args[0]) for n in ast.walk(tree) if isinstance(n, ast.Call)
-             and getattr(n.func, "id", None) == "get_dataframe"]
-    assert reads == [f"../{rel}"]
+    reads = {n.targets[0].id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+             and getattr(getattr(n.value, "func", None), "id", None) == "get_dataframe"}
+    assert ast.literal_eval(reads["src"].args[0]) == f"../{rel}"
+    # The default read: missing codes decoded (no missing_codes=False).  The
+    # native reads serve ecvma_parcel_answers only (GH #2361-#2363).
+    assert "missing_codes" not in {k.arg for k in reads["src"].keywords}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and getattr(n.func, "id", None) == "plot_features_for_ecvma"]
     assert len(calls) == 1
     assert ast.literal_eval(calls[0].args[0]) == wave
     assert {k.arg: ast.literal_eval(k.value) for k in calls[0].args[3].keywords} == colmap
-    # The default read: missing codes decoded (no missing_codes=False).
-    assert "missing_codes" not in (NIGER / wave / "_" / "plot_features.py").read_text()
+    assert calls[0].args[1].id == "src"
 
 
 def test_registry_enrolls_every_visit_and_declares_no_absence():
@@ -444,8 +457,9 @@ def test_tier_b_decision_decodes_the_one_999998():
     assert d.meanings == ("missing",)
     kinds = {e["kind"] for e in d.evidence}
     assert {"issue", "field-maximum", "documentation"} <= kinds and "mass-point" not in kinds
-    # The decisions on these four fields are exactly six.
-    assert len(decisions) == 6
+    # The decisions on these four fields are exactly seven (GH #2364's 1 m^2
+    # in 2011-12's GPS field is the seventh).
+    assert len(decisions) == 7
 
 
 def test_tier_b_decision_decodes_999_in_the_2014_gps_field_only():
@@ -465,7 +479,7 @@ def test_tier_b_decision_decodes_999_in_the_2014_gps_field_only():
 # --------------------------------------------------------------------------
 
 #: Raw counts on the held files (native read), per field and code.
-NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0},
+NATIVE_CODES = {"as01q08": {999999: 114, 999998: 0}, "as01q09": {999999: 1610, 999998: 0, 1: 8},
                 "AS01Q06": {999999: 29, 999998: 0},
                 "AS01Q07": {999999: 286, 999998: 1, 999: 39}}
 #: A 999 that is not a code: counted native and kept by the decode.
@@ -539,8 +553,10 @@ def test_section_2e_plot_key_corresponds_to_section_1(niger, wave):
 #: non-null; Area from the estimate.  All 5,634 2014-15 parcels are served
 #: since the Section 1 attributes (four with no area and flag code 9 carried
 #: no content before and were dropped by the read's dropna(how='all')).
-SERVED = {"2011-12": (6664, 6590, 3142, 6645, 3448),
+SERVED = {"2011-12": (6664, 6590, 3139, 6645, 3451),
           "2014-15": (5634, 5526, 3706, 5615, 1820)}  # the 999,998 and 999 parcels: estimate
+
+SECOND_VISIT_AREA = "Niger::plot_features::second-visit-gps-area"
 
 #: Section 1 attributes served per ECVMA wave (cold build, second ruling).
 SECTION_1_SERVED = {
@@ -582,8 +598,14 @@ def test_served_ecvma_parcels():
         fb = s["MeasuredArea"].isna() & s["Area"].notna()
         assert int(fb.sum()) == estimate
         assert (s.loc[fb, "Area"] == s.loc[fb, "AreaSelfReported"]).all()
-        assert (s.loc[s["MeasuredArea"].notna(), "Area"]
-                == s.loc[s["MeasuredArea"].notna(), "MeasuredArea"]).all()
+        # Area is MeasuredArea except on the ten parcels whose Area is the
+        # second visit's figure (GH #2364), and on every one of those it is not.
+        ruled = s["Derivation"].eq(SECOND_VISIT_AREA).fillna(False).astype(bool)
+        assert int(ruled.sum()) == (10 if wave == "2011-12" else 0)
+        gps = s["MeasuredArea"].notna()
+        assert gps[ruled].all()
+        assert (s.loc[gps & ~ruled, "Area"] == s.loc[gps & ~ruled, "MeasuredArea"]).all()
+        assert (s.loc[ruled, "Area"] != s.loc[ruled, "MeasuredArea"]).all()
         assert set(s["AreaUnit"].dropna()) == {"square metres"}
         assert s["Area"].max() < 100  # no 999999 m^2 served as 100 ha
     # EHCVM (ruling 2026-12-21): MeasuredArea is Area wherever it is served,

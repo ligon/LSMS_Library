@@ -2013,3 +2013,41 @@ The two are served =No education=, which is not their answer: they have no line 
 (=s02_me=), and =ehcvm_individu= sets =educ_hi= to 1 for all 2,481 people without one.  The other 2,479
 are on the roster.  The two do have a line in =s07a2_me= (food away from home), and none in =s03_me=.
 Pinned by =tests/test_gh2295_person_keys.py=.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  It is 2 people in
+2021-22, born in 2022 with no usable month and visited in the spring: the 15 June stand-in falls
+after the visit.  2018 has none.  Nobody else's age moves.
+
+=people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in each wave's =mapping.py=).  Until this date it used the survey's nominal year minus
+the birth year, and disagreed with the roster for 231 people in 2018 and 189 in 2021-22.
+
+* 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
+
+Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
+parcel question 16A.24, "[Inscrire 98 pour les cas de parcage diect ou indirect où le
+répondant ne peut déterminer la quantité]" (PDF p. 75), and prints no such code at the
+household total 16B.03 (PDF p. 84).  So a household organic-fertilizer total =s16bq03a=
+of exactly 98 (input =s16bq01= 1 animal waste or 2 household refuse) is now served with
+=Quantity= NA where at least one of the household's own =s16aq24a= is 98: the code carried
+up from the plot.  The line stays, with its unit and every other column; it carries
+=Derivation= =Togo::plot_inputs::organic-total-98-unknown=, and
+=Country('Togo').derivation_inputs(...)= returns the released 98 with the household's
+16A.24 amounts.  One rule for the five EHCVM-2 countries,
+=lsms_library.ehcvm.derive_unknown_manure_total=, applied in =2021-22/_/plot_inputs.py=
+(registry: =_/derivations.yml=; method and alternatives: =.coder/ledger/2343-manure-total-98.md=).
+
+7 animal-waste lines by the rule, and one by name (ruling item 2): grappe 310 menage 2,
+99 kg beside four plots all coded 98 (its neighbour 310/5 is one of the seven).  It is
+=2021-22/_/mapping.py= =UNKNOWN_MANURE_TOTAL_EXCEPTIONS=, with its reason; the build refuses
+if the release stops recording 99 for that line.  No other 99 is blanked.  Household
+lines, before -> after: animal waste Kg 22,831 -> 22,242 (6 lines, the 99 among them),
+Charrette 1,573.5 -> 1,377.5 (2).  =nitrogen_kg= and =seed_kg= are frame-equal;
+=fertilizer_rate= raises the same error before and after (no =plot_id=); every other row and
+the Site Q reports are unchanged.
+
+Looked at and kept (ruling item 3): 2021-22 grappe 389 menage 1, NPK, 98 kg; 2018 grappe
+364 menage 11, urea, 99.  Every purchase and gift quantity is served as recorded.

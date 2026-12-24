@@ -41,6 +41,9 @@ DERIVATION = f"{COUNTRY}::household_roster::invented"
 NOT_CARRIED = {
     "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
     "labels_ambiguous": "the labels= ambiguity report on a `j` level; this table has no `j`",
+    "labels_collisions": (
+        "the labels= crop-relabel merge record (GH #1964), attached only to "
+        "crop_production and plot_inputs"),
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
@@ -60,6 +63,9 @@ NOT_CARRIED = {
     "farm_participation": (
         "screen-question counts, attached only when the table served is "
         "farm_participation (GH #2211)"),
+    "unknown_age_members": (
+        "members this table leaves out for want of an age (GH #2023), counted "
+        "while it is derived; the roster leaves nobody out"),
 }
 
 

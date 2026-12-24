@@ -174,6 +174,26 @@ Three things to know about that frame:
   `validate='1:1'`.
 - **Nothing is cached.** It is slow and exact, every time.
 
+**Crop valuation entries belong to a call.** The `::crop_disposition::...`
+entries of `crop_disposition(valuation='sale_price')` describe what one call
+computed, not something stored in the table. For them, `derivation_inputs`
+re-reads nothing. It returns the rows of the **latest valued call** for that
+country in this Python session, and none before the first:
+
+- A new valued call replaces all of the country's rows. After a call for one
+  wave, only that wave's rows are returned; to get every wave, value every
+  wave in one call. The same holds for `holdout=` and `shipped_factors=`.
+- A call that serves no rows leaves none. If the valuation raises, the
+  previous call's rows stay.
+- A call without `valuation=` changes nothing, and neither does a call for
+  another country.
+
+The number of rows a key served is in that call's `attrs['derivations']`.
+
+The other entries filled by a call, `purchase-gap-median` and `relabel-sum`,
+work differently: they also return rows from earlier calls in the session,
+for every country, so filter on `country` (and on `labels` for `relabel-sum`).
+
 For an index-valued derivation, household rekeying alone does not identify
 the contributing source records. GhanaLSS visit-date inputs retain their
 original variable names and `(source, source_record)` identity, and add a
@@ -417,29 +437,70 @@ drops a household whose total is zero, so only 594 of those 1,764 gate-zero
 `earnings` rows have an `income` row (`Uganda/_/CONTENTS.org`).
 
 **`rows: None` means unread; `rows: 0` means read, and none.** If a dependency
-cannot be read, the table is still served. The dependency's registered keys
-are still listed, each with `rows: None` and `'in'` set, so the failure cannot
-look like "nothing here is derived". A `DerivationPointerWarning` (a
+cannot be read, the table is still served. A `DerivationPointerWarning` (a
 `UserWarning`; `from lsms_library.country import DerivationPointerWarning`)
-names the exception.
+names the exception, and the dependency's registered keys are still listed,
+each with `rows: None` and `'in'` set. So where the dependency registers keys,
+a failed read does not look like "nothing here is derived". Two cases have
+nothing to list, and there the warning is the only sign: a dependency that
+registers no key (Uganda's `enterprise_income`), and the dependencies of a
+dependency that failed. A frame that serves no wave lists each dependency's
+registered keys at `rows: 0` without reading it, because there is nothing to
+count.
 
-The failure is remembered for the life of the process, so a repeat call does
-not pay for it again. It warns again, saying the failure is remembered, and
-lists the keys unread. Python's default filter shows an identical warning once
-per location, so later identical warnings may be silent; `attrs` still says
-`None`. A different wave request, data root, config root,
-`assume_cache_fresh` or `LSMS_*` setting tries the read again. Nothing else
-does, not even a later successful read of the dependency itself, short of a
-new process. `None` passes
-through `Feature()`'s re-attach, JSON and `to_parquet`'s `attrs` round trip
-unchanged; code that sums `rows` must skip it.
+The failure is remembered in the process, so a repeat call does not pay for it
+again. It warns again, saying the failure is remembered, and lists the keys
+unread. Python's default filter shows an identical warning once per location,
+so later identical warnings may be silent; `attrs` still says `None`. A
+forked child process inherits what its parent remembered. The read is tried
+again when the wave request, data root, config root, `assume_cache_fresh` or
+an `LSMS_*` setting differs. It is also tried again on the first call that
+finds the dependency's country parquet
+(`<data root>/<country>/var/<dependency>.parquet`) in a different state
+from when the failure was remembered, that is, written, rewritten or removed
+since; that call forgets the failure. The state is the parquet's mtime, size
+and inode, or its absence. So a later `earnings()` that builds that parquet,
+or `lsms-library cache clear` and a rebuild, brings Uganda `income()`'s counts
+back. Once a call has seen that parquet built, a later `cache clear` that
+removes it again brings them back too. Under `LSMS_BUILD_BACKEND=make` this
+holds wherever the dependency's build writes that parquet, as Uganda's
+`earnings` and `enterprise_income` do:
+their Make targets call the default backend (`Uganda/_/CONTENTS.org`, GH
+#1062). A dependency that the make backend builds from its waves writes no
+country parquet, so its failure would stay remembered until the process ends;
+no country declares one today.
 
-What the pointer costs is one dependency read per call:
+A failure that ends without that parquet changing stays remembered for that
+request until the process ends:
+- an outage that ends with no build of the dependency;
+- a later read of it that succeeds from a parquet already there (a warm read
+  writes nothing);
+- a write and a removal that both fall between two calls, which leave the
+  state the one remembered;
+- a rewrite in place that keeps the mtime, size and inode. The mtime steps
+  about 1 ms on a local disk and a whole second on Lustre.
+
+The state is stored as the failed read left the parquet, so a read that
+writes or evicts it and then fails is remembered on the repeat. The price:
+if another process finishes a good build of the dependency while this read is
+failing, the failure is stored against that good parquet and stays until the
+parquet next changes.
+
+`None` passes through `Feature()`'s re-attach, JSON and
+`to_parquet`'s `attrs` round trip unchanged; code that sums `rows` must skip
+it.
+
+What the pointer costs is one read of each dependency per call (two for Uganda
+`income`):
 - about 0.5-0.7 s on a warm Uganda `income()`;
 - with `LSMS_NO_CACHE=1`, a second rebuild of each dependency (about
   double the call);
+- under `LSMS_BUILD_BACKEND=make`, measured on Uganda in the review of PR
+  #2305: 646 to 1,066 s for the first call on a cold root, and 41 to 84 s in
+  a later process;
 - when a dependency's parquet is missing, the cost of rebuilding it, or the
-  cost of failing to.
+  cost of failing to (about 70-100 s on Uganda with S3 unreachable, paid once
+  while the failure is remembered).
 
 Two rules matter to the next country that declares `Cache Dependencies`:
 

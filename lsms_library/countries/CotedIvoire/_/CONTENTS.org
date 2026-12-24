@@ -96,7 +96,7 @@ agent incorrectly concluded they were not. Three features are now YAML-path impl
 |------------------+----------------------+-----------------------------------------|
 | sample           | WEIGHT{85,86,87,88}  | i=[CLUST,NH], v=CLUST, Rural from REGION|
 | cluster_features | WEIGHT{85,86,87,88}  | 100 clusters, Region + Rural columns    |
-| household_roster | F01A / SEC01A        | SEX, AGEY, REL (codes 1-13 mapped)      |
+| household_roster | F01A / SEC01A        | SEX, AGEY (AGEM, YB), REL (codes 1-13)  |
 
 Note: The 1988-89 wave uses =SEC0*= prefix instead of =F0*= prefix for all files.
 The roster file is =SEC01A.DAT= (same variable names as F01A).
@@ -146,6 +146,46 @@ across 1985-86 .. 1988-89 (1,086 / 888 / 669 / 518), all =consanguineal=
 before.  Read-time only: no cache hash and no =household_characteristics=
 number moved (measured).
 
+*** TODO The REL labels above do not match the questionnaire (found 2026-12-23, not fixed)
+
+Question 3 of section 1A has the same code list in all four years: 4 =PERE OU MERE=, 5 =SOEUR OU FRERE=,
+6 =NIECE OU NEVEU=, 7 =BEAU-FILS/BELLE-FILLE=, 8 =BEAU-FRERE/BELLE-SOEUR=, 9 =BEAU-PERE/BELLE-MERE=,
+10 =AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI=, 11 =DOMESTIQUE DU MENAGE OU SES PARENTS=, 12 =PENSIONNAIRE OU SES
+PARENTS=, 13 =AUTRE PERSONNE NON-APPARENTEE=.  The table and the four =data_info.yml= files give codes 4 to 10, 12 and
+13 other meanings.  The ages side with the form: people with code 4, served as a son- or daughter-in-law, have a
+median age of 65 to 68.  Codes 1, 2, 3 and 11 agree.  Until it is fixed, do not use =Relationship=, =Generation=,
+=Distance= or =Affinity= of these waves for those codes.
+
+** Ages of babies, 1985-89 (2026-12-23, issue 2342)
+
+Question 6 of section 1A asks for =ANS SI 5 ANS ET PLUS, ANS ET MOIS SI <DE 5 ANS=.  A baby's =ANS= is 0, and most have
+it, but 236 people have the months (=AGEM=, 0 to 11) and a blank =AGEY=.  The form itself has the interviewer copy such
+an age as 0 (column B: =SI ELLE A 9 MOIS SEULEMENT, METTRE 0=).  =household_roster= read =AGEY= alone and
+gave them no age.  It now passes the months to =age_handler=, only for people without =AGEY=
+(=Age= in each wave's =mapping.py=); an age in years is served as filed.
+
+| wave    | no age in years | 0, from the months | 0, from the birth year | served with no age | blank record |
+|---------+-----------------+--------------------+------------------------+--------------------+--------------|
+| 1985-86 |              93 |                 90 |                      2 |                  1 |            0 |
+| 1986-87 |              53 |                 53 |                      0 |                  0 |            0 |
+| 1987-88 |              59 |                 59 |                      0 |                  0 |            0 |
+| 1988-89 |              35 |                 34 |                      0 |                  0 |            1 |
+
+- The blank record has no answer at all, so the library has never served it: 239 people had no age, not 240.  It is a
+  real person: =SEC16A= measures a boy of 8 on the same line (cluster 137, household 6, line 12).  The roster serves that
+  household one person short.
+- Are the blanks really under one?  135 of the 236 also have a birth date.  Set against the household's first visit
+  (=F00A= / =SEC00A=), it gives the recorded months to within one for 134; the other's birth date falls after
+  the visit.  The other 101 have no birth date.
+- The anthropometry files (=F16=, =F16A=, =SEC16A=) have an age in years of their own, =AGEA=.  They list 178 of the
+  236: the age is 0 for 169 and blank for 9.  Of the 101 with no birth date they list 65: 0 for 62, blank for 3.  No
+  one is given another age, and none of the 5,435 children listed there whose roster age is 1 to 4 is given 0.
+- Marital status (=MAR=) is asked from age 12.  It is blank for all 236, and filled for all but 78 of the 30,911 people
+  aged 12 or more.  So nothing contradicts an age under one for the 36 of the 101 who are not listed.
+- The birth year (=YB=, two digits) is used only where both =AGEY= and =AGEM= are blank, against the survey's first year.
+- The questionnaires have no text layer, but the scans can be read once rendered.  Section 1A is on pages 5-6 of
+  =cot24A_V2.pdf= (1985), 3-4 of =cot23B.pdf= (1986), 6-7 of =cot25B.pdf= (1987) and 3-4 of =cot30B.pdf= (1988).
+
 ** What Is NOT Available for 1985-89
 
 - GPS coordinates (Latitude/Longitude): predates GPS surveys
@@ -163,10 +203,11 @@ latest) list 109 / 114 / 112 / 110 data files and document 1,670 / 1,774 /
 file (name and label searched for gps / latitude / longitude / coord /
 offset).  The only place-flavoured file, =COTERAIN= (rainfall by weather
 station), carries a station code, a year and monthly totals -- no
-coordinates.  The questionnaire check (C4) could NOT be run: every held
+coordinates.  The questionnaire check (C4) was not run: every held
 =Documentation/cot*.pdf= in the four waves is an image scan (211-913 bytes
-of extractable text each).  So the verdict is *not released*, on catalog
-evidence; whether the 1985-88 instrument recorded any location is
+of extractable text each).  They can be read once rendered (see "Ages of
+babies" above), but nobody has yet read them for a location question.
+So the verdict is *not released*, on catalog evidence; whether the 1985-88 instrument recorded any location is
 unverified.  Measured on =development= =9a0ed5f3c=, cold: 0 of 100 clusters
 with coordinates in each of the four waves.  The columns are now PRESENT
 (all-null) there, so GH #592's separate =declared_columns_present= failure
@@ -2086,7 +2127,16 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   - 3 pairs refused, each on a single =s16c= row: they would have served
     E2_439011 =Maïs en grain= 1 =Sac moyen=, E2_996003 =Igname= 5 =Sac gros= and
     E2_996008 =Autre= 8 =Sac gros=, totals that leave out the decoded disposition.
-    No new partial total is served.
+    No new partial total is served.  Since 2026-12-22 (maintainer ruling, item D)
+    the refusal is registered as a deletion,
+    =CotedIvoire::crop_production::harvest-from-dispositions-refused= (=rows: 0=,
+    =_/derivations.yml=): =ll.derivations('CotedIvoire')= and
+    =crop_production().attrs['derivations']= name it, and =derivation_inputs= returns
+    these 3 =s16d= records as recorded.  The pairs are recomputed on the decoded
+    values (=2021-22/_/mapping.py= =refused_harvest_pairs=): =derivation_inputs= reads
+    natively, and with the s16d quantities read as stored the set would be the
+    cotton and rubber 9,999s below (E2_703007, E2_1006012) instead of these three
+    (measured: a mutant that skips the decode).
   - The 2 derived totals of exactly 9,999 at base (rank 48: E2_703007 =Coton=,
     E2_1006012 =Hévéa=) are gone; the code was their only positive disposition.
     Derived rows 8,932 -> 8,930, and no served =Quantity= is 9,999 (8 at base).
@@ -2184,3 +2234,16 @@ Pinned by =tests/test_gh2295_person_keys.py=.
 person number in that file.  Measured 2026-12-22: in each of the 86 households exactly one line is
 left over on each side, both are the head, sex agrees on 86 of 86 and age on 86 of 86.  So the link
 is recoverable (=numind= 1 with no =membres__id= 1 is the head), but it is a rule, not a rename.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 21 people in 2018-19 and none in 2021-22.  Nobody
+else's age moves.  The rule does not reach 1985-89, whose babies are under "Ages of babies, 1985-89".
+
+=people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in each EHCVM wave's =mapping.py=).  Until this date it used the survey's nominal year
+minus the birth year, and disagreed with the roster for 502 people in 2018-19 and 797 in 2021-22.
+499 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.

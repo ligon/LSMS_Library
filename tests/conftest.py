@@ -72,8 +72,8 @@ def aws_creds_available() -> bool:
     (GH #1031).  ``DVCFileSystem`` never reads it (``local_tools._build_dvcfs``
     overrides ``credentialpath``), so a file there opened this gate on
     credentials the reader never sees; CI now writes (2), as a user has it.
-    ``data_access._check_remote_access`` still accepts it as a legacy
-    fallback (GH #1064).
+    ``data_access._check_remote_access`` no longer counts it either (GH #1064,
+    ruling 2026-12-21).
 
     ``s3_creds_path`` is loaded from ``lsms_library/config.py`` BY FILE, not
     imported: ``import lsms_library.config`` runs the package ``__init__``
@@ -200,6 +200,29 @@ def _build_keys_end_with_the_file():
     registry = sys.modules.get("lsms_library._build_registry")
     if registry is not None:
         registry.clear_caches()
+
+
+@pytest.fixture(autouse=True)
+def _pending_missing_code_reports_end_with_the_test():
+    """Forget the missing-code reports a test left waiting for a write.
+
+    A wave script run as ``__main__`` inside a test files its reports in
+    ``missing_codes._PENDING``, for the parquet it is about to write.  Where the
+    test replaces ``to_parquet``, nothing collects them, and the next parquet any
+    later test on that worker writes for the same country is stamped with them:
+    its warm read then has a ``missing_codes`` record that its cold read lacks
+    (``test_gh2361`` -> ``test_gh1091``, on PR #2404).
+    """
+    yield
+    codes = sys.modules.get("lsms_library.missing_codes")
+    if codes is not None:
+        codes._PENDING.clear()
+
+
+@pytest.fixture
+def site_q_detail(monkeypatch):
+    """Row detail in Site Q's messages, for a test of that text (GH #2354)."""
+    monkeypatch.setenv("LSMS_QUANTITY_DETAIL", "1")
 
 
 @pytest.fixture
