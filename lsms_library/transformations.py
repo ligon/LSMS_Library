@@ -8971,12 +8971,12 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
         plots and 9,905 of its 14,095 ``none`` plots omit only lines the
         household answered "No" (measured 2026-12-21, PR #2223 review), so
-        those totals omit nothing.  Nigeria has the same, smaller: about
-        2,600 of its no-quantity seed rows answer "no seed used" (``s11eq3``,
-        ``Nigeria/_/CONTENTS.org``), and at most 222 of its 926 partial
-        plots are named only for such lines (review bound).  A ``partial``
-        total is a lower bound only where an omitted line was an
-        application.
+        those totals omit nothing.  Nigeria has the same, much smaller: 900
+        of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
+        899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
+        its 25,693 ``none`` plots omit only such lines (measured 2026-12-23,
+        GH #2351).  A ``partial`` total is a lower bound only where an
+        omitted line was an application.
 
     Notes
     -----
@@ -11814,7 +11814,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     weight_col, height_col : str
         Measurement columns (kg, cm).
     age_col : str, default 'Age_months'
-        Child age in months.
+        Child age in months.  Malawi and Ethiopia serve years x 12 + months;
+        the WB code uses years x 12 there, so its scores differ (GH #2355).
     sex_col : str, default 'Sex'
         Child sex column, values ``male_value`` / ``female_value``.
     male_value, female_value : default 'M' / 'F'
@@ -11839,7 +11840,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     interpolation between its tabulated ``x`` points (WHO tables are at
     integer months / 0.1 cm — we interpolate linearly in ``x``, as the WHO
     macro does).  Because the reference is an explicit input, results match
-    the WB exactly when fed the same WHO igrowup tables.  ``bmiz06`` uses
+    the WB exactly when fed the same WHO igrowup tables and the same ages.  The
+    ages differ for Malawi and Ethiopia (see ``age_col``).  ``bmiz06`` uses
     ``BMI = weight / (height/100) ** 2``.
     """
     df = anthropometry

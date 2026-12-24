@@ -46,6 +46,7 @@ def invented_site_q(monkeypatch):
 
 
 @pytest.mark.parametrize("phase", ["1a", "1b", "2"])
+@pytest.mark.usefixtures("site_q_detail")
 def test_strict_site_q_report_never_serializes_local_rows(invented_site_q, phase):
     with pytest.raises(q.QuantityImplausibleError) as local:
         invented_site_q()
@@ -80,6 +81,7 @@ def test_strict_site_q_report_never_serializes_local_rows(invented_site_q, phase
     assert _HOUSEHOLD in repr(report["offenders"])  # Still useful locally.
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_nested_audit_does_not_unwind_an_outer_call(invented_site_q):
     def nested():
         _, _, inner, _ = scan._build(invented_site_q)
@@ -102,6 +104,7 @@ def test_strict_build_failure_keeps_only_a_safe_quantity_summary(invented_site_q
     assert not any(mark in packed for mark in (_HOUSEHOLD, _PLOT, "9000", "offenders"))
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_normal_local_warning_and_unrelated_exception_unchanged(invented_site_q, monkeypatch):
     monkeypatch.delenv("LSMS_QUANTITY_STRICT")
     with warnings.catch_warnings(record=True) as captured:
@@ -117,6 +120,7 @@ def test_normal_local_warning_and_unrelated_exception_unchanged(invented_site_q,
     assert error == "ValueError: unrelated failure containing the words QuantityImplausibleError"
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_strict_coverage_snapshot_and_render_do_not_expose_rows(invented_site_q, tmp_path):
     from docs_hooks import coverage_matrix as docs_coverage
     from lsms_library import coverage_matrix as coverage, diagnostics

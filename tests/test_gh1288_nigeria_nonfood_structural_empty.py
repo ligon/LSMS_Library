@@ -51,7 +51,7 @@ def test_w5_only_serves_typed_empty_without_build(nigeria, monkeypatch, waves):
     assert frame.empty and _is_constructed_empty(frame)
     assert frame.index.names == ['i', 't', 'v', 'j']
     assert frame.index.levels[2].dtype == pd.StringDtype()
-    assert list(frame.columns) == ['Expenditure']
+    assert list(frame.columns) == ['Expenditure', 'RecallWindow']  # GH #2326
     assert frame['Expenditure'].dtype == pd.Float64Dtype()
 
 

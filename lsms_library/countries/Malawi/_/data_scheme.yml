@@ -11,7 +11,7 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
+    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
     scripts:
       2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
       2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
@@ -20,7 +20,7 @@ Independent Wave Leaves:
       2024-25: ffa8b46c34fce46e85fe80c4ff7dd067b7996dff36fdabbeff4cc1338d1525c9
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
+    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0"
+    make: "10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -623,9 +623,13 @@ Data Scheme:
     # haz06/waz06/whz06/bmiz06).  We keep the PRE-zscore RAW measures:
     #   Weight      (hh_v08, kg),
     #   Height      (hh_v09, cm),
-    #   Age_months  (the .do `cage`: roster years hh_b05a x 12, falling back
-    #                to infant months-of-age hh_b05b -- self-describing for
-    #                the z-score transform),
+    #   Age_months  (roster years hh_b05a x 12 + the months beyond them,
+    #                hh_b05b; the .do `cage` leaves the months out, GH #2355.
+    #                The data hold months under age 6, in 2019-20 too, where
+    #                the form says under 5; without months, as for nearly
+    #                everyone older, it is years x 12.  In 2013-14 and the
+    #                2016-17 panel, people measured at Visit 2 have the Visit 2
+    #                age, hh_b06_3a / hh_b06_3b, as do those without a Visit 1 age),
     #   Sex         (roster hh_b03, normalised to F/M).
     # NO MUAC column: Module V records no mid-upper-arm circumference in any
     # IHS/IHPS wave (we carry only the columns the source actually records;
@@ -791,3 +795,19 @@ Data Scheme:
     NumberOfUnits: float
     Available: bool
     materialize: make
+
+  # GH #2292: the producer's rainfall for each IHPS panel household, 2016-17 and
+  # 2019-20.  `t` is the survey wave, `Period` the July-June weather year or
+  # `average`.  Product and NormalPeriod are blank: no guide we hold names the
+  # product or the years averaged.  See _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str

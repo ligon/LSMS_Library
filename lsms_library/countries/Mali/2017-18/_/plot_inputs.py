@@ -35,11 +35,13 @@ Variable map traced from MLI_EACI2.do (WB harmonised input section):
   pesticide: flag=s7dq27; pesticide qty/unit=s7dq30a1/a2, fungicide=
         s7dq30b1/b2, herbicide=s7dq30c1/c2, other=s7dq30d1/d2
   purchases (s7b): type=s7bq01 used?=s7bq02 bought?=s7bq08 qty=s7bq09a
-        value=s7bq09c (s7bq09b, the purchase unit, is not served).  s7bq02 is
+        unit=s7bq09b value=s7bq09c.  s7bq02 is
         "Avez vous utilisé ..." and s7bq08 "Avez-vous acheté ..."; s7bq03a-
         s7bq09c are asked only after s7bq02 Oui.  Purchased reads s7bq08 (GH
         #2214 review, ruling @ligon 2026-12-22); it read s7bq02 from 8d6aa0feb
-        until then.
+        until then.  Unit_purchased is s7bq09b through Mali's u table, the one
+        unit every amount line of the pair gives, NA where they disagree (GH
+        #2299, 2014-15's rule).
 """
 import sys
 
@@ -47,7 +49,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import CROP_NA, FARM_LEVEL, _unit_labels, eaci17_i as mali_i, plot_inputs_finalize
+from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i,
+                  plot_inputs_finalize)
 from mapping import _CROP_NA, _apply_tonne_code_rules
 
 WAVE = '2017-18'
@@ -238,6 +241,25 @@ hh_purch = _purchase_totals(purch)
 paid = (purch.groupby(['i', 'input'])['value'].sum(min_count=1)
         .rename('Value_purchased').reset_index())
 hh_purch = hh_purch.merge(paid, on=['i', 'input'], how='left', validate='one_to_one')
+# The purchase unit (GH #2299), through Mali's u table as 2014-15's s2dq09b is: the
+# s7bq09b card is Gramme, Kilogramme, Tonne, Litre, Sac, Sachet, Charette asine,
+# Charette bovine, Bidon, Boite, Autre, and the table holds every label (Kilogramme
+# -> Kg, the carts -> Cart (donkey) / Cart (ox), Boite -> Boite).  A label the table
+# does not hold would read NA, so it is refused.  A pair takes the one unit every
+# line carrying an amount gives, NA where they disagree or give none: other_inorganic
+# pools six s7b types, and 5 pairs record them in two units (a Complexe in
+# Kilogramme beside one in Sac or in carts).  Their quantity is still the sum of the
+# lines, as recorded.
+_unit = purch['s7bq09b'].astype('string').str.strip()
+purch['unit'] = _unit_labels(_unit)
+_unmapped = (_unit.notna() & _unit.ne('') & purch['unit'].isna()).to_numpy(dtype=bool)
+assert not _unmapped.any(), \
+    f"s7bq09b labels outside Mali's u table: {sorted(set(_unit[_unmapped]))}"
+_amount = purch[purch['qty'].notna()]
+_pair_unit = _amount.groupby(['i', 'input'])['unit'].agg(
+    lambda u: u.iloc[0] if u.notna().all() and u.nunique() == 1 else pd.NA)
+hh_purch = hh_purch.merge(_pair_unit.rename('Unit_purchased').reset_index(),
+                          on=['i', 'input'], how='left', validate='one_to_one')
 
 df = pd.concat(pieces, ignore_index=True)
 assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
@@ -249,7 +271,7 @@ assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
 # counted one purchase once per plot.  A plot row keeps what was asked about
 # the plot: its application, and the plot's own paid-for / acquisition answers
 # (seed s11cq12, organic 'Achat').  The Farm-level row carries no application
-# (Quantity NA) and no unit (the purchase unit s7bq09b is not served), and is
+# (Quantity NA; u Unknown), its purchase unit in Unit_purchased, and is
 # kept by the finalizer's content rule where something was bought or a
 # quantity recorded.
 #
@@ -301,6 +323,17 @@ served_unit = dict(zip(['kg', 'sac'],
 s7c1 = get_dataframe('../Data/eaci17_s07c1p2.dta')
 s11b = get_dataframe('../Data/eaci17_s11bp1.dta')
 df = _apply_tonne_code_rules(df, s7d, s7b, s7c1, s11b, served_unit)
+
+# Unit_purchased (GH #2299) on the Farm-level rows only, attached after the
+# finalizer and the tonne-code rules, neither of which carries it (as 2014-15).
+_units = pd.DataFrame({'i': hh_purch['i'].astype(str),
+                       'input': _input_labels(hh_purch['input']).astype(str),
+                       'Unit_purchased': hh_purch['Unit_purchased']})
+_keys = df.index.to_frame(index=False)
+_on_farm = _keys['plot_id'].eq(FARM_LEVEL).to_numpy()
+_unit = _keys[['i', 'input']].astype(str).merge(
+    _units, on=['i', 'input'], how='left', validate='many_to_one')['Unit_purchased']
+df['Unit_purchased'] = _unit.where(_on_farm).astype('string').to_numpy()
 
 assert len(df) > 0, "plot_inputs 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,input,crop) in plot_inputs 2017-18"

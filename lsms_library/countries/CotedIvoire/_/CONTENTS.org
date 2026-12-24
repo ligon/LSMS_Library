@@ -2133,7 +2133,16 @@ stay served.  Decoded at the read, tier B, in =_/missing_codes.yml=:
   - 3 pairs refused, each on a single =s16c= row: they would have served
     E2_439011 =Maïs en grain= 1 =Sac moyen=, E2_996003 =Igname= 5 =Sac gros= and
     E2_996008 =Autre= 8 =Sac gros=, totals that leave out the decoded disposition.
-    No new partial total is served.
+    No new partial total is served.  Since 2026-12-22 (maintainer ruling, item D)
+    the refusal is registered as a deletion,
+    =CotedIvoire::crop_production::harvest-from-dispositions-refused= (=rows: 0=,
+    =_/derivations.yml=): =ll.derivations('CotedIvoire')= and
+    =crop_production().attrs['derivations']= name it, and =derivation_inputs= returns
+    these 3 =s16d= records as recorded.  The pairs are recomputed on the decoded
+    values (=2021-22/_/mapping.py= =refused_harvest_pairs=): =derivation_inputs= reads
+    natively, and with the s16d quantities read as stored the set would be the
+    cotton and rubber 9,999s below (E2_703007, E2_1006012) instead of these three
+    (measured: a mutant that skips the decode).
   - The 2 derived totals of exactly 9,999 at base (rank 48: E2_703007 =Coton=,
     E2_1006012 =Hévéa=) are gone; the code was their only positive disposition.
     Derived rows 8,932 -> 8,930, and no served =Quantity= is 9,999 (8 at base).

@@ -200,6 +200,35 @@ def default_snapshot_path() -> Path:
     return _repo_root() / ".coder" / "coverage" / "latest.csv"
 
 
+#: GH #2093 (ruling 2026-12-21): the snapshot a wheel ships.  It is a git-ignored
+#: copy of ``.coder/coverage/latest.csv`` that ``make package-snapshot`` stages
+#: immediately before a build, and ``scripts/check_wheel_snapshot.py`` checks
+#: the built wheel against the journal, so a wheel carries the snapshot of the
+#: commit it was built from.  The journal stays the only tracked copy.
+PACKAGED_SNAPSHOT = "coverage_snapshot.csv"
+
+
+def packaged_snapshot_path() -> Path:
+    """The snapshot shipped as package data (GH #2093).  Read-only: nothing
+    writes here (``save_snapshot`` resolves :func:`default_snapshot_path`)."""
+    return Path(__file__).resolve().parent / PACKAGED_SNAPSHOT
+
+
+def _read_snapshot_path(snapshot: Path | None = None) -> Path:
+    """Where :func:`coverage` reads: an explicit *snapshot*, then
+    ``LSMS_COVERAGE_SNAPSHOT``, then ``.coder/coverage/latest.csv`` in the
+    working directory and beside the package (a checkout), and last the copy
+    shipped in the package (a wheel, GH #2093).  An explicit or environment
+    path is used as given, so a missing one is reported rather than replaced."""
+    if snapshot is not None:
+        return Path(snapshot)
+    path = default_snapshot_path()
+    if os.environ.get("LSMS_COVERAGE_SNAPSHOT") or path.exists():
+        return path
+    packaged = packaged_snapshot_path()
+    return packaged if packaged.is_file() else path
+
+
 def default_blessed_path() -> Path:
     return _repo_root() / ".coder" / "coverage" / "blessed.csv"
 
@@ -1332,7 +1361,10 @@ def coverage(refresh: bool | str = False, *, countries=None, features=None,
     countries, features : list[str] | None
         Restrict a refresh; ignored when reading the snapshot.
     snapshot : Path | None
-        Override the snapshot location (env ``LSMS_COVERAGE_SNAPSHOT`` also works).
+        Override the snapshot location (env ``LSMS_COVERAGE_SNAPSHOT`` also
+        works).  Without either, a checkout's ``.coder/coverage/latest.csv``
+        (working directory, then beside the package) and last the snapshot
+        shipped in the package, which a wheel carries (GH #2093).
 
     Returns
     -------
@@ -1348,7 +1380,7 @@ def coverage(refresh: bool | str = False, *, countries=None, features=None,
             f"got {refresh!r}"
         )
 
-    path = Path(snapshot) if snapshot is not None else default_snapshot_path()
+    path = _read_snapshot_path(snapshot)
     if not path.exists():
         raise FileNotFoundError(
             f"No coverage snapshot at {path}. Run `make matrix` (or "

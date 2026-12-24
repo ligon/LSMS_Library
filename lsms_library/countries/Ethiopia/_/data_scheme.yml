@@ -39,6 +39,22 @@ Data Scheme:
     Latitude: float
     Longitude: float
 
+  # GH #2294: the producer's rainfall for each household.  `t` is the survey wave,
+  # `Period` the weather year or `average`.  Not 2013-14; no starts in 2011-12 or
+  # 2018-19 (ruling 2026-12-23), where a row carries its registry key.  See
+  # _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str
+
   shocks:
     # GH #875: ONE builder.  No `materialize:` here, so the YAML path
     # (`{wave}/_/data_info.yml`) is what serves every wave, W5 included.  The
@@ -302,21 +318,22 @@ Data Scheme:
 
   crop_disposition:
     # GH #2125 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
-    # Section 11 (CROP DISPOSITION), every wave: one row per section 11 line
-    # (household x holder x crop; tree/fruit/root crops are in section 12, not
-    # read) and per use the wave asks.  The uses, by wave, and their questions are
+    # Section 11 (CROP DISPOSITION), every wave, and section 12 (tree, fruit and
+    # root crops), W1-W3: one row per line (household x holder x crop) and per use
+    # the wave asks.  The uses, by wave, and their questions are
     # in _/ethiopia_crop_disposition.py and CONTENTS.org: `given` is W1-W3 Q10
     # ("gifts or reimbursements for land, labour", in-kind payments included);
     # W4/W5 ask `paid_in_kind` (Q19, land, labour OR inputs) and `other` (Q20,
-    # feed, seed, gifts) instead of W1-W3's separate uses.  W2/W3 ask what "was
-    # (or will be)" used.  Only the sale and the stock are gated (`gate-no`,
+    # feed, seed, gifts) instead of W1-W3's separate uses.  `use_timing` marks the uses
+    # W2/W3 ask as "was (or will be)".  In section 11 only the sale and the stock are gated (`gate-no`,
     # Quantity 0).  W1, and W2's sale and stock, are kilos plus grams: Quantity
     # the kilos (u = 'Kg', u_source = 'instrument'), Quantity_g the grams, never
     # added.  production_obs is crop_production's Farm-level coordinate
-    # reported:s11:<holder>:<code>, with :<line> where a line repeats.  The sold
-    # rows are crop_production's section 11 sales: never add the tables.  The
-    # shares (W1-W3 Q22, W4/W5 Q27) are not served.  Feature(): plot_id =
-    # 'Farm-level'.
+    # reported:s11:<holder>:<code> (reported:s12: in section 12), with :<line>
+    # where a line repeats.  The sold rows are crop_production's sales: never add
+    # the tables.  The shares (W1-W3 Q22 and section 12's Q19, of production;
+    # W4/W5 Q27, of the stock) are rows of their own under the share_* uses: a
+    # Percent and no amount.  Feature(): plot_id = 'Farm-level'.
     index: (t, i, j, production_obs, use)
     Quantity: float
     u: str
@@ -339,9 +356,17 @@ Data Scheme:
       type: float
       optional: true
     # A loss recorded as a percentage of the harvest (W1 Q15c, W2/W3 Q15 _4,
-    # W4/W5 Q21a3).
+    # W4/W5 Q21a3; section 12's Q12), and every share_* row.
     Percent:
       type: float
+      optional: true
+    # What Percent is a share of: production | stock.
+    percent_of:
+      type: str
+      optional: true
+    # realised | realised-or-planned | planned, by the wave's wording.
+    use_timing:
+      type: str
       optional: true
     Response: str
     source_variable: str
@@ -499,11 +524,16 @@ Data Scheme:
     #   MUAC        mid-upper-arm circumference -- declared for cross-country
     #               alignment but legitimately ALL-NaN for Ethiopia: NO ESS
     #               wave asks a MUAC question.
-    #   Age_months  child age in completed months, and
+    #   Age_months  age in months: §1 years x 12 + the months beyond them
+    #               (GH #2355).  W1 records these children in months only.
+    #               Months are asked under age 5 (W1, W4), 7 (W2), 9 (W3) or
+    #               8 (W5); hardly anyone older has them, and without them
+    #               it is years x 12.  And
     #   Sex         M/F,
     #               both joined from the §1 roster so the row is
     #               self-describing for the downstream z-score transform
-    #               (the WB ``cage = age*12``; ``female = sex==2``).
+    #               (the WB ``cage = age*12`` leaves the months out;
+    #               ``female = sex==2``).
     #
     # This is a DISTINCT feature from ``nutrition`` (nutrient intake), NOT a
     # reuse of it.  The WHO-2006 z-scores (haz06/waz06/whz06/bmiz06) and
@@ -665,6 +695,26 @@ Data Scheme:
     Price: float
     Quantity: float
     materialize: make
+
+  nonfood_expenditures:
+    # GH #2327: what the household paid for each non-food item, Birr as recorded.
+    # Every wave asks one list over the last month and one over the last 12
+    # months; RecallWindow says which.  Never annualised.  No item is in both
+    # lists, so the window is a column and not an index level.
+    #
+    # An NA Expenditure means the amount is not known.  It is NOT evidence of a
+    # purchase:
+    #                                    2011-12  2013-14  later waves
+    #   Yes/No question left blank         1,368      116            0
+    #   Yes, amount left blank                 0       32  3 (2021-22)
+    # In 2011-12, 1,305 of the blanks are 57 households, most of them not
+    # interviewed.  A No has no row.  Nor has an item the wave did not ask or did
+    # not release, and then the label is nowhere in the wave.  Labels, recorded zeros and what
+    # the forms ask: _/CONTENTS.org.
+    index: (t, i, j)
+    Expenditure: float
+    RecallWindow: str
+    Answer: str   # yes, no, blank or undocumented
 
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.  Do

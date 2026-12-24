@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
+from lsms_library.ehcvm import derive_unknown_manure_total, stamp_unknown_manure_total
 from lsms_library.local_tools import get_dataframe, get_categorical_mapping, to_parquet
 from senegal import i
 from s16b_2021 import s16b_plot_inputs
@@ -23,6 +24,12 @@ def build():
     frame = s16b_plot_inputs(raw, household_id=i,
                             input_map=maps['harmonize_input'],
                             seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
+    # GH #2343 (ruling @ligon 2026-12-23): an organic total of 98 is unknown where one of the
+    # household's own 16A.24 amounts is the corralling code 98.  Quantity is NA and the row
+    # carries the registry key; u and the raw transport (s16bq03a included) are unchanged.
+    s16a = get_dataframe('../Data/s16a_me_sen2021.dta', convert_categoricals=False)
+    frame = stamp_unknown_manure_total(frame, derive_unknown_manure_total(frame, s16a),
+                                       'Senegal')
     to_parquet(frame, 'plot_inputs.parquet')
 
 

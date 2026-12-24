@@ -11,8 +11,10 @@ at the table that did, not relabel them".  Uganda ``income`` sums
 
 A dependency that cannot be read still has its registered keys listed, at
 ``rows: None`` ("count unread"; ``rows: 0`` is "read, and none"), with a
-``DerivationPointerWarning``, and the failure is remembered for the life of
-the process (review of PR #2305, F1 and F2).
+``DerivationPointerWarning``, and the failure is remembered in the process
+until the dependency's country parquet is written or removed (review of PR
+#2305, F1 and F2; review of PR #2318, F-A and F-C; review e0bf26cc, R-1, R-2
+and R-4).
 
 Tiers: synthetic (always run, no credentials) and held Uganda (credential
 gated).
@@ -22,6 +24,8 @@ from __future__ import annotations
 import importlib.util
 import inspect
 import json
+import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -70,6 +74,8 @@ class _Fake:
         self._country_cache_dependencies = graph
         self.calls = []
         self._summaries, self._fail = summaries, fail
+        self.on_read = None             # a side effect of the read, before it fails
+
 
     def __getattr__(self, dep):
         if dep.startswith('_'):
@@ -77,6 +83,8 @@ class _Fake:
 
         def read(**kwargs):
             self.calls.append((dep, kwargs.get('waves')))
+            if self.on_read is not None:
+                self.on_read(dep)
             if self._fail == dep:
                 raise _StrictLeverError('nested read refused')
             out = pd.DataFrame()
@@ -105,6 +113,54 @@ def _uganda_fake(fail='earnings', other=None):
 
 def _unread(fake_summary):
     return {k: v for k, v in fake_summary.items() if v['in'] == 'earnings'}
+
+
+@pytest.fixture
+def root(monkeypatch, tmp_path):
+    """A private data root.  The memo key stats ``<root>/<country>/var/<dep>.parquet``,
+    so a memo test must not see the session's real root, where another worker
+    may be building Uganda's ``earnings``."""
+    monkeypatch.setattr(C, 'data_root', lambda *a: tmp_path)
+    return tmp_path
+
+
+def _built(root, country='Uganda', dep='earnings', ns=None):
+    """Write (or rewrite) a dependency's country parquet, with a chosen mtime."""
+    path = root / country / 'var' / f'{dep}.parquet'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'stand-in')
+    if ns is not None:
+        os.utime(path, ns=(ns, ns))
+    return path
+
+
+COUNTS = {GATE: 11_741, DROPPED: 0, EST: 862, PART: 48}
+
+
+def _earnings_fake():
+    """Uganda ``income`` <- ``earnings`` alone, failing until ``_fail`` is cleared."""
+    return _Fake({'income': ('earnings',)},
+                 {'earnings': {k: _entry(n, 'earnings', ('Earnings',)) for k, n in COUNTS.items()}},
+                 name='Uganda', fail='earnings')
+
+
+def _point(fake, frame=None):
+    """One pointer call: the earnings rows it lists, and its warnings' text."""
+    df = _frame() if frame is None else frame
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter('always')
+        C._point_at_upstream_derivations(fake, df, 'income')
+    said = [str(w.message) for w in seen if issubclass(w.category, C.DerivationPointerWarning)]
+    got = {k: v['rows'] for k, v in (df.attrs.get('derivations') or {}).get('Uganda', {}).items()
+           if v['in'] == 'earnings'}
+    return got, said
+
+
+def _reads(fake, dep='earnings'):
+    return len([c for c in fake.calls if c[0] == dep])
+
+
+UNREAD = dict.fromkeys(COUNTS)
 
 
 # ---------------------------------------------------------------------------
@@ -190,17 +246,19 @@ def test_a_failed_read_lists_the_registered_keys_unread():
     assert got[EST]['columns'] == ['Earnings']
 
 
-def test_an_unread_entry_gives_way_to_a_count_from_a_later_dependency():
+@pytest.mark.parametrize('count', [0, 5])
+def test_an_unread_entry_gives_way_to_a_count_from_a_later_dependency(count):
+    """A count of 0 is a count: it replaces an unread entry as 5 does (F-C)."""
     df = _frame()
     with pytest.warns(C.DerivationPointerWarning):
         C._point_at_upstream_derivations(
-            _uganda_fake(other={GATE: _entry(5, 'earnings')}), df, 'income')
+            _uganda_fake(other={GATE: _entry(count, 'earnings')}), df, 'income')
     got = df.attrs['derivations']['Uganda']
-    assert got[GATE] == _entry(5, 'earnings')
+    assert got[GATE] == _entry(count, 'earnings')
     assert got[EST]['rows'] is None
 
 
-def test_a_failed_read_is_remembered_for_the_process():
+def test_a_failed_read_is_remembered_for_the_process(root):
     """F2: the repeat call does not try again, still warns, still lists unread."""
     fake = _uganda_fake()
     for attempt in range(2):
@@ -217,7 +275,7 @@ def test_a_failed_read_is_remembered_for_the_process():
 
 @pytest.mark.parametrize('change', ['waves', 'data_root', 'countries_root', 'lever',
                                     'assume_cache_fresh'])
-def test_a_different_request_root_or_lever_tries_again(change, monkeypatch, tmp_path):
+def test_a_different_request_root_or_lever_tries_again(change, root, monkeypatch, tmp_path):
     fake = _uganda_fake()
     with pytest.warns(C.DerivationPointerWarning):
         C._point_at_upstream_derivations(fake, _frame(), 'income')
@@ -236,6 +294,211 @@ def test_a_different_request_root_or_lever_tries_again(change, monkeypatch, tmp_
         C._point_at_upstream_derivations(fake, frame, 'income')
     assert not any('remembered' in str(w.message) for w in seen)
     assert len([c for c in fake.calls if c[0] == 'earnings']) == 2
+
+
+def test_a_failure_is_remembered_per_country(root):
+    """Two countries with a dependency of the same name do not share a
+    failure: the second country reads and counts (F-C)."""
+    _point(_earnings_fake())
+    good = _Fake({'income': ('earnings',)},
+                 {'earnings': {'Testland::earnings::k': _entry(4, 'earnings')}})
+    df = _frame()
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', C.DerivationPointerWarning)
+        C._point_at_upstream_derivations(good, df, 'income')
+    assert good.calls == [('earnings', ['w1', 'w2'])]
+    assert df.attrs['derivations'] == {'Testland': {'Testland::earnings::k': _entry(4, 'earnings')}}
+
+
+def test_a_registry_that_cannot_be_read_never_raises(root, monkeypatch):
+    """After a failed read the registry lookup is guarded too: a malformed
+    ``derivations.yml`` raises ``ValueError`` in the loader.  Nothing is listed
+    for that dependency, it still warns, and a later dependency's keys are
+    still listed (F-C)."""
+    D = importlib.import_module('lsms_library.derivations')
+
+    def broken(*args, **kwargs):
+        raise ValueError('Uganda::earnings::gate-zero: unknown field(s)')
+    monkeypatch.setattr(D, 'summary_for_frame', broken)
+    fake = _uganda_fake(other={'Uganda::other::k': _entry(2, 'other')})
+    df = _frame()
+    with pytest.warns(C.DerivationPointerWarning, match=r"could not read 'earnings'.*0 registered key"):
+        C._point_at_upstream_derivations(fake, df, 'income')
+    assert df.attrs['derivations'] == {'Uganda': {'Uganda::other::k': _entry(2, 'other')}}
+
+
+def test_a_build_after_the_outage_retries(root):
+    """F-A, the reviewer's first run: ``earnings`` cannot be read and its
+    parquet is absent; the repeat during the outage is remembered; the outage
+    ending alone does not retry (no build yet); ``earnings()`` succeeding
+    writes the parquet, and the next call counts."""
+    fake = _earnings_fake()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' not in said[0]
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    assert "until the country parquet of 'earnings' is written or removed" in said[0]
+    fake._fail = None
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    _built(root)
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 2 and said == []
+
+
+def test_a_rebuild_or_a_cache_clear_retries(root):
+    """F-A, the reviewer's second run: the parquet is present when the read
+    fails.  A rewrite (a new mtime) retries; ``cache clear`` (the parquet
+    removed) retries; each new failure is remembered in its turn; the rebuild
+    after the clear writes the parquet and the next call counts."""
+    path = _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    _point(fake)
+    _point(fake)
+    assert _reads(fake) == 1
+    _built(root, ns=2_000_000_000)
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 2 and 'remembered' not in said[0]
+    _point(fake)
+    assert _reads(fake) == 2
+    path.unlink()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 3 and 'remembered' not in said[0]
+    _point(fake)
+    assert _reads(fake) == 3
+    fake._fail = None
+    _built(root, ns=3_000_000_000)
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 4 and said == []
+
+
+def test_another_parquet_changing_does_not_retry(root):
+    """Only the dependency's own country parquet is in the key: the table's
+    own, another dependency's, or another country's do not retry."""
+    fake = _earnings_fake()
+    _point(fake)
+    _built(root, dep='income')
+    _built(root, dep='enterprise_income')
+    _built(root, country='Mali')
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+
+
+@pytest.mark.parametrize('effect', ['evicts', 'writes'])
+def test_a_read_that_changes_the_parquet_and_fails_is_remembered(root, effect):
+    """The failure is stored under the key as the read left it.  A failed
+    rebuild can evict the stale parquet first, or write it and fail after;
+    either way the repeat is remembered and does not pay again."""
+    path = root / 'Uganda' / 'var' / 'earnings.parquet'
+    if effect == 'evicts':
+        _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    fake.on_read = ((lambda dep: path.unlink()) if effect == 'evicts' else
+                    (lambda dep: _built(root, ns=2_000_000_000)))
+    _point(fake)
+    fake.on_read = None
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+
+
+def test_a_failure_remembered_while_absent_does_not_return_when_absent_again(root):
+    """R-1, the reviewer's real-data sequence: a failure with the parquet
+    absent, remembered through the outage; ``earnings()`` builds the parquet
+    and the counts return; then ``cache clear --method earnings`` removes it.
+    The parquet is absent again, as it was when the failure was stored, but
+    the call that saw it built dropped the entry, so the next call reads."""
+    fake = _earnings_fake()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    fake._fail = None
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+    path = _built(root)
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 2 and said == []
+    assert not C._FAILED_DEPENDENCY_READS
+    path.unlink()
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 3 and said == []
+
+
+def test_a_rewrite_one_millisecond_later_retries(root):
+    """R-4: the whole ``mtime_ns`` counts, not whole seconds.  The same
+    bytes rewritten in place (same size, same inode) 1 ms later, the clock
+    step on ``/local``, retry the read."""
+    path = _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    _point(fake)
+    ino = path.stat().st_ino
+    _built(root, ns=1_001_000_000)
+    assert path.stat().st_ino == ino and path.stat().st_size == len(b'stand-in')
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 2 and 'remembered' not in said[0]
+
+
+@pytest.mark.parametrize('change', ['size', 'inode'])
+def test_a_rewrite_that_keeps_the_mtime_retries(root, change):
+    """R-2: on Lustre the mtime steps a whole second, and ``os.replace`` can
+    carry an old mtime.  A rewrite with the same mtime retries when it changes
+    the size, or the inode."""
+    path = _built(root, ns=1_000_000_000)
+    fake = _earnings_fake()
+    _point(fake)
+    before = path.stat()
+    if change == 'size':
+        path.write_bytes(b'a longer stand-in')
+    else:
+        new = path.with_name('earnings.parquet.new')
+        new.write_bytes(b'stand-in')
+        os.replace(new, path)
+    os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+    after = path.stat()
+    assert after.st_mtime_ns == before.st_mtime_ns
+    assert (after.st_size != before.st_size) if change == 'size' else (after.st_ino != before.st_ino)
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 2 and 'remembered' not in said[0]
+
+
+def test_a_parquet_that_cannot_be_stated_for_another_reason_still_reads(root):
+    """R-4: any ``OSError`` from the stat means "no state", not only
+    ``FileNotFoundError``.  Here ``var`` is a file, so the stat raises
+    ``NotADirectoryError``; the read still happens and counts."""
+    (root / 'Uganda').mkdir(parents=True)
+    (root / 'Uganda' / 'var').write_bytes(b'not a directory')
+    fake = _earnings_fake()
+    fake._fail = None
+    got, said = _point(fake)
+    assert got == COUNTS and _reads(fake) == 1 and said == []
+
+
+def test_a_key_that_raises_after_the_failed_read_keeps_the_first(root, monkeypatch):
+    """R-4: recomputing the key after a failed read is guarded.  If it
+    raises, the failure is stored under the key from before the read, the
+    pointer itself does not raise, and the repeat is remembered."""
+    real, n = C._dependency_read_key, [0]
+
+    def second_call_raises(*args):
+        n[0] += 1
+        if n[0] == 2:
+            raise RuntimeError('stat refused')
+        return real(*args)
+    monkeypatch.setattr(C, '_dependency_read_key', second_call_raises)
+    fake = _earnings_fake()
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and n[0] == 2
+    got, said = _point(fake)
+    assert got == UNREAD and _reads(fake) == 1 and 'remembered' in said[0]
+
+
+def test_the_remembered_warning_names_every_setting_that_retries(root):
+    """R-5: the warning lists what the guide lists."""
+    fake = _earnings_fake()
+    _point(fake)
+    got, said = _point(fake)
+    for setting in ('wave request', 'data root', 'config root', 'assume_cache_fresh', 'LSMS_*'):
+        assert setting in said[0], setting
 
 
 def test_a_successful_read_is_not_remembered():
