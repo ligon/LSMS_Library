@@ -368,6 +368,27 @@ def test_control_answers_reach_their_own_long_row(plot_features_for_wave):
         pd.testing.assert_series_equal(kept["Certificate"], want)
 
 
+def test_village_council_land_has_no_certificate_answer_in_2020_21(plot_features_for_wave):
+    nan = float("nan")
+    history, sec02, sec3a, sec3b = _history()
+    # Plots 1, 3: code 4, 28a blank, a document (4) or none (8) in 28d.  Plot 4:
+    # code 4 with a recorded "no certificate".  In 3B, plot 1 is code 4.
+    sec3a = sec3a.assign(ag3a_25=[4, nan, 4, 4], ag3a_28a=[nan, nan, nan, 3], ag3a_28d=[4, nan, 8, 8])
+    sec3b = sec3b.assign(ag3b_25=[4, 7, nan], ag3b_28a=[nan] * 3, ag3b_28d=[8, 8, nan])
+
+    def certificate(catalog):
+        out, _ = T.modern_plot_features("2020-21", catalog, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
+                                        ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
+        return {(k[2], k[3].split()[0]): (None if pd.isna(v) else bool(v))
+                for k, v in out["Certificate"].items()}
+
+    assert certificate(5639) == {("1", "long"): None, ("2", "long"): None, ("3", "long"): None,
+                                 ("4", "long"): False, ("1", "short"): None, ("3", "short"): False}
+    # 2019-20's form does not send code 4 to the certificate question.
+    assert certificate(3885) == {("1", "long"): False, ("2", "long"): None, ("3", "long"): False,
+                                 ("4", "long"): False, ("1", "short"): False, ("3", "short"): False}
+
+
 def test_use_and_reason_words_are_declared():
     columns = _canonical()["Columns"]["plot_features"]
     scheme = load_yaml(TZ / "_/data_scheme.yml")["Data Scheme"]["plot_features"]
@@ -502,14 +523,15 @@ def test_served_flags_and_rented_out_by_round_sample_and_season(served):
 
 # Certificate True / False / NA.  Rounds 1-4 are as before issue 2427.  2019-20
 # has 275 long rows NA that were False (acquisition and title questions blank);
-# 2020-21 has 961 (951 plots given up and 10 others).
+# 2020-21 has 961 (951 plots given up and 10 others), and 187 long and 33 short
+# rows of land allocated by the village council (certificate question blank).
 SERVED_CERTIFICATE = {
     ("2008-09", "long rains"): (377, 4749, 2), ("2008-09", "short rains"): (3, 82, 1322),
     ("2010-11", "long rains"): (639, 5399, 0), ("2010-11", "short rains"): (2, 29, 1377),
     ("2012-13", "long rains"): (1034, 6411, 2), ("2012-13", "short rains"): (0, 26, 1666),
     ("2014-15", "long rains"): (921, 4701, 12), ("2014-15", "short rains"): (1, 21, 2052),
     ("2019-20", "long rains"): (315, 1638, 352), ("2019-20", "short rains"): (19, 194, 2),
-    ("2020-21", "long rains"): (1123, 4427, 1010), ("2020-21", "short rains"): (139, 701, 5),
+    ("2020-21", "long rains"): (1123, 4240, 1197), ("2020-21", "short rains"): (139, 668, 38),
 }
 
 
