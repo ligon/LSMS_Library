@@ -546,24 +546,36 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
   wrapper, `out/civ-cand4`, at `f5391bec7`, whose code is `03af64312`'s): 1,031 tests, 1,030
   passed, 0 failures, 0 errors, 1 skip (`test_feature_canonical_index.py`, declared); marked skips
   0.  A first run at `03af64312`, with six workers, reported one error, which its JUnit file (lost
-  with the work directory) does not name; the rerun with four workers had none.
-- Unit tier as `ci.yml` runs it (`out/civ-unit2`, at `f5391bec7`, eight workers): 23,156 passed,
-  7,509 skipped, 4 xfailed, 3 failed.  A worker crashed, xdist's scheduler then stalled, and the run
-  was stopped at 99%; the six files it never reached pass alone (`out/civ-unit5`, 6 passed).  The
-  three failures, rerun alone at this head and at `9e88bb898` on the same node (`out/civ-unit3`,
-  `civ-unit3b`, `civ-unit4`), fail or skip the same way at both, and neither country's hashes move
-  on this branch:
-  - `test_gh1288_mali_2018_plot_features_named_source` (2 waves) and
-    `test_gh1288_malawi_2016_plot_features_named_source`: each cold build runs in a subprocess with
-    a 75 s limit, and all three time out at both commits under load.  With one worker the Mali pair
-    passes (53 s and 71 s) and the Malawi test times out at its fourth build.
+  with the work directory) does not name; the rerun with four workers had none.  The 24 hold all five
+  changed test files, so this is the one data run of them as edited.  Of the other test files that
+  name Côte d'Ivoire, none reads its `plot_inputs`, its missing-code reports or a hash of its tables
+  (checked with `rg`, not run); its other 21 tables are frame-equal (the cold builds above).
+- Unit tier as `ci.yml` runs it, without credentials (`out/civ-unit2`, at `f5391bec7`, eight
+  workers): 23,156 passed, 7,509 skipped, 4 xfailed, 3 failed, of 30,672 that ran.  A worker
+  crashed, xdist's scheduler then stalled, and the run was stopped at 99%.  Completeness was checked
+  by file, not by test: the six files with no recorded test pass alone (`out/civ-unit5`, 6 passed).
+  The three failures were rerun alone at this head and at `9e88bb898` (this branch before the
+  corrections, not development) on the same node (`out/civ-unit3`, `civ-unit3b`, `civ-unit4`,
+  `civ-mwb`, `civ-mwh`).  Malawi's and Mali's hashes do not move on this branch.
+  - `test_gh1288_mali_2018_plot_features_named_source` (2 waves): each cold build runs in a
+    subprocess with a 75 s limit.  Both time out at both commits with three workers, and pass at
+    this head with one (53 s and 71 s).
+  - `test_gh1288_malawi_2016_plot_features_named_source`: has not passed on this node at either
+    commit.  Run alone with one worker, both time out at its first build; at this head, beside the
+    other two files, it timed out at its fourth.
   - `test_gh2210_metrology_sales::test_malawi_sales_fit_and_withhold_a_household`: its fixture
-    builds Malawi 2019-20 `crop_production` cold, `make` exits 2 at both commits, and the test
-    skips (571 s at the base).  Under load it passed pytest's 600 s limit, which kills the worker.
+    builds Malawi 2019-20 `crop_production` cold, `make` exits 2, and the test skips (at the base
+    with three workers, 571 s; at this head with one, 373 s).  At this head with three or eight
+    workers it took the worker down instead, consistent with pytest's 600 s limit; no timeout
+    banner was captured.
+  - None of the three fails on GitHub's runners: development's `ci.yml` run 51657214609
+    (`555f16471`), 23,649 passed, 0 failed.
 
-  A first run at `03af64312` (`out/civ-unit`) stopped at 64% the same way; its failure
-  (`test_niger_make_integration`, `people_last7days`) and the test on its crashed worker
-  (`test_gh1696_parcel_country_carrier`, Mali) both pass in the run above.
+  A first run at `03af64312` (`out/civ-unit`) stopped at 64% after two worker crashes and an xdist
+  `INTERNALERROR` (`KeyError: <WorkerController gw9>`); its failure (`test_niger_make_integration`,
+  `people_last7days`) and the test on a crashed worker (`test_gh1696_parcel_country_carrier`,
+  Mali) both pass in the run above.  Across these runs four workers went down; none printed
+  `terminate called without an active exception`.
 - Mutants (`out/civ-mut`, `scripts-agwem/civpay/civ_mut.py`, at `03af64312`; the CIV tests of five
   files, 51 on the clean tree, all passing): every one killed.
 
@@ -687,8 +699,9 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 >   So merging re-warms those five countries.
 > - Tests (ledger §9b): the changed files 217 of 217 through the CI wrapper; the 24 related data
 >   files 1,030 of 1,031, with one declared skip; the unit tier 23,156 passed, and its 3 failures
->   fail or skip the same way at the base; 11 mutants, all killed; no
->   `terminate called without an active exception`.
+>   (Malawi and Mali, whose hashes do not move) fail or skip the same way at `9e88bb898`, this
+>   branch before the corrections, and none fails on GitHub's development runners; 11 mutants, all
+>   killed; no `terminate called without an active exception`.
 >
 > **Still open for the maintainer** (served as filed; ledger §7):
 > - quantities bought equal to the amount paid;
