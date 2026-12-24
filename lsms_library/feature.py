@@ -261,12 +261,6 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         (_CROP_USES_ATTRS_KEY,),
         _merge_into(_CROP_USES_ATTRS_KEY, _crop_uses_merge_attrs),
     ),
-    # GH #2395: crop_expenditures' counts by step and note, {country: record}.
-    _AttrsCarrier(
-        "crop_expenditures",
-        (_crop_expenditures.ATTRS_KEY,),
-        _merge_into(_crop_expenditures.ATTRS_KEY, _crop_expenditures.merge_attrs),
-    ),
     # GH #2212: consumption(harmonised=True)'s per-wave report, {country: {t: ...}}.
     _AttrsCarrier(
         "consumption_harmonised",
@@ -285,6 +279,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "unknown_age_members",
         ("unknown_age_members",),
         _merge_into("unknown_age_members", _unknown_age_merge_attrs),
+    ),
+    # GH #2395: crop_expenditures' counts by step and note, {country: record}.
+    _AttrsCarrier(
+        "crop_expenditures",
+        (_crop_expenditures.ATTRS_KEY,),
+        _merge_into(_crop_expenditures.ATTRS_KEY, _crop_expenditures.merge_attrs),
     ),
 )
 

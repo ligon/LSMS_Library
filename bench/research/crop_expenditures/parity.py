@@ -3,6 +3,8 @@
 The prototype (``final.py``, all approved rules) and ``lsms_library.crop_expenditures`` on the same served
 tables, row by row, in ten rounds.  The prototype pools Burkina's cart labels for every input; the approved
 rule names manure and compost only, so the module is run both ways.
+It was run on the module at 3105369cc.  Later commits hold the last five approved points (ledger, 4.10), which the
+prototype lacks, so they differ from it by those.
 """
 import sys
 from dataclasses import replace

@@ -258,6 +258,7 @@ def test_crop_sales_price_seed_last_and_only_seed():
 def test_sales_that_never_price_their_seed(crop, note):
     row = of(table([seeds(crop)], [sale(f's{k}', crop, 10, 2000) for k in range(6)]), 'h')
     assert pd.isna(row.Price) and notes(row) == [note]
+    assert row[['Price_source', 'Price_level', 'Price_households']].isna().all()
 
 
 def test_a_sale_far_off_its_country_median_prices_nobody():
@@ -280,6 +281,8 @@ def test_a_payment_for_the_seed_used_prices_that_household_only():
     assert (p.Expenditure, p.Quantity) == (3000, 10)                     # the payment stands beside the use it is for
     assert pd.isna(of(out, 'h').Price)
     assert (m.Value, m.Quantity, notes(m)) == (3000, 15, [X.PART])       # the other plot has no payment
+    m = of(table(rows, [sale(f's{k}', 'Riz', 10, 2000) for k in range(3)], rules=rules), 'm')
+    assert (m.Value, notes(m)) == (3000 + 5 * 200, [])                   # and takes the next price where there is one
     assert pd.isna(of(table(rows, rules=X.Rules(use_from_plots=(W,))), 'p0', u='Kg').Price)
 
 
@@ -328,6 +331,12 @@ def test_a_total_far_from_the_households_plot_answers_is_noted(total, plots, own
     assert pd.isna(row.Value) if note == X.PLOTS_HIGH else row.Value == total * 100
     counted = table(rows).attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['notes']
     assert counted == ({note: {'rows': 1, 'Value': 0. if note == X.PLOTS_HIGH else total * 100.}} if note else {})
+
+
+def test_a_total_too_high_at_a_neighbours_price_is_not_the_payment():
+    """It bought what it used, but its own price gave way to the local one."""
+    row = of(table([line('h', 1000, 1000, 1000), line('h', 50, plot='a'), *buyers(5, 100)]), 'h')
+    assert pd.isna(row.Value) and notes(row) == [X.PLOTS_HIGH] and row.Expenditure == 1000
 
 
 def test_a_bare_sack_counts_as_any_size_it_can_have():
