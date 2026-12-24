@@ -8667,7 +8667,7 @@ Texts are compared without case, spaces and brackets.  Eleven texts are read as 
 What is peculiar here:
 
 - /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
-  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 34 not at
+  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
   all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
 - /The library reads a litre as a kilogram for any food./  88 lines of solid foods (mostly =5L BUCKET=) are about 430 kg
   that way, as they are in the other waves.
