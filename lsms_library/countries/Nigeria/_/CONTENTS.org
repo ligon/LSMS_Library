@@ -5413,6 +5413,45 @@ other country's hash moves, and neither do any of the 45
 cold, and because no build reads the Aggregate column, the rebuild serves the
 same default frames.  Only =labels='Aggregate'= output changes.
 
+** 2026-12-23 -- =Demand Label=, an opt-in food grouping by form (GH #2325)
+
+=harmonize_food= has a third label column, read by =labels='Demand'=.  Preferred
+and Aggregate labels, and every default, are unchanged.  It copies the Aggregate
+except:
+
+| Preferred                                               | Aggregate    | Demand                        | why                                                        |
+|---------------------------------------------------------+--------------+-------------------------------+------------------------------------------------------------|
+| Fish--fresh, Fish--frozen, Fish--smoked, Fish--dried    | Fish         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Okra--fresh, Okra--dried                                | Okra         | the Preferred label           | fails the screen below; all ten food cards record the form |
+| Pepper (2010Q3, 2011Q1, 2012Q3), Fresh Pepper (2013Q1-) | Fresh Pepper | Pepper (fresh or unspecified) | the first cards say only "Pepper"; the name claims no form |
+
+*The screen.*  CFE at =fb9bd84c=, purchased food, six visits 2010Q3-2016Q1,
+Preferred labels, region markets.  A group passes when the range of its members'
+elasticities is below 1.348 times the smallest standard error, so range / limit
+should be below 1.  "All" keeps only goods seen in every zone and visit.
+
+| Aggregate group | all     | available | members never bought together               | in Demand |
+|-----------------+---------+-----------+---------------------------------------------+-----------|
+| Fish            | 4.52    | 4.96      | none (fewest: 426 household-visits)         | split     |
+| Okra            | 1.20    | 1.24      | none (676)                                  | split     |
+| Gari            | 1.98    | 0.62      | none (376)                                  | pooled    |
+| Rice            | 0.20    | 0.005     | none (529)                                  | pooled    |
+| Fresh Pepper    | missing | missing   | Pepper with Fresh Pepper                    | pooled    |
+| Maize           | missing | missing   | 6 of 10 pairs                               | pooled    |
+| Groundnuts      | missing | missing   | Groundnuts with either shelled or unshelled | pooled    |
+| Melon           | missing | missing   | none, but at most 5 household-visits a pair | pooled    |
+
+"Missing" is not a pass: fewer than two members could be estimated.  Gari's
+result depends on the coverage rule, and yellow gari is imprecise.
+
+*Rules for the column.*  A label never gets a form more specific than the one
+reported.  Every Preferred Label needs a Demand Label
+(=tests/test_gh2325_nigeria_demand_labels.py= fails on a blank).
+
+*Use it on food tables.*  =labels= does not touch =crop_production=, whose level
+is =crop=.  Crop code 2120, "Okro", already has the Preferred Label
+=Okra--fresh=: do not read a form from it.
+
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
 Bounded diagnosis =6cfbaa73b43351eaae25c3e22e8b692a8957b81b=, independently
