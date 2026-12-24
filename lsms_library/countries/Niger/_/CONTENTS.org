@@ -6537,19 +6537,6 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   The maintainer ruled on 2026-12-21 to leave them to tier C: no decision
   decodes them, and they are an exception in GH #2161's residual.
 
-* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
-
-A person whose age nothing gives, and whose birth year is the year the household was visited, is
-served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
-age, because the birth date falls after the visit: 92 people in 2018-19 and one in 2021-22.  Nobody
-else's age moves.
-
-2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
-(=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
-the birth year, and disagreed with the roster for 132 people.
-258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
-=working_age= False: only a known age or an answer earns a row.
-
 * 2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)
 
 Maintainer ruling 2026-12-23 on GH #2343.  Every 2021-22 household form prints, at the
@@ -6577,3 +6564,16 @@ Looked at and kept (ruling item 3): grappe 420 menage 3 bought "98 Charrette bov
 each organic input, for 30,000 and 20,000 FCFA (=s16bq09a=, =Quantity_purchased=); only its
 two =Quantity= totals of 98 are blanked.  Every purchase and gift quantity is served as
 recorded.
+
+* 2026-12-23 -- babies born in the visit year are 0; 2018-19 =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 92 people in 2018-19 and one in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=), as 2021-22 has since 2026-12-22.  Until this date it used 2018 minus
+the birth year, and disagreed with the roster for 132 people.
+258 people under one now have a 2018-19 row there, and one more a 2021-22 row, with no work answers and
+=working_age= False: only a known age or an answer earns a row.
