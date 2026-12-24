@@ -811,3 +811,13 @@ Data Scheme:
     NormalPeriod: {type: str, optional: true}
     SourceMember: str
     SourceField: str
+
+  # GH #2291: how far each IHPS panel household lives from its 2010 location, as a
+  # band, in 2013-14, 2016-17 and 2019-20.  Relative to 2010: not a move between two
+  # interviews, nor a change of farm.  Cross-section households are `not applicable`.
+  # 2019-20 has its own labels, because its file has nothing between 0 and 5 km.
+  household_residence:
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}
+    BaselineDistance: str

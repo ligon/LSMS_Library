@@ -40,7 +40,8 @@ def test_two_paths_and_same_path_new_bytes_keep_independent_helpers(tmp_path, mo
     for dirname in ('a', 'b'):
         root = tmp_path / dirname
         root.mkdir()
-        for filename in ('mapping.py', LEAF, 'malawi_household_rainfall.py'):
+        for filename in ('mapping.py', LEAF, 'malawi_household_rainfall.py',
+                         'malawi_household_residence.py'):
             shutil.copyfile(STOCK / '_' / filename, root / filename)
         roots.append(root)
     a, b = roots
