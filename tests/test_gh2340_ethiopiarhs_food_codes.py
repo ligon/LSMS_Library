@@ -32,12 +32,13 @@ RESOLVED = {
               '60': 'Pumpkin', '95': 'Other'},
     '1995': {**ON_BOTH_FORMS, '11': 'Groundnut', '20': 'Grass',
              '48': 'Noug/Suf', '70': 'Tella', '88': 'Karibo/Keredo',
+             '83': 'Spices', '85': 'Berbere',
              '89': 'Turmeric', '90': 'Coffee leaf/Tea',
              '91': 'Cactus fruit (Beles)', '92': 'Flour', '93': 'Injera'},
     '1997': {'36': 'Fruit', '49': 'Kale (Gomen)'},
 }
 # No document of that round names these: {(wave, code): served rows}.
-UNRESOLVED = {('1995', '85'): 284, ('1994a', '223'): 6, ('1994a', '251'): 1,
+UNRESOLVED = {('1994a', '223'): 6, ('1994a', '251'): 1,
               ('1995', '94'): 4, ('1995', '96'): 2, ('1995', '98'): 2}
 
 # Served rows and recorded purchases (birr), measured cold at 179d73893, when
@@ -85,6 +86,13 @@ def test_a_label_has_one_aggregate(table):
 def food():
     import lsms_library as ll
     return ll.Country('EthiopiaRHS').food_acquired()
+
+
+def test_1995_spices_and_berbere_are_two_foods(table):
+    """The 1995 file labels 83 "Berbere"; its form prints 83 SPICES and 85
+    BERBERE.  Served under one name, 24 household entries would share a key."""
+    codes = _codes(table, '1995').set_index('1995')['Preferred Label']
+    assert (codes['83'], codes['85']) == ('Spices', 'Berbere')
 
 
 @pytest.mark.requires_s3

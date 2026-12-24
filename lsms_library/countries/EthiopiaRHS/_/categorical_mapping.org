@@ -221,7 +221,7 @@ a second row (Fruit, Noug/Suf, Tella).
 | Beef                   | Meat            | Meat                   | ---  | 142   | 61    | 61   | 61   |
 | Beer (Birra)           | Beverages       | Beverages              | ---  | 162   | 72    | 72   | 72   |
 | Beetroot               | Vegetables      | Vegetables             | 56   | 207   | 55    | 55   | 55   |
-| Berbere                | Condiments      | Condiments             | ---  | ---   | 85    | 83   | 85   |
+| Berbere                | Condiments      | Condiments             | ---  | ---   | 85    | 85   | 85   |
 | Biscuits               | Other           | Other                  | 81   | ---   | ---   | ---  | ---  |
 | Bread                  | Cereals         | Cereals                | ---  | 191   | 86    | 86   | 86   |
 | Bula                   | Roots & Tubers  | Roots & Tubers         | ---  | ---   | ---   | ---  | 100  |
@@ -302,7 +302,7 @@ a second row (Fruit, Noug/Suf, Tella).
 | Sinnar                 | Cereals         | Cereals                | ---  | ---   | 51    | 51   | 51   |
 | Soft Drinks            | Beverages       | Beverages              | ---  | 165   | 74    | 74   | 74   |
 | Sorghum                | Cereals         | Sorghum                | 6    | 104   | 6     | 6    | 6    |
-| Spices                 | Condiments      | Condiments             | 37   | 186   | 83    | ---  | 83   |
+| Spices                 | Condiments      | Condiments             | 37   | 186   | 83    | 83   | 83   |
 | Spinach                | Vegetables      | Vegetables             | 63   | ---   | 32    | 32   | 32   |
 | Sugar                  | Sugar           | Sugar                  | 40   | 182   | 75    | 75   | 75   |
 | Sugarcane              | Sugar           | Sugar                  | 90   | 252   | 27    | 27   | 27   |
