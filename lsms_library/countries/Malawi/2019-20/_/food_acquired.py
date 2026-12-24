@@ -14,6 +14,11 @@ from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
 
+# A specify text for which the factor file prints nothing keeps the average over
+# the texts it does print (GH #1074).  False gives those lines no published
+# weight, so that theirs is inferred: decision B of GH #2457, still open.
+KEEP_AVERAGE = True
+
 df = get_dataframe('../Data/Cross_Sectional/HH_MOD_G1.dta', convert_categoricals=True)
 
 conversions = get_dataframe('../Data/Cross_Sectional/ihs_foodconversion_factor_2020.dta', convert_categoricals=True)
@@ -88,7 +93,7 @@ df = attach_food_factors(df.reset_index(), factors, factor_items, by='item_code'
 for s in ['consumed', 'bought', 'produced', 'gifted']:
     df[f'unitsdetail_{s}'] = df[f'unitsdetail_{s}'].replace('350L BOTTLE', pd.NA)
 df = attach_specify_factors(df, factors, by_text, by_name,
-                            food='item_code').set_index(['j', 'i'])
+                            food='item_code', keep_average=KEEP_AVERAGE).set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed','bought','produced','gifted'])
 
 # GH #1074 ruling (@ligon 2026-11-03): a row served u = 'Unknown' ("no unit

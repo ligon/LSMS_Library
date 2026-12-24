@@ -2,7 +2,7 @@
 
 The IHS5 factor file prints code 23 once per written text.  The build averaged
 those texts, so 109 lines of soya flour in grams were served as 64 tonnes.
-The rule and its order are in ``malawi.attach_specify_factors``.
+The rule and its order are in ``malawi.attach_specify_factors`` (GH #2457).
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ PUBLISHED = pd.DataFrame([
 ], columns=["region", "item_name", "unit_code", "unit_name", "Otherunit", "factor"])
 
 
-def _factors(malawi, lines):
+def _factors(malawi, lines, keep_average=True):
     """``lines`` = [(region, item number, unit code, text)]."""
     df = pd.DataFrame(lines, columns=["m", "item_code", "code", "text"])
     for src in SOURCES:
@@ -57,7 +57,8 @@ def _factors(malawi, lines):
     table = malawi.published_food_factors(pd.concat([PUBLISHED[~other], mean]), ITEMS, by="item_code")
     df = malawi.attach_food_factors(df, table, ITEMS, by="item_code", food="item_code")
     by_text, by_name = malawi.specify_text_factors(PUBLISHED, ITEMS, by="item_code")
-    df = malawi.attach_specify_factors(df, table, by_text, by_name, food="item_code")
+    df = malawi.attach_specify_factors(df, table, by_text, by_name, food="item_code",
+                                       keep_average=keep_average)
     got = [[None if pd.isna(x) else round(x, 6) for x in df[f"cfactor_{src}"]] for src in SOURCES]
     assert all(g == got[0] for g in got)
     return got[0]
@@ -82,6 +83,14 @@ def _factors(malawi, lines):
 ])
 def test_the_order(malawi, line, want):
     assert _factors(malawi, [line]) == [want]
+
+
+def test_without_the_average(malawi):
+    """The other answer to decision B of GH #2457 touches only unprinted texts."""
+    lines = [("North", "1", "23", t) for t in ("CUP", "GRAMS", "PIECE", "SATCHET")]
+    lines.append(("North", "1", "9", None))
+    assert _factors(malawi, lines) == [0.5, None, 0.2, 2.5, 0.2]
+    assert _factors(malawi, lines, keep_average=False) == [0.5, None, 0.2, None, 0.2]
 
 
 # --- what is served ----------------------------------------------------------

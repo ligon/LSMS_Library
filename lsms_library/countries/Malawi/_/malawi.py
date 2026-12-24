@@ -690,14 +690,15 @@ def specify_text_factors(factors, items, by='item'):
     return keyed(cells[other]), keyed(named)
 
 
-def attach_specify_factors(df, table, by_text, by_name, food='i'):
+def attach_specify_factors(df, table, by_text, by_name, food='i', *, keep_average):
     """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
 
     ``table`` is keyed on the unit code, and its code-23 entry can only be an
     average over texts: soya flour in grams was given the weight of a bucket.
     In order: the file's figure for exactly this text; for a text that states
     a metric amount none, so that the library reads the label; the figure of
-    the unit with exactly this name; otherwise the average, as before.
+    the unit with exactly this name; otherwise the average, as before, if
+    ``keep_average``, and none if not (decision B of GH #2457).
     Call it before :func:`handling_unusual_units`, which rewrites the texts.
     """
     region, foods = df['m'].astype('string'), df[food].astype('string')
@@ -711,7 +712,8 @@ def attach_specify_factors(df, table, by_text, by_name, food='i'):
                   .map(_states_metric_amount).to_numpy(dtype=bool))
         average = df[f'cfactor_{src}'].to_numpy(dtype=float)
         by_rule = np.select([~np.isnan(own), metric, ~np.isnan(name)],
-                            [own, np.nan, name], default=average)
+                            [own, np.nan, name],
+                            default=average if keep_average else np.nan)
         df[f'cfactor_{src}'] = np.where(other, by_rule, average)
     return df
 
