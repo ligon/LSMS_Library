@@ -199,6 +199,8 @@ def food_consumed(df):
     Raises on a line without a Yes or No, a food with no line, an amount on a No, a
     negative or infinite amount, a Yes without a source, and a blank or repeated
     ``(t, i, j)`` key: with any of these a missing row would no longer mean No.
+    An infinite amount can reach this check only from a direct call: in a build
+    ``Wave.grab_data`` blanks values above 1e99 first.  No released file has one.
     :data:`NO_SOURCE_FILES` and :data:`NOT_RECORDED` name the rounds where the registry
     returns such lines instead.
     """

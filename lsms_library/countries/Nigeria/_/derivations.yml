@@ -1868,3 +1868,28 @@ Nigeria::food_acquired::w5-metric-conflict:
     conflicting factors on served acquisition rows.
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
+
+Nigeria::plot_inputs::seed-named-crop-blank-code:
+  waves: ['2010-11']
+  columns: [crop]
+  rows: {t: '2010Q3', input: Seed}
+  rule: >-
+    A 2010-11 seed line whose crop code (s11eq2) is blank is served with crop = 'Other Crop',
+    the label of code 9999 "OTHER (SPECIFY)", where the line names its crop (s11eq1) and says
+    that seed was used (s11eq3 = 1). Its recorded quantities are served unchanged. Other
+    blank-code lines are not served.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_seed_named_crop
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_seed_named_crop
+  raw_variables: [s11eq1, s11eq2, s11eq3, s11eq6a, s11eq6b, s11eq10a, s11eq10b, s11eq14]
+  assumptions:
+    - text: >-
+        A named crop with no code is a crop the printed list lacks. The three names are TICK TREE,
+        MALAINA and TEAK TREE; the list has no timber tree.
+      basis: modelling-choice
+      evidence: Maintainer's decision on GH #2374, 2026-12-23.
+  validated_against: >-
+    Nine lines of sect11e_plantingw1.dta have a blank code. Three name a crop and record
+    seedlings. The other six answer no question; two of them carry a name, RAFFIA PALM and
+    FALLOW LAND.
+  contents: Nigeria/_/CONTENTS.org, 2023-24 calls "other (specify)" 9996 (GH #2374)
+  since: '2026-12-23'

@@ -1106,24 +1106,49 @@ EHCVM = [('Burkina_Faso', '2018-19'), ('Burkina_Faso', '2021-22'),
          ('Niger', '2018-19'), ('Niger', '2021-22')]
 
 
+class _ByCountry(dict):
+    """``make(country)``, run when a test first asks for that country and kept.
+
+    A cold build counts against the time limit of the test that asks for it.
+    One fixture that builds every country puts them all in the first test's.
+    """
+
+    def __init__(self, make):
+        super().__init__()
+        self._make = make
+
+    def __missing__(self, country):
+        self[country] = made = self._make(country)
+        return made
+
+
+@pytest.fixture(scope='module')
+def served():
+    """``served[country]()``: its food and geography, loaded once for the file."""
+    import lsms_library as ll
+
+    def load(country):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                c = ll.Country(country)
+                pair = c.food_acquired(), c._valuation_geo()
+        except FileNotFoundError as exc:                 # pragma: no cover
+            why = f'{country} food_acquired unavailable: {exc!r}'
+            return lambda: pytest.skip(why)
+        return lambda: pair
+    return _ByCountry(load)
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestDelivered:
     @pytest.fixture(scope='class')
-    def frames(self):
-        import lsms_library as ll
-        out = {}
-        for country in ('Burkina_Faso', 'Mali', 'Niger'):
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')
-                    c = ll.Country(country)
-                    fa = c.food_acquired()
-                    geo = c._valuation_geo()
-            except FileNotFoundError as exc:             # pragma: no cover
-                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
-            out[country] = (fa, food_acquired_valued(fa, GAP, geo=geo))
-        return out
+    def frames(self, served):
+        def value(country):
+            fa, geo = served[country]()
+            return fa, food_acquired_valued(fa, GAP, geo=geo)
+        return _ByCountry(value)
 
     @pytest.mark.parametrize('country,wave', EHCVM)
     def test_each_round_fills_and_changes_no_reported_amount(self, frames, country, wave):
@@ -1245,19 +1270,11 @@ class TestQuantityRuleDelivered:
     isolates the flagged donors."""
 
     @pytest.fixture(scope='class')
-    def runs(self):
-        import lsms_library as ll
+    def runs(self, served):
         import lsms_library.quantity_audit as QA
-        out = {}
-        for country in ('Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'):
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')
-                    c = ll.Country(country)
-                    fa = c.food_acquired()
-                    geo = c._valuation_geo()
-            except FileNotFoundError as exc:             # pragma: no cover
-                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
+
+        def value(country):
+            fa, geo = served[country]()
             real = QA.implausible_quantities
             frames = {'ruled': food_acquired_valued(fa, GAP, geo=geo)}
             for name, mask in (('recipients', _recipients_only(real)),
@@ -1267,8 +1284,8 @@ class TestQuantityRuleDelivered:
                     frames[name] = food_acquired_valued(fa, GAP, geo=geo)
                 finally:
                     QA.implausible_quantities = real
-            out[country] = (fa, frames)
-        return out
+            return fa, frames
+        return _ByCountry(value)
 
     @pytest.mark.parametrize('country,wave', EHCVM)
     def test_the_ehcvm_rounds(self, runs, country, wave):

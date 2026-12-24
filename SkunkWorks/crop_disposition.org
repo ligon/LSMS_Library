@@ -139,7 +139,8 @@ Uses recorded in a smaller unit than Q6 (kg against a sack) would put a large sh
 Proposal: serve the record's Q6 unit and condition as the use's =u= / =condition=, with =u_source = harvest-record=.
 That column is the per-row disclosure, so no =Derivation= key is added (one carrier per row, CLAUDE.md "Derived Values").
 The unit is documented for Q12 and read across to the block; the state is inferred.
-Uganda 2018-19 A ships no harvest unit (its =u= is =Unknown=), so its one shipped use inherits =Unknown=.
+Uganda 2018-19 A ships no harvest unit (its =u= is =Unknown=), so its one shipped use has =u= NA, and =u_source= NA with it
+(coordinator, 2026-12-24; this note first said it would inherit =Unknown=).
 The alternative is =u= NA, with the unit left to a join on =production_obs=.
 Open question 2.
 
