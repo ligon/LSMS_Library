@@ -40,13 +40,19 @@ cluster's median for the food.
 | | bills | with a price | by number | within 2x | by printed unit and size | within 2x |
 |---|---:|---:|---:|---:|---:|---:|
 | shelled maize | 153 | 131 | 96 | 93 | 0 | |
-| all foods | 34,347 | 28,866 | 13,912 | 83% | 1,031 | 54% |
-| location 1 | 34,347 | 20,205 | 10,025 | 86% | 688 | 64% |
-| location 2 | 34,347 | 13,698 | 6,315 | 78% | 452 | 43% |
+| all foods | 34,347 | 28,866 | 13,912 | 88% | 1,031 | 58% |
+| location 1 | 34,347 | 20,205 | 10,025 | 90% | 688 | 68% |
+| location 2 | 34,347 | 13,698 | 6,315 | 87% | 452 | 46% |
 | seven-day intake, all foods | 50,141 | 42,304 | 20,423 | | 1,482 | |
 
-One maize bill is exactly twice the quotation; rounding of the logarithm put it at
-0.69314725 against 0.69314718. With a tolerance the count is the issue's 93.
+"Within 2x" includes exactly twice or half, with a tolerance of 1e-6 on the logarithm.
+1,522 of the 13,912 bills are exactly there, so without a tolerance rounding decides
+(the first version of this table said 83% and 54%). Strictly under twice it is 77%
+and 51%.
+
+**The printed unit does no better than an unrelated one.** A bill set against the same
+cluster's prices of the same food in other containers (neither its number nor its printed
+name) is within 2x in 55% of 14,576 pairs; matched by printed unit it is 58%.
 
 ## The same place six months earlier
 
@@ -66,43 +72,50 @@ Each price is turned into a price per kilogram twice, with the weight (wave's ow
 `food_conv_w3`, own zone) of the household card's container and of the printed one.
 Only rows where the two weights differ by a factor of 1.5 or more are judged. The
 reference is the cluster's median price per kilogram of the same food, from records in
-**other** units than either reading. The closer reading wins.
+**other** units than either reading. The closer reading wins. The 2015Q3 reference leaves
+out prices in grams or centilitres (12,870 of 35,536 rows): they are for a package whose
+size was not recorded. Bills in grams stay in; their quantity is recorded.
 
 | judged against | rows | household card | community card | within 2x, household / community |
 |---|---:|---:|---:|---|
 | 2016Q1 purchases | 2,681 | 2,073 (77%) | 603 | 67% / 26% |
 | location 1 | 2,065 | 1,596 | 465 | 69% / 27% |
 | location 2 | 616 | 477 | 138 | 60% / 21% |
-| 2015Q3 community prices | 3,242 | 2,627 (81%) | 615 | 52% / 17% |
-| location 1 | 2,476 | 1,998 | 478 | 53% / 18% |
-| location 2 | 766 | 629 | 137 | 50% / 13% |
+| 2015Q3 community prices | 2,618 | 2,138 (82%) | 480 | 65% / 21% |
+| location 1 | 2,023 | 1,633 | 390 | 65% / 22% |
+| location 2 | 595 | 505 | 90 | 66% / 17% |
 | 2016Q1 purchases, weights 3x apart | 1,784 | 1,522 (85%) | 257 | 67% / 11% |
 
-The rest are ties.
+The rest are ties. Each reference judges about one marked row in eight (13%), the two
+together one in five.
 
 What the test gives where the numbering is known:
 
-| control | household card wins |
-|---|---:|
-| household purchases against 2015Q3 | 82% |
-| 2015Q3 community prices against purchases | 73% |
-| the same purchases renumbered by the community card | 33% |
-| the same 2015Q3 prices renumbered by the community card | 16% |
+| control | rows | household card wins |
+|---|---:|---:|
+| against purchases: 2015Q3 community prices | 2,637 | 73% |
+| against purchases: the same, renumbered by the community card | 3,254 | 16% |
+| against 2015Q3: household purchases | 6,987 | 83% |
+| against 2015Q3: the same, renumbered by the community card | 7,100 | 20% |
 
-2016Q1 (77% and 81%) sits where the household numbering puts it.
+2016Q1 (77% against purchases, 82% against 2015Q3) sits where the household numbering
+puts it.
 
-- **States.** The household card wins in 36 of 37 states against each reference. Osun is
-  the exception both times (30 of 70, 39 of 90). It is number 20 there, which also
-  misjudges Osun's own household purchases (1 of 55), whose numbering is not in doubt:
-  the zone's weight for a small congo does not fit Osun. By repeated number Osun follows
-  the household card, 299 against 43.
-- **Clusters.** Of 334 clusters with 8 or more verdicts, 17 have more for the community
-  card (9 in Osun). In 16 of the 17 the number repeats from 2015Q3 more often than the
+- **States.** The household card wins in 36 of 37 states against purchases and 35 of 37
+  against 2015Q3. Osun is the exception both times (30 of 70, 20 of 63). It is number 20
+  alone: without it Osun has 24 against 10 and 19 against 19. That number also misjudges
+  Osun's own household purchases (1 of 55 right; the other numbers 154 of 171), whose
+  numbering is not in doubt: the zone's weight for a small congo does not fit Osun. By
+  repeated number Osun follows the household card, 299 against 43. Adamawa is close
+  against 2015Q3 (43 against 48), but 47 against 12 against purchases, and there the
+  number repeats 59 times and the container never.
+- **Clusters.** Of 302 clusters with 8 or more verdicts, 15 have more for the community
+  card (7 in Osun). In 14 of the 15 the number repeats from 2015Q3 more often than the
   container; the other, 29/2910/350, has 5 against 6.
-- **Foods.** The household card wins in 43 of 49 foods against purchases and 46 of 54
-  against 2015Q3. The clearest exception is dried fish (5 of 30, 8 of 27), then frozen
+- **Foods.** The household card wins in 43 of 49 foods against purchases and 45 of 53
+  against 2015Q3. The clearest exception is dried fish (5 of 30, 5 of 24), then frozen
   fish against purchases (52 of 119).
-- **Numbers.** Weak or contrary: 14, 20, 52, 60, 61 and 112, and 13 against 2015Q3. These
+- **Numbers.** Weak or contrary: 14, 20, 52, 60, 61 and 112, and 72 against 2015Q3. These
   hold few rows or two containers of close weight. 12, 30, 31, 80 and 81 carry the result.
 
 Limits: prices of other units differ per kilogram for good reasons (small measures cost
@@ -122,6 +135,9 @@ Not built; for the maintainer to decide.
   the same containers. That list is not independent evidence: the four numbers it adds to
   the printed card are exactly those the community card has and the household card lacks, and
   no household record uses them.
+- They also count, a little, against the change: 8 of the 20,455 priced records numbered 11 to
+  112 use a number that the printed household card lacks. The list the enumerators had was
+  not exactly that card.
 - No two rows would share a key. Each community file has one row per cluster and food.
 - Prices would not change, only what they are the price of.
 - The printed label would be kept in a column of its own, for example `u_recorded`, and the
@@ -184,6 +200,9 @@ labels, nothing about the mark changes.
 - 20,447 marked rows: 15,162 at location 1 and 5,285 at location 2. The 8 rows with 22 and
   33 are False (ruling of the scrum master, 2026-12-24).
 - Nigeria's caches rebuild once; no other country's.
+- False says only that both numberings give a container of the same name. 988 of the 6,139
+  False rows are "other (specify)", which names none, and 1,664 are packets, whose size the
+  table does not carry.
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`check.py`,
-`adj.py`, `cards.py`, `pdf.py`), at development `864f6fc01`.
+`adj3.py`, `cards.py`, `pdf.py`), at `8319f9e48`.

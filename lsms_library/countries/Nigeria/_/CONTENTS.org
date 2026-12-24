@@ -2940,7 +2940,7 @@ gives them the same containers.
 *Do not join a marked price to household units*, by label or by number: the
 two cards disagree about it, and no record says which one was in use.
 
-*What the evidence says* (measured cold at =864f6fc01=; counts, method and
+*What the evidence says* (measured cold at =8319f9e48=; counts, method and
 limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
 
 - Only the 2016Q1 community card and the labels of its two files carry this
@@ -2948,14 +2948,21 @@ limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
   the wave, and the four W4 files checked number these containers like the
   household card.
 - Matched by number, 13,912 household purchases have a median price ratio of
-  1.00 and 83% are within a factor of two.  Matched by printed unit and size,
-  1,031 are, with 54% within two.
+  1.00 and 88% are within a factor of two.  Matched by printed unit and size,
+  1,031 have one, with 58% within two.  That is no better than an unrelated unit:
+  a purchase is within two of the cluster's price of the same food in some
+  other container in 55% of 14,576 pairs.
 - For the same cluster, food and location slot, 2015Q3 and 2016Q1 repeat the
   number in 9,301 of 14,526 pairs and the printed container in 409.
 - Where the two readings differ in weight by half or more, the price per kilogram
   fits the household card in 77% of 2,681 rows against the cluster's
-  purchases, and in 81% of 3,242 rows against 2015Q3.  No state, and no
-  location slot, clearly followed the community card.
+  purchases, and in 82% of 2,618 rows against 2015Q3 (prices per gram or
+  centilitre left out: their package size is not recorded).  Each test judges
+  about one marked row in eight.  No state, and no location slot, clearly
+  followed the community card.
+- Against it: 8 of the 20,455 priced records numbered 11 to 112 use 22 or 33,
+  which the printed household card lacks.  So the enumerators' list was not
+  exactly that card.
 
 So the enumerators most likely used the household numbering.  Whether to serve
 that container instead is the maintainer's decision; the producer's choice list

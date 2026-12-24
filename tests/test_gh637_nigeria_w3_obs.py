@@ -222,6 +222,17 @@ class TestBuilt:
         # NA would mean a recorded number that the code does not list.
         assert got.notna().all() and not got.any()
 
+    def test_household_numbering_is_the_files_whole_label_list(self, nigeria_module):
+        # GH #2176: numbers that no record uses too (62, 43).
+        from lsms_library.data_access import get_data_file
+        path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
+        with pd.read_stata(get_data_file(path), iterator=True) as reader:
+            listed = reader.value_labels()['s10bq3b']
+        card = nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD
+        assert set(card) == set(listed)
+        assert {k: v.casefold() for k, v in card.items() if 10 <= k <= 122} == {
+            k: v.split('. ', 1)[1].casefold() for k, v in listed.items() if 10 <= k <= 122}
+
     def test_derivation_inputs_join_the_served_grain(self):
         path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'
         spec = importlib.util.spec_from_file_location('_ng_w3_mapping_637', path)
