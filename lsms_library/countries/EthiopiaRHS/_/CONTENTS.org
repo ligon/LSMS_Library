@@ -1767,3 +1767,5 @@ Nothing in the files marks these rows, so they are not split.
   1994b and 1995 do, where it is served as Vetch.
 - 1997, 91 (21 rows, one village, all own production) is served as Fruit.  The
   form prints CACTUS (beles fruit/leaves).
+- 1994a, 126 "SUF" (11 rows) is served as Noug/Suf.  The recode sends it to 25
+  (SUNFLOWER), which is served as Sunflower in 1994b and 1995.
