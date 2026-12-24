@@ -634,3 +634,19 @@ crop_disposition:
             - menage
     myvars:
         crop_code: s16dq01
+
+# GH #2209: what the household plans to sell from its stock, and the unit price it
+# expects (16D.12 to 16D.18, by household and crop, panel only).  Built by mapping.py's planned_crop_sales hook, which
+# reads the file itself with and without value labels; the read below declares the file,
+# so its DVC sidecar is in this table's input hash, and the hook checks the row count.
+planned_crop_sales:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook too (crop and unit code tables); declared so its sidecar is hashed.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

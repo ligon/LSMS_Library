@@ -59,6 +59,64 @@ Some other tables state their own window on every row: `RecallWindow` in
 A new table has no record until it is added to `recall.TABLES_WITH_RECORD`. Add it
 only if its numbers come from the questions the record describes.
 
+## When the food questions were asked
+
+A recall window ends on the day the questions were asked. `interview_date()`
+gives the days a household was visited. In a survey with two visits that does not
+say at which visit, or on which day, food was asked about. Where the source
+records it, the optional column `FoodInterviewDate` does:
+
+> the date the source gives for collecting the food consumption module.
+
+Malawi serves it for 2010-11, 2013-14, 2016-17, 2019-20 and 2024-25:
+
+| Wave | Cross-section (IHS) | Panel (IHPS) |
+|---|---|---|
+| 2010-11 | the cover date of the visit that the food file names | the same |
+| 2013-14 | | day and month of the start of the food module; the year is the cover's |
+| 2016-17 | start of the food module | `consumption_date`: the cover date of the visit that collected food |
+| 2019-20 | start of the food module | `consumption_date`: the start of the food module |
+| 2024-25 | start of the food module | `consumption_date`: the start of the food module |
+
+In the 2016-17 panel the start of the food module was also recorded, and it
+differs from `consumption_date` for about 100 of 2,345 households. For 14 of them the
+gap is more than 30 days, and for 11 of those 14 the module's start is the household's
+other visit, so the sources disagree about which visit asked. This panel is the
+2016-17 households whose `i` does not begin with `cs-17-`.
+
+In 2010-11 the food file says which visit collected food and the cover dates that
+visit. For the 1,615 households of the panel's second half it is Visit 2, a median 104
+days after Visit 1, so their first `Int_t` is not when food was asked about. The rows
+of this wave name the derivation `Malawi::interview_date::food-date-of-named-visit`.
+
+The 2013-14 form has no box for the year. The rows it dates name the derivation
+`Malawi::interview_date::food-date-year-from-cover` in `Derivation`. That is
+nearly every row of the wave, so look for a derivation's name there, not for any
+value. Three rows also name the derivation of a missing day in `Int_t`.
+
+It is one date per household, repeated on each of its `visit` rows. Keep one row
+per household before counting or merging:
+
+```python
+import pandas as pd
+
+dates = ll.Country('Malawi').interview_date()
+food = dates.groupby(['t', 'i'])['FoodInterviewDate'].first()
+```
+
+A result has the column only if one of its waves records a food date. For 2004-05
+alone (`waves=['2004-05']`) there is none, and the lines above raise a `KeyError`.
+
+It need not equal any visit's date. Usually it is then one day later. A few are
+months away from every visit, probably a slip in one of the two dates, and are
+served as recorded. To list them:
+
+```python
+gap = (dates['FoodInterviewDate'] - dates['Int_t']).abs()
+nearest = gap.groupby(['t', 'i']).min()
+far = nearest[nearest > pd.Timedelta(days=30)]
+```
+
 ## Unavailable waves
 
 `Country` raises `lsms_library.errors.PeriodUnavailableError` if a requested
