@@ -194,7 +194,7 @@ def melt_aggregates(df, series, *, household_size=None, carry=None):
             f"(GH #2166 rule 2 refuses them; first keys {keys})")
 
     size = (pd.to_numeric(df[household_size], errors="raise").astype("float64")
-            if household_size else None)
+            if household_size else pd.Series(np.nan, index=df.index, dtype="float64"))
     parts = []
     for var, (component, basis, period, prices, base) in series.items():
         part = pd.DataFrame(
@@ -203,8 +203,7 @@ def melt_aggregates(df, series, *, household_size=None, carry=None):
         part["Period"] = pd.Series(period, index=df.index, dtype="string")
         part["Prices"] = pd.Series(prices, index=df.index, dtype="string")
         part["PriceBase"] = pd.Series(base, index=df.index, dtype="string")
-        if size is not None:
-            part["HouseholdSize"] = size
+        part["HouseholdSize"] = size
         for out_col, src in carry.items():
             part[out_col] = df[src]
         part = part[part["Consumption"].notna()]
