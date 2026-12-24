@@ -3785,6 +3785,10 @@ or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere
 
 - The 22 lines (15 annual, 7 tree) enter =crop_production= in 2019Q1; none is a seed line.
   =production_obs= keeps the source code, so a yellow pepper line can still be told from others.
+- 2019Q1 counts quoted in older entries predate them: annual lines go from 14,182 to 14,197 and
+  tree lines from 1,055 to 1,062; =Value_harvested= and =harvest_start_month= from 11,726 to
+  11,739; =KgFactor= from 11,531 to 11,540.  Planting months, intercropping and percent planted do
+  not move, because no seed line carries these codes.
 - Their seven sales (N378,000) were on Farm-level rows under the raw name.  Six move to the plot
   that states the harvest.  The seventh is household 19141's yellow pepper (7.5 sacks, N45,000): it
   also sold sweet pepper (5.5 sacks, N27,500), which has the same label.  Three of its rows now
