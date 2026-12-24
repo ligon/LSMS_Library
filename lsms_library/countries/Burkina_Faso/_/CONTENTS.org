@@ -6415,7 +6415,8 @@ every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the l
 household outside it under a 2018-19 id.  One wave's own frame
 (=Country('Burkina_Faso')['2021-22'].housing()=) still carries the raw number, as everywhere.
 
-*=panel_weight= is unchanged*: the 14 keep =hhweight_panel=, because no ruling covers Burkina
-Faso (Benin's "NA for unlinked" is Benin's).
+*=panel_weight= is unchanged*: the 14 keep =hhweight_panel=.  The ruling in force (GH #1276, 3)
+gives it to the panel component and leaves the cross-section NA; it does not say what a panel
+household without a link gets.  In Benin an unlinked household has NA.  Not ruled here.
 
 Cost: a Burkina_Faso re-warm.  Ledger: =.coder/ledger/2425-burkina-panel-unlink.md=.
