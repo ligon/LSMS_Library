@@ -33,8 +33,9 @@ def rule(a,k,step):
         if not e: return 'change 2: the id went to another household with its head'
         q=max(e)
 NAMED={'0771-001','1604-001','1605-001','0414-001'}                 # variant C of the plan; all other cuts are variant B
+DECIDED=[x for i in (1,2) for x in decided_pairs(W[i],W[i+1]) if M['change 1'][x[0]]!=M['change 1'][x[1]]]      # the eight of 2026-12-24
 variant=lambda a,k,step:'' if step=='change 1' else 'C' if rule(a,k,step).split(' to ')[1].split(' ')[0] in NAMED else 'B'
-hp=[x for i in (1,2) for x in head_pairs(W[i],W[i+1])]
+hp=[x for i in (1,2) for x in head_pairs(W[i],W[i+1])]+DECIDED; print('same number of the head, other sex or age, linked by decision',len(DECIDED),DECIDED)
 with open(OUT+'/links_given_up.csv','w',newline='') as f:
     w=csv.writer(f,lineterminator='\n'); w.writerow(['cut_by','variant','rule','earlier_round','earlier_raw_id','later_round','later_raw_id','shared_id_before','earlier_id_now','later_id_now','persons_shared','persons_earlier','persons_later','shared_persons_UPI'])
     n=collections.Counter()
@@ -57,6 +58,7 @@ print('\nids by number of rounds they are served in',{n_:dict(sorted(collections
 print('households',{t:sum(k[0]==t for k in ser) for t in ALL},'2014-15 Extended',sum(k[0]==W[3] and k in prev or False for k in COV))
 # The final list of changed ids, relative to change 1, with the 2019-20 persons compared too.
 why={(r['round'],r['raw_id']):r['reason'].replace('; named case','; it held an id of another 2008-09 or 2010-11 household') for r in csv.DictReader(open(OUT+'/changed_ids_C.csv'))}
+for t,h in [k for k in ser if M['change 1'][k]!=M['change 2'][k] and k not in why]: why[t,h]='head of the household before, by its number and another member (sex or age of the head differs); decided 2026-12-24' if (t,h) in {k for _,k in DECIDED} else 'follows its earlier household'
 ch=[k for k in ser if M['change 1'][k]!=M['change 2'][k]]; assert set(ch)==set(why)
 def with_(k,step):
     o=[(x,common(*sorted((x,k)))) for x in sorted(D[step][M[step][k]].values()) if x!=k]

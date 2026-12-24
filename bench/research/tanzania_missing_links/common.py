@@ -40,3 +40,10 @@ def head_pairs(t0,t1):
         for m in now.get(H[0],()):
             if fit(P[k][H[0]],P[m][H[0]]): out.append((k,m))
     return out
+def decided_pairs(t0,t1):
+    """[(earlier, later)]: same number of the head, sex or age against it, the cover names the earlier household and somebody else in both fits"""
+    was={heads(k)[0]:k for k in COV if k[0]==t0}; out=[]
+    for k in sorted(COV):
+        p=was.get(heads(k)[0]) if k[0]==t1 else None
+        if p and not fit(P[p][heads(k)[0]],P[k][heads(k)[0]]) and prev.get(k)==p and any(fit(P[p][u],P[k][u]) for u in set(P[p])&set(P[k])): out.append((p,k))
+    return out

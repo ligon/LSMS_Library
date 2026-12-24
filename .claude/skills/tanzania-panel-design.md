@@ -48,6 +48,8 @@ in every round, and rounds 3 and 4 reuse 1,857 numbers, so its links from
 
 - `follow_head()`: a household has the id of the household its head headed
   in the round before. This comes before a link to an older household.
+  The head must fit in sex and age, or the cover must name the household
+  before and somebody else be in both (eight households, likely, not certain).
 - `repair_2008_15()`: any other id stays with a household only if it
   shares a person with the last holder. A 2012-13 number that 2014-15 gave
   to an unrelated household is served as `Y3-NNNN-NNN`.

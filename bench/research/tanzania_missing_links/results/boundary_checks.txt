@@ -10,15 +10,15 @@ ext   chg    line
 True  False  True    410
       True   True     58
 dtype: int64
-head R2-R3 3629 loc missing 0
+head R2-R3 3635 loc missing 0
 changed            False  True 
 loc                            
 DISTANCE TRACKING    146     29
-IN SAME LOCATION    2356    655
-LOCAL TRACKING       366     77
- shares a line 3629
-head R3-R4 723
+IN SAME LOCATION    2361    655
+LOCAL TRACKING       366     78
+ shares a line 3635
+head R3-R4 725
 ext   chg    line
-True  False  True    601
+True  False  True    602
       True   True     69
 dtype: int64

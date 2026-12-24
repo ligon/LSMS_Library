@@ -9,7 +9,9 @@ the committed JSON follows.
 
 The second change of 2026-12-24 makes the id follow the head from 2012-13 on
 (``follow_head``): a household whose head headed a household of the round before has
-that household's id.  960 such links were missing.
+that household's id.  960 such links were missing.  Eight more have the head's number but
+another sex or age; the maintainer had them linked too, because the cover names the
+household before and somebody else in both fits.
 
 The invented-frame tests need no data.  ``TestAgainstTheReleasedPersons``
 (``requires_s3``) reads the producer's person numbers itself and imports nothing
@@ -56,8 +58,8 @@ def panel():
 # Invented households (no data)
 # ---------------------------------------------------------------------------
 
-def repair(gen, persons, linked, previous=(), heads=None):
-    """Run the rule, and the head rule after it where ``heads`` is given ({(wave, h): head}).  ``persons``: {(wave, household): "abc"}, a letter per person;
+def repair(gen, persons, linked, previous=(), heads=None, others=()):
+    """Run the rule, and the head rule after it where ``heads`` is given ({(wave, h): head, or (head, sex, age)}).  ``others``: {(wave, h, person): (sex, age)} where not as invented.  ``persons``: {(wave, household): "abc"}, a letter per person;
     ``linked``: {(wave, household): id}; ``previous``: {(wave, h): (wave, h)}.
     Returns the served id of every household, and the prefixed ones."""
     linkage = pd.DataFrame([(t, h, i) for (t, h), i in linked.items()],
@@ -67,8 +69,12 @@ def repair(gen, persons, linked, previous=(), heads=None):
     result = gen.repair_2008_15(linkage, {k: set(v) for k, v in persons.items()}, previous)
     assert result.keys() == persons.keys()
     if heads is not None:
-        result = gen.follow_head(result, {k: h if isinstance(h, tuple) else (h, "F", 30 + 2 * ROUNDS.index(k[0]))
-                                          for k, h in heads.items()})
+        usual = lambda k: ("F", 30 + 2 * ROUNDS.index(k[0]))
+        heads = {k: h if isinstance(h, tuple) else (h, *usual(k)) for k, h in heads.items()}
+        members = {k: {p: dict(others).get((*k, p), usual(k)) for p in persons[k]} for k in persons}
+        for k, (p, *who) in heads.items():
+            members[k][p] = tuple(who)
+        result = gen.follow_head(result, heads, members, previous)
     out, prefixed = gen.as_linkage(result, linkage)
     served = {k: k[1] for k in persons}
     served.update({(t, h): i for t, h, i in out.itertuples(index=False)})
@@ -218,10 +224,25 @@ class TestHeadRule:
         (("c", "F", 42.0), True), (("c", "F", 42.1), False), (("c", "F", 21.9), False),
         (("c", "M", 32), False), (("c", "", 32), True), (("c", "F", float("nan")), True), (("x", "F", 32), False)])
     def test_sex_and_age_must_not_contradict_the_number(self, gen, later, linked):
+        # x is in neither household here, so nobody but the head can speak for the link.
         assert gen.same_person(("c", "F", 30), later) is linked
         heads = self.heads | {(R2, A2): ("c", "F", 30), (R3, "0002-001"): later}
-        served, _ = repair(gen, self.persons, self.linked, TREE, heads)
+        served, _ = repair(gen, self.persons | {(R3, "0002-001"): "cy"}, self.linked, TREE, heads)
         assert (served[(R3, "0002-001")] == A2) is linked
+
+    @pytest.mark.parametrize("other, named, head, linked", [
+        (("M", 12), True, "c", True), (("M", 12.1), True, "c", True), (("M", 0), True, "c", False),
+        (("F", 12), True, "c", False), (("M", 12), False, "c", False), (("M", 12), True, "y", False)])
+    def test_somebody_else_who_fits_and_the_cover_link_it_all_the_same(self, gen, other, named, head, linked):
+        # 2380-001: the head is 30 and then 44; a child of 10 and then 12 is in both, and the
+        # cover names the household.  A new head of the same household stays unlinked.
+        heads = self.heads | {(R2, A2): ("c", "F", 30), (R3, "0002-001"): (head, "F", 44)}
+        tree = TREE if named else {k: p for k, p in TREE.items() if k != (R3, "0002-001")}
+        persons = self.persons | {(R3, "0002-001"): "cxy"}
+        others = {(R2, A2, "x"): ("M", 21 if other[1] == 0 else 10), (R3, "0002-001", "x"): other}
+        served, _ = repair(gen, persons, self.linked, tree, heads, others)
+        assert (served[(R3, "0002-001")] == A2) is linked
+        assert served[(R4, "0012-001")] == (A2 if linked else f"{A}-s02")
 
     def test_the_id_starts_in_2012_13_too(self, gen):
         # 0003-010 (2012-13) and 0004-001 (2014-15).
@@ -265,16 +286,20 @@ class TestSources:
         roster = pd.DataFrame({"round": [3, 3, 4], "r_hhid": ["h1 ", "h1 ", "h1"], "UPI": [7.0, 8.0, 8.0],
                                "hb_02": ["Male", "FEMALE", None], "hb_04": [40, 38, None],
                                "hb_05": pd.Categorical(["head", "SPOUSE", "HEAD "])})
-        persons = {(R3, "h1"): {7, 8}, (R4, "h1"): {8}}
-        heads = gen.heads_2008_15(roster, persons)
+        read = lambda r, *more: gen.heads_2008_15(r, gen.members_2008_15(r, [(R3, "h1"), (R4, "h1"), *more]))
+        members = gen.members_2008_15(roster, [(R3, "h1")])
+        assert members == {(R3, "h1"): {7: ("M", 40.0), 8: ("F", 38.0)}}
+        # h1 of round 4 is on no cover here, so it is left out (none is in the released files)
+        assert gen.heads_2008_15(roster, members) == {(R3, "h1"): (7, "M", 40.0)}
+        heads = read(roster)
         assert heads[(R3, "h1")] == (7, "M", 40.0) and heads[(R4, "h1")][:2] == (8, "")
         assert pd.isna(heads[(R4, "h1")][2])
         with pytest.raises(ValueError, match="1 households have no head"):
-            gen.heads_2008_15(roster.iloc[:2], persons)
+            read(roster.iloc[:2])
         with pytest.raises(ValueError, match="two heads"):
-            gen.heads_2008_15(roster.assign(hb_05="HEAD"), persons)
+            read(roster.assign(hb_05="HEAD"))
         with pytest.raises(ValueError, match="a head of two households"):
-            gen.heads_2008_15(pd.concat([roster, roster.iloc[:1].assign(r_hhid="h2")]), persons | {(R3, "h2"): {7}})
+            read(pd.concat([roster, roster.iloc[:1].assign(r_hhid="h2")]), (R3, "h2"))
 
     def test_persons_and_previous(self, gen):
         cover = pd.DataFrame({"round": [2, 3, 3, 4, 4], "r_hhid": ["p1", "1877-001", "0002-001", "0419-001", "1000-001"]})
@@ -305,14 +330,30 @@ class TestSources:
 # The committed files (no data)
 # ---------------------------------------------------------------------------
 
+#: The head has the number of the head before, but another sex or age.  Linked by the
+#: maintainer's decision of 2026-12-24.  {household: (household before, others in both)}
+EIGHT = {(R3, "0658-001"): ((R2, "0605012004003902"), 3), (R3, "2304-001"): ((R2, "1401010022000903"), 8),
+         (R3, "2380-001"): ((R2, "1403016002032906"), 1), (R3, "2821-001"): ((R2, "1707012001001603"), 8),
+         (R3, "2998-001"): ((R2, "1805007004040306"), 1), (R3, "3531-001"): ((R2, "5301013012008408"), 1),
+         (R4, "0546-001"): ((R3, "2428-006"), 3), (R4, "0643-001"): ((R3, "2879-006"), 6)}
+
+
+def test_the_eight_with_another_sex_or_age(updated):
+    served = lambda k: updated[k[0]].get(k[1], k[1])
+    assert {k: served(k) for k in EIGHT} == {k: served(p) for k, (p, _) in EIGHT.items()}
+    # Their later rounds go with them.
+    assert served((R3, "2380-001")) == served((R4, "0531-001")) == served(("2019-20", "0531-001-001"))
+    assert served((R4, "0643-001")) == served(("2019-20", "0643-001-001")) == "2879-006"
+
+
 def test_the_committed_map(updated, panel):
     assert {t: len(m) for t, m in updated.items()} == {
-        R2: 3077, R3: 3675, R4: 734, "2019-20": 907, "2020-21": 3042}
+        R2: 3077, R3: 3676, R4: 735, "2019-20": 907, "2020-21": 3042}
     for wave, m in updated.items():
         assert len(set(m.values())) == len(m), wave
         assert not _walk_partition(m)[2], wave
     prefixed = {h: i for h, i in updated[R3].items() if i.startswith("Y3-")}
-    assert len(prefixed) == 16 and all(i == f"Y3-{h}" for h, i in prefixed.items())
+    assert len(prefixed) == 15 and all(i == f"Y3-{h}" for h, i in prefixed.items())
     # A 2012-13 household's own prefixed number is no link: updated_ids has it, panel_ids
     # does not.  Handed on to 2014-15 it is one.
     assert {t for t, m in updated.items() if any(i.startswith("Y3-") for i in m.values())} == {R3, R4, "2019-20"}
@@ -406,31 +447,34 @@ class TestAgainstTheReleasedPersons:
     def test_every_link_to_the_next_holder_shares_a_person(self, updated, households, persons):
         links = self.links(updated, households, persons)
         assert {k: len(v) for k, v in links.items()} == {
-            (R1, R2): 3077, (R2, R3): 3629, (R3, R4): 723, (R1, R3): 4, (R2, R4): 2, (R1, R4): 2,
+            (R1, R2): 3077, (R2, R3): 3635, (R3, R4): 725, (R1, R3): 4, (R2, R4): 2, (R1, R4): 2,
             (R4, "2019-20"): 907, (R4, "2020-21"): 3042}
         assert not [(i, pair) for v in links.values() for i, pair, n in v if not n]
 
     def test_the_id_follows_the_head(self, updated):
-        """Every household whose one head headed a household of the round before has its id,
-        except the eight where sex or age contradicts the person number."""
+        """Every household whose one head headed a household of the round before has its id.
+        Sex or age contradicts the person number in 22 of them from 2012-13 on; the
+        maintainer linked the eight below on 2026-12-24, the others were linked before."""
         b = _read("2008-15/Data/upd4_hh_b.dta")
         b = b[b["hb_05"].astype(str).str.strip().str.upper() == "HEAD"]
         heads = [b[b["round"] == n].assign(h=lambda d: d["r_hhid"].str.strip()).set_index("UPI") for n in (1, 2, 3, 4)]
         assert all(d.index.is_unique and d.h.is_unique for d in heads)
         served = lambda t, h: updated.get(t, {}).get(h, h)
-        same, other = {}, set()
+        same, against = {}, set()
         for n, (x, y) in enumerate(pairwise(heads), start=1):
             d = x.join(y, how="inner", lsuffix="_x", rsuffix="_y")
             for h, k, sx, sy, ax, ay in zip(d.h_x, d.h_y, d.hb_02_x.astype(str), d.hb_02_y.astype(str), d.hb_04_x, d.hb_04_y):
-                if served(ROUNDS[n - 1], h) == served(ROUNDS[n], k):
-                    same[ROUNDS[n]] = same.get(ROUNDS[n], 0) + 1
-                else:
-                    assert sx != sy or abs(ay - ax - 2) > 10, (h, k)
-                    other.add((ROUNDS[n], k))
-        assert {k for t, k in other if t == R2} == set()
-        assert {k for t, k in other if t == R3} == {"0658-001", "2304-001", "2380-001", "2821-001", "2998-001", "3531-001"}
-        assert {k for t, k in other if t == R4} == {"0546-001", "0643-001"}
-        assert same == {R2: 3010, R3: 3565, R4: 716}
+                assert served(ROUNDS[n - 1], h) == served(ROUNDS[n], k), (h, k)
+                same[ROUNDS[n]] = same.get(ROUNDS[n], 0) + 1
+                if n > 1 and (sx != sy or abs(ay - ax - 2) > 10):
+                    against.add((ROUNDS[n], k))
+        assert same == {R2: 3010, R3: 3571, R4: 718}
+        assert len(against) == 22 and against > EIGHT.keys()
+
+    def test_another_person_is_in_both_of_the_eight(self, persons):
+        """Three of the eight links rest on one other person."""
+        assert {k: len(persons[0][k] & persons[0][p]) - 1 for k, (p, _) in EIGHT.items()} == {
+            k: n for k, (_, n) in EIGHT.items()}
 
     def test_the_oracle_sees_the_two_old_faults(self, updated, households, persons):
         """Put back a reused number, a slipped id, 0771-001 and the 2020-21 family: all are found."""

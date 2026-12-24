@@ -243,15 +243,17 @@ def repair_2008_15(linkage, persons, previous):
     return served
 
 
-def follow_head(served, heads):
+def follow_head(served, heads, members, previous):
     """From 2012-13 on, give a household the id of the one its head headed before.
 
     The id follows the head (@ligon, 2026-12-24, GH #2430, GH #2425).  A household of
     2012-13 or 2014-15 whose head headed a household of the round before takes that
     household's id: the same person by number, with sex and age not against it
-    (:func:`same_person`).  This comes before a link to an older household, which
-    ends if nobody else carries it on.  Mostly the household before is a split-off
-    that ``map_08_15`` serves under its own number.
+    (:func:`same_person`).  Where sex or age is against it, the household still takes the
+    id if its cover names the household before and somebody else in both fits
+    (:func:`others_agree`; @ligon, 2026-12-24, eight households).  This comes before a
+    link to an older household, which ends if nobody else carries it on.  Mostly the
+    household before is a split-off that ``map_08_15`` serves under its own number.
 
     A household without such a head stays with the household that last held its id.
     Every household takes its id from exactly one earlier household or keeps its own,
@@ -260,6 +262,8 @@ def follow_head(served, heads):
     Args:
         served: :func:`repair_2008_15`'s result.
         heads: ``{(wave, household): (person, sex, age)}``, one head per household.
+        members: ``{(wave, household): {person: (sex, age)}}``, everybody.
+        previous: as for :func:`repair_2008_15`.
 
     Returns:
         ``{(wave, household): id}``, as ``served``.
@@ -273,7 +277,8 @@ def follow_head(served, heads):
         headed = {heads[k][0]: k for k in before}
         for p in [k for k in served if k[0] == ROUNDS[n - 1]]:
             k = headed.get(heads[p][0])
-            if k and same_person(heads[p], heads[k]):
+            if k and (same_person(heads[p], heads[k])
+                      or previous.get(k) == p and others_agree(members[p], members[k])):
                 before[k] = p
         out.update({k: out[p] for k, p in before.items() if p})
     return out
@@ -285,6 +290,12 @@ def same_person(earlier, later):
     missing sex or age contradicts nothing."""
     (a, sex_a, age_a), (b, sex_b, age_b) = earlier, later
     return a == b and not (sex_a and sex_b and sex_a != sex_b) and not abs(age_b - age_a - 2) > 10
+
+
+def others_agree(earlier, later):
+    """Whether somebody is in both households, ``{person: (sex, age)}`` of consecutive
+    rounds, and is :func:`same_person`.  Asked where the head is not, so it is another."""
+    return any(same_person((u, *earlier[u]), (u, *later[u])) for u in earlier.keys() & later.keys())
 
 
 def as_linkage(served, linkage):
@@ -331,28 +342,41 @@ def persons_and_previous(roster, cover, cover_round_3, cover_extended):
     return persons, previous
 
 
-def heads_2008_15(roster, persons):
+def members_2008_15(roster, persons):
+    """``{(wave, household): {person: (sex, age)}}`` for the households of ``persons``.
+
+    ``roster`` is the Uniform Panel's ``upd4_hh_b``.  Sex is ``M``, ``F`` or empty.
+    """
+    text = lambda s: s.astype('string').str.strip().str.upper().fillna('')
+    out = {k: {} for k in persons}
+    for r, h, person, s, age in zip(roster['round'], roster['r_hhid'].astype('string').str.strip(), roster['UPI'],
+                                    text(roster['hb_02']).str[:1], pd.to_numeric(roster['hb_04'], errors='coerce')):
+        if (ROUNDS[int(r) - 1], h) in out:
+            out[(ROUNDS[int(r) - 1], h)][int(person)] = (s if s in ('M', 'F') else '', float(age))
+    return out
+
+
+def heads_2008_15(roster, members):
     """``{(wave, household): (person, sex, age)}`` of each household's one head.
 
-    ``roster`` is the Uniform Panel's ``upd4_hh_b``, ``persons`` as in
-    :func:`persons_and_previous`.  A household without exactly one head, and a person
+    ``roster`` is the Uniform Panel's ``upd4_hh_b``, ``members`` is
+    :func:`members_2008_15` of it.  A household without exactly one head, and a person
     who heads two households of a round, are refused.
     """
     text = lambda s: s.astype('string').str.strip().str.upper().fillna('')
     head = roster[text(roster['hb_05']) == 'HEAD']
     keys = [(ROUNDS[int(r) - 1], h) for r, h in
             zip(head['round'], head['r_hhid'].astype('string').str.strip())]
-    sex = text(head['hb_02']).str[:1]
     out, seen = {}, set()
-    for k, person, s, age in zip(keys, head['UPI'], sex, pd.to_numeric(head['hb_04'], errors='coerce')):
-        if k not in persons:
+    for k, person in zip(keys, head['UPI']):
+        if k not in members:
             continue
         if k in out or (k[0], person) in seen:
             raise ValueError(f'{k}: two heads, or a head of two households')
         seen.add((k[0], person))
-        out[k] = (int(person), s if s in ('M', 'F') else '', float(age))
-    if out.keys() != persons.keys():
-        raise ValueError(f'{len(persons) - len(out)} households have no head; read the roster with its labels')
+        out[k] = (int(person), *members[k][int(person)])
+    if out.keys() != members.keys():
+        raise ValueError(f'{len(members) - len(out)} households have no head; read the roster with its labels')
     return out
 
 
@@ -421,7 +445,9 @@ def build():
         get_dataframe('../2008-15/Data/NPS-R3/HH_SEC_A.dta'),
         get_dataframe('../2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_a.dta'))
     linkage_08 = linkage_08.reset_index()
-    served = follow_head(repair_2008_15(linkage_08, persons, previous), heads_2008_15(roster_08, persons))
+    members = members_2008_15(roster_08, persons)
+    served = follow_head(repair_2008_15(linkage_08, persons, previous),
+                         heads_2008_15(roster_08, members), members, previous)
     linkage_08, prefixed = as_linkage(served, linkage_08)
 
     # 2019-20: head-tracking for splits; the ORIGINAL household takes the

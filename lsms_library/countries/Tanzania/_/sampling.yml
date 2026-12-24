@@ -58,7 +58,7 @@ Sampling:
       cluster_id_continuity: wave-scoped
       cluster_id_note: |-
         UPD4 round 3 has 82 one-to-one changes in linked cluster IDs.
-        Measured 2026-12-24: 761 of 3,629 linked households change `v`
+        Measured 2026-12-24: 762 of 3,635 linked households change `v`
         (591 of 2,904 before GH #2425 cut the links that joined
         different households and added the missing ones).
         The raw upd4_hh_a.dta tracking-line layer shows 1,565 of 7,082
@@ -75,11 +75,11 @@ Sampling:
       source_file: 'lsms_library/countries/Tanzania/2008-15/Data/upd4_hh_a.dta'
       locator: 'clusterid by (UPHI, round), round 2 vs round 3; CONTENTS.org "Cluster id renumbering at round 3 (GH #942)"'
       cluster_id_measurement:
-        linked_households: 3629
-        households_changed: 761
+        linked_households: 3635
+        households_changed: 762
         clusters_renumbered: 82
         note: |-
-          Re-measured 2026-12-24 after GH #2425: 761 of 3,629 linked
+          Re-measured 2026-12-24 after GH #2425: 762 of 3,635 linked
           households change `v`, in the same 82 strict one-to-one
           changes of IDs as before (then 591 of 2,904). Every linked
           pair shares a person number. This counts linked ID
@@ -118,9 +118,9 @@ Sampling:
         one-to-one ID changes in round 3, 12 round-2 IDs reappear for
         linked households (69 households). Six of the 82 round-3 IDs
         still occur in 2014-15, and 9 linked households keep one of
-        five of them: 8 are split-offs of 2012-13. Of 723 linked
-        households, 670 have `v` on both sides, and 601 of those keep
-        it. All 723 are Extended Panel households and share a person
+        five of them: 8 are split-offs of 2012-13. Of 725 linked
+        households, 671 have `v` on both sides, and 602 of those keep
+        it. All 725 are Extended Panel households and share a person
         across the two rounds: GH #2425 cut the links that joined
         different households, among them 35 to the Refresh sample made
         by reused r_hhid strings (rounds 3 and 4 share 1,857).
@@ -131,12 +131,12 @@ Sampling:
       source_file: null
       locator: 're-measured 2026-12-24 through Country("Tanzania").sample(); CONTENTS.org "Cluster id renumbering at round 3 (GH #942)"'
       cluster_id_measurement:
-        linked_households: 670
+        linked_households: 671
         households_changed: 69
         clusters_renumbered: 7
         note: |-
-          Re-measured 2026-12-24 after GH #2425. Of 723 linked households,
-          670 have `v` on both sides: 601 keep it and 69 change, all in
+          Re-measured 2026-12-24 after GH #2425. Of 725 linked households,
+          671 have `v` on both sides: 602 keep it and 69 change, all in
           the 12 round-3 clusters that return to their round-2 id. In 7
           of the 12 every linked household changes; in the other 5, 9
           linked households keep the round-3 id. Before,
