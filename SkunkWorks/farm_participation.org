@@ -90,6 +90,25 @@ The build departs from this note in one place and settles three points it left o
    For 2019-20 ruling 14 has no answer to serve, since =hh_b1b14= is out of scope; a request that names the wave is told why.
 4. R1 is served: its form (now read) prints YES..1 / NO..2 beside Q1-Q6, and =SEC_A_T= matches the served households one to one (3,265).
 
+* Malawi (rest), Uganda and Nigeria (2026-12-24)
+
+Settled on the plan for the panel countries; each is a choice the PR puts to the maintainer.
+"DEPARTS" marks a departure from the text below, which is the note as adopted.
+
+1. Malawi =ag_r00= is served for 2010-11 and 2013-14 only (section "Malawi, the rest").
+2. IHS2 N01 ("agricultural activities or do you own agricultural land") is not served.
+3. DEPARTS. Uganda 2005-06 (not in this note: its Section 18 is released) and 2009-10 Q2 are =livestock_or_fishing=.
+4. DEPARTS. Uganda's three animal gates are served, each under an activity of its own (=cattle_and_pack_animals=, =small_animals=, =poultry=), with the reference =3_months= for poultry.
+5. Nigeria "land not cultivated" is served in every round.  DEPARTS in two ways: W1's =s11aq2= is served (the form asks about land not cultivated, the file label only "own any land"), and W4/W5, which ask "own or use", have the activity =land_not_cultivated_own_or_use=.
+6. Nigeria "livestock not kept by members" is served as this note says.
+7. DEPARTS. The fishing gates of Nigeria's W1-W3 post-harvest agriculture form (Section A9a Q1, not in this note) are served; W1 released it for 166 households.
+8. DEPARTS. Uganda 2018-19 =hh_crp1= and =hh_crp2= are served: they match printed questions.  2015-16's stay withheld.
+9. Nigeria W4/W5 post-harvest crop and land answers (open question 7) are withheld: the answers never change between visits, so they are read as carried over.
+10. Nigeria W3's two post-harvest copies, where they disagree, are =conflict=.
+11. New tokens: the activities and references above and =since_last_interview= (Nigeria W1 and W2 fishing).
+
+The builder gained routing from another file (=Source.absent=, and a =(screen, variable)= routing variable): a household with no row in an agriculture file is =not-asked= only where a released answer says so, and =unobserved= otherwise.
+
 * 1. What each instrument asks
 
 Counts are households unless marked "rows".
