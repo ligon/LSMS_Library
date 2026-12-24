@@ -417,6 +417,12 @@ Data Scheme:
       type: bool
       optional: true
     Quantity_purchased: float
+    # Birr recorded for the purchase Quantity_purchased measures (#2395): seed in
+    # every wave (where the purchase attaches to one plot), Urea / DAP / NPS from
+    # 2013-14.  As recorded: a blank is NA, a recorded 0 is 0.
+    Value_purchased:
+      type: float
+      optional: true
     Improved:
       type: bool
       optional: true

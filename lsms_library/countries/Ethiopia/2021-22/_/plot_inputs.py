@@ -14,6 +14,10 @@ Sources / specifics:
     kg s3q23a, purchased s3q23c.
   - Organic (§3): manure s3q25 / compost s3q26 / other s3q27.
   - Pesticide (§4): s4q05 used, gated by s4q04==2.
+  - Payment (Value_purchased, #2395): seed s5q07 (same lines as the
+    purchased kg), UREA s3q21d, DAP s3q22d, NPS s3q23d (per field).  The form
+    asks the value of the fertilizer USED on the field, estimated if it was not
+    bought; the file has it only where some was bought.
 i = household_id (matches sample().i for W5).
 """
 import sys
@@ -39,12 +43,15 @@ colmap = dict(
 
     # seed purchase from §5 (holder-crop grain)
     p_holder_id='holder_id', p_crop_code='s5q0B',
-    p_purch_flag='s5q02', p_purch_qty='s5q04',
+    p_purch_flag='s5q02', p_purch_qty='s5q04', p_purch_value='s5q07',
 
     # inorganic fertilizer (§3): Urea / DAP / NPS, total + purchased kg
     urea_used='s3q21', urea_kg='s3q21a', urea_purch_kg='s3q21c',
+    urea_purch_value='s3q21d',
     dap_used='s3q22', dap_kg='s3q22a', dap_purch_kg='s3q22c',
+    dap_purch_value='s3q22d',
     nps_used='s3q23', nps_kg='s3q23a', nps_purch_kg='s3q23c',
+    nps_purch_value='s3q23d',
     # organic (§3)
     manure_used='s3q25', compost_used='s3q26', other_organic_used='s3q27',
 

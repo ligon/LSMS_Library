@@ -14,6 +14,8 @@ W3 sources / specifics:
     pp_s3q20a_4 (NPS introduced this wave).
   - Organic (§3): manure pp_s3q21 / compost pp_s3q23 / other pp_s3q25.
   - Pesticide (§4): pp_s4q05 used, gated by pp_s4q04==2.
+  - Payment (Value_purchased, #2395): seed pp_s5q08 (same lines as the
+    purchased kg), UREA pp_s3q16d, DAP pp_s3q19d, NPS pp_s3q20a_5 (per field).
 i = household_id2 (matches sample().i for W3).
 """
 import sys
@@ -40,11 +42,15 @@ colmap = dict(
     # seed purchase from §5 (holder-crop grain)
     p_holder_id='holder_id', p_crop_code='crop_code',
     p_purch_flag='pp_s5q03', p_purch_a='pp_s5q05_a', p_purch_b='pp_s5q05_b',
+    p_purch_value='pp_s5q08',
 
     # inorganic fertilizer (§3): Urea / DAP / NPS
     urea_used='pp_s3q15', urea_kg='pp_s3q16', urea_purch_kg='pp_s3q16c',
+    urea_purch_value='pp_s3q16d',
     dap_used='pp_s3q18', dap_kg='pp_s3q19', dap_purch_kg='pp_s3q19c',
+    dap_purch_value='pp_s3q19d',
     nps_used='pp_s3q20a_1', nps_kg='pp_s3q20a_2', nps_purch_kg='pp_s3q20a_4',
+    nps_purch_value='pp_s3q20a_5',
     # organic (§3)
     manure_used='pp_s3q21', compost_used='pp_s3q23', other_organic_used='pp_s3q25',
 

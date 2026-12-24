@@ -4211,6 +4211,18 @@ def _plot_id_from(df, c, holder='holder_id', parcel='parcel_id', field='field_id
             + df[c[field]].apply(format_id).astype(str))
 
 
+def _purchase_value(df, col):
+    """The recorded value of a purchase (Birr) in ``df[col]``, unedited (#2395).
+
+    All <NA> where the wave names no such question; KeyError where it names one
+    the file does not carry.  ESS 2018-19 ships urea's as text, with five answers
+    that are not numbers ('21o'): those are <NA>, never a guessed amount.
+    """
+    if col is None:
+        return pd.Series(pd.NA, index=df.index, dtype='Float64')
+    return pd.to_numeric(df[col], errors='coerce').astype('Float64')
+
+
 def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     """Build canonical ``plot_inputs`` for one Ethiopia ESS wave.
 
@@ -4245,11 +4257,14 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             p_field_id, p_parcel_id                 — present only for W1 §5
             p_purch_flag                            — purchased y/n (2=No)
             p_purch_a / p_purch_b / p_purch_qty     — purchased kg (+gram)
+            p_purch_value                           — Birr paid for it
 
           § fertilizer (§3 plot roster):
             urea_used, urea_kg, dap_used, dap_kg,
             nps_used, nps_kg                         — per-type use + kg
             urea_purch_kg, dap_purch_kg, nps_purch_kg — purchased kg (W2+)
+            urea_purch_value, dap_purch_value,
+            nps_purch_value                          — Birr paid for it (W2+)
 
           § organic (§3 plot roster):
             manure_used, compost_used, other_organic_used
@@ -4264,7 +4279,14 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     -------
     pd.DataFrame indexed by ``(t, i, plot_id, input, j)`` with columns
         Quantity (float), u (str), Purchased (boolean),
-        Quantity_purchased (float), Improved (boolean).
+        Quantity_purchased (float), Value_purchased (float),
+        Improved (boolean), Applied (boolean).
+
+    ``Value_purchased`` (#2395) is the Birr the survey records for the purchase,
+    as recorded: a blank is NA, a recorded 0 is 0, an answer that is not a
+    number is NA.  It never admits a row and is not masked by the purchase
+    flag, and it follows ``Quantity_purchased``: a W2-W5 seed payment is served
+    only where the (holder, crop) has exactly one plot.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -4341,6 +4363,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
         # Seed PURCHASE detail from §5 (purchased y/n, purchased kg).
         seed_df['Purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='boolean')
         seed_df['Quantity_purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='Float64')
+        seed_df['Value_purchased'] = pd.Series(pd.NA, index=seed_df.index, dtype='Float64')
         if seeds is not None and c.get('p_purch_flag'):
             ps = seeds.copy()
             p_holder = ps[c['p_holder_id']].apply(format_id)
@@ -4369,6 +4392,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
             # Only an EXPLICIT No: ``fillna(False)`` keeps a missing answer
             # from being masked to a fabricated zero (GH #1183).
             pqty = pqty.mask((purch == False).fillna(False), 0.0)
+            pval = _purchase_value(ps, c.get('p_purch_value'))
 
             if c.get('p_field_id') and c['p_field_id'] in ps.columns:
                 # W1: §5 carries field_id -> direct plot-crop join.
@@ -4377,8 +4401,9 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 pdf = pd.DataFrame({
                     'plot_id': p_pid.values, '_code': p_code.values,
                     'Purchased': purch.values, 'Quantity_purchased': pqty.values,
+                    'Value_purchased': pval.values,
                 }).dropna(subset=['plot_id', '_code']).drop_duplicates(['plot_id', '_code'])
-                seed_df = seed_df.drop(columns=['Purchased', 'Quantity_purchased'])
+                seed_df = seed_df.drop(columns=['Purchased', 'Quantity_purchased', 'Value_purchased'])
                 seed_df = seed_df.merge(pdf, on=['plot_id', '_code'], how='left')
             else:
                 # W2-W5: §5 is (holder, crop) grain -> attach only where the
@@ -4388,6 +4413,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                     '_holder': p_holder.values, '_code': p_code.values,
                     '_purch_any': (purch == True).values,
                     'Quantity_purchased': pqty.values,
+                    'Value_purchased': pval.values,
                 })
                 pagg = pagg.dropna(subset=['_holder', '_code'])
                 pa2 = pagg.groupby(['_holder', '_code'], as_index=False).agg(
@@ -4395,18 +4421,21 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                     # GH #1184: an explicit Yes with no reported amount is
                     # missing, not a fabricated zero. Preserve recorded zeros.
                     Quantity_purchased=('Quantity_purchased', lambda x: x.sum(min_count=1)),
+                    # The payment of those same lines; missing stays missing.
+                    Value_purchased=('Value_purchased', lambda x: x.sum(min_count=1)),
                 )
                 nplots = (seed_df.dropna(subset=['_code'])
                           .groupby(['_holder', '_code'])['plot_id'].nunique()
                           .rename('_n').reset_index())
                 keep = nplots[nplots['_n'] == 1][['_holder', '_code']]
                 pa2 = pa2.merge(keep, on=['_holder', '_code'], how='inner')
-                seed_df = seed_df.drop(columns=['Purchased', 'Quantity_purchased'])
+                seed_df = seed_df.drop(columns=['Purchased', 'Quantity_purchased', 'Value_purchased'])
                 seed_df = seed_df.merge(pa2, on=['_holder', '_code'], how='left')
                 seed_df['Purchased'] = seed_df.pop('_purch_any').astype('boolean')
 
         seed_df = seed_df.drop(columns=['_holder', '_code'])
         # Keep a seed row only if it carries a crop and SOME reported value.
+        # (Value_purchased is not one of them: a payment admits no row, #2395.)
         seed_df = seed_df.dropna(subset=['j'])
         has_val = (seed_df['Quantity'].notna() | seed_df['Improved'].notna()
                    | seed_df['Purchased'].notna() | seed_df['Quantity_purchased'].notna())
@@ -4419,11 +4448,14 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
         pid = _plot_id_from(pr, c)
         hh = pr[c['hhid']].apply(format_id)
         fert_specs = [
-            ('Urea',          c.get('urea_used'), c.get('urea_kg'), c.get('urea_purch_kg')),
-            ('DAP',           c.get('dap_used'),  c.get('dap_kg'),  c.get('dap_purch_kg')),
-            ('NPS',           c.get('nps_used'),  c.get('nps_kg'),  c.get('nps_purch_kg')),
+            ('Urea',          c.get('urea_used'), c.get('urea_kg'), c.get('urea_purch_kg'),
+             c.get('urea_purch_value')),
+            ('DAP',           c.get('dap_used'),  c.get('dap_kg'),  c.get('dap_purch_kg'),
+             c.get('dap_purch_value')),
+            ('NPS',           c.get('nps_used'),  c.get('nps_kg'),  c.get('nps_purch_kg'),
+             c.get('nps_purch_value')),
         ]
-        for name, used_col, kg_col, purch_col in fert_specs:
+        for name, used_col, kg_col, purch_col, value_col in fert_specs:
             if not (kg_col and kg_col in pr.columns):
                 continue
             used = _yesno_bool(pr[used_col]) if (used_col and used_col in pr.columns) else None
@@ -4437,6 +4469,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 'Quantity': kg.values, 'u': 'Kg',
                 'Purchased': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Quantity_purchased': pqty.values,
+                'Value_purchased': _purchase_value(pr, value_col).values,
                 'Improved': pd.Series(pd.NA, index=pr.index, dtype='boolean').values,
                 'Applied': (used.values if used is not None
                             else pd.Series(pd.NA, index=pr.index, dtype='boolean').values),
@@ -4520,6 +4553,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     out = out.dropna(subset=['i', 'plot_id', 'input', 'j'])
     out['Quantity'] = out['Quantity'].astype('Float64')
     out['Quantity_purchased'] = out['Quantity_purchased'].astype('Float64')
+    out['Value_purchased'] = out['Value_purchased'].astype('Float64')
     out['Purchased'] = out['Purchased'].astype('boolean')
     out['Improved'] = out['Improved'].astype('boolean')
     out['Applied'] = out['Applied'].astype('boolean')
@@ -4529,7 +4563,7 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     out['u'] = out['u'].mask(out['u'].isna() | out['u'].str.strip().eq(''), U_UNKNOWN)
     out = out.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     out = out[['Quantity', 'u', 'Purchased', 'Quantity_purchased',
-               'Improved', 'Applied']]
+               'Value_purchased', 'Improved', 'Applied']]
     # Collapse any exact-duplicate index rows (defensive; e.g. a plot that
     # reports the same fertilizer type twice) by taking the first.
     out = out[~out.index.duplicated(keep='first')]
