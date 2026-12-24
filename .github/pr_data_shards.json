@@ -4,12 +4,13 @@
  "together": [
   ["tests/test_feature_canonical_index.py", "tests/test_gh1045_nigeria_crop_months.py", "tests/test_gh1045_nigeria_intercropped.py", "tests/test_gh1518_nigeria_w1_release_kg.py", "tests/test_gh2179_nigeria_percent_planted.py", "tests/test_gh844_nigeria_harvest_value.py", "tests/test_gh866_stale_country_parquet_not_laundered.py", "tests/test_nigeria_sold_unit.py"],
   ["tests/test_863_transforms.py", "tests/test_867_nitrogen_content.py"],
-  ["tests/test_gh1008_ghanalss_null_keys.py", "tests/test_gh1042_missing_unit_spellings.py"],
+  ["tests/test_coverage_matrix.py", "tests/test_gh1008_ghanalss_null_keys.py", "tests/test_gh1042_missing_unit_spellings.py"],
   ["tests/test_uganda_invariance.py", "tests/test_uganda_tables.py"]
  ],
  "builds": {
   "tests/test_863_transforms.py": ["Malawi/food_acquired", "Malawi/plot_inputs", "Malawi/crop_production", "Uganda/crop_production"],
   "tests/test_867_nitrogen_content.py": ["Malawi/plot_inputs"],
+  "tests/test_coverage_matrix.py": ["GhanaLSS/food_acquired"],
   "tests/test_feature_canonical_index.py": ["Nigeria/crop_production", "Malawi/crop_production", "Uganda/crop_production"],
   "tests/test_gh1008_ghanalss_null_keys.py": ["GhanaLSS/food_acquired", "GhanaLSS/sample"],
   "tests/test_gh1042_missing_unit_spellings.py": ["GhanaLSS/food_acquired"],
