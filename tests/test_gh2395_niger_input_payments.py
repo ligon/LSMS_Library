@@ -66,6 +66,11 @@ class TestConfig:
         assert entry['scripts'] == {wave: hashlib.sha256(_leaf(wave).read_bytes()).hexdigest()
                                     for wave in ('2011-12', '2014-15', '2018-19', '2021-22')}
 
+    def test_the_payment_is_money(self):
+        """The column itself: `Cost` alone would make the table monetary."""
+        from lsms_library import currency
+        assert 'Value_purchased' in currency._monetary_columns('plot_inputs', 'Niger')
+
     def test_the_payment_codes(self):
         from lsms_library.missing_codes import load_decisions
         got = {(d.file.rsplit('/', 1)[1], d.variable): (d.codes, d.meanings, d.tier, d.when)
