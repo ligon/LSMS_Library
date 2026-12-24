@@ -33,6 +33,9 @@ KEYS = ["country", "t", "Region", "food"]
 # ---------------------------------------------------------------------------
 _EHCVM = ("weighed: the survey's own market weighing of local units", True)
 _IHS3 = ("weighed: IHS3 market survey 2011, regional means", True)
+_NGA = ("weighed: market survey in 12 states before wave 3, by zone", True)
+_NGA2 = ("producer conversion: World Bank wave 2 table, method not stated", True)
+_LABEL = ("stated: the unit's own label, read in LABEL_UNITS below", True)
 VERDICTS = {
     "survey_kg": {
         ("Mali", "2018-19"): _EHCVM, ("Mali", "2021-22"): _EHCVM,
@@ -42,8 +45,20 @@ VERDICTS = {
         ("Malawi", "2016-17"): _IHS3,
         ("Malawi", "2019-20"): ("weighed: IHS5 market survey, regional", True),
         ("Malawi", "2024-25"): ("weighed in IHS5, borrowed", True),
+        ("Burkina_Faso", "2018-19"): _EHCVM, ("Burkina_Faso", "2021-22"): _EHCVM,
+        ("Senegal", "2018-19"): _EHCVM, ("Senegal", "2021-22"): _EHCVM,
+        ("Nigeria", "2011Q1"): ("unknown: the meaning of the unit code is inferred", False),
+        ("Nigeria", "2012Q3"): _NGA2, ("Nigeria", "2013Q1"): _NGA2,
+        **{("Nigeria", t): _NGA for t in
+           ("2015Q3", "2016Q1", "2018Q3", "2019Q1", "2023Q3", "2024Q1")},
+        ("Guatemala", "2000"): ("producer conversion: INE equivalents, method not stated", True),
     },
     "declared": {
+        **{k: _LABEL for k in (
+            ("Serbia", "2007"), ("Guinea-Bissau", "2018-19"), ("Guinea-Bissau", "2021-22"),
+            ("Benin", "2018-19"), ("Benin", "2021-22"), ("CotedIvoire", "2018-19"),
+            ("CotedIvoire", "2021-22"), ("Togo", "2018"), ("Togo", "2021-22"),
+            ("Panama", "1997"), ("Panama", "2003"), ("Panama", "2008"))},
         ("Ethiopia", "2015-16"): ("definition: quintal = 100 kg", True),
     },
 }
@@ -58,6 +73,46 @@ DENSITY = {
     "Beer, commercial": 1.01, "Beer, traditional": 1.01, "Honey": 1.42,
 }
 
+# ---------------------------------------------------------------------------
+# Rules added with the other sixteen food countries.  Every one is keyed on the
+# country, so the first four are built exactly as before.
+# ---------------------------------------------------------------------------
+#: Unit labels that state a quantity the library's parser does not read.
+#: Panama's gallon is the US gallon (Panama/_/units.py:23).
+_MEAT = {"Avec os au Kg": (1.0, "kg"), "Sans os au Kg": (1.0, "kg"), "Filet au Kg": (1.0, "kg")}
+LABEL_UNITS = {
+    "Serbia": {"litar": (1.0, "L")},
+    "Guinea-Bissau": {"Litro": (1.0, "L"), "Com osso em Kg": (1.0, "kg"),
+                      "Sem Osso em kg": (1.0, "kg")},
+    "Benin": _MEAT, "CotedIvoire": _MEAT, "Togo": _MEAT,
+    "Panama": {"ounce": (0.028349523125, "kg"), "gallon": (3.785411784, "L"),
+               "1/2 gallon": (1.892705892, "L")},
+}
+
+#: Waves whose recorded quantities are not what the household said.
+#: Guinea-Bissau 2021-22: every quantity was rounded to an even number, the
+#: last purchase included (Guinea-Bissau/_/derivations.yml:198).
+DISTORTED = {("Guinea-Bissau", "2021-22")}
+
+#: Kilograms that are really litres (1 L served as 1 kg), for these foods.
+#: Tanzania collapses kg, g, L and ml into "Kg" (Tanzania/_/tanzania.py:751);
+#: in the raw files at least 96% of paid lines of these foods are in L or ml.
+_POUR = [f for f in DENSITY if f != "Honey"]
+LITRES_AS_KG = {
+    "Tanzania": ("exact", ["Cooking oil, refined", "Milk, fresh", "Soft drink",
+                           "Beer, commercial", "Beer, traditional"]),
+    "Nigeria": ("survey_kg", list(DENSITY)),
+    "Guatemala": ("survey_kg", _POUR),
+}
+#: Tanzania honey: 86% litres, the rest kilograms, and the row does not say which.
+LITRE_OR_KG = {("Tanzania", "Honey")}
+
+#: Plain units, the reference for the label check.
+PLAIN = ["Kg", "Litre", "litre", "l", "Liter", "liter", "Pound", "pound"]
+CHECKED = {"Benin", "Burkina_Faso", "Cambodia", "CotedIvoire", "EthiopiaRHS", "GhanaLSS",
+           "GhanaSPS", "Guatemala", "Guinea-Bissau", "Nigeria", "Panama", "Senegal",
+           "Serbia", "Tanzania", "Togo", "Uganda"}
+
 #: Waves whose interview_date does not date the food questions.
 #: Ethiopia 2021-22: Ethiopia/_/CONTENTS.org:4177 (post-harvest visit).
 NO_MONTH = {("Ethiopia", "2021-22")}
@@ -67,7 +122,7 @@ LAST_PURCHASE = "food_acquired::7day-purchase-at-last-purchase-unit-value"
 
 STEPS = ["no_quantity", "price_equivalent", "kg_not_admitted", "kg_pooled_other_unit",
          "kg_repair_ambiguous", "donor_class", "implausible_high", "implausible_low",
-         "litre_kg_mismatch"]
+         "litre_kg_mismatch", "quantity_distorted", "unit_contradicted"]
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +228,106 @@ def repair_malawi(df, hh_region):
     return df.drop(columns=["_f", "_r"])
 
 
-REPAIR = {"Malawi": repair_malawi}
+def split_guatemala(df, hh_region):
+    """Tell the stated pounds from the pounds INE computed.
+
+    The wave script serves every line in pounds: reported quantity x INE's
+    "equivalencia" x a factor to pounds (Guatemala/2000/_/food_acquired.py:28).
+    A line reported in a unit of mass, or a pourable food reported in litres,
+    is stated when the two factors agree with the unit's definition.  Any
+    other line (a piece, a dozen, a bottle) rests on INE's equivalent.
+    """
+    from lsms_library.local_tools import df_from_orgfile, get_dataframe
+    from lsms_library.paths import countries_root
+    root = countries_root() / "Guatemala"
+    raw = get_dataframe(str(root / "2000/Data/ECV13G12.DTA"), convert_categoricals=True)
+    names = df_from_orgfile(str(root / "_/categorical_mapping.org"), name="harmonize_food")
+    names = names[["Preferred Label", "2000"]].dropna()
+    names = dict(zip(names["2000"].str.strip(), names["Preferred Label"].str.strip()))
+    num = {c: pd.to_numeric(raw[c], errors="coerce").astype(float)
+           for c in ("p12a06a", "p12a06c", "cnlib")}
+    raw = pd.DataFrame({"i": raw["hogar"].astype(int).astype(str),
+                        "j": raw["item"].astype(str).str.strip().replace(names),
+                        "_unit": raw["p12a06b"].astype(str).str.strip(),
+                        "_f": num["p12a06c"] * num["cnlib"]})[num["p12a06a"] > 0]
+    pounds = raw["_unit"].map({"libra": 1, "onza": 1 / 16, "quintal": 100, "arroba": 25,
+                               "gramos": 1 / 453.59237, "kilogramo": 2.20462})
+    raw["_mass"] = (raw["_f"] / pounds - 1).abs() < 0.02
+    raw["_litre"] = raw["_unit"].eq("litro") & ((raw["_f"] / 2.2 - 1).abs() < 0.02)
+    # Several items can share one served label; the served line is stated only if all are.
+    df = _merge(df, raw.groupby(["i", "j"])[["_mass", "_litre"]].all().reset_index(), ["i", "j"])
+    unmatched = df["_mass"].isna().mean()
+    stated = df["_mass"].eq(True).fillna(False)
+    litre = df["_litre"].eq(True).fillna(False) & df["food"].isin(_POUR)
+    exact = df["iu_source"].eq("exact").fillna(False)
+    kg = df["Quantity_iu"].astype(float)
+    made = exact & ~stated & ~litre
+    df["iu_source"] = df["iu_source"].astype(object).mask(made, "survey_kg")
+    df["iu_rung"] = df["iu_rung"].astype(object).mask(made, "ine_equivalent")
+    df["Quantity_kg"] = kg.where(made)
+    df["Quantity_iu"] = kg.mask(exact & litre, kg / (2.2 * 0.45359237))
+    df["iu"] = df["iu"].astype(object).mask(exact & litre, "L")
+    df["Quantity_kg_served"], df["kg_repair"] = kg, pd.NA
+    print("  Guatemala, share of spending: stated mass", round(df.loc[exact & stated, "exp"].sum()
+          / df["exp"].sum(), 3), " stated litres", round(df.loc[exact & litre, "exp"].sum()
+          / df["exp"].sum(), 3), " unmatched", round(unmatched, 4))
+    return df.drop(columns=["_mass", "_litre"])
+
+
+REPAIR = {"Malawi": repair_malawi, "Guatemala": split_guatemala}
+
+
+def ghana_panel_regions(C):
+    """GhanaSPS: (t, i) -> Region, through the enumeration area.
+
+    The 2017-18 strata are the ten administrative regions and an area keeps
+    its code in all three waves (GhanaSPS/_/CONTENTS.org:408), so each area
+    takes the region most of its 2017-18 households have.
+    """
+    sa = C.sample().reset_index().astype({"t": str, "i": str})
+    last = sa[sa["t"].eq("2017-18")].dropna(subset=["v", "strata"])
+    n = last.groupby(["v", "strata"], observed=True).size().rename("n").reset_index()
+    n = n.sort_values("n", ascending=False)
+    top = n.drop_duplicates("v").set_index("v")
+    agree = top["n"].sum() / n["n"].sum()
+    out = sa.assign(Region_ea=sa["v"].map(top["strata"].astype(str)))
+    print(f"  Region from the 2017-18 region of the area; {agree:.1%} of its households agree; "
+          "missing by wave", out.groupby("t")["Region_ea"].apply(lambda z: round(z.isna().mean(), 3)).to_dict())
+    return out[["t", "i", "Region_ea"]].drop_duplicates(["t", "i"])
+
+
+REGION = {"GhanaSPS": ghana_panel_regions}
+
+
+def contradicted(df, country, ok):
+    """Lines whose unit label cannot mean what it says.
+
+    A label ("Nice cup (60g)", "Tonne") is compared with the plain Kg, Litre or
+    pound lines of the same food and wave.  If its median price per kilogram is
+    more than twice or less than half of theirs in any wave with ten matched
+    lines, the label is refused in every wave; a plain metric unit (Gram, ml)
+    is refused only in the wave concerned.  Household prices are used here to
+    REFUSE a unit, never to size one.  Only stated units are checked: a producer's
+    weight differs by food, so one label says nothing about it.
+    """
+    x = pd.DataFrame({"t": df["t"], "j": df["j"], "u": df["u"].astype(str),
+                      "iu": df["iu"].astype(str), "exp": df["exp"],
+                      "p": np.log(df["exp"]) - np.log(df["Quantity_iu"].astype(float).where(
+                          df["Quantity_iu"].astype(float) > 0))})[np.asarray(ok, bool)]
+    ref = x[x["u"].isin(PLAIN)].groupby(["t", "j", "iu"])["p"].agg(["median", "size"])
+    ref = ref[ref["size"] >= 5]["median"].rename("ref")
+    x = x.join(ref, on=["t", "j", "iu"])
+    g = x.assign(gap=x["p"] - x["ref"]).dropna(subset=["gap"]).groupby(["u", "t"])["gap"].agg(
+        ["median", "size"]).reset_index()
+    g = g[~g["u"].isin(PLAIN) & (g["size"] >= 10) & (g["median"].abs() > np.log(2) + 1e-9)]
+    metric = g["u"].isin(["g", "ml", "cl", "gr", "Gram", "Gramme", "Milliliter", "Centilitre"])
+    g["scope"] = np.where(metric, "wave", "all waves")
+    g.insert(0, "country", country)
+    (OUT / "parts").mkdir(parents=True, exist_ok=True)
+    g.to_csv(OUT / "parts" / f"{country}_labels.csv", index=False)
+    pairs = set(zip(g.loc[metric, "u"], g.loc[metric, "t"]))
+    return (df["u"].isin(g.loc[~metric, "u"]).to_numpy()
+            | np.array([k in pairs for k in zip(df["u"], df["t"])]))
 
 
 # ---------------------------------------------------------------------------
@@ -289,7 +443,11 @@ def build(country):
     print(f"  food_acquired {n_all:,} rows, paid purchases {len(df):,}")
 
     # -- place ------------------------------------------------------------
-    cf = C.cluster_features().reset_index()
+    try:
+        cf = C.cluster_features().reset_index()
+    except AttributeError:                       # GhanaSPS and Panama declare no such table
+        print(f"  {country}: no cluster_features")
+        cf = pd.DataFrame(columns=["t", "v"])
     for c in ("Region", "District", "Rural"):
         if c not in cf:
             cf[c] = pd.NA
@@ -302,13 +460,20 @@ def build(country):
     df = _merge(_merge(df, cf, ["t", "v"]), sa, ["t", "i"])
     if "Region_hh" not in df:
         df["Region_hh"] = pd.NA
+    if country in REGION:
+        df = _merge(df, REGION[country](C), ["t", "i"])
+        df["Region_hh"] = df.pop("Region_ea")
     df["region_source"] = np.where(df["Region"].notna(), "cluster_features",
                                    np.where(df["Region_hh"].notna(), "sample", "none"))
     df["Region"] = df["Region"].astype(object).where(df["Region"].notna(), df["Region_hh"])
     df["Rural"] = df["Rural"].astype(object).where(df["Rural"].notna(), df.get("Rural_hh"))
 
     # -- household ----------------------------------------------------------
-    hc = C.household_characteristics().reset_index().astype({"t": str, "i": str})
+    hc = C.household_characteristics().reset_index()
+    if "log HSize" not in hc:                    # Panama declares no roster
+        print(f"  {country}: no household size")
+        hc = pd.DataFrame({"t": pd.Series(dtype=str), "i": pd.Series(dtype=str), "log HSize": []})
+    hc = hc.astype({"t": str, "i": str})
     hc["hh_size"] = np.exp(pd.to_numeric(hc["log HSize"], errors="coerce").astype(float))
     hc = hc[["t", "i", "hh_size"]].drop_duplicates(["t", "i"])
     df = _merge(df, hc, ["t", "i"])
@@ -355,6 +520,17 @@ def build(country):
     else:
         df["Quantity_kg_served"], df["kg_repair"] = df["Quantity_kg"], pd.NA
 
+    for lab, (size, unit) in LABEL_UNITS.get(country, {}).items():
+        m = df["u"].eq(lab).fillna(False) & ~df["iu_source"].eq("exact").fillna(False)
+        for c, value in (("Quantity_iu", df["Quantity"].astype(float) * size), ("iu", unit),
+                         ("iu_source", "declared"), ("iu_rung", "label read in households.py")):
+            df[c] = df[c].astype(object).mask(m, value)
+    poured = pd.Series(False, index=df.index)
+    if country in LITRES_AS_KG:
+        kind, names = LITRES_AS_KG[country]
+        poured = (df["iu_source"].eq(kind) & df["iu"].eq("kg") & df["food"].isin(names)).fillna(False)
+        df["iu"] = df["iu"].astype(object).mask(poured, "L")
+
     src = df["iu_source"].astype("string").fillna("none")
     q = df["Quantity_iu"].astype(float)
     pair = list(zip([country] * len(df), df["t"]))
@@ -378,6 +554,16 @@ def build(country):
     mark(~df["_donor"], "donor_class")
     mark(df["_high"], "implausible_high")
     mark(df["_low"], "implausible_low")
+    if country == "Cambodia":
+        # Where a household both bought and obtained a food, the bought amount is
+        # the total split by value (Cambodia/_/CONTENTS.org:330), not an answer.
+        keys = ["t", "i", "j", "u"]
+        both = fa[s == "produced"].reset_index()[keys].astype(str).agg("|".join, axis=1)
+        mark(df[keys].astype(str).agg("|".join, axis=1).isin(set(both)), "quantity_distorted")
+    mark([p in DISTORTED for p in pair], "quantity_distorted")
+    if country in CHECKED:
+        stated = src.isin(["exact", "declared"])
+        mark(stated & contradicted(df, country, step.eq("kept") & stated), "unit_contradicted")
 
     # -- litres and kilograms ---------------------------------------------------
     iu = df["iu"].astype("string").fillna("")
@@ -387,6 +573,9 @@ def build(country):
     kg_ok = (df["Quantity_kg"].astype(float) > 0).fillna(False) & ~rep.isin(
         ["pooled_other_unit", "ambiguous"]) & np.array(
         [VERDICTS["survey_kg"].get(p, ("", False))[1] for p in pair])
+    if country in LITRES_AS_KG:                  # these producer "kg" may be litres
+        kg_ok &= False
+    mark([(country, f) in LITRE_OR_KG for f in df["food"]], "litre_kg_mismatch")
     a = iu.eq("L") & df["food_unit"].eq("kg")
     m = a & kg_ok
     qty[m], unit[m], how[m] = df.loc[m, "Quantity_kg"].astype(float), "kg", "producer kg on the row"
@@ -397,6 +586,7 @@ def build(country):
     qty[m], unit[m], how[m] = q[m] / dens[m], "L", "density"
     mark(df["food_unit"].notna() & (unit != df["food_unit"]), "litre_kg_mismatch")
 
+    how = how.mask(poured & how.eq("as stated"), "litres served as kg")
     df["country"], df["label"], df["unit"], df["qty"] = country, df["j"], unit, qty
     df["unit_step"], df["step"] = how, step
     df["log_uv"] = np.log(df["exp"]) - np.log(df["qty"].where(df["qty"] > 0))
@@ -416,6 +606,10 @@ def build(country):
     w["spend_share"] = w["exp"] / w["t"].map(total["exp"])
     w.insert(0, "country", country)
 
+    for k in ("quantity_distorted", "unit_contradicted"):
+        if step.eq(k).any():
+            print(f"  {k}:", df.loc[step.eq(k)].groupby(["t", "u"]).size().sort_values(
+                ascending=False).head(12).to_dict())
     for name, g in (("region_source", "region_source"), ("month missing", None)):
         x = (df.groupby("t")[g].value_counts(normalize=True).unstack() if g
              else df.groupby("t")["Month"].apply(lambda z: z.isna().mean()))

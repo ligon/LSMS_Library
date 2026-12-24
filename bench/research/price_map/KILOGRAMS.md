@@ -173,3 +173,301 @@ Notes on the large removals:
 - Niger 2018-19, donor rule: purchases the library revalued at other households' local
   median, or whose last quantity was computed (`countries/Niger/_/CONTENTS.org:4570`).
 - Mali 2018-19, too high: one line.
+
+# The other sixteen food countries
+
+Same rules, with those below added. Every added rule names its country, so the four
+countries above are built exactly as before. Their output lives in a separate file.
+
+## Verdicts
+
+`exact` (a unit that states its mass or volume) is admitted everywhere except where rules
+3 to 6 refuse it. Kinds of kilogram: **weighed** by the survey, **stated** by the household or label,
+**producer conversion** (a table whose method is not described), **price-derived**
+and **unknown**. The last two are refused. Shares that are price-derived appear in the table of
+removals as "unit sized from prices".
+
+| country | wave | source | verdict | evidence |
+|---|---|---|---|---|
+| Benin | 2018-19, 2021-22 | exact, declared | **Stated, admit.** `declared` is meat sold "avec os au Kg" or "sans os au Kg" (with or without bone, by the kilogram). A weighing table exists but the library does not read it | `ehcvm.py:128-140` |
+| Burkina_Faso | 2014 | exact | **Stated, admit.** Only the first of four visits asked quantities | `countries/Burkina_Faso/_/CONTENTS.org:1207` |
+| Burkina_Faso | 2018-19, 2021-22 | survey_kg | **Weighed, admit, with weaker documents.** Same kind of file as Mali's (`ehcvm_nsu_bfa2021.dta`), national median; only Mali's manual describes the weighing | `countries/Burkina_Faso/_/derivations.yml:449-480`; `countries/Burkina_Faso/_/CONTENTS.org:3572` |
+| Cambodia | 2019-20 | exact | **Stated, admit, except rule 4** | `countries/Cambodia/_/CONTENTS.org:330` |
+| CotedIvoire | 2018-19, 2021-22 | exact, declared | **Stated, admit.** `declared` is beef by the kilogram, as in Benin. No food rows in 1985-88 | `countries/CotedIvoire/_/CONTENTS.org:1434` |
+| EthiopiaRHS | 1989 | none | **Unknown, refuse.** Units are bare codes, and which code list applies is open | `countries/EthiopiaRHS/_/CONTENTS.org:1348` |
+| EthiopiaRHS | 1994a, 1994b, 1995, 1997 | exact | **Stated, admit** (Kg, litre, gram, 100 kg) | unit labels |
+| GhanaLSS | 1987-88 to 2012-13 | none | **Money only.** No purchase quantity was asked | `countries/GhanaLSS/1998-99/_/food_acquired.py:7` |
+| GhanaLSS | 2016-17 | exact | **Stated, admit** pound, Kg, litre and ml; rule 5 refuses the rest | unit labels |
+| GhanaSPS | 2009-10, 2013-14, 2017-18 | exact | **Stated, admit** pound, Kg and litre. "Gallon" stays out: no document says which gallon | unit labels |
+| Guatemala | 2000 | exact | **Stated, admit** pounds, ounces, grams, quintals, and litres of foods that pour | rule 7 |
+| Guatemala | 2000 | survey_kg | **Producer conversion, admit.** INE turned pieces, dozens and bottles into pounds. No document found says how; the factor is mostly fixed by food and unit, not by price | `countries/Guatemala/2000/_/food_acquired.py:28`; `countries/Guatemala/_/CONTENTS.org:574` |
+| Guinea-Bissau | 2018-19 | exact, declared | **Stated, admit** (`declared` is "Litro") | unit labels |
+| Guinea-Bissau | 2021-22 | all | **Distorted, refuse the wave** (rule 3) | `countries/Guinea-Bissau/_/derivations.yml:198` |
+| Nigeria | 2010Q3 | exact | **Stated, admit** except grams (rule 5) | unit labels |
+| Nigeria | 2011Q1 | survey_kg | **Unknown, refuse.** The food page prints codes 1 to 4 only; that the sized codes mean the farm card is inferred | `countries/Nigeria/_/derivations.yml:939` |
+| Nigeria | 2012Q3, 2013Q1 | survey_kg | **Producer conversion, admit.** World Bank table for the round; its method is not stated | `countries/Nigeria/_/derivations.yml:1097,1199` |
+| Nigeria | 2015Q3, 2016Q1 | survey_kg | **Weighed, admit.** Market survey in 12 states before wave 3, by zone; 167 of 1,029 factors rest on an assumption noted in the file | Wave 5 basic information document, 8.3.1; `countries/Nigeria/_/derivations.yml:1276` |
+| Nigeria | 2018Q3, 2019Q1, 2023Q3, 2024Q1 | survey_kg | **Weighed, admit.** The same factors, with a few units added in wave 4 | same document; `countries/Nigeria/_/derivations.yml:1026,1714` |
+| Panama | 1997, 2003, 2008 | exact, declared | **Stated, admit.** `declared` is ounces and US gallons | `countries/Panama/_/units.py:16-24`; `countries/Panama/2003/_/food_acquired.py:12` |
+| Senegal | 2018-19, 2021-22 | survey_kg | **Weighed, admit, with weaker documents,** as Burkina_Faso. The three near-zero quantities of 2018-19 are already blank in the library | `countries/Senegal/_/derivations.yml:211-245,365` |
+| Serbia | 2007 | exact, declared | **Stated, admit** (diary; `declared` is "litar") | unit labels |
+| Tanzania | 2008-09 to 2020-21 | exact | **Stated, admit after rule 6** | `countries/Tanzania/_/tanzania.py:751` |
+| Togo | 2018 | exact, declared | **Stated, admit** | unit labels |
+| Togo | 2021-22 | exact, declared | **Stated, admit.** The producer multiplied the seven-day quantity by a regional factor; the library divides it out. The price comes from the last purchase, which it never touched | `countries/Togo/_/derivations.yml:133,214`; `countries/Togo/_/CONTENTS.org:1475` |
+| Uganda | 2005-06 to 2019-20 | exact | **Stated, admit** after rule 5. The 2015-16 hundredfold error is in crop sales, not in food | `countries/Uganda/_/CONTENTS.org:3553` |
+
+In the EHCVM countries (Benin, Burkina_Faso, CotedIvoire, Guinea-Bissau, Senegal, Togo) a price is
+the household's last purchase, and `lot_qty` is its size. Nigeria's rounds are separate waves;
+from 2018Q3 its lines are the last purchase within 30 days.
+
+### 3. Guinea-Bissau 2021-22 is refused
+
+Every released quantity is an even whole number, the last purchase included. The same
+rounding applied to the 2018-19 answers turns 10% of lines in kilograms and litres into zero and lowers the
+price of the rest by a third on average. Keeping only large lots would keep only bulk buyers.
+
+### 4. Cambodia: bought and obtained foods
+
+A household gives one quantity per food. Where it both bought and obtained the food, the
+library splits that quantity by value. Those lines are refused. All others are the
+household's own figure.
+
+### 5. Labels that cannot mean what they say
+
+Each stated unit is compared with plain Kg, litre or pound lines of the same food and wave.
+If its median price is more than twice or less than half of theirs in any wave with ten
+matched lines, the label is refused in every wave. Bare metric units (Gram, ml) are refused
+only in the wave concerned. Household prices are used here to refuse a unit, never to size one.
+The cost is that a true premium of more than two on a small pack is removed too.
+
+| country | label | waves over the limit | refused in | price relative to plain units |
+|---|---|---|---|---|
+| Burkina_Faso | Sac (50 Kg) | 2014 | all waves | 0.42 |
+| GhanaLSS | Gram | 2016-17 | wave | 5.2 |
+| GhanaLSS | Tonne | 2016-17 | all waves | 0.00054 |
+| GhanaLSS | Tot (25ml) | 2016-17 | all waves | 7.7 |
+| GhanaSPS | Tonne | 2017-18 | all waves | 0.0006 |
+| Nigeria | g | 2010Q3 | wave | 2.5 |
+| Nigeria | ml | 2010Q3 | wave | 2.2 |
+| Senegal | Bouteille de 33 cl | 2021-22 | all waves | 0.3 |
+| Uganda | Basket (10 kg) | 2010-11 | all waves | 0.3 |
+| Uganda | Basket (5 kg) | 2010-11, 2011-12 | all waves | 0.27 to 0.3 |
+| Uganda | Bottle(150ml) | 2011-12, 2015-16 | all waves | 2.7 to 3.3 |
+| Uganda | Bottle(250ml) | 2011-12 | all waves | 3.3 |
+| Uganda | Buns (100 g) | 2009-10 | all waves | 0.47 |
+| Uganda | Buns (200 g) | 2009-10, 2011-12 | all waves | 0.29 to 0.47 |
+| Uganda | Glass(0.25lt) | 2005-06, 2011-12, 2015-16 | all waves | 2.2 to 5 |
+| Uganda | Gram | 2005-06, 2011-12 | wave | 4.2 to 4.2e+02 |
+| Uganda | Jerrican (2 lts) | 2010-11 | all waves | 0.42 |
+| Uganda | Jug (1.5 lts) | 2009-10 | all waves | 0.33 |
+| Uganda | Jug (2 lts) | 2010-11, 2018-19, 2019-20 | all waves | 0.33 to 0.42 |
+| Uganda | Metallic tumbler (100g) - Big | 2013-14, 2015-16 | all waves | 2.5 to 2.6 |
+| Uganda | Metallic tumbler (50g) - Small | 2010-11, 2011-12, 2013-14, 2015-16 | all waves | 2.5 to 4.2 |
+| Uganda | Nice cup (100g) - Large | 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | all waves | 2.8 to 3.7 |
+| Uganda | Nice cup (50g) - Small | 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | all waves | 3.3 to 5 |
+| Uganda | Nice cup (60g) - Medium | 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | all waves | 4.6 to 6.7 |
+| Uganda | Nomi Tin (250g) | 2013-14 | all waves | 8.9 |
+| Uganda | Nomi Tin (500g) | 2013-14, 2015-16 | all waves | 3 to 4 |
+| Uganda | Packet (1 kg) | 2009-10 | all waves | 0.43 |
+| Uganda | Packet (100 g) | 2005-06, 2010-11, 2011-12, 2015-16 | all waves | 0.32 to 2.5 |
+| Uganda | Packet(125g) | 2009-10, 2010-11 | all waves | 0.26 to 0.4 |
+| Uganda | Plastic plate (30g) - Small | 2010-11, 2011-12, 2013-14, 2015-16 | all waves | 3.7 to 7.5 |
+| Uganda | Plastic plate (60g) - Large | 2010-11, 2013-14, 2015-16 | all waves | 6.2 to 8.3 |
+| Uganda | Sacket (10g) | 2011-12, 2013-14, 2015-16 | all waves | 2.5 to 4.9 |
+| Uganda | Sacket (15g) | 2011-12 | all waves | 4.9 |
+| Uganda | Sacket (20g) | 2011-12, 2013-14, 2015-16 | all waves | 2.4 to 2.5 |
+| Uganda | Sacket (30g) | 2019-20 | all waves | 2.8 |
+| Uganda | Sacket (50g) | 2015-16, 2018-19, 2019-20 | all waves | 3.3 to 3.7 |
+| Uganda | Tot (50 ml) | 2009-10, 2013-14, 2015-16, 2018-19 | all waves | 2.5 to 12 |
+
+### 6. Litres recorded as kilograms
+
+- **Tanzania.** The library turns every litre into "Kg". For cooking oil, fresh milk, soft drinks and
+  beer, at least 96% of paid lines in the raw files are litres or millilitres, so these
+  are read as litres. Honey is 86% litres and the line does not say which, so it is dropped.
+- **Nigeria.** The producer's kilograms of a liquid are litres (`countries/Nigeria/_/derivations.yml:1148`).
+- **Guatemala.** INE counts a litre as 2.2 pounds, so foods that pour are read as litres.
+
+### 7. Guatemala: stated or computed pounds
+
+The library serves every line in pounds and calls it exact. The raw unit separates the two:
+56% of spending was reported in a unit of mass or in litres and agrees with that unit's
+definition; the rest is INE's conversion and is marked `survey_kg`.
+
+### Places
+
+- **GhanaSPS** has no region table. Each enumeration area takes the region of its 2017-18
+  households (the strata of that wave are the ten regions; 92% of households agree).
+- **Panama** has no region table and no household roster in the library, so its lines have
+  no `Region`, `hh_size` or `hh_spend_pc`. They serve national figures only. The raw covers
+  do name the province.
+- **Guatemala** has regions already.
+- Uganda 2019-20 has no sugar purchases in `food_acquired` at all.
+- No interview month: EthiopiaRHS, GhanaSPS, Guatemala, Panama, GhanaLSS 2012-13 and 2016-17,
+  Guinea-Bissau 2021-22.
+
+### Check: producer kilograms against stated units
+
+Same measure as above. In Nigeria and Guatemala the food is often sold by the piece or the heap
+where the producer's table is used, so a small-lot premium is expected.
+
+| country | wave | cells | median gap | 10th to 90th percentile |
+|---|---|---|---|---|
+| Burkina_Faso | 2018-19 | 111 | 0.00 | -0.35 to 0.57 |
+| Burkina_Faso | 2021-22 | 127 | 0.09 | -0.45 to 0.60 |
+| Guatemala | 2000 | 162 | 0.14 | -0.20 to 0.42 |
+| Nigeria | 2012Q3 | 60 | -0.00 | -0.35 to 0.30 |
+| Nigeria | 2013Q1 | 59 | 0.05 | -0.52 to 0.73 |
+| Nigeria | 2015Q3 | 97 | -0.00 | -0.88 to 0.70 |
+| Nigeria | 2016Q1 | 78 | -0.15 | -0.91 to 0.72 |
+| Nigeria | 2018Q3 | 65 | 0.11 | -0.55 to 0.73 |
+| Nigeria | 2019Q1 | 43 | 0.00 | -0.32 to 0.25 |
+| Nigeria | 2023Q3 | 37 | 0.11 | -0.36 to 0.28 |
+| Nigeria | 2024Q1 | 32 | 0.03 | -0.25 to 0.22 |
+| Senegal | 2018-19 | 352 | 0.05 | -0.51 to 0.65 |
+| Senegal | 2021-22 | 369 | 0.11 | -0.56 to 0.80 |
+
+## What each step removes
+
+### Share of purchase spending, percent
+
+| country | wave | no quantity or no usable unit | unit sized from prices | kilograms refused | quantity distorted | unit label contradicted | litre/kg | too high | too low | **kept** | kept, on food list |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Benin | 2018-19 | 0.0 | 75.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 24.4 | 24.0 |
+| Benin | 2021-22 | 0.0 | 69.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 30.4 | 30.0 |
+| Burkina_Faso | 2014 | 76.5 | 13.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 10.3 | 9.2 |
+| Burkina_Faso | 2018-19 | 0.0 | 5.1 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 94.8 | 90.1 |
+| Burkina_Faso | 2021-22 | 0.0 | 7.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 92.6 | 88.0 |
+| Cambodia | 2019-20 | 25.2 | 9.4 | 0.0 | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 64.5 | 50.9 |
+| CotedIvoire | 2018-19 | 0.0 | 68.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 31.9 | 31.9 |
+| CotedIvoire | 2021-22 | 0.0 | 65.7 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 34.3 | 34.2 |
+| EthiopiaRHS | 1989 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| EthiopiaRHS | 1994a | 1.3 | 58.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 40.0 | 37.6 |
+| EthiopiaRHS | 1994b | 0.7 | 54.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 45.0 | 41.2 |
+| EthiopiaRHS | 1995 | 1.0 | 66.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 32.5 | 29.3 |
+| EthiopiaRHS | 1997 | 0.3 | 46.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 53.1 | 49.0 |
+| GhanaLSS | 1987-88 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 1988-89 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 1991-92 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 1998-99 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 2005-06 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 2012-13 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| GhanaLSS | 2016-17 | 16.4 | 75.9 | 0.0 | 0.0 | 0.7 | 0.0 | 0.0 | 0.0 | 7.0 | 6.8 |
+| GhanaSPS | 2009-10 | 6.1 | 86.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 6.9 | 6.9 |
+| GhanaSPS | 2013-14 | 0.0 | 93.4 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 6.6 | 6.5 |
+| GhanaSPS | 2017-18 | 9.1 | 80.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 10.8 | 10.6 |
+| Guatemala | 2000 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 100.0 | 84.7 |
+| Guinea-Bissau | 2018-19 | 0.0 | 62.9 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 37.0 | 36.2 |
+| Guinea-Bissau | 2021-22 | 0.0 | 52.3 | 0.0 | 47.7 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| Nigeria | 2010Q3 | 1.2 | 32.5 | 0.0 | 0.0 | 8.4 | 0.6 | 0.0 | 0.0 | 57.2 | 53.8 |
+| Nigeria | 2011Q1 | 0.2 | 2.1 | 1.6 | 0.0 | 0.0 | 0.7 | 0.0 | 0.0 | 95.4 | 88.5 |
+| Nigeria | 2012Q3 | 0.2 | 0.4 | 0.0 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 | 99.1 | 93.6 |
+| Nigeria | 2013Q1 | 0.6 | 0.4 | 0.0 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 | 98.8 | 94.8 |
+| Nigeria | 2015Q3 | 0.0 | 1.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 98.6 | 94.9 |
+| Nigeria | 2016Q1 | 0.0 | 1.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 98.9 | 94.8 |
+| Nigeria | 2018Q3 | 0.0 | 3.7 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 96.2 | 93.1 |
+| Nigeria | 2019Q1 | 0.0 | 0.4 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 99.6 | 95.6 |
+| Nigeria | 2023Q3 | 0.0 | 0.3 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 99.6 | 95.5 |
+| Nigeria | 2024Q1 | 0.0 | 0.2 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 99.7 | 94.6 |
+| Panama | 1997 | 13.3 | 31.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 55.7 | 55.1 |
+| Panama | 2003 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 99.9 | 93.1 |
+| Panama | 2008 | 1.2 | 5.9 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 92.8 | 88.2 |
+| Senegal | 2018-19 | 0.0 | 0.2 | 0.0 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 99.8 | 95.7 |
+| Senegal | 2021-22 | 0.0 | 0.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 99.9 | 98.3 |
+| Serbia | 2007 | 10.5 | 9.1 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 80.4 | 63.4 |
+| Tanzania | 2008-09 | 0.0 | 1.2 | 0.0 | 0.0 | 0.0 | 0.7 | 0.1 | 0.0 | 98.0 | 86.8 |
+| Tanzania | 2010-11 | 0.0 | 0.7 | 0.0 | 0.0 | 0.0 | 0.5 | 0.0 | 0.0 | 98.8 | 86.9 |
+| Tanzania | 2012-13 | 0.0 | 0.7 | 0.0 | 0.0 | 0.0 | 0.6 | 0.0 | 0.0 | 98.7 | 86.0 |
+| Tanzania | 2014-15 | 0.0 | 0.9 | 0.0 | 0.0 | 0.0 | 0.4 | 0.0 | 0.0 | 98.7 | 85.1 |
+| Tanzania | 2019-20 | 0.0 | 1.5 | 0.0 | 0.0 | 0.0 | 0.4 | 0.1 | 0.0 | 98.0 | 86.9 |
+| Tanzania | 2020-21 | 0.7 | 10.1 | 0.0 | 0.0 | 0.0 | 0.4 | 0.0 | 0.2 | 88.6 | 84.9 |
+| Togo | 2018 | 0.0 | 75.8 | 0.0 | 0.0 | 0.0 | 0.2 | 0.0 | 0.0 | 24.0 | 23.7 |
+| Togo | 2021-22 | 0.0 | 80.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 19.1 | 19.1 |
+| Uganda | 2005-06 | 12.0 | 28.6 | 0.0 | 0.0 | 4.4 | 4.5 | 0.0 | 0.0 | 50.6 | 46.9 |
+| Uganda | 2009-10 | 9.1 | 28.4 | 0.0 | 0.0 | 4.7 | 5.0 | 0.0 | 0.0 | 52.9 | 49.5 |
+| Uganda | 2010-11 | 10.4 | 29.0 | 0.0 | 0.0 | 4.1 | 4.6 | 0.0 | 0.0 | 52.0 | 47.5 |
+| Uganda | 2011-12 | 10.8 | 30.2 | 0.0 | 0.0 | 4.0 | 4.6 | 0.0 | 0.0 | 50.3 | 47.1 |
+| Uganda | 2013-14 | 8.7 | 30.8 | 0.0 | 0.0 | 5.3 | 3.2 | 0.0 | 0.0 | 52.0 | 49.1 |
+| Uganda | 2015-16 | 8.5 | 30.2 | 0.0 | 0.0 | 4.8 | 3.9 | 0.0 | 0.0 | 52.6 | 49.9 |
+| Uganda | 2018-19 | 8.3 | 30.1 | 0.0 | 0.0 | 7.9 | 3.7 | 0.0 | 0.0 | 49.9 | 47.5 |
+| Uganda | 2019-20 | 9.3 | 30.6 | 0.0 | 0.0 | 9.2 | 3.6 | 0.0 | 0.0 | 47.3 | 45.1 |
+
+### Lines
+
+| country | wave | paid lines | no quantity or no usable unit | unit sized from prices | kilograms refused | quantity distorted | unit label contradicted | litre/kg | too high | too low | **kept** | kept, on food list |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Benin | 2018-19 | 133,126 | 16 | 117,202 | 0 | 0 | 0 | 0 | 0 | 0 | 15,908 | 15,676 |
+| Benin | 2021-22 | 140,570 | 7 | 121,984 | 0 | 0 | 0 | 0 | 0 | 0 | 18,579 | 18,234 |
+| Burkina_Faso | 2014 | 546,012 | 449,211 | 57,770 | 0 | 0 | 36 | 15 | 1 | 0 | 38,979 | 30,396 |
+| Burkina_Faso | 2018-19 | 91,957 | 0 | 7,980 | 0 | 0 | 7 | 0 | 0 | 0 | 83,970 | 78,144 |
+| Burkina_Faso | 2021-22 | 144,655 | 0 | 11,930 | 0 | 0 | 1 | 21 | 0 | 0 | 132,703 | 126,790 |
+| Cambodia | 2019-20 | 32,344 | 2,719 | 3,947 | 0 | 291 | 0 | 0 | 0 | 16 | 25,371 | 13,365 |
+| CotedIvoire | 2018-19 | 182,891 | 1 | 161,966 | 0 | 0 | 0 | 0 | 0 | 0 | 20,924 | 20,888 |
+| CotedIvoire | 2021-22 | 179,055 | 6 | 155,741 | 0 | 0 | 0 | 0 | 0 | 0 | 23,308 | 23,244 |
+| EthiopiaRHS | 1989 | 1,612 | 1,612 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| EthiopiaRHS | 1994a | 9,418 | 194 | 6,970 | 0 | 0 | 0 | 3 | 0 | 0 | 2,251 | 2,064 |
+| EthiopiaRHS | 1994b | 8,628 | 47 | 6,354 | 0 | 0 | 0 | 1 | 0 | 0 | 2,226 | 2,039 |
+| EthiopiaRHS | 1995 | 8,357 | 86 | 6,468 | 0 | 0 | 0 | 3 | 0 | 0 | 1,800 | 1,694 |
+| EthiopiaRHS | 1997 | 9,565 | 16 | 6,897 | 0 | 0 | 0 | 3 | 0 | 0 | 2,649 | 2,509 |
+| GhanaLSS | 1987-88 | 50,830 | 50,830 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 1988-89 | 49,312 | 49,312 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 1991-92 | 394,835 | 394,835 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 1998-99 | 443,755 | 443,755 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 2005-06 | 966,597 | 966,597 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 2012-13 | 1,511,750 | 1,511,750 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| GhanaLSS | 2016-17 | 973,322 | 102,900 | 830,486 | 0 | 0 | 9,120 | 256 | 35 | 6 | 30,519 | 29,166 |
+| GhanaSPS | 2009-10 | 96,513 | 4,595 | 87,622 | 0 | 0 | 6 | 27 | 1 | 0 | 4,262 | 4,232 |
+| GhanaSPS | 2013-14 | 106,981 | 0 | 103,094 | 0 | 0 | 3 | 33 | 0 | 0 | 3,851 | 3,819 |
+| GhanaSPS | 2017-18 | 118,505 | 7,349 | 104,195 | 0 | 0 | 45 | 37 | 0 | 0 | 6,879 | 6,752 |
+| Guatemala | 2000 | 191,790 | 0 | 0 | 0 | 0 | 0 | 0 | 33 | 39 | 191,718 | 154,811 |
+| Guinea-Bissau | 2018-19 | 77,155 | 0 | 66,675 | 0 | 0 | 0 | 40 | 0 | 0 | 10,440 | 9,859 |
+| Guinea-Bissau | 2021-22 | 80,647 | 0 | 70,959 | 0 | 9,688 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Nigeria | 2010Q3 | 62,099 | 504 | 24,201 | 0 | 0 | 8,266 | 367 | 1 | 29 | 28,731 | 25,292 |
+| Nigeria | 2011Q1 | 59,775 | 93 | 942 | 1,632 | 0 | 0 | 488 | 5 | 6 | 56,609 | 48,017 |
+| Nigeria | 2012Q3 | 52,758 | 91 | 461 | 0 | 0 | 0 | 159 | 32 | 0 | 52,015 | 44,677 |
+| Nigeria | 2013Q1 | 56,937 | 399 | 133 | 0 | 0 | 0 | 145 | 6 | 0 | 56,254 | 51,792 |
+| Nigeria | 2015Q3 | 62,476 | 8 | 1,108 | 0 | 0 | 0 | 31 | 11 | 7 | 61,311 | 57,331 |
+| Nigeria | 2016Q1 | 57,132 | 2 | 810 | 0 | 0 | 0 | 17 | 5 | 7 | 56,291 | 52,136 |
+| Nigeria | 2018Q3 | 64,376 | 0 | 2,277 | 0 | 0 | 0 | 3 | 5 | 0 | 62,091 | 58,409 |
+| Nigeria | 2019Q1 | 66,732 | 0 | 228 | 0 | 0 | 0 | 4 | 1 | 0 | 66,499 | 61,317 |
+| Nigeria | 2023Q3 | 63,813 | 19 | 152 | 0 | 0 | 0 | 29 | 5 | 0 | 63,608 | 58,526 |
+| Nigeria | 2024Q1 | 54,905 | 3 | 111 | 0 | 0 | 0 | 27 | 7 | 0 | 54,757 | 49,286 |
+| Panama | 1997 | 133,666 | 11,087 | 55,159 | 0 | 0 | 0 | 1 | 3 | 0 | 67,416 | 66,200 |
+| Panama | 2003 | 171,537 | 88 | 0 | 0 | 0 | 0 | 107 | 1 | 0 | 171,341 | 151,449 |
+| Panama | 2008 | 196,295 | 6,662 | 20,705 | 0 | 0 | 0 | 318 | 17 | 45 | 168,548 | 153,606 |
+| Senegal | 2018-19 | 155,222 | 0 | 562 | 0 | 0 | 93 | 18 | 0 | 0 | 154,549 | 137,076 |
+| Senegal | 2021-22 | 170,321 | 0 | 257 | 0 | 0 | 28 | 37 | 0 | 0 | 169,999 | 162,779 |
+| Serbia | 2007 | 168,946 | 3,772 | 6,304 | 0 | 0 | 0 | 0 | 0 | 0 | 158,870 | 125,287 |
+| Tanzania | 2008-09 | 34,497 | 2 | 385 | 0 | 0 | 0 | 247 | 18 | 12 | 33,833 | 28,694 |
+| Tanzania | 2010-11 | 42,118 | 3 | 370 | 0 | 0 | 0 | 245 | 3 | 4 | 41,493 | 34,904 |
+| Tanzania | 2012-13 | 52,619 | 3 | 473 | 0 | 0 | 0 | 347 | 11 | 4 | 51,781 | 43,215 |
+| Tanzania | 2014-15 | 49,556 | 5 | 528 | 0 | 0 | 0 | 210 | 5 | 21 | 48,787 | 41,038 |
+| Tanzania | 2019-20 | 12,808 | 0 | 193 | 0 | 0 | 0 | 62 | 10 | 0 | 12,543 | 10,585 |
+| Tanzania | 2020-21 | 60,010 | 566 | 7,597 | 0 | 0 | 0 | 250 | 27 | 64 | 51,506 | 47,597 |
+| Togo | 2018 | 67,438 | 4 | 60,051 | 0 | 0 | 0 | 93 | 0 | 0 | 7,290 | 7,087 |
+| Togo | 2021-22 | 65,739 | 0 | 58,880 | 0 | 0 | 0 | 0 | 0 | 0 | 6,859 | 6,831 |
+| Uganda | 2005-06 | 29,666 | 1,157 | 11,831 | 0 | 0 | 4,050 | 1,061 | 0 | 0 | 11,567 | 10,823 |
+| Uganda | 2009-10 | 26,772 | 573 | 10,408 | 0 | 0 | 3,738 | 1,157 | 0 | 0 | 10,896 | 10,256 |
+| Uganda | 2010-11 | 25,296 | 880 | 10,354 | 0 | 0 | 2,647 | 1,120 | 0 | 0 | 10,295 | 9,628 |
+| Uganda | 2011-12 | 26,717 | 901 | 10,935 | 0 | 0 | 2,709 | 1,065 | 3 | 0 | 11,104 | 10,520 |
+| Uganda | 2013-14 | 34,813 | 613 | 14,790 | 0 | 0 | 4,200 | 963 | 0 | 0 | 14,247 | 13,597 |
+| Uganda | 2015-16 | 34,560 | 531 | 14,433 | 0 | 0 | 3,934 | 1,167 | 0 | 0 | 14,495 | 13,908 |
+| Uganda | 2018-19 | 36,656 | 708 | 15,958 | 0 | 0 | 5,017 | 1,202 | 3 | 0 | 13,768 | 13,081 |
+| Uganda | 2019-20 | 33,301 | 693 | 14,841 | 0 | 0 | 4,876 | 982 | 0 | 0 | 11,909 | 11,256 |
+
+## GhanaLSS budget shares: two defects, neither in the price data
+
+GhanaLSS 1998-99 and 2005-06 record money only, so neither reaches the price map. Both would
+distort spending weights.
+
+- **1998-99: labels are off by one.** The library decodes section 9B with the questionnaire's codes
+  (071 smoked fish, 072 crustaceans, 078 sugar). The data follow the Data User Guide (p. 159),
+  which inserts sweetened tinned milk at 070, so 072 is smoked fish and 079 is sugar. Code
+  072 has 25,959 purchases and 071 has 671, which fits smoked fish and not crustaceans.
+  "Crustacean" (12.7% of purchases) is therefore smoked fish, and "dry pepper" is sugar. Every
+  code from 070 to at least 081 is affected, and probably those up to 107. Codes 108 to 125, 15% of
+  the section's food money, are in neither list and are dropped. No meat, tomato or onion
+  purchase is served in that wave, so they are probably there.
+- **2005-06: keying errors, not labels.** 24 entries above 20 million cedis hold 73% of the money in
+  section 9B, food and non-food together; the median food entry is 3,000. Several repeat an ordinary amount inside a longer
+  number. One entry makes up nearly all pork spending, and two make up nearly all tinned fish.
