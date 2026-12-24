@@ -201,6 +201,11 @@ Use it on the food tables. `crop_production` keeps its crops in the `crop` level
 which `labels='Demand'` does not touch, and the crop recorded as "Okro" is
 already served there as `Okra--fresh`. Do not read a form from that label.
 
+Cowpeas need care in every grouping. Households report `Brown beans` and `White beans`
+separately, while the 2011Q1 and 2013Q1 price lists have one item for both, served as
+`Cowpeas (brown or white)`. Compare that price with the two household beans taken
+together, not with either one.
+
 ## Which decode path this extends — and which three it does not
 
 A raw survey code becomes a label by one of **four** routes. `labels=` extends

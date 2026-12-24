@@ -29,7 +29,7 @@ W5 = ('2023Q3', '2024Q1')
 
 @pytest.fixture
 def curation(frozen_curation):
-    """The frozen table with GH #2360's four price-list items and GH #2374's code 9996."""
+    """The frozen table with GH #2360's four price-list items and GH #2374's crop codes."""
     return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 

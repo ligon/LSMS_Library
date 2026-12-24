@@ -110,15 +110,33 @@ def gh2360_price_items(table):
     return out.astype(table.dtypes)
 
 
+#: Code, Preferred Label, and the Aggregate Label where it differs.
+GH2374_CROPS = [
+    (9001, 'Baka', None), (9002, 'Locust bean', None), (9003, 'Moringa', None),
+    (9004, 'Unground Ogbono', None),
+    (9006, 'Fresh Pepper', None),
+    (9007, 'Shea nuts', None), (9008, 'Sweet melon', None),
+    (9009, 'Yam--roots', 'Yam'), (9011, 'Turmeric', None),
+    (9012, 'Yam--roots', 'Yam'), (9996, 'Other Crop', None),
+]
+
+
 def gh2374_other_crop(table):
-    """``table`` with GH #2374's 2023-24 code for "other (specify)", 9996, before 9999."""
+    """``table`` with GH #2374's change to the crop codes: the spelling ``Other Crop`` (9999),
+    2023-24's code for it (9996), and labels for the crops people named in 2018-19."""
     at = table.index[table['Code'].map(format_id).eq('9999')]
     assert len(at) == 1
-    row = table.loc[at[0]].copy()
-    row[row.eq('Other (Specify)')] = row['2010Q3']
-    row['Code'] = type(row['Code'])(9996)
-    out = pd.concat([table.loc[:at[0] - 1], pd.DataFrame([row]), table.loc[at[0]:]],
-                    ignore_index=True)
+    other = table.loc[at[0]].replace('Other crop', 'Other Crop')
+    blank = other.copy()
+    blank[blank.eq('Other (Specify)')] = blank['2010Q3']
+    added = []
+    for code, label, aggregate in GH2374_CROPS:
+        row = blank.copy()
+        row['Code'] = type(row['Code'])(code)
+        row['Preferred Label'], row['Aggregate Label'] = label, aggregate or label
+        added.append(row)
+    out = pd.concat([table.loc[:at[0] - 1], pd.DataFrame([*added, other]),
+                     table.loc[at[0] + 1:]], ignore_index=True)
     return out.astype(table.dtypes)
 
 

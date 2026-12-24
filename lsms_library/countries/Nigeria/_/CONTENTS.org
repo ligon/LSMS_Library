@@ -3289,7 +3289,8 @@ that.  =Derivation= is declared in the canonical schema, never in =data_scheme.y
   states.  That reading is recorded on the =hh-crop-sale-single-row= entry only; the
   frame alone cannot tell these rows from W3's own-unit answers.
 
-*Five crops appear only on Farm-level rows.*  W4 codes 9001/9002/9006/9007/9008
+*Five crops appear only on Farm-level rows* (until 2026-12-23: GH #2374 gives these
+codes labels, and the seven sales now follow the rule above).  W4 codes 9001/9002/9006/9007/9008
 (=BAKA=, =LOCUST BEANS=, =YELLOW PEPPER=, =SHEA BUTTER=, =SWEET MELON=, 7 sales,
 N378,000) have no =harmonize_food= label.  Base drops their harvest rows as
 unlabelled (still does).  The sale keeps its own label instead of being dropped,
@@ -3753,7 +3754,8 @@ builder now maps through =_canon_units=, which raises an
 
 *The idiosyncrasy.*  The crop list's "OTHER (SPECIFY)" is code 9999 in 2010-11 to 2018-19 and
 9996 in 2023-24.  9996 had no =harmonize_food= row, so its lines failed the crop gate.  It is now
-=Other crop=, the label 9999 already has: a crop the list lacks, *not* =unknown_crop=.
+=Other Crop=, like 9999: a crop the list lacks, *not* =unknown_crop=.  Both codes were spelled
+=Other crop= at first; the spelling is now the one Tanzania, Uganda and GhanaSPS use.
 
 - Read by two builds, 14 lines each, on the same 14 plots: =sect11f_plantingw5= (=plot_inputs=
   seed, 2023Q3) and =secta3i_harvestw5= (=crop_production=, 2024Q1).  The sale and tree files hold
@@ -3761,13 +3763,35 @@ builder now maps through =_canon_units=, which raises an
 - 2024Q1 counts quoted in older entries of this file predate these 14 lines: annual lines and
   =planting_month= go from 10,057 to 10,071, =intercropped= from 7,041 / 3,016 to 7,049 / 3,022,
   =harvest_start_month= and =Value_harvested= from 8,619 to 8,627.
-- Served as =Other crop= before: 2015Q3 7 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
+- Served under code 9999 before: 2015Q3 7 and 2018Q3 59 seed lines; 2013Q1 8 harvest lines.
   (2012Q3 had 3 and 2015Q3 had 10 until GH #2273 dropped seed lines that record nothing.)
 
-*Codes still without a label* (all other crop codes the two builds read have one):
-- 2018-19 harvest codes 9001-9012, the crops people named (yellow pepper, sweet yam, moringa, ...):
-  15 annual and 7 tree lines are left out of =crop_production=.  Their sales are served under the
-  raw name (GH #843, above).
+*2018-19 codes 9001-9012 have labels* (maintainer, 2026-12-23).  They are crops people named that the
+printed crop list (PH agriculture form p. 30) lacks; that list has no shea nut, locust bean, moringa
+or turmeric.  The name comes from the value labels.  9005 and 9010 occur nowhere.
+
+| code | name in the file | label | harvest lines | sales | why |
+|-+-+-+-+-+-|
+| 9001 | BAKA | Baka | 2 | 1 | crop not identified; its own name is kept |
+| 9002 | LOCUST BEANS | Locust bean | 4 (tree) | 1 | code 3140 |
+| 9003 | MORINGA | Moringa | 2 | 0 | Niger's label |
+| 9004 | OGBONO | Unground Ogbono | 1 | 0 | code 3190, "Agbono (oro seed)" |
+| 9006 | YELLOW PEPPER | Fresh Pepper | 4 | 3 | codes 2140-2142, every pepper but chilli |
+| 9007 | SHEA BUTTER | Shea nuts | 3 (tree) | 1 | code 2210; harvested from trees, in sacks |
+| 9008 | SWEET MELON | Sweet melon | 1 | 1 | a fruit; =Melon= here is egusi, a seed crop |
+| 9009 | SWEET YAM | Yam--roots | 3 | 0 | codes 1120-1124, every yam |
+| 9011 | TUMERY SEED | Turmeric | 1 | 0 | read as a misspelling; Ethiopia's label |
+| 9012 | UNA YAM | Yam--roots | 1 | 0 | codes 1120-1124, every yam |
+
+- The 22 lines (15 annual, 7 tree) enter =crop_production= in 2019Q1; none is a seed line.
+  =production_obs= keeps the source code, so a yellow pepper line can still be told from others.
+- Their seven sales (N378,000) were on Farm-level rows under the raw name.  Six move to the plot
+  that states the harvest.  The seventh is household 19141's yellow pepper (7.5 sacks, N45,000): it
+  also sold sweet pepper (5.5 sacks, N27,500), which has the same label.  Three of its rows now
+  state a =Fresh Pepper= harvest, so the two are one Farm-level row, 13 sacks and N72,500, and the
+  sweet pepper sale leaves plot 1.  The value sold in the round does not change.
+
+*Lines still without a label* (every crop code the two builds read now has one):
 - 2010-11 seed, 9 lines with a blank code.  Three name a tree in =s11eq1= and record seedlings
   (=TICK TREE= 300 left over and 180 free, =MALAINA= 100, =TEAK TREE= 100).  The other six record
   no seed, and four of them no name.
@@ -5459,7 +5483,7 @@ unchanged.  =labels='Aggregate'= no longer passes =Pepper= through (base:
 Ogbono=, matching food code 142.
 
 *The idiosyncrasy.*  =harmonize_food= holds the food codes (below 1000, 128
-rows) and the crop codes (1010-3260 and 9999 "Other crop", 130 rows; 131 since GH #2374) in one table.  66 crop rows
+rows) and the crop codes (1010-3260 and 9999 "Other Crop", 130 rows; 141 since GH #2374) in one table.  66 crop rows
 REUSE a food row's Preferred Label, 41 distinct labels between them
 (=Yam--roots= alone is five crop rows; =Rice--local=, =Palm oil=, ...).  =Country._relabel_j= builds its rename map Preferred -> target
 last-row-wins, and the crop rows come after the food rows.  So for a shared

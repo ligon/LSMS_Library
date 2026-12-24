@@ -1544,7 +1544,7 @@ def _hh_crop_sale_frame(raw, dec, spec, crop_labels, *, unit_override=None):
     quantity (W3, 14 records) is the survey's answer and stays 0.
 
     A crop code `harmonize_food` does not map keeps its own label, as an
-    unmapped crop does elsewhere in the corpus (W4 codes 9001-9012).  Unlike a
+    unmapped crop does elsewhere in the corpus (none is left since GH #2374).  Unlike a
     harvest row, a sale with such a code is not dropped: the ruling drops
     nothing, and no table extends the crop vocabulary to serve it.
     """
