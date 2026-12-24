@@ -1,55 +1,54 @@
-"""What if a price is never carried between grams, kilograms and tonnes?   python jump.py DIR
+"""How far may a price be carried between units of stated size?   python jump.py DIR
 
-The conversion steps price about one row in a hundred.  This counts the rows and the value they
-carry, with every stated size pooled and with sizes pooled only inside a band
-(under 50 g or ml; up to 200 kg or L; above), so that a gram never prices a kilogram, nor a kilogram a tonne.
+A price per kilogram can value a 50 kg sack, but a slip between grams, kilograms and tonnes is then
+multiplied by a thousand.  Ten rounds, four rules: every stated size pooled; prices kept inside a size
+band (under 50 g or ml; up to 200 kg or L; above); prices never carried UP to a larger band; and that last
+one with Site Q's rule in kg or L (a use over 100 times the 90th percentile of the input gets no value).
 """
 import sys
 
 import numpy as np
+import pandas as pd
 
 import prototype as pt
 from saleskg import sales_kg
 
-out = sys.argv[1]
-free = pt.sized
+pd.set_option("display.width", 250, "display.max_columns", 40)
 
 
-def banded(units):
-    key, scale = free(units)
-    band = np.select([scale < .05, scale <= 200], ["small", "mid"], "large")
-    return [k if k not in ("kg", "L") else k if b == "mid" else f"{k} {b}" for k, b in zip(key, band)], scale
+def implausible(u):
+    key, scale = pt.sized(u.u)
+    std = (u.Quantity * scale).where(np.isin(key, ["kg", "L"]))
+    g = std.groupby([u.t, u.input, key])
+    return std > 100 * g.transform(lambda q: q.quantile(.9)).where(g.transform("count").ge(30)).clip(lower=1)
 
 
-for country in ("Burkina_Faso", "Mali", "Niger"):
-    flat, place = pt.read(out, country)
-    p, h = pt.purchases(flat, country), pt.household(flat, country)
-    sale = sales_kg(out, country, place)
-    print("\n##", country)
-    kept = {}
-    for name, f in (("any stated size", free), ("inside a band", banded)):
-        pt.sized = f
-        s = sale if f is free else tuple(x.assign(key=np.where(x.key.isin(["kg", "L"]) & (f(x.u)[1] > 200), x.key + " large",
-                                                              np.where(x.key.isin(["kg", "L"]) & (f(x.u)[1] < .05), x.key + " small", x.key))) for x in sale)
-        x = pt.value(h, p, place, s, country)
-        u = x[x.Quantity.gt(0)]
-        kept[name] = u.Price
-        conv = u.Price_source.fillna("").str.endswith("stated_size")
-        by = u.groupby("t")
-        top = u.sort_values("Value", ascending=False).groupby("t").head(10).groupby("t").Value.sum() / by.Value.sum()
-        print(f"{name:16s} converted rows", conv.groupby(u.t).sum().to_dict(), "carry m", (u.Value.where(conv).groupby(u.t).sum() / 1e6).round(1).to_dict(),
-              "of", (by.Value.sum() / 1e6).round(1).to_dict(), "; ten largest rows", top.round(2).to_dict(), "; priced", by.Price.count().to_dict())
-        if f is banded:
-            lost = u[u.Price.isna() & kept["any stated size"].notna()]
-            print("   rows losing a value, by round, input and unit:", lost.groupby(["t", "input", "u"]).size().sort_values(ascending=False).head(8).to_dict())
-        if f is banded:     # and Site Q's own rule (100 times the 90th percentile), read in kg or L within the input
-            key, scale = free(u.u)
-            std = (u.Quantity * scale).where(np.isin(key, ["kg", "L"]))
-            cell = [u.t, u.input, key]
-            ref = std.groupby(cell).transform(lambda q: q.quantile(.9)).where(std.groupby(cell).transform("count").ge(30))
-            hit = std > 100 * ref.clip(lower=1)
-            v = u.Value.mask(hit)
-            top = v.groupby(u.t).apply(lambda q: q.nlargest(10).sum() / q.sum())
-            print("   and implausible in kg blank: rows", hit.groupby(u.t).sum().to_dict(), "of which priced", (hit & u.Price.notna()).groupby(u.t).sum().to_dict(),
-                  "; value left", (v.groupby(u.t).sum() / 1e6).round(1).to_dict(), "; ten largest rows", top.round(2).to_dict())
-    pt.sized = free
+def top(v, t, n=10):
+    return v.groupby(t).apply(lambda q: q.nlargest(n).sum() / q.sum())
+
+
+if __name__ == "__main__":
+    out, rows = sys.argv[1], []
+    for country in ("Burkina_Faso", "Mali", "Niger"):
+        flat, place = pt.read(out, country)
+        p, h, sale = pt.purchases(flat, country), pt.household(flat, country), sales_kg(out, country, place)
+        got = {}
+        for name, kw in (("pooled", {}), ("both", dict(guard="both")), ("up", dict(guard="up")), ("plan", dict(guard="up", screen=True, own_only=pt.other))):
+            x = pt.value(h, p, place, sale, country, **kw)
+            got[name] = x[x.Quantity.gt(0)]
+        hit = implausible(got["pooled"])
+        got["both+Q"], got["up+Q"] = got["both"].assign(Value=got["both"].Value.mask(hit)), got["up"].assign(Value=got["up"].Value.mask(hit))
+        got["plan+Q"] = got.pop("plan")
+        got["plan+Q"] = got["plan+Q"].assign(Value=got["plan+Q"].Value.mask(hit))
+        base = got["pooled"]
+        for name, u in got.items():
+            lost = base.Value.notna() & u.Value.isna()
+            rows.append(pd.DataFrame({"million": (u.groupby("t").Value.sum() / 1e6).round(1), "ten": (100 * top(u.Value, u.t)).round(0),
+                                      "valued": u.groupby("t").Value.count(), "lost": lost.groupby(u.t).sum()}).assign(country=country, rule=name))
+            if name in ("up", "up+Q", "plan+Q"):
+                print(country, name, "rows losing a value:", base[lost].groupby(["t", "input", "u"]).size().sort_values(ascending=False).head(8).to_dict())
+    a = pd.concat(rows).reset_index().set_index(["country", "t", "rule"]).unstack("rule")
+    order = ["pooled", "both", "both+Q", "up", "up+Q", "plan+Q"]
+    for k in ("million", "ten", "valued", "lost"):
+        print("\n", k)
+        print(a[k][order].to_string())

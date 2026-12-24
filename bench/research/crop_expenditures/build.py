@@ -1,4 +1,4 @@
-"""Cold served frames for the plan of GH #2395.   python build.py COUNTRY DIR"""
+"""Cold served frames for the plan of GH #2395.   python build.py COUNTRY DIR [TABLE ...]"""
 import sys
 import time
 import warnings
@@ -9,7 +9,7 @@ import lsms_library as ll
 country, out = sys.argv[1], Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 c = ll.Country(country)
-for table in ("plot_inputs", "crop_production", "sample", "cluster_features"):
+for table in sys.argv[3:] or ("plot_inputs", "crop_production", "sample", "cluster_features"):
     start = time.time()
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")

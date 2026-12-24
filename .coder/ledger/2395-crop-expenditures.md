@@ -1,8 +1,9 @@
 # Prior-art ledger: `crop_expenditures` (GH #2395), step 1, the plan
 
-Plan only. No library file is changed on this branch. The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24.
+Plan only. No library file is changed on this branch. The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. What nobody has answered yet is marked **proposed** and listed in §11.
 Base: GitHub `development` `48d407485`. Every count below is from cold builds of `plot_inputs`, `crop_production`, `sample` and `cluster_features` at that commit, unless it says "source file".
-The scripts are in `bench/research/crop_expenditures/`; the name in brackets after a number is the script that prints it.
+The scripts are in `bench/research/crop_expenditures/`; the name in brackets after a number is the script that prints it. Behind every median stands its number of purchases or sales, as (n).
+Second version. It replaces the one at `219a93767`, whose §4 and §11 had errors: they are named where they are corrected.
 
 **Search tier used:** ripgrep and git. GitNexus was not used.
 
@@ -32,9 +33,11 @@ Index `(t, v, i, input, j, grade, u)`.
 | `Price_source` | which step gave the price: the one per-row carrier |
 | `Price_level` | `v`, `District`, `Region`, `country`, or blank for an own price |
 | `Price_households` | number of OTHER households behind it; NA where only reports were counted (a fit) |
-| `Price_note` | why the row has no value, or what to know: own price set aside, few buyers (manure), payment over quantity used |
+| `Price_note` | why the row has no value, or what to know about it: a closed list, below |
 
 `Derivation` is not stamped: `Price_source` already says it (CLAUDE.md: never two carriers on one row). `Price_source` maps to registry keys as `crop_valuation._KEYS` does, and `attrs` lists the ones used.
+
+`Price_note` on a row without a value: `price only in a smaller unit`, `use over 100 times the usual`, `quantity implausible` (Site Q), `mixed category`, `fewer than 3 other buyers`, `bought only in other units`, `nobody bought it`, `crop sale is not the seed` (cotton), `unit names nothing`. On a row with a value: `own price replaced`, `own price kept, too high`, `own price not checked` (no local median), `few buyers` (Burkina Faso compost), `unit doubtful` (§4.6). Each is counted per country and round in `attrs`. A row without a value always keeps its recorded quantity and unit.
 
 With `units='iu'`, the five columns `food_acquired` uses (`_food_iu.IU_COLUMNS`) are added. `u` stays.
 
@@ -71,87 +74,230 @@ One row per purchase line that `plot_inputs` serves. Index `(t, v, i, input, j, 
 
 Payments add up to exactly what `plot_inputs` serves in all ten rounds (for example 336,932,360 CFA in Burkina Faso 2018-19).
 
-**Burkina Faso.** `Farm-level` rows are the household's own totals (section 16b): use, purchase and payment on one line, one purchase. The plot rows (16a, GH #1696) are separate answers about the same inputs and carry no purchase. They are never added to the totals. In 2018-19 code 5 is labelled `Charrettée` for use and `Charrette` for purchases (`Burkina_Faso/_/CONTENTS.org`, GH #1740: "Those reported distinctions are not folded"). The 2021-22 payments are the panel households only.
+**Burkina Faso.** `Farm-level` rows are the household's own totals (section 16b): use, purchase and payment on one line, one purchase. The plot rows (16a, GH #1696) are separate answers about the same inputs and carry no purchase. They are never added to the totals. In 2018-19 code 5 is labelled `Charrettée` for use and `Charrette` for purchases (`Burkina_Faso/_/CONTENTS.org`, GH #1740: "Those reported distinctions are not folded"); §4.2 says how they price each other. The 2021-22 payments are the panel households only.
 
 **Mali.** Two shapes in one country.
 - 2018-19 and 2021-22 (EHCVM): as Burkina Faso.
 - 2014-15 and 2017-18 (EAC-I): use is on the **plot** rows and is summed; `Farm-level` rows hold only the household's purchase, with no use and `u` = `Unknown`. This is declared per round, not guessed. 4,131 and 12,361 table rows add two or more plots.
-- 2017-18 seed payments sit on the plot rows, with no quantity bought (2,789 rows).
+- 2017-18 seed payments sit on the plot rows, with no quantity bought (2,789 rows). The question (`s11cq12`) is about "ces semences", the seed used on that line, so the payment belongs to the quantity used.
 - `cluster_features` has no `District`, so the ladder goes cluster, region, country.
 
-**Niger.** 2011-12 and 2014-15 (ECVMA): `Farm-level` totals only, a quantity bought, no payment served and no unit for the purchase. 2018-19 and 2021-22 (EHCVM): complete purchases. In 2021-22 the purchase unit is `Charrette Bovine` and the use unit `Charrette bovine` (GH #1751). 23 manure totals of 98 are already NA (GH #2343).
+**Niger.** 2011-12 and 2014-15 (ECVMA): `Farm-level` totals only, a quantity bought, no payment served and no unit for the purchase. 2018-19 and 2021-22 (EHCVM): complete purchases. In 2021-22 the units `Charrette Bovine` (bought) and `Charrette bovine` (used) look like one unit in capitals, and are not known to be: the first version of this plan said so and was wrong. For use, code 5 is a donkey cart (`Charrette asine`) and code 6 an ox cart; for purchases, code 5 is the ox cart and code 13 the donkey cart, while the printed purchase form has one plain cart at code 5. `Niger/_/CONTENTS.org` (GH #1751): "This is not a verified case-only difference." So they are never merged. 1,680 rows stay without a value (881 donkey carts of manure; 799 ox carts, 523 of manure and 276 of compost). They are counted, and the guide says why. 23 manure totals of 98 are already NA (GH #2343).
 
-**An input reported on plots but with no household line** (EHCVM rounds): Burkina Faso 170 of 9,389 and 250 of 5,225 household-inputs; Mali 416 of 7,464 and 31 of 5,841; Niger 68 of 3,515 and 9 of 2,306. 262 of Mali's 416 are the plot label `DAP et autres engrais inorganiques`, which the household form splits differently, so serving them could count one bag twice. Plan: leave them out and count them in `attrs`.
+**An input reported on plots but with no household line** (EHCVM rounds): Burkina Faso 170 of 9,389 and 250 of 5,225 household-inputs; Mali 416 of 7,464 and 31 of 5,841; Niger 68 of 3,515 and 9 of 2,306. 262 of Mali's 416 are the plot label `DAP et autres engrais inorganiques`, which the household form splits differently, so serving them could count one bag twice. **Settled:** they are left out, counted in `attrs`, and named with these counts in the guide.
 
 ## §4 Where the values come from
 
-Rows with a use, by the step that prices them (`sources.py`; crop sales use the survey's own kilograms, see below):
+### 4.1 The steps
 
-| | rows | own purchase | local median | crop sales | blank | priced |
+1. The household's own purchase, in the same unit or through a stated size (`own`, `own_stated_size`).
+2. Mali 2017-18 seed: the payment for the seed used (`payment_for_use`), for that household and line only.
+3. The median of at least 3 OTHER households, at cluster, district (keyed with region), region, country (`local_median`, `local_median_stated_size`).
+4. Seed only: the median price of the crop sold, on the same ladder (`crop_sales`, `crop_sales_stated_size`). Where a sale was in a container, the kilograms the survey itself gives for it are used, as `crop_valuation` does. With stated sizes alone, 5,427 seed rows of Mali 2017-18 and 2,867 of 2014-15 stay blank; with these kilograms 309 and 162, before the cotton rule (`saleskg.py`).
+
+### 4.2 The rules, all approved or settled on 2026-12-24
+
+They hold for every round and country alike. No round, cluster or household is named in the code. The registry names rounds in three places, each with its evidence: the Burkina Faso cart, the Mali 2017-18 seed question, and the list of mixed categories.
+
+**Unit slips get no value (approved).** The same number is often recorded for use and purchase in units 1,000 times apart. Household 3210130 used "1250 Tonne" of NPK and bought 1,250 in another unit: 375 million CFA, in a round of 1,353.
+- *No price goes up a size.* Sizes fall in three bands: under 50 g or ml; up to 200 kg or L, with every unit that states no size; above that. A price may be carried down (kilogram to gram), never up (gram to kilogram, kilogram to tonne).
+- *The 100-times rule.* A use more than 100 times the 90th percentile of that input in that round, in kilograms or litres, gets no value. The cell needs 30 uses, and the reference is at least 1. This is Site Q's own rule, read in kilograms.
+
+The rows stay in the table with their recorded quantity and unit. Only the value is empty; `Price_note` says why, and `attrs` counts them.
+
+| | rows left without a value | of these by the 100-times rule | million CFA, before / after |
+|---|---|---|---|
+| Burkina Faso 2018-19 | 43 | 7 | 1,157.1 / 596.6 |
+| Burkina Faso 2021-22 | 5 | 0 | 314.2 / 291.9 |
+| Mali 2014-15 | 5 | 2 | 217.7 / 187.6 |
+| Mali 2017-18 | 16 | 0 | 1,101.3 / 1,028.4 |
+| Mali 2018-19 | 17 | 6 | 1,545.6 / 676.9 |
+| Mali 2021-22 | 20 | 1 | 1,134.6 / 596.7 |
+| Niger 2011-12, 2014-15 | 0, 0 | 0, 0 | 26.6, 17.6, unchanged |
+| Niger 2018-19 | 2 | 0 | 113.6 / 113.1 |
+| Niger 2021-22 | 3 | 0 | 70.1 / 63.9 |
+
+The effect is larger than the lost rows: a row whose wrong price came from a smaller unit takes its next price instead. (`final.py`. The first version of the plan also stopped prices going down. With that the two rules cost 906 rows of the first design; without it they cost 116, at the same totals.)
+
+**Own prices and purchases far from the usual (approved).**
+1. An own price more than 10 times off the local median is replaced by the local median. Exception: one that is too HIGH is kept when the household used at most twice what it bought in that unit. Then the same wrong unit stands on both sides, and the value is simply the payment.
+2. A purchase more than 10 times off its country median (cells of 5 or more) prices nobody. Exception: one that is too LOW may still price rows of its own cluster.
+
+Tested on about 10,760 fertilizer rows of the EHCVM rounds that can be compared with the household's own plot answers (`uniform.py`); a row is "off" when it is more than 10 times away from them:
+
+| rule | rows off |
+|---|---|
+| nothing screened | 473 |
+| part 2 without its exception, no exception in part 1 | 424 |
+| the same, with too-high own prices kept | 296 |
+| Sue's version | 300 |
+| any screened purchase may price its own cluster | 336 |
+| **the approved rule** | **296** |
+
+The own price was the better one in 147 of 167 cases where it was too high and the use matched the purchase; the local median in 29 of 30 other too-high cases, and in 64 of 70 too-low ones (`wild.py`).
+
+**What this test does not show.** The exception for low purchases was chosen after seeing Mali 2017-18, where whole clusters wrote kilograms as sacks. There it takes 66 rows, for which households paid 2.1 million, from 159 to 6.3 million. The scored rounds cannot confirm it: with and without it they give the same 296. And Mali 2017-18 has no second answer to compare with.
+
+The first version said of the purchase screen that "it hardly matters". That was wrong: with the unit-slip rules in place it moves Burkina Faso 2018-19 from 567 to 454 million, and Mali 2017-18 from 1,036 to 1,242.
+
+**Cotton seed (approved).** Sales of the cotton harvest never price cotton seed, in any round or country. What is sold is seed cotton with its fibre; what is sown is another good. In Mali 2017-18 households paid a median of 31 CFA per kg of cotton seed (n = 789), against 250 for the harvest (n = 153). Effect: 348 rows and 18.2 million in Mali 2017-18, 86 rows and 1.5 million in 2014-15; no other round used such a price. (I had told Sue about 400 for the harvest. That came from one large row; the median is 250.)
+
+**Burkina Faso 2018-19 carts (approved).** `Charrettée` (use) and `Charrette` (purchase) price each other, for manure and compost, in that round only. The unit shown stays as recorded. Evidence for the registry: both are code 5 of the same section. Of 131 households that used carts and bought the input, 120 bought it in code 5, 73 of them the same number they used (Sue's count in the source file). No document says the two are the same load.
+
+| | rows valued | price rests on | price used, median, CFA | million |
+|---|---|---|---|---|
+| Manure | 2,284 | 104 own; 17 cluster, 687 district, 873 region (3 to 18 other households); 603 country (102) | 2,000 (from 105 purchases) | 62.4 |
+| Compost | 1,537 | 8 own; 30 region (3); 1,499 country (**8 other households**) | 1,750 (from 9 purchases) | 23.5 |
+
+The compost price rests on 8 households, and `Price_note` says `few buyers`. Compost is an entry of its own, so it can be left out alone (`carts.py`).
+
+**Mali 2017-18 seed (settled).** The payment on a seed line is divided by the seed used on that line, for that household only, under its own label. It never prices anyone else. 2,138 rows, 39.7 million. The first version said the survey never asked about free seed. It did (`eaci17_s11dp1`, by household and crop): of the 2,787 lines with a quantity and a payment, 1,119 were supplied by an institution, 83 were gifts and 1 has no record. Those lines keep their payment, are counted in `attrs`, and the guide mentions them (`mali_seed.py`).
+
+**Mixed categories (settled).** A category named "other" mixes products. Other households price it only where 30 or more hidden purchases could be priced and half came within a factor of 1.5. A category that fails in one round takes own prices in every round of that country, and so does a round where it cannot be tested. The list is written in the registry with its scores; it is never worked out at read time (`proposed.py`; purchases priced / median error in logs, bar .405):
+
+| | priced by others | own purchase only |
+|---|---|---|
+| Burkina Faso | `DAP et autres engrais inorganiques` 2021-22 (43 / .223) | `Other phytosanitary` (.266 in 2018-19, fails at .592 in 2021-22); `Autre crop` (1.386, .771); `Autre céréale`, `Autre tubercule` (not testable) |
+| Mali | `Other inorganic` 2014-15 (267 / .077), 2017-18 (709 / .031); `Other organic` 2017-18 (34 / .103); `DAP et autres` 2018-19 (702 / .090), 2021-22 (238 / .125); `Autre tubercule` 2018-19 (44 / .255) | `Other organic` 2014-15 (22 priced), 2018-19 (12 / .778); `Other phytosanitary` (.426, .505); `Autres semences` (.615, .803); `Autre céréale` (not testable); `Autre tubercule` 2021-22 (21 / 1.386) |
+| Niger | `Autre crop` 2018-19 (368 / .365), 2021-22 (260 / .262); `Other phytosanitary` 2018-19 (68 / .059) | `Autre céréale`; `Other phytosanitary` 2021-22 (not testable) |
+
+Two of these need a second look, see §11: `Other organic` in Mali and `Autre tubercule` in Mali each pass in one round and score badly, on too few purchases to count, in another.
+
+**Kept from the first version.** A purchase or use that Site Q flags neither prices nor is valued (ruling R11's precedent). Suspect or estimated payments and coupon purchases never price anything. An own price with no local median to check it is used, and noted.
+
+### 4.3 Totals
+
+Million CFA, rule by rule; the last approved column is the plan's total (`final.py`):
+
+| | as first designed | carts, list, seed | unit slips | cotton | **own price: all approved rules** | ten largest rows | with the §11 proposals |
+|---|---|---|---|---|---|---|---|
+| Burkina Faso 2018-19 | 1,353.0 | 1,157.1 | 596.6 | 596.6 | **540.9** | 7% | 540.9 |
+| Burkina Faso 2021-22 | 394.8 | 314.2 | 291.9 | 291.9 | **294.7** | 5% | 294.7 |
+| Mali 2014-15 | 193.1 | 217.7 | 187.6 | 186.1 | **183.2** | 19% | 139.4 |
+| Mali 2017-18 | 1,108.5 | 1,101.3 | 1,028.4 | 1,010.2 | **1,017.1** | 7% | 879.9 |
+| Mali 2018-19 | 1,842.7 | 1,545.6 | 676.9 | 676.9 | **564.6** | 8% | 565.1 |
+| Mali 2021-22 | 1,161.5 | 1,134.6 | 596.7 | 596.7 | **557.9** | 6% | 557.5 |
+| Niger 2011-12 | 26.6 | 26.6 | 26.6 | 26.6 | **26.6** | 9% | 26.1 |
+| Niger 2014-15 | 17.6 | 17.6 | 17.6 | 17.6 | **17.6** | 4% | 17.4 |
+| Niger 2018-19 | 113.7 | 113.6 | 113.1 | 113.1 | **110.4** | 6% | 110.4 |
+| Niger 2021-22 | 70.3 | 70.1 | 63.9 | 63.9 | **64.0** | 6% | 64.0 |
+
+Mali 2014-15 rises at the second step because a mixed category takes own prices only, and three households there had bought "Other organic" in grams and used kilograms (cluster 819: "50 Gramme" for 15,000 CFA). The unit-slip rules take those rows out again.
+
+Of Mali 2017-18's 1,017.1 million, 137.1 are rows with a doubtful unit (§4.6): 879.9 without them.
+
+### 4.4 Rows by step, under all approved rules
+
+| | own | payment for use | cluster | district | region | country | crop sales | blank | valued |
+|---|---|---|---|---|---|---|---|---|---|
+| Burkina Faso 2018-19 | 7,435 | | 628 | 4,999 | 4,851 | 3,912 | | 1,052 | 95.4% |
+| Burkina Faso 2021-22 | 4,855 | | 78 | 1,603 | 1,876 | 2,749 | | 1,057 | 91.3% |
+| Mali 2014-15 | 546 | | 4 | n/a | 370 | 88 | 5,031 | 3,565 | 62.9% |
+| Mali 2017-18 | 3,149 | 2,138 | 442 | n/a | 5,630 | 3,111 | 13,295 | 1,205 | 95.8% |
+| Mali 2018-19 | 5,185 | | 722 | n/a | 4,210 | 831 | 1 | 1,555 | 87.6% |
+| Mali 2021-22 | 4,624 | | 826 | n/a | 4,114 | 1,653 | | 1,184 | 90.5% |
+| Niger 2011-12 | | | | | | | 5,889 | 3,272 | 64.3% |
+| Niger 2014-15 | | | | | | | 5,520 | 2,591 | 68.1% |
+| Niger 2018-19 | 4,464 | | 2,015 | 3,603 | 2,047 | 1,039 | | 233 | 98.3% |
+| Niger 2021-22 | 3,406 | | 1,697 | 4,158 | 548 | 244 | 18 | 2,337 | 81.2% |
+
+Why rows are blank:
+
+| | mixed category | fewer than 3 other buyers | bought only in other units | nobody bought it | Site Q or 100 times | unit names nothing |
 |---|---|---|---|---|---|---|
-| Burkina Faso 2018-19 | 22,877 | 7,172 | 11,785 | | 3,920 | 82.9% |
-| Burkina Faso 2021-22 | 12,218 | 4,790 | 6,612 | | 816 | 93.3% |
-| Mali 2014-15 | 9,604 | 525 | 513 | 5,119 | 3,447 | 64.1% |
-| Mali 2017-18 | 28,970 | 3,145 | 9,305 | 15,760 | 760 | 97.4% |
-| Mali 2018-19 | 12,504 | 4,971 | 7,493 | | 40 | 99.7% |
-| Mali 2021-22 | 12,401 | 4,534 | 6,868 | | 999 | 91.9% |
-| Niger 2011-12 | 9,161 | | | 5,890 | 3,271 | 64.3% |
-| Niger 2014-15 | 8,111 | | | 5,530 | 2,581 | 68.2% |
-| Niger 2018-19 | 13,401 | 4,441 | 8,742 | | 218 | 98.4% |
-| Niger 2021-22 | 12,408 | 3,405 | 6,684 | 8 | 2,311 | 81.4% |
+| Burkina Faso 2018-19 / 2021-22 | 942 / 289 | 37 / 582 | 65 / 185 | | 8 / 1 | |
+| Mali 2014-15 / 2017-18 | 175 / 110 | 0 / 204 | 2,101 / 108 | 1,096 / 635 | 37 / 0 | 156 / 148 |
+| Mali 2018-19 / 2021-22 | 1,506 / 1,127 | 6 / 13 | 34 / 41 | 0 / 1 | 9 / 1 | 0 / 1 |
+| Niger 2011-12 / 2014-15 | 40 / 52 | | | 3,219 / 2,539 | | 13 / 0 |
+| Niger 2018-19 / 2021-22 | 15 / 35 | 100 / 69 | 116 / 2,231 | | | 2 / 2 |
 
-What is blank, and why:
-- Burkina Faso 2018-19: 3,908 are manure counted in `Charrettée` and bought in `Charrette`. Niger 2021-22: 1,680 of 2,311 are the same thing in capitals.
-- Mali 2014-15: 2,177 used in a unit nobody bought in; 1,067 nobody bought, mostly pesticides, whose purchases are not served.
-- Niger 2011-12 and 2014-15: everything but seed.
+The 86 and 348 cotton rows of Mali are inside "nobody bought it". Rows stopped by a size band count as "bought only in other units". Mali 2014-15's pesticides have no purchase served (§7). Niger 2011-12 and 2014-15 have a price for seed only.
 
-**Crop sales, for seed.** Sales are mostly by the sack and seed is used by the kilogram. With stated sizes only, 5,427 Mali 2017-18 rows and 2,867 of 2014-15 stay blank. With the kilograms the survey itself gives for the sale (`Quantity_sold_kg`, `KgFactor_sold`) it is 309 and 162 (`saleskg.py`). Plan: use them, as `crop_valuation` does.
+### 4.5 Crop sales as a price for seed
 
-### A few lines carry most of the value
+Price of the seed over price of the crop, 10 or more of each, per kilogram or per Tiya (`ratio.py`; purchases / sales behind the two medians):
 
-This is the finding that most needs a rule. In Burkina Faso 2018-19 the 142 rows priced by converting a stated size are 0.6% of the rows and **788 of 1,353 million CFA**. Household 3210130 used "1250 Tonne" of NPK and bought 1,250 in another unit: 375 million CFA. In Mali 2018-19 it is 74 rows and 900 of 1,843 million.
+| crop | Burkina Faso 2018-19, 2021-22 | Mali 2017-18, 2018-19, 2021-22 | Niger 2018-19, 2021-22 |
+|---|---|---|---|
+| **Cotton** | **0.12** (408 / 473), **0.19** (189 / 144) | **0.12** (789 / 153), **0.24** (323 / 476), **0.12** (344 / 293) | |
+| **Watermelon** | | **156** (23 / 13) in 2017-18 | |
+| Groundnut | 1.60 (57 / 202), 2.38 (16 / 327) | 3.33 (375 / 88) in 2017-18 | |
+| Maize | 1.73 (125 / 65), 2.50 (51 / 156) | 2.44 (105 / 48), 4.00 (41 / 195), 1.67 (26 / 80) | |
+| Millet | 1.56 (61 / 30) in 2018-19 | 1.67 (263 / 69), 1.92 (63 / 207), 1.48 (28 / 98) | 1.50 (766 / 53), 1.50 (640 / 33) |
+| Sorghum | 1.33 (75 / 87), 1.87 (10 / 137) | 1.25 (105 / 37), 1.76 (17 / 118), 1.41 (22 / 39) | 1.25 (447 / 21), 1.75 (438 / 11) |
+| Rice | 1.04 (55 / 51), 1.50 (10 / 64) | 1.75 (897 / 104), 1.60 (251 / 244), 1.47 (223 / 79) | |
+| Cowpea and beans | 1.50 (242 / 436), 1.56 (45 / 213) | 2.00 (108 / 15), 1.67 (52 / 56), 1.05 (65 / 36) | 1.67 (1,213 / 1,112), 1.56 (1,078 / 715) |
+| Sesame | 1.00 (87 / 197), 2.00 (13 / 146) | 1.33 (23 / 33), 1.23 (17 / 61), 1.00 (18 / 53) | 1.21 (65 / 223), 1.42 (90 / 104) |
 
-The cause is a unit slip between grams, kilograms and tonnes, multiplied by 1,000. The same number is recorded for use and purchase, in units at least ten times apart, on 44 and 14 Burkina rows and 18 and 19 Mali rows.
+- Only cotton and watermelon are far off, in opposite directions.
+- Everything else lies between 1.0 and 4.0, mostly near 1.6. So seed valued at crop sales is usually too LOW, by about a third. The guide will say so. No factor is applied.
+- Mali 2014-15 and Niger 2011-12 and 2014-15 have no seed purchases with a price, so their ratios are borrowed from other rounds. In those three rounds and Mali 2017-18, 2,534 rows (9.4 million CFA) are of crops tested nowhere in the country.
 
-Two guards fix it (`jump.py`):
-1. **A price is never carried between grams, kilograms and tonnes.** Sizes pool only inside a band: under 50 g or ml; up to 200 kg or L; above. A 25 kg sack still prices a kilogram.
-2. **Site Q's own rule, read in kilograms**: a use more than 100 times the 90th percentile of the input in the round gets no value. `Quantity` stays as recorded.
+**Crops where the fruit, root or leaf is sold and a seed is sown** (`fruit.py`). Rows and value resting on their sales today. Without those sales all of them are blank: nobody else's purchase of that seed is on record.
 
-| million CFA | all sizes pooled | guard 1 | guards 1 and 2 | ten largest rows, before / after | rows losing a value |
+| | rows | CFA | the crops: rows / CFA |
+|---|---|---|---|
+| Mali 2014-15 | 51 | 8,820 | watermelon 23 / 1,875 (8 sellers); chili 17 / 4,274; melon 5 / 2,525; pepper 3 / 109; tomato 3 / 36 |
+| Mali 2017-18 | 149 | 49,612 | watermelon 29 / 5,917 (13 sellers); okra 118 / 41,660; cabbage 1 / 2,000; carrot 1 / 35 |
+| Niger 2011-12 | 324 | 409,713 | okra 75 / 139,432; onion 44 / 97,282; sorrel 160 / 83,900; pepper 7 / 64,135; tomato 21 / 16,235; squash 5 / 3,323; carrot, melon, lettuce, eggplant, chili, jaxatu, cabbage 12 / 5,406 |
+| Niger 2014-15 | 261 | 237,751 | sorrel 157 / 111,432; okra 69 / 94,800; tomato 5 / 18,982; onion 10 / 6,997; pepper 6 / 2,329; melon 5 / 2,269; lettuce 1 / 533; squash 8 / 411 |
+
+Burkina Faso and the EHCVM rounds of Mali and Niger have none. What seed payments there are all come from Mali 2017-18 (seed over crop, payments / sales): watermelon 156 (23 / 13), carrot 121 (6 / 5), cabbage 108 (4 / 5), beet 100 (5 / 5), onion 7.9 (2 / 2), tomato 7.6 (1 / 2), okra 3.8 (18 / 7), chili 1.7 (1 / 2), lettuce 0.3 (7 / 7). None for melon, squash, pepper or sorrel.
+Yam, cassava, potato and sweet potato are planted as what is sold, or a cutting of it: 110 rows, 848,375 CFA in the four rounds; ratios 1.5 (2 / 3), 0.6 (3 / 5), none, 1.4 (18 / 9).
+
+**A crop sale can have a unit slip too.** In Mali 2014-15, 45.8 of the 183.2 million are groundnut seed in Koulikoro (173 rows) at 6,000 CFA per kg. The price comes from 3 sellers who wrote the price of a sack as that of a kilogram. The region's 37 groundnut sales, all in kilograms, have a median of 109. See §11 for the proposed rule. (I first tested such a screen with a fault, sales per sack and per kilogram compared with each other, and it seemed to drop a third of the sales. It drops 51 of 756.)
+
+**State of the crop.** `crop_valuation` separates dry from fresh. The `condition` columns record shelled, unshelled, grain or ear, not dryness; in the four rounds where crop sales price seed the condition of the sale is almost always blank. So it cannot be used here (`fresh.py`).
+
+### 4.6 Kilograms written as sacks: rows that stay wrong
+
+In Mali 2017-18 whole clusters recorded fertilizer in `Sac` that must be kilograms (issue draft, §15). 67 rows in 7 clusters, 137.1 million CFA, 13% of the round, are priced from outside their cluster at a real sack's price. They stay wrong until `plot_inputs` corrects the unit. (I first reported 46 rows and 87 million. That count left out compost, manure and `Other organic`.)
+
+They can be found without naming a cluster (`doubt.py`): a row priced from outside its cluster, where the cluster has 3 or more purchases by other households in the same unit (seed left out), at least half of them more than 10 times BELOW their country median. Over all ten rounds this marks those 67 rows and one more (Mali 2021-22, a pesticide in grams, 0.3 million).
+- They get `Price_note` = `unit doubtful`, and the guide shows the total both ways: 1,017.1 and 879.9 million.
+- The test was set after seeing these clusters. A few of the 67 have small quantities (1, 9, 11) and may be real sacks.
+- It misses household EACI17_421005 (600 Sac of DAP, 7.2 million), whose cluster is not in the pattern.
+
+### 4.7 The largest rows, read one by one
+
+The ten largest values of each round under the approved rules, 100 rows, against the household's payment and its plot answers (`largest.py`). I also read 30 under earlier rules.
+
+| | agrees | quantity or unit wrong | payment wrong | price wrong or doubtful | nothing to compare, or unclear |
 |---|---|---|---|---|---|
-| Burkina Faso 2018-19 | 1,353 | 696 | 567 | 57% / 17% | 135 |
-| Burkina Faso 2021-22 | 395 | 300 | 300 | 26% / 5% | 15 |
-| Mali 2014-15 | 193 | 193 | 188 | 20% / 20% | 210 |
-| Mali 2017-18 | 1,109 | 1,036 | 1,036 | 8% / 6% | 183 |
-| Mali 2018-19 | 1,843 | 1,595 | 950 | 46% / 8% | 57 |
-| Mali 2021-22 | 1,161 | 872 | 622 | 48% / 7% | 39 |
-| Niger 2011-12 | 27 | 27 | 27 | 9% / 9% | 0 |
-| Niger 2014-15 | 18 | 18 | 18 | 4% / 4% | 254 |
-| Niger 2018-19 | 114 | 113 | 113 | 6% / 6% | 7 |
-| Niger 2021-22 | 70 | 64 | 64 | 14% / 6% | 6 |
+| Burkina Faso 2018-19 | 1 | 9 | | | |
+| Burkina Faso 2021-22 | 8 | 1 | | | 1 |
+| Mali 2014-15 | | | | 10 | |
+| Mali 2017-18 | | 10 | | | |
+| Mali 2018-19 | | 5 | 4 | | 1 |
+| Mali 2021-22 | 1 | 7 | | 2 | |
+| Niger 2011-12 | | | | | 10 |
+| Niger 2014-15 | | | | | 10 |
+| Niger 2018-19 | 5 | 1 | | 1 | 3 |
+| Niger 2021-22 | 5 | 1 | | | 4 |
+| all | 20 | 34 | 4 | 13 | 29 |
 
-The rows guard 1 costs are mostly seed used in grams (59 of Burkina's 128 in 2018-19; all 208 and 254 in Mali and Niger 2014-15). Carrying a kilogram price down to grams cannot inflate a total, so step 2 should block only the way up (gram to kilogram, kilogram to tonne). I have not run that variant.
+**So of the 71 large rows that can be judged, 20 are right.** The rules removed the errors of 1,000 times; errors of 10 to 100 times are still there, and the largest rows are where they collect. Together the ten rows are 4 to 19% of a round. By type:
+- *Quantity or unit.* 40,000 Kg used for what the plots call 40 sacks (3290160); 25 Tonne for 25 Kg (169017); all ten of Mali 2017-18 are kilograms as sacks.
+- *Payment.* A digit too many (343009: 4,700 kg for 10.3 million); one household, three rows (414001).
+- *Price.* Two are the groundnut sales of §4.5. Eight are manure in Mali 2014-15 at 250 CFA per kg, below. Two are herbicide in grams at about 1,000 CFA per gram in Mali 2021-22.
+- *Nothing to compare.* Seed in Niger, such as "50 sacks of 50 kg" of millet. Doubtful, but the survey has no second answer.
 
-The trial could not see this: it scored purchases, not uses, and it reported its step B "as accurate as A".
+Seven of these 100 rows would be right at the household's own, too-low price, because it wrote the same wrong unit for use and purchase (3290160, 4930157, 246001, 474011, 271001, 303001, 103001): 27.9 million now, 0.9 million paid. A mirror rule for low prices would fix these and break others: where use and purchase match and there is a second answer, the local median was nearer in 35 of 41 fertilizer rows and in 20 of 24 sprays (`low.py`). No rule is added.
 
-### Other rules, as I read the design
+**Manure in Mali 2014-15.** 97 rows used in Kg take 250 CFA per kg, 63.4 million, a third of the round. The price rests on 26 purchases whose amounts look like fertilizer (50 to 150 kg at 200 to 300). In later rounds a kilogram of manure cost 10 (n = 9), 12 (n = 17) and 7 (n = 5). The source label really is organic manure, so this is not our mapping. See §11.
 
-- An own price more than 10 times off the local median is not used: Burkina Faso 254 and 96 rows, Mali 78, 42, 295, 158, Niger 40, 8. Where there is no local median to check it (Burkina Faso 10 and 34, Mali 9 and 8, Niger 28 and 27) it is used, and noted.
-- A purchase more than 10 times off its country median (cells of 5 or more) does not price others, as in the trial: 255 and 80, 146, 196, 255 and 157, 64 and 12 purchases. It hardly matters: 88%, 80% and 98% of local medians are identical without this rule.
-- A purchase or a use that Site Q flags neither prices nor is valued (ruling R11's precedent). Purchases: 1 and 2 in Burkina Faso, 4 in Mali 2017-18, 3 and 1 in Niger.
-- Suspect or estimated payments and coupon purchases never price anything. None is served in the three countries today.
+### 4.8 First check against the trial
 
-### First check against the trial
+Burkina Faso, the trial's own household folds, 12,558 of its 12,692 purchases found again in the purchase view (`folds.py`). Median absolute log error, this ladder / the trial's column A on the rows it shares:
 
-Each Burkina Faso purchase priced from the other households, by the same-unit ladder (`agree.py`); median absolute log error, against the trial's column A without its price screen, which is the like comparison:
+| | urea | NPK | herbicide | pesticide | manure | cotton seed | cowpea seed |
+|---|---|---|---|---|---|---|---|
+| 2018-19, no screen | .083 / .079 | .093 / .092 | .132 / .128 | .231 / .231 | .493 / .493 | .431 / .433 | .297 / .293 |
+| 2021-22, no screen | .128 / .129 | .119 / .119 | .156 / .156 | .341 / .341 | .416 / .416 | .589 / .589 | .207 / .207 |
+| 2018-19, purchases screened | .082 / .077 | .091 / .090 | .132 / .126 | .235 / .235 | .483 / .483 | .418 / .423 | .296 / .293 |
+| 2021-22, purchases screened | .128 / .128 | .119 / .120 | .153 / .154 | .341 / .339 | .418 / .418 | .524 / .524 | .207 / .207 |
 
-| | urea | NPK | herbicide | pesticide | manure | cowpea seed |
-|---|---|---|---|---|---|---|
-| 2018-19, here / trial | .077 / .079 | .090 / .092 | .129 / .128 | .226 / .231 | .511 / .493 | .288 / .293 |
-| 2021-22, here / trial | .125 / .129 | .118 / .119 | .153 / .156 | .336 / .340 | .405 / .416 | .182 / .207 |
-
-Worse here: groundnut seed 2021-22 (.336 / .304), cotton seed 2021-22 (.616 / .589), fungicide 2018-19 (.307 / .295). Better: maize seed 2018-19 (.636 / .675).
-Not the trial's design (it hides a fifth of the households at a time), so small differences are expected. The full repeat, through the public call, is step 2.
+Without the screen, the two agree to the last digit wherever every purchase was found again (fungicide, manure, maize, cotton 2021-22, cowpea 2021-22, groundnut, pesticide 2021-22). All other differences are .006 or less. This replaces the comparison in the first version, which hid one purchase at a time and so was not like for like. The trial scored purchases, not uses, so it could not see the unit slips of §4.2.
 
 ## §5 The internal lookup
 
@@ -166,7 +312,15 @@ size_step(request, evidence)  -> size, dimension, size_source, size_links, size_
 - `evidence`: the `complete` rows of the purchase view, after the screens and after `holdout=` has removed the named households.
 - Default `price_step`: the median of at least 3 OTHER households in the same unit, at cluster, `District` keyed with `Region`, region, country. Default `size_step`: the size the label states (`_food_iu.explicit_unit`).
 
-Kept outside the replaceable part, so they hold under any method: the household's own purchase, the 10-times check, the crop-sale step, the two guards, and the counting.
+Kept outside the replaceable part, so they hold under any method: the household's own purchase, the 10-times rules, the crop-sale step, the unit-slip rules, the mixed-category list, the notes and the counting.
+
+**Which corrected payments may price others.** The payments in `plot_inputs` may themselves be corrected one day (the EHCVM payments branch is the first case). Then:
+- The key in the source row's `Derivation` is carried through to the purchase view and the table, joined with `derivations.union_keys_by_group` where rows are added. It speaks for the payment or quantity, `Price_source` for the price and value: two carriers, about different numbers.
+- A corrected payment always counts as what the household paid.
+- It may price OTHER households only if its key is classified as the household's own evidence: a documented correction of scale or arithmetic that uses no other household's price. Keys classed as estimated from others, suspect or withheld never do, and neither does a key nobody has classified.
+- The classes are a map of their own beside this table, as `_fit_sales.SALE_DONOR_CLASSES` is. A test fails when a payment key is registered on `plot_inputs` and missing from the map.
+
+Today the keys on `plot_inputs` in the three countries concern quantities (`Mali::plot_inputs::tonne-code-reunited`, `tonne-code-withheld`, `organic-total-98-unknown` in Mali and Niger, `::plot_inputs::relabel-sum`); none concerns a payment.
 
 **Reused, not copied:** `transformations._purchase_gap_rung` (own household left out, 3 others, `PURCHASE_GAP_QUALIFIED_GEO`) if it can take a different item key without a hash cost (not measured), otherwise its rule with a test that the two agree; `PURCHASE_GAP_DONOR_CLASSES`; `Country._valuation_geo`; `crop_valuation.Holdout`, `settle_derivations`, `valuation_inputs`.
 **Missing:** `quantity_audit.implausible_quantities` refuses `plot_inputs.Quantity_purchased`. That screen reports, but gives no row mask. I would add a small public one beside it.
@@ -188,18 +342,19 @@ Kept outside the replaceable part, so they hold under any method: the household'
 For example, a 50 kg sack in cluster 104, 2021-22: the fit says 19,709 CFA from 15 purchases in the region; the local median is 20,000 CFA from 14 other households.
 
 - **No disguise is needed.** The fit is stored under its own role, `('crop_expenditures', 'purchase')`, through the shared solver and the public `Metrology.from_tables`, exactly as `capeau_dercon_sales` does for crop sales. Its prices equal those from the trial's food costume at every place level. `docs/api/metrology.md` already says "Use separate roles for harvests, sales and input purchases".
-- **What Metrology would still need** is a public `capeau_dercon_purchases(view)`, about the size of `_fit_sales.py`. That belongs with GH #2210, not here.
-- **A size must be refused in two ways.** For manure, 2018-19, `Charrette` comes out at 60 kg from 105 purchases with `factor_anchor_n` = 1: refused by a floor on that count. But for urea `Charrette` comes out at 1.5 kg with 33 anchors and only 7 purchases. So the floor must be on both `factor_anchor_n` and `factor_n`, and I would refuse a fitted size below 10 purchases or 10 anchors. That number is my choice, not a finding.
+- **What Metrology would still need** is a public `capeau_dercon_purchases(view)`, about the size of `_fit_sales.py`. That belongs with GH #2210, not here; draft text in §16.
+- **A size must be refused in two ways.** For manure, 2018-19, `Charrette` comes out at 60 kg from 105 purchases with `factor_anchor_n` = 1: refused by a floor on that count. But for urea `Charrette` comes out at 1.5 kg with 33 anchors and only 7 purchases. So the floor must be on both `factor_anchor_n` and `factor_n`, and a fitted size below 10 purchases or 10 anchors is refused. **Settled**; the guide says that the number is a choice, not a finding.
 - **The fit counts reports, not households, and includes the asking household.** `price_n` cannot fill `Price_households`, which stays NA; a fitted price has to be labelled as such.
 - **`holdout=` cannot un-train a fit.** With both given, the adapter compares the withheld households with the fit's own reports and refuses if any was used. A fit made without them is accepted.
 - **Places.** Today each place level is one fit, so `metrology=` also accepts a list, narrowest first. PR #2312 (read at `360bfbf78`) leaves the contract file unchanged and pools national to village prices in one fit; one fit is then enough, and nothing here changes.
 
 ## §7 What `plot_inputs` does not carry
 
-1. **Niger 2011-12 and 2014-15 record what was paid, and `plot_inputs` does not serve it** (source files, `unserved.py`). 2011-12: `as02cq08b`, "valeur totale des intrants achetés, y compris les paiements en nature": 2,666 lines with a payment and a quantity, plus 661 in the dry season; no unit was asked. 2014-15: `AS02CQ08C`, 2,854 lines, **with** the unit in `AS02CQ08B`, equal to the use unit on 2,714. Urea comes to 300 CFA per kg in 2014-15, a plausible price.
-2. **Mali 2014-15 records pesticide purchases** (684 with a payment, one line for all products); not served.
-3. How many source lines stand behind a purchase. In Mali 2017-18, 193 served rows add up 389 lines, all `Other inorganic` (`raw_checks.py`). They are not single purchases, and nothing marks them.
-4. Whether seed was received free, in Mali 2017-18: the survey did not ask.
+1. **What Niger 2011-12 and 2014-15 households paid** (source files, `unserved.py`). 2011-12: `as02cq08b`, "valeur totale des intrants achetés, y compris les paiements en nature": 2,666 lines with a payment and a quantity, plus 661 in the dry season; no unit was asked. 2014-15: `AS02CQ08C`, 2,854 lines, with the unit in `AS02CQ08B`, equal to the use unit on 2,714. **Approved on 2026-12-24 as a change of its own, in another lane.** This table takes them when they come: it reads whatever `plot_inputs` serves and names no Niger round. 2014-15 will then have purchases that price. 2011-12, without a unit, will have payments that price nothing.
+2. **Pesticide purchases of Mali 2014-15**: 684 with a payment, one line for all products.
+3. **How many source lines stand behind a purchase.** In Mali 2017-18, 193 served rows add up 389 lines, all `Other inorganic` (`raw_checks.py`). They are not single purchases, and nothing marks them.
+4. **How seed was obtained, in Mali 2017-18.** The survey asked (`eaci17_s11dp1`, §4.2), and `plot_inputs` does not serve it. So the count of supplied and gift lines needs that file, or a new column. I would state the counts in the registry entry rather than read a raw file at read time.
+5. **The right unit in seven clusters of Mali 2017-18** (§4.6, §15).
 
 ## §8 Names that clash
 
@@ -231,39 +386,56 @@ Measured in a scratch checkout, one edit at a time, over 484 country tables, 2,0
 
 (18 wave tables have no hash in any arm.)
 
-So the table is **not** added to `Country.data_scheme`, where the derived food tables are listed. It is listed in `dir()`, `Feature`, and the catalogue instead, for the supported countries only (`_DERIVED_SOURCE` alone would list every country with `plot_inputs`). It can join `data_scheme` at the next planned rebuild of everything.
+**Where the table is listed.** `crop_disposition` is listed because each country declares it in its `data_scheme.yml`. That way is closed here: a calculated table must not be declared there, and the entry would move all of that country's hashes. `Country.data_scheme` in `country.py`, where the derived food tables are listed, would move everything. So:
+- index and columns go in `lsms_library/data_info.yml`, as for `crop_disposition` (0 hashes);
+- one list of supported countries stands in the new module, and `dir(Country(...))` and `Feature('crop_expenditures').countries` read it. `feature._DERIVED_SOURCE` is not used: it would list every country with `plot_inputs`;
+- a country not on the list gets an error that names the supported ones.
+
+These will not see the table unless taught, and step 2 teaches the first two only: `ll.features(country=)` (`catalog.py`), the command line's list (`cli.py`), the coverage matrix (`coverage_matrix.py`), the audit scan (`bench/feature_audit/scan.py`), one message in `visualizations.py`. It can join `data_scheme` at the next planned rebuild of everything.
 
 ## §10 Definitions and invariants this rests on
 
 - Derived tables are never registered in a country's `data_scheme.yml` (`STANDING.md` §4).
 - Three OTHER households, own household left out, `District` keyed with `Region`: `transformations.py`, GH #2147 rulings.
 - A flagged quantity is left blank and counted, never clipped: ruling R11, `quantity_audit.py`.
+- No library function used here merges unit labels that differ in capitals: `explicit_unit`, `_usable_units` and the ladder keep `Charrette Bovine` and `Charrette bovine` apart. The food ladder in `transformations.py` does lower-case labels, and is not used.
 - `Unknown` and catch-all units price nothing: `crop_valuation._catch_all_units`, `quantity_audit._usable_units`.
 - `Value_purchased` is "not a price": divide only where payment and quantity are one purchase (`data_info.yml`, Columns, `plot_inputs`).
 - `attrs` records die at `Feature`'s concat unless they are in `feature._ATTRS_CARRIERS`.
 
-## §11 Questions for the maintainer
+## §11 What is still open
 
-1. **May `Charrettée` and `Charrette` price each other in Burkina Faso 2018-19, and Niger's `Charrette Bovine` and `Charrette bovine`?** For pricing only; `u` stays as recorded. It is the same code 5 in Burkina's file, and a difference of capitals in Niger. It would price 3,821 and 1,680 more rows and raise the value of manure and compost from 11 to 95 million CFA and from 2 to 25 million. Burkina's manure prices would rest on 105 cart purchases. *I recommend yes.*
-2. **May I add the two guards of §4** (no price carried between grams, kilograms and tonnes; no value for a use 100 times the usual)? They take Burkina Faso 2018-19 from 1,353 to 567 million CFA by blanking 135 rows of 18,957. *I recommend yes; without them the totals are not usable.*
-3. **Should `plot_inputs` serve the Niger 2011-12 and 2014-15 payments first?** Without them those rounds have no payments, and values for seed only. It is a separate change to Niger's wave scripts, and rebuilds Niger. *I recommend yes for 2014-15 now. 2011-12 has no unit for the purchase, so I would serve its payments and price nothing from them.* Mali's 2014-15 pesticide purchases could follow the same way.
-4. **Mali 2017-18 seed: may the payment be divided by the quantity used, for the household itself only?** 2,789 rows. The design allows it "if nothing was received free", and here the survey never asked. The result is often 1.5 to 2.5 times the price of the crop sold (groundnut 500 against 200 CFA per kg, millet 250 against 125), and far below it for cotton (31 against 429). *I recommend yes, with its own label.*
-5. **Should inputs and crops named "other" be priced only from the household's own purchase?** `Other inorganic`, `Autre tubercule` and the like mix products, so another household's price may be for something else. (The worst case, one row worth 220 million CFA, is already removed by question 2.) It would blank 972 and 290 rows in Burkina Faso, 72 to 1,922 in Mali and up to 488 in Niger. *I recommend yes, except Mali's `DAP et autres engrais inorganiques`, which I would look at first.*
+Proposed to the maintainer by Sue on 2026-12-24, no answer yet. The code will have one switch for each, so step 2 does not have to wait.
 
-For Sue rather than the maintainer: the names `view='purchases'`, `grade`, `Price_note`; and leaving out inputs reported only on plots (§3).
+1. **Should the 68 rows with a doubtful unit (§4.6) have no value until `plot_inputs` is corrected?** Mali 2017-18 goes from 1,017.1 to 879.9 million (67 rows), 2021-22 from 557.9 to 557.5 (1 row). *I recommend yes: a sack price on kilograms is wrong about 50 times over.*
+2. **Should a crop sale more than 10 times off its country median price nobody?** It is the approved rule for purchases, applied to sales, in cells of 5 or more; a sale is compared per kilogram where the survey gives its kilograms, otherwise per container. It drops 51 of 756 sales in Mali 2014-15, 20 of 749 in 2017-18, and 53 of 1,711 and 37 of 1,075 in Niger's first two rounds. Mali 2014-15 goes from 183.2 to 139.4 million and no row goes blank. Niger 2011-12 loses 0.1 million, Mali 2018-19 gains 0.5. *I recommend yes.*
+3. **Should watermelon sales stop pricing watermelon seed?** 23 rows and 1,875 CFA in Mali 2014-15, 29 rows and 5,917 CFA in 2017-18, none elsewhere (§4.5). *I recommend yes, and for all vegetables and melons, not watermelon alone.* The reason given for cotton fits them all, and carrot, cabbage and beet are as far off as watermelon. It costs 785 rows and 0.7 million CFA in four rounds; Niger 2011-12 loses the most (0.4 of 26.6 million). Two cautions: apart from watermelon and okra every ratio rests on 7 payments or fewer, and okra (3.8) is no further off than maize.
+
+For Sue:
+
+4. **`Autre tubercule` in Mali 2018-19.** It passes the bar there (44 / .255). In 2021-22 it has 21 purchases, too few to count, with an error of 1.386. *I would leave it at own prices in both rounds:* 59 rows, 4.4 million CFA. `Other organic` in Mali is the same kind of case (34 / .103 against 12 / .778); I would keep that one, because 12 purchases say little.
+5. **Manure in Kg, Mali 2014-15** (§4.7): 97 rows, 63.4 million, a price 20 times that of later rounds. No rule catches it, since the purchases agree with each other. *I would add no rule, and name it in the guide.* It would be 45% of the round if proposal 2 is accepted.
 
 ## §12 What I could not check
 
 - Whether a `Charrettée` and a `Charrette` are physically the same load. No document says.
 - Whether an own price with no local median is right.
-- The state of the crop sold. The prototype pools all sales of a crop, while `crop_valuation` separates dry from fresh. Step 2 must use the sales a seed can be compared with.
-- The large rows left after the two guards, one by one.
-- The branch `sweep/ehcvm-payments-20261223` (`f5391bec7`) changes notes and registry text for these three countries, no served row; I read its diff and did not rebuild on it.
+- The exception for low purchases (§4.2), on any round but the one that suggested it.
+- Rows below the ten largest. Of the large rows that can be judged most are wrong (§4.7), so errors of 10 to 100 times must be expected further down too.
+- Mali 2014-15 and Niger 2011-12 and 2014-15 against any second answer about payments: there is none.
+- Seed in Kg looks first at sales in Kg, then at every sale the survey gives in kilograms. With proposal 2 in place, one pool of both gives 138.6 instead of 140.8 million in Mali 2014-15 and 1,035.4 instead of 1,038.1 in 2017-18, where it moves about 7,500 rows a little (`sales10.py`, before the cotton rule). I keep the order of the design and cannot say which is better.
+- The branch `sweep/ehcvm-payments-20261223`: I read its diff at `f5391bec7`, where it changed no served row in these countries, and did not rebuild on it. Step 2 is stacked on its head, so every number here is measured again there.
 - Metrology on anything but urea and manure.
 
 ## §13 Step 2, after the go
 
-Module, registry entries, docs page, `data_info.yml` entries; tests with mutants (own household left out, 3 others, `District` keyed with `Region`, the 10-times check, both guards, `pair`, totals never added to plots, thin sizes refused, holdout refused against a fit that used the household); then the hidden-purchase test through the public call in all three countries, with Burkina Faso scored on the trial's own folds against its column A.
+On the EHCVM payments head. Module, registry entries, guide page, `data_info.yml` entries.
+
+Registry: framework entries for own purchase, local median, stated size and crop sales; `Burkina_Faso::crop_expenditures::cart-2018-19-manure` and `-compost`; `Mali::crop_expenditures::seed-payment-for-use`; the mixed-category list with its scores; the crops never priced by their sales.
+
+Tests, each with a mutant that must fail: own household left out; 3 others; `District` keyed with `Region`; no price up a band, and still down; the 100-times rule and its floor; both parts of the 10-times rule and both exceptions; cotton; the two cart entries in their round only, and Niger's carts never; the mixed list read and not calculated; a payment for use never prices another household; `pair`; totals never added to plots; an unclassified payment key never prices; thin sizes refused; `holdout` refused against a fit that used the household; a Niger round priced as soon as `plot_inputs` serves payments with a unit; every `Price_note` counted in `attrs`.
+
+Then the hidden-purchase test through the public call in all three countries, with Burkina Faso scored on the trial's own folds against its column A; and the hash probe again, with its control.
 
 ## §14 Draft PR body
 
@@ -276,3 +448,48 @@ Module, registry entries, docs page, `data_info.yml` entries; tests with mutants
 > [scores, counts by step and hash cost to be filled at step 2]
 >
 > Addresses #2395
+
+## §15 Draft issue: Mali 2017-18, kilograms recorded as sacks
+
+> **Mali 2017-18 `plot_inputs`: fertilizer recorded in `Sac` that is kilograms, in whole clusters**
+>
+> In some clusters of Mali 2017-18 every fertilizer purchase in `Sac` costs what a kilogram costs. The number is right, the unit is not.
+>
+> Median price per unit, CFA (number of purchases):
+>
+> | | in `Kg` | in `Sac` | `Sac` below 1,150 CFA |
+> |---|---|---|---|
+> | Urea | 240 (163) | 11,500 (1,304) | 220 (50) |
+> | DAP | 240 (92) | 11,650 (579) | 245 (42) |
+> | NPK | 240 (25) | 11,650 (275) | 240 (3) |
+> | Other inorganic | 245 (60) | 11,500 (601) | 220 (48) |
+>
+> So 143 of 2,902 purchases in `Sac` are priced as kilograms, 58 of them at exactly 220.
+>
+> - Every fertilizer purchase in `Sac` is priced like that in clusters 635 (24 purchases), 402 (15), 399 (12), 636 (12), 403 (10), 637 (9), 297 (6) and 819 (4). Most are in 341 (12 of 18) and 342 (11 of 16). Some are in 264 (6 of 17), 336 (5 of 16), 262, 226 and 295.
+> - The quantities used there say the same: 100 to 350 "Sac" is usual, against 5 elsewhere. Household EACI17_402001 used 600 "Sac" of DAP, 450 of NPK and 600 of urea, and paid 264,000 CFA for 1,200 "Sac" of other inorganic fertilizer, 220 each.
+> - The source files themselves say `Sac` (`eaci17_s07bp2`, `s7bq09b`; `eaci17_s07dp2`, `s7dq26a2` and `s7dq26b2`). It is not our label mapping.
+>
+> **What it does.** Any use of these quantities as sacks is about 50 times too large. In `crop_expenditures` (#2395), 67 rows of 7 clusters are valued at 137 million CFA, 13% of the round. A household there that bought the product itself is mostly valued correctly, because its low price carries the same error.
+>
+> **Rows** valued from outside their cluster, by cluster: 635 (15 rows, 47.4 million), 399 (8, 29.8), 402 (7, 24.6), 637 (18, 17.8), 297 (9, 7.6), 403 (6, 5.4), 636 (4, 4.5). One more household, EACI17_421005 (600 Sac of DAP on four plots, 150 Kg on two others, 7.2 million), is outside the pattern and needs reading by itself.
+>
+> **Possible fix**, with a registered derivation, as for Mali's tonne code (`Mali::plot_inputs::tonne-code-reunited` and `tonne-code-withheld`, #1482):
+> 1. A purchase in `Sac` at less than a tenth of the country median: the unit is served as `Kg`.
+> 2. A use in `Sac` by the same household, of the same product: likewise.
+> 3. Other uses in `Sac` in a cluster where at least half of the purchases are of that kind: the unit is served as unknown. A few of these are small numbers (1, 9, 11) and may be real sacks.
+>
+> Not checked: whether interviewers were told to write kilograms, and whether the harvest or seed units of these clusters have the same fault.
+
+## §16 Draft text for GH #2210: fitting purchases
+
+> `crop_expenditures(view='purchases')` (#2395) serves one row per recorded purchase: what was paid, how much, in which unit, where. That is what the Capéau-Dercon method needs. Fitting it today takes a hand-written caller. A public `capeau_dercon_purchases(view, ...)`, beside `capeau_dercon_sales`, would close the gap:
+>
+> - role `('crop_expenditures', 'purchase')`; good = the input, or `Seed: <crop>`; form = `grade`; stage `farm_input`;
+> - only rows with `pair == 'complete'`, and its own list of which corrected payments count as evidence, as `SALE_DONOR_CLASSES` does for sales;
+> - dimension per row (mass or volume), as `fit_sales` has it: sprays are bought by the litre and by the gram;
+> - the place levels in one call, with a smallest number of buyers;
+> - households counted, not only reports: a caller who wants "3 other households" cannot get it from `price_n`;
+> - floors on both `factor_n` and `factor_anchor_n`. For urea in Burkina Faso 2018-19 a cart comes out at 1.5 kg with 33 anchors, from 7 purchases.
+>
+> About the size of `lsms_library/metrology/_fit_sales.py`. Tried on Burkina Faso urea with the existing solver: 2,004 of 2,011 and 1,070 of 1,077 uses priced, at a median of 1.00 and 0.99 times the local median.
