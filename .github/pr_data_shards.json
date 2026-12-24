@@ -275,6 +275,7 @@
   "tests/test_gh1834_tanzania_coping_slots.py": 15,
   "tests/test_gh1834_unranked_shocks.py": 108,
   "tests/test_gh1840_nigeria_w4_own_gift_7d.py": 50,
+  "tests/test_gh1883_ethiopiarhs_food_only_villages.py": 115,
   "tests/test_gh1906_feature_audit_harness.py": 15,
   "tests/test_gh1911_feature_gated_kwargs.py": 33,
   "tests/test_gh1917_ehcvm_shocks_occurrence.py": 235,
