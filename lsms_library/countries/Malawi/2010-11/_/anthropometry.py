@@ -4,8 +4,8 @@ Item-level (t, i, pid) body-measurement feature.  Source
 (Full_Sample/Household):
   * hh_mod_v -- Module V anthropometry, one row per (HH, person).
     Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in this module.
-  * hh_mod_b -- Module B roster, for the child Age_months (cage logic:
-    hh_b05a years x 12, else infant months hh_b05b) and Sex (hh_b03).
+  * hh_mod_b -- Module B roster, for the child Age_months (hh_b05a years x 12
+    + hh_b05b months) and Sex (hh_b03).
 
 i = format_id(case_id), pid = format_id(id_code) -- the SAME (i, pid)
 household_roster emits for this wave (its YAML uses i: case_id,

@@ -401,8 +401,9 @@ warning, so 2012Q3 served 155 NPK rows and no purchase.
 - 2012Q3 fertilizer goes from 326 to 2,244 rows: NPK 1,423, Urea 621, Organic
   150, Other Inorganic 50; 2,054 with `Purchased` True (none before). 7 rows
   that held only a payer's roster id leave. Nothing else in Nigeria changes.
-- **Nigeria `plot_inputs` gains a `Derivation` column** (string; NA on every row
-  but the 52 below).
+- **Nigeria `plot_inputs`' `Derivation` column carries a second key**: the
+  column came with GH #2374 (three 2010Q3 seed rows); the 52 rows below carry
+  this one, and every other fertilizer row is NA.
 - **W2's free fertilizer (`s11dq8`) is read in hundredths of a kilogram**, by
   the maintainer's ruling, as the registered derivation
   `Nigeria::plot_inputs::w2-free-fertilizer-hundredths` (basis

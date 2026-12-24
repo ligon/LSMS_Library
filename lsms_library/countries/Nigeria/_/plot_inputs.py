@@ -117,7 +117,8 @@ parts.append(seed_rows_for_wave(
     ], crop_labels=crop_labels, improved=None,
     purchase_screen=sraw['s11eq14'],    # GH #2273: 1 yes / 2 no; blank -> NA
     seed_used=sraw['s11eq3'],           # yes keeps a line with nothing else
-    line='cropid'))                     # GH #2351: the roster's own line id
+    line='cropid',                      # GH #2351: the roster's own line id
+    crop_name='s11eq1'))                # GH #2374: three named trees have no code
 
 # -- fertilizer (sect11d): leftover/free/comm-1/comm-2, type-per-channel.
 path, channels = _fert_file('2010-11', '../2010-11/Data/Post Planting Wave 1/'

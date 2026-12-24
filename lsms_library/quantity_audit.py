@@ -427,7 +427,8 @@ CROP DISPOSITION (GH #2263, ruling Q8 of 2026-12-22).  ``crop_disposition``
 takes the upper screen on ``Quantity``, ``Quantity_kg`` and ``Value`` and the
 lower on ``Quantity`` and ``Quantity_kg``; ``Percent`` is never screened.  A use
 (consumed, given, sold, stored ...) is its own question on its own scale, so no
-cell pools uses, countries or waves: the ladder is ``(t, use, u, j)`` ->
+cell pools uses, countries, waves or, where two sections of a form ask the same use
+(Ethiopia's 11 and 12, GH #2125: ``source_variable``), questions: the ladder is ``(t, use, u, j)`` ->
 ``(t, use, u)`` -> ``(t, use)`` (:func:`_screen_cells`), the crop and then the
 unit dropped where the finer cell is thin.  Report-only, like every screen here;
 ``crop_valuation`` (GH #2015 stage 2) reads the same verdicts through
@@ -632,6 +633,10 @@ _SCREENED_COLUMNS: dict[str, tuple[str, ...]] = {
     # never pools labour sources.  Value is the sale's own amount (the only
     # use that records one).  Percent, a share of the harvest, is not screened.
     "crop_disposition": ("Quantity", "Quantity_kg", "Value"),
+    # GH #2293: a plot's planted area, repeated on each of its crops, counts
+    # once per plot and visit (_screen_cells).  Upper tail only: a small plot
+    # is ordinary.  percent_planted is a share and is not screened.
+    "plantings": ("PlotAreaPlanted",),
     # GH #879: the canonical schema declares plot_features.Area in
     # HECTARES with AreaUnit a PROVENANCE label, but six countries served
     # the native unit instead, and no framework code reads AreaUnit, so
@@ -1223,19 +1228,37 @@ def _screen_cells(df: Any, column: str, *, table: str,
         # GH #2263.  A use is its own question on its own scale (a household's
         # seed is not its stock), so no rung pools uses, countries or waves.
         # The crop, then the unit, is dropped where the finer cell is too
-        # thin.  Missing labels are their own group, as everywhere.
-        for axis in ("country", "use"):
+        # thin.  Missing labels are their own group, as everywhere.  Two questions
+        # on one use (Ethiopia's sections 11 and 12, GH #2125) are two scales too:
+        # source_variable names the question.
+        for axis in ("country", "use", "source_variable"):
             named[axis] = _axis(df, axis)
         q = np.where(np.isfinite(q), q, np.nan)
-        keys = {axis: named[axis] for axis in ("country", "t", "use", "u", "j")
+        keys = {axis: named[axis]
+                for axis in ("country", "t", "use", "source_variable", "u", "j")
                 if named[axis] is not None}
-        base = [a for a in ("country", "t", "use") if a in keys]
+        base = [a for a in ("country", "t", "use", "source_variable") if a in keys]
         rungs = []
         for cols in (base + [a for a in ("u", "j") if a in keys],
                      base + [a for a in ("u",) if a in keys], base):
-            name = ",".join(cols) or "whole-frame"
+            name = ",".join(a for a in cols if a != "source_variable") or "whole-frame"
             if name not in [seen for seen, _ in rungs]:
                 rungs.append((name, cols))
+    elif table == "plantings":
+        # GH #2293.  A plot's area is repeated on each of its crops, so it is
+        # judged, and counts towards the reference, once per plot and visit:
+        # on the first row holding that value.  A second, different value on
+        # the plot is judged too.  Visits and countries are never pooled.
+        for axis in ("country", "season"):
+            named[axis] = _axis(df, axis)
+        q = np.where(np.isfinite(q), q, np.nan)
+        keys = {axis: named[axis] for axis in ("country", "t", "season")
+                if named[axis] is not None}
+        plot = {axis: named[axis][0] for axis in ("country", "t", "season", "i", "plot")
+                if named[axis] is not None}
+        if "plot" in plot:
+            q = np.where(pd.DataFrame({**plot, "q": q}).duplicated(), np.nan, q)
+        rungs = [(",".join(keys) or "whole-frame", list(keys))]
     elif table in {"livestock", "plot_inputs"}:
         # Ledger 1482-1485 §4/§5: a thin cell cannot borrow another species,
         # native unit, country or recall occasion's scale.  No conversion or
@@ -1335,7 +1358,9 @@ def implausible_quantities(df: Any, column: str, *, table: str,
     names the row: the same cell ladder, reference and ``QUANTITY_OUTLIER_K``,
     from the same code.  A column Site Q does not screen in that tail is
     refused.  ``False`` wherever the audit
-    is silent.  Like the audit it changes nothing; a caller that declines
+    is silent.  On ``plantings`` a plot's area is judged once, so only the first
+    of the plot's rows is ``True``: spread the verdict over the plot before
+    filtering.  Like the audit it changes nothing; a caller that declines
     to construct a value from a flagged row does so on its own authority
     (``transformations.food_acquired_valued``'s purchase-gap rung, GH #2147
     ruling R11).  The two special-case paths of :func:`audit_quantities`
@@ -1467,6 +1492,17 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
             "reference_floor": floor,
             "offenders": offenders,
         })
+        if table == "plantings":
+            # A plot counts once (_screen_cells), so the message counts plots.
+            # ``rows`` stays the frame's rows, as on every table.
+            scope_rows = np.ones(len(df), dtype=bool)
+            for axis, label in (("country", report_country), ("t", wave)):
+                if named.get(axis) is not None:
+                    codes, categories = named[axis]
+                    scope_rows &= np.isin(codes, [
+                        k for k, name in enumerate(categories) if str(name) == str(label)])
+            reports[-1]["counted"] = "plot(s)"
+            reports[-1]["n_judged"] = int((np.isfinite(q) & scope_rows).sum())
     return reports
 
 
@@ -2269,6 +2305,13 @@ def _format_reported_kg_factor_price_report(report: dict[str, Any]) -> str:
     )
 
 
+def _count_text(report: dict[str, Any]) -> str:
+    """How many of how many, in the unit the screen counted: rows, or plots."""
+    if "counted" in report:
+        return f"{report['n_implausible']:,} of {report['n_judged']:,} {report['counted']}"
+    return f"{report['n_implausible']:,} of {report['rows']:,} row(s)"
+
+
 def _format_aggregate_report(report: dict[str, Any]) -> str:
     """The default text (GH #2354): where, which field, how many.  No row of it."""
     where = f"{report['country']}/{report['table']}"
@@ -2284,9 +2327,10 @@ def _format_aggregate_report(report: dict[str, Any]) -> str:
     else:
         rule = (f"more than {report['k']:,.0f}x {'above' if high else 'below'} the "
                 f"{report['reference_quantile'] * 100:.0f}th percentile of comparable rows")
-    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report else ""
+    judged = (f" ({report['n_judged']:,} judged)"
+              if "n_judged" in report and "counted" not in report else "")
     return (
-        f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s){judged} "
+        f"{where}: {_count_text(report)}{judged} "
         f"report a '{report['column']}' {rule}. "
         f"NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they are "
         f"stored. A flag, not a verdict. This message names no row: in this process "
@@ -2354,9 +2398,14 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         comparison = (
             "same country, wave, use, unit and crop where that cell holds at "
             f"least {report['min_cell']} positive rows, else the same use and "
-            "unit, else the same use; uses are never pooled; zeros never set "
-            "the scale")
+            "unit, else the same use; uses are never pooled, nor two questions "
+            "on one use; zeros never set the scale")
         source = "use's own question and its unit label"
+    elif report["table"] == "plantings":
+        comparison = (
+            "same country, wave and visit, each plot counted once; "
+            f"at least {report['min_cell']} positive areas; zeros never set the scale")
+        source = "plot's planted area on the crop roster, in hectares"
     elif report["table"] == "market_prices":
         comparison = (
             f"same wave, unit and item where at least {report['min_cell']} such "
@@ -2397,7 +2446,7 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
             f"({unit_axis}) and the crop where at least "
             f"{report['min_cell']} such rows exist; zeros never set the scale")
     return (
-        f"{where}: {report['n_implausible']:,} of {report['rows']:,} row(s) "
+        f"{where}: {_count_text(report)} "
         f"report a '{report['column']}' {tail} of comparable rows "
         f"with a positive value ({comparison}): "
         f"{listed}{f' (+{more} more)' if more else ''}. "

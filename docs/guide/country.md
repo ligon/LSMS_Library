@@ -566,6 +566,10 @@ rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['of
 ```
 
 The reports end with the process, so a batch job must read them before it exits.
+Some tables are built by a script that `make` runs in a child process. A finding
+made there is printed on standard error, but its rows are not in your session's
+`quantity_reports()`. To see example rows, set `LSMS_QUANTITY_DETAIL=1` before
+the build.
 
 | Variable | Effect of `1`, `true` or `yes` |
 |---|---|
@@ -616,7 +620,10 @@ never need it.
 On the command line, `lsms-library waves|tables --country <name>` prints the
 refusal and exits 1. `lsms-library countries` lists exactly `ll.countries()`.
 
-*Known exception (#915-a, undecided).* An entry that is a symlink to a
-directory **outside** the root is listed by `ll.countries()` but refused as
-path traversal. A relative or symlinked `LSMS_COUNTRIES_ROOT` is fine; only
-the entry escaping the root is affected.
+*An entry symlinked out of the root (GH #1085, ruling (a), 2026-12-21).* An
+entry that is a symlink to a directory **outside** the root is neither listed
+by `ll.countries()` nor accepted: `Country()` refuses it as path traversal.
+Both read one predicate, `catalog._resolves_within`. A symlinked entry whose
+target stays inside the root is listed and accepted like its target, and a
+relative or symlinked `LSMS_COUNTRIES_ROOT` is fine. Until #1085, such an
+entry was listed and then refused.

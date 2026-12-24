@@ -464,7 +464,9 @@ def test_every_w2_amount_is_served_from_its_own_channel():
     stamped = served['Derivation'].eq(FREE_KEY).fillna(False)
     assert set(served.index[stamped]) == freed
     assert served.loc[~stamped, 'Derivation'].isna().all()
-    assert flat.loc[flat['t'].ne('2012Q3'), 'Derivation'].isna().all()
+    assert int(flat['Derivation'].eq(FREE_KEY).sum()) == 52
+    # No other fertilizer row carries any key (seed rows may: GH #2374).
+    assert fert.loc[fert['t'].ne('2012Q3'), 'Derivation'].isna().all()
     # Rows the review named: summed with a purchase, with the same digits left
     # over, and a plot whose other type carries no key.
     def row(hh, plot, inp):
