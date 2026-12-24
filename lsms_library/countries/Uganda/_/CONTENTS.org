@@ -9872,8 +9872,9 @@ so they need not add up to the harvest, and =gross_output_check= does not build 
 =realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
 four waves, for which none is held.
 
-*Large answers are served as recorded.*  2009-10 visit A has a =given= of 80,000 and a =processed_for_sale=
-of 12,000.  Site Q warns about them.
+*Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
+quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
+4 sale values as too high, so every wave raises under =LSMS_QUANTITY_STRICT=1=.
 
 Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
 (GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.

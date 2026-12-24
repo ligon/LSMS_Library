@@ -82,7 +82,9 @@ def test_the_new_columns_use_the_shared_names():
 
 def test_gross_output_is_not_built_for_uganda():
     frame = pd.DataFrame({'t': ['2009-10'], 'i': ['h'], 'j': ['Maize'], 'use': ['consumed'],
-                          'country': ['Uganda'], 'ValuationSource': [None]})
+                          'country': ['Uganda'], 'Response': ['reported'], 'Quantity': [1.0],
+                          'Quantity_kg': [np.nan], 'Value': [np.nan], 'u': ['Kg'],
+                          'KgSource': ['none'], 'ValuationSource': ['none']})
     with pytest.warns(V.GrossOutputNotBuiltWarning, match='Uganda.*uses_overlap') as said:
         out = V.gross_output_check(frame)
     assert 'reports' not in str(said[0].message)
@@ -253,7 +255,7 @@ class TestServed:
         got = {k: (int(known[g].sum()), int((~known[g]).sum()))
                for k, g in left.groupby(['t', 'season']).groups.items()}
         assert got == UNLINKED
-        six = flat[flat['suffixed']].drop_duplicates(RECORD)
+        six = flat[flat['suffixed'] & flat['use'].eq('consumed')]
         assert len(six) == 6 and set(six['j']) == {'Coffee'} and set(six['t']) == {'2019-20'}
         bare = six.assign(production_obs=six['production_obs'].str.split('/row:').str[0])
         both = bare.assign(condition=bare['condition'].fillna('unknown_condition'),
@@ -272,7 +274,7 @@ class TestServed:
             assert (a.isna() == b.isna()).all(), here
             assert (a.dropna() == b.dropna()).all(), here
         # ... and no sale of crop_production is missing here.
-        sales = harvest[harvest['Quantity_sold'].notna()]
+        sales = harvest[harvest['Quantity_sold'].notna() & harvest['t'].isin(WAVES)]
         assert (~_keys(sales).isin(_keys(sold))).sum() == 6
 
     def test_a_use_has_the_harvest_unit_and_state(self, served):
