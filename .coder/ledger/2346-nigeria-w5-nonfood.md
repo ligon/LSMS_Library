@@ -44,3 +44,10 @@ Private data roots, cold, 968d5dfac against fe2790d87:
 - The eight earlier rounds: 464,930 rows. Later commits change one label and text.
 - Rows added in the eight older rounds: 11,462 (304 Yes with a blank amount, 78 Yes with 0,
   11,079 with a blank Yes/No, 1 undocumented). Total 610,696 rows. No amount above 0 moves.
+
+## Follow-up, 2026-12-24
+- Item 316 in 2010Q3 was `Vitamins`, elsewhere `Vitamin` (222 in W5).  The eight W1-W4 forms all
+  print "Vitamin suplements" (PDF pages 39, 64; 62, 69; 40, 55; 36, 54), so it is one label now.
+  729 rows of 2010Q3 change name and nothing else; Nigeria's 26 tables rebuild.
+- The W5 names are compared with the released value labels of their codes: each must be closest to
+  its own.  Three names need the released wording spelled out (`REWORDED` in the test).

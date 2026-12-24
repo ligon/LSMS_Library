@@ -162,6 +162,19 @@ def test_ihs3_factor_edit_rebuilds_the_waves_that_read_it(tmp_path, wave, reads)
 
 
 @needs_make
+@pytest.mark.parametrize("wave", ["2010-11", "2013-14", "2016-17", "2019-20"])
+def test_a_waves_list_of_factor_foods_rebuilds_that_wave_only(tmp_path, wave):
+    """GH #2398: which published food each household food reads is a file in the
+    wave's own folder."""
+    for built in ("2010-11", "2013-14", "2016-17", "2019-20"):
+        target = _warm_target(tmp_path, "food_acquired", built)
+        edited = _make(["-n", "-W", f"../{wave}/_/kg_factor_items.csv", str(target)],
+                       tmp_path)
+        assert edited.returncode == 0, edited.stderr
+        assert (f"cd ../{built}/_/ && python food_acquired.py" in edited.stdout) is (built == wave)
+
+
+@needs_make
 @pytest.mark.parametrize("table,wave", _cases())
 def test_requested_wave_has_script_and_builds_cold(tmp_path, table, wave):
     # A missing prerequisite would make the pattern rule inapplicable here.

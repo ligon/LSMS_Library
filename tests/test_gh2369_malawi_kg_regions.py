@@ -66,7 +66,10 @@ def test_every_column_adds_up_to_the_pdf(factors):
 
 def test_all_831_cells_are_the_pdfs(factors):
     """Catches what the sums cannot: errors that cancel within a column, such
-    as powdered milk's two units with their regions exchanged."""
+    as powdered milk's two units with their regions exchanged.  The digest
+    reads two decimals, as the PDF prints, so the first line refuses a CSV value
+    with more: without it a change under 0.005 kg would pass."""
+    assert (factors.round(2) == factors).all().all()
     cells = sorted(f"{item}|{unit}|{region}|{value:.2f}"
                    for (item, unit, region), value in factors.stack().items())
     assert len(cells) == 831
