@@ -177,8 +177,8 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
 - Are the blanks really under one?  135 of the 236 also have a birth date.  Set against the household's first visit
   (=F00A= / =SEC00A=), it gives the recorded months to within one for 134; the other's birth date falls after
   the visit.  The other 101 have no birth date.
-- The anthropometry files (=F16=, =F16A=, =SEC16A=) give an age in years, =AGEA=, taken separately.  They list 178 of
-  the 236: the age is 0 for 169 and blank for 9.  Of the 101 with no birth date they list 65: 0 for 62, blank for 3.  No
+- The anthropometry files (=F16=, =F16A=, =SEC16A=) have an age in years of their own, =AGEA=.  They list 178 of the
+  236: the age is 0 for 169 and blank for 9.  Of the 101 with no birth date they list 65: 0 for 62, blank for 3.  No
   one is given another age, and none of the 5,435 children listed there whose roster age is 1 to 4 is given 0.
 - Marital status (=MAR=) is asked from age 12.  It is blank for all 236, and filled for all but 78 of the 30,911 people
   aged 12 or more.  So nothing contradicts an age under one for the 36 of the 101 who are not listed.
@@ -206,8 +206,8 @@ station), carries a station code, a year and monthly totals -- no
 coordinates.  The questionnaire check (C4) was not run: every held
 =Documentation/cot*.pdf= in the four waves is an image scan (211-913 bytes
 of extractable text each).  They can be read once rendered (see "Ages of
-babies" above), but nobody has yet read them for a location question.  So the verdict is *not released*, on catalog
-evidence; whether the 1985-88 instrument recorded any location is
+babies" above), but nobody has yet read them for a location question.
+So the verdict is *not released*, on catalog evidence; whether the 1985-88 instrument recorded any location is
 unverified.  Measured on =development= =9a0ed5f3c=, cold: 0 of 100 clusters
 with coordinates in each of the four waves.  The columns are now PRESENT
 (all-null) there, so GH #592's separate =declared_columns_present= failure
