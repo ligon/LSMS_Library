@@ -69,7 +69,8 @@ exactly where `s00q07e` = Oui. The other 466: 330 Non, 136 blank.
 
 Current members matched one to one to the 2018-19 roster (sex, birth year within one year), same
 number against the next household of the grappe: the 26, 7 and 6 of 92; `E_476008`, 0 and 2 of 7;
-the other 5,028, 20,028 (68.0%) and 4,933 (16.7%) of 29,451.
+the other 5,028, 20,113 (68.3%) and 4,970 (16.9%) of 29,451 (the best pairing;
+pairing in list order gave the 20,028 and 4,933 stated before the review).
 
 The files do not show that another family moved in. Of a person not on the list the roster asks
 `s01q00d` (1 new, 2 forgotten in 2018-19). Present heads: of the 26, 16 forgotten, 8 new, 2 blank;

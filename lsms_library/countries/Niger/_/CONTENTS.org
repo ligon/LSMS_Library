@@ -6817,7 +6817,7 @@ rosters.
 
 Do the current members match the 2018-19 roster of the same number (sex, and birth year
 within one year), against the next household of the grappe?  The 26: 7 of 92 (7.6%), against
-6.5%.  The other flagged households: 68.0% of 29,451, against 16.7%.
+6.5%.  The other flagged households: 68.3% of 29,451, against 16.9%.
 
 *What this does not show.*  A low match does not say that another family lives there.  Of a person
 not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=):

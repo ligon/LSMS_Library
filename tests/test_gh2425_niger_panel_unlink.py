@@ -249,6 +249,12 @@ class TestCommitted:
         with pytest.raises(AssertionError, match=message):
             gen.check(*change(*good))
 
+    def test_the_generator_refuses_a_household_not_linked_to_its_people(self, gen, monkeypatch):
+        good = gen.ehcvm_crosswalk(self.BASE, self.COVER, self.ROSTER)[:4]
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2)})
+        with pytest.raises(AssertionError, match="the one its people are"):
+            gen.check(*good)
+
     def test_the_generator_refuses_a_link_into_another_grappe(self, gen, monkeypatch):
         good = gen.ehcvm_crosswalk(self.BASE, self.COVER, self.ROSTER)[:4]
         monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(95, 11): (479, 6)})
@@ -403,13 +409,17 @@ class TestAgainstTheFiles:
             assert roster.loc[_ids(roster) == now, "s01q00aa"].eq(1).all()
         assert [len(people(roster, i)) for i in RENUMBERED] == [1, 4]
 
-    def test_the_generator_on_the_files_is_the_committed_crosswalk(self, gen):
+    def test_the_generator_on_the_files_is_the_committed_crosswalk(self, gen, monkeypatch, tmp_path):
         links, own, base, cur, counts = gen.ehcvm_crosswalk(*gen._sources())
         gen.check(links, own, base, cur)
         assert counts == gen.EXPECTED
         assert {gen._id(k) for k in (*gen.LINKED_BY_PEOPLE, *gen.OTHER_PEOPLE)} <= set(cur)
         assert (links, own) == _committed()[2:]
         assert gen.ecvma_links() == _committed()[0]["2014-15"]
+        monkeypatch.setattr(gen, "_HERE", tmp_path)
+        gen.write(gen.ecvma_links(), links, own)
+        for name in ("panel_ids.json", "updated_ids.json"):
+            assert (tmp_path / name).read_bytes() == (C_DIR / "_" / name).read_bytes()
 
     @staticmethod
     def _has_raw_variables(name, frame):
