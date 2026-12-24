@@ -794,10 +794,13 @@
         state per kilogram) is wrong in its price, quantity or unit: it prices
         nobody's use, and a use of its own household that it would have priced
         is left blank and counted, not given the median, since the same mistake
-        may run through the household's record.  A sale with fewer other sellers
+        may run through the household's record.  It is kept where its price is
+        within 3 times of the median of at least three other households of its
+        cluster, on the basis that failed it, whether or not their own sales are
+        outside the band.  A sale with fewer other sellers
         to compare keeps its price
       basis: modelling-choice
-      evidence: "maintainer ruling, 2026-12-24 (GH #2015); 10x is #1559's band, quantity_audit.SURVEY_KG_PRICE_BAND; crop_valuation.SALE_PRICE_BAND"
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015); 10x is #1559's band, quantity_audit.SURVEY_KG_PRICE_BAND; crop_valuation.SALE_PRICE_BAND; neighbours: same day, crop_valuation.NEIGHBOUR_BAND"
 
 ::crop_disposition::value-own-sale-price-kg:
   countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
