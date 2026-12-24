@@ -129,7 +129,7 @@ def test_crosswalk_is_injective_and_collision_free_under_a_single_pass():
     80 such links are kept.  What a single pass cannot survive is two sources
     on one target, or a target held by a household that keeps its id.
 
-    Every 2021-22 household is a source (the cover is 100% panel; the 14 of
+    Every 2021-22 household is a source (the cover is 100% panel; the 15 of
     GH #2425 move to an id of their own), so the sources are the whole occupied set."""
     xw = _renames()
     targets = pd.Series(list(xw.values()))
@@ -140,10 +140,10 @@ def test_crosswalk_is_injective_and_collision_free_under_a_single_pass():
 
 def test_every_2021_22_household_is_renamed_including_the_80_chained():
     """Pins the #1245 outcome: 80 links go onto an id another 2021-22 household
-    moves off (the chain guard used to drop all 80).  Of the 3,227 households 14
-    have nobody left from 2018-19 and are not linked (GH #2425)."""
+    moves off (the chain guard used to drop all 80).  Of the 3,227 households 15
+    are not linked (GH #2425)."""
     xw, everyone = _crosswalk(), _renames()
-    assert (len(xw), len(everyone)) == (3213, 3227)
+    assert (len(xw), len(everyone)) == (3212, 3227)
     assert sum(1 for s, t in xw.items() if t != s and t in everyone) == 80
 
 
@@ -177,6 +177,8 @@ def test_every_target_is_the_source_households_own_2018_19_id():
     xw = _crosswalk()
     assert set(xw) <= set(by_src), 'a source is not a 2021-22 household'
     assert {t for t in xw.values()} <= ids18, 'a target is not a 2018-19 household'
+    # Two are linked by their people and not by the cover's number (GH #2425).
+    by_src.update({'457040': i18(457, 96), '166041': i18(166, 96)})
     wrong = {s: t for s, t in xw.items() if by_src[s] != t}
     assert not wrong, (f'{len(wrong)} targets name a different 2018-19 '
                        f'household; first: {list(wrong.items())[:5]}')

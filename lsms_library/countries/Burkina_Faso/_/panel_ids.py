@@ -36,24 +36,31 @@ target with ``ehcvm_i``, the source with ``i`` (byte-identical to ``hhid`` for
 all 3,227 rows) -- and every target is checked against the 2018-19 cover's
 ``ehcvm_i`` ids, as Mali's and Senegal's ``panel_ids.py`` check theirs.
 
-A HOUSEHOLD WITH NOBODY LEFT IS NOT LINKED (GH #2425; maintainer, 2026-12-24,
-following Benin's rule).  The panel roster pre-loads the 2018-19 members and
-records in ``s01q00aa`` whether each still belongs.  Of the 3,227 panel
-households, 14 have a pre-loaded roster in which every answer is 2 (Non): the
-2018-19 household is gone and another answers under its number, though the cover
-calls all 14 panel households.  They are not in ``panel_ids.json``;
-``Burkina_Faso::panel_ids::all-preloaded-left-not-linked``.  The other 3,213 are
-linked, among them 8 with no pre-loaded roster (nobody is recorded as gone) and
-2018-19 household (457, 85), which looks swapped with another and awaits a ruling.
+A HOUSEHOLD WITH NOBODY LEFT FROM THE 2018-19 LIST IS NOT LINKED (GH #2425; maintainer,
+2026-12-24, following Benin's rule).  The panel roster pre-loads the 2018-19 members and
+records in ``s01q00aa`` whether each still belongs.  Of the 3,227 panel households, 14
+have a pre-loaded roster in which every answer is 2 (Non), though the cover calls all 14
+panel households.  They are not in ``panel_ids.json``;
+``Burkina_Faso::panel_ids::all-preloaded-left-not-linked``.  That is a rule about the
+list, not a finding that another family lives there: 13 of the 14 present heads are coded
+"forgotten in 2018-19" (``s01q00d`` = 2).  The 8 with no pre-loaded roster stay linked:
+nobody is recorded as gone.
 
-*The 14's own id.*  ``updated_ids['2021-22']`` renames each from its raw id to
+THREE HOUSEHOLDS BY NAME (maintainer, 2026-12-24).  The people of 457-40 are those of
+2018-19's (457, 96), not of (457, 85), which its cover names: it is linked to 457096.
+Today's 457-42, which the cover links to 457096, has none of its people and gets an id of
+its own.  The people of 166-41 fit 2018-19's (166, 96), not (166, 19), which its cover
+names: it is linked to 166096.
+``Burkina_Faso::panel_ids::linked-by-people-not-number``.  So 3,212 are linked.
+
+*The 15's own id.*  ``updated_ids['2021-22']`` renames each from its raw id to
 ``E2_`` + that id (``'467019'`` -> ``'E2_467019'``), and ``id_walk`` applies that
-to every 2021-22 table.  Dropping their entries would not do: the raw id 467019 is
-the 2018-19 id of ANOTHER household, linked to from another menage, so two
-2021-22 households would be served as 467019.  So a key of ``updated_ids`` is not
-necessarily a link: the links are ``panel_ids.json``.  No other id starts with
-``E2_`` (2014, 2018-19 and the panel component are digits; the 2021-22
-cross-section starts with ``CS_``).
+to every 2021-22 table.  Dropping their entries would not do.  Three of the raw ids are
+2018-19 ids: 467019 and 457042 of ANOTHER household, which a 2021-22 household is linked
+to, so two would be served under one id; and 562078 of the very household it would be
+unlinked from.  So a key of ``updated_ids`` is not necessarily a link: the links are
+``panel_ids.json``.  No other id starts with ``E2_`` (2014, 2018-19 and the panel
+component are digits; the 2021-22 cross-section starts with ``CS_``).
 
 NO CHAIN GUARD (GH #1245).  2021-22 renumbered ``menage`` within the grappe, so a
 household's 2018-19 id can be another 2021-22 household's raw id: 4021 -> 4065,
@@ -83,9 +90,13 @@ PREFIX = 'E2_'
 #: ``s01q00aa`` ("[NOM] est-il toujours un membre de ce ménage?"), by code.
 STILL_MEMBER, GONE = 1, 2
 
+#: 2021-22 households whose 2018-19 household is not the one the cover names, by name
+#: (maintainer, 2026-12-24): the household its people are, or None for an id of its own.
+LINKED_BY_PEOPLE = {(166, 41): (166, 96), (457, 40): (457, 96), (457, 42): None}
+
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
 EXPECTED = {'panel': 3227, 'all_preloaded_left': 14, 'no_preloaded_roster': 8,
-            'linked': 3213, 'chained': 80}
+            'relinked': 2, 'displaced': 1, 'linked': 3212, 'chained': 80}
 
 
 def _require(condition, message):
@@ -124,11 +135,20 @@ def all_preloaded_left(roster_21):
     return set(gone.index[gone])
 
 
+def linked_by_people(cover_21):
+    """``{2021-22 key: 2018-19 key, or None}`` for the households linked by their people
+    and not by the number the cover gives; None means an id of its own.
+
+    Registered function of ``Burkina_Faso::panel_ids::linked-by-people-not-number``.
+    """
+    return {k: LINKED_BY_PEOPLE[k] for k in _keys(cover_21) if k in LINKED_BY_PEOPLE}
+
+
 def crosswalk(cover_18, cover_21, roster_21):
     """``(links, own, baseline, current, counts)`` from the two covers and the roster.
 
     ``links`` is ``{raw 2021-22 id: 2018-19 id}``, ``own`` is ``{raw id: own id}`` of the
-    households with nobody left, ``baseline`` / ``current`` the raw ids of each wave.
+    households that are not linked, ``baseline`` / ``current`` the raw ids of each wave.
     """
     for name, cover in (('2018-19', cover_18), ('2021-22 panel', cover_21)):
         _require(cover[['grappe', 'menage']].notna().all(axis=None)
@@ -143,12 +163,17 @@ def crosswalk(cover_18, cover_21, roster_21):
     _require(current == [str(int(h)) for h in cover_21['hhid']],
              '2021-22 country i(grappe, menage) no longer equals hhid')
     left = all_preloaded_left(roster_21)
-    previous = [_id_2018_19(k) for k in _keys(cover_21, ('grappe_EHCVM1', 'menage_EHCVM1'))]
-    links = {c: p for k, c, p in zip(keys, current, previous) if k not in left}
-    own = {c: PREFIX + c for k, c in zip(keys, current) if k in left}
+    named = linked_by_people(cover_21)
+    _require(not left & set(named), 'a household linked by name has lost its whole 2018-19 list')
+    to = {**dict(zip(keys, _keys(cover_21, ('grappe_EHCVM1', 'menage_EHCVM1')))), **named,
+          **dict.fromkeys(left)}
+    links = {c: _id_2018_19(to[k]) for k, c in zip(keys, current) if to[k]}
+    own = {c: PREFIX + c for k, c in zip(keys, current) if not to[k]}
     preloaded = set(_keys(roster_21[roster_21['s01q00aa'].notna()]))
-    counts = {'panel': len(keys), 'all_preloaded_left': len(own),
+    counts = {'panel': len(keys), 'all_preloaded_left': len(left),
               'no_preloaded_roster': sum(k not in preloaded for k in keys),
+              'relinked': sum(v is not None for v in named.values()),
+              'displaced': sum(v is None for v in named.values()),
               'linked': len(links),
               'chained': sum(p != c and p in set(current) for c, p in links.items())}
     return links, own, [_id_2018_19(k) for k in _keys(cover_18)], current, counts
@@ -183,20 +208,44 @@ def _sources():
                           convert_categoricals=False))
 
 
-def inputs_all_preloaded_left():
-    """Registered inputs: every 2021-22 ``s01`` row of the 14 households with nobody left,
-    at ``(t, i)`` with the raw id (``Country.derivation_inputs`` re-keys it), beside the
-    cover's panel answers.  Original variable names, codes as the file holds them."""
-    _, cover_21, roster_21 = _sources()
-    left = all_preloaded_left(roster_21)
-    rows = roster_21[[k in left for k in _keys(roster_21)]].copy()
+def _inputs(wanted, cover_21, roster_21):
+    """Every 2021-22 ``s01`` row of the ``wanted`` households, at ``(t, i)`` with the raw id
+    (``Country.derivation_inputs`` re-keys it), beside the cover's panel answers.  Original
+    variable names, codes as the file holds them.  One computed column: ``head_s01q00d``,
+    the present head's own ``s01q00d``, on every row of the household."""
+    rows = roster_21[[k in wanted for k in _keys(roster_21)]].copy()
     cover = cover_21.set_index(pd.Index(_keys(cover_21), tupleize_cols=False))
     keys = _keys(rows)
     for col in ('hhid_EHCVM1', 'grappe_EHCVM1', 'menage_EHCVM1', 's00q07d', 's00q07e', 's00q08'):
         rows[col] = cover[col].reindex(pd.Index(keys, tupleize_cols=False)).to_numpy()
+    head = rows[rows['s01q02'].eq(1) & rows['s01q00aa'].ne(GONE)]
+    head = dict(zip(_keys(head), head['s01q00d']))
+    rows['head_s01q00d'] = [head.get(k, float('nan')) for k in keys]
     rows['t'] = NEW
     rows['i'] = [_id_2021_22(k) for k in keys]
     return rows.set_index(['t', 'i'])
+
+
+def inputs_all_preloaded_left():
+    """Registered inputs: the 2021-22 rosters of the 14 households with nobody left from
+    the 2018-19 list."""
+    _, cover_21, roster_21 = _sources()
+    return _inputs(all_preloaded_left(roster_21), cover_21, roster_21)
+
+
+def inputs_linked_by_people():
+    """Registered inputs: the 2021-22 rosters of 166-41, 457-40 and 457-42, and the 2018-19
+    rosters of the households their covers name and of those they are linked to."""
+    _, cover_21, roster_21 = _sources()
+    people = linked_by_people(cover_21)
+    now = _inputs(people, cover_21, roster_21)
+    then = get_dataframe(_HERE.parent / OLD / 'Data' / 's01_me_bfa2018.dta',
+                         convert_categoricals=False)
+    named = set(_keys(now, ('grappe_EHCVM1', 'menage_EHCVM1'))) | set(filter(None, people.values()))
+    then = then[[k in named for k in _keys(then)]].copy()
+    then['t'] = OLD
+    then['i'] = [_id_2018_19(k) for k in _keys(then)]
+    return pd.concat([then.set_index(['t', 'i']), now])
 
 
 def write(links, own):
@@ -215,5 +264,5 @@ if __name__ == '__main__':
              f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')
     write(links, own)
     print(f"Burkina Faso 2021-22 -> 2018-19: {len(links)} linked ({counts['chained']} onto an "
-          f"id another 2021-22 household moves off), {len(own)} with nobody left given an id "
+          f"id another 2021-22 household moves off), {len(own)} not linked and given an id "
           f"of their own")
