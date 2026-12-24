@@ -111,7 +111,8 @@ from .null_index_audit import (NullIndexKeyError, NullIndexKeyWarning,
                                _read_strict as _null_index_strict)
 from .quantity_audit import check_quantities
 from .coping import normalise_coping
-from .farm_participation import attach_attrs as _farm_participation_attrs
+from .farm_participation import (attach_attrs as _farm_participation_attrs,
+                                 report_not_served as _farm_participation_not_served)
 from .coordinates import withhold_zero_pairs
 from . import _parcel_operand
 from . import _parallel_waves
@@ -12333,6 +12334,11 @@ class Country:
                 _assert_label_targets_present(result, map_labels,
                                               country=self.name, table=name)
                 def _finish_legacy_result(value):
+                    if name == 'farm_participation':
+                        # GH #2211: a wave whose filter answers are not released
+                        # has no rows; say so instead of a bare empty frame.
+                        _farm_participation_not_served(
+                            value, self.name, self.file_path, waves)
                     if name == 'consumption' and isinstance(value, pd.DataFrame):
                         # GH #2212 / #2166: Currency, the many-to-many refusal,
                         # and harmonised=True -- before market= replaces v.

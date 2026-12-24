@@ -347,6 +347,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.farm_participation.disagreements",
     "lsms_library.farm_participation.load_spine",
     "lsms_library.farm_participation._load_spine",
+    "lsms_library.farm_participation.report_not_served",
+    "lsms_library.farm_participation.load_not_served",
     # The cluster-identity warning (sampling, GH #942): the same argument.
     # Reads `sampling.yml` and the frame's `t`/`v`, warns, and returns its
     # input unchanged.  Reached only from the excluded `_finalize_result`
