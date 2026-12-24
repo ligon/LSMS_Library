@@ -186,7 +186,27 @@ A tin is not a derica:
 
 ## Proof
 
-PROOF
+Cold builds of every Nigerian table at `d302d4a1f` (before) and `d23a6b76d` (after). The after
+side also holds a merge of development `386da1360`, which changes no Nigerian file.
+
+- `community_prices`: 280,230 rows both sides, keys unique. 2016Q1: 26,586 rows, price and
+  size equal; `u` differs on 20,447, all and only those marked; the other marks are kept.
+  Outside 2016Q1 exactly 170 rows differ, in `u` only, Derica to `tin`: 39 in 2015Q3 and 131
+  in 2018Q3. `u_native` is empty there.
+- The other 24 tables of Nigeria are equal, value for value.
+- Hashes against `386da1360`: 26 of 586 tables and 260 of 2,483 wave tables move, all Nigeria;
+  0 of 53 build and 0 of 38 import fingerprints.
+- Household agreement on the served `u`:
+
+| household purchases | before: matched | within 2x | after: matched | within 2x |
+|---|---:|---:|---:|---:|
+| raw price answers (34,347), container name, size ignored | 1,648 | 55% | 20,472 | 85% |
+| served `food_acquired`, containers, size and case ignored | 3,043 | 67% | 21,867 | 84% |
+| served `food_acquired`, containers, labels as served | 51 | 94% | 51 | 94% |
+
+The 88% in the table above matches the number itself, so also the size; `community_prices`
+keeps the size out of `u`, and pooling sizes costs the difference. The last row is the limit of
+a naive join: the household label carries the size ("small heap") and this table's does not.
 
 Scripts: `/global/scratch/users/ligon/tmp/sue-compute/scripts-r28/ngc8/` (`check.py`,
 `adj3.py`, `served.py`, `cmp12.py`, `cards.py`, `pdf.py`).
