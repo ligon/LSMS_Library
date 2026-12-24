@@ -6884,9 +6884,10 @@ Oui has a payment, and no Non line does.
 - *2011-12 quantities bought that look like unit codes.*  On lines with a quantity bought and an amount
   above zero: where the quantity bought is not the quantity used, it equals the line's unit code on
   388 of 643 lines of 2C and 202 of 249 of 3C, against 180 of 2,023 and 32 of 412 where the two
-  quantities agree.  On such lines the payment sits
-  nearer the usual price when divided by the quantity used.  So =Quantity_purchased= is in doubt
-  there, not the payment.  Not corrected.
+  quantities agree.  It holds for all eleven codes, the high ones too: 8 on 62 of 66 litre lines
+  against 11 of 826 in other units, 9 on 59 of 87 sachet lines against 7 of 805.  On such lines the
+  payment is nearer the usual price when divided by the quantity used (365 of 508 comparable lines).
+  So =Quantity_purchased= is in doubt there, not the payment.  Not corrected.  13 lines of 3C say 99.
 - *Same purchase in both seasons.*  *A household total for 2011-12 counts these twice.*  On 244
   household and input lines both seasons have a payment above zero.  78 of them have the same payment
   and the same quantity bought: 43 households, 4,533,000 FCFA, which is 26% of the dry season's
@@ -6896,12 +6897,18 @@ Oui has a payment, and no Non line does.
   Whether one purchase was written twice is not recorded.
   - The use is the same too: on 71 of the 78 the quantity used, its unit and the crop are equal (39
     households), on 75 the quantity and unit.  So a total of what was used also counts them twice.
-  - Which season is earlier: the dry one.  Form =ECVMA_Quest_AGR_P1_V10.pdf=, PDF p. 20, 2C.4 "durant la
-    saison des pluies 2011/2012", and PDF p. 25, 3C.4 "durant la contre-saison 2010/2011 (Décembre
-    2010-Mai 2011)"; =ECVMA_Manuel_Enqueteur_P1_V10.pdf=, p. 67, the dry-season work was done
-    "entre décembre 2010 et mai 2011 alors que les ménages sont interrogés de juillet à août 2011",
-    p. 84, "la dernière saison sèche (décembre 2010/ Mai 2011)".  One sentence of the manual (p. 83,
-    2C.4) says "saison des pluies 2010/2011" where the sentence before it says 2011/2012.
+  - Which season is earlier: the dry one, 3C, December 2010 to May 2011.  2C is the 2011 rainy
+    season, just begun when it was asked.
+    - Form =ECVMA_Quest_AGR_P1_V10.pdf=, PDF p. 20, 2C.4 "durant la saison des pluies 2011/2012"; PDF
+      p. 25, 3C.4 "durant la contre-saison 2010/2011 (Décembre 2010-Mai 2011)".
+    - =ECVMA_Manuel_Enqueteur_P1_V10.pdf=, PDF p. 84, "la dernière saison sèche (décembre 2010/ Mai
+      2011)"; PDF p. 67, that work was done "entre décembre 2010 et mai 2011 alors que les ménages sont
+      interrogés de juillet à août 2011".
+    - =ECVMA_Information_de_Base_V9_eng.pdf=, PDF p. 5, "The first visit takes place during the planting
+      season"; PDF p. 11, it ran from 18 July to 17 September 2011.
+    - Two places say otherwise, and are taken as slips: the French labels of =as02cq05a= and
+      =as02cq05b= ("saison des pluies 2010/2011"; the label of =as02cq05a= in the English file says
+      2011/2012), and one sentence of the manual (PDF p. 83, 2C.4).
   - Maintainer, 2026-12-24: "keep for the earlier season, and don't duplicate in later."  Not built
     yet: both seasons are still served as recorded, until the season meant is confirmed.
 - *Far-off amounts.*  191 of 5,765 comparable purchases are 10 or more times above or below the
