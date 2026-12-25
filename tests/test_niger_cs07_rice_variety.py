@@ -69,7 +69,8 @@ def test_override_names_the_household_labels(niger_module):
         str(countries_root() / COUNTRY / "_" / "categorical_mapping.org"),
         name="harmonize_food")
     preferred = set(table["Preferred Label"].astype(str).str.strip())
-    assert niger_module._CS07_VARIETY_J == {"7031": IMPORTED}
+    assert niger_module._CS07_VARIETY_J["7031"] == IMPORTED
+    assert "7032" not in niger_module._CS07_VARIETY_J
     assert IMPORTED in preferred and LOCAL in preferred
 
 

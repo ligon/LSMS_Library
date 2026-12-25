@@ -584,6 +584,8 @@ _SALE_ABOVE_HARVEST_SITE = "sale-above-harvest"
 _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE = "sale-value-above-harvest-value"
 #: GH #2123 (ruling U11): the input purchased against the input used.
 _PURCHASE_ABOVE_USE_SITE = "purchase-above-use"
+#: GH #2293: one plot's planted area, recorded differently on its crops.
+_UNEVEN_PLOT_AREA_SITE = "uneven-plot-area"
 #: The sites ``comparable_sets.format_report`` words.
 _COMPARABLE_SET_SITES = (_SALE_ABOVE_HARVEST_SITE, _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE,
                          _PURCHASE_ABOVE_USE_SITE)
@@ -770,6 +772,15 @@ class PurchaseAboveUseWarning(QuantityImplausibleWarning):
 
     Site ``'purchase-above-use'``, on the pairs a country declares in
     ``comparable_sets.yml``.  Report only, on Site Q's lever and accessor.
+    """
+
+
+class UnevenPlotAreaWarning(QuantityImplausibleWarning):
+    """A plot whose crops carry different planted areas (GH #2293).
+
+    Site ``'uneven-plot-area'``, on ``plantings``: the area is the plot's and is
+    repeated on each crop, so the answers should agree.  Report only, on Site
+    Q's lever and accessor.
     """
 
 
@@ -1508,6 +1519,51 @@ def _reports_for(df, column, named, flagged, ratio, q, reference, rung, *,
     return reports
 
 
+def audit_uneven_plot_areas(df: Any, *, country: str, table: str) -> list[dict[str, Any]]:
+    """Plots whose crops carry different planted areas, one report per wave (GH #2293).
+
+    ``plantings.PlotAreaPlanted`` is the whole plot's area, repeated on each
+    crop, and the forms say it should not vary.  Counts plots per visit, among
+    those with a recorded area.  Rows on ``unknown_plot`` are not one plot and
+    are left out.  An offender's ``reference`` and ``value`` are the smallest and
+    the largest area recorded.
+    """
+    column = "PlotAreaPlanted"
+    if (table != "plantings" or not isinstance(df, pd.DataFrame) or df.empty
+            or column not in df.columns):
+        return []
+    rows = df[[column]].reset_index()
+    keys = [k for k in ("country", "t", "season", "i", "plot_id") if k in rows]
+    if "plot_id" not in keys:
+        return []
+    known = rows[rows["plot_id"].ne("unknown_plot").fillna(False) & rows[column].notna()]
+    plots = known.groupby(keys, observed=True)[column].agg(["min", "max"]).reset_index()
+    wave = [k for k in ("country", "t") if k in keys]
+    reports = []
+    for scope, cell in (plots.groupby(wave, observed=True) if wave else [((), plots)]):
+        name = dict(zip(wave, scope))
+        uneven = cell[cell["min"] < cell["max"]]
+        if uneven.empty:
+            continue
+        same = np.logical_and.reduce([rows[k].eq(v).fillna(False) for k, v in name.items()]
+                                     or [np.ones(len(rows), dtype=bool)])
+        offenders = [{
+            "i": str(r.i) if "i" in keys else None, "plot": str(r.plot_id),
+            "season": str(r.season) if "season" in keys else None, "j": None, "u": None,
+            "value": float(r.max_), "reference": float(r.min_),
+            "ratio": round(float(r.max_ / r.min_), 1) if r.min_ > 0 else float("inf"),
+        } for r in uneven.rename(columns={"min": "min_", "max": "max_"}).itertuples()]
+        offenders.sort(key=lambda o: -o["ratio"])
+        reports.append({
+            "site": _UNEVEN_PLOT_AREA_SITE, "country": str(name.get("country", country)),
+            "table": table, "column": column,
+            "wave": str(name["t"]) if "t" in name else None,
+            "rows": int(np.sum(same)), "counted": "plot(s)", "n_judged": len(cell),
+            "n_implausible": len(offenders), "max_ratio": offenders[0]["ratio"],
+            "offenders": offenders})
+    return reports
+
+
 # ---------------------------------------------------------------------------
 # GH #1559 -- a SURVEY KILOGRAM against the mass its unit's SALE PRICES imply.
 # ---------------------------------------------------------------------------
@@ -1988,7 +2044,8 @@ def reported_kg_factor_price_factors(df: Any) -> pd.DataFrame | None:
         on every candidate row, ``'accepted'`` or ``'rejected'`` by the existing
         reported-factor rules (``transformations._screen_reported_factors``: the
         kilogram unit at 1, the :data:`~lsms_library.transformations.KG_FACTOR_MAX`
-        ceiling, the year signature), which this screen READS and never applies:
+        ceiling, the year signature, and GH #2216's 10x band around the mass a
+        label states, which no JUDGED row can trip), which this screen READS and never applies:
         an accepted factor may serve ``harvest_kg``'s ``reported`` rung, a
         rejected one falls through to the rungs below it.
     ``survey_kg_on_row``
@@ -2321,7 +2378,9 @@ def _format_aggregate_report(report: dict[str, Any]) -> str:
         where = f"{where} {report['wave']}"
     site = report.get("site")
     high = report.get("direction", "high") == "high"
-    if site in _COMPARABLE_SET_SITES:
+    if site == _UNEVEN_PLOT_AREA_SITE:
+        rule = "that differs between the crops of the plot"
+    elif site in _COMPARABLE_SET_SITES:
         rule = f"above its row's '{report['compared_to']}'"
     elif site in (_SURVEY_KG_PRICE_SITE, _REPORTED_KG_FACTOR_PRICE_SITE):
         rule = (f"{'above' if high else 'below'} the {report['band'][0]:g}-"
@@ -2349,6 +2408,12 @@ def _format_quantity_report(report: dict[str, Any]) -> str:
         return _format_survey_kg_price_report(report)
     if report.get("site") == _REPORTED_KG_FACTOR_PRICE_SITE:
         return _format_reported_kg_factor_price_report(report)
+    if report.get("site") == _UNEVEN_PLOT_AREA_SITE:
+        shown = "; ".join(
+            f"i={o['i']} plot={o['plot']} season={o['season']}: "
+            f"{o['reference']:,.4g} to {o['value']:,.4g} ha"
+            for o in report["offenders"][:_MAX_NAMED])
+        return f"{_format_aggregate_report(report)} Examples: {shown}."
     if report.get("site") in _COMPARABLE_SET_SITES:
         from .comparable_sets import format_report
         return format_report(report)
@@ -2495,6 +2560,7 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
                 _SALE_ABOVE_HARVEST_SITE: SaleAboveHarvestWarning,
                 _SALE_VALUE_ABOVE_HARVEST_VALUE_SITE: SaleValueAboveHarvestValueWarning,
                 _PURCHASE_ABOVE_USE_SITE: PurchaseAboveUseWarning,
+                _UNEVEN_PLOT_AREA_SITE: UnevenPlotAreaWarning,
                 }.get(report.get("site"), QuantityImplausibleWarning)
     warnings.warn(msg, category, stacklevel=2)
 
@@ -2611,6 +2677,18 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
             f"({failure}). The table itself is unaffected, "
             f"but its reported KgFactors are NOT known to agree with its sale prices.",
             ReportedKgFactorPriceWarning, stacklevel=2)
+    # GH #2293: one plot, several planted areas.  In its own guard, as above.
+    failure = None
+    try:
+        reports.extend(audit_uneven_plot_areas(df, country=country, table=table))
+    except Exception as exc:                                   # noqa: BLE001
+        failure = _failure_text(exc)
+    if failure:
+        warnings.warn(
+            f"{country}/{table}: uneven plot area screen could not run "
+            f"({failure}). The table itself is unaffected, "
+            f"but its plots are NOT known to carry one area each.",
+            UnevenPlotAreaWarning, stacklevel=2)
     # Ruling A5: a part above its whole (sold above harvested, purchased above
     # used), on the pairs a country declares comparable.  It guards each kind
     # itself; what it raises is a refused comparable_sets.yml, a configuration

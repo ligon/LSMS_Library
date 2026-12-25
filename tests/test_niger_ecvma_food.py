@@ -42,7 +42,7 @@ def test_household_dictionaries_cover_the_two_instruments():
     assert set(foods) == set(map(str, range(701, 826)))
     assert len(set(foods.values())) == 125
     assert [foods[str(c)] for c in (701, 703, 711, 746, 779)] == [
-        "Maïs", "Riz", "Pain", "Piment", "Huile de palme"]
+        "Maïs en grain", "Riz", "Pain", "Piment", "Huile de palme"]
     assert foods["787"] != foods["791"]  # lait caillé / yaourt
     assert foods["793"] == "Sucre (poudre ou morceaux)"
     for wave, maximum in zip(EARLY, (14, 33)):
@@ -231,15 +231,18 @@ def test_nominal_sack_sensitivity(reshape):
     assert (food_kg_factors(out).kg_per_unit * out.Quantity).sum() == 200
 
 
+CUBE = "Cube alimentaire (Maggi, Jumbo, )"
+
+
 def test_only_inferred_cube_weight_is_withheld():
     guard = ll.Country("Niger")._no_kg_factor_cells()
-    assert guard == (("Cube maggi", "Unité"), ("Cube maggi", "Sachet"))
+    assert guard == ((CUBE, "Unité"), (CUBE, "Sachet"))
     rows = [("2011-12", str(i), j, u, 1., price)
-            for i in range(20) for j in ("Cube maggi", "Mil")
+            for i in range(20) for j in (CUBE, "Mil")
             for u, price in (("Kg", 100.), ("Unité", 25.), ("Sachet", 50.),
                              ("Gramme", .10))]
     food = pd.DataFrame(rows, columns=["t", "i", "j", "u", "Quantity", "Expenditure"])
-    count = food.j.eq("Cube maggi") & food.u.isin(["Unité", "Sachet"])
+    count = food.j.eq(CUBE) & food.u.isin(["Unité", "Sachet"])
     measured = count & food.i.eq("0")
     food.loc[measured, "Quantity_kg"] = [.01, .08]  # synthetic direct measurements
     food = food.set_index(["t", "i", "j", "u"])
@@ -290,11 +293,11 @@ def test_passage_and_value_reconciliation():
     e = lines[lines.t.isin(EARLY)]
     assert e.Derivation.isna().all()
     assert e.Quantity_kg.isna().all()
-    cubes = lines[lines.j.eq("Cube maggi") & lines.u.eq("Unité")]
+    cubes = lines[lines.j.eq(CUBE) & lines.u.eq("Unité")]
     assert cubes.groupby("t").size().to_dict() == {"2011-12": 5275, "2014-15": 5898}
     assert cubes.groupby("t").Quantity.sum().to_dict() == {"2011-12": 75151, "2014-15": 82407}
     assert cubes.groupby("t").Expenditure.sum().tolist() == [1615615, 1909175]
-    sachets = lines[lines.j.eq("Cube maggi") & lines.u.eq("Sachet")]
+    sachets = lines[lines.j.eq(CUBE) & lines.u.eq("Sachet")]
     assert sachets.groupby("t").size().to_dict() == {"2011-12": 253, "2014-15": 278}
     assert sachets.groupby("t").Quantity.sum().tolist() == [1391, 1301]
     assert sachets.groupby("t").Expenditure.sum().tolist() == [130465, 140540]

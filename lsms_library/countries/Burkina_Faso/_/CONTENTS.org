@@ -6362,6 +6362,51 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.
 
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 panel (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 520 | 888 |
+| =no= | 6,199 | 4,249 |
+| =no-stock= | 8,078 | 1,466 |
+| =sale-purpose-no-forecast= | 262 | 0 |
+| stock question blank, no row | 534 | 0 |
+| planned, quantity blank | 0 | 14 |
+| planned, price blank / 9999 | 0 / 0 | 1 / 16 |
+
+- *2018-19's 262* are every stock of vague 2 kept with purpose 3 ("Vente pour d'autres besoins"):
+  none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside them, all 245
+  purpose-2 stocks of vague 2 have a yes or a no, and so have all 40 and 66 purpose-2 and -3 stocks
+  of vague 1 (52 of those 66 say yes).  This round's form prints no skip after the purpose, in either vague.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted there, and shares planning to sell are not comparable
+  between vagues, or with 2021-22.
+- 2021-22's form does print a skip from a sale purpose to the quantity, but no record follows it: every
+  stock kept for sale has a yes or a no.
+- *9999 as an expected price, 2021-22*: 16 records of 9 households in 7 clusters, served blank,
+  =Price_response= =coded=.  No code is printed at 16D.18.  The reading rests on the manual's use
+  of 9999 for "ne sait pas" elsewhere (pp. 56-57, 109) and on 13 of the 16 having no quantity.
+  Twelve other prices are exactly 10,000 and are served.
+- *Prices that look like totals* are served as recorded, never divided.  Of the prices per =Kg=
+  (85 and 116), 58 and 25 are above 2,000 FCFA; divided by the quantity, 48 and 16 of them fall
+  between 50 and 2,000.  The reverse: 4 and 18 prices for a sack are 500 FCFA or less, which
+  looks like a price per kilogram.
+- *The 2021-22 cross-section is left out*, as =crop_production= leaves it out (ruling R34).  It holds
+  1,685 more plans, with 29 prices of 9999 (20 households, 15 of the 29 with no quantity) and 19
+  blank quantities.
+- *2021-22 crops* are read by code, as =crop_disposition= reads them: 1,164 records with no crop
+  are dropped, and codes 55, 58 and 64 take the roster text's label (105 rows, keyed
+  =Burkina_Faso::planned_crop_sales::crop-code-from-roster-text=).
+- 145 of the 888 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
 * 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
 
 A person whose age nothing gives, and whose birth year is the year the household was visited, is
@@ -6384,3 +6429,17 @@ parcels is coded, so it is served as recorded.  The rule the ruling applies to B
 Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total=) needs a
 coded parcel; this household is its test case for that condition
 (=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.
+
+* 2026-12-24 -- 2014: a reported =Y09C= far from its sack's stated mass is refused (GH #2216)
+
+=harvest_kg_factors= now also refuses a reported =KgFactor= (and =KgFactor_sold=)
+more than 10x from the mass the unit's label states; reason =off_label=.  It
+refuses 33 reports in 2014, all too low, and each is served by the wave's median
+report for its unit: =harvest_kg= 19,438,446 -> 19,469,794 kg, rows unchanged.
+The 1,130 refusals counted on 2026-12-21 become 1,163.  A report of exactly 1 is
+kept (it usually means that the count is already in kilograms, see Uganda's entry
+of this date): 4 rows, among them 4,400 sacks of cotton of 100 kg reported at 1
+kg, which refusing would serve as 440,000 kg.  Refusing those four as well gives
+19,911,829 kg.  2018-19 and 2021-22 carry no reported factor and do not move.
+Sold weights (=KgFactor_sold=): two more are refused (164 -> 166 rejected); the number of usable sale
+prices, 2,229, does not change.

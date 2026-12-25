@@ -50,3 +50,10 @@ def test_code_62_is_mutton_or_goat_in_every_round(food, price):
     row = food.set_index('Preferred Label').loc['Mutton/Goat']
     assert {row[w] for w in ROUNDS} == {'62'}
     assert price['62'] == 'Mutton/Goat'
+
+
+def test_prices_left_out_on_purpose(price):
+    """CONTENTS.org, "Prices that are not served": 83 is a filler of 1.00 birr,
+    77 has no name in the food table, and no list names the codes above 100."""
+    assert not {'77', '83'} & set(price.index)
+    assert max(int(c) for c in price.index) < 100
