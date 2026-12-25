@@ -860,6 +860,12 @@ _ADDITIVE_MEASURE_COLUMNS = {
 }
 
 
+def _reduce_food_price(table_name, columns):
+    """A group that sums either food measure has no single quote (#2104)."""
+    return (table_name == "food_acquired" and "Price" in columns
+            and any(c in columns for c in _ADDITIVE_MEASURE_COLUMNS[table_name]))
+
+
 def _numeric_additive_operands(df: pd.DataFrame, columns: list[str],
                                context: str) -> pd.DataFrame:
     """Prepare consumed text operands without changing numeric inputs (GH1499).
@@ -998,6 +1004,7 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
 
     additive = _ADDITIVE_MEASURE_COLUMNS.get(table_name)
     present = [c for c in (additive or ()) if c in df.columns]
+    reduce_price = _reduce_food_price(table_name, df.columns)
 
     report = _audit_index_collapse(df, list(df.index.names))
     if report is not None and present and not report.get("unauditable"):
@@ -1011,7 +1018,7 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
         # `Age` destruction.  Kept identical to country._normalize_dataframe_index
         # so the two access paths agree (GH #323).
         reconciled = list(present)
-        if "Price" in df.columns and {"Expenditure", "Quantity"} <= set(df.columns):
+        if reduce_price:
             reconciled.append("Price")
         # GH #871: on the additive branch `Derivation` is reconciled as well --
         # the union of the summed rows' keys keeps every one of them.  Only here;
@@ -1044,7 +1051,7 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
         # which survey row is served.  Same rule as
         # country._normalize_dataframe_index (GH #871).
         reduced.add(_DERIVATION_COLUMN)
-    if present and "Price" in df.columns and {"Expenditure", "Quantity"} <= set(df.columns):
+    if reduce_price:
         # Blank on a summed row below (Q-2104 (c)); excluded for the same reason
         # as the additive measures (@ligon, 2026-09-12).
         reduced.add("Price")
@@ -1068,7 +1075,7 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     if _DERIVATION_COLUMN in df.columns:
         overlay[_DERIVATION_COLUMN] = union_keys_by_group(
             df[_DERIVATION_COLUMN], levels, out.index)
-    if "Price" in out.columns and {"Expenditure", "Quantity"} <= set(out.columns):
+    if reduce_price:
         # Ruling Q-2104 (c): blank on a summed group, a one-row group's own
         # Price otherwise.  Same rule as country._normalize_dataframe_index.
         summed = grouped.size().reindex(out.index).to_numpy() > 1

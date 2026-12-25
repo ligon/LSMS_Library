@@ -2415,7 +2415,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     extraction. It adds one selected-column native scan; all other decoding
     and the omitted/empty-option fallback remain unchanged.
 
-    columns (GH #2030): Stata only.  Return just these columns, in this
+    columns (GH #2030): Stata only. Pass a list or tuple of names, even
+    for a single column. Return just these columns, in this
     order, so an undecodable string in a column nobody asked for cannot stop
     the read (Malawi 2016-17 ``ag_mod_d.dta``, ``ag_d55_2oth``).  File
     resolution, the in-tree refusal, the missing-code decode and the
@@ -2434,6 +2435,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
     if columns is not None:
+        if isinstance(columns, (str, bytes)):
+            raise ValueError('columns must be a sequence of names, e.g. ["id"]')
         columns = list(columns)
         if (not columns or not all(isinstance(c, str) and c for c in columns)
                 or len(set(columns)) != len(columns)):
@@ -4637,10 +4640,12 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
     for k, column in enumerate(all):
         if all[column].dtype=='O':
             na = all[column].isna()
-            kind = (pd.api.types.infer_dtype(all[column], skipna=True)
+            # NaT in an object column can affect infer_dtype even with
+            # skipna=True. Classify the same observed cells we will store.
+            kind = (pd.api.types.infer_dtype(all[column][~na], skipna=False)
                     if k >= n_index else None)
             if kind == 'boolean':
-                all[column] = all[column].astype('boolean')
+                all[column] = all[column].mask(na, pd.NA).astype('boolean')
                 continue
             if kind in ('integer', 'floating', 'mixed-integer-float'):
                 vals = all[column].to_numpy(dtype=object, copy=True)

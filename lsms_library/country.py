@@ -6049,7 +6049,8 @@ class Country:
 
     def _aggregate_asset_labels(self, df: pd.DataFrame) -> pd.DataFrame:
         """Return the Value-only asset view at the requested coarse label grain."""
-        from .feature import _ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands
+        from .feature import (_ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands,
+                              _reduce_food_price)
 
         columns = list(_ADDITIVE_MEASURE_COLUMNS['assets'])
         currency_column = CURRENCY_LEVEL in df.columns
@@ -15779,9 +15780,11 @@ def _normalize_dataframe_index(
     # Aggregate duplicates if any remain
     if not df.index.is_unique:
         present_levels = [lvl for lvl in declared if lvl in df.index.names]
-        from .feature import _ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands
+        from .feature import (_ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands,
+                              _reduce_food_price)
         additive = _ADDITIVE_MEASURE_COLUMNS.get(table_name) if table_name else None
         present_additive = [c for c in (additive or ()) if c in df.columns]
+        reduce_price = _reduce_food_price(table_name, df.columns)
         # Convert unordered categoricals to strings so the groupby below works
         for col in df.columns:
             if hasattr(df[col], 'cat') and not df[col].cat.ordered:
@@ -15828,7 +15831,7 @@ def _normalize_dataframe_index(
             # SILENT `Age` destruction -- the #323 disease, reintroduced by its own
             # fix.  Losslessness is per column, so the audit must be too.
             reconciled = list(present_additive)
-            if 'Price' in df.columns and {'Expenditure', 'Quantity'} <= set(df.columns):
+            if reduce_price:
                 reconciled.append('Price')
             # GH #871: on THIS branch `Derivation` is reconciled too -- the union
             # of the summed rows' keys carries every one of them, so a
@@ -15860,8 +15863,7 @@ def _normalize_dataframe_index(
         reduced = set(present_additive)
         if _DERIVATION_COLUMN in df.columns:
             reduced.add(_DERIVATION_COLUMN)
-        if present_additive and 'Price' in df.columns and {
-                'Expenditure', 'Quantity'} <= set(df.columns):
+        if reduce_price:
             # Blank on a summed row a few lines below (ruling Q-2104 (c)), so its
             # served value there does not come from the selected row either --
             # the same reason the additive measures are excluded (@ligon,
@@ -15906,7 +15908,7 @@ def _normalize_dataframe_index(
                 # provenance is the UNION of the inputs' keys, not one of them.
                 overlay[_DERIVATION_COLUMN] = _union_derivation_keys_by_group(
                     df[_DERIVATION_COLUMN], present_levels, selected.index)
-            if 'Price' in selected.columns and {'Expenditure', 'Quantity'} <= set(selected.columns):
+            if reduce_price:
                 # Ruling Q-2104 (c) (maintainer, 2026-12-20): a summed group
                 # has no single recorded price, so its Price is blank; a
                 # one-row group keeps its own recorded Price, or its blank.
