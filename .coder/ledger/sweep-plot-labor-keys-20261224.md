@@ -219,3 +219,11 @@ nullable types. Fourteen existing controls passed. The corrected version
 passed all 122 tests in four files. The ten survey sources have ordinary
 float64 identifiers across all 52 retained columns. All 79 complete time
 pairs beside blank identifiers already entered the sum in those files.
+
+The source replay also needs the same condition. At `610009366` the
+builder returned eight person-days for two weeks of four days but the
+input reader still returned zero weeks for a nullable blank id. The
+reader, builder and key now use one zero-id check. Each regression
+also checks the weeks returned by the registered reader. All six of
+those assertions failed before the correction and passed afterwards
+in the same 122 tests.

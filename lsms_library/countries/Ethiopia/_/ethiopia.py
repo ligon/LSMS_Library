@@ -5209,6 +5209,11 @@ def _slots_in(df, members):
     return [slot for slot in members if set(slot) <= set(df.columns)]
 
 
+def _zero_member_id(ids):
+    """Only an explicit zero excludes the slot. A blank can have a time pair."""
+    return pd.to_numeric(ids, errors='coerce').eq(0).fillna(False)
+
+
 def _labor_line_keys(df, colmap, block):
     """Registry key of each line of one labour block (GH #2142): a sum of
     weeks x days a week for a family block (a slot whose member id is 0 is
@@ -5226,7 +5231,7 @@ def _labor_line_keys(df, colmap, block):
                 continue
             complete = num(weeks).notna() & num(days).notna()
             if who and who in df:
-                complete &= num(who).ne(0).fillna(True)
+                complete &= ~_zero_member_id(df[who])
             pair |= complete
         return line_keys(pair, {WEEKS_TIMES_DAYS: True})
 
@@ -5272,7 +5277,7 @@ def plot_labor_inputs(wave=None):
             members = _slots_in(raw, c[f'{part}_f_members'])
             out = raw[cells + [x for triple in members for x in triple]].copy()
             for who, weeks, _days in members:
-                nobody = pd.to_numeric(raw[who], errors='coerce').eq(0)
+                nobody = _zero_member_id(raw[who])
                 out[f'{weeks}_summed'] = pd.to_numeric(raw[weeks], errors='coerce').mask(nobody, 0)
             out.index = pd.MultiIndex.from_arrays(
                 [[w] * len(raw), raw[c['hhid']].apply(format_id).to_numpy(),
@@ -5436,12 +5441,9 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
             if weeks is None or days is None:
                 continue
             if did_col and did_col in df.columns:
-                did = pd.to_numeric(df[did_col], errors='coerce')
-                # As in _labor_line_keys, only a recorded zero excludes
-                # the slot. A blank id can accompany a complete time pair.
-                keep = did.ne(0).fillna(True)
-                weeks = weeks.where(keep, 0)
-                days = days.where(keep, 0)
+                nobody = _zero_member_id(df[did_col])
+                weeks = weeks.mask(nobody, 0)
+                days = days.mask(nobody, 0)
             md = weeks * days
             total = md if total is None else total.add(md, fill_value=0)
         return total

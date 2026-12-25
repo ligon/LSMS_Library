@@ -226,7 +226,7 @@ def test_ethiopia_family_keys_follow_available_time_columns(part, case, expected
 
 @pytest.mark.parametrize("part", ["pp", "ph"])
 @pytest.mark.parametrize("dtype", ["Int64", "Float64", "string"])
-def test_ethiopia_only_a_reported_zero_excludes_a_complete_slot(part, dtype):
+def test_ethiopia_only_a_reported_zero_excludes_a_complete_slot(part, dtype, monkeypatch):
     eth = _module("Ethiopia")
     c = eth.plot_labor_colmap("2018-19")
     who, weeks, days = c[f"{part}_f_members"][0]
@@ -238,6 +238,12 @@ def test_ethiopia_only_a_reported_zero_excludes_a_complete_slot(part, dtype):
     assert _by_source(out) == {("a", "family"): (8.0, WPD),
                                ("b", "family"): (0.0, None),
                                ("c", "family"): (8.0, WPD)}
+
+    # The registry reader must also return the weeks used in the sum.
+    empty = {v: NAN for k, v in c.items() if k.startswith(("pp_h_", "pp_o_", "ph_h_", "ph_o_"))}
+    monkeypatch.setattr(ll.local_tools, "get_dataframe", lambda *a, **kw: data.assign(**empty))
+    inputs = eth.plot_labor_inputs("2018-19")
+    assert inputs[f"{weeks}_summed"].dropna().tolist() == [2, 0, 2]
 
 
 def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
