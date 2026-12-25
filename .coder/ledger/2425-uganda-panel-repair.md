@@ -364,8 +364,13 @@ Some tests skip when a table is not built. Those for Uganda were run again at th
 Not run: `test_uganda_api_vs_replication.py` (15 tests), which needs a replication package that is not on this machine.
 Two larger runs were killed for memory partway and are not counted; what they left out was run again in smaller parts.
 
-**Last merge, development dc34b5ec0 (#2401, #2409, #2417, #2438, #2440, #2445).** It touches no Uganda file, and `data_info.yml` only gains lines (a new table, and optional columns). No cache key of the 30 entries in Uganda's `data_scheme.yml`, nor of
-their 240 wave keys, moves between 591476b49 and the merge (the 34 and 272 above also count the four derived tables). `data_info.yml` works when a table is read and is in no key, so the frames were looked at too: 12 tables built cold at the merge have the row counts listed above. With all 17 pinned tables built, every pin holds (67 passed, no skip). The comparison of all 39 calls was not repeated there. At the merge, after CI's Uganda prebuild: 859 passed, 5 skips, all declared (the 11 files above, the schema tests and the shard tests).
+**Third merge, development dc34b5ec0.** No Uganda file, no Uganda cache key (30 tables, 240 waves). After CI's Uganda prebuild 859 passed, 5 declared skips; with all 17 pinned tables built, every pin holds (67 passed, no skip).
+
+**Last merge, development 76ab97eab (#2411, #2419, #2439, #2442, #2443).** #2443 serves the reported kilogram factors of 2005-06 and 2009-10 in Uganda's `crop_production`. All 39 calls were built cold again (commit 8f03892c8). 37 equal the first build of this branch cell for cell;
+the two others are the tables development changed, `crop_production` (#2443) and `nonfood_expenditures` (#2424). Both were built on development 76ab97eab as well and are equal after the renaming, with an id map made from the two `updated_ids.json`:
+156,351 rows, 5,129 with a changed id; 249,735 rows, 11,159 with a changed id (`compare_with_development.py`, `results/log_compare_with_development.txt`).
+
+**Older tests that expect an id.** No test, fixture or note names an id that changes, apart from the new test file, on purpose (searched for the old and the raw form of all 1,028). The crosswalk files are the same, line for line, as when the data tests above ran.
 
 ## §11 Draft PR body
 
@@ -400,7 +405,7 @@ Addresses #2425.
 
 - Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming, to the last bit. No row is lost or added.
 - `fct` has no household. Its values are the same, but its food columns come in another order, because they follow the order of the households.
-- The tables were built again after merging #2424. The nonfood table equals development's after the renaming, and the others did not move. The last merge of development (dc34b5ec0) changes no Uganda cache key.
+- All tables were built again after merging development 76ab97eab. `crop_production` and `nonfood_expenditures` moved, because development changed them (#2443, #2424); both equal development's own build after the renaming. The other tables did not move.
 - A household keeps its weights and its cluster `v` in every round. More of them can now be compared: `panel_weight` is there on both sides for 1,631 households from 2011-12 to 2013-14 (was 1,614), and for 1,842 from 2013-14 to 2015-16 (was 1,817).
 - `sampling.yml`: still no linked household keeps `v` into 2013-14, and 88.9% keep it into 2015-16 (was 88.3%). No boundary changes its kind.
 
@@ -420,6 +425,7 @@ The csv files are in `bench/research/uganda_panel_repair/results/`; `household_l
 - Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
 - `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
 - `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
+- No older test expected an old id, so none needed a correction.
 - The tests that read Uganda data pass, except `test_uganda_api_vs_replication.py`, which was not run: it needs a replication package that is not on this machine. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
