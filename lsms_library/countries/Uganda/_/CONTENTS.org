@@ -10042,6 +10042,10 @@ gate says nothing about goats, and a No for one season nothing about the other.
   the 413 households interviewed in February-March 2018 left the gate blank, here it is 21 of the 527 interviewed in March-May
   2019 that are blank with no record.  =hh_crp2= shows no such pattern (1 of its 9).  No 2009-10 form is held; its files of
   Sections 3 to 5 are split into A and B as the crop visits are.
+  Against, in 2009-10: the cover's =visit= says at which visit the household form was completed.  For 2 of the 5 at 4A it was
+  visit 1 and for 4 of the 7 at 4B visit 2, so on these 6 rows an interviewer did reach the household at the gate's own visit.  That
+  is no record of the agriculture form, and they are =unobserved= like the rest.  The 4 on the animal gates were all visit 2.
+  The covers of 2018-19 and 2019-20 have no such variable.
 - *Not covered: 2010-11, 2013-14 and 2015-16*, which release a visit status.  107 of their =no-answer= blanks have no row, no
   answer and no "Completed" or "Partially done" status for the visit (the status is blank or "Not done"): 103 in 2010-11
   (28 at 4A and 25 on each animal gate), 1 in 2013-14 and 3 in 2015-16.  They stay =no-answer=; the maintainer was not asked about them.

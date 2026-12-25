@@ -66,6 +66,8 @@
   each animal gate; 2009-10 5 (4A), 7 (4B), 4 on each animal gate.
 - Not reached: household 1021001107 of 2009-10 (3 rows, after a No to
   livestock), and 107 blanks of 2010-11, 2013-14 and 2015-16.
+- 2009-10's cover has `visit` (when the household form was completed).  It names
+  the gate's own visit on 6 of the 24 rows; not used by the rule, disclosed.
 - Write source paths out in the wave script.  A path built from a pattern is
   not in the wave's cache hash.
 
