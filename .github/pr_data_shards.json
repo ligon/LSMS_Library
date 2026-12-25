@@ -346,7 +346,6 @@
   "tests/test_gh2355_age_in_months.py": 161,
   "tests/test_gh2366_civ_relationship.py": 21,
   "tests/test_gh2374_nigeria_other_crop.py": 173,
-  "tests/test_gh2425_tanzania_panel_links.py": 11,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,
