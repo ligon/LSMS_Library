@@ -14,7 +14,7 @@ costs = ll.Country('Mali').crop_expenditures()
 **Read this before adding anything up.** Medians and most rows are sound. Totals
 and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
-payment and its answers per plot. Of the 70 that could be judged, 43 were wrong
+payment and its answers per plot. Of the 66 that could be judged, 38 were wrong
 or doubtful, most by 5 times or more. The one percent of rows with the largest
 values holds 12 to 28% of a round's total. So use medians, or look at the largest
 rows yourself.
@@ -35,7 +35,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 |---|---|---|---|---|
 | Burkina Faso | 2018-19 | 21,801, 509.2 | 2,099, 52.4 | 1,627, 30.8 |
 | | 2021-22 | 11,156, 293.8 | 303, 16.7 | 31, 1.5 |
-| Mali | 2014-15 | 5,897, 76.2 | 46, 2.5 | 21, 0.9 |
+| Mali | 2014-15 | 5,876, 67.1 | 55, 2.7 | 21, 0.9 |
 | | 2017-18 | 27,549, 879.9 | 46, 9.0 | 30, 7.2 |
 | | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
 | | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
@@ -51,7 +51,7 @@ same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
 household's total with its answers per plot. It has already taken the value from 52
-rows whose total is too high. Of the 43 above, 11 carry some note and only two carry
+rows whose total is too high. Of the 38 above, 12 carry some note and only two carry
 that one.
 
 ## Which countries and rounds
@@ -63,7 +63,7 @@ households interviewed:
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 336.9 | 509.2 | 22,877 | 21,801 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,156 |
-| Mali | 2014-15 | 72.6 | 76.2 | 9,604 | 5,897 |
+| Mali | 2014-15 | 72.6 | 67.1 | 9,604 | 5,876 |
 | | 2017-18 | 294.3 | 879.9 | 28,970 | 27,549 |
 | | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
 | | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
@@ -137,6 +137,7 @@ Rows with a use but no value:
 | `unit doubtful` | the cluster seems to have written kilograms as sacks (67 of the 68 rows are in Mali 2017-18) |
 | `price unlike other rounds` | see manure, below; other rows with this note keep their value |
 | `mixed category` | "other fertilizer" and the like, where other households' purchases say too little; only an own purchase prices it |
+| `price as high as fertilizer` | compost in kilograms, Mali 2014-15, see below; only an own purchase prices it |
 | `unit names nothing` | the unit is missing or "other" |
 | `price only in a smaller unit`, `fewer than 3 other buyers`, `bought only in other units`, `crop sale is not the seed`, `nobody bought it` | no price to be had |
 
@@ -146,7 +147,7 @@ Rows with a value:
 |---|---|
 | `own price replaced` | the own price was over 10 times off the local median |
 | `own price kept, too high` | likewise too high, but the household used what it bought, so the same wrong unit is on both sides and the value is the payment |
-| `own price not checked` | no local median to compare it with |
+| `own price not checked` | no local median to compare it with, or none to be trusted |
 | `plots disagree, value is the payment` | the quantity is probably wrong, the value is what was paid |
 | `plots disagree, total too low` | the plot answers are over 10 times the total |
 | `few buyers` | compost carts in Burkina Faso 2018-19: a price from 8 households |
@@ -160,11 +161,18 @@ place level per round, with the value behind each note.
 
 * **Manure and compost, Mali 2014-15.** Purchases in kilograms put manure at 250
   CFA per kg (26 purchases), 20 times what later rounds say (10, 12 and 7 CFA). Its
-  91 rows have no value. Compost in kilograms costs 220 there (26 purchases), as
-  much as urea and DAP (230 each), while a whole cart of compost costs 500. No rule
-  touches it, because 2017-18 says 240 (5 purchases) and later rounds do not ask
-  about compost: 9.4 million, and seven of the ten largest values of that round. We
-  doubt it.
+  91 rows have no value. Compost in kilograms costs 220 there (26 purchases), about
+  what urea, DAP and NPK cost (230, 230 and 238), while a whole cart of compost costs
+  500 (16). Some of these purchases are probably fertilizer on the compost line: seven
+  are whole 50 kg amounts in the price range of urea, such as 100 kg for 22,000 and
+  150 kg for 33,000. So the 21 uses that only other households could price have no
+  value (it would have been 9.1 million). Ten more uses belong to households that
+  bought compost in kilograms themselves, and keep their own price.
+* **Compost and other organic fertilizer, Mali 2017-18.** Compost is as dear there: 240
+  per kilogram (5 purchases) and 11,833 per sack (30), where a sack of urea costs
+  11,500. "Other organic" costs 11,000 a sack (34). These uses do have a value: 21.1
+  million for compost in kilograms and sacks, 19.3 million for the other. Both may be far
+  too high.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
   wrote kilograms as sacks. All of the ten largest values look like that.
 * **Herbicide in grams, Mali.** 1,000 CFA per gram in 2021-22 (27 purchases) and 40
@@ -237,7 +245,7 @@ then gives their purchases with what they paid (averages of four random splits):
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 2.6% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
-| Mali | 2014-15 | 1,522 | 95% | 1.08 | 10.0% |
+| Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.6% |
 | | 2017-18 | 5,053 | 99% | 1.03 | 1.5% |
 | | 2018-19 | 5,359 | 96% | 1.14 | 4.9% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |

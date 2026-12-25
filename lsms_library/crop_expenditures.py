@@ -117,6 +117,7 @@ QUANTITY = 'quantity implausible'
 HUNDRED = 'use over 100 times the usual'
 NO_UNIT = 'unit names nothing'
 MIXED = 'mixed category'
+FERTILIZER_PRICE = 'price as high as fertilizer'
 FEW_OTHERS = 'fewer than 3 other buyers'
 SMALLER = 'price only in a smaller unit'
 OTHER_UNITS = 'bought only in other units'
@@ -135,9 +136,9 @@ PLOTS_HIGH = 'plots disagree, total too high'
 PLOTS_LOW = 'plots disagree, total too low'
 ROUNDS = 'price unlike other rounds'
 #: Every note, in the order in which a row's notes are written, joined by :data:`NOTE_SEP`.
-NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, SMALLER, NO_FIT, FEW_OTHERS, OTHER_UNITS,
-         NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL, PLOTS_PAID,
-         PLOTS_HIGH, PLOTS_LOW, ROUNDS)
+NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, SMALLER, NO_FIT, FEW_OTHERS,
+         OTHER_UNITS, NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL,
+         PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS)
 NOTE_SEP = '; '
 
 #: Which corrected payments may price OTHER households.  Every key a country registers on the
@@ -175,6 +176,9 @@ class Rules:
     mixed: tuple = ()
     #: ``{t, input, j, grade, u | per, median, purchases, others[, blank]}``.
     unlike_rounds: tuple = ()
+    #: ``{t, input, j, grade, median, purchases, fertilizer, derivation}``: bought in kilograms at the
+    #: price of fertilizer, so others never price a use in a unit that states kilograms.
+    priced_as_fertilizer: tuple = ()
 
 
 def _rules_path(country: str) -> Path:
@@ -622,6 +626,20 @@ def compare_rounds(evidence: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out, columns=['t', *cell, 'median', 'purchases', 'others', 'rounds', 'blank'])
 
 
+def _in_cell(rows: pd.DataFrame, c: Mapping[str, Any]) -> pd.Series:
+    """Rows of the round, input, crop and grade that an entry of the country's rules names."""
+    return rows.t.eq(str(c['t'])) & rows.input.eq(c['input']) & rows.j.eq(c['j']) & rows.grade.eq(c['grade'])
+
+
+def _priced_as_fertilizer(rows: pd.DataFrame, local: pd.DataFrame, rules: Rules) -> np.ndarray:
+    """Rows to which other households give a price per kilogram that is listed as fertilizer's."""
+    out = np.zeros(len(rows), dtype=bool)
+    per_kg = rows.dimension.eq('kg') & (rows.size_source.eq('stated') | local.Price_source.eq(LOCAL_SIZE))
+    for c in rules.priced_as_fertilizer:
+        out |= (_in_cell(rows, c) & per_kg & local.Price.notna()).to_numpy()
+    return out
+
+
 def _unlike_rounds(rows: pd.DataFrame, rules: Rules, blank: bool = False) -> np.ndarray:
     """Rows priced by other households in a cell listed as unlike the country's other rounds.
 
@@ -631,7 +649,7 @@ def _unlike_rounds(rows: pd.DataFrame, rules: Rules, blank: bool = False) -> np.
     for c in rules.unlike_rounds:
         if blank and not c.get('blank'):
             continue
-        cell = rows.t.eq(str(c['t'])) & rows.input.eq(c['input']) & rows.j.eq(c['j']) & rows.grade.eq(c['grade'])
+        cell = _in_cell(rows, c)
         cell &= (rows.dimension.eq(c['per']) & rows.Price_source.eq(LOCAL_SIZE) if 'per' in c
                  else rows.unit.eq(c['u']) & rows.Price_source.isin([LOCAL, FITTED]))
         out |= cell.to_numpy()
@@ -657,6 +675,9 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     own, local = _own_prices(x, evidence), price_step(x, others)
     # Whatever the price step: no price up a size band, and none from others for a mixed category.
     local.loc[_only_smaller(x, others) | mixed, 'Price'] = np.nan
+    # Nor from purchases that look like fertilizer; a household that bought keeps its own price.
+    dear = _priced_as_fertilizer(x, local, rules)
+    local.loc[dear, 'Price'] = np.nan
     sold = _sale_prices(x, sales)
     sold.loc[mixed, 'Price'] = np.nan
 
@@ -712,7 +733,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
 
     note[NOT_USED] = ~used
     why = used & x.Price.isna().to_numpy() & ~no_value
-    for n, hit in _reasons(x, evidence, named, mixed, seed, fitted=price_step is not local_medians):
+    for n, hit in _reasons(x, evidence, named, mixed, dear, seed, fitted=price_step is not local_medians):
         note[n] = why & hit
         why &= ~hit
     text = np.full(len(x), '', dtype=object)
@@ -725,12 +746,12 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     return x.assign(Price_note=text, plot_times=times)
 
 
-def _reasons(x, evidence, named, mixed, seed, fitted):
+def _reasons(x, evidence, named, mixed, dear, seed, fitted):
     """Why a used row has no price: the first that holds."""
     def seen(by, e=evidence):
         return pd.MultiIndex.from_frame(x[by]).isin(pd.MultiIndex.from_frame(e[by].drop_duplicates()))
     good = ['t', *GOOD]
-    return ((NO_UNIT, ~named), (MIXED, mixed), (SMALLER, _only_smaller(x, evidence)),
+    return ((NO_UNIT, ~named), (MIXED, mixed), (FERTILIZER_PRICE, dear), (SMALLER, _only_smaller(x, evidence)),
             (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])), (OTHER_UNITS, seen(good)),
             (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
             (NOBODY, np.ones(len(x), dtype=bool)))
@@ -1004,6 +1025,9 @@ def derivation_counts(df: pd.DataFrame, country: str) -> dict[str, int]:
     counts['::crop_expenditures::plots-disagree'] = int(note.str.contains('plots disagree').sum())
     counts['::crop_expenditures::price-unlike-other-rounds'] = int(note.str.contains(ROUNDS).sum())
     rules, at = rules_for(country), {k: df.index.get_level_values(k) for k in ('t', 'input', 'u')}
+    for r in rules.priced_as_fertilizer:
+        cell = (at['t'] == str(r['t'])) & (at['input'] == r['input'])
+        counts[r['derivation']] = int((cell & note.str.contains(FERTILIZER_PRICE)).sum())
     for a in rules.units_alike:
         cell = (at['t'] == str(a['t'])) & (at['input'] == a['input']) & at['u'].isin([a['used'], a['bought']])
         counts[a['derivation']] = int((cell & source.ne('').to_numpy()).sum())

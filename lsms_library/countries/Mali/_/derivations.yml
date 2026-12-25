@@ -1027,3 +1027,28 @@ Mali::crop_expenditures::seed-payment-for-use:
       basis: modelling-choice
       evidence: "GH #2395, settled 2026-12-24; bench/research/crop_expenditures/mali_seed.py"
   since: '2026-12-24'
+
+Mali::crop_expenditures::compost-priced-as-fertilizer:
+  waves: ['2014-15']
+  columns: [Price, Value]
+  rule: >-
+    Compost used in kilograms, or in a unit that states them, has no price and no value from other
+    households' purchases, at any place level, through a stated size or from a fit.  Price_note says
+    "price as high as fertilizer".  A household that bought compost itself keeps its own price,
+    noted "own price not checked", since the others' price is no yardstick for it.
+  function: lsms_library.crop_expenditures:_priced_as_fertilizer
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables:
+    - Value_purchased, Quantity_purchased and u of the served plot_inputs Farm-level rows of compost
+    - the same of urea, DAP and NPK, to compare
+  assumptions:
+    - text: >-
+        some of these purchases are probably fertilizer on the compost line, so they do not say what
+        compost is worth.  Bought in Kg, compost costs 220 CFA (median of 26 purchases), as urea
+        (230, 625), DAP (230, 301) and NPK (238, 94) do, while a whole cart of compost costs 500
+        (16).  Seven of the 26 are whole 50 kg amounts in the price range of urea, such as 100 kg
+        for 22,000 and 150 kg for 33,000; two more pay 12,500 for one "Kg", about the price of a 50
+        kg sack.  No document says what these households bought
+      basis: derived-from-data
+      evidence: "GH #2395, maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+  since: '2026-12-24'

@@ -1,6 +1,6 @@
 # Prior-art ledger: `crop_expenditures` (GH #2395)
 
-The plan (step 1) and what was built from it (step 2). The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. The last five points were approved the same day (§4.10), and nothing the maintainer was asked is open.
+The plan (step 1) and what was built from it (step 2). The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. The last five points were approved the same day, and the compost rule after that (§4.10). Nothing the maintainer was asked is open.
 Base: GitHub `development` `48d407485`. Every count below is from cold builds of `plot_inputs`, `crop_production`, `sample` and `cluster_features` at that commit, unless it says "source file".
 The scripts are in `bench/research/crop_expenditures/`; the name in brackets after a number is the script that prints it. Behind every median stands its number of purchases or sales, as (n).
 The first version, at `219a93767`, had errors in §4 and §11: they are named where they are corrected. Numbers in §4.2 to §4.9 are those the decisions were taken on; **the numbers of the table as built are in §4.10**.
@@ -342,7 +342,7 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 |---|---|---|---|---|---|
 | Burkina Faso 2018-19 | 540.9 | **509.2** | 22,877 | 21,801 | 336.9 |
 | Burkina Faso 2021-22 | 294.7 | **293.8** | 12,218 | 11,156 | 219.5 |
-| Mali 2014-15 | 183.2 | **76.2** | 9,604 | 5,897 | 72.6 |
+| Mali 2014-15 | 183.2 | **67.1** | 9,604 | 5,876 | 72.6 |
 | Mali 2017-18 | 1,017.1 | **879.9** | 28,970 | 27,549 | 294.3 |
 | Mali 2018-19 | 564.6 | **560.0** | 12,504 | 10,923 | 334.0 |
 | Mali 2021-22 | 557.9 | **543.6** | 12,401 | 11,209 | 315.6 |
@@ -363,18 +363,19 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 |---|---|---|---|---|
 | in both lists | 20 | 23 | 26 | 69 |
 | only in the plan's list | 0 | 30 | 1 | 31 |
-| only in the table's list | 7 | 20 | 4 | 31 |
+| only in the table's list | 8 | 15 | 8 | 31 |
 | **the plan's list** | 20 | 53 | 27 | 100 |
-| **the table's list** | 27 | 43 | 30 | 100 |
+| **the table's list** | 28 | 38 | 34 | 100 |
 
-So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 20 are wrong too. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 0 / 9 / 1, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 43, 11 carry a note and two carry `plots disagree`. One person read these rows, and the limits are a choice.
+So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 15 are wrong too. The table's list was read again after the compost rule below: in Mali 2014-15 seven compost rows left it and seven others came up (1 right, 2 wrong, 4 nothing to compare). The one called right has a payment for 1,100 of its 1,200 kg. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 1 / 4 / 5, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 38, 12 carry a note and two carry `plots disagree`. One person read these rows, and the limits are a choice.
 
-**Compost in Kg, Mali 2014-15**, is the largest single doubt left: 48 rows, 31 with a value, 9.4 of the round's 76.2 million, seven of its ten largest rows. The price is 220 CFA per kg (26 purchases). No rule touches it, because the one other round that has a price per kilogram says 240 (5 purchases).
+**Compost in Kg, Mali 2014-15 (approved 2026-12-24, after step 2 was reported).** A use priced from other households has no value and the note `price as high as fertilizer`. A household that bought compost itself keeps its own price. No other step may price these uses: not the region, not the country, not a stated size, not a fit. The entry is `priced_as_fertilizer` in Mali's `crop_expenditures.yml`; the registry key is `Mali::crop_expenditures::compost-priced-as-fertilizer`.
 
-- *Why it is doubtful.* In the same round urea and DAP cost 230 per kg and NPK 238 (625, 301 and 94 purchases), and a whole cart of compost 500 (16). The compost that was bought looks like fertilizer from a bag. In 2017-18 a sack of compost costs 11,833 (30), a sack of fertilizer 11,500.
+- *Why* (`compost.py`). In that round compost in Kg costs 220 CFA (26 purchases), urea and DAP 230 and NPK 238 (625, 301 and 94), and a whole cart of compost 500 (16). Some of the 26 are probably fertilizer on the compost line. Seven are whole 50 kg amounts at 200 to 350 CFA per kg, where four in five urea purchases lie (140 to 364): 100 kg for 22,000 twice, 150 kg for 33,000, 100 for 20,000, 50 for 13,000, 200 for 70,000 twice. An eighth household wrote 50 for 11,000 in grams. Two more pay 12,500 for one "Kg", about what a 50 kg sack costs (50 times 230 is 11,500). Of the other 17, ten cost 2 to 133 CFA per kg and seven 440 to 23,000; they clearly say neither compost nor fertilizer. No document says what was bought.
+- *What it does.* 21 uses and 9,093,100 CFA lose their value; no other value changes in any round (every cell of both views compared, before and after, for the three countries). Seven of the 21 were among the round's ten largest values. One of the 21 (EACI14_663001) has a purchase of its own, of "50 g" for 15,000: no price is carried from grams to kilograms, so it has none.
+- *The ten uses with an own payment in Kg* keep it: 289,350 CFA. The others' price no longer checks an own price, so all ten now carry `own price not checked`, among them EACI14_101006, which had `own price kept, too high` (34,500 for 1.5 kg). Eight purchases without a use, which had been given the local price, show their own again; they have no value either way.
+- *Not covered: 2017-18.* Compost is as dear there: 240 per Kg (5 purchases) and 11,833 per Sac (30), beside 240 (163) and 11,500 (1,354) for urea. Its uses priced from others are 69 in Kg, 6.1 million, and 54 in Sac, 15.0 million. "Other organic" costs 11,000 per Sac (34): 164 uses, 19.3 million. Together 40.4 of the round's 879.9 million. The approval speaks of 2014-15 only.
 - *Later rounds do not ask about compost.* The EHCVM card has animal waste and household refuse (served as `Manure` and `Other organic`). Household refuse is 375 per kg in 2018-19 (6 purchases) and 300 in 2021-22 (1); animal waste is 12 (17) and 7 (5).
-- *A note without losing the value* is possible: notes and blanks are separate in the code. But the general rule for unlike rounds cannot set it, because the two rounds agree, and `price unlike other rounds` would say something untrue. It would take an entry for this one price in Mali's `crop_expenditures.yml` and a wording of its own, such as `price as high as fertilizer`.
-- *What a blank would cost.* All 31 rows are 9.4 million, and 10 of them have an own payment (0.28 million paid). The 21 that were never bought are 9.1 million.
 
 **Three manure rows had a sound own price.** Of the 91, three households paid about 10 CFA per kg, as in later rounds. The ten-times rule replaced that by the local 250, and the rule for unlike rounds then left them blank. Keeping their own price would take one line. I left it as approved.
 
@@ -384,12 +385,14 @@ So the rules of §4.10 took 29 wrong rows and no right one off the top. (The oth
 |---|---|---|---|---|
 | Burkina Faso 2018-19 | 7,689 | 95.3% | .132 | 191 |
 | Burkina Faso 2021-22 | 5,003 | 94.7% | .182 | 53 |
-| Mali 2014-15 | 1,522 | 94.6% | .077 | 144 |
+| Mali 2014-15 | 1,522 | 92.7% | .077 | 135 |
 | Mali 2017-18 | 5,053 | 98.5% | .026 | 74 |
 | Mali 2018-19 | 5,359 | 96.1% | .129 | 254 |
 | Mali 2021-22 | 4,790 | 96.3% | .183 | 146 |
 | Niger 2018-19 | 4,557 | 98.4% | .182 | 47 |
 | Niger 2021-22 | 3,593 | 97.5% | .182 | 14 |
+
+Before the compost rule Mali 2014-15 had 94.6% and 144. Its 29 compost purchases in kilograms and grams now get no price from others; nothing else moved.
 
 As agreed, no score uses the plot answers any more, since they now mark rows. The test cannot see inputs nobody buys, seed priced by crop sales, or wrong quantities.
 
@@ -530,7 +533,7 @@ The six points that stood here are settled. The maintainer approved the first fo
 
 Left as it is, for Sue to know:
 - three of the 91 manure rows had a sound own price (§4.10);
-- compost in Kg, Mali 2014-15, is priced and doubtful (§4.10).
+- compost and `Other organic`, Mali 2017-18, are priced as high as fertilizer too: 40.4 million (§4.10). Compost in Kg, Mali 2014-15, is settled.
 
 ## §12 What I could not check
 
@@ -555,6 +558,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 - *Tests.* `tests/test_crop_expenditures.py`: 101, of which 25 read the served tables. All pass at `cf691c691`, after the merge, built cold in a private root.
 - *Faults* (at `e8f60aab3`; the module and its tests are the same since). 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
 - *Neighbours*, cold. Before the merge (`e8f60aab3`): 1,165 passed, 3 skipped. After it (`cf691c691`): 1,600 passed, 5 skipped, 7 failed. One of the seven was real: the payments head brings a list on which every public function says how it treats a frame of several countries, and `implausible_purchases` was not on it. It judges each country alone; the list now says so, with a made-up pair of countries that fails when the country is left out. The other six were food builds of GhanaLSS and Malawi killed for want of memory. With one worker each, at `b2e038cc0`, their files pass whole: `test_purchase_gap_valuation.py` 126 passed, `test_feature_attrs_carriers.py` and `test_pooled_country_transforms.py` together 303 passed.
+- *The compost rule* came after all of this, as one commit on `6c6532696`. Six tests more make 107: 79 on made-up rows and 28 on the served tables, built cold: all pass. 14 faults more make 76, each noticed by the made-up rows alone. Hash probe of the new commit against `785bec4dd`: 0 of 485 country tables, 0 of 2,077 wave tables and 0 of 49 fingerprints moved; the control moves 485, 2,059 and 49. `test_derivations.py`, `test_schema_consistency.py`, `test_pooled_country_transforms.py` and `test_feature_attrs_carriers.py`: 666 passed. The other neighbours were not run again; nothing outside this module and its registry entries changed.
 - *Merge.* For the three countries the payments branch changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. It also brings development `555f16471`. Before and after the merge (`e8f60aab3` and `f661d338c`), both built cold in private roots, `plot_inputs`, `crop_production`, `cluster_features` and both views of this table are the same frame, cell for cell, in all three countries (`arm.py`, `armcmp.py`). So the totals and scores above stand.
 
 **When the table is widened** to the other EHCVM countries, two things in the payments branch matter: sixteen corrected payments of Côte d'Ivoire carry a `Derivation` key, which has to be placed in `PAYMENT_CLASSES` (a test compares, for the countries served), and 13 payments of 9,999 are missing, so those purchases have a quantity and no payment.
@@ -572,16 +576,16 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 > ```
 >
 > - `Expenditure` is what was paid, as recorded. `Value` is what the use was worth: at the household's own price, else the median of at least three other households nearby, else (seed only) at what others sold the crop for. Each row says which, and how many households stand behind it.
-> - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`.
+> - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`. In Mali 2014-15, for example, compost in kilograms was bought at the price of fertilizer, and some of it probably is fertilizer. So 21 uses have no value, and households that bought compost keep their own price.
 > - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. `holdout=` hides households, to test any method on the same payments.
 >
-> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 43 of the 70 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
+> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 38 of the 66 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
 >
 > | | round | paid, million CFA | value of the use | uses with a value | hidden purchases: half priced within a factor of |
 > |---|---|---|---|---|---|
 > | Burkina Faso | 2018-19 | 336.9 | 509.2 | 21,801 of 22,877 | 1.14 |
 > | | 2021-22 | 219.5 | 293.8 | 11,156 of 12,218 | 1.20 |
-> | Mali | 2014-15 | 72.6 | 76.2 | 5,897 of 9,604 | 1.08 |
+> | Mali | 2014-15 | 72.6 | 67.1 | 5,876 of 9,604 | 1.08 |
 > | | 2017-18 | 294.3 | 879.9 | 27,549 of 28,970 | 1.03 |
 > | | 2018-19 | 334.0 | 560.0 | 10,923 of 12,504 | 1.14 |
 > | | 2021-22 | 315.6 | 543.6 | 11,209 of 12,401 | 1.20 |
@@ -594,7 +598,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 >
 > **Caches:** no hash moves against #2463: 0 of 485 country tables, 0 of 2,077 wave tables, 0 of 49 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 485, 2,059 and 49.
 >
-> **Tests:** 101 for this table: 76 on made-up rows and 25 on the served rounds, which hold the totals above. 62 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too (about 1,600), some of them only when given more memory.
+> **Tests:** 107 for this table: 79 on made-up rows and 28 on the served rounds, which hold the totals above. 76 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too (about 1,600), some of them only when given more memory.
 >
 > Rules, evidence and what could not be checked: `.coder/ledger/2395-crop-expenditures.md`. Guide: `docs/guide/crop-expenditures.md`.
 >

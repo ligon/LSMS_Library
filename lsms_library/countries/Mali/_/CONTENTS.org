@@ -6900,8 +6900,9 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
   (=eaci17_s07bp2=, =eaci17_s07dp2=), so it is not our mapping.  =crop_expenditures= gives 67 uses there no value
   (=unit doubtful=).  The rule misses some: household EACI17_421005 used "600 Sac" of DAP.
 - *2014-15: manure and compost in =Kg= cost 250 (26) and 220 (26).*  Later rounds pay 10 (9), 12 (17) and 7 (5) for a
-  kilogram of manure.  Compost has one other round, 2017-18, at 240 (5).  The source label is organic manure, and why it
-  costs so much is not known.  Manure gets no value; compost does, and is doubtful.
+  kilogram of manure.  Compost has one other round, 2017-18, at 240 (5).  The source label is organic manure.  Some of the
+  compost purchases are probably fertilizer: seven are whole 50 kg amounts in the price range of urea, such as 100 kg for
+  22,000.  Neither gets a value from other households' prices; a household that bought compost keeps its own price.
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
-Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7 and 4.9.
+Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.

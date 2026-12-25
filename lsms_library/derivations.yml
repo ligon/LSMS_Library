@@ -979,8 +979,9 @@
     floor 1); a price from outside a cluster where at least half of three or more purchases by
     others in that unit are over 10 times below their country median (unit doubtful); a
     household total more than 10 times above its own plot answers at another household's price
-    (plots-disagree); and a price unlike the country's other rounds where those agree
-    (price-unlike-other-rounds).
+    (plots-disagree); a price unlike the country's other rounds where those agree
+    (price-unlike-other-rounds); and compost in kilograms, Mali 2014-15, where the others paid what
+    fertilizer costs (compost-priced-as-fertilizer, in Mali's own registry).
   function: lsms_library.crop_expenditures:household_table
   inputs: lsms_library.crop_expenditures:use_inputs
   raw_variables: *input_purchases

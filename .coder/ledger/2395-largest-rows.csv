@@ -35,16 +35,16 @@ Mali,2014-15,EACI14_277003,Manure,,Kg,9999.900390625,plan only,2499975,,wrong or
 Mali,2014-15,EACI14_294006,Seed,Arachide,Kg,401.0,plan only,2406000,,wrong or doubtful,"price: three groundnut sales, 24 times the country's"
 Mali,2014-15,EACI14_326009,Manure,,Kg,9000.0,plan only,2250000,,wrong or doubtful,price: manure at the price of fertilizer
 Mali,2014-15,EACI14_218009,Manure,,Kg,8750.0,plan only,2187500,,wrong or doubtful,price: manure at the price of fertilizer
-Mali,2014-15,EACI14_237009,Compost,,Kg,8000.0,table only,1760000,,wrong or doubtful,price: compost at the price of fertilizer
-Mali,2014-15,EACI14_215009,Compost,,Kg,6000.0,table only,1320000,,wrong or doubtful,price: compost at the price of fertilizer
-Mali,2014-15,EACI14_237006,Compost,,Kg,5000.0,table only,1100000,,wrong or doubtful,price: compost at the price of fertilizer
 Mali,2014-15,EACI14_413009,Other inorganic,,Kg,1250.0,table only,1045001,,wrong or doubtful,own price about four times the usual
-Mali,2014-15,EACI14_334006,Compost,,Kg,4600.0,table only,1012000,,wrong or doubtful,price: compost at the price of fertilizer
-Mali,2014-15,EACI14_236006,Compost,,Kg,4500.0,table only,990000,,wrong or doubtful,price: compost at the price of fertilizer
-Mali,2014-15,EACI14_234009,Compost,,Kg,4500.0,table only,990000,,wrong or doubtful,price: compost at the price of fertilizer
-Mali,2014-15,EACI14_216006,Compost,,Kg,4000.0,table only,880000,,wrong or doubtful,price: compost at the price of fertilizer
 Mali,2014-15,EACI14_711006,Urea,,Kg,600.0,table only,660000,,wrong or doubtful,own price about four times the usual
 Mali,2014-15,EACI14_496009,Seed,Arachide,Kg,2525.0,table only,633504,,nothing to compare,"one amount, no payment"
+Mali,2014-15,EACI14_236006,Urea,,Kg,200.0,table only,475000,"own price kept, too high",wrong or doubtful,own price ten times the usual
+Mali,2014-15,EACI14_468006,NPK,,Kg,1601.0,table only,380238,,nothing to compare,no payment
+Mali,2014-15,EACI14_339003,NPK,,Kg,1590.0,table only,377625,,nothing to compare,no payment
+Mali,2014-15,EACI14_244003,DAP,,Kg,300.0,table only,330000,,wrong or doubtful,own price about five times the usual
+Mali,2014-15,EACI14_326009,Urea,,Kg,1295.0,table only,307562,,nothing to compare,"bought for 0, so no payment to compare"
+Mali,2014-15,EACI14_413003,Other inorganic,,Kg,1200.0,table only,285000,,right,"payment for 1,100 of the 1,200 kg, usual price"
+Mali,2014-15,EACI14_421006,NPK,,Kg,1200.0,table only,285000,,nothing to compare,no payment
 Mali,2017-18,EACI17_399001,Other organic,,Sac,1250.0,plan only,13750000,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_635008,Compost,,Sac,700.0,plan only,8750000,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_399004,DAP,,Sac,605.0,plan only,7260000,,wrong or doubtful,kilograms written as sacks
