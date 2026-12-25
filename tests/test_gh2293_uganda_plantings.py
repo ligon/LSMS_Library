@@ -140,9 +140,13 @@ REFS = {'A': 'dvc:AGSEC4A.dta:abc', 'B': 'dvc:AGSEC4B.dta:def'}
 def _build_older(monkeypatch, a, b=(), refs=REFS, t='2015-16'):
     """One of the rounds that pass source references."""
     monkeypatch.setattr(ug, '_crop_label_map', lambda: {
-        130: 'Maize', 210: 'Beans', 930: 'Fallow', 960: 'Plantation Trees', 990: 'Other Forest'})
+        130: 'Maize', 210: 'Beans', 930: 'Fallow', 960: 'Plantation Trees', 990: 'Other Forest',
+        890: 'Other Crop'})
     cm = ug.PLANTING_COLMAPS[t]
     names = ['hhid', 'parcel', 'plot', 'crop', 'area', 'stand', 'share']
+    if 'text' in cm['A']:
+        names.append('text')
+        a, b = ([row if len(row) == 8 else (*row, '') for row in rows] for rows in (a, b))
     rosters = {s: pd.DataFrame(list(rows), columns=[cm[s][k] for k in names])
                for s, rows in (('A', a), ('B', b))}
     return ug.plantings_for_wave(t, rosters, cm, source_refs=refs)
@@ -306,7 +310,7 @@ def test_visits_are_not_pooled():
 
 # ---- the released files ------------------------------------------------------
 
-WAVES = ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+WAVES = ['2005-06', '2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
 KEYS = [(t, season) for t in WAVES for season in 'AB']
 LINE = ['t', 'i', 'plot_id', 'j', 'season']
 UNEVEN = 'uneven-plot-area'
@@ -331,6 +335,10 @@ def _differs_from_raw(frame):
         raw = get_dataframe(f'Uganda/{t}/Data/{name}', convert_categoricals=False)
         cm = ug.PLANTING_COLMAPS[t][season]
         raw = raw[~raw[cm['crop']].isin(ug._PLANTING_LAND_USE)]
+        if 'text' in cm:
+            text = raw[cm['text']].astype(str).str.strip().str.lower()
+            crop = raw[cm['crop']].isin(list(ug._crop_label_map())) & raw[cm['crop']].ne(890)
+            raw = raw[crop | ~text.isin(ug._PLANTING_LAND_USE_TEXTS)]
         raw = np.sort(raw[cm['area']].dropna().to_numpy(float))
         got = np.sort(acres.xs((t, season), level=('t', 'season')).dropna().to_numpy())
         out.append(int((~np.isclose(got, raw)).sum()) if len(got) == len(raw) else -1)
@@ -345,6 +353,7 @@ class _Served:
             warnings.simplefilter('always')
             frame = ll.Country('Uganda').plantings()
             harvest = ll.Country('Uganda').crop_production(waves=['2018-19'])
+            farm = ll.Country('Uganda').crop_production(waves=['2005-06']).reset_index()
             seeds = ll.Country('Uganda').plot_inputs(waves=['2013-14']).reset_index()['j']
         self.seed_labels = {x: int(seeds.eq(x).sum()) for x in ('Watermelon', '790')}
         self.uneven_warned = sum(issubclass(w.category, qa.UnevenPlotAreaWarning) for w in caught)
@@ -375,6 +384,11 @@ class _Served:
             name: ll.Country('Uganda').derivation_inputs(f'Uganda::plantings::{name}')
             .groupby('t').size().to_dict()
             for name in ('empty-lines-left-out', 'land-use-lines-left-out')}
+        answered = pd.DataFrame({'ok': mixed & share.notna(), 'share': share})[
+            _level(frame, 'plot_id').ne('unknown_plot')].groupby(PLOT_VISIT)
+        full = answered['ok'].all()
+        self.full_shares = list(zip(
+            _by_visit(full & answered['share'].sum().astype(float).round(3).eq(100)), _by_visit(full)))
         self.years = _by_visit((plots / HA).round(6).isin([2017, 2018]))
         self.large_unflagged = _by_visit((plots / HA).round(6).between(60, 100))
         by_plot = pure[_level(frame, 'plot_id').ne('unknown_plot')].groupby(PLOT_VISIT)
@@ -387,6 +401,12 @@ class _Served:
                               on=LINE, indicator=True)
         unharvested = lines['_merge'].eq('left_only').groupby(lines['season']).sum()
         self.unharvested = {k: int(x) for k, x in unharvested.items()}
+        self.farm_plots = set(farm['plot_id'])
+        key = ['i', 'j', 'season']
+        lines = frame.reset_index().query("t == '2005-06'")[key].merge(
+            farm[key].drop_duplicates(), how='left', on=key, indicator=True)
+        self.with_farm_harvest = {
+            k: int(x) for k, x in lines['_merge'].eq('both').groupby(lines['season']).sum().items()}
 
     def __repr__(self):
         return '<served plantings>'
@@ -400,28 +420,28 @@ def served():
 @needs_data
 def test_rows_and_answers_by_wave_and_visit(served):
     assert served.unique and served.units == {'acres'}
-    assert served.n['rows'] == [12175, 10853, 11662, 9421, 10938, 9060, 10550, 9144, 10823, 9691, 8776, 7063, 8429, 9356]
-    assert served.n['areas'][:12] == [11951, 10707, 11631, 9368, 10938, 9032, 10550, 9133, 10823, 9678, 8715, 6981]
-    assert served.n['mixed'][:12] == [7046, 5672, 6845, 5020, 6380, 4835, 5789, 4495, 5728, 5189, 4388, 3564]
-    assert served.n['pure'][:12] == [4969, 5075, 4808, 4385, 4552, 4222, 4761, 4615, 5094, 4239, 4033, 3490]
+    assert served.n['rows'] == [12664, 15408, 12175, 10853, 11662, 9421, 10933, 9059, 10550, 9144, 10823, 9691, 8776, 7063, 8429, 9356]
+    assert served.n['areas'][:14] == [12570, 15351, 11951, 10707, 11631, 9368, 10933, 9031, 10550, 9133, 10823, 9678, 8715, 6981]
+    assert served.n['mixed'][:14] == [7981, 10360, 7046, 5672, 6845, 5020, 6379, 4835, 5789, 4495, 5728, 5189, 4388, 3564]
+    assert served.n['pure'][:14] == [4681, 5025, 4969, 5075, 4808, 4385, 4548, 4221, 4761, 4615, 5094, 4239, 4033, 3490]
 
 
 @needs_data
 def test_the_lines_that_are_hard_to_key(served):
-    assert served.n['unknown plot'] == [124, 234, 0, 0, 5, 0, 1, 3, 0, 5, 0, 0, 0, 0]
-    assert served.n['unknown crop'] == [0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
-    assert served.n['file row'] == [22, 18, 2, 2, 17, 19, 0, 6, 0, 12, 0, 0, 0, 0]
-    assert served.n['watermelon'] == [0, 0, 0, 0, 0, 0, 4, 3, 1, 3, 0, 0, 0, 0]
+    assert served.n['unknown plot'] == [33, 20, 124, 234, 0, 0, 5, 0, 1, 3, 0, 5, 0, 0, 0, 0]
+    assert served.n['unknown crop'] == [40, 54, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+    assert served.n['file row'] == [47, 95, 22, 18, 2, 2, 17, 19, 0, 6, 0, 12, 0, 0, 0, 0]
+    assert served.n['watermelon'] == [0, 0, 0, 0, 0, 0, 0, 0, 4, 3, 1, 3, 0, 0, 0, 0]
     assert served.seed_labels == {'Watermelon': 7, '790': 0}
     assert served.left_out == {
-        'empty-lines-left-out': {'2009-10': 3689, '2013-14': 2},
-        'land-use-lines-left-out': {'2009-10': 692, '2010-11': 986}}
+        'empty-lines-left-out': {'2005-06': 565, '2009-10': 3689, '2013-14': 2},
+        'land-use-lines-left-out': {'2005-06': 3558, '2009-10': 692, '2010-11': 986, '2011-12': 6}}
 
 
 @needs_data
 def test_uneven_plots_are_counted_on_the_read(served):
-    assert served.uneven == {'2009-10': 451, '2010-11': 266, '2011-12': 60, '2013-14': 86, '2015-16': 85}
-    assert served.uneven_warned == 5
+    assert served.uneven == {'2005-06': 193, '2009-10': 451, '2010-11': 266, '2011-12': 60, '2013-14': 86, '2015-16': 85}
+    assert served.uneven_warned == 6
 
 
 @needs_data
@@ -431,9 +451,9 @@ def test_served_hectares_are_the_files_acres(served):
 
 @needs_data
 def test_shares_as_recorded(served):
-    assert served.n['mixed without share'] == [236, 179, 83, 131, 0, 1, 0, 51, 0, 67, 7, 23, 0, 3]
-    assert served.n['pure with share'] == [8, 16, 57, 9, 0, 0, 4761, 0, 0, 4211, 0, 2958, 0, 0]
-    assert served.n['pure at 100'] == [1, 1, 1, 0, 0, 0, 4761, 0, 0, 4210, 0, 2958, 0, 0]
+    assert served.n['mixed without share'] == [7, 12, 236, 179, 83, 131, 0, 1, 0, 51, 0, 67, 7, 23, 0, 3]
+    assert served.n['pure with share'] == [4678, 5022, 8, 16, 57, 9, 0, 0, 4761, 0, 0, 4211, 0, 2958, 0, 0]
+    assert served.n['pure at 100'] == [4651, 4970, 1, 1, 1, 0, 0, 0, 4761, 0, 0, 4210, 0, 2958, 0, 0]
 
 
 @needs_data
@@ -446,15 +466,18 @@ def test_the_guide_counts_each_plot_once(served):
         for block in re.findall(r'```python\n(.*?)```', text, flags=re.S):
             exec(block, scope)
     once = [round(float(scope['total'][k])) for k in KEYS]
-    assert once == [2462, 2005, 2132, 1731, 2018, 1676, 2033, 1751, 1908, 1732, 1665, 1506, 1737, 1954]
-    assert served.hectares_over_rows == [3989, 3226, 3914, 3057, 3355, 2620, 3103, 2643, 2865, 2657, 2615, 2235, 2699, 3021]
+    assert once == [2177, 2373, 2462, 2005, 2132, 1731, 2016, 1676, 2033, 1751, 1908, 1732, 1665, 1506, 1737, 1954]
+    assert served.hectares_over_rows == [3718, 4203, 3989, 3226, 3914, 3057, 3352, 2620, 3103, 2643, 2865, 2657, 2615, 2235, 2699, 3021]
+    shares = re.findall(r'(?m)^\| 20\d\d-\d\d \| ([\d,]+) of ([\d,]+) \| ([\d,]+) of ([\d,]+) \|$', text)
+    shares = [int(x.replace(',', '')) for row in shares for x in row]
+    assert served.full_shares == list(zip(shares[::2], shares[1::2]))
     left_out = scope['uneven'].groupby(['t', 'season']).sum()
-    assert [int(left_out[k]) for k in KEYS] == [235, 216, 178, 88, 11, 49, 19, 67, 9, 76, 0, 0, 0, 0]
+    assert [int(left_out[k]) for k in KEYS] == [64, 129, 235, 216, 178, 88, 11, 49, 19, 67, 9, 76, 0, 0, 0, 0]
 
 
 @needs_data
 def test_extremes_are_served_and_named(served):
-    assert served.years == [0] * 10 + [3, 1, 0, 0]
+    assert served.years == [0] * 12 + [3, 1, 0, 0]
     assert served.warned > 0
     named = {(r['wave'], o['season']): 0 for r in qa.quantity_reports('Uganda', 'plantings')
              for o in r['offenders'] if round(o['value'] / HA, 6) in (2017, 2018)}
@@ -466,9 +489,38 @@ def test_extremes_are_served_and_named(served):
 
 @needs_data
 def test_a_pure_stand_can_list_several_crops(served):
-    assert served.pure_with_crops == [57, 44, 29, 16, 66, 67, 14, 12, 0, 9, 106, 5, 1, 0]
+    assert served.pure_with_crops == [43, 89, 57, 44, 29, 16, 66, 67, 14, 12, 0, 9, 106, 5, 1, 0]
 
 
 @needs_data
 def test_plantings_without_a_harvest_line_are_kept(served):
     assert served.unharvested == {'A': 1653, 'B': 22}
+
+
+@needs_data
+def test_2005_06_joins_its_harvest_by_household_and_crop(served):
+    assert served.farm_plots == {'Farm-level'}
+    assert served.with_farm_harvest == {'A': 11910, 'B': 13508}
+
+
+def test_2005_06_serves_the_farmers_area_and_not_the_gps_one(monkeypatch):
+    b = pd.DataFrame({'HHID': ['x'], 'a4bq1': 1, 'a4bq2': 1, 'a4bq5b': 743, 'a4bq5a': 'MATOOKE',
+                      'a4bq3a': 9.0, 'a4bq3b': 3.0, 'a4bq4': 2, 'a4bq6': 10.0})
+    monkeypatch.setattr(ug, '_crop_label_map', lambda: {130: 'Maize'})
+    cm = {'B': ug.PLANTING_COLMAPS['2005-06']['B']}
+    out = ug.plantings_for_wave('2005-06', {'B': b}, cm, source_refs=REFS)
+    assert out.index.get_level_values('j').tolist() == ['unknown_crop']
+    assert (out['PlotAreaPlanted'] / HA).tolist() == pytest.approx([3.0])
+
+
+@pytest.mark.parametrize('t', ['2005-06', '2011-12', '2015-16'])
+def test_land_use_written_out_is_left_out_unless_the_code_is_a_crop(monkeypatch, t):
+    """Whole values only, and only where the code is missing, not in the list or 890."""
+    monkeypatch.setattr(ug, '_PLANTING_UNLISTED_CODES', {(t, 'A')})
+    a = [('x', 1, 1, 890, 2.0, 1, 100.0, 'Lemon grass'), ('x', 1, 2, 930, 1.0, 1, 100.0, ''),
+         ('x', 1, 3, 90, 1.0, 1, 100.0, 'FALLOW'), ('x', 1, 4, np.nan, 1.0, 2, np.nan, 'Under fallow '),
+         ('x', 1, 5, np.nan, 1.0, 1, np.nan, 'MILLET'), ('x', 1, 6, 210, 1.0, 1, np.nan, 'fallow'),
+         ('x', 1, 7, 890, 1.0, 1, 100.0, 'GRAZING LAND'), ('x', 1, 8, 890, 1.0, 1, 100.0, 'forest')]
+    out = _build_older(monkeypatch, a, t=t)
+    assert [p[-1] for p in out.index.get_level_values('plot_id')] == ['1', '5', '6', '8']
+    assert ug._PLANTING_LAND_USE_TEXTS == ('fallow', 'under fallow', 'grass', 'pasture', 'grazing land')
