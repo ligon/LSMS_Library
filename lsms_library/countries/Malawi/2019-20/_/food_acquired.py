@@ -9,7 +9,8 @@ import numpy as np
 import json
 from malawi import (handling_unusual_units, published_food_factors, attach_food_factors,
                     food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
-                    is_other_specify_code, specify_text_factors, attach_specify_factors)
+                    is_other_specify_code, specify_text_factors, attach_specify_factors,
+                    solid_volume_label)
 from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
@@ -22,6 +23,9 @@ SPECIFY_TEXTS = {
     "LITRE'S": 'LITRES', 'HALF LITER': '0.5 LITRE', 'HALF LITR': '0.5 LITRE',
     'QUOTER LITRE BOTTLE': '0.25 LITRE BOTTLE', 'QUOTER LITTLER BOTTLE': '0.25 LITRE BOTTLE',
     'MILTERS': 'MILLILITRES', 'MILLTRE': 'MILLILITRE', '350L BOTTLE': pd.NA}
+
+# Foods that are liquid as bought: milk, sour milk, yoghurt, oil, two sauces, honey and drinks.
+LIQUID_FOODS = {'701', '705', '706', '803', '813', '814', '817', *(str(n) for n in range(904, 917))}
 
 df = get_dataframe('../Data/Cross_Sectional/HH_MOD_G1.dta', convert_categoricals=True)
 
@@ -90,7 +94,13 @@ df = attach_food_factors(df.reset_index(),
                          food='item_code')
 for s in ['consumed', 'bought', 'produced', 'gifted']:
     df[f'unitsdetail_{s}'] = df[f'unitsdetail_{s}'].replace(SPECIFY_TEXTS)
-df = attach_specify_factors(df, by_text, by_name, food='item_code').set_index(['j', 'i'])
+df = attach_specify_factors(df, by_text, by_name, food='item_code')
+# A volume of a solid food has no weight, unless the file prints a figure for that text.
+solid = ~df['item_code'].astype('string').isin(LIQUID_FOODS)
+for s in ['consumed', 'bought', 'produced', 'gifted']:
+    volume = solid & is_other_specify_code(df[f'unitcode_{s}']).to_numpy() & df[f'cfactor_{s}'].isna()
+    df.loc[volume, f'unitsdetail_{s}'] = df.loc[volume, f'unitsdetail_{s}'].map(solid_volume_label)
+df = df.set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed','bought','produced','gifted'])
 
 # GH #1074 ruling (@ligon 2026-11-03): a row served u = 'Unknown' ("no unit

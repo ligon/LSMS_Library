@@ -713,6 +713,31 @@ def attach_specify_factors(df, by_text, by_name, food='i'):
     return df
 
 
+def solid_volume_label(text):
+    """A volume text as a unit that is not read as a weight ('5L BUCKET' -> 'BUCKET (LITRES: 5)').
+
+    The library counts a litre as a kilogram.  A volume of flour or fish has no known weight
+    (GH #2457, rule 3), so the label keeps the volume in a form that the reader leaves alone.
+    A text that states no volume, or also a weight, comes back unchanged.
+    """
+    from lsms_library.transformations import _FLUID_UNITS, _parse_explicit_metric
+    label = _clean_freetext_unit(text)
+    if pd.isna(label):
+        return text
+    label = str(label).strip().upper()
+    if label.lower() in _FLUID_UNITS:
+        return f'{label} (VOLUME)'
+    if (_parse_explicit_metric(label) is None
+            or _parse_explicit_metric(label, volume_as_mass=False) is not None):
+        return text
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*)', label)
+    if m is None:
+        return text
+    unit = 'MILLILITRES' if m.group(2).startswith(('ML', 'MI')) else 'LITRES'
+    rest = (label[:m.start()] + ' ' + label[m.end():]).strip(' ()') or 'VOLUME'
+    return f'{rest} ({unit}: {m.group(1)})'
+
+
 # ---- Food-label normalization & harmonize_food application ----------------
 #
 # Three flavors of mangled en-dash show up in the raw food-item .dta values
