@@ -7,6 +7,7 @@ Country: Nigeria
 Country Fallback Scripts:
   - anthropometry
   - crop_production
+  - farm_participation
   - livestock
   - people_last7days
   - plot_inputs
@@ -206,8 +207,8 @@ Data Scheme:
     ItemStatus: str
 
   food_consumed:
-    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
-    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # Issue 2352: food EATEN in the last seven days, by source, at both
+    # visits of waves 2 to 5 (2012Q3 to 2024Q1).  The layout is food_acquired's, but
     # s='purchased' is what was eaten FROM purchases, not what was bought, and the
     # sum over s is the total eaten.  Never add it to food_acquired; no derived food
     # table reads it.  Contract: docs/guide/food-consumed.md.
@@ -1034,6 +1035,12 @@ Data Scheme:
     Size:
       type: str
       optional: true
+    # GH #2176, filled in 2016Q1 only: the label the price file gives the
+    # recorded unit number.  `u` there is the container of the HOUSEHOLD
+    # form's numbering (Derivation w3-c8-household-numbering where they differ).
+    u_native:
+      type: str
+      optional: true
     materialize: make
 
   nonfood_expenditures:
@@ -1067,4 +1074,27 @@ Data Scheme:
     Expenditure: float
     RecallWindow: str
     Answer: str   # yes, no, blank or undocumented
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, ROUND and participation question: the
+    # AG items of the household covers, the two questions heading Section 11A
+    # of the post-planting agriculture form (2010Q3 to 2015Q3), and the
+    # post-harvest fishing questions.  A No to one is never "does not farm".
+    # Built for every round by _/farm_participation.py; wordings, counts and
+    # what is not served: _/CONTENTS.org; mapping and rulings:
+    # SkunkWorks/farm_participation.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

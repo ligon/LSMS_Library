@@ -28,8 +28,8 @@ ll.lorenz_curve('Togo', wave='2018', value=x['Expenditure'])
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
 | Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items, and 2023Q3 and 2024Q1 no 6-month items |
+| Uganda | `30 days`. The forms' 365-day list (clothes, furniture, school fees and so on) is not in this table |
 
-Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
 An item the household did not buy has no row. It is not served as 0.
 
@@ -205,3 +205,18 @@ the 12-month items, so a household's two amounts overlap.
 | House rent, building materials, marriage and funeral costs, mattresses and others | not asked |
 
 A total over all items is not comparable with the earlier rounds.
+
+## Uganda
+
+Amounts are what was bought, taken from own production and received free, added up. They
+include the rent an owner-occupier would have paid.
+
+In 2018-19 and 2019-20 the form also asks for the household's total health spending. The total
+is not in this table, because it would count the same spending twice. Where it is more than the
+health items add up to, the difference is `Health Expenditure, Not Itemised`, and `Derivation`
+says so on those rows. In 2005-06 the same item is an amount the form recorded as not split, so
+`Derivation` is empty. To see the recorded totals:
+
+```python
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
+```

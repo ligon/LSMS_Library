@@ -20,10 +20,9 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
-from malawi import (conversion_table_matching, food_acquired_to_canonical,
-                    normalize_food_label, _clean_freetext_unit,
-                    is_other_specify_code, other_specify_to_unknown,
-                    recorded_food_lines)
+from malawi import (published_food_factors, attach_food_factors,
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
+                    _clean_freetext_unit, is_other_specify_code, other_specify_to_unknown)
 
 wave = "2010-11"
 
@@ -45,6 +44,8 @@ df = get_dataframe('../Data/Full_Sample/Household/hh_mod_g1.dta',
                    convert_categoricals=True)
 
 conversions = pd.read_csv('ihs3_conversions.csv')
+# Which published food each household food reads (GH #2398).
+factor_items = pd.read_csv('kg_factor_items.csv', dtype='string')
 
 # Read region directly from household module for conversion table merge.
 # 2010-11 has no 'region' column.  hh_a01 is the district *name* (string,
@@ -83,29 +84,17 @@ df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
 df = recorded_food_lines(df)
 
 
-match_df, D = conversion_table_matching(df, conversions,
-                                        conversion_label_name='item_name')
-conversions['item_name'] = conversions['item_name'].map(D)
-
 df = df.set_index(['j', 'i'])
 df = df.join(regions).replace(r'^\s*$', pd.NA, regex=True)
 
-# Uppercase unit codes for the (region, item, unit) merge below.
 for src in ('consumed', 'bought', 'produced', 'gifted'):
     col = f'unitcode_{src}'
     df[col] = df[col].str.upper()
 
-conversions = conversions.set_index(['region', 'item_name', 'unit_code'])
-
-# Region-keyed unit conversion.  Merge once per source.
-df = df.reset_index()
-for src in ('consumed', 'bought', 'produced', 'gifted'):
-    df = df.merge(
-        conversions, how='left',
-        left_on=['i', 'm', f'unitcode_{src}'],
-        right_on=['item_name', 'region', 'unit_code'],
-    ).rename({'factor': f'cfactor_{src}'}, axis=1)
-df = df.set_index(['j', 'i'])
+# Published kilograms per unit, by region, food and unit; once per source.
+df = attach_food_factors(df.reset_index(),
+                         published_food_factors(conversions, factor_items),
+                         factor_items).set_index(['j', 'i'])
 
 # GH #878: an inline "300 grams" regex fallback used to be written into
 # cfactor here as ``x[c] or fallback``.  It never fired (``bool(nan)`` is

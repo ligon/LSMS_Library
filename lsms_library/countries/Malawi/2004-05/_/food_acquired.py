@@ -7,9 +7,8 @@ sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
 import json
-from malawi import (food_acquired_to_canonical, normalize_food_label,
-                    _extract_kg_conversion, other_specify_to_unknown,
-                    recorded_food_lines)
+from malawi import (food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
+                    _extract_kg_conversion, other_specify_to_unknown)
 
 wave = "2004-05"
 
