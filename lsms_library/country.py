@@ -9546,7 +9546,7 @@ class Country:
                                 if footer._country_hash_grade(expected) != "fresh":
                                     return None
                                 snapshot = live_country
-                            elif live_country and covered is not None:
+                            elif covered is not None:
                                 # A marked publication needs a verifiable source.
                                 # Legacy country producers write unmarked files.
                                 return None

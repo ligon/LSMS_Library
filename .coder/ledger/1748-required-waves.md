@@ -107,3 +107,9 @@ failed before the fix and passed afterwards. The eight committed cases
 cover matching, short, different-input and unverifiable publications
 for both Make and a direct country script. A valid peer covering an
 extra, empty wave keeps its original manifest.
+
+A manifest without an input fingerprint cannot verify a concurrent
+publication. At `f389bc2ac` the last country attempt rejected such a file,
+but the earlier wave fallback accepted one. The new wave case failed
+while the four existing controls passed. Both sites now apply the same
+test. All 36 selected cases passed on the corrected code.

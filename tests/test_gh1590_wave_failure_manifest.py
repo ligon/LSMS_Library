@@ -843,7 +843,7 @@ def test_unrelated_empty_parquet_cannot_complete_a_wave(survey, monkeypatch, out
         assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
-@pytest.mark.parametrize('candidate', ['foreign', 'foreign-empty', 'undated', 'current'])
+@pytest.mark.parametrize('candidate', ['foreign', 'foreign-empty', 'unverifiable', 'undated', 'current'])
 def test_legacy_wave_checks_the_country_publication_before_reusing_it(
         survey, monkeypatch, candidate):
     survey.script()
@@ -859,6 +859,8 @@ def test_legacy_wave_checks_the_country_publication_before_reusing_it(
                    'cache_waves': [BAD]}
         if candidate == 'foreign-empty':
             other = other.iloc[:0]
+        elif candidate == 'unverifiable':
+            del markers['cache_hash']
         elif candidate == 'undated':
             other = other.droplevel('t')
             markers = {}
