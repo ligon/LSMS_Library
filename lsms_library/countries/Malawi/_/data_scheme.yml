@@ -480,6 +480,7 @@ Data Scheme:
     # #2395: what the household paid, in kwacha: blank is missing, 0 is 0.  As recorded, but
     # for 55 payments entered in thousands (served times 1,000) and 20 fertilizer purchases
     # that repeat a coupon purchase (told on the coupon row only); both are in Derivation.
+    # RAINY SEASON ONLY: the dry season's purchases (Modules L and N) are not served.
     # On Farm-level rows, one per recorded purchase, with Quantity missing.
     #  - Carrier_role reported_F_purchase: fertilizer, manure and chemicals bought
     #    WITHOUT A COUPON (Module F).

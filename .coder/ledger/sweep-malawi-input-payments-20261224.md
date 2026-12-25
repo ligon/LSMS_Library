@@ -206,6 +206,11 @@ What that change must keep in mind:
 - Four lines have a text beside the code for a kilogram; there the code wins.
 - The scale check above compares prices within one unit, so it saw these lines as one mixed group.
 
+**Not served: the dry season.**  Modules L (inputs) and N (seed) record 7,781 and 6,202 payments in the five waves (82.1
+and 32.0 million kwacha), by the rules used for F and H.  This branch and its first descriptions did not say so.
+`CONTENTS.org` has the counts by wave.  Serving them is a change of its own: the amounts used (Modules K and M) are
+not in the library either, and the table has no season.
+
 Not checked: the World Bank panel and EPAR for the same payments; whether the 20 seed pairs are one purchase or
 two.
 
@@ -267,7 +272,7 @@ bag purchases have 20 bags or more.
 > Addresses #2395 (step 1, Malawi).
 >
 > Malawi's `plot_inputs` now has `Value_purchased`: what the household says it paid, in kwacha, for the
-> fertilizer, manure, chemicals and seed it bought, in the five waves from 2010-11.
+> fertilizer, manure, chemicals and seed it bought for the rainy season, in the five waves from 2010-11.
 > Nothing is imputed: a blank is missing and a recorded zero is zero.
 >
 > Two corrections, both ruled on 2026-12-24 and marked in `Derivation`:
@@ -304,6 +309,8 @@ bag purchases have 20 bags or more.
 > - 20 seed purchases also have a twin with a coupon (same household, crop, kilograms and payment).  Their prices do not say
 >   which is meant, so both are served.
 > - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
+> - **Not served: the dry season.**  Its own modules record 7,781 payments for inputs and 6,202 for seed (114 million
+>   kwacha in five waves).  Nothing of the dry season's inputs is in the library yet.
 >
 > Every existing row is kept, and but for those ten cells every other column and every other table is unchanged.  `nitrogen_kg`,
 > `seed_kg` and `fertilizer_rate` give the same numbers.  The counts in their notes rise, because they count

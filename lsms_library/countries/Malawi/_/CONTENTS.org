@@ -4,7 +4,8 @@
 * 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
 
 =plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
-Nothing is imputed.  It is on =Farm-level= rows only.
+Nothing is imputed.  It is on =Farm-level= rows only, and *it covers the rainy season only* (see "The dry
+season is not served" below).
 
 Payments are as recorded, but for two corrections (ruling of 2026-12-24), marked in =Derivation=:
 - 55 payments were entered in thousands of kwacha and are served times 1,000 (listed below).
@@ -46,6 +47,18 @@ bought, and not for which plot.  So each recorded purchase is one =Farm-level= r
 - 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
   amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  The maintainer ruled on
   2026-12-24 that it is to be added, as its own change.
+
+*The dry season is not served.*  Modules L (inputs) and N (seed) ask the same purchase questions about the dry
+season, "dimba".  They are not in the library, and neither are the amounts used then (Modules K and M).  So
+the payments here are not a household's whole year.  Payments recorded there:
+
+| Wave    | Inputs (Module L) | Kwacha     | Seed (Module N) | Kwacha     |
+|---------+-------------------+------------+-----------------+------------|
+| 2010-11 |               823 | 1,593,723  |             943 | 682,117    |
+| 2013-14 |               409 | 1,459,493  |             518 | 593,810    |
+| 2016-17 |             1,055 | 5,378,678  |             914 | 2,321,731  |
+| 2019-20 |             2,306 | 13,692,489 |           1,730 | 5,418,605  |
+| 2024-25 |             3,188 | 59,997,053 |           2,097 | 22,982,615 |
 
 *Bought with a coupon, seed included: Module E, 2010-11 to 2024-25, not served before.*
 
