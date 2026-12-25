@@ -340,8 +340,8 @@ Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
 | Animals Fat                    | Oils, Fats                     |      27 | Animals Fats                                    |         |                                |
 | Oil (coconut)                  | Oils, Fats                     |      28 | Coconut oil                                     |      27 | Coconuts oil                   |
 | Oil (groundnut)                | Oils, Fats                     |      29 | Groundnut oil                                   |         |                                |
-| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |      21 | Palm Oil                       |
-| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |         |                                |
+| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |         |                                |
+| Oil (palm)                     | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
 | Shea Butter                    | Oils, Fats                     |      32 | Shea butter                                     |      28 | Sheabutter                     |
 | Margarine                      | Oils, Fats                     |      33 | Margarine                                       |         |                                |
 | Other Oils                     | Oils, Fats                     |      34 | Other Vegetable oil & fats                      |         |                                |
@@ -480,7 +480,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 20   | Groundnuts (shelled)                                            | Groundnut                        | yes  | Kilogram     | 1     |                                                               |
 | 21   | Groundnut oil (1 beer bottle)                                   | Oil (groundnut)                  | yes  | Beer Bottle  | 1     |                                                               |
 | 22   | Palm kernel oil (1 beer bottle)                                 | Oil (palm kernel)                | yes  | Beer Bottle  | 1     |                                                               |
-| 23   | Palm oil (1 beer bottle)                                        | Oil (red palm)                   | yes  | Beer Bottle  | 1     |                                                               |
+| 23   | Palm oil (1 beer bottle)                                        | Oil (palm)                       | yes  | Beer Bottle  | 1     |                                                               |
 | 24   | Margarine (Blue Band)                                           | Margarine                        | yes  | Kilogram     | 1     |                                                               |
 | 25   | Avocado pear                                                    | Avocado                          | yes  | Kilogram     | 1     |                                                               |
 | 26   | Banana                                                          | Banana                           | yes  | Kilogram     | 1     |                                                               |
@@ -498,7 +498,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 38   | Tomato (paste)                                                  | Tomato (paste)                   | yes  | Kilogram     | 1     |                                                               |
 | 39   | Fresh beef (with bones)                                         | Beef                             | yes  | Kilogram     | 1     |                                                               |
 | 40   | Goat (fresh)                                                    | Goat                             | yes  | Kilogram     | 1     |                                                               |
-| 41   | Fresh mutton                                                    | Goat                             | yes  | Kilogram     | 1     | axis folds Fresh Mutton into Goat; Description keeps it apart |
+| 41   | Fresh mutton                                                    | Mutton                           | yes  | Kilogram     | 1     |                                                               |
 | 42   | Pork                                                            | Pork                             | yes  | Kilogram     | 1     |                                                               |
 | 43   | Bushmeat (smoked) - Grass cutter                                | Other Meat                       | yes  | Kilogram     | 1     | axis codes Bushmeat as Other Meat                             |
 | 44   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     |                                                               |
@@ -524,7 +524,7 @@ where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
 | 64   | Sardine (Titus)                                                 | Fish (canned)                    | yes  | Kilogram     | 1     |                                                               |
 | 65   | Fanta/Coke/Pepsi (standard 300 ml bottle)                       | Soft Drinks                      | yes  | Fanta Bottle | 1     | the standard 300 ml bottle                                    |
 | 66   | Palm wine (1 beer bottle)                                       | Wine                             | yes  | Beer Bottle  | 1     | axis codes Palm Wine as Wine                                  |
-| 67   | Pito (1 beer bottle)                                            | Beer                             | yes  | Beer Bottle  | 1     | axis codes Pito as Beer                                       |
+| 67   | Pito (1 beer bottle)                                            | Pito                             | yes  | Beer Bottle  | 1     |                                                               |
 | 68   | Akpeteshie (1 beer bottle)                                      | Akpeteshie                       | yes  | Beer Bottle  | 1     |                                                               |
 | 69   | Gin (Local) (720 ml)                                            | Gin                              | yes  | Milliliter   | 720   | form basis 720 ml                                             |
 | 70   | Jam (Specify)                                                   | Jam                              | yes  | Kilogram     | 1     |                                                               |

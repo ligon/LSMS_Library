@@ -812,3 +812,28 @@ Data Scheme:
       type: bool
       optional: true
     materialize: make
+
+  planned_crop_sales:
+    # GH #2209.  What the household plans to sell LATER from the stock it holds, and the
+    # unit price it expects.  A forecast: never add it to harvest, sales or stocks.
+    # 2018-19 asks it of each plot and crop line (s16c); 2021-22 of each household and
+    # crop (s16d), on plot_id = 'Farm-level'.  Price_expected is nominal FCFA per ONE
+    # `u`, as recorded; some look like totals (_/CONTENTS.org).  Canonical notes and the
+    # Response vocabulary: lsms_library/data_info.yml, Columns: planned_crop_sales.
+    index: (t, i, plot_id, crop)
+    Response: str
+    Quantity_planned: float
+    Quantity_response: str
+    u: str
+    u_native: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    Price_expected: float
+    Price_response: str
+    Stock_purpose: str
+    Reason_not_selling: str
+    source_variable: str

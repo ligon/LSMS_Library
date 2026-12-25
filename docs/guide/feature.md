@@ -182,6 +182,16 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+### Malawi's harvest values need their check column
+
+`Value_harvested` for Malawi (2019-20 and 2024-25, rainy season only) is the
+household's estimate as entered. About one line in ten in 2019-20, and one in
+twenty-five in 2024-25, holds far too little for its quantity, often the same
+number as the count. `Value_harvested_check` marks those lines
+(`low_per_unit`, `low_per_unit_equals_count`) and the lines it could not judge
+(`not_judged`). An empty check is not a verified value, and very high values
+are not marked.
+
 ### Uganda's crop uses sit on the harvest record
 
 `crop_disposition` serves Uganda per plot, crop and visit, with the keys of
@@ -398,20 +408,18 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 
 | On a frame of several countries | Functions |
 |---|---|
-| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
-
-**Four functions still merge countries, without a warning:** `conversion_to_kgs`, `food_kg_factors`,
-`food_quantities_from_acquired` and `food_prices_from_acquired`; use `Feature('food_quantities')` and
-`Feature('food_prices')`, which work country by country.
+| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` |
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
-  Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
-  `{country: definition}`.
-- **Counts in `attrs`** come back as `{country: record}` from `food_acquired_valued`,
-  `food_expenditures_from_acquired`, `nb_plots` and `sale_kg_check`. `median_price_valuation`,
-  `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+  The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
+  `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
+  of the food scores) may be shared, or given as `{country: definition}`.
+- **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
+  They pass each country's unit declarations; a direct call uses only those you give it.
+- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
+  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:
