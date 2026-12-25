@@ -6646,3 +6646,104 @@ already NA unless its title question was answered.
 
 Pinned: =test_served_certificate= and
 =test_village_council_land_has_no_certificate_answer_in_2020_21=.
+
+* 2026-12-24 -- household_residence (GH #2290)
+
+One row per interviewed household in 2010-11, 2012-13, 2014-15, 2019-20 and 2020-21
+(19,168): is it recorded where it was in the previous round of its sample, and which
+region and district does it live in now?  Code: =_/tanzania_residence.py=, whose
+=ANSWERS= lists every combination of recorded answers.  Evidence and the choices put to
+the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
+
+| wave, sample | same location | new location | unknown | not applicable |
+|---+---+---+---+---|
+| 2010-11 | 2,699 | 402 | 23 | 800 |
+| 2012-13 | 3,111 | 532 | 16 | 1,351 |
+| 2014-15 Extended | 614 | 120 | 10 | 245 |
+| 2014-15 Refresh | | | | 3,352 |
+| 2019-20 | 611 | 148 | 99 | 326 |
+| 2020-21 | 1,754 | 504 | 768 | 1,683 |
+
+*Idiosyncrasies.*
+- =v= is the sampling cluster in every round.  Movers and split-offs keep it.
+- The question changes.  Round 2 asks one question with three answers.  Rounds 3 and 4 ask
+  two; round 4's form says "in same DWELLING" where round 3's label says "in same
+  location". Both the 2019-20 and 2020-21 forms still print question 11 (same dwelling,
+  local tracking, distance tracking). The released files lack that answer. The table
+  combines =hh_a10=, =hh_tracking_status=, =loc_info= and (2020-21) =tracking_class=.
+- "Local tracking" is defined three ways: "less than an hour away within the same EA"
+  (round 4 interviewer manual, p. 19), "within one hour driving distance from the original
+  cluster" (2019-20 BID, p. 9), "within or near" the EA (the 2020-21 status codes).  So
+  =new location= can be close by.
+- =loc_info=: the 2019-20 BID (p. 14) says it "distinguishes whether or not a household was
+  in the same physical location as the previous round".  Its label is "Was location
+  information verified?", it disagrees with =hh_tracking_status= for 99 of the 858 original
+  households of 2019-20, and in 2020-21 it is "yes" on most split-offs.  It is never read
+  alone.
+- 2019-20 enters an address only where the old one was not verified.  Verified households
+  found at the original location take =t0_region= / =t0_district= (registered).  The 31
+  found at a new location with the old address verified have no region or district.
+- In 2020-21, =loc_info= is "yes" for 3,628 households. None has a ward code, EA code
+  or location description entered, so a verified address can still be the old one.
+  Of the original households found at a new location with that answer, all 55 in
+  =tracking_class= 1 and all 3 tracked locally appear in their 2014-15 district.
+  Among the 491 in class 1 at a new location with a re-entered address, 125 appear in
+  another district. Pairs of place names seen among verified stayers count as the
+  same place. Both columns are blank for the 55 and the 3. All 4 tracked at a distance
+  appear in another district and keep the place recorded on the cover.
+- The key =old-address-withheld= marks both blanks on those 58 rows and on the 31
+  in 2019-20. Status is a separate decision. The 31 and the 55 are =unknown=. The
+  7 tracked households (3 local and 4 distance) are =new location= because both
+  tracking class and location found indicate a move, despite the verified address.
+- 2010-11 has a district code only.  It is named with =upd_district_code=, by the
+  household's own region and code (registered).  13 households in cells the table does not
+  name are blank, and so are the 16 of clusters 4115002 and 10506001, whose reported code
+  =cluster_features= sets aside (#1441).
+- The status compares the household the FORM calls original with the previous id written on
+  the form.  =panel_ids.py= gives the library's id to the household of the former head.
+  So a =same location= household can have another =i= in the previous round of its sample
+  (measured on the ids of #2464; =derivation_inputs= returns the form's id):
+
+  | wave | same location | =i= finds the form's household | finds another | finds none |
+  |---+---+---+---+---|
+  | 2010-11 | 2,699 | 2,616 | 0 | 83 |
+  | 2012-13 | 3,111 | 3,000 | 0 | 111 |
+  | 2014-15 | 614 | 591 | 1 | 22 |
+  | 2019-20 | 611 | 605 | 1 | 5 |
+  | 2020-21 | 1,754 | 1,723 | 0 | 31 |
+
+  In all 31 of 2020-21 a split-off has the id of the household the form names.  The two that
+  find another have released ids 0069-002 (2014-15) and 0503-001-001 (2019-20, the
+  head who moved, above). Both lie in the cluster of the form's household. Released
+  id 0419-001 (2014-15) is counted as found because its form still has 1875-105,
+  which round 3's corrected key made 1877-001.
+- =dist_Y1Y2= (2010-11, producer's geovariables) is 0 or more than 5 km, never between, and
+  is 0 for 334 households recorded at a new location.  =BaselineDistance= serves it as
+  =under 5 km= (3,497), =5 km or more= (420) and =unrecorded= (7).
+- =dist_Y1Y3= (2012-13) is measured from 2008-09, not from round 2, and is not served.
+- The Uniform Panel's round 3 cover already has the two corrected keys, so no correction
+  is applied here.
+
+=ResidenceRegion= and =ResidenceDistrict= are the household's current place.  They have
+their own names because =cluster_features='s =Region= and =District= describe the sampled
+cluster.  They take their words from the same label tables, applied in the build, because
+the read path finds a label table by column name.  They differ from
+the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,015 / 301 /
+305 / 655 on district, by wave, counting only pairs with both values available.
+The 57 spellings added to the =District= table include names reported by 52 households
+recorded at the same location as in their previous interview. No sampled cluster is
+served one of the 57 names. =MPIMBWE= joins the existing =Mpimbwe= spelling.
+Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
+=cluster_features= serves a third such form in that wave.
+
+The =Region= table now maps =MJINI/MAGHARIBI UNGUJA= to =Mjini/Magharibi Unguja=,
+the spelling already used in 2019-20 and 2020-21. This changes 118 =cluster_features=
+rows from 2008-09 through 2014-15, including the region label =m= for
+=market='Region'=, and 771 =ResidenceRegion= values from 2010-11 through 2014-15.
+
+*No coordinate or ward is served.* See #449 of 2026-12-01 and ruling 16, adopted
+on 2026-12-23 with "all as recommended" ("16. ward codes: not now.").
+Weather therefore cannot be matched below the district through the library.  The ledger
+says which released points would support it, and for which households none does.
+
+Pinned: =tests/test_gh2290_tanzania_household_residence.py=.

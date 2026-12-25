@@ -639,23 +639,84 @@ Columns:
         field on this row (its `columns` entry names which one).  First
         instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
   household_residence:
-    # GH #2291 (Malawi); GH #2290 (Tanzania, not built) adds its own columns.
-    # SkunkWorks/household_geovariables.org.  Every fact here is relative to a
-    # baseline wave.  None is a move between two consecutive interviews, and
-    # none says where the household farms.
+    # GH #2291 (Malawi), GH #2290 (Tanzania).  SkunkWorks/household_geovariables.org.
+    # Every fact is relative to the wave named in BaselineWave: the panel's first wave
+    # in Malawi, the previous round of the household's sample in Tanzania.  So Malawi's
+    # distance is not a move between two consecutive interviews, and Tanzania's status
+    # is.  None says where the household farms.  A blank column means that this country
+    # or wave does not say; `unknown` means that the recorded answers do not decide it.
     Arm:
       type: str
       required: true
-      note: The part of the sample the household belongs to.
+      note: |
+        The part of the sample the household belongs to.  Tanzania drew a new sample
+        in 2014-15 (`refresh`), kept part of the old one (`extended`) and added
+        households in 2020-21 (`booster`).
       spellings:
         panel: []
         cross-section: []
+        refresh: []
+        extended: []
+        booster: []
     BaselineWave:
       type: str
       optional: true
       note: |
-        The wave the household's location is compared with.  Blank where there
-        is none, as for a cross-section household.
+        The wave the household's location is compared with: always 2010-11 in
+        Malawi, the previous round of the household's own sample in Tanzania.  Blank
+        where there is none, as for a cross-section or newly sampled household.
+    HouseholdStatus:
+      type: str
+      optional: true
+      note: |
+        What the cover calls the household: `original` (the household interviewed in
+        BaselineWave), `split-off` (formed by members who left one), `new sample`
+        (first interviewed in this wave) or `unclear` (the answers disagree, or there
+        is none).
+      spellings:
+        original: []
+        split-off: []
+        new sample: []
+        unclear: []
+    ResidenceStatus:
+      type: str
+      optional: true
+      note: |
+        Whether an original household is recorded where it was in BaselineWave.
+        `same location` means the same place at both interviews; it does not prove
+        that the household never left in between.  `new location` can be close by,
+        even in the same enumeration area.  `unknown`: the recorded answers do not
+        decide it.  `not applicable`: a split-off or a new sample.  Blank: this
+        country does not say.  The status is the FORM's: it compares the household
+        the form calls the original with the previous id written on the form.  The
+        library's panel id `i` follows the former household head instead, so a few
+        `same location` households have another `i` in BaselineWave (31 of 1,754 in
+        Tanzania 2020-21); `derivation_inputs` returns the form's previous id.
+      spellings:
+        same location: []
+        new location: []
+        unknown: []
+        not applicable: []
+    ResidenceBasis:
+      type: str
+      optional: true
+      note: The recorded answers behind ResidenceStatus, in the form's own words.
+    ResidenceRegion:
+      type: str
+      optional: true
+      note: |
+        Where the HOUSEHOLD lives at this interview.  `cluster_features.Region`
+        describes the cluster the household was sampled in: a household that
+        moved, or split off, keeps its cluster.  Blank where unrecorded or where
+        only an old address appears to be available. Tanzania withholds both
+        places in the latter case (31 households in 2019-20 and 58 in 2020-21).
+    ResidenceDistrict:
+      type: str
+      optional: true
+      note: |
+        As ResidenceRegion, one level down; `cluster_features.District` is the
+        sampled cluster's.  One name can occur in two regions, so use the pair.
+        Blank also where the district name is missing or its code is unreliable.
     BaselineDistance:
       type: str
       optional: true
@@ -665,8 +726,9 @@ Columns:
         limit belongs to the nearer band: exactly 1 km is `at most 1 km`.
         `unrecorded` is a panel household with no distance; `not applicable`
         has no baseline.  The bands are not one scale across waves.  Malawi
-        2019-20 uses `under 5 km` and `5 km or more`, because its file has
-        nothing between 0 and 5 km; compare it with other waves at 5 km.
+        2019-20 and Tanzania 2010-11 use `under 5 km` and `5 km or more`, because
+        their files have nothing between 0 and 5 km; compare them with other waves
+        at 5 km.  Blank in Tanzania's other waves.
       spellings:
         at most 1 km: []
         over 1 to 5 km: []
@@ -679,8 +741,9 @@ Columns:
       type: str
       optional: true
       note: |
-        As under `food_acquired.Derivation`: the registry key of the band.
-        Blank on `unrecorded` and `not applicable`.
+        As under `food_acquired.Derivation`: the registry key of the band, and in
+        Tanzania of a status that rests on several answers and of an address or
+        district name that is constructed.  Several keys are joined with `+`.
   plot_geovariables:
     SourceMember:
       type: str

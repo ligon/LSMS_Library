@@ -4,6 +4,8 @@ Country: Tanzania
 Logical Table Waves:
   household_geovariables: ['2008-09', '2010-11', '2012-13']
   plot_geovariables: ['2008-09', '2010-11', '2012-13']
+  # GH #2290: 2008-09 is the first round, so it has no earlier location to compare with.
+  household_residence: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
 
 # The ordinary crop route has one reviewed Python recipe per physical Wave.
 # GH #2097: the shared 2008-15 folder produces crop_production too (one
@@ -76,6 +78,24 @@ Data Scheme:
     DistanceToDistrictHeadquarters: float
     HouseholdElevation: float
     HouseholdSlope: float
+    materialize: make
+
+  household_residence:
+    # GH #2290: is the household recorded where it was in the previous round of its
+    # sample (BaselineWave), and which region and district does it live in now?  One row
+    # per interviewed household from the second round on.  _/tanzania_residence.py holds
+    # the rule.  `v` is the SAMPLING cluster and is not joined.  ResidenceRegion /
+    # ResidenceDistrict are the household's own current place; cluster_features' Region /
+    # District describe the sampled cluster.  No ward is served (ruling 16 of 2026-12-23).
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}      # blank: new sample
+    HouseholdStatus: str
+    ResidenceStatus: str
+    ResidenceBasis: str
+    ResidenceRegion: {type: str, optional: true}   # old address withheld in 2019-20 and 2020-21
+    ResidenceDistrict: {type: str, optional: true}
+    BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make
 
   plot_geovariables:
