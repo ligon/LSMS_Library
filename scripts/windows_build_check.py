@@ -12,13 +12,14 @@ private = sys.argv[1:2] == ["--private-uganda-windows-pins"]
 targets = sys.argv[2:] if private else sys.argv[1:]
 expect = None
 if private:
-    from private_ci_check import (_PRIVATE_ASSET_REFERENCE, _PRIVATE_WINDOWS_ROWS,
+    from private_ci_check import (_PRIVATE_WINDOWS_REFERENCE, _PRIVATE_WINDOWS_ROWS,
                                   _private_windows_expect)
     expect = _private_windows_expect(os.environ)
     if expect is None or targets != list(_PRIVATE_WINDOWS_ROWS):
         sys.exit(125)
     # Refer to the reference in this process only, not in library/Make children.
-    os.environ.pop(_PRIVATE_ASSET_REFERENCE, None)
+    os.environ.pop(_PRIVATE_WINDOWS_REFERENCE, None)
+    os.environ.pop("LSMS_UGANDA_ASSETS_WINDOWS_V2", None)
     os.environ.pop("EXPECT", None)
 
 
