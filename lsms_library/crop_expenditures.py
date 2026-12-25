@@ -183,8 +183,8 @@ class Rules:
     mixed: tuple = ()
     #: ``{t, input, j, grade, u | per, median, purchases, others[, blank]}``.
     unlike_rounds: tuple = ()
-    #: ``{t, input, j, grade, median, purchases, fertilizer, derivation}``: bought in kilograms at the
-    #: price of fertilizer, so others never price a use in a unit that states kilograms.
+    #: ``{t, input, j, grade[, u], median, purchases, fertilizer, derivation}``: bought at the price of
+    #: fertilizer, so others never price a use in the unit ``u``; without ``u``, in kilograms.
     priced_as_fertilizer: tuple = ()
 
 
@@ -648,11 +648,15 @@ def _in_cell(rows: pd.DataFrame, c: Mapping[str, Any]) -> pd.Series:
 
 
 def _priced_as_fertilizer(rows: pd.DataFrame, local: pd.DataFrame, rules: Rules) -> np.ndarray:
-    """Rows to which other households give a price per kilogram that is listed as fertilizer's."""
+    """Rows to which other households give a price that is listed as fertilizer's.
+
+    An entry names the unit used (``u``); without one it speaks of prices per kilogram.
+    """
     out = np.zeros(len(rows), dtype=bool)
     per_kg = rows.dimension.eq('kg') & (rows.size_source.eq('stated') | local.Price_source.eq(LOCAL_SIZE))
     for c in rules.priced_as_fertilizer:
-        out |= (_in_cell(rows, c) & per_kg & local.Price.notna()).to_numpy()
+        cell = _in_cell(rows, c) & (rows.unit.eq(c['u']) if 'u' in c else per_kg)
+        out |= (cell & local.Price.notna()).to_numpy()
     return out
 
 
@@ -689,6 +693,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     seed, mixed = x.input.eq(SEED).to_numpy(), _mixed_rows(x, rules)
     others = evidence[~evidence.own_only]
     own, local = _own_prices(x, evidence), price_step(x, others)
+    x['step_price'] = local.Price.notna()
     # Whatever the price step: no price up a size band, and none from others for a mixed category.
     local.loc[_only_smaller(x, others) | mixed, 'Price'] = np.nan
     # Nor from purchases that look like fertilizer; a household that bought keeps its own price.
@@ -956,6 +961,9 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
                                              'Price_level', 'Price_households', 'Price_note', 'Derivation']
         x['Price_households'] = x.Price_households.astype('Int64').where(x.Price_households.gt(0))
         record = _record(x, flat, rules)
+        if price_step is not local_medians:
+            for t, n in x.step_price.groupby(x.t).sum().items():
+                record['waves'][str(t)]['fit_prices'] = int(n)
     out = x[columns].set_axis(pd.MultiIndex.from_frame(x[levels]))
     for c in out.columns.intersection(['Region', 'District', 'pair', 'Price_source', 'Price_level', 'Price_note', 'Derivation']):
         out[c] = _blank_to_na(out[c])
@@ -1034,10 +1042,13 @@ def _warn_not_matched(held: frozenset, plots: pd.DataFrame, country: str) -> Non
 
 
 def _warn_prices_nothing(waves: Mapping[str, Any], country: str) -> None:
-    """:class:`FitPricesNothingWarning`, from the counts per round; a round without payments says nothing of a fit."""
+    """:class:`FitPricesNothingWarning`, from the counts per round; a round without payments says nothing of a fit.
+
+    ``fit_prices`` counts the rows the fit has a price for, whether or not a rule then lets it stand.
+    """
     import warnings
     lost = {t: w['notes'][NO_FIT]['rows'] for t, w in waves.items()
-            if NO_FIT in w['notes'] and FITTED not in w['price_source'] and w['Expenditure'] > 0}
+            if NO_FIT in w['notes'] and not w['fit_prices'] and w['Expenditure'] > 0}
     if lost:
         warnings.warn(f"{country}/{TABLE}: the fit in metrology= prices nothing in {', '.join(lost)}; uses left without a "
                       f"value there: {sum(lost.values()):,} ({NO_FIT!r}).  It must be made from this country's purchases of "
@@ -1056,9 +1067,10 @@ def derivation_counts(df: pd.DataFrame, country: str) -> dict[str, int]:
     counts['::crop_expenditures::plots-disagree'] = int(note.str.contains('plots disagree').sum())
     counts['::crop_expenditures::price-unlike-other-rounds'] = int(note.str.contains(ROUNDS).sum())
     rules, at = rules_for(country), {k: df.index.get_level_values(k) for k in ('t', 'input', 'u')}
-    for r in rules.priced_as_fertilizer:
-        cell = (at['t'] == str(r['t'])) & (at['input'] == r['input'])
-        counts[r['derivation']] = int((cell & note.str.contains(FERTILIZER_PRICE)).sum())
+    dear = note.str.contains(FERTILIZER_PRICE).to_numpy()
+    # A round can have an entry per unit under one key: each cell of round and input counts once.
+    for key, t, name in {(r['derivation'], str(r['t']), r['input']) for r in rules.priced_as_fertilizer}:
+        counts[key] = counts.get(key, 0) + int((dear & (at['t'] == t) & (at['input'] == name)).sum())
     for a in rules.units_alike:
         cell = (at['t'] == str(a['t'])) & (at['input'] == a['input']) & at['u'].isin([a['used'], a['bought']])
         counts[a['derivation']] = int((cell & source.ne('').to_numpy()).sum())

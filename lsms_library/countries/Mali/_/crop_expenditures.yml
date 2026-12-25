@@ -65,10 +65,13 @@ unlike_rounds:
   - {t: '2018-19', input: Seed, j: Autres semences, grade: as_reported, u: Gramme, median: 1070, purchases: 10, others: 40}
   - {t: '2021-22', input: Seed, j: Autres semences, grade: as_reported, u: Gramme, median: 40, purchases: 5, others: 1070}
 
-# Bought in kilograms at the price of a kilogram of fertilizer, while a whole cart costs about 500
-# CFA (16 purchases): some of these purchases are probably fertilizer on the compost line.  A use
-# priced from other households has no value; a household that bought keeps its own price.  Approved
-# 2026-12-24.  The figures are medians in CFA per kilogram; the test above recalculates them too.
+# Bought at the price of fertilizer, while a whole cart costs about 500 CFA (16 purchases in 2014-15,
+# 7 in 2017-18): some of these purchases are probably fertilizer on the compost line.  A use priced
+# from other households has no value; a household that bought keeps its own price.  Approved
+# 2026-12-24, one round after the other.  An entry names the unit `u`; without one it covers every
+# price per kilogram.  The figures are medians in CFA per kilogram, or per `u`; the test above
+# recalculates them too.  "Other organic" is not listed: it is the industrial product (s7bq01, 2017-18:
+# "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)"), so 11,000 a sack may be right.
 priced_as_fertilizer:
   - t: '2014-15'
     input: Compost
@@ -77,4 +80,21 @@ priced_as_fertilizer:
     median: 220
     purchases: 26
     fertilizer: {Urea: 230, DAP: 230, NPK: 238}
+    derivation: 'Mali::crop_expenditures::compost-priced-as-fertilizer'
+  - t: '2017-18'
+    input: Compost
+    j: (not crop-specific)
+    grade: as_reported
+    median: 240
+    purchases: 5
+    fertilizer: {Urea: 240, DAP: 240, NPK: 240}
+    derivation: 'Mali::crop_expenditures::compost-priced-as-fertilizer'
+  - t: '2017-18'
+    input: Compost
+    j: (not crop-specific)
+    grade: as_reported
+    u: Sac
+    median: 11833
+    purchases: 30
+    fertilizer: {Urea: 11500, DAP: 11500, NPK: 11500}
     derivation: 'Mali::crop_expenditures::compost-priced-as-fertilizer'

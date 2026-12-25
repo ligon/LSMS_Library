@@ -17,7 +17,7 @@ round 3 to 4.
 **Read this before adding anything up.** Medians and most rows are sound. Totals
 and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
-payment and its answers per plot. Of the 66 that could be judged, 38 were wrong
+payment and its answers per plot. Of the 66 that could be judged, 37 were wrong
 or doubtful, most by 5 times or more. The one percent of rows with the largest
 values holds 12 to 22% of a round's total. So use medians, or look at the largest
 rows yourself.
@@ -39,7 +39,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 | Burkina Faso | 2018-19 | 21,801, 509.2 | 2,099, 52.4 | 1,627, 30.8 |
 | | 2021-22 | 11,156, 293.8 | 303, 16.7 | 31, 1.5 |
 | Mali | 2014-15 | 5,876, 67.1 | 55, 2.7 | 21, 0.9 |
-| | 2017-18 | 27,549, 879.9 | 46, 9.0 | 30, 7.2 |
+| | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
 | | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
 | Niger | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
@@ -48,13 +48,13 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 Niger's two earlier rounds have no such rows. In Burkina Faso 2018-19, 1,529 of the
 1,627 are compost carts priced from 8 households.
 
-Do this for values only. Dropping the whole rows would also drop payments: 219 of
+Do this for values only. Dropping the whole rows would also drop payments: 220 of
 the 1,016 million CFA paid in Mali, for the most part purchases without a use in the
 same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
 household's total with its answers per plot. It has already taken the value from 52
-rows whose total is too high. Of the 38 above, 12 carry some note and only two carry
+rows whose total is too high. Of the 37 above, 11 carry some note and only two carry
 that one.
 
 ## Which countries and rounds
@@ -67,7 +67,7 @@ households interviewed:
 | Burkina Faso | 2018-19 | 336.9 | 509.2 | 22,877 | 21,801 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,156 |
 | Mali | 2014-15 | 72.6 | 67.1 | 9,604 | 5,876 |
-| | 2017-18 | 294.3 | 879.9 | 28,970 | 27,549 |
+| | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
 | | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
 | | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
 | Niger | 2011-12 | not served | 26.1, seed only | 9,161 | 5,565 |
@@ -137,10 +137,10 @@ Rows with a use but no value:
 |---|---|
 | `quantity implausible`, `use over 100 times the usual` | far beyond what others use |
 | `plots disagree, total too high` | the household's total is over 10 times its own plot answers |
-| `unit doubtful` | the cluster seems to have written kilograms as sacks (67 of the 68 rows are in Mali 2017-18) |
+| `unit doubtful` | the cluster seems to have written kilograms as sacks (64 of the 65 rows are in Mali 2017-18) |
 | `price unlike other rounds` | see manure, below; other rows with this note keep their value |
 | `mixed category` | "other fertilizer" and the like, where other households' purchases say too little; only an own purchase prices it |
-| `price as high as fertilizer` | compost in kilograms, Mali 2014-15, see below; only an own purchase prices it |
+| `price as high as fertilizer` | compost in kilograms (Mali 2014-15 and 2017-18) and in sacks (2017-18), see below; only an own purchase prices it |
 | `unit names nothing` | the unit is missing or "other" |
 | `no price in the fit` | only with `metrology=`: the fit has no price for the input in this unit |
 | `price only in a smaller unit`, `fewer than 3 other buyers`, `bought only in other units`, `crop sale is not the seed`, `nobody bought it` | no price to be had |
@@ -172,13 +172,17 @@ place level per round, with the value behind each note.
   150 kg for 33,000. So the 21 uses that only other households could price have no
   value (it would have been 9.1 million). Ten more uses belong to households that
   bought compost in kilograms themselves, and keep their own price.
-* **Compost and other organic fertilizer, Mali 2017-18.** Compost is as dear there: 240
-  per kilogram (5 purchases) and 11,833 per sack (30), where a sack of urea costs
-  11,500. "Other organic" costs 11,000 a sack (34). These uses do have a value: 21.1
-  million for compost in kilograms and sacks, 19.3 million for the other. Both may be far
-  too high.
+* **Compost, Mali 2017-18.** It is as dear there: 240 per kilogram (5 purchases) and
+  11,833 per sack (30), where a sack of urea costs 11,500 (1,354) and a cart of compost 500
+  (7). So 120 uses in kilograms and sacks that only other households could price have
+  no value (it would have been 17.6 million). Another 26 belong to households that
+  bought compost in that unit, and keep their own price.
+* **Other organic fertilizer, Mali 2017-18.** The questionnaire means a factory product
+  here (Sabunyuma, Orgafer, Profeba). It costs 11,000 a sack (34 purchases), and its 164
+  uses priced from others keep their value, 19.3 million.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
-  wrote kilograms as sacks. All of the ten largest values look like that.
+  wrote kilograms as sacks. Nine of the ten largest values look like that; the tenth
+  has a payment for all its 150 sacks.
 * **Seed, Mali 2014-15.** 81 seed amounts in `plot_inputs` are 9,999.9, which looks like
   a code for "missing" and not like an amount. Most of these uses have no value; 16 rows
   do, 0.03 million CFA together.
@@ -244,22 +248,24 @@ household's own purchase still comes first, and all the rules above still hold.
   them, so `Price_households` is missing.
 * A fitted size needs ten purchases in the unit and ten in kilograms or litres. Ten is
   our choice, not a finding.
-* A fit that prices nothing in a round leaves many uses without a value, with the note
-  `no price in the fit`. A `FitPricesNothingWarning` names the country and the round.
+* A fit that has no price for a round leaves many uses without a value, with the note
+  `no price in the fit`. A `FitPricesNothingWarning` names the country and the round. A
+  fit of one input is no such case: it has prices, though not for the other inputs.
   For several countries, give a list with a fit of each.
 * With `holdout=`, a fit that used one of those households is refused.
 
 ## How good the prices are
 
 We withheld a fifth of the households at a time and compared the price the table
-then gives their purchases with what they paid (averages of four random splits):
+then gives their purchases with what they paid (averages of four random splits). The
+last two columns speak of the priced purchases only, not of all:
 
 | | round | purchases | priced | half within a factor of | more than 10 times off |
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 2.6% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
 | Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.6% |
-| | 2017-18 | 5,053 | 99% | 1.03 | 1.5% |
+| | 2017-18 | 5,053 | 98% | 1.03 | 1.4% |
 | | 2018-19 | 5,359 | 96% | 1.14 | 4.9% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |
 | Niger | 2018-19 | 4,557 | 98% | 1.20 | 1.0% |

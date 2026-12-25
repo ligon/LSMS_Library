@@ -1029,11 +1029,11 @@ Mali::crop_expenditures::seed-payment-for-use:
   since: '2026-12-24'
 
 Mali::crop_expenditures::compost-priced-as-fertilizer:
-  waves: ['2014-15']
+  waves: ['2014-15', '2017-18']
   columns: [Price, Value]
   rule: >-
-    Compost used in kilograms, or in a unit that states them, has no price and no value from other
-    households' purchases, at any place level, through a stated size or from a fit.  Price_note says
+    Compost used in kilograms, or in a unit that states them, and in 2017-18 also in Sac, has no
+    price and no value from other households' purchases, at any place level, through a stated size or from a fit.  Price_note says
     "price as high as fertilizer".  A household that bought compost itself keeps its own price,
     noted "own price not checked", since the others' price is no yardstick for it.
   function: lsms_library.crop_expenditures:_priced_as_fertilizer
@@ -1051,4 +1051,13 @@ Mali::crop_expenditures::compost-priced-as-fertilizer:
         kg sack.  No document says what these households bought
       basis: derived-from-data
       evidence: "GH #2395, maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+    - text: >-
+        2017-18 is the same: compost costs 240 CFA per Kg (median of 5 purchases), as urea (163),
+        DAP (92) and NPK (25) do, and 11,833 per Sac (30), where they cost 11,500 (1,354, 622 and
+        278).  A cart costs 500 (7).  Of the 30, 19 pay 11,000 to 16,250 for a sack, 16 of them in
+        clusters 773 and 774.  "Other organic" costs 11,000 per Sac (34) and keeps its value: the
+        release calls it "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)"
+        (s7bq01), a product sold in sacks
+      basis: derived-from-data
+      evidence: "GH #2395, second maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
   since: '2026-12-24'

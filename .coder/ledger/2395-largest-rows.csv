@@ -59,7 +59,8 @@ Mali,2017-18,EACI17_93009,NPK,,Sac,300.0,table only,3495000,,wrong or doubtful,k
 Mali,2017-18,EACI17_93009,DAP,,Sac,253.0,table only,2947450,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_278001,Other organic,,Sac,250.0,table only,2750000,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_371001,DAP,,Sac,200.0,table only,2400000,,wrong or doubtful,kilograms written as sacks
-Mali,2017-18,EACI17_259005,Compost,,Sac,200.0,table only,2400000,own price replaced,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_259005,Compost,,Sac,200.0,table before question 34,2400000,own price replaced,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_851003,DAP,,Sac,150.0,table after question 34,2250000,,right,paid 2250000 for the 150 sacks
 Mali,2017-18,EACI17_95009,DAP,,Sac,200.0,table only,2330000,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_95009,NPK,,Sac,200.0,table only,2330000,,wrong or doubtful,kilograms written as sacks
 Mali,2017-18,EACI17_336002,Other inorganic,,Sac,200.0,table only,2300000,,wrong or doubtful,kilograms written as sacks

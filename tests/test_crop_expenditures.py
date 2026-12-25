@@ -438,6 +438,21 @@ def test_no_fit_prices_that_compost_either():
     assert of(both, 's').Price == 300                                    # the price of a Tas, not of kilograms
 
 
+def test_an_entry_with_a_unit_speaks_of_that_unit_only():
+    good = dict(input='Compost')
+    fit = Fit('country', [dict(good='Compost', u='Sac', market=COUNTRY, native_price=9000., native_n=9)])
+    rows = [line('h', 5, **good), line('s', 2, u='Sac', **good), line('own', 2, 9000, 1, u='Sac', **good),
+            line('t', 2, u='Tas', **good), *buyers(3, 220, **good), *buyers(4, 11000, u='Sac', prefix='s', **good),
+            *buyers(3, 70, u='Tas', prefix='t', **good)]
+    rules = X.Rules(priced_as_fertilizer=({**COMPOST, 'u': 'Sac'},))
+    for kw in ({}, {'price_step': X.FittedPrices([fit], COUNTRY)}):
+        out = table(rows, rules=rules, **kw)
+        assert notes(of(out, 's')) == [X.FERTILIZER_PRICE] and pd.isna(of(out, 's').Value)
+        assert (of(out, 'own').Price, notes(of(out, 'own'))) == (9000, [X.UNCHECKED])
+    out = table(rows, rules=rules)
+    assert [of(out, i).Price for i in 'ht'] == [220, 70]
+
+
 def test_the_listed_compost_entry_is_counted_under_its_key():
     t, good = '2014-15', dict(input='Compost', t='2014-15')
     rows = [line('h', 5, plot='a', **good), line('z', np.nan, 0, 10, **good), line('m', 5, plot='a', input='Urea', t=t),
@@ -445,6 +460,11 @@ def test_the_listed_compost_entry_is_counted_under_its_key():
     out = table(rows, rules=X.rules_for('Mali'), rounds=(t,), country='Mali')
     assert notes(of(out, 'h')) == [X.FERTILIZER_PRICE] and of(out, 'm').Value == 1100
     assert X.derivation_counts(out, 'Mali')['Mali::crop_expenditures::compost-priced-as-fertilizer'] == 1
+    both = [{**r, 't': '2017-18'} for r in rows] + [line('s', 2, plot='a', u='Sac', input='Compost', t='2017-18'),
+                                                    *buyers(3, 11000, u='Sac', input='Compost', t='2017-18', prefix='s')]
+    out = table(rows + both, rules=X.rules_for('Mali'), rounds=(t, '2017-18'), country='Mali')
+    # an entry per unit under one key: 1 in the first round, 2 in the second
+    assert X.derivation_counts(out, 'Mali')['Mali::crop_expenditures::compost-priced-as-fertilizer'] == 3
 
 
 # --- holdout, sizes, shape ---------------------------------------------------
@@ -656,6 +676,20 @@ def test_a_fit_that_prices_nothing_in_a_round_says_so(stubs):
     assert said(COUNTRY, (W,))[1] == [] and said('Mali', ('2014-15',))[1] == []
 
 
+@pytest.mark.parametrize('rows, priced', [
+    ([line('a', 5, 500, 5), line('n', 5, input='DAP')], 1),                            # the household has its own price
+    ([line('h', 50000, plot=X.FARM), *[line(f'b{k}', 5, 500, 5) for k in range(40)], line('n', 5, input='DAP')], 41),
+    ([line('z', np.nan, 500, 5), line('n', 5, input='DAP')], 1)])                      # bought and not used
+def test_a_fit_whose_prices_are_all_overruled_did_price_something(stubs, rows, priced):
+    fit = Fit('country', [dict(good='NPK', u='Kg', market=COUNTRY, native_price=100., native_n=9)])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', X.FitPricesNothingWarning)
+        out = X.serve(Served(rows), metrology={'prices': [fit]})
+    assert not out.Price_source.eq(X.FITTED).any() and notes(of(out, 'n')) == [X.NO_FIT]
+    record = out.attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]
+    assert record['fit_prices'] == priced and 'fit_prices' not in table(rows).attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]
+
+
 # --- the call and the declarations ------------------------------------------
 
 @pytest.mark.parametrize('kw, error', [
@@ -732,7 +766,7 @@ def test_an_edit_here_rebuilds_no_table():
 #: million CFA, rows with a use, rows with a value: approved 2026-12-24, ledger 2395 §4.10
 SERVED = {
     'Burkina_Faso': {'2018-19': (509.2, 22877, 21801), '2021-22': (293.8, 12218, 11156)},
-    'Mali': {'2014-15': (67.1, 9604, 5876), '2017-18': (879.9, 28970, 27549), '2018-19': (560.0, 12504, 10923),
+    'Mali': {'2014-15': (67.1, 9604, 5876), '2017-18': (858.9, 28970, 27432), '2018-19': (560.0, 12504, 10923),
              '2021-22': (543.6, 12401, 11209)},
     'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (17.3, 8111, 5259), '2018-19': (110.2, 13401, 13167),
               '2021-22': (63.1, 12408, 10070)},
@@ -829,19 +863,27 @@ def test_the_listed_fertilizer_prices_are_what_the_purchases_show(served):
     lines = lines[lines.pair.eq('complete')].reset_index()
     lines['price'] = (lines.Expenditure / lines.Quantity_purchased).astype(float)
     out = out[out.Quantity.gt(0)].reset_index()
+    #: (round, unit) -> purchases of a cart, uses at their own price, uses without a value
+    uses = {('2014-15', 'Kg'): (16, 10, 21), ('2017-18', 'Kg'): (7, 2, 69), ('2017-18', 'Sac'): (7, 24, 51)}
     for r in X.rules_for(c.name).priced_as_fertilizer:
-        def bought(input, u='Kg', r=r):
+        def bought(input, u=r.get('u', 'Kg'), r=r):
             return lines[lines.t.eq(r['t']) & lines.input.eq(input) & lines.u.eq(u)]
         mine, urea = bought(r['input']), bought('Urea').price
         assert (len(mine), mine.price.median()) == (r['purchases'], pytest.approx(r['median'], abs=.5))
         assert {i: pytest.approx(bought(i).price.median(), abs=.5) for i in r['fertilizer']} == r['fertilizer']
-        cart = bought(r['input'], 'Charretée').price
-        assert (len(cart), cart.median()) == (16, 500)
-        alike = mine[mine.price.between(urea.quantile(.1), urea.quantile(.9))]
-        assert len(alike) == 7 and alike.Quantity_purchased.mod(50).eq(0).all() and mine.price.eq(12500).sum() == 2
-        used = out[out.t.eq(r['t']) & out.input.eq(r['input']) & out.u.eq('Kg')]
-        assert used.Price_source.value_counts().to_dict() == {X.OWN: 10}
-        assert used.Price_note.value_counts().to_dict() == {X.FERTILIZER_PRICE: 21, X.UNCHECKED: 10}
+        carts, own, none = uses.pop((r['t'], r.get('u', 'Kg')))
+        cart = bought(r['input'], 'Charretée' if r['t'] == '2014-15' else 'Cart (donkey)').price
+        assert (len(cart), cart.median()) == (carts, 500)
+        if r['t'] == '2014-15':
+            alike = mine[mine.price.between(urea.quantile(.1), urea.quantile(.9))]
+            assert len(alike) == 7 and alike.Quantity_purchased.mod(50).eq(0).all() and mine.price.eq(12500).sum() == 2
+        used = out[out.t.eq(r['t']) & out.input.eq(r['input']) & out.u.eq(r.get('u', 'Kg'))]
+        assert used.Price_source.value_counts().to_dict() == {X.OWN: own}
+        assert used.Price_note.value_counts().to_dict() == {X.FERTILIZER_PRICE: none, X.UNCHECKED: own}
+    assert not uses or c.name != 'Mali'
+    if c.name == 'Mali':                                                 # the industrial product keeps its value
+        sold = out[out.t.eq('2017-18') & out.input.eq('Other organic') & out.u.eq('Sac')]
+        assert sold.Price_source.eq(X.LOCAL).sum() == 164 and len(lines[lines.t.eq('2017-18') & lines.input.eq('Other organic') & lines.u.eq('Sac')]) == 34
 
 
 def test_a_withheld_household_is_valued_from_the_others(served):

@@ -6897,12 +6897,13 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *2017-18: kilograms written as =Sac=, in whole clusters.*  143 of the 2,902 fertilizer purchases in =Sac= cost what a
   kilogram costs (urea 220 (50), against 11,500 (1,304) for a real sack and 240 (163) for a =Kg=).  Every one in clusters
   635, 402, 399, 636, 403, 637, 297 and 819 is like that, most in 341 and 342.  The source files say =Sac= too
-  (=eaci17_s07bp2=, =eaci17_s07dp2=), so it is not our mapping.  =crop_expenditures= gives 67 uses there no value
-  (=unit doubtful=).  The rule misses some: household EACI17_421005 used "600 Sac" of DAP.
+  (=eaci17_s07bp2=, =eaci17_s07dp2=), so it is not our mapping.  =crop_expenditures= gives 66 uses there no value
+  (64 as =unit doubtful=, two for the price of compost).  The rule misses some: household EACI17_421005 used "600 Sac" of DAP.
 - *2014-15: manure and compost in =Kg= cost 250 (26) and 220 (26).*  Later rounds pay 10 (9), 12 (17) and 7 (5) for a
   kilogram of manure.  Compost has one other round, 2017-18, at 240 (5).  The source label is organic manure.  Some of the
   compost purchases are probably fertilizer: seven are whole 50 kg amounts in the price range of urea, such as 100 kg for
   22,000.  Neither gets a value from other households' prices; a household that bought compost keeps its own price.
+  So too for compost in 2017-18, in =Kg= and in =Sac= (11,833 (30), as fertilizer): question 34, 2026-12-24.
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.

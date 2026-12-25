@@ -343,7 +343,7 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 | Burkina Faso 2018-19 | 540.9 | **509.2** | 22,877 | 21,801 | 336.9 |
 | Burkina Faso 2021-22 | 294.7 | **293.8** | 12,218 | 11,156 | 219.5 |
 | Mali 2014-15 | 183.2 | **67.1** | 9,604 | 5,876 | 72.6 |
-| Mali 2017-18 | 1,017.1 | **879.9** | 28,970 | 27,549 | 294.3 |
+| Mali 2017-18 | 1,017.1 | **858.9** | 28,970 | 27,432 | 294.3 |
 | Mali 2018-19 | 564.6 | **560.0** | 12,504 | 10,923 | 334.0 |
 | Mali 2021-22 | 557.9 | **543.6** | 12,401 | 11,209 | 315.6 |
 | Niger 2011-12 | 26.6 | **26.1** | 9,161 | 5,565 | |
@@ -367,15 +367,23 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 | **the plan's list** | 20 | 53 | 27 | 100 |
 | **the table's list** | 28 | 38 | 34 | 100 |
 
-So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 15 are wrong too. The table's list was read again after the compost rule below: in Mali 2014-15 seven compost rows left it and seven others came up (1 right, 2 wrong, 4 nothing to compare). The one called right has a payment for 1,100 of its 1,200 kg. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 1 / 4 / 5, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 38, 12 carry a note and two carry `plots disagree`. One person read these rows, and the limits are a choice.
+So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 15 are wrong too. The table's list was read again after the compost rule below: in Mali 2014-15 seven compost rows left it and seven others came up (1 right, 2 wrong, 4 nothing to compare). The one called right has a payment for 1,100 of its 1,200 kg. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 1 / 4 / 5, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 38, 12 carry a note and two carry `plots disagree`. *After question 34* the compost row of 2017-18 (EACI17_259005, wrong, with a note) is gone, and EACI17_851003 came up: 150 sacks of DAP, paid 2,250,000 for the 150, and 375,000 for 25 of urea. By the round's rule of 150 sacks it would count as kilograms, but nobody pays 15,000 for a kilogram; I call it right. So 29 right, 37 wrong, 34 with nothing to compare, and of the 37, 11 carry a note. The table above is the reading before that. One person read these rows, and the limits are a choice.
 
 **Compost in Kg, Mali 2014-15 (approved 2026-12-24, after step 2 was reported).** A use priced from other households has no value and the note `price as high as fertilizer`. A household that bought compost itself keeps its own price. No other step may price these uses: not the region, not the country, not a stated size, not a fit. The entry is `priced_as_fertilizer` in Mali's `crop_expenditures.yml`; the registry key is `Mali::crop_expenditures::compost-priced-as-fertilizer`.
 
 - *Why* (`compost.py`). In that round compost in Kg costs 220 CFA (26 purchases), urea and DAP 230 and NPK 238 (625, 301 and 94), and a whole cart of compost 500 (16). Some of the 26 are probably fertilizer on the compost line. Seven are whole 50 kg amounts at 200 to 350 CFA per kg, where four in five urea purchases lie (140 to 364): 100 kg for 22,000 twice, 150 kg for 33,000, 100 for 20,000, 50 for 13,000, 200 for 70,000 twice. An eighth household wrote 50 for 11,000 in grams. Two more pay 12,500 for one "Kg", about what a 50 kg sack costs (50 times 230 is 11,500). Of the other 17, ten cost 2 to 133 CFA per kg and seven 440 to 23,000; they clearly say neither compost nor fertilizer. No document says what was bought.
 - *What it does.* 21 uses and 9,093,100 CFA lose their value; no other value changes in any round (every cell of both views compared, before and after, for the three countries). Seven of the 21 were among the round's ten largest values. One of the 21 (EACI14_663001) has a purchase of its own, of "50 g" for 15,000: no price is carried from grams to kilograms, so it has none.
 - *The ten uses with an own payment in Kg* keep it: 289,350 CFA. The others' price no longer checks an own price, so all ten now carry `own price not checked`, among them EACI14_101006, which had `own price kept, too high` (34,500 for 1.5 kg). Eight purchases without a use, which had been given the local price, show their own again; they have no value either way.
-- *Not covered: 2017-18.* Compost is as dear there: 240 per Kg (5 purchases) and 11,833 per Sac (30), beside 240 (163) and 11,500 (1,354) for urea. Its uses priced from others are 69 in Kg, 6.1 million, and 54 in Sac, 15.0 million. "Other organic" costs 11,000 per Sac (34): 164 uses, 19.3 million. Together 40.4 of the round's 879.9 million. The approval speaks of 2014-15 only.
+- *2017-18 was not covered then*, though compost is as dear there and 40.4 million of the round were priced that way. It is now, see below.
 - *Later rounds do not ask about compost.* The EHCVM card has animal waste and household refuse (served as `Manure` and `Other organic`). Household refuse is 375 per kg in 2018-19 (6 purchases) and 300 in 2021-22 (1); animal waste is 12 (17) and 7 (5).
+
+**Compost in Kg and in Sac, Mali 2017-18 (approved 2026-12-24, question 34).** The same rule. Two entries more in the list, now with a unit: an entry with `u` speaks of uses in that unit, one without speaks of prices per kilogram, as before. Same registry key.
+
+- *Why.* 5 purchases in Kg, median 240; 30 in Sac, median 11,833. Fertilizer in the same units: urea, DAP and NPK 240 (163, 92 and 25 purchases) and 11,500 (1,354, 622 and 278). A donkey cart of compost costs 500 (7). 19 of the 30 paid 11,000 to 16,250 a sack, 16 of them in clusters 773 and 774. No document says what was bought.
+- *What it does.* 123 uses were priced from others, 21.07 million: 69 in Kg and 54 in Sac. 118 now have no value. Five belong to households with a price of their own, which the ten-times rule had replaced by 12,000 or 12,500 a sack; they keep it. In three of the five that is what they paid for all they used: 50,000 for 200, 11,000 for 44 and 7,500 for 30, 250 a sack. One use more gets a value (EACI17_637003, 100 at 220): `unit doubtful` compared it with the others' price, which is gone. The round goes from 879.9 to 858.9 million and from 27,549 to 27,432 uses with a value. 120 uses carry the note, two of them were `unit doubtful` before.
+- *Own prices* in these two units: 26 uses, 0.72 million, all `own price not checked`. Three purchases without a use show their own price again.
+- *"Other organic" is another product.* The questionnaire writes "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)" (`s7bq01`). 11,000 a sack (34 purchases) is no surprise for it. Its 164 uses priced from others keep 19.3 million.
+- *Nothing else moves:* 155 rows of the household table differ, all compost in Kg or Sac in 2017-18; the other 66,467 are the same in every column.
 
 **Three manure rows had a sound own price.** Of the 91, three households paid about 10 CFA per kg, as in later rounds. The ten-times rule replaced that by the local 250, and the rule for unlike rounds then left them blank. Keeping their own price would take one line. I left it as approved.
 
@@ -386,13 +394,13 @@ So the rules of §4.10 took 29 wrong rows and no right one off the top. (The oth
 | Burkina Faso 2018-19 | 7,689 | 95.3% | .132 | 191 |
 | Burkina Faso 2021-22 | 5,003 | 94.7% | .182 | 53 |
 | Mali 2014-15 | 1,522 | 92.7% | .077 | 135 |
-| Mali 2017-18 | 5,053 | 98.5% | .026 | 74 |
+| Mali 2017-18 | 5,053 | 97.9% | .025 | 67 |
 | Mali 2018-19 | 5,359 | 96.1% | .129 | 254 |
 | Mali 2021-22 | 4,790 | 96.3% | .183 | 146 |
 | Niger 2018-19 | 4,557 | 98.4% | .182 | 47 |
 | Niger 2021-22 | 3,593 | 97.5% | .182 | 14 |
 
-Before the compost rule Mali 2014-15 had 94.6% and 144. Its 29 compost purchases in kilograms and grams now get no price from others; nothing else moved.
+Before the compost rules Mali 2014-15 had 94.6% and 144, and 2017-18 98.5% and 74. Their compost purchases (29 in kilograms and grams, 35 in kilograms and sacks) now get no price from others; nothing else moved. The last column is out of the priced purchases; the guide gives it as a share of them (9.6% in Mali 2014-15, which is 8.9% of all).
 
 **What a withheld household still influences** (changed after the review of #2470). Its sales, and its purchases, now leave before the others are judged: the ten-times screen on sales and Site Q on purchases. Before, a withheld sale helped to set the median that decides which other sales are far off; the review counted 13 to 15 rows per draw in Mali 2014-15. In one draw per country I compared every column with the old code: 20 rows of Mali differ (13 yam seed 2014-15, 7 `Other inorganic` in `Sac` 2017-18), none in the other two.
 - Four draws in each country: the table with `holdout=` is the same, row for row, as with those sales and purchases taken out of the source tables beforehand. (Rows that a withheld household has only for a purchase, 90 to 1,272 per draw, exist only with `holdout=`.)
@@ -540,7 +548,7 @@ The six points that stood here are settled. The maintainer approved the first fo
 
 Left as it is, for Sue to know:
 - three of the 91 manure rows had a sound own price (§4.10);
-- compost and `Other organic`, Mali 2017-18, are priced as high as fertilizer too: 40.4 million (§4.10). Compost in Kg, Mali 2014-15, is settled.
+- compost, Mali 2014-15 and 2017-18, is settled (§4.10, question 34).
 
 Two findings about Mali 2014-15 that belong to `plot_inputs`, not here. 81 seed amounts are 9,999.9, which looks like the code for "missing" (54 rows of this table, 16 of them with a value, 0.03 million together); the guide says so. And the survey asked what was paid for seed (`s1eq06`, 3,396 lines with an amount, 17.3 million by my count); `plot_inputs` does not serve it, so this round has no `Expenditure` for seed.
 
@@ -591,18 +599,18 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 > ```
 >
 > - `Expenditure` is what was paid, as recorded. `Value` is what the use was worth: at the household's own price, else the median of at least three other households nearby, else (seed only) at what others sold the crop for. Each row says which, and how many households stand behind it.
-> - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`. In Mali 2014-15, for example, compost in kilograms was bought at the price of fertilizer, and some of it probably is fertilizer. So 21 uses have no value, and households that bought compost keep their own price.
+> - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`. In Mali 2014-15 and 2017-18, for example, compost in kilograms and sacks was bought at the price of fertilizer, and some of it probably is fertilizer. So 141 uses have no value, and households that bought compost keep their own price.
 > - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. If the fit has no price at all for a round, a warning says so.
 > - `holdout=` hides households, to test any method on the same payments. Their purchases and sales price nothing, and nobody else's are judged by them.
 >
-> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 38 of the 66 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
+> **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 37 of the 66 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
 >
 > | | round | paid, million CFA | value of the use | uses with a value | hidden purchases: half priced within a factor of |
 > |---|---|---|---|---|---|
 > | Burkina Faso | 2018-19 | 336.9 | 509.2 | 21,801 of 22,877 | 1.14 |
 > | | 2021-22 | 219.5 | 293.8 | 11,156 of 12,218 | 1.20 |
 > | Mali | 2014-15 | 72.6 | 67.1 | 5,876 of 9,604 | 1.08 |
-> | | 2017-18 | 294.3 | 879.9 | 27,549 of 28,970 | 1.03 |
+> | | 2017-18 | 294.3 | 858.9 | 27,432 of 28,970 | 1.03 |
 > | | 2018-19 | 334.0 | 560.0 | 10,923 of 12,504 | 1.14 |
 > | | 2021-22 | 315.6 | 543.6 | 11,209 of 12,401 | 1.20 |
 > | Niger | 2011-12 | not served | 26.1, seed only | 5,565 of 9,161 | |
