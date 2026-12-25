@@ -146,13 +146,10 @@ and, at Country level, the publication path:
       then the `Country(...)` call (a warm `Country` call serves `var/` and
       does not touch the wave file). Before a default
       country rebuild descends into wave loading, it still evicts existing
-      hashless wave parquets for that table (GH #479), except one whose launch
-      stamp names the current inputs: another process on the same data root may
-      just have written it (GH #1748). So deleting only `var/{table}.parquet`
-      no longer re-runs scripts whose inputs have not changed; `cache clear`
-      does. If a rebuild ends with no output for a requested wave that declares
-      the table, the call raises `LostWaveError` naming the wave, instead of
-      serving the table without it. A producer that writes
+      hashless wave parquets for that table (GH #479). While another process
+      rebuilds the same table on the same data root, those whose launch stamp
+      names the current inputs stay, as that process may not have read them
+      yet (GH #1748; `var/{table}.build.lock`). A producer that writes
       its own `lsms_cache_hash` (Uganda crop) is checked against it as well.
 - **No computable expected hash.** The gate treats freshness as unverifiable,
   not as a hash mismatch. Other eligibility and read checks still apply.

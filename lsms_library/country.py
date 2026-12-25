@@ -83,9 +83,10 @@ from .currency import CURRENCY_LEVEL, attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
+from . import _build_turns
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
-                     LabelUnavailableError, LostWaveError, UnitsUnavailableError,
+                     LabelUnavailableError, UnitsUnavailableError,
                      UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import (
     build_transform, build_transforms_fingerprint,
@@ -137,7 +138,6 @@ import stat
 import warnings
 from pathlib import Path
 import shutil
-import threading
 import subprocess
 import tempfile
 import json
@@ -6145,7 +6145,6 @@ class Country:
 
         if isinstance(df, dict):
             return df
-        self._refuse_lost_waves(df, method_name)
 
         if isinstance(df, pd.DataFrame):
             # GH #1234: a missing `u` is U_UNKNOWN on EVERY route, cold or warm.
@@ -6952,9 +6951,6 @@ class Country:
         moves no build fingerprint.
         """
         reason = miss_reason or "unknown"
-        watch = self.__dict__.get("_wave_watch", {}).get((threading.get_ident(), method_name))
-        if watch is not None:
-            watch["rebuilt"] = True  # GH #1748: _refuse_lost_waves judges this call
         if reason.startswith("LSMS_NO_CACHE"):
             return  # requested, and expected on every call
         now = frozenset(str(w) for w in build_waves)
@@ -7069,9 +7065,6 @@ class Country:
         """
         if _borrowed_input and _recover_unreadable:
             raise ValueError('Borrowed Make input admission cannot evict a live cache')
-        # GH #1748: what this call asks for, for _refuse_lost_waves.
-        self.__dict__.setdefault("_wave_watch", {})[threading.get_ident(), method_name] = {
-            "asked": [str(w) for w in waves], "rebuilt": False}
         cache_exists = cache_path.exists()
 
         # v0.7.0/v0.8.0: best-effort cache read.  If a parquet exists
@@ -7492,15 +7485,17 @@ class Country:
         Stamped parquets, including YAML outputs and the opted-in Uganda
         crop scripts, have their own Wave gates and are left alone.
 
-        So is a script output whose launch stamp (GH #2079) names the current
-        inputs of every visit of its folder: the Wave gate serves exactly that
-        file, and another process on this root may have written it a moment
-        ago and not have read it yet.  Deleting it there lost the wave
-        (GH #1748).
+        While another process rebuilds this table on the same data root, a
+        file whose launch stamp (GH #2079) names the current inputs is left
+        alone too: that process may have just written it and not have read it
+        yet, and deleting it lost the wave (GH #1748, :mod:`._build_turns`).
         """
+        with _build_turns.rebuild(_build_lock(self, method_name)) as others:
+            self._delete_hashless_wave_caches(method_name, keep_current=others)
+
+    def _delete_hashless_wave_caches(self, method_name: str, *, keep_current: bool) -> None:
+        """The deletion itself; *keep_current* spares files in use elsewhere."""
         country_root = data_root(self.name)
-        if not country_root.exists():
-            return
         # Glob matches round-name dirs too (Nigeria 2012Q3/, 2013Q1/),
         # mirroring clear_cache's discovery.
         for p in country_root.glob(f"*/_/{method_name}.parquet"):
@@ -7508,18 +7503,20 @@ class Country:
                 continue
             try:
                 if (read_parquet_cache_hash(p) is None
-                        and not self._wave_file_is_current(p, method_name)):
+                        and not (keep_current and self._wave_file_is_current(p, method_name))):
                     p.unlink()
                     logger.debug(f"v0.8.0 evicted hashless stale wave cache: {p}")
             except OSError:
                 pass
 
     def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
-        """Does *path*'s launch stamp prove the current inputs of all its visits?
+        """Does *path*'s launch stamp name the current inputs of all its visits?
 
+        The stamp names inputs, not what the script managed to read, so this
+        never spares a file on its own: see :meth:`_evict_hashless_wave_caches`.
         Never for a table with declared ``Cache Dependencies`` (the stamp does
         not cover the sibling table), nor under ``LSMS_NO_CACHE`` in a country
-        with no ``_/Makefile``, where this eviction is what makes the lever
+        with no ``_/Makefile``, where the eviction is what makes the lever
         rebuild (GH #479); elsewhere the Wave gate itself applies the lever.
         """
         if (method_name in self._country_cache_dependencies
@@ -7538,67 +7535,6 @@ class Country:
                     for visit in visits)
         except (OSError, ValueError):  # unreadable: evict it, as before
             return False
-
-    def _refuse_lost_waves(self, df: Any, method_name: str) -> None:
-        """Raise if this call's rebuild has no answer for a wave it asked for.
-
-        GH #1748.  A wave that declares the table is answered if the country
-        parquet's recorded coverage names it (a zero-row output counts, GH
-        #1590), or it has rows in *df*, or its own current file holds no row
-        of it: a concurrent writer may have replaced the country parquet, or a
-        date lookup may not have published one.  Anything else is a wave lost
-        during the build, not an absence.
-
-        Judges only a call that rebuilt through the default backend: the make
-        backend records no coverage.  Reached only from ``_finalize_result``,
-        which no build fingerprint includes.
-        """
-        watch = self.__dict__.get("_wave_watch", {}).pop(
-            (threading.get_ident(), method_name), None)
-        if (watch is None or not watch["rebuilt"] or method_name in JSON_CACHE_METHODS
-                or not isinstance(df, pd.DataFrame) or _is_constructed_empty(df)):
-            return
-        served = (set(df.index.get_level_values("t").unique().map(str))
-                  if "t" in df.index.names else set())
-        missing = [w for w in dict.fromkeys(watch["asked"])
-                   if w not in served and method_name in self[w].data_scheme]
-        if not missing:
-            return
-        covered = read_parquet_cache_waves(data_root(self.name) / "var" / f"{method_name}.parquet")
-        if covered is None:
-            return  # nothing recorded: no evidence either way
-        covered = set(map(str, covered))
-        date_lookup = method_name == "interview_date" and _CONVERSION_DATE_LOOKUP.get() is self
-
-        def answered(w):
-            if w in covered:
-                return True
-            if (self[w].resources or {}).get(method_name):
-                # In memory, so nobody can remove it; a date lookup may leave
-                # the country parquet, and its coverage, as it found them.
-                return date_lookup
-            for path in self[w]._script_parquet_candidates(method_name):
-                if path.is_file() and self._wave_file_is_current(path, method_name):
-                    import pyarrow.parquet as pq
-                    try:
-                        rows = pq.read_table(path, columns=["t"])
-                    except (OSError, ValueError):
-                        return False
-                    if "t" not in rows.column_names:
-                        return rows.num_rows == 0
-                    return w not in set(map(str, rows["t"].unique().to_pylist()))
-            return False
-
-        lost = [w for w in missing if not answered(w)]
-        if lost:
-            raise LostWaveError(
-                f"{self.name}/{method_name}: this build has no output for "
-                f"{', '.join(lost)}, which {'declares' if len(lost) == 1 else 'declare'} "
-                f"the table; refusing to serve the table without it.  Another process "
-                f"on the same data root may have removed the wave's file: call again.  "
-                f"If it recurs, use a data root of your own (LSMS_DATA_DIR), or check "
-                f"that the wave's script writes {method_name}.parquet (GH #1748).",
-                country=self.name, table=method_name, waves=lost)
 
     def _evict_stale_country_cache(self, method_name: str) -> None:
         """Delete the L2-country parquet before the COUNTRY-level fallback runs.
@@ -12854,7 +12790,7 @@ class Country:
             # INTERNALLY -- the v-join's `sample()`, the market / location /
             # valuation lookups -- do not report on waves the caller did not
             # ask for.  `functools.wraps` carries the name and doc set above.
-            method = outermost_call(method)
+            method = outermost_call(_build_turns.table_call(method))
             # GH #1983: source reads made while this table is served file their
             # missing-code reports under it.
             method = _missing_codes.table_scope(self.name, name)(method)
@@ -14825,13 +14761,21 @@ def _wave_stamp_json(country, table: str, folders=None) -> str | None:
     return json.dumps(stamps, sort_keys=True)
 
 
+def _build_lock(country, table: str) -> Path:
+    return data_root(country.name) / "var" / f"{table}.build.lock"
+
+
 @contextmanager
 def _launch_wave_stamp(wave, table: str):
-    """Scope a launch of *wave*'s *table* producer: its child gets the stamp."""
+    """Scope a launch of *wave*'s *table* producer: its child gets the stamp.
+
+    Until the scope ends, a rebuild elsewhere does not delete the output
+    (GH #1748): callers keep it open until they have read the file."""
     token = _WAVE_STAMP_SCOPE.set(
         _wave_stamp_json(wave.country, table, folders={wave.wave_folder}))
     try:
-        yield
+        with _build_turns.launch(_build_lock(wave.country, table)):
+            yield
     finally:
         _WAVE_STAMP_SCOPE.reset(token)
 
