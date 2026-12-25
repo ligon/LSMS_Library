@@ -61,18 +61,20 @@
 
 ## Follow-up: the visit rule in 2019-20 and 2009-10 (approved 2026-12-24)
 
-- One helper, `with_visits`, for 2009-10, 2018-19 and 2019-20.  88 rows change
+- One helper, `with_visits`, for 2009-10, 2018-19 and 2019-20.  Round one changed 88 rows
   from `no-answer` to `unobserved`: 2019-20 34 (`hh_crp1`), 9 (`hh_crp2`), 7 on
   each animal gate; 2009-10 5 (4A), 7 (4B), 4 on each animal gate.
 - 2009-10's cover has `visit` (when the household form was completed): the
   gate's own visit on 6 of the 24, which stay `no-answer`.  So 82 of the 88 change.
   The same rule keeps 1021001107's 3 animal gates and 2015-16's H1710201 (3).
-- 2010-11 (103) and 2013-14 (1): no status, row or answer for visit 1, now
-  `unobserved` (maintainer, 2026-12-24).
+- Of the 110 put to the maintainer on 2026-12-24, 104 change to `unobserved`.
+  In 2010-11 (103) and 2013-14 (1) there is no completed or partial visit-1
+  status, relevant row or answer. The separate rule for visit 2 is unchanged.
 - In 2009-10 the six files of Sections 3 to 5 list the same 5,792 parcels, so
   a row with only a parcel number is no record of a visit.  88 further blanks
   (24, 58, 2, 2, 2) rested on such rows alone: 63 now `unobserved`; the cover
-  names the visit of the other 25, which stay.
+  names the visit of the other 25, which stay. Applying the decision to those
+  additional 63 is an inference. In all, 82 + 104 + 63 = 249 responses change.
 - Write source paths out in the wave script.  A path built from a pattern is
   not in the wave's cache hash.
 
