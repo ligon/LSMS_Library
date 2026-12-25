@@ -23,7 +23,7 @@ Four readings were settled while building stage 1:
 - =SearchWindow= is blank on that household's quarter rows, since the window depends on the regime.
 - =NormalPeriod= is given on =average= rows only.
 
-One changed while building Malawi's distance (issue 2291, ledger =.coder/ledger/2291-malawi-residence.md=). In 2019-20 the field is 0 or at least 5 km, and a 0 covers households the 2016-17 cover puts 1 to 5 km away. So that wave is served =under 5 km= and =5 km or more=, and its row in the table "Malawi's classes" below, which puts 67 percent at most 1 km away, is wrong for the first two columns. The maintainer has been asked to confirm these labels.
+One changed while building Malawi's distance (issue 2291, ledger =.coder/ledger/2291-malawi-residence.md=). In 2019-20 the field is 0 or at least 5 km, and a 0 covers households the 2016-17 cover puts 1 to 5 km away. So that wave is served =under 5 km= and =5 km or more=, and its row in the table "Malawi's classes" below, which puts 67 percent at most 1 km away, is wrong for the first two columns. The maintainer confirmed these labels on 2026-12-24.
 
 One was settled while building Ethiopia: a withheld start is blank and its row carries a registry key in the optional column =Derivation=. Only Ethiopia has it.
 

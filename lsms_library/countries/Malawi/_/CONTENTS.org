@@ -31,11 +31,13 @@ two decimals.  In 2019-20 it is whole kilometres, 0 or at least 5, and its label
 their 2016 location.  Of the 381 that were over 1 and up to 5 km from baseline in 2016-17,
 362 read 0 in 2019-20.  So a 0 there is served =under 5 km=, and the waves compare at 5 km
 only.  Two warnings:
-- 29 households are recorded at exactly 5, and are =5 km or more=.  In 2016-17 some were a
-  little nearer and some a little farther.
-- 72 households that were over 5 km away in 2016-17 read 0 in 2019-20 although the cover
-  also says they had not moved since 2016.  The covers contradict each other; the band
-  follows the 2019-20 one.
+- Exactly 5 km falls on opposite sides.  In 2019-20 it is =5 km or more= (29 households), in
+  the earlier waves =over 1 to 5 km= (2 in 2013-14).  Of the 29, 19 were nearer than 5 km in
+  2016-17, 7 of them within 1 km, and two were 27 and 62 km away.
+- 72 households that were over 5 km away in 2016-17 read 0 in 2019-20, although the cover
+  also puts them 0 km from their 2016 location.  That 0 too means less than about 5 km, so
+  a short move or the rounding could explain the 19 that were 5 to 10 km away.  For the
+  other 53 the covers contradict each other.  The band follows the 2019-20 cover.
 
 *Reading the rest.*  Exactly 1 km (4 households in 2013-14, 2 in 2016-17) is =at most 1 km=,
 and exactly 5 km (2 in 2013-14) is =over 1 to 5 km=.  =unrecorded= is a panel household whose
@@ -4561,8 +4563,9 @@ stayer flag: 453 of the 1,443 households within 1 km have =mover= = 1.
 
 /Corrected 2026-12-23 (GH #2291):/ *in 2019-20 a stayer is not a household within 1 km.*
 The field is 0 or at least 5 there, and a 0 means under about 5 km.  By the 2016-17 cover,
-the 2,136 stayers of 2019-20 are 1,631 households at most 1 km away and not moved since,
-362 over 1 to 5 km, 72 over 5 km, and 71 that moved after 2016 and cannot be told.
+the 2,136 stayers of 2019-20 are 1,631 households at most 1 km away and less than about 5 km
+from their 2016 location, 362 over 1 to 5 km, 72 over 5 km, and 71 that moved after 2016 and
+cannot be told.
 - The coordinates stand: the 1,631 alone cover all 102 EAs, at least 4 in each, and give
   the same fix in every one.
 - =Region= / =District= / =Rural= come from an EA's first stayer.  In 17 EAs that household

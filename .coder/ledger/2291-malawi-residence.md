@@ -33,7 +33,7 @@ Serve each panel household's distance from its 2010 location as a band, for 2013
   filled for Malawi (decision 1(a) of the design), and are left for Tanzania to register.
 - **2019-20 has its own two labels.** Its field is 0 or at least 5 km. The ruling's three
   bands would call 362 households "at most 1 km" that the previous cover puts 1 to 5 km
-  away. Put to the maintainer; `BANDS` is the one place to change.
+  away. Confirmed by the maintainer on 2026-12-24; `BANDS` is the one place to change.
 - **A limit belongs to the nearer band**, as in `ihps_baseline_status`.
 - **A changed cover stops the build**: the distance blank for every panel household or
   absent, a distance on a cross-section household, an id shape that does not match its file,
