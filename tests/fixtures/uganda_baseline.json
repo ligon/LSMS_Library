@@ -1906,12 +1906,12 @@
       "Onset",
       "Year"
     ],
-    "content_hash": "8f978f16ef7d9f8d5bcd1fee28fc5dd9d9a8409963ab724ae4eeda64cdf5059f",
+    "content_hash": "10e58ae7e3746d7911358fe692acf40864c8247bc44ce6cb32c291f4705649c7",
     "dtypes": {
-      "AffectedAssets": "string",
-      "AffectedConsumption": "string",
-      "AffectedIncome": "string",
-      "AffectedProduction": "string",
+      "AffectedAssets": "boolean",
+      "AffectedConsumption": "boolean",
+      "AffectedIncome": "boolean",
+      "AffectedProduction": "boolean",
       "Derivation": "string",
       "Duration": "float64",
       "Experienced": "boolean",
