@@ -374,10 +374,12 @@ _EXCLUDED_CALLABLES = frozenset({
     # run_make_target, so without this exclusion re-wording the warning would
     # move every table's fingerprint.
     "lsms_library.country._warn_intree_parquet_artefact",
-    # GH #1069: only formats the bare RuntimeError at exhausted routes.
+    # GH #1069: the bare RuntimeError and the text it shares with the
+    # exhausted LostWaveError diagnostic (GH #1748).
     # Preserve the caller's raise/admission policy in the build fingerprint,
     # not the terminal diagnostic text. This does not exclude any selector.
     "lsms_library.country._rebuild_failure_error",
+    "lsms_library.country._rebuild_failure_message",
     # GH #1069 (ruling R12 a): the rest of the cache MECHANISM.  Each decides
     # whether an existing artefact is served, deleted, fetched or reported;
     # none writes a byte of a build's output, and the content callees they

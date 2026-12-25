@@ -2007,8 +2007,13 @@ def _rebuild_failure_error(country_name: str, method_name: str) -> RuntimeError:
     table via any path.  Message enumerates the common root causes
     so callers can diagnose without reading the library source.
     """
+    return RuntimeError(_rebuild_failure_message(country_name, method_name))
+
+
+def _rebuild_failure_message(country_name: str, method_name: str) -> str:
+    """Describe exhausted fallbacks for both ordinary and lost-wave failures."""
     var_path = data_root(country_name) / "var" / f"{method_name}.parquet"
-    return RuntimeError(
+    return (
         f"Could not materialize {country_name}/{method_name}: no wave-level "
         f"build succeeded and no cached parquet was found at {var_path}.\n\n"
         f"Common causes:\n"
@@ -9730,7 +9735,9 @@ class Country:
                 if exhausted:
                     # Keep the diagnostic, including the attempted cache path
                     # (#381), when every producer failed to materialize a file.
-                    message += f"\n\n{_rebuild_failure_error(self.name, method_name)}"
+                    raise LostWaveError(
+                        f"{message}\n\n{_rebuild_failure_message(self.name, method_name)}",
+                        self.name, method_name, lost)
                 raise LostWaveError(message, self.name, method_name, lost)
             return frame
 

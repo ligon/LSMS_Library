@@ -175,6 +175,19 @@ def test_an_unproductive_script_refuses_a_short_result_and_retries(survey, monke
     assert set(c.facts().index.get_level_values("t")) == {A, B}
 
 
+def test_exhausted_wave_error_keeps_the_materialization_diagnostic(survey):
+    for wave in (A, B):
+        script = survey.script.parents[2] / wave / "_" / "facts.py"
+        script.write_text("# exits successfully without writing a file\n")
+    with pytest.raises(C.LostWaveError) as exc:
+        survey.facts()
+    assert exc.value.waves == (A, B)
+    assert f"Could not materialize {NAME}/facts" in str(exc.value)
+    assert str(survey.country_file) in str(exc.value)
+    assert not survey.country_file.exists()
+    assert _free(survey.lock)
+
+
 @pytest.mark.parametrize("backend", ["dvc", "make"])
 def test_existing_country_rows_cannot_answer_for_a_changed_script(survey, monkeypatch, backend):
     assert survey.facts() == {A: 1.0, B: 1.0}

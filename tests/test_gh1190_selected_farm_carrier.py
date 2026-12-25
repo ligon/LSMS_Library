@@ -361,6 +361,9 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         'derive_partial_sum_hours': 'labor, layout',
         '_summed_hours_rows': 'hours, layout',
         '_plot_hours_sources': 'wave, table',
+        # GH #2142 adds two source replay helpers for plot labor.
+        '_labor_days_as_summed': 'raw, whole',
+        'plot_labor_inputs': 'wave=None',
         'inputs_blank_area_unit_acres': 'wave',
         'inputs_partial_sum_hours': 'wave',
     }
@@ -384,6 +387,36 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         assert not fn.decorator_list and fn.returns is None and not getattr(fn, 'type_params', ())
         assert ast.dump(fn.args) == ast.dump(expected.args)
 
+    # GH #2142. Admit only the extra import, literal file map, two
+    # docstrings and the provenance column alongside the existing sums.
+    labor_import, = ast.parse(
+        "from lsms_library.labor_days import MEMBER_DAY_SUM, WEEKS_TIMES_DAYS, "
+        "line_keys, union_line_keys").body
+    added_import, = [n for n in new.body if ast.dump(n) == ast.dump(labor_import)]
+    new.body.remove(added_import)
+    for name in ('_sum_products', '_family_labor_pairs'):
+        before, = [n for n in old.body if isinstance(n, ast.FunctionDef) and n.name == name]
+        after, = [n for n in new.body if isinstance(n, ast.FunctionDef) and n.name == name]
+        assert ast.get_docstring(before) and ast.get_docstring(after)
+        after.body[0] = before.body[0]
+    labor, = [n for n in new.body
+              if isinstance(n, ast.FunctionDef) and n.name == 'assemble_plot_labor']
+    additions = ast.parse("""
+if 'Derivation' not in cat.columns:
+    cat['Derivation'] = pd.Series(pd.NA, index=cat.index, dtype='string')
+marks = union_line_keys(cat.loc[~unknown], keys)
+assert marks.index.equals(grp.index), 'plot_labor: keys and sums are grouped differently'
+grp['Derivation'] = marks
+out['Derivation'] = out['Derivation'].astype('string')
+""").body
+    for addition in additions:
+        added_statement, = [n for n in labor.body if ast.dump(n) == ast.dump(addition)]
+        labor.body.remove(added_statement)
+    native, = [n for n in labor.body if isinstance(n, ast.Assign)
+               and ast.unparse(n.targets[0]) == 'native']
+    assert ast.literal_eval(native.value.slice) == ['PersonDays', 'Wage', 'Derivation']
+    native.value.slice.elts.pop()
+
     # GH #2355: ``_age_months`` gave way to the shared rule, imported by name.
     shared, = ast.parse('from lsms_library.local_tools import age_in_months').body
     imported, = [n for n in new.body if ast.dump(n) == ast.dump(shared)]
@@ -398,7 +431,8 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
                 and any(a.name == 'conversion_table_matching_global' for a in n.names)]
     matcher.names = [a for a in matcher.names if a.name != 'conversion_table_matching_global']
     # GH #1967 adds only literal keys and source paths at module scope.
-    for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES'):
+    for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES',
+                 '_PLOT_LABOR_FILES'):
         assignment, = [n for n in new.body if isinstance(n, ast.Assign)
                        and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)
                        and n.targets[0].id == name]
