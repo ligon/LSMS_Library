@@ -113,3 +113,15 @@ def test_an_object_number_index_level_stays_text(tmp_path):
     y = _roundtrip(x, tmp_path)
     assert pd.api.types.is_string_dtype(y.index.dtype)
     assert list(y.index[:2]) == ["101", "102"] and pd.isna(y.index[2])
+
+
+def test_missing_sentinels_do_not_turn_flags_and_numbers_into_text(tmp_path):
+    x = pd.DataFrame({
+        "flag": pd.Series([True, False, pd.NaT, None], dtype=object),
+        "int": pd.Series([np.int64(1), 2, pd.NaT, pd.NA], dtype=object),
+        "real": pd.Series([1.5, 2, pd.NaT, np.nan], dtype=object),
+    })
+    y = _roundtrip(x, tmp_path)
+    assert y.dtypes.astype(str).tolist() == ["boolean", "Int64", "float64"]
+    pd.testing.assert_frame_equal(y.isna(), x.isna())
+    assert y.iloc[0].tolist() == [True, 1, 1.5]

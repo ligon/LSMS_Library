@@ -140,3 +140,25 @@ def test_a_frame_with_unique_keys_keeps_its_quotes_and_blanks():
     out = _collapse("country", _frame().iloc[1:])    # no duplicate key left
     price = out["Price"].droplevel(["t", "j", "u", "s"])
     assert price["h1"] == 9.0 and price["h2"] == 7.0 and pd.isna(price["h3"])
+
+
+@pytest.mark.parametrize("route", ["country", "feature"])
+@pytest.mark.parametrize("measure,total", [("Quantity", 5.0), ("Expenditure", 40.0)])
+@pytest.mark.parametrize("quotes", [[6.0, 6.0], [6.0, 9.0], [6.0, None]])
+def test_summing_one_measure_also_blanks_the_quote(route, measure, total, quotes):
+    frame = _frame()[[measure, "Price"]].copy()
+    frame.iloc[:2, 1] = quotes
+    frame["Detail"] = [None, "reported", None, None]
+    out = _collapse(route, frame).droplevel(["t", "j", "u", "s"])
+    assert out.loc["h1", measure] == total
+    assert pd.isna(out.loc["h1", "Price"])
+    assert out.loc["h1", "Detail"] == "reported"
+    assert out.loc["h2", "Price"] == 7.0 and pd.isna(out.loc["h3", "Price"])
+
+
+@pytest.mark.parametrize("route", ["country", "feature"])
+def test_no_price_is_blanked_without_an_additive_measure(route):
+    frame = _frame()[["Price"]].copy()
+    frame.iloc[1, 0] = frame.iloc[0, 0]
+    out = _collapse(route, frame).droplevel(["t", "j", "u", "s"])
+    assert out.loc["h1", "Price"] == 6.0

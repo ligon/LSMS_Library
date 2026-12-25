@@ -149,3 +149,12 @@ def test_malawi_full_read_and_free_text_still_fail(malawi_blob):
         lt.get_dataframe(MALAWI, convert_categoricals=False)
     with pytest.raises(ValueError, match="cannot be decoded"):
         lt.get_dataframe(MALAWI, convert_categoricals=False, columns=["case_id", "ag_d55_2oth"])
+
+
+def test_a_column_name_is_not_a_sequence_of_one_letter_names(tmp_path):
+    path = tmp_path / "ambiguous.dta"
+    frame = pd.DataFrame({"id": [22], "i": [2], "d": [6]})
+    frame.to_stata(path, write_index=False)
+    with pytest.raises(ValueError, match="columns"):
+        lt.get_dataframe(path, columns="id")
+    assert lt.get_dataframe(path, columns=("id",)).to_dict("list") == {"id": [22]}
