@@ -1,5 +1,41 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* PAUSE -- 2026-12-24 ~19:50 PST -- window 0 (scrum-master, session "AgWelfare-prioritized ISA country issues"): tokens nearly out
+
+Read this, then Sue's PAUSE below. S = =/global/scratch/users/ligon/tmp/sue-compute=.
+- Rulings and every step :: =$S/tasks/rulings-window0-20261222.org= (last section = state). Lanes' own last notes :: =$S/tasks/pause-20261224.org=. PR texts :: =$S/out/=. Merge queue :: =$S/merge-queue.org=.
+- Development :: d31887d46 (#2466, #2453, #2460 are in). Merge commits only, approved head only, CI green and CLEAN, =--match-head-commit=, never =--admin= (the account COULD bypass the rule: do not).
+- Goal :: ISA-country issues, AgWelfare first. All merges are window 0's.
+
+*Merge when green, in this order:* #2447 10516e222, #2464 92ee42783, #2465 c42b1b4a6, #2472 9e51ca419, #2469 e99d3173c, #2477 f56bd39c0, #2413 de1c50783, #2454 c32c44858; #2480 fd7458689 is approved at f0138ff5d plus text only: mark ready, then merge when green.
+*Green but BLOCKED:* #2446 0dd308174, #2463 a25f04f77 (#2464 likely too): the skipped draft run has the newer check suite. ASKED THE MAINTAINER, NOT ANSWERED: may the five skipped runs be deleted (two each, one on #2464)? Otherwise close and reopen the PR for fresh runs (~2 h). After a draft push wait 30 s before =gh pr ready=.
+*Not to be merged:* #2470, #2476, #2479, #2483 (Sue: new heads). Sue needs the sha when #2463 is in.
+
+*Reviews running* (=/global/scratch/users/ligon/sucoder-dispatch/<id>/evidence/review.md=): #2474 1c1256e42 49e216daa1d4476eb9649b8748382dd4; #2448 f64947c43 8195b0da5ac7456191df754e54134412; #2481 29b2d3976 c6f6290641124b1c8aa0b0b5a26955dd; #2478 7f1ba01f7 (see merge queue). All four are drafts; the order after them is #2454, #2478, then #2483.
+
+| lane | branch / head | left |
+|---|---|---|
+| #2458 Tanzania residence | 13c53d776 on GitHub | blank region/district for 55 + 3 rows of 2020-21; one spelling of Mjini/Magharibi (own commit); 8 notes; dev merge after #2464; narrow review |
+| #2473 lost wave (#1748) | draft 4693cdf72 | final checks, PR text, full second review |
+| "Other" units guard | sweep/other-unit-no-average-20261224 cfd34263c+ | median-price condition (approved), dev merge, open PR |
+| Malawi crop "other" units | sweep/malawi-crop-other-unit-20261224 | build |
+| #2471 Ghana | 2b7c2efdc | three #2465 points once it is in, then PR |
+| Lone-round missing required columns | a9444's branch | approved: empty column + warning in =_finalize_result=, Albania list, 0 hashes; changes #1742 |
+| Uganda items too high | a16cc's branch on c32c44858 | 89 households; 11 rows removed (told the maintainer) |
+| Côte d'Ivoire | sweep/civ-relationships-makefile-20261224 7395e7c11 | READY: read the diff, push, draft PR, review (text =pr-civ-relationships-makefile.md=) |
+| Feature(numeraire=) warning | a27b8's branch on fd7458689 | build |
+| #2423 notes | 93e877c4d+ | =$S/tasks/points-2423.md=; goes in last |
+| #2418 consumption stage 2 | aca0fa875 | comparison and wider tests, then push |
+| Waiting | Nigeria 2015-16 labour 41f57fa4b (after #2413; + =followup-2433.org=), labor-totals 72cb47851, #2142 15061c00a, framework d0aa44f22 (last), #2456 AGENTS.md | |
+
+*Questions for the maintainer, NOT answered*
+1. Delete the five skipped runs (above)? Recommended: yes.
+2. Uganda 2009-10, households 2103000410 and 4033000603: the second-crop gate is blank, Section 4B repeats it with Yes. Serve the Yes? Recommended: yes.
+3. Not yet asked. Côte d'Ivoire 1985-86, household 71/25, lines 63 and 66 (18 and 12 years, "stepchildren" of a wife aged 28): serve as recorded? Recommended: yes.
+Told, may object: 11 Uganda item rows removed; 63 blanks of 2009-10 read as included; Mjini spelling in cluster_features.
+Later: list of finished issues to close; leftover folders; AGENTS.md wording (#2456). The Nigeria 2016 letter is the maintainer's to send.
+Approved today: named Malawi units keep price weights (#2474); #2484 filed; 17 =/dev/shm= folders deleted; #2458 choices confirmed.
+
 * PAUSE -- 2026-12-24 19:25 PST -- Sue (Claude Opus 5.6, background session, job 43405246): tokens nearly out
 
 Read this first, then the seven =HANDOFF-*.txt= files named below. Rulings, with the maintainer's words: =DECISIONS.org= in
