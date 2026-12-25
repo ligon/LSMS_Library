@@ -21,6 +21,7 @@ def _food():
 
 def test_only_the_estimated_weight_of_tea_is_withheld():
     food, guard = _food(), ll.Country('Mali')._no_kg_factor_cells()
+    assert list(guard) == [(TEA, None)]                     # no other food, every unit
     before, after = food_kg_factors(food), food_kg_factors(food, no_kg=guard)
     t, j, u = (food.index.get_level_values(n) for n in 'tju')
     target = (t == '2014-15') & (j == TEA) & u.isin(['Paquet', 'Tas'])

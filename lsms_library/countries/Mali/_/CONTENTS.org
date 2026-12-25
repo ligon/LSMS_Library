@@ -6955,8 +6955,9 @@ household purchase found them.  =harmonize_food= now gives one name:
 
 /Tea is =Thé= in every wave/, in foods and in prices (maintainer, 2026-12-24; Niger has the
 same ruling).  In 2014-15 it is the household that changed name, on 4,062 rows.  Only the name
-changed: tea shares no (food, unit) weight across the waves, because 2018-19 and 2021-22 have
-the survey's own kilograms.  =Thé en boisson chaude pris hors du domicile= stays apart.
+changed: the later waves give 2014-15 tea no weight, because they record no tea purchase in
+kilograms or grams, and their own kilograms do not count as one.
+=Thé en boisson chaude pris hors du domicile= stays apart.
 
 /2014-15 tea has no estimated kilograms/ (=no_kg_factor.yml=; maintainer, 2026-12-24).  Only 7
 purchases are in kilograms, at 75 to 3,000 FCFA a kilogram.  So 4,026 of the 4,062 rows used to get
