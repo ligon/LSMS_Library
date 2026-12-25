@@ -175,6 +175,7 @@ def _inputs(key, wave):
 
     ``kg_per_unit`` is the published figure used, by the ``region`` of the household.
     """
+    from lsms_library.country import _apply_build_categorical_mappings
     if wave != '2019-20':
         raise ValueError(f'{key} applies only to 2019-20')
     with contextlib.chdir(HERE):
@@ -183,7 +184,8 @@ def _inputs(key, wave):
                          .assign(food_obs=lambda x, half=half: [f'{half}:{n}' for n in range(len(x))])
                          for half, path in FILES.items()]).set_index('food_obs')
         # One household per line, so that no two lines share a served row.
-        own = _canonical(_lines_read(lines, key).assign(j=lines['j'] + '|' + lines['food_obs'])).reset_index()
+        own = _canonical(_lines_read(lines, key).assign(j=lines['j'] + '|' + lines['food_obs']))
+    own = _apply_build_categorical_mappings('Malawi', own).reset_index()   # 'kg' is served as 'Kilogramme'
     own[['i', 'food_obs']] = own['i'].str.rsplit('|', n=1, expand=True)
     lines = lines.set_index('food_obs')
     out = raw.reindex(own['food_obs'])[[c for c in raw.columns if c in columns_dict]]
