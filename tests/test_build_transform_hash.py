@@ -1013,7 +1013,13 @@ _MECHANISM = (
 # Callables the walk reached ONLY through the mechanism above, so excluding it
 # also drops them.  Each is mechanism in its own right; a content callee here
 # would be an under-invalidation, which is what this pin exists to catch.
-_MECHANISM_ONLY_CALLEES = set()   # measured empty: ledger sweep-cache-20261220 §7.1
+# Measured empty at ledger sweep-cache-20261220 §7.1; GH #1748 split the wave
+# eviction and gave it the build lock.
+_MECHANISM_ONLY_CALLEES = {
+    "lsms_library.country.Country._delete_hashless_wave_caches",
+    "lsms_library.country.Country._wave_file_is_current",
+    "lsms_library.country._build_lock",
+}
 
 
 def _closure_names(excluded):
@@ -1190,7 +1196,9 @@ def test_wave_launch_stamp_is_reached_and_excluded():
     reached = set(_WAVE_STAMP_HELPERS) - _WAVE_STAMP_GATE_ONLY
     assert reached <= without, sorted(reached - without)
     assert not set(_WAVE_STAMP_HELPERS) & with_exclusion
-    assert not (without - with_exclusion - set(_WAVE_STAMP_HELPERS))
+    # GH #1748: the launch also takes the build lock, which names one file.
+    assert (without - with_exclusion - set(_WAVE_STAMP_HELPERS)
+            == {"lsms_library.country._build_lock"})
 
 
 def test_editing_the_wave_launch_stamp_moves_no_hash(monkeypatch):

@@ -254,10 +254,9 @@ def test_only_a_current_file_is_spared_and_only_while_it_is_used(survey):
 
 def test_a_table_with_sibling_dependencies_is_never_spared(survey, monkeypatch):
     survey.facts()
-    c = survey.country()
-    assert c._wave_file_is_current(survey.wave_file, "facts")
+    assert survey.country()._wave_file_is_current(survey.wave_file, "facts")
     monkeypatch.setattr(C.Country, "_country_cache_dependencies", {"facts": ["other"]})
-    assert not c._wave_file_is_current(survey.wave_file, "facts")
+    assert not survey.country()._wave_file_is_current(survey.wave_file, "facts")
 
 
 def test_without_file_locks_everything_is_as_before(survey, monkeypatch):

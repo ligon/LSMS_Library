@@ -95,30 +95,38 @@ def rebuild(path):
 
 
 @contextmanager
-def launch(path):
-    """Hold the lock from a wave script's launch until its file is read."""
-    fd = None if path in (_HELD.get() or ()) else _open(path)
+def _call():
+    """One table call; the outermost gives up its locks at the end."""
+    if _HELD.get() is not None:
+        yield
+        return
+    held = {}
+    token = _HELD.set(held)
     try:
-        if fd is not None:
-            _share(fd)
         yield
     finally:
-        if fd is not None:
+        _HELD.reset(token)
+        for fd in held.values():
             os.close(fd)
 
 
+@contextmanager
+def launch(path):
+    """Hold the lock from a wave script's launch until its file is read."""
+    with _call():
+        held = _HELD.get()
+        if path not in held and (fd := _open(path)) is not None:
+            if _share(fd):
+                held[path] = fd
+            else:
+                os.close(fd)
+        yield
+
+
 def table_call(fn):
-    """Wrap a generated table method; the outermost call ends its locks."""
+    """Wrap a generated table method in :func:`_call`."""
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
-        if _HELD.get() is not None:
+        with _call():
             return fn(*args, **kwargs)
-        held = {}
-        token = _HELD.set(held)
-        try:
-            return fn(*args, **kwargs)
-        finally:
-            _HELD.reset(token)
-            for fd in held.values():
-                os.close(fd)
     return wrapper
