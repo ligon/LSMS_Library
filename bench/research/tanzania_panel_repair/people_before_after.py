@@ -16,7 +16,7 @@ def pairs(u):
         s=[m[t] for t in ALL if t in m]
         for x,y in itertools.combinations(s,2): out[(x,y)]=(share(x,y),s.index(y)-s.index(x)==1)
     return out
-base=json.loads(subprocess.check_output(['git','-C',T+'../../..','show','48d407485:lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
+base=json.loads(subprocess.check_output(['git','-C',T+'../../..','show',os.environ.get('BASE_REF','48d407485')+':lsms_library/countries/Tanzania/_/updated_ids.json'])); head=json.load(open(T+'_/updated_ids.json'))
 B,Hd=pairs(base),pairs(head)
 rows=[]
 for x,y in itertools.combinations(ALL,2):
@@ -27,5 +27,5 @@ lost={k:v for k,v in B.items() if k not in Hd}; add={k:v for k,v in Hd.items() i
 f=lambda D,c:{n:sum(1 for v in D.values() if v[1]==c and ((v[0] or 0)>0)==g) for n,g in (('share a person',True),('share nobody / not checkable',False))}
 print('links gone: next served',f(lost,True),'other',f(lost,False)); print('links new: next served',f(add,True),'other',f(add,False))
 still=[(k,v) for k,v in Hd.items() if v[0]==0 and v[1]]; print('next-served links sharing nobody at head',still)
-nx=[k for k,v in lost.items() if v[1] and (v[0] or 0)>0]; print('right next-served links gone',nx)
+nx=sorted(k for k,v in lost.items() if v[1] and (v[0] or 0)>0); print('right next-served links gone',nx)
 oth=[(k,v[0]) for k,v in lost.items() if not v[1] and (v[0] or 0)>0]; import collections; print('right other links gone by pair',collections.Counter((k[0][0],k[1][0]) for k,_ in oth))

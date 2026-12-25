@@ -1,9 +1,9 @@
 """Every table, base against head, after giving the listed households their new id.
 BUILDS holds the pickles build_tables.py wrote: BUILDS/base*/ and BUILDS/head*/."""
 import pandas as pd,pickle,os,glob,csv,json,collections,warnings; warnings.simplefilter('ignore')
-S=os.environ['BUILDS']+'/'; W=os.path.dirname(os.path.abspath(__file__))+'/results/'
+S=os.environ['BUILDS']+'/'; W=os.environ.get('RESULTS',os.path.dirname(os.path.abspath(__file__))+'/results')+'/'      # RESULTS: the directory of changed_ids.csv
 ch=list(csv.DictReader(open(W+'changed_ids.csv')))
-new={(r['round'],r['old_served_id']):r['new_served_id'] for r in ch}; assert len(new)==128
+new={(r['round'],r['old_served_id']):r['new_served_id'] for r in ch}; assert len(new)==len(ch); print('listed households',len(ch))
 B={os.path.basename(p):p for p in glob.glob(S+'base*/*.pkl')}; H={os.path.basename(p):p for p in glob.glob(S+'head*/*.pkl')}
 print('tables base',len(B),'head',len(H),'missing',sorted(set(B)^set(H)))
 def flat(d): d=d.reset_index(); d.columns=[str(x) for x in d.columns]; return d

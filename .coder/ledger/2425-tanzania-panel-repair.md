@@ -32,7 +32,7 @@ person number (UPI, or the 2019-20 and 2020-21 individual keys).
   round." This is what the repair rule rests on.
 
 **The idiosyncrasy that matters.** Rounds 3 and 4 use the same number format and share 1,857 number strings for
-unrelated households, and a suffix of 001 does not mean "the original household": it means "holds member 1 of
+unrelated households, and a suffix of 001 does not mean "the original household": it (almost always) means "holds member 1 of
 the household it came from". A split-off that kept its own member 1 has 001 too, so one 2008-09 household can
 have several 001 households in a later round. `map_08_15` ranks those by lowest UPHI **afresh in every round**,
 so when one of them is missing from the ranking the next takes its rank, and its id. One is missing when it was not
@@ -243,7 +243,8 @@ Household 1 was not in the 2014-15 sample, so household 2 moved up to rank 1.
 ## 7. Not checked
 
 - (Tables: built in section 8.)
-- The 32 links 2012-13 to 2020-21 have no person key. They are called wrong because their 2014-15 end is a
+- The 32 links 2012-13 to 2020-21: the 2020-21 key has other person numbers, but its (`y4_hhid`, `indidy4`) leads to the round 4
+  roster (found in the review of PR #2447). All 32 share nobody. Before that they were called wrong because their 2014-15 end is a
   Refresh household with no earlier member.
 - The prefix `Y3-` is my choice. Any form works that no round uses.
 
@@ -284,8 +285,8 @@ cover households under the crosswalk (`results/consistency.txt`), except the six
 | 2014-15 to 2020-21 | 3,042 (1) | 3,042 (0) |
 
 86 links gone, all with nobody shared; 20 new, all with somebody shared. Over a round in between, 30 pairs that share a
-person no longer have the same id (27 from 2008-09, 3 from 2010-11); the other 10 of the 40 in section 3 end in 2019-20,
-through 2014-15. Three such pairs from 2008-09 to 2012-13 now have the same id and share nobody; each step between shares somebody.
+person no longer have the same id (27 from 2008-09, 3 from 2010-11). Of the other 10 of the 40 in section 3, 9 end in 2019-20,
+through 2014-15, and the tenth is 0771-001, whose link this change keeps. So 39 are lost. Three such pairs from 2008-09 to 2012-13 now have the same id and share nobody; each step between shares somebody.
 
 **Other checks**
 - `check_panel_consistency`: passes; its two warnings are on base too (2008-09 has no map; 764 of 8,108 entries name an
@@ -304,7 +305,8 @@ through 2014-15. Three such pairs from 2008-09 to 2012-13 now have the same id a
 - Mutants (`mutants.py`): 18 faults put back one at a time, in the rule, the sources and the JSON; all 18 are caught, 16
   of them without survey data.
 - Tests. The two crosswalk files are the same in every commit named here.
-  - With data, at be8968f0e: 16 files on ids, samples and derivations, 1,427 passed, 97 skipped as declared, 1 failed (a GhanaLSS build
+  - With data, at be8968f0e: 16 files on ids, samples and derivations, 1,427 passed, 97 skipped (corrected later: 16 of
+    these are GhanaAHIES tests whose build ran out of memory; in the review of PR #2447 15 of them ran and passed), 1 failed (a GhanaLSS build
     killed for lack of memory; its file passes when run alone, at 4d9d95985). 50 Tanzania files: 1,071 passed, none skipped.
   - With data, after merging development 98642e781 (d221ed058): 8 files, 965 passed, none skipped.
   - Without data, whole suite, at be8968f0e: 23,225 passed, 7,492 skipped, 1 failed
@@ -313,7 +315,7 @@ through 2014-15. Three such pairs from 2008-09 to 2012-13 now have the same id a
 - The table builds, hashes and persons above were measured at c9621e3e9 and be8968f0e against development 48d407485. The merge of
   98642e781 changes no Tanzania file; the tables were not built again after it.
 
-**Not checked.** The 32 former links from 2012-13 to 2020-21 have no common person key. `household_residence` (issue
+**Checked later.** The 32 former links from 2012-13 to 2020-21 share nobody (see section 7). **Not checked.** `household_residence` (issue
 2290) is not on development; when both are, 32 becomes 31 and 1,722 becomes 1,723 in the places listed in section 6.
 
 ## Draft PR body

@@ -176,11 +176,12 @@ def test_importing_the_generator_reads_and_writes_nothing(monkeypatch):
 #: The 8 links the ruling moved: (family, canonical id, old key, new key).  The
 #: old key is the first-cover-row split-off, the new one the ORIGINAL household.
 #: 0218-001 is the one family outside the ruling's 17 (outside the 238-pair cohort).
-#: GH #2425 corrected the 2014-15 id that 0228-001 passes on (it was 07010211740071), and
-#: that of 0627-001 below (it was 17040230010020-s02).  The households chosen are the same.
+#: GH #2425 changed three of the 2014-15 ids that are passed on: those of 0228-001 (it was
+#: 07010211740071), 0106-001 (04060190020673-s02) and, below, 0627-001 (17040230010020-s02).
+#: The households chosen are the same.
 MOVED = (
     ("0067-001", "03020073010086", "0067-001-001", "0067-001-002"),
-    ("0106-001", "04060190020673-s02", "0106-001-002", "0106-001-003"),
+    ("0106-001", "0456-003", "0106-001-002", "0106-001-003"),
     ("0175-008", "0175-008", "0175-008-002", "0175-008-003"),
     ("0218-001", "07010163570091", "0218-001-001", "0218-001-003"),
     ("0228-001", "0936-001", "0228-001-003", "0228-001-005"),
@@ -208,7 +209,7 @@ def test_committed_json_carries_the_eight_moved_links():
 NO_ORIGINAL = (
     ("0129-004", "0129-004", "0129-004-003", "0129-004-004", "first_cover_row_no_former_head"),
     ("0448-002", "0448-002", "0448-002-002", "0448-002-003", "first_cover_row_no_former_head"),
-    ("0627-001", "17040230010020-s04", "0627-001-001", "0627-001-002", "former_head_household"),
+    ("0627-001", "1704023001002008", "0627-001-001", "0627-001-002", "former_head_household"),
     ("0684-001", "18060110010040", "0684-001-002", "0684-001-004", "first_cover_row_no_former_head"),
     ("0684-005", "0684-005", "0684-005-001", "0684-005-002", "former_head_household"),
     ("0687-006", "0687-006", "0687-006-001", "0687-006-002", "former_head_household"),
@@ -228,7 +229,7 @@ def test_committed_json_links_the_no_original_families_as_ruled():
 def test_committed_2019_20_map_walks_once_and_is_injective():
     updated = json.loads((C_DIR / "updated_ids.json").read_text())
     m = updated["2019-20"]
-    assert len(m) == 907 and len(set(m.values())) == 907
+    assert len(m) == 906 and len(set(m.values())) == 906
     assert not _walk_partition(m)[2]                       # no chained id
     targets = {v for wave in updated.values() for v in wave.values()}
     assert not set(m) & targets
@@ -334,6 +335,8 @@ class TestAgainstTheCover:
         c, r = sources
         linkage, decisions = select(gen, c, r)
         chained = {i: committed["2014-15"].get(p, p) for i, p in zip(linkage["i"], linkage["previous_i"])}
+        # GH #2425: one head moved to the household of another 2014-15 household, with his id.
+        chained["0503-001-001"] = chained.pop("0502-001-002")
         assert list(chained.items()) == list(committed["2019-20"].items())
         assert decisions["rule"].value_counts().to_dict() == {
             "original_household": 19, "former_head_household": 3,
