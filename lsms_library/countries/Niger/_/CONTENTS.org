@@ -6904,7 +6904,7 @@ Oui has a payment, and no Non line does.
   - Served since: =Quantity_purchased= is missing on the 590, and on 13 lines of 3C that say 99, the
     unit list's code "manquant".  The payment and the quantity used stay.
   - 30 of the 590 are among the 78 below, rows of 2C whose purchase is missing already.  They carry
-    that key only; their 3C rows carry this one.  So 590 + 13 = 573 rows with this key + 30.
+    the season keys only; their 3C rows carry this one.  So 590 + 13 = 573 rows with this key + 30.
   - *Some true quantities are lost*, at most about 69 of the 590: so many would be the unit's code
     anyway, by how often the same number is bought in that unit where bought and used agree.
   - Not touched: 212 lines where the quantity bought is both the code and the quantity used, so that
