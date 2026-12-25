@@ -144,10 +144,10 @@ def _interview_dates(country: str, waves: tuple[str, ...] | None = None,
                 for i, t, d in zip(flat["i"], flat["t"], flat[datecol])}
     except Exception as exc:  # noqa: BLE001 -- best-effort; fall back to wave dates
         from .datetime_parse import DatetimeParseError
-        if isinstance(exc, DatetimeParseError):
-            # GH #1045: LSMS_DATE_STRICT asked for a date-parse finding to be
-            # FATAL; falling back to wave-nominal dates would quietly change
-            # this conversion's numbers instead.
+        from .errors import LostWaveError
+        if isinstance(exc, (DatetimeParseError, LostWaveError)):
+            # A strict date error or an entire lost wave must reach the
+            # caller. Nominal dates would change the conversion (#1045, #1748).
             raise
         logger_msg = f"interview_date unavailable for {country!r} ({exc}); " \
                      "falling back to wave-nominal dates"

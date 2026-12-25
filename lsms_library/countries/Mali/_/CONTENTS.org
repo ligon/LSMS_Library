@@ -2625,6 +2625,10 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   them apart.  Codes 3, 4, 5, 6 and 9 (Gramme, Service, Flacon, Unite, Metre) are the file's own.
   Boneless meat by the heap (141) becomes =Tas=, again with =SourceUnit= apart.  Codes 6 (rent, 1,906
   rows) and 147 (18,470 rows) are both =Unité= in the file, so only =SourceUnitCode= separates them.
+- *Comparing access paths.*  =Wave=, =Country= and =Feature= each name the item =j=.
+  Match on =price_obs= when comparing readers.  The country reader normalizes =u= on
+  73,594 rows, including 39,462 changes from =kg= to =Kg=.  Both =SourceUnit= and
+  =SourceUnitCode= agree on all 175,352 rows.
 - *Matching =food_acquired=.*  44,913 of the 137,048 food rows have a =(j, u)= pair it serves in this
   wave: 37,023 in =Kg= and 7,890 in =Litre=.  It has no =Gramme=, =Unité=, =Tas=, =Boite=,
   =Bouteille=, =Paquet= or =Flacon=, and its =Sachet= is on other items.  Its counted units mostly carry

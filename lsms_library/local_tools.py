@@ -5417,14 +5417,10 @@ def map_index(df: pd.DataFrame) -> pd.DataFrame:
     needs_swap = False
     if 'j' in index_names:
         if 'i' not in index_names:
-            # The legacy j->i swap rescues OLD household parquets that stored
-            # the household id under 'j'.  A cluster-level item feature
-            # (e.g. community_prices, indexed by the cluster 'v' with NO
-            # household 'i') legitimately uses 'j' for the food item -- swapping
-            # it to 'i' makes 'j' undeclared and the food item gets dropped +
-            # collapsed away downstream (silent data loss).  Detect that shape
-            # by the presence of 'v' without 'i' and leave 'j' intact.
-            needs_swap = 'v' not in index_names
+            # Old household parquets stored the household under j. A
+            # cluster (v) or an individual market price (price_obs) can
+            # instead have an item j without any household (#2297).
+            needs_swap = 'v' not in index_names and 'price_obs' not in index_names
         else:
             try:
                 needs_swap = index_names.index('j') < index_names.index('i')

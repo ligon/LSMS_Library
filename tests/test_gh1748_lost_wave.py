@@ -14,6 +14,7 @@ the stamp in a file names its inputs, not what its script managed to read.
 """
 import contextvars
 import multiprocessing
+import pickle
 import os
 from pathlib import Path
 import subprocess
@@ -138,14 +139,135 @@ def test_a_direct_wave_read_is_protected_too(survey):
 
 
 @pytest.mark.parametrize("earlier", [False, True])
-@pytest.mark.xfail(strict=True, reason="GH #1748: needs a change to the wave loader")
-def test_a_file_removed_by_other_means_is_still_silence(survey, earlier):
-    """``cache clear`` or ``rm`` during a build takes no lock.  The table lacks
-    the wave, or serves it from before an edit of its script."""
+def test_a_file_removed_externally_does_not_make_the_country_file_a_wave(survey, earlier):
+    """The old country snapshot can be narrower or contain an outdated B.
+    The script fallback must produce its own B after Make loses its output.
+    """
     survey.facts(None if earlier else [A])
     survey.script.write_text(SCRIPT.format(wave=B, value=2.0))
-    survey.after_make(survey.wave_file.unlink)
+    done = survey.after_make(survey.wave_file.unlink)
     assert survey.facts() == {A: 1.0, B: 2.0}
+    assert done and _free(survey.lock)
+    assert survey.facts([B]) == {B: 2.0}
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+@pytest.mark.parametrize("warm", [False, True])
+def test_an_unproductive_script_refuses_a_short_result_and_retries(survey, monkeypatch, backend, warm):
+    if warm:
+        assert survey.facts([A]) == {A: 1.0}
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    good = survey.script.read_text()
+    survey.script.write_text("# exits 0 and writes nothing\n")
+    c = survey.country()
+    for waves in (None, [B]):
+        with pytest.raises(C.LostWaveError, match=B) as exc:
+            c.facts(waves=waves)
+        copy = pickle.loads(pickle.dumps(exc.value))
+        assert str(copy) == str(exc.value)
+        assert (copy.country, copy.table, copy.waves) == (NAME, "facts", (B,))
+        assert not isinstance(copy, (OSError, KeyError, ValueError, RuntimeError))
+        assert _free(survey.lock)
+        if survey.country_file.exists():
+            assert B not in L.read_parquet_cache_waves(survey.country_file)
+    assert c.facts(waves=[A]).x.to_list() == [1.0]  # no lingering failure
+    survey.script.write_text(good)
+    assert set(c.facts().index.get_level_values("t")) == {A, B}
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+def test_existing_country_rows_cannot_answer_for_a_changed_script(survey, monkeypatch, backend):
+    assert survey.facts() == {A: 1.0, B: 1.0}
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    survey.script.write_text("# exits 0 without an updated B\n")
+    with pytest.raises(C.LostWaveError, match=B):
+        survey.facts([B])
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make", "no-cache"])
+def test_peer_publication_during_a_no_output_script_is_not_its_result(
+        survey, monkeypatch, backend):
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.write_text("# exits 0 without publishing B\n")
+    if backend == "no-cache":
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    else:
+        monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    original, hits = subprocess.run, []
+
+    def publish_a(argv, *args, **kwargs):
+        completed = original(argv, *args, **kwargs)
+        if len(argv) > 1 and argv[1] == str(survey.script) and not hits:
+            hits.append(True)
+            with monkeypatch.context() as peer:
+                peer.setenv("LSMS_BUILD_BACKEND", "dvc")
+                peer.delenv("LSMS_NO_CACHE", raising=False)
+                assert contextvars.Context().run(survey.facts, [A]) == {A: 1.0}
+                assert L.read_parquet_cache_waves(survey.country_file) == [A]
+        return completed
+
+    monkeypatch.setattr(C.subprocess, "run", publish_a)
+    with pytest.raises(C.LostWaveError, match=B):
+        survey.facts()
+    assert hits and L.read_parquet_cache_waves(survey.country_file) == [A]
+
+
+def test_a_failed_make_output_cannot_satisfy_an_unrelated_noop(survey):
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.with_name("failed.py").write_text(SCRIPT.format(wave=B, value=717.0))
+    survey.script.with_name("Makefile").write_text(
+        f"{survey.wave_file}:\n\t{sys.executable} ./failed.py\n\t@false\n"
+        f"{survey.country_file}:\n\t@true\n")
+    with pytest.warns(UserWarning, match="Makefile execution failed"):
+        assert survey.facts() == {A: 1.0, B: 1.0}
+    assert survey.facts([B]) == {B: 1.0}
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+def test_private_empty_direct_output_is_an_answer(survey, monkeypatch, backend):
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.write_text(SCRIPT.format(wave=B, value=1.0).replace(
+        "index=index)", "index=index).iloc[:0]"))
+    frame = survey.country().facts(waves=[B])
+    assert len(frame) == 0 and "x" in frame and not survey.country_file.exists()
+    assert survey.facts() == {A: 1.0}
+    assert survey.facts([B]) == {}
+
+
+def test_a_lost_unrequested_wave_is_not_part_of_the_question(survey):
+    # Seed a country covering B. A subsequent expansion to A may try B too.
+    assert survey.facts([B]) == {B: 1.0}
+    survey.script.write_text("# no B on a later build\n")
+    assert survey.facts([A]) == {A: 1.0}
+
+
+def test_a_script_that_cannot_read_its_source_fails_as_before(survey):
+    survey.script.write_text("raise FileNotFoundError('missing source')\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        survey.facts()
+
+
+def test_conversion_does_not_impute_a_date_after_a_lost_wave(monkeypatch):
+    import lsms_library as ll
+    from lsms_library.conversion import _interview_dates
+    error = C.LostWaveError("missing", NAME, "interview_date", (B,))
+
+    class NoDate:
+        data_scheme = ["interview_date"]
+        waves = [A, B]
+
+        def interview_date(self, **kwargs):
+            raise error
+
+    monkeypatch.setattr(ll, "Country", lambda *a, **kw: NoDate())
+    _interview_dates.cache_clear()
+    try:
+        with pytest.raises(C.LostWaveError) as exc:
+            _interview_dates(NAME, (B,))
+        assert exc.value is error
+    finally:
+        _interview_dates.cache_clear()
 
 
 # -- a file made while a source was missing (PR #2473 review, 2) ---------------
@@ -604,3 +726,13 @@ def test_cache_clear_leaves_the_lock_file_and_works_during_a_build(survey):
         holder.kill()
         holder.wait()
     assert survey.facts() == {A: 1.0, B: 1.0}
+
+
+def test_a_physical_integer_year_matches_a_logical_string_wave(survey):
+    code = SCRIPT.format(wave=B, value=3.0)
+    survey.script.write_text(code.replace(f'"{B}"', B))
+    direct = survey.country()[B].grab_data("facts")
+    assert direct.index.get_level_values("t").tolist() == [B]
+    assert direct.x.tolist() == [3.0]
+    assert survey.facts() == {A: 1.0, B: 3.0}
+    assert survey.facts([B]) == {B: 3.0}

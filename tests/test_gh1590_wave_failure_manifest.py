@@ -140,6 +140,11 @@ def survey(tmp_path, monkeypatch):
         C._REBUILD_HISTORY.clear()
 
 
+def refused(*waves):
+    """A declared wave with no output is an error, not an absence (GH #1748)."""
+    return pytest.raises(C.LostWaveError, match=', '.join(waves))
+
+
 @pytest.mark.parametrize('write_site', ['no_stage', 'dvc_fallback'])
 @pytest.mark.parametrize('workers', [1, 2])
 @pytest.mark.parametrize('fault,error', [('hook', AttributeError),
@@ -175,13 +180,14 @@ def test_missing_output_never_becomes_complete_and_repair_heals(survey, write_si
     if write_site == 'dvc_fallback':
         survey.no_repo()
     survey.fault = 'missing'
-    got = survey.load()
-    assert set(got.index.get_level_values('t')) == {GOOD}
+    with refused(BAD):
+        survey.load()
     assert L.read_parquet_cache_waves(survey.cache) == [GOOD, EMPTY, ABSENT]
     survey.getters.clear()
-    pd.testing.assert_frame_equal(survey.load([GOOD]), got)
-    assert survey.getters == []
-    assert survey.load([BAD]).empty
+    assert set(survey.load([GOOD]).index.get_level_values('t')) == {GOOD}
+    assert survey.getters == []  # the waves that completed stay served
+    with refused(BAD):
+        survey.load([BAD])
     assert BAD in survey.getters
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
     survey.fault = None
@@ -252,21 +258,29 @@ def test_corrupt_json_repeated_same_country_refuses_then_recovers(survey, warm, 
     assert country._panel_ids_attempted and country.updated_ids == {}
 
 
-@pytest.mark.parametrize('scenario', ['healthy', 'missing', 'failed_existing', 'fallback'])
+@pytest.mark.parametrize('scenario', [
+    'healthy', 'missing', 'failed_existing', 'fallback', 'missing_only',
+    'failed_missing', 'failed_empty', 'failed_missing_no_cache',
+])
 def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario):
     stage_dir = survey.cache.parent.parent / 'stages'
     stage_dir.mkdir(parents=True)
     infos, stages = [], {}
-    for w in [GOOD, BAD]:
+    if scenario == 'failed_missing_no_cache':
+        monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    requested = [BAD] if scenario == 'missing_only' else [GOOD, BAD]
+    for w in requested:
         path = stage_dir / f'{w}.parquet'
-        if scenario != 'fallback' and (w == GOOD or scenario != 'missing'):
+        if scenario != 'fallback' and (w == GOOD or 'missing' not in scenario):
             frame = pd.DataFrame({'t': [w], 'i': ['stage'], 'x': [float(w)]}).set_index(['t', 'i'])
+            if w == BAD and scenario == 'failed_empty':
+                frame = frame.iloc[:0]
             L.to_parquet(frame, path, absolute_path=True)
         ref = f'dvc.yaml:{w}'
         infos.append(SimpleNamespace(stage_ref=ref, fmt='parquet', wave=w, output_path=path))
 
         def reproduce(w=w):
-            if scenario == 'fallback' or (scenario == 'failed_existing' and w == BAD):
+            if scenario == 'fallback' or (scenario.startswith('failed_') and w == BAD):
                 raise RuntimeError('synthetic stage producer failure')
 
         stages[w] = SimpleNamespace(addressing=ref, status=lambda **kw: {'dirty': True}, reproduce=reproduce)
@@ -283,7 +297,17 @@ def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario
 
     monkeypatch.setattr(C, 'Repo', StageRepo)
     monkeypatch.setattr(C.Country, '_resolve_materialize_stages', lambda *args: infos)
-    got = survey.load([GOOD, BAD])
+    lost = 'missing' in scenario or scenario == 'failed_empty'
+    if lost:
+        with refused(BAD):
+            survey.load(requested)
+        if scenario == 'missing_only':
+            assert not survey.cache.exists()
+            return
+        assert L.read_parquet_cache_waves(survey.cache) == [GOOD]
+        got = survey.load([GOOD])
+    else:
+        got = survey.load(requested)
     if scenario == 'fallback':
         assert len(got) == 2 and not survey.cache.exists()
     else:
@@ -291,13 +315,15 @@ def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario
         assert L.read_parquet_cache_waves(survey.cache) == expected
         # Existing stage fallback still returns available data; only the
         # completion claim changes when a failed stage left an old output.
-        assert len(got) == (1 if scenario == 'missing' else 2)
+        assert len(got) == (1 if lost else 2)
         if scenario != 'healthy':
             stages[BAD].reproduce = lambda: None
             fixed = pd.DataFrame({'t': [BAD], 'i': ['stage'], 'x': [2001.0]}).set_index(['t', 'i'])
             L.to_parquet(fixed, infos[1].output_path, absolute_path=True)
             assert len(survey.load([BAD])) == 1
-            assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+            # A no-cache subset rebuild deliberately writes just the request.
+            expected = [BAD] if scenario == 'failed_missing_no_cache' else [GOOD, BAD]
+            assert L.read_parquet_cache_waves(survey.cache) == expected
 
 
 # Independent review boundary probes, retained as regression controls.
@@ -306,8 +332,8 @@ def test_successful_script_without_output_cannot_claim_warm_missing_wave(survey)
     survey.load([GOOD])
     assert L.read_parquet_cache_waves(survey.cache) == [GOOD]
     survey.fault = 'missing'
-    result = survey.load([BAD])
-    assert result.empty
+    with refused(BAD):
+        survey.load([BAD])
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
@@ -356,12 +382,15 @@ def test_noop_make_cannot_claim_a_missing_wave_from_country_cache(survey,monkeyp
     survey.load([GOOD])
     survey.fault='missing'
     calls=[]
-    def noop(argv,*args,**kwargs):
-        assert argv[0]=='make'
+    def noop(argv, *args, **kwargs):
         calls.append(argv)
-        return subprocess.CompletedProcess(argv,0)
+        return subprocess.CompletedProcess(argv, 0)
     monkeypatch.setattr(C.subprocess,'run',noop)
-    assert survey.load([BAD]).empty
+    with refused(BAD):
+        survey.load([BAD])
+    assert all(c[0] == 'make' for c in calls[:-1])
+    assert calls[0][0] == 'make'
+    assert Path(calls[-1][1]) == survey.country_path / BAD / '_/facts.py'
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
@@ -569,9 +598,9 @@ def test_parallel_primary_builds_join_before_ordered_shared_country_fallbacks(
 
     monkeypatch.setattr(C.Wave, 'grab_data', getter)
     monkeypatch.setattr(C.subprocess, 'run', produce)
-    got = survey.load([BAD, EMPTY])
+    with refused(BAD):
+        survey.load([BAD, EMPTY])
     assert calls == [BAD, EMPTY]
-    assert set(got.index.get_level_values('t')) == {EMPTY}
     assert L.read_parquet_cache_waves(survey.cache) == [GOOD, EMPTY]
 
     repaired = True
@@ -644,8 +673,12 @@ def test_failed_make_write_does_not_certify_later_noop_invocation(survey, monkey
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setattr(C.subprocess, 'run', partial_then_noop)
-    assert survey.load([BAD]).empty
-    assert len(calls) == 2
+    with refused(BAD):
+        survey.load([BAD])
+    # The second call leaves the first one's output alone. It must not
+    # terminate the search before the remaining targets and wave script.
+    assert [c[0] for c in calls[:-1]] == ['make'] * 5
+    assert Path(calls[-1][1]) == survey.country_path / BAD / '_/facts.py'
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
@@ -695,3 +728,88 @@ def test_country_stage_cannot_reuse_rejected_cache_but_can_produce_output(survey
         assert got['x'].tolist() == [2001.0]
         assert survey.cache.read_bytes() == before
         assert L.read_parquet_cache_hash(survey.cache) == 'previous-orchestrator'
+
+@pytest.mark.parametrize('manual', [False, True])
+def test_an_expanded_missing_wave_cannot_veto_a_requested_empty(survey, manual):
+    if manual:
+        survey.no_repo()
+    survey.script()
+    country = survey.country()
+    assert len(survey.load([BAD], country=country)) == 1
+    survey.fault = 'missing'
+    survey.getters.clear()
+    frame = survey.load([EMPTY], country=country)
+    assert frame.empty and 'x' in frame
+    assert set(survey.getters) == {BAD, EMPTY}
+    # The empty answer leaves the earlier coverage alone.
+    assert L.read_parquet_cache_waves(survey.cache) == [BAD]
+    survey.fault = None
+    assert len(survey.load([BAD, EMPTY], country=country)) == 1
+
+
+@pytest.mark.parametrize('peer', [
+    'narrow', 'unmarked', 'empty', 't_column', 'foreign_wave', 'direct',
+])
+def test_only_the_requested_wave_can_satisfy_a_fallback(survey, monkeypatch, peer):
+    survey.script()
+    survey.fault = 'missing'
+    (survey.country_path / BAD / '_/Makefile').write_text('# fake target\n')
+    target = survey.cache.parent.parent / BAD / '_/facts.parquet'
+    calls = []
+
+    def write(path, label, **kwargs):
+        frame = pd.DataFrame({'t': [label], 'i': ['synthetic'], 'x': [float(label)]})
+        frame = frame.set_index(['t', 'i'])
+        if peer == 'empty' and path == survey.cache:
+            frame = frame.iloc[:0]
+        if peer == 't_column' and path == survey.cache:
+            frame = frame.reset_index('t')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        L.to_parquet(frame, path, absolute_path=True, **kwargs)
+
+    def produce(argv, *args, **kwargs):
+        calls.append(argv[0])
+        if len(calls) == 1:
+            if peer == 'foreign_wave':
+                write(target, GOOD)
+            elif peer == 'direct':
+                write(survey.cache, BAD)
+            else:
+                write(survey.cache, GOOD, cache_waves=[GOOD] if peer == 'narrow' else None)
+        elif argv[0] != 'make':
+            write(target, BAD)
+        return subprocess.CompletedProcess(argv, 0, stderr='')
+
+    monkeypatch.setattr(C.subprocess, 'run', produce)
+    got = survey.load([GOOD, BAD])
+    assert got.groupby(level='t').x.sum().to_dict() == {GOOD: float(GOOD), BAD: float(BAD)}
+    assert (calls == ['make']) == (peer == 'direct')
+    assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+
+
+@pytest.mark.parametrize("output", ["wave", "private", "country"])
+@pytest.mark.parametrize("column", [False, True])
+@pytest.mark.parametrize("label", [BAD, int(BAD)])
+def test_script_year_matches_the_served_wave_and_warm_subset(
+        survey, monkeypatch, output, column, label):
+    survey.script()
+    survey.fault = 'missing'
+
+    def produce(argv, *args, **kwargs):
+        path = {"wave": survey.cache.parent.parent / BAD / '_/facts.parquet',
+                "private": Path(kwargs['env'][C._WAVE_RESULT]),
+                "country": survey.cache}[output]
+        frame = pd.DataFrame({'t': [label], 'i': ['invented'], 'x': [7.0]}).set_index(['t', 'i'])
+        if column:
+            frame = frame.reset_index('t')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        L.to_parquet(frame, path, absolute_path=True)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(C.subprocess, 'run', produce)
+    both = survey.load([GOOD, BAD])
+    assert both.groupby(level='t').x.sum().to_dict() == {GOOD: float(GOOD), BAD: 7.0}
+    assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+    survey.getters.clear()
+    assert survey.load([BAD]).x.tolist() == [7.0]
+    assert not survey.getters

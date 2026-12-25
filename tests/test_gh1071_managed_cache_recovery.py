@@ -523,7 +523,7 @@ def test_actual_make_no_output_country_refuses_without_false_coverage(
     path.write_bytes(damaged)
     assert L.read_parquet_cache_hash(path) == digest
     with pytest.warns(UserWarning) as caught:
-        with pytest.raises(RuntimeError, match='Could not materialize'):
+        with pytest.raises(C.LostWaveError, match='Could not materialize'):
             survey.load(country=c)
     assert not path.exists() and not survey.cache.exists()
     assert L.read_parquet_cache_waves(survey.cache) is None
