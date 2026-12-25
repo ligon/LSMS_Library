@@ -8234,19 +8234,27 @@ waves; no served value, row or index moved.  Each row sums a post-planting line 
 post-harvest line per crop, and carries the keys of the lines with an answer.
 
 - /Family/: =::plot_labor::weeks-times-days=, each member's weeks x days per week.  A slot
-  whose member id is 0 adds nothing.
+  whose member id is 0 adds nothing.  In 2011-12, 75 such slots report positive weeks
+  and days, of which 74 pass the plot filter.  In the post-planting file 304 slots
+  report more than 7 days a week.  The plot filter retains 295, of which 294 have a
+  nonzero member id and recorded weeks.  They contribute 9,832 person-days.
 - /Hired/ and /other/: =::plot_labor::workers-times-days=.  The form asks "how many days did
   your household hire men, women and children?"; its days column is headed "Number of
   days" in 2011-12 and "Total number of days" from 2013-14 (not in the post-harvest
-  exchange block).  Days are fewer than workers, impossible for a total, on 22,385 of the
-  62,090 cells with both.
+  exchange block).  The retained lines have 78,474 categories with both counts and
+  days reported.  Of the 62,090 with a positive worker count, 22,385 report fewer
+  days than workers, which is incompatible with a total of at least one day per worker.
 - /Nobody hired/: the form has "record 0 if none hired" and leaves the days blank.  A row
   whose lines are all such zeros carries =::plot_labor::gate-zero=; the 0 was served
-  before.  34 lines have a worker count of 0 beside positive days; the product, 0, is
-  served, where Uganda's ruling serves the days.
+  before.  In 34 hired or exchange blocks all recorded counts are zero and some days
+  are positive.  Across all retained blocks, 57 categories on 53 blocks pair a zero
+  count directly with positive days.  Their products contribute zero.  Uganda's
+  ruling serves the days in such a pair.
 - /A 0 with no answer behind it carries no key/: 1,864 family rows of the first three
   waves (470, 736, 658), of which 1,765 have only member ids of 0 and 99 name a member
-  with no weeks and days; and 108 hired or exchange rows (24, 78, 6).
+  without a complete weeks-and-days pair.  In these 99 rows, 15 named slots report
+  weeks alone and 156 report days alone.  Another 108 hired or exchange rows
+  (24, 78, 6) have no complete pair.
 - The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
   =derivation_inputs= uses too.
 - /Not changed/: in 2013-14's post-planting file the days of member slot 7 are

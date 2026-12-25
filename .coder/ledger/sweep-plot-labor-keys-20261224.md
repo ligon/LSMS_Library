@@ -45,13 +45,15 @@ What the forms ask (questionnaires read for this ledger):
 | Nigeria 2018-19 | "On how many days has [NAME] worked"; "on how many days did a typical hired [PERSON] work" | agrees |
 | Ethiopia, family | "How many weeks in total ... on average, how many days" (post-harvest 2021-22: labels only, no form held) | agrees |
 | Ethiopia, hired and exchange | column headed "Number of days" in 2011-12, "Total number of days" from 2013-14 (post-harvest exchange: "Number of days" to 2018-19) | the later heading reads as a total |
-| GhanaSPS | "how many days on average did each of ..." | agrees |
+| GhanaSPS 2009-10 | A290 in Part A p. 133 asks for days, average hours per day and average workers | S4AIX1 through S4AIX8 multiply days by average workers |
+| GhanaSPS 2013-14 and 2017-18 | "how many days on average did each of ..." | multiplies workers by average days |
 | EHCVM, all seven forms | "nombre de jours total effectué par chaque catégorie" (Guinea-Bissau: "número total de dias trabalhado por cada categoria") | conflicts, as in Mali, Niger and Burkina Faso (ruling G9 Q1, 2026-12-20) |
 
-The days cell is below the worker count, which a total cannot be, on 22,385 of
-62,090 Ethiopian cells and 3,252 of 8,183 Nigerian ones (2010-11 1,039 of
-2,630; 2012-13 1,007 of 2,598; 2015-16 1,206 of 2,955). EHCVM counts are in
-the entry.
+Among categories with positive worker counts and recorded days, days are
+below the worker count in 22,385 of 62,090 Ethiopian cells and 3,252 of 8,183
+Nigerian ones (1,039 of 2,630 in 2010-11, 1,007 of 2,598 in 2012-13 and 1,206
+of 2,955 in 2015-16). Including zero counts, 78,474 Ethiopian cells report
+both fields. EHCVM counts are in the entry.
 
 ## §3 Reuse decision
 
@@ -68,7 +70,7 @@ the entry.
 | rows | count | why |
 |---|---|---|
 | GhanaSPS `self` | 28,815 | reported days, not a construction |
-| Ethiopia family, 2011-12 to 2015-16 | 1,864 (470, 736, 658) | served 0: 1,765 have only member ids of 0, 99 a real id without weeks and days |
+| Ethiopia family, 2011-12 to 2015-16 | 1,864 (470, 736, 658) | 1,765 have only member ids of 0 and 99 name a member without a complete weeks-and-days pair |
 | Ethiopia hired and other, same waves | 108 (24, 78, 6) | served 0: a count without days, or days without a count |
 | Nigeria family | 602 (2010-11 261, 2012-13 341) | served 0: 344 have a real member id (255, 89), 258 only ids of 0 (6, 252) |
 | Nigeria hired, positive count, no days | 11 (1, 8, 2) | served 0 |
@@ -112,11 +114,18 @@ fails then. The reader must cover all five rounds.
   separate question on work between planting and harvesting (548,092 days),
   beside 242,931 served. Hired and exchange work of that period (65,148 and
   3,349 days) is not read either. Evidence in the issue draft.
-- Nigeria 2010-11: more than 7 days a week in 1,424 member slots (up to 90),
-  143,556 of the wave's 517,789 family days. Malawi: 74, 11, 159, 497 and 131
-  cells by file; Ethiopia 2011-12: 304.
-- Ethiopia 2011-12: 75 member slots with a member id of 0 have weeks and days,
-  and add nothing.
+- In Nigeria 2010-11, 1,424 slots report over 7 days a week (up to 90).
+  Seven lack a member id. The other 1,417 contribute 143,691 of 517,789
+  family days, including 135 counted without weeks. Across all day values,
+  the days-alone rule applies to 63 slots on 42 plots in 2010-11 (237 days)
+  and 5 on 5 plots in 2012-13 (21 days), including answers of zero.
+- Malawi's counts over 7 are 74 in 2010-11, 11 in 2013-14, 543 and 159 in
+  2016-17, and 497 and 131 in 2019-20 (cross-section then panel). The 543
+  cross-sectional slots in 2016-17 contribute 38,124 days.
+- Ethiopia 2011-12 post-planting has 304 slots over 7, of which 295 pass the
+  plot filter and 294 have a nonzero member id and recorded weeks. These
+  contribute 9,832 days. Across both visits, 75 slots with member id 0 have
+  positive weeks and days. The 74 retained slots contribute zero.
 - Ethiopia 2013-14, post-planting: the days of member slot 7 are `pp_s3q27_ca` in
   the file and `pp_s3q27_ka` in the column map, so the slot is skipped (11 days
   on 3 plots).
@@ -168,3 +177,24 @@ test ran. The only failure was a memory kill while building Malawi’s
 on disk and all 41 tests in the file passed on a separate cold disk
 cache with 24 GB available. In all, 1,176 distinct cases passed and two
 were skipped. All 23 Nigeria checks passed again after the comment edit.
+
+## §8 Independent review of the keys and survey notes, 2026-12-25
+
+In `d246fd7d7`, a zero gate requires a recorded zero, every other count
+zero or missing, and all days missing. A negative count beside a zero
+had wrongly qualified. Nigeria and Ethiopia also accept omitted worker
+categories again when assigning keys, as their day builders already did.
+This includes partial Ethiopian column maps. The day and wage formulas
+are unchanged. Of 20 new cases run on `5c4ba764b`, 18 failed and two
+controls passed. All 20 passed on `d246fd7d7`.
+
+The independent source checks distinguish blocks in which every recorded
+count is zero but some days are positive (10 Nigerian plots and 34 Ethiopian
+blocks) from positive days directly paired with a zero count (9 categories
+on 8 Nigerian plots and 57 categories on 53 Ethiopian blocks). The first
+set can include days without a count. The second can include a category
+on a line where other categories have positive counts. This distinction
+explains why Nigeria has 47 days in the first set and 29 in the second.
+The country notes and registry now distinguish those populations and
+document GhanaSPS’s first-wave questionnaire and Malawi’s 2016-17
+cross-section.
