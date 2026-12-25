@@ -835,3 +835,54 @@ def test_last_country_fallback_checks_the_result_it_would_publish(
         if L.read_parquet_cache_hash(survey.country_file) == own_key:
             assert B not in L.read_parquet_cache_waves(survey.country_file)
     assert calls == ["wave", "country"]
+
+
+@pytest.mark.parametrize("publication", ["wave", "country"])
+@pytest.mark.parametrize("fault", ["footer", "payload"])
+def test_unreadable_output_is_not_a_legacy_publication(survey, monkeypatch, publication, fault):
+    """A failed metadata read is distinct from a file with no markers."""
+    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    survey.script.write_text("# a successful script with no output\n")
+    original_run, read_schema = subprocess.run, pq.read_schema
+    target = survey.country_file
+    published = failed = False
+
+    def run(argv, *args, **kwargs):
+        nonlocal published
+        if len(argv) >= 2 and not published:
+            wave = argv[1] == str(survey.script)
+            country = argv[0] == "make" and argv[-1] == str(target)
+            if (wave and publication == "wave") or (country and publication == "country"):
+                target.parent.mkdir(exist_ok=True, parents=True)
+                if fault == "payload":
+                    target.write_bytes(b"broken producer output")
+                else:
+                    frame = pd.DataFrame({"t": [B], "i": ["peer"], "x": [88.0]})
+                    L.to_parquet(frame.set_index(["t", "i"]), target,
+                                 absolute_path=True, cache_hash="different-inputs", cache_waves=[B])
+                published = True
+        return original_run(argv, *args, **kwargs)
+
+    def transient(stream, *args, **kwargs):
+        nonlocal failed
+        if published and not failed and getattr(stream, "name", None) == str(target):
+            failed = True
+            raise OSError("temporary failure reading a concurrent publication")
+        return read_schema(stream, *args, **kwargs)
+
+    monkeypatch.setattr(C.subprocess, "run", run)
+    if fault == "payload":
+        with pytest.raises(pa.ArrowInvalid):
+            survey.facts([B])
+        assert published
+        return
+
+    monkeypatch.setattr(pq, "read_schema", transient)
+    with pytest.raises(C.LostWaveError) as failure:
+        survey.facts([B])
+    assert failure.value.waves == (B,)
+    assert failed
+    assert L.read_parquet_cache_hash(target) in (None, "different-inputs")

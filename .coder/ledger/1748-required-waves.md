@@ -113,3 +113,17 @@ publication. At `f389bc2ac` the last country attempt rejected such a file,
 but the earlier wave fallback accepted one. The new wave case failed
 while the four existing controls passed. Both sites now apply the same
 test. All 36 selected cases passed on the corrected code.
+
+A transient metadata error can also hide the markers. At `d90ca703f`
+the fallback treated that as a legacy output. The independent check
+failed one schema read on each of five publications, leaving the
+decoder free to succeed. Both attempts accepted a different input key
+or a missing key. The final fallback also accepted a file covering
+only the other visit. Each of the five controls passed without the fault.
+
+Require a parsed footer before accepting the decoded result. Check for a
+payload error first so a producer that writes broken bytes still raises
+its original exception. The new tests cover both attempts. Before the
+change both transient failures went undetected and both broken payloads
+raised `ArrowInvalid`. With the fix, all four tests and the other 76
+selected fallback and recovery checks pass.

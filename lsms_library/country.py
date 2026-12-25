@@ -9565,6 +9565,11 @@ class Country:
                         df_local, error, _ = _read_open_country_parquet_cache(output_path, stream)
                         if error is not None:
                             raise error
+                        # Preserve decoder errors on broken producer output.
+                        # A transient footer failure can hide a peer's markers
+                        # even when the payload decodes. Do not adopt it.
+                        if not footer.parsed:
+                            return None
                 else:
                     df_local = get_dataframe(str(output_path))
                 mapped = map_index(df_local)
