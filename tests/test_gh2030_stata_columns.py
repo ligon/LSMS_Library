@@ -65,6 +65,23 @@ def test_an_absent_column_is_named(tmp_path, corrupt):
         lt.get_dataframe(path, columns=["hhid", "nope"])
 
 
+@pytest.mark.parametrize("tagged", ["n", "nope"])
+def test_projection_reports_the_missing_column_before_reading_its_tags(tmp_path, tagged):
+    path = _dta(tmp_path / "good.dta", corrupt=False)
+    with pytest.raises(KeyError, match=r"not in the file: \['nope'\]"):
+        lt.get_dataframe(path, columns=["n", "nope"],
+                         stata_missing_map={tagged: {".d": "unasked"}})
+
+
+def test_projected_stata_tags_preserve_column_order(tmp_path):
+    path = _dta(tmp_path / "good.dta", corrupt=False)
+    tags = {"days": {".d": "unasked"}}
+    full = lt.get_dataframe(path, stata_missing_map=tags)
+    cols = ["n", "days"]
+    pd.testing.assert_frame_equal(
+        lt.get_dataframe(path, columns=cols, stata_missing_map=tags), full[cols])
+
+
 def test_a_decodable_file_gives_the_full_reads_columns(tmp_path):
     path = _dta(tmp_path / "good.dta", corrupt=False)
     full = lt.get_dataframe(path)
@@ -158,3 +175,14 @@ def test_a_column_name_is_not_a_sequence_of_one_letter_names(tmp_path):
     with pytest.raises(ValueError, match="columns"):
         lt.get_dataframe(path, columns="id")
     assert lt.get_dataframe(path, columns=("id",)).to_dict("list") == {"id": [22]}
+
+
+def test_interrupted_projection_cleans_its_temporary_stata_copy(tmp_path, monkeypatch):
+    class BrokenStream(io.BytesIO):
+        def read(self, *args):
+            raise OSError("simulated interruption")
+
+    monkeypatch.setattr(lt.tempfile, "tempdir", str(tmp_path))
+    with pytest.raises(OSError, match="simulated interruption"):
+        lt._read_stata_columns(BrokenStream(), "survey.dta", ["n"], False, None)
+    assert list(tmp_path.iterdir()) == []

@@ -2398,6 +2398,23 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
+@contextmanager
+def _pyreadstat_path(f, suffix):
+    """Give path-only decoders a closed file, even on Windows."""
+    if isinstance(f, str):
+        yield f
+        return
+    from shutil import copyfileobj
+    f.seek(0)
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        with tmp:
+            copyfileobj(f, tmp)
+        yield tmp.name
+    finally:
+        os.unlink(tmp.name)
+
+
 def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True, columns: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
@@ -2431,6 +2448,15 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     (``_/missing_codes.yml``) still needs each decision's variable among
     ``columns`` (``MissingCodeConfigError``, as for any subset reader).
     """
+    # An invalid repeat request cannot leave a prior success on record.
+    # Match the named role before validation without resolving a source path
+    # (which can create directories). Recheck any redirected path below.
+    capture = _DVC_L1_STATA_CAPTURE.get()
+    admitted = _LOCAL_SOURCE_READ.get()
+    if capture is not None and os.path.abspath(fn) == capture[0]:
+        capture[1].clear()
+    if admitted is not None and Path(os.path.abspath(fn)) == admitted.role:
+        admitted.decoded = False
     missing_map = _validate_stata_missing_map(stata_missing_map)
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
@@ -2447,7 +2473,6 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
             raise ValueError('stata_missing_map columns must be among columns: '
                              f'{sorted(set(missing_map) - set(columns))}')
     fn = _resolve_data_path(fn)
-    capture = _DVC_L1_STATA_CAPTURE.get()
     receipt = None
     expected_address = None
     if capture is not None and os.path.abspath(fn) == capture[0]:
@@ -2520,15 +2545,9 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
 
     def _pyreadstat_via_tempfile(reader, f, suffix, **kwargs):
         """Call a pyreadstat reader on a stream by writing to a temp file."""
-        f.seek(0)
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(f.read())
-            tmp_path = tmp.name
-        try:
-            df_pr, meta = reader(tmp_path, **kwargs)
+        with _pyreadstat_path(f, suffix) as path:
+            df_pr, _ = reader(path, **kwargs)
             return df_pr
-        finally:
-            os.unlink(tmp_path)
 
     def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding, *,
                   _stata_decoded=None):
@@ -2637,12 +2656,14 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 release = _stata_release(head)
                 if encoding is None and release is not None and release < 118:
                     out = _redecode_cp1252(out, f)
+                if columns is not None:
+                    # Validate the projection before the native tag scan so
+                    # an absent field raises the same KeyError either way.
+                    out = _select_columns(out, columns, fn)
                 if missing_map:
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
                 if _stata_decoded is not None:
                     _stata_decoded.append(True)
-                if columns is not None:
-                    return _select_columns(out, columns, fn)
                 return out
 
             if columns is not None:
@@ -2749,7 +2770,6 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
             return df
         return read_file(stream, convert_categoricals=convert_categoricals, encoding=encoding)
 
-    admitted = _LOCAL_SOURCE_READ.get()
     if admitted is not None:
         if Path(os.path.abspath(fn)) != admitted.role:
             raise LocalSourceUnavailable(f'{fn}: outside the bound local source role')
@@ -2878,13 +2898,7 @@ def _read_stata_columns(f, fn, columns, convert_categoricals, encoding):
     """pyreadstat read of only *columns* (GH #2030), the full read's fallback
     decoder restricted to what was asked for.  Absent columns raise
     ``KeyError``; a decoding failure raises the full read's ``ValueError``."""
-    path, tmp = f, None
-    if not isinstance(f, str):
-        f.seek(0)
-        with tempfile.NamedTemporaryFile(suffix=Path(fn).suffix or '.dta', delete=False) as t:
-            t.write(f.read())
-            path = tmp = t.name
-    try:
+    with _pyreadstat_path(f, Path(fn).suffix or '.dta') as path:
         try:
             _, meta = pyreadstat.read_dta(path, metadataonly=True, encoding=encoding)
         except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
@@ -2900,9 +2914,6 @@ def _read_stata_columns(f, fn, columns, convert_categoricals, encoding):
             raise ValueError(f'{fn} has a Stata header but cannot be decoded '
                              f'in the requested columns {list(columns)}') from exc
         return df[list(columns)]
-    finally:
-        if tmp is not None:
-            os.unlink(tmp)
 
 
 #def regularize_string(s):
