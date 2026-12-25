@@ -1052,6 +1052,10 @@ def test_lorenz_groups_not_drawn_do_not_warn():
     _, seen = _mixed(_draw(x, value="value", by=("country", ["Mali", "Uganda"])))
     assert "Mali 2020: 12 months; Uganda 2020: 30 days" in str(seen[0].message)
     assert "Togo" not in str(seen[0].message)
+    # The same on a frame without household ids: one household per row.
+    x = x.reset_index("country").reset_index(drop=True).assign(group=lambda f: f.pop("country"))
+    assert _mixed(_draw(x, value="value", by=("group", ["Togo", "Uganda"])))[1] == []
+    assert len(_mixed(_draw(x, value="value", by=("group", ["Mali", "Uganda"])))[1]) == 1
 
 
 def test_lorenz_households_left_out_do_not_warn(monkeypatch):
