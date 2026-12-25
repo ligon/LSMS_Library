@@ -578,7 +578,7 @@ def _sum_to_households(obj, column=None):
 
 
 def _windows_held(frame, column="Expenditure"):
-    """Distinct ``(country, t, RecallWindow)`` of the rows that add to a total.
+    """Distinct ``(country, i, t, RecallWindow)`` of the rows that add to a total.
 
     ``None`` when the frame states no window.  A row whose amount is NA or 0 adds
     nothing, so its window does not count.
@@ -587,47 +587,56 @@ def _windows_held(frame, column="Expenditure"):
         return None
     amount = pd.to_numeric(frame[column], errors="coerce").fillna(0)
     held = pd.DataFrame({c: frame.index.get_level_values(c) if c in frame.index.names
-                         else frame[c].array for c in ("country", "t", "RecallWindow")
+                         else frame[c].array for c in ("country", "i", "t", "RecallWindow")
                          if c in {*frame.index.names, *frame.columns}})
     return held[(amount != 0).to_numpy()].drop_duplicates()
 
 
-def _warn_mixed_windows(windows, waves):
-    """Warn when the amounts of the drawn waves were asked over several windows.
+def _warn_mixed_windows(windows, drawn):
+    """Warn when the amounts of the drawn households were asked over several windows.
 
-    An NA window is not known to differ, so it is listed but does not warn by itself.
+    *windows* is :func:`_windows_held` of an item-level table, or ``None``; a
+    household-grain frame carries its window into *drawn*.  An NA window is not
+    known to differ, so it is listed but does not warn by itself.
     """
     if windows is None:
-        return
-    if "t" in windows:
-        windows = windows[windows["t"].astype(str).isin([str(w) for w in waves])]
-    if windows["RecallWindow"].nunique() < 2:
+        windows = _windows_held(drawn, "_x")
+    else:
+        keys = [k for k in ("country", "i", "t") if k in windows and k in drawn]
+        if keys:
+            of, held = (pd.MultiIndex.from_frame(f[keys].astype(str)) for f in (windows, drawn))
+            windows = windows[of.isin(held)]
+    if windows is None or windows["RecallWindow"].nunique() < 2:
         return
     from .recall import RecallWindowHeterogeneityWarning
 
-    shown = windows.astype({"RecallWindow": object}).fillna({"RecallWindow": "not recorded"})
-    where = [c for c in ("country", "t") if c in shown]
+    def listed(held):
+        labels = held.astype(object).where(held.notna(), "not recorded")
+        return ", ".join(sorted(set(map(str, labels)), key=_window_key))
+
+    where = [c for c in ("country", "t") if c in windows]
     if where:
-        per = [f"{' '.join(map(str, k))}: {', '.join(sorted(g['RecallWindow'], key=_window_key))}"
-               for k, g in shown.groupby(where, observed=True)]
+        per = [f"{' '.join(map(str, k))}: {listed(g['RecallWindow'])}"
+               for k, g in windows.groupby(where, observed=True)]
     else:
-        per = [", ".join(sorted(shown["RecallWindow"], key=_window_key))]
+        per = [listed(windows["RecallWindow"])]
     warnings.warn(
         "lorenz_curve: the amounts were asked over different recall windows ("
         + "; ".join(per) + ").  They are added or compared as recorded: nothing was dropped "
         "or rescaled, so an item asked over 12 months counts a year of spending and one "
-        "asked over 7 days a week, and the curve and its Gini depend on that mix.  To draw "
-        "one window, keep its rows first, e.g. x = table[table['RecallWindow'] == '30 days'], "
-        "and pass value=x['Expenditure'] with the country, or x itself with "
-        "per='household'.",
+        "asked over 7 days a week, and the curve and its Gini depend on that mix.  To avoid "
+        "it, keep the rows of one RecallWindow before drawing, or draw only waves and groups "
+        "asked over the same one.",
         RecallWindowHeterogeneityWarning, stacklevel=3)
 
 
 def _window_key(window):
-    """Sort '7 days' < '30 days' < '3 months' < '12 months'; anything else last."""
+    """Sort '7 days' < '30 days' < '3 months' < '12 months'; a bare number counts as
+    days; anything else last."""
     number, _, unit = str(window).partition(" ")
-    days = {"day": 1, "week": 7, "month": 30.4, "year": 365}.get(unit.rstrip("s"))
-    return (float(number) * days if days and number.isdigit() else float("inf"), str(window))
+    days = {"": 1, "day": 1, "week": 7, "month": 30.4, "year": 365}.get(unit.rstrip("s"))
+    known = days and number.replace(".", "", 1).isdigit()
+    return (float(number) * days if known else float("inf"), str(window))
 
 
 def _country_measure(country, waves, value, basis):
@@ -1065,7 +1074,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 hh["size"] = pd.to_numeric(hh[size_col], errors="coerce")
         word = "spending" if col == "Expenditure" else str(col)
         names = {"axis": word, "text": word, "short": word, "absent": word}
-        windows = _windows_held(frame, col)
+        windows = _windows_held(frame, col) if long_shape else None
         if "t" in hh.columns:
             waves, is_list = _select_waves(pd.unique(hh["t"].dropna()), wave, "frame")
             hh["t"] = hh["t"].astype(str)
@@ -1086,8 +1095,6 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         if keys:
             hh = hh.set_index(keys)
         label = str(waves[0]) if (waves[0] is not None and not is_list) else "households"
-
-    _warn_mixed_windows(windows, waves)
 
     # ---- weights and the `by` column, joined from sample() -----------------
     by_col = by[0] if isinstance(by, (list, tuple)) else by
@@ -1154,6 +1161,8 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         n_hh += len(sub)
         if per == "person":
             n_people += float(sub["size"].sum())
+
+    _warn_mixed_windows(windows, pd.concat([sub for _, _, sub in series]))
 
     # ---- draw --------------------------------------------------------------
     if ax is None:

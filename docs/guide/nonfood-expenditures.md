@@ -11,13 +11,15 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
 before you add items together. `ll.lorenz_curve(country, value='nonfood_expenditures')` adds
-them all, and warns (`RecallWindowHeterogeneityWarning`) when their windows differ. To draw one
-window:
+them all, and warns (`lsms_library.recall.RecallWindowHeterogeneityWarning`) when the windows of the
+households it draws differ. To draw one window:
 
 ```python
+import lsms_library as ll
+
 x = ll.Country('Togo').nonfood_expenditures()
 x = x[x['RecallWindow'] == '30 days']
-ll.lorenz_curve('Togo', value=x['Expenditure'])
+ll.lorenz_curve('Togo', wave='2018', value=x['Expenditure'])
 ```
 
 | country | `RecallWindow` |

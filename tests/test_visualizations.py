@@ -1018,3 +1018,71 @@ def test_lorenz_country_table_warns_and_one_window_does_not(monkeypatch):
     _, seen = draw("nonfood_expenditures")
     assert len(seen) == 1 and "2018: 30 days, 12 months" in str(seen[0].message)
     assert draw(x.loc[x["RecallWindow"] == "30 days", "Expenditure"])[1] == []
+
+
+@pytest.mark.parametrize("windows", [
+    (7, 30, 365), (7.0, 30.0, 365.0), tuple(pd.to_timedelta([7, 30, 365], unit="D")),
+    pd.Categorical([7, 30, 365])])
+def test_lorenz_draws_and_warns_on_windows_that_are_not_text(windows):
+    x = _windowed(tuple(windows))
+    if isinstance(windows, pd.Categorical):
+        x["RecallWindow"] = x["RecallWindow"].astype("category")
+    ax, seen = _mixed(_draw(x))
+    listed = str(seen[0].message).split("2020: ")[1].split(")")[0].split(", ")
+    assert len(seen) == 1 and len(listed) == 3
+    if not isinstance(windows[0], pd.Timedelta):
+        assert [float(w) for w in listed] == [7, 30, 365]
+    plain, _ = _mixed(_draw(x.drop(columns="RecallWindow")))
+    np.testing.assert_array_equal(_curve(ax).get_xydata(), _curve(plain).get_xydata())
+    # The same windows on a frame that names no wave.
+    _, seen = _mixed(_draw(x.droplevel("t")))
+    assert len(seen) == 1
+
+
+def _three_countries():
+    h = _households(60).reset_index()
+    h["country"] = np.array(["Mali", "Togo", "Uganda"])[np.arange(60) % 3]
+    h["RecallWindow"] = np.where(h["country"] == "Mali", "12 months", "30 days")
+    return h.set_index(["country", "i", "t"])
+
+
+def test_lorenz_groups_not_drawn_do_not_warn():
+    x = _three_countries()
+    assert _mixed(_draw(x, value="value", by=("country", ["Togo", "Uganda"])))[1] == []
+    _, seen = _mixed(_draw(x, value="value", by=("country", ["Mali", "Uganda"])))
+    assert "Mali 2020: 12 months; Uganda 2020: 30 days" in str(seen[0].message)
+    assert "Togo" not in str(seen[0].message)
+
+
+def test_lorenz_households_left_out_do_not_warn(monkeypatch):
+    # A household without a size, on a frame.
+    h = _households(40)
+    h["RecallWindow"] = ["12 months"] + ["30 days"] * 39
+    draw = lambda x: _mixed(lambda: lorenz_curve(x, value="value", weights=False))[1]  # noqa: E731
+    assert len(draw(h)) == 1
+    h.loc[h.index[0], "size"] = np.nan
+    assert draw(h) == []
+
+    # A household without a sampling weight, on a country's item-level table.
+    import lsms_library as ll
+    x = _windowed(("30 days",) * 3, t="2018")
+    first = x.index.get_level_values("i") == x.index.get_level_values("i")[0]
+    x.loc[first, "RecallWindow"] = "12 months"
+    smp = x.groupby(level=["i", "t"]).sum(numeric_only=True).assign(weight=1.0)[["weight"]]
+    monkeypatch.setattr(ll.Country, "nonfood_expenditures", lambda self, waves=None: x, raising=False)
+    monkeypatch.setattr(ll.Country, "sample", lambda self: smp, raising=False)
+    draw = lambda: _mixed(lambda: lorenz_curve(  # noqa: E731
+        ll.Country("Togo", preload_panel_ids=False), value="nonfood_expenditures",
+        per="household"))[1]
+    assert len(draw()) == 1
+    smp.loc[smp.index.get_level_values("i") == x.index.get_level_values("i")[0], "weight"] = np.nan
+    assert draw() == []
+
+
+def test_lorenz_lists_a_window_not_recorded_and_counts_a_negative_amount():
+    _, seen = _mixed(_draw(_windowed(("30 days", "12 months", None))))
+    assert "2020: 30 days, 12 months, not recorded" in str(seen[0].message)
+    x = _windowed()
+    refund = (x["RecallWindow"] == "12 months") & (x["Expenditure"] > 0)
+    assert len(_mixed(_draw(x.assign(Expenditure=x["Expenditure"].mask(
+        refund, -x["Expenditure"] / 10))))[1]) == 1
