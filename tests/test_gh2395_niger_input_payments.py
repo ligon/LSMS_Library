@@ -443,7 +443,8 @@ class TestReleased:
         """derivation_inputs gives both filed lines, on the served rainy-season row."""
         import lsms_library as ll
         served = _served('2011-12')[0].reset_index()
-        rows = served[served['Derivation'].notna()].set_index(['t', 'i', 'input_obs'])
+        kept_in_3c = served['Derivation'].str.contains(BOTH, regex=False).fillna(False)
+        rows = served[kept_in_3c].set_index(['t', 'i', 'input_obs'])
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             filed = ll.Country('Niger').derivation_inputs(BOTH)

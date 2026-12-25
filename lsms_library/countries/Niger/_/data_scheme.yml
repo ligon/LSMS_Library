@@ -497,17 +497,21 @@ Data Scheme:
     # each acquisition quantity has its own unit.  Since GH #2395 2014-15 serves
     # the purchase's unit too (AS02CQ08B); its gift is not served.
     # 2011-12 records no unit for the quantity bought.  Its form asks for it in
-    # the unit of use, but on many lines the number written is not in that unit
-    # (CONTENTS.org, 2026-12-24).  So NA there means NOT RECORDED: do not read
-    # it as "same unit as `u`", and do not fill it from `u`.
+    # the unit of use, but on many lines the number written was the code of the
+    # unit (CONTENTS.org, 2026-12-24).  So NA there means NOT RECORDED: do not
+    # read it as "same unit as `u`", and do not fill it from `u`.
+    # Three keys in Derivation mark the 2011-12 answers served as missing (GH
+    # #2395, #2475; _/derivations.yml): a purchase, and a use, filed with the
+    # same numbers in both seasons stay on the dry-season row, the earlier one
+    # (78 and 71 rainy rows); a unit code is not a quantity bought (573 rows).
     Unit_purchased:
       type: str
       optional: true
     # What the household paid for the purchase, CFA (GH #2214, ruling U11
     # 2026-12-21, Uganda's column): s16bq09c in the EHCVM waves.  Since GH #2395
     # the ECVMA waves too: as02cq08b and as03cq08b (2011-12), AS02CQ08C
-    # (2014-15; AS02CQ08B there is the unit).  Served as recorded; monetary
-    # (`currency._DEFAULT_MONETARY`).  The ECVMA labels count payments in kind.
+    # (2014-15; AS02CQ08B there is the unit).  Served as recorded, but for the 78
+    # rows above; monetary (`currency._DEFAULT_MONETARY`).  The ECVMA labels count payments in kind.
     Value_purchased:
       type: float
       optional: true

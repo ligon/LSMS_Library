@@ -2094,7 +2094,6 @@ def check_ecvma_2011_input_rulings(rulings):
 def withhold_ecvma_2011_answers(df, lines):
     """*df* with the ruled answers missing and the keys in ``Derivation``.  *lines* is key -> a
     boolean array in the order of *df*."""
-    from lsms_library.derivations import union_keys
     keys = pd.Series(pd.NA, index=df.index, dtype='string')
     for key, hit in lines.items():
         df.loc[hit, _ECVMA_2011_WITHHELD[key]] = float('nan')
