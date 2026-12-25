@@ -20,12 +20,12 @@ Cold builds of every GhanaLSS table, and ten more calls with options, one privat
 |---|---|
 | `food_acquired` | 6,372 rows (4,718 in 1991-92, 1,654 in 1998-99) change name. Quantities, prices and money are the same |
 | `food_expenditures` | default and `labels='Aggregate'` frame-equal. `basis='total'`: 487 rows, 2,359,608 cedis, 1998-99, change name |
-| `food_quantities` | the same rows, and own-produced palm oil in kg: 1991-92 483 to 564, 1998-99 765 to 855, 2005-06 1,766 to 1,733, 2012-13 2,187 to 1,971 |
+| `food_quantities` | the same rows, and own-produced palm oil in kg: 1991-92 483 to 564, 1998-99 765 to 855, 2005-06 1,766 to 1,733 (with 2.1 in unit `Unknown`; kg alone 1,764 to 1,731), 2012-13 2,187 to 1,971 |
 | `food_prices` | the same rows. The sum of `Price` over a wave moves by at most 0.07% |
 | kilogram factors | only palm oil moves; no row of another food changes factor or source |
 | `nutrition` 1991-92, 1998-99 | the rows use food-table entry 11_004 (red palm oil), not 11_012 (palm kernel oil). Wave totals: vitamin A +65% and +61%, vitamin E +6.0% and +6.6%, iron -1.3% both, zinc -0.6% both, energy 0.00% and +0.15%. 390 and 487 households |
 | `nutrition` 2005-06, 2012-13 | only kilograms move. Vitamin A -0.9% and -4.5%, vitamin E -0.2% and -0.9%, energy -0.03% and -0.12%. 4 and 17 households |
-| `community_prices` | the same 660,168 prices. New names: mutton 239, 353, 1,420 and 552 rows and pito 499, 489, 1,764 and 344 rows (1991-92, 1998-99, 2012-13, 2016-17); palm oil 709 and 671 (1991-92, 1998-99). `obs` is renumbered |
+| `community_prices` | the same 660,168 prices. New names: mutton 239, 353, 1,420 and 552 rows and pito 499, 489, 1,764 and 344 rows (1991-92, 1998-99, 2012-13, 2016-17); palm oil 709 and 671 (1991-92, 1998-99). `obs` is renumbered for goat, mutton, beer, pito and wine, not for palm oil |
 | `labels='1991-92'`, `labels='1998-99'` | palm oil reads "Oil (palm)" in every wave, not "Oil (red palm)": 23,274 purchases of 1991-92 and 1998-99 and 65,526 rows of later years |
 | 15 other tables | frame-equal |
 
