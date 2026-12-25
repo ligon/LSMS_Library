@@ -246,7 +246,7 @@ def _run(monkeypatch, malawi, wave, lines, factors=None):
     monkeypatch.setitem(sys.modules, "malawi", malawi)
     monkeypatch.setattr(local_tools, "get_dataframe", read)
     monkeypatch.setattr(local_tools, "to_parquet", lambda frame, name: written.update({name: frame}))
-    runpy.run_path(str(folder / "food_acquired.py"))
+    runpy.run_path(str(folder / "food_acquired.py"), run_name="__main__")
     out = written["food_acquired.parquet"].xs("purchased", level="s")
     per_unit = (out.Quantity_kg.astype(float) / out.Quantity.astype(float)).droplevel(["t", "j", "u"])
     assert per_unit.index.is_unique

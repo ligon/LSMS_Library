@@ -22,7 +22,7 @@ from malawi import (handling_unusual_units, published_food_factors, attach_food_
                     solid_volume_label, _states_metric_amount)
 
 wave = '2019-20'
-SOURCES = {'consumed': 'hh_g03', 'bought': 'hh_g04', 'produced': 'hh_g06', 'gifted': 'hh_g07'}
+SOURCES = ('consumed', 'bought', 'produced', 'gifted')
 SERVED_AS = {'bought': 'purchased', 'produced': 'produced', 'gifted': 'inkind'}
 FILES = {'xs': '../Data/Cross_Sectional/HH_MOD_G1.dta', 'panel': '../Data/Panel/hh_mod_g1_19.dta'}
 
@@ -44,10 +44,11 @@ SPECIFY_TEXTS = {
 # Foods that are liquid as bought: milk, sour milk, yoghurt, oil, two sauces, honey and drinks.
 LIQUID_FOODS = {'701', '705', '706', '803', '813', '814', '817', *(str(n) for n in range(904, 917))}
 
-columns_dict = {'case_id': 'j', 'y4_hhid': 'j', 'hh_g02': 'i', 'hh_g05': 'expenditure'}
-for _source, _stem in SOURCES.items():
-    columns_dict.update({f'{_stem}a': f'quantity_{_source}', f'{_stem}b': f'unitcode_{_source}',
-                         f'{_stem}b_label': f'units_{_source}', f'{_stem}b_oth': f'unitsdetail_{_source}'})
+columns_dict = {'case_id': 'j', 'y4_hhid': 'j', 'hh_g02': 'i', 'hh_g05': 'expenditure',
+                'hh_g03a': 'quantity_consumed', 'hh_g03b': 'unitcode_consumed', 'hh_g03b_label': 'units_consumed', 'hh_g03b_oth': 'unitsdetail_consumed',
+                'hh_g04a': 'quantity_bought', 'hh_g04b': 'unitcode_bought', 'hh_g04b_label': 'units_bought', 'hh_g04b_oth': 'unitsdetail_bought',
+                'hh_g06a': 'quantity_produced', 'hh_g06b': 'unitcode_produced', 'hh_g06b_label': 'units_produced', 'hh_g06b_oth': 'unitsdetail_produced',
+                'hh_g07a': 'quantity_gifted', 'hh_g07b': 'unitcode_gifted', 'hh_g07b_label': 'units_gifted', 'hh_g07b_oth': 'unitsdetail_gifted'}
 
 
 def read_food_lines():
