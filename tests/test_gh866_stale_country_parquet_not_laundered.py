@@ -86,18 +86,30 @@ def test_load_from_waves_takes_the_flag_and_defaults_it_off():
     )
 
 
+def _country_make_fallback(node):
+    """Locate the live country call independently of its result tuple (#1748)."""
+    calls = [call for call in ast.walk(node)
+             if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+             and call.func.id == "run_make_target"
+             and ast.unparse(call) == "run_make_target(method_name, wave=None, _with_output=True)"]
+    assert len(calls) == 1
+    return calls[0]
+
+
 def test_the_eviction_precedes_the_country_fallback():
     """Order is the whole fix.  After the call, make cannot report the target
     up to date and cannot mtime-skip it, because it is not there."""
-    body = SOURCE[SOURCE.index("def load_from_waves("):]
-    body = body[:body.index("\n        def load_json_cache(")]
-    evict = body.index("self._evict_stale_country_cache(method_name)")
-    fallback = body.index("country_fallback, produced = run_make_target(")
-    assert "method_name, wave=None, _with_output=True" in body[fallback:][:125]
-    assert evict < fallback, (
-        "the removal must happen BEFORE run_make_target(wave=None); after it "
-        "the stale file has already been served."
-    )
+    node = _load_from_waves_node()
+    fallback = _country_make_fallback(node)
+    # The owned script has a separate route. The eviction must guard this
+    # Make call on the same path, immediately before the assignment.
+    (guard,) = [prev for branch in node.body if isinstance(branch, ast.If)
+                for prev, stmt in zip(branch.orelse, branch.orelse[1:])
+                if isinstance(stmt, ast.Assign) and stmt.value is fallback]
+    assert isinstance(guard, ast.If) and ast.unparse(guard.test) == "evict_country_cache"
+    assert [ast.unparse(stmt) for stmt in guard.body] == [
+        "self._evict_stale_country_cache(method_name)"]
+    assert not guard.orelse
 
 
 def test_exactly_the_country_tier_call_sites_pass_the_flag():
@@ -153,9 +165,11 @@ def test_the_rebuild_failure_is_still_raised_not_swallowed():
     """Loud, not silent.  With the stale file gone, a country whose script is
     missing or broken now fails instead of serving stale data -- that is the
     intended outcome and must not be softened into an empty frame."""
-    body = SOURCE[SOURCE.index("country_fallback, produced = run_make_target("):]
-    body = body[:body.index("\n        def load_json_cache(")]
-    assert "raise _rebuild_failure_error(self.name, method_name)" in body
+    node = _load_from_waves_node()
+    fallback = _country_make_fallback(node)
+    terminal = node.body[-1]
+    assert terminal.lineno > fallback.lineno
+    assert ast.unparse(terminal) == "raise _rebuild_failure_error(self.name, method_name)"
 
 
 @pytest.fixture
