@@ -259,6 +259,50 @@ def test_a_table_with_sibling_dependencies_is_never_spared(survey, monkeypatch):
     assert not survey.country()._wave_file_is_current(survey.wave_file, "facts")
 
 
+def test_a_folder_is_spared_only_if_current_for_all_its_waves(survey, monkeypatch):
+    """One folder can hold several waves, each with its own inputs."""
+    survey.facts()
+
+    def spared():
+        country = survey.country()
+        assert country.waves == [A, B]
+        country.wave_folder_map = {A: B, B: B}
+        return country._wave_file_is_current(survey.wave_file, "facts")
+
+    monkeypatch.setattr(C, "_wave_stamp_refusal", lambda *args, **kwargs: None)
+    assert spared()
+    monkeypatch.setattr(C, "_wave_stamp_refusal", lambda footer, wave, *args, **kwargs:
+                        "another key" if wave.year == B else None)
+    assert not spared()
+
+
+def test_no_cache_deletes_where_no_makefile_applies_it(survey, monkeypatch):
+    """GH #479: without a Makefile, the deletion is what makes the lever rebuild."""
+    survey.facts()
+    monkeypatch.setattr(C, "_wave_stamp_refusal", lambda *args, **kwargs: None)
+    monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    assert survey.country()._wave_file_is_current(survey.wave_file, "facts")
+    (survey.script.parents[2] / "_/Makefile").unlink()
+    assert not survey.country()._wave_file_is_current(survey.wave_file, "facts")
+    monkeypatch.delenv("LSMS_NO_CACHE")
+    assert survey.country()._wave_file_is_current(survey.wave_file, "facts")
+
+
+def test_a_build_that_runs_the_script_itself_does_not_spare_its_file(survey):
+    """GH #1831: it reads a private copy, and a file from elsewhere would let
+    it write the country file without the publication guard."""
+    survey.facts()
+    country = survey.country()
+    scope = C._OwnedWaveScope(country, "facts", "key", "make", {B: "digest"}, {})
+    token = C._OWNED_WAVE_SCOPE.set(scope)
+    try:
+        assert not country._wave_file_is_current(survey.wave_file, "facts")
+        other = survey.wave_file.parents[2] / A / "_/facts.parquet"
+        assert country._wave_file_is_current(other, "facts")
+    finally:
+        C._OWNED_WAVE_SCOPE.reset(token)
+
+
 def test_without_file_locks_everything_is_as_before(survey, monkeypatch):
     def refuse(*args):
         raise OSError("no locks here")

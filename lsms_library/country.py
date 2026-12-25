@@ -7518,11 +7518,17 @@ class Country:
         not cover the sibling table), nor under ``LSMS_NO_CACHE`` in a country
         with no ``_/Makefile``, where the eviction is what makes the lever
         rebuild (GH #479); elsewhere the Wave gate itself applies the lever.
+        Nor a wave whose script this build runs itself (GH #1831): such builds
+        read a private copy, so nobody loses the public one, and only an own
+        copy lets the country file be published under its guard.
         """
-        if (method_name in self._country_cache_dependencies
-                or (_no_cache() and not (self.file_path / "_" / "Makefile").exists())):
-            return False
         folder = path.parent.parent.name
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (method_name in self._country_cache_dependencies
+                or (_no_cache() and not (self.file_path / "_" / "Makefile").exists())
+                or (owned is not None and owned.country is self
+                    and owned.table == method_name and folder in owned.scripts)):
+            return False
         visits = [self[w] for w in self.waves
                   if self.wave_folder_map.get(w, w) == folder
                   and method_name in self[w].data_scheme]
