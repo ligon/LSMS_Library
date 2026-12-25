@@ -96,8 +96,9 @@ exactly the rows that received a value, and the 72 of 2015-16 carry
 that could hardly come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
 =HHID= 3,119 of 3,119; 2015-16 =hh= and =HHID= 3,305 of 3,305; =DynID= // 100 too),
 and the link is by person number, which carries the same family digits.  (Until 2026-12-24
-it was string identity between the household ids, 2,872 links, 60 of them to the wrong
-household of the family: issue 2425.)  So that result pins UBOS's encoding and says nothing about whether the
+we linked 2,872 households by matching the numbers in their ids. Counting guests, members
+favoured a different household in 60 cases. Excluding guests, they did so in 59 (GH #2425).
+The final rule also checks returning heads.) So that result pins UBOS's encoding and says nothing about whether the
 label or the tracking key is right.  The encoding is also *not a route*: parsing
 =t0_hhid= would give the 149 households below an answer for 119, and the ruling is
 that no route means NA.

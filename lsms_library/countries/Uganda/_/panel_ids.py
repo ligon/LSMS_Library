@@ -13,7 +13,8 @@ WHY NOT THE RECORDED NUMBERS.  ``GSEC1.HHID_old`` of 2013-14 is positional.  A 2
 NN-th entry of the family's text-sorted list of every household id it had from 2005-06 to 2011-12 (2,074 of 2,076 households, blanks
 included).  It says nothing about who lives there: 215 of 1,833 named a household that supplies fewer of the members than another does,
 192 of them a household that supplies nobody.  It must not be used as a link.  2015-16 records no earlier household; reading its number ``-05-NN`` as
-2013-14's ``-04-NN`` was wrong for 60 of 2,872, because the numbers were given out again.
+2013-14's ``-04-NN`` gives 2,872 links. Numbers were reused. More people point to a different household in 60 cases
+counting guests, 59 excluding them. The returning-head exceptions below can preserve the recorded link.
 
 PEOPLE.  ``GSEC2.PID_Old`` of 2013-14 is a person's ``PID`` of 2005-06 to 2011-12, and ``gsec2.pid`` of 2015-16 is their 2013-14 ``PID``.  A person's
 *home* is the household where they were last listed: the round just before if they are there, else the latest earlier one; a row that says
