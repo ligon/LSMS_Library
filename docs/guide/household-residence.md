@@ -26,7 +26,8 @@ survey recorded answers and they do not decide the question.
 | `ResidenceRegion`, `ResidenceDistrict` of `household_residence` | the place where the **household** lives at this interview |
 | `Region`, `District` of `cluster_features` | the **cluster** the household was sampled in |
 
-They differ for households that moved or split off. In Tanzania:
+The two places can differ when a household moves or splits off. The counts for Tanzania
+compare labels wherever both the household and cluster have a value.
 
 | wave | households | another region | another district |
 |---|---|---|---|
@@ -34,10 +35,16 @@ They differ for households that moved or split off. In Tanzania:
 | 2012-13 | 5,010 | 565 | 1,015 |
 | 2014-15 | 4,341 | 162 | 301 |
 | 2019-20 | 1,184 | 102 | 305 |
-| 2020-21 | 4,709 | 351 | 656 |
+| 2020-21 | 4,709 | 351 | 655 |
 
 Some of the district differences are two spellings, or an old and a new name, of one
 district.
+
+Both household columns are blank for 31 households in 2019-20 and 58 in 2020-21
+found at a new location with the old address verified. Only the old address appears
+to be available. The key `Tanzania::household_residence::old-address-withheld`
+marks these rows. Four other households tracked at a distance in 2020-21 keep their
+recorded addresses because each has a different district from 2014-15.
 
 `market='Region'` adds the region of the **cluster** as the index level `m`, in this table
 as in every other. To group by where households live, use the column:
@@ -59,13 +66,23 @@ r.groupby(['t', 'ResidenceRegion']).size()
 | `unknown` | the answers disagree, are missing, or several rows claim one earlier household |
 | `not applicable` | a split-off household, or one first interviewed in this wave |
 
-`ResidenceBasis` holds the recorded answers. In 2020-21, 468 `unknown` households were found
-at their original location with a re-entered address. To count them as at the same place:
+`ResidenceBasis` holds the recorded answers. In 2020-21, seven tracked households were
+found at a new location with the old address verified. All seven count as `new location`
+because both tracking class and location found indicate a move. This includes the three
+locally tracked households whose addresses are withheld.
+
+Another 68 households in 2019-20 and 468 in 2020-21 were found at their original
+location with a re-entered address. Their status is `unknown`. The 2019-20 Basic
+Information Document (p. 14) treats a re-entered address as a new location. In 2020-21,
+402 of the 468 have a returning head who reports at least eight years in the community.
+To include these two groups in a count of households at the same place, use
 
 ```python
 same = (r.ResidenceStatus.eq('same location')
         | r.ResidenceBasis.eq('original location, address re-entered'))
 ```
+
+This increases the counts from 611 to 679 in 2019-20 and from 1,754 to 2,222 in 2020-21.
 
 `Arm` is the sample: `panel` up to 2012-13, then `refresh` (drawn in 2014-15), `extended`
 (the part of the old sample that was kept) and `booster` (new in 2020-21).

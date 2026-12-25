@@ -64,8 +64,8 @@
 
 * Districts
 
-# The last 57 rows are districts that only movers and split-offs report (household_residence,
-# GH #2290), as recorded: no two names are merged.  No cluster is served one of them.
+# The last 57 spellings come from household_residence (GH #2290). Some households
+# reporting them stayed in place. No sampled cluster is served one of these names.
 #+NAME: District
 | Original Label                           | Preferred Label                          |
 |------------------------------------------+------------------------------------------|

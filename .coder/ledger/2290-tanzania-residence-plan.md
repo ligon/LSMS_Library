@@ -1,7 +1,8 @@
 # Plan - #2290 `household_residence` for Tanzania
 
 Plan only: no table, script, YAML or test was changed. Base `864f6fc01`, 2026-12-24.
-In force: the table is adopted (ruling 21); ward codes are not served now (ruling 16).
+The maintainer adopted the table (ruling 21) and ruling 16 on 2026-12-23 with
+"all as recommended". The full text of the latter is "16. ward codes: not now."
 
 This extends the evidence ledger `.coder/ledger/2290-tanzania-residence.md` at commit
 `19246c37d` (branch `sweep/tanzania-residence-2290-20261222`, not merged), which covers
@@ -40,6 +41,9 @@ One row per household; the household key is unique in every cover.
 | 2019-20 (Extended) | 1,184 | `hh_a10`, `hh_tracking_status`, `loc_info`; blank status for split-offs | 2014-15 |
 | 2020-21 (Refresh, booster) | 4,709 | the same, and `tracking_class` | 2014-15 |
 
+The last two rows list the released fields. Both printed forms still ask question 11
+(same dwelling, local tracking, distance tracking). Its answer is absent from the files.
+
 Blanks: 2010-11 has a few (<5) with a blank or an undocumented code 6. `hh_tracking_status` is blank
 for 1,818 households in 2020-21, 545 of them boosters. The rest are complete.
 
@@ -59,7 +63,7 @@ in the same physical location as the previous round". "NO" means a new address w
 "Was location information verified?". In 2019-20 the 858 originals follow the guide on the
 address: "no" always has a new address, "yes" never. But the answer and the tracking status
 disagree for 99 of them. In 2020-21 it is "yes" for 1,063 split-offs. So the plan uses both
-fields together and calls a disagreement unknown.
+fields together. The exception for tracked households is described below.
 
 ### Where the household lives now, and where it was sampled
 
@@ -76,8 +80,10 @@ Rule. The status compares an *original* household with its own previous round. A
 is a new household, so the comparison does not apply. Where two or more rows claim the same
 previous household as originals, none is decided; a row claims it if `hh_a10` says original,
 whatever `tracking_class` says (counting only consistent rows would give 1,759 / 505 / 762
-in 2020-21). Conflicting fields are unknown. No id,
-cluster or district match is ever used as evidence.
+in 2020-21). Conflicting fields are unknown with one exception. The seven tracked
+originals in 2020-21 found at a new location with the old address verified are
+`new location` because two answers indicate a move. No id, cluster or district match
+is ever used as evidence of a move.
 
 | round, sample | same location | new location | unknown | not applicable |
 |---|---|---|---|---|
@@ -202,6 +208,8 @@ Index `(t, i)`, no `v`, as Malawi registers it. One row per interviewed househol
 - A split-off's recorded tracking answer is not lost: `derivation_inputs` returns it.
 - `District` is blank for the 31 households in 2019-20 found at a new location with only
   the old address. The 611 established ones take the verified old address (registry key).
+  After review, both region and district are withheld for the 31 and for 58 in 2020-21
+  whose address appears to be the old one (see the build ledger).
 - A district name can sit under two regions (`Mbozi`): use the pair.
 
 Checked against Malawi's registration (read on its branch; `Feature()` was not run):
@@ -259,8 +267,8 @@ form's household, not the library's panel id. The build can return the form's pr
 3. **Split-offs.** `not applicable`, or compare with the household they left?
    *Recommend `not applicable`*, with their own current district served.
 4. **Region and district.** *Recommend serving both*, by name. They are the current
-   place, which `cluster_features` is not: 656 of 4,709 households in 2020-21 are in
-   another district than their cluster.
+   place. The initial comparison found 656 of 4,709 households in 2020-21 in another
+   district than their cluster. Withholding old addresses after review gives 655.
 5. **The 2010-11 distance.** *Recommend serving it* in Malawi's two bands, and leaving the
    2012-13 one out, because its baseline differs from the row's.
 6. **Tanzania's released points, as a separate question.** #449 (2026-12-01) excluded

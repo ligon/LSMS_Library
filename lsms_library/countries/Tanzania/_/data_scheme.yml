@@ -93,7 +93,7 @@ Data Scheme:
     HouseholdStatus: str
     ResidenceStatus: str
     ResidenceBasis: str
-    ResidenceRegion: {type: str, optional: true}   # blank: 2019-20, answers disagree
+    ResidenceRegion: {type: str, optional: true}   # old address withheld in 2019-20 and 2020-21
     ResidenceDistrict: {type: str, optional: true}
     BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make

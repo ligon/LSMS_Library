@@ -10,16 +10,19 @@ Base: development `7cb0322d0` plus Malawi's branch at `e1daeea66`. No source was
 |---|---|---|
 | `District` (now `ResidenceDistrict`) blank for the 31 households of 2019-20 at a new location with the old address verified | `Region` blank too | the only region on file is that same old address |
 | 2010-11 `District` named from the code, 13 blank | 29 blank | also blank for the 16 households of clusters 4115002 and 10506001, whose reported code `cluster_features` sets aside (#1441) |
-| names "in `cluster_features`' words" | 57 names added to Tanzania's `District` table | movers and split-offs live in districts no cluster has; without the rows they were served in capitals |
+| names "in `cluster_features`' words" | 57 spellings added to Tanzania's `District` table | some households report names absent from the sampled clusters |
 
-The 57 names are title-cased as recorded. No two are merged, so spellings of one district
-stay apart (`Misenyi`, `Misenye`). `cluster_features` is identical before and after
-(2,387 rows, same content hash). Nine recorded names stay unmapped: seven that
+The 57 names are title-cased as recorded. No two of the 57 are merged, so spellings
+of one district stay apart (`Misenyi`, `Misenye`). `MPIMBWE` joins the existing
+`Mpimbwe`. Of the households reporting one of these names, 52 were recorded at
+the same location as before (21 in 2012-13 and 31 in 2014-15). Adding the district
+rows alone left `cluster_features` identical (2,387 rows, same content hash).
+Nine recorded names stayed unmapped in that build, seven that
 `cluster_features` also serves raw, and two mojibake forms of Kaskazini A and B
 in 2019-20.
-`Mjini/Magharibi Unguja` is unmapped in both tables as well.
+`Mjini/Magharibi Unguja` was unmapped in both tables as well.
 
-## Measured on the build
+## Measured on the initial build
 
 Cold, private data root, no blob fetched by hand.
 
@@ -100,8 +103,49 @@ that one name means one thing across tables. The numbers above are unchanged.
 - `same location` households whose `i` finds the form's household, before and now: 2010-11
   2,616 and 2,616 of 2,699; 2012-13 2,458 and 3,000 of 3,111; 2014-15 412 and 591 of 614;
   2019-20 606 and 605 of 611; 2020-21 1,722 and 1,723 of 1,754.
-- `i` finds another household in 2 cases now (24 before): 0069-002 in 2014-15 and
-  0503-001-001 in 2019-20. The clusters are the same.
+- `i` finds another household in 2 cases now (24 before), released ids 0069-002 in
+  2014-15 and 0503-001-001 in 2019-20. The clusters are the same.
+
+## Address review of 2026-12-25
+
+The 2019-20 and 2020-21 forms both print question 11. The released files omit the
+answer, so the build combines the other answers. In 2019-20, 31 original households
+were found at a new location with the old address verified and only the preloaded
+address on file. Their region and district stay blank. One other household lacks a
+district. The 611 originals at the original location with the address verified
+still take the preloaded place.
+
+In 2020-21 the released cover shows the following detail by `loc_info`.
+
+| address verified | rows | ward code | EA code | location description |
+|---|---|---|---|---|
+| yes | 3,628 | 0 | 0 | 0 |
+| no | 1,081 | 855 | 816 | 1,079 |
+
+Join the original households found at a new location to their 2014-15 cover on
+`y4_hhid`. Count the same region and district names or a pair of names observed
+among verified stayers as the same place. Normalise case, spaces and the slash.
+
+| tracking class | verified | rows | in another district | place served |
+|---|---|---|---|---|
+| 1 (original) | yes | 55 | 0 | blank |
+| 1 (original) | no | 491 | 125 | recorded |
+| 2 (local) | yes | 3 | 0 | blank |
+| 2 (local) | no | 7 | 0 | recorded |
+| 3 (distance) | yes | 4 | 4 | recorded |
+
+Treating the verified place in the first and third rows as the old address is an
+inference. The key `old-address-withheld` marks 58 households in 2020-21 and 31 in
+2019-20. The number of households in 2020-21 with another district than their
+cluster falls from 656 to 655. The region count stays 351. Status remains unchanged.
+All seven tracked households at a new location with the old address verified count
+as `new location` because two answers indicate a move.
+
+The round 2 district check also has a narrower denominator than the initial count.
+After the two clusters set aside in #1441, round 2 serves 3,895 district names.
+Among the 3,098 round 3 records with `ha_10 = ha_11 = 1` naming one of those
+households, 3,077 agree on both region and district codes. The cover names 3,096
+distinct round 2 households in those records.
 
 ## Carried over, unrelated
 

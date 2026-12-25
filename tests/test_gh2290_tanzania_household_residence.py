@@ -88,6 +88,18 @@ def test_a_new_location_with_the_old_address_verified_gets_no_address():
     assert address.Region.fillna("-").tolist() == ["A", "-", "B", "C"]
     assert address.District.fillna("-").tolist() == ["a", "-", "b", "c"]
     assert verified.tolist() == [True, False, False, False]
+    assert tza.derive_old_address_only(frame).tolist() == [False, True, False, False]
+
+
+def test_tracking_at_a_distance_keeps_the_verified_address():
+    wave = "2020-21"
+    rows = [(1, 1, 2, 1), (1, 2, 2, 1), (1, 3, 2, 1), (1, 1, 2, 2),
+            (1, 2, 1, 1), (2, 1, 2, 1), (1, 4, 2, 1), (2, 4, 2, 1)]
+    answers = pd.DataFrame(rows, columns=tza.QUESTIONS[wave])
+    assert tza.derive_old_address_only(answers).tolist() == [
+        True, True, False, False, False, False, False, False]
+    assert _status(wave, rows).ResidenceStatus.tolist() == [
+        UNKNOWN, NEW, NEW, NEW, UNKNOWN, UNKNOWN, UNKNOWN, NONE]
 
 
 def test_district_code_uses_the_households_own_cell():
@@ -197,14 +209,58 @@ def test_the_current_place_is_not_the_clusters(country, served, sample):
     d = served.join(sample["v"]).reset_index().merge(
         cluster, on=["t", "v"], how="left")
     for column, expected in (("Region", [245, 565, 162, 102, 351]),
-                             ("District", [446, 1015, 301, 305, 656])):
+                             ("District", [446, 1015, 301, 305, 655])):
         own = f"Residence{column}"
         both = d[[own, column]].notna().all(axis=1)
         differ = both & d[own].astype(str).ne(d[column].astype(str))
         assert differ.groupby(d.t).sum().tolist() == expected, column
-    assert served.ResidenceRegion.isna().groupby(level="t").sum().tolist() == [0, 0, 0, 31, 0]
-    blank = served.ResidenceDistrict.isna().groupby(level="t").sum()
-    assert blank.drop("2019-20").tolist() == [29, 0, 0, 0] and blank["2019-20"] >= 31
+    assert served.ResidenceRegion.isna().groupby(level="t").sum().tolist() == [0, 0, 0, 31, 58]
+    assert served.ResidenceDistrict.isna().groupby(level="t").sum().tolist() == [29, 0, 0, 32, 58]
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("wave", ["2019-20", "2020-21"])
+def test_old_addresses_are_withheld_independently_of_status(country, served, wave):
+    raw = _quiet(lambda: country.derivation_inputs(tza.OLD_ADDRESS_KEY, wave=wave))
+    d = served.loc[wave]
+    raw = raw.xs(wave, level="t")
+    assert raw.index.is_unique and set(raw.index) == set(d.index)
+    raw = raw.loc[d.index]
+    verified = raw.hh_a10.eq(1) & raw.hh_tracking_status.eq(2) & raw.loc_info.eq(1)
+    place = d[["ResidenceRegion", "ResidenceDistrict"]]
+    if wave == "2019-20":
+        withheld = verified
+        assert d.loc[withheld].ResidenceStatus.value_counts().to_dict() == {UNKNOWN: 31}
+        preloaded = d.Derivation.str.contains(tza.ADDRESS_KEY, regex=False, na=False)
+        assert preloaded.sum() == 611 and not preloaded[withheld].any()
+    else:
+        assert raw.loc[verified].tracking_class.value_counts().to_dict() == {1: 55, 2: 3, 3: 4}
+        withheld = verified & raw.tracking_class.isin([1, 2])
+        assert d.loc[verified & raw.tracking_class.eq(1)].ResidenceStatus.eq(UNKNOWN).all()
+        assert d.loc[verified & raw.tracking_class.isin([2, 3])].ResidenceStatus.eq(NEW).all()
+        assert place[verified & raw.tracking_class.eq(3)].notna().all(axis=None)
+    stamped = d.Derivation.str.contains(tza.OLD_ADDRESS_KEY, regex=False, na=False)
+    assert stamped.tolist() == withheld.tolist() == place.isna().all(axis=1).tolist()
+    assert d.loc[withheld].Derivation.str.contains(tza.STATUS_KEY, regex=False, na=False).all()
+
+
+@pytest.mark.requires_s3
+def test_round_2_district_code_evidence_uses_only_named_households(country, served):
+    from lsms_library.local_tools import get_dataframe
+    path = countries_root() / "Tanzania/2008-15/Data/upd4_hh_a.dta"
+    cover = get_dataframe(str(path), convert_categoricals=False, missing_codes=False)
+    cover = cover.drop_duplicates(["round", "r_hhid"])
+    # The form may name a previous household more than once, before the status rule.
+    ids = _quiet(lambda: country.derivation_inputs(tza.STATUS_KEY, wave="2010-11"))
+    named = served.loc["2010-11"].ResidenceDistrict.dropna().index
+    r2 = ids.xs("2010-11", level="t").loc[named, "r_hhid"]
+    before = cover[cover["round"].eq(2) & cover.r_hhid.isin(r2)].set_index("r_hhid")
+    later = cover[cover["round"].eq(3) & cover.ha_10.eq(1) & cover.ha_11.eq(1)
+                  & cover.ha_09.isin(before.index)]
+    assert (len(before), len(later), later.ha_09.nunique()) == (3895, 3098, 3096)
+    codes = ["ha_01_1", "ha_02_1"]
+    assert (later[codes].to_numpy() == before.loc[later.ha_09, codes].to_numpy()).all(
+        axis=1).sum() == 3077
 
 
 @pytest.mark.requires_s3
@@ -266,7 +322,7 @@ def test_how_many_that_stayed_have_an_id_of_the_previous_round(served, sample):
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize("name", ["STATUS_KEY", "ADDRESS_KEY", "DISTRICT_KEY",
+@pytest.mark.parametrize("name", ["STATUS_KEY", "ADDRESS_KEY", "OLD_ADDRESS_KEY", "DISTRICT_KEY",
                                   "DISTANCE_KEY"])
 def test_each_key_and_its_inputs(country, served, name):
     key = getattr(tza, name)
@@ -291,6 +347,11 @@ INPUTS = {
     "verified-2014-15-address": {
         "2019-20": {"t0_region", "t0_district", "hh_a01_1", "hh_a02_1",
                     "hh_tracking_status", "loc_info"}},
+    "old-address-withheld": {
+        "2019-20": {"hh_a10", "hh_tracking_status", "loc_info", "t0_region", "t0_district",
+                    "hh_a01_1", "hh_a02_1"},
+        "2020-21": {"hh_a10", "tracking_class", "hh_tracking_status", "loc_info",
+                    "hh_a01_1", "hh_a02_1"}},
     "district-name-from-round-3": {"2010-11": {"ha_01_1", "ha_02_1", "clusterid"}},
     "baseline-distance-band": {"2010-11": {"dist_Y1Y2"}},
 }
@@ -327,3 +388,5 @@ def test_feature_with_malawi(served):
 def test_one_wave_and_the_first_round(country, served):
     one = _quiet(lambda: country.household_residence(waves=["2019-20"]))
     assert len(one) == 1184 and set(one.index.get_level_values("t")) == {"2019-20"}
+    first = _quiet(lambda: country.household_residence(waves=["2008-09"]))
+    assert first.empty

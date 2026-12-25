@@ -707,14 +707,16 @@ Columns:
       note: |
         Where the HOUSEHOLD lives at this interview.  `cluster_features.Region`
         describes the cluster the household was sampled in: a household that
-        moved, or split off, keeps its cluster.  Blank: not recorded, or the answers
-        disagree about the address.
+        moved, or split off, keeps its cluster.  Blank where unrecorded or where
+        only an old address appears to be available. Tanzania withholds both
+        places in the latter case (31 households in 2019-20 and 58 in 2020-21).
     ResidenceDistrict:
       type: str
       optional: true
       note: |
         As ResidenceRegion, one level down; `cluster_features.District` is the
         sampled cluster's.  One name can occur in two regions, so use the pair.
+        Blank also where the district name is missing or its code is unreliable.
     BaselineDistance:
       type: str
       optional: true

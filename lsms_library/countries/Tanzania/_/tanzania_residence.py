@@ -8,16 +8,16 @@ The three wave-folder scripts call :func:`build_upd`, :func:`build_2019` and
 
 The rule.  :data:`ANSWERS` maps every combination of the recorded answers to a
 status and says which answers they were; a combination it does not hold stops the
-build.  Answers that disagree are ``unknown``, with one exception: in 2020-21 a TRACKED
+build.  Answers that disagree are ``unknown`` with one exception.  In 2020-21 a tracked
 household found at a new location is ``new location`` even where ``loc_info`` says the
-old address was verified (7 households), because two answers say that it moved.  Where two or more rows claim the
-same previous household as originals, none is decided.  No household id, cluster
-or district match is ever read as evidence of residence.
+old address was verified (7 households), because two answers say that it moved.  Where
+two or more rows claim the same previous household as originals, none is decided.
+No household id, cluster or district match is ever read as evidence of residence.
 
 ``sample().v`` is the cluster a household was SAMPLED in, and ``cluster_features``'
 ``Region`` / ``District`` describe that cluster.  ``ResidenceRegion`` /
 ``ResidenceDistrict`` are where the household LIVES, as recorded at the interview;
-blank where the only address on file is the old one (:func:`derive_old_address_only`).
+blank where only an old address appears to be on file (:func:`derive_old_address_only`).
 """
 import pandas as pd
 
@@ -207,13 +207,13 @@ def derive_distance_band(km):
 
 
 def derive_old_address_only(answers):
-    """2019-20 and 2020-21: original households whose only address on file is the old one.
+    """Original households whose address appears to be the old one in 2019-20 or 2020-21.
 
-    They were found at a NEW location, but the 2014-15 address was marked verified
-    (``loc_info`` "yes") and so none was entered.  Region and district are served blank.
-    In 2020-21 the cover repeats the old address for them: none of the 58 is in another
-    district, against 125 of the 491 whose address was entered again.  A household tracked
-    at a DISTANCE keeps the address of the cover, which is in another district for all 4.
+    They were found at a new location with the 2014-15 address marked verified
+    (``loc_info`` "yes").  Region and district are served blank.  In 2020-21 none of
+    these 58 households is in another district, against 125 of the 491 original households
+    with tracking class 1 whose address was entered again at a new location.  A household
+    tracked at a distance keeps the address on the cover, in another district for all 4.
 
     Args:
         answers: integer codes, -1 for blank; ``tracking_class`` in 2020-21 only.
@@ -337,10 +337,11 @@ def build_2019(path):
     """2019-20: the Extended sample."""
     raw, wave = _raw(path), '2019-20'
     labels = get_dataframe(path)
-    status = derive_residence_status(_codes(raw, QUESTIONS[wave]), _ids(raw.y4_hhid), wave)
+    answers = _codes(raw, QUESTIONS[wave])
+    status = derive_residence_status(answers, _ids(raw.y4_hhid), wave)
     places = ['hh_a01_1', 'hh_a02_1', 't0_region', 't0_district']
     address, verified = derive_current_address(raw.assign(**{c: labels[c] for c in places}))
-    old = derive_old_address_only(_codes(raw, QUESTIONS[wave]))
+    old = derive_old_address_only(answers)
     return _finish(wave, raw.sdd_hhid, status, address.mask(old), [
         (STATUS_KEY, _several_answers(wave, status)), (ADDRESS_KEY, verified),
         (OLD_ADDRESS_KEY, old),
@@ -351,11 +352,12 @@ def build_2020(path):
     """2020-21: the Refresh sample and its booster."""
     raw, wave = _raw(path), '2020-21'
     labels = get_dataframe(path)
-    status = derive_residence_status(_codes(raw, QUESTIONS[wave]), _ids(raw.y4_hhid), wave)
+    answers = _codes(raw, QUESTIONS[wave])
+    status = derive_residence_status(answers, _ids(raw.y4_hhid), wave)
     # This wave alone writes its places in mixed case; cluster_features does the same.
     address = pd.DataFrame({'Region': _text(labels.hh_a01_1).str.upper(),
                             'District': _text(labels.hh_a02_1).str.upper()})
-    old = derive_old_address_only(_codes(raw, QUESTIONS[wave]))
+    old = derive_old_address_only(answers)
     out = _finish(wave, raw.y5_hhid, status, address.mask(old), [
         (STATUS_KEY, _several_answers(wave, status)), (OLD_ADDRESS_KEY, old)])
     booster = out.HouseholdStatus.eq(NEW_SAMPLE)
