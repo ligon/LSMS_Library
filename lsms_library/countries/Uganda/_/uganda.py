@@ -1669,7 +1669,7 @@ def total_contradicted(whole, itemised, module):
 
     Per household: ``whole`` the recorded total, ``itemised`` the sum of its items, ``module``
     the total of the member questions.  True where ``module`` is an amount and either equals
-    the items (within 1 shilling), or is 8 to 12 times smaller than the recorded total: one
+    the items (less than 1 shilling apart), or is 8 to 12 times smaller than the recorded total: one
     digit too many.  A household with no amount in the module is never True."""
     itemised = itemised.reindex(whole.index).fillna(0)
     module = module.reindex(whole.index)

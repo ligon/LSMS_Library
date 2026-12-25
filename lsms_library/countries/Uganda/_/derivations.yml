@@ -956,7 +956,9 @@ Uganda::nonfood_expenditures::education-not-itemised:
         education expenses 606".
     - text: >-
         The excess of the total over the items is education spending.  This holds for most
-        households.  Where the money says otherwise the row is not served.
+        households.  The row is not served where the module equals the items, or the total is 8
+        to 12 times the module's.  Other doubtful totals stay: in 142 served households (UGX
+        127.5 million) the total does not equal the module either.
       basis: modelling-choice
       evidence: >-
         The education module (GSEC4) asks the same spending for each child, with a total.  Among
@@ -992,14 +994,19 @@ Uganda::nonfood_expenditures::education-total-contradicted:
   inputs: lsms_library.countries.Uganda._.uganda:inputs_education_contradicted
   raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q15g]
   assumptions:
-    - text: The total is wrong, and the items are all the education spending there is.
+    - text: >-
+        The total is wrong, and the items are all the education spending there is, gifts
+        included.
       basis: modelling-choice
       evidence: >-
         33, 46 and 7 households, UGX 18,218,500, 371,217,500 and 149,999,900.  The items equal
         the module in 30, 35 and 6 of them.  The total is 8 to 12 times the module's in 3, 17
         and 3 (in 0, 6 and 2 the items equal the module as well).  No household lies between 6.8
         and 8.7 times, nor between 11.2 and 13.  In two of 2018-19 the module's total is
-        about 5 million more than the items; that part is lost too.  Leaving these households
+        about 5 million more than the items; that part is lost too.  The module asks what the
+        household spent, so it often leaves out education received free.  One household of
+        2018-19 (4b768c5d5c20471abb7dda957b1fa202, UGX 960,000, all of it received free) is
+        therefore probably left out wrongly, and 4671909a... (260,000) possibly.  Leaving these households
         out was approved by the maintainer on 2026-12-24; the limits (1 shilling, 8 to 12) are
         the library's choice, and CONTENTS.org lists the households near them.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
