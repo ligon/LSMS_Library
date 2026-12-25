@@ -690,6 +690,16 @@ def test_a_fit_whose_prices_are_all_overruled_did_price_something(stubs, rows, p
     assert record['fit_prices'] == priced and 'fit_prices' not in table(rows).attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]
 
 
+def test_fit_price_count_precedes_the_mixed_input_veto(stubs):
+    rows = [line('h', 1, input='Other organic')]
+    fit = Fit('country', [dict(good='Other organic', u='Kg', market=COUNTRY,
+                               native_price=100., native_n=9)])
+    out = X.serve(Served(rows), metrology={'prices': [fit]})
+    row = of(out, 'h')
+    assert pd.isna(row.Price) and X.MIXED in notes(row)
+    assert out.attrs[X.ATTRS_KEY][COUNTRY]['waves'][W]['fit_prices'] == 1
+
+
 # --- the call and the declarations ------------------------------------------
 
 @pytest.mark.parametrize('kw, error', [
