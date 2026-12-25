@@ -1900,7 +1900,8 @@ food rows in =food3=, have one blank row in the raw module: they reported none.
 *In 1994b it is the raw module that is wrong, and =food2.dta= is right.*
 =r2p3s6a.tab= has rows under =10_4=, =10_5=, =5_35= and =3_11= that =food2= has
 under =10_5=, =10_6=, =5_36= and =3_12= (five of =3_11='s nine).  No other round-2
-module has a =10_4= or a =5_35=, and all have the four numbers of =food2=.
+module has a =10_4= or a =5_35=, and all have the four numbers of =food2=, except that
+=r2p1s9a.tab= lacks =5_36=.
 Nothing is changed there.
 
 Left as they are: 200 food households of 1989, one crop household of 2004
@@ -2140,9 +2141,10 @@ as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
   (median twice as much).  A tassa of milk cost 0.86 of the kilogram price in village 8
   but 0.23 in village 14.  Over 504 purchases of other foods a tassa holds 0.93 kg at
   the median, 0.62 to 0.68 in the villages where most of this drink was bought by it.
-  So the price by the tassa is nearer the village price of tella than of tej.
-- By the birchiko it is nearer that of tej: 21 purchases at 0.50, and a birchiko holds
-  about 0.32 kg.
+  So the price by the tassa is nearer the village price of tella than of tej; in
+  village 14, with 31 of the 68 purchases, it is halfway.
+- By the birchiko it is nearer that of tej: the median of 21 purchases is 0.50 (13 are
+  at 0.50, 4 at 0.25), and a birchiko holds about 0.32 kg.
 - That is a match of levels only.  The tella price hardly varies, so comparing
   villages with one another shows nothing.
 - 99 of the 312 rows are in 5 villages where the price survey found no tej.  It
@@ -2173,11 +2175,14 @@ the survey, 4.50 paid) and honey (13.00 and 16.00).  Still dropped:
   table serves prices per kilogram.
 In =price2009.tab= 17 rows have a typed name, "Salata" or "Aja", and no code.  The
 6 with a price per kilogram are served as Lettuce and Oats, by the household forms
-(58 SELATA, 8 OATS (Aja)).  23 rows of 2009 have a price in a local unit and none per
-kilogram, and are not served: 9 of Salata, 7 of cabbage, 2 each of fasolia and araqi,
-and one each of gesho, fenugreek and yoghurt.
+(58 SELATA, 8 OATS (Aja)).  23 rows of 2009 have readings but no price per kilogram in
+the file (=price_r7=), and are not served: 9 of Salata, 7 of cabbage, 2 each of fasolia
+and araqi, and one each of gesho, fenugreek and yoghurt.  All are in local units, except
+fasolia in village 10 (7.00, in kilograms, no quantity) and one reading of fenugreek in
+village 9 (8.00 for a kilogram).
 
-Two low prices are served as the file has them.  Shiferaw has one price, 0.06 birr a
+Low prices are served as the file has them, for example these two (also honey, 1.67 in
+village 16, and yam, 0.83 in villages 15 and 16).  Shiferaw has one price, 0.06 birr a
 kilogram; it matches no household row.  Adenguare is 0.175 in village 15, against 2.00
 and 2.50 in the two other villages that have a price, and all 70 household rows with an
 adenguare price are in village 15.  Households there paid roughly 0.7 a kilogram.
