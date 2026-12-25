@@ -630,7 +630,8 @@ Togo::plot_inputs::organic-total-98-unknown:
         on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
   validated_against: >-
     tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
-    every keyed row, every other row equal to the released s16bq03a, and derivation_inputs
+    every keyed row, every other line equal to the released s16bq03a (each household's served
+    lines compared with its released lines), and derivation_inputs
     returning the released 98 and 99 on rows that join to the served index.
   contents: 'Togo/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
   since: '2026-12-23'

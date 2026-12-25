@@ -741,10 +741,10 @@ Data Scheme:
     # unchanged.  Rows exist only where a household reported the item
     # (sparsity convention); the old `fillna(0)` is gone.
     #
-    # RecallWindow is '30 days' on every row.  Every round reads one section,
-    # headed "(During the last 30 days)" on the form.  The 365-day section
-    # (GSEC14C / GSEC15D) is not in this table.  Sources by round, and what the
-    # "[RECALL]" in the files' labels is: _/CONTENTS.org, "RecallWindow is 30 days".
+    # RecallWindow is '30 days' on the rows of that section and '12 months' on
+    # those of GSEC14C / GSEC15D, headed "(During the last 365 days)", whose `j`
+    # is the `nonfood_items_365.org` Preferred Label.  No label is in both.
+    # Sources by round: _/CONTENTS.org, "RecallWindow by section".
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str

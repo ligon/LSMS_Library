@@ -447,7 +447,7 @@
       evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
 
 ::plot_labor::workers-times-days:
-  countries: [Burkina_Faso, Mali, Niger]
+  countries: [Burkina_Faso, Mali, Niger, Nigeria]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum, over the worker categories (EHCVM's men, women,
@@ -462,7 +462,11 @@
     for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
     2F.14): a coordinator extension of the ruling (2026-12-21), because the
     2014-15 forms word the questions as 2017-18's do.
-    This CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
+    Also the hired rows of Nigeria 2023-24 (t 2024Q1; GH #2005), the one
+    Nigerian round keyed so far: its form asks the days of ONE typical
+    worker, so there the product follows the question and what comes next
+    does not apply.
+    In the other three countries this CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
     asks the registration to say so).  EHCVM asks b as "le nombre de jours
     total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
     for 16A.41, "demander globalement le nombre de jours consacres par
@@ -497,10 +501,12 @@
     - Mali EAC-I 2014-15 EACIMAINOUVRE_p1 s2bq{05,07,09} a x b, d x e,
       g x h; EACIS2F_p2 s2fq{04,10} a x b, c x d, e x f and
       s2fq{06,08,12,14} a x b, d x e, g x h
+    - Nigeria 2023-24 secta2b_harvestw5 sa2bq2_{1,2,3} x sa2bq3_{1,2,3}
   assumptions:
     - text: >-
         b is the days each worker of the category gave, not the category's
-        total, against the printed question
+        total, against the printed question (Nigeria's question asks exactly
+        this: "how many days did a typical hired [PERSON TYPE] work")
       basis: modelling-choice
       evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form; extended to Mali EAC-I 2014-15 by the coordinator, 2026-12-21, because the wording is identical (the questions are; the column headings are not, see the rule).  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
     - text: >-

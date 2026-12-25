@@ -1119,7 +1119,8 @@ decodes =s16bq03a= code 350 to missing in =2018-19/Data/Menage/s16b_me_CIV2018.d
 only, with the evidence above.  The line is kept: =Quantity= is NA, and
 =u=, =Purchased=, =Quantity_purchased= and the gift columns are served as
 before (the quantity bought, =s16bq09a=, is not decided, and neither is any
-other variable).  2021-22 is not decided either: 82 of its 14,648 lines are
+other variable).  [2026-12-24: =s16bq03a= 3,650 and =s16bq09a= 3,600, both on gram lines
+only, are decoded too (GH #2426); see the 2026-12-24 entry.]  2021-22 is not decided either: 82 of its 14,648 lines are
 350 (0.6%, near Senegal's 0.5%), all in kilograms (NPK 32, urea 27, seed 21,
 DAP 1, other phytosanitary 1); its neighbouring columns were not examined.
 
@@ -2277,3 +2278,226 @@ else's age moves.  The rule does not reach 1985-89, whose babies are under "Ages
 minus the birth year, and disagreed with the roster for 502 people in 2018-19 and 797 in 2021-22.
 499 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
 unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT (2021-22 PDF p. 87).  Stata labels: 2018-19 "16B.09c. Montant", 2021-22
+"16B.09c. Quelle est la valeur totale [INTRANT] achetée?".  This wave's 2018-19 CAPI accepts only a
+multiple of 5 above 0 ("Le montant renseigné ne s'apparente pas à un montant en FCFA car n'est pas
+un multiple de 5"); every payment in both files is one.  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19, filed and served | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 |
+| 2021-22, filed | 9,112 | 9,093 | 9,106 | 9,112 | 9,087 |
+| 2021-22, served | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 |
+
+No zero, no negative, no code-shaped value, no payment on a line that did not buy.  CFA served:
+864,661,090 (2018-19) and 655,044,765 (2021-22, of 655,535,265 filed).  [2026-12-24: now
+490,070,965 and 600,752,765 (608,102,765 before 1021/11's ruling), and 2018-19 serves 8,061
+quantities bought; see the 2026-12-24 entry.]
+
+*This country: the 38 damaged 2021-22 households* (=plot_inputs=, "38 households have lost their
+input codes", above).  Their applied lines collide on the key (88 rows on 32 keys) and core keeps
+the most complete row of each.  The 16 purchase lines and 16 payments (CFA 490,500) that 2021-22
+filed but does not serve are all theirs, discarded with their rows, as their quantities already
+were.  *A payment must not choose the row.*  It adds a cell, and on one key it would have made core
+keep a different row: E2_887008 files three lines on (=Seed=, =Autre tubercule=, =Kg=), a 1 kg gift,
+a 50 kg purchase (1 =Sac(50kg)=, 16,000 CFA) and a 5 kg gift.  Without the payment they tie and core
+keeps the first; with it core kept the purchase, moving seven other columns.  So
+=2021-22/_/plot_inputs.py= serves the payment on a repeated key only on the row core keeps without it
+(chosen with =country.most_complete_row=, core's own selector), and every other column and the grain
+report (55 destroyed, 31 conflicting groups) are as before.
+
+*Extremes, served as filed; questions with the maintainer.*  [2026-12-24: ruled.  761/3's herbicide
+and fifteen of these fertilizer lines (eleven of 2018-19's thirteen, four of 2021-22's five) are now
+corrected and marked, and so is 2021-22 1021/11, bought by the sack, by a later ruling; the three left
+as filed are named in the 2026-12-24 entry.]  2018-19 761/3 pays 280,000,000 CFA for
+140,000 L of herbicide (2,000 a litre, against a median of 2,500; the quantity is one of the four largest
+noted under "2018-19 =plot_inputs= reads the purchase"): a third of the wave's payments and 69% of
+its herbicide spending.  Inorganic fertilizer bought by the kilogram at 25 to 75 times the wave's
+median price per kg, on 50 kg or more, looks like a 50 kg sack's price paid per kilogram: 13 lines
+in 2018-19 (CFA 98,812,125, e.g. 1049/9 urea 1,450 kg for 18,850,000 and 1037/1, 1037/2 NPK
+1,000 kg for 13,450,000 each) and 5 in 2021-22 (CFA 48,525,000, e.g. 1016/6 NPK 1,250 kg for
+31,250,000).  [2026-12-24: the two totals corrected.  They were first written as 103,818,185
+and 52,017,700, which are the payments of all 59 and 57 lines in the 25-75 times band, whatever
+their quantity.  The median is that of all inorganic fertilizer bought by the kilogram (310 and 350
+a kg); each input's own median selects the same 13 and 5 lines.]  The other countries have 0 or 1 such line per wave.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 22 of 22 =Country._table_cache_hash= and the 44 =Wave._input_hash= of 2018-19 and
+2021-22 move (not the four 1985-89 waves); no other country, 0 =build_transforms_fingerprint=.
+
+* 2026-12-24 -- plot_inputs: seventeen purchase lines corrected, and the gram fillers decoded (GH #2214, #2426)
+
+Maintainer rulings of 2026-12-24, in the session, relayed by the coordinator.  Two separate changes,
+one for each issue.  Method, evidence and checks are in =.coder/ledger/sweep-ehcvm-payments-20261223.md=
+(§5, §7b, §9b).
+
+*Seventeen purchase lines, corrected and marked* ("Yes, go on the 16 payments": correct them, marked,
+with the original available; the seventeenth, 2021-22 1021/11, by a later ruling the same day, to
+correct it as a derivation where more evidence can be had).  These are two registered derivations (=_/derivations.yml=), each with
+its own key, because the two operations differ.  Each corrected row carries its key in =Derivation=,
+and =derivation_inputs= returns the filed values, keyed to the served rows:
+
+- =CotedIvoire::plot_inputs::herbicide-purchase-thousandfold= (2018-19): 761/3's herbicide,
+  filed as 140,000 L bought for 280,000,000 CFA, is served as 140 L for 280,000, with both
+  =Quantity_purchased= and =Value_purchased= divided by 1,000.  That makes 2,000 a litre, against
+  a median of 2,500 over the wave's 2,808 other herbicide purchases in litres, whose p99 is 124.6 L.
+  The quantity used on the same line, 140,000 g, is 140 kg.  It stays as filed, and so do the
+  units.
+- =CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price= (11 lines in 2018-19, 5 in
+  2021-22): inorganic fertilizer paid at a 50 kg sack's price per kilogram, 15 lines bought by the
+  kilogram (125 to 1,450 kg, at 12,000 to 25,000 CFA a kilogram) and 1021/11 by the sack.
+  =Value_purchased= is divided by 50; the quantity and its unit stay as filed.
+  - Those prices are 34 to 74 times the median price per kilogram of the same input (urea 300 and
+    NPK 310 in 2018-19, 350 and 340 in 2021-22).
+  - They are also 0.69 to 1.47 times fifty times that median, and 2021-22's fertilizer bought by
+    the =Sac(50kg)= unit has a median price of 16,000.
+  - The kilograms are taken as right.  Read as sacks, they would mean 633 to 25,000 kg a hectare
+    on the household's fields (=s16aq09a= summed) on 14 of the lines, against a p90 of 155
+    (2018-19) and 167 (2021-22) on the ordinary fertilizer lines.
+  - The 15th line is 2021-22 1062/10, 125 kg of urea for 1,500,000 CFA on 22 ha: 6 kg a hectare
+    as kilograms, 284 as sacks.  It was ruled separately ("correct it").  The household's 22 ha
+    of cocoa gave about 1,065 kg, of which 781 kg sold for CFA 488,125.  Of the 398 urea users
+    with 10-50 ha, about 3% report 284 kg a hectare or more (median 22).
+  - The 16th line is 2021-22 1021/11, NPK: 10 =Sac(50kg)= bought (=s16bq09b= 8) for 7,500,000, and
+    500 =Kilogramme= used.  The quantity is stated twice, in two units, and the two agree, as they
+    do at the median of the wave's 755 inorganic fertilizer purchases (792 with organic) by the
+    =Sac(50kg)= whose use is in kilograms (50 kg used a sack).  So the payment is 750,000 a sack,
+    45 times the median of NPK bought by the =Sac(50kg)= (16,500, 467 purchases), and 1021/11 is
+    the only inorganic fertilizer purchase by a sack unit at 20 or more times its median.  Divided
+    by 50 it is 15,000 a sack, 300 a kilogram: exactly what 1021/10, in the same grappe, paid for
+    the same input (7 =Sac(50kg)= of NPK for 105,000, 350 kg used) and for its urea (2 for
+    30,000).  The household's one field is 2.5 ha of cocoa, so 500 kg is 200 kg a hectare (both
+    measured by the second review of #2463).
+  - Two organic purchases of 2021-22 are further from their medians, and are served as filed (no
+    ruling names them): 889/6, animal manure, 1.5 =Sac(100kg)= for 600,000, 110 times the median of
+    36 purchases; 884/12, household waste, 4 =Sac(50kg)= for 80,000, against a median of only 3
+    purchases.
+
+The causes are inferred, not documented: for the lines bought by the kilogram from prices and
+farm size, and for 1021/11 from the quantity used and what its grappe paid.  The 50 kg sack is
+an assumption on the lines bought by the kilogram (1021/11's unit names it): the 2018-19 unit
+card prints no sack at all, and 2021-22's prints =Sac(50kg)= and =Sac(100kg)=.  The CAPI computes no payment: 16B.09c is an entered integer, checked only as a
+multiple of 5 above 0.  None of the 17 is in the 38 damaged 2021-22 households, and none is on a
+repeated key.
+
+*A pinned list, not a rule.*  =_/cotedivoire.py= names the lines (=HERBICIDE_PURCHASES=,
+=SACK_PRICE_PAYMENTS=) by grappe, menage and =s16bq01=.  Each pin also carries the filed
+=s16bq08=, =s16bq09a=, =s16bq09b= and =s16bq09c= it must find, and 1021/11's also its =s16bq03a= and
+=s16bq03b=, because its reason is the quantity used.  The build raises
+=PurchaseCorrectionError= (an =Exception=, never read as a missing table) in four cases:
+- a pin finds no applied line;
+- a pin finds more than one applied line;
+- the line it finds holds other answers;
+- two pins name one line, or a pinned line sits on a repeated key.
+
+So a changed source file fails loudly instead of correcting another row.  The error is raised
+inside the wave script, which =make= runs: =Country('CotedIvoire').plot_inputs()= raises
+=subprocess.CalledProcessError= from =make=, and =PurchaseCorrectionError=, with the line and both
+sets of answers, is in the printed output only.  A wave whose pins still match builds alone
+(=waves=['2018-19']= when only 2021-22 fails), and =Feature('plot_inputs')= drops Côte d'Ivoire
+with a warning that names only the =make= command (review of #2463, finding 4).  A rule (inorganic, by
+the kilogram, 100 kg or more, 20 to 90 times the median) does pick exactly these 15 (and among
+inorganic fertilizer bought by a sack unit, a price 20 or more times the median picks 1021/11
+alone), but it would
+move with the medians, and it already takes in a line nobody ruled on: Mali 2018-19 414/4.  That
+line, 105 "kg" of NPK for 1,260,000, is left as filed; its unit is taken to be sacks, not its
+payment to be inflated.  1037/1 and 1037/2 file identical urea and NPK lines (300 kg for 3,615,000
+and 1,000 kg for 13,450,000): the "pinned twice" refusal exists for them.
+
+The corrections are applied in the wave scripts before the parquet is written: in 2018-19 before the
+common tail, in 2021-22 after the damaged households' payments are masked.  The marker is not
+counted by core's row selector (=most_complete_row= excludes =Derivation=), and no corrected line
+is on a repeated key, so core keeps the same row on every key.
+
+Three lines that the "Extremes" criterion above (50 kg or more, 25 to 75 times the median) takes
+in are left as filed, because the rulings name seventeen lines, not these, and these are below 100 kg:
+- 2018-19 789/3: NPK, 75 kg for 1,125,000 (15,000 a kg, 48 times the median);
+- 2018-19 1044/12: NPK, 67.5 kg for 880,875 (13,050 a kg, 42 times);
+- 2021-22 473/28: urea, 50 kg for 625,000 (12,500 a kg, 36 times).
+They are listed for the maintainer, not ruled.
+
+*The gram fillers, decoded* (GH #2426: "Let's serve as missing now, but file an issue"; the served
+change comes with this payments work).  Two tier-B decisions in =_/missing_codes.yml= for
+=2018-19/Data/Menage/s16b_me_CIV2018.dta=:
+- =s16bq03a= 3,650: 109 of the 119 applied lines in =Gramme=;
+- =s16bq09a= 3,600: 73 of the 83 purchase lines in =Gramme=.
+
+Each is the smallest value of its column in grams, with no gram value below it; the next value is
+4,080 in both.  The 3,650 g lines are spread out: 92 grappes, 103 households, both vagues (46 and
+63 lines) and 14 kinds of input.  The 3,600 g lines are in 60 grappes, 72 households, both vagues
+(30 and 43) and 13 kinds of input.  Neither occurs in any other unit, or in any other quantity column of the file, so
+the unconditional decision reaches gram lines only, as the ruling asked (=when:= cannot be used,
+because the label read would refuse it).  =tests/test_gh1235_civ_input_quantity_code.py= pins this.
+No other EHCVM s16b file holds a 3,650 g quantity used or a 3,600 g purchase (17 other cells).
+The 3,600 g lines' payments do not follow the quantity: 45 distinct values, 100 to 1,020,000 CFA,
+median 6,500.  55 of the 73 sit beside a quantity used of 3,650 g, which passes the CAPI's check
+that a quantity bought is below the quantity used in the same unit.
+
+Why these values were entered is not known.  The maintainer suspects the statistics office had a
+reason, perhaps a standard package weight with the unit wrong (GH #2426).  The line, its purchase,
+units and payment are served as filed, and =get_dataframe(..., missing_codes=False)= still returns
+3,650 and 3,600.  2021-22 is not decided.
+
+The gift quantity has the same kind of floor, and it is not ruled.  =s16bq07a= 370 is on 16
+lines, all in =Gramme=: 16 of the 22 gifts recorded in grams, and the smallest value among them
+(the next is 400).  The 16 are in 13 grappes, 14 households and both vagues, and on 10 kinds of
+input.  14 sit beside 3,650 g used, 2 beside 350 kg used (=s16bq03a='s decoded code), and 2 of the
+16 also have 3,600 g bought.  It is served as filed.
+
+Served before and after (cold builds, base =9e88bb898= against the head; purchase lines are
+=s16bq08= Oui):
+
+| wave | purchase lines | with a payment | a quantity bought | a unit | all three | CFA served |
+|-
+| 2018-19, before | 8,134 | 8,133 | 8,134 | 8,134 | 8,133 | 864,661,090 |
+| 2018-19, after | 8,134 | 8,133 | 8,061 | 8,134 | 8,060 | 490,070,965 |
+| 2021-22, before | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 655,044,765 |
+| 2021-22, after | 9,096 | 9,077 | 9,090 | 9,096 | 9,071 | 600,752,765 |
+
+The seventeen lines carried CFA 432,206,250 as filed and carry 3,324,125 now (2018-19: 376,806,250
+to 2,216,125; 2021-22: 55,400,000 to 1,108,000).  [1021/11 added the same day: 7,500,000 to
+150,000; 2021-22 served 608,102,765 before it.]  2018-19's quantity used is missing on 109 more
+rows: 4,555 of 11,259, from 4,446.
+
+*Cost, measured.*  Cold builds of the country at the base =9e88bb898= and the head, in private
+roots, compared cell by cell: every other table is equal.  In =plot_inputs= (=Country=,
+=Feature('plot_inputs')= and the two wave parquets) exactly these cells change:
+- 17 =Value_purchased= cells, the pinned lines, each at its ruling's divisor;
+- 74 =Quantity_purchased= cells: 73 of 3,600 g become missing, and the herbicide's 140,000 becomes
+  140;
+- 109 =Quantity= cells of 3,650 g, which become missing;
+- =Derivation=, a new column, set on the 17 rows and no other.
+[These builds had 16 pins; 1021/11, ruled later, was measured on its own: cold builds at
+=2266575a4= and with its pin, every other table equal, and in =plot_inputs= (=Country=,
+=Feature('plot_inputs')= and the 2021-22 parquet) two cells moved, its =Value_purchased=
+(7,500,000 to 150,000) and its =Derivation=; the reports the same; this country's 22 and 132
+hashes moved and nothing else, no =framework_imports_fingerprint= included.]
+
+Every other column of those rows is unchanged, and so is the row count (11,259 rows in 2018-19).
+On 2021-22's repeated keys core keeps the same rows as before, judged with and without the
+payment.  The grain and null reports are the same.  Site Q names one row fewer, the herbicide's
+140,000 L bought (2018-19 =Quantity_purchased=: 7 rows named, now 6), and names no new row.
+2018-19 still has named rows, so =LSMS_QUANTITY_STRICT=1= raises there as before.  The
+missing-code reports gain the two decisions (109 and 73 cells).
+
+Hash census of every country, base =9e88bb898= against the head:
+- 22 of 22 =Country._table_cache_hash= and all 132 =Wave._input_hash= of this country move, the
+  four 1985-89 waves included, because =_/cotedivoire.py= and =_/missing_codes.yml= are inputs of
+  every wave's hash.
+- =framework_imports_fingerprint= moves for this country only.  =_/cotedivoire.py= now imports
+  =lsms_library.derivations.union_keys= and =lsms_library.ehcvm.served_unit_labels=, so an edit to
+  either re-warms Côte d'Ivoire.
+- No other country moves, and no =build_transforms_fingerprint=.
+- The canonical =Value_purchased= note in =lsms_library/data_info.yml=, changed in the same work,
+  moves no hash of any country (measured alone).

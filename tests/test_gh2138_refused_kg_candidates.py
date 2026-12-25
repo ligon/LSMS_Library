@@ -267,6 +267,7 @@ def malawi_2019():
     return cp, table
 
 
+@pytest.mark.requires_s3    # decided before the fixture builds a whole wave (GH #2467)
 def test_malawi_2019_ox_cart_refusals_reproduce_the_issue(malawi_2019):
     cp, table = malawi_2019
     f = _factors(cp, shipped_factors=table)

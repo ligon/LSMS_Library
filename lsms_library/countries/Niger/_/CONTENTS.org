@@ -2248,7 +2248,9 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    therefore =rotating-panel= (1,567 of 6,622 households are "Ménage
    non-panel"), a judgement call that does not change whether the boundary
    warns.
-2. *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
+2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,028 =i=,
+   exactly the crosswalk's; see the entry of that date.)*
+   *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
    crosswalk's 4,589.*  466 households flagged =PanelHH= = "Ménage panel"
    have no =s00q07f1/f2=, so =panel_ids.py= does not link them; but EHCVM =i=
    is the same =(grappe, menage)= string in both waves and all 466 match a
@@ -3229,8 +3231,9 @@ in turn differs from the file by one household in Diffa (156/227 against 155/228
 so it tabulates the same two cover variables.  The match checks this reading of the cover and does
 not corroborate that the cells are strata.  The BID's sentence is what names the stratum.
 
-*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,055 households
-in both waves change stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
+*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,028 households
+in both waves (recounted 2026-12-24, GH #2425; none of the 29 unlinked is among them) change
+stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
 Urbain 12.
 
 *=Niamey Rural= is contested in 2021-22.*  It is 2 clusters on the 2018-19 cover and none on the 2021-22
@@ -6786,6 +6789,113 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
    (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
    parcels 2_2, 2_3 and 2_4.
+
+* 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
+
+EHCVM only; the ECVMA crosswalk (2011-12, 2014-15) is unchanged.  Both EHCVM waves build =i=
+from =(grappe, menage)=, so a number that recurs is one id string.  The 2021-22 cover flags
+5,055 households "Ménage panel" (=PanelHH=); all of them sit on a 2018-19 number, and no
+"Ménage non-panel" does.  Maintainer, 2026-12-24: do what Benin does.  A household is linked
+if the survey marks it as a repeat and at least one earlier member remains.
+
+| 2021-22 households | households | served id | in =panel_ids.json= |
+|-----------------------------------+------------+-----------+---------------------|
+| cover records the 2018-19 number | 4,563 | the 2018-19 id | yes |
+| cover records none | 460 | the 2018-19 id | yes, since this date |
+| every pre-loaded 2018-19 member gone | 26 | =E2_= + the digits | no (22 were) |
+| no pre-loaded roster (476-8) | 1 | =E2_476008= | no (nor before) |
+| linked by the people, to another number: 95-11, 104-2, 479-11 | 3 | =E_95004=, =E_104010=, =E_479006= | yes |
+| number taken by its own household (104-10) | 1 | =E2_104010= | no |
+| other people, though recorded as still members (100-10) | 1 | =E2_100010= | no |
+| "Ménage non-panel", but the cover records the 2018-19 number | 2 | the 2018-19 id | yes, since this date |
+
+"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves and 29
+flagged ones are not linked.  No 2021-22 household outside =panel_ids.json= shares an id with a
+2018-19 one; =_/panel_ids.py= refuses to write a crosswalk that breaks this.  The grounds are
+registered in =_/derivations.yml=, and =Country('Niger').derivation_inputs(key)= returns the
+rosters.
+
+Do the current members match the 2018-19 roster of the same number (sex, and birth year
+within one year), against the next household of the grappe?  The 26: 7 of 92 (7.6%), against
+6.5%.  The other flagged households: 68.3% of 29,451, against 16.9%.
+
+*What this does not show.*  A low match does not say that another family lives there.  Of a person
+not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=):
+
+| present head | the 26 | the 5,028 linked |
+|--------------+--------+------------------|
+| on the list, still a member | 0 | 4,855 |
+| coded "forgotten in 2018-19" | 16 | 89 |
+| coded new | 8 | 75 |
+| no answer | 2 | 9 |
+
+(476-8 has no answer.)  Of the 92 people in the 26, 47 are coded forgotten, and in 8 households
+everybody is.  A forgotten person is missing from the list by definition, so the low match does not
+speak against them.  In 4 households the notes on the 16 people recorded as gone say the list was
+wrong (=s01q00b_autre=: "n'appartient pas au ménage", "membre imaginaire", "membre fictif").  The
+maintainer kept these households unlinked with this known (2026-12-24); a later household-lineage
+table can treat them otherwise, and =head_s01q00d= in the inputs marks them.  On all 26 as many
+people are recorded as gone as the 2018-19 roster has, the head included.
+
+- *The cover disagrees on the 26.*  It calls all of them panel, 22 of them in the same
+  dwelling.  The rule follows the roster, not the flag, as in Benin.
+- *A blank 2018-19 number means "moved, or not answered".*  =s00q07f1/f2= is filled on
+  exactly the 4,589 with =s00q07e= = Oui.  Of the 466 without, 330 say Non and 136 are blank.
+- *Four households by name (maintainer, 2026-12-24): the people decide, not the number.*  None of the
+  four has anybody of its own number's 2018-19 list.  Matched on sex and birth year within one year:
+  - 95-11 has 5 of the 6 people of 2018-19's 95-4 (a couple born 1968 and 1983, children 2006, 2009
+    and 2015).  The least certain: 95-3 also has 5, but of 8, with another head, and its people are
+    still there under their own number; and 95-2 has 4 of 6, head and wife among them.
+  - 104-2 has 3 of the 4 of 104-10 (a woman born 1993, her husband 1988, a daughter 2014).
+  - 479-11 has 3 of the 4 of 479-6 (a woman born 1987, children 2013 and 2016).
+  - Today's 104-10 has none of the four, nor does it fit another household of the grappe: a woman born
+    1956 with grown children.  It gets =E2_104010=.
+  - 95-4 and 479-6 are not in 2021-22 under their own numbers.  No 2021-22 household has the ids
+    =E_95011=, =E_104002= and =E_479011=.
+- *Household 100-10, by name (maintainer, 2026-12-24):* not linked, although the cover calls it panel,
+  in the same dwelling, under its own number, and the roster records both its people as "still a
+  member".  2018-19: a man of 30 (head) and his wife of 20.  2021-22: a woman born 1965 (head) and her
+  daughter born 2004, never married.  None matches, not even within five years, and at most one person
+  fits another household of the grappe.  =Niger::panel_ids::other-people-not-linked=.
+- *Household 476-8* is flagged panel, but no member was pre-loaded, so nobody is recorded as
+  gone.  2018-19: women born 1949 (head), 1980 and 1990.  2021-22: a man born 1959 (head), his
+  wife born 1968, and five girls and women born 1999 to 2014.  None matches.  Of the 466 without a
+  recorded number, 460 are linked under their own; the others are this one, 95-11 and 4 of the 26.
+- *Doubtful, and left as it is:* 180-3 (=E_180003=).  Its people (a couple born 1987 and 1992, sons 2012,
+  2015 and 2017) fit 180-12's 2018-19 list better (4 of 8) than their own (1 of 5).  But all five are
+  recorded as still there, and 180-12 is in 2021-22 itself.  Three more, matched on sex and
+  birth year within one year, all with at least one person recorded as still there: 452-3 (=E_452003=; a man
+  born 1986, 1 of 1, but 4 of 4 of 452-1), 2-3 (=E_2003=; 1 of 7, but 3 of 4 of 2-2) and 461-14 (=E_461014=; 0 of 5,
+  but 3 of 5 of 461-16, and 3 of 461-4 and of 461-9 too).  452-1, 2-2 and 461-16 are not in 2021-22.
+- *The roster against the links by name:* it records somebody of the own number's 2018-19 list as "still a member" in all
+  four: both people of 95-11, one of two in 104-2, the only one of 479-11 and all four of 104-10.  Their sex and
+  birth years do not fit (=derivations.yml= has them).
+- *Two unflagged households are linked under a new number (maintainer, 2026-12-24):* (456, 24)
+  is 2018-19's (456, 8), served as =E_456008=, and (464, 23) is (464, 7), served as =E_464007=.
+  The flag says "Ménage non-panel", but the cover also says interviewed in 2018/19 (=s00q07d=)
+  and same dwelling (=s00q07e=), the only two of the 1,567 "non-panel" that do, and records the
+  old number.  Every member matches: a man born 1981, alone both times; and the same four people
+  (born 1983, 1990, 2015, 2018).  The old numbers are not in use in 2021-22, nor the new ones in
+  2018-19.  (So 4,591 covers record a 2018-19 number: 4,589 flagged panel, and these two.)
+
+*How the new id is applied.*  =updated_ids.json= renames the 29 (='E_7001'= -> ='E2_7001'=)
+and the five linked to another number (='E_456024'= -> ='E_456008'=), and =id_walk= applies that to
+every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
+=panel_ids.json=.  One wave's own frame (=Country('Niger')['2021-22'].housing()=) still carries the
+raw number, as everywhere.
+
+*Empty forms in the files.*  Twelve household files of 2021-22 have rows for household numbers that are
+not on the cover: 347 numbers in =s03=, =s04a=, =s06=, =s10b=, =s13_2=, =s15=, =s16c=, =s20a= and =s20b_1=, 648 in
+=s20b_3=, 137 in =s02=, 10 in =s09d=.  They are forms with next to no answers.  95-4 and 479-6 are among the
+347, blank throughout, so they say nothing about who lives there.  But =E_95004= and =E_479006= are now
+today's 95-11 and 479-11, so a table that keeps such rows stops with an =IdWalkError=.  Drop the rows
+without an answer in the wave's own code, as =subjective_well_being= does in =2021-22/_/mapping.py=.
+
+*=panel_weight= is unchanged.*  It is =poids= for every 2021-22 household, linked or not (the
+1,567 "Ménage non-panel" too).  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
+countries together is pending.
+
+Cost: a Niger re-warm.  Ledger: =.coder/ledger/2425-niger-panel-unlink.md=.
 
 * 2026-12-24 -- 2011-12 and 2014-15: one name for a food and its market price
 

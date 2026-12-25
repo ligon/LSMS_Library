@@ -1,0 +1,9 @@
+largest UPI by round {'2008-09': 16709, '2010-11': 21670, '2012-13': 27884, '2014-15': 45396} | rows 83706 distinct (round, household, member) 83706 members without number 0
+2019-20/Data/npssdd.panel.key.dta 30852 rows
+   2008-09 people 16709 in the uniform roster 16709 same number 16709 | largest number that agrees 16709 | numbers up to 27884 that do not agree 0 | smallest that does not 0
+   2010-11 people 20558 in the uniform roster 20558 same number 20558 | largest number that agrees 21670 | numbers up to 27884 that do not agree 0 | smallest that does not 0
+   2012-13 people 25412 in the uniform roster 25412 same number 25412 | largest number that agrees 27884 | numbers up to 27884 that do not agree 0 | smallest that does not 0
+   2014-15 people 4742 in the uniform roster 4742 same number 3515 | largest number that agrees 27884 | numbers up to 27884 that do not agree 0 | smallest that does not 27885
+2020-21/Data/npsy5.panel.key.dta 26511 rows
+   2014-15 people 16285 in the uniform roster 16285 same number 0 | largest number that agrees 0 | numbers up to 27884 that do not agree 16285 | smallest that does not 1
+links 2014-15 to 2019-20 907 that look empty when the key's own UPI is compared with the uniform one 46
