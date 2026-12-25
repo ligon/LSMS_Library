@@ -1051,7 +1051,8 @@ Niger::plot_features::second-visit-gps-area:
 # "Ménage panel", 27 have nobody left from the 2018-19 list and get an id of their own (26 by
 # the pre-loaded roster, 1 without one); the 460 others the cover gives no 2018-19 number are
 # listed in panel_ids.json, and so are two households linked against the flag.  A fifth entry
-# names four households that go by their people and not by their number.
+# names four households that go by their people and not by their number, and a sixth one
+# household, 100-10, that is not linked.
 Niger::panel_ids::all-preloaded-left-not-linked:
   waves: ['2021-22']
   rows: 0

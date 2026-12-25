@@ -196,8 +196,8 @@ In 13 linked households with two or more people still there, half or fewer agree
 >   (476, 8) has no pre-loaded roster, and none of its people is among those of 2018-19.
 > - Four households go by their people, not by their number: 95-11 is 2018-19's 95-4, 104-2 is
 >   104-10, and 479-11 is 479-6. These are likely, not certain. Today's 104-10 has an id of its own.
-> - 100-10 is not linked, although the cover and the roster say that both its people are still there:
->   in 2018-19 a man of 30 and his wife of 20, now a woman born 1965 and her daughter born 2004.
+> - 100-10 is not linked, although the cover calls it the same household and the roster says that
+>   both its people are still there: in 2018-19 a man of 30 and his wife of 20, now a woman born 1965 and her daughter born 2004.
 > - Two households are linked against the panel flag, to (456, 8) and (464, 7): the cover says they
 >   were interviewed in 2018/19 and records the old number, and every member matches.
 > - The other 5,023 keep their id, and `panel_ids.json` now lists them all.
