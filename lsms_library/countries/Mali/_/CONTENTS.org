@@ -6954,10 +6954,13 @@ same ruling).  In 2014-15 it is the household that changed name, on 4,062 rows. 
 changed: tea shares no (food, unit) weight across the waves, because 2018-19 and 2021-22 have
 the survey's own kilograms.  =Thé en boisson chaude pris hors du domicile= stays apart.
 
-/The kilograms of 2014-15 tea are not to be trusted/ (before and after the renaming).  Only 7
-purchases are in kilograms and they disagree, so 4,026 rows get the weight of a container over
-all foods: 0.29 kg a =Paquet= and 0.15 a =Sachet=, where the market weighed a packet or
-sachet of green tea at 0.06 and 0.025 kg (medians).  Use native units.
+/2014-15 tea has no estimated kilograms/ (=no_kg_factor.yml=; maintainer, 2026-12-24).  Only 7
+purchases are in kilograms, at 75 to 3,000 FCFA a kilogram.  So 4,026 of the 4,062 rows used to get
+the weight of a container over all foods, 0.29 kg a =Paquet= and 0.15 a =Sachet=, where the market
+weighed green tea at 0.06 and 0.025 kg (medians).  They now stay in their own unit in =food_quantities=
+and have no price per kilogram; use native units.  The 14 rows in kilograms or grams keep their weight.
+All 11,631 later tea rows have the survey's kilograms, so nothing changes there.  The market's own weights
+could give an estimate one day; none is built.
 
 Same good, checked on the labels, the units and the price in the same cluster and unit
 (market over household, median): eggs 1.00 (221 cells), maize flour 1.00 (15 cells), green tea

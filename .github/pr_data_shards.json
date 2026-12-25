@@ -393,6 +393,7 @@
   "tests/test_mali_1483_header_adapter_20261110.py": 27,
   "tests/test_mali_community_prices_builder.py": 16,
   "tests/test_mali_crop_survey_kg.py": 25,
+  "tests/test_mali_tea_no_kg.py": 137,
   "tests/test_metrology_reader.py": 15,
   "tests/test_missing_codes.py": 20,
   "tests/test_niger_2014_15_extension_key.py": 144,
