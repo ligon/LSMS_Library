@@ -258,21 +258,29 @@ def test_corrupt_json_repeated_same_country_refuses_then_recovers(survey, warm, 
     assert country._panel_ids_attempted and country.updated_ids == {}
 
 
-@pytest.mark.parametrize('scenario', ['healthy', 'missing', 'failed_existing', 'fallback'])
+@pytest.mark.parametrize('scenario', [
+    'healthy', 'missing', 'failed_existing', 'fallback', 'missing_only',
+    'failed_missing', 'failed_empty', 'failed_missing_no_cache',
+])
 def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario):
     stage_dir = survey.cache.parent.parent / 'stages'
     stage_dir.mkdir(parents=True)
     infos, stages = [], {}
-    for w in [GOOD, BAD]:
+    if scenario == 'failed_missing_no_cache':
+        monkeypatch.setenv('LSMS_NO_CACHE', '1')
+    requested = [BAD] if scenario == 'missing_only' else [GOOD, BAD]
+    for w in requested:
         path = stage_dir / f'{w}.parquet'
-        if scenario != 'fallback' and (w == GOOD or scenario != 'missing'):
+        if scenario != 'fallback' and (w == GOOD or 'missing' not in scenario):
             frame = pd.DataFrame({'t': [w], 'i': ['stage'], 'x': [float(w)]}).set_index(['t', 'i'])
+            if w == BAD and scenario == 'failed_empty':
+                frame = frame.iloc[:0]
             L.to_parquet(frame, path, absolute_path=True)
         ref = f'dvc.yaml:{w}'
         infos.append(SimpleNamespace(stage_ref=ref, fmt='parquet', wave=w, output_path=path))
 
         def reproduce(w=w):
-            if scenario == 'fallback' or (scenario == 'failed_existing' and w == BAD):
+            if scenario == 'fallback' or (scenario.startswith('failed_') and w == BAD):
                 raise RuntimeError('synthetic stage producer failure')
 
         stages[w] = SimpleNamespace(addressing=ref, status=lambda **kw: {'dirty': True}, reproduce=reproduce)
@@ -289,12 +297,17 @@ def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario
 
     monkeypatch.setattr(C, 'Repo', StageRepo)
     monkeypatch.setattr(C.Country, '_resolve_materialize_stages', lambda *args: infos)
-    if scenario == 'missing':  # GH #1748: a wave with no output is refused
+    lost = 'missing' in scenario or scenario == 'failed_empty'
+    if lost:
         with refused(BAD):
-            survey.load([GOOD, BAD])
+            survey.load(requested)
+        if scenario == 'missing_only':
+            assert not survey.cache.exists()
+            return
+        assert L.read_parquet_cache_waves(survey.cache) == [GOOD]
         got = survey.load([GOOD])
     else:
-        got = survey.load([GOOD, BAD])
+        got = survey.load(requested)
     if scenario == 'fallback':
         assert len(got) == 2 and not survey.cache.exists()
     else:
@@ -302,7 +315,7 @@ def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario
         assert L.read_parquet_cache_waves(survey.cache) == expected
         # Existing stage fallback still returns available data; only the
         # completion claim changes when a failed stage left an old output.
-        assert len(got) == (1 if scenario == 'missing' else 2)
+        assert len(got) == (1 if lost else 2)
         if scenario != 'healthy':
             stages[BAD].reproduce = lambda: None
             fixed = pd.DataFrame({'t': [BAD], 'i': ['stage'], 'x': [2001.0]}).set_index(['t', 'i'])

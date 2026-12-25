@@ -286,7 +286,7 @@ def test_write_side_trap_is_loud_not_served(fakeland):
     _hashless(fakeland.country_dir / "_" / f"{TABLE}.parquet")
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter("always")
-        with pytest.raises(RuntimeError, match="Could not materialize"):
+        with pytest.raises(C.LostWaveError, match="Could not materialize"):
             c.build_me()
     assert fakeland.ran.exists(), "script did not run"
     assert fakeland.intree.exists(), "trap script did not write in-tree (test is vacuous)"

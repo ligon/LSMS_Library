@@ -9611,7 +9611,7 @@ class Country:
             prepare_make_waves(data_root(), _make_wave_inputs_only)
             return None
 
-        def require_requested_waves(frame, completed):
+        def require_requested_waves(frame, completed, *, exhausted=False):
             # GH #1748: check this invocation's evidence. Another process can
             # publish a different subset (or none) while we serve our result.
             # A successful empty wave counts. An unproven stage fallback may
@@ -9623,10 +9623,13 @@ class Country:
                 missing.difference_update(map(str, frame.index.unique('t')))
             lost = sorted(w for w in missing if method_name in self[w].data_scheme)
             if lost:
-                raise LostWaveError(
-                    f"{self.name}/{method_name}: no output for requested wave(s) "
-                    f"{', '.join(lost)}. Check the wave producer and retry the build.",
-                    self.name, method_name, lost)
+                message = (f"{self.name}/{method_name}: no output for requested wave(s) "
+                           f"{', '.join(lost)}. Check the wave producer and retry the build.")
+                if exhausted:
+                    # Keep the diagnostic, including the attempted cache path
+                    # (#381), when every producer failed to materialize a file.
+                    message += f"\n\n{_rebuild_failure_error(self.name, method_name)}"
+                raise LostWaveError(message, self.name, method_name, lost)
             return frame
 
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
@@ -10303,7 +10306,7 @@ class Country:
                     return country_fallback, None, [], None, None
                 return result(country_fallback, waves, provenance=fallback_provenance)
 
-            require_requested_waves(None, completed_waves)
+            require_requested_waves(None, completed_waves, exhausted=True)
             raise _rebuild_failure_error(self.name, method_name)
 
         def load_json_cache(method_name):
@@ -11114,7 +11117,8 @@ class Country:
                                     combined_outputs = consolidate_stage_outputs(
                                         stage_outputs, stage_coverage)
                                     if combined_outputs is not None:
-                                        return combined_outputs
+                                        return require_requested_waves(
+                                            combined_outputs, stage_coverage)
                                     fallback_to_waves = True
                                     break
 
@@ -11126,6 +11130,7 @@ class Country:
                         if fallback_to_waves:
                             return load_from_waves(waves, evict_country_cache=evict_country_cache)
                         if not stage_outputs:
+                            require_requested_waves(None, stage_coverage)
                             raise KeyError(f"No data produced for {method_name} via DVC.")
 
                     single_stage = (
@@ -11141,6 +11146,7 @@ class Country:
 
                     combined_outputs = consolidate_stage_outputs(stage_outputs, stage_coverage)
                     if combined_outputs is None:
+                        require_requested_waves(None, stage_coverage)
                         raise KeyError(f"No data produced for {method_name} via DVC.")
                     return require_requested_waves(combined_outputs, stage_coverage)
             except (DvcException, FileNotFoundError) as e:
