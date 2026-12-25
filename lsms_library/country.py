@@ -15899,10 +15899,11 @@ def _normalize_dataframe_index(
     - Reorders index levels to match the declared order.
     - Drops unexpected index levels.
     - Synthesizes missing 't' levels for wave-specific tables.
-    - Collapses duplicate entries: SUMs the additive measure columns for
-      tables in ``_ADDITIVE_MEASURE_COLUMNS`` (``table_name``), re-derives a
-      per-unit ``Price`` from those sums, unions ``Derivation`` there, and
-      SELECTS one observed row of the group for every other column --
+    - Sums duplicate entries for the measures in ``_ADDITIVE_MEASURE_COLUMNS``
+      and unions ``Derivation`` for those groups. A ``food_acquired`` group
+      that sums either quantity or expenditure leaves ``Price`` blank (#2104).
+      A single record keeps its own quote or missing value.
+      Selects one observed row of the group for every other column via
       ``most_complete_row``, the group's most complete row (GH #871).  It used
       to keep "the first row per group", which was never what it did: pandas'
       ``groupby().first()`` is a per-column first-non-null and returned a

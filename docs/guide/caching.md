@@ -169,7 +169,7 @@ directory walk), preserving the v0.7.0 fast-path win.
 
 A wave can legitimately have no observations. That differs from a build
 that leaves no usable output for a requested wave. In the latter case the
-wave loader raises `lsms_library.errors.LostWaveError` with `country`,
+Country loader raises `lsms_library.errors.LostWaveError` with `country`,
 `table` and `waves` attributes (#1748). It checks the requested waves that
 declare the table, including when the cache also needs other waves rebuilt.
 A successful zero-row result with evidence from the producer counts as a

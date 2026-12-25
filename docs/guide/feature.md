@@ -187,10 +187,16 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 
 ### Plot labour: two rounds serve hired days only
 
-`plot_labor` has one row per plot and labour source (`family`, `hired`,
-`other`). Two rounds serve hired labour alone, so their plot and household
-totals, `transformations.total_labor_days` included, leave out most of the
-work. Do not compare them with the other rounds:
+`plot_labor` distinguishes family, hired and other labour. A plot can
+have several rows for the same source. Keep the full index to distinguish
+seasons, stages, workers and separate observations where the survey records
+them. For a calculated `PersonDays` value, check `Derivation` for the rule.
+For example, a rule can sum the days reported for each family member or
+multiply the weeks worked by the days per week.
+
+Two rounds serve hired labour alone. Plot and household totals, including
+those from `transformations.total_labor_days`, leave out most of the work
+in these rounds. Compare hired days separately.
 
 | round | why there is no family row |
 |---|---|

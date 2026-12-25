@@ -2342,6 +2342,12 @@ leave =nutrition= stale with no signal.  GH #1042 residual (drafted in the
 r3-fix report: route =_quantities= through =no_kg= and hash the =.yml= for
 that table).
 
+*Update, 2026-12-25 (GH #2089).* The library now includes the bytes of
+=_/no_kg_factor.yml= in every GhanaLSS country table hash. This addresses
+the cache risk described above. The =_quantities= call in =nutrition.py=
+still omits =no_kg=, so the exclusion for eggs in =food_quantities()=
+still does not apply to the GhanaLSS nutrition table.
+
 *Why goat and other domestic poultry are NOT relabelled* (ruling 3): both
 pass the price test in 2012-13 (Goat 15 @ 50 vs 178 @ 60; Other Domestic
 Poultry 41 @ 15 vs 444 @ 14; all in band) *and in 2005-06*, there on one or
