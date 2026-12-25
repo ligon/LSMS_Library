@@ -10276,12 +10276,8 @@ class Country:
             else:
                 if evict_country_cache:
                     self._evict_stale_country_cache(method_name)
-                if _with_coverage:
-                    country_fallback, produced = run_make_target(
-                        method_name, wave=None, _with_output=True)
-                else:
-                    country_fallback = run_make_target(method_name, wave=None)
-                    produced = True  # this caller does not publish coverage
+                country_fallback, produced = run_make_target(
+                    method_name, wave=None, _with_output=True)
             # A country builder that produced an output remains responsible
             # for its whole request. Its internal concatenation is opaque
             # here (GH1287/1292); never infer completion from observed t.
@@ -10299,7 +10295,11 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
-                    require_requested_waves(country_fallback, completed_waves)
+                    # Even the Make backend can land here after a wave
+                    # produced nothing. Incumbent rows can predate an edit.
+                    require_requested_waves(None, completed_waves)
+                    if not _with_coverage:
+                        return country_fallback
                     return country_fallback, None, [], None, None
                 return result(country_fallback, waves, provenance=fallback_provenance)
 

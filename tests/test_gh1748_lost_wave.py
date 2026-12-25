@@ -170,9 +170,18 @@ def test_an_unproductive_script_refuses_a_short_result_and_retries(survey, monke
         assert _free(survey.lock)
         if survey.country_file.exists():
             assert B not in L.read_parquet_cache_waves(survey.country_file)
-    assert dict(c.facts(waves=[A]).x.items())  # the failed call left no state
+    assert c.facts(waves=[A]).x.to_list() == [1.0]  # no lingering failure
     survey.script.write_text(good)
     assert set(c.facts().index.get_level_values("t")) == {A, B}
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+def test_existing_country_rows_cannot_answer_for_a_changed_script(survey, monkeypatch, backend):
+    assert survey.facts() == {A: 1.0, B: 1.0}
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    survey.script.write_text("# exits 0 without an updated B\n")
+    with pytest.raises(C.LostWaveError, match=B):
+        survey.facts([B])
 
 
 def test_a_lost_unrequested_wave_is_not_part_of_the_question(survey):
@@ -195,6 +204,7 @@ def test_conversion_does_not_impute_a_date_after_a_lost_wave(monkeypatch):
 
     class NoDate:
         data_scheme = ["interview_date"]
+        waves = [A, B]
 
         def interview_date(self, **kwargs):
             raise error

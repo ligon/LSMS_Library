@@ -367,13 +367,15 @@ def test_noop_make_cannot_claim_a_missing_wave_from_country_cache(survey,monkeyp
     survey.load([GOOD])
     survey.fault='missing'
     calls=[]
-    def noop(argv,*args,**kwargs):
-        assert argv[0]=='make'
+    def noop(argv, *args, **kwargs):
         calls.append(argv)
-        return subprocess.CompletedProcess(argv,0)
+        return subprocess.CompletedProcess(argv, 0)
     monkeypatch.setattr(C.subprocess,'run',noop)
     with refused(BAD):
         survey.load([BAD])
+    assert all(c[0] == 'make' for c in calls[:-1])
+    assert calls[0][0] == 'make'
+    assert Path(calls[-1][1]) == survey.country_path / BAD / '_/facts.py'
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
@@ -658,7 +660,10 @@ def test_failed_make_write_does_not_certify_later_noop_invocation(survey, monkey
     monkeypatch.setattr(C.subprocess, 'run', partial_then_noop)
     with refused(BAD):
         survey.load([BAD])
-    assert len(calls) == 2
+    # The second call leaves the first one's output alone. It must not
+    # terminate the search before the remaining targets and wave script.
+    assert [c[0] for c in calls[:-1]] == ['make'] * 5
+    assert Path(calls[-1][1]) == survey.country_path / BAD / '_/facts.py'
     assert BAD not in L.read_parquet_cache_waves(survey.cache)
 
 
