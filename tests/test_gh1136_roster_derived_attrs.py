@@ -47,6 +47,7 @@ NOT_CARRIED = {
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
+    "recall": "the record describes the food questions (recall.TABLES_WITH_RECORD)",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
@@ -219,7 +220,7 @@ def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
 def test_a_wave_subset_names_only_its_wave(served):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(
         waves=["2018-19"]))
-    for key in ("population", "sampling", "recall"):
+    for key in ("population", "sampling"):
         assert _waves_named(hc.attrs, key) == ["2018-19"], key
 
 
