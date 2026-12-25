@@ -92,7 +92,7 @@ exactly the rows that received a value, and the 72 of 2015-16 carry
 =Uganda::sample::agriculture-cover=, as they did for =v=.
 
 *What the inheritance does NOT rest on: =ea= being unchanged across waves.*  All
-2,913 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
+2,914 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
 that could hardly come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
 =HHID= 3,119 of 3,119; 2015-16 =hh= and =HHID= 3,305 of 3,305; =DynID= // 100 too),
 and the link is by person number, which carries the same family digits.  (Until 2026-12-24
@@ -181,7 +181,8 @@ both covers hold.  So it fills those 72 directly, and the 49 of 2018-19 and 45 o
 the equality.  *The key stays =GSEC1='s.*  =AGSEC1.t0_hhid= in 2018-19 is a different
 matter and is not followed: it disagrees with =GSEC1.t0_hhid= on 86 of the 3,176
 households both files hold, and on those 86 its value (1-3 or 7 characters) is never
-a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA.
+a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA for =ea=.
+The 57 household links confirmed from the rosters in issue 2425 do not supply =ea= either.
 
 *Mechanics.*  =origin_ea= is a real =dfs:= sub-df with the 2015-16 =gsec1= and =AGSEC1=
 as its =file:= list, and its country-level hook re-keys that frame to the current wave's =hhid=.
@@ -282,7 +283,9 @@ serves.)  Every household linked across a boundary keeps =ea= on all seven (meas
 GH #1536, whose filled households keep it by construction): 2,410 of
 2,410, 2,207 of 2,207, 2,510 of 2,510, 1,717 of 1,717, 2,872 of 2,872, 3,022 of 3,022 and
 2,868 of 2,868.  (With the links of issue 2425, 2026-12-24, the fourth and fifth are 1,736 of 1,736 and
-2,913 of 2,913; the first three count GH #1536's fills too now, 2,607, 2,647 and 2,510.)  (Only the first three test anything.  The other four cannot come out
+2,914 of 2,914, counting only households with =ea= in both waves.  The sixth retains 3,022
+such pairs.  The 57 additional household links have no 2018-19 =ea=.  The first three count
+GH #1536's fills too now, 2,607, 2,647 and 2,510.)  (Only the first three test anything.  The other four cannot come out
 otherwise: the table's construction, UBOS's encoding above, and twice a walked id and an
 inherited =ea= that follow one tracking key.)  A second column would split the one thing
 the column is for.  The column is a label: its form and its numeric order mean nothing,
@@ -324,43 +327,78 @@ supplies fewer of the members than another does, 192 of them one that supplies n
 use it as a household link.*  It is safe only where the family is all that matters, as for =ea=
 (one per family): the =comm_ea= table and the 2009-10 =ea= fill of GH #1536.
 
-2015-16 records no earlier household.  Its number =H<family>-05-<NN>= used to be read as 2013-14's
-=H<family>-04-<NN>=, which was wrong for 60 of 2,872: the numbers were given out again.
+2015-16 records no earlier household. Its number =H<family>-05-<NN>= used to be read as
+2013-14's =H<family>-04-<NN>=. The numbers were given out again. Another household supplied
+more people for 60 of 2,872 recorded links when counting guests, 59 excluding them.
 
-*What links the waves instead.*  Person numbers: =GSEC2.PID_Old= of 2013-14 is the =PID= of 2005-06 to
-2011-12, and =gsec2.pid= of 2015-16 is the 2013-14 =PID=.  =panel_ids.py= has the rule in its docstring,
-=household_links.csv= beside it has one line per household with the evidence (people shared, former head, the
-id it is served under), and =Uganda::panel_ids::links-by-person-number= registers it.  The rule was approved by the
-maintainer on 2026-12-24.
+*How to trace the link.* =GSEC2.PID_Old= of 2013-14 is the =PID= of 2005-06 to 2011-12, and
+=gsec2.pid= of 2015-16 is the 2013-14 =PID=. The maintainer approved the rule in =_/panel_ids.py=
+on 2026-12-24. See =_/evidence/household_links.csv= for the earlier household, counts of
+shared people, former head and served id. The derivation registry records the rule as
+=Uganda::panel_ids::links-by-person-number=.
 
-|                                                  | into 2013-14 | into 2015-16 |
-|--------------------------------------------------+--------------+--------------|
-| recorded link kept                               |        1,619 |        2,812 |
-| replaced by the household the people come from   |          197 |           54 |
-| dropped: it rested on one person, not the head   |           17 |            6 |
-| added where no link was recorded                 |           32 |           52 |
+| Decision                                              | into 2013-14 | into 2015-16 |
+|-------------------------------------------------------+--------------+--------------|
+| Recorded link kept                                    |        1,619 |        2,810 |
+| Replaced by the household supplying more people       |          197 |           52 |
+| Dropped, only one shared person other than the head   |           17 |            6 |
+| Dropped, nobody known and the former head elsewhere   |            0 |            4 |
+| Added where no link was recorded                      |           32 |           55 |
 
-Served ids changed: 252 in 2013-14, 285 in 2015-16, 252 in 2018-19 and 239 in 2019-20.  Nothing else did: a
-row keeps its values and its round, and only =i= moves.  2005-06 to 2011-12 share one numbering and did not change.
-2018-19 (=t0_hhid=) and 2019-20 (=hhidold=) follow the recorded number, which the person numbers bear out; their ids move only
-because the household they continue has a new one.
+At a split into 2013-14 or 2015-16 the household holding the former head gets the plain id,
+then the household with a valid recorded link, then the one with the most shared people.
+Other claimants get suffixes such as =X_1=. A dropped link leaves the household its own
+number. Ten such households in 2015-16 retain the raw form because the =-04-= form
+would link to a different household. For other 2015-16 households without an earlier
+household the existing =-04-= convention stays.
 
-*How to read an id.*  Where two households descend from one, the one with the former head has the plain id and
-the other =X_1=.  (In 2018-19 and 2019-20 the first in the file still has it: issue 2430.)  A household whose link was dropped, or that has none, is served under its own number.
-Six of 2015-16 are served in the raw form (=H0840902=), because the =-04-= form would name a 2013-14 household they do not come from.
+*Exceptions and ambiguous cases.*
+- Where nobody can be looked up, four recorded links into 2013-14 and five into 2015-16
+  remain. In another four cases the former head appears elsewhere. Three earlier ids move
+  to the household holding all the earlier members (=H1290503=, =H2560903= and =H2620603=).
+  =H1950402= loses its link without a replacement.
+- A 2013-14 person number carried by two people identifies neither. This keeps the recorded
+  household for =H3210402=. Guests do not vote on the new link, which matters for =H1960202=.
+- A returning head keeps the recorded link if that household was listed in the preceding
+  round (=H2971002=). =H06104-04-03= is different. Its recorded household was last present
+  in 2010-11. The head was listed under a new number in 2011-12 in the household that
+  supplied the other members. The link follows that household.
+- =H22110-04-01= keeps the recorded link by decision. One member was seen in 2011-12,
+  three in 2009-10. =H13205-04-02= joins two households, five people from each including
+  both heads. The tie keeps the recorded link.
 
-*Checks that do not read the person numbers' link.*  At the household of their numbers, sex agrees for
-99.9% of 775 people, and the parish agrees for 43.5% of the households, against 8.4% at the household
-=HHID_old= names.  For 2015-16: sex 100%, parish 64.3% against 10.7%.  =panel_weight= of 2013-14
-already followed the people.
+*2018-19 and 2019-20.* The household covers use =t0_hhid= and =hhidold= respectively.
+For splits in these rounds the first claimant in file order still takes the plain id.
+In particular, the 2018-19 claimants holding the former heads of =H3510401= and =H0730701=
+have the suffixes, with seven and four shared members respectively. The plain-id claimants
+share none. Issue 2430 covers this choice.
 
-*Known and not linked.*
-- 66 households of 2018-19 are on the farm cover =AGSEC1= and not on =GSEC1=, which is all the crosswalk reads.
-  43 of them continue a 2015-16 household by every test (its head heads them, and all of their 213 known people come from it).
-- H13205-04-02 joins two earlier households, five people from each and both heads.  It carries the id of the recorded one.
-- Nine links into 2015-16 (four into 2013-14) are kept though none of the people can be looked up.  In five of the nine the former
-  head is found in another household of the family.
-Lists and counts: =.coder/ledger/2425-uganda-panel-repair.md= and =bench/research/uganda_panel_repair/=.
+The 66 households only on the 2018-19 farm cover =AGSEC1= are in both =sample()= and the
+roster. Their =v= starts with =unlocated-= and they have no =ea=, =weight= or =panel_weight=.
+Under =Uganda::panel_ids::farm-cover-links= the named 2015-16 household must exist, no
+other 2018-19 household may name it, and the rosters must support the link.
+- In 43 households the former head still heads the household. All 213 people found by
+  number in 2015-16 were in the household named.
+- In 12 more, all 46 known people agree. Eleven heads differ and one head number has
+  inconsistent sex codes.
+- Two have no person numbers. The eight residents match by sex and each is three or four
+  years older, within the approved range of two to four. Revisit these two and the preceding
+  twelve with issue 2430.
+- Nine keep their own id. Eight name a household absent from 2015-16. The ninth conflicts
+  with a household-cover link that has stronger roster evidence.
+
+*Checks on the original discrepancies.* At the household identified by member numbers, sex
+agrees for 99.9% of 775 people. Parish agrees for 43.5% of households, against 8.4% at the
+household =HHID_old= names. For 2015-16 the corresponding rates are 100%, 64.3% and
+10.7%. The 2013-14 =panel_weight= already followed the people.
+
+*Effect on the panel.* The four later rounds change 252, 290, 314 and 280 served household
+ids respectively (1,136 in all). The first four rounds retain their shared numbering.
+The roster has 1,223 households in all eight rounds, up from 1,186. In =sample()=, 2,592
+of the 2,914 households linked from 2013-14 to 2015-16 keep =v=. From 2015-16 to 2018-19
+there are 3,079 linked sample households, including the 57 linked through the farm cover.
+See =.coder/ledger/2425-uganda-panel-repair.md= and =bench/research/uganda_panel_repair/=
+for the audit and the list of changed ids.
 
 *** =v= across waves: three different defects (GH #942)
 

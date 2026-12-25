@@ -1,0 +1,117 @@
+round,raw_id,household_of_2015_16,id_on_development,id_on_first_list,id_now,why
+2015-16,H1290502,H1290502,H12905-04-02,H12905-04-02,H1290502,"loses the link: nobody here is known, the former head is in another household"
+2015-16,H1290503,H1290503,H12905-04-03,H12905-04-03,H12905-04-02,"gets the link: everyone of the earlier household who can be found is here, the former head too"
+2015-16,H1950402,H1950402,H19504-04-02,H19504-04-02,H1950402,"loses the link: nobody here is known, the former head is in another household"
+2015-16,H1960202,H1960202,H19602-04-02,3033000902_1,H19602-04-02,recorded link restored after excluding guests
+2015-16,H2560903,H2560903,H25609-04-03,H25609-04-03,402300160903,"gets the link: everyone of the earlier household who can be found is here, the former head too"
+2015-16,H2560904,H2560904,402300160903,402300160903,H2560904,"loses the link: nobody here is known, the former head is in another household"
+2015-16,H2620602,H2620602,H26206-04-02,H26206-04-02,H2620602,"loses the link: nobody here is known, the former head is in another household"
+2015-16,H2620603,H2620603,H26206-04-03,H26206-04-03,H26206-04-02,"gets the link: everyone of the earlier household who can be found is here, the former head too"
+2015-16,H2971002,H2971002,H29710-04-02,4173001710_1,H29710-04-02,recorded link restored because the former head remains head
+2018-19,64d62adeb0ef45c99d25468d46d582b5,H2620603,H26206-04-03,H26206-04-03,H26206-04-02,"follows 2015-16: gets the link: everyone of the earlier household who can be found is here, the former head too"
+2018-19,650c312f114a455ea633421ac415f43b,H1950402,H19504-04-02,H19504-04-02,H1950402,"follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2018-19,76b1b95d6384409eb998b9216e3a431b,H2560903,H25609-04-03,H25609-04-03,402300160903,"follows 2015-16: gets the link: everyone of the earlier household who can be found is here, the former head too"
+2018-19,b0bcb5446d0c41b0bd3f2e9fa6257eb6,H2620602,H26206-04-02,H26206-04-02,H2620602,"follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2018-19,ba05b55368d040eeb7a410f910db7aee,H2560904,402300160903,402300160903,H2560904,"follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2018-19,da82b4386c4f4f07af7d0f31cfdb6dfb,H1290502,H12905-04-02,H12905-04-02,H1290502,"follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2018-19,f2e9659ec08048158911c46971d1ef7b,H2971002,H29710-04-02,4173001710_1,H29710-04-02,follows 2015-16: recorded link restored because the former head remains head
+2018-19,00c9353d8ebe42faabf5919b81d7fae7,H3691002,00c9353d8ebe42faabf5919b81d7fae7,00c9353d8ebe42faabf5919b81d7fae7,H36910-04-02,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,037866653c7c4cb99a80f05a38cdafb2,H0381001,037866653c7c4cb99a80f05a38cdafb2,037866653c7c4cb99a80f05a38cdafb2,1041000210,farm cover: all known people agree and the former head still heads it
+2018-19,039a11571b874a88b7a6c200469fe4f3,H3240401,039a11571b874a88b7a6c200469fe4f3,039a11571b874a88b7a6c200469fe4f3,H32404-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,062da72d5d3a457e9336b62c8bb9096d,H1081001,062da72d5d3a457e9336b62c8bb9096d,062da72d5d3a457e9336b62c8bb9096d,2013000610,farm cover: all known people agree and the former head still heads it
+2018-19,0e03e253c35d4333a1ffad2df9d38850,H3770202,0e03e253c35d4333a1ffad2df9d38850,0e03e253c35d4333a1ffad2df9d38850,H37702-04-02,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,110f81c0d9254505838dcaf2497d130a,H3960901,110f81c0d9254505838dcaf2497d130a,110f81c0d9254505838dcaf2497d130a,H39609-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,118e5671a1e0437baebdd563bf3e43df,H1880802,118e5671a1e0437baebdd563bf3e43df,118e5671a1e0437baebdd563bf3e43df,H18808-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,11edb121886741718afc9f6ee454ed07,H0480401,11edb121886741718afc9f6ee454ed07,11edb121886741718afc9f6ee454ed07,1053001204,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,17c0ba5e98b34da09ee4e62480fbf4d2,H3290501,17c0ba5e98b34da09ee4e62480fbf4d2,17c0ba5e98b34da09ee4e62480fbf4d2,H32905-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,1cc06e01f2d8499baf1341711b0a8716,H2000601,1cc06e01f2d8499baf1341711b0a8716,1cc06e01f2d8499baf1341711b0a8716,3203002106,farm cover: all known people agree and the former head still heads it
+2018-19,2670bf53415049f5b5bbb050fcae0c78,H0881102,2670bf53415049f5b5bbb050fcae0c78,2670bf53415049f5b5bbb050fcae0c78,H08811-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,2dd96e542ec149129f04e92caa96a30d,H2460601,2dd96e542ec149129f04e92caa96a30d,2dd96e542ec149129f04e92caa96a30d,3113000306,farm cover: all known people agree and the former head still heads it
+2018-19,32594722d41a4d09aea34232a2b1e39e,H3960401,32594722d41a4d09aea34232a2b1e39e,32594722d41a4d09aea34232a2b1e39e,H39604-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,340cd298971a470ca68993dde9b559de,H1810801,340cd298971a470ca68993dde9b559de,340cd298971a470ca68993dde9b559de,3023000308,farm cover: all known people agree and the former head still heads it
+2018-19,3e3102fbc79d406299b0f4940f751a15,H3040402,3e3102fbc79d406299b0f4940f751a15,3e3102fbc79d406299b0f4940f751a15,H30404-04-02,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,4bef335444784781a98062ed1f457686,H3530401,4bef335444784781a98062ed1f457686,4bef335444784781a98062ed1f457686,H35304-04-01,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,57942f9f28114956a8237cea9cd36980,H4130801,57942f9f28114956a8237cea9cd36980,57942f9f28114956a8237cea9cd36980,H41308-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,5a95a6b5d20246efa7213e89c9878278,H2331201,5a95a6b5d20246efa7213e89c9878278,5a95a6b5d20246efa7213e89c9878278,3083000212,farm cover: all known people agree and the former head still heads it
+2018-19,5bc7131c15ec434da6129b665f07204f,H1310802,5bc7131c15ec434da6129b665f07204f,5bc7131c15ec434da6129b665f07204f,H13108-04-02,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,5ef7b7d1609c4e7a901a12e00486f391,H2570602,5ef7b7d1609c4e7a901a12e00486f391,5ef7b7d1609c4e7a901a12e00486f391,402300200604,farm cover: all known people agree and the former head still heads it
+2018-19,601630c89fbb41cf99d619dc00cda5d8,H2791001,601630c89fbb41cf99d619dc00cda5d8,601630c89fbb41cf99d619dc00cda5d8,4063001310,farm cover: all known people agree and the former head still heads it
+2018-19,6417869cf5864740a1abf369b7e46cc4,H3070203,6417869cf5864740a1abf369b7e46cc4,6417869cf5864740a1abf369b7e46cc4,H30702-04-03,farm cover: all known people agree and the former head still heads it
+2018-19,67100c815d044e33a4b6f94192aeb381,H2060102,67100c815d044e33a4b6f94192aeb381,67100c815d044e33a4b6f94192aeb381,H20601-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,6a8c6955b0994898b925d6b30c1c855c,H1091001,6a8c6955b0994898b925d6b30c1c855c,6a8c6955b0994898b925d6b30c1c855c,2013000810,farm cover: all known people agree and the former head still heads it
+2018-19,81bbfca6cd444319ae3260d849d83111,H0360401,81bbfca6cd444319ae3260d849d83111,81bbfca6cd444319ae3260d849d83111,1033000304,farm cover: all known people agree and the former head still heads it
+2018-19,8658c239083f48c1a35fa7666868d94a,H3940701,8658c239083f48c1a35fa7666868d94a,8658c239083f48c1a35fa7666868d94a,H39407-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,892e584c6cfe45de95576b3083f58a5f,H1620801,892e584c6cfe45de95576b3083f58a5f,892e584c6cfe45de95576b3083f58a5f,2113000408,farm cover: all known people agree and the former head still heads it
+2018-19,89695f146bd74d64869b709a290d7c03,H3070304,89695f146bd74d64869b709a290d7c03,89695f146bd74d64869b709a290d7c03,H30703-04-04,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,8dbc0f7397874081a104d8ed0ed4c639,H2170401,8dbc0f7397874081a104d8ed0ed4c639,8dbc0f7397874081a104d8ed0ed4c639,3063000704,farm cover: all known people agree and the former head still heads it
+2018-19,8de60b14dd494f88b1a99e48674c4e9b,H0730201,8de60b14dd494f88b1a99e48674c4e9b,8de60b14dd494f88b1a99e48674c4e9b,1083001302,farm cover: all known people agree and the former head still heads it
+2018-19,8fdb363e51114a47a0a2b65f16987413,H0660101,8fdb363e51114a47a0a2b65f16987413,8fdb363e51114a47a0a2b65f16987413,1073002301,farm cover: all known people agree and the former head still heads it
+2018-19,9147bc2f6725476eaa4bd9e36e701e80,H3100101,9147bc2f6725476eaa4bd9e36e701e80,9147bc2f6725476eaa4bd9e36e701e80,4123000301,farm cover: all known people agree and the former head still heads it
+2018-19,94d4f02347254835b037ffa097c37b56,H2170901,94d4f02347254835b037ffa097c37b56,94d4f02347254835b037ffa097c37b56,3063000709,farm cover: all known people agree and the former head still heads it
+2018-19,96667591ddfc40158ded0ef76dd80a4b,H4210901,96667591ddfc40158ded0ef76dd80a4b,96667591ddfc40158ded0ef76dd80a4b,H42109-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,98c7520c59304d6eb0605c8b0d51a8fb,H2340402,98c7520c59304d6eb0605c8b0d51a8fb,98c7520c59304d6eb0605c8b0d51a8fb,2308300040405,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,a570409b37004de1bb626a6a0816c3a5,H3370801,a570409b37004de1bb626a6a0816c3a5,a570409b37004de1bb626a6a0816c3a5,H33708-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,a8c13256d89b4624b994e8cd0ea56a36,H4200501,a8c13256d89b4624b994e8cd0ea56a36,a8c13256d89b4624b994e8cd0ea56a36,H42005-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,a98bebba177243668464e31f6d2bb92d,H4160701,a98bebba177243668464e31f6d2bb92d,a98bebba177243668464e31f6d2bb92d,H41607-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,ab5cbcbe0e14402aae73b91c6917a595,H1141402,ab5cbcbe0e14402aae73b91c6917a595,ab5cbcbe0e14402aae73b91c6917a595,H11414-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,acb16f9b068549d8a80a37c9d638742f,H3030801,acb16f9b068549d8a80a37c9d638742f,acb16f9b068549d8a80a37c9d638742f,4193003508,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,ad9b7c4ba614444bb8004eb658693c9f,H3650501,ad9b7c4ba614444bb8004eb658693c9f,ad9b7c4ba614444bb8004eb658693c9f,H36505-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,ae927bb55a034b22bdcd493787b18b09,H3070303,ae927bb55a034b22bdcd493787b18b09,ae927bb55a034b22bdcd493787b18b09,H30703-04-03,farm cover: all known people agree and the former head still heads it
+2018-19,b64afbcfee1b4fbf8bd5574c78316cc3,H2590602,b64afbcfee1b4fbf8bd5574c78316cc3,b64afbcfee1b4fbf8bd5574c78316cc3,H25906-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,bbb9ca763b764694a7818ee96f3234b1,H4190102,bbb9ca763b764694a7818ee96f3234b1,bbb9ca763b764694a7818ee96f3234b1,H41901-04-02,"farm cover: no person numbers, resident counts, sexes and age differences agree"
+2018-19,bfd8253bd59c4f3199fb4b83b9cee7a6,H1770701,bfd8253bd59c4f3199fb4b83b9cee7a6,bfd8253bd59c4f3199fb4b83b9cee7a6,215300060705,farm cover: all known people agree and the former head still heads it
+2018-19,bfdf0d66403440ceab439b1e1c47cdea,H3820601,bfdf0d66403440ceab439b1e1c47cdea,bfdf0d66403440ceab439b1e1c47cdea,H38206-04-01,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,c1bff3a96a46401fa801fc408d01c2ed,H2610701,c1bff3a96a46401fa801fc408d01c2ed,c1bff3a96a46401fa801fc408d01c2ed,4033000407,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,c1c53bd924794ffda94b27a7b2ba08e3,H3210302,c1c53bd924794ffda94b27a7b2ba08e3,c1c53bd924794ffda94b27a7b2ba08e3,H32103-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,c33f6cb57d9849949e08a7350dabb829,H3551001,c33f6cb57d9849949e08a7350dabb829,c33f6cb57d9849949e08a7350dabb829,H35510-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,c48dddb5b5494e63a88a969209da991e,H3290101,c48dddb5b5494e63a88a969209da991e,c48dddb5b5494e63a88a969209da991e,H32901-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,d10a687889de469687377204195f3db0,H3220101,d10a687889de469687377204195f3db0,d10a687889de469687377204195f3db0,4153000901,farm cover: all known people agree and the former head still heads it
+2018-19,d24fa50d02c041969a42102d8ebdadc9,H3820801,d24fa50d02c041969a42102d8ebdadc9,d24fa50d02c041969a42102d8ebdadc9,H38208-04-01,"farm cover: all known people agree, the former head is unconfirmed"
+2018-19,e07bc322c4884559b4b8ca75c945dd3e,H2161202,e07bc322c4884559b4b8ca75c945dd3e,e07bc322c4884559b4b8ca75c945dd3e,H21612-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,e248935b902247b4896b90baab465344,H1330901,e248935b902247b4896b90baab465344,e248935b902247b4896b90baab465344,2223002209,farm cover: all known people agree and the former head still heads it
+2018-19,edfcce99d80241cd8a7b5f7f169dc0a0,H3261001,edfcce99d80241cd8a7b5f7f169dc0a0,edfcce99d80241cd8a7b5f7f169dc0a0,H32610-04-01,farm cover: all known people agree and the former head still heads it
+2018-19,ef69f1cfdaf44c1e81a81bf21c2981f4,H0701002,ef69f1cfdaf44c1e81a81bf21c2981f4,ef69f1cfdaf44c1e81a81bf21c2981f4,H07010-04-02,farm cover: all known people agree and the former head still heads it
+2018-19,f7d06fb530c04b839b70c86e2278baf7,H4110101,f7d06fb530c04b839b70c86e2278baf7,f7d06fb530c04b839b70c86e2278baf7,H41101-04-01,"farm cover: no person numbers, resident counts, sexes and age differences agree"
+2019-20,0192cb54d502450ca603738439bf616f,H1770701,bfd8253bd59c4f3199fb4b83b9cee7a6,bfd8253bd59c4f3199fb4b83b9cee7a6,215300060705,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,059ff457522a4a8fa64c8b2717080161,H4130801,57942f9f28114956a8237cea9cd36980,57942f9f28114956a8237cea9cd36980,H41308-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,08e85672338a4515b2a6ab61f4c5c32d,H3030801,acb16f9b068549d8a80a37c9d638742f,acb16f9b068549d8a80a37c9d638742f,4193003508,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,0dcf445c997649629cfe96bdbe03d028,H3650501,ad9b7c4ba614444bb8004eb658693c9f,ad9b7c4ba614444bb8004eb658693c9f,H36505-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,19d8258889e64f9bab864bca42de7aa9,H4160701,a98bebba177243668464e31f6d2bb92d,a98bebba177243668464e31f6d2bb92d,H41607-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,1d291ad33f6e4704b68c1b8862f7cc64,H2570602,5ef7b7d1609c4e7a901a12e00486f391,5ef7b7d1609c4e7a901a12e00486f391,402300200604,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,21944e9e090548d9a50673fe2601883a,H1810801,340cd298971a470ca68993dde9b559de,340cd298971a470ca68993dde9b559de,3023000308,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,254b5177919248e58082e007fa510e11,H1310802,5bc7131c15ec434da6129b665f07204f,5bc7131c15ec434da6129b665f07204f,H13108-04-02,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,282cd74076c2438f921c0ccf6160fdfe,H3940701,8658c239083f48c1a35fa7666868d94a,8658c239083f48c1a35fa7666868d94a,H39407-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,28cd2ccd0f144e4c816092654cfc2727,H1290502,H12905-04-02,H12905-04-02,H1290502,"follows 2018-19: follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2019-20,3631ba7632f147949d4db44588d39442,H3551001,c33f6cb57d9849949e08a7350dabb829,c33f6cb57d9849949e08a7350dabb829,H35510-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,394c5f83ad884ae2b254de6d04e9cbee,H0701002,ef69f1cfdaf44c1e81a81bf21c2981f4,ef69f1cfdaf44c1e81a81bf21c2981f4,H07010-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,3a1c90799ac7460cb96e3c52b2c5182d,H3691002,00c9353d8ebe42faabf5919b81d7fae7,00c9353d8ebe42faabf5919b81d7fae7,H36910-04-02,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,53c20663c7bf4fc398a61dc1871af526,H2560904,402300160903,402300160903,H2560904,"follows 2018-19: follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2019-20,53c64592eba340e6992585c5f6aee0d7,H3290501,17c0ba5e98b34da09ee4e62480fbf4d2,17c0ba5e98b34da09ee4e62480fbf4d2,H32905-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,567065d1813e402aae322ad0a6096c6a,H2170901,94d4f02347254835b037ffa097c37b56,94d4f02347254835b037ffa097c37b56,3063000709,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,5d95010e7fb44f7e8d9ce7ae819cba70,H3070304,89695f146bd74d64869b709a290d7c03,89695f146bd74d64869b709a290d7c03,H30703-04-04,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,5d9ecec6100948e58266de6414a782ca,H2161202,e07bc322c4884559b4b8ca75c945dd3e,e07bc322c4884559b4b8ca75c945dd3e,H21612-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,637f7c8c60204eafac30b817b7e92187,H0730201,8de60b14dd494f88b1a99e48674c4e9b,8de60b14dd494f88b1a99e48674c4e9b,1083001302,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,81e50bfe480b4631ab7ea5602545c526,H2340402,98c7520c59304d6eb0605c8b0d51a8fb,98c7520c59304d6eb0605c8b0d51a8fb,2308300040405,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,8a4bedcaa53146dbb0c0017dc5965bad,H2971002,H29710-04-02,4173001710_1,H29710-04-02,follows 2018-19: follows 2015-16: recorded link restored because the former head remains head
+2019-20,8c0cffaeebd64a46a7a66436ab056862,H1141402,ab5cbcbe0e14402aae73b91c6917a595,ab5cbcbe0e14402aae73b91c6917a595,H11414-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,95bad44703a84b51aff22ecaf93635be,H3210302,c1c53bd924794ffda94b27a7b2ba08e3,c1c53bd924794ffda94b27a7b2ba08e3,H32103-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,9a20f2c690714fc1a0d2e096dc86a5b9,H2460601,2dd96e542ec149129f04e92caa96a30d,2dd96e542ec149129f04e92caa96a30d,3113000306,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,9c1c4c2d1ec449de9542c6b09cf43e01,H3040402,3e3102fbc79d406299b0f4940f751a15,3e3102fbc79d406299b0f4940f751a15,H30404-04-02,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,a2d7dfb3d3d24024b5490df37ca083d9,H3370801,a570409b37004de1bb626a6a0816c3a5,a570409b37004de1bb626a6a0816c3a5,H33708-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,a712dd31d92242d1bc853de7972460ad,H3220101,d10a687889de469687377204195f3db0,d10a687889de469687377204195f3db0,4153000901,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,a781818a849a471ab6c71a96bfe2da95,H1081001,062da72d5d3a457e9336b62c8bb9096d,062da72d5d3a457e9336b62c8bb9096d,2013000610,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,aaf8a7d0c31f4505b1ce1347e1fa236a,H1880802,118e5671a1e0437baebdd563bf3e43df,118e5671a1e0437baebdd563bf3e43df,H18808-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,b7c55d82cf80491faabff2f791dc9b75,H3770202,0e03e253c35d4333a1ffad2df9d38850,0e03e253c35d4333a1ffad2df9d38850,H37702-04-02,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,b885cb150f8f43c78a66e4b3fd15d7ab,H1620801,892e584c6cfe45de95576b3083f58a5f,892e584c6cfe45de95576b3083f58a5f,2113000408,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,c402187d05cb46b7ba63c2a2a4ea34c8,H3070203,6417869cf5864740a1abf369b7e46cc4,6417869cf5864740a1abf369b7e46cc4,H30702-04-03,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,cacd9d54c61e44eaaa9956e612306814,H3100101,9147bc2f6725476eaa4bd9e36e701e80,9147bc2f6725476eaa4bd9e36e701e80,4123000301,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,d5bb3e9d18d843bdaa620f7718dea5b2,H2060102,67100c815d044e33a4b6f94192aeb381,67100c815d044e33a4b6f94192aeb381,H20601-04-02,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,d69fea69f0524be2adc321d63274a680,H1091001,6a8c6955b0994898b925d6b30c1c855c,6a8c6955b0994898b925d6b30c1c855c,2013000810,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,db635523a5904962828e09e34f78976c,H1950402,H19504-04-02,H19504-04-02,H1950402,"follows 2018-19: follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2019-20,dd3480cc81654f49a0ce00b49c030744,H2791001,601630c89fbb41cf99d619dc00cda5d8,601630c89fbb41cf99d619dc00cda5d8,4063001310,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,e3a9d55a6dbf48179d42053358378fac,H3530401,4bef335444784781a98062ed1f457686,4bef335444784781a98062ed1f457686,H35304-04-01,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,e5ed530dd88641a1a20c7bd15da7a472,H3960901,110f81c0d9254505838dcaf2497d130a,110f81c0d9254505838dcaf2497d130a,H39609-04-01,follows 2018-19: farm cover: all known people agree and the former head still heads it
+2019-20,e7139c389a944e0392b55ee964d3a56a,H2620602,H26206-04-02,H26206-04-02,H2620602,"follows 2018-19: follows 2015-16: loses the link: nobody here is known, the former head is in another household"
+2019-20,ebc0193e87d54628a69a3eb487d230bd,H3820601,bfdf0d66403440ceab439b1e1c47cdea,bfdf0d66403440ceab439b1e1c47cdea,H38206-04-01,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,ebda0df9a90c4719a06189fdaa983424,H3820801,d24fa50d02c041969a42102d8ebdadc9,d24fa50d02c041969a42102d8ebdadc9,H38208-04-01,"follows 2018-19: farm cover: all known people agree, the former head is unconfirmed"
+2019-20,eec360a607e14114bcef211b95f9b555,H2331201,5a95a6b5d20246efa7213e89c9878278,5a95a6b5d20246efa7213e89c9878278,3083000212,follows 2018-19: farm cover: all known people agree and the former head still heads it

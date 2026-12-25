@@ -2,7 +2,9 @@
 
     python compare_builds.py DIR [CALL...]      DIR holds base/ and head/, one pickle per call (index kept)
 
-For each call the base ids are renamed by results/changed_ids_final_suggested.csv, round by round; then every row and value must be equal.
+Rename the base ids by results/changed_ids_final_approved.csv, round by round, and compare every row and value.
+Report even the last-bit differences in nutrition caused by a change of food order. The order follows first appearance
+in sorted household ids. See the ledger for the control using a common food order on both sides.
 Also: no served id is one the crosswalk of its round renames (a table that skipped the rename), in either frame.
 """
 import glob, json, os, subprocess, sys
@@ -11,7 +13,7 @@ import numpy as np, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 UG = os.path.join(HERE, '../../../lsms_library/countries/Uganda/_/')
 D, only = sys.argv[1], sys.argv[2:]
-C = pd.read_csv(f'{HERE}/results/changed_ids_final_suggested.csv', dtype=str, keep_default_na=False)
+C = pd.read_csv(f'{HERE}/results/changed_ids_final_approved.csv', dtype=str, keep_default_na=False)
 MOVE = {w: dict(zip(g.old_served_id, g.new_served_id)) for w, g in C.groupby('round')}
 IDS = {'head': json.load(open(UG + 'updated_ids.json')),
        'base': json.loads(subprocess.check_output(['git', 'show', '726350aa9:lsms_library/countries/Uganda/_/updated_ids.json'], cwd=HERE))}
@@ -44,10 +46,20 @@ def compare(b, h):
     b, h = (x[order].sort_values(order, kind='stable').reset_index(drop=True) for x in (b, h))
     if len(b) != len(h): return f'ROWS {len(b)} -> {len(h)}', moved
     bad = {}
+    max_abs = 0.0
     for c in order:
-        ne = ~(np.isclose(b[c], h[c], rtol=1e-9, atol=1e-12, equal_nan=True) if num(b[c]) else (b[c] == h[c]).to_numpy())
-        if ne.any(): bad[c] = int(ne.sum())
-    return (f'VALUES differ {bad}' if bad else 'equal'), moved
+        if num(b[c]):
+            left, right = b[c].to_numpy(), h[c].to_numpy()
+            ne = (left != right) & ~(np.isnan(left) & np.isnan(right))
+            if ne.any():
+                max_abs = max(max_abs, float(np.max(np.abs(left[ne] - right[ne]))))
+        else:
+            ne = (b[c] != h[c]).to_numpy()
+        if ne.any():
+            bad[c] = int(ne.sum())
+    if bad:
+        return f'VALUES differ in {sum(bad.values())} cells {bad}, largest absolute numeric difference {max_abs}', moved
+    return 'equal', moved
 
 
 if __name__ == '__main__':

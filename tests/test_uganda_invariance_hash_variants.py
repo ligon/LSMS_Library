@@ -8,12 +8,13 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
-# Issue 2425 (links approved by the maintainer, 2026-12-24): 252 / 285 / 252 / 239 household ids change in the last
-# four waves, so the rows sort differently.  Cold builds in private roots, one per single-thread
-# OpenBLAS kernel; the same builds at 48d407485 reproduced the #1990 pair 3ca437e8... / 76f7f704....
-# After the renaming every value is equal (.coder/ledger/2425-uganda-panel-repair.md, section 14).
-PRIMARY = "a1866e2b109209476f1d1d28ae1c81c0dff7ea4137f99b51c3ab6933feb92e4b"
-HASWELL = "20546decbfde9efac230eb2414e3490e4ff825fdea10b5e903b07d2cb330108c"
+# Issue 2425 changes 252 / 290 / 314 / 280 household ids. First appearance
+# of foods in the sorted quantities changes the column order of both sides
+# of the matrix product. With that order held fixed every value agrees.
+# Cold single-thread OpenBLAS builds differ from one another in two cells
+# by one ULP. See .coder/ledger/2425-uganda-panel-repair.md, section 15.
+PRIMARY = "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2"
+HASWELL = "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
 UNMEASURED = "0" * 64
 
 

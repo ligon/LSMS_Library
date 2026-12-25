@@ -492,11 +492,12 @@ Sampling:
       cluster_id_continuity: stable
       cluster_id_note: |-
         Parish code both sides (`h1aq4a` 2013-14, `parish_code` 2015-16).  Measured:
-        2,591 of 2,913 linked households (88.9%) keep `v` (2026-12-24, with the links of
+        2,592 of 2,914 linked households (88.9%) keep `v` (2026-12-24, with the links of
         issue 2425; 2,537 of 2,872 before); the 322 that change are
         spread over 269 cluster pairs, 259 of them of one or two households and the
         largest of eight -- household-level moves or recodes, not a renumbering of
-        clusters.  One of the 322, 2107100010610, has no located parish in 2013-14.
+        clusters. One of the 322 has no located parish in 2013-14.
+        Both waves supply a panel_weight for 1,843 of the 2,914 links.
       source_type: derived-from-data
       confidence: medium
       source_file: null
@@ -559,8 +560,11 @@ Sampling:
         `v` changes KIND again: the numeric parish code through 2015-16, the
         `DISTRICT/PARISH` name composite from 2018-19 (the 2018-19 `parish_code`
         carries only 19 distinct values; CONTENTS.org, "Why 2018-19 / 2019-20 v is a
-        DISTRICT/PARISH composite").  Measured: 0 of 2,973 linked households keep
-        `v`.
+        DISTRICT/PARISH composite"). The historical measure below excludes
+        singletons and agriculture-cover additions. In the full sample after
+        issue 2425 none of 3,079 linked households keep `v`. Of these, 3,022 have
+        matching `ea` on both sides and the 57 additional farm-cover links have
+        unlocated identities and no `ea` or weights in 2018-19.
       source_type: derived-from-data
       confidence: high
       source_file: null

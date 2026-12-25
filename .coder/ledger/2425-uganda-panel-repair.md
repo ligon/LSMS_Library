@@ -1,15 +1,21 @@
 # Prior-Art Ledger: issue 2425, Uganda household links
 
-**State: BUILT. The maintainer approved the repair on 2026-12-24, relayed by the coordinator: the variant of section 12 with both suggestions.**
-Sections 5 to 8 describe the first proposal and its alternatives; section 12 is what was built; section 13 answers the audit's 260 households.
+**Approved on 2026-12-24.** Sections 11, 13 and 15 describe the final
+crosswalk, including the revisions after review. Sections 4–9 document the
+original investigation. Sections 12 and 14 preserve the first proposal and
+the checks at the public draft. Their counts predate the last decisions.
+In those historical sections, “today” means the crosswalk before the repair.
 
-**Search tier used:** ripgrep and git (GitNexus not available on this machine).
+**Search tools** were ripgrep and git.
 
-## §1 Task, restated
+## §1 Task
 
-`Uganda/_/updated_ids.json` carries a household's id from round to round. It is made by `Uganda/_/panel_ids.py` from the previous-household
-column of each cover (`uganda.Waves`). For 2013-14 that column is `GSEC1.HHID_old`, and it often names a household none of whose people live
-in the 2013-14 household. This ledger proposes links from person numbers instead. It does not apply the policy of issue 2430.
+A household's served id follows its history through the committed
+`Uganda/_/updated_ids.json`. For 2013-14 the positional `HHID_old` could name
+a household with none of the same people. For 2015-16 the split numbers were
+issued again. Use the survey's person numbers in both rounds. For the
+2018-19 farm cover use the explicitly approved roster evidence. Leave the
+later split policy to #2430.
 
 ## §2 Existing machinery
 
@@ -18,7 +24,7 @@ in the 2013-14 household. This ledger proposes links from person numbers instead
 | `panel_ids`, `update_id` | `lsms_library/local_tools.py` | pairs of (household, previous household) to `updated_ids`; the first claimant in row order gets the plain id, later ones `X_1` | reuse, unchanged; accepts a DataFrame |
 | `panel_ids_guarding` | same | also avoids suffixes issued in earlier rounds | not needed: no suffix serves two lineages (tested) |
 | `_walk_partition`, `id_walk` | same, and Uganda's own `id_walk` in `uganda.py` | one-pass rename | reuse; 0 ids on both sides of any round's map after the repair |
-| `Waves` | `Uganda/_/uganda.py` | previous-household columns; `earnings.py` and `enterprise_income.py` iterate over its keys | leave as is; put the new links in `panel_ids.py` |
+| `Waves` | `Uganda/_/uganda.py` | previous-household columns; `earnings.py` and `enterprise_income.py` iterate over its keys | keep all keys, empty the two unusable entries and build the links in `panel_ids.py` |
 | person numbers | `GSEC2.PID_Old` (2013-14), `gsec2.pid` (2015-16), `GSEC2.pid_unps` (2018-19) | the evidence | new use |
 
 ## §3 Definitions in force
@@ -50,7 +56,7 @@ recorded household and 64.3% for the household of the people (89.1% for right li
 These numbers are the independent support. The counts of right and wrong links in section 6 are not independent: they use the same person numbers
 that make the new links, so they show that the repair does what it says, not that the person numbers are right. All are printed by `evidence.py`.
 
-## §5 Counts
+## §5 Counts in the first proposal
 
 2013-14: 3,119 households, 1,833 with an old number. Three ways to look a person up in 2011-12 explain the spread of earlier counts:
 
@@ -116,20 +122,20 @@ of the later household's people.
 | | today | A only | A + B, right link first (**proposed**) | A + B, cover order | A + B, most members first |
 |---|---|---|---|---|---|
 | ids changed 2013-14 / 15-16 / 18-19 / 19-20 | | 251 / 216 / 195 / 185 | **251 / 291 / 258 / 244** | 258 / 294 / 261 / 248 | 257 / 292 / 259 / 246 |
-| wrong links between neighbouring rounds | 256 | 61 | **1** | 1 | 1 |
+| other household supplies more at the previous appearance of the id | 256 | 61 | **1** | 1 | 1 |
 | right links gained, all pairs of rounds | | 1,518 | **2,224** | 2,303 | 2,275 |
 | right links lost, all pairs | | 231 | **198** | 251 | 230 |
-| of them, neighbouring rounds | | 3 | **3** | 12 | 10 |
+| of them, consecutive appearances of the id | | 3 | **3** | 12 | 10 |
 | of them, from 2011-12 on, sharing half the earlier household | | 35 | **6** | 8 | 1 |
 
 `results/lost_links.csv` lists every lost link by scenario, with what the earlier household is linked to instead.
 
 - A alone leaves 61 wrong and breaks 35 strong links that today are right only because the two errors cancel. That is the case for doing B.
-- The 3 neighbouring links lost (H13310-04-04, H22110-04-01, H06104-04-03) give way to a household supplying more of the people.
+- The 3 links lost between consecutive appearances of an id (H13310-04-04, H22110-04-01, H06104-04-03) give way to a household supplying more of the people.
 - The 6 strong links lost under the proposal: 302300030404 to H1810403 and its two later rounds (5 of 7 people); 220530013070302 to H1310703 and
   2018-19 (3 of 4); 4023000703 to H2540301 (2 of 4). Today they are right by accident. The first two are lost only because a smaller household
   with a right link comes first, and "most members first" saves them. The third is lost under every order.
-- "Most members first" loses 7 neighbouring links the proposal keeps. Each shares one or two people, and in each the id goes to the household holding
+- "Most members first" loses 7 links between consecutive appearances of an id the proposal keeps. Each shares one or two people, and in each the id goes to the household holding
   four to eight.
 - The one wrong link left is 105300330702, 2010-11 to 2011-12.
 - `panel_ids.json` was compared too: reproduced exactly today; after the repair the same 9,510 keys, 791 with another value.
@@ -145,7 +151,7 @@ The coordinator counted 27; I have not reproduced that number.
 - The brief gives two rules, and here they pull apart. "A genuine link keeps its id" puts the household with the right link first
   (proposed). "The one the present rule would choose among the true descendants" is cover order (`update_id` unchanged), which hands the plain
   id to the replaced household in 7 cases of step A (H18104, H18301, H22303, H23607, H25903, H30511, H32205) and 2 of step B (H13107, H30701),
-  so nine households whose link is right would become `X_1`. That also breaks "no right link may be lost" (12 neighbouring links, against 3).
+  so nine households whose link is right would become `X_1`. That also breaks "no right link may be lost" (12 links between consecutive appearances of an id, against 3).
 - Following the head would answer otherwise than the proposal in 6 of step A: H02601-04-02 (7 of the 8 former members, against 0),
   H18104-04-02 (5 against 1), H18301-04-01 (5, 1), H22303-04-01 (1, 5), H25903-04-03 (6, 1), H30511-04-01 (8, 1); and in 2 of step B:
   H13107-05-03 (4, 1), H30701-05-01 (4, 2). H32205-04-01 has 8 of 10 members but not the head.
@@ -181,14 +187,42 @@ The coordinator counted 27; I have not reproduced that number.
   except new files. The real test comes after the edits. None touches the id files, `panel_ids.py` or `sampling.yml`. All five touch `CONTENTS.org`, so its lines will need care.
   `uga365` and 2424 edit `uganda.py` near `nonfood_expenditures`; the repair does not need `uganda.py`.
 
-## §10 Not checked
+## §10 Limits of the original investigation
 
 - Whether the 138 households of 2015-16 with nobody known include returning households.
-- Links that no person number bears on: 4 recorded links into 2013-14 and 9 into 2015-16 (section 13).
-- 2018-19 and 2019-20 households that are only on the farm cover (section 13).
+- Unconfirmed links were reviewed again. Section 15 gives the final counts and reasons.
+- The later review covered all 66 farm-only households of 2018-19 (sections 13 and 15).
 - Who takes the plain id where a 2015-16 household splits in 2018-19 or later: file order, as before (issue 2430).
 
-## §12 The variant chosen (coordinator, 2026-12-24)
+## §11 How to use the approved repair
+
+Start with `bench/research/uganda_panel_repair/results/changed_ids_final_approved.csv`.
+Join by round and the old served id, keep unmatched ids and replace a matched id
+once. The 1,136 changed pairs include later households that follow an earlier
+change. An earlier list of 1,028 changes records the first decision. The difference
+between the decisions covers 116 households, including restorations of the survey
+link. Applying both lists in succession would give the wrong result.
+
+`lsms_library/countries/Uganda/_/evidence/household_links.csv` gives the decision
+and person counts for each household reviewed by the generator. The separate
+evidence directory keeps the CSV out of the inputs hashed for every table.
+The two registry entries are `Uganda::panel_ids::links-by-person-number` and
+`Uganda::panel_ids::farm-cover-links`. For the two 2018-19 households without person
+numbers the evidence shows zero *numbered* people. The registered inputs include
+all their roster rows. The raw comparison of residents is checked separately.
+
+The cases still requiring a policy choice are tracked under #2430. When the
+2018-19 household cover gives one earlier household to several claimants, file
+order still determines who gets the plain id. In two cases, the claimant
+with the former head and seven or four matching people takes a suffix while
+the claimant with the plain id shares none. The Uganda country notes identify
+the two claims. Revisit the fourteen farm-cover links without a confirmed
+head alongside that decision.
+
+## §12 Initial approved variant before review
+
+This is the 1,028-change draft at 133066d60. For the 1,136 changes approved
+after review, see section 15.
 
 1. Steps A and B together.
 2. Two households descending from one: the plain id goes to the one holding the **former head**; if the head is in neither or not found, to the one with
@@ -204,10 +238,10 @@ marked as left or dead does not count.
 | | right link first (section 6) | **chosen variant** | with the two suggestions below |
 |---|---|---|---|
 | ids changed 2013-14 / 15-16 / 18-19 / 19-20 | 251 / 291 / 258 / 244 | **250 / 281 / 249 / 236** | 252 / 285 / 252 / 239 |
-| wrong links between neighbouring rounds (256 today) | 1 | **1** | 1 |
+| other household supplies more at the previous appearance of the id (256 before) | 1 | **1** | 1 |
 | right links gained, all pairs of rounds | 2,224 | **2,194** | 2,217 |
 | right links lost, all pairs | 198 | **226** | 226 |
-| of them, neighbouring rounds | 3 | **9** | 9 |
+| of them, consecutive appearances of the id | 3 | **9** | 9 |
 | of them, from 2011-12 on, sharing half the earlier household | 6 | **5** | 5 |
 | ids with a suffix, 2013-14 / 15-16 / 18-19 / 19-20 | 30 / 38 / 35 / 32 | **14 / 21 / 22 / 20** | 14 / 16 / 18 / 16 |
 
@@ -236,34 +270,35 @@ b. **Point 4 for step B.** Six replaced links there rest on one person who was n
    the six, and H30701-05-05 then gets the id. They must be served under the raw 2015-16 id (`H0840902`): the form used today (`H08409-04-02`) names a
    2013-14 household they do not come from.
 
-## §13 The audit's 260 households
+## §13 Reconciliation of the 260 audit pairs
 
-The panel-link audit (`research/panel-link-audit-20261224` at 0076fe927) lists 260 households whose former head heads the later household but which
-get a new id. After the repair **45 remain**. `reconcile.py`; `results/reconciliation_260.csv` has one line for each.
+The panel-link audit (`research/panel-link-audit-20261224` at 0076fe927) listed
+260 pairs with a shared head and an apparent break. The first proposal left 45
+pairs with different ids. Under the final decision **one pair remains**.
 
-| into | listed | one id after the repair | remain |
-|---|---|---|---|
-| 2009-10, 2010-11 | 2 | 2 (they already had one id; the audit had set the links aside) | 0 |
-| 2013-14 | 162 | 161 | 1 |
-| 2015-16 | 53 | 52 | 1 |
+| Later round | Pairs | Same id after the first proposal | Same id after approval |
+|---|---:|---:|---:|
+| 2009-10 and 2010-11 | 2 | 2 | 2 |
+| 2013-14 | 162 | 161 | 161 |
+| 2015-16 | 53 | 52 | 53 |
 | 2018-19 | 43 | 0 | 43 |
 
-- **H13205-04-02 (2013-14)** joins two earlier households, five known people from each. It keeps its right recorded link, 205300170503, whose former head it
-  also holds. The head of 2053001705 is there too, and that id has no later holder. Two former heads in one household: a question for issue 2430.
-- **H2560903 (2015-16)** holds both people of H25609-04-04, its head included. The link stays with H25609-05-04 because nobody in that household can be looked up,
-  and the approved rule keeps a recorded link when nobody is known. See the open suggestion below.
-- **The 43 of 2018-19** are on the farm cover `AGSEC1` and in the roster, but not on `GSEC1`, which is all the crosswalk reads. They look like true links:
-  `AGSEC1.t0_hhid` names the audit's household for 43 of 43; all 213 of their 281 people who can be found in 2015-16 were in that household;
-  its former head heads each of them; nobody else claims any of the 43; sex agrees for 98.9% of 182 people (99.2% for ordinary links) and age is 0 to 5 years later for all 177.
-  28 are followed in 2019-20. **Not added: the coordinator asked to see them first.** `results/agsec_only_2018_19.csv` lists them with the 23 other households only on `AGSEC1`,
-  66 in all: 58 name a 2015-16 household, 8 do not, and one of the 58 (H2620907) is also claimed on `GSEC1`.
-  A caveat: `AGSEC1.t0_hhid` is not followed for `ea` (ruling 2026-11-04) because it differs from `GSEC1.t0_hhid` on 86 of the 3,176 households on both. Those 86 values are short numbers, never a 2015-16 id.
+The first two were already linked. One 2013-14 household joins two earlier
+households, with five members from each and both former heads. It retains the
+recorded link in the tie. The missing 2015-16 link went to the household with
+both earlier members. The 43 links into 2018-19 are the farm-cover group whose
+former head is confirmed. They account for 213 known people on 281 roster rows,
+and 28 continue to 2019-20.
 
-**Open suggestion, not applied.** Nine recorded links into 2015-16 are kept with nobody known (four into 2013-14). In five of the nine the former head is found in another household of
-the family: H12905-05-02 (in -05-03), H19504-05-02 (-05-01), H25609-05-04 (-05-03), H26206-05-02 (-05-03), H32104-05-02 (-05-01). Giving the link to the household with the
-head would change the approved list, so it is left for a decision. In step A there is no such case.
+`reconcile.py` and `results/reconciliation_260.csv` describe the first proposal.
+`approved.py` converts each original pair back to raw household numbers and
+then applies the final crosswalk. Its result is in `results/log_approved.txt`.
 
-## §14 What was built, and the checks
+## §14 Historical checks of the 1,028-change draft
+
+This section records the checks through 133066d60. The final crosswalk
+has additional corrections and farm-cover links. In particular, the zero
+numeric differences for nutrition below describe the first draft only.
 
 **Files.** `panel_ids.py` holds the rule and refuses a release whose counts differ, an id given twice, or an id that is both renamed and a target. It writes
 `panel_ids.json`, `updated_ids.json` and `household_links.csv`, one line per household with its evidence. `uganda.Waves` no longer names a column for 2013-14 and 2015-16.
@@ -344,12 +379,11 @@ Control: one line added to `uganda.py` moves the same 34 and 272.
 | `panel_weight` on both sides, 2011-12 to 2013-14 | 1,614 of 1,738 | 1,631 of 1,758 |
 | the same, 2013-14 to 2015-16 | 1,817 of 2,872 | 1,842 of 2,913 |
 
-`sampling.yml` has 1,735 for 2011-12 to 2013-14: its count, pinned by `test_sampling.py`, leaves out household 2107100010610, whose 2013-14 cover gives no location. At 2013-14 to 2015-16, 322 of 2,913 change `v` (335 of 2,872 before), over 269 pairs of clusters.
+`sampling.yml` has 1,735 for 2011-12 to 2013-14: its count, pinned by `test_sampling.py`, leaves out a household whose 2013-14 cover gives no location. At 2013-14 to 2015-16, 322 of 2,913 change `v` (335 of 2,872 before), over 269 pairs of clusters.
 A household keeps its `v` and its weights in every round; only the id beside them changes. No boundary changes its kind in `sampling.yml`.
 
 **Found while building: the 2009-10 `ea` fill.** `Uganda::sample::ea-same-household` (GH #1536) takes 22 of its 514 labels from 2013-14 through `HHID_old`. For 9 of the 22 that is another household of
-the family. The value is right all the same, because a family has one enumeration area, and nothing served changed. The notes now say "family". One more 2009-10 household, 208100010910, could take a
-label (141) by its repaired link. Neither is changed here.
+the family. The value is right all the same, because a family has one enumeration area, and nothing served changed. The notes now say "family". One additional 2009-10 household could take a label through its repaired link. Its enumeration area was left unchanged.
 
 **Families.** In all 1,816 households of 2013-14 with a recorded and a new link, both are in the same family; the same holds for every 2015-16 household.
 
@@ -383,68 +417,172 @@ Tests at 946cfcdf2, with data and every table built: 24 files (the changed ones,
 The changed test files and the older ones that build household ids or read `updated_ids`, 57 files, ran again at 8f03892c8 with data and with every Uganda table built: 2,343 passed, no failure, no skip. Among them are 20 tests in three files
 (`test_gh2126_uganda_unchanged_carry.py`, `test_gh2293_uganda_plantings.py`, `test_uganda_plot_labor_flag.py`) that have no `requires_s3` mark and skip without credentials, so the unit tier does not run them.
 
-## §11 Draft PR body
+## §15 Final decisions and verification
 
-**Uganda: households are linked across 2013-14 and 2015-16 by the people in them**
+The maintainer approved the additional links and corrections on 2026-12-24.
+These are the decisions reflected in the committed crosswalk.
 
-Addresses #2425.
+| Link decision | Into 2013-14 | Into 2015-16 |
+|---|---:|---:|
+| Kept as recorded | 1,619 | 2,810 |
+| Replaced | 197 | 52 |
+| Dropped, sole shared person was not the head | 17 | 6 |
+| Dropped, nobody known and former head elsewhere | 0 | 4 |
+| Added | 32 | 55 |
 
-**What was wrong.** Uganda's links into 2013-14 used `HHID_old`, and those into 2015-16 used `hh`. When a family has split into several households, `HHID_old` does not say which one a household came from: it follows the order of the list. So a split-off household could be given the main household's id, and the main household a new one. Both columns name the right family.
+Four retained links into 2013-14 and five into 2015-16 have no known members.
+**Four** of the original nine such cases into 2015-16 have a former head elsewhere.
+Of those four, three ids move to the households with all the earlier residents,
+including the head. The fourth id is no longer used in 2015-16. The apparent
+fifth case depended on a person number assigned twice in 2013-14. Neither
+assignment is safe to use. The survey link stays. This case and the two
+involving guests and the returning head account for the three corrections
+requested in review. All three retain the recorded link.
 
-**What changes.** The link now follows the people. The survey gives each person a number that lasts across rounds.
+A guest does not vote for a new link. Where the earlier household appeared
+in the immediately preceding round and the former head still heads the
+household, that evidence prevails over new arrivals. The preceding-round
+condition matters when the head has been recorded again under a new number
+in a different household. The country notes give the exceptions and the
+decision on the one retained link with more people observed in older rounds.
 
-- A household goes to the earlier household that most of its known people came from.
-- One person is not enough to make a link, unless that person was the head.
-- If several households come from one, the one with the former head takes the plain id.
-- Where nobody in a household can be looked up, the recorded link stays (4 households in 2013-14, 9 in 2015-16).
-- One link is kept by decision: H22110-04-01.
+**2018-19 farm cover.** Among 66 households on the farm cover alone, 57 name
+an existing and otherwise unclaimed household supported by the rosters.
+All 259 people found by number were in the household named. The following
+groups were checked against the raw files independently of the generator.
 
-| | 2013-14 | 2015-16 | 2018-19 | 2019-20 |
-|---|---|---|---|---|
-| households whose id changes | 252 | 285 | 252 | 239 |
+| Evidence | Households | Roster rows | Known by number | Followed into 2019-20 |
+|---|---:|---:|---:|---:|
+| Former head confirmed | 43 | 281 | 213 | 28 |
+| Different head or inconsistent head record | 12 | 80 | 46 | 10 |
+| No person numbers, residents match by sex and age | 2 | 9 | 0 | 0 |
 
-2018-19 and 2019-20 change only because their links pass through 2015-16. `household_links.csv` lists every link into 2013-14 and 2015-16 with its evidence: the people shared, and where the former head is.
+For the last two households, all eight residents match by sex and each is
+three or four years older. The generator requires nonempty resident lists,
+no later person numbers and age increases of two to four years. It rejects
+an empty comparison and a present but unmatched number. Eight households
+name a household absent from the earlier survey. A ninth conflicts with a
+better-supported household-cover link. These nine retain their own ids.
 
-**Effect on the links**
+**Prediction and independent check.** The first decision, then the 43 links
+with corrections, then the remaining 14 and their descendants gave 1,028,
+1,112 and 1,136 changes against development. Every old and new endpoint in
+the 92- and 24-pair revisions was checked individually, including the 2019-20
+descendants. Restorations of a recorded link account for the difference
+between the net change and the number of revised endpoints.
 
-- Links between neighbouring rounds in which no person is shared: 256 before, 1 after (H22110-04-01).
-- Ids carried by a household that does not descend from the first holder: 274 before, 0 after.
-- Households in the roster of all eight rounds: 1,186 before, 1,212 after.
-- Over all pairs of rounds, 2,217 right links are gained and 226 are lost. Of the 226, 9 are between neighbouring rounds. In 191 of them the earlier household is now linked to another household of the split family; 182 of the 226 rest on one person. `lost_links.csv` lists them.
+| Round | Predicted | Observed | Revised since the public draft | Final split suffixes |
+|---|---:|---:|---:|---:|
+| 2013-14 | 252 | 252 | 0 | 14 |
+| 2015-16 | 290 | 290 | 9 | 14 |
+| 2018-19 | 314 | 314 | 64 | 17 |
+| 2019-20 | 280 | 280 | 43 | 15 |
 
-**Effect on the tables**
+**What the diagnostics measure.** Compare the later household with the
+previous appearance of the same served id, even if it skipped a round.
+The comparison includes the 66 households on the farm cover alone. It is
+a count of shared person numbers, independent of the exceptions applied
+by the generator.
 
-- Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming, to the last bit. No row is lost or added.
-- `fct` has no household. Its values are the same, but its food columns come in another order, because they follow the order of the households.
-- All tables were built again after merging development 1f2ab43e6. Development had changed `crop_production` (#2443), `nonfood_expenditures` (#2424) and `plantings` (#2452, #2459) and added `farm_participation` (#2428); each equals development's own build after the renaming. #2452 also gives 11 seed rows of `plot_inputs` the crop name Watermelon. Nothing else moved.
-- A household keeps its weights and its cluster `v` in every round. More of them can now be compared: `panel_weight` is there on both sides for 1,631 households from 2011-12 to 2013-14 (was 1,614), and for 1,842 from 2013-14 to 2015-16 (was 1,817).
-- `sampling.yml`: still no linked household keeps `v` into 2013-14, and 88.9% keep it into 2015-16 (was 88.3%). No boundary changes its kind.
+| Screen | Before | After |
+|---|---:|---:|
+| Another household in the earlier round supplies more people | 256 | 3 |
+| No shared person, with matches elsewhere in that round | 242 | 0 |
+| Current holder does not descend from the last holder | 276 | 0 |
+| Current holder does not descend from the first holder | 806 | 0 |
+| Households in every roster, including households with no matched person number | 1,186 | 1,223 |
 
-**If you have used the old ids,** `changed_ids_final_suggested.csv` gives the old and the new id of each household.
+The three remaining majority discrepancies are one 2010-11 to 2011-12 link,
+a case where the diagnostic includes guests, and the returning-head case.
+Across all pairs of rounds, 2,531 links satisfying the person-count screen
+are gained and 226 are lost. Eight lost pairs are between strictly adjacent
+survey rounds. Nine were between consecutive *appearances* of their id.
+The earlier household links to another household in 191 cases, and 182 lost
+links rested on one person. See `results/lost_links_approved.csv`.
 
-The csv files are in `bench/research/uganda_panel_repair/results/`; `household_links.csv` is in `lsms_library/countries/Uganda/_/`.
+**The full sample.** All 66 farm-only households appear in both the roster
+and the sample in 2018-19. Their unlocated identities and absent weights and
+enumeration areas remain as released. In particular, the 2018-19 farm-cover
+household link does not supply `ea` under the 2026-11-04 decision.
 
-**Not in this PR**
+| Boundary | Full sample links | Keep `v` | Both have `ea` and agree | Both have `panel_weight` |
+|---|---:|---:|---:|---:|
+| 2011-12 to 2013-14 | 1,758 | 0 | 1,736 | 1,631 |
+| 2013-14 to 2015-16 | 2,914 | 2,592 | 2,914 | 1,843 |
+| 2015-16 to 2018-19 | 3,079 | 0 | 3,022 | 2,963 |
 
-- 43 households of 2018-19 still get a new id though they look like true links. They are on the farm cover page but not on the household cover page, which is the one the links read.
-- Five of the nine links kept with nobody known have the former head in another household of the family.
-- Which household takes the plain id after a split in 2018-19 or later: #2430.
+For 2013-14 to 2015-16 the 322 changes of `v` span 269 pairs, with 259 pairs
+of one or two households. For 2015-16 to 2018-19 the historical comparison
+of #1135 still covers 2,973 households. Its scope excludes agriculture-cover
+additions and unlocated identities. The new test also checks the full sample.
 
-**Checks**
+**Cold outputs.** Compared independently with development at 1f2ab43e6
+and the draft at 946cfcdf2, the 40 cold calls each retained 6,000,450
+rows in total. After a single rename, 39 outputs agree exactly as multisets
+of rows with column names and types preserved. The food composition table
+(`fct`) changes column order. The only unequal numeric cells are in `nutrition`.
 
-- Warm reads, `assume_cache_fresh` and `Feature()` serve the same ids as a cold build. A request for one round equals that round's part of the full table.
-- Cache keys move for all Uganda tables and for no other country, so Uganda rebuilds once.
-- `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
-- `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
-- No older test expected an old id, so none needed a correction. The tests that build household ids or read `updated_ids` were run with data and every Uganda table built.
-- The tests that read Uganda data pass, except `test_uganda_api_vs_replication.py`, which was not run: it needs a replication package that is not on this machine. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
+**Nutrition control.** `Uganda/_/nutrition.py` takes foods in order of first
+appearance in quantities sorted by household. The change of id moves 102
+of 113 food columns against development at 1f2ab43e6. It reorders the summands
+in the matrix product. Of 356,655 cells, 68,964 differ on SkylakeX and 68,963
+on Haswell. Both comparisons have a maximum difference of four float64 ULPs,
+absolute at most 9.314 × 10⁻¹⁰ and relative at most 5.344 × 10⁻¹⁶. No cell
+crosses zero. Repeating each product with a common food order gives zero
+unequal cells, using either the earlier or the later order. With each order
+as served, the same quantity frame reproduces the development, draft and
+final parquet hashes under both kernels. The two final kernel outputs differ
+from each other in two cells by one ULP.
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+The 14 changed country content hashes include the finite pair of nutrition
+hashes. The other three country entries and 50 wave entries stay unchanged.
+The development and updated manifests each matched all 67 entries on
+separate cold builds. No shape, column set, index names or data types changed.
 
-https://claude.ai/code/session_01HmzFWoGG8DRRg34nQsFnAE
+**Cache scope.** Against development at 1f2ab43e6, all 35 Uganda table keys
+and 280 wave keys change. The other 558 country and 2,244 wave keys do not.
+All 55 build fingerprints, 38 country import fingerprints and 148 wave import
+fingerprints agree. These measurements include the farm participation table
+introduced after the initial measurements in section 14.
 
-## Scripts
+**Regeneration and tests.** The generator reproduced both JSON files and the
+link evidence byte for byte. A second run of the audit gave the same lists.
+The 37 panel tests and both the current and historical sampling checks passed.
+The new synthetic test caught each of three independent seeded faults in the
+age fallback, admitting empty rosters, accepting a mismatched person number
+and allowing the wrong age interval.
 
-`bench/research/uganda_panel_repair/`: `links.py` (reads, rule, simulation), `plan.py` (scenarios, collisions, changed ids), `evidence.py`, `notes.py`;
-logs in `results/`. Run `plan.py` first (it writes the csv files the others read), then `evidence.py`,
-`notes.py`, `final.py` and `final.py head+`. `reconcile.py` is section 13. They compare with the crosswalk of 726350aa9, before the repair. Each runs in under a minute; they need PYTHONPATH and LSMS_COUNTRIES_ROOT on this checkout and a private `LSMS_DATA_DIR`.
+The enumeration-area fixture had used the 2018-19 household cover alone
+to undo the rename. That left only nine of the 66 farm-only households
+addressable under their raw ids. Adding the source ids from the farm cover
+restores the other 57. The fixture now checks uniqueness and coverage of all
+3,242 households, all 66 missing enumeration areas, and the same independent
+oracle for the 3,027 populated values. The 2,872 positional pairs remain a
+separate test of the survey's id encoding.
+
+Across `sample`, `household_roster`, `shocks`, `interview_date`,
+`farm_participation` and `plot_features`, the initial read, a warm read in
+a separate process, `assume_cache_fresh`, `Feature` restricted to Uganda
+and individual reads of the four later rounds agreed with the cold
+household-id counts, including the multiplicity of each household in each
+wave. No read left an id for the crosswalk to rename.
+
+The rerun with data passed all 2,449 tests across 59 files without skips.
+This includes the independent check of all 846 farm-level areas carried
+into 2018-19. They still match the area derived for each household.
+
+## Reproducing the audit
+
+Use a private data directory and set `PYTHONPATH` and `LSMS_COUNTRIES_ROOT`
+to this checkout. The scripts live in `bench/research/uganda_panel_repair/`.
+The pre-repair reference for the crosswalk is 726350aa9, whose id maps
+also match development at 1f2ab43e6. The local clone must have that history.
+
+- `approved.py` reads the final maps, evidence and raw rosters. It writes
+  the approved, revision and lost-link CSVs. Save its standard output
+  to `results/log_approved.txt` to reproduce the diagnostic counts.
+- `compare_builds.py` joins base and head cold frames using the approved
+  list. It reports unequal numeric cells even at floating-point precision.
+- `links.py`, `plan.py`, `evidence.py`, `notes.py`, `final.py`, `final.py head+`
+  and `reconcile.py` cover the original research scenarios and proposal.
+  The older CSVs and logs record those intermediate results.

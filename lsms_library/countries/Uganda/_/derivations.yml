@@ -459,8 +459,9 @@ Uganda::sample::ea-tracking-key:
       basis: modelling-choice
       evidence: >-
         No document states it, and ea being unchanged 2013-14 -> 2015-16 is not
-        evidence: characters 2-4 of the household id are ea and the link is string
-        identity between ids, so that result pins UBOS's encoding. Independent of
+        evidence: characters 2-4 of the household id are ea, and a 2015-16 household
+        is only ever linked within its family, whose households all share those
+        characters, so that result pins UBOS's encoding. Independent of
         the id's digits: ea pairs one-to-one with 2011-12 comm (212 pairs over 1,717
         households linked by HHID_old, and the same 212 over 1,736 linked by person
         number, issue 2425); t0_hhid child and parent share a district
@@ -585,12 +586,15 @@ Uganda::panel_ids::links-by-person-number:
     survey's person numbers (PID_Old of 2013-14 is the PID of 2005-06 to 2011-12; pid of
     2015-16 is the PID of 2013-14). The recorded link (HHID_old; the household number of
     2015-16 with its round token moved back) stays unless one other household is the home of
-    strictly more of the members. A replacement resting on one person who was not the head is
-    not made: the household has no earlier id (17 and 6). A household with no recorded link
-    gets one where nobody else claims the earlier household and it holds the former head, or,
-    where the head is in no later household, half or more of the people (32 and 52). Where two
-    households descend from one, the one holding the former head takes the plain id.
-    H22110-04-01 keeps its recorded link. Replaced: 197 and 54.
+    strictly more of the members; guests do not count. It also stays where the former head of
+    the recorded household heads this one, whoever joined, if that household was listed in the
+    round just before. It is dropped where nobody is known and the former head is in another
+    household (0 and 4). A replacement resting on one person who was not the head is not made:
+    the household has no earlier id (17 and 6). A household with no link gets one where nobody
+    else claims the earlier household and it holds the former head, or, where the head is in no
+    later household, half or more of the people (32 and 55). Where two households descend from
+    one, the one holding the former head takes the plain id. H22110-04-01 keeps its recorded
+    link. Replaced: 197 and 52.
   function: lsms_library.countries.Uganda._.panel_ids:link
   inputs: lsms_library.countries.Uganda._.panel_ids:inputs_links_by_person_number
   raw_variables: [HHID, HHID_old, hh, PID, PID_Old, pid, h2q4, h2q5, h2q7]
@@ -605,7 +609,8 @@ Uganda::panel_ids::links-by-person-number:
     - text: a person number names the same person in both rounds.
       basis: derived-from-data
       evidence: >-
-        Where the recorded link is wrong (215 households of 2013-14, 60 of 2015-16), the people
+        Where the people contradict the recorded link (215 households of 2013-14, 60 of 2015-16
+        with guests counted), the people
         found at the household of their numbers agree on sex for 99.9% and are of the expected
         age for 95.8%; into 2015-16 sex agrees for 100%. The parish, which the lookup does not
         read, agrees for 43.5% of those households against 8.4% under the recorded link; into
@@ -620,7 +625,41 @@ Uganda::panel_ids::links-by-person-number:
   validated_against: >-
     _/panel_ids.py refuses any release whose counts differ and any id given twice;
     tests/test_gh2425_uganda_panel_links.py re-derives the links from the raw files with its own
-    rule. household_links.csv beside the script lists the evidence per household.
+    rule. _/evidence/household_links.csv lists the evidence per household.
+  contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
+  since: '2026-12-24'
+
+Uganda::panel_ids::farm-cover-links:
+  waves: ['2018-19']
+  rows: 0
+  rule: >-
+    Of 66 households on the farm cover (AGSEC1) alone, 57 link to the 2015-16 household
+    named by t0_hhid. The earlier household must exist, and no other household on either
+    cover can name it. In 55 cases, all known people come from it. The former head still
+    heads 43 of those households, 11 have a different head and one has inconsistent sex
+    codes for the same head number. The last two links have no person numbers. Both
+    rosters must have residents, whose counts and sexes match, with each age two to four
+    years higher in 2018-19. The other nine households retain their own ids.
+  function: lsms_library.countries.Uganda._.panel_ids:farm_cover_links
+  inputs: lsms_library.countries.Uganda._.panel_ids:inputs_farm_cover_links
+  raw_variables: [hhid, t0_hhid, pid_unps, hh, HHID, pid, h2q3, h2q4, h2q7, h2q8]
+  assumptions:
+    - text: A farm cover link needs independent roster evidence.
+      basis: derived-from-data
+      evidence: >-
+        All 259 people found by number in 2015-16 were in the household the cover names.
+        The two households without numbers have eight residents between them. On the 3,176
+        households of both covers, AGSEC1.t0_hhid differs from GSEC1.t0_hhid on 86, always
+        a short number and never a 2015-16 id. Only the household cover is followed for ea
+        (ruling of 2026-11-04).
+    - text: Accept the 43 links with a confirmed head and the 14 with other roster evidence.
+      basis: modelling-choice
+      evidence: >-
+        Decision of the maintainer on issue 2425, 2026-12-24. Revisit the 14 with issue
+        2430. The household link supplies no location or weight.
+  validated_against: >-
+    tests/test_gh2425_uganda_panel_links.py checks all 66 from the raw files.
+    _/evidence/household_links.csv lists the 57 links.
   contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
   since: '2026-12-24'
 
