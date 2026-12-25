@@ -13,7 +13,8 @@ from pandas import concat, get_dummies, MultiIndex
 from cfe.df_utils import use_indices
 from .local_tools import format_id
 from .errors import UnitsUnavailableError
-from ._pooled import country_codes, has_country, is_pooled, per_country
+from ._pooled import (country_codes, has_country, is_pooled, is_record, per_country,
+                      refuse_pooled)
 
 # Build-path transforms live in build_transforms.py (their output is baked
 # into the cached L2 parquet).  Re-exported here so the country build
@@ -1442,6 +1443,7 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         WHICH baseline and HOW MANY WAVES served a row without estimating
         twice.
     """
+    refuse_pooled(df, 'conversion_to_kgs', 'a {unit: kg} answer cannot say whose unit it is')
     v = _kg_inference_frame(df, quantity, unit_col)
     v_infer = (v[v['Quantity_kg'].isna()] if 'Quantity_kg' in v.columns else v)
 
@@ -2977,6 +2979,17 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     the factor column is there for the price-per-kg conversion, which would
     otherwise lose a row it can serve.
     """
+    if is_pooled(df, 'food_kg_factors') or (
+            has_country(df) and (is_record(unit_kg) or is_record(no_kg))):
+        return per_country(food_kg_factors, df, rows=True, records=('unit_kg', 'no_kg'),
+                           served=_served_rows(df, serve_waves),
+                           volume_as_mass=volume_as_mass, item_col=item_col,
+                           unit_kg=unit_kg, min_reports=min_reports,
+                           min_baseline=min_baseline,
+                           min_baseline_tight=min_baseline_tight,
+                           tight_tolerance=tight_tolerance,
+                           baseline_max_spread=baseline_max_spread, no_kg=no_kg,
+                           serve_waves=serve_waves)
     idx_names = list(df.index.names or [])
     seeded = _seeded_kg_factors(df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
 
@@ -4988,6 +5001,10 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
     per the GH #169 canonical schema.  Pre-canonical waves where ``s`` is
     absent silently skip the ``s`` level.
     """
+    if has_country(df):
+        return per_country(food_quantities_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_quantities', units)
 
     df = _normalize_columns(df)
@@ -5191,6 +5208,10 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     Callers combining quotes with unit values should track the source
     of each price.
     """
+    if has_country(df):
+        return per_country(food_prices_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_prices', units)
 
     df = _normalize_columns(df)
@@ -5569,13 +5590,32 @@ def _screen_reported_factors(df, reported):
     factor 147 000 (the quantity re-keyed, x1000), a ``u='Kg'`` row claiming
     260 000, and factors of 2 017 / 2 018 (the adjacent year column).
 
-    Three rules, each counted under ``reported_implausible``:
+    Four rules, each counted under ``reported_implausible``:
 
     1. the row's unit IS the kilogram (:data:`_KG_UNIT_KEYS`) and the factor
        is not within :data:`KG_UNIT_TOLERANCE` of 1;
     2. the factor exceeds :data:`KG_FACTOR_MAX`;
     3. the factor is an integral calendar year in
-       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit.
+       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit;
+    4. the factor is outside :data:`SURVEY_KG_LABEL_BAND` (0.1x to 10x) of the
+       mass the unit's own label states (GH #2216, ruling @ligon 2026-12-20,
+       in every country): 100 kg for a ``Gram``, 3 kg for a
+       ``Sack (100 kgs)``.  MASS labels only (:func:`_stated_label_mass`):
+       a volume states no mass, a declared mass (``u_kg``) is not a label,
+       and a unit whose label states nothing is not judged.
+
+       ONE EXCEPTION (ruling @ligon 2026-12-24, "Option B"): a report of
+       exactly 1 on a unit whose label states more
+       than 10 kg is NOT refused.  It mostly says the COUNT is already in
+       kilograms: 1,200 "Sack (100 kgs)" of maize at 1 kg, of which 700 Kg
+       were sold (Uganda 2019-20).  Of the Uganda rows with such a report
+       and a count of 50 or more, 22 of 27 that sold did so in ``Kg``,
+       against 191 of 15,340 sold sack rows whose report agrees with the
+       label.  The label's mass, or a median of other reports, would make
+       those rows about 100 times too heavy.  Small counts (2 sacks at 1 kg)
+       are more likely a wrong report and stay too light; nothing on the row
+       tells the two apart, and no count threshold is invented.  The row is
+       served 1 and stays named in ``kg_used_off_label``.
 
     A rejected value is NEVER clipped or rescaled -- inventing a weight is
     the failure this whole design exists to avoid.  The row falls through to
@@ -5583,7 +5623,7 @@ def _screen_reported_factors(df, reported):
     had never reported, and its rejected value enters no median.
 
     ALSO SCREENS THE ``shipped`` LAYER, by design and not by accident: the
-    same three rules, one implementation.  Note which frame the unit comes
+    same four rules, one implementation.  Note which frame the unit comes
     from -- ``df``, the row being served, never the factor table -- so a
     shipped factor is judged against the unit it is being APPLIED to.  A
     shipped 300 on a ``Kg`` row is exactly as wrong as a reported one.  Its
@@ -5602,12 +5642,31 @@ def _screen_reported_factors(df, reported):
 #: kilogram rule is the most specific (the unit itself says what the factor
 #: must be), and a year on a non-kg unit is also above :data:`KG_FACTOR_MAX`
 #: (the band is subsumed by the ceiling), so ``year_like`` names it before
-#: ``above_max`` does.
-KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max')
+#: ``above_max`` does.  ``off_label`` (GH #2216) is last, so the three older
+#: reasons keep the rows they always named.
+KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max',
+                             'off_label')
+
+
+def _stated_label_mass(df):
+    """Kilograms per unit the row's own ``u`` label STATES, NaN where none.
+
+    :data:`KNOWN_METRIC` and the label parser (:func:`_seeded_kg_factors`),
+    MASS labels only: no volume (a litre of grain is not a kilogram), no
+    declared ``u_kg`` and no missing-unit sentinel.  One reading for the
+    ``off_label`` refusal (GH #2216) and the ``kg_label`` report (GH #2128).
+    """
+    u = _level_or_column(df, 'u')
+    if u is None:
+        return np.full(len(df), np.nan)
+    text = pd.Series(u).astype(str).str.lower()
+    mass = np.asarray(_valid_factor(
+        text.map(_seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
+    return np.where(_unit_sentinel_mask(df), np.nan, mass)
 
 
 def _reported_factor_rules(df, values):
-    """The three rules of :func:`_screen_reported_factors`, one mask each.
+    """The four rules of :func:`_screen_reported_factors`, one mask each.
 
     Returns ``(valid, {reason: mask})``: *values* through :func:`_valid_factor`,
     and per :data:`KG_FACTOR_REFUSAL_REASONS` the rows that rule refuses.  The
@@ -5625,11 +5684,20 @@ def _reported_factor_rules(df, values):
         is_kg = np.isin(text, sorted(_KG_UNIT_KEYS))
 
     lo, hi = _KG_FACTOR_YEAR_BAND
+    label = _stated_label_mass(df) if have.any() else np.full(len(rep), np.nan)
+    judged = have & ~np.isnan(label)
+    ratio = np.full(len(rep), np.nan)
+    ratio[judged] = rep[judged] / label[judged]
+    label_lo, label_hi = SURVEY_KG_LABEL_BAND
     return rep, {
         'kg_unit_not_one': have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE),
         'year_like': (have & ~is_kg & (rep == np.round(rep))
                       & (rep >= lo) & (rep <= hi)),
         'above_max': have & (rep > KG_FACTOR_MAX),
+        # A report of exactly 1 far BELOW the label is kept: the count is
+        # probably already in kilograms (see _screen_reported_factors, rule 4).
+        'off_label': judged & (((ratio < label_lo) & (rep != 1.0))
+                               | (ratio > label_hi)),
     }
 
 
@@ -6286,6 +6354,8 @@ _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LAB
 #: survey looks right there.  A unit with no stated mass (``Tiya``, ``Botte``, ``Autre``)
 #: cannot fire at all, and that is most of Niger's kilograms: GH #1559.  Site Q cannot do
 #: this: it judges a total against totals, not against the row's own quantity.
+#: The same band REFUSES a reported or shipped FACTOR (``off_label``, GH #2216, rulings
+#: @ligon 2026-12-20 and 2026-12-24); a ``Quantity_kg`` total stays report only.
 SURVEY_KG_LABEL_BAND = (0.1, 10.0)
 
 
@@ -6681,9 +6751,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         The row's own ``KgFactor`` column -- what the instrument wrote down
         (UNPS ``a5?q6d``, "conversion factor into kg"), where it is finite,
         > 0 and PLAUSIBLE (:func:`_screen_reported_factors`: a kilogram unit
-        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, and an
+        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, an
         integral calendar year on a non-kg unit is the adjacent-column
-        signature).  A rejected value is never clipped or rescaled -- the row
+        signature, and nothing may be more than 10x from the mass the unit's
+        label states, GH #2216; a report of exactly 1 below that band is
+        kept, since the count is then probably in kilograms already).  A rejected value is never clipped or rescaled -- the row
         falls through to the layers below exactly as if it had not reported,
         and the rejection is counted under ``reported_implausible``.
         ``KgFactor`` is REPORTED, never constructed: see the canonical schema
@@ -6876,8 +6948,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             declaration; NaN for a volume, an unsized container or no unit),
             ``kg_per_unit`` over it, and True where that ratio is outside
             :data:`SURVEY_KG_LABEL_BAND`.  Rows ``survey_kg`` serves are left
-            NaN and False here: ``kg_survey_off_label`` judges them.  No factor
-            or layer moves.
+            NaN and False here: ``kg_survey_off_label`` judges them.  A
+            reported or shipped factor outside the band is refused before
+            this column is read (``off_label``, GH #2216), except a report of
+            exactly 1 below the band, which is served and named here.
         ``kg_reported`` / ``kg_shipped`` / ``kg_survey_median`` /
         ``kg_metric`` / ``kg_inferred``
             what each layer offered for that row, whether or not it won.
@@ -7215,10 +7289,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # volume states no mass) and no declaration.  Same band and record as
     # `kg_survey_off_label`, which judges the rows `survey_kg` serves; those
     # rows are left out here so no row is judged twice.  Uganda's `Gram`
-    # beside a reported 100 kg per unit is 1e5 here.  A flag, not a verdict.
-    label = np.asarray(_valid_factor(pd.Series(np.asarray(_munits)).map(
-        _seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
-    label = np.where(sentinel, np.nan, label)
+    # beside a reported 100 kg per unit is 1e5: since GH #2216 the screen
+    # above refuses such a report, so what is flagged here is a report of
+    # exactly 1 below the band, or a median of them.  A flag, not a verdict.
+    label = _stated_label_mass(df)
     used = np.where(from_survey, np.nan, _valid_factor(resolved))
     label_ratio = np.full(len(df), np.nan)
     judged = ~np.isnan(used) & ~np.isnan(label)
@@ -9543,7 +9617,8 @@ def farm_size(plot_features, *, area_col='Area'):
 
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
-    directly.  Plots with NaN/zero area drop from the sum.  A
+    directly.  Plots with NaN/zero area drop from the sum, and so do
+    plots given up (``StillHeld`` False), which have no area.  A
     ``plot_id == 'Farm-level'`` row's area is summed with the plots': it is
     area the household holds that no plot row carries (Uganda 2018-19, the
     carried 2015-16 total of parcels whose own rows have none, GH #2126).
@@ -9571,7 +9646,8 @@ def nb_plots(plot_features):
     described once per season (Tanzania's ``season`` level, GH #2097) counts
     once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
     still counted once, as each such row was before; without a plot level
-    the count is of rows.
+    the count is of rows.  A plot the household reports it no longer holds
+    (``StillHeld`` False) is not counted (GH #2427).
 
     Parameters
     ----------
@@ -9584,7 +9660,9 @@ def nb_plots(plot_features):
         One integer ``Nb_plots`` column indexed by ``(t, i)``.
         ``attrs['farm_level_excluded']`` is ``{'rows', 'households_lost'}``:
         the ``plot_id == 'Farm-level'`` rows left out, and the households
-        that had no other row and so have no count.
+        that had no other row and so have no count.  Where given-up plots
+        were left out, ``attrs['given_up_excluded']`` is
+        ``{'plots', 'households_lost'}``.
 
     Notes
     -----
@@ -9597,6 +9675,16 @@ def nb_plots(plot_features):
     ``plot_id`` sentinels: "a count of plots drops every such row"), so it is
     not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
     is carried forward (GH #2126); its parcels are counted on their own rows.
+
+    A household all of whose plots were given up has NO row, not a zero (GH
+    #2427): 100 households in Tanzania 2020-21.  This table never serves a 0,
+    because a household that lists no plot has no ``plot_features`` row to
+    count, so a 0 for these alone would make them differ from every other
+    household without land.  To count both as 0, reindex on
+    ``sample.reorder_levels(['t', 'i']).index``: ``sample()`` is ``(i, t)``, and
+    pandas matches levels by position, so its own index gives 0 everywhere.
+    ``StillHeld`` NA (a new plot, no answer, or a survey that does not ask) is
+    counted.
     """
     if has_country(plot_features):
         return per_country(nb_plots, plot_features)
@@ -9611,6 +9699,8 @@ def nb_plots(plot_features):
             .fillna(False).to_numpy(dtype=bool))
     farm_rows, df = df.loc[farm], df.loc[~farm]
     plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    gone = _given_up(df, group_by, plot)
+    gone_rows, df = df.loc[gone], df.loc[~gone]
     if plot is None:
         count = df.groupby(group_by).size()
     else:
@@ -9623,7 +9713,37 @@ def nb_plots(plot_features):
     out = count.to_frame('Nb_plots').sort_index()
     out.attrs['farm_level_excluded'] = {'rows': int(farm.sum()),
                                         'households_lost': int(len(lost))}
+    if gone.any():
+        lost = gone_rows.groupby(group_by).size().index.difference(count.index)
+        out.attrs['given_up_excluded'] = {
+            'plots': int(len(gone_rows) if plot is None else
+                         len(gone_rows.index.to_frame(index=False)[group_by + [plot]].drop_duplicates())),
+            'households_lost': int(len(lost))}
     return out
+
+
+def _given_up(plot_features, group_by, plot):
+    """Rows of the plots a household says it no longer holds (GH #2427).
+
+    ``StillHeld`` is recorded on one season's row, so a plot that is False on
+    any row is given up on all of them.  No row where the column is absent.
+    Text (a table saved to CSV and read back) is read as the answer it spells;
+    any other word raises, because it would otherwise count as not given up.
+    """
+    if 'StillHeld' not in plot_features.columns:
+        return np.zeros(len(plot_features), dtype=bool)
+    held = plot_features['StillHeld'].astype('string').str.strip().str.lower()
+    unknown = held[~held.isin(['true', 'false', '1', '0', '1.0', '0.0', '', 'nan', 'none', '<na>'])]
+    if unknown.notna().any():
+        raise ValueError(f"StillHeld has values that are not True, False or missing: "
+                         f"{sorted(unknown.dropna().unique())[:5]}")
+    gone = held.isin(['false', '0', '0.0']).to_numpy(dtype=bool)
+    if plot is None or not gone.any():
+        return gone
+    keys = plot_features.index.to_frame(index=False)[group_by + [plot]]
+    named = keys[plot].notna().to_numpy()
+    whole = pd.MultiIndex.from_frame(keys)
+    return gone | (named & whole.isin(whole[gone & named]))
 
 
 # ---------------------------------------------------------------------------
@@ -9749,8 +9869,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
 
     A household present in ``crop_production`` that reported no sale at all
     is ABSENT from the output, never 0 -- ``sum(min_count=1)``, the same
-    never-zero-fill rule as :func:`rcsi`.  Reindex against ``sample()`` if
-    you want the non-sellers as explicit zeros.
+    never-zero-fill rule as :func:`rcsi`.  Reindex against
+    ``sample.reorder_levels(['t', 'i']).index`` if you want the non-sellers as
+    explicit zeros (``sample()`` itself is ``(i, t)`` and would match nothing).
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -11713,8 +11834,9 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     asset-count orientation above) and by tiny scaling/standardisation
     conventions.  Compare via Spearman rank, not equality.  Households absent
     from the ``assets`` roster (own nothing of the relevant class) are absent
-    from the result; reindex against the HH universe and fill with the wave
-    minimum if you need them.
+    from the result; reindex against the HH universe, in ``(t, i)`` order
+    (``sample()`` is ``(i, t)``), and fill with the wave minimum if you need
+    them.
     """
     if has_country(assets):
         return per_country(asset_index, assets, absent=('Quantity',), split=split,

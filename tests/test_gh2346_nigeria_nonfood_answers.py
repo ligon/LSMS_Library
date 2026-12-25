@@ -3,6 +3,7 @@
 Synthetic: the rule on made-up lines, beside Ethiopia's own.  Data-gated: the served
 table against a recount of the released files that uses none of the module's code.
 """
+import json
 import re
 from pathlib import Path
 
@@ -120,6 +121,22 @@ def test_a_release_of_another_shape_is_refused(leaf, rows, message):
         _serve(leaf, _lines(*rows))
 
 
+def test_the_first_four_waves_name_a_code_one_way():
+    """Their forms share one code list; 2010Q3 called item 316 `Vitamins`, the others `Vitamin`."""
+    labels = pd.DataFrame(json.loads((NIGERIA / '_/nonfood_items.json').read_text()))
+    names = labels[[t for t in FILES if t < '2019Q2']].replace('', None)
+    assert names.nunique(axis=1).max() == 1 and names.loc['316'].eq('Vitamin').all()
+
+
+def test_wave_5_keeps_62_of_the_earlier_names():
+    """A Wave 5 item merged into an earlier one, or split from it, changes this number."""
+    labels = json.loads((NIGERIA / '_/nonfood_items.json').read_text())
+    earlier = {v for t in FILES if t < '2019Q2' for v in labels[t].values() if v}
+    for t in ('2023Q3', '2024Q1'):
+        names = [v for v in labels[t].values() if v]
+        assert (len(names), len(set(names)), len(earlier & set(names))) == (116, 116, 62)
+
+
 def test_one_label_in_two_lists_is_refused(leaf):
     other = _lines((2, 1, 1.0)).rename(columns={'s8q3': 's8q5', 's8q4': 's8q6'}).assign(hhid=2)
     with pytest.raises(leaf['NigeriaNonfoodError'], match='two lists'):
@@ -194,7 +211,6 @@ def test_every_row_against_the_released_files(served, t):
     counts = kept.groupby([answer.rename('Answer'), kind.rename('amount')]).size().to_dict()
     assert counts == COUNTS[t]
 
-    import json
     labels = json.loads((NIGERIA / '_/nonfood_items.json').read_text())[t]
     want = {(i, labels[code]): (a, x) for i, code, a, x in
             zip(kept['i'], kept['code'], answer, kept['amount'].fillna(-1))}
@@ -208,6 +224,47 @@ def test_every_row_against_the_released_files(served, t):
     roster = set(served.roster.loc[served.roster['t'] == t, 'i']) - set(mine['i'])
     in_files = len(roster & set(raw['i']))
     assert (in_files, len(roster) - in_files) == NO_ROW[t]
+
+
+@pytest.mark.requires_s3
+def test_the_two_visits_of_wave_5_asked_for_together(served):
+    both = ['2023Q3', '2024Q1']
+    got = ll.Country('Nigeria').nonfood_expenditures(waves=both)
+    want = served.frame[served.frame.index.get_level_values('t').isin(both)]
+    pd.testing.assert_frame_equal(got.sort_index(), want.sort_index(), check_dtype=False)
+    assert got.groupby(level='t', observed=True).size().to_dict() == {'2023Q3': 66482, '2024Q1': 67822}
+
+
+#: Our name -> the released words, for the three names a plain comparison cannot place.
+REWORDED = {'Landline cards': 'Landline charges', 'Polyester cloth': 'Polyester material',
+            'Health care (excl. pharmaceutical products)': 'Health expenditures'}
+
+
+def _likeness(name, released):
+    """Share of words in common, by their first four letters and without examples or exclusions."""
+    a, b = ({w[:4] for w in re.findall('[a-z]+', re.split(' [(]|, including| EXCLUDE', s)[0].lower())}
+            for s in (REWORDED.get(name, name), released))
+    return len(a & b) / len(a | b)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('t', ['2023Q3', '2024Q1'])
+def test_wave_5_names_are_those_of_the_released_codes(t):
+    """Each name is closest to the released label of its own code, so two swapped names fail."""
+    names = {c: n for c, n in json.loads((NIGERIA / '_/nonfood_items.json').read_text())[t].items() if n}
+    wave, files = FILES[t]
+    released = {}
+    for name in files:
+        lines = get_dataframe(str(NIGERIA / wave / 'Data' / name))
+        released.update(x.split('. ', 1) for x in lines['item_cd'].astype(str).unique())
+    assert set(names) == set(released) and len(names) == 116
+    wrong = {}
+    for code, name in names.items():
+        own = _likeness(name, released[code])
+        rivals = [r for c, r in released.items() if c != code and _likeness(name, r) >= own]
+        if rivals:
+            wrong[code, name] = (released[code], rivals)
+    assert not wrong
 
 
 @pytest.mark.requires_s3
