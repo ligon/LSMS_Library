@@ -120,3 +120,51 @@ fails then. The reader must cover all five rounds.
 - Ethiopia 2013-14, post-planting: the days of member slot 7 are `pp_s3q27_ca` in
   the file and `pp_s3q27_ka` in the column map, so the slot is skipped (11 days
   on 3 plots).
+
+## §7 Integration with Nigeria’s fifth round, 2026-12-25
+
+Merge `716e5dc14` combines `15061c00a` and development
+`dcbf4e6f6`, including #2413. The two Nigerian `plot_labor_inputs`
+definitions in the automatic merge would have left only the W5 reader
+callable. A single reader now accepts the survey year or post-harvest
+quarter of each round. On a W5 request it retains the `source` level,
+always `hired`. When all rounds are requested the answers share the
+`(t, i, plot_id)` index used by the earlier wide files. The W5 answer
+columns include the interview dates, so the test reproduces the short
+windows as well as the products.
+
+A fresh comparison against `dcbf4e6f6` covered all nine countries.
+Each warm read matched the corresponding cold read. After setting aside
+`Derivation`, all rows, indexes, columns, dtypes and values were exactly
+equal in the nine country frames, the 614,356-row `Feature("plot_labor")`
+and all 28 plot labor parquet frames. The existing W5 keys and the three
+W5 input frames also matched exactly. Across these countries 582,935 rows
+carry a key, including 579,501 newly keyed rows. The 31,421 rows without a
+key are those in §4.
+
+Nigeria has 62,821 rows. In the first four rounds, 15,507 rows use weeks
+times days per week, 22,200 sum member or category days, 13,154 use workers
+times days and 7,894 record that nobody was hired. The remaining 632 zeros
+have no key. All 3,434 W5 hired plots carry the workers-times-days key,
+totaling 50,136 person-days. Of these, 710 carry the short-window key as
+well and total 8,549 person-days.
+Family time remains weekly on 14,005 input rows and contributes no total.
+No new survey rule was needed.
+
+The data scheme comment corrected in `3fa721b14` changed no configuration
+setting. A second fresh Nigeria build matched the keyed merge exactly.
+The five pairs of year and quarter requests returned identical native
+frames. All 42,059 answer rows survived in the combined reader with
+their original values. W1 through W5 respectively supplied 5,352, 5,919,
+5,916, 21,438 and 3,434 rows. On both development and the merge,
+all nine country frames also matched their individual
+Feature slices after removing only the extra constant index levels,
+including the default currency level.
+
+The 23 focused files first gave 1,175 passes and two skips for fewer than
+three warm crop production and plot input caches. The plot labor assembly
+test ran. The only failure was a memory kill while building Malawi’s
+2019–20 food data for the household join test. This case passed alone
+on disk and all 41 tests in the file passed on a separate cold disk
+cache with 24 GB available. In all, 1,176 distinct cases passed and two
+were skipped. All 23 Nigeria checks passed again after the comment edit.
