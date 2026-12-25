@@ -648,6 +648,20 @@ class _OwnedWaveScope:
                     _logical_folder_visits(self.country, wave.wave_folder)).all())
 
 
+def _select_wave_rows(frame, wave):
+    """Use the same logical labels for filtering and coverage (#1748)."""
+    labels = frame.index.get_level_values('t')
+    if isinstance(wave, str) and not isinstance(labels.dtype, pd.StringDtype):
+        # Some scripts write a physical year as an integer. Keep string
+        # labels as they are, including any significant leading zeroes.
+        aliases = {value: wave for value in labels.unique()
+                   if isinstance(value, (int, np.integer)) and str(value) == wave}
+        if aliases:
+            frame = frame.rename(index=aliases, level='t')
+            labels = frame.index.get_level_values('t')
+    return frame[labels == wave]
+
+
 def _logical_folder_visits(country, folder):
     return {str(w) for w in country.waves if country.wave_folder_map.get(w, w) == folder}
 
@@ -3610,7 +3624,7 @@ class Wave:
         if owned_artifact is not None and scope.valid_physical_frame(self, df):
             origin = owned_artifact
         df = check_adding_t(df)
-        df = df[df.index.get_level_values('t') == self.year]
+        df = _select_wave_rows(df, self.year)
         if malawi_month_selected and df.empty:
             return missing_wave()
         if isinstance(origin, _OwnedWaveArtifact) and df.empty:
@@ -10098,9 +10112,7 @@ class Country:
                     if (isinstance(wave_result, pd.DataFrame)
                             and not wave_result.empty
                             and 't' in (wave_result.index.names or [])):
-                        wave_result = wave_result[
-                            wave_result.index.get_level_values('t') == w
-                        ]
+                        wave_result = _select_wave_rows(wave_result, w)
                 elif use_legacy and (eth_ordinary_month or malawi_month_visit):
                     wave_result = None  # no admitted rows to normalize or report grain on
                 if malawi_month_visit:

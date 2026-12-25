@@ -59,4 +59,21 @@ with the framework release candidate.
 
 ### Phase 3 – verification
 
-Record the targeted runs and the combined framework comparison here.
+The independent stage and currency probes reproduced a short return on
+failed reproduction and a nominal-date fallback on a missing single output.
+The stage checks now reject both. An existing readable row on a failed
+stage can still be returned under #1590, without earning completed coverage.
+
+A recipe that wrote a file then failed could qualify it through a later
+successful no-op. A concurrent country publication covering only A could
+also certify a missing B. The replacement tests use actual Make and direct
+scripts, and isolate unmarked, explicitly scoped, foreign and omitted
+outputs. The #1829 mixed PP/PH control caught an overly broad rejection
+of an unchanged, legitimate sibling. A private typed zero-row result can
+supply an empty witness for a strict subset. An unmarked empty country file
+cannot. The empty-answer test ignores extra waves added only by #891.
+
+At `8cf338653` an integer year passed the physical-scope check but lost
+every row during the subsequent string comparison. Seven regression cases
+failed and six string controls passed. The fix compares the same year in
+the wave and legacy readers and retains the logical label for warm subsets.

@@ -140,3 +140,20 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
   because `produitID` has capitals; it was discarded.
 - Hashes, `8a2c81291` to `5704ad03d`: 0 of 576 country tables, 0 of 2,415 wave tables, 0 of 49 build
   fingerprints, 0 of 38 import fingerprints.
+
+### Framework follow-up on the item index
+
+The single-wave reader used to rename the product to `i` because the
+market observation has neither a household nor a cluster. The presence of
+`price_obs` now preserves `j`. Generic legacy household files still receive
+the old correction. The only registered table with that marker is
+`market_prices`.
+
+At `26587cb75`, compared with `294973497`, the 175,352 rows on all three
+routes matched exactly on cold and warm reads after correcting the wave
+level name. The only attribute change was the disappearance of the
+inapplicable `id_converted` flag from Country and Feature. A separate
+source comparison on `132bdcdc0` found 73,594 unit labels normalized
+by the country reader, including 39,462 from `kg` to `Kg`. The source unit
+text, codes and recorded measurements agree throughout. All 18 market
+tests passed. No change to currency conversion or the Burkina Faso scope.
