@@ -9303,8 +9303,10 @@ def livestock_engaged(livestock):
     our roster only contains rows for households that own *something*, every
     HH in the output is True — the ``'No'`` households are those *absent*
     from the roster (present elsewhere in the survey).  An analyst recovers
-    the full Yes/No vector by reindexing against the household universe
-    (e.g. ``sample()``) and filling absent HH with False.
+    the full Yes/No vector by reindexing on
+    ``sample.reorder_levels(['t', 'i']).index`` with ``fill_value=False``:
+    ``sample()`` is ``(i, t)``, and pandas matches levels by position, so its
+    own index gives False everywhere.
     """
     if has_country(livestock):
         return per_country(livestock_engaged, livestock)
