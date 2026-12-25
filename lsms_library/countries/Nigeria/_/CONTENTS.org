@@ -6061,9 +6061,19 @@ result depends on the coverage rule, and yellow gari is imprecise.
 reported.  Every Preferred Label needs a Demand Label
 (=tests/test_gh2325_nigeria_demand_labels.py= fails on a blank).
 
-*Use it on food tables.*  =labels= does not touch =crop_production=, whose level
-is =crop=.  Crop code 2120, "Okro", already has the Preferred Label
-=Okra--fresh=: do not read a form from it.
+*Crop labels (GH #1964, checked 2026-12-25).*  =labels='Demand'= also
+applies to the =crop= level of =crop_production= and =plot_inputs=.
+It groups =Groundnuts (unshelled)= and =Groundnuts (shelled)= under
+=Groundnuts=.  Crop code 2120, "Okro", already has the Preferred Label
+=Okra--fresh=, which Demand keeps.  Do not infer a reported form from
+that label.
+
+Demand changes the spelling on 25,210 of 66,120 crop production rows and
+23,828 of 95,601 plot input rows.  For Aggregate the counts are 25,591
+and 24,214.  Both groupings match every crop production label.  On plot
+inputs the 36,559 =(not crop-specific)= rows account for the full
+unmatched count.  =Country= and =Feature= agree after aligning =crop=
+with =j= on their common keys.
 
 * 2026-11-09 -- Equal W1/W2 sale payloads are not transaction identity (GH #1552)
 
