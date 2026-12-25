@@ -717,7 +717,7 @@ cluster/region pairs) -- kept native, told apart by =obs=.
 | 61   | GOAT - LIVE                    | Goat                                    | yes  |      |       | live goat                                                                       |
 | 62   | GOAT MEAT                      | Goat                                    | yes  |      |       |                                                                                 |
 | 63   | LIVE CHICKEN (LOCAL)           | Chicken (live)                          | yes  |      |       |                                                                                 |
-| 64   | LIVE CHICKEN (BROILER)         | Chicken (broiler)                       | yes  |      |       |                                                                                 |
+| 64   | LIVE CHICKEN (BROILER)         | Chicken (live)                          | yes  |      |       | alive; the food "whole chicken broiler" is not                                  |
 | 65   | LIVE CHICKEN (LAYERS)          | Chicken (live)                          | yes  |      |       |                                                                                 |
 | 66   | CHICKEN PARTS(TIGHS) - FROZEN  | Chicken (thigh)                         | yes  |      |       |                                                                                 |
 | 67   | CHICKEN PARTS(WINGS)           | Chicken (wing)                          | yes  |      |       |                                                                                 |

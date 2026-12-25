@@ -399,7 +399,12 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # less 6 Ethiopia hours-98 decisions, served as recorded (C/K, 2026-12-22).
     # plus 2 for GH #2214 (Mali 2014-15 s2d quantity and value, 2026-12-22).
     # plus 1 for GH #2352 (Nigeria 2012Q3 s7bq5a 999, 2026-12-24).
-    assert len(shipped) == 164 + 32 + 1
+    # plus 3 for GH #2214 (a purchase payment s16bq09c of 9,999 in Togo 2018,
+    # Benin 2021-22 and Senegal 2018-19, maintainer ruling 2026-12-24).
+    # plus 2 for GH #2426 (Cote d'Ivoire 2018-19 s16bq03a 3,650 and s16bq09a 3,600,
+    # the gram fillers, maintainer ruling 2026-12-24).
+    # plus 2 for GH #2395 (Niger ECVMA input payments, 2026-12-24).
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)

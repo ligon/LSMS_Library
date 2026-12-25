@@ -182,7 +182,8 @@ class UnmatchedNoKgCellWarning(UserWarning):
     land there through ``waves=``: since GH #1487 the cell is judged against
     every wave the estimator read, not the waves served.
 
-    Carries ``country`` (from ``df.attrs``, may be ``None``) and ``cells``
+    Carries ``country`` (from the rows, falling back to ``df.attrs`` when
+    unspecified, possibly ``None``) and ``cells``
     (the unmatched ``(item, unit)`` pairs, ``unit=None`` meaning every unit).
     """
 
@@ -275,6 +276,20 @@ def _money_only_rows(v, units, expected):
     all_null = grp.transform('all').to_numpy(dtype=bool)
     big_enough = (grp.transform('size').to_numpy() >= MONEY_ONLY_MIN_GROUP)
     return all_null & big_enough & q_null & np.asarray(expected, dtype=bool)
+
+
+def _rows_country(df):
+    """Prefer the rows' own country to an attribute inherited from a slice."""
+    if has_country(df) and len(df):
+        _, labels = country_codes(df, 'unit warning')
+        return labels[0] if len(labels) == 1 else None
+    return df.attrs.get('country')
+
+
+def _whose_rows(df):
+    """Country prefix for a warning, when known."""
+    country = _rows_country(df)
+    return f"{country}: " if country else ""
 
 
 def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
@@ -491,8 +506,8 @@ def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
             if tally['money_only'] else ""
         )
         warnings.warn(
-            f"food_prices(units={units!r}): dropped {lost:,} of {n_expected:,} "
-            f"priceable rows ({lost / n_expected:.1%}) because Price was "
+            f"{_whose_rows(v)}food_prices(units={units!r}): dropped {lost:,} of "
+            f"{n_expected:,} priceable rows ({lost / n_expected:.1%}) because Price was "
             f"inf ({tally['inf']:,}), NaN ({tally['nan']:,}) or zero "
             f"({tally['zero']:,}).  These rows are DROPPED, not returned as "
             f"NaN, so the gap is otherwise invisible.  The causes are "
@@ -2057,7 +2072,8 @@ def _get_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
                                     for lbl, f in sorted(v))
                         for k, v in sorted(contradicting.items()))
                     warnings.warn(
-                        f"_get_kg_factors: {len(contradicting)} unit label(s) "
+                        f"{_whose_rows(df)}_get_kg_factors: "
+                        f"{len(contradicting)} unit label(s) "
                         f"STATE a metric content the price-ratio inference "
                         f"contradicts by more than "
                         f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED "
@@ -3138,7 +3154,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                      f"{item_contradicting} (item, unit) cell(s))"
                      if item_contradicting else "")
         warnings.warn(
-            f"food_kg_factors: {len(contradicting)} unit label(s) "
+            f"{_whose_rows(df)}food_kg_factors: {len(contradicting)} unit label(s) "
             f"STATE a metric content the price-ratio inference "
             f"contradicts by more than "
             f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED factor "
@@ -3197,7 +3213,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     unmatched = [c for c in dict.fromkeys(no_kg)
                  if c not in read_cells or not read_cells[c].any()]
     if unmatched:
-        country = df.attrs.get('country')
+        country = _rows_country(df)
         where = f"{country}: " if country else ""
         desc = ', '.join(f"{item!r}/{'every unit' if unit is None else repr(unit)}"
                          for item, unit in unmatched)
@@ -6483,9 +6499,10 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
         return _kg_factor_series(work, volume_as_mass=volume_as_mass)
     labels = pd.Series(countries).reset_index(drop=True)
     factors = np.full(len(work), np.nan)
-    for positions in labels.groupby(labels, sort=False).indices.values():
-        factors[positions] = _kg_factor_series(
-            work.iloc[positions], volume_as_mass=volume_as_mass).to_numpy()
+    for country, positions in labels.groupby(labels, sort=False).indices.items():
+        part = work.iloc[positions]
+        part.attrs = {**part.attrs, 'country': str(country)}
+        factors[positions] = _kg_factor_series(part, volume_as_mass=volume_as_mass).to_numpy()
     return pd.Series(factors, index=df.index, dtype='float64')
 
 
@@ -8109,9 +8126,14 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19 records
-    only hired person-days (neither visit's file carries family-labor cells),
-    so that wave's totals are hired-only.  Uganda 2019-20 family days come
+    summed to HH) to align grains.  Coverage caveat: two rounds serve HIRED
+    person-days alone, so their totals are hired-only, are no measure of all
+    labour, and must not be compared with a round that has family days.
+    Uganda 2018-19: neither visit's file carries family-labor cells.  Nigeria
+    2023-24 (``t='2024Q1'``): family time is recorded as days per week, and
+    exchange labour only for plots that also hired (GH #2005).  A household
+    with no hired row is absent there, which does not mean it did no work.
+    Uganda 2019-20 family days come
     from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
     served: a value may itself be a member-day sum or a gate zero (its

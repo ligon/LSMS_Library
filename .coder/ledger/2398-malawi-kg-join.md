@@ -25,7 +25,7 @@ and unit are in the published table gets that factor; no line gets another food'
 - The list and the published table name the same foods; two published cells never answer one line. Both raise.
 - Raw unit codes are never rewritten.
 - Cache cost, measured against 1b4aef8b2: 27 of 579 table keys and 162 of 2,436 wave keys move, all Malawi's.
-- A unit-23 factor of 2019-20 is still the mean over its specify texts (GH #1074); not this issue.
+- A unit-23 factor of 2019-20 was still the mean over its specify texts; replaced on 2026-12-24 (GH #2457).
 
 ## §5 Reuse decision
 | quantity | decision | reason |

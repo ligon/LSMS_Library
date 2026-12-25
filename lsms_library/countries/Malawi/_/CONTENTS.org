@@ -6030,7 +6030,8 @@ under ruling 5).  Measured at this head: 49 =Unknown= rows carry a
 *Decided (@ligon, 2026-11-03, GH #1074): a row served =Unknown= does not keep
 the code-23 factor.*  =2019-20/_/food_acquired.py= masks =cfactor_*= after
 =handling_unusual_units= where =u= is =Unknown= and the raw code is 23 (a
-code-23 text that names a unit keeps its factor).  Private cold builds, base
+code-23 text that names a unit keeps its factor -- /superseded on 2026-12-24 by decision B of GH
+#2457: only if the published file has a figure for that text; see the entry of that date/).  Private cold builds, base
 7c2b5ed01 vs the change: the 49 rows go =survey_kg= -> =none= (Mango 29 /
 7,088.55 kg, Buns-Scones 15 / 34.44, Eggs 12.60, Maize ufa 2 / 4.12, Guinea
 fowl 2.52, Chicken 1.26); =food_quantities(units='kgs')= 2,574,982.10 ->
@@ -8881,3 +8882,59 @@ in 2019-20 and 2024-25; 1.05 in 2010-11).  Inferred kilograms are computed from 
 being close to it is no evidence for them.  Rice (6.0 times 2010-11) and white beans (4.6) stand out in 2013-14.
 
 Pinned by =tests/test_gh2398_malawi_kg_join.py=.
+
+* 2026-12-24 -- 2019-20 food: "Other (specify)" is weighed by its text (GH #2457)
+
+In =ihs_foodconversion_factor_2020.dta= unit code 23 has one figure for each written text (=Otherunit=), by region and
+food: soya flour by the cup 0.49 kg, by the basin 4.29.  The build took the average over the texts for every line, so 109
+lines of soya flour in grams were 63,957 kg.  A line with code 23 now reads, in this order:
+
+1. the file's figure for its own text, food and region;
+2. for a text that states a metric amount, that amount, through the library's reader;
+3. the figure of the unit with that name (=PIECE=, =BUNCH=, =PAIL (SMALL)=, which is code 4A);
+4. otherwise no published weight (decision B of GH #2457, @ligon, 2026-12-24).  This replaces the part of the
+   GH #1074 ruling that let such a text keep the average.
+
+GH #2457 puts a listed unit (3) before the file's own figure (1).  Here it is the other way round, because the file
+prints that figure for exactly this answer, code 23 with this text, and the other figure for another answer.  38 lines
+have both, 769 kg against 733.  31 are mangoes in a large pail (16.99 kg against 15.6 to 19.0 by region).  The odd one is
+a =BUNCH SMALL= of bananas, 23 kg against 0.48.
+
+Rows read from the text have a =Derivation= key: =kg-factor-of-unit-text= (1 and 3), =kg-in-unit-text= (2) or
+=volume-in-unit-text= (below).  =derivation_inputs= gives the lines.
+
+Texts are compared without case, spaces and brackets.  Eleven texts are read as something else than written; the list is
+=SPECIFY_TEXTS= in =2019-20/_/food_acquired.py=.  One of them, juice in a =350L BOTTLE=, is left without a unit.
+
+| lines with quantity acquired | lines | kg before | kg after |
+|---|---|---|---|
+| own text, or a unit of that name | 1,702 | 15,257 | 5,486 |
+| metric amount | 533 | 90,234 | read from the text |
+| nothing printed | 2,764 | 5,452 | no published weight |
+
+What is peculiar here:
+
+- /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
+  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
+  all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
+  Rule 4 of GH #2457 says no weight from prices; the maintainer approved this exception for named units on 2026-12-24.
+- /A volume of a solid food has no weight/, unless the file prints a figure for that text.  The library reads a litre as
+  a kilogram for any food; 87 such lines, mostly =5L BUCKET=, would be 430 kg.  They are served as =Bucket (Litres: 5)=,
+  =Millilitre (Volume)= and the like, and =_/no_kg_factor.yml= keeps estimates from prices away.  Every form already in
+  use, =5 Litre Bucket(Chigoba)= of code 26 included, is read as 5 kg, so none could be used.  Liquids are listed in
+  =LIQUID_FOODS=; tea, coffee and powdered milk are not among them.
+- The /listed/ codes LITRE and MILLILITRE still count as weights for solid foods, in every wave: the shared reader.
+- /=MILLILITRE= is read as written/, though 123 of its 216 lines have a quantity of 5 or less (46 are soft drinks), so the
+  text was probably picked by mistake.
+- The same average was attached to amounts consumed; those are not served.
+- 2010-11, 2013-14 and 2016-17 are not affected: their document has no code 23.  2024-25 already matches the exact text.
+  Their kilograms worked out from prices do move, because such a weight is one per food and unit for the whole country.
+  In 2004-05 rape goes from 13,007 to 7,863 kg, banana 8,777 to 6,543, onion 2,324 to 1,941, Chinese cabbage 1,230 to
+  912, vendor chips 1,461 to 1,871; no other food by more than 16.  All foods: 562,490 to 554,864.  The cause: only
+  lines without a published weight are evidence, and for a bunch of rape or onion and a piece of banana all of them were
+  in 2019-20.  Those lines now have a published weight, so 8,335 rows of 2004-05 lose the food's own estimate and get
+  one figure for the unit over all foods: a bunch of rape 0.193 to 0.067 kg, of onion 0.328 to 0.067, a piece of banana
+  0.143 to 0.100.  The published figures of 2019-20 are higher (0.28 to 0.42, 0.25 to 0.31, 0.16 to 0.18).
+
+Published kilograms of 2019-20: 402,567 -> 297,110; =food_quantities= in kilograms 584,670 -> 479,755.  Pinned by
+=tests/test_malawi_other_unit_text.py=.

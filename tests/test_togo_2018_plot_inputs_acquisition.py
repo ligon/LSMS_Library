@@ -30,6 +30,8 @@ BINDINGS = {
     'Purchased': 's16bq08', 'Quantity_purchased': 's16bq09a', 'Unit_purchased': 's16bq09b',
     'Received_as_gift': 's16bq05', 'Quantity_received_as_gift': 's16bq07a',
     'Unit_received_as_gift': 's16bq07b',
+    # GH #2214: 16B.09c, the CFA paid for the purchase.
+    'Value_purchased': 's16bq09c',
 }
 
 
@@ -63,7 +65,7 @@ class TestSource:
                              if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant)]
             assert var in subs, f'{column} must read {var}; it reads {subs}'
         # The gift question never feeds a purchase column.
-        for column in ('Purchased', 'Quantity_purchased', 'Unit_purchased'):
+        for column in ('Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased'):
             subs, _ = literal[column]
             assert not {'s16bq05', 's16bq07a', 's16bq07b'} & set(subs), column
 

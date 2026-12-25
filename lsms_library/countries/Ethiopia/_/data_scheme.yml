@@ -378,15 +378,19 @@ Data Scheme:
     # pesticide, §5 (sect5_pp) seed purchase.  Carries only REPORTED,
     # item-level fields:
     #   input               input identity (Seed / Urea / DAP / NPS / Manure /
-    #                       Compost / Other Organic / Pesticide; Preferred
-    #                       Labels emitted in-script from harmonize_input).
+    #                       Compost / Other Organic / Pesticide / Other
+    #                       Inorganic Fertilizer; Preferred Labels emitted
+    #                       in-script from harmonize_input).
     #   Quantity + u        reported applied quantity in its native unit
     #                       ('Kg' for every ESS input quantity).
     #   Purchased           was the seed PURCHASED (nullable bool; seed rows,
-    #                       from the §5 purchased-flag, attached where the
-    #                       (holder, crop) maps to a single plot).
+    #                       from the §5 purchased-flag, on the plot row where the
+    #                       (holder, crop) maps to a single plot, else on the
+    #                       Farm-level row).
     #   Quantity_purchased  reported purchased kg (seed rows; fertilizer
     #                       purchased kg where the §3 module records it, W2+).
+    #                       Can be above 0 beside Purchased False: 2013-14 has 63
+    #                       such seed lines, 2,367.5 kg (CONTENTS.org).
     #   Improved            improved-seed flag (nullable bool; seed rows only).
     #   Applied             reported applied/used dummy (nullable bool).  ESS
     #                       records organic fertilizer (Manure/Compost/Other
@@ -408,8 +412,11 @@ Data Scheme:
     # totals (those are transformations over these item rows -- GAP 2/7).
     # Multi-file joins (§3+§4+§5) + per-section grain + code->label
     # harmonization => script (materialize: make).  Seed-purchase detail
-    # attaches from the (holder, crop)-grain §5 ONLY where the (holder, crop)
-    # maps to a single plot (the SALES GRAIN CAVEAT crop_production uses).
+    # attaches from the (holder, crop)-grain §5 to a plot row ONLY where the
+    # (holder, crop) maps to a single plot (the SALES GRAIN CAVEAT
+    # crop_production uses).  A seed purchase for several plots, or for none, is
+    # on one `plot_id = 'Farm-level'` row per household and crop, with no
+    # Quantity (#2395, ruling 2026-12-24; from 2013-14).
     index: (t, i, plot_id, input, j)
     Quantity: float
     u: str
@@ -417,6 +424,14 @@ Data Scheme:
       type: bool
       optional: true
     Quantity_purchased: float
+    # Birr recorded for the purchase Quantity_purchased measures (#2395): seed in
+    # every wave, Urea / DAP / NPS from 2013-14, other inorganic fertilizer from
+    # 2015-16.  As recorded: a blank is NA, a recorded 0 is 0.  Fertilizer payments,
+    # and 21 seed payments of 2015-16, that are 100 times too large are divided by 100
+    # and marked (derivations.yml).
+    Value_purchased:
+      type: float
+      optional: true
     Improved:
       type: bool
       optional: true
