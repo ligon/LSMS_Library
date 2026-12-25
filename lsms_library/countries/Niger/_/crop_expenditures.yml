@@ -25,6 +25,24 @@ mixed:
       '2018-19': {priced: 10, error: 0.294, others: false}
       '2021-22': {priced: 20, error: 0.168, others: false}
 
+# A purchase in these units may price its own household only. In 2014-15
+# four onion purchases imply 15,000 CFA per gram, yet 500 grams cost 700 CFA.
+# The cowpea medians imply 1,000,000 CFA per kg in grams and 500 in kg.
+# Use the usual ladder for purchases in other units (GH #2395, 2026-12-25).
+own_only:
+  - t: '2014-15'
+    input: Seed
+    j: Oignon frais
+    grade: as_reported
+    u: Gramme
+    derivation: 'Niger::crop_expenditures::seed-in-grams'
+  - t: '2014-15'
+    input: Seed
+    j: Niébé/Haricots secs
+    grade: as_reported
+    u: Gramme
+    derivation: 'Niger::crop_expenditures::seed-in-grams'
+
 # Medians (5 or more purchases) over ten times off those of the country's other rounds, as
 # crop_expenditures.compare_rounds finds them; tests/test_crop_expenditures.py recalculates them.
 # Between two rounds nothing says which is off, so the rows keep their values and are noted.

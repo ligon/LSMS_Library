@@ -15,12 +15,12 @@ With `plot_inputs` already in the cache, a whole country takes 7 to 16 seconds, 
 round 3 to 4.
 
 **Check the largest values before using a sum or mean.** The largest 1% of
-priced uses account for 18% to 35% of each round's total. We checked the
-ten largest in each of ten rounds against payments, reported quantities and
-prices. Of the 75 we could assess, 45 were wrong or doubtful. A unit error
-can dominate the total even when the median is stable. In Niger 2014-15 two
-onion seed estimates alone contribute 15 million CFA francs. See the
-[example below](#known-weak-spots) before using these estimates.
+priced uses account for 18% to 22% of each round's total. We checked the
+ten largest estimates in each of ten rounds against payments, quantities
+and prices. Of the 74 we could assess, 42 were wrong or doubtful. A unit
+error can dominate the total even when the median is stable. The
+[Niger example](#known-weak-spots) shows how to check which estimates
+still depend on an uncertain quantity.
 
 Rows with something to know about them carry a `Price_note`. Not every note speaks
 against the value: some say that the value is the payment, or that there was nothing
@@ -43,7 +43,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 | | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
 | | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
 | Niger | 2011-12 | 5,565, 26.1 | 0, 0 | 0, 0 |
-| | 2014-15 | 7,865, 96.3 | 203, 14.1 | 56, 12.3 |
+| | 2014-15 | 7,863, 79.4 | 231, 5.7 | 52, 3.7 |
 | | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
 | | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
 
@@ -56,7 +56,7 @@ same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
 household's total with its answers per plot. It has already taken the value from 52
-rows whose total is too high. Of the 45 doubtful values above, 15 carry a note
+rows whose total is too high. Of the 42 doubtful values above, 13 carry a note
 and only two carry that one.
 
 ## Which countries and rounds
@@ -73,7 +73,7 @@ households interviewed:
 | | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
 | | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
 | Niger | 2011-12 | 36.1 | 26.1, seed only | 9,161 | 5,565 |
-| | 2014-15 | 28.7 | 96.3 | 8,111 | 7,865 |
+| | 2014-15 | 28.7 | 79.4 | 8,111 | 7,863 |
 | | 2018-19 | 43.2 | 110.2 | 13,401 | 13,167 |
 | | 2021-22 | 26.3 | 63.1 | 12,408 | 10,070 |
 
@@ -144,6 +144,7 @@ Rows with a use but no value:
 | `price unlike other rounds` | see manure, below; other rows with this note keep their value |
 | `mixed category` | "other fertilizer" and the like, where other households' purchases say too little; only an own purchase prices it |
 | `price as high as fertilizer` | compost in kilograms (Mali 2014-15 and 2017-18) and in sacks (2017-18), see below; only an own purchase prices it |
+| `purchase unit uncertain` | in Niger 2014-15, other households' gram purchases cannot price this seed and no other source supplies a price |
 | `unit names nothing` | the unit is missing or "other" |
 | `no price in the fit` | only with `metrology=`: the fit has no price for the input in this unit |
 | `price only in a smaller unit`, `fewer than 3 other buyers`, `bought only in other units`, `crop sale is not the seed`, `nobody bought it` | no price to be had |
@@ -166,23 +167,31 @@ place level per round, with the value behind each note.
 
 ### Known weak spots
 
-**Seed in grams, Niger 2014-15.** Four onion seed purchases recorded as one
-or three grams imply a median of 15,000 CFA per gram. Applying that price
-to two uses of 500 grams gives 7.5 million each. One household reports
-paying just 700 for all 500 grams. The other has no matching payment, so
-`own price replaced` catches only the first. Cowpea seed has a similar
-problem. The unit recorded on the form may be wrong.
+**Seed in grams, Niger 2014-15.** Purchases of onion or cowpea seed
+recorded in grams can price only the buyer's own use. The rule applies
+even within a cluster. All payments and quantities remain as reported.
 
-To check sensitivity, set aside these local estimates while keeping the
-reported payments and quantities. This sets aside 47 values totalling
-16,878,700 CFA. It leaves all other prices unchanged.
+* Four onion seed purchases of one or three grams imply 15,000 CFA per
+  gram. Applying that price to 500 grams would give 7.5 million CFA.
+  One household paid 700 CFA for all 500 grams, so its `Value` is 700.
+  Two other uses (500 grams and one gram) lack a reliable price.
+* The 35 cowpea purchases in grams have a median price of 1,000 CFA
+  per gram. The 36 purchases in kilograms have a median of 500 CFA
+  per kilogram. For 29 uses in grams the buyer supplies the price.
+  For 41 others the table converts prices from kilograms. Those estimates
+  total only 372.30 CFA. The form cannot tell us whether the households
+  really used such small quantities.
+
+To test sensitivity to the 41 conversions, set aside just those values.
+The reported payments and the buyers' own estimates stay in the table.
 
 ```python
 niger = ll.Country('Niger').crop_expenditures(waves=['2014-15']).reset_index()
 check = (
     niger.input.eq('Seed') & niger.u.eq('Gramme')
-    & niger.j.isin(['Oignon frais', 'Niébé/Haricots secs'])
-    & niger.Price_source.str.startswith('local_median', na=False)
+    & niger.j.eq('Niébé/Haricots secs')
+    & niger.Price_source.eq('local_median_stated_size').fillna(False)
+    & niger.Value.notna()
 )
 value_for_comparison = niger.Value.mask(check)
 ```
@@ -279,6 +288,14 @@ household's own purchase still comes first, and all the rules above still hold.
   `domain['market']` is `v`, `District` (labelled `Region|District`), `Region` or
   `country` (labelled with the country's name).
   `bench/research/crop_expenditures/fit.py` fits the purchase view from start to end.
+* For Niger 2014-15, refit without the onion and cowpea seed purchases
+  in grams. A shared price per kilogram lets them affect prices and sizes
+  in other units. The example excludes those purchases and keeps repeated
+  lines distinct. A fit that lists them in its training data, or leaves
+  their training status unknown, raises `CropExpendituresError`. The
+  table also checks the catalogue for purchases in either gram unit,
+  even if the fit omits the reports. Direct fitted prices for those two
+  units are always excluded.
 * A fitted price needs three reports. It counts reports, the household's own among
   them, so `Price_households` is missing.
 * A fitted size needs ten purchases in the unit and ten in kilograms or litres. Ten is
@@ -304,13 +321,18 @@ error measures use priced purchases only.
 | | 2017-18 | 5,053 | 98% | 1.02 | 1.4% |
 | | 2018-19 | 5,359 | 96% | 1.14 | 5.0% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |
-| Niger | 2014-15 | 2,842 | 94% | 1.25 | 3.3% |
+| Niger | 2014-15 | 2,842 | 94% | 1.25 | 4.4% |
 | | 2018-19 | 4,557 | 98% | 1.20 | 1.1% |
 | | 2021-22 | 3,593 | 98% | 1.20 | 0.4% |
 
 These are averages of four five-way household splits from
 `bench/research/crop_expenditures/hidden.py`. Niger 2011-12 has no
 complete purchase against which to score an estimate.
+
+In Niger 2014-15 the share more than ten times off rose from 3.3% to
+4.4% when we excluded the two [gram prices](#known-weak-spots). The
+median error factor stayed at 1.25. The withheld purchases themselves
+include the doubtful reports in grams.
 
 Many of the prices more than 10 times off are recorded payments with a wrong unit or
 digit, so the last column says as much about the survey as about the medians. The test

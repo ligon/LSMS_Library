@@ -7102,6 +7102,17 @@ purchases recorded as 1 or 3 grams give a median price of 15,000 CFA per
 gram, whereas a reported 500 grams cost 700 in total. For cowpea seed the
 median of 35 purchases is 1,000 per gram and that of 36 kg purchases is
 500 per kg. The form does not resolve which quantities or units are wrong.
-The local median supplies 47 values for those two seeds in grams,
-16,878,700 CFA in total. See =docs/guide/crop-expenditures.md= for a
-sensitivity check that keeps all payments.
+
+*Maintainer decision, 2026-12-25.* In these two cells only, a purchase
+recorded in grams may price only the buyer's own use. The =own_only=
+entries in =crop_expenditures.yml= exclude all five onion and 35 cowpea
+gram reports from other households' prices at every geographic level.
+All payments and reported units stay in both views. We make no assumption
+about what the interviewer meant by =Gramme=.
+
+Each of the five onion buyers keeps its own value, including 700 CFA
+for 500 grams. The other two uses (one gram and 500 grams) have no price.
+For cowpea, 29 uses take the buyer's own price and 41 take a price per
+kilogram converted to grams. These 41 values total only 372.30 CFA.
+The reported quantities may themselves be wrong. See
+=docs/guide/crop-expenditures.md= for the sensitivity check.

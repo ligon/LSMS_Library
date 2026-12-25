@@ -1,6 +1,6 @@
 # Prior-art ledger: `crop_expenditures` (GH #2395)
 
-The plan (step 1) and what was built from it (step 2). The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. The last five points were approved the same day, and the compost rule after that (§4.10). The guide records a remaining price sensitivity in Niger 2014-15.
+The plan (step 1) and what was built from it (step 2). The design is Sue's comment on GH #2395, approved by the maintainer on 2026-12-24. The maintainer's later answers of the same day reached this lane through Sue and are marked **approved** below. What Sue decided is marked **settled**. The last five points were approved the same day, and the compost rule after that (§4.10). The 2026-12-25 decision on seed purchases in Niger is also in §4.10.
 Base: GitHub `development` `48d407485`. The historical counts below are from cold builds of `plot_inputs`, `crop_production`, `sample` and `cluster_features` at that commit, unless it says "source file".
 The scripts are in `bench/research/crop_expenditures/`; the name in brackets after a number is the script that prints it. Behind every median stands its number of purchases or sales, as (n).
 The first version, at `219a93767`, had errors in §4 and §11: they are named where they are corrected. Numbers in §4.2 to §4.9 are those the decisions were taken on; **the numbers of the table as built are in §4.10**.
@@ -349,7 +349,7 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 | Mali 2018-19 | 564.6 | **560.0** | 12,504 | 10,923 | 334.0 |
 | Mali 2021-22 | 557.9 | **543.6** | 12,401 | 11,209 | 315.6 |
 | Niger 2011-12 | 26.6 | **26.1** | 9,161 | 5,565 | 36.1 |
-| Niger 2014-15 | 17.6 | **96.3** | 8,111 | 7,865 | 28.7 |
+| Niger 2014-15 | 17.6 | **79.4** | 8,111 | 7,863 | 28.7 |
 | Niger 2018-19 | 110.4 | **110.2** | 13,401 | 13,167 | 43.2 |
 | Niger 2021-22 | 64.0 | **63.1** | 12,408 | 10,070 | 26.3 |
 
@@ -375,7 +375,13 @@ So the rules of §4.10 took 29 wrong rows and no right one off the top. (The oth
 
 The 2014-15 ranking now accounts for 21,388,500 CFA in ten rows. We checked all ten against the raw use, purchase and gift fields. Ranks 1, 2, 3 and 6 through 10 are wrong or doubtful. Rank 4 passes the payment and price checks (120 litres at 10,000 CFA each), though the quantity is large. Rank 5 lacks a second answer on the 50 sacks of millet. The resulting tally across ten rounds is **30 right, 45 wrong or doubtful, 25 with nothing to compare**. Of the 45, 15 have a price note and two say `plots disagree`. The historical CSV describes the older inputs.
 
-Two onion seed amounts of 500 grams each are valued at 7.5 million CFA apiece. The four purchases reported as one or three grams put the median at 15,000 per gram. A household that bought 500 for 700 CFA in total has its own price replaced by the usual rule. This may be a unit error. The guide shows how to exclude the 47 uses priced from local gram prices for onion and cowpea seed. Removing those estimates subtracts 16,878,700 CFA from 96,278,968 without changing the 28,706,000 paid. The table retains the agreed pricing rules.
+**Seed purchases in grams, Niger 2014-15 (approved 2026-12-25).** The preceding review describes #2470 before this change. Two 500-gram onion seed uses were valued at 7.5 million CFA each. Four purchases of one or three grams put the median at 15,000 per gram, yet a fifth buyer paid 700 for all 500 grams. For cowpea the 35 gram purchases imply a median of 1,000 CFA per gram, 2,000 times the price implied by the 36 kilogram purchases (500 per kg). The form cannot tell us which reports are wrong. We apply the decision to both crops for this round only.
+
+* The country's `own_only` list keeps all 40 gram purchases out of other households' prices, including same-cluster and size-based medians. A household can still use its own price under the usual checks. The purchase view, all payments and all reported quantities stay intact. The rule covers 77 uses in the registry under `Niger::crop_expenditures::seed-in-grams`.
+* Of the 47 values previously derived from local gram prices (16,878,700 CFA), four now use the household's price (4,400 CFA), including the 700 CFA onion payment. Two onion uses lack a price. The other 41 use cowpea prices from kilograms (372.30 CFA in total). Their reported quantities remain doubtful. Six purchase-only rows also change price, with no effect on value or payment.
+* Estimated value falls from 96,278,968 to 79,405,040 CFA. Of the 7,863 estimates, 2,656 use the buyer's price, 5,198 use other buyers' prices and nine use crop sales. Payments remain 28,706,000 CFA. The largest 1% account for 22.33% of value, down from 35.2%.
+* The fit recipe keeps the full purchase key, including `v` and `purchase_obs`. Otherwise 20 of the 2,747 eligible lines share nine report keys and the fit fails. The recipe drops all restricted purchases before fitting. An old fit can carry a gram price to other units via its shared price per kilogram. In a comparison on the two crops using unique report keys, all 56 cowpea kilogram estimates differed. The table rejects price and size fits that list those gram purchases as training evidence or leave their status unknown. A positive native count in either restricted cell also triggers rejection, even if the reports are incomplete or missing. Inputs omitted from both sources cannot be checked.
+* We checked the new ten largest values (6,743,786 CFA) against the released use, purchase, payment and gift fields. Ranks 2, 7 and 9 pass the checks. Ranks 1, 4, 5, 6 and 8 are doubtful. Ranks 3 and 10 lack enough evidence. Only ranks 1 and 6 among the doubtful carry notes. Across ten rounds this gives **32 right, 42 wrong or doubtful, 26 with nothing to compare**. Of the 42, 13 carry a note and two say `plots disagree`.
 
 **Compost in Kg, Mali 2014-15 (approved 2026-12-24, after step 2 was reported).** A use priced from other households has no value and the note `price as high as fertilizer`. A household that bought compost itself keeps its own price. No other step may price these uses: not the region, not the country, not a stated size, not a fit. The entry is `priced_as_fertilizer` in Mali's `crop_expenditures.yml`; the registry key is `Mali::crop_expenditures::compost-priced-as-fertilizer`.
 
@@ -407,11 +413,11 @@ The figures below average four five-way splits using seeds 20261224 to 20261227.
 | Mali 2017-18 | 5,053 | 97.93% | .0230 | 70.50 |
 | Mali 2018-19 | 5,359 | 96.06% | .1301 | 255.75 |
 | Mali 2021-22 | 4,790 | 96.29% | .1823 | 146.50 |
-| Niger 2014-15 | 2,842 | 94.36% | .2231 | 89.75 |
+| Niger 2014-15 | 2,842 | 94.22% | .2231 | 117.00 |
 | Niger 2018-19 | 4,557 | 98.33% | .1823 | 47.75 |
 | Niger 2021-22 | 3,593 | 97.53% | .1823 | 12.75 |
 
-In Niger 2014-15 the 24 complete household purchases of other phytosanitary products and the 16 of `Autre crop` fall below the 30-purchase threshold for the mixed-input test.
+In Niger 2014-15 the 24 complete household purchases of other phytosanitary products and the 16 of `Autre crop` fall below the 30-purchase threshold for the mixed-input test. Before the gram restriction, coverage was 94.36% and 89.75 priced purchases were more than tenfold off. The median error is unchanged. All 40 gram purchases remain in the validation sample.
 
 **Earlier comparison of holdout methods** (after the review of #2470, before #2479). Its sales, and its purchases, now leave before the others are judged: the ten-times screen on sales and Site Q on purchases. Before, a withheld sale helped to set the median that decides which other sales are far off; the review counted 13 to 15 rows per draw in Mali 2014-15. In one draw per country I compared every column with the old code: 20 rows of Mali differ (13 yam seed 2014-15, 7 `Other inorganic` in `Sac` 2017-18), none in the other two.
 - Four draws in each country: the table with `holdout=` is the same, row for row, as with those sales and purchases taken out of the source tables beforehand. (Rows that a withheld household has only for a purchase, 90 to 1,272 per draw, exist only with `holdout=`.)

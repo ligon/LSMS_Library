@@ -32,15 +32,17 @@ def fit_purchases(view, country, level, scopes=None, without=()):
     left out.  *scopes* ``{unit: 'country'}`` shares a unit's size over the whole country.
     """
     d = view.reset_index()
-    d = d[d.pair.eq("complete") & ~d.i.isin(without)].drop(columns=["purchase_obs", "pair", "Derivation"])
+    d = d[d.pair.eq("complete") & ~d.i.isin(without)]
     d[["Region", "District"]] = d[["Region", "District"]].fillna("")
-    # purchases the table itself lets nobody be priced by
+    # Exclude units that only price the buyer before training any price or size.
+    d = d[~X._own_only(d, X.rules_for(country))]
     low, high = X._far_from_country(d.assign(paid=d.Expenditure, q=d.Quantity_purchased, unit=d.u), ["t", *X.GOOD, "unit"])
     d = d[~(low | high) & (d[level].ne("") if level in d else True)].assign(country=country)
-    d = d[["country", "t", "i", *X.GOOD, "u", "v", "Region", "District", "Expenditure", "Quantity_purchased"]]
+    # Two lines of the same purchase key must remain distinct in the fit reports.
+    keys = ["country", *X.PURCHASE_LEVELS]
+    d = d[[*keys, "Region", "District", "Expenditure", "Quantity_purchased"]]
     d = d.astype({c: "string" for c in d.columns if c not in ("Expenditure", "Quantity_purchased")})
     want = X.fit_targets(d, country, level)
-    keys = ["country", "t", "i", *X.GOOD, "u"]
     d, want = d.set_index(keys), want.set_axis(pd.MultiIndex.from_frame(d[keys]))
     records = want[UNIT_KEY].assign(Quantity=d.Quantity_purchased.astype(float), Expenditure=d.Expenditure.astype(float), eligible=True)
     prices, conversions, admitted = estimate(records, scopes=scopes)
