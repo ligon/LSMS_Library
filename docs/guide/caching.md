@@ -110,10 +110,16 @@ script, the build-time `*.org` inputs in `_/` (`food_items.org`,
 sidecar md5** of each declared source file (the `.dta` itself is never
 hashed or downloaded). When the library can compute the expected hash,
 a match passes the freshness check and a mismatch triggers a rebuild.
-For a parquet with no embedded hash, the outcome depends on the reader.
+The country cache also tracks `_/no_kg_factor.yml` when present.
+Changing the list of items or units excluded from kilogram conversion
+can affect a table built from food quantities, such as Uganda's
+`nutrition`. Adding, editing or removing the file invalidates every
+country table in that survey, including tables that do not use weights.
+Tables in other surveys keep their existing fingerprints.
 
-When the expected hash can be computed, the outcome depends on the reader
-and, at Country level, the publication path:
+For a parquet without an embedded hash, the reader and the publication
+path determine whether the cached rows can be used. This table assumes
+the expected hash can be computed.
 
 | Hashless parquet | Rows returned on the first read | Hash after the read |
 | --- | --- | --- |
@@ -173,13 +179,14 @@ Country loader raises `lsms_library.errors.LostWaveError` with `country`,
 `table` and `waves` attributes (#1748). It checks the requested waves that
 declare the table, including when the cache also needs other waves rebuilt.
 A successful zero-row result with evidence from the producer counts as a
-completed wave. If another process publishes a country cache during
-the last fallback attempt, the loader checks the input fingerprint and
-wave coverage before using it. The cache keeps the coverage recorded by
-its producer.
+completed wave. If another process publishes a country cache during a
+fallback, the loader checks the input fingerprint and wave coverage
+before using it. A failed metadata read disqualifies that file, even
+if the rows are readable. A verified cache keeps the coverage recorded
+by its producer.
 
-If this happens, check the named wave’s inputs and build logs, then retry
-the request. Other completed waves may still be cached. A conversion that
+If you get `LostWaveError`, check the named wave’s inputs and build logs,
+then retry the request. Other completed waves may still be cached. A conversion that
 needs interview dates propagates this error so that a lost wave cannot
 silently switch the calculation to nominal dates.
 

@@ -4805,6 +4805,8 @@ predicate (=transformations._purchase_gap_donors=), and
 =withheld_by_key=).  The purchases themselves are served as before; only
 the non-purchases priced from them move.
 
+The following comparison predates the release refresh. GH #2213
+already applied the derivation rule on development.
 Measured on a warm private root, base =0cf0cb1c0= + =7045ca0a7= against the
 same plus ruling (b); every moved row is in 2018-19:
 - =median_price=: 1,224 of 32,550 valued rows move, 1,220 to another
@@ -4843,8 +4845,11 @@ would have filled).  In Niger that is 8 acquisitions, all high (6 produced,
 2018-19 or 2021-22, so the #1708 rows above do not move.  =median_price= had
 priced all 8: XOF 480,475,428 -> 475,564,128 (-4,911,300).  =own_price= had
 priced 1, in 2011-12: 431,779,644 -> 430,679,644.  The tuple: 480,836,674
--> 475,825,374 (-5,011,300).  Cold private root, =ef6d7bbe4= against the
-same plus the rule.
+-> 475,825,374 (-5,011,300).  Rechecked on 2026-12-25 between =0cd8a9241= and
+=1ef6f468c=, with an intermediate run that only screens purchases.
+All 203 extra exclusions are outside 2018-19. They leave the three
+valuations unchanged. Of the 4,911,300 removed from the median total
+by screening recipients, 3,462,500 is in 2011-12 and 1,448,800 in 2014-15.
 
 * 2026-11-13 -- crop_production: survey kilograms against their sale prices (GH #1559)
 

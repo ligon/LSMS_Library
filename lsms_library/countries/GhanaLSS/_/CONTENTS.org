@@ -3939,50 +3939,57 @@ mechanism is the additive re-derivation above, and it is considerably worse than
 
 *** 2026-12-20 -- the rewrite is gone: a summed row's =Price= is blank (GH #2104, ruling Q-2104 (c))
 
-/Ruling (maintainer, 2026-12-20, Q-2104 (c)): blank =Price= on the summed
-groups only; every other row keeps its recorded value or its blank./  Both
-additive collapses (=Country._normalize_dataframe_index= and
-=feature._collapse_duplicate_index=) now serve a summed row's =Price= blank,
-since a sum of quotes is no quote, and every other row of the frame its own
-recorded =Price= or blank.  Until then they re-derived
-=Price = Expenditure / Quantity= on every row of a frame holding a duplicate
-key: Victims 1 and 2 above.  The grain audit still counts =Price=
-reconciled, so the blank raises no =GrainCollapseWarning=.  A row that
-stands alone moving back to its recorded quote or blank is the ruling's
-intended outcome, not a regression.
+The two reductions in =country._normalize_dataframe_index= and
+=feature._collapse_duplicate_index= now keep a single report's recorded
+=Price=, including a missing quote. When several reports contribute to a
+sum, the result has no single quote. The library leaves =Price= blank
+even if every report quoted the same price. The grain audit treats this
+as a deliberate reduction (ruling Q-2104 (c), 2026-12-20).
 
-Measured cold, development =de7cdc557= against the change, each in its own
-data root:
-- =Country('GhanaLSS').food_acquired()= is unchanged: 5,328,568 rows, =Price=
-  non-null on 893,800 in both.  Its index is unique, so the core collapse
-  does not run (this trap's "armed and waiting").
-- =food_prices()= is frame-equal in all four =units= modes (=kgvalue= 560,023
-  rows, =unitvalue= 568,130, =unitprice= 190,575, =kgprice= 187,096).
-- =Feature('food_acquired')(['GhanaLSS'])= moves.  Assembly drops =visit=
-  (GH #1008, below), so 4,703,773 rows sum into 1,081,487 (930,882
-  purchased, 150,605 produced) and 624,795 stand alone: 1,706,282 rows, with
-  the index and every other column unchanged.  =Price= changes on 1,638,313
-  of them, and is non-null on 40,017 rather than 1,676,514:
-  - summed rows: 1,052,683 unit values become blank (the other 28,804 were
-    blank already).  150,558 of these rows had at least one recorded quote
-    among their inputs, and for 130,973 every input quoted the same price;
-    the ruling blanks those as well.
-  - rows that stand alone: 584,702 unit values become their recorded blank,
-    40 become their recorded quote, and 888 blanks become their recorded
-    quote.  All 624,795 now serve their own input row's =Price=.
-  - Of the 1,637,385 values blanked, 1,107,464 are Victim 2's fabricated
-    1.0, every =u='Value'= row that carried one (1,063,355 purchased, 44,109
-    produced; 1987-88 71,602, 1988-89 72,649, 1991-92 103,821, 1998-99
-    134,729, 2005-06 231,182, 2012-13 462,186, 2016-17 31,295).  The other
-    529,921 were unit values in a physical unit.  By wave and side, values
-    blanked: 1987-88 20,772
-    produced and 50,830 purchased; 1988-89 23,337 and 49,312; 1991-92 0 and
-    103,821; 1998-99 21,199 and 134,729; 2005-06 26,322 and 231,182; 2012-13
-    42,380 and 462,186; 2016-17 31,900 and 439,415.
-  - 1991-92's recorded farmgate prices (Victim 1) are blank in Feature both
-    before and after: all 28,809 produced rows there have =Expenditure= NaN,
-    so the old re-derivation gave NaN, and no row there serves a =Price=
-    now, so every recorded quote sits on a summed row.
+*Rechecked for v0.21.0 on 2026-12-25.* Comparing =0cd8a9241= with
+=1ef6f468c= from empty data directories includes the 1998-99 correction
+in GH #2376 on both sides. That correction added 117,977 purchase rows
+before pooling and 31,623 after pooling. It explains the change in the
+counts below since the December 20 measurement.
+
+- =Country('GhanaLSS').food_acquired()= keeps =visit=. Its 5,446,545 rows
+  have unique keys and 893,800 recorded prices. Both builds return
+  identical data. The four =food_prices()= calls also agree. The row counts
+  are 560,023 for =kgvalue=, 568,130 for =unitvalue=, 190,575 for
+  =unitprice= and 187,096 for =kgprice=.
+- =Feature('food_acquired')(['GhanaLSS'])= drops =visit= (GH #1008).
+  The 1,737,905 output rows retain the same keys, quantities, spending
+  and derivations. Of these rows, 1,669,936 change =Price=. The count of
+  nonmissing prices falls from 1,708,137 to 40,017.
+- The 4,815,440 reports that share a key form 1,106,800 sums (956,195
+  purchased and 150,605 produced). Of those sums 1,077,996 lose a
+  calculated unit value and 28,804 already lacked one. There was at
+  least one recorded price in 150,558 groups. All contributors agreed
+  on a price in 130,973 groups.
+- Each of the other 631,105 rows keeps its source quote or blank.
+  This removes 591,012 calculated values, replaces 40 values with the
+  recorded price and restores 888 quotes to rows that had a blank.
+- Of the 1,669,008 values that disappear, 1,139,087 were exactly 1
+  because expenditure divided by itself on =u='Value'= rows. Of these,
+  1,094,978 were purchases and 44,109 were own production. The remaining
+  529,921 losses occur in other units.
+
+The last column is a subset of the previous two columns combined.
+
+| Round   | Produced prices removed | Purchased prices removed | Of which currency ratios |
+|---------+-------------------------+--------------------------+--------------------------|
+| 1987-88 |                  20,772 |                   50,830 |                   71,602 |
+| 1988-89 |                  23,337 |                   49,312 |                   72,649 |
+| 1991-92 |                       0 |                  103,821 |                  103,821 |
+| 1998-99 |                  21,199 |                  166,352 |                  166,352 |
+| 2005-06 |                  26,322 |                  231,182 |                  231,182 |
+| 2012-13 |                  42,380 |                  462,186 |                  462,186 |
+| 2016-17 |                  31,900 |                  439,415 |                   31,295 |
+
+The 1991-92 farmgate quotes remain absent from =Feature=. The 28,809
+produced rows there lack =Expenditure=, so the earlier ratio was also
+missing. Every recorded quote in that round belongs to a group of
+several reports. Use the country view to see the original visits.
 
 ** One food vocabulary, not seven: the cross-wave drift (2026-09-05, GH #782)
 

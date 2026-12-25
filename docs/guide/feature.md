@@ -349,6 +349,20 @@ sales, losses and uses without a price are not in these totals.
 
 ## Prices and international units
 
+### Keeping a reported price
+
+The default `Feature("food_acquired")` view can combine several reports.
+It adds their quantities and spending, and leaves `Price` missing because
+the sum has no single survey quote. A row based on one report keeps the
+price recorded there, including a missing price. Dividing expenditure by
+quantity gives a unit value, which can differ from the recorded quote.
+
+For example, `ll.Feature("food_acquired")(["GhanaLSS"])` combines visits.
+To inspect the original quotes and the visits they came from, use
+`ll.Country("GhanaLSS").food_acquired()` and keep the `visit` index level.
+
+### Converting reports to international units
+
 `ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the
 native reports. A country-specific index level such as `visit` becomes a
 column in this cross-country view so individual reports remain available.

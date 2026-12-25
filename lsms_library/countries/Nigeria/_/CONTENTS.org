@@ -7478,37 +7478,40 @@ is font-encoded.  Their CSVs carry no value column for either role -- W1's
 
 * 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
 
-The opt-in non-purchase rungs =median_price= and =own_price= of
-=food_expenditures(basis='total', valuation=...)=
-(=transformations.food_acquired_valued=) now read Site Q's verdict on a
-quantity, in either tail (=quantity_audit.implausible_quantities=, the
-predicate the purchase-gap rung applies under ruling R11), in two places. A
-purchase whose quantity Site Q flags no longer supplies a price (ruling
-Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
-acquisition whose own quantity Site Q flags is left unvalued and counted
-(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
-tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
-and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
-rung would have filled, and per role in the total-basis coverage. Both are
-read-path rules in the library: no configuration of this country changed
-and no cache hash moved.
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
 
-Measured in naira, each rule against its own base. The two overlap (a row the
-donor rule repriced can then be left blank), so they do not add.
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
 
-- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
-  against the same plus the rule): 128 purchases withheld. =median_price=
-  reprices 149 rows in nine rounds (2010Q3 36, 2015Q3 26, 2024Q1 20, ...),
-  none left unvalued, total -34,963.86. =own_price= leaves 3 unvalued
-  (158.60; 2010Q3, 2012Q3), which =('own_price', 'median_price')= prices at
-  the median; that tuple moves 146 rows, total -34,777.73.
-- Recipients (cold private root, =ef6d7bbe4= against the same plus the
-  rule): 180 acquisitions withheld (12 high, 168 low; 146 produced, 34 in
-  kind; 2010Q3 21, 2011Q1 18, 2012Q3 116, 2013Q1 17, 2015Q3 7, 2016Q1 1).
-  =median_price= had priced 179 of them: its total goes 472,400,882.48 ->
-  470,427,182.60 (-1,973,699.89, of which 2011Q1 -1,701,102.69). =own_price=
-  had priced 10 (-1,564,337.32, nearly all 2011Q1). The tuple loses
-  2,194,247.05.
+| =median_price= total (naira) | Amount |
+|-
+| Before the quantity checks | 472,431,757.20 |
+| After checking purchases | 472,396,793.34 |
+| After both checks | 470,423,093.45 |
+
+- Excluding 128 purchases changes 149 median prices in nine rounds,
+  including 36 in 2010Q3, 26 in 2015Q3 and 20 in 2024Q1. The total
+  falls by 34,963.86. Three rows worth 158.60 together lose their own
+  price in 2010Q3 and 2012Q3. With median fallback all three receive
+  a price, 146 prices change and the total falls by 34,777.73.
+- The recipient rule flags 180 acquisitions (12 high and 168 low,
+  of which 146 were produced and 34 received in kind). There are 21
+  in 2010Q3, 18 in 2011Q1, 116 in 2012Q3, 17 in 2013Q1, 7 in 2015Q3
+  and 1 in 2016Q1. The 179 with a median price account for 1,973,699.89,
+  including 1,701,102.69 in 2011Q1. Ten had an own price worth
+  1,564,337.32 together, nearly all in 2011Q1. With median fallback
+  the amount removed is 2,194,247.05.
 
 * Wave 5 household food (GH #2000)
 

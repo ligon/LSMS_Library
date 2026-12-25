@@ -6414,36 +6414,37 @@ a physical unit and no =Expenditure=.  (2018-19: 15,714 / 16,413; 2021-22:
 
 * 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
 
-The opt-in non-purchase rungs =median_price= and =own_price= of
-=food_expenditures(basis='total', valuation=...)=
-(=transformations.food_acquired_valued=) now read Site Q's verdict on a
-quantity, in either tail (=quantity_audit.implausible_quantities=, the
-predicate the purchase-gap rung applies under ruling R11), in two places. A
-purchase whose quantity Site Q flags no longer supplies a price (ruling
-Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
-acquisition whose own quantity Site Q flags is left unvalued and counted
-(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
-tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
-and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
-rung would have filled, and per role in the total-basis coverage. Both are
-read-path rules in the library: no configuration of this country changed
-and no cache hash moved.
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
 
-Measured in XOF, each rule against its own base. The two overlap (a row the
-donor rule repriced can then be left blank), so they do not add.
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
 
-- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
-  against the same plus the rule): 31 purchases withheld. =median_price=
-  reprices 43 rows, all 2014-15, none left unvalued, total +961.43 (the
-  =tests/test_gh1983_mali_food_live.py= pin moved with it). =own_price=
-  leaves 1 unvalued (18.92), which =('own_price', 'median_price')= prices at
-  the median; that tuple moves 22 rows, total +3,402.51.
-- Recipients (cold private root, =ef6d7bbe4= against the same plus the
-  rule): 25 acquisitions withheld, all 2014-15 and all high (20 produced, 5
-  in kind; quantities 700 to 6,000). =median_price= had priced 24 of them:
-  its total goes 512,848,472.33 -> 483,220,028.04 (-29,628,444.29).
-  =own_price= had priced 6 (-4,740,000). The tuple loses 31,121,777.62. The
-  2018-19 and 2021-22 rounds do not move.
+| =median_price= total (XOF) | Amount |
+|-
+| Before the quantity checks | 512,847,510.90 |
+| After checking purchases | 512,848,472.33 |
+| After both checks | 483,220,028.04 |
+
+- Excluding 31 purchases changes 43 median prices, all in 2014-15,
+  adding 961.43 to the total. One row worth 18.92 loses its own
+  price. With median fallback that row receives a price, 22 prices
+  change and the total rises by 3,402.51.
+- The recipient rule flags 25 high quantities, all in 2014-15 (20
+  produced and 5 received in kind, ranging from 700 to 6,000). The
+  24 with a median price account for 29,628,444.29. Six had an own
+  price worth 4,740,000 together. With median fallback the amount
+  removed is 31,121,777.62. The two later rounds are unchanged.
 - The =tests/test_gh1983_mali_food_live.py= pin of the 2014-15 =Feature=
   total under =median_price= moves with the recipient rule: 108,528 ->
   108,506 rows, XOF 253,256,251.59 -> 223,627,807.30.

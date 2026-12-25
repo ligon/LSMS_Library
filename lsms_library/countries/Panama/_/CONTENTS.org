@@ -1154,32 +1154,35 @@ the library reads them today.  A correct decode needs a per-file
 
 * 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
 
-The opt-in non-purchase rungs =median_price= and =own_price= of
-=food_expenditures(basis='total', valuation=...)=
-(=transformations.food_acquired_valued=) now read Site Q's verdict on a
-quantity, in either tail (=quantity_audit.implausible_quantities=, the
-predicate the purchase-gap rung applies under ruling R11), in two places. A
-purchase whose quantity Site Q flags no longer supplies a price (ruling
-Q-2084, the full donor rule, maintainer 2026-12-20). A produced or gifted
-acquisition whose own quantity Site Q flags is left unvalued and counted
-(ruling Q-2084r, maintainer 2026-12-21, "Blank and count, like R11"): per
-tail in =attrs['valuation_sources']= (=candidates_quantity_implausibly_high=
-and =_low=), in =attrs['valuation_withheld_candidates']= with the amount a
-rung would have filled, and per role in the total-basis coverage. Both are
-read-path rules in the library: no configuration of this country changed
-and no cache hash moved.
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
 
-Measured in balboas, each rule against its own base. The two overlap (a row the
-donor rule repriced can then be left blank), so they do not add.
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
 
-- Donor rule (warm private root, the sweep's =5569ab5b8= plus =af1997cd9=
-  against the same plus the rule): 66 purchases withheld. =median_price=
-  reprices 264 rows, all 2008, none left unvalued, total -0.84. =own_price=
-  leaves 1 unvalued (0.0016), which =('own_price', 'median_price')= prices
-  at the median; that tuple moves 223 rows, total +0.28.
-- Recipients (cold private root, =ef6d7bbe4= against the same plus the
-  rule): 20 acquisitions withheld (9 high, 11 low; 9 in kind, 6 produced, 5
-  =other=; 1997 1, 2003 2, 2008 17). =median_price= had priced all 20: its
-  total goes 1,571,729.28 -> 1,532,486.74 (-39,242.54; 2003 -27,820.80, 2008
-  -11,159.25, 1997 -262.50). =own_price= had priced none. The tuple loses
-  the same 39,242.54.
+| =median_price= total (balboas) | Amount |
+|-
+| Before the quantity checks | 1,571,730.13 |
+| After checking purchases | 1,571,729.28 |
+| After both checks | 1,532,486.74 |
+
+- Excluding 66 purchases changes 264 median prices, all in 2008,
+  lowering the total by 0.84. One row worth 0.0016 loses its own
+  price. With median fallback that row receives a price, 223 prices
+  change and the total rises by 0.28.
+- The recipient rule flags 20 acquisitions (9 high and 11 low, of
+  which 9 were in kind, 6 produced and 5 labelled =other=). One
+  was in 1997, two in 2003 and 17 in 2008. All had a median price
+  and none had an own price. The reduction with either median option
+  is 39,242.54 (262.50 in 1997, 27,820.80 in 2003 and 11,159.25 in
+  2008, each rounded independently).
