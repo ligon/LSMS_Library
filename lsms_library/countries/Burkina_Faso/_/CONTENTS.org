@@ -6289,6 +6289,16 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   the stock Site Q names.  The 19 =coded= and 8 =gate-yes-blank= uses are not valued
   (=not_reported=).  No sale bears the F4 sack signature (its sacks state no mass); the 4
   priced sales Site Q names donate nothing.
+  Since 2026-12-24 a sale priced more than 10 times above or below the median of at least three
+  other selling households prices nothing: 21 sales (5 above, 16 below), 39 uses left blank, so
+  10,282 are valued.  The total goes from FCFA 527.8 to 529.5 million.  883 uses (4.7% of the
+  value) are priced from fewer than three sellers and 12 (0.04%) from an own sale nobody could be
+  compared with; both are kept, and named in =valuation_caution=.  One sorghum sale kept the crop's
+  prices per kilogram too far apart (91 times, now 5) for a weight; without it 7,631 uses have
+  =price_implied= kilograms, not 6,211.  Not caught: a sale whose price
+  per unit is ordinary and whose recorded kilograms are not (70 =Plat yorouba= of groundnut, 3
+  kg), which prices 6 uses in another unit at 11 to 56 times the usual price per kilogram (0.7%
+  of the value).  The counts above are from before this.
 - *Catch-all units and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Autre= and =Autres (à préciser)= this country's catch-all units, and the
     valuation reads those names.  No value moves: none of the 883 uses in them was valued.
