@@ -725,7 +725,8 @@
     called with its guards: a country's catch-all unit, a factor above 250 kg
     (carts to 682 kg, granaries uncapped) and a row whose own weight was
     refused are not served.  The sales are the valuation's donors (reported,
-    positive quantity and value, not flagged by Site Q), less F4 sacks; in
+    positive quantity and value, not flagged by Site Q, not more than 10
+    times off the other sellers' price), less F4 sacks; in
     Ethiopia W1-W3 the section 12 sales too.  State-matched (t,j,state,u); the
     rung's t,j,u cell, which pools states, is accepted only where neither the
     use nor any of those sales of the crop records a state.  Ranked below a
@@ -791,6 +792,21 @@
         (Quantity_sold, Sale_price) donates nothing
       basis: modelling-choice
       evidence: "maintainer rulings Q6 (a) and (b) and Q8-4, 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"
+    - &crop_value_price_screen
+      text: >-
+        a sale priced more than 10 times above or below the median of at least
+        three other households (one vote each; the same crop, state and unit in
+        the wave, else the crop and state per kilogram, else the crop in any
+        state per kilogram) is wrong in its price, quantity or unit: it prices
+        nobody's use, and a use of its own household that it would have priced
+        is left blank and counted, not given the median, since the same mistake
+        may run through the household's record.  It is kept where its price is
+        within 3 times of the median of at least three other households of its
+        cluster, on the basis that failed it, whether or not their own sales are
+        outside the band.  A sale with fewer other sellers
+        to compare keeps its price
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015); 10x is #1559's band, quantity_audit.SURVEY_KG_PRICE_BAND; crop_valuation.SALE_PRICE_BAND; neighbours: same day, crop_valuation.NEIGHBOUR_BAND"
 
 ::crop_disposition::value-own-sale-price-kg:
   countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
@@ -803,7 +819,7 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-median-sale-price-unit:
   countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
@@ -817,7 +833,7 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-unit:
   countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
@@ -833,6 +849,15 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - &crop_value_few_sellers
+      text: >-
+        a median over one or two selling households is served, and marked
+        priced_from_fewer_than_three_sellers in valuation_caution so a user can
+        drop it (a cell of 10 sales can have so few sellers too, and is marked
+        alike)
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015)"
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it; the cell's count rides in valuation_inputs
@@ -851,7 +876,7 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-kg:
   countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
@@ -865,6 +890,8 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - *crop_value_few_sellers
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it

@@ -1005,8 +1005,10 @@ Columns:
       optional: true
       note: >-
         Whether the household still holds a plot it listed in an earlier
-        interview. False rows describe a plot given up: they have no area and
-        are not part of the current farm. NA is a plot not listed before, no
+        interview, as of the day of this interview and not for the season of
+        the row. False rows describe a plot given up: they have no area and
+        are not part of the current farm, and the interview did not ask about
+        their crops, labour or inputs. NA is a plot not listed before, no
         answer, or a round that does not ask, so NA does not mean held.
         Tanzania 2020-21 `long rains` rows only.
     NoLongerHeldReason:
@@ -1014,8 +1016,8 @@ Columns:
       optional: true
       note: >-
         Why the household no longer holds the plot; asked where `StillHeld` is
-        False. `stopped_renting` covers sharecropping too. The survey does not
-        say who took a plot that was `taken`.
+        False. `stopped_renting` is "STOPPED RENTING/SHARECROPPING". The
+        survey does not say who took a plot that was `taken`.
       spellings:
         sold: []
         abandoned: []
@@ -1023,6 +1025,17 @@ Columns:
         redistributed_by_village: []
         given_away: []
         stopped_renting: []
+    Certificate:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household has a certificate or other title document for the
+        plot. False is a recorded "no", or a plot coded as not owned; NA is not
+        known, never "no". In Tanzania NA includes plots with no answer on how
+        they were acquired (`long rains`, 275 in 2019-20 and 961 in 2020-21, of
+        which 951 were given up) and land allocated by the village council in
+        2020-21 (187 `long rains` and 33 `short rains` rows), where the form
+        asks for the certificate and the release has no answer to that question.
     Derivation:
       type: str
       optional: true
@@ -1419,7 +1432,8 @@ Columns:
       required: true
       note: |
         True for a recall question about earlier seasons (Malawi 2024-25 X09b /
-        X19b), served at the interview `t`, never moved to the recalled wave.
+        X19b; Nigeria 2023-24, the past 5 seasons), served at the interview
+        `t`, never moved to the recalled wave.
     Code:
       type: str
       optional: true
@@ -1448,20 +1462,48 @@ Columns:
         The question's subject.  Union tokens where an instrument asks a union
         (crops_or_land "own or cultivate"; fishing_or_fish_trading); splitting
         one would invent answers it did not ask.
+        crops: grew crops or cultivated land.  land_not_cultivated: OWNS land
+        that was not cultivated (Tanzania; Nigeria 2010-11 to 2015-16).
+        land_not_cultivated_own_or_use: owns OR USES such land, with dwelling
+        plots, pasture, forest and business plots named as examples (Nigeria
+        2018-19 and 2023-24): a wider question, with a higher share of Yes.
+        livestock: raises, keeps or owns any livestock (each country's own
+        wording is in its CONTENTS.org).  livestock_not_kept: owns livestock
+        that members of the household do not keep (Nigeria).
+        livestock_or_fishing: one question about livestock, poultry or fishery
+        (Uganda 2005-06 and 2009-10), whose Yes may be fishing alone.
+        cattle_and_pack_animals, small_animals (goats, sheep, pigs) and
+        poultry (with bees or rabbits, as the form says): the gates of
+        Uganda's three animal sections.  A No to one is not a No to livestock.
+        They name what the question asks about, not a species of the
+        `livestock` table's `animal`.
+        agriculture: one question about any farm activity: crops or livestock
+        (Uganda 2010-11), and fish farming too (Nigeria 2012-13 and 2015-16).
+        A Yes does not say which.
       spellings:
         crops: []
         crops_or_land: []
         land_not_cultivated: []
+        land_not_cultivated_own_or_use: []
         permanent_crops: []
         livestock: []
         livestock_not_kept: []
+        livestock_or_fishing: []
+        cattle_and_pack_animals: []
+        small_animals: []
+        poultry: []
         fishing: []
         fish_trading: []
         fishing_or_fish_trading: []
         agriculture: []
     reference:
       type: str
-      note: The question's period, as a role; the resolved period is in `Season`.
+      note: |
+        The question's period, as a role; the resolved period is in `Season`.
+        season_1 / season_2 are the calendar year's first / second cropping
+        season (Uganda), not the first / second one asked.
+        since_last_interview: since the previous visit of the same round
+        (Nigeria post-harvest: since the post-planting visit).
       spellings:
         current: []
         unstated: []
@@ -1477,6 +1519,8 @@ Columns:
         campaign: []
         12_months: []
         6_months: []
+        3_months: []
+        since_last_interview: []
         past_5_seasons: []
         retro_1: []
         retro_2: []
@@ -1488,7 +1532,7 @@ Columns:
       note: |
         cover: a household-questionnaire screen.  agriculture-module: a gate
         inside the agriculture, livestock or fishery form.  plot-roster: the
-        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01).
+        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01, Nigeria 11A).
       spellings:
         cover: []
         agriculture-module: []
@@ -3230,11 +3274,32 @@ Columns:
         kilograms), `no_quantity`, `sale_value_missing`,
         `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q
         flags its Quantity or Quantity_kg, ruling Q6 (a)),
+        `own_sale_price_implausible` (the household's own sale that would
+        have priced it is more than 10x above or below the median price of
+        at least three other households, and not within 3x of that of at
+        least three others in its cluster; rulings of 2026-12-24),
+        `only_implausible_sale_prices` (only such sales, of other
+        households, could price it),
         `no_sale_of_crop` (no priced sale of the crop in the wave),
         `no_sale_in_state` (none in its state; no state conversion is
         ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
         `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
         every valued row.
+    valuation_caution:
+      type: str
+      optional: true
+      note: |
+        Valued calls only; ruling of 2026-12-24.  On a `sold` row, what
+        comparing its price with the median of at least three other
+        households found: `sale_price_implausibly_high` /
+        `sale_price_implausibly_low` (more than 10x away: the sale is served
+        as recorded and prices nothing; a sale within 3x of the median of
+        at least three other households of its cluster is kept, and has NA
+        here), or `sale_price_not_compared` (too
+        few other sellers: it keeps its price).  On a use that has a value,
+        a weakness of the price: `priced_from_fewer_than_three_sellers` (a
+        median over one or two households) or `own_sale_price_not_compared`
+        (priced only by own sales that could not be compared).  NA otherwise.
   plantings:
     # GH #2293; guide: docs/guide/plantings.md.
     PlotAreaPlanted:
@@ -3243,8 +3308,10 @@ Columns:
       note: |
         The planted area of the whole PLOT at this visit, in HECTARES, as
         `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
-        crops: take one value per plot and visit.  An implausible value is
-        served; the quantity screen flags only the largest.  NA where not recorded.
+        crops: take one value per plot and visit.  Where the crops of a plot carry
+        different areas each is served and `UnevenPlotAreaWarning` counts the
+        plots.  An implausible value is served; the quantity screen flags only
+        the largest.  NA where not recorded.
     AreaUnit:
       type: str
       required: true
@@ -3264,7 +3331,7 @@ Columns:
         The percent of the plot's area under this crop, as recorded and
         never renormalised: a plot's answers need not sum to 100.  NA is no
         answer.  On a pure stand the question is skipped, so `intercropped`
-        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        tells a missing share from a pure stand; five visits of Uganda record
         100 on most pure stands.
   plot_labor:
     Derivation:
