@@ -1432,7 +1432,8 @@ Columns:
       required: true
       note: |
         True for a recall question about earlier seasons (Malawi 2024-25 X09b /
-        X19b), served at the interview `t`, never moved to the recalled wave.
+        X19b; Nigeria 2023-24, the past 5 seasons), served at the interview
+        `t`, never moved to the recalled wave.
     Code:
       type: str
       optional: true
@@ -1461,20 +1462,48 @@ Columns:
         The question's subject.  Union tokens where an instrument asks a union
         (crops_or_land "own or cultivate"; fishing_or_fish_trading); splitting
         one would invent answers it did not ask.
+        crops: grew crops or cultivated land.  land_not_cultivated: OWNS land
+        that was not cultivated (Tanzania; Nigeria 2010-11 to 2015-16).
+        land_not_cultivated_own_or_use: owns OR USES such land, with dwelling
+        plots, pasture, forest and business plots named as examples (Nigeria
+        2018-19 and 2023-24): a wider question, with a higher share of Yes.
+        livestock: raises, keeps or owns any livestock (each country's own
+        wording is in its CONTENTS.org).  livestock_not_kept: owns livestock
+        that members of the household do not keep (Nigeria).
+        livestock_or_fishing: one question about livestock, poultry or fishery
+        (Uganda 2005-06 and 2009-10), whose Yes may be fishing alone.
+        cattle_and_pack_animals, small_animals (goats, sheep, pigs) and
+        poultry (with bees or rabbits, as the form says): the gates of
+        Uganda's three animal sections.  A No to one is not a No to livestock.
+        They name what the question asks about, not a species of the
+        `livestock` table's `animal`.
+        agriculture: one question about any farm activity: crops or livestock
+        (Uganda 2010-11), and fish farming too (Nigeria 2012-13 and 2015-16).
+        A Yes does not say which.
       spellings:
         crops: []
         crops_or_land: []
         land_not_cultivated: []
+        land_not_cultivated_own_or_use: []
         permanent_crops: []
         livestock: []
         livestock_not_kept: []
+        livestock_or_fishing: []
+        cattle_and_pack_animals: []
+        small_animals: []
+        poultry: []
         fishing: []
         fish_trading: []
         fishing_or_fish_trading: []
         agriculture: []
     reference:
       type: str
-      note: The question's period, as a role; the resolved period is in `Season`.
+      note: |
+        The question's period, as a role; the resolved period is in `Season`.
+        season_1 / season_2 are the calendar year's first / second cropping
+        season (Uganda), not the first / second one asked.
+        since_last_interview: since the previous visit of the same round
+        (Nigeria post-harvest: since the post-planting visit).
       spellings:
         current: []
         unstated: []
@@ -1490,6 +1519,8 @@ Columns:
         campaign: []
         12_months: []
         6_months: []
+        3_months: []
+        since_last_interview: []
         past_5_seasons: []
         retro_1: []
         retro_2: []
@@ -1501,7 +1532,7 @@ Columns:
       note: |
         cover: a household-questionnaire screen.  agriculture-module: a gate
         inside the agriculture, livestock or fishery form.  plot-roster: the
-        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01).
+        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01, Nigeria 11A).
       spellings:
         cover: []
         agriculture-module: []
