@@ -428,6 +428,7 @@
   "tests/test_shocks_malawi_iraq_food_effects.py": 14,
   "tests/test_table_structure.py": 654,
   "tests/test_tanzania_community_cluster_xwalk.py": 16,
+  "tests/test_tanzania_input_payments.py": 47,
   "tests/test_tanzania_labor_singletons_20261109.py": 18,
   "tests/test_tanzania_queue_refill_20261109.py": 15,
   "tests/test_togo_2021_wave.py": 180,
