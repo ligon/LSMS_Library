@@ -785,3 +785,31 @@ def test_only_the_requested_wave_can_satisfy_a_fallback(survey, monkeypatch, pee
     assert got.groupby(level='t').x.sum().to_dict() == {GOOD: float(GOOD), BAD: float(BAD)}
     assert (calls == ['make']) == (peer == 'direct')
     assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+
+
+@pytest.mark.parametrize("output", ["wave", "private", "country"])
+@pytest.mark.parametrize("column", [False, True])
+@pytest.mark.parametrize("label", [BAD, int(BAD)])
+def test_script_year_matches_the_served_wave_and_warm_subset(
+        survey, monkeypatch, output, column, label):
+    survey.script()
+    survey.fault = 'missing'
+
+    def produce(argv, *args, **kwargs):
+        path = {"wave": survey.cache.parent.parent / BAD / '_/facts.parquet',
+                "private": Path(kwargs['env'][C._WAVE_RESULT]),
+                "country": survey.cache}[output]
+        frame = pd.DataFrame({'t': [label], 'i': ['invented'], 'x': [7.0]}).set_index(['t', 'i'])
+        if column:
+            frame = frame.reset_index('t')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        L.to_parquet(frame, path, absolute_path=True)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(C.subprocess, 'run', produce)
+    both = survey.load([GOOD, BAD])
+    assert both.groupby(level='t').x.sum().to_dict() == {GOOD: float(GOOD), BAD: 7.0}
+    assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+    survey.getters.clear()
+    assert survey.load([BAD]).x.tolist() == [7.0]
+    assert not survey.getters

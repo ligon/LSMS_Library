@@ -726,3 +726,13 @@ def test_cache_clear_leaves_the_lock_file_and_works_during_a_build(survey):
         holder.kill()
         holder.wait()
     assert survey.facts() == {A: 1.0, B: 1.0}
+
+
+def test_a_physical_integer_year_matches_a_logical_string_wave(survey):
+    code = SCRIPT.format(wave=B, value=3.0)
+    survey.script.write_text(code.replace(f'"{B}"', B))
+    direct = survey.country()[B].grab_data("facts")
+    assert direct.index.get_level_values("t").tolist() == [B]
+    assert direct.x.tolist() == [3.0]
+    assert survey.facts() == {A: 1.0, B: 3.0}
+    assert survey.facts([B]) == {B: 3.0}
