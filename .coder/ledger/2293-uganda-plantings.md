@@ -77,3 +77,41 @@ on 2026-12-23.
   `counted` and `n_judged` for this; `rows` keeps its meaning.
 - Seven plots of 60 to 100 acres are served and not flagged: the guide and `CONTENTS.org`
   say so. No served value changed.
+
+## 2011-12, 2013-14 and 2015-16 (2026-12-24, base development `e6b0f78b5`)
+
+Built as planned for the coordinator; the three choices are the maintainer's to confirm.
+
+| quantity | decision | reason |
+|---|---|---|
+| builder | `plantings_for_wave` extended with `source_refs` | without it (2018-19, 2019-20) every irregular line still stops the build |
+| line without parcel or plot | `unknown_plot` (`_plot_key`) | canonical sentinel, used by `crop_production`, `plot_inputs`, `plot_labor`, `crop_disposition` |
+| line without crop, or code 0 | `unknown_crop` | canonical sentinel; `crop_disposition` and, for code 0, `plot_inputs` use it |
+| repeated identity | `/row:<source>:<position>` on every member | the `*_obs` rule in `data_info.yml`, and `crop_disposition_for_wave` |
+| code 790 | `Watermelon` in `harmonize_crop` | the files' value label; the spelling of Uganda's food table, Nigeria, Ethiopia, Guatemala and Togo |
+| uneven areas | served as recorded, `UnevenPlotAreaWarning` | nothing in the file says which is right; on the read path, so it is told on a warm read too |
+| one area per plot | guide recipe: plots with one distinct answer, not `unknown_plot` | `first()` picks one of several answers by row order |
+
+- `plot_inputs.j` moves on 11 seed rows, `790` to `Watermelon`. That is the one change to another table.
+- The registry has no "not served" route for this table: `load_not_served` belongs to
+  `farm_participation`. 2005-06's reason is in `CONTENTS.org` and the guide.
+
+## 2009-10 and 2010-11 (2026-12-24, a commit of its own)
+
+| quantity | decision | reason |
+|---|---|---|
+| codes 910 to 950 | left out, 1,678 lines, `Uganda::plantings::land-use-lines-left-out` | no crop; no later round lists them |
+| codes 960, 990 | served | planted or other trees; the code list names natural forest trees apart |
+| line with a crop and no answer | served, answers NA | 2018-19 and 2019-20 serve theirs; in 2009-10, 226 of the 253 have a harvest line. The plan had left them out |
+| line with no crop and no answer | left out, 3,689 lines of 2009-10 | says nothing about a planting |
+| codes no list has (2009-10 visit B only) | `unknown_crop`, code kept in `planting_obs` | as `crop_disposition`; `plot_inputs` serves the code itself |
+
+`git revert` of this commit alone gives back the three-round table.
+
+## 2005-06, corrected after review (2026-12-24)
+
+The first text left 2005-06 out because its area is "fallow included". That was wrong: the
+manual gives fallow a line of its own, the file has those lines (1,792 and 1,759 with codes 910
+to 950), and the manuals of 2005-06 to 2019-20 define the area in the same words. The real
+differences are the form's question, two areas at visit B and a harvest without plots. They
+are in `CONTENTS.org`. The choice is the maintainer's.

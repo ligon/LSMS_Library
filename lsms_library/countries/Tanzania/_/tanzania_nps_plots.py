@@ -86,6 +86,11 @@ NO_LONGER_HELD_REASON = MappingProxyType({
     1: 'sold', 2: 'abandoned', 3: 'taken', 4: 'redistributed_by_village',
     5: 'given_away', 6: 'stopped_renting'})
 
+# Acquisition codes (ag3a_25, ag3b_25) that the printed form sends to the
+# certificate question (28a) although the release holds no answer to it, by
+# catalogue number.  2020-21: 4, land allocated by the village council.
+CERTIFICATE_UNANSWERED = MappingProxyType({5639: frozenset({4})})
+
 # NPS-UPD Basic Information Document, PDF p. 14, "Revisions to disseminated NPS
 # data": "CASE 1: y3_hhid = "1875-105" was corrected to y3_hhid = "1877-001".
 # CASE 2: y3_hhid = "2431-105" was corrected to y3_hhid = "2432-006"."
@@ -717,6 +722,22 @@ def plot_control(history, roster, detail, household='y5_hhid', plot='plot_id'):
     return out
 
 
+def certificate_unknown(detail, colmap, unanswered=frozenset()):
+    """Rows of a 2019-20 or 2020-21 detail member (3A or 3B) whose certificate
+    is unknown, where ``plot_features_for_wave`` codes False (GH #2427):
+
+    - how the plot was acquired and both title questions are blank (the WB code
+      leaves these missing too).  With a title answer but no acquisition the
+      False stays; no released row is like that; or
+    - the plot was acquired in a way in ``unanswered`` and the certificate
+      question (28a) is blank.  The documents question (28d) may be answered:
+      it asks about other documents, so it does not settle this one.
+    """
+    acquired, cert, other = (_num(detail[colmap[c]]) for c in ('acquire', 'legal_cert', 'cert_other'))
+    return cert.isna() & ((acquired.isna() & other.isna())
+                          | acquired.isin(list(unanswered)).fillna(False))
+
+
 def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gates,
                          plot_features_for_wave, members, history=None):
     """Both seasons' rows for 2019-20 or 2020-21.
@@ -741,8 +762,9 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     ``(roster, 3a, 3b)`` member names.
 
     Long rows also carry ``SeasonUse`` (3A), and ``StillHeld`` and
-    ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given.
-    Short rows leave all three NA (GH #2427).  Returns ``(frame, report)``.
+    ``NoLongerHeldReason`` where ``history`` (2020-21's ag_sec_01) is given;
+    short rows leave all three NA (GH #2427).  ``Certificate`` is NA, not
+    False, where :func:`certificate_unknown`.  Returns ``(frame, report)``.
     """
     from lsms_library.local_tools import format_id
 
@@ -766,11 +788,17 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     # By key: plot_features_for_wave merges the two members and may reorder them.
     use = pd.Series(season_use(sec3a[colmap['use']]).to_numpy(), dtype='string',
                     index=_keys(zip(sec3a[hh].apply(format_id), sec3a[pl].apply(format_id))))
+    if not use.index.is_unique:
+        raise ValueError(f'plot_features {t}: duplicate 3A keys')
     long['SeasonUse'] = use.reindex(joined.index).to_numpy()
     if history is not None:
         control = plot_control(history, sec02, sec3a, hh, pl).reindex(joined.index)
         for column in control:
             long[column] = control[column].array
+    unanswered = CERTIFICATE_UNANSWERED.get(catalog, frozenset())
+    # Includes every plot given up: 3A asked nothing about those.
+    unknown = use.index[certificate_unknown(sec3a, colmap, unanswered).to_numpy()]
+    long.loc[joined.index.isin(unknown), 'Certificate'] = pd.NA
     long = _finish(long.reset_index(level='t', drop=True), t, LONG)
 
     b_keys = _keys(zip(sec3b[colmap3b['hhid']].apply(format_id),
@@ -804,6 +832,8 @@ def modern_plot_features(t, catalog, sec02, sec3a, sec3b, colmap, colmap3b, gate
     # sets Certificate False wherever the acquisition answer is blank.
     unasked = ~short.index.isin(answered)
     short.loc[unasked, [c for c in ATTRIBUTES if c in short]] = pd.NA
+    unknown = b_keys[certificate_unknown(sec3b, colmap3b, unanswered).to_numpy()]
+    short.loc[short.index.isin(unknown), 'Certificate'] = pd.NA
     said_yes = {(False, True): f'{catalog}/{members[2]}',
                 (True, True): f'{catalog}/{members[0]}{MULTI_SEP}{catalog}/{members[2]}'}
     short['SourceMember'] = [said_yes[(k in by_roster, k in by_module)] for k in short.index]

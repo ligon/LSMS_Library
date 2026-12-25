@@ -931,6 +931,63 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-22'
 
+Uganda::plantings::empty-lines-left-out:
+  waves: ['2009-10', '2013-14']
+  rows: 0
+  rule: >-
+    A deletion.  A line of the plot-crop roster (AGSEC4A, AGSEC4B) with no crop, no
+    planted area, no crop stand and no crop share says nothing about a planting, and
+    plantings does not serve it: 1,493 lines of 2009-10 visit A, 2,196 of 2009-10 visit B
+    and 2 of 2013-14 visit B.  In 2009-10 visit B, 219 of them hold a code that the crop list does
+    not have (42 on most), which names no crop.  A line that names a crop stays, with
+    its missing answers NA.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
+  raw_variables: [HHID, parcelID, plotID, cropID, a4aq2, a4aq4, a4aq6, a4aq7, a4aq8, a4aq9,
+                  a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9]
+  assumptions:
+    - text: >-
+        The line is an unused line of the form and not a planting whose answers were lost.
+        The two of 2013-14 hold only a household, a parcel and a line number.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A and AGSEC4B of 2009-10 and AGSEC4B of 2013-14.
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
+Uganda::plantings::land-use-lines-left-out:
+  waves: ['2009-10', '2010-11']
+  rows: 0
+  rule: >-
+    A deletion.  The rosters of 2009-10 and 2010-11 also list land without a crop: natural pasture
+    (910), improved pasture (920), fallow (930), bush (940) and natural forest trees (950).
+    plantings holds land under crops and leaves these lines out: 319 and 373 in 2009-10,
+    visits A and B, and 529 and 457 in 2010-11.  Fallow is 1,502 of the 1,678.  Plantation
+    trees (960) and other forest trees (990) stay.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_land_use
+  raw_variables: [HHID, a4aq6, a4bq6, cropID]
+  assumptions:
+    - text: >-
+        The planted area is land under a crop, so fallow, pasture, bush and natural forest
+        are not part of it.  No later round lists them, and served here they would make the
+        planted area of two rounds a different quantity.
+      basis: modelling-choice
+      evidence: >-
+        Both forms ask in the header of Section 4 about "all crops, including perennial
+        crops (e.g. fruits) and fallow land"; the 2010 manual gives a fallow plot
+        its own line (example, PDF p. 19).
+    - text: >-
+        Codes 960 "Plantation trees" and 990 "Other forest trees" are planted trees.  The code list
+        names natural forest trees apart (950), so 990 is read as other trees that a
+        household grows.  Its wording does not say "planted".  48 lines; 45 of the
+        47 with an area are of an acre or less.
+      basis: modelling-choice
+      evidence: >-
+        Crop codes, 2010 agriculture manual, Annex 2 (PDF p. 31), and the same list in the
+        2009-10 manual (World Bank catalogue 1001).
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
 # A recorded total is not an item.  What it holds beyond its items is served; the total is not.
 Uganda::nonfood_expenditures::health-not-itemised:
   waves: ['2018-19', '2019-20']

@@ -1005,8 +1005,10 @@ Columns:
       optional: true
       note: >-
         Whether the household still holds a plot it listed in an earlier
-        interview. False rows describe a plot given up: they have no area and
-        are not part of the current farm. NA is a plot not listed before, no
+        interview, as of the day of this interview and not for the season of
+        the row. False rows describe a plot given up: they have no area and
+        are not part of the current farm, and the interview did not ask about
+        their crops, labour or inputs. NA is a plot not listed before, no
         answer, or a round that does not ask, so NA does not mean held.
         Tanzania 2020-21 `long rains` rows only.
     NoLongerHeldReason:
@@ -1014,8 +1016,8 @@ Columns:
       optional: true
       note: >-
         Why the household no longer holds the plot; asked where `StillHeld` is
-        False. `stopped_renting` covers sharecropping too. The survey does not
-        say who took a plot that was `taken`.
+        False. `stopped_renting` is "STOPPED RENTING/SHARECROPPING". The
+        survey does not say who took a plot that was `taken`.
       spellings:
         sold: []
         abandoned: []
@@ -1023,6 +1025,17 @@ Columns:
         redistributed_by_village: []
         given_away: []
         stopped_renting: []
+    Certificate:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household has a certificate or other title document for the
+        plot. False is a recorded "no", or a plot coded as not owned; NA is not
+        known, never "no". In Tanzania NA includes plots with no answer on how
+        they were acquired (`long rains`, 275 in 2019-20 and 961 in 2020-21, of
+        which 951 were given up) and land allocated by the village council in
+        2020-21 (187 `long rains` and 33 `short rains` rows), where the form
+        asks for the certificate and the release has no answer to that question.
     Derivation:
       type: str
       optional: true
@@ -3243,8 +3256,10 @@ Columns:
       note: |
         The planted area of the whole PLOT at this visit, in HECTARES, as
         `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
-        crops: take one value per plot and visit.  An implausible value is
-        served; the quantity screen flags only the largest.  NA where not recorded.
+        crops: take one value per plot and visit.  Where the crops of a plot carry
+        different areas each is served and `UnevenPlotAreaWarning` counts the
+        plots.  An implausible value is served; the quantity screen flags only
+        the largest.  NA where not recorded.
     AreaUnit:
       type: str
       required: true
@@ -3264,7 +3279,7 @@ Columns:
         The percent of the plot's area under this crop, as recorded and
         never renormalised: a plot's answers need not sum to 100.  NA is no
         answer.  On a pure stand the question is skipped, so `intercropped`
-        tells a missing share from a pure stand; Uganda 2018-19 visit B records
+        tells a missing share from a pure stand; three visits of Uganda record
         100 on most pure stands.
   plot_labor:
     Derivation:

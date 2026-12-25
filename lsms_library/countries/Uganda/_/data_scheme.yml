@@ -451,11 +451,13 @@ Data Scheme:
     source_variable: str
   plantings:
     # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
-    # 2018-19 and 2019-20.  One row per crop listed on a plot at a visit,
-    # harvested or not.  PlotAreaPlanted is the whole PLOT's planted area in
+    # 2009-10 to 2019-20.  One row per crop listed on a plot at a visit,
+    # harvested or not; the fallow, pasture, bush and natural forest lines of
+    # 2009-10 and 2010-11 are left out.  PlotAreaPlanted is the whole PLOT's planted area in
     # HECTARES (asked in acres, AreaUnit), repeated on each of its crops:
-    # never sum it over crops.  planting_obs is `reported:crop_code:<n>`, the
-    # roster's crop code.  Join to crop_production
+    # never sum it over crops.  Before 2018-19 the crops of 948 plots
+    # carry different areas; UnevenPlotAreaWarning counts them.
+    # planting_obs is `reported:crop_code:<n>`, the roster's crop code (with the file row on a repeated line).  Join to crop_production
     # on (t, i, plot_id, j, season).  See uganda.plantings_for_wave, CONTENTS.org
     # and docs/guide/plantings.md.
     index: (t, i, plot_id, j, season, planting_obs)
