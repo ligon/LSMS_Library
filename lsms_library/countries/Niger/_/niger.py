@@ -1992,20 +1992,22 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
             + numeric.astype('Int64').astype('string'))
 
 
-# Answers of the 2011-12 input lines that are served as missing (GH #2395, maintainer 2026-12-24).  The
-# dry season, December 2010 to May 2011 (3C), is the EARLIER one; the rains of 2011 (2C) follow it,
-# although they come first on the form.
+# Answers of the 2011-12 input lines that are served as missing (GH #2395 and #2475, maintainer
+# 2026-12-24).  The dry season, December 2010 to May 2011 (3C), is the EARLIER one; the rains of 2011
+# (2C) follow it, although they come first on the form.
 PURCHASE_IN_BOTH_SEASONS = 'Niger::plot_inputs::purchase-in-both-seasons'
 USE_IN_BOTH_SEASONS = 'Niger::plot_inputs::use-in-both-seasons'
+UNIT_CODE_AS_QUANTITY_BOUGHT = 'Niger::plot_inputs::unit-code-as-quantity-bought'
 #: Key -> the columns that are missing on its lines.
 _ECVMA_2011_WITHHELD = {
     PURCHASE_IN_BOTH_SEASONS: ['Quantity_purchased', 'Value_purchased'],
     USE_IN_BOTH_SEASONS: ['Quantity'],
+    UNIT_CODE_AS_QUANTITY_BOUGHT: ['Quantity_purchased'],
 }
 #: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
 _ECVMA_2011_RULED = {
-    '2C': {PURCHASE_IN_BOTH_SEASONS: 78, USE_IN_BOTH_SEASONS: 71},
-    '3C': {},
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 78, USE_IN_BOTH_SEASONS: 71, UNIT_CODE_AS_QUANTITY_BOUGHT: 358},
+    '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: 215},
 }
 #: Section -> the prefix of its variables and its file.
 _ECVMA_2011_INPUTS = {'2C': ('as02cq', 'ecvmaas2c_p1.dta'), '3C': ('as03cq', 'ecvmaas3c_p1.dta')}
@@ -2052,11 +2054,32 @@ def derive_use_in_both_seasons(rainy, dry):
     return _ecvma_2011_same_in_3c(rainy, dry, also=('use', 'unit', 'crop'))
 
 
+def derive_unit_code_as_quantity_bought(raw, section):
+    """The lines of one section whose quantity bought is a code of the unit list, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::unit-code-as-quantity-bought``.  *raw* is the numeric read of
+    the file of *section* (2C or 3C).  A line is True when, the input used and paid for (8b above
+    zero), the quantity bought (8a) is the code of the line's own unit (5b) and is not the quantity
+    used (5a), which is above zero; or when it is 99, the unit list's "Manquant".  The quantity bought
+    has no unit question of its own.
+    """
+    x = _ecvma_2011_answers(raw, section)
+    own = (x['paid'].gt(0) & x['use'].gt(0)
+           & x['bought'].eq(x['unit']) & x['bought'].ne(x['use']))
+    return pd.Series(raw.index.isin(x.index[own | x['bought'].eq(99)]), index=raw.index)
+
+
 def ecvma_2011_input_rulings(rainy, dry):
-    """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold."""
-    return {'2C': {PURCHASE_IN_BOTH_SEASONS: derive_purchase_in_both_seasons(rainy, dry),
-                   USE_IN_BOTH_SEASONS: derive_use_in_both_seasons(rainy, dry)},
-            '3C': {}}
+    """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold.
+
+    The seasons come first: a 2C line whose purchase is served in 3C has no quantity bought left, so
+    it does not carry the unit code's key.  Its 3C line can.
+    """
+    twice = derive_purchase_in_both_seasons(rainy, dry)
+    return {'2C': {PURCHASE_IN_BOTH_SEASONS: twice,
+                   USE_IN_BOTH_SEASONS: derive_use_in_both_seasons(rainy, dry),
+                   UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(rainy, '2C') & ~twice},
+            '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(dry, '3C')}}
 
 
 def check_ecvma_2011_input_rulings(rulings):
@@ -2065,7 +2088,7 @@ def check_ecvma_2011_input_rulings(rulings):
              for section, keys in rulings.items()}
     if found != _ECVMA_2011_RULED:
         raise AssertionError(f'plot_inputs 2011-12: the released lines changed.  The rulings of GH #2395 '
-                             f'are for {_ECVMA_2011_RULED}; these files have {found}')
+                             f'and #2475 are for {_ECVMA_2011_RULED}; these files have {found}')
 
 
 def withhold_ecvma_2011_answers(df, lines):
@@ -2122,6 +2145,13 @@ def inputs_purchase_in_both_seasons(wave):
 def inputs_use_in_both_seasons(wave):
     """The registry ``inputs`` callable of use-in-both-seasons: as for the purchase, both lines."""
     return _ecvma_2011_pairs(wave, USE_IN_BOTH_SEASONS)
+
+
+def inputs_unit_code_as_quantity_bought(wave):
+    """The registry ``inputs`` callable of unit-code-as-quantity-bought: the filed lines of 2C and of
+    3C, each under its own names, on the served row."""
+    filed, _ = _ecvma_2011_filed(wave, UNIT_CODE_AS_QUANTITY_BOUGHT)
+    return pd.concat([filed['2C'], filed['3C']])
 
 
 _PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']

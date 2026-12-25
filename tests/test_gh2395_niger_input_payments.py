@@ -12,6 +12,9 @@ numbers in both seasons of 2011-12 is served in the dry season, the earlier one,
 on the rainy-season row (``Niger::plot_inputs::purchase-in-both-seasons``).  Where the quantity
 used, its unit and the crop are the same too, so is the use (``use-in-both-seasons``).
 
+And one of GH #2475: a 2011-12 quantity bought that is the code of the line's unit, or 99, is
+missing (``unit-code-as-quantity-bought``).
+
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased`` (``requires_s3``)
 recomputes every served line of both rounds from the released files, read natively and
 without the builder.
@@ -59,6 +62,9 @@ USE = 'Niger::plot_inputs::use-in-both-seasons'
 # lines and households of those whose use was too.
 IN_BOTH_SEASONS = (78, 43, 4533000.0)
 USED_IN_BOTH_SEASONS = (71, 39)
+CODE = 'Niger::plot_inputs::unit-code-as-quantity-bought'
+# section -> quantities bought that are the unit's code, that are 99, and that BOTH withholds already.
+UNIT_CODES = {'2C': (388, 0, 30), '3C': (202, 13, 0)}
 # The 2014-15 unit codes as `u` serves them (AS02CQ05B, AS02CQ08B: the same nine labels).
 UNITS = {1: 'Kg', 2: 'Gramme', 3: 'Tiya', 4: 'Tas', 5: 'Litre', 6: 'Sachet',
          7: 'Charrette asine', 8: 'Charrette bovine', 9: 'Sac'}
@@ -91,7 +97,8 @@ class TestConfig:
         assert 'Value_purchased' in currency._monetary_columns('plot_inputs', 'Niger')
 
     @pytest.mark.parametrize('key,columns', [
-        (BOTH, ['Quantity_purchased', 'Value_purchased']), (USE, ['Quantity'])])
+        (BOTH, ['Quantity_purchased', 'Value_purchased']), (USE, ['Quantity']),
+        (CODE, ['Quantity_purchased'])])
     def test_the_withheld_answers_are_registered(self, monkeypatch, key, columns):
         from lsms_library.derivations import derivation_records
         entry = derivation_records('Niger')[key]
@@ -236,6 +243,33 @@ class TestSynthetic:
                 assert got.tolist() == [want], (a, b)
         assert niger.derive_use_in_both_seasons(self._filed('2C', q04=8), self._filed('3C', q04=8)).all()
 
+    @pytest.mark.parametrize('section', ['2C', '3C'])
+    def test_what_counts_as_a_unit_code(self, monkeypatch, section):
+        """The code of the line's unit (6) where a payment and another use are recorded; or 99."""
+        derive = _niger(monkeypatch).derive_unit_code_as_quantity_bought
+        code = dict(q08a=6)
+        for case, want in [(code, True), ({}, False), (dict(q08a=99), True), (dict(q08a=99, q05a=0), True),
+                           ({**code, 'q05a': 6}, False), ({**code, 'q05a': 0}, False),
+                           ({**code, 'q05a': None}, False), ({**code, 'q08b': 0}, False),
+                           ({**code, 'q08b': None}, False), ({**code, 'q03': 2}, False),
+                           (dict(q08a=99, q03=2), False), (dict(q08a=None, q05b=None), False)]:
+            assert derive(self._filed(section, **case), section).to_dict() == {40: want}, case
+
+    def test_the_seasons_come_before_the_unit_code(self, monkeypatch):
+        niger = _niger(monkeypatch)
+        rainy, dry = (self._filed(s, q08a=6) for s in ('2C', '3C'))
+        got = {s: {k for k, lines in keys.items() if lines.all()}
+               for s, keys in niger.ecvma_2011_input_rulings(rainy, dry).items()}
+        assert got == {'2C': {BOTH, USE}, '3C': {CODE}}
+        got = niger.ecvma_2011_input_rulings(rainy, self._filed('3C', q08a=7))
+        assert [k for k, lines in got['2C'].items() if lines.any()] == [CODE]
+        served = niger.withhold_ecvma_2011_answers(pd.DataFrame(
+            {'Quantity': [4., 5], 'Quantity_purchased': [6., 6], 'Value_purchased': [300., 300]}),
+            {CODE: [True, False]})
+        assert served['Quantity_purchased'].isna().tolist() == [True, False]
+        assert (served['Quantity'].tolist(), served['Value_purchased'].tolist()) == ([4, 5], [300, 300])
+        assert served['Derivation'].fillna('').tolist() == [CODE, '']
+
     def test_the_purchase_unit_is_its_own_in_the_words_of_u(self, built):
         wave, out = built
         if wave == '2011-12':
@@ -312,6 +346,11 @@ class TestReleased:
                      if r.used == 1 and r.qb > 0 and r.paid > 0 else (None, None) for r in lines.itertuples()]
             lines['moved'] = [there is not None and there[:2] == here[:2] for there, here in pairs]
             lines['twice'] = [there is not None and there == here for there, here in pairs]
+        lines['code'] = lines['n99'] = False
+        if wave == '2011-12':
+            lines['code'] = (lines['used'].eq(1) & lines['paid'].gt(0) & lines['paid'].ne(code)
+                             & lines['q'].gt(0) & lines['qb'].eq(lines['unit']) & lines['qb'].ne(lines['q']))
+            lines['n99'] = lines['used'].eq(1) & lines['qb'].eq(99)
         out = served.reset_index()
         out = out[out['input_obs'].str.contains(f'/{name}@dvc:', regex=False)]
         out = out.assign(slot=out['input_obs'].str.rsplit('=', n=1).str[1].astype(int))
@@ -336,7 +375,7 @@ class TestReleased:
             coded = r.q in used or (section == '2C' and (r.hh, r.q) == ('15312', 998))
             value = (None if coded or r.twice else _number(r.q),
                      {1: True, 2: False}.get(r.bought),
-                     None if r.qb in bought or r.moved else _number(r.qb),
+                     None if r.qb in bought or r.moved or r.code or r.n99 else _number(r.qb),
                      None if r.paid == code or r.moved else _number(r.paid))
             if any(x is not None for x in value):      # a line with no answer left has no row
                 want[r.i, r.slot] = value
@@ -347,8 +386,10 @@ class TestReleased:
         assert set(got) == set(want)
         if section != '2014-15':
             key = {(r.i, r.slot): r.Derivation for r in out.itertuples() if pd.notna(r.Derivation)}
-            assert key == {(r.i, r.slot): f'{BOTH}+{USE}' if r.twice else BOTH
-                           for r in lines[lines['moved']].itertuples()}
+            assert key == {(r.i, r.slot): f'{BOTH}+{USE}' if r.twice else BOTH if r.moved else CODE
+                           for r in lines[lines['moved'] | lines['code'] | lines['n99']].itertuples()}
+            assert (int(lines['code'].sum()), int(lines['n99'].sum()),
+                    int((lines['code'] & lines['moved']).sum())) == UNIT_CODES[section]
             twice = lines[lines['twice']]
             assert (len(twice), twice['hh'].nunique()) == (USED_IN_BOTH_SEASONS if section == '2C' else (0, 0))
 
@@ -424,6 +465,26 @@ class TestReleased:
         pairs = list(zip(filed.index.get_level_values('i'), filed['as03cq02'].astype(int)))
         kept = dry.set_index(['i', 'slot']).loc[pairs]
         assert kept['Value_purchased'].tolist() == filed['as03cq08b'].tolist()
+
+    def test_the_unit_codes_can_be_read_back(self):
+        """derivation_inputs gives the filed numbers; with the 30 that BOTH withholds, all 603."""
+        import lsms_library as ll
+        served = _served('2011-12')[0].reset_index()
+        rows = served[served['Derivation'].eq(CODE).fillna(False)].set_index(['t', 'i', 'input_obs'])
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            filed = ll.Country('Niger').derivation_inputs(CODE)
+            pairs = ll.Country('Niger').derivation_inputs(BOTH)
+        assert filed.index.is_unique and filed.index.sort_values().equals(rows.index.sort_values())
+        assert (filed['as02cq08a'].count(), filed['as03cq08a'].count()) == (358, 215)
+        assert rows['Quantity_purchased'].isna().all() and rows['Value_purchased'].gt(0).all()
+        assert rows['Quantity'].notna().all() and rows['Purchased'].all()
+        for s, dry in (('as02cq', False), ('as03cq', True)):
+            x = filed[filed[s + '08a'].notna()]
+            assert (x[s + '08a'].eq(x[s + '05b']) | (dry & x[s + '08a'].eq(99))).all()
+            assert x[s + '08a'].ne(x[s + '05a']).where(x[s + '08a'].ne(99), True).all()
+        both = pairs['as02cq08a'].eq(pairs['as02cq05b']) & pairs['as02cq08a'].ne(pairs['as02cq05a'])
+        assert len(filed) + both.sum() == sum(a + b for a, b, _ in UNIT_CODES.values()) == 603
 
     def test_2011_has_no_purchase_unit(self):
         assert 'Unit_purchased' not in _served('2011-12')[0]

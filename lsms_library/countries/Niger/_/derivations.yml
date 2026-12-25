@@ -1040,6 +1040,50 @@ Niger::plot_inputs::use-in-both-seasons:
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
   since: '2026-12-24'
 
+Niger::plot_inputs::unit-code-as-quantity-bought:
+  waves: ['2011-12']
+  columns: [Quantity_purchased]
+  rule: >-
+    Quantity_purchased is NA where the quantity bought (question 8a) of a line with a payment
+    above zero is the code of the line's own unit (5b) and not the quantity used (5a, above
+    zero): 590 lines, 388 of 2C and 202 of 3C.  Also on the 13 lines of 3C where it is 99, the
+    unit list's code "Manquant".  The amount paid, the quantity used and Purchased stay as
+    recorded.  30 of the 388 are rows of purchase-in-both-seasons, which has already withheld
+    the quantity; they carry that key and not this one.  So 573 rows carry this key, 358 of 2C
+    and 215 of 3C.
+  function: lsms_library.countries.Niger._.niger:derive_unit_code_as_quantity_bought
+  inputs: lsms_library.countries.Niger._.niger:inputs_unit_code_as_quantity_bought
+  raw_variables: [hid, as02cq02, as02cq03, as02cq04, as02cq05a, as02cq05b, as02cq07, as02cq08a,
+                  as02cq08b, as03cq02, as03cq03, as03cq04, as03cq05a, as03cq05b, as03cq07,
+                  as03cq08a, as03cq08b]
+  assumptions:
+    - text: >-
+        the number is the code of the unit, not a quantity.  No document says so, and the paper
+        forms are not released.  Some true quantities are lost, at most about 69 of the 590.
+      basis: derived-from-data
+      evidence: >-
+        on 881 of 3,309 lines the quantity bought is not the quantity used, and on 590 of these
+        it is the unit's code, for every one of the eleven codes.  About 69 would match by how
+        often the same number is bought in that unit on the lines where bought and used agree.
+        Of 508 lines that can be compared, the payment is nearer the usual price divided by the
+        quantity used on 366, by the quantity bought on 141.  Counts in GH #2475.
+    - text: 99 is the code "Manquant" of the unit list, not 99 units.
+      basis: variable-label
+      evidence: >-
+        the value labels of as03cq05b (99 "manquant"); the 13 lines paid 1,000 to 84,000 FCFA,
+        7 of them for a seed whose quantity used is 0.
+    - text: >-
+        the quantity bought is served as missing, not filled from the quantity used: a household
+        need not have bought all it used.
+      basis: modelling-choice
+      evidence: maintainer ruling 2026-12-24 on GH #2475, option 2.
+  validated_against: >-
+    tests/test_gh2395_niger_input_payments.py: the 590 and the 13 lines found again from the
+    released files without this function, Quantity_purchased NA on them and on no other row that
+    has an answer, and derivation_inputs returning the recorded numbers of the 573 rows.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
+  since: '2026-12-24'
+
 Niger::shocks::code25-rank-inferred:
   waves: ['2021-22']
   columns: [HowCoped0, HowCoped1, HowCoped2]
