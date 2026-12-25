@@ -147,6 +147,15 @@ Among the 3,098 round 3 records with `ha_10 = ha_11 = 1` naming one of those
 households, 3,077 agree on both region and district codes. The cover names 3,096
 distinct round 2 households in those records.
 
+## Mjini/Magharibi Unguja
+
+The `Region` table already maps the spelling without the slash. Adding the uppercase
+spelling with a slash brings 2008-09 through 2014-15 into agreement with the later
+waves. This changes 118 labels on the existing `cluster_features` table (26, 26, 26,
+40 by wave) and hence `m` when `market='Region'`. In `household_residence`, 771
+`ResidenceRegion` labels change (224, 242, 305 by wave from 2010-11). The district
+names are unaffected.
+
 ## Carried over, unrelated
 
 - #2340 residual (EthiopiaRHS): the food table says `Noug/Suf`, which now holds only noug

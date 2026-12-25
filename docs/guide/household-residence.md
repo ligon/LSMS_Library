@@ -55,6 +55,10 @@ r.groupby(['t', 'ResidenceRegion']).size()
 
 `market='ResidenceRegion'` raises an error: a market is always a place of the cluster.
 
+Tanzania now uses `Mjini/Magharibi Unguja` in all waves. If joining earlier exports
+on region or on `m` from `market='Region'`, update the spelling `MJINI/MAGHARIBI UNGUJA`
+in 2008-09 through 2014-15.
+
 ## Tanzania's status
 
 `ResidenceStatus` compares an *original* household with its own previous interview.

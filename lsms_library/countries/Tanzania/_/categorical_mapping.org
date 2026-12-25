@@ -35,6 +35,7 @@
 | MBEYA                                    | Mbeya                                    |
 | mbeya                                    | Mbeya                                    |
 | MJINI MAGHARIBI UNGUJA                   | Mjini/Magharibi Unguja                   |
+| MJINI/MAGHARIBI UNGUJA                   | Mjini/Magharibi Unguja                   |
 | MOROGORO                                 | Morogoro                                 |
 | morogoro                                 | Morogoro                                 |
 | MTWARA                                   | Mtwara                                   |

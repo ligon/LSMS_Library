@@ -6645,6 +6645,11 @@ served one of the 57 names. =MPIMBWE= joins the existing =Mpimbwe= spelling.
 Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
 =cluster_features= serves a third such form in that wave.
 
+The =Region= table now maps =MJINI/MAGHARIBI UNGUJA= to =Mjini/Magharibi Unguja=,
+the spelling already used in 2019-20 and 2020-21. This changes 118 =cluster_features=
+rows from 2008-09 through 2014-15, including the region label =m= for
+=market='Region'=, and 771 =ResidenceRegion= values from 2010-11 through 2014-15.
+
 *No coordinate or ward is served.* See #449 of 2026-12-01 and ruling 16, adopted
 on 2026-12-23 with "all as recommended" ("16. ward codes: not now.").
 Weather therefore cannot be matched below the district through the library.  The ledger

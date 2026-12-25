@@ -285,11 +285,23 @@ def test_the_two_places_use_the_countrys_label_tables(country, served):
 
 
 @pytest.mark.requires_s3
+def test_mjini_region_has_one_spelling_across_waves(country, served):
+    name = "Mjini/Magharibi Unguja"
+    cluster = _quiet(country.cluster_features)
+    for region, counts in [(cluster.Region, [26, 26, 26, 40, 6, 41]),
+                           (served.ResidenceRegion, [224, 242, 305, 54, 361])]:
+        assert not region.eq(name.upper()).any()
+        assert region.eq(name).groupby(level="t").sum().tolist() == counts
+
+
+@pytest.mark.requires_s3
 def test_market_is_the_clusters_region_not_the_households(country, served):
     d = _quiet(lambda: country.household_residence(waves=["2012-13"], market="Region"))
     assert len(d) == 5010 and "m" in d.index.names and "Region" not in d.columns
     m = d.index.get_level_values("m").astype(str)
     assert int((m != d.ResidenceRegion.astype(str)).sum()) == 565
+    assert (m == "Mjini/Magharibi Unguja").sum() == 259
+    assert "MJINI/MAGHARIBI UNGUJA" not in m
     with pytest.raises(KeyError, match="not in cluster_features columns"):
         _quiet(lambda: country.household_residence(market="ResidenceRegion"))
 
