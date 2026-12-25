@@ -5566,7 +5566,7 @@ both title questions, so their Certificate is NA.  Kept from before: in
 2019-20 and 2020-21 a plot with no acquisition answer (275 and 961 long
 rows; both title questions blank) is served Certificate False; the WB code
 leaves it missing.  [2026-12-24: NA on the 951 of 2020-21 that were given up,
-GH #2427; 275 and 10 rows remain.]
+GH #2427, and later that day on the remaining 275 and 10.]
 
 *Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
 corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
@@ -6266,13 +6266,58 @@ The first column follows the World Bank's rule that a certificate needs
 ownership.  In the released answers the certificate question is filled in on
 owned plots only: in rounds 1-4 (two exceptions in 2008-09; the forms were
 not read), and in 2019-20 and 2020-21, where =ag3a_28a= is answered for
-acquisition codes 1, 2, 5 and 9 and the others got the documents question
-(=ag3a_28d=) instead.  The printed forms of those two rounds send codes 3, 6, 7, 8
+acquisition codes 1, 2, 5 and 9.  The other-documents question (=ag3a_28d=) is
+answered for every acquisition code, owned or not.  The printed forms of those two rounds send codes 3, 6, 7, 8
 and 10 past =28a=.  Code 4, land allocated by the village council, skips it
 on the 2019-20 form but is sent TO it on the 2020-21 form, where the release
-has no answer on any such plot (187 / 33 rows).
+has no answer to =28a= on any such plot (187 / 33 rows).  Types 1 to 5 of
+=28d= make Certificate True on an owned plot only: 23 / 3 not-owned plots of
+2019-20 and 84 / 11 of 2020-21 name one and are False by the ownership rule.
 
 The second column is not supported by any routing: how the plot was acquired is
-not known, so neither is whether the question applied.  Those 285 rows are
-unchanged (the World Bank's code leaves them missing).  The 275 are the plots
-of 2019-20 with no use; the 10 are 9 new plots and =3018-001-02= plot 1.
+not known, so neither is whether the question applied.  The World Bank's code
+leaves them missing.  The 275 are the plots of 2019-20 with no use; the 10 are
+9 new plots and =3018-001-02= plot 1.
+
+The table is the state before the next entry, which makes those 285 rows and
+the 187 / 33 NA.
+
+* 2026-12-24 -- Certificate NA where the release does not say (GH #2427)
+
+Both groups were False before; the maintainer approved NA.  They share no row
+with each other or with the 951 plots given up.  A recorded "no certificate"
+(=28a= code 3) stays False, and so does every other not-owned plot.
+
+- *Acquisition blank too*, 285 long-rains rows: 275 in 2019-20, 10 in 2020-21.
+  =ag3a_25=, =ag3a_28a= and =ag3a_28d= are all blank, so nothing supports a
+  False.  2019-20's 275 are the 270 earlier plots with neither area nor use,
+  which were probably given up (not recorded), 4 new plots and 1 earlier plot
+  that has an area.
+- *Land allocated by the village council*, 2020-21: 187 long-rains and 33
+  short-rains rows (acquisition code 4).  The form sends them to the
+  certificate question (=28a=); the release has no answer to it on any of them.
+  =28d=, "What OTHER types of ownership or legal documents", is answered on all
+  220: 48 (40 / 8) name a document of types 1 to 5, mostly a letter of
+  allocation from the village government, 171 (146 / 25) say no documentation
+  and 1 names official correspondence.  None of that settles =28a=: in the
+  long rains 122 of the 354 owned plots with a granted right of occupancy also
+  say no documentation to =28d=.  The 48 are not True because code 4 is not
+  coded as owned.  =Owned= stays False on all 220.
+
+*Not changed.*  2019-20 has the same land on 30 / 4 rows, but its form skips
+=28a= for them; they stay False.  Round 4 has 86 such long-rains plots with
+=28a= and =28d= both blank, also False: its Extended form skips =28a= too.
+Rounds 1-3 do not ask how a plot was
+acquired.  In rounds 1-4 a plot with no ownership or acquisition answer is
+already NA unless its title question was answered.
+
+| long rains | True, of those with a value, before | after          |
+|------------+-------------------------------------+----------------|
+| 2019-20    | 14.1% of 2,228                      | 16.1% of 1,953 |
+| 2020-21    | 20.2% of 5,560                      | 20.9% of 5,363 |
+
+"Before" already leaves out the 951.  Short rains 2020-21: 16.5% of 840, then
+17.2% of 807.  No True changes.
+
+Pinned: =test_served_certificate= and
+=test_village_council_land_has_no_certificate_answer_in_2020_21=.
