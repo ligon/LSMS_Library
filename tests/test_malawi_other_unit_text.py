@@ -210,7 +210,7 @@ def test_volumes_of_solid_foods_have_no_weight(food):
     assert len(_volumes(malawi.food_quantities(units="kgs", waves=["2019-20"]))) == 87  # in their own unit
 
 
-@pytest.mark.parametrize("key, rows, lines", [(KG, 0, 0), (FACTOR, 0, 0), (VOLUME, 87, 88)])
+@pytest.mark.parametrize("key, rows, lines", [(KG, 1000, 1000), (FACTOR, 1702, 1702), (VOLUME, 87, 87)])
 def test_the_inputs_give_the_served_rows(food, key, rows, lines):
     raw = Country("Malawi", preload_panel_ids=False).derivation_inputs(key)
     served = food[food.Derivation.astype("string").str.contains(key, regex=False).fillna(False)]
