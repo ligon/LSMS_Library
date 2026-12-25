@@ -1484,3 +1484,44 @@ each country's `CONTENTS.org` entry of 2026-12-24.
   518, 0, 1.
 - Mutants: 9; 8 caught at once, the ninth (`durables` dropped from the component list)
   after a check was added to `test_stage2_totals_conventions`.
+
+## Stage 2 release review, 2026-12-25
+
+The independent review compared the 25 input files against the five added
+countries at `b5a25be42`. All 464,014 native amounts agreed. All 117,491
+harmonised amounts agreed within relative tolerance 1e-14. These are
+household-series rows and household-visit estimates respectively. The
+country notes separate the file counts from households in `sample()`.
+
+- **S4 and S5.** Keep Nigeria W1–W3 annual amounts by visit and the
+  planned omission of Uganda from the harmonised total. The item sum in
+  Nigeria is exact. Its units are supported separately by a cross-file
+  check conditional on positive reports for kerosene and firewood.
+  The Uganda 2019–20 interpretation also relies on multiple files. The
+  producer's [label](https://microdata.worldbank.org/index.php/catalog/3902/data-dictionary/F114)
+  says nominal. The eight region and residence modes range from 0.8580
+  to 1.1082. Of 633 households reporting zero value for own-produced food,
+  362 match their group's mode within 0.1% and 544 within 5%. The latter
+  figure falls to 1,409 of 3,053 among all positive totals and food amounts.
+  This suggests spatial adjustment. The exact formula is unknown. The
+  `regional-price-fit` and `annualisation-check` records are confined to
+  these fields. Neither qualifies as an exact `derived-from-data` identity.
+  If the price code were missing, S1(b) would admit all 3,074 Ugandan
+  2019–20 totals. The native call keeps the twelve reported zero amounts.
+- **GH #2166.** One 2013–14 line repeats on all 26 source fields. The
+  Uganda hook measures the number of repeated keys only after the melt
+  has rejected disagreements in the projected fields. A wave-wide
+  `WaveRepeatsDropped` count passes through both parquet tiers. The
+  country method consumes it after wave selection and before
+  harmonisation and reports `dropped_rows` alongside `rows` in the
+  derivation record. This follows the existing zero-survivor convention.
+  A second interpreter with access to survey files blocked returned
+  1, 0 and 1 for all waves, 2019–20 alone and 2013–14 alone on both
+  calls. The 23 cover households in 2019–20 without aggregate records
+  still have no established explanation.
+- **Coverage and evidence.** The reader tests now independently require
+  the selected components and detect overlapping evidence for a field.
+  The twelve Malawi 2024–25 groups disagree with the total by over 0.01%
+  in 405 cases. The food amount has its own deflator identity. All 815
+  panel refresh interviews have a total. The gap of 2,334 is 1,948
+  retained panel households and 386 other cross-sectional households.

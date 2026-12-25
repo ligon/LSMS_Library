@@ -448,6 +448,9 @@ A table is monetary for every country once one of its columns is declared moneta
 `plot_features` became so with Niger's parcel values and rents, so its pooled frame has
 a `currency` index level everywhere; `currency=None` leaves it out
 ([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+`numeraire=` converts only the columns declared monetary: raw answers served under their
+question codes, such as Malawi's `ag_h10` or Burkina Faso's `s16bq09c`, stay in local
+currency although the row carries the new label.
 
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
@@ -525,12 +528,29 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
   The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
-  `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
+  `{country: declaration}`; a country left out has none, and a name with no rows in the frame
+  brings an `UnmatchedCountryWarning`. Definitions (the `groups=` and `weights=`
   of the food scores) may be shared, or given as `{country: definition}`.
 - **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
   They pass each country's unit declarations; a direct call uses only those you give it.
-- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
-  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+- **Counts in `attrs`** from `food_quantities_from_acquired`, `food_prices_from_acquired`,
+  `food_expenditures_from_acquired` and `nb_plots` are a plain record on a country's own
+  table. On a frame with a `country` level, each country has a separate record.
+
+  ```python
+  one = ll.Country('Mali').food_acquired()
+  food_quantities_from_acquired(one).attrs['kg_factor_sources']['metric']          # Mali's count
+  food = ll.Feature('food_acquired')(['Mali', 'Niger'])
+  food_quantities_from_acquired(food).attrs['kg_factor_sources']['Mali']['metric']  # the same count
+  ```
+
+  `sale_kg_check` keys its counts by country even on a country's own table. On a one-country
+  slice of a pooled frame, `food_kg_factors` gives a plain record unless `unit_kg=` or
+  `no_kg=` is keyed by country. Likewise, `food_acquired_valued` gives plain valuation counts
+  on that slice unless `geo=` has a country level. Empty slices have no country to select
+  from those declarations or geography tables.
+
+  `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:

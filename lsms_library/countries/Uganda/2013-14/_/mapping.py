@@ -132,14 +132,19 @@ _CONSUMPTION_EVIDENCE = {
 
 def consumption(df):
     """The wave's released consumption aggregates, one row per household and series."""
-    return _melt_aggregates(df, **_CONSUMPTION)
+    out = _melt_aggregates(df, **_CONSUMPTION)
+    # The melt refuses conflicting duplicates, so every remaining repeat
+    # in the original index was an exact copy. Keep this wave statistic
+    # through parquet and concatenation (which can discard frame attrs).
+    out['WaveRepeatsDropped'] = int(df.index.duplicated().sum())
+    return out
 
 
 def inputs_consumption_exact_repeat(wave=None):
     """The line of the 2013-14 aggregate file that `melt_aggregates` drops, raw.
 
-    Uganda::consumption::exact-repeat-dropped (GH #2166 rule 1): household
-    3013001206 is in the file twice, identical in every served column.
+    Uganda::consumption::exact-repeat-dropped (GH #2166 rule 1).
+    One HHID occurs twice, identical in every served column.
     """
     from lsms_library.paths import countries_root
     raw = _tools.get_dataframe(str(Path(countries_root()) / 'Uganda' / '2013-14' / 'Data'

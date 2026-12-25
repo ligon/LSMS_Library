@@ -281,7 +281,7 @@ def test_feature_keeps_every_row(served):
 def test_the_guides_example_tells_a_no_from_an_unknown(monkeypatch, served):
     """The guide's code against the released files: a No is 0, a blank answer NA."""
     text = (Path(__file__).resolve().parents[1] / 'docs/guide/nonfood-expenditures.md').read_text()
-    code = re.search(r'```python\n(.*?)```', text, re.S).group(1)
+    code, = [b for b in re.findall(r'```python\n(.*?)```', text, re.S) if "'Ethiopia'" in b]
     monkeypatch.setattr(ll.country.Country, 'nonfood_expenditures', lambda self: served(),
                         raising=False)
     names = {}

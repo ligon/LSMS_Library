@@ -165,14 +165,14 @@ _CONSUMPTION = {
 _CONSUMPTION_EVIDENCE = {
     'nrrexp30': {
         'Basis, Period': ('variable-label', 'Monthly household expenditures in nominal prices'),
-        'Prices': ('derived-from-data',
-             'rebuilt from the raw sections, nrrexp30 = index x 7-day food x '
-             '30/7 + 30-day items + yearly items x 30/365, with one index per '
-             'region and urban/rural (0.86 to 1.11), to 0.1% for 57% of the 633'
-             ' households without home-produced food and to 5% for 86% of them.'
-             ' So food is regionally deflated, although the label says '
-             '"nominal". The 2013-14 label of the same series says "after '
-             'regional price adjustments"'),
+        'Prices': ('regional-price-fit',
+             'The label says nominal. Subtracting monthly and annual nonfood '
+             'amounts suggests a regional adjustment to food. Among households '
+             'reporting no value for home-produced food, 362 of 633 match '
+             'their regional rural/urban mode within 0.1%, 544 within 5%. '
+             'Across all positive totals with positive food, 1,409 of 3,053 '
+             'match within 5%. The producer formula is unknown. See GH #2212 '
+             'and test_uganda_2019_20_regional_price_fit.'),
     },
     'cpexp30': {
         'Basis, Period, Prices, PriceBase': ('variable-label',

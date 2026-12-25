@@ -160,7 +160,7 @@ def test_malawi_later_identities(wave, index):
         _same(d.rexp_cat01, d.exp_cat01 / (d[index] / 100))
         assert (d.exp_cat01 <= d.expagg).all() and (d.rexp_cat01 <= d.rexpagg).all()
         off = (_groups(d, "rexp_cat") / d.rexpagg - 1).abs()
-        assert int((off > 1e-4).sum()) == 405 and off.max() < 0.12
+        assert int((off > 1e-4).sum()) == 405 and round(100 * off.max(), 1) == 11.2
     else:
         _same(d.rexpagg, _groups(d, "rexp_cat"))
 
@@ -369,8 +369,8 @@ def test_uganda_identities():
         assert ((d.welfare < d.spline) == (d[base] == 1)).all(), wave
 
 
-def test_uganda_2019_20_nrrexp30_is_not_nominal():
-    """The label says nominal; the food part carries a regional price index."""
+def test_uganda_2019_20_regional_price_fit():
+    """Measure the evidence for a regional adjustment and its limits."""
     u = _uganda("2019-20").query("nrrexp30 > 0").set_index("hhid")
 
     def total(section, item, leave_out, columns):
@@ -388,8 +388,14 @@ def test_uganda_2019_20_nrrexp30_is_not_nominal():
     want = pd.Series([index[k] for k in zip(u.region, u.urban)], index=u.index)
     bought = (food > 0) & (own == 0)
     assert int(bought.sum()) == 633
-    gap = (ratio / want - 1).abs()[bought]
-    assert (gap < 0.001).mean() > 0.55 and (gap < 0.05).mean() > 0.85
+    gap = (ratio / want - 1).abs()
+    for subset in (bought, food > 0):
+        modes = ratio[subset].round(4).groupby([u.region, u.urban]).agg(lambda x: x.mode().iat[0])
+        assert modes.to_dict() == pytest.approx(index, abs=1e-5)
+    assert (gap[bought] < 0.001).sum() == 362
+    assert (gap[bought] < 0.05).sum() == 544
+    assert (food > 0).sum() == 3053
+    assert (gap[food > 0] < 0.05).sum() == 1409
     assert ((ratio[bought] - 1).abs() < 0.001).sum() == 0
 
 
@@ -414,7 +420,17 @@ def test_uganda_exact_repeat_is_listed_and_counted(served):
     dropped = uganda.derivation_inputs(key)
     assert len(dropped) == 1 == len(raw) - len(raw.drop_duplicates())
     assert str(caught[0].message).startswith(f"consumption: {len(dropped)} exact repeated")
-    assert served("Uganda").attrs["derivations"]["Uganda"][key]["rows"] == 0
+    for harmonised in (False, True):
+        value = served("Uganda", harmonised)
+        assert "WaveRepeatsDropped" not in value
+        counts = value.attrs["derivations"]["Uganda"][key]
+        assert counts["rows"] == 0 and counts["dropped_rows"] == len(dropped)
+    # A warm subset must not inherit a drop from an unrequested wave.
+    other = uganda.consumption(waves=["2019-20"])
+    assert other.attrs["derivations"]["Uganda"][key]["dropped_rows"] == 0
+    assert "WaveRepeatsDropped" not in other
+    pooled = ll.Feature("consumption")(["Uganda", "Malawi"])
+    assert pooled.attrs["derivations"]["Uganda"][key]["dropped_rows"] == 1
     # The household it repeats is served, with the same amounts.
     got = served("Uganda").xs("2013-14", level="t").reset_index()
     kept = got[got.i == dropped.index.get_level_values("i")[0]].set_index("Variable")
@@ -481,7 +497,7 @@ def test_nigeria_served(quarter, served):
                   walk=ll.Country("Nigeria").updated_ids.get(quarter))
 
 
-def test_nigeria_one_amount_for_two_visits(served):
+def test_nigeria_one_annual_observation_for_two_visits(served):
     """2018-19 and 2023-24: nothing at the post-planting quarter, by design."""
     assert set(served("Nigeria").index.get_level_values("t")) == {*NIGERIA, *NIGERIA_LATE}
 

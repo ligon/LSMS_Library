@@ -62,13 +62,15 @@ reason, and `Feature` keeps them even when every value a country serves is NA.
 **The table is not monetary.** A long frame mixes nominal and deflated rows,
 so `numeraire=` does not apply to it; `Currency` states the unit instead.
 
-Each stated convention names its evidence: a variable label, a document, or
-an exact identity in the producer's own file (ruling S5:
-`derived-from-data`). The records are `consumption.EHCVM_WELFARE_EVIDENCE`
-and `EthiopiaRHS/_/ethiopiarhs.py:_CONSUMPTION_EVIDENCE`, and a test requires
-an entry for every stated convention. A `Basis` may rest on an `inequality`
-(EthiopiaRHS `food6`, `food7`: the food amount is at most the household
-total on every household), which is weaker and is labelled as such.
+Each convention has an evidence record, usually a label, a document or
+an exact identity in the producer's file (`derived-from-data`, ruling S5).
+An `inequality` can support a household basis. Two checks use other files.
+For Nigeria we compare visit amounts to reported purchases. For Uganda we
+estimate regional price adjustments. The details and limits are below.
+
+See `consumption.EHCVM_WELFARE_EVIDENCE`, the `_CONSUMPTION_EVIDENCE`
+records in the EthiopiaRHS country module and the other surveys' wave
+modules, and the two sample records in `Tanzania/2008-15/_/consumption.py`.
 
 ### The EHCVM welfare files
 
@@ -84,33 +86,52 @@ serves 109,424 households and 328,272 rows over the 15 waves.
 | country, wave | total | period | prices | harmonised total |
 |---|---|---|---|---|
 | Ethiopia, all | `total_cons_ann`, household | year | nominal | yes |
+| Ethiopia 2018-19 and 2021-22 | `spat_totcons_aeq`, per adult equivalent | year | food adjusted over space | no |
 | Malawi 2010-11, 2016-17, 2019-20, 2024-25 | `expagg`, household | year | nominal | yes |
-| Malawi, all | `rexpagg`, household | year | adjusted over space and time | |
-| Malawi 2004-05, 2013-14 | (`rexpagg` only) | | | none |
+| Malawi, all | `rexpagg`, household | year | adjusted over space and time | no, the only total in 2004-05 and 2013-14 |
 | Nigeria 2010-11 to 2015-16 | `totcons`, per person | year | not stated | yes, times `hhsize` |
 | Nigeria 2018-19 | `totcons_pc`, per person | year | nominal | yes, times `hhsize` |
 | Nigeria 2018-19, 2023-24 | `totcons_adj`, per person | year | adjusted over space and time | none in 2023-24 |
 | Tanzania, all | `expm`, household | year | nominal | yes |
-| Uganda, both | `nrrexp30`, household | month | adjusted over space | none |
+| Tanzania 2014-15 Extended and 2019-20 | `expmR`, household | year | adjusted over space and time | no |
+| Uganda, both | `nrrexp30`, household | month | adjusted over space (inferred for 2019-20) | none |
 | Uganda, both | `cpexp30`, household | month | constant | none |
+| Uganda, both | `welfare`, per adult equivalent | month | constant | none |
 
-The labels are not always right, so the scale of each series was checked in the
-data. Malawi 2016-17 labels `rexpagg` "per capita", but it is the household's.
-Uganda 2019-20 labels `nrrexp30` "nominal", but its food part carries a price
-index by region and urban/rural. The checks run in
-`tests/test_consumption_stage2.py`, and each country's `CONTENTS.org` gives the
-numbers.
+**Uganda.** The 2013-14 label mentions regional adjustments. The
+[2019-20 dictionary](https://microdata.worldbank.org/index.php/catalog/3902/data-dictionary/F114)
+calls `nrrexp30` nominal. Reconstructing spending from the food and nonfood
+modules suggests that the food portion was adjusted by region and urban
+or rural residence. Among 633 households reporting no value for food
+they produced, 362 match their group's most common ratio within 0.1% and
+544 within 5%. Among all 3,053 households with positive totals and food
+amounts, only 1,409 match within 5%. The producer's calculation is unknown.
+We mark the series spatially adjusted on this evidence and leave Uganda
+out of harmonised totals. The native call keeps all released amounts.
 
-- **Nigeria 2018-19 and 2023-24 have one amount per household, for the whole
-  year.** The producer built it from both visits. It is served at the
-  post-harvest quarter (`2019Q1`, `2024Q1`). The post-planting quarters
-  `2018Q3` and `2023Q3` are empty for that reason: nothing is missing.
-  2010-11 to 2015-16 have one yearly amount per visit; do not add the two.
-- **Malawi 2010-11 has no household size** in the producer's file.
-  `HouseholdSize` is missing there and is not filled from the roster. A read
-  that includes the wave warns (`NullReadWarning`). With `LSMS_READ_STRICT=1`
-  it stops instead; a read of other waves alone, such as
-  `consumption(waves=['2019-20'])`, does neither.
+**Nigeria.** In 2010-11 through 2015-16, each visit has its own annual
+per-person estimate. Do not add the two visits. For kerosene and firewood,
+multiplying the item by household size matches 30-day spending times
+365/30 within 0.1% for over 97.5% of observations positive in both files.
+The price basis of the total remains unknown. In 2018-19 and 2023-24, each
+household has one annual observation covering both visits, filed under
+the post-harvest quarter (`2019Q1`, `2024Q1`). There are two series in
+`2019Q1`. Harmonisation multiplies the nominal annual amount by the
+released household size. Where size changed between visits this can differ
+from averaging the visits' household totals.
+
+**Malawi.** The 2016-17 `rexpagg` label says per capita. The amount equals
+the per-person series times household size. In 2010-11 the full-sample
+file lacks a household size. A separate panel file includes it for 3,246
+overlapping households. We use the full-sample file and leave `HouseholdSize`
+missing throughout that wave. Reads including 2010-11 warn
+(`NullReadWarning`) and stop under `LSMS_READ_STRICT=1`. In 2024-25 all
+815 panel refresh interviews appear once, with a total. Of the 2,334
+sample households without a total that year, 1,948 are retained panel
+households and 386 are other cross-sectional interviews.
+
+See `tests/test_consumption_stage2.py` and each country's `CONTENTS.org`
+for the comparisons and coverage counts.
 
 ### What the total includes
 
@@ -125,7 +146,8 @@ harmonised total too.
 | EthiopiaRHS 2009 | not stated | not stated |
 | Ethiopia | out | not stated |
 | Malawi | in | in |
-| Nigeria | in | long-lasting durables out (document of the 2018-19 NLSS, the same method) |
+| Nigeria 2010-11 to 2015-16 | in | not established |
+| Nigeria 2018-19 and 2023-24 | in | long-term purchases excluded, no separate use value identified (GHS basic information documents, W4 p. 59 and W5 v2 p. 65) |
 | Tanzania 2014-15, Refresh sample | in | in |
 | Tanzania 2014-15, Extended sample | out | out |
 | Tanzania 2019-20 | out | out |
@@ -135,7 +157,9 @@ harmonised total too.
 **Tanzania 2014-15 holds both definitions in one wave.** Its two samples were
 released in two files. Refresh households (3,352) have a `rent` and a
 `durables` row; Extended households (988) have neither, and their total also
-leaves out clothing. To tell them apart:
+leaves out clothing. Use the presence of component rows even when their
+amount is zero. The harmonised total alone cannot distinguish the samples.
+The native call allows this split.
 
 ```python
 df = ll.Country('Tanzania').consumption(waves=['2014-15'])
@@ -144,14 +168,25 @@ refresh = household[df.index.get_level_values('Component') == 'durables'].unique
 extended = household.difference(refresh)
 ```
 
+Of 59 households in `sample()` with a missing cluster for 2014-15, 58 have a
+consumption total. They all belong to the Extended sample. With
+`LSMS_READ_STRICT=1`, the Tanzania read including this wave raises
+`NullIndexKeyError`. The Malawi read including 2010-11 raises
+`NullReadError`. In a pooled call `Feature` catches these errors, warns
+and omits the affected countries, including their other waves.
+
 ## The reader rules (GH #2166)
 
 1. **An exact repeat** of a household's series row is dropped, with a
    `ConsumptionRepeatWarning`. The warning fires when the table is built; the
    warning is not stamped into the cache, so a warm read does not repeat it.
    One wired file has a repeat, one line of Uganda 2013-14. It is registered
-   as `Uganda::consumption::exact-repeat-dropped`: `attrs['derivations']`
-   lists it on every read, and `derivation_inputs` returns the dropped line.
+   under `key = 'Uganda::consumption::exact-repeat-dropped'`.
+   On cold and warm reads, `df.attrs['derivations']['Uganda'][key]` reports
+   `dropped_rows` (one source line when the wave is included) and `rows`
+   (zero surviving tagged rows). `derivation_inputs(key)` returns the
+   dropped line. The low-level wave table repeats `WaveRepeatsDropped`
+   on each series row. Read it once per wave.
 2. **Two different values** for one household and series raise
    `ConsumptionKeyError`.
 3. **A household in one table and not the other.** An aggregate whose

@@ -97,11 +97,11 @@ _CONSUMPTION = {
 
 _CONSUMPTION_EVIDENCE = {
     'totcons': {
-        'Basis, Period': ('derived-from-data',
-             'totcons = the sum of the item columns of the file exactly; for '
-             "kerosene and firewood, item x hhsize = the household's own 30-day"
-             ' spending x 365/30 exactly for 98% of the households with each '
-             'item at both visits. So the amounts are per person and per year'),
+        'Basis, Period': ('annualisation-check',
+             'Ruling S4. The item columns sum to totcons. Separately, for '
+             'kerosene and firewood, item times hhsize matches the reported '
+             '30-day spending times 365/30 to 0.1% in over 97.5% of cases '
+             'with positive amounts in both files, at each visit.'),
         'Prices': ('not-stated',
              'no label or document says whether the amounts are deflated. '
              'Kerosene and firewood are not; the food items were not checked. '

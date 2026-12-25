@@ -29,7 +29,9 @@ state is NA:
 A convention may rest on a statement (a variable label, the documentation) or
 on an exact identity in the producer's own file (ruling S5: basis
 ``derived-from-data``); each country records which, per variable, beside its
-spec, and the tests check every identity on the data.
+spec. The Nigeria visit estimates use an annualisation check (S4).
+The 2019-20 Uganda food adjustment is an inference from regional ratios.
+The tests distinguish both checks from exact identities.
 
 Two halves, kept apart on purpose:
 
@@ -232,9 +234,10 @@ EHCVM_HOUSEHOLD_SIZE = "hhsize"
 #: necessary, not sufficient, and not what S5 admits; it may stand only for a
 #: ``Basis``, which takes a value, never for a convention column, which is NA
 #: where nothing better is known.  ``not-stated`` records a search that found
-#: nothing.  A test requires an entry for every stated convention.
+#: nothing. The two cross-file checks below are limited to the specific
+#: series and fields named in tests/test_consumption.py.
 EVIDENCE_KINDS = ("variable-label", "documentation", "derived-from-data", "inequality",
-                  "not-stated")
+                  "annualisation-check", "regional-price-fit", "not-stated")
 
 #: Where each EHCVM convention comes from.  Documentation only: nothing at
 #: build time reads it (so it is in no hash); the tests check each statement
@@ -332,8 +335,25 @@ def serve(df, country, *, harmonised=False):
         return df
     check_join(df, country)
     out = attach_currency(df, country)
+    # Uganda 2013-14 repeats the count on each native series row so it
+    # survives both cache tiers. Read it once, after the wave restriction
+    # and before harmonisation can remove every row of the wave (GH #2166).
+    drops = None
+    if country == "Uganda" and "WaveRepeatsDropped" in out:
+        counts = out.pop("WaveRepeatsDropped").dropna().unique()
+        if len(counts) > 1:
+            raise ConsumptionKeyError("conflicting 2013-14 repeat counts in Uganda consumption")
+        drops = int(counts[0]) if len(counts) else 0
     if harmonised:
         out = harmonise(out, country)
+    if country == "Uganda":
+        key = "Uganda::consumption::exact-repeat-dropped"
+        entry = out.attrs.get("derivations", {}).get(country, {}).get(key)
+        if entry is not None:
+            if drops is not None:
+                entry["dropped_rows"] = drops
+            elif "t" in df.index.names and "2013-14" not in df.index.get_level_values("t"):
+                entry["dropped_rows"] = 0
     return out
 
 

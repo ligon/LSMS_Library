@@ -6246,19 +6246,25 @@ the series and their evidence; =tests/test_consumption_stage2.py= checks them on
 | 2018-19 | =totcons_final.dta=              | 2019Q1    |      4,976 |        5,025 | =totcons_pc=, =totcons_adj= | nominal; spatially and temporally adjusted |
 | 2023-24 | =totcons_final.dta=              | 2024Q1    |      4,715 |        4,771 | =totcons_adj=               | spatially and temporally adjusted (2023) |
 
-- *2018-19 and 2023-24: one amount for the whole year, built from BOTH visits.*  It is
-  served at the post-harvest quarter, when the second visit was made.  The empty
-  post-planting quarters 2018Q3 and 2023Q3 are not a gap: there is no other amount.  The
-  2023-24 aggregation code combines the two visits (entry "W5 housing release and
-  consumption-rent visit", below).
-- *2010-11 to 2015-16: two amounts, one per visit*, each a yearly rate.  Do not add them.
-- *Per person, by the data.*  For kerosene and firewood the item column times =hhsize= is the
-  household's own 30-day spending times 365/30, exactly, for 98 to 100% of households in
-  each of the six files.  So these items carry no deflator either; the food items were not
-  checked, and no document says, so =Prices= is left blank.
-- =totcons= is exactly the sum of the item columns of its file, rent included
-  (=nfdrnthh=, "Actual and imputed rent").  The later totals include rent too (=rent33=);
-  long-lasting durables are left out (documentation of the 2018-19 NLSS, same method).
+- In 2018-19 and 2023-24 a single annual observation spans both visits. We
+  serve it under 2019Q1 (nominal and adjusted totals) and 2024Q1 (adjusted
+  only), leaving 2018Q3 and 2023Q3 empty. The released household size agrees
+  with the post-harvest roster. The two visit sizes differ for 1,600 of 4,976
+  households in W4 and 1,600 of 4,715 in W5. W4 combines per-person amounts
+  using each visit's size. Multiplying by the released size can therefore
+  differ from averaging visit-level household totals. The W5 release labels
+  its price base 2023. A version of the producer's code uses another base and
+  a different size convention. We use the released file.
+- Each visit in 2010-11 through 2015-16 gives its own annual per-person
+  estimate. Do not add visits. For kerosene and firewood, where the aggregate
+  item and the reported 30-day amount are both positive, the item times
+  =hhsize= matches the report times 365/30 to within 0.1% in 97.87% to 100%
+  of cases. This check leaves the price basis of the total unknown.
+- =totcons= equals the sum of the item columns, including rent (=nfdrnthh=).
+  W4 and W5 also include rent (=rent33=) and exclude purchases of long-lasting
+  durables (GHS Basic Information Documents, W4 p. 59 and W5 v2 p. 65).
+  We found no separate use value for durables in the component sums.
+
 - =consumption(harmonised=True)= serves =totcons= and =totcons_pc= times =hhsize=.  2024Q1 has
   an adjusted total only and serves none.
 - Not served: =totcons_adj_norm= (a rescaling), the purchasing-power series, and the

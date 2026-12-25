@@ -71,10 +71,10 @@ _EXTENDED_CONSUMPTION_EVIDENCE = {
         'Period, Prices': ('variable-label', 'Total consumption, annual, nominal'),
         'Basis': ('derived-from-data',
              'expm = foodIN + foodOUT + utilities + hhexpenses + health + '
-             'transport + communic + recreat + educa + other exactly, and '
-             'foodIN is exactly 52 times the 7-day food purchases of the '
-             'household for one household in seven, by far the most common '
-             'ratio'),
+             'transport + communic + recreat + educa + other exactly in the '
+             'household file. As a separate check, the most common ratio of '
+             'foodIN to reported 7-day household food purchases is 52 '
+             '(about one household in seven).'),
     },
     'expmR': {
         'Period': ('variable-label', 'Total consumption, annual, real'),

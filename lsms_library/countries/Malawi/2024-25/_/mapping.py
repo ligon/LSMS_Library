@@ -330,13 +330,9 @@ _CONSUMPTION_EVIDENCE = {
         'Period, Prices': ('variable-label', 'Food/Bev, nominal annual consumption'),
         'Basis': ('inequality',
              'exp_cat01 <= expagg for every household. The twelve groups miss '
-             'the total by up to 11% for 405 households'),
+             'the total by more than 0.01% for 405 households (maximum 11.2%)'),
     },
     'rexp_cat01': {
-        'Period': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
-        'Prices, PriceBase': ('derived-from-data',
-             'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly, so it is in the '
-             'prices of rexpagg'),
         'Basis': ('inequality', 'rexp_cat01 <= rexpagg for every household'),
         'Period, PriceBase': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
         'Prices': ('derived-from-data',

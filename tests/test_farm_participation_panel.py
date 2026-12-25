@@ -185,30 +185,30 @@ DELIVERED = {
         }),
         '2009-10': _wave(2975, 0, 0, {
             'cattle_and_pack_animals/unstated/agriculture-module/1': {
-                'no': 1510, 'no-answer': 11, 'not-asked': 529, 'unobserved': 18, 'yes': 907},
+                'no': 1510, 'no-answer': 6, 'not-asked': 529, 'unobserved': 23, 'yes': 907},
             'crops/season_1/agriculture-module/1': {
-                'no': 67, 'no-answer': 29, 'not-asked': 529, 'unobserved': 57, 'yes': 2293},
+                'no': 67, 'no-answer': 9, 'not-asked': 529, 'unobserved': 77, 'yes': 2293},
             'crops/season_2/agriculture-module/2': {
-                'no': 179, 'no-answer': 68, 'not-asked': 529, 'unobserved': 76, 'yes': 2123},
+                'no': 179, 'no-answer': 22, 'not-asked': 529, 'unobserved': 122, 'yes': 2123},
             'crops/unstated/cover/1': {'no': 615, 'no-answer': 19, 'yes': 2341},
             'livestock_or_fishing/unstated/cover/1': {'no': 982, 'no-answer': 19, 'yes': 1974},
             'poultry/unstated/agriculture-module/1': {
-                'no': 859, 'no-answer': 10, 'not-asked': 529, 'unobserved': 18, 'yes': 1559},
+                'no': 859, 'no-answer': 5, 'not-asked': 529, 'unobserved': 23, 'yes': 1559},
             'small_animals/unstated/agriculture-module/1': {
-                'no': 972, 'no-answer': 11, 'not-asked': 529, 'unobserved': 18, 'yes': 1445},
+                'no': 972, 'no-answer': 6, 'not-asked': 529, 'unobserved': 23, 'yes': 1445},
         }),
         '2010-11': _wave(2716, 0, 0, {
             'agriculture/unstated/cover/1': {'no': 508, 'yes': 2208},
             'cattle_and_pack_animals/12_months/agriculture-module/1': {
-                'no': 1296, 'no-answer': 61, 'not-asked': 508, 'yes': 851},
+                'no': 1296, 'no-answer': 36, 'not-asked': 508, 'unobserved': 25, 'yes': 851},
             'crops/season_1/agriculture-module/1': {
-                'no': 53, 'no-answer': 46, 'not-asked': 508, 'yes': 2109},
+                'no': 53, 'no-answer': 18, 'not-asked': 508, 'unobserved': 28, 'yes': 2109},
             'crops/season_2/agriculture-module/2': {
                 'no': 130, 'no-answer': 49, 'not-asked': 508, 'unobserved': 119, 'yes': 1910},
             'poultry/3_months/agriculture-module/1': {
-                'no': 769, 'no-answer': 60, 'not-asked': 508, 'yes': 1379},
+                'no': 769, 'no-answer': 35, 'not-asked': 508, 'unobserved': 25, 'yes': 1379},
             'small_animals/6_months/agriculture-module/1': {
-                'no': 847, 'no-answer': 76, 'not-asked': 508, 'yes': 1285},
+                'no': 847, 'no-answer': 51, 'not-asked': 508, 'unobserved': 25, 'yes': 1285},
         }),
         '2011-12': _wave(2850, 57, 0, {
             'cattle_and_pack_animals/12_months/agriculture-module/1': {
@@ -220,7 +220,7 @@ DELIVERED = {
         }),
         '2013-14': _wave(3119, 0, 0, {
             'cattle_and_pack_animals/12_months/agriculture-module/1': {
-                'no': 1713, 'no-answer': 2, 'not-asked': 622, 'unobserved': 4, 'yes': 778},
+                'no': 1713, 'no-answer': 1, 'not-asked': 622, 'unobserved': 5, 'yes': 778},
             'crops/season_pair/cover/1': {'no': 673, 'yes': 2446},
             'livestock/12_months/cover/1': {'no': 1289, 'yes': 1830},
         }),
@@ -251,17 +251,17 @@ DELIVERED = {
         }),
         '2019-20': _wave(3098, 0, 0, {
             'cattle_and_pack_animals/12_months/agriculture-module/1': {
-                'no': 1074, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 884},
+                'no': 1074, 'no-answer': 21, 'not-asked': 1091, 'unobserved': 28, 'yes': 884},
             'crops/season_1/agriculture-module/2': {
-                'no': 66, 'no-answer': 63, 'not-asked': 569, 'unobserved': 21, 'yes': 2379},
+                'no': 66, 'no-answer': 29, 'not-asked': 569, 'unobserved': 55, 'yes': 2379},
             'crops/season_2/agriculture-module/1': {
-                'no': 270, 'no-answer': 34, 'not-asked': 569, 'unobserved': 21, 'yes': 2204},
+                'no': 270, 'no-answer': 25, 'not-asked': 569, 'unobserved': 30, 'yes': 2204},
             'crops/season_pair/cover/1': {'no': 569, 'no-answer': 21, 'yes': 2508},
             'livestock/12_months/cover/1': {'no': 1091, 'no-answer': 21, 'yes': 1986},
             'poultry/3_months/agriculture-module/1': {
-                'no': 658, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 1300},
+                'no': 658, 'no-answer': 21, 'not-asked': 1091, 'unobserved': 28, 'yes': 1300},
             'small_animals/6_months/agriculture-module/1': {
-                'no': 561, 'no-answer': 28, 'not-asked': 1091, 'unobserved': 21, 'yes': 1397},
+                'no': 561, 'no-answer': 21, 'not-asked': 1091, 'unobserved': 28, 'yes': 1397},
         }),
     },
     'Nigeria': {
@@ -452,31 +452,199 @@ def test_malawi_livestock_gate_routing_names_the_livestock_answer():
         '2013-14': {'HH_MOD_X_13.hh_x11 = 2': 781}}
 
 
+# (agriculture form, link file, the sections by visit, id column, link questions,
+# {gate: (activity, reference, blank after a Yes with a record, and without one)});
+# the crop gates in the order of the visits
+VISIT_RULE = {
+    '2009-10': ('AGSEC1', 'GSEC1', 'AGSEC{}', 'HHID', ('h19q1', 'h19q2'), {
+        'a4aq1': ('crops', 'season_1', 9, 20),
+        'a4bq1': ('crops', 'season_2', 22, 46),
+        'a6aq1': ('cattle_and_pack_animals', 'unstated', 3, 5),
+        'a6bq1': ('small_animals', 'unstated', 3, 5),
+        'a6cq1': ('poultry', 'unstated', 1, 5)}),
+    '2018-19': ('AGSEC1', 'GSEC19', 'AGSEC{}', 'hhid', ('s19q01', 's19q02'), {
+        'hh_crp2': ('crops', 'season_2', 8, 204),
+        'hh_crp1': ('crops', 'season_1', 0, 448),
+        'lvstck': ('cattle_and_pack_animals', '12_months', 33, 106),
+        'hh_anm': ('small_animals', '6_months', 33, 106),
+        'hh_plty': ('poultry', '3_months', 34, 106)}),
+    '2019-20': ('Agric/agsec1', 'HH/gsec19', 'Agric/agsec{}', 'hhid', ('s19q01', 's19q02'), {
+        'hh_crp2': ('crops', 'season_2', 25, 9),
+        'hh_crp1': ('crops', 'season_1', 29, 34),
+        'lvstck': ('cattle_and_pack_animals', '12_months', 21, 7),
+        'hh_anm': ('small_animals', '6_months', 21, 7),
+        'hh_plty': ('poultry', '3_months', 21, 7)}),
+}
+
+
 @pytest.mark.requires_s3
-def test_uganda_2018_19_a_blank_gate_is_no_answer_only_with_a_record_of_its_visit():
-    root = 'Uganda/2018-19/Data'
-    form = _raw(f'{root}/AGSEC1.dta').set_index('hhid')
-    link = _raw(f'{root}/GSEC19.dta').set_index('hhid').reindex(form.index)
-    held = {n: set().union(*(_raw(f'{root}/AGSEC{k}{n}.dta')['hhid'] for k in '345'))
-            for n in 'AB'}
-    first = form.index.isin(held['A']) | form['hh_crp2'].notna()
-    second = form.index.isin(held['B']) | form['hh_crp1'].notna()
+@pytest.mark.parametrize('t', sorted(VISIT_RULE))
+def test_uganda_a_blank_gate_is_no_answer_only_with_a_record_of_its_visit(t):
+    from lsms_library.countries.Uganda._.uganda import _format_agsec_hhid
+    name, link_file, section, key, (crops, livestock), gates = VISIT_RULE[t]
+    root = f'Uganda/{t}/Data'
+
+    def read(path):
+        frame = _raw(f'{root}/{path}.dta')
+        return frame.set_index(_format_agsec_hhid(frame[key], t))
+    form = read(name)
+    link = read(link_file).reindex(form.index)
+    first_gate, second_gate, *animals = gates
+    case = str.lower if 'agsec' in section else str.upper
+
+    def with_rows(n, v):
+        rows = read(section.format(n + case(v)))
+        if t == '2009-10':      # every parcel is listed in both visits' files
+            parcel = f'a{n}{v.lower()}q{2 if n == "4" else 1}'
+            rest = rows.drop(columns=['HHID', parcel])
+            rows = rows[(rest.notna() & rest.astype(str).ne('')).any(axis=1)]
+        return rows.index
+    held = {v: set().union(*(with_rows(n, v) for n in '345')) for v in 'AB'}
+    visited = {first_gate: form.index.isin(held['A']) | form[first_gate].notna(),
+               second_gate: form.index.isin(held['B']) | form[second_gate].notna()}
+    if t == '2009-10':      # the only one of the three whose cover names a visit
+        visited[first_gate] |= link['visit'].eq(1)
+        visited[second_gate] |= link['visit'].eq(2)
     # one animal gate answered shows that the page was used
-    animals = first | form[['lvstck', 'hh_anm', 'hh_plty']].notna().any(axis=1)
+    page = visited[first_gate] | form[animals].notna().any(axis=1)
     flat = _delivered('Uganda').reset_index()
-    flat = flat[flat['t'].eq('2018-19') & flat['instrument'].eq('agriculture-module')]
-    for (activity, reference), var, asked, visited, kept, unseen in (
-            (('crops', 'season_2'), 'hh_crp2', 's19q01', first, 8, 204),
-            (('crops', 'season_1'), 'hh_crp1', 's19q01', second, 0, 448),
-            (('cattle_and_pack_animals', '12_months'), 'lvstck', 's19q02', animals, 33, 106),
-            (('small_animals', '6_months'), 'hh_anm', 's19q02', animals, 33, 106),
-            (('poultry', '3_months'), 'hh_plty', 's19q02', animals, 34, 106)):
-        blank = form[var].isna() & link[asked].eq(1)
-        assert ((blank & visited).sum(), (blank & ~visited).sum()) == (kept, unseen), var
+    flat = flat[flat['t'].eq(t) & flat['instrument'].eq('agriculture-module')]
+    for var, (activity, reference, kept, unseen) in gates.items():
+        blank = form[var].isna() & link[livestock if var in animals else crops].eq(1)
+        record = visited.get(var, page)
         gate = flat[flat['activity'].eq(activity) & flat['reference'].eq(reference)]
-        assert gate['Response'].eq('no-answer').sum() == kept, var
-        rows = gate[gate['i'].isin(_served_ids(blank.index[blank & ~visited], '2018-19'))]
-        assert rows['Response'].value_counts().to_dict() == {'unobserved': unseen}, var
+        for rows, count, answer in ((blank & record, kept, 'no-answer'),
+                                    (blank & ~record, unseen, 'unobserved')):
+            assert int(rows.sum()) == count, (t, var, answer)
+            served = gate[gate['i'].isin(_served_ids(form.index[rows], t))]
+            assert served['Response'].value_counts().to_dict() == (
+                {answer: count} if count else {}), (t, var)
+
+
+def _uganda_gates(t):
+    flat = _delivered('Uganda').reset_index()
+    return flat[flat['t'].eq(t) & flat['instrument'].eq('agriculture-module')]
+
+
+@pytest.mark.requires_s3
+def test_uganda_2009_10_the_cover_names_the_visit_of_six_gates():
+    # no answer and no row for the visit, but the cover says that it took place
+    gates = _uganda_gates('2009-10')
+    cover = _raw('Uganda/2009-10/Data/GSEC1.dta').set_index('HHID')['visit']
+    six = {'1021001107': 1, '4033000608': 1, '2073000505': 2, '2163000310': 2,
+           '3203002107': 2, '415300070907': 2}
+    assert cover[list(six)].to_dict() == six
+    crops = gates[gates['activity'].eq('crops')]
+    for hh, visit in six.items():
+        own = crops[crops['i'].isin(_served_ids([hh], '2009-10'))].set_index('visit')['Response']
+        assert own[visit] == 'no-answer', hh
+        assert own[3 - visit] == ('no' if hh == '415300070907' else 'unobserved'), hh
+    # "Interviewed in Oct-Dec 2010 in 1 Visit" names neither visit
+    assert cover['205300090606'] == 3
+    own = crops[crops['i'].isin(_served_ids(['205300090606'], '2009-10'))]
+    assert own.set_index('visit')['Response'].to_dict() == {1: 'yes', 2: 'unobserved'}
+
+
+@pytest.mark.requires_s3
+def test_uganda_2009_10_a_parcel_number_is_no_record_of_a_visit():
+    # {gate: blanks after a Yes with parcel-number rows alone: cover names the visit, does not}
+    parcel = {'3A': 'a3aq1', '4A': 'a4aq2', '5A': 'a5aq1',
+              '3B': 'a3bq1', '4B': 'a4bq2', '5B': 'a5bq1'}
+    files = {n: _raw(f'Uganda/2009-10/Data/AGSEC{n}.dta') for n in parcel}
+    lists = [set(d[['HHID', parcel[n]]].dropna().itertuples(index=False, name=None))
+             for n, d in files.items()]
+    assert len(lists[0]) == 5792 and all(x == lists[0] for x in lists)
+    form = _raw('Uganda/2009-10/Data/AGSEC1.dta').set_index('HHID')
+    cover = _raw('Uganda/2009-10/Data/GSEC1.dta').set_index('HHID').reindex(form.index)
+    gates = _uganda_gates('2009-10')
+    animals = ['a6aq1', 'a6bq1', 'a6cq1']
+    for var, activity, visit, named, other in (
+            ('a4aq1', 'crops', 1, 7, 17), ('a4bq1', 'crops', 2, 15, 43),
+            ('a6aq1', 'cattle_and_pack_animals', 1, 1, 1), ('a6bq1', 'small_animals', 1, 1, 1),
+            ('a6cq1', 'poultry', 1, 1, 1)):
+        listed, answered = set(), set()
+        for n in ('3A', '4A', '5A') if visit == 1 else ('3B', '4B', '5B'):
+            rest = files[n].drop(columns=['HHID', parcel[n]])
+            listed |= set(files[n]['HHID'])
+            answered |= set(files[n]['HHID'][(rest.notna() & rest.astype(str).ne('')).any(axis=1)])
+        alone = (form[var].isna() & form.index.isin(listed - answered)
+                 & cover['h19q2' if var in animals else 'h19q1'].eq(1))
+        if var in animals:
+            alone &= form[['a4aq1', *animals]].isna().all(axis=1)
+        for hit, count, answer in ((alone & cover['visit'].eq(visit), named, 'no-answer'),
+                                   (alone & cover['visit'].ne(visit), other, 'unobserved')):
+            assert int(hit.sum()) == count, (var, answer)
+            own = gates[gates['activity'].eq(activity) & gates['visit'].eq(visit)
+                        & gates['i'].isin(_served_ids(form.index[hit], '2009-10'))]
+            assert own['Response'].value_counts().to_dict() == {answer: count}, var
+
+
+@pytest.mark.requires_s3
+def test_uganda_2009_10_animal_gates_blank_after_a_no_to_livestock():
+    # the same rule; 1021001107 has no answer, and its cover names visit 1
+    form = _raw('Uganda/2009-10/Data/AGSEC1.dta').set_index('HHID')
+    cover = _raw('Uganda/2009-10/Data/GSEC1.dta').set_index('HHID').reindex(form.index)
+    gates = _uganda_gates('2009-10')
+    for var, activity, count in (('a6aq1', 'cattle_and_pack_animals', 3),
+                                 ('a6bq1', 'small_animals', 3), ('a6cq1', 'poultry', 4)):
+        blank = form.index[form[var].isna() & cover['h19q2'].eq(2)]
+        assert len(blank) == count and '1021001107' in blank
+        ids = _served_ids(blank, '2009-10')
+        served = gates[gates['activity'].eq(activity) & gates['i'].isin(ids)]
+        assert served['Response'].value_counts().to_dict() == {'no-answer': count}, var
+    assert cover.loc['1021001107', 'visit'] == 1
+
+
+# (gate, activity, blank gates of households sent to it: with a record of visit 1, without)
+STATUS_WAVES = {
+    '2010-11': ('AGSEC1', 'HHID', [('a4aq1', 'crops', 18, 28),
+                                   ('a6aq1', 'cattle_and_pack_animals', 36, 25),
+                                   ('a6bq1', 'small_animals', 51, 25),
+                                   ('a6cq1', 'poultry', 35, 25)]),
+    '2013-14': ('AGSEC6A_1', 'HHID', [('a6aq1', 'cattle_and_pack_animals', 1, 1)]),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('t', sorted(STATUS_WAVES))
+def test_uganda_a_blank_gate_without_a_released_first_visit_is_unobserved(t):
+    # a1bq6: 1 Completed, 2 Partially done, 3 Not done
+    from lsms_library.countries.Uganda._.uganda import _format_agsec_hhid
+    name, key, gates = STATUS_WAVES[t]
+
+    def read(path):
+        frame = _raw(f'Uganda/{t}/Data/{path}.dta')
+        return frame.set_index(_format_agsec_hhid(frame[key], t))
+    form, status = read(name), read('AGSEC1')['a1bq6']
+    rows = set().union(*(read(f'AGSEC{n}A').index for n in '345'))
+    asked = (read('GSEC19')['h19q2'].reindex(form.index).eq(1) if t == '2013-14'
+             else pd.Series(True, form.index))
+    seen = status.reindex(form.index).isin([1, 2]) | form.index.isin(rows)
+    animals = [var for var, activity, *_ in gates if activity != 'crops']
+    served = _uganda_gates(t)
+    served = served[served['visit'].eq(1)]
+    for var, activity, kept, unseen in gates:
+        record = seen if activity == 'crops' else (
+            seen | form.reindex(columns=['a4aq1', *animals]).notna().any(axis=1))
+        blank = form[var].isna() & asked
+        gate = served[served['activity'].eq(activity)]
+        for hit, count, answer in ((blank & record, kept, 'no-answer'),
+                                   (blank & ~record, unseen, 'unobserved')):
+            assert int(hit.sum()) == count, (var, answer)
+            own = gate[gate['i'].isin(_served_ids(form.index[hit], t))]
+            assert own['Response'].value_counts().to_dict() == {answer: count}, var
+
+
+@pytest.mark.requires_s3
+def test_uganda_2015_16_the_cover_names_the_first_visit_of_the_household_left_blank():
+    # H1710201: no answer, row or status on the form; "Response code - 1st visit" = 1
+    cover = _raw('Uganda/2015-16/Data/gsec1.dta').set_index('HHID').loc['H1710201']
+    form = _raw('Uganda/2015-16/Data/AGSEC1.dta').set_index('HHID').loc['H1710201']
+    assert cover['h1bq6a'] == 1 and pd.isna(form['a1bq6'])
+    assert form[['lvstck', 'hh_anm', 'hh_plty']].isna().all()
+    gates = _uganda_gates('2015-16')
+    own = gates[gates['i'].isin(_served_ids(['H1710201'], '2015-16'))]
+    assert own['Response'].tolist() == ['no-answer'] * 3
 
 
 @pytest.mark.requires_s3

@@ -4740,20 +4740,20 @@ equal the counts in GH #2166.
 gives the same counts, as it should: the two 2019-20 registrations are
 one set of files (see "Annual durable flows and non-consumption payments
 are separate, unwired inputs" above).  In =pov2019_20=,
-=nrrexp30= (monthly nominal household expenditure) is missing on 25
-records and zero or negative on 12 more; =hsize= is missing on 25 and
+=nrrexp30= (labelled monthly nominal household expenditure) is missing on 25
+records and zero on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
 
-*Both files are served since 2026-12-24*, by =consumption()= (GH #2212; next section),
-which keeps to these rules:
-- drop only rows that are identical on every column, and refuse a key
-  whose rows disagree;
-- check one aggregate row per household before joining, and refuse a
-  many-to-many join;
-- leave the total missing for a cover-only household, and keep an
-  aggregate-only key visible rather than dropping it silently;
-- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
-  per-person figure, never as zero.
+The =consumption()= method serves both files (GH #2212, next section).
+- Collapse repeats identical on the fields read. The single repeat in
+  2013-14 agrees on all 26 raw fields. Reject conflicting records.
+- Check for one aggregate row per household before joining and reject a
+  many-to-many join.
+- Leave the total missing when a household appears only on the cover.
+  Keep an aggregate-only key when it has a reported amount. A record with
+  no amount yields no long row. The coverage counts below show the gaps.
+- A missing or non-positive =hsize= or =nrrexp30= cannot supply a
+  per-person figure.
 
 Not established: whether the 2019-20 differences come from a sample
 definition (for example interviews completed after the aggregate was
@@ -4772,9 +4772,11 @@ the series and their evidence; =tests/test_consumption_stage2.py= checks them on
 | =cpexp30=  | household total                       | constant: 2005/06 in 2013-14, 2009/10 in 2019-20 |
 | =welfare=  | =cpexp30= per adult equivalent, exact | the same                                |
 
-- *The 2019-20 label of =nrrexp30= says "nominal prices"; the amounts are not.*  Rebuilt from
-  the raw sections (7-day food times 30/7, 30-day items, yearly items times 30/365), the food
-  part stands to the reported food in one ratio per region and urban/rural:
+- The 2013-14 label describes regional adjustment. In 2019-20 the producer
+  labels =nrrexp30= nominal. We infer a spatial adjustment from the eight
+  most common ratios below. Subtract reported nonfood (monthly plus yearly
+  times 30/365, leaving out items 507 and 606) and divide the remainder by
+  seven-day food times 30/7. Group by region and urban or rural residence.
 
   | region   | rural |  urban |
   |----------+-------+--------|
@@ -4783,19 +4785,23 @@ the series and their evidence; =tests/test_consumption_stage2.py= checks them on
   | Northern | 1.1082 | 0.9959 |
   | Western  | 1.0866 | 1.0563 |
 
-  Of the 633 households with no home-produced food, 57% sit on that ratio to within 0.1%
-  and 86% to within 5%; none sits on 1 to within 0.1%.  In each of the eight groups the
-  ratio is where the households are densest.  Among all 3,053 households 46% are within 5%:
-  home-produced food takes a higher value than reported (a median 1.2 times), as if priced at
-  market.  That is what the 2013-14 label of the same series says: "in market prices & after
-  regional price adjustments".
-- The rebuild leaves out items 606 and 507; with them few households fit.
-- =consumption(harmonised=True)= serves *no* Uganda household: no undeflated total is
-  released, and the library does not undo the producer's deflator.
-- 2013-14: one household is on two identical lines; one is dropped, listed as
-  =Uganda::consumption::exact-repeat-dropped=.
-- 2019-20: 25 lines carry no amount and give no row: the 24 that match no cover household
-  and one that does.  3,074 households are served, 12 with a total of zero, as released.
+  The same eight modes appear among all 3,053 households with positive totals
+  and food amounts and among the 633 reporting no value for own-produced food.
+  In the latter group 362 match within 0.1% and 544 within 5%. None matches
+  one within 0.1%. Across all 3,053, only 1,409 match within 5%. Revaluation
+  of own produce could explain some of the difference. The producer's exact
+  calculation is unknown.
+- On this evidence =consumption(harmonised=True)= omits both waves. The
+  native call keeps the released values, including all twelve reported zeros.
+- One 2013-14 line repeats on all 26 raw columns. The reader compares the
+  selected fields and household key. It drops one line, writes the count
+  into =WaveRepeatsDropped= and reports it under
+  =Uganda::consumption::exact-repeat-dropped= as =dropped_rows= on each read.
+  =rows= counts surviving tagged rows, so remains zero.
+- In 2019-20, 24 aggregate-only records carry ids and geography but no
+  total or household size. One further record matching the cover lacks a
+  total. The melt serves 3,074 households. Another 23 cover households have
+  no aggregate record. Their absence remains unexplained.
 
 * nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 
@@ -10397,8 +10403,9 @@ gate says nothing about goats, and a No for one season nothing about the other.
 - *2010-11's visit 2 did not take place for 88 households* (=AGSEC1.a1bq7s= = 3, "Not done").  Their
   =a4bq1= holds 34 No, 5 Yes and 49 blanks; 78 have a first-season plot and 3 a second-season one, against
   1,850 of the 1,993 visited.  The gate is =unobserved= for all 88 (ruling F1 of PR #2267, 2026-12-22, made
-  for Malawi); the 3 with plots lose a real Yes by it.  127 households have no visit-2 status; 80 have second-season
-  plots, so their answers are served (80 Yes, 16 No) and their 31 blanks are =unobserved=.
+  for Malawi).  The 3 with plots lose a real Yes by it.  Of the 127 households with no visit-2 status, 80 have second-season
+  plots.  Of these, 79 answered Yes and 1 left the gate blank.  Across all 127 we serve 80 Yes and 16 No.
+  The separate visit-2 rule keeps all 31 blanks =unobserved=, including the one with a plot and answers in 3B, 4B and 5B.
 - Visit 1 "Not done" (=a1bq6= = 3: 9 households in 2010-11, 17 in 2013-14, 16 in 2015-16) is not
   used, and their gates are served as recorded.  The evidence is mixed: visit 2 is "Not done" too for 9, 4
   and 4 of them (blank for 0, 10 and 10), yet 4, 5 and 4 have first-season plots, in 2010-11 as many as
@@ -10431,26 +10438,61 @@ gate says nothing about goats, and a No for one season nothing about the other.
   So the gates were mostly asked at the first visit.  Against: 4B Q1, a second-visit question, sends a No on to Section 6, and
   102 of the 106 have a second-visit record.  Four of the 106 said No to crops, so no crop
   row could exist for them and its absence says less.  Sections 2, 8, 9 and 11 are not tied to one visit and are no record.
-- *The same test is not applied to 2019-20 or 2009-10*, and the second-visit crop gate of 2019-20 is a reason to apply it.  Among
-  households that said Yes to crops:
+- *The same test holds in 2019-20 and 2009-10* (maintainer, 2026-12-24), the other two waves with crop gates and no released
+  visit status.  One rule for the three: =with_visits= in =uganda_participation.py=.  Blanks after a Yes to the link question:
 
-  | 2019-20 =hh_crp1= | households | interviewed in March-May 2019 |
-  |-------------------+------------+-------------------------------|
-  | answered | 2,445 | 500 (20%) |
-  | blank, with a second-visit row | 29 | 6 (21%) |
-  | blank, no second-visit row | 34 | 21 (62%) |
+  | wave | gate | visit | blank | with a row, an answer or a cover that names the visit, =no-answer= | with none, =unobserved= |
+  |------+------+-------+-------+--------------------------------------------------------------------+-------------------------|
+  | 2019-20 | =hh_crp2=, 2018 S2 | 1 | 34 | 25 | 9 |
+  | 2019-20 | =hh_crp1=, 2019 S1 | 2 | 63 | 29 | 34 |
+  | 2019-20 | =lvstck=, =hh_anm=, =hh_plty=, each | 1 | 28 | 21 | 7 |
+  | 2009-10 | =a4aq1=, 2009 S1 | 1 | 29 | 9 | 20 |
+  | 2009-10 | =a4bq1=, 2009 S2 | 2 | 68 | 22 | 46 |
+  | 2009-10 | =a6aq1=, =a6bq1=, each | 1 | 8 | 3 | 5 |
+  | 2009-10 | =a6cq1= | 1 | 6 | 1 | 5 |
 
-  33 of the 34 have a first-visit row.  In 2018-19 households in that position are =unobserved=; these 34 are =no-answer=.  The
-  pattern is weaker than in 2018-19, where 412 of the 413 households interviewed in February-March 2018 left the gate
-  blank; here 21 of the 527 interviewed in March-May 2019 are blank with no record.  The first-visit crop gate shows no such
-  pattern (1 of its 9 blanks without a record).
-  The test would make 88 blanks =unobserved=.  2019-20, 64: 34 (=hh_crp1=), 9 (=hh_crp2=), 7 on each animal gate.  2009-10, 24
-  after a Yes: 5 (4A), 7 (4B), 4 on each animal gate.  The other blanks have a record: 2019-20 29 of 63, 25 of 34 and
-  21 of 28; 2009-10 24 of 29, 61 of 68, and 4, 4 and 2 on the animal gates.  Whether to apply it is put to the maintainer in PR #2428.
-- *2010-11's blank gates* (46 at 4A, 49 at 4B with a visit 2, and 61, 76 and 60 animal gates) are =no-answer=.  The wave releases
-  only =AGhh=, crops or livestock, which sends a household to the form and not to a section; 28 of
-  them left all five gates blank.  Only a visit recorded "Not done" makes a gate =unobserved= (ruling F1); 24 of the 46 have no
-  first-visit status at all, which is not that.
+  The evidence is weaker than in 2018-19.  Of the 34 on =hh_crp1=, 33 have a first-visit row and 21 (62%) were interviewed in
+  March-May 2019, against 500 of the 2,445 that answered (20%) and 6 of the 29 with a second-visit row (21%).  But where 412 of
+  the 413 households interviewed in February-March 2018 left the gate blank, here it is 21 of the 527 interviewed in March-May
+  2019 that are blank with no record.  =hh_crp2= shows no such pattern (1 of its 9).
+- *In 2009-10 a row in Sections 3 to 5 is not a record of a visit.*  =AGSEC3A=, =4A=, =5A=, =3B=, =4B= and =5B= all list the
+  same 5,792 parcels, every one of them in Section 2, whatever was answered: 27 of the 67 households that said No at 4A
+  have an A row and 155 of the 179 that said No at 4B a B row.  Many of these rows hold a parcel number and nothing else, as
+  the 3,689 lines with no crop and no answer that =plantings= leaves out as empty.  So:
+  + a row counts only if it holds something beyond the parcel number;
+  + of the 81 =unobserved= rows of 2009-10, 18 have no row at all for the gate's visit and 63
+    have parcel numbers alone.  The latter 63 apply the 2026-12-24 decision to the additional cases by inference;
+  + 25 more have parcel numbers alone and stay =no-answer=, because the cover names the visit: 7 at =a4aq1=, 15 at =a4bq1= and
+    1 on each animal gate.  (88 in all: 24, 58, 2, 2 and 2.)
+- *2009-10's cover says at which visit the household form was completed* (=visit=: 1, 2, or 3, "Interviewed in Oct-Dec 2010 in 1
+  Visit"), and a gate of that visit stays =no-answer= (the rule is in the docstring of =2009-10/_/farm_participation.py=).  It keeps the 25
+  above and 6 gates with no row: 4A of =1021001107= and =4033000608=, 4B of =2073000505=, =2163000310=, =3203002107= and =415300070907=.
+  A named visit shows that a household interview took place.  It does not establish that the agriculture gate was asked.
+  Interviewer codes alone identify staff and give insufficient evidence of a visit.
+  Two of these households have answers on the agriculture form.  =4033000608= said Yes at all three animal gates and has answers
+  in 6A, 6B, 6C and 7; =415300070907= said No at 4A, answered the three animal gates and has answers in 6A and 7,
+  but nothing shows that these are from visit 2.  The other four left every gate blank.  The value 3 names neither visit:
+  4B of =205300090606= is =unobserved=, as are 2 of the 63.  The covers of 2018-19 and 2019-20 have no such variable.
+- *The animal gates' test says less where the household said No to crops*, since it could have no crop row: 3 of the 7 households
+  of 2019-20 and 1 of the 4 of 2009-10 with no row, as 4 of the 106 in 2018-19.
+- *Poultry in 2005-06 and 2011-12 is unchanged.*  Of the 17 blanks in 2005-06, 16 follow a Yes to crops and stay
+  =no-answer=.  The household that said No to both link questions stays =unobserved=.  Of the 16, eight have a 4A or 5A
+  row or an answer at another animal gate.  Of the other eight, seven have 4B or 5B rows and one has neither.
+  =AGSEC1B= also records first-visit start and stop times for one of the seven (questionnaire p. 2, items 7 and 8).
+  Counting these times gives nine with evidence of a first visit and seven without.  In 2011-12 all three blank
+  poultry gates stay =no-answer=.  They answered both other animal gates and have no row in 3A, 4A or 5A.
+- *The rounds that release a visit status* (maintainer, 2026-12-24).  A blank gate asked at visit 1 is =no-answer= only
+  with "Completed" or "Partially done" for that visit (=AGSEC1.a1bq6=), a row in 3A, 4A or 5A, or an answer; no blank rests on a row
+  that is empty.
+  + 2010-11: 103 blanks of 28 households have none of these and are =unobserved=, 28 at 4A and 25 on each animal gate.  The status
+    is blank for 24 households and "Not done" for 4.
+  + 2013-14: 1 of the 2 cattle blanks after a Yes (both visits "Not Done").  The other has 3A rows that name who managed the plots.
+  + The household covers of these two rounds give a result and a date and name no visit.
+  + 2015-16: 1 household, =H1710201=, 3 animal gates, has none either, but its cover has "Response code - 1st visit" (=h1bq6a=) = 1,
+    "Completed all of interview".  By 2009-10's rule the 3 stay =no-answer=.
+- *2010-11's other blank gates* (18 at 4A, 49 at 4B with a visit 2, and 36, 51 and 35 animal gates) are =no-answer=.  The wave
+  releases only =AGhh=, crops or livestock, which sends a household to the form without naming a section.
+  The test for visit 1 here leaves the separate visit-2 rule above in force.
 - *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank) and =hh_crp2= (2,208 / 9 / 477).  No 2015-16
   agriculture form is held and no label says what period or question they answer.  Nor is 2018-19's =culcrp= ("cultivated
   crops", 2,634 / 608, no blank), which matches no printed question.
@@ -10490,7 +10532,7 @@ poultry, or other domestic birds" (from 2011-12).
   (40 with Yes to crops), about 40 per gate in 2005-06, and in 2009-10 the 18 whose link answers are blank.
 - *In 2018-19 every household has an =AGSEC1= row*, and after a No to the crop (livestock) question every
   crop (animal) gate is blank: 553 and 1,119 households.  There, and in 2019-20, a blank gate is
-  =not-asked= after that No, =no-answer= after a Yes (in 2018-19, only with a record of the visit, above), =unobserved=
+  =not-asked= after that No, =no-answer= after a Yes (only with a record of the visit, above), =unobserved=
   where the link answer is itself blank.
 - *A blank gate after a No, where that skip was not followed, is =unobserved=* (built 2026-12-24 after ruling Q1 on Malawi
   2016-17; put to the maintainer in PR #2428).  By round:
@@ -10500,10 +10542,10 @@ poultry, or other domestic birds" (from 2011-12).
     665 of 667 and 731, 732 and 732 of 734 households answered all the same.  The blanks, 2 and 3, 2, 2, are =unobserved=.
   + 2009-10, animal gates: 3, 3 and 4 blanks after a No to livestock are =no-answer=.  All these households said Yes to crops,
     and the manuals of 2010-11 and 2011-12, which name the 2009 seasons, then administer the form "in its entirety"; so does the
-    2010-11 form.  Against: the 2011-12 household form names the same 2009 seasons and prints "If only the answer to question 1 is
-    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 37).  No 2009-10 form is held,
-    so these 10 rows (5 households) are open.  Seven have a first-visit row or another animal gate answered; the
-    other three are one household, =1021001107=, with every gate blank.
+    2010-11 form (PDF p. 39).  Against: the 2011-12 household form names the same 2009 seasons and prints "If only the answer to question 1 is
+    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 36).  No 2009-10 form is held,
+    so whether these 10 rows (5 households) were to be asked is open.  They follow the rule above and stay =no-answer=.  The three of
+    household =1021001107= have no row and no answer, but its cover names visit 1.
   + 2005-06, poultry: 9 blanks.  The manual and the form itself (PDF p. 27) give the whole form after a Yes to crops, which 8 of the 9 said: =no-answer=.
     The ninth said No to both questions and has the form: =unobserved=.
   One blank first-season gate in 2009-10 and one on each animal gate in 2015-16 belong to households whose link answer is

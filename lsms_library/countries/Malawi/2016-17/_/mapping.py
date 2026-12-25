@@ -213,7 +213,7 @@ _CONSUMPTION_EVIDENCE = {
     'rexpagg': {
         'Basis, Period': ('derived-from-data',
              'rexpagg = expagg / (price_index / 100) exactly, and rexpagg = '
-             'rexpaggpc x hhsize exactly, and poor = (rexpaggpc < pline_2016) '
+             'rexpaggpc x hhsize exactly, and (poor == 100) = (rexpaggpc < pline_2016) '
              'for every household. The label of rexpagg says "per capita" and '
              'is wrong'),
         'Prices': ('derived-from-data',

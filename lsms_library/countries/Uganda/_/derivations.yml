@@ -682,8 +682,10 @@ Uganda::consumption::exact-repeat-dropped:
     A DELETION.  One household is on two lines of the released 2013-14
     consumption aggregate file, identical in the household size and in every
     served amount.  One line is served; the other is dropped.  The build warns
-    (ConsumptionRepeatWarning); this entry lists the drop on every read, and
-    derivation_inputs returns the dropped line.  Two lines that differ would
+    (ConsumptionRepeatWarning). The wave stores WaveRepeatsDropped. Country
+    and Feature reads report the source count as dropped_rows in this entry
+    alongside rows = 0 surviving tagged rows. derivation_inputs returns the
+    dropped line. Two lines that differ would
     stop the build (ConsumptionKeyError).
   function: lsms_library.consumption:melt_aggregates
   inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_consumption_exact_repeat
