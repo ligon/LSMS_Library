@@ -205,7 +205,8 @@ def nobody_worked(workers, days):
         dtype=float, na_value=float("nan")) for x in (workers, days))
     if len(a) != len(b):
         raise ValueError(f"workers has {len(a)} rows, days {len(b)}")
-    return (a == 0).any(axis=1) & ~(a > 0).any(axis=1) & pd.isna(b).all(axis=1)
+    zero = a == 0
+    return zero.any(axis=1) & (zero | pd.isna(a)).all(axis=1) & pd.isna(b).all(axis=1)
 
 
 def said_no_beside(gate, amounts):

@@ -3483,7 +3483,8 @@ def _mwc_keys(df, n_cols, d_cols):
     product = pd.Series(False, index=df.index)
     for nc, dc in zip(n_cols, d_cols):
         product |= _num(df, nc).notna() & _num(df, dc).notna()
-    nobody = nobody_worked(df[list(n_cols)], df[list(d_cols)])
+    # Match _num above when a roster omits a whole category.
+    nobody = nobody_worked(df.reindex(columns=n_cols), df.reindex(columns=d_cols))
     return line_keys(product | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
 
 

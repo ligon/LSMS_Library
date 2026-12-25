@@ -74,6 +74,16 @@ def test_nobody_worked_is_a_recorded_zero_over_blank_days():
     assert L.nobody_worked(workers, days).tolist() == [True, True, False, False, False, False]
 
 
+@pytest.mark.parametrize("counts,expected", [
+    ([0, -99, NAN], False),
+    ([NAN, NAN], False),
+    ([0, NAN], True),
+])
+def test_nobody_worked_requires_every_recorded_count_to_be_zero(counts, expected):
+    days = [NAN] * len(counts)
+    assert L.nobody_worked([counts], [days]).tolist() == [expected]
+
+
 def test_the_registry_names_each_country_under_its_own_keys():
     fr = D.framework_records()
     for country, keys in KEYS.items():
@@ -129,6 +139,56 @@ def test_nigeria_wide_waves_key_each_construction():
     assert row("nobody hired", "hired") == (0.0, GZ)
     assert row("0 hired beside days", "hired") == (0.0, WTD)
     assert row("exchange", "other") == (3.0, MDS)
+
+
+@pytest.mark.parametrize("missing", [
+    ["sa2q8"],
+    ["sa2q9"],
+    ["sa2q2", "sa2q5", "sa2q8"],
+    ["sa2q3", "sa2q6", "sa2q9"],
+    ["sa2q2", "sa2q5", "sa2q8", "sa2q3", "sa2q6", "sa2q9"],
+])
+def test_nigeria_missing_labor_categories_match_blank_cells(missing):
+    ng = _module("Nigeria")
+    df, _ = _nigeria_wide({
+        "worked": {"sa2q2": 2, "sa2q3": 4},
+        "nobody": {"sa2q2": 0},
+        "no days": {"sa2q2": 3},
+        "no counts or days": {},
+    })
+    df["sa2q12a"] = 2  # exchange rows survive even if every hired column is absent
+    df[missing] = NAN
+    full = ng.plot_labor_wide("2011Q1", df)
+    sparse = ng.plot_labor_wide("2011Q1", df.drop(columns=missing))
+    pd.testing.assert_frame_equal(sparse, full, check_exact=True)
+    assert len(sparse.xs("other", level="source")) == 4
+
+
+@pytest.mark.parametrize("block", ["pp_h", "pp_o", "ph_h", "ph_o"])
+@pytest.mark.parametrize("omitted", ["count", "days", "map"])
+def test_ethiopia_missing_labor_categories_match_blank_cells(block, omitted):
+    eth = _module("Ethiopia")
+    c = eth.plot_labor_colmap("2018-19")
+    fields = [f"{block}_{kind}_{who}" for kind in "nd" for who in "mwc"]
+    frame = pd.DataFrame({c[key]: [NAN] * 3 for key in fields})
+    frame = frame.assign(household_id=["a", "b", "c"], holder_id="h",
+                         parcel_id=1, field_id=1, s3q03=1)
+    frame[c[f"{block}_n_m"]] = [2, 0, NAN]
+    frame[c[f"{block}_d_m"]] = [3, NAN, NAN]
+
+    def build(data, colmap):
+        pp, ph = (data, None) if block.startswith("pp") else (None, data)
+        return eth.plot_labor_for_wave("2018-19", pp, ph, colmap)
+
+    full = build(frame, c)
+    if omitted == "map":
+        sparse = build(frame, {k: v for k, v in c.items() if k not in fields or k.endswith("_m")})
+    else:
+        key = f"{block}_n_c" if omitted == "count" else f"{block}_d_c"
+        sparse = build(frame.drop(columns=c[key]), c)
+    pd.testing.assert_frame_equal(sparse, full, check_exact=True)
+    source = "hired" if block.endswith("_h") else "other"
+    assert _by_source(sparse) == {("a", source): (6.0, WTD), ("b", source): (0.0, GZ)}
 
 
 def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():

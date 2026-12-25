@@ -5222,11 +5222,15 @@ def _labor_line_keys(df, colmap, block):
         for who, weeks, days in _slots_in(df, colmap[f'{block}_members']):
             pair |= num(who).ne(0).fillna(True) & num(weeks).notna() & num(days).notna()
         return line_keys(pair, {WEEKS_TIMES_DAYS: True})
-    for who in ('m', 'w', 'c'):
-        pair |= (num(colmap[f'{block}_n_{who}']).notna()
-                 & num(colmap[f'{block}_d_{who}']).notna())
-    cells = lambda x: df[[colmap[f'{block}_{x}_{who}'] for who in ('m', 'w', 'c')]]
-    nobody = nobody_worked(cells('n'), cells('d'))
+
+    def cells(kind):
+        # Match the day builder when either the map or the file omits a cell.
+        cols = [colmap.get(f'{block}_{kind}_{who}') for who in 'mwc']
+        return df.reindex(columns=cols).apply(pd.to_numeric, errors='coerce')
+
+    workers, days = cells('n'), cells('d')
+    pair |= (workers.notna().to_numpy() & days.notna().to_numpy()).any(axis=1)
+    nobody = nobody_worked(workers, days)
     return line_keys(pair | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
 
 
