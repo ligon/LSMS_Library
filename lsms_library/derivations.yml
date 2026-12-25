@@ -934,6 +934,9 @@
     Region), Region and country.  A household counts once, at its payments over its quantities.  A
     purchase more than 10 times off its country median (5 purchases or more) prices nobody else,
     but one that is too low may price its own cluster.  Quantities Site Q names price nothing.
+    Purchases marked own_only in the country's crop_expenditures.yml never price another
+    household, even in the same cluster. In Niger 2014-15 this covers onion and cowpea seed
+    bought in grams. Prices from purchases in kilograms remain eligible.
   function: lsms_library.crop_expenditures:local_medians
   inputs: lsms_library.crop_expenditures:purchase_inputs
   raw_variables: *input_purchases
@@ -944,7 +947,7 @@
         the rounds countries/{C}/_/crop_expenditures.yml lists, on 30 or more hidden purchases of
         which half came within a factor of 1.5
       basis: modelling-choice
-      evidence: "GH #2395, maintainer rulings 2026-12-24; the three-household floor and the District key are GH #2147's"
+      evidence: "GH #2395, maintainer rulings 2026-12-24 and 2026-12-25, ledger §4.10. The three-household floor and the District key are GH #2147's."
 
 ::crop_expenditures::price-through-size:
   countries: [Burkina_Faso, Mali, Niger]

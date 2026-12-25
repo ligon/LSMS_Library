@@ -118,6 +118,7 @@ HUNDRED = 'use over 100 times the usual'
 NO_UNIT = 'unit names nothing'
 MIXED = 'mixed category'
 FERTILIZER_PRICE = 'price as high as fertilizer'
+PURCHASE_UNIT = 'purchase unit uncertain'
 FEW_OTHERS = 'fewer than 3 other buyers'
 SMALLER = 'price only in a smaller unit'
 OTHER_UNITS = 'bought only in other units'
@@ -136,7 +137,7 @@ PLOTS_HIGH = 'plots disagree, total too high'
 PLOTS_LOW = 'plots disagree, total too low'
 ROUNDS = 'price unlike other rounds'
 #: Every note, in the order in which a row's notes are written, joined by :data:`NOTE_SEP`.
-NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, SMALLER, NO_FIT, FEW_OTHERS,
+NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, PURCHASE_UNIT, SMALLER, NO_FIT, FEW_OTHERS,
          OTHER_UNITS, NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL,
          PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS)
 NOTE_SEP = '; '
@@ -191,6 +192,8 @@ class Rules:
     #: ``{t, input, j, grade[, u], median, purchases, fertilizer, derivation}``: bought at the price of
     #: fertilizer, so others never price a use in the unit ``u``; without ``u``, in kilograms.
     priced_as_fertilizer: tuple = ()
+    #: ``{t, input, j, grade, u, derivation}``: purchases in this unit price their own household only.
+    own_only: tuple = ()
 
 
 def _rules_path(country: str) -> Path:
@@ -493,7 +496,7 @@ def _evidence(lines: pd.DataFrame, rules: Rules, size_step: Callable) -> pd.Data
     low, high = _far_from_country(e, ['t', *GOOD, 'unit'])
     # A payment too high or an unclassified correction prices its own household only; a payment too low
     # also its own cluster, where whole clusters can share a unit.
-    e['own_only'] = high | ~_payment_may_price(e.Derivation)
+    e['own_only'] = high | ~_payment_may_price(e.Derivation) | _own_only(e, rules)
     e['own_cluster_only'], e['too_low'] = low, low
     return e
 
@@ -652,6 +655,15 @@ def _in_cell(rows: pd.DataFrame, c: Mapping[str, Any]) -> pd.Series:
     return rows.t.eq(str(c['t'])) & rows.input.eq(c['input']) & rows.j.eq(c['j']) & rows.grade.eq(c['grade'])
 
 
+def _own_only(rows: pd.DataFrame, rules: Rules) -> np.ndarray:
+    """Purchases the country excludes from other households' prices, by the unit bought."""
+    out = np.zeros(len(rows), dtype=bool)
+    unit = rows.get('bought_as', rows.u)
+    for c in rules.own_only:
+        out |= (_in_cell(rows, c) & unit.eq(c['u'])).to_numpy(dtype=bool)
+    return out
+
+
 def _priced_as_fertilizer(rows: pd.DataFrame, local: pd.DataFrame, rules: Rules) -> np.ndarray:
     """Rows to which other households give a price that is listed as fertilizer's.
 
@@ -701,6 +713,10 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     x['step_price'] = local.Price.notna()
     # Whatever the price step: no price up a size band, and none from others for a mixed category.
     local.loc[_only_smaller(x, others) | mixed, 'Price'] = np.nan
+    # A fit supplies its own native prices without consulting the screened purchases.
+    # A median carried from other units, e.g. kilograms to grams, remains eligible.
+    restricted = _own_only(x, rules)
+    local.loc[restricted & local.Price_source.eq(FITTED), 'Price'] = np.nan
     # Nor from purchases that look like fertilizer; a household that bought keeps its own price.
     dear = _priced_as_fertilizer(x, local, rules)
     local.loc[dear, 'Price'] = np.nan
@@ -759,7 +775,7 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
 
     note[NOT_USED] = ~used
     why = used & x.Price.isna().to_numpy() & ~no_value
-    for n, hit in _reasons(x, evidence, named, mixed, dear, seed, fitted=price_step is not local_medians):
+    for n, hit in _reasons(x, evidence, named, mixed, dear, restricted, seed, fitted=price_step is not local_medians):
         note[n] = why & hit
         why &= ~hit
     text = np.full(len(x), '', dtype=object)
@@ -772,12 +788,13 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     return x.assign(Price_note=text, plot_times=times)
 
 
-def _reasons(x, evidence, named, mixed, dear, seed, fitted):
+def _reasons(x, evidence, named, mixed, dear, restricted, seed, fitted):
     """Why a used row has no price: the first that holds."""
     def seen(by, e=evidence):
         return pd.MultiIndex.from_frame(x[by]).isin(pd.MultiIndex.from_frame(e[by].drop_duplicates()))
     good = ['t', *GOOD]
-    return ((NO_UNIT, ~named), (MIXED, mixed), (FERTILIZER_PRICE, dear), (SMALLER, _only_smaller(x, evidence)),
+    return ((NO_UNIT, ~named), (MIXED, mixed), (FERTILIZER_PRICE, dear), (PURCHASE_UNIT, restricted),
+            (SMALLER, _only_smaller(x, evidence)),
             (NO_FIT, np.full(len(x), fitted)), (FEW_OTHERS, seen([*good, 'unit'])), (OTHER_UNITS, seen(good)),
             (NOT_SEED, seed & x.j.str.contains(HARVEST_NOT_SEED, regex=True).to_numpy()),
             (NOBODY, np.ones(len(x), dtype=bool)))
@@ -880,6 +897,24 @@ def read_metrology(metrology: Any) -> dict[str, list]:
     return out
 
 
+def _check_fit_purchases(country: str, rules: Rules, *steps: Callable) -> None:
+    """A gram report can affect even a fitted kilogram price through the shared price per kg."""
+    fits = {f.fit_id: f for step in steps if isinstance(step, _Fits) for f, _ in step.fits}
+    if not (fits and rules.own_only):
+        return
+    cells = fit_targets(pd.DataFrame(rules.own_only), country, 'country')
+    columns = ['period', 'stage', 'good', 'form', 'native_unit']
+    excluded = pd.MultiIndex.from_frame(cells.rename(columns={'u': 'native_unit'})[columns])
+    for fit in fits.values():
+        for r in fit.manifest['reports']:
+            rows = fit.measurements(r['table'], role=r['role'], countries=[country], waves=cells.t.unique().tolist())
+            trained = ~rows.evaluation.isin(['held_out', 'external'])
+            if pd.MultiIndex.from_frame(rows.loc[trained, columns]).isin(excluded).any():
+                raise CropExpendituresError(
+                    f"{TABLE}() metrology=: fit {fit.fit_id[:12]} includes purchases restricted to their own "
+                    f"households in {country}. Refit without the own_only purchases in {TABLE}.yml")
+
+
 def _refuse_trained(fits: Mapping[str, list], country: str, held_out: frozenset) -> None:
     """Refuse a fit that used a withheld household: ``holdout=`` cannot take it out again."""
     for fit in {f.fit_id: f for group in fits.values() for f in group}.values():
@@ -958,6 +993,7 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
         levels, columns = PURCHASE_LEVELS, ['Expenditure', 'Quantity_purchased', 'Region', 'District', 'pair', 'Derivation']
         record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in x.groupby('t').pair}}
     else:
+        _check_fit_purchases(country, rules, price_step, size_step)
         evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
         sales = _sale_lines(crop_production, geo, country, size_step, held)
         x = household_table(flat, lines, evidence, sales, held, country, rules,
@@ -1076,6 +1112,11 @@ def derivation_counts(df: pd.DataFrame, country: str) -> dict[str, int]:
     # A round can have an entry per unit under one key: each cell of round and input counts once.
     for key, t, name in {(r['derivation'], str(r['t']), r['input']) for r in rules.priced_as_fertilizer}:
         counts[key] = counts.get(key, 0) + int((dear & (at['t'] == t) & (at['input'] == name)).sum())
+    if rules.own_only:
+        uses = df.index[df.Quantity.notna()].to_frame(index=False)
+        for r in rules.own_only:
+            key = r['derivation']
+            counts[key] = counts.get(key, 0) + int((_in_cell(uses, r) & uses.u.eq(r['u'])).sum())
     for a in rules.units_alike:
         cell = (at['t'] == str(a['t'])) & (at['input'] == a['input']) & at['u'].isin([a['used'], a['bought']])
         counts[a['derivation']] = int((cell & source.ne('').to_numpy()).sum())

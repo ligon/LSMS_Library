@@ -10571,6 +10571,10 @@ gate says nothing about goats, and a No for one season nothing about the other.
   in 6A, 6B, 6C and 7; =415300070907= said No at 4A, answered the three animal gates and has answers in 6A and 7,
   but nothing shows that these are from visit 2.  The other four left every gate blank.  The value 3 names neither visit:
   4B of =205300090606= is =unobserved=, as are 2 of the 63.  The covers of 2018-19 and 2019-20 have no such variable.
+- *Two blank 2009-10 second-season crop gates* (GH #2478, maintainer decision 2026-12-25).
+  Section 4B repeats the question. Each household has five Yes answers there and no No answers.
+  The main =a4bq1= is blank in both cases. The repetitions show that the visit took place, but
+  =farm_participation= keeps the main gate as =no-answer= for both households.
 - *The animal gates' test says less where the household said No to crops*, since it could have no crop row: 3 of the 7 households
   of 2019-20 and 1 of the 4 of 2009-10 with no row, as 4 of the 106 in 2018-19.
 - *Poultry in 2005-06 and 2011-12 is unchanged.*  Of the 17 blanks in 2005-06, 16 follow a Yes to crops and stay

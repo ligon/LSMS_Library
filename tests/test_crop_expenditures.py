@@ -408,6 +408,68 @@ def test_the_listed_cells_are_noted_and_the_blank_ones_lose_their_value():
     assert of(out, 'b0').Value == 2500                                   # its own price, not the cell's
 
 
+# --- Niger seed prices, 2014-15 ---------------------------------------------
+
+@pytest.mark.parametrize('crop', ['Oignon frais', 'Niébé/Haricots secs'])
+def test_gram_purchases_price_only_the_buyer_even_in_the_same_cluster(crop):
+    t = '2014-15'
+    good = dict(t=t, input='Seed', crop=crop, u='Gramme')
+    rows = [line('own', 500, 700, 500, **good), line('other', 500, **good), *buyers(4, 15000, **good)]
+    assert of(table(rows, rounds=(t,)), 'other').Value == 7500000
+    fit = Fit('country', [dict(good=f'Seed: {crop}', u='Gramme', market=COUNTRY,
+                               native_price=15000., native_n=9)])
+    kw = dict(rounds=(t,), rules=X.rules_for(COUNTRY))
+    for price in (X.local_medians, X.FittedPrices([fit], COUNTRY)):
+        out = table(rows, price_step=price, **kw)
+        buyer, other = of(out, 'own'), of(out, 'other')
+        assert (buyer.Price_source, buyer.Value, buyer.Expenditure) == (X.OWN, 700, 700)
+        assert pd.isna(other.Price) and pd.isna(other.Value) and notes(other) == [X.PURCHASE_UNIT]
+        held_back = of(table(rows, held_out=['own'], price_step=price, **kw), 'own')
+        assert pd.isna(held_back.Price) and held_back.Expenditure == 700
+    clean = table(rows, view='purchases', rounds=(t,))
+    pd.testing.assert_frame_equal(clean, table(rows, view='purchases', **kw))
+
+
+def test_niger_fit_preserves_repeated_lines_and_refuses_old_gram_evidence(monkeypatch):
+    """A shared price per kg lets a gram purchase affect even a household asking for kg."""
+    from bench.research.crop_expenditures.fit import fit_purchases
+
+    t = '2014-15'
+    seed = dict(t=t, input='Seed', crop='Niébé/Haricots secs')
+    kg = buyers(12, 500, **seed)
+    rows = [line('h', 2, **seed), *kg, kg[0], *buyers(12, 1000, prefix='g', u='Gramme', **seed)]
+    view = table(rows, rounds=(t,), view='purchases')
+    clean = fit_purchases(view, COUNTRY, 'country')
+    reports = clean.measurements(X.TABLE, role='purchase')
+    assert reports.index.is_unique and len(reports) == 13
+    assert set(reports.index.get_level_values('purchase_obs').astype(str)) == {'1', '2'}
+    assert set(reports.native_unit) == {'Kg'}
+    rules = X.rules_for(COUNTRY)
+    with monkeypatch.context() as m:
+        m.setattr(X, 'rules_for', lambda country: PLAIN)
+        old = fit_purchases(view, COUNTRY, 'country')
+    for step, fit_class in [('price_step', X.FittedPrices), ('size_step', X.FittedSizes)]:
+        def apply(fit):
+            return table(rows, rounds=(t,), rules=rules, **{step: fit_class([fit], COUNTRY)})
+        with pytest.raises(X.CropExpendituresError, match='Refit without the own_only purchases'):
+            apply(old)
+        assert of(apply(clean), 'h').Value == pytest.approx(1000)
+
+
+def test_niger_seed_restriction_follows_the_unit_bought_and_allows_kilogram_prices():
+    t = '2014-15'
+    good = dict(t=t, input='Seed', crop='Niébé/Haricots secs', u='Gramme')
+    rows = [line('use', 500, **good), *buyers(4, 1000, **good),
+            *buyers(3, 500, bought_u='Kg', prefix='kg', **good)]
+    for key, change in [('round', dict(t=W)), ('crop', dict(crop='Mil')), ('grade', dict(Improved=True))]:
+        control = {**good, **change}
+        rows.extend([line(key, 2, **control), *buyers(3, 900, prefix=key, **control)])
+    out = table(rows, rounds=(t, W), rules=X.rules_for(COUNTRY))
+    use = of(out, 'use')
+    assert (use.Price_source, use.Price, use.Value, use.Price_households) == (X.LOCAL_SIZE, .5, 250, 3)
+    assert [of(out, k).Price for k in ('round', 'crop', 'grade')] == [900, 900, 900]
+
+
 # --- purchases that look like another good ----------------------------------
 
 COMPOST = {'t': W, 'input': 'Compost', 'j': X.ANY_CROP, 'grade': X.AS_REPORTED, 'derivation': 'k'}
@@ -750,7 +812,8 @@ def test_the_registry_has_every_key_the_table_names():
     for c in X.countries():
         listed, rules = records_for(c, X.TABLE), X.rules_for(c)
         named = {k for keys in X.DERIVATION_KEYS.values() for k in keys}
-        named |= {r['derivation'] for r in (*rules.units_alike, *rules.payment_for_use, *rules.priced_as_fertilizer)}
+        named |= {r['derivation'] for r in (*rules.units_alike, *rules.payment_for_use,
+                                            *rules.priced_as_fertilizer, *rules.own_only)}
         named |= {f'::{X.TABLE}::{n}' for n in ('no-value', 'plots-disagree', 'price-unlike-other-rounds')}
         assert named == set(listed)
         for key, r in listed.items():
@@ -790,7 +853,7 @@ SERVED = {
     'Burkina_Faso': {'2018-19': (509.2, 22877, 21801), '2021-22': (293.8, 12218, 11156)},
     'Mali': {'2014-15': (67.1, 9604, 5876), '2017-18': (858.9, 28970, 27432), '2018-19': (560.0, 12504, 10923),
              '2021-22': (543.6, 12401, 11209)},
-    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (96.3, 8111, 7865), '2018-19': (110.2, 13401, 13167),
+    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (79.4, 8111, 7863), '2018-19': (110.2, 13401, 13167),
               '2021-22': (63.1, 12408, 10070)},
 }
 
@@ -833,17 +896,37 @@ def test_served_payments_are_the_recorded_ones(served):
             assert purchases.Expenditure.sum() == paid
         early = out.xs('2011-12', level='t')
         assert set(early.Price_source.dropna()) == {X.SALES, X.SALES_SIZE}
-        later = out.xs('2014-15', level='t')
-        assert round(later.Value.sum()) == 96278968
-        grain = later.reset_index()
-        risk = (grain.input.eq('Seed') & grain.u.eq('Gramme') &
-                grain.j.isin(['Oignon frais', 'Niébé/Haricots secs']) &
-                grain.Price_source.str.startswith('local_median', na=False))
-        assert grain.loc[risk, 'Value'].count() == 47
-        assert grain.loc[risk, 'Value'].sum() == pytest.approx(16878700)
+        _check_niger_seed_prices(out, lines)
     recorded = plots.Value_purchased.astype(float).where(lambda x: x.gt(0)).groupby('t').sum()
     for frame_ in (out, lines):
         np.testing.assert_allclose(frame_.Expenditure.astype(float).groupby('t').sum(), recorded)
+
+
+def _check_niger_seed_prices(out, lines):
+    """Check the evidence behind both exclusions and the surviving sources of value."""
+    later = out.xs('2014-15', level='t')
+    assert round(later.Value.sum()) == 79405040
+    purchases = lines.xs(('2014-15', 'Seed'), level=('t', 'input'))
+    for crop, unit, n, median in [('Oignon frais', 'Gramme', 5, 15000),
+                                  ('Niébé/Haricots secs', 'Gramme', 35, 1000),
+                                  ('Niébé/Haricots secs', 'Kg', 36, 500)]:
+        p = purchases.xs((crop, unit), level=('j', 'u'))
+        assert len(p) == n and p.pair.eq('complete').all()
+        assert (p.Expenditure / p.Quantity_purchased).median() == median
+    grams = later.xs(('Seed', 'Gramme'), level=('input', 'u'))
+    onion = grams.xs('Oignon frais', level='j')
+    own = onion[onion.Expenditure.notna()]
+    assert len(own) == 5 and own.Price_source.eq(X.OWN).all()
+    np.testing.assert_allclose(own.Value, own.Expenditure)
+    assert own.loc[own.Quantity.eq(500), 'Value'].tolist() == [700]
+    blank = onion[onion.Expenditure.isna()]
+    assert sorted(blank.Quantity) == [1, 500] and blank.Value.isna().all()
+    assert blank.Price_note.eq(X.PURCHASE_UNIT).all()
+    cowpea = grams.xs('Niébé/Haricots secs', level='j')
+    used = cowpea[cowpea.Quantity.gt(0)]
+    assert used.Price_source.value_counts().to_dict() == {X.LOCAL_SIZE: 41, X.OWN: 29}
+    assert used.loc[used.Price_source.eq(X.LOCAL_SIZE), 'Value'].sum() == pytest.approx(372.3)
+    assert X.derivation_counts(out, 'Niger')['Niger::crop_expenditures::seed-in-grams'] == 77
 
 
 def test_served_value_is_quantity_times_price_or_blank_with_a_reason(served):

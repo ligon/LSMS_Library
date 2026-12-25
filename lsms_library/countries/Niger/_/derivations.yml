@@ -1253,6 +1253,34 @@ Niger::panel_ids::all-preloaded-left-not-linked:
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
   since: '2026-12-24'
 
+Niger::crop_expenditures::seed-in-grams:
+  waves: ['2014-15']
+  columns: [Price, Value]
+  rule: >-
+    For onion and cowpea seed in grams, a purchase in grams can price only the
+    buyer's use. The usual checks on own prices still apply. Other households'
+    purchases in kilograms can supply a price per gram through the stated size.
+    Count every use in the two cells, including uses with no eligible price.
+  function: lsms_library.crop_expenditures:_own_only
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables:
+    - Value_purchased, Quantity_purchased and Unit_purchased of seed in plot_inputs
+  assumptions:
+    - text: >-
+        The recorded unit may differ between households. Four onion purchases imply
+        15,000 CFA per gram but another household paid 700 CFA for 500 grams.
+        For cowpea the medians are 1,000 CFA per gram and 500 CFA per kilogram.
+      basis: derived-from-data
+      evidence: "GH #2395 and #2479, ledger 2395 §4.10. The survey does not identify the incorrect reports."
+    - text: >-
+        Keep the reported payments and quantities. Exclude both gram prices from
+        estimates for other households, even within a cluster.
+      basis: modelling-choice
+      evidence: "Maintainer decision on seed prices, 2026-12-25 (GH #2395)."
+  validated_against: tests/test_crop_expenditures.py
+  contents: 'Niger/_/CONTENTS.org, "2026-12-25 -- Seed prices in =crop_expenditures= (GH #2395, #2479)"'
+  since: '2026-12-25'
+
 Niger::panel_ids::no-preloaded-roster-not-linked:
   waves: ['2021-22']
   rows: 0
