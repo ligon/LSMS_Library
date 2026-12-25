@@ -402,3 +402,29 @@ def test_coverage_counts_the_withheld_candidates():
     gap_only = tr.food_acquired_valued(frame, "purchase_gap_median")
     record = _count_coverage(frame, gap_only, sources)["1"]["roles"]["produced"]
     assert not any(k.startswith("withheld_") for k in record)
+
+
+@pytest.mark.parametrize("valuation", [
+    "own_price", "median_price", "purchase_gap_median",
+    ("own_price", "median_price", "purchase_gap_median"),
+])
+@pytest.mark.parametrize("layout", ["alias", "both", "pooled"])
+def test_quantity_alias_uses_the_same_donor_and_recipient_screen(valuation, layout):
+    # The requested field has an extreme donor, a tiny non-purchase and
+    # an extreme purchase gap. An unrelated Quantity column has none.
+    frame = _food(_site_q_cell() + _flagged(10_000., 1_000.) + [
+        own("odd", "V"), own("vb1", "V", 0.001),
+        _recipient(10_000., s="purchased", hh="gap"),
+    ])
+    if layout == "pooled":
+        frame = pd.concat({"A": frame, "B": frame}, names=["country"])
+    expected = tr.food_acquired_valued(frame, valuation, threshold=3)
+    supplied = frame.rename(columns={"Quantity": "Servings", "Expenditure": "Amount"})
+    if layout != "alias":
+        supplied["Quantity"] = 1.
+    original = supplied.copy(deep=True)
+    actual = tr.food_acquired_valued(
+        supplied, valuation, threshold=3, quantity_col="Servings", value_col="Amount")
+    pd.testing.assert_frame_equal(supplied, original)
+    pd.testing.assert_frame_equal(actual.rename(columns={"Amount": "Expenditure"}), expected)
+    assert actual.attrs == expected.attrs

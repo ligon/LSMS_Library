@@ -4092,7 +4092,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         # ruling Q-2084 (full donor rule, maintainer 2026-12-20) the
         # non-purchase rungs withhold the same flagged donors, below.
         from .quantity_audit import implausible_quantities
-        flags = {tail: implausible_quantities(df, quantity_col, table='food_acquired',
+        # Site Q identifies the measure by its schema name. Screen the
+        # caller's quantity, even when a different Quantity is also present.
+        screen = df if quantity_col == 'Quantity' else df.assign(Quantity=df[quantity_col])
+        flags = {tail: implausible_quantities(screen, 'Quantity', table='food_acquired',
                                               tail=tail)
                  for tail in PURCHASE_GAP_WITHHELD}
         implausible = np.logical_or.reduce(list(flags.values()))
