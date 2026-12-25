@@ -63,7 +63,9 @@ other units a size, such as `Tas (Petit)`, and this file records none.
 `Country('Mali')['2021-22'].market_prices()` names the item level `j`,
 as do the country and pooled calls. If you saved a single-wave extract
 with the earlier name `i`, rename that level to `j` before combining it
-with a new extract.
+with a new extract. The country call also standardises some unit spellings
+(for example `kg` becomes `Kg`). Use `SourceUnit` and `SourceUnitCode` for
+the original labels and codes.
 
 `attrs` carries the household survey's population, sampling and recall records,
 as on every table of the country. They do not describe how these prices were

@@ -261,8 +261,11 @@ class TestDelivered:
         def by_row(frame):
             return frame.reset_index().set_index('price_obs').sort_index()
 
-        pd.testing.assert_frame_equal(by_row(wave)[['j', 'u', 'Price']],
-                                      by_row(df)[['j', 'u', 'Price']], check_dtype=False)
+        # Unit spellings are normalized on Country reads (e.g. kg to Kg).
+        # Compare the original codes and text, and the product itself.
+        columns = ['j', 'SourceProductCode', 'SourceUnit', 'SourceUnitCode', 'Price', 'Quantity']
+        pd.testing.assert_frame_equal(by_row(wave)[columns], by_row(df)[columns],
+                                      check_dtype=False, check_exact=True)
         feat = ll.Feature('market_prices')(['Mali'])
         assert list(feat.index.names) == ['country', *INDEX, 'currency']
         flat = feat.droplevel(['country', 'currency'])
