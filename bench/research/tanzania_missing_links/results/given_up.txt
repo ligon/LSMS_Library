@@ -13,14 +13,16 @@ same number of the head, other sex or age, linked by decision 8 [(('2010-11', '0
 1 ('change 1', '2014-15', '2020-21', 'nobody shared')
 74 ('change 2', '2008-09', '2012-13', 'SHARES')
 20 ('change 2', '2008-09', '2014-15', 'SHARES')
-16 ('change 2', '2008-09', '2019-20', 'SHARES')
+17 ('change 2', '2008-09', '2019-20', 'SHARES')
 1 ('change 2', '2008-09', '2019-20', 'nobody shared')
 1 ('change 2', '2010-11', '2012-13', 'SHARES')
 1 ('change 2', '2010-11', '2012-13', 'nobody shared')
 10 ('change 2', '2010-11', '2014-15', 'SHARES')
-8 ('change 2', '2010-11', '2019-20', 'SHARES')
+9 ('change 2', '2010-11', '2019-20', 'SHARES')
 1 ('change 2', '2012-13', '2014-15', 'SHARES')
+2 ('change 2', '2012-13', '2019-20', 'SHARES')
 1 ('change 2', '2012-13', '2019-20', 'nobody shared')
+2 ('change 2', '2014-15', '2019-20', 'SHARES')
 pairs cut by change 1 that have one id again 0
 
 HOUSEHOLDS THAT CAN BE FOLLOWED: ids served in every one of the rounds (of these, somebody in common at each step)
@@ -29,16 +31,16 @@ HOUSEHOLDS THAT CAN BE FOLLOWED: ids served in every one of the rounds (of these
 2008-09 to 2019-20 5 rounds | before 411 (400) | change 1 400 (400) | change 2 403 (403)
 2010-11 to 2012-13 2 rounds | before 2904 (2889) | change 1 2893 (2892) | change 2 3635 (3635)
 2010-11 to 2014-15 3 rounds | before 434 (422) | change 1 422 (422) | change 2 537 (537)
-2010-11 to 2019-20 4 rounds | before 411 (400) | change 1 400 (400) | change 2 504 (504)
+2010-11 to 2019-20 4 rounds | before 411 (400) | change 1 400 (400) | change 2 503 (503)
 2012-13 to 2014-15 2 rounds | before 556 (486) | change 1 502 (502) | change 2 725 (725)
-2012-13 to 2019-20 3 rounds | before 483 (454) | change 1 470 (470) | change 2 669 (669)
-2014-15 to 2019-20 2 rounds | before 907 (907) | change 1 907 (907) | change 2 907 (907)
+2012-13 to 2019-20 3 rounds | before 483 (454) | change 1 470 (470) | change 2 668 (668)
+2014-15 to 2019-20 2 rounds | before 907 (907) | change 1 907 (907) | change 2 906 (906)
 2014-15 to 2020-21 2 rounds | before 3042 (3041) | change 1 3042 (3042) | change 2 3042 (3042)
 
-ids by number of rounds they are served in {'before': {1: 5166, 2: 3667, 3: 2570, 4: 42, 5: 411}, 'change 1': {1: 5228, 2: 3717, 3: 2537, 4: 40, 5: 400}, 'change 2': {1: 3760, 2: 4094, 3: 2658, 4: 124, 5: 403}}
+ids by number of rounds they are served in {'before': {1: 5166, 2: 3667, 3: 2570, 4: 42, 5: 411}, 'change 1': {1: 5228, 2: 3717, 3: 2537, 4: 40, 5: 400}, 'change 2': {1: 3761, 2: 4094, 3: 2659, 4: 123, 5: 403}}
 households {'2008-09': 3265, '2010-11': 3924, '2012-13': 5010, '2014-15': 4341, '2019-20': 1184, '2020-21': 4709} 2014-15 Extended 981
 
-changed ids 1311 {'2012-13': 744, '2014-15': 300, '2019-20': 267} Counter({'head of the household before; held an id of no earlier household': 874, 'follows its earlier household': 344, 'head of the household before; held the id of an older household': 81, 'head of the household before, by its number and another member (sex or age of the head differs); decided 2026-12-24': 8, 'head of the household before; it held an id of another 2008-09 or 2010-11 household': 4})
+changed ids 1312 {'2012-13': 744, '2014-15': 300, '2019-20': 268} Counter({'head of the household before; held an id of no earlier household': 874, 'follows its earlier household': 343, 'head of the household before; held the id of an older household': 81, 'head of the household before, by its number and another member (sex or age of the head differs); decided 2026-12-24': 8, 'head of the household before; it held an id of another 2008-09 or 2010-11 household': 4, 'the head of 0502-001 has taken the id to 0503-001-001; decided 2026-12-24': 1, 'its head headed 0502-001 in 2014-15; decided 2026-12-24': 1})
 
 HOUSEHOLDS WHOSE HEAD HEADED ONE OF THE ROUND BEFORE (sex and age agree), and with the same id
 2008-09 to 2010-11 2984 {'before': 2984, 'change 1': 2984, 'change 2': 2984} | new under change 2 0
@@ -52,10 +54,10 @@ PAIRS WITH ONE ID, and how many of them share nobody (one person numbering for a
 2008-09 to 2019-20 | before: next 0 (0), over a round 431 (12) | change 1: next 0 (0), over a round 419 (9) | change 2: next 0 (0), over a round 405 (11)
 2010-11 to 2012-13 | before: next 2904 (15), over a round 0 (0) | change 1: next 2893 (1), over a round 0 (0) | change 2: next 3635 (0), over a round 0 (0)
 2010-11 to 2014-15 | before: next 13 (1), over a round 434 (9) | change 1: next 12 (0), over a round 422 (0) | change 2: next 2 (0), over a round 537 (1)
-2010-11 to 2019-20 | before: next 0 (0), over a round 421 (18) | change 1: next 0 (0), over a round 409 (6) | change 2: next 0 (0), over a round 505 (9)
+2010-11 to 2019-20 | before: next 0 (0), over a round 421 (18) | change 1: next 0 (0), over a round 409 (6) | change 2: next 0 (0), over a round 504 (9)
 2012-13 to 2014-15 | before: next 556 (70), over a round 0 (0) | change 1: next 502 (0), over a round 0 (0) | change 2: next 725 (0), over a round 0 (0)
-2012-13 to 2019-20 | before: next 0 (0), over a round 483 (35) | change 1: next 0 (0), over a round 470 (6) | change 2: next 0 (0), over a round 669 (8)
+2012-13 to 2019-20 | before: next 0 (0), over a round 483 (35) | change 1: next 0 (0), over a round 470 (6) | change 2: next 0 (0), over a round 668 (8)
 2012-13 to 2020-21 | before: next 0 (0), over a round 32 (32) | change 1: next 0 (0), over a round 0 (0) | change 2: next 0 (0), over a round 0 (0)
-2014-15 to 2019-20 | before: next 907 (0), over a round 0 (0) | change 1: next 907 (0), over a round 0 (0) | change 2: next 907 (0), over a round 0 (0)
+2014-15 to 2019-20 | before: next 907 (0), over a round 0 (0) | change 1: next 907 (0), over a round 0 (0) | change 2: next 906 (0), over a round 0 (0)
 2014-15 to 2020-21 | before: next 3042 (1), over a round 0 (0) | change 1: next 3042 (0), over a round 0 (0) | change 2: next 3042 (0), over a round 0 (0)
-new pairs of change 2 1407 share nobody [('2008-09', '05060080060055', '2012-13', '0569-001'), ('2008-09', '07010090490099', '2014-15', '0194-001'), ('2008-09', '07010090490099', '2019-20', '0194-001-001'), ('2008-09', '07010211740026', '2012-13', '0932-001'), ('2008-09', '07010211740026', '2014-15', '0222-001'), ('2008-09', '07010211740026', '2019-20', '0222-001-001'), ('2008-09', '08060120020036', '2012-13', '1487-001'), ('2008-09', '09020160030115', '2012-13', '1604-001'), ('2008-09', '11010020050245', '2012-13', '1921-001'), ('2008-09', '19030020760148', '2012-13', '3103-001'), ('2008-09', '19060040030038', '2014-15', '0718-001'), ('2008-09', '19060040030038', '2019-20', '0718-001-001'), ('2008-09', '54010160140006', '2012-13', '3767-001'), ('2010-11', '0601006018010302', '2019-20', '0158-001-001'), ('2010-11', '0701009049009903', '2019-20', '0195-001-001'), ('2010-11', '1906004003003801', '2014-15', '0718-001'), ('2010-11', '1906004003003801', '2019-20', '0718-001-001'), ('2012-13', '1630-004', '2019-20', '0381-001-002'), ('2012-13', '3099-002', '2019-20', '0711-001-003'), ('2012-13', '3401-006', '2019-20', '0772-001-002')]
+new pairs of change 2 1410 share nobody [('2008-09', '05060080060055', '2012-13', '0569-001'), ('2008-09', '07010090490099', '2014-15', '0194-001'), ('2008-09', '07010090490099', '2019-20', '0194-001-001'), ('2008-09', '07010211740026', '2012-13', '0932-001'), ('2008-09', '07010211740026', '2014-15', '0222-001'), ('2008-09', '07010211740026', '2019-20', '0222-001-001'), ('2008-09', '08060120020036', '2012-13', '1487-001'), ('2008-09', '09020160030115', '2012-13', '1604-001'), ('2008-09', '11010020050245', '2012-13', '1921-001'), ('2008-09', '19030020760148', '2012-13', '3103-001'), ('2008-09', '19060040030038', '2014-15', '0718-001'), ('2008-09', '19060040030038', '2019-20', '0718-001-001'), ('2008-09', '54010160140006', '2012-13', '3767-001'), ('2010-11', '0601006018010302', '2019-20', '0158-001-001'), ('2010-11', '0701009049009903', '2019-20', '0195-001-001'), ('2010-11', '1906004003003801', '2014-15', '0718-001'), ('2010-11', '1906004003003801', '2019-20', '0718-001-001'), ('2012-13', '1630-004', '2019-20', '0381-001-002'), ('2012-13', '3099-002', '2019-20', '0711-001-003'), ('2012-13', '3401-006', '2019-20', '0772-001-002')]

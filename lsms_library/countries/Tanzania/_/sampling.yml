@@ -171,9 +171,9 @@ Sampling:
       cluster_id_note: |-
         NPS-SDD writes `clusterid` in its own 9-character RR D WWW EEE layout
         (the 2008-15 extended panel uses 8-character RR D WW EEE), so the
-        tracked Extended-Panel households keep none of their `v`: 0 of 907
-        linked households (849 with `v` on both sides).  NOT a bijection --
-        over the 300 cluster pairs those 849 form, 130 cluster ids map to more
+        tracked Extended-Panel households keep none of their `v`: 0 of 906
+        linked households (848 with `v` on both sides).  NOT a bijection --
+        over the 300 cluster pairs those 848 form, 130 cluster ids map to more
         than one id on the other side (310 and 131 before 238 split-offs took
         their parent's cluster, GH #1441), because
         tracked households genuinely moved -- so no crosswalk is recoverable
@@ -181,28 +181,28 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'CONTENTS.org, "The cluster key of cluster_features" (scheme table); slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2.5; re-measured 2026-10-19 through Country("Tanzania").sample()'
+      locator: 'CONTENTS.org, "The cluster key of cluster_features" (scheme table); slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2.5; re-measured 2026-12-24 (GH #2425) through Country("Tanzania").sample()'
       cluster_id_measurement:
-        linked_households: 849
-        households_changed: 849
+        linked_households: 848
+        households_changed: 848
         not_applicable: [clusters_renumbered]
         note: |-
-          Historical measurement recorded 2026-10-19, ported without
-          remeasurement: 907 households linked, 849 with `v` on both sides,
-          and none kept `v`. NPS-SDD changed every id's layout from 8 to
+          Re-measured 2026-12-24 after GH #2425: 906 households linked, 848
+          with `v` on both sides, and none kept `v`. It was 907 and 849 on
+          2026-10-19; one id now follows a head who moved, and the household
+          he left has no link. NPS-SDD changed every id's layout from 8 to
           9 characters; movement made the old-to-new relation many-to-many.
           The reviewed 2026-10-23 strict-ID oracle's incidental one-to-one
           pairs do not describe this whole-layout change, so the renumbering
-          count is not applicable. The historical 849 include movers; no
-          net-of-movers count is recorded. These counts are not a new
-          measurement after GH #1441; the existing boundary note retains
-          its later 300-pair / 130-branching-ID qualification.
+          count is not applicable. The 848 include movers; no
+          net-of-movers count is recorded. The 300 pairs and 130 branching
+          ids of the boundary note are the same after GH #2425.
         source_type: derived-from-data
         confidence: high
         locator: >-
           lsms_library/countries/Tanzania/_/sampling.yml@79f5979cf8022e64928c5150950dfb00456994da,
-          2019-20 panel.cluster_id_note (re-measured 2026-10-19 through
-          Country("Tanzania").sample()); same country's CONTENTS.org,
+          2019-20 panel.cluster_id_note (2026-10-19), and
+          Country("Tanzania").sample(), 2026-12-24; same country's CONTENTS.org,
           "The cluster key of cluster_features" (scheme table);
           slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org section 2.5;
           GH #1135 H3 table (849 linked, 849 change); historical one-to-one

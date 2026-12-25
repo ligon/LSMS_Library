@@ -301,6 +301,27 @@ class TestSources:
         with pytest.raises(ValueError, match="a head of two households"):
             read(pd.concat([roster, roster.iloc[:1].assign(r_hhid="h2")]), (R3, "h2"))
 
+    def test_the_moved_head(self, gen):
+        # member 1 of A headed it in 2014-15; in 2019-20 he is member 3 of B-1 and heads it
+        before = pd.DataFrame({"round": [4, 4, 4, 3], "r_hhid": ["A ", "A", "B", "A"], "r_id": [1, 2, 1, 2],
+                               "hb_05": ["HEAD", "SPOUSE", "Head", "HEAD"]})
+        now = pd.DataFrame({"sdd_hhid": ["A-2", "B-1", "B-1"], "sdd_indid": [4.0, 1.0, 3.0],
+                            "hh_b05": ["HEAD", "SPOUSE", "HEAD"]})
+        key = pd.DataFrame({"y4_hhid": ["A", "A", "B", ""], "indidy4": [1, 2, 1, None],
+                            "sdd_hhid": ["B-1", "A-2", "B-1", "A-2"], "sdd_indid": [3, 2, 1, 4]})
+        links = pd.DataFrame({"i": ["A-2", "B-1", "C-1"], "previous_i": ["A", "B", "C"]})
+        out = gen.follow_moved_head(links, before, now, key, {"B-1": "A"})
+        assert list(zip(out.i, out.previous_i)) == [("B-1", "A"), ("C-1", "C")]
+        assert list(links.previous_i) == ["A", "B", "C"]
+        for bad in ({"A-2": "A"}, {"B-1": "B"}, {"C-1": "A"}, {"B-1": "none"}):
+            with pytest.raises(ValueError, match="did not head"):
+                gen.follow_moved_head(links, before, now, key, bad)
+        with pytest.raises(ValueError, match="did not head"):           # there, but not as head
+            gen.follow_moved_head(links, before, now.assign(hh_b05=["HEAD", "HEAD", "SPOUSE"]), key, {"B-1": "A"})
+        with pytest.raises(ValueError, match="no 2019-20 link"):
+            gen.follow_moved_head(links.iloc[[0, 2]], before, now, key, {"B-1": "A"})
+        assert gen.MOVED_HEAD == {"0503-001-001": "0502-001"}
+
     def test_persons_and_previous(self, gen):
         cover = pd.DataFrame({"round": [2, 3, 3, 4, 4], "r_hhid": ["p1", "1877-001", "0002-001", "0419-001", "1000-001"]})
         roster = pd.DataFrame({"round": [2, 3, 3, 4, 4, 4], "UPI": [1, 1, 2, 1, 9, 5],
@@ -346,9 +367,21 @@ def test_the_eight_with_another_sex_or_age(updated):
     assert served((R4, "0643-001")) == served(("2019-20", "0643-001-001")) == "2879-006"
 
 
+def test_the_moved_head_of_2019_20(updated):
+    """The head of 0502-001 heads 0503-001-001 in 2019-20 and takes the id along (@ligon,
+    2026-12-24).  The household that had it has its own number, and nobody the other id."""
+    served = lambda t, h: updated[t].get(h, h)
+    assert served(R4, "0502-001") == served("2019-20", "0503-001-001") == "13010020030145"
+    assert "0502-001-002" not in updated["2019-20"]
+    assert served(R4, "0503-001") == "1301002003014503"
+    for t in ("2019-20", "2020-21"):
+        assert "1301002003014503" not in updated[t].values()
+    assert "13010020030145" not in updated["2020-21"].values()
+
+
 def test_the_committed_map(updated, panel):
     assert {t: len(m) for t, m in updated.items()} == {
-        R2: 3077, R3: 3676, R4: 735, "2019-20": 907, "2020-21": 3042}
+        R2: 3077, R3: 3676, R4: 735, "2019-20": 906, "2020-21": 3042}
     for wave, m in updated.items():
         assert len(set(m.values())) == len(m), wave
         assert not _walk_partition(m)[2], wave
@@ -448,7 +481,7 @@ class TestAgainstTheReleasedPersons:
         links = self.links(updated, households, persons)
         assert {k: len(v) for k, v in links.items()} == {
             (R1, R2): 3077, (R2, R3): 3635, (R3, R4): 725, (R1, R3): 4, (R2, R4): 2, (R1, R4): 2,
-            (R4, "2019-20"): 907, (R4, "2020-21"): 3042}
+            (R4, "2019-20"): 906, (R4, "2020-21"): 3042}
         assert not [(i, pair) for v in links.values() for i, pair, n in v if not n]
 
     def test_the_id_follows_the_head(self, updated):
@@ -470,6 +503,31 @@ class TestAgainstTheReleasedPersons:
                     against.add((ROUNDS[n], k))
         assert same == {R2: 3010, R3: 3571, R4: 718}
         assert len(against) == 22 and against > EIGHT.keys()
+
+    def test_the_heads_of_2014_15_keep_their_id(self, updated, persons):
+        """Of the heads of 2019-20 and 2020-21 who headed a household in 2014-15, all have
+        its id.  A person is looked up by household and member number in the key."""
+        b = _read("2008-15/Data/upd4_hh_b.dta")
+        b = b[(b["round"] == 4) & (b["hb_05"].astype(str).str.strip().str.upper() == "HEAD")]
+        number = lambda s: pd.to_numeric(s, errors="coerce")
+        headed = set(zip(b["r_hhid"].str.strip(), number(b["r_id"])))
+        served = lambda t, h: updated.get(t, {}).get(h, h)
+        found = {}
+        for t, roster, key, h, m in (
+                ("2019-20", "2019-20/Data/HH_SEC_B.dta", "2019-20/Data/npssdd.panel.key.dta", "sdd_hhid", "sdd_indid"),
+                ("2020-21", "2020-21/Data/hh_sec_b.dta", "2020-21/Data/npsy5.panel.key.dta", "y5_hhid", "indidy5")):
+            r, k = _read(roster), _read(key)
+            r = r[r["hh_b05"].astype(str).str.strip().str.upper() == "HEAD"]
+            heads = set(zip(r[h].astype(str).str.strip(), number(r[m])))
+            found[t] = [(served(R4, a), served(t, c)) for a, i, c, n in zip(
+                k["y4_hhid"].astype(str).str.strip(), number(k["indidy4"]), k[h].astype(str).str.strip(), number(k[m]))
+                if (a, i) in headed and (c, n) in heads]
+        assert {t: len(x) for t, x in found.items()} == {"2019-20": 813, "2020-21": 2692}
+        assert not [x for v in found.values() for x in v if x[0] != x[1]]
+        # The two people he lived with are in 0502-001-002, which has lost the id.
+        sdd = persons[1]
+        assert len(sdd[(R4, "0502-001")] & sdd[("2019-20", "0502-001-002")]) == 2
+        assert len(sdd[(R4, "0502-001")] & sdd[("2019-20", "0503-001-001")]) == 1
 
     def test_another_person_is_in_both_of_the_eight(self, persons):
         """Three of the eight links rest on one other person."""

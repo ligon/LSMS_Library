@@ -229,7 +229,7 @@ def test_committed_json_links_the_no_original_families_as_ruled():
 def test_committed_2019_20_map_walks_once_and_is_injective():
     updated = json.loads((C_DIR / "updated_ids.json").read_text())
     m = updated["2019-20"]
-    assert len(m) == 907 and len(set(m.values())) == 907
+    assert len(m) == 906 and len(set(m.values())) == 906
     assert not _walk_partition(m)[2]                       # no chained id
     targets = {v for wave in updated.values() for v in wave.values()}
     assert not set(m) & targets
@@ -335,6 +335,8 @@ class TestAgainstTheCover:
         c, r = sources
         linkage, decisions = select(gen, c, r)
         chained = {i: committed["2014-15"].get(p, p) for i, p in zip(linkage["i"], linkage["previous_i"])}
+        # GH #2425: one head moved to the household of another 2014-15 household, with his id.
+        chained["0503-001-001"] = chained.pop("0502-001-002")
         assert list(chained.items()) == list(committed["2019-20"].items())
         assert decisions["rule"].value_counts().to_dict() == {
             "original_household": 19, "former_head_household": 3,

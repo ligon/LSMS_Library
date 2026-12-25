@@ -53,6 +53,8 @@ in every round, and rounds 3 and 4 reuse 1,857 numbers, so its links from
 - `repair_2008_15()`: any other id stays with a household only if it
   shares a person with the last holder. A 2012-13 number that 2014-15 gave
   to an unrelated household is served as `Y3-NNNN-NNN`.
+- `MOVED_HEAD`: 2019-20 follows `y4_hhid`, but one household (0503-001-001) is
+  set by name to the 2014-15 household its head headed.
 
 An original household whose head changed can still be without a link.
 Details: `Tanzania/_/CONTENTS.org`, `#panel-links-2425`.

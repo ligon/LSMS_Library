@@ -3911,8 +3911,9 @@ The existing =v= ruling remains separate from which household inherits canonical
 ** All 238 split-off/frame pairs, not 238 distinct families
 
 The exact native parent-cluster derivation identifies 238 pairs across 175 previous
-households. Full-cover/roster replay reproduces all 907 committed SDD links; the
-UPD R4 chain reproduces all 636 committed entries (734 since GH #2425). Independent person keys confirm
+households. Full-cover/roster replay reproduces all 907 committed SDD links (906 since
+GH #2425, one of them set by name); the UPD R4 chain reproduces all 636 committed
+entries (735 since GH #2425). Independent person keys confirm
 previous-head locations: frame210, this split7, another sibling4, not observed17.
 The pair-specific continuation counts are frame218, split13, other sibling7.
 All 221 occurrences with an observed previous head select that person's household.
@@ -4427,7 +4428,8 @@ the households are the same.)
   place with their values unchanged. =panel_ids.json= changes the same 8 keys.
   The 2008-15 and 2020-21 sections of both files are byte-identical. The map is
   injective, has no chained id, and has no target held by a household that keeps
-  its own id. One =id_walk= renames 907 households and a second changes none.
+  its own id. One =id_walk= renames 907 households and a second changes none.  (Since GH #2425
+  it is 906: [[#panel-links-2425-moved-head][one head is followed]].)
 - For longitudinal use of 2014-15 to 2019-20, 8 ORIGINAL households now carry
   their 2014-15 household's canonical id. The 8 split-offs that carried it start
   as new households under their own =sdd_hhid=. The moved links, listed as family
@@ -6199,8 +6201,8 @@ Approved by the maintainer (@ligon, 2026-12-24): *the household id follows the h
    headed in the round before.  Eight more were linked although the head's sex or age does
    not fit ([[#panel-links-2425-eight][below]]).
 
-Together 1,334 served ids changed (2012-13: 763, 2014-15: 301, 2019-20: 268, 2020-21: 2);
-the first change moved 128, the second 1,311, and 105 of these a second time.  2008-09 and
+Together 1,335 served ids changed (2012-13: 763, 2014-15: 301, 2019-20: 269, 2020-21: 2);
+the first change moved 128, the second 1,312, and 105 of these a second time.  2008-09 and
 2010-11 are as before.  In every table the rows of those households carry the new id and
 nothing else moved.  The rules are in =panel_ids.py= (=repair_2008_15=, then
 =follow_head=); =tanzania.py= is unchanged, because its digest is pinned.
@@ -6211,7 +6213,7 @@ nothing else moved.  The rules are in =panel_ids.py= (=repair_2008_15=, then
 | 2010-11 to 2012-13   | 2,904 (15)                |                  2,893 | 3,635 (0)              |
 | 2012-13 to 2014-15   | 556 (70)                  |                    502 | 725 (0)                |
 | over a missed round  | 91 (1)                    |                     90 | 8 (0)                  |
-| 2014-15 to 2019-20   | 907 (0)                   |                    907 | 907 (0)                |
+| 2014-15 to 2019-20   | 907 (0)                   |                    907 | 906 (0)                |
 | 2014-15 to 2020-21   | 3,042 (1)                 |                  3,042 | 3,042 (0)              |
 
 ** What was wrong
@@ -6271,7 +6273,8 @@ From 2012-13 on:
 3. A 2012-13 number that an unrelated 2014-15 household also uses is served with a
    prefix, e.g. =Y3-0072-003= (15 households).  These are in =updated_ids.json= only:
    they are renamed, not linked, and so not in =panel_ids.json=.
-2019-20 and 2020-21 follow their 2014-15 household, as before.  =follow_head= only passes
+2019-20 and 2020-21 follow their 2014-15 household, as before, but for
+[[#panel-links-2425-moved-head][one head of 2019-20]].  =follow_head= only passes
 ids on; it ranks nothing, and the build stops if two households of a round share an id.
 
 *The head comes before an older link.*  81 households had the id of an older household
@@ -6280,9 +6283,9 @@ than the one their head headed.  0104031001017402 is a split-off of 2010-11 of
 01040310010174; now it is 0104031001017402 in both rounds.  The price is the link from 2008-09
 to 2012-13, although four people are in both households.
 
-*Links given up.*  169 pairs of households share a person and had one id, and have it no
-longer: 136 within 2008-15 (121 from 2008-09, 14 from 2010-11, 1 from 2012-13) and 33 to
-2019-20.  The first change cut 39 of them (30 and 9), the second 130 (106 and 24).  They are
+*Links given up.*  175 pairs of households share a person and had one id, and have it no
+longer: 136 within 2008-15 (121 from 2008-09, 14 from 2010-11, 1 from 2012-13) and 39 to
+2019-20.  The first change cut 39 of them (30 and 9), the second 136 (106 and 30).  They are
 listed with their ids, the persons and the reason in
 =bench/research/tanzania_missing_links/results/links_given_up.csv=.
 
@@ -6342,6 +6345,40 @@ the rule for the eight.  In five there is nobody else who fits, so they rest on 
 head's number alone.  In 0358-001, 0962-001, 3406-001 and 3837-001 the head lived alone in the
 earlier round.  In 1345-001 a couple of 73 and 76 is 61 and 64 two years later.  These five
 are as before.
+
+** One head of 2019-20 is followed to another household
+:PROPERTIES:
+:CUSTOM_ID: panel-links-2425-moved-head
+:END:
+
+2019-20 and 2020-21 follow the 2014-15 household on their cover; where several name the same
+one, the one with its head has the id.  That way a head who moves to a household that names
+another one is not followed.  There was one: 812 of the 813 heads of 2019-20 who headed a
+household in 2014-15 had its id, and all 2,692 in 2020-21.
+
+Person 7962 (=UPI= of =upd4_hh_b.dta=) headed 0502-001 in 2014-15, and before that every
+household with the id 13010020030145 since 2008-09.  In 2019-20 he is the head of
+0503-001-001, together with the two people of 0503-001, one of them its former head.  Their
+cover names 0503-001, and the household was served as 1301002003014503.  His old id was on
+0502-001-002, where the two people he lived with are, with a new head and six others.
+
+*By decision of the maintainer (@ligon, 2026-12-24) the id follows him.*
+
+| household of 2019-20 | id before        | id now         |
+|----------------------+------------------+----------------|
+| 0503-001-001         | 1301002003014503 | 13010020030145 |
+| 0502-001-002         | 13010020030145   | 0502-001-002   |
+
+0502-001-002 has given up its id and is served under its own number, without a link.
+1301002003014503 ends in 2014-15: no other household of 2019-20 or 2020-21 names 0503-001 on
+its cover or has one of its people, and in 2020-21 neither id occurs.  Two links with two
+people in common are gone (0502-001 to 0502-001-002, 0503-001 to 0503-001-001), and one with
+one person has come.
+
+The case is named in =panel_ids.py= (=MOVED_HEAD=); =follow_moved_head= applies it and stops
+if the person who headed the household in 2014-15 is not the head in 2019-20.  It is not a
+rule for other households.  A test counts the heads of both rounds, 813 and 2,692, so
+another case would be seen.
 
 ** Not linked, on purpose
 

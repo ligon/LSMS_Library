@@ -957,7 +957,7 @@ class TestTheMeasurementRecord:
         ("Ethiopia", "2013-14", 3776, 3776, 333, None),
         ("Tanzania", "2012-13", 3635, 762, 82, None),
         ("Tanzania", "2014-15", 671, 69, 7, None),
-        ("Tanzania", "2019-20", 849, 849, None, ["clusters_renumbered"]),
+        ("Tanzania", "2019-20", 848, 848, None, ["clusters_renumbered"]),
         ("Uganda", "2009-10", 2601, 191, None, ["clusters_renumbered"]),
         ("Uganda", "2010-11", 2640, 433, None, ["clusters_renumbered"]),
         ("Uganda", "2013-14", 1717, 1717, None, ["clusters_renumbered"]),

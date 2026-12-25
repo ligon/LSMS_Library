@@ -25,6 +25,7 @@ def ids(m):
 D={n:ids(m) for n,m in M.items()}; pr={n:{(a,k) for v in d.values() for a,k in itertools.combinations(sorted(v.values()),2)} for n,d in D.items()}
 def rule(a,k,step):
     if step=='change 1': return 'change 1: nobody in common with the household that last had the id'
+    if k in MOVED: return 'change 2: the id follows the head of 0502-001 (2014-15) to 0503-001-001 (2019-20)'
     q=k
     while True:                                             # the household, or the one it follows, whose head headed another household
         p=next((x for x in hp if x[1]==q),None)
@@ -32,9 +33,10 @@ def rule(a,k,step):
         e=[x for t,x in D['change 1'][M['change 1'][q]].items() if t<q[0] and t>a[0]]
         if not e: return 'change 2: the id went to another household with its head'
         q=max(e)
+MOVED={('2019-20','0503-001-001'):'its head headed 0502-001 in 2014-15; decided 2026-12-24',('2019-20','0502-001-002'):'the head of 0502-001 has taken the id to 0503-001-001; decided 2026-12-24'}
 NAMED={'0771-001','1604-001','1605-001','0414-001'}                 # variant C of the plan; all other cuts are variant B
 DECIDED=[x for i in (1,2) for x in decided_pairs(W[i],W[i+1]) if M['change 1'][x[0]]!=M['change 1'][x[1]]]      # the eight of 2026-12-24
-variant=lambda a,k,step:'' if step=='change 1' else 'C' if rule(a,k,step).split(' to ')[1].split(' ')[0] in NAMED else 'B'
+variant=lambda a,k,step:'' if step=='change 1' else 'moved head' if k in MOVED else 'C' if rule(a,k,step).split(' to ')[1].split(' ')[0] in NAMED else 'B'
 hp=[x for i in (1,2) for x in head_pairs(W[i],W[i+1])]+DECIDED; print('same number of the head, other sex or age, linked by decision',len(DECIDED),DECIDED)
 with open(OUT+'/links_given_up.csv','w',newline='') as f:
     w=csv.writer(f,lineterminator='\n'); w.writerow(['cut_by','variant','rule','earlier_round','earlier_raw_id','later_round','later_raw_id','shared_id_before','earlier_id_now','later_id_now','persons_shared','persons_earlier','persons_later','shared_persons_UPI'])
@@ -59,7 +61,7 @@ print('households',{t:sum(k[0]==t for k in ser) for t in ALL},'2014-15 Extended'
 # The final list of changed ids, relative to change 1, with the 2019-20 persons compared too.
 why={(r['round'],r['raw_id']):r['reason'].replace('; named case','; it held an id of another 2008-09 or 2010-11 household') for r in csv.DictReader(open(OUT+'/changed_ids_C.csv'))}
 for t,h in [k for k in ser if M['change 1'][k]!=M['change 2'][k] and k not in why]: why[t,h]='head of the household before, by its number and another member (sex or age of the head differs); decided 2026-12-24' if (t,h) in {k for _,k in DECIDED} else 'follows its earlier household'
-ch=[k for k in ser if M['change 1'][k]!=M['change 2'][k]]; assert set(ch)==set(why)
+why.update(MOVED); ch=[k for k in ser if M['change 1'][k]!=M['change 2'][k]]; assert set(ch)==set(why)
 def with_(k,step):
     o=[(x,common(*sorted((x,k)))) for x in sorted(D[step][M[step][k]].values()) if x!=k]
     return '; '.join(f"{x[0]} {x[1]}: {len(c)}" for x,c in o)

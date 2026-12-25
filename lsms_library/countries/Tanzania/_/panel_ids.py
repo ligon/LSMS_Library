@@ -24,6 +24,7 @@ Tanzania needs bespoke handling:
    A family with no ORIGINAL household gives it to the household holding the
    former head, if one is observed, and otherwise to the first cover row.
    2020-21 has the first cover row there: its fallback is not ruled on.
+   One head of 2014-15 moved to the household of another: ``MOVED_HEAD``.
 3. 2020-21 links to 2014-15 (refresh panel), not to 2019-20 (extended panel).
 
 Importing this file reads and writes nothing; `make panel-ids` runs it as a
@@ -58,6 +59,11 @@ CORRECTED_ROUND_3 = {'1875-105': '1877-001', '2431-105': '2432-006'}
 #: What a 2012-13 household is served under when 2014-15 gave its number to an
 #: unrelated household.
 REUSED_PREFIX = 'Y3-'
+
+#: 2019-20 follows the 2014-15 household on its cover, and in one household that is not
+#: its head's.  Ruling (@ligon, 2026-12-24, GH #2425): this one follows its head.
+#: ``{2019-20 household: the 2014-15 household its head headed}``.
+MOVED_HEAD = {'0503-001-001': '0502-001'}
 
 #: The helper's own parameters, so its roster variables are the defaults here too.
 _HELPER = inspect.signature(_map_with_head_tracking).parameters
@@ -380,6 +386,42 @@ def heads_2008_15(roster, members):
     return out
 
 
+def follow_moved_head(linkage, roster_08, roster_19, key, moved=MOVED_HEAD):
+    """Link the 2019-20 households of ``moved`` to the 2014-15 household their head headed.
+
+    Every other 2019-20 household whose head headed a household in 2014-15 has its id
+    already.  The household that was linked to it before loses the link and is served
+    under its own number, as one that gives an id up in :func:`repair_2008_15`.
+
+    Args:
+        linkage: the 2019-20 links, columns ``i``/``previous_i``.
+        roster_08: the Uniform Panel's ``upd4_hh_b``.
+        roster_19: the 2019-20 roster, after :func:`with_head_label`.
+        key: ``npssdd.panel.key.dta``, a person's household and member number in every round.
+
+    Raises:
+        ValueError: if a household of ``moved`` has no link to replace, or if the person
+            who headed the household in 2014-15 is not its head in 2019-20.
+    """
+    text = lambda s: s.astype('string').str.strip()
+    number = lambda s: pd.to_numeric(s, errors='coerce')
+    before = roster_08[(roster_08['round'] == 4) & (text(roster_08['hb_05']).str.upper() == 'HEAD')]
+    head_14 = dict(zip(text(before['r_hhid']), number(before['r_id'])))
+    now = roster_19[roster_19['hh_b05'] == 'HEAD']
+    head_19 = dict(zip(text(now['sdd_hhid']), number(now['sdd_indid'])))
+    where = {(a, m): (b, n) for a, m, b, n in zip(text(key['y4_hhid']).fillna(''), number(key['indidy4']),
+                                                  text(key['sdd_hhid']).fillna(''), number(key['sdd_indid']))}
+    linkage = linkage.copy()
+    for household, former in moved.items():
+        if where.get((former, head_14.get(former)), ('', None)) != (household, head_19.get(household)):
+            raise ValueError(f'{household}: its head did not head {former} in 2014-15')
+        if linkage['i'].eq(household).sum() != 1:
+            raise ValueError(f'{household}: no 2019-20 link to replace')
+        linkage = linkage[linkage['previous_i'].ne(former) | linkage['i'].eq(household)].copy()
+        linkage.loc[linkage['i'].eq(household), 'previous_i'] = former
+    return linkage
+
+
 def with_head_label(roster, head_var=_HELPER['head_var'].default):
     """The roster with its relation labels in capitals, as the helper compares them.
 
@@ -458,6 +500,8 @@ def build():
         cover_19, roster_19, 'sdd_hhid', 'y4_hhid')
     linkage_19, _ = original_household_fallback(
         linkage_19, cover_19, roster_19, 'sdd_hhid', 'y4_hhid')
+    linkage_19 = follow_moved_head(linkage_19, roster_08, roster_19,
+                                   get_dataframe('../2019-20/Data/npssdd.panel.key.dta'))
     linkage_19['t'] = '2019-20'
 
     # 2020-21: head-tracking for splits
