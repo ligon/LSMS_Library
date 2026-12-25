@@ -1549,10 +1549,15 @@ scheme match no key and pass through unchanged.
 | 33   | Petite calebasse               |
 | 99   | Unknown                        |
 
+# ecvma_food names the 2011-12 and 2014-15 household foods.  Six of them (codes 701,
+# 709, 735, 740, 787, 801) carry the name EHCVM and the market prices use for the same
+# good (maintainer ruling, 2026-12-24).  Pepper (746), palm oil (779) and bread (711)
+# keep the form's wider word; there the prices take the food's name instead
+# (niger._CS07_VARIETY_J).  See CONTENTS.org.
 #+name: ecvma_food
 | Code | Original Label                                                              | Preferred Label                                                             |
 |------+-----------------------------------------------------------------------------+-----------------------------------------------------------------------------|
-| 701  | Maïs                                                                        | Maïs                                                                        |
+| 701  | Maïs                                                                        | Maïs en grain                                                               |
 | 702  | Mil                                                                         | Mil                                                                         |
 | 703  | Riz                                                                         | Riz                                                                         |
 | 704  | Farine de blé                                                               | Farine de blé local ou importé                                              |
@@ -1560,7 +1565,7 @@ scheme match no key and pass through unchanged.
 | 706  | Fonio                                                                       | Fonio                                                                       |
 | 707  | Autres céréales                                                             | Autres céréales                                                             |
 | 708  | Farine de maïs                                                              | Farine de maïs                                                              |
-| 709  | Farine de manioc (attiéke, gari, tapioca, etc.)                             | Farine de manioc (attiéke, gari, tapioca, etc.)                             |
+| 709  | Farine de manioc (attiéke, gari, tapioca, etc.)                             | Farines de manioc                                                           |
 | 710  | Pâtes alimentaires                                                          | Pâtes alimentaires                                                          |
 | 711  | Pain                                                                        | Pain                                                                        |
 | 712  | Biscuit                                                                     | Biscuits                                                                    |
@@ -1586,12 +1591,12 @@ scheme match no key and pass through unchanged.
 | 732  | Petit pois secs                                                             | Petit pois secs                                                             |
 | 733  | Voandzou                                                                    | Voandzou                                                                    |
 | 734  | Autres légumes secs n.d.a.                                                  | Autres légumes secs n.d.a                                                   |
-| 735  | Cube maggi                                                                  | Cube maggi                                                                  |
+| 735  | Cube maggi                                                                  | Cube alimentaire (Maggi, Jumbo, )                                           |
 | 736  | Concentré de tomate                                                         | Concentré de tomate                                                         |
 | 737  | Arachides en coque                                                          | Arachides en coque                                                          |
 | 738  | Arachides décortiquées                                                      | Arachides décortiquées                                                      |
 | 739  | Tourteaux d'arachides                                                       | Tourteaux d'arachide                                                        |
-| 740  | Soumbala (base d'oseille ou de niéré)                                       | Soumbala (base d'oseille ou de niéré)                                       |
+| 740  | Soumbala (base d'oseille ou de niéré)                                       | Soumbala (moutarde africaine)                                               |
 | 741  | Feuilles de baobab                                                          | Feuilles de baobab                                                          |
 | 742  | Yodo (Foye youto)                                                           | Yodo (Foye youto)                                                           |
 | 743  | Autres légumes en feuilles                                                  | Autres légumes en feuilles                                                  |
@@ -1638,7 +1643,7 @@ scheme match no key and pass through unchanged.
 | 784  | Pâte d'arachide                                                             | Pâte d'arachide                                                             |
 | 785  | Œufs                                                                        | Œufs                                                                        |
 | 786  | Lait frais                                                                  | Lait frais                                                                  |
-| 787  | Lait caillé                                                                 | Lait caillé                                                                 |
+| 787  | Lait caillé                                                                 | Lait caillé, yaourt                                                         |
 | 788  | Lait en poudre                                                              | Lait en poudre                                                              |
 | 789  | Fromage                                                                     | Fromage                                                                     |
 | 790  | Beurre                                                                      | Beurre                                                                      |
@@ -1652,7 +1657,7 @@ scheme match no key and pass through unchanged.
 | 798  | Tabac (à mâcher, à priser ou à fumer)                                       | Tabac (à mâcher, à priser ou à fumer)                                       |
 | 799  | Cigarette                                                                   | Cigarette                                                                   |
 | 800  | Café en boîte ou en sachet                                                  | Café en boîte ou en sachet                                                  |
-| 801  | Thé en paquet ou en sachet                                                  | Thé en paquet ou en sachet                                                  |
+| 801  | Thé en paquet ou en sachet                                                  | Thé                                                                         |
 | 802  | Autres tisanes et infusions n.d.a.                                          | Autres tisanes et infusions n.d.a.                                          |
 | 803  | Jus de fruit                                                                | Jus de fruit                                                                |
 | 804  | Jus en poudre                                                               | Jus en poudre                                                               |

@@ -7,10 +7,9 @@ sys.path.append('../../_/')
 import pandas as pd
 import numpy as np
 import json
-from malawi import (handling_unusual_units, conversion_table_matching,
-                    food_acquired_to_canonical, normalize_food_label,
-                    is_other_specify_code,
-                    recorded_food_lines)
+from malawi import (handling_unusual_units, published_food_factors, attach_food_factors,
+                    food_acquired_to_canonical, normalize_food_label, recorded_food_lines,
+                    is_other_specify_code)
 from lsms_library.transformations import U_UNKNOWN
 
 wave = '2019-20'
@@ -18,8 +17,16 @@ wave = '2019-20'
 df = get_dataframe('../Data/Cross_Sectional/HH_MOD_G1.dta', convert_categoricals=True)
 
 conversions = get_dataframe('../Data/Cross_Sectional/ihs_foodconversion_factor_2020.dta', convert_categoricals=True)
+# Which published entries each household food reads (GH #2398).
+factor_items = pd.read_csv('kg_factor_items.csv', dtype='string')
 
 panel_df = get_dataframe('../Data/Panel/hh_mod_g1_19.dta',convert_categoricals=True)
+# The item NUMBER: ten foods share the label 'Other (specify)', and only 414
+# has published factors.
+for _half, _file in ((df, 'Cross_Sectional/HH_MOD_G1.dta'), (panel_df, 'Panel/hh_mod_g1_19.dta')):
+    _raw = get_dataframe(f'../Data/{_file}', convert_categoricals=False)
+    assert len(_raw) == len(_half)
+    _half['item_code'] = pd.array(_raw['hh_g02'], dtype='Int64')
 
 # Read region directly from household modules for conversion table merge
 hh_cs = get_dataframe('../Data/Cross_Sectional/hh_mod_a_filt.dta', convert_categoricals=True)
@@ -43,8 +50,8 @@ columns_dict = {'case_id': 'j', 'y4_hhid': 'j',  'hh_g02' : 'i', 'hh_g03a': 'qua
                 }
 df = df.rename(columns_dict, axis=1)
 panel_df = panel_df.rename(columns_dict, axis=1)
-df = df.loc[:, list(set(columns_dict.values()))]
-panel_df = panel_df.loc[:, list(set(columns_dict.values()))]
+df = df.loc[:, ['item_code', *set(columns_dict.values())]]
+panel_df = panel_df.loc[:, ['item_code', *set(columns_dict.values())]]
 df['j'] = 'cs-19-' + df['j'].apply(format_id)
 panel_df['j'] = panel_df['j'].apply(format_id)
 df = pd.concat([df, panel_df], axis=0)
@@ -55,9 +62,6 @@ cols = df.loc[:, ['quantity_consumed', 'expenditure', 'quantity_bought',
 df[cols] = df[cols].apply(pd.to_numeric, errors='coerce')
 df = recorded_food_lines(df)
 
-match_df, D = conversion_table_matching(df, conversions, conversion_label_name = 'item_name')
-conversions['item_name'] = conversions['item_name'].map(D)
-
 df = df.set_index(['j', 'i'])
 df = df.join(regions).replace(r'^\s*$', pd.NA, regex=True)
 df['unitcode_consumed'] = df['unitcode_consumed'].str.upper()
@@ -65,22 +69,19 @@ df['unitcode_bought'] = df['unitcode_bought'].str.upper()
 df['unitcode_produced'] = df['unitcode_produced'].str.upper()
 df['unitcode_gifted'] = df['unitcode_gifted'].str.upper()
 
-#handling conversion table
-conversions = conversions.replace({'South': 'Southern'}).groupby(['region', 'item_name', 'unit_code']).agg({'factor': 'mean'})
-df = df.reset_index().merge(conversions, how='left',
-                            left_on=['i', 'm', 'unitcode_consumed'],
-                            right_on=['item_name', 'region', 'unit_code']).rename({'factor' : 'cfactor_consumed'}, axis=1)
-df = df.merge(conversions, how='left',
-              left_on=['i', 'm', 'unitcode_bought'],
-              right_on=['item_name', 'region', 'unit_code']).rename({'factor' : 'cfactor_bought'}, axis = 1)
-df = df.merge(conversions, how='left',
-              left_on=['i', 'm', 'unitcode_produced'],
-              right_on=['item_name', 'region', 'unit_code']).rename({'factor' : 'cfactor_produced'}, axis = 1)
-df = df.merge(conversions, how='left',
-              left_on=['i', 'm', 'unitcode_gifted'],
-              right_on=['item_name', 'region', 'unit_code']).rename({'factor' : 'cfactor_gifted'}, axis = 1)
-
-df = df.set_index(['j', 'i'])
+# Published kilograms per unit, by region, food number and unit.  The file has
+# one factor per cell except unit 23, OTHER (SPECIFY), where it has one per
+# specify text; those are averaged, as before (GH #1074).
+conversions['region'] = conversions['region'].replace({'South': 'Southern'})
+other = conversions['unit_code'].eq('23')
+conversions = pd.concat([
+    conversions.loc[~other, ['region', 'item_name', 'unit_code', 'factor']],
+    conversions[other].groupby(['region', 'item_name', 'unit_code'],
+                               as_index=False)['factor'].mean()])
+df = attach_food_factors(df.reset_index(),
+                         published_food_factors(conversions, factor_items, by='item_code'),
+                         factor_items, by='item_code',
+                         food='item_code').set_index(['j', 'i'])
 df = handling_unusual_units(df, suffixes=['consumed','bought','produced','gifted'])
 
 # GH #1074 ruling (@ligon 2026-11-03): a row served u = 'Unknown' ("no unit

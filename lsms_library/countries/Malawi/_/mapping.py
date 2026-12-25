@@ -10,6 +10,9 @@ binds the hooks and nothing else callable; helpers live in their own modules.
 - ``household_rainfall``: the producer's rainfall for the panel households
   (GH #2292, ``malawi_household_rainfall.py``), the hook of the 2016-17 and
   2019-20 blocks.
+- ``household_residence``: how far a panel household lives from its 2010 location
+  (GH #2291, ``malawi_household_residence.py``), the hook of the 2013-14,
+  2016-17 and 2019-20 blocks.
 """
 import pathlib as _pathlib
 
@@ -21,3 +24,6 @@ shocks = _leaf.load_callable(
 
 household_rainfall = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('malawi_household_rainfall.py'), 'household_rainfall')
+
+household_residence = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('malawi_household_residence.py'), 'household_residence')

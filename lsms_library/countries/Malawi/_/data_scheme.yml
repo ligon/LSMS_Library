@@ -11,7 +11,7 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
+    make: 08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3
     scripts:
       2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
       2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
@@ -20,7 +20,7 @@ Independent Wave Leaves:
       2024-25: ffa8b46c34fce46e85fe80c4ff7dd067b7996dff36fdabbeff4cc1338d1525c9
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7
+    make: 08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7"
+    make: "08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -155,6 +155,14 @@ Data Scheme:
     # returned grain is (t, v, i, visit).
     index: (t, i, visit)
     Int_t: datetime
+    # GH #2234: the date the release gives for collecting the food module, one
+    # per household and repeated on its visits.  None in 2004-05.  In
+    # 2010-11 it is the cover date of the visit the food file names, and in
+    # 2013-14 the year is the cover's: both are registered derivations.  In a
+    # wave with two visits it can lie months after Int_t of the first.
+    FoodInterviewDate:
+      type: datetime
+      optional: true
     # Forward-looking grain-aggregation policy (nothing reads this yet -- it
     # documents the intended reduction).  Collapsing the `visit` level takes
     # the FIRST (Visit-1) date, reproducing the legacy single-date table:
@@ -383,6 +391,22 @@ Data Scheme:
     condition_native:
       type: str
       optional: true
+    # GH #2011: the household's estimate, in kwacha, of what the row's harvest is
+    # worth -- Module G ag_g13_1, "What is the estimated value of [CROP] harvested
+    # from [PLOT]?" (IHS5 form p. 28, IHS6 p. 24).  Not a receipt: never pool it
+    # with Value_sold.  2019-20 and 2024-25 only: no other wave, dry-season (M) or
+    # tree-crop (P) module asks.  As entered: 0 is a recorded zero.  NA beside a
+    # Quantity of 0 or NA was not asked (the form skips it at no harvest); NA beside
+    # a positive Quantity on a Module G row is a blank (11 rows, all 2019-20).
+    Value_harvested:
+      type: float
+      optional: true
+    # GH #2034: marks an amount that does not fit its Quantity, against the median
+    # value per unit of the same wave, crop and u.  malawi.harvest_value_check has the
+    # rule, CONTENTS.org the counts.  NA is not verified.
+    Value_harvested_check:
+      type: str
+      optional: true
     Quantity_sold: float
     Value_sold: float
     # The sale's own unit and shelled/unshelled answer (ag_i02b / ag_q02b, ag_i02c /
@@ -588,14 +612,13 @@ Data Scheme:
       optional: true
     materialize: make
   farm_participation:
-    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
-    # one row per household, wave and Module X screen question ("Filter
-    # questions for agriculture and fishery questionnaires"), 2010-11 to
-    # 2024-25.  Each wave script maps the wave's own variables, from their
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household, wave and screen question: Module X ("Filter
+    # questions for agriculture and fishery questionnaires") from 2010-11 to
+    # 2024-25, the agriculture form's livestock gate (Module R, ag_r00) in
+    # 2010-11 and 2013-14, and IHS2's gates (Filters.dta) in 2004-05.  Each wave script maps the wave's own variables, from their
     # labels; the shared builder is lsms_library/farm_participation.py, the
-    # reviewed spine counts _/farm_participation_spine.json.  2004-05 (IHS2)
-    # is not served: its screens sit in Filters.dta (o01, r02, t01, u01),
-    # not yet mapped (stage 2).  `v` is joined from sample() at read time.
+    # reviewed spine counts _/farm_participation_spine.json.  `v` is joined from sample() at read time.
     # `visit` is the visit that asked.  The 2024 IHPS made one visit, so every
     # 2024-25 question is visit 1, although its form prints a PANEL VISIT 2
     # column (ruling G1, 2026-12-22).
@@ -811,3 +834,13 @@ Data Scheme:
     NormalPeriod: {type: str, optional: true}
     SourceMember: str
     SourceField: str
+
+  # GH #2291: how far each IHPS panel household lives from its 2010 location, as a
+  # band, in 2013-14, 2016-17 and 2019-20.  Relative to 2010: not a move between two
+  # interviews, nor a change of farm.  Cross-section households are `not applicable`.
+  # 2019-20 has its own labels, because its file has nothing between 0 and 5 km.
+  household_residence:
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}
+    BaselineDistance: str

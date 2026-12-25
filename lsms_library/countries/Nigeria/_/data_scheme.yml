@@ -7,6 +7,7 @@ Country: Nigeria
 Country Fallback Scripts:
   - anthropometry
   - crop_production
+  - farm_participation
   - livestock
   - people_last7days
   - plot_inputs
@@ -18,7 +19,7 @@ Country Fallback Scripts:
 # Unmatched recipes still use their usual runner; inert Make comments are ignored.
 Independent Wave Leaves:
   housing:
-    make: 2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1
+    make: 3391d1e4dc6dc5116bfc364b3bac2f777ba483098860ec9be4e3366625a39b49
     scripts:
       '2010-11': 8d644d9f827c0b0d25c82285b79744d466bf4b0416c673def46e09756d867258
       '2012-13': 7fda49c72e2168196285fc45b8f4f9732afe4296d6e673f9ca91125d5dbeedf4
@@ -28,7 +29,7 @@ Independent Wave Leaves:
   # W5 PP-only physical owner. Its same-open PH slice can be empty.
   # Earlier release-bound PH producers and the Country compiler are not enrolled.
   plot_features:
-    make: 2bb61c269bba6f603581eade73104f7be52bf3d4a8c702c4a86a2c2b21cab5e1
+    make: 3391d1e4dc6dc5116bfc364b3bac2f777ba483098860ec9be4e3366625a39b49
     scripts:
       '2023-24': adae45a99a990cc7ccccd4386705afa1505a347cae10c50c9ec5b372ce8a4d04
 
@@ -206,8 +207,8 @@ Data Scheme:
     ItemStatus: str
 
   food_consumed:
-    # Issue 2352: food EATEN in the last seven days, by source, at the post-harvest
-    # visits 2016Q1, 2019Q1 and 2024Q1.  The layout is food_acquired's, but
+    # Issue 2352: food EATEN in the last seven days, by source, at both
+    # visits of waves 2 to 5 (2012Q3 to 2024Q1).  The layout is food_acquired's, but
     # s='purchased' is what was eaten FROM purchases, not what was bought, and the
     # sum over s is the total eaten.  Never add it to food_acquired; no derived food
     # table reads it.  Contract: docs/guide/food-consumed.md.
@@ -1034,11 +1035,17 @@ Data Scheme:
     Size:
       type: str
       optional: true
+    # GH #2176, filled in 2016Q1 only: the label the price file gives the
+    # recorded unit number.  `u` there is the container of the HOUSEHOLD
+    # form's numbering (Derivation w3-c8-household-numbering where they differ).
+    u_native:
+      type: str
+      optional: true
     materialize: make
 
   nonfood_expenditures:
     # Item-level household non-food expenditure from the post-planting
-    # (sect8a-e) and post-harvest (sect11a-e) modules.  `j` is the per-round
+    # (sect8a-e; W5 sect7a-c) and post-harvest (sect11a-e; W5 sect6a-c) modules.  `j` is the per-round
     # `nonfood_items.json` label; `t` is the ROUND (2010Q3, 2011Q1, ...), never
     # the wave directory -- Nigeria is post-planting / post-harvest and the two
     # rounds in a wave dir are distinct observations
@@ -1058,7 +1065,36 @@ Data Scheme:
     # one item code in one submodule, so (t, j) determines both the submodule
     # and the window.  `Expenditure` is NOT annualised.
     # Sources: _/CONTENTS.org, "Recall windows, by round and submodule".
+    #
+    # An NA Expenditure means the amount is not known: the amount beside a Yes, or
+    # the Yes/No itself, was left blank.  It is NOT evidence of a purchase.  A No
+    # has no row.  Answer and the rows are as in Ethiopia (GH #2346, ruling
+    # 2026-12-23).  Rule: _/nigeria_nonfood.py.  Counts by round: _/CONTENTS.org.
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    Answer: str   # yes, no, blank or undocumented
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, ROUND and participation question: the
+    # AG items of the household covers, the two questions heading Section 11A
+    # of the post-planting agriculture form (2010Q3 to 2015Q3), and the
+    # post-harvest fishing questions.  A No to one is never "does not farm".
+    # Built for every round by _/farm_participation.py; wordings, counts and
+    # what is not served: _/CONTENTS.org; mapping and rulings:
+    # SkunkWorks/farm_participation.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

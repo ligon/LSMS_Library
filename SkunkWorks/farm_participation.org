@@ -79,6 +79,45 @@ On the second review of PR #2267 (finding G1), the maintainer ruled the same day
   The reviewer's options were (a) visit 1 (ruled) and (b) keeping the label and defining =visit= as the form's printed column.
   2013-14, 2016-17 and 2019-20 keep their visit-2 items: those waves made two visits.
 
+* Tanzania, as built (2026-12-23)
+
+Built: 2008-09, 2010-11, 2012-13, 2014-15 and 2020-21; details and counts in Tanzania =CONTENTS.org=, "farm_participation: the filter questions".
+The build departs from this note in one place and settles three points it left open.  The coordinator accepted them for the pull request; the maintainer has not ruled on them.
+1. *Departure.*  Round 2's =ag2a_12= is not served.  Section 3 maps it to =crops_or_land= / =short_rainy= because its label has no "in addition".
+   Its 33 Yes are exactly the 33 households of roster =AG_SEC2B= (additional plots), and 655 of its 2,735 No record short-rains crops in =AG_SEC4B=.
+   So its No means "no further plots", as from R3 on.
+2. R3 =lf08_09= is served as section 3 maps it, reference =unstated=, blanks =unobserved=, although it is an enumerator's copy; =lf12_01= and =lf13_01= are documented and not served.
+3. A question printed and released for no household of the wave has no rows (as ruling 11 did for EHCVM livestock): 2019-20 whole, R2's V-2, and 2020-21's Q7 and Q8.
+   For 2019-20 ruling 14 has no answer to serve, since =hh_b1b14= is out of scope; a request that names the wave is told why.
+4. R1 is served: its form (now read) prints YES..1 / NO..2 beside Q1-Q6, and =SEC_A_T= matches the served households one to one (3,265).
+
+* Malawi (rest), Uganda and Nigeria (2026-12-24)
+
+Settled on the plan for the panel countries; each is a choice the PR puts to the maintainer.
+"DEPARTS" marks a departure from the text below, which is the note as adopted.
+
+1. Malawi =ag_r00= is served for 2010-11 and 2013-14 only (section "Malawi, the rest").
+2. IHS2 N01 ("agricultural activities or do you own agricultural land") is not served.
+3. DEPARTS. Uganda 2005-06 (not in this note: its Section 18 is released) and 2009-10 Q2 are =livestock_or_fishing=.  Evidence on both sides for 2009-10: Uganda =CONTENTS.org=.
+4. DEPARTS. Uganda's three animal gates are served, each under an activity of its own (=cattle_and_pack_animals=, =small_animals=, =poultry=), with the reference =3_months= for poultry.
+5. Nigeria "land not cultivated" is served in every round.  DEPARTS in two ways: W1's =s11aq2= is served (the form asks about land not cultivated, the file label only "own any land"), and W4/W5, which ask "own or use", have the activity =land_not_cultivated_own_or_use=.  W2's =s11aq2= is served for the same reason: its form prints the same question (PDF p. 24).
+6. Nigeria "livestock not kept by members" is served as this note says.
+7. DEPARTS. The fishing gates of Nigeria's W1-W3 post-harvest agriculture form (Section A9a Q1, not in this note) are served; W1 released it for 166 households.
+8. DEPARTS. Uganda 2018-19 =hh_crp1= and =hh_crp2= are served: they match printed questions.  2015-16's stay withheld.  A blank one is =no-answer= only with a record of its visit (15).
+9. Nigeria W4/W5 post-harvest crop and land answers (open question 7) are withheld: the answers never change between visits, so they are read as carried over.
+10. Nigeria W3's two post-harvest copies, where they disagree, are =conflict=.
+11. New tokens: the activities and references above and =since_last_interview= (Nigeria W1 and W2 fishing).
+12. A Nigerian household its own round's cover records as not interviewed has no rows, although several covers hold answers for such households (all 113 in 2012-13 post-planting, nearly all No).  The note gives stage 1's rule for refusals and did not foresee answers beside one.
+13. Uganda 2010-11's second-season gate is =unobserved= for the 88 households whose second visit was "Not done" (34 No, 5 Yes), as ruling F1 of PR #2267 decided for Malawi.
+14. Nigeria W1 and W2 fishing: a household with no row is =unobserved=, never =not-asked=.  61 of W1's 166 fishing rows belong to households the agriculture form's own cover file lacks, and no routing answer is released.
+15. DEPARTS. Uganda 2018-19: of 1,078 blank gates after a Yes in Section 19, the 970 with no released record of the gate's visit are =unobserved= and the 108 with one =no-answer=, as in 13.  This note would serve all of them =no-answer=.  The same test in every wave would move 64 more in 2019-20 and 24 in 2009-10; not applied, and put to the maintainer.
+16. DEPARTS. Uganda, a blank gate after a No in Section 19: =unobserved= where the release shows the skip was not followed (2009-10 crop gates 38 and 58; 2013-14 2; 2015-16 3, 2 and 2), as ruling Q1 decided for Malawi 2016-17.  This note says =not-asked=.  =no-answer= where the instructions send the household to the gate on its Yes to crops (2009-10 animal gates 3, 3 and 4; 2005-06 poultry 8).  The 10 of 2009-10 are open: the 2011-12 form, which names the same 2009 seasons, gives only the crop questionnaire after a Yes to crops alone.
+17. DEPARTS. Nigeria: =current_season= for W3's Section 11A (both questions) and the land item of W4 and W5, and =12_months= for the livestock and fishing items of W4 and W5, where this note says =unstated=.  The printed forms state them.
+
+Nigeria is built by one country script, not wave scripts: a Make rule would change its Makefile, whose text is pinned by reviewed digests.
+
+The builder gained routing from another file (=Source.absent=, and a =(screen, variable)= routing variable): a household with no row in an agriculture file is =not-asked= only where a released answer says so, and =unobserved= otherwise.
+
 * 1. What each instrument asks
 
 Counts are households unless marked "rows".
@@ -220,7 +259,7 @@ U-2 as the Y4 and Y5 forms print it (the 2019-20 SDD form prints only Q1-Q4, Q6 
 The Y5 (2020-21) form still prints "long rainy season 2014" at Q3, copied from Y4.
 The agriculture questionnaire opens section 2A with its own filter (=ag2a_01= long rainy, =ag2a_11= which short rainy season, =ag2a_12= short rainy).
 From R3 on, =ag2a_12= reads "In addition to the plots above, did you ... own or cultivate any plots in the last completed short rainy season": a roster continuation, so its No means no further plots, not no short-rainy cultivation.
-R2's label has no "in addition".
+R2's label has no "in addition", but its answers behave the same way ("Tanzania, as built", above).
 
 | wave | file | answers | universe |
 |------+------+---------+----------|
@@ -378,7 +417,7 @@ Splitting a union into atomic tokens would invent the answers it did not ask.
 | token | what the instruments ask | where |
 |-------+--------------------------+-------|
 | =crops= | cultivated crops / any land / grew crops | UNPS Section 19 Q1, 4A/4B Q1; Nigeria W1 cover =ag1=, 11A =s11aq1=, W4/W5 =ag1(a)=; Tanzania U-2 Q1, R1 Q1; Malawi panel dimba "cultivate a plot" (=hh_x18= 2013-14 and 2016-17, =hh_x14= 2019-20 and 2024-25); EHCVM 16A.00 (land "lui appartenant ou non") |
-| =crops_or_land= | OWN OR cultivate a plot | Malawi =hh_x03=, =hh_x05=, =hh_x10=, =hh_x09b=, =hh_x19b=; Tanzania U-2 Q3/Q4, R1 Q3/Q4, =ag2a_01=, R2 =ag2a_12= |
+| =crops_or_land= | OWN OR cultivate a plot | Malawi =hh_x03=, =hh_x05=, =hh_x10=, =hh_x09b=, =hh_x19b=; Tanzania U-2 Q3/Q4, R1 Q3/Q4, =ag2a_01= |
 | =land_not_cultivated= | own (or use) land not cultivated | Tanzania U-2 Q2, R1 Q2; Nigeria =ag2=, W3 =s11aq2=, =ag2a= |
 | =permanent_crops= | produced / harvested cassava, tea, coffee or other fruits | Malawi =hh_x06= (cross-section, 12 months); panel =hh_x13= (2010-11, last 6 months), =hh_x19= (2013-14, 2016-17), =hh_x15= (2019-20, 2024-25) |
 | =livestock= | own / raise / keep livestock | UNPS Q2; Malawi X07/X11; Tanzania U-2 Q6, R1 Q5, R2 =ag10a_01=; Nigeria W4 =ag4=, W5 =ag3=; EHCVM 17.00 |
@@ -394,7 +433,7 @@ Out of scope for the first PR:
 - reasons for not cultivating (Nigeria =ag1c=, Malawi X09d / X19d);
 - Malawi 2010-11 X14 (a plan to harvest);
 - UNPS land gates 2A/2B Q1 and the livestock-products gate (=a8=);
-- Tanzania SDD =hh_b1b14= and R3-on =ag2a_12= (parcel-roster continuations, "in addition to" the plots already listed);
+- Tanzania SDD =hh_b1b14= and =ag2a_12= in every round (parcel-roster continuations, "in addition to" the plots already listed);
 - Nigeria W1 and W2 =s11aq2= ("Since beginning of year ... own any land?": ownership, not an activity).
 The wording differences inside a token (own vs keep livestock; Malawi's 2024-25 X03 exclusion of permanent-crop plots) are carried by =Question=, not by new tokens.
 
@@ -421,7 +460,7 @@ Building this table per wave is also the uniqueness check: no two variables a ho
 | Tanzania | U-2 Q1, R1 Q1 | crops / current / cover |
 | Tanzania | U-2 Q2, R1 Q2 | land_not_cultivated / current / cover |
 | Tanzania | U-2 Q3, R1 Q3; =ag2a_01= | crops_or_land / long_rainy / cover; plot-roster |
-| Tanzania | U-2 Q4, R1 Q4; R2 =ag2a_12= | crops_or_land / short_rainy / cover; plot-roster |
+| Tanzania | U-2 Q4, R1 Q4 (R2 =ag2a_12= not served, see "Tanzania, as built") | crops_or_land / short_rainy / cover |
 | Tanzania | U-2 Q6, R1 Q5; R2 =ag10a_01= | livestock / 12_months / cover; agriculture-module |
 | Tanzania | U-2 Q7, R1 Q6 | fishing / 12_months / cover |
 | Tanzania | U-2 Q8 | fish_trading / 12_months / cover |
@@ -467,7 +506,7 @@ A non-interviewed household is a different thing again: Nigeria W4 210 and W5 28
 Proposed: no rows, counted in =attrs= (open question 2).
 
 Codes are mapped only through the file's own value labels.
-Tanzania R1 is the one file with none: its 1 / 2 come from =st2q7='s own variable label ("YES =1 ; NO=2"), and the R1 form, not read, must confirm them before R1 is built.
+Tanzania R1 is the one file with none: its 1 / 2 come from =st2q7='s own variable label ("YES =1 ; NO=2"), and the R1 form confirms them (read 2026-12-23).
 An unlabelled code (Nigeria W2 =s11aq1= = 0 on 2; Tanzania R1 strays 3, 4, 5, 7, 9) is =no-answer= with its =Code=, never =no=.
 So is a code the file labels missing (Mali 2018-19 labels -999999999 =missing= on =s17q00= and =s18q01=; no such value occurs in either).
 
@@ -599,7 +638,7 @@ Checked by grep: not recorded today.
   - X09c's six boxes against five printed options;
   - the 2024-25 X03 exclusion of permanent-crop plots and the fishing wording.
 - Uganda :: Section 19 routing measured against =AGSEC1= membership (Yes households absent: 2 in 2013-14, 40 in 2015-16; in 2018-19 every household is present); 2010-11 prints Section 19 Q1 and Q2 but releases only =AGhh=, which equals =AGSEC1= membership; 2011-12 Section 19 printed but not in the held release; 2015-16 =hh_crp*= coded 0/1; 2015-16 and 2018-19 cover households with no Section 19 row (1 and 8).
-- Tanzania :: 2014-15-EXT =ag_filters= is blank exactly on the 362 U-2 Q5 = No households; R3-on =ag2a_12= is a roster continuation ("In addition to the plots above"), R2's is not; R1 =SEC_A_T= has no value labels; no household filter in the held R2-R4 or UPD files; 2019-20 U-2 printed but not held; Y5 U-2 prints "long rainy season 2014"; 2020-21 =ag_filters= holds 230 households.
+- Tanzania :: 2014-15-EXT =ag_filters= is blank exactly on the 362 U-2 Q5 = No households; =ag2a_12= is a roster continuation ("In addition to the plots above" from R3 on; R2 by its answers); R1 =SEC_A_T= has no value labels; no household filter in the held R2-R4 or UPD files; 2019-20 U-2 printed but not held; Y5 U-2 prints "long rainy season 2014"; 2020-21 =ag_filters= holds 230 households.
 - Nigeria :: W4/W5 cover and =sect11a= are one answer; W1 and W2 =s11aq2= ask land ownership, W3's land not cultivated; PH covers repeat PP with no switches; =ag3= / =ag4= change meaning by round and form; W4/W5 cover blanks are non-interviews.
 - EHCVM :: =s00q24a= does not separate the 2018-19 households with no 16A row; 2018-19 =s17= releases 17.00 only as Yes; 2021-22 releases no 17.00 outside CotedIvoire, and Mali's 2021-22 =s17= reaches 3,467 of 6,143 households; the Burkina 2021-22 cross-section and Togo 2021-22 =s18_1= lack =s18q01=; CotedIvoire 2021-22's 728 non-16A households are its 728 "Non rempli".
 
@@ -613,4 +652,4 @@ On =/global/scratch/users/ligon/tmp/sue-compute/=:
 - =scripts-agwp/count_followup2.py= -> =out/agwp-follow2/followup2.txt= (Malawi 2024-25's 815 in both files; Tanzania 2014-15-EXT Q5 against =ag_filters=; Malawi IHPS =qx_type= against X16 / X22; Uganda Section 19 against =AGSEC1= presence; the =upd4_hh_*= labels).
 - =scripts-agwp/fetch_docs.py= -> =out/agwp-docs/*.txt=: text of the 41 questionnaires and manuals quoted above, fetched with =get_data_file=; also =out/cropdisp-docs/= for the UNPS agriculture forms.
 =scripts-agwp/showmeta.py= is a local viewer of =meta.json=.
-Not read: the Uganda 2009-10 household form (not held), the Tanzania R1 and R3 household forms, the Nigeria PH forms, the EHCVM 2021-22 forms other than Burkina's and Mali's, and the full CONTENTS.org of each country (read by grep for the screens, the keys and the cited entries; Benin, Senegal, Togo, CotedIvoire and Guinea-Bissau for =s16a= only).
+Not read: the Uganda 2009-10 household form (not held), the Tanzania R3 household form (R1's was read on 2026-12-23), the Nigeria PH forms, the EHCVM 2021-22 forms other than Burkina's and Mali's, and the full CONTENTS.org of each country (read by grep for the screens, the keys and the cited entries; Benin, Senegal, Togo, CotedIvoire and Guinea-Bissau for =s16a= only).

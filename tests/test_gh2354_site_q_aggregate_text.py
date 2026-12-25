@@ -69,6 +69,13 @@ def _reported_kg():
         reported_kg._market("2020") + reported_kg._harvests(t="2020", extra=[odd]))
 
 
+def _uneven():
+    rows = [{"t": "2020", "i": HOUSEHOLD, "plot_id": PLOT, "j": crop, "season": "A",
+             "planting_obs": crop, "PlotAreaPlanted": area}
+            for crop, area in ((CROP, LOW), ("Maize", 1.0))]
+    return pd.DataFrame(rows).set_index(["t", "i", "plot_id", "j", "season", "planting_obs"])
+
+
 def _pair(**amounts):
     return kinds._crops([kinds._crop("h1"), kinds._crop(HOUSEHOLD, plot=PLOT, **amounts)])
 
@@ -96,6 +103,8 @@ CASES = {
     "purchase": ("plot_inputs",
                  lambda: kinds._inputs([kinds._input("h1"), kinds._input(HOUSEHOLD, bought=HIGH)]),
                  Q.PurchaseAboveUseWarning, "Quantity_purchased", kinds.USE),
+    "uneven plot": ("plantings", _uneven, Q.UnevenPlotAreaWarning, "PlotAreaPlanted",
+                    Q._UNEVEN_PLOT_AREA_SITE),
 }
 
 #: The rule each default message states, direction included.
@@ -110,6 +119,7 @@ RULES = {
     "sale above harvest": "above its row's 'Quantity'",
     "sale value": "above its row's 'Value_harvested'",
     "purchase": "above its row's 'Quantity'",
+    "uneven plot": "that differs between the crops of the plot",
 }
 
 
@@ -138,9 +148,11 @@ def test_a_warning_names_the_field_and_the_count_but_no_row(case, monkeypatch):
     text, = [t for c, t in said if c is category and f"'{column}'" in t]
     report, = [r for r in reports if r.get("site") == site and r["column"] == column]
     assert not _leaks(" ".join(t for _, t in said))
-    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report else ""
+    counted = "counted" in report
+    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report and not counted else ""
+    of = f"{report['n_judged']:,} plot(s)" if counted else f"{report['rows']:,} row(s)"
     assert text == (
-        f"Testland/{table} 2020: 1 of {report['rows']:,} row(s){judged} "
+        f"Testland/{table} 2020: 1 of {of}{judged} "
         f"report a '{column}' {RULES[case]}. "
         "NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they are stored. "
         "A flag, not a verdict. This message names no row: in this process "
@@ -188,6 +200,7 @@ def test_only_an_explicit_yes_shows_rows(value, shows, monkeypatch):
     (Q, "audit_quantities", "crop_production"),
     (Q, "audit_survey_kg_prices", "crop_production"),
     (Q, "audit_reported_kg_factor_prices", "crop_production"),
+    (Q, "audit_uneven_plot_areas", "plantings"),
     (CS, "audit_comparable_sets", "crop_production")])
 def test_a_screen_that_cannot_run_does_not_quote_the_cell(where, name, table, monkeypatch):
     def broken(*_a, **_k):

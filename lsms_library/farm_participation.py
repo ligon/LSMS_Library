@@ -18,7 +18,8 @@ re-warms exactly the participating countries:
 
 Read side -- called from ``Country._finalize_result`` and from
 ``feature._ATTRS_CARRIERS``; in ``_build_registry._EXCLUDED_CALLABLES``, so an
-edit moves no hash: :func:`attach_attrs`, :func:`merge_attrs`.
+edit moves no hash: :func:`attach_attrs`, :func:`report_not_served`,
+:func:`merge_attrs`.
 
 ``Response`` (rulings 1 and 6):
 
@@ -26,7 +27,8 @@ edit moves no hash: :func:`attach_attrs`, :func:`merge_attrs`.
 ``yes``        the code the file's own value label names Yes (Oui, Sim)
 ``no``         the code the file's own value label names No (Non, Nao)
 ``not-asked``  the household's released routing shows it was not asked:
-               a routing answer (``Routing`` = ``file.variable = code``) or
+               a routing answer (``Routing`` = ``file.variable = code``, from
+               this file or from the cover screen that routes to it) or
                the household's form, where a wave releases its forms as
                separate files and this one does not hold the question
                (``Routing`` = that file)
@@ -49,6 +51,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+import warnings
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -56,6 +59,7 @@ from typing import Any, Iterable, Mapping
 
 import pandas as pd
 
+from ._pooled import refuse_pooled
 from .local_tools import get_dataframe
 
 TABLE = 'farm_participation'
@@ -63,12 +67,15 @@ ATTRS_KEY = 'farm_participation'
 SPINE_FILE = 'farm_participation_spine.json'
 
 RESPONSES = ('yes', 'no', 'not-asked', 'no-answer', 'conflict', 'unobserved')
-ACTIVITIES = ('crops', 'crops_or_land', 'land_not_cultivated', 'permanent_crops',
-              'livestock', 'livestock_not_kept', 'fishing', 'fish_trading',
-              'fishing_or_fish_trading', 'agriculture')
+ACTIVITIES = ('crops', 'crops_or_land', 'land_not_cultivated',
+              'land_not_cultivated_own_or_use', 'permanent_crops',
+              'livestock', 'livestock_not_kept', 'livestock_or_fishing',
+              'cattle_and_pack_animals', 'small_animals', 'poultry',
+              'fishing', 'fish_trading', 'fishing_or_fish_trading', 'agriculture')
 REFERENCES = ('current', 'unstated', 'since_year_start', 'current_season',
               'season_pair', 'season_1', 'season_2', 'rainy', 'dimba',
               'long_rainy', 'short_rainy', 'campaign', '12_months', '6_months',
+              '3_months', 'since_last_interview',
               'past_5_seasons', 'retro_1', 'retro_2', 'retro_3', 'retro_4', 'retro_5')
 INSTRUMENTS = ('cover', 'agriculture-module', 'plot-roster')
 INDEX = ['t', 'i', 'activity', 'reference', 'instrument', 'visit']
@@ -134,26 +141,46 @@ class Source:
               EVERY listed variable was routed to it (``no-answer``).  When
               ``ask`` is declared, a household it does not settle either way is
               ``unobserved`` (its routing answer is blank).
+    ``absent`` what a household with NO row in ``screen`` was, read from another
+              file's routing.  ``None`` (the default) keeps the rule for a wave
+              that releases its forms as separate files: a household held by
+              another screen answered another form (``not-asked``).  A tuple of
+              routes says instead that the released routing decides: the
+              household is ``not-asked`` where it holds a listed code (in every
+              listed variable, with ``absent_every``) and ``unobserved``
+              otherwise.  ``()`` is a file whose missing rows nothing explains.
     ``blank`` read where no routing is declared: ``'no-answer'`` where the form
               asks the question of every household of the screen,
               ``'unobserved'`` where the released routing does not say.
 
     ``season`` is a constant period (from the question's own wording);
     ``season_var`` a variable whose value label is the household's period.
+
+    A routing or season variable is one of ``screen``'s own, or ``(screen,
+    variable)`` for one another file holds (a cover screen routing to a module).
     """
     screen: str
     var: str
-    skip: tuple[tuple[str, frozenset[str]], ...] = ()
-    ask: tuple[tuple[str, frozenset[str]], ...] = ()
+    skip: tuple[tuple[Any, frozenset[str]], ...] = ()
+    ask: tuple[tuple[Any, frozenset[str]], ...] = ()
+    absent: tuple[tuple[Any, frozenset[str]], ...] | None = None
+    absent_every: bool = False
     season: str | None = None
-    season_var: str | None = None
+    season_var: Any = None
     blank: str = 'no-answer'
 
-    def routing_vars(self) -> tuple[str, ...]:
-        return tuple(v for v, _ in self.skip + self.ask)
+    def ref(self, var) -> tuple[str, str]:
+        """``(screen, variable)`` of a routing variable."""
+        return var if isinstance(var, tuple) else (self.screen, var)
+
+    def refs(self) -> tuple[tuple[str, str], ...]:
+        """Every ``(screen, variable)`` this source reads."""
+        routing = tuple(v for v, _ in self.skip + self.ask + (self.absent or ()))
+        season = (self.season_var,) if self.season_var else ()
+        return tuple(dict.fromkeys(self.ref(v) for v in (self.var, *routing, *season)))
 
 
-def route(*pairs: tuple[str, Iterable[Any]]) -> tuple[tuple[str, frozenset[str]], ...]:
+def route(*pairs: tuple[Any, Iterable[Any]]) -> tuple[tuple[Any, frozenset[str]], ...]:
     """``route(('hh_x01', [1]))`` -> the ``skip`` / ``ask`` form of :class:`Source`."""
     return tuple((var, frozenset(code_str(c) for c in codes)) for var, codes in pairs)
 
@@ -217,12 +244,15 @@ def read_screen(name: str, path: str | Path, ids: pd.Series | None = None,
 
 
 def assert_copies_equal(left: Screen, right: Screen, pairs: Iterable[tuple[str, str]],
-                        households: Iterable[str] | None = None) -> int:
+                        households: Iterable[str] | None = None,
+                        blank_ok: bool = False) -> int:
     """Ruling 4: assert an answer released twice is the same answer.
 
     ``pairs`` maps ``left`` variables to ``right`` ones; ``households``
     restricts the check (default: every household in both).  Codes are
-    compared as stored, blank equal to blank.  Returns households checked.
+    compared as stored, blank equal to blank.  ``blank_ok`` refuses only a
+    contradiction, for a pair where one copy leaves blank a few cells the
+    other fills (Nigeria 2018-19).  Returns households checked.
     """
     common = left.frame.index.intersection(right.frame.index)
     if households is not None:
@@ -236,7 +266,8 @@ def assert_copies_equal(left: Screen, right: Screen, pairs: Iterable[tuple[str, 
     for a, b in pairs:
         lhs = _code_series(left.frame.loc[common, a])
         rhs = _code_series(right.frame.loc[common, b])
-        differ = pd.Series([x != y for x, y in zip(lhs, rhs)], index=common)
+        differ = pd.Series([x != y and not (blank_ok and None in (x, y))
+                            for x, y in zip(lhs, rhs)], index=common)
         if differ.any():
             raise ValueError(f'{TABLE}: {left.name}.{a} and {right.name}.{b} differ on '
                              f'{int(differ.sum())} of {len(common)} households released twice')
@@ -318,15 +349,14 @@ def build(t: str, spine: Iterable[str], screens: Mapping[str, Screen],
     households = list(spine) + outside
     for q in questions:
         for s in q.sources:
-            if s.screen not in screens:
-                raise ValueError(f'{TABLE} {t}: no screen {s.screen!r}')
-            wanted = (s.var, *s.routing_vars(), *([s.season_var] if s.season_var else []))
-            missing = [v for v in wanted if v not in screens[s.screen].frame.columns]
-            if missing:
-                raise ValueError(f'{TABLE} {t}: {screens[s.screen].name} lacks {missing}')
-    codes = {(s.screen, v): _household_codes(screens[s.screen], v)
-             for q in questions for s in q.sources
-             for v in (s.var, *s.routing_vars(), *([s.season_var] if s.season_var else []))}
+            for screen, v in s.refs():
+                if screen not in screens:
+                    raise ValueError(f'{TABLE} {t}: no screen {screen!r}')
+                if v not in screens[screen].frame.columns:
+                    raise ValueError(f'{TABLE} {t}: {screens[screen].name} lacks {[v]}')
+    codes = {ref: _household_codes(screens[ref[0]], ref[1])
+             for ref in dict.fromkeys(ref for q in questions for s in q.sources
+                                      for ref in s.refs())}
     keys = set()
     rows = []
     for q in questions:
@@ -354,6 +384,12 @@ def _answer(hh, q, first, screens, present, codes):
         return f'{screens[s.screen].name}.{s.var}'
     in_sources = [s for s in q.sources if hh in present[s.screen]]
     if not in_sources:
+        routed = [s for s in q.sources if s.absent is not None]
+        if routed:        # another file's routing decides, not the household's form
+            hits = [_absent(hh, s, screens, codes) for s in routed]
+            if all(hits):
+                return 'not-asked', None, name(first), None, q.retrospective, hits[0]
+            return 'unobserved', None, name(first), None, q.retrospective, None
         home = [screens[n].name for n in screens if hh in present[n]]
         if home:          # the household answered another form of this wave
             return 'not-asked', None, name(first), None, q.retrospective, home[0]
@@ -379,14 +415,29 @@ def _answer(hh, q, first, screens, present, codes):
     return 'unobserved', None, name(s), _season(hh, s, screens, codes), q.retrospective, None
 
 
+def _hit(hh, source, var, wanted, screens, codes):
+    """``'file.variable = code'`` where ``hh`` holds a ``wanted`` code, else ``None``."""
+    screen, v = source.ref(var)
+    code = next((c for c in codes[(screen, v)].get(hh, ()) if c in wanted), None)
+    return None if code is None else f'{screens[screen].name}.{v} = {code}'
+
+
+def _absent(hh, source, screens, codes):
+    """The routing that explains ``hh``'s missing row (``Source.absent``), or ``None``."""
+    hits = [_hit(hh, source, var, wanted, screens, codes) for var, wanted in source.absent]
+    if source.absent_every:
+        return ' & '.join(hits) if hits and all(hits) else None
+    return next((h for h in hits if h), None)
+
+
 def _routed(hh, source, screens, codes):
     """``('asked' | 'not-asked' | 'unknown', routing text)`` for a blank answer."""
     for var, skip in source.skip:
-        hit = next((c for c in codes[(source.screen, var)].get(hh, ()) if c in skip), None)
+        hit = _hit(hh, source, var, skip, screens, codes)
         if hit is not None:
-            return 'not-asked', f'{screens[source.screen].name}.{var} = {hit}'
+            return 'not-asked', hit
     if source.ask:
-        if all(set(codes[(source.screen, var)].get(hh, ())) & ask for var, ask in source.ask):
+        if all(set(codes[source.ref(var)].get(hh, ())) & ask for var, ask in source.ask):
             return 'asked', None
         return 'unknown', None
     return ('asked', None) if source.blank == 'no-answer' else ('unknown', None)
@@ -395,10 +446,11 @@ def _routed(hh, source, screens, codes):
 def _season(hh, source, screens, codes):
     if source.season_var is None:
         return source.season
-    values = codes[(source.screen, source.season_var)].get(hh, ())
+    screen, var = source.ref(source.season_var)
+    values = codes[(screen, var)].get(hh, ())
     if len(values) != 1:
         return None
-    labels = screens[source.screen].labels.get(source.season_var, {})
+    labels = screens[screen].labels.get(var, {})
     return labels.get(values[0], values[0])
 
 
@@ -451,6 +503,7 @@ def disagreements(df: pd.DataFrame) -> dict[str, dict[str, dict[str, int]]]:
     a No to X10 (this rainy season), so a Yes there is the design, not a
     disagreement.
     """
+    refuse_pooled(df, 'disagreements', 'the report is keyed by wave alone')
     flat = df.reset_index()
     flat = flat[flat['Response'].isin(['yes', 'no'])]
     if flat.empty:
@@ -498,6 +551,47 @@ def attach_attrs(df: pd.DataFrame, country: str, country_dir: str | Path) -> pd.
         rec.update({k: int(v) for k, v in spine.get(str(t), {}).items()})
         record[str(t)] = rec
     df.attrs[ATTRS_KEY] = {country: record}
+    return df
+
+
+class WaveNotServedWarning(UserWarning):
+    """A requested wave has no farm_participation rows, and the country says why."""
+
+
+def load_not_served(country_dir: str | Path) -> dict[str, str]:
+    """``{t: reason}``: the ``_not_served`` entry of the country's spine file,
+    the waves whose form asks and whose release holds no answer to serve."""
+    path = Path(country_dir) / '_' / SPINE_FILE
+    if not path.exists():
+        return {}
+    with path.open() as fh:
+        return {str(t): str(why) for t, why in json.load(fh).get('_not_served', {}).items()}
+
+
+def report_not_served(df: pd.DataFrame, country: str, country_dir: str | Path,
+                      waves: Iterable[str] | None = None) -> pd.DataFrame:
+    """Say why a requested wave has no rows.
+
+    Each such wave gets a record with no households and its ``not_served``
+    reason in ``attrs['farm_participation']``.  A caller who names the wave is
+    also warned (:class:`WaveNotServedWarning`).  No row changes.
+    """
+    if not isinstance(df, pd.DataFrame):
+        return df
+    asked = None if waves is None else {str(w) for w in waves}
+    missing = {t: why for t, why in load_not_served(country_dir).items()
+               if asked is None or t in asked}
+    if not missing:
+        return df
+    held = df.attrs.get(ATTRS_KEY, {}) or {}
+    record = dict(held.get(country, {}))
+    for t, why in missing.items():
+        record[t] = {'households': 0, 'responses': {}, 'disagreements': {}, 'not_served': why}
+    df.attrs[ATTRS_KEY] = {**held, country: record}
+    if asked is not None:
+        for t, why in missing.items():
+            warnings.warn(f'{country}/{TABLE} has no rows for {t}: {why}',
+                          WaveNotServedWarning, stacklevel=6)
     return df
 
 

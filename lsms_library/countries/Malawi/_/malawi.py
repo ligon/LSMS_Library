@@ -27,7 +27,7 @@ import sys
 import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
-from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import format_id, melt_visit_intervals
 from lsms_library.local_tools import age_in_months
 
 
@@ -586,16 +586,72 @@ def recorded_food_lines(df):
     leaves the table as it is and the build shorter.  A line with only a
     quantity consumed is such a line.
 
-    The matching of food names to the factor files now sees only the foods on
-    kept lines.  Today that is every food, in every wave.
+    Steps after this one see only the foods on kept lines; today that is every
+    food of the wave.  The factor join does not depend on it: names join by the
+    wave's written list (:func:`published_food_factors`), one food at a time.
     """
     amounts = df[['quantity_bought', 'quantity_produced', 'quantity_gifted', 'expenditure']]
     return df[(amounts > 0).any(axis=1)]
 
 
-def conversion_table_matching(df, conversions, conversion_label_name, num_matches=3, cutoff=0.6):
-    return conversion_table_matching_global(df, conversions, conversion_label_name,
-                                            num_matches=num_matches, cutoff=cutoff)
+def published_food_factors(factors, items, by='item'):
+    """Published kilograms per unit, keyed as the household file asks for them.
+
+    ``factors`` is the published table (columns ``region``, ``item_name``,
+    ``unit_code``, ``factor``).  ``items`` is the wave's written list,
+    ``<wave>/_/kg_factor_items.csv``: one row per household food and the
+    published food it reads (GH #2398).  A row with an empty ``factor_item``
+    says the food has none; a row with an empty ``item`` says no household
+    food reads that published entry.  ``units``, where given, restricts the
+    row to those unit codes.
+
+    Returns a Series indexed ``(region, <by>, unit)``, with unit codes in the
+    one form :func:`_norm_unit_code` gives.  Raises if the list and the
+    published table name different foods, or if two published cells would
+    answer one household line.
+    """
+    items = items.astype('string')
+    named = set(items['factor_item'].dropna())
+    published = set(factors['item_name'].astype('string'))
+    if named != published:
+        raise ValueError('kg_factor_items.csv and the published factors differ on '
+                         f'{sorted(named ^ published)}')
+    rows = []
+    for row in items.dropna(subset=['item', 'factor_item']).itertuples(index=False):
+        cells = factors[factors['item_name'].astype('string') == row.factor_item]
+        unit = cells['unit_code'].map(_norm_unit_code)
+        if pd.notna(row.units):
+            unit = unit.where(unit.isin([_norm_unit_code(u) for u in row.units.split()]))
+        rows.append(pd.DataFrame({'region': cells['region'].astype('string'),
+                                  by: getattr(row, by), 'unit': unit,
+                                  'factor': cells['factor']}))
+    out = (pd.concat(rows).dropna(subset=['unit'])
+           .set_index(['region', by, 'unit'])['factor'])
+    if out.index.has_duplicates:
+        raise ValueError('two published factors for one food, region and unit: '
+                         f'{sorted(set(out.index[out.index.duplicated()]))[:5]}')
+    return out
+
+
+def attach_food_factors(df, table, items, by='item', food='i'):
+    """Add ``cfactor_<source>``: the published kilograms per unit of each line.
+
+    ``table`` comes from :func:`published_food_factors`; ``food`` names the
+    column of ``df`` its ``by`` level is compared with, ``m`` the region.  The
+    raw ``unitcode_<source>`` columns are read, never rewritten: 2013-14 pads
+    its codes ('09', '06B'), the other waves and the published tables do not.
+    Raises on a household food the wave's list does not name.
+    """
+    foods = df[food].astype('string')
+    unlisted = set(foods.dropna()) - set(items[by].astype('string').dropna()) - {'Nan'}
+    if unlisted:
+        raise ValueError(f'foods missing from kg_factor_items.csv: {sorted(unlisted)}')
+    region = df['m'].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        unit = df[f'unitcode_{src}'].map(_norm_unit_code).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, unit], names=table.index.names)
+        df[f'cfactor_{src}'] = table.reindex(key).to_numpy()
+    return df
 
 
 # ---- Food-label normalization & harmonize_food application ----------------
@@ -1684,7 +1740,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
                    plant_m=None, plant_y=None, harv_m=None, intercrop=None,
                    perennial=False, t=None, unit_text=None, crop_text=None,
                    crop_text_reason=None, source_ref=None, condition_native=None,
-                   condition_native_labels=None):
+                   condition_native_labels=None, value=None):
     """Reshape one harvest module (G or P) to canonical long rows.
 
     All keyword args are RAW column names in ``df`` (or None when the
@@ -1708,6 +1764,11 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     COLUMN as the file's label, never on the ``condition`` level, which stays
     ``unknown_condition`` for every P row.  A blank answer, a Module G row and a wave that
     did not ask (2010-11, 2013-14) are NA.
+
+    ``value`` is Module G's ``ag_g13_1`` (2019-20 and 2024-25 only; GH #2011), the
+    household's estimate in kwacha of what the line's harvest is worth, served as
+    ``Value_harvested`` exactly as entered: a 0 stays 0, a blank stays NA.  A module or
+    wave that does not ask passes None and is NA.  A named column the file lacks raises.
 
     ``unit_text`` is the module's own unit specify-text column (2016-17 /
     2019-20: ``ag_g13b_oth`` for G, ``ag_p09b_oth`` for P).  Where given, a
@@ -1768,6 +1829,11 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     quantity = (pd.to_numeric(df[qty], errors='coerce').astype('Float64')
                 if qty is not None and qty in df.columns
                 else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+
+    # GH #2011: as entered; text in the answer is an error, not a blank.
+    value_harvested = (pd.to_numeric(df[value], errors='raise').astype('Float64')
+                       if value is not None
+                       else pd.Series(pd.NA, index=df.index, dtype='Float64'))
 
     # GH #2195: a positive harvest on a line with no crop code keeps its row.
     no_code = (pd.isna(np.asarray(crop_label, dtype=object))
@@ -1836,6 +1902,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
         'intercropped':   intercropped.values,
         'perennial':      pd.array([perennial] * len(df), dtype='boolean'),
         'condition_native': native_condition.values,
+        'Value_harvested': value_harvested.values,
     })
     # Drop rows with no crop identity (crop code missing) — not a planted
     # item.  Keep rows with a crop even if Quantity is NaN (reported "no
@@ -2569,6 +2636,9 @@ def _consolidate_harvest(harvest_pieces):
     if 'condition_native' not in harv:
         harv['condition_native'] = pd.NA
     harv['condition_native'] = harv['condition_native'].astype('string')
+    if 'Value_harvested' not in harv:
+        harv['Value_harvested'] = pd.NA
+    harv['Value_harvested'] = harv['Value_harvested'].astype('Float64')
     keys = ['i', 'plot_id', 'crop', 'u', 'condition', '_crop_code',
             'production_obs']
     grouped = harv.groupby(keys, as_index=False, dropna=False)
@@ -2596,6 +2666,12 @@ def _consolidate_harvest(harvest_pieces):
     mixed = states['condition_native'].gt(1).to_numpy()
     differ = answers['condition_native'].gt(1).to_numpy()
     out['condition_native'] = first['condition_native'].astype('string').mask(mixed, pd.NA).array
+    # GH #2011: the summed lines' estimated values add as their quantities do, and a
+    # group with no recorded value stays NA.
+    worth = grouped['Value_harvested'].sum(min_count=1)
+    if not out[keys].equals(worth[keys]):                  # pragma: no cover
+        raise AssertionError('_consolidate_harvest: group order differs between reducers')
+    out['Value_harvested'] = worth['Value_harvested'].array
     lines = grouped.size()['size'].to_numpy()
     out.attrs['condition_native_mixed'] = {
         'groups_answers_differ': int(differ.sum()),
@@ -2754,6 +2830,8 @@ def _farm_level_sales(t, decisions, harv=None):
         'crop_variety': _map_codes(code, _malawi_code_map(_VARIETY_TABLE)),
         # A harvest answer: a sale states none (GH #2193).
         'condition_native': pd.Series(pd.NA, index=sale.index, dtype='string'),
+        # The value of a harvest: this row has none (GH #2011).
+        'Value_harvested': pd.Series(pd.NA, index=sale.index, dtype='Float64'),
         'planting_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'harvest_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'intercropped': pd.Series(pd.NA, index=sale.index, dtype='boolean'),
@@ -2779,6 +2857,65 @@ def _farm_level_sales(t, decisions, harv=None):
     return out, tally
 
 
+#: GH #2034 (proposed rule, for the maintainer to confirm; CONTENTS.org has the counts).
+#: Ordinary amounts and far too low ones form two groups, with few rows between about
+#: 1/60 and 1/18 of the cell's median: 1/30 lies there.
+VALUE_CHECK_FACTOR = 30
+VALUE_CHECK_MIN_ROWS = 30
+#: A cell with a larger share of rows this far from its median, on either side, may
+#: have its median in the wrong group.  No cell of 2019-20 or 2024-25 has one.
+VALUE_CHECK_MAX_FAR_SHARE = 0.30
+
+
+def harvest_value_check(rows):
+    """``Value_harvested_check`` for one wave's rows (GH #2034).  Marks, never edits.
+
+    Each row with a positive ``Value_harvested`` and ``Quantity`` has its value per
+    unit compared with the median of its cell: the rows of the same wave, crop and
+    unit ``u``, both files of the wave together, the low rows included.
+
+    ``low_per_unit``
+        below 1/``VALUE_CHECK_FACTOR`` of the median, value and count differ;
+    ``low_per_unit_equals_count``
+        below it, and the value is the same number as the count;
+    ``not_judged``
+        no usable median: under ``VALUE_CHECK_MIN_ROWS`` such rows in the cell, a unit
+        that names none ('Other (Specify)' or missing), or a share above
+        ``VALUE_CHECK_MAX_FAR_SHARE`` of the cell more than the factor away from its
+        median, on either side.
+
+    NA is not marked, which is not verified.  A value equal to its count is NA when it is
+    not low, so equality alone is no mark; so is a value far ABOVE the median, and
+    a recorded 0, which the value itself shows.  A mark says that value and count do not
+    fit together, not which of them is wrong.
+
+    A row's mark depends on its wave's other rows.  It is computed once, when the wave
+    is built, from every row of that wave and of no other, so a request for one wave
+    carries the marks of a request for all.
+    """
+    value = pd.to_numeric(rows['Value_harvested'], errors='coerce').astype('float64')
+    count = pd.to_numeric(rows['Quantity'], errors='coerce').astype('float64')
+    pair = (value.gt(0) & count.gt(0)).to_numpy()
+    out = pd.Series(pd.NA, index=rows.index, dtype='string')
+    if not pair.any():
+        return out
+    d = pd.DataFrame({'crop': rows['crop'].astype('string').to_numpy(dtype=object),
+                      'u': rows['u'].astype('string').to_numpy(dtype=object),
+                      'price': (value / count).to_numpy()})[pair]
+    cells = d.groupby(['crop', 'u'], dropna=False)['price']
+    ratio = d['price'] / cells.transform('median')
+    low = ratio < 1 / VALUE_CHECK_FACTOR
+    far = low | (ratio > VALUE_CHECK_FACTOR)
+    share = far.astype(float).groupby([d['crop'], d['u']], dropna=False).transform('mean')
+    judged = (cells.transform('size').ge(VALUE_CHECK_MIN_ROWS) & share.le(VALUE_CHECK_MAX_FAR_SHARE)
+              & d['u'].notna() & d['u'].ne('Other (Specify)'))
+    equal = (value == count).to_numpy()[pair]
+    word = np.where(~judged, 'not_judged', np.where(
+        low & equal, 'low_per_unit_equals_count', np.where(low, 'low_per_unit', None)))
+    out.iloc[np.flatnonzero(pair)] = pd.array(word, dtype='string')
+    return out
+
+
 def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_unit_sales=True,
                              preserve_attached_sale_masks=False):
     """Combine reshaped harvest (_harvest_block) and sale (_sale_block)
@@ -2800,7 +2937,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     Returns
     -------
     pd.DataFrame indexed (t, i, plot, crop) with columns Quantity, u,
-    condition, production_obs, Quantity_sold, Value_sold, Derivation,
+    condition, production_obs, Value_harvested, Value_harvested_check,
+    Quantity_sold, Value_sold, Derivation,
     planting_month, harvest_month, intercropped, perennial.  Quantities and values remain
     reported; attachment/basis interpretation may be derived by the ladder
     below. The reported harvest condition is preserved. ``u``, ``condition``
@@ -2967,6 +3105,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     named = harv.pop(_CROP_TEXT_WITNESS).to_numpy(dtype=bool)
     harv['Derivation'] = union_derivation_key(harv['Derivation'], named,
                                               CROP_TEXT_KEYS['crop_production'])
+
+    harv['Value_harvested_check'] = harvest_value_check(harv)
 
     out = harv.set_index(['t', 'i', 'plot_id', 'crop'])
     # Readable by a test without parsing a warning message.  It does NOT
@@ -3270,7 +3410,8 @@ def _crop_pieces(wave):
                            intercrop='ag_g01', perennial=False, t=wave,
                            unit_text=h.get('gtext'), crop_text=crop_text,
                            crop_text_reason=crop_reason,
-                           source_ref=crop_source_fingerprint(d / h['g'], script_path=__file__)),
+                           source_ref=crop_source_fingerprint(d / h['g'], script_path=__file__),
+                           value='ag_g13_1' if 'ag_g13_1' in g.columns else None),
             _harvest_block(p, hhid='hhid', plotkey=h['pplot'], cropcode=pcrop,
                            qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                            harv_m='ag_p06c', perennial=True, t=wave,
@@ -6536,7 +6677,8 @@ def inputs_community_prices_struck_one_unit(wave):
 # IHPS (the Integrated Household Panel Survey) gives each panel household its
 # CURRENT, displaced location and tracks movers, so a panel EA's households
 # can sit hundreds of km apart.  The households still at their baseline (IHS3
-# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover --
+# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover, which in
+# 2019-20 selects its zeros and means under about 5 km (GH #2291) --
 # share EXACTLY ONE coordinate per EA: the EA's displaced fix.  It is the same
 # coordinate in every IHPS round (2013-14, 2016-17, 2019-20, for the 102 EAs
 # of the long-term panel) and equals the EA's 2010-11 coordinate (all 204 IHPS

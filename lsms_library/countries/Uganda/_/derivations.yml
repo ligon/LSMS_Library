@@ -875,3 +875,135 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
     reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
   contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
   since: '2026-12-22'
+
+Uganda::plantings::empty-lines-left-out:
+  waves: ['2005-06', '2009-10', '2013-14']
+  rows: 0
+  rule: >-
+    A deletion.  A line of the plot-crop roster (AGSEC4A, AGSEC4B) with no crop, no
+    planted area, no crop stand and no crop share says nothing about a planting, and
+    plantings does not serve it: 7 lines of 2005-06 visit A, 558 of 2005-06 visit B, 1,493
+    of 2009-10 visit A, 2,196 of 2009-10 visit B and 2 of 2013-14 visit B.  In 2009-10 visit B, 219 of them hold a code that the crop list does
+    not have (42 on most), which names no crop.  A line that names a crop stays, with
+    its missing answers NA.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
+  raw_variables: [HHID, parcelID, plotID, cropID, a4aq2, a4aq4, a4aq6, a4aq7, a4aq8, a4aq9,
+                  a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9, a4aq1, a4aq3, a4aq5b, a4bq1,
+                  a4bq3b, a4bq5b]
+  assumptions:
+    - text: >-
+        The line is an unused line of the form and not a planting whose answers were lost.
+        The two of 2013-14 hold only a household, a parcel and a line number.  This does
+        not hold for 2005-06 visit B: 534 of its 558 lines answer whether manure, fertilizer
+        and pesticide were used, so a planting was probably there.  Its crop, area, stand and share
+        are lost, and 332 plots have no other line.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A and AGSEC4B of 2005-06 and 2009-10 and AGSEC4B of 2013-14.
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
+Uganda::plantings::land-use-lines-left-out:
+  waves: ['2005-06', '2009-10', '2010-11', '2011-12']
+  rows: 0
+  rule: >-
+    A deletion.  The rosters of 2005-06, 2009-10 and 2010-11 also list land without a crop: natural pasture
+    (910), improved pasture (920), fallow (930), bush (940) and natural forest trees (950).
+    plantings holds land under crops and leaves these lines out: 1,792 and 1,759 in 2005-06,
+    visits A and B, 319 and 373 in 2009-10, and 529 and 457 in 2010-11.  Fallow is 4,287 of
+    these 5,229.  Plantation
+    trees (960) and other forest trees (990) stay.  13 more lines are left out by the crop as
+    written, 5 and 2 in 2005-06 and 5 and 1 in 2011-12: their code is missing, not in the
+    list or 890 "Other Crop", and the text is exactly "fallow", "under fallow", "grass",
+    "pasture" or "grazing land".  5,242 lines in all.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_land_use
+  raw_variables: [HHID, a4aq5a, a4aq5b, a4bq5a, a4bq5b, a4aq6, a4bq6, cropID, Crop_Other1,
+                  Crop_Other2, cropID_other]
+  assumptions:
+    - text: >-
+        The planted area is land under a crop, so fallow, pasture, bush and natural forest
+        are not part of it.  No later round has codes for them, and served here they would make the
+        planted area of three rounds a different quantity.
+      basis: modelling-choice
+      evidence: >-
+        The forms of 2009-10 and 2010-11 ask in the header of Section 4 about "all crops, including perennial
+        crops (e.g. fruits) and fallow land"; the 2010 manual gives a fallow plot
+        its own line (example, PDF p. 19), and so does the 2005-06 manual (PDF p. 52).
+    - text: >-
+        A line that names no crop by code and a use of land in writing is that use of land.
+        None of the 13 has a recorded harvest.  Two "forest" lines of 2015-16 are served:
+        "forest" can mean planted trees, which the table keeps (960, 990), so the text does
+        not say clearly that nothing was planted.  One of the two also has a harvest that was
+        sold.  Five of the six lines of 2011-12 have a planting date, always January, and five a
+        harvest line that says only "still immature".  All six say that no seed was used, so the
+        dates look filled in.  Keeping the one group and leaving out the other is a judgement.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A, AGSEC4B, AGSEC5A, AGSEC5B and AGSEC7 files of these rounds.
+    - text: >-
+        Codes 960 "Plantation trees" and 990 "Other forest trees" are planted trees.  The code list
+        names natural forest trees apart (950), so 990 is read as other trees that a
+        household grows.  Its wording does not say "planted".  53 lines; of the 47 of
+        2009-10 and 2010-11 with an area, 45 are of an acre or less.
+      basis: modelling-choice
+      evidence: >-
+        Crop codes, 2010 agriculture manual, Annex 2 (PDF p. 31), and the same list in the
+        2009-10 manual (World Bank catalogue 1001).
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
+# A recorded total is not an item.  What it holds beyond its items is served; the total is not.
+Uganda::nonfood_expenditures::health-not-itemised:
+  waves: ['2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    `Health Expenditure, Not Itemised` is the recorded total of the household's 30-day health
+    spending (code 507) minus the sum of its health items (501 to 506 and 5041), where that is
+    positive.  Amounts are purchases, own production and gifts added up.  Where the total
+    equals the items or is below them there is no such row, and the items are served as
+    recorded.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_not_itemised
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.  The 2019-20 value label says "Total expenditure on health".
+      basis: derived-from-data
+      evidence: >-
+        In 2019-20 the illness module (GSEC5, h5q12a to h5q12g) asks the same 30-day amounts for
+        each member.  Summed over the household, its total equals code 507 in 1,739 of 1,796
+        households, its transport equals 506 in 547 of 570, and its "other" equals 505 in 287
+        of 325.  507 equals the sum of 501 to 506 in 1,700 of 1,796 households, and in 1,373 of
+        1,600 in 2018-19.
+    - text: The excess of the total over the items is health spending the household could not split.
+      basis: derived-from-data
+      evidence: >-
+        GSEC5 2019-20 has "expenditures that cannot be broken down" (h5q12f_1), and GSEC15C has
+        no item for it.  It equals the excess exactly in 67 of the 73 households that have one.
+        2018-19 releases no such variable, so there the reading rests on 2019-20.
+    - text: Where the total is below its items (49 and 23 households) the items are right.
+      basis: modelling-choice
+      evidence: >-
+        In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
+        of these items are probably too high.  The files do not say which item, so nothing is
+        changed.  The items exceed the total by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::health-total-not-served:
+  waves: ['2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  Code 507, the recorded total of the health items, is not served as an item:
+    beside its own parts it would count health spending twice.  What it holds beyond them is
+    served (Uganda::nonfood_expenditures::health-not-itemised).  derivation_inputs returns
+    every recorded total.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_total
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.
+      basis: derived-from-data
+      evidence: See Uganda::nonfood_expenditures::health-not-itemised.
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'

@@ -584,3 +584,60 @@ def inputs_harvest_to_date(wave):
                       + out['s16cq03'].map(tools.format_id).astype(str))
     out['crop'] = crop[keep].to_numpy()
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are the tables crop_production.py reads (harmonize_food, u,
+# harmonize_crop_condition_ehcvm1), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels, served_unit_labels
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Burkina_Faso'
+    ehcvm_i = tools.get_formatting_functions(
+        root / '_' / 'burkina_faso.py', '_burkina_planned_crop_sales_namespace')['ehcvm_i']
+    path = str(root / '2018-19' / 'Data' / 's16c_me_bfa2018.dta')
+    lab = tools.get_dataframe(path, convert_categoricals=True)
+    num = tools.get_dataframe(path, convert_categoricals=False)
+    if not len(lab) == len(num) == len(df):
+        raise _planned_crop_sales.PlannedCropSalesError(
+            f'Burkina_Faso 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+
+    def table(name, key):
+        return tools.get_categorical_mapping(
+            tablename=name, idxvars=key, dirs=[f"{root / '_'}/"],
+            **{'Preferred Label': 'Preferred Label'})
+
+    food, unit = table('harmonize_food', 'Original Label'), table('u', 'Original Label')
+    states = {int(c): s for c, s in table('harmonize_crop_condition_ehcvm1', 'Code').items()}
+    if sorted(states) != [1, 2, 3, 4, 5]:
+        raise _planned_crop_sales.PlannedCropSalesError(
+            f'harmonize_crop_condition_ehcvm1: {states}')
+
+    def units(field):
+        """crop_production's own `u`: the u table, then the read path's spelling."""
+        raw = lab[field].astype('string')
+        served = {x: unit.get(x, x) for x in raw.dropna().unique()}
+        final = dict(zip(served, served_unit_labels('Burkina_Faso', served.values())))
+        return raw.map(final).astype('string')
+
+    keys = pd.DataFrame({
+        't': '2018-19',
+        'i': [ehcvm_i(g, m) for g, m in zip(num['grappe'], num['menage'])],
+        'plot_id': (num['s16cq02'].map(tools.format_id).astype(str) + '_'
+                    + num['s16cq03'].map(tools.format_id).astype(str)).to_numpy(),
+        'crop': lab['s16cq04'].astype('string').map(lambda x: food.get(x, x),
+                                                    na_action='ignore').to_numpy(),
+    })
+    return _planned_crop_sales.planned_sales(
+        keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
+        conditions=lambda f: crop_condition_codes(
+            pd.to_numeric(num[f], errors='coerce'), states),
+        condition_labels=lambda f: crop_condition_labels(lab[f]))

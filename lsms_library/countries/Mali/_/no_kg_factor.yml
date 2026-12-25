@@ -1,0 +1,10 @@
+# Maintainer's decision of 2026-12-24.  Evidence: CONTENTS.org, 2026-12-24, tea.
+# The file has no wave axis, and the decision is for 2014-15 only.  That holds because
+# every 2018-19 and 2021-22 tea row has the survey's own kilograms, which are still served.
+no_kg_factor:
+  - item: Thé
+    reason: >-
+      2014-15 tea has 7 purchases in kilograms, and their prices per kilogram
+      disagree (75 to 3,000 FCFA), so its containers got a weight averaged over all foods:
+      0.29 kg for a Paquet and 0.15 kg for a Sachet.  The market form of the
+      same round weighed green tea at 0.06 and 0.025 kg (medians).
