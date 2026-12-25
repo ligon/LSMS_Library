@@ -7044,11 +7044,13 @@ Oui has a payment, and no Non line does.
     differ only in the quantity bought (339,450 FCFA; it is 0 in one season on 2, and the unit's code
     in one season on 6).  Some are probably copies; they are served in both seasons, as recorded.
   - Maintainer, 2026-12-24: "keep for the earlier season, and don't duplicate in later", and the same
-    for the use where it is the same (80 rows).  The earlier season is the dry one, so the 3C row keeps
-    everything.  The 2C row stays, with its input, crop, unit and =Purchased=, and loses the payment,
-    the quantity bought and, on the 80, the quantity used.  The recorded payments of the round add up to
+    for the use where it is the same (80 rows).  The dry season comes first.  The 3C row keeps the payment
+    and the quantity used.  Of the 84 purchases, 45 retain a quantity bought on 3C.  On the other 39 the
+    unit-code rule leaves neither row with a quantity bought.  These include the 38 above and one other
+    seed purchase on 3C line 11 (6 recorded as bought, 4 used).  The 2C row keeps its input, crop,
+    unit and =Purchased=.  It loses the payment, the quantity bought and, on the 80, the quantity used.  The recorded payments of the round add up to
     40,759,255 FCFA, the served ones to 36,071,855.
-  - *A missing quantity on such a row is not "not known": it is on the 3C row.*  =nitrogen_kg= adds
+  - *A quantity used withheld on 2C as a duplicate is on the 3C row.*  =nitrogen_kg= adds
     both seasons, so it now counts this fertilizer once.  20 households have less nitrogen, and the
     2011-12 total falls from 25,476 to 21,836 kg (14%).  Its report on totals that leave a line out
     (=attrs['nitrogen_partial_plots']=) counts 12 more households, though the line is only not repeated.
