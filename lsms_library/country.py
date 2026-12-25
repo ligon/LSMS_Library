@@ -86,7 +86,7 @@ from .build_transforms import build_context
 from . import _build_turns
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
-                     LabelUnavailableError, UnitsUnavailableError,
+                     LabelUnavailableError, LostWaveError, UnitsUnavailableError,
                      UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import (
     build_transform, build_transforms_fingerprint,
@@ -9250,6 +9250,18 @@ class Country:
                 return (not _with_output or path != country_output
                         or output_identity(path) != prior)
 
+            def produced_candidate(prior):
+                for candidate in unique_candidates:
+                    if candidate.exists():
+                        produced = produced_output(candidate, prior)
+                        # GH #1748: a no-op Make target can be the incumbent
+                        # country file, even with rows from an older build of
+                        # this same wave. Continue to the private handoff.
+                        if wave is not None and not wave_only and not produced:
+                            continue
+                        return candidate, produced
+                return None
+
             if makefile_path is None and script_path is None:
                 warnings.warn(f"No Makefile or script found for {self.name}/{wave or '_'} {method_name}.")
                 return None if _path_only else result(pd.DataFrame())
@@ -9387,9 +9399,9 @@ class Country:
                         warnings.warn(f"Makefile execution failed for {self.name}/{wave or '_'} {method_name}: {error}")
                         continue
                     # Check the data_root candidate locations (GH #803: never in-tree)
-                    for candidate in unique_candidates:
-                        if candidate.exists():
-                            return candidate, produced_output(candidate, prior)
+                    output = produced_candidate(prior)
+                    if output is not None:
+                        return output
                 return None
 
             def try_script(script: Path, retained: Path | None = None) -> tuple[Path, bool] | None:
@@ -9407,10 +9419,7 @@ class Country:
                 logger.info(f"Python fallback executed for {script.parent.name}.{method_name}.")
                 if retained is not None and retained.is_file():
                     return retained, True
-                for candidate in unique_candidates:
-                    if candidate.exists():
-                        return candidate, produced_output(candidate, prior)
-                return None
+                return produced_candidate(prior)
 
             # Pre-warm the DVC cache for this feature's source files
             # before invoking make / the wave script.  See
@@ -9602,6 +9611,24 @@ class Country:
             prepare_make_waves(data_root(), _make_wave_inputs_only)
             return None
 
+        def require_requested_waves(frame, completed):
+            # GH #1748: check this invocation's evidence. Another process can
+            # publish a different subset (or none) while we serve our result.
+            # A successful empty wave counts. An unproven stage fallback may
+            # have usable rows (#1590) but still earns no coverage on disk.
+            if completed is None or method_name in JSON_CACHE_METHODS:
+                return frame
+            missing = requested_wave_set.difference(map(str, completed))
+            if missing and isinstance(frame, pd.DataFrame) and 't' in frame.index.names:
+                missing.difference_update(map(str, frame.index.unique('t')))
+            lost = sorted(w for w in missing if method_name in self[w].data_scheme)
+            if lost:
+                raise LostWaveError(
+                    f"{self.name}/{method_name}: no output for requested wave(s) "
+                    f"{', '.join(lost)}. Check the wave producer and retry the build.",
+                    self.name, method_name, lost)
+            return frame
+
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
                             _with_coverage=False, _observe_no_cache_schema=False,
                             _recover_local_shocks=frozenset()):
@@ -9609,9 +9636,11 @@ class Country:
             direct_food_empty = []
 
             def result(value, coverage=None, *, direct_empty=(), provenance=None, columns=None):
+                if coverage is None:
+                    coverage = completed_waves
                 if not _with_coverage:
-                    return value
-                return (value, list(completed_waves if coverage is None else coverage),
+                    return require_requested_waves(value, coverage)
+                return (value, list(coverage),
                         list(direct_empty), provenance, columns)
 
             empty = absent_subset_frame()
@@ -10161,6 +10190,7 @@ class Country:
                     logger.warning(
                         f"{self.name}/{method_name}: not caching the selected build because "
                         f"{', '.join(dict.fromkeys(unproved_empty_waves))} had an unqualified physical sibling")
+                    require_requested_waves(combined, completed_waves)
                     return combined, None, [], None, None  # answers, not a coverage stamp
                 empty_columns = {w: schema for w, schema in empty_yaml_visits.items()
                                  if schema is not None}
@@ -10269,9 +10299,11 @@ class Country:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
+                    require_requested_waves(country_fallback, completed_waves)
                     return country_fallback, None, [], None, None
                 return result(country_fallback, waves, provenance=fallback_provenance)
 
+            require_requested_waves(None, completed_waves)
             raise _rebuild_failure_error(self.name, method_name)
 
         def load_json_cache(method_name):
@@ -10630,6 +10662,13 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
+            def serve_ordinary_waves(*, manual=False):
+                # Publish just the proved coverage first. A retry for a good
+                # subset can use it even if this request has lost a wave.
+                built = load_ordinary_waves()
+                frame = finish_ordinary_waves(*built, manual=manual)
+                return require_requested_waves(frame, built[1])
+
             def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, wave_schema, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
@@ -10774,7 +10813,7 @@ class Country:
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
-                        return finish_ordinary_waves(*load_ordinary_waves())
+                        return serve_ordinary_waves()
 
                     deduped_infos: list[StageInfo] = []
                     seen_refs: set[str] = set()
@@ -11103,7 +11142,7 @@ class Country:
                     combined_outputs = consolidate_stage_outputs(stage_outputs, stage_coverage)
                     if combined_outputs is None:
                         raise KeyError(f"No data produced for {method_name} via DVC.")
-                    return combined_outputs
+                    return require_requested_waves(combined_outputs, stage_coverage)
             except (DvcException, FileNotFoundError) as e:
                 if strict_stage_read_failure:
                     raise  # never turn a new recovery's fresh/postread error into another build
@@ -11126,7 +11165,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                return finish_ordinary_waves(*load_ordinary_waves(), manual=True)
+                return serve_ordinary_waves(manual=True)
             finally:
                 if repo is not None:
                     repo.close()
