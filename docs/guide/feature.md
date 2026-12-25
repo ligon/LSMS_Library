@@ -337,6 +337,9 @@ A table is monetary for every country once one of its columns is declared moneta
 `plot_features` became so with Niger's parcel values and rents, so its pooled frame has
 a `currency` index level everywhere; `currency=None` leaves it out
 ([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+`numeraire=` converts only the columns declared monetary: raw answers served under their
+question codes, such as Malawi's `ag_h10` or Burkina Faso's `s16bq09c`, stay in local
+currency although the row carries the new label.
 
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does

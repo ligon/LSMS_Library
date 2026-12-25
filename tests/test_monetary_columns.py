@@ -6,7 +6,8 @@ local currency while the row is labelled with the new one.
 
 This reads the config files only.  It cannot see a column no config file
 declares, nor money under a name and note that do not say so, such as a raw
-question code (``ag_h10``, ``s16bq09c``).
+question code (``ag_h10``, ``s16bq09c``).  It looks for missing marks only: a
+count or a share that is marked as money passes.
 """
 import re
 
@@ -30,8 +31,9 @@ EXCEPTIONS = {
     ('consumption', 'Consumption'): 'nominal and deflated rows share it; `Currency` states the unit',
     ('consumption', 'FoodPriceIndex'): 'an index, not an amount',
     ('people_last7days', 'wage_hrs'): 'hours',
-    ('labor', 'Earnings'): 'money, but `numeraire=` is refused on this table; marking it would '
-                           'add a currency level to the default Feature call',
+    ('labor', 'Earnings'): 'money, but not converted: `numeraire=` raises an error from Country, and '
+                           'Feature ignores it without a warning; marking it would add a '
+                           'currency level to the default Feature call',
     ('employment', 'Cash_per_day'): 'as labor.Earnings',
 }
 
