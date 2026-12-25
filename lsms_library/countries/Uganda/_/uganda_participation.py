@@ -86,7 +86,9 @@ def visit_record(t, form, id_column, files, gate):
 
     ``files``: the sections the form prints for that visit alone; a row in one
     of them is a record of it.  So is an answer to
-    ``gate``, the visit's own crop gate in ``form``.
+    ``gate``, the visit's own crop gate in ``form``.  Not so in 2009-10, whose
+    files of both visits list every parcel of Section 2, answered or not: there a
+    row shows only that the household has a parcel list.
     """
     held = set()
     for path in files:

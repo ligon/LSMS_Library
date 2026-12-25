@@ -68,6 +68,9 @@
   livestock), and 107 blanks of 2010-11, 2013-14 and 2015-16.
 - 2009-10's cover has `visit` (when the household form was completed).  It names
   the gate's own visit on 6 of the 24 rows; not used by the rule, disclosed.
+- Corrected after review: in 2009-10 the six files of Sections 3 to 5 list the
+  same 5,792 parcels, so a row there is no record of a visit.  88 further blanks
+  (24, 58, 2, 2, 2) are `no-answer` on such rows alone; not the 88 that changed.
 - Write source paths out in the wave script.  A path built from a pattern is
   not in the wave's cache hash.
 

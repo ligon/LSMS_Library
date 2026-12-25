@@ -11,7 +11,9 @@ are ruling U6's.
 Of the 86 households on the agriculture form that said No to crops, 48 answer
 the first crop gate and 28 the second, so that No does not show that a blank one
 was skipped: it is ``unobserved``.  After a Yes, a blank gate is ``no-answer``
-only with a record of its visit, as in 2018-19.  An animal gate left blank after a
+only with a row in Sections 3 to 5 of its visit or an answer, as in 2018-19.  But here such a
+row is no record of a visit: the six files list the same 5,792 parcels, answered or
+not, and 88 blanks are ``no-answer`` on parcel-number rows alone (open).  An animal gate left blank after a
 No to livestock is ``no-answer`` without that test (it was not in the question put
 to the maintainer): every such household said Yes to a link question, and either Yes leads to the animal
 sections by the 2005-06 and 2010-11 instructions and by the 2010-11 and 2011-12
