@@ -10,18 +10,22 @@ are ruling U6's.
 
 Of the 86 households on the agriculture form that said No to crops, 48 answer
 the first crop gate and 28 the second, so that No does not show that a blank one
-was skipped: it is ``unobserved``.  After a Yes, a blank gate is ``no-answer``
-only with a row in Sections 3 to 5 of its visit or an answer, as in 2018-19.  But here such a
-row is no record of a visit: the six files list the same 5,792 parcels, answered or
-not, and 88 blanks are ``no-answer`` on parcel-number rows alone (open).  An animal gate left blank after a
-No to livestock is ``no-answer`` without that test (it was not in the question put
-to the maintainer): every such household said Yes to a link question, and either Yes leads to the animal
-sections by the 2005-06 and 2010-11 instructions and by the 2010-11 and 2011-12
-manuals' text, which names this round's 2009 seasons.  Against this, the 2011-12
-household form names the same seasons and gives only the crop questionnaire after
-a Yes to crops alone.  That leaves 10 blanks after a No to livestock open (3, 3
-and 4 by gate); they are kept ``no-answer`` (CONTENTS.org).  Three of them,
-household 1021001107, have no record of a visit.
+was skipped: it is ``unobserved``.
+
+**The rule for any other blank gate** (2026-12-24, PR #2478).  It is ``no-answer`` if the
+agriculture form has an answer from the gate's visit, or the cover names that visit;
+otherwise it is ``unobserved``.
+
+* The visit: 4A is visit 1, 4B is visit 2, the animal gates are served at visit 1.
+* An answer from the visit: still any row in that visit's files of Sections 3 to 5, or its
+  crop gate; for an animal gate also another animal gate.  A row is no record of a
+  visit in this round: the six files list the same 5,792 parcels, answered or not, and
+  88 blanks rest on parcel-number rows alone.
+* The cover: ``GSEC1.visit``, the visit at which the household form was completed.  Its
+  value 3, one visit in October to December 2010, names neither.
+
+After a No to livestock an animal gate follows the same rule: 3, 3 and 4 blanks, all
+``no-answer``.  Whether those households were to be asked is not settled (CONTENTS.org).
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
     ANIMALS_ASKED, RECORDS, VISITS, animal_gates, asked_after, build_wave, crop_gates,
@@ -35,11 +39,9 @@ CROPS, ANIMALS = ['a4aq1', 'a4bq1'], ['a6aq1', 'a6bq1', 'a6cq1']
 
 if __name__ == '__main__':
     cover = raw('../Data/GSEC1.dta')
-    form = with_visits(T, raw('../Data/AGSEC1.dta'), 'HHID', VISIT_1, VISIT_2,
-                       CROPS, ANIMALS)
-    # the test is for a household that said Yes to livestock
-    no_livestock = form['HHID'].isin(cover.loc[cover['h19q2'].eq(2), 'HHID'])
-    form['animals_asked'] = form['animals_asked'].mask(no_livestock, 1)
+    form = raw('../Data/AGSEC1.dta')
+    form = with_visits(T, form, 'HHID', VISIT_1, VISIT_2, CROPS, ANIMALS,
+                       cover_visit=form['HHID'].map(cover.set_index('HHID')['visit']))
     screens = [
         screen(T, COVER, '../Data/GSEC1.dta', 'HHID', ['h19q1', 'h19q2'], frame=cover),
         screen(T, AG, '../Data/AGSEC1.dta', 'HHID', [*CROPS, *ANIMALS, *RECORDS], frame=form),
