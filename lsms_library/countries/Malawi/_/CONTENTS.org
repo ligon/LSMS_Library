@@ -8874,6 +8874,7 @@ What is peculiar here:
 - /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
   words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
   all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
+  Rule 4 of GH #2457 says no weight from prices; the maintainer approved this exception for named units on 2026-12-24.
 - /A volume of a solid food has no weight/, unless the file prints a figure for that text.  The library reads a litre as
   a kilogram for any food; 87 such lines, mostly =5L BUCKET=, would be 430 kg.  They are served as =Bucket (Litres: 5)=,
   =Millilitre (Volume)= and the like, and =_/no_kg_factor.yml= keeps estimates from prices away.  Every form already in

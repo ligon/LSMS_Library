@@ -22,6 +22,7 @@ Unit code 23 of 2019-20 food took one average published weight whatever the hous
 ## §4 Invariants
 - Lines with a listed code are untouched (1,057,149 checked). No average over texts.
 - `Unknown` has no published weight (GH #1074).
+- Named units without a figure keep a weight estimated from prices: an exception to rule 4 of GH #2457, approved 2026-12-24.
 
 ## §5 Open
 - The listed codes LITRE and MILLILITRE count as a mass for solid foods: the shared reader, for all countries.
