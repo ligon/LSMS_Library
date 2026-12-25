@@ -4652,7 +4652,17 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
                     else:
                         vals[na.to_numpy()] = np.nan
                         cast = vals.astype('float64')
-                        exact = bool((cast[~na.to_numpy()] == vals[~na.to_numpy()]).all())
+                        observed = ~na.to_numpy()
+                        if kind == 'mixed-integer-float':
+                            # NumPy equality promotes a large integer to the
+                            # rounded float it is meant to check. Python int
+                            # and float compare without that loss (#2083).
+                            exact = not any(
+                                float(y) != (int(x) if isinstance(x, np.integer) else x)
+                                for x, y in zip(vals[observed], cast[observed])
+                            )
+                        else:
+                            exact = bool((cast[observed] == vals[observed]).all())
                 except (OverflowError, TypeError, ValueError):
                     exact = False
                 if exact:
