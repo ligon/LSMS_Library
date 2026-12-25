@@ -11,7 +11,7 @@ Read this, then Sue's PAUSE below. S = =/global/scratch/users/ligon/tmp/sue-comp
 *Green but BLOCKED:* #2446 0dd308174, #2463 a25f04f77 (#2464 likely too): the skipped draft run has the newer check suite. ASKED THE MAINTAINER, NOT ANSWERED: may the five skipped runs be deleted (two each, one on #2464)? Otherwise close and reopen the PR for fresh runs (~2 h). After a draft push wait 30 s before =gh pr ready=.
 *Not to be merged:* #2470, #2476, #2479, #2483 (Sue: new heads). Sue needs the sha when #2463 is in.
 
-*Reviews running* (=/global/scratch/users/ligon/sucoder-dispatch/<id>/evidence/review.md=): #2474 1c1256e42 49e216daa1d4476eb9649b8748382dd4; #2448 f64947c43 8195b0da5ac7456191df754e54134412; #2481 29b2d3976 c6f6290641124b1c8aa0b0b5a26955dd; #2478 7f1ba01f7 (see merge queue). All four are drafts; the order after them is #2454, #2478, then #2483.
+*Reviews running* (=/global/scratch/users/ligon/sucoder-dispatch/<id>/evidence/review.md=): #2474 1c1256e42 49e216daa1d4476eb9649b8748382dd4; #2448 f64947c43 8195b0da5ac7456191df754e54134412; #2481 29b2d3976 c6f6290641124b1c8aa0b0b5a26955dd. *#2478 7f1ba01f7 round 2 was NOT submitted*: =$S/merge-master-tools/dispatch.sh 2478 2 7f1ba01f7bd627f107c630bfa0f44b2c00fd7288= (brief =$S/tasks/review-2478-r2.md=). All four are drafts; the order after them is #2454, #2478, then #2483.
 
 | lane | branch / head | left |
 |---|---|---|
@@ -27,6 +27,9 @@ Read this, then Sue's PAUSE below. S = =/global/scratch/users/ligon/tmp/sue-comp
 | #2423 notes | 93e877c4d+ | =$S/tasks/points-2423.md=; goes in last |
 | #2418 consumption stage 2 | aca0fa875 | comparison and wider tests, then push |
 | Waiting | Nigeria 2015-16 labour 41f57fa4b (after #2413; + =followup-2433.org=), labor-totals 72cb47851, #2142 15061c00a, framework d0aa44f22 (last), #2456 AGENTS.md | |
+
+*All lanes and the merge master are stopped; nobody watches CI.* Newer heads than in the table, all UNTESTED since their last change: #2458 e084abc27; #2423 bcd8bb509; lone rounds sweep/required-column-empty-20261224 7e1e48616; "other" guard 3759078c2 (finished, read =out/osc/v2.log=); Malawi crops b63acf766. Feature warning: no code yet. Details in =pause-20261224.org=.
+Found, not wired (ask later): Panama 1997 DOES have a household weight (=factor2=, E97BASE2.DTA), Tajikistan 1999 water and lighting (SSEC2.DTA).
 
 *Questions for the maintainer, NOT answered*
 1. Delete the five skipped runs (above)? Recommended: yes.
