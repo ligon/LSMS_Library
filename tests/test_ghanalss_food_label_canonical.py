@@ -20,7 +20,9 @@ Two tiers, deliberately:
 The config tier is the one that stops recurrence.  A guard that only runs when
 the microdata happens to be present is a guard that does not run in CI.
 """
+import importlib
 import re
+import sys
 
 import pandas as pd
 import pytest
@@ -77,6 +79,16 @@ def food_axis():
 def _country_table():
     path = countries_root() / COUNTRY / '_' / 'categorical_mapping.org'
     return df_from_orgfile(path, name='harmonize_food', encoding=ENC)
+
+
+def _served_price_items(wave):
+    """The wave's price items with the names ``community_prices`` serves."""
+    where = str(countries_root() / COUNTRY / '_')
+    sys.path.insert(0, where)
+    try:
+        return importlib.import_module('glss_prices').price_item_table(wave)
+    finally:
+        sys.path.remove(where)
 
 
 class TestVocabulary:
@@ -165,6 +177,46 @@ class TestVocabulary:
             f'{COUNTRY} {wave}: {len(off)} price item(s) flagged Food=yes carry a '
             f'Preferred Label absent from this wave\'s harmonize_food axis -- {off}. '
             f'Either put the label on the food axis, or flag the item Food=own/no.')
+
+    @pytest.mark.parametrize('wave', PRICE_WAVES)
+    def test_a_price_has_the_name_its_food_is_served_under(self, wave):
+        """``price_item_table`` gives the COUNTRY's food name, as food_acquired does.
+
+        A price under another name joins nothing, without a word (GH #2393).
+        """
+        items = _served_price_items(wave)
+        t = _country_table()
+        served = {str(c).strip() for w, c in zip(t[wave].fillna(''), t['Preferred Label'])
+                  if str(w).strip()}
+        food = items['Food'] == 'yes'
+        assert set(items.loc[food, 'Preferred Label']) <= served
+        # An own label must not be a second spelling of a country food, nor may a
+        # non-food take a food's name.
+        country = {str(c).strip() for c in t['Preferred Label']}
+        own = set(items.loc[items['Food'] == 'own', 'Preferred Label'])
+        assert not {o for o in own - country
+                    if _collision_key(o) in {_collision_key(c) for c in country}}
+        assert not set(items.loc[items['Food'] == 'no', 'Preferred Label']) & country
+
+    def test_price_items_more_specific_than_their_food(self):
+        """The cases decided one by one (GH #2393)."""
+        def names(wave, *codes):
+            return [_served_price_items(wave).loc[c, 'Preferred Label'] for c in codes]
+        # Smoked herring, dried tilapia, a tin of evaporated milk: the food list of
+        # these waves has one item for all fish and one for "milk or milk powder".
+        for wave in ('1987-88', '1988-89'):
+            assert names(wave, 1, 3, 14, 19, 20, 28) == [
+                'Cassava', 'Guinea Corn/Sorghum', 'Pepper (dried)', 'Fish (smoked)',
+                'Fish (dried)', 'Milk (evaporated)']
+        # A live broiler is a live chicken; the food "Chicken" is a whole dressed one.
+        assert names('2016-17', 63, 64, 65) == ['Chicken (live)'] * 3
+        assert names('2016-17', 179, 180, 183) == ['Pepper', 'Pepper (dried)', 'Pepper (powder)']
+        assert names('2016-17', 100, 105, 110, 134) == [
+            'Milk (evaporated)', 'Milk (tinned, condensed/unsweetened)', 'Milk (powder)',
+            'Milk (fresh)']
+        assert names('1998-99', 1, 6, 9, 31, 37, 38, 55) == [
+            'Guinea Corn/Sorghum', 'Guinea Corn/Sorghum', 'Kenkey/Banku', 'Eggplant',
+            'Tomato (fresh)', 'Tomato (paste)', 'Chocolate']
 
     def test_country_table_is_a_usable_authority(self):
         """The country crosswalk must not itself carry two spellings of one food."""

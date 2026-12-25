@@ -2248,7 +2248,9 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    therefore =rotating-panel= (1,567 of 6,622 households are "Ménage
    non-panel"), a judgement call that does not change whether the boundary
    warns.
-2. *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
+2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,028 =i=,
+   exactly the crosswalk's; see the entry of that date.)*
+   *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
    crosswalk's 4,589.*  466 households flagged =PanelHH= = "Ménage panel"
    have no =s00q07f1/f2=, so =panel_ids.py= does not link them; but EHCVM =i=
    is the same =(grappe, menage)= string in both waves and all 466 match a
@@ -3229,8 +3231,9 @@ in turn differs from the file by one household in Diffa (156/227 against 155/228
 so it tabulates the same two cover variables.  The match checks this reading of the cover and does
 not corroborate that the cells are strata.  The BID's sentence is what names the stratum.
 
-*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,055 households
-in both waves change stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
+*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,028 households
+in both waves (recounted 2026-12-24, GH #2425; none of the 29 unlinked is among them) change
+stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
 Urbain 12.
 
 *=Niamey Rural= is contested in 2021-22.*  It is 2 clusters on the 2018-19 cover and none on the 2021-22
@@ -3822,6 +3825,8 @@ campaign's production is in stock (16D.12, =s16dq12=), how much (16D.13a,
 =s16dq13a=), in which unit (16D.13b, =s16dq13b=) and in what state (16D.13c,
 =s16dq13c=).  No Niger table reads these columns (=rg -i 's16dq1[23]'= over
 =lsms_library/= at =5b50bfdea=), so the codes below reach nothing served.
+Since 2026-12-24 =planned_crop_sales= reads =s16dq12= (whether there is a stock), but not the
+quantity, unit or state of the stock, so the codes below still reach nothing served.
 
 Reproduced on 2026-12-21 as GH #2137 counts them: numeric read, then exact
 duplicates dropped on all columns (the sale-repeat rule of the section
@@ -5823,6 +5828,8 @@ No EHCVM survey weight or metric conversion changes.
 
 ** Cube maggi (735) by the unit or sachet (GH #2029 and #2033)
 
+[Since 2026-12-24 this food is served as =Cube alimentaire (Maggi, Jumbo, )=.]
+
 In both 2011 passages the median purchase unit value is 25 XOF per =Unité=.
 The median for =Gramme= is 3.125 XOF/g in each passage (485 and 810
 purchases). The 12 and 5 purchases labelled =Kg= have medians of
@@ -6016,8 +6023,8 @@ physical-absence check of the GH #1831 mixed route
 (=Country._owned_mixed_wave_absences=), asked of every registered visit, as
 Tanzania's old crop answer asks its own; each requested visit must be one it
 certifies.  The answer is written nowhere and stamps no coverage.  It is called
-from =Country._serve_with_proven_empty_visits=, beside the Nigeria W5
-nonfood answer, outside the fingerprinted orchestrator
+from =Country._serve_with_proven_empty_visits=, outside the fingerprinted
+orchestrator
 (=Country._niger_ecvma_plot_features_answer= is in =_EXCLUDED_CALLABLES=).
 
 *Not changed.*  A mixed or EHCVM-only request; =assume_cache_fresh=True=; and
@@ -6455,6 +6462,43 @@ own (=_/missing_codes.yml=); the line and its other fields are kept.  The
 ECVMA codes (GH #2060) are not carried here, nor is this one carried to
 2021-22, whose amount fields hold no 9,999.
 
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 71 | 293 |
+| =no= | 2,756 | 4,114 |
+| =no-stock= | 10,435 | 4,284 |
+| =sale-purpose-no-forecast= | 78 | 0 |
+| stock question blank, no row | 379 | 0 |
+
+- Every plan has a quantity and a price.
+- *2018-19's 78* are every stock kept with purpose 3 ("Vente pour d'autres besoins"), 13 in vague 1 and
+  65 in vague 2: none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside
+  them, all 3 and 24 purpose-2 stocks have a yes or a no.  Both vagues' forms print a skip from a sale
+  purpose to the quantity (16C.26); it would leave the quantity filled, so it does not explain blanks
+  throughout.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted in 2018-19, and shares planning to sell are not comparable
+  with 2021-22, or with another country's vagues.
+- *Repeated records, 2021-22*: =s16d= repeats a crop's record once per harvest line.  The 3,329 exact
+  copies are dropped.  Another 212 records (191 household-crops) differ from their twin only in the
+  amount consumed (=s16dq02a=).  All of them say no stock, so one of each is kept here.  The build
+  stops if one of them ever holds a stock, a plan or a forecast.
+- *Prices that look like totals* are served as recorded, never divided.  2021-22 has 16 prices per
+  =Kg=, of which 8 are above 2,000 FCFA; divided by the quantity, 7 of them fall between 50 and
+  2,000.  2018-19 has none per =Kg=.  In crops and units with ten or more prices, 6 and 27 are above
+  five times the median; 5 and 26 of these come near it once divided by the quantity.
+- 88 of the 293 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -6745,3 +6789,160 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    estimate and the area worked are both 50).  Below the 1,000 line and not flagged: 181-18
    (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
    parcels 2_2, 2_3 and 2_4.
+
+* 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
+
+EHCVM only; the ECVMA crosswalk (2011-12, 2014-15) is unchanged.  Both EHCVM waves build =i=
+from =(grappe, menage)=, so a number that recurs is one id string.  The 2021-22 cover flags
+5,055 households "Ménage panel" (=PanelHH=); all of them sit on a 2018-19 number, and no
+"Ménage non-panel" does.  Maintainer, 2026-12-24: do what Benin does.  A household is linked
+if the survey marks it as a repeat and at least one earlier member remains.
+
+| 2021-22 households | households | served id | in =panel_ids.json= |
+|-----------------------------------+------------+-----------+---------------------|
+| cover records the 2018-19 number | 4,563 | the 2018-19 id | yes |
+| cover records none | 460 | the 2018-19 id | yes, since this date |
+| every pre-loaded 2018-19 member gone | 26 | =E2_= + the digits | no (22 were) |
+| no pre-loaded roster (476-8) | 1 | =E2_476008= | no (nor before) |
+| linked by the people, to another number: 95-11, 104-2, 479-11 | 3 | =E_95004=, =E_104010=, =E_479006= | yes |
+| number taken by its own household (104-10) | 1 | =E2_104010= | no |
+| other people, though recorded as still members (100-10) | 1 | =E2_100010= | no |
+| "Ménage non-panel", but the cover records the 2018-19 number | 2 | the 2018-19 id | yes, since this date |
+
+"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves and 29
+flagged ones are not linked.  No 2021-22 household outside =panel_ids.json= shares an id with a
+2018-19 one; =_/panel_ids.py= refuses to write a crosswalk that breaks this.  The grounds are
+registered in =_/derivations.yml=, and =Country('Niger').derivation_inputs(key)= returns the
+rosters.
+
+Do the current members match the 2018-19 roster of the same number (sex, and birth year
+within one year), against the next household of the grappe?  The 26: 7 of 92 (7.6%), against
+6.5%.  The other flagged households: 68.3% of 29,451, against 16.9%.
+
+*What this does not show.*  A low match does not say that another family lives there.  Of a person
+not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=):
+
+| present head | the 26 | the 5,028 linked |
+|--------------+--------+------------------|
+| on the list, still a member | 0 | 4,855 |
+| coded "forgotten in 2018-19" | 16 | 89 |
+| coded new | 8 | 75 |
+| no answer | 2 | 9 |
+
+(476-8 has no answer.)  Of the 92 people in the 26, 47 are coded forgotten, and in 8 households
+everybody is.  A forgotten person is missing from the list by definition, so the low match does not
+speak against them.  In 4 households the notes on the 16 people recorded as gone say the list was
+wrong (=s01q00b_autre=: "n'appartient pas au ménage", "membre imaginaire", "membre fictif").  The
+maintainer kept these households unlinked with this known (2026-12-24); a later household-lineage
+table can treat them otherwise, and =head_s01q00d= in the inputs marks them.  On all 26 as many
+people are recorded as gone as the 2018-19 roster has, the head included.
+
+- *The cover disagrees on the 26.*  It calls all of them panel, 22 of them in the same
+  dwelling.  The rule follows the roster, not the flag, as in Benin.
+- *A blank 2018-19 number means "moved, or not answered".*  =s00q07f1/f2= is filled on
+  exactly the 4,589 with =s00q07e= = Oui.  Of the 466 without, 330 say Non and 136 are blank.
+- *Four households by name (maintainer, 2026-12-24): the people decide, not the number.*  None of the
+  four has anybody of its own number's 2018-19 list.  Matched on sex and birth year within one year:
+  - 95-11 has 5 of the 6 people of 2018-19's 95-4 (a couple born 1968 and 1983, children 2006, 2009
+    and 2015).  The least certain: 95-3 also has 5, but of 8, with another head, and its people are
+    still there under their own number; and 95-2 has 4 of 6, head and wife among them.
+  - 104-2 has 3 of the 4 of 104-10 (a woman born 1993, her husband 1988, a daughter 2014).
+  - 479-11 has 3 of the 4 of 479-6 (a woman born 1987, children 2013 and 2016).
+  - Today's 104-10 has none of the four, nor does it fit another household of the grappe: a woman born
+    1956 with grown children.  It gets =E2_104010=.
+  - 95-4 and 479-6 are not in 2021-22 under their own numbers.  No 2021-22 household has the ids
+    =E_95011=, =E_104002= and =E_479011=.
+- *Household 100-10, by name (maintainer, 2026-12-24):* not linked, although the cover calls it panel,
+  in the same dwelling, under its own number, and the roster records both its people as "still a
+  member".  2018-19: a man of 30 (head) and his wife of 20.  2021-22: a woman born 1965 (head) and her
+  daughter born 2004, never married.  None matches, not even within five years, and at most one person
+  fits another household of the grappe.  =Niger::panel_ids::other-people-not-linked=.
+- *Household 476-8* is flagged panel, but no member was pre-loaded, so nobody is recorded as
+  gone.  2018-19: women born 1949 (head), 1980 and 1990.  2021-22: a man born 1959 (head), his
+  wife born 1968, and five girls and women born 1999 to 2014.  None matches.  Of the 466 without a
+  recorded number, 460 are linked under their own; the others are this one, 95-11 and 4 of the 26.
+- *Doubtful, and left as it is:* 180-3 (=E_180003=).  Its people (a couple born 1987 and 1992, sons 2012,
+  2015 and 2017) fit 180-12's 2018-19 list better (4 of 8) than their own (1 of 5).  But all five are
+  recorded as still there, and 180-12 is in 2021-22 itself.  Three more, matched on sex and
+  birth year within one year, all with at least one person recorded as still there: 452-3 (=E_452003=; a man
+  born 1986, 1 of 1, but 4 of 4 of 452-1), 2-3 (=E_2003=; 1 of 7, but 3 of 4 of 2-2) and 461-14 (=E_461014=; 0 of 5,
+  but 3 of 5 of 461-16, and 3 of 461-4 and of 461-9 too).  452-1, 2-2 and 461-16 are not in 2021-22.
+- *The roster against the links by name:* it records somebody of the own number's 2018-19 list as "still a member" in all
+  four: both people of 95-11, one of two in 104-2, the only one of 479-11 and all four of 104-10.  Their sex and
+  birth years do not fit (=derivations.yml= has them).
+- *Two unflagged households are linked under a new number (maintainer, 2026-12-24):* (456, 24)
+  is 2018-19's (456, 8), served as =E_456008=, and (464, 23) is (464, 7), served as =E_464007=.
+  The flag says "Ménage non-panel", but the cover also says interviewed in 2018/19 (=s00q07d=)
+  and same dwelling (=s00q07e=), the only two of the 1,567 "non-panel" that do, and records the
+  old number.  Every member matches: a man born 1981, alone both times; and the same four people
+  (born 1983, 1990, 2015, 2018).  The old numbers are not in use in 2021-22, nor the new ones in
+  2018-19.  (So 4,591 covers record a 2018-19 number: 4,589 flagged panel, and these two.)
+
+*How the new id is applied.*  =updated_ids.json= renames the 29 (='E_7001'= -> ='E2_7001'=)
+and the five linked to another number (='E_456024'= -> ='E_456008'=), and =id_walk= applies that to
+every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
+=panel_ids.json=.  One wave's own frame (=Country('Niger')['2021-22'].housing()=) still carries the
+raw number, as everywhere.
+
+*Empty forms in the files.*  Twelve household files of 2021-22 have rows for household numbers that are
+not on the cover: 347 numbers in =s03=, =s04a=, =s06=, =s10b=, =s13_2=, =s15=, =s16c=, =s20a= and =s20b_1=, 648 in
+=s20b_3=, 137 in =s02=, 10 in =s09d=.  They are forms with next to no answers.  95-4 and 479-6 are among the
+347, blank throughout, so they say nothing about who lives there.  But =E_95004= and =E_479006= are now
+today's 95-11 and 479-11, so a table that keeps such rows stops with an =IdWalkError=.  Drop the rows
+without an answer in the wave's own code, as =subjective_well_being= does in =2021-22/_/mapping.py=.
+
+*=panel_weight= is unchanged.*  It is =poids= for every 2021-22 household, linked or not (the
+1,567 "Ménage non-panel" too).  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
+countries together is pending.
+
+Cost: a Niger re-warm.  Ledger: =.coder/ledger/2425-niger-panel-unlink.md=.
+
+* 2026-12-24 -- 2011-12 and 2014-15: one name for a food and its market price
+
+Nine foods had one name in =food_acquired= and another in =community_prices=, so no
+household purchase of them found a price in its cluster.  Maintainer ruling: six foods take the
+name the prices and the 2018-19 and 2021-22 surveys use (table =ecvma_food=), and three prices
+take the household name of these two waves (=niger._CS07_VARIETY_J=).
+
+| Code | Household form                                  | Market form (CS07)               | Name now                          | Changed |
+|------+-------------------------------------------------+----------------------------------+-----------------------------------+---------|
+|  701 | Maïs                                            | white, yellow; by sack, by tiya  | Maïs en grain                     | food    |
+|  709 | Farine de manioc (attiéke, gari, tapioca, etc.) | gari, tapioca                    | Farines de manioc                 | food    |
+|  735 | Cube maggi                                      | "Maggi" cube                     | Cube alimentaire (Maggi, Jumbo, ) | food    |
+|  740 | Soumbala (base d'oseille ou de niéré)           | made of niéré, of oseille        | Soumbala (moutarde africaine)     | food    |
+|  787 | Lait caillé                                     | traditional, industrial          | Lait caillé, yaourt               | food    |
+|  801 | Thé en paquet ou en sachet                      | green tea; Lipton, 100 bags      | Thé                               | food    |
+|  711 | Pain                                            | baguette; local bread            | Pain                              | price   |
+|  746 | Piment                                          | fresh, by heap; dried, by tiya   | Piment                            | price   |
+|  779 | Huile de palme                                  | refined, unrefined; by litre     | Huile de palme                    | price   |
+
+2018-19 and 2021-22 are unchanged.  Pepper, palm oil and bread keep the household name by the
+ruling: the later forms split them (=Piment frais= / =Piment séché=, =Huile de palme rouge= / =raffinée=, =Pain
+traditionnel= / =moderne=), and no one later name covers the item.
+
+Purchases with a price for the food in the cluster: 2011-12 46,261 -> 73,656 of 154,611; 2014-15 33,168 ->
+52,261 of 130,369.  With the same unit too: 9,709 -> 15,653 and 3,609 -> 4,177 (the market weighed
+most goods in grams).  Nothing else moves: 558,385 food rows, unique keys, quantity and
+spending of each household, prices, and every kilogram factor (the later waves have at most
+2 purchases by the kg of the six foods, too few to enter the estimate).
+
+- /Same good/, checked by the price of the container the market form names against what households paid for it
+  (median FCFA, 2011-12 / 2014-15): maize by tiya 550 / 500 against 550 / 500; gari by tiya 650 / 750 against
+  600 / 750; palm oil by litre 938 / 900 against 1,000 / 900; baguette 200 / 200 against 200 / 200; cube 15 / 15
+  against 25 / 25; green tea 100 / 100 against 100 / 100; oseille soumbala 30 / 25 against 25 / 25; dried pepper by tiya
+  700 / 750 against 600 / 600.
+- /Varieties that cost something else/: fresh pepper by heap 25 / 50 against 100 / 100, local bread 100 / 100
+  against 200 / 200, tapioca by tiya 1,000 / 1,000 against 600 / 750.  The Lipton box was not compared: households do not
+  report that container.
+- /Curdled milk is the weakest./  Traditional 400 / 500 a litre against 250 / 350; industrial 750 / 1,100.  Few
+  prices (131 and 117).  The form asks for =Yaourt/solani= apart, so in these two waves =Lait caillé, yaourt= holds
+  no yoghurt.
+- /Cassava flour across waves./  In 2018-19 the form splits it: =Farines de manioc= has only 48 rows there,
+  =Gari, tapioca= 1,732 and =Attiéké= 10; 2021-22 has =Gari, tapioca= (2,060) and =Attiéke= (7).  To follow the good over time, pool
+  those names; =Farines de manioc= alone falls from 3,205 rows (2011-12) to 48.
+- /A name can cover varieties with very different prices/ (fresh and dried pepper, green tea and a box of
+  100 bags, gari and tapioca).  Use =variety= before averaging.
+- =crop_production= calls pepper =Piment frais= (24 rows in 2011-12, 8 in 2014-15), so the pepper price no longer
+  has the crop's name in these waves.  Maize now has one name in crops, foods and prices.
+- The =no_kg_factor.yml= entry for cubes follows the new name.  It covers only the units =Unité= and =Sachet= without a
+  size, which the later waves do not use for cubes.

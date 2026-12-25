@@ -173,6 +173,17 @@ The following tables are mapping of numerical codes to categorical labels for 19
 
 * SEC9B
 
+The codes below are the ones in =SEC9B.DTA=, NOT the ones printed on the
+household questionnaire (GH #2376).  The two agree up to 069.  The file then has
+070 "Milk tinned (Sweetened)", which the questionnaire does not print, and every
+later printed item sits one higher: smoked fish is 071 on the form and 072 in
+the file.  Sources: the Data User Guide's =FDEXPCD= list (070-081), and the GLSS4
+Report's Table A9.14 for every code; see =_/CONTENTS.org=, "GLSS4 Section 9B".
+Codes 109-125 are the 17 meat and vegetable items (043-059) that this wave's
+printed Section 9B leaves out: neither the form nor the guide lists the codes,
+and they are not in the form's order (meats first, corned beef 115 after snail).
+Section 8H (=homagrcd=, =Code_8h=) is a separate code list and is not shifted.
+
 #+name: fdexpcd
 | Code | Label                                           |
 |------+-------------------------------------------------|
@@ -228,44 +239,62 @@ The following tables are mapping of numerical codes to categorical labels for 19
 |   67 | Milk powder                                     |
 |   68 | Baby milk                                       |
 |   69 | Milk tinned (unsweetened)                       |
-|   70 | Other milk products (Including butter & cheese) |
-|   71 | Smoked fish                                     |
-|   72 | Crustaceans (Lobster, crab Prawns etc)          |
-|   73 | Fish (fresh and frozen)                         |
-|   74 | Fish (dried)                                    |
-|   75 | Fish (fried)                                    |
-|   76 | Canned fish                                     |
-|   77 | Other fish                                      |
-|   78 | Sugar                                           |
-|   79 | Pepper (dry)                                    |
-|   80 | Salt                                            |
-|   81 | Other Condiments & Spices                       |
-|   82 | Coffee                                          |
-|   83 | Chocolate Drinks                                |
-|   84 | Tea                                             |
-|   85 | Other (not beverage)                            |
-|   86 | Cooked Rice and Stew                            |
-|   87 | Fufu and Soup                                   |
-|   88 | Tuo and Soup                                    |
-|   89 | Banku and Stew                                  |
-|   90 | Kenkey                                          |
-|   91 | Koko                                            |
-|   92 | Other Prepared Meals                            |
-|   93 | Jams                                            |
-|   94 | Honey                                           |
-|   95 | Confectionary not Frozen                        |
-|   96 | Ice Cream, Ice Lollics                          |
-|   97 | Other Miscellaneous Food Items                  |
-|   98 | Soft Drinks and Minerals                        |
-|   99 | Local and Imported Beer and Guinness            |
-|  100 | Palm Wine                                       |
-|  101 | Pito                                            |
-|  102 | Akpeteshie and Other Local Spirits              |
-|  103 | Gin                                             |
-|  104 | Other Alcoholic Beverages                       |
-|  105 | Cigarette                                       |
-|  106 | Tobacco                                         |
-|  107 | Other Tobacco Products                          |
+|   70 | Milk tinned (Sweetened)                         |
+|   71 | Other milk products (Including butter & cheese) |
+|   72 | Smoked fish                                     |
+|   73 | Crustaceans (Lobster, crab Prawns etc)          |
+|   74 | Fish (fresh and frozen)                         |
+|   75 | Fish (dried)                                    |
+|   76 | Fish (fried)                                    |
+|   77 | Canned fish                                     |
+|   78 | Other fish                                      |
+|   79 | Sugar                                           |
+|   80 | Pepper (dry)                                    |
+|   81 | Salt                                            |
+|   82 | Other Condiments & Spices                       |
+|   83 | Coffee                                          |
+|   84 | Chocolate Drinks                                |
+|   85 | Tea                                             |
+|   86 | Other (not beverage)                            |
+|   87 | Cooked Rice and Stew                            |
+|   88 | Fufu and Soup                                   |
+|   89 | Tuo and Soup                                    |
+|   90 | Banku and Stew                                  |
+|   91 | Kenkey                                          |
+|   92 | Koko                                            |
+|   93 | Other Prepared Meals                            |
+|   94 | Jams                                            |
+|   95 | Honey                                           |
+|   96 | Confectionary not Frozen                        |
+|   97 | Ice Cream, Ice Lollics                          |
+|   98 | Other Miscellaneous Food Items                  |
+|   99 | Soft Drinks and Minerals                        |
+|  100 | Local and Imported Beer and Guinness            |
+|  101 | Palm Wine                                       |
+|  102 | Pito                                            |
+|  103 | Akpeteshie and Other Local Spirits              |
+|  104 | Gin                                             |
+|  105 | Other Alcoholic Beverages                       |
+|  106 | Cigarette                                       |
+|  107 | Tobacco                                         |
+|  108 | Other Tobacco Products                          |
+|  109 | Fresh Beef (Cattle)                             |
+|  110 | Goat (fresh)                                    |
+|  111 | Fresh Mutton                                    |
+|  112 | Pork                                            |
+|  113 | Bushmeat                                        |
+|  114 | Snail                                           |
+|  115 | Corned Beef                                     |
+|  116 | Other Meat (except Poultry)                     |
+|  117 | Cocoyam leaves (kontomire)                      |
+|  118 | Garden eggs                                     |
+|  119 | Okro                                            |
+|  120 | Onions and Shallot                              |
+|  121 | Pepper (Green)                                  |
+|  122 | Tomato                                          |
+|  123 | Other Vegetable (not can)                       |
+|  124 | Tomato Puree                                    |
+|  125 | Other Canned Vegetables                         |
 
 
 
@@ -311,8 +340,8 @@ The following tables are mapping of numerical codes to categorical labels for 19
 | Animals Fat                    | Oils, Fats                     |      27 | Animals Fats                                    |         |                                |
 | Oil (coconut)                  | Oils, Fats                     |      28 | Coconut oil                                     |      27 | Coconuts oil                   |
 | Oil (groundnut)                | Oils, Fats                     |      29 | Groundnut oil                                   |         |                                |
-| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |      21 | Palm Oil                       |
-| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |         |                                |
+| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |         |                                |
+| Oil (palm)                     | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
 | Shea Butter                    | Oils, Fats                     |      32 | Shea butter                                     |      28 | Sheabutter                     |
 | Margarine                      | Oils, Fats                     |      33 | Margarine                                       |         |                                |
 | Other Oils                     | Oils, Fats                     |      34 | Other Vegetable oil & fats                      |         |                                |
@@ -326,15 +355,18 @@ The following tables are mapping of numerical codes to categorical labels for 19
 | Other Fruits                   | Other Fruits                   |      40 | Other fruits (not canned)                       |      37 | Other fruits                   |
 | Canned Fruits                  | Canned Fruits                  |      41 | Fruit canned                                    |         |                                |
 | Juice                          | Juice                          |      42 | Fruit juices                                    |         |                                |
-| Tomato                         | Tomato                         |         |                                                 |      40 | Tomatoes                       |
-| Onion                          | Onion                          |         |                                                 |      41 | Onions                         |
+| Cocoyam Leaves                 | Cocoyam Leaves                 |     117 | Cocoyam leaves (kontomire)                      |         |                                |
+| Tomato                         | Tomato                         |     122 | Tomato                                          |      40 | Tomatoes                       |
+| Onion                          | Onion                          |     120 | Onions and Shallot                              |      41 | Onions                         |
 | Carrot                         | Carrot                         |         |                                                 |      42 | Carrots                        |
-| Okra                           | Okra                           |         |                                                 |      43 | Okro                           |
-| Eggplant/Cucumber              | Eggplant/Cucumber              |         |                                                 |      44 | Gardens eggs, Cucumbers        |
-| Pepper                         | Pepper                         |         |                                                 |      45 | Pepper                         |
+| Okra                           | Okra                           |     119 | Okro                                            |      43 | Okro                           |
+| Eggplant/Cucumber              | Eggplant/Cucumber              |     118 | Garden eggs                                     |      44 | Gardens eggs, Cucumbers        |
+| Pepper                         | Pepper                         |     121 | Pepper (Green)                                  |      45 | Pepper                         |
 | Cabbage                        | Cabbage                        |         |                                                 |      46 | Cabbage/Lettuce                |
 | Spinach                        | Spinach                        |         |                                                 |      47 | Spinach/other Leafy vegetables |
-| Other Vegetables               | Other Vegetables               |         |                                                 |      48 | Other vegetables               |
+| Other Vegetables               | Other Vegetables               |     123 | Other Vegetable (not can)                       |      48 | Other vegetables               |
+| Tomato (paste)                 | Tomato (paste)                 |     124 | Tomato Puree                                    |         |                                |
+| Other Canned Vegetables        | Other Canned Vegetables        |     125 | Other Canned Vegetables                         |         |                                |
 | Chicken                        | Chicken                        |      60 | Chicken                                         |      60 | Chicken                        |
 | Duck                           | Duck                           |      61 | Duck                                            |         |                                |
 | Guinea Fowl                    | Guinea Fowl                    |      62 | Guinea fowl                                     |         |                                |
@@ -342,55 +374,58 @@ The following tables are mapping of numerical codes to categorical labels for 19
 | Other Meat                     | Other Meat                     |         |                                                 |      62 | Game birds                     |
 | Egg                            | Egg                            |      64 | Chicken eggs                                    |      70 | Eggs                           |
 | Other Eggs                     | Other Eggs                     |      65 | Other eggs (not chicken)                        |         |                                |
-| Beef                           | Beef                           |         |                                                 |      63 | Beef                           |
-| Mutton                         | Mutton                         |         |                                                 |      64 | Mutton                         |
-| Pork                           | Pork                           |         |                                                 |      65 | Pork                           |
-| Goat                           | Goat                           |         |                                                 |      66 | Goat                           |
-| Other Meat                     | Other Meat                     |         |                                                 |      67 | Other Domestic meat            |
-| Other Meat                     | Other Meat                     |         |                                                 |      68 | Wild game                      |
+| Beef                           | Beef                           |     109 | Fresh Beef (Cattle)                             |      63 | Beef                           |
+| Beef (corned)                  | Beef                           |     115 | Corned Beef                                     |         |                                |
+| Mutton                         | Mutton                         |     111 | Fresh Mutton                                    |      64 | Mutton                         |
+| Pork                           | Pork                           |     112 | Pork                                            |      65 | Pork                           |
+| Goat                           | Goat                           |     110 | Goat (fresh)                                    |      66 | Goat                           |
+| Snail                          | Snail                          |     114 | Snail                                           |         |                                |
+| Other Meat                     | Other Meat                     |     116 | Other Meat (except Poultry)                     |      67 | Other Domestic meat            |
+| Other Meat                     | Other Meat                     |     113 | Bushmeat                                        |      68 | Wild game                      |
 | Milk (fresh)                   | Milk                           |      66 | Fresh milk                                      |      71 | Milk                           |
 | Milk (powder)                  | Milk                           |      67 | Milk powder                                     |         |                                |
 | Baby Milk                      | Milk                           |      68 | Baby milk                                       |         |                                |
-| Milk (tinned, unsweetened)     | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
-| Other Milk Products            | Milk                           |      70 | Other milk products (Including butter & cheese) |         |                                |
-| Fish (smoked)                  | Fish                           |      71 | Smoked fish                                     |         |                                |
-| Crustaceans                    | Fish                           |      72 | Crustaceans (Lobster, crab Prawns etc)          |         |                                |
-| Fish (fresh and frozen)        | Fish                           |      73 | Fish (fresh and frozen)                         |      69 | Fish & Shellfish               |
-| Fish (dried)                   | Fish                           |      74 | Fish (dried)                                    |         |                                |
-| Fish (fried)                   | Fish                           |      75 | Fish (fried)                                    |         |                                |
-| Fish (canned)                  | Fish                           |      76 | Canned fish                                     |         |                                |
-| Other Fish                     | Other Fish                     |      77 | Other fish                                      |         |                                |
-| Sugar                          | Sugar                          |      78 | Sugar                                           |         |                                |
-| Pepper (dry)                   | Pepper                         |      79 | Pepper (dry)                                    |         |                                |
-| Salt                           | Salt                           |      80 | Salt                                            |         |                                |
-| Other Condiments & Spices      | Other Condiments & Spices      |      81 | Other Condiments & Spices                       |         |                                |
-| Coffee                         | Coffee                         |      82 | Coffee                                          |         |                                |
-| Chocolate Drink                | Chocolate Drink                |      83 | Chocolate Drinks                                |         |                                |
-| Tea                            | Tea                            |      84 | Tea                                             |         |                                |
-| Other Drink                    | Other Drink                    |      85 | Other (not beverage)                            |         |                                |
+| Milk (evaporated)              | Milk                           |      69 | Milk tinned (unsweetened)                       |         |                                |
+| Milk (tinned, sweetened)       | Milk                           |      70 | Milk tinned (Sweetened)                         |         |                                |
+| Other Milk Products            | Milk                           |      71 | Other milk products (Including butter & cheese) |         |                                |
+| Fish (smoked)                  | Fish                           |      72 | Smoked fish                                     |         |                                |
+| Crustaceans                    | Fish                           |      73 | Crustaceans (Lobster, crab Prawns etc)          |         |                                |
+| Fish (fresh and frozen)        | Fish                           |      74 | Fish (fresh and frozen)                         |      69 | Fish & Shellfish               |
+| Fish (dried)                   | Fish                           |      75 | Fish (dried)                                    |         |                                |
+| Fish (fried)                   | Fish                           |      76 | Fish (fried)                                    |         |                                |
+| Fish (canned)                  | Fish                           |      77 | Canned fish                                     |         |                                |
+| Other Fish                     | Other Fish                     |      78 | Other fish                                      |         |                                |
+| Sugar                          | Sugar                          |      79 | Sugar                                           |         |                                |
+| Pepper (dry)                   | Pepper                         |      80 | Pepper (dry)                                    |         |                                |
+| Salt                           | Salt                           |      81 | Salt                                            |         |                                |
+| Other Condiments & Spices      | Other Condiments & Spices      |      82 | Other Condiments & Spices                       |         |                                |
+| Coffee                         | Coffee                         |      83 | Coffee                                          |         |                                |
+| Chocolate Drink                | Chocolate Drink                |      84 | Chocolate Drinks                                |         |                                |
+| Tea                            | Tea                            |      85 | Tea                                             |         |                                |
+| Other Drink                    | Other Drink                    |      86 | Other (not beverage)                            |         |                                |
 | Other Beverages                | Other Beverages                |         |                                                 |      91 | Non-alcoholic beverages        |
-| Cooked Rice and Stew           | Cooked Rice and Stew           |      86 | Cooked Rice and Stew                            |         |                                |
-| Soup                           | Soup                           |      87 | Fufu and Soup                                   |         |                                |
-| Soup                           | Soup                           |      88 | Tuo and Soup                                    |         |                                |
-| Banku                          | Banku                          |      89 | Banku and Stew                                  |         |                                |
-| Kenkey                         | Kenkey                         |      90 | Kenkey                                          |         |                                |
-| Koko                           | Koko                           |      91 | Koko                                            |         |                                |
-| Other Prepared Meals           | Other Prepared Meals           |      92 | Other Prepared Meals                            |         |                                |
-| Jam                            | Jam                            |      93 | Jam                                             |         |                                |
-| Honey                          | Honey                          |      94 | Honey                                           |         |                                |
-| Confectionary (not frozen)     | Confectionary (not frozen)     |      95 | Confectionary not Frozen                        |         |                                |
-| Ice Cream                      | Ice Cream                      |      96 | Ice Cream, Ice Lollics                          |         |                                |
-| Other Miscellaneous Food Items | Other Miscellaneous Food Items |      97 | Other Miscellaneous Food Items                  |         |                                |
-| Soft Drinks                    | Soft Drinks                    |      98 | Soft Drinks and Minerals                        |         |                                |
-| Beer                           | Beer                           |      99 | Local and Imported Beer and Guinness            |         |                                |
-| Wine                           | Wine                           |     100 | Palm Wine                                       |         |                                |
-| Pito                           | Pito                           |     101 | Pito                                            |         |                                |
-| Akpeteshie                     | Spirits                        |     102 | Akpeteshie and Other Local Spirits              |         |                                |
-| Gin                            | Spirits                        |     103 | Gin                                             |         |                                |
-| Other Alcoholic Beverages      | Other Alcoholic Beverages      |     104 | Other Alcoholic Beverages                       |      90 | Alcoholic beverages            |
-| Cigarette                      | Cigarette                      |     105 | Cigarette                                       |         |                                |
-| Tobacco                        | Tobacco                        |     106 | Tobacco                                         |         |                                |
-| Other Tobacco                  | Other Tobacco                  |     107 | Other Tobacco Products                          |         |                                |
+| Cooked Rice and Stew           | Cooked Rice and Stew           |      87 | Cooked Rice and Stew                            |         |                                |
+| Soup                           | Soup                           |      88 | Fufu and Soup                                   |         |                                |
+| Soup                           | Soup                           |      89 | Tuo and Soup                                    |         |                                |
+| Banku                          | Banku                          |      90 | Banku and Stew                                  |         |                                |
+| Kenkey                         | Kenkey                         |      91 | Kenkey                                          |         |                                |
+| Koko                           | Koko                           |      92 | Koko                                            |         |                                |
+| Other Prepared Meals           | Other Prepared Meals           |      93 | Other Prepared Meals                            |         |                                |
+| Jam                            | Jam                            |      94 | Jam                                             |         |                                |
+| Honey                          | Honey                          |      95 | Honey                                           |         |                                |
+| Confectionary (not frozen)     | Confectionary (not frozen)     |      96 | Confectionary not Frozen                        |         |                                |
+| Ice Cream                      | Ice Cream                      |      97 | Ice Cream, Ice Lollics                          |         |                                |
+| Other Miscellaneous Food Items | Other Miscellaneous Food Items |      98 | Other Miscellaneous Food Items                  |         |                                |
+| Soft Drinks                    | Soft Drinks                    |      99 | Soft Drinks and Minerals                        |         |                                |
+| Beer                           | Beer                           |     100 | Local and Imported Beer and Guinness            |         |                                |
+| Wine                           | Wine                           |     101 | Palm Wine                                       |         |                                |
+| Pito                           | Pito                           |     102 | Pito                                            |         |                                |
+| Akpeteshie                     | Spirits                        |     103 | Akpeteshie and Other Local Spirits              |         |                                |
+| Gin                            | Spirits                        |     104 | Gin                                             |         |                                |
+| Other Alcoholic Beverages      | Other Alcoholic Beverages      |     105 | Other Alcoholic Beverages                       |      90 | Alcoholic beverages            |
+| Cigarette                      | Cigarette                      |     106 | Cigarette                                       |         |                                |
+| Tobacco                        | Tobacco                        |     107 | Tobacco                                         |         |                                |
+| Other Tobacco                  | Other Tobacco                  |     108 | Other Tobacco Products                          |         |                                |
 
 
 
@@ -417,8 +452,8 @@ non-foods 80-123 with a fixed DESCRIPTION and 1ST/2ND/3RD PRICE.
 =Data/Prices/G4PRICE.DTA= ships only the per-unit value =price= (no KG
 column, no labels), so =Basis= is the form's stated basis and becomes
 =NumberOfUnits=.  =Preferred Label= is the 1998-99 =harmonize_food= label
-where the axis names the item; Cocoyam leaves, Tomato paste and Snail are
-not on this wave's axis and keep their own label (=Food=own=).
+where the axis names the item.  Cocoyam leaves, Tomato paste and Snail were
+=Food=own= until GH #2376 put them on the axis (purchase codes 117, 124, 114).
 
 #+name: harmonize_price_item
 | Code | Label                                                           | Preferred Label                  | Food | Unit         | Basis | Note                                                          |
@@ -445,14 +480,14 @@ not on this wave's axis and keep their own label (=Food=own=).
 | 20   | Groundnuts (shelled)                                            | Groundnut                        | yes  | Kilogram     | 1     |                                                               |
 | 21   | Groundnut oil (1 beer bottle)                                   | Oil (groundnut)                  | yes  | Beer Bottle  | 1     |                                                               |
 | 22   | Palm kernel oil (1 beer bottle)                                 | Oil (palm kernel)                | yes  | Beer Bottle  | 1     |                                                               |
-| 23   | Palm oil (1 beer bottle)                                        | Oil (red palm)                   | yes  | Beer Bottle  | 1     |                                                               |
+| 23   | Palm oil (1 beer bottle)                                        | Oil (palm)                       | yes  | Beer Bottle  | 1     |                                                               |
 | 24   | Margarine (Blue Band)                                           | Margarine                        | yes  | Kilogram     | 1     |                                                               |
 | 25   | Avocado pear                                                    | Avocado                          | yes  | Kilogram     | 1     |                                                               |
 | 26   | Banana                                                          | Banana                           | yes  | Kilogram     | 1     |                                                               |
 | 27   | Orange                                                          | Orange                           | yes  | Kilogram     | 1     |                                                               |
 | 28   | Pineapple fresh                                                 | Pineapple                        | yes  | Kilogram     | 1     |                                                               |
 | 29   | Pineapple juice                                                 | Juice                            | yes  | Kilogram     | 1     | KG-column item on the form                                    |
-| 30   | Cocoyam leaves                                                  | Cocoyam Leaves                   | own  | Kilogram     | 1     | on the 1991-92 axis; the 1998-99 axis has no kontomire label  |
+| 30   | Cocoyam leaves                                                  | Cocoyam Leaves                   | yes  | Kilogram     | 1     |                                                               |
 | 31   | Garden eggs                                                     | Eggplant/Cucumber                | yes  | Kilogram     | 1     |                                                               |
 | 32   | Okro                                                            | Okra                             | yes  | Kilogram     | 1     |                                                               |
 | 33   | Onion                                                           | Onion                            | yes  | Kilogram     | 1     |                                                               |
@@ -460,17 +495,17 @@ not on this wave's axis and keep their own label (=Food=own=).
 | 35   | Pepper (sweet green)                                            | Pepper                           | yes  | Kilogram     | 1     |                                                               |
 | 36   | Pepper (dried)                                                  | Pepper (dry)                     | yes  | Kilogram     | 1     |                                                               |
 | 37   | Tomato (fresh)                                                  | Tomato                           | yes  | Kilogram     | 1     |                                                               |
-| 38   | Tomato (paste)                                                  | Tomato (paste)                   | own  | Kilogram     | 1     | the 1998-99 axis has no tomato-paste label                    |
+| 38   | Tomato (paste)                                                  | Tomato (paste)                   | yes  | Kilogram     | 1     |                                                               |
 | 39   | Fresh beef (with bones)                                         | Beef                             | yes  | Kilogram     | 1     |                                                               |
 | 40   | Goat (fresh)                                                    | Goat                             | yes  | Kilogram     | 1     |                                                               |
-| 41   | Fresh mutton                                                    | Goat                             | yes  | Kilogram     | 1     | axis folds Fresh Mutton into Goat; Description keeps it apart |
+| 41   | Fresh mutton                                                    | Mutton                           | yes  | Kilogram     | 1     |                                                               |
 | 42   | Pork                                                            | Pork                             | yes  | Kilogram     | 1     |                                                               |
 | 43   | Bushmeat (smoked) - Grass cutter                                | Other Meat                       | yes  | Kilogram     | 1     | axis codes Bushmeat as Other Meat                             |
-| 44   | Snail (fresh)                                                   | Snail                            | own  | Kilogram     | 1     | on the 1991-92 axis; not on the 1998-99 axis                  |
+| 44   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     |                                                               |
 | 45   | Live Chicken (Local)                                            | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 46   | Live Chicken (Poultry)                                          | Chicken                          | yes  | Kilogram     | 1     |                                                               |
 | 47   | Chicken eggs                                                    | Egg                              | yes  | Kilogram     | 1     | KG-column item on the GLSS3/4 form (1987 priced each)         |
-| 48   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (tinned, unsweetened)       | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation                          |
+| 48   | Evaporated milk (Ideal), 0.170 kg tin                           | Milk (evaporated)                | yes  | Kilogram     | 0.17  | form pre-fills 0.170 per observation                          |
 | 49   | White granulated sugar                                          | Sugar                            | yes  | Kilogram     | 1     |                                                               |
 | 50   | Salt                                                            | Salt                             | yes  | Kilogram     | 1     |                                                               |
 | 51   | Nescafe (Tin)                                                   | Coffee                           | yes  | Kilogram     | 1     |                                                               |
@@ -489,7 +524,7 @@ not on this wave's axis and keep their own label (=Food=own=).
 | 64   | Sardine (Titus)                                                 | Fish (canned)                    | yes  | Kilogram     | 1     |                                                               |
 | 65   | Fanta/Coke/Pepsi (standard 300 ml bottle)                       | Soft Drinks                      | yes  | Fanta Bottle | 1     | the standard 300 ml bottle                                    |
 | 66   | Palm wine (1 beer bottle)                                       | Wine                             | yes  | Beer Bottle  | 1     | axis codes Palm Wine as Wine                                  |
-| 67   | Pito (1 beer bottle)                                            | Beer                             | yes  | Beer Bottle  | 1     | axis codes Pito as Beer                                       |
+| 67   | Pito (1 beer bottle)                                            | Pito                             | yes  | Beer Bottle  | 1     |                                                               |
 | 68   | Akpeteshie (1 beer bottle)                                      | Akpeteshie                       | yes  | Beer Bottle  | 1     |                                                               |
 | 69   | Gin (Local) (720 ml)                                            | Gin                              | yes  | Milliliter   | 720   | form basis 720 ml                                             |
 | 70   | Jam (Specify)                                                   | Jam                              | yes  | Kilogram     | 1     |                                                               |

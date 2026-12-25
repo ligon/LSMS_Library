@@ -29,6 +29,7 @@ L = import_module("lsms_library.labor_days")
 NAN = np.nan
 MDS, WTD, WPD, GZ = (L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS,
                      L.GATE_ZERO)
+W5_WINDOW = "Nigeria::plot_labor::w5-hired-since-last-phone-call"
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3
 
@@ -221,6 +222,15 @@ def _nigeria(flat, piece):
         split[["sa2bq2", "sa2bq5", "sa2bq8"]], split[["sa2bq3", "sa2bq6", "sa2bq9"]]), WTD)
     yield piece(split, "other", L.workers_times_days(
         split[[f"sa2bq14{g}" for g in "abc"]], split[[f"sa2bq15{g}" for g in "abc"]]), WTD)
+    # GH #2005. The phone study includes two plots whose last interview
+    # was still the planting visit. Only a later date marks a short window.
+    w5 = flat[flat["t"].eq("2024Q1")]
+    date = _module("Nigeria")._w5_date
+    later = date(w5.last_interview_plot) > date(w5.ppVisitDate)
+    short = w5.mm_plot.eq(1) & later
+    keys = np.where(short, D.union_keys([WTD, W5_WINDOW]), WTD)
+    yield piece(w5, "hired", L.workers_times_days(
+        w5[[f"sa2bq2_{k}" for k in (1, 2, 3)]], w5[[f"sa2bq3_{k}" for k in (1, 2, 3)]]), keys)
 
 
 def _ethiopia(flat, piece):
@@ -307,8 +317,8 @@ def test_the_inputs_reproduce_every_keyed_row(country):
     if country in ("GhanaSPS", "Malawi"):  # a 0 is served only beside a wage (Malawi)
         want = want[(want["PersonDays"] > 0) | want.index.isin(served.index)]
     got = served[served["Derivation"].notna()]
-    got = got[got.index.get_level_values("t").isin(set(want.index.get_level_values("t")))]
-    assert set(got["Derivation"].str.split("+").explode()) == KEYS[country]
+    keys = KEYS[country] | ({W5_WINDOW} if country == "Nigeria" else set())
+    assert set(got["Derivation"].str.split("+").explode()) == keys
     lacking, extra = got.index.difference(want.index), want.index.difference(got.index)
     assert lacking.empty, f"{len(lacking)} keyed rows not reproduced, e.g. {list(lacking[:3])}"
     assert extra.empty, f"{len(extra)} rows the inputs key are not served keyed, e.g. {list(extra[:3])}"
@@ -317,11 +327,8 @@ def test_the_inputs_reproduce_every_keyed_row(country):
     assert not bad.any(), f"{int(bad.sum())} rows differ, e.g. {list(got.index[bad][:3])}"
     assert (got["Derivation"].astype(object) == want["Derivation"].astype(object)).all()
     built = set(served.index.get_level_values("t"))
-    assert set(got.index.get_level_values("t")) == built - (
-        {"2023Q3", "2024Q1"} if country == "Nigeria" else set())
+    assert set(got.index.get_level_values("t")) == built
     # an unkeyed row is not a sum: no days, a 0, or (GhanaSPS) the respondent's own
     rest = served[served["Derivation"].isna()]
     rest = rest[rest.index.get_level_values("source") != "self"]
-    if country == "Nigeria":
-        rest = rest[~rest.index.get_level_values("t").isin(["2023Q3", "2024Q1"])]
     assert rest["PersonDays"].fillna(0).eq(0).all()

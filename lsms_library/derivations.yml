@@ -470,7 +470,9 @@
     Nigeria and Ethiopia, a 0 that is not a sum and does not carry this key.
     What the form asks for b differs.  AGREES with the form: Nigeria 2018-19
     hired and exchange rows ("on how many days did a typical hired [PERSON]
-    work on [PLOT]?") and GhanaSPS, all waves ("how many days on average did
+    work on [PLOT]?"), Nigeria 2023-24 hired rows (2024Q1, GH #2005,
+    "how many days did a typical hired [PERSON TYPE] work") and GhanaSPS,
+    all waves ("how many days on average did
     each of ... work"): its hired, communal and family / relatives / friends
     rows.  Its `self` rows are the respondent's own reported days and carry
     no key.  The form DOES NOT SAY: Nigeria's hired rows of 2010-11 to
@@ -542,10 +544,11 @@
     - Mali EAC-I 2014-15 EACIMAINOUVRE_p1 s2bq{05,07,09} a x b, d x e,
       g x h; EACIS2F_p2 s2fq{04,10} a x b, c x d, e x f and
       s2fq{06,08,12,14} a x b, d x e, g x h
+    - Nigeria 2023-24 secta2b_harvestw5 sa2bq2_{1,2,3} x sa2bq3_{1,2,3}
   assumptions:
     - text: >-
         b is the days each worker of the category gave, not the category's
-        total: what Nigeria 2018-19 and GhanaSPS ask, a reading of an
+        total: what Nigeria 2018-19 and 2023-24 and GhanaSPS ask, a reading of an
         ambiguous question elsewhere in Nigeria and in Ethiopia, and against
         the printed question in EHCVM and EAC-I
       basis: modelling-choice
@@ -772,7 +775,7 @@
 # (2026-12-22): a state conversion (Q3) and a food-purchase price (Q5).
 
 ::crop_disposition::kg-stated-mass:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use with a positive
@@ -796,7 +799,7 @@
       evidence: "GH #2015 stage 2, ruling Q2 (a), 2026-12-22; the same layers crop_production's harvest_kg serves"
 
 ::crop_disposition::kg-shipped-factor:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=..., shipped_factors=table), with a
@@ -823,7 +826,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q8-1, 2026-12-22: the caller passes the factors, under their own KgSource; never used by default"
 
 ::crop_disposition::kg-price-implied:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use (not a sale)
@@ -837,7 +840,8 @@
     called with its guards: a country's catch-all unit, a factor above 250 kg
     (carts to 682 kg, granaries uncapped) and a row whose own weight was
     refused are not served.  The sales are the valuation's donors (reported,
-    positive quantity and value, not flagged by Site Q), less F4 sacks; in
+    positive quantity and value, not flagged by Site Q, not more than 10
+    times off the other sellers' price), less F4 sacks; in
     Ethiopia W1-W3 the section 12 sales too.  State-matched (t,j,state,u); the
     rung's t,j,u cell, which pools states, is accepted only where neither the
     use nor any of those sales of the crop records a state.  Ranked below a
@@ -862,7 +866,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q3 (a), 2026-12-22"
 
 ::crop_disposition::value-own-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     Only under crop_disposition(valuation='sale_price').  A reported non-sale
@@ -903,9 +907,24 @@
         (Quantity_sold, Sale_price) donates nothing
       basis: modelling-choice
       evidence: "maintainer rulings Q6 (a) and (b) and Q8-4, 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"
+    - &crop_value_price_screen
+      text: >-
+        a sale priced more than 10 times above or below the median of at least
+        three other households (one vote each; the same crop, state and unit in
+        the wave, else the crop and state per kilogram, else the crop in any
+        state per kilogram) is wrong in its price, quantity or unit: it prices
+        nobody's use, and a use of its own household that it would have priced
+        is left blank and counted, not given the median, since the same mistake
+        may run through the household's record.  It is kept where its price is
+        within 3 times of the median of at least three other households of its
+        cluster, on the basis that failed it, whether or not their own sales are
+        outside the band.  A sale with fewer other sellers
+        to compare keeps its price
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015); 10x is #1559's band, quantity_audit.SURVEY_KG_PRICE_BAND; crop_valuation.SALE_PRICE_BAND; neighbours: same day, crop_valuation.NEIGHBOUR_BAND"
 
 ::crop_disposition::value-own-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-own-sale-price-unit, per kilogram: a use with kilograms whose
@@ -915,10 +934,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-median-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use no own price serves is valued at Quantity times the median price
@@ -929,10 +948,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-unit where no cell, the national one included,
@@ -945,6 +964,15 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - &crop_value_few_sellers
+      text: >-
+        a median over one or two selling households is served, and marked
+        priced_from_fewer_than_three_sellers in valuation_caution so a user can
+        drop it (a cell of 10 sales can have so few sellers too, and is marked
+        alike)
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015)"
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it; the cell's count rides in valuation_inputs
@@ -953,7 +981,7 @@
       evidence: "maintainer ruling Q4 (a), 2026-12-22"
 
 ::crop_disposition::value-median-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use with kilograms that no own price and no 10-sale cell per unit
@@ -963,10 +991,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-kg where no cell holds 10 sales: the national
@@ -977,6 +1005,8 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - *crop_value_few_sellers
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it

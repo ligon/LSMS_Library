@@ -9,6 +9,9 @@ are not emitted.
 GH #2097: one row per plot and season.  The long-rains rows are the merge
 above; the short-rains rows take AG_SEC_3B answers and no area (the roster
 measured the plot once, on its long-rains row).  See tanzania_nps_plots.py.
+
+GH #2427: the long-rains rows also carry how the plot was used that season
+(ag3a_03).  This release does not ask whether an earlier plot is still held.
 """
 import importlib.util
 from pathlib import Path

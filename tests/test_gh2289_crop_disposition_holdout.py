@@ -119,16 +119,16 @@ def test_a_country_named_and_not_read_is_refused(no_read):
     for call in (country, feature,
                  lambda h: valued(FakeCountry(geo=GEO), frame(sellers(1, price=1.0)), holdout=h)):
         for bad in ({'Ethiopia': ['SECRET-ID']}, {'Mali': ['SECRET-ID'], 'Ethiopia': ['h2']},
-                    {'Uganda': ['SECRET-ID']}):
+                    {'Malawi': ['SECRET-ID']}):
             said = _refusal(call, bad)
             assert (sorted(set(bad) - {'Mali'})[0] in said and 'does not read' in said
                     and 'It reads Mali;' in said and 'SECRET' not in said)
-    # asked for, but Uganda has no such table
-    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
-        ll.Feature('crop_disposition')(['Mali', 'Uganda'], valuation='sale_price',
-                                       holdout={'Uganda': ['h1']})
-    with pytest.raises(V.CropValuationError, match='names Uganda, which'):
-        ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Uganda': ['h1']})
+    # asked for, but Malawi has no such table
+    with pytest.raises(V.CropValuationError, match='names Malawi, which'):
+        ll.Feature('crop_disposition')(['Mali', 'Malawi'], valuation='sale_price',
+                                       holdout={'Malawi': ['h1']})
+    with pytest.raises(V.CropValuationError, match='names Malawi, which'):
+        ll.Feature('crop_disposition')(valuation='sale_price', holdout={'Malawi': ['h1']})
 
 
 def test_a_mapping_may_omit_a_country_that_is_read(monkeypatch):
@@ -184,9 +184,9 @@ def test_omitted_the_frame_and_its_record_are_as_before():
 # --- one sale source --------------------------------------------------------
 
 def test_a_withheld_household_is_priced_by_the_others():
-    """h1 sells at 1000 a Tas; the other twelve at 10.  Its own sale prices its
+    """h1 sells at 90 a Tas; the other twelve at 10.  Its own sale prices its
     use until it is withheld; its sale row is served either way."""
-    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=1000.0),
+    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=90.0),
                                       row('h1', 'consumed', 2.0, 'Tas')]
     df = frame(rows)
     plain = valued(FakeCountry(geo=GEO), df)
@@ -225,10 +225,10 @@ def test_a_crop_only_the_withheld_sold_has_no_price():
 
 def test_the_per_kilogram_prices_leave_the_withheld_out():
     rows = sellers(12, price=2.0, u='Kg', kg_each=1.0) + [
-        row('h1', 'sold', 1.0, 'Kg', value=500.0, kg=1.0),
+        row('h1', 'sold', 1.0, 'Kg', value=15.0, kg=1.0),
         row('h1', 'consumed', 1.0, 'Sac (50 Kg)')]
     df = frame(rows)
-    assert value(valued(FakeCountry(geo=GEO), df), 'h1', 'consumed')['Value'] == 25000.0
+    assert value(valued(FakeCountry(geo=GEO), df), 'h1', 'consumed')['Value'] == 750.0
     use = value(valued(FakeCountry(geo=GEO), df, holdout=['h1']), 'h1', 'consumed')
     assert (use['ValuationSource'], use['Value']) == ('median_sale_kg', 100.0)
 

@@ -1912,6 +1912,47 @@ other row and the Site Q reports are unchanged.
 Looked at and kept (ruling item 3): grappe 251 menage 57, cereal seed, 99 kg.  Every
 purchase and gift quantity is served as recorded.
 
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT.  Stata labels: 2018-19 "16B.09c. Montant (CFA)", 2021-22 "16B.09c.
+Quelle est la valeur totale [INTRANT] achetée?".  Côte d'Ivoire's 2018-19 CAPI
+flags an amount that is not a multiple of 5 or not above 0 ("Le montant renseigné ne s'apparente
+pas à un montant en FCFA car n'est pas un multiple de 5"); this country's CAPI was not read.  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country:* =s16bq03a= (the quantity used) is decoded at 9,998 and 9,999 (GH #2161), and
+=s16bq09c= at 9,999 in 2021-22 (below).  Both waves are served, one row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19 | 4,719 | 4,719 | 4,719 | 4,718 | 4,718 |
+| 2021-22 | 5,175 | 5,173 | 5,175 | 5,175 | 5,173 |
+
+No zero, no negative, no payment on a line that did not buy; CFA 131,766,265 (2018-19) and
+197,780,025 (2021-22).  *Two 2021-22 payments of 9,999* are the only amounts off the five-franc
+grid: 139/5 NPK, 450 kg (22 CFA/kg; median of 881, 300) and 459/56 pesticide, 4 kg (2,500 CFA/kg;
+median of 10, 2,250).  *Ruled, 2026-12-24 (maintainer, GH #2214): a payment of exactly 9,999 is
+missing*, here as in Togo 2018 and Senegal.  A tier-B decision in =_/missing_codes.yml= decodes
+=s16bq09c= 9,999 in =2021-22/Data/s16b_me_ben2021.dta=; the two lines keep their purchase,
+quantity and unit, and =get_dataframe(..., missing_codes=False)= still returns the stored 9,999.
+The evidence is the amount's shape: the multiple-of-5 rule was read only in Côte d'Ivoire's CAPI
+(this country's was not read), and one of the two lines is at a plausible price.  Measured cold,
+base =a0d160de5= against =1e37f2494=: only these 2 =Value_purchased= cells move (9,999 to NA), in
+=plot_inputs=, =Feature('plot_inputs')= and the 2021-22 wave parquet; every other cell and table is
+equal.  The smallest 2021-22 payments are 10 CFA for 5 L of herbicide and 15 CFA for 50 kg of urea,
+served as filed; the maintainer has not ruled on them.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 24 of 24 =Country._table_cache_hash= and 48 of 48 =Wave._input_hash= move; no other
+country, 0 =build_transforms_fingerprint=.
+
 * 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
 
 =Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served

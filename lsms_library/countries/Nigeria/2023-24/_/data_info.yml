@@ -77,3 +77,37 @@ shocks:
         _fu_count: s12q2
         _fu_other: s12q5_os
         _fu_reason: s12q6
+
+food_consumed:
+    # Issue 2352: the seven-day amount from purchases (Q3), own production (Q4) and
+    # gifts and other sources (Q5), in the unit, size and kg factor of the total (Q2);
+    # see ../../_/nigeria_food_consumed.py.  Not Q7, the last purchase.
+    # Read as codes: 0 is a small size.
+    file:
+        - Post Harvest Wave 5/Household/sect5b_harvestw5.dta:
+            t: '2024Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - Post Planting Wave 5/Household/sect6b_plantingw5.dta:
+            t: '2023Q3'
+            Q1: s6bq1
+            purchased: s6bq3
+            produced: s6bq4
+            inkind: s6bq5
+            Unit: s6bq2b
+            Other: s6bq2b_os
+            Size: s6bq2c
+            Factor: s6bq2_cvn
+    converted_categoricals: false
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Q1: s5bq1
+        purchased: s5bq3
+        produced: s5bq4
+        inkind: s5bq5
+        Unit: s5bq2b
+        Other: s5bq2b_os
+        Size: s5bq2c
+        Factor: s5bq2_cvn

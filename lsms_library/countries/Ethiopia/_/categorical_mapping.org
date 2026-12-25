@@ -841,22 +841,27 @@ auto-mapping target (the index level is named ``input``, this table
 fire on it).
 
 ESS fertilizer coverage by wave: Urea + DAP every wave; NPS added in W3
-(2015-16) and carried in W4/W5; Manure/Compost/Other Organic every wave;
-Pesticide every wave.  Reported quantities (Urea/DAP/NPS kg, seed kg,
-seed purchased kg) are all in kilograms (u = 'Kg'); organic and pesticide
-rows carry an applied-y/n flag only (no quantity in the survey).
+(2015-16) and carried in W4/W5; Other Inorganic Fertilizer (blends) from
+W2 (2013-14, use only: no quantity asked); Manure/Compost/Other Organic
+every wave; Pesticide every wave.  Reported quantities (Urea/DAP/NPS/other
+inorganic kg, seed kg, seed purchased kg) are all in kilograms (u = 'Kg');
+organic and pesticide rows carry an applied-y/n flag only (no quantity in
+the survey).  Other Inorganic Fertilizer is Nigeria's label.  It is not the
+Other Fertilizer of Tanzania and Malawi, which nitrogen_kg keys at a share
+of 0: what an ESS blend contains is not recorded.
 
 #+name: harmonize_input
-| Code | Preferred Label |
-|------+-----------------|
-|    1 | Seed            |
-|    2 | Urea            |
-|    3 | DAP             |
-|    4 | NPS             |
-|    5 | Manure          |
-|    6 | Compost         |
-|    7 | Other Organic   |
-|    8 | Pesticide       |
+| Code | Preferred Label            |
+|------+----------------------------|
+|    1 | Seed                       |
+|    2 | Urea                       |
+|    3 | DAP                        |
+|    4 | NPS                        |
+|    5 | Manure                     |
+|    6 | Compost                    |
+|    7 | Other Organic              |
+|    8 | Pesticide                  |
+|    9 | Other Inorganic Fertilizer |
 
 * harmonize_species (the animal axis -- GAP 4, livestock; WAVE-KEYED)
 

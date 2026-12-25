@@ -9,8 +9,8 @@ pin the invariants the wave scripts and ``_/glss_prices.py`` promise:
 * v is the price survey's cluster id on ``sample().v``'s keyspace -- every
   wave's price clusters join the household clusters at or above the floor
   measured when the feature was built (1998-99 is the low one: 251 of 253);
-* the food share of j sits on the wave's ``harmonize_food`` axis at or above
-  the measured floor, so community prices JOIN ``food_acquired.j``;
+* the food share of j has a name ``food_acquired`` serves in that wave, at or
+  above the measured floor, so community prices JOIN ``food_acquired.j``;
 * Price is populated on every row (an empty slot is not a reported price);
 * pre-2007 waves are in old cedis and post-2007 in GHS: the maize median
   moves by four orders of magnitude across the 2007 redenomination.
@@ -30,9 +30,13 @@ WAVES = ['1987-88', '1988-89', '1991-92', '1998-99', '2012-13', '2016-17']
 # each floor is a little below the measurement so a small data revision does
 # not trip it, but a broken key (0%) or a broken decode does.
 V_IN_SAMPLE_FLOOR = 0.93      # 1988-89: 106/112 = 0.946; 1987-88 163/165; 1998-99 251/253; others 1.0
-J_ON_FOOD_AXIS_FLOOR = {      # share of PRICE ROWS whose j is on harmonize_food
-    '1987-88': 0.40, '1988-89': 0.40, '1991-92': 0.50, '1998-99': 0.50,
-    '2012-13': 0.60, '2016-17': 0.30,
+# Share of PRICE ROWS whose j is a food name of the wave.  Measured 2026-12-24:
+# 0.381, 0.360, 0.588, 0.590, 0.708, 0.518.  1987-88 and 1988-89 were 0.40+ on
+# the wave's own names, which put smoked herring, dried tilapia and evaporated
+# milk under a food of the household list that is something else.
+J_ON_FOOD_AXIS_FLOOR = {
+    '1987-88': 0.37, '1988-89': 0.35, '1991-92': 0.58, '1998-99': 0.58,
+    '2012-13': 0.70, '2016-17': 0.51,
 }
 
 
@@ -88,11 +92,12 @@ def test_j_on_harmonize_food_axis(ghana):
     from lsms_library.paths import countries_root
     _, cp = ghana
     flat = cp.reset_index()[['t', 'j']]
+    hf = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'categorical_mapping.org',
+                         name='harmonize_food', to_numeric=False)
+    hf.columns = [x.strip() for x in hf.columns]
     for t, g in flat.groupby('t'):
-        hf = df_from_orgfile(countries_root() / 'GhanaLSS' / t / '_' / 'categorical_mapping.org',
-                             name='harmonize_food', to_numeric=False)
-        hf.columns = [x.strip() for x in hf.columns]
-        axis = set(hf['Preferred Label'].astype(str).str.strip()) - {''}
+        in_wave = hf[t].fillna('').astype(str).str.strip() != ''
+        axis = set(hf.loc[in_wave, 'Preferred Label'].astype(str).str.strip()) - {''}
         share = g['j'].isin(axis).mean()
         assert share >= J_ON_FOOD_AXIS_FLOOR[t], f'{t}: {share:.3f} of price rows on the food axis'
 

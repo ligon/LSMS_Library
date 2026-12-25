@@ -114,6 +114,16 @@ __all__ = [
 #: ``df.attrs`` key holding ``{country: {wave: RecallRecord}}``.
 ATTRS_KEY = "recall"
 
+#: The tables the record describes: ``food_acquired``, what is derived from it, and the
+#: nutrients counted from those quantities.  Every ``recall.yml`` is about a country's food
+#: questions and nothing else, so any other table gets no record: a new table then says
+#: nothing about its window until someone adds it here, instead of claiming the food one.
+#: A table about other food questions is not listed.  ``food_consumed``, ``food_away`` and
+#: ``food_own_gift_7d`` state their own window on every row.
+TABLES_WITH_RECORD = frozenset({
+    "food_acquired", "food_expenditures", "food_prices", "food_quantities", "nutrition",
+})
+
 # A private, single Feature invocation may finish the unconverted result after
 # a typed availability failure without rebuilding it. Direct Country callers
 # get the original immediate error. Reuses the ContextVar convention of
@@ -562,8 +572,12 @@ def records_for_frame(df, country: str) -> dict[str, RecallRecord]:
     return {w: r for w, r in records.items() if w in waves}
 
 
-def attach(df, country: str) -> None:
+def attach(df, country: str, table: str) -> None:
     """Attach ``df.attrs['recall'] = {country: {wave: RecallRecord}}``.
+
+    Only for a *table* in :data:`TABLES_WITH_RECORD`.  From any other the key is removed:
+    a script that builds its table from a served food frame can store that frame's
+    ``attrs`` in the parquet.
 
     Never raises.  A metadata annotation that can break a data call is worse
     than no annotation -- the rule ``population.attach`` already follows, and
@@ -572,6 +586,9 @@ def attach(df, country: str) -> None:
     have at all).
     """
     try:
+        if table not in TABLES_WITH_RECORD:
+            df.attrs.pop(ATTRS_KEY, None)
+            return
         records = records_for_frame(df, country)
         if not records:
             return

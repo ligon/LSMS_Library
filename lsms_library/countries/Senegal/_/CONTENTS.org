@@ -1038,8 +1038,9 @@ two milieu labels, so the region part of =strata= is =cluster_features.Region=.
 | 2021-22 |      596 |      7,120 |             28 | no column |
 
 BID Table 1a (held since GH #1084, =sen_ehcvm2_information_de_base_eng.pdf= p.12) equals
-2018-19 in all 28 cells; =tests/test_gh812_ehcvm_strata.py= transcribes it.  0 of the 6,432
-households in both waves change stratum.  The source's =thies=, =kedougou= and =sedhiou= stay
+2018-19 in all 28 cells; =tests/test_gh812_ehcvm_strata.py= transcribes it.  0 of the 6,357
+households in both waves change stratum (recounted 2026-12-24, GH #2425; 6,432 before, 75 of
+them now with an id of their own).  The source's =thies=, =kedougou= and =sedhiou= stay
 unaccented, as =Region= does.
 
 =strata= is no longer =optional: true= in =data_scheme.yml=: every wave now carries it, and
@@ -1914,6 +1915,144 @@ Looked at and kept (ruling item 3): 2021-22 grappe 441 menage 8, groundnut seed,
 Gros" used and 98 kg bought for 78,400 FCFA; 2018-19 grappe 184 menage 5, herbicide, 98 L;
 grappe 280 menage 1's gift of 98 Charrettée (=s16bq07a=; its =Quantity= 98 is blanked).
 Every purchase and gift quantity is served as recorded.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Quelles sont la quantité et la valeur totale de [INTRANT] achetées?", columns
+QUANTITÉ / UNITE / MONTANT.  Stata labels: 2018-19 "16B.09c. Montant (CFA)", 2021-22 "16B.09c.
+Quelle est la valeur totale [INTRANT] achetée?".  Côte d'Ivoire's 2018-19 CAPI
+flags an amount that is not a multiple of 5 or not above 0 ("Le montant renseigné ne s'apparente
+pas à un montant en FCFA car n'est pas un multiple de 5"); this country's CAPI was not read.  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country: 2021-22 serves the payment twice, and both are kept* (coordinator, 2026-12-23).
+=_/s16b_2021.py= keeps the raw =s16b= transport (GH #1483), so the raw =s16bq09c= column was already
+served; its =AMOUNTS= map now also serves it as =Value_purchased=, and the two are equal row for
+row.  Its 16 cells of 9,999 are decoded to NA in both, by the tier-B decision of GH #2161 (census
+rank 103).  2018-19's 9 cells of 9,999 are decoded too, since the maintainer's ruling of
+2026-12-24 (below).  One row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19 | 4,956 | 4,941 (4,950 as filed) | 4,951 | 4,956 | 4,938 |
+| 2021-22 | 4,282 | 4,266 (4,282 as filed) | 4,277 | 4,281 | 4,261 |
+
+No zero, no negative, no payment on a line that did not buy; CFA 171,541,260 (2018-19) and
+173,717,070 (2021-22).  The 9,999s are the only amounts off the five-franc grid in either file.
+Several households answer it on most of their purchases (2021-22 469/5 on all 3, 482/11, 484/3
+and 484/9 on 3 of 4; 2018-19 182/7, 213/7 and 499/5 on 2).  At face value the prices range from
+plausible (2018-19 95/4 cowpea seed, 20 kg at 500/kg against a median 600) to impossible (2018-19
+499/5 NPK, 500 kg at 20/kg against 200).  *Ruled, 2026-12-24 (maintainer, GH #2214): a payment of
+exactly 9,999 is missing*, in 2018-19 as in 2021-22, and in Togo 2018 and Benin 2021-22.  A tier-B
+decision in =_/missing_codes.yml= decodes =s16bq09c= 9,999 in =2018-19/Data/s16b_me_sen2018.dta=;
+the nine lines keep their purchase, quantity and unit, and =get_dataframe(...,
+missing_codes=False)= still returns the stored 9,999.  The evidence is the amount's shape: the
+multiple-of-5 rule was read only in Côte d'Ivoire's CAPI (this country's was not read), and 3 of
+the 7 lines with a quantity are near their input's median price.  Measured cold, base =a0d160de5=
+against =1e37f2494=: only these 9 =Value_purchased= cells move (9,999 to NA), in =plot_inputs=,
+=Feature('plot_inputs')= and the 2018-19 wave parquet; every other cell and table is equal.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave (and =_/s16b_2021.py= is a country module), so 24 of 24 =Country._table_cache_hash=
+and 48 of 48 =Wave._input_hash= move; no other country, 0 =build_transforms_fingerprint=.
+
+* 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
+
+Both waves build =i= from =(grappe, menage)=, so a number that recurs is one id string.  The
+2021-22 cover flags 6,127 of the recurring numbers "Menage Panel" and 305 "Nouveau Ménage"
+(=PanelHH=).  The crosswalk listed only the 6,127, yet the 305 were served under a 2018-19
+household's id all the same.  Maintainer, 2026-12-24: do what Benin does.
+
+| 2021-22 households on a 2018-19 number | households | served id | in =panel_ids.json= |
+|----------------------------------------+------------+-----------+---------------------|
+| "Menage Panel" | 6,125 | the 2018-19 id | yes |
+| "Nouveau Ménage", some pre-loaded member still there | 225 | the 2018-19 id | yes, since this date |
+| "Nouveau Ménage", every pre-loaded member gone | 69 | =E2_= + the number | no |
+| "Nouveau Ménage", no pre-loaded member | 6 | =E2_= + the number | no |
+| the same, linked by name: 368003, 368006, 495005, 539008 | 4 | the 2018-19 id | yes, since this date |
+| linked by the people, to another number: 404003, 585003, 585010 | 3 | =404012=, =585010=, =585003= | yes |
+
+"Still there" is =s01q00aa= in =s01_me_sen2021.dta=.  The other 688 "Nouveau Ménage" have
+numbers 2018-19 does not use.  They are unlinked for that reason alone: nobody has yet compared
+their people with the 2018-19 lists of the grappe, and some have the people of a household that is
+missing from 2021-22 (84-13 those of 84-2, for one).  So 6,357 households are in both waves, and no 2021-22
+household outside =panel_ids.json= shares an id with a 2018-19 one; =_/panel_ids.py= refuses
+to write a crosswalk that breaks this.  Each ground is registered in =_/derivations.yml=,
+and =Country('Senegal').derivation_inputs(key)= returns the rosters.
+
+Do the current members match the 2018-19 roster of the same number (sex, and birth year
+within one year), against the next household of the grappe?
+
+| group | current members | same number | next household |
+|-------+-----------------+-------------+----------------|
+| "Menage Panel", all 6,127 | 56,512 | 65.7% | 20.7% |
+| the 225 | 1,652 | 59.2% | 20.9% |
+| the 69 | 345 | 9.0% | 21.4% |
+| the 10 without a pre-loaded member | 52 | 40.4% | 17.3% |
+
+*What this does not show.*  A low match does not say that another family lives there.  Of a person
+not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=), but
+only where the cover says the household was interviewed then (=s00q07d=):
+
+| present head | the 69 | the 6 | the 6,357 linked |
+|--------------+--------+-------+------------------|
+| on the list, still a member | 0 | 0 | 6,184 |
+| coded "forgotten in 2018-19" | 14 | 3 | 93 |
+| coded new | 16 | 1 | 76 |
+| not asked | 39 | 2 | 4 |
+
+A forgotten person is missing from the list by definition.  The code does not set the 75 apart: of
+the heads who were asked, 17 of 34 are coded forgotten there, and 93 of 169 (55%) in the linked
+households.  In 10 of the 75 unlinked households
+everybody now there is coded forgotten.  The maintainer kept these households unlinked with this
+known (2026-12-24); a later household-lineage table can treat them otherwise, and =head_s01q00d=
+in the inputs marks them.  On 67 of the 69 the people recorded as gone are the whole 2018-19
+roster, head included.  The two exceptions are lists pre-loaded in part, without the head: 421006
+(1 of 8 people) and 41001 (2 of 4).
+
+- *The 225 stay linked for now.*  The flag follows the head; other members stayed, and 206
+  of the 225 say it is the same dwelling.  GH #2430 will set one policy for all countries.
+- *The 10 without a pre-loaded member are a mixture; four are linked by name (maintainer,
+  2026-12-24).*
+  - 495005 is the 2018-19 household: the same head (a man born 1971), and matched on sex, birth
+    year and relationship to the head 9 members, a brother and all five daughters among them,
+    against 3 in the best other household of the grappe.
+  - 368003, 368006 and 539008 are weaker.  With the relationship, and birth years within five
+    years, 7 of 9, 2 of 3 and 2 of 2 of the 2018-19 people are there, against 3, 3 and 2 in the
+    best other household.
+  - The other six stay unlinked: 41008, 116011 and 533006 match nobody, and in 29003, 539010 and
+    400012, one person each, the match could be chance.
+- *Three households by name (maintainer, 2026-12-24): the people decide, not the number.*
+  - 585-3 and 585-10 changed places.  585-3 has 4 of the 5 people of 2018-19's 585-10 and 0 of the 7
+    of 585-3; 585-10 has 6 of the 7 of 585-3 and 1 of the 5 of 585-10.  The roster of 585-3 calls its
+    seven pre-loaded people "confusion".
+  - 404-3 is 2018-19's 404-12: all seven people are among its 12, the head, his wife and five
+    children, and none of the two of 404-3.  No 2021-22 household has the id =404003=.
+- *Doubtful, and left as it is:* 276005 (16 people now).  Its 2018-19 list has one person, who does
+  not match; 10 of the present people fit 276-2 on sex and birth year, and the head and children fit
+  276-1.  Both of those are in 2021-22 themselves.
+- *Unclear, and it keeps its link:* 448-4 (=448004=), where half or fewer of the people recorded as
+  still there have the sex of 2018-19.
+
+*How the new id is applied.*  =updated_ids.json= renames the 75 (='4007'= -> ='E2_4007'=) and the
+three, and =id_walk= applies that to every 2021-22 table.  So a key of =updated_ids= is not
+necessarily a link; the links are =panel_ids.json=.  One wave's own frame
+(=Country('Senegal')['2021-22'].housing()=) still carries the raw number, as everywhere.  585003
+and 585010 are each a raw number and the other's served id, so a 2021-22 frame that holds one of
+the two and none of the other renamed households cannot be read as raw or renamed, and =id_walk=
+refuses it (=IdWalkError=).  No table is like that.
+
+*=panel_weight= is unchanged.*  It is =poids= for all 7,120 households of 2021-22, the
+unlinked ones included.  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
+countries together is pending.  The caveat under "Sub-samples" above stands.
+
+Cost: a Senegal re-warm.  Ledger: =.coder/ledger/2425-senegal-panel-unlink.md=.
 
 * 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
 

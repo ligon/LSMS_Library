@@ -55,3 +55,20 @@ decisions:
         locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 149: crop_production.Value_sold 2018-19, 9,999 on 9 of 3,473 served cells (column maximum 5,386,500, next below 9,000, 0.01% of the column-wave total); 9 in the source variable"
       - kind: documentation
         locator: "Senegal/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # GH #2214 (maintainer ruling 2026-12-24): a purchase payment of exactly 9,999
+  # is missing.  CONTENTS.org, 2026-12-23 entry on Value_purchased.
+  - file: 2018-19/Data/s16b_me_sen2018.dta
+    variable: s16bq09c
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): a purchase payment s16bq09c of exactly 9,999 is missing in Togo 2018, Benin 2021-22 and Senegal 2018-19, as Senegal 2021-22 already is (GH #2161); the purchase, its quantity and its unit stay"
+      - kind: mass-point
+        locator: "s16b_me_sen2018.dta: 9,999 is the only s16bq09c amount off the five-franc grid, 9 of 4,950 payments in 6 households (182/7, 213/7 and 499/5 answer it twice); at face value 3 of the 7 with a quantity are near their input's median price (89/9 pesticide 3,333 a litre, median 4,000; 95/4 cowpea seed 500 CFA/kg, median 600; 213/7 pesticide 2,000 a litre, median 4,000, p25 2,056) and 4 are not (499/5 NPK 20 CFA/kg, median 200; 182/7 urea 67 CFA/kg, median 190; 182/7 NPK 2 L and 499/5 pesticide 2 kg at 5,000 a unit); 2 have no quantity"
+      - kind: documentation
+        locator: "Côte d'Ivoire's 2018-19 CAPI (both vagues) checks that the s16bq09c amount is a multiple of 5 above 0 ('L'on vérifie que le montant renseigné est un multiple de 5'); that rule was read only in Côte d'Ivoire's CAPI, and this country's CAPI was not read, so 9,999 is read as a code by its shape and by the ruling, not by this instrument"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)'; .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7a"

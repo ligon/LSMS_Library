@@ -495,3 +495,16 @@ market_prices:
         Region: region
     myvars:
         Price: prix
+
+# GH #2209: what the household plans to sell from its stock, and the unit price it
+# expects (16D.12 to 16D.18, by household and crop).  Built by mapping.py's planned_crop_sales hook, which
+# reads the file itself with and without value labels; the read below declares the file,
+# so its DVC sidecar is in this table's input hash, and the hook checks the row count.
+planned_crop_sales:
+    file: s16d_me_mli2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

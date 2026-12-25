@@ -2098,7 +2098,10 @@ payment is served once, with nothing summed.  Missing stays NA; no file records 
   on four =s16bq09c= values of 9,999: one sack of urea (twice), one of NPK and 2 L of
   pesticide.  Each is a plausible price, but they are the only values off the five-franc grid
   among the file's 10,068, and one of those households records 10,000 CFA on another line.  Left
-  to GH #2214.
+  to GH #2214, which ruled on 2026-12-24 (maintainer): a purchase payment of exactly 9,999 is
+  missing, in Togo 2018, Benin 2021-22 and Senegal 2018-19 as in Senegal 2021-22 (tier-B decisions
+  in their =missing_codes.yml=; the purchase, its quantity and unit stay).  The same rule applies to
+  these four if the cross-section is ever served: add the tier-B decision on its =s16bq09c= then.
 
 * 2026-10-22 -- seed crop names match the native harvest vocabulary (GH #1119)
 
@@ -2402,6 +2405,7 @@ For 8 of the 80, that id is the served 2018-19 id of a DIFFERENT household, and 
 
 *GH #1245 (@ligon's ruling, 2026-10-23).*  =id_walk= is now a single-pass rename: every id goes to its own target, chains are never followed.
 The chain guard is gone and =make panel-ids= links all 3,227 households (80 entries added; 0 changed, 0 removed).
+(Since 2026-12-24 it links 3,212: 14 have nobody left from the 2018-19 list, and one more has an id of its own, GH #2425, last entry.)
 Simulated on the 2021-22 cover: 3,227 linked to their own 2018-19 household, 0 to a different one, 0 duplicate ids.
 Under the old closure the same 3,227-entry map would have merged 157 households into 77 ids (80 duplicates).
 For each of the 80, the target is held by another 2021-22 household that moves off it in the same pass.
@@ -3427,8 +3431,8 @@ the rest.  Filed as a residual.
 entry below), recorded as =decoded-code= (the 2026-12-11 entry).  That entry also says what a
 shared label does not mean across EMC and EHCVM.]
 
-*Across the panel.*  Each wave's label is its own cover's.  42 of the 3,227 households in both waves
-change stratum (7 clusters): Plateau-Central Urbain to Rural 30, Nord Urbain to Rural 12.
+*Across the panel.*  Each wave's label is its own cover's.  42 of the 3,212 households in both waves
+(recounted 2026-12-24, GH #2425; none of the 15 unlinked is among them) change stratum (7 clusters): Plateau-Central Urbain to Rural 30, Nord Urbain to Rural 12.
 
 Cost: a Burkina_Faso re-warm.  Other countries' =strata= hold other things: see
 =docs/guide/feature.md=.
@@ -6289,6 +6293,16 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   the stock Site Q names.  The 19 =coded= and 8 =gate-yes-blank= uses are not valued
   (=not_reported=).  No sale bears the F4 sack signature (its sacks state no mass); the 4
   priced sales Site Q names donate nothing.
+  Since 2026-12-24 a sale priced more than 10 times above or below the median of at least three
+  other selling households prices nothing: 21 sales (5 above, 16 below), 39 uses left blank, so
+  10,282 are valued.  The total goes from FCFA 527.8 to 529.5 million.  883 uses (4.7% of the
+  value) are priced from fewer than three sellers and 12 (0.04%) from an own sale nobody could be
+  compared with; both are kept, and named in =valuation_caution=.  One sorghum sale kept the crop's
+  prices per kilogram too far apart (91 times, now 5) for a weight; without it 7,631 uses have
+  =price_implied= kilograms, not 6,211.  Not caught: a sale whose price
+  per unit is ordinary and whose recorded kilograms are not (70 =Plat yorouba= of groundnut, 3
+  kg), which prices 6 uses in another unit at 11 to 56 times the usual price per kilogram (0.7%
+  of the value).  The counts above are from before this.
 - *Catch-all units and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Autre= and =Autres (à préciser)= this country's catch-all units, and the
     valuation reads those names.  No value moves: none of the 883 uses in them was valued.
@@ -6359,6 +6373,51 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
 - *Shipped factors* (ruling Q8-1): Burkina Faso ships no conversion table.  A
   =shipped_factors=, passed by the caller, is used as for Mali.
 
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 panel (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 520 | 888 |
+| =no= | 6,199 | 4,249 |
+| =no-stock= | 8,078 | 1,466 |
+| =sale-purpose-no-forecast= | 262 | 0 |
+| stock question blank, no row | 534 | 0 |
+| planned, quantity blank | 0 | 14 |
+| planned, price blank / 9999 | 0 / 0 | 1 / 16 |
+
+- *2018-19's 262* are every stock of vague 2 kept with purpose 3 ("Vente pour d'autres besoins"):
+  none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside them, all 245
+  purpose-2 stocks of vague 2 have a yes or a no, and so have all 40 and 66 purpose-2 and -3 stocks
+  of vague 1 (52 of those 66 say yes).  This round's form prints no skip after the purpose, in either vague.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted there, and shares planning to sell are not comparable
+  between vagues, or with 2021-22.
+- 2021-22's form does print a skip from a sale purpose to the quantity, but no record follows it: every
+  stock kept for sale has a yes or a no.
+- *9999 as an expected price, 2021-22*: 16 records of 9 households in 7 clusters, served blank,
+  =Price_response= =coded=.  No code is printed at 16D.18.  The reading rests on the manual's use
+  of 9999 for "ne sait pas" elsewhere (pp. 56-57, 109) and on 13 of the 16 having no quantity.
+  Twelve other prices are exactly 10,000 and are served.
+- *Prices that look like totals* are served as recorded, never divided.  Of the prices per =Kg=
+  (85 and 116), 58 and 25 are above 2,000 FCFA; divided by the quantity, 48 and 16 of them fall
+  between 50 and 2,000.  The reverse: 4 and 18 prices for a sack are 500 FCFA or less, which
+  looks like a price per kilogram.
+- *The 2021-22 cross-section is left out*, as =crop_production= leaves it out (ruling R34).  It holds
+  1,685 more plans, with 29 prices of 9999 (20 households, 15 of the 29 with no quantity) and 19
+  blank quantities.
+- *2021-22 crops* are read by code, as =crop_disposition= reads them: 1,164 records with no crop
+  are dropped, and codes 55, 58 and 64 take the roster text's label (105 rows, keyed
+  =Burkina_Faso::planned_crop_sales::crop-code-from-roster-text=).
+- 145 of the 888 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
 * 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
 
 A person whose age nothing gives, and whose birth year is the year the household was visited, is
@@ -6381,3 +6440,107 @@ parcels is coded, so it is served as recorded.  The rule the ruling applies to B
 Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total=) needs a
 coded parcel; this household is its test case for that condition
 (=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.
+
+* 2026-12-24 -- 2014: a reported =Y09C= far from its sack's stated mass is refused (GH #2216)
+
+=harvest_kg_factors= now also refuses a reported =KgFactor= (and =KgFactor_sold=)
+more than 10x from the mass the unit's label states; reason =off_label=.  It
+refuses 33 reports in 2014, all too low, and each is served by the wave's median
+report for its unit: =harvest_kg= 19,438,446 -> 19,469,794 kg, rows unchanged.
+The 1,130 refusals counted on 2026-12-21 become 1,163.  A report of exactly 1 is
+kept (it usually means that the count is already in kilograms, see Uganda's entry
+of this date): 4 rows, among them 4,400 sacks of cotton of 100 kg reported at 1
+kg, which refusing would serve as 440,000 kg.  Refusing those four as well gives
+19,911,829 kg.  2018-19 and 2021-22 carry no reported factor and do not move.
+Sold weights (=KgFactor_sold=): two more are refused (164 -> 166 rejected); the number of usable sale
+prices, 2,229, does not change.
+
+* 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
+
+Of the 3,227 households of the 2021-22 panel component, 14 have a pre-loaded 2018-19 roster in
+which every member is recorded as gone (=s01q00aa= = 2 in =Data/Panel/s01_me_bfa2021.dta=).
+Maintainer, 2026-12-24: do what Benin does.  They are no longer in =panel_ids.json= and are
+served as =E2_= + their own 2021-22 number.  Three more households are corrected by name (below).
+
+| 2021-22 panel households | households | served id | in =panel_ids.json= |
+|--------------------------+------------+-----------+---------------------|
+| linked to the 2018-19 number on the cover | 3,210 | that 2018-19 id | yes |
+| linked by the people, to another number (457-40, 166-41) | 2 | =457096=, =166096= | yes |
+| everybody on the 2018-19 list gone | 14 | =E2_= + the 2021-22 number | no |
+| number taken by its own household (457-42) | 1 | =E2_457042= | no |
+
+Both grounds are registered in =_/derivations.yml=; =Country('Burkina_Faso').derivation_inputs(key)=
+returns the rosters.  The cross-section (=CS_=) is not concerned.
+
+*What the files show, and what they do not.*  On all 14 the people recorded as gone are the whole
+2018-19 roster, head included.  Hardly any current member resembles somebody on it (sex, and
+birth year within one year): 9 of 81 (11.1%), against 19.8% for the next household of the grappe;
+on the other panel households 60.2% of 22,214, against 16.1%.  That does not show that another
+family lives there.  Of a person not on the list the roster asks whether they are new or were
+forgotten in 2018-19 (=s01q00d=):
+
+| present head | the 14 | the 3,204 linked households with a list |
+|--------------+--------+-----------------------------------------|
+| on the list, still a member | 0 | 3,122 |
+| coded "forgotten in 2018-19" | 13 | 57 |
+| coded new | 1 | 25 |
+
+Of the 81 current members 75 are coded forgotten, and in 10 of the 14 households everybody is.  A
+forgotten person is missing from the list by definition, so the low match does not speak against
+them.  In 4 households the notes on 15 people say the list was wrong (=s01q00b_autre=: "erreur
+d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The maintainer kept the
+14 unlinked with this known (2026-12-24); a later household-lineage table can treat them otherwise, and
+=head_s01q00d= in the inputs marks them.
+
+- *The cover disagrees.*  =s00q07d= calls all 14 a panel household interviewed in 2018/2019,
+  and 12 of the 14 say they are in the same dwelling.  The rule follows the roster.
+- *Why a new id, and not only a missing link.*  A raw 2021-22 number can be a 2018-19 id, for two
+  reasons.  2021-22 renumbered the households (GH #1245): raw =467019= and =457042= are the 2018-19
+  ids of households now numbered otherwise, so two would be served under one id.  And a
+  household can have kept its number: raw =562078= is the 2018-19 id of the very household it is
+  unlinked from.
+- *Three households by name (maintainer, 2026-12-24): the people decide, not the number.*
+  - 457-40 has the four people of 2018-19's 457-96, exactly (a man born 1990, his wife 1998,
+    daughters 2016 and 2018), and one of the six of 457-85, which its cover names.  Served as =457096=.
+  - 166-41 has the family of 166-96: a couple born 1989 and 1994 with children born 2012, 2014 and
+    2018, then 1990 and 1996 with 2015, 2018 and 2018 (3 of 5 match within one year, the wife within
+    two).  Its cover names 166-19, a couple born 1936 and 1970: 0 of 2.  Served as =166096=.  Less
+    sure than 457-40: the man and the children were Christian then, and all five are Muslim now (27
+    of the 743 Christian heads found again changed so); and 304 of the 3,227 households have a fit of
+    this size (three people and 60% of the list) with some household their cover does not name.
+  - Today's 457-42, linked to 457-96 by its cover, has none of those four people and gets
+    =E2_457042=.  (The roster does code that list's first person, a head born 1990, as "still a
+    member"; he is recorded now as a son born 1998.)  Two earlier households are possible, and
+    nobody has the id of either.  457-36 (=457036=): the head (1969, now 1965) and three sons fit with
+    their relationships, 3 of 7 within one year and 4 within four; but it was Christian and is Muslim now,
+    and the wife and two sons are missing.  457-85 (=457085=): a man born 1994 and a woman born
+    2004 fit within one year, 4 of 6 within four, mostly Muslim then too, and its number is on 457-40's
+    cover, so the covers may have been exchanged; but nobody has the same relationship, and the
+    present head was not listed.  Linked to neither.
+  - No 2021-22 household has the ids =457085= and =166019=.
+- *Eight panel households have no pre-loaded member* (27-7, 27-34, 115-10, -23, -30, -55, -59,
+  -90).  Nobody is recorded as gone, and the survey marks them as repeats, so they stay linked.
+  26 of their 67 members match (38.8%, against 13.4%).  *Two are doubtful.*  27-7: none of its 5
+  people matches within one year on sex, against 3 for another household of the grappe; within
+  five years, with the relationship, all four of 2018-19 do, against 4: a man (born 1985, then
+  1987), two wives (1987 and 1995, then 1985 and 1990) and a boy (2019, then 2017).  115-55: 2 of
+  the 6 people of 2018-19 match within one year on sex, age and relationship, against 1; within
+  five years 3, against 4.
+- *Doubtful too, and left as it is:* 405-64 (=4050112=) has 5 of the 7 people of 405-110, which is
+  not in 2021-22, against 2 of the 9 of its own household 405-112; but three of its own are recorded
+  as still there.
+- *Unclear, and they keep their link:* 216-1 (=216019=) and 314-92 (=3140160=), where half or fewer
+  of the people recorded as still there have the sex of 2018-19.
+- These are the households noticed, not all there are.  Nobody has yet compared every household with
+  every list of its grappe.
+
+=updated_ids.json= does the renaming (='467019'= -> ='E2_467019'=), and =id_walk= applies it to
+every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
+=panel_ids.json=.  =_/panel_ids.py= refuses to write a crosswalk that serves a 2021-22
+household outside it under a 2018-19 id.  One wave's own frame
+(=Country('Burkina_Faso')['2021-22'].housing()=) still carries the raw number, as everywhere.
+
+*=panel_weight= is unchanged*: it is =hhweight_panel= for every household of the panel component, the
+15 included.  One ruling for the EHCVM countries together is pending.
+
+Cost: a Burkina_Faso re-warm.  Ledger: =.coder/ledger/2425-burkina-panel-unlink.md=.

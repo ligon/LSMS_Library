@@ -2486,7 +2486,8 @@ no crosswalk is constructed. There are 84 served unit-size labels and 55
 harmonized item labels from 57 observed product codes. The full dictionary
 has six many-to-one j groups; only bread and okra have multiple members in
 the held observations. Of 54,669 source rows, 53,479 item labels map and
-1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais). Both quote
+1,190 pass through uncurated (1,021 Oeufs, 169 Farine de Mais) [2026-12-24: now mapped, see
+"community_prices: eggs, maize flour and tea" below]. Both quote
 slots of all of these rows survive. 43,939 source rows have equal quote pairs;
 equality does not justify deleting a slot. Each grappe has exactly one vague,
 so visit identifies its fielding period, not a claim of repeat cluster visits.
@@ -3306,7 +3307,8 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets), =id_walk= moves no s16a, s16c or s16d row, and
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,023 entries, 21 of
+them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
 is in the docstring of =_/plot_features.py=, left as it is because editing a =.py= here moves every
@@ -3505,6 +3507,8 @@ both JSON files byte-identical.
   0.192 urban (review).
 - *2018-19 / 2021-22: 1,111 of the 1,120 =PanelHH= =Non= households* spell the id of a 2018-19
   household they are not.  =panel_ids= and =updated_ids= do not link them, but =i= is the same string.
+  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 17 of the 1,120 are linked by name
+  since 2026-12-24, GH #2425.]
 
 *Boundaries, =sampling.yml=* (notes and locators there): 2017-18 =stable= + =independent=; 2018-19
 =redefined= + =independent= (410 recurring serials a median 100 km apart, 5.2% of 405 within 10 km);
@@ -4207,7 +4211,7 @@ Cold, =111b64ed7= against =309cc7b48=.  20 of the 23 frame tables are equal whol
 - *=food_quantities= and =food_prices= move in OTHER waves, and that is not a label.*  The kilograms are inferred per (j, u) pooled across
   waves (GH #850, #1487), so 2018-19 rows now vote in the cells of the foods they share with 2014-15 and 2021-22.  Rows keep their
   labels and their native quantities; only the inferred factor moves.  Median ratio on moved rows: quantity 1.002 and 1.012, p5 to p95 0.80
-  to 1.04 and 0.73 to 1.13, price 0.998 and 0.988.  Largest cells by rows: =Gombo=, =Thé en paquet ou en sachet=, =Oignon=, =Poisson fumé=.
+  to 1.04 and 0.73 to 1.13, price 0.998 and 0.988.  Largest cells by rows: =Gombo=, =Thé en paquet ou en sachet= (=Thé= since 2026-12-24), =Oignon=, =Poisson fumé=.
   Whether the new factors are better was not scored.
 - *=labels='Aggregate'= cannot move*: Mali's table has no such column, so =LabelUnavailableError= before and after.
 
@@ -6799,6 +6803,14 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack signature (15 one
   sack's weight, 30 the count typed as kilograms, 4 both), and none donates a price per
   kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate nothing.
+  Since 2026-12-24 a sale priced more than 10 times above or below the median of at least three other selling
+  households prices nothing: 24 sales (9 above, 15 below), 29 uses left blank, so 7,634 are valued.  The total goes
+  from FCFA 1.007 to 1.013 billion: some medians rose once the low prices left them.  200 uses (1.8% of the value)
+  are priced from fewer than three sellers and 29 (0.9%) from an own sale nobody could be compared with; both are
+  kept, and named in =valuation_caution=.  Not caught: a sale whose price per sack is ordinary and
+  whose recorded kilograms are not (15 =Sac (100 Kg)= of groundnut, 5 kg), which prices 7 uses
+  (0.5% of the value) at 10 to 120 times the usual price per kilogram.  The counts above are
+  from before this.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Autre= Mali's catch-all unit, and the valuation reads that name
     (=transformations.PRICE_IMPLIED_CATCH_ALL_UNITS=).  An =Autre= use is no longer priced per
@@ -6855,6 +6867,46 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   nothing.  A table with no =country= key is joined to Mali's rows (Ethiopia's matched 0 of
   9,321, with a =ShippedFactorWarning= saying so).
 
+* 2026-12-24 -- =planned_crop_sales=: sales the household expects to make (GH #2209)
+
+The form asks, of a crop still in stock, its main purpose, then whether the household plans to
+sell part of it later, how much, and at what unit price.  A blank yes/no is not a "no": where the
+stock is kept for sale and the yes/no and the whole forecast are blank, the row is
+=sale-purpose-no-forecast=.  Horizon: "plus tard" only.  Price: nominal FCFA per
+one =u=.  A forecast is never added to harvest, sales or stocks.  Rules:
+=lsms_library/planned_crop_sales.py=; guide: =docs/guide/planned-crop-sales.md=.
+
+| | 2018-19 (=s16cq21= to =s16cq27=) | 2021-22 (=s16dq12= to =s16dq18=) |
+|---+---+---|
+| one record per | plot and crop | household and crop (=Farm-level=) |
+| =planned= | 211 | 355 |
+| =no= | 3,135 | 2,915 |
+| =no-stock= | 3,968 | 1,797 |
+| =sale-purpose-no-forecast= | 72 | 1 |
+| stock question blank, no row | 606 | 0 |
+| planned, quantity blank | 1 | 0 |
+| planned, price blank | 3 | 0 |
+
+- *2018-19's 72* are every stock of vague 2 kept with purpose 3 ("Vente pour d'autres besoins"):
+  none of them has a yes/no, a reason, a quantity, a unit, a state or a price.  Beside them, all 35
+  purpose-2 stocks of vague 2 have a yes or a no, and so have all 38 and 36 purpose-2 and -3 stocks
+  of vague 1 (27 of those 36 say yes).  Both vagues' forms print a skip from a sale purpose to the
+  quantity (16C.26); it would leave the quantity filled, so it does not explain blanks throughout.
+  That the interview program passed over them is an inference; no document says so.
+  So =planned= is probably undercounted there, and shares planning to sell are not comparable
+  between vagues, or with 2021-22.
+- *2021-22*: 7 of the 355 plans have the yes/no blank and a full forecast (purpose 3, crop code 43,
+  kilograms at 250 to 280 FCFA).  That is the skip the form prints.  The other 348 answered yes.
+  The one =sale-purpose-no-forecast= is 1 of the 157 purpose-3 stocks of vague 1.
+- *The two 2018-19 vagues name different campaigns* (2017/18 and 2018/19), so "later" starts from
+  different dates.
+- *Prices that look like totals* are served as recorded, never divided.  Of the prices per =Kg=
+  (40 and 150), 1 and 12 are above 2,000 FCFA; divided by the quantity, 1 and 9 of them fall
+  between 50 and 2,000.  The reverse is commoner here: 26 and 13 prices for a sack, a cart or a
+  granary are 500 FCFA or less, which looks like a price per kilogram.
+- Crop code 55 is "Autre" in 2018-19 and "Anacarde" in 2021-22, so crops are read by label.
+- 26 of the 355 plans of 2021-22 cover two or more harvest lines and stay on one row.
+
 * 2026-12-23 -- babies born in the visit year are 0 (EHCVM waves)
 
 A person whose age nothing gives, and whose birth year is the year the household was visited, is
@@ -6888,3 +6940,185 @@ parcel mask of =s16aq24a= 98 in =ehcvm_2021_parcel_inputs= is unchanged.
 Looked at and kept (ruling item 3): grappe 853 menage 6, rice seed, 98 kg, and grappe 313
 menage 9, pesticide, 99 L (neither bought; no parcel amount to compare).  Every purchase
 and gift quantity is served as recorded.
+
+* 2026-12-24 -- community_prices: eggs, maize flour and tea have the household name
+
+Three market prices had another name than the same food in =food_acquired=, so no
+household purchase found them.  =harmonize_food= now gives one name:
+
+| Wave    | Market form label         | Price was        | Food was                     | Both now         | Price rows |
+|---------+---------------------------+------------------+------------------------------+------------------+------------|
+| 2018-19 | =Oeufs=                   | =Oeufs=          | =Œufs=                       | =Œufs=           |      2,042 |
+| 2018-19 | =Farine de Maïs=          | =Farine de Maïs= | =Farine de maïs=             | =Farine de maïs= |        338 |
+| 2014-15 | =Thé en paquet ou sachet= | =Thé=            | =Thé en paquet ou en sachet= | =Thé=            |      6,102 |
+
+/Tea is =Thé= in every wave/, in foods and in prices (maintainer, 2026-12-24; Niger has the
+same ruling).  In 2014-15 it is the household that changed name, on 4,062 rows.  Only the name
+changed: tea shares no (food, unit) weight across the waves, because 2018-19 and 2021-22 have
+the survey's own kilograms.  =Thé en boisson chaude pris hors du domicile= stays apart.
+
+/2014-15 tea has no estimated kilograms/ (=no_kg_factor.yml=; maintainer, 2026-12-24).  Only 7
+purchases are in kilograms, at 75 to 3,000 FCFA a kilogram.  So 4,026 of the 4,062 rows used to get
+the weight of a container over all foods, 0.29 kg a =Paquet= and 0.15 a =Sachet=, where the market
+weighed green tea at 0.06 and 0.025 kg (medians).  They now stay in their own unit in =food_quantities=
+and have no price per kilogram; use native units.  The 14 rows in kilograms or grams keep their weight.
+All 11,631 later tea rows have the survey's kilograms, so nothing changes there.  The market's own weights
+could give an estimate one day; none is built.
+
+Same good, checked on the labels, the units and the price in the same cluster and unit
+(market over household, median): eggs 1.00 (221 cells), maize flour 1.00 (15 cells), green tea
+1.00 (386 cells).  Prices, units and quantities do not change.
+
+- /Tea is two goods in very different packs/, kept apart by =variety=: 6101, green tea sold by a heap of about
+  20 g (median 100 FCFA), and 6102, a Lipton box of 100 bags (about 1,300 FCFA).  Both can have the unit
+  =Paquet=.  Households mostly buy the small one (median 120 FCFA a =Paquet=), so the box is 7.6
+  times the household's unit price.  Use variety 6101, or divide by =Quantity= (kg), before
+  comparing.  Per kilogram the medians are 3,750 and 5,000 FCFA.
+- 2014-15 eggs stay =Oeufs= in both tables (=?ufs= in the file).
+- /Fresh fish, 2018-19, is not joined./  The market prices =Carpe=, =Capitaine= and =Chinchard=; the
+  household form asks for =Poisson frais type 1= to =type 4=, all served as =Poisson frais=.  Do not average the
+  three: in the same cluster and unit the dearest costs 1.8 times the cheapest (median of 517
+  cells; more than twice in 39%).  The types are probably carp, capitaine, chinchard and machoiron, in
+  that order: the 2018-19 market form lists the four so, and the 2021-22 household form names them.  In the same cluster and unit, carp
+  over type 1 is 1.00 (451 cells) and chinchard over type 3 is 1.00 (84 cells), but capitaine over type 2 is 1.39 (74
+  cells).  No document found states it.
+- In =harmonize_food= each market spelling stands above the household one: =labels='Code'= takes the
+  last row of a name, so it still gives the household's label for a food.  Tea has three
+  spellings, and the last is =Thé=, that of the two later waves: the 2014-15 rows get it too.
+
+* 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
+
+Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
+household of its own number; 44 households are decided by name, by their people.  5,023 are linked
+(before: 5,011), 5,002 of them to their own number, and 1,120 are not.  (That the flag has the same two
+totals is chance: 17 linked households are flagged Non, and 17 flagged Oui are not linked.)
+
+*Two readings of the rosters.*  /People/: those of 2018-19 matched one to one with today's on sex and
+birth year within one year ("exactly" = the same year).  /List/: of the people pre-loaded from
+2018-19 (=s01q00aa= = 1), those with the sex and, within two years, the birth year of the person who
+had that number (=membres__id= is 2018-19's =s01q00a=) in the named household.
+
+*21 are another number's household*, and 19 of them say so on the cover (not 740-9 and 740-10, which
+changed places):
+
+| 2021-22 | is 2018-19's | PanelHH | people there / exactly |     list | people under own number |
+|---------+--------------+---------+------------------------+----------+-------------------------|
+|    25-6 |            8 |     Non |             2 of 6 / 2 |   3 of 6 |                  1 of 3 |
+|    39-5 |            6 |     Non |             5 of 6 / 3 |   5 of 5 |                  2 of 7 |
+|   105-9 |           12 |     Non |             4 of 4 / 4 |   4 of 4 |                  0 of 6 |
+|  105-12 |           11 |     Oui |            4 of 10 / 2 |   4 of 6 |                  0 of 4 |
+|   112-1 |            9 |     Non |             5 of 8 / 3 |   5 of 7 |                  0 of 1 |
+|   112-9 |           10 |     Non |             4 of 9 / 2 |   4 of 8 |                  1 of 8 |
+|  150-10 |           12 |     Oui |          23 of 43 / 13 | 24 of 36 |                 8 of 11 |
+|   164-8 |           12 |     Non |            6 of 11 / 3 |   6 of 6 |                  0 of 1 |
+|   244-9 |           10 |     Oui |             4 of 5 / 4 |   4 of 5 |                  0 of 3 |
+|   249-5 |           12 |     Oui |             3 of 3 / 3 |   3 of 3 |                  0 of 3 |
+|   309-8 |            9 |     Oui |             4 of 5 / 3 |   4 of 5 |                  0 of 4 |
+|   309-9 |           10 |     Oui |            5 of 11 / 3 |  6 of 10 |                  1 of 5 |
+|   488-3 |            4 |     Oui |           10 of 16 / 4 | 10 of 12 |                 4 of 13 |
+|   505-8 |           10 |     Non |             3 of 5 / 3 |   4 of 4 |                  0 of 4 |
+|   660-7 |            8 |     Oui |             3 of 5 / 1 |   4 of 5 |                  0 of 8 |
+|   705-5 |            7 |     Oui |             2 of 5 / 1 |   3 of 4 |                  0 of 7 |
+|   740-9 |           10 |     Oui |             4 of 5 / 3 |   1 of 1 |                  1 of 5 |
+|  740-10 |            9 |     Oui |             3 of 5 / 1 |   1 of 1 |                  0 of 5 |
+|   910-5 |            6 |     Oui |             3 of 3 / 3 |   3 of 3 |                  1 of 4 |
+| 1084-10 |           12 |     Non |             2 of 4 / 2 |   2 of 2 |                  1 of 8 |
+| 1145-10 |           12 |     Oui |             4 of 4 / 4 |   2 of 4 |                  1 of 3 |
+
+- For all 21 more of the list belongs to the household named than to any other of the grappe.  By the
+  people alone 25-6, 39-5, 249-5, 309-9 and 505-8 tie with another household, and 105-12 and 1084-10
+  fit another better.  705-5 is the weakest.
+- They form chains: 105-9 is 105-12, and today's 105-12 is 105-11; 112-1 is 112-9, and today's 112-9 is
+  112-10; 309-8 is 309-9, and today's 309-9 is 309-10.  Ids of 2021-22 carry =EHCVM21_= until they are
+  linked, so a second pass of =id_walk= moves nobody.
+- Where the number of a linked household is still in use (1145-12, 660-8 and others), the household
+  that has it today keeps =EHCVM21_1145012=: =1145012= and =EHCVM21_1145012= are two households.
+
+*Two are linked to nobody*, although flagged Oui.  684-1 has none of the 12 people of its number.  Its cover
+states 684-3 and 4 of its 7 listed people are from there, the head included; but today's 684-3 has
+three of them too, with its own head.  Perhaps 684-1 is a branch of 684-3, which a household-lineage
+table could show.  1084-12 is one person who matches nobody; its number's people are in 1084-10.
+
+*Nine flagged Non are the household of their own number:*
+
+| household | states | people / exactly |   list |
+|-----------+--------+------------------+--------|
+|      99-2 |      2 |       5 of 9 / 2 | 5 of 6 |
+|     144-6 |      7 |      6 of 13 / 4 | 5 of 9 |
+|     270-6 |     12 |       4 of 5 / 3 | 2 of 4 |
+|     271-8 |      9 |       3 of 6 / 3 | 3 of 4 |
+|    1225-4 |      - |       4 of 4 / 4 | 4 of 4 |
+|    1225-6 |      - |       3 of 4 / 0 | 3 of 3 |
+|    1226-5 |      - |       4 of 4 / 2 | 4 of 4 |
+|    1229-4 |      - |      6 of 11 / 2 | 6 of 6 |
+|    1229-6 |      - |      7 of 15 / 2 | 6 of 7 |
+
+*Twelve flagged Oui are other people*, and are linked to nobody (maintainer, 2026-12-24).  "Match" is one
+to one on sex and birth year, within 1 / 5 / 10 years:
+
+| household | people in 2018-19 -> now | match       | head in 2018-19 | head now     | people now coded               |
+|-----------+--------------------------+-------------+-----------------+--------------+--------------------------------|
+|     27-10 | 4 -> 3                   | 0 / 0 / 1   | man, 1975       | man, 1953    | 3 forgotten                    |
+|      95-4 | 5 -> 5                   | 0 / 1 / 3   | man, 1985       | man, 1951    | 2 forgotten, 3 new             |
+|    423-11 | 1 -> 3                   | 0 / 0 / 0   | man, 1979       | man, 1993    | not asked; replacement         |
+|    630-12 | 8 -> 4                   | 0 / 2 / 2   | woman, 1944     | man, 1954    | not asked; replacement         |
+|     668-9 | 3 -> 7                   | 0 / 0 / 0   | man, 1979       | man, 1965    | not asked                      |
+|     688-5 | 8 -> 3                   | 0 / 0 / 1   | woman, 1969     | woman, 1961  | not asked; replacement         |
+|     810-6 | 7 -> 3                   | 0 / 1 / 2   | man, 1968       | man, 1987    | 2 forgotten, 1 new             |
+|     810-9 | 3 -> 5                   | 0 / 0 / 2   | man, 1984       | man, 1970    | 5 forgotten                    |
+|     932-2 | 1 -> 4                   | 0 / 0 / 0   | man, 1958       | woman, 1999  | 3 forgotten, 1 new             |
+|    1129-6 | 2 -> 8                   | 0 / 1 / 2   | man, 1980       | man, 1972    | 8 forgotten                    |
+|   1129-11 | 3 -> 9                   | 0 / 0 / 3   | man, 1958       | man, 1965    | 9 forgotten                    |
+|      45-2 | 6 -> 3                   | 0 / 0 / 3   | man, 1977       | woman, 1974  | 2 *still members*, 1 forgotten |
+
+- In the first eleven nobody is recorded as still a member.  "Replacement": the cover calls the household
+  a "ménage de remplacement" (=s00q08=), and still flags it Oui.
+- In 45-2 the survey says that two members are still there, number 1 and number 6.  Number 1 was a man
+  born 1977 and is now a woman born 1974; number 6 was a man born 2000 and is now a boy born 2006, a
+  grandchild.  It has an entry of its own, because here the survey is contradicted, not only silent.
+- 1129-6 and 1129-11 state another number, 3 and 8; at most one person fits there either.
+
+*The number a cover states.*  5,392 covers, those of the "ménages sélectionnés", give a 2018-19 number
+(=s00q07f2=).  Share of the 2018-19 people found again in the household that names them: own number and
+flagged Oui 54% (4,907 households); another number 26% (Oui, 99) and 21% (Non, 148); own number and
+flagged Non 15% (236).  Two unrelated households of a grappe have 16%.  So without the flag the number says
+nothing, and another number than the own one is seldom right.
+
+*Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
+number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
+it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number,
+but for 1129-6 and 1129-11 of the 16 (above).  Of the 160
+with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
+271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
+469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
+people and 60% of the 2018-19 household found, or all of it; or at least two and half of the
+list, and no other household as many.)
+
+*Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
+member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
+grappes nearly everybody is coded "forgotten in 2018-19" (=s01q00d= = 2; 321, 423, 776 and 1101 among
+them) although the people match.  Nobody is recorded as still a member in 142 linked households.
+
+/Sex and birth year alone cannot tell either./  In 388 of the 5,023 linked households nobody matches within
+one year of birth.  Compared by member number (=membres__id= with 2018-19's =s01q00a=), those recorded as
+still members, most are the same families with badly recorded ages:
+
+| linked households                  | members | same sex | born within 2 years | same relation to the head |
+|------------------------------------+---------+----------+---------------------+---------------------------|
+| the 388 (375 can be compared)      |   1,179 |      96% |                 12% |                       88% |
+| all others                         |  26,563 |      97% |                 73% |                       90% |
+| a random household of the grappe   |  27,742 |      64% |                 18% |                       71% |
+
+In 340 of the 375 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
+list of persons and puts question 1.01 to all of them, the interviewers' manual (EHCVM2, held in
+Burkina Faso's folder) says to ask and not to go by the name, and 2.8% of the sexes do differ.  Whether the
+tablet showed the earlier answer is stated nowhere.
+
+*The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
+today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
+two households linked to one.
+
+Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
+=own-number-against-flag-linked=, =other-people-not-linked= and =other-people-against-roster-not-linked=;
+=Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Cost: a Mali re-warm.  Ledger:
+=.coder/ledger/2425-mali-panel-people.md=.
