@@ -248,6 +248,8 @@ def test_plot_inputs_seed_crops_decode_by_the_wave():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         pi = Country("Ethiopia").plot_inputs()
+    # The household purchases of #2395 (Farm-level) are one more row, 2013-14 Roman.
+    pi = pi[pi.index.get_level_values("plot_id") != "Farm-level"]
     t = np.asarray(pi.index.get_level_values("t"), dtype=object)
     j = np.asarray(pi.index.get_level_values("j"), dtype=object)
     n = lambda w, lab: int(((t == w) & (j == lab)).sum())  # noqa: E731

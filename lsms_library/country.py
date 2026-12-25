@@ -12184,7 +12184,6 @@ class Country:
                         attach_sampling(
                             derived, self.name,
                             known_waves=self.waves if sampling_records(self.name) else None)
-                        attach_recall(derived, self.name)
                         carried = _merge_derivations([roster])
                         if carried:
                             derived.attrs['derivations'] = carried
@@ -12241,7 +12240,7 @@ class Country:
                                     result.attrs.pop(attr, None)
                                 attach_population(result, self.name)
                                 attach_sampling(result, self.name, known_waves=self.waves)
-                                attach_recall(result, self.name)
+                                attach_recall(result, self.name, name)
                                 attach_derivations(result, self.name, name)
                         else:
                             result = self._serve_with_proven_empty_visits(
@@ -12436,8 +12435,13 @@ class Country:
                     "    farm-gate sale prices of the same crop, state and wave:\n"
                     "    the household's own, then the median over households at\n"
                     "    v, District, Region and national (10 sales), per unit and\n"
-                    "    per kilogram.  Adds KgSource, ValuationSource,\n"
-                    "    valuation_level and valuation_withheld, and counts in\n"
+                    "    per kilogram.  A sale priced more than 10x above or\n"
+                    "    below the median of three or more other households\n"
+                    "    prices nothing, unless it is within 3x of the median of\n"
+                    "    three or more others in its cluster.  Adds KgSource,\n"
+                    "    ValuationSource,\n"
+                    "    valuation_level, valuation_withheld and\n"
+                    "    valuation_caution, and counts in\n"
                     "    attrs['crop_disposition_valuation'].  Off by default\n"
                     "    (GH #2015).  See lsms_library.crop_valuation.\n"
                     "shipped_factors : DataFrame, optional\n"

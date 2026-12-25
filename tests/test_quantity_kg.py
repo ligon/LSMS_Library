@@ -150,6 +150,10 @@ def test_malawi_food_quantities_kg_total_preserved():
     2,235 had another food's, of which 1,406 now read their own and 829 none.  The rest of the move is the
     inferred factors, which are estimated over every wave (2004-05 -6.9%).
 
+    2026-12-24, GH #2457 (decision B): 3.1080e6 (-3.5%).  In 2019-20 a line
+    with unit OTHER (SPECIFY) reads the published figure of its own text, not
+    an average over texts: soya flour in grams had the weight of a bucket.
+
     Skips when the Malawi food data isn't available."""
     import warnings as _w
     import lsms_library as ll
@@ -161,4 +165,4 @@ def test_malawi_food_quantities_kg_total_preserved():
         import pytest
         pytest.skip('Malawi food data unavailable')
     total = float(fq.xs('kg', level='u')['Quantity'].sum())
-    assert abs(total - 3.2197e6) / 3.2197e6 < 0.005, f"kg total drifted: {total}"
+    assert abs(total - 3.1080e6) / 3.1080e6 < 0.005, f"kg total drifted: {total}"

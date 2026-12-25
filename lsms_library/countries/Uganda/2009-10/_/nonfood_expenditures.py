@@ -14,6 +14,11 @@ myvars = dict(fn='../Data/GSEC15c.dta',
               produced='h15cq7',
               given='h15cq9')
 
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/GSEC15d.dta', item='h15dq2', HHID='hh',
+        purchased='h15dq3', produced='h15dq4', given='h15dq5')
+
 x = nonfood_expenditures(**myvars)
 # GSEC15c.hh is numeric; use the same household spelling as sample (GH #1291).
 x = x.rename(index=format_id, level='i')

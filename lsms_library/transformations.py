@@ -182,7 +182,8 @@ class UnmatchedNoKgCellWarning(UserWarning):
     land there through ``waves=``: since GH #1487 the cell is judged against
     every wave the estimator read, not the waves served.
 
-    Carries ``country`` (from ``df.attrs``, may be ``None``) and ``cells``
+    Carries ``country`` (from the rows, falling back to ``df.attrs`` when
+    unspecified, possibly ``None``) and ``cells``
     (the unmatched ``(item, unit)`` pairs, ``unit=None`` meaning every unit).
     """
 
@@ -275,6 +276,20 @@ def _money_only_rows(v, units, expected):
     all_null = grp.transform('all').to_numpy(dtype=bool)
     big_enough = (grp.transform('size').to_numpy() >= MONEY_ONLY_MIN_GROUP)
     return all_null & big_enough & q_null & np.asarray(expected, dtype=bool)
+
+
+def _rows_country(df):
+    """Prefer the rows' own country to an attribute inherited from a slice."""
+    if has_country(df) and len(df):
+        _, labels = country_codes(df, 'unit warning')
+        return labels[0] if len(labels) == 1 else None
+    return df.attrs.get('country')
+
+
+def _whose_rows(df):
+    """Country prefix for a warning, when known."""
+    country = _rows_country(df)
+    return f"{country}: " if country else ""
 
 
 def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
@@ -491,8 +506,8 @@ def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
             if tally['money_only'] else ""
         )
         warnings.warn(
-            f"food_prices(units={units!r}): dropped {lost:,} of {n_expected:,} "
-            f"priceable rows ({lost / n_expected:.1%}) because Price was "
+            f"{_whose_rows(v)}food_prices(units={units!r}): dropped {lost:,} of "
+            f"{n_expected:,} priceable rows ({lost / n_expected:.1%}) because Price was "
             f"inf ({tally['inf']:,}), NaN ({tally['nan']:,}) or zero "
             f"({tally['zero']:,}).  These rows are DROPPED, not returned as "
             f"NaN, so the gap is otherwise invisible.  The causes are "
@@ -2057,7 +2072,8 @@ def _get_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
                                     for lbl, f in sorted(v))
                         for k, v in sorted(contradicting.items()))
                     warnings.warn(
-                        f"_get_kg_factors: {len(contradicting)} unit label(s) "
+                        f"{_whose_rows(df)}_get_kg_factors: "
+                        f"{len(contradicting)} unit label(s) "
                         f"STATE a metric content the price-ratio inference "
                         f"contradicts by more than "
                         f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED "
@@ -3138,7 +3154,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                      f"{item_contradicting} (item, unit) cell(s))"
                      if item_contradicting else "")
         warnings.warn(
-            f"food_kg_factors: {len(contradicting)} unit label(s) "
+            f"{_whose_rows(df)}food_kg_factors: {len(contradicting)} unit label(s) "
             f"STATE a metric content the price-ratio inference "
             f"contradicts by more than "
             f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED factor "
@@ -3197,7 +3213,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     unmatched = [c for c in dict.fromkeys(no_kg)
                  if c not in read_cells or not read_cells[c].any()]
     if unmatched:
-        country = df.attrs.get('country')
+        country = _rows_country(df)
         where = f"{country}: " if country else ""
         desc = ', '.join(f"{item!r}/{'every unit' if unit is None else repr(unit)}"
                          for item, unit in unmatched)
@@ -6483,9 +6499,10 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
         return _kg_factor_series(work, volume_as_mass=volume_as_mass)
     labels = pd.Series(countries).reset_index(drop=True)
     factors = np.full(len(work), np.nan)
-    for positions in labels.groupby(labels, sort=False).indices.values():
-        factors[positions] = _kg_factor_series(
-            work.iloc[positions], volume_as_mass=volume_as_mass).to_numpy()
+    for country, positions in labels.groupby(labels, sort=False).indices.items():
+        part = work.iloc[positions]
+        part.attrs = {**part.attrs, 'country': str(country)}
+        factors[positions] = _kg_factor_series(part, volume_as_mass=volume_as_mass).to_numpy()
     return pd.Series(factors, index=df.index, dtype='float64')
 
 
@@ -8109,9 +8126,14 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19 records
-    only hired person-days (neither visit's file carries family-labor cells),
-    so that wave's totals are hired-only.  Uganda 2019-20 family days come
+    summed to HH) to align grains.  Coverage caveat: two rounds serve HIRED
+    person-days alone, so their totals are hired-only, are no measure of all
+    labour, and must not be compared with a round that has family days.
+    Uganda 2018-19: neither visit's file carries family-labor cells.  Nigeria
+    2023-24 (``t='2024Q1'``): family time is recorded as days per week, and
+    exchange labour only for plots that also hired (GH #2005).  A household
+    with no hired row is absent there, which does not mean it did no work.
+    Uganda 2019-20 family days come
     from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
     served: a value may itself be a member-day sum or a gate zero (its
@@ -9617,7 +9639,8 @@ def farm_size(plot_features, *, area_col='Area'):
 
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
-    directly.  Plots with NaN/zero area drop from the sum.  A
+    directly.  Plots with NaN/zero area drop from the sum, and so do
+    plots given up (``StillHeld`` False), which have no area.  A
     ``plot_id == 'Farm-level'`` row's area is summed with the plots': it is
     area the household holds that no plot row carries (Uganda 2018-19, the
     carried 2015-16 total of parcels whose own rows have none, GH #2126).
@@ -9645,7 +9668,8 @@ def nb_plots(plot_features):
     described once per season (Tanzania's ``season`` level, GH #2097) counts
     once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
     still counted once, as each such row was before; without a plot level
-    the count is of rows.
+    the count is of rows.  A plot the household reports it no longer holds
+    (``StillHeld`` False) is not counted (GH #2427).
 
     Parameters
     ----------
@@ -9658,7 +9682,9 @@ def nb_plots(plot_features):
         One integer ``Nb_plots`` column indexed by ``(t, i)``.
         ``attrs['farm_level_excluded']`` is ``{'rows', 'households_lost'}``:
         the ``plot_id == 'Farm-level'`` rows left out, and the households
-        that had no other row and so have no count.
+        that had no other row and so have no count.  Where given-up plots
+        were left out, ``attrs['given_up_excluded']`` is
+        ``{'plots', 'households_lost'}``.
 
     Notes
     -----
@@ -9671,6 +9697,16 @@ def nb_plots(plot_features):
     ``plot_id`` sentinels: "a count of plots drops every such row"), so it is
     not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
     is carried forward (GH #2126); its parcels are counted on their own rows.
+
+    A household all of whose plots were given up has NO row, not a zero (GH
+    #2427): 100 households in Tanzania 2020-21.  This table never serves a 0,
+    because a household that lists no plot has no ``plot_features`` row to
+    count, so a 0 for these alone would make them differ from every other
+    household without land.  To count both as 0, reindex on
+    ``sample.reorder_levels(['t', 'i']).index``: ``sample()`` is ``(i, t)``, and
+    pandas matches levels by position, so its own index gives 0 everywhere.
+    ``StillHeld`` NA (a new plot, no answer, or a survey that does not ask) is
+    counted.
     """
     if has_country(plot_features):
         return per_country(nb_plots, plot_features)
@@ -9685,6 +9721,8 @@ def nb_plots(plot_features):
             .fillna(False).to_numpy(dtype=bool))
     farm_rows, df = df.loc[farm], df.loc[~farm]
     plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    gone = _given_up(df, group_by, plot)
+    gone_rows, df = df.loc[gone], df.loc[~gone]
     if plot is None:
         count = df.groupby(group_by).size()
     else:
@@ -9697,7 +9735,37 @@ def nb_plots(plot_features):
     out = count.to_frame('Nb_plots').sort_index()
     out.attrs['farm_level_excluded'] = {'rows': int(farm.sum()),
                                         'households_lost': int(len(lost))}
+    if gone.any():
+        lost = gone_rows.groupby(group_by).size().index.difference(count.index)
+        out.attrs['given_up_excluded'] = {
+            'plots': int(len(gone_rows) if plot is None else
+                         len(gone_rows.index.to_frame(index=False)[group_by + [plot]].drop_duplicates())),
+            'households_lost': int(len(lost))}
     return out
+
+
+def _given_up(plot_features, group_by, plot):
+    """Rows of the plots a household says it no longer holds (GH #2427).
+
+    ``StillHeld`` is recorded on one season's row, so a plot that is False on
+    any row is given up on all of them.  No row where the column is absent.
+    Text (a table saved to CSV and read back) is read as the answer it spells;
+    any other word raises, because it would otherwise count as not given up.
+    """
+    if 'StillHeld' not in plot_features.columns:
+        return np.zeros(len(plot_features), dtype=bool)
+    held = plot_features['StillHeld'].astype('string').str.strip().str.lower()
+    unknown = held[~held.isin(['true', 'false', '1', '0', '1.0', '0.0', '', 'nan', 'none', '<na>'])]
+    if unknown.notna().any():
+        raise ValueError(f"StillHeld has values that are not True, False or missing: "
+                         f"{sorted(unknown.dropna().unique())[:5]}")
+    gone = held.isin(['false', '0', '0.0']).to_numpy(dtype=bool)
+    if plot is None or not gone.any():
+        return gone
+    keys = plot_features.index.to_frame(index=False)[group_by + [plot]]
+    named = keys[plot].notna().to_numpy()
+    whole = pd.MultiIndex.from_frame(keys)
+    return gone | (named & whole.isin(whole[gone & named]))
 
 
 # ---------------------------------------------------------------------------
@@ -9823,8 +9891,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
 
     A household present in ``crop_production`` that reported no sale at all
     is ABSENT from the output, never 0 -- ``sum(min_count=1)``, the same
-    never-zero-fill rule as :func:`rcsi`.  Reindex against ``sample()`` if
-    you want the non-sellers as explicit zeros.
+    never-zero-fill rule as :func:`rcsi`.  Reindex against
+    ``sample.reorder_levels(['t', 'i']).index`` if you want the non-sellers as
+    explicit zeros (``sample()`` itself is ``(i, t)`` and would match nothing).
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -11787,8 +11856,9 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     asset-count orientation above) and by tiny scaling/standardisation
     conventions.  Compare via Spearman rank, not equality.  Households absent
     from the ``assets`` roster (own nothing of the relevant class) are absent
-    from the result; reindex against the HH universe and fill with the wave
-    minimum if you need them.
+    from the result; reindex against the HH universe, in ``(t, i)`` order
+    (``sample()`` is ``(i, t)``), and fill with the wave minimum if you need
+    them.
     """
     if has_country(assets):
         return per_country(asset_index, assets, absent=('Quantity',), split=split,

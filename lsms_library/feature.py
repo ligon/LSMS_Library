@@ -352,7 +352,7 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
         sliced.attrs["iu_coverage"] = coverage_summary(
             {wave: sources for wave, sources in counts.items() if wave not in dropped})
     _population.attach(sliced, country)
-    _recall_attach(sliced, country)
+    _recall_attach(sliced, country, table)
     _derivations_attach(sliced, country, table)
     _sampling.attach(sliced, country, known_waves=known_waves)
     out = _to_period(sliced, country, period, table=table)

@@ -7,6 +7,7 @@ Country: Nigeria
 Country Fallback Scripts:
   - anthropometry
   - crop_production
+  - farm_participation
   - livestock
   - people_last7days
   - plot_inputs
@@ -886,7 +887,8 @@ Data Scheme:
     #               BEFORE the WB rowtotal/total collapse).
     #   Wage        cash paid to hired labor = Sigma man/woman/child of
     #               (reported daily wage * hired days).  NaN for
-    #               family / other (no cash wage reported).
+    #               family / other (no cash wage reported).  Except 2024Q1:
+    #               its rate includes the estimated value of pay in kind.
     # NO total_labor_days / total_family_labor_days / total_hired_labor_days
     # / hired_labor_value -- those are SUM / median-wage TRANSFORMATIONS
     # over these rows, NEVER stored here.
@@ -897,9 +899,20 @@ Data Scheme:
     # crop_production / plot_inputs on (t, i, plot_id); t = PH_QUARTER[wave]
     # (post-harvest round).  PP-round plot labor (sect11c1_planting{wN}) is
     # NOT folded in (would require a PP+PH SUM = the forbidden total).
-    # Wired W1-W4; W5 secta2 uses a divergent variable scheme (sa2aq1/2/3,
-    # sa2bq*_N) that the W4 helper / the W5 .do cannot read faithfully ->
-    # documented partial, follow-up.
+    #
+    # 2024Q1 (W5) IS HIRED LABOUR ALONE (GH #2005): a plot total of that round
+    # leaves out family and exchange labour and is not comparable with the
+    # earlier rounds.  Family time is recorded as days per WEEK with no number
+    # of weeks (_/derivations.yml, w5-family-days-per-week: 0 rows served, the
+    # answers are its inputs).  Exchange labour is released only for plots
+    # that also hired, so it is not served either.
+    #   Derivation  on every W5 row: PersonDays is workers x days
+    #               (::plot_labor::workers-times-days).  On 710 of the 3,434
+    #               a second key says that the days are counted from the
+    #               last phone call and not from the planting visit, so they
+    #               are a lower bound for the season
+    #               (w5-hired-since-last-phone-call).  NA on the earlier rounds.
+    #               Declared in lsms_library/data_info.yml, not here.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float
@@ -1073,4 +1086,27 @@ Data Scheme:
     Expenditure: float
     RecallWindow: str
     Answer: str   # yes, no, blank or undocumented
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, ROUND and participation question: the
+    # AG items of the household covers, the two questions heading Section 11A
+    # of the post-planting agriculture form (2010Q3 to 2015Q3), and the
+    # post-harvest fishing questions.  A No to one is never "does not farm".
+    # Built for every round by _/farm_participation.py; wordings, counts and
+    # what is not served: _/CONTENTS.org; mapping and rulings:
+    # SkunkWorks/farm_participation.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

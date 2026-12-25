@@ -32,9 +32,10 @@ multi-wave frame is not silently concatenated: the most recent wave is drawn
 and the choice is reported.
 
 **A Lorenz curve is scale-free, so its basis has to be said.**  Cumulative
-shares cancel every unit: currency, deflator, recall period and ``numeraire=``
-all leave the curve exactly where it was.  That is what makes it comparable
-across waves -- and what lets a quiet choice move the answer with nothing in
+shares cancel every unit: currency, deflator, ``numeraire=`` and a recall
+period that all the amounts share leave the curve exactly where it was (items
+asked over different periods do not: ``lorenz_curve`` warns).  That is what
+makes it comparable across waves -- and what lets a quiet choice move the answer with nothing in
 the picture to betray it.  Uganda 2013-14, per person, person-weighted: Gini
 0.50 on cash food purchases, 0.34 on all recorded food acquisition, because
 rural households eat what they grow and cash-only counts none of it (ledger
@@ -576,6 +577,68 @@ def _sum_to_households(obj, column=None):
     return out.rename("_x")
 
 
+def _windows_held(frame, column="Expenditure"):
+    """Distinct ``(country, i, t, RecallWindow)`` of the rows that add to a total.
+
+    ``None`` when the frame states no window.  A row whose amount is NA or 0 adds
+    nothing, so its window does not count.
+    """
+    if "RecallWindow" not in {*frame.index.names, *frame.columns}:
+        return None
+    amount = pd.to_numeric(frame[column], errors="coerce").fillna(0)
+    held = pd.DataFrame({c: frame.index.get_level_values(c) if c in frame.index.names
+                         else frame[c].array for c in ("country", "i", "t", "RecallWindow")
+                         if c in {*frame.index.names, *frame.columns}})
+    return held[(amount != 0).to_numpy()].drop_duplicates()
+
+
+def _warn_mixed_windows(windows, drawn):
+    """Warn when the amounts of the drawn households were asked over several windows.
+
+    *windows* is :func:`_windows_held` of an item-level table, or ``None``; a
+    household-grain frame carries its window into *drawn*.  An NA window is not
+    known to differ, so it is listed but does not warn by itself.
+    """
+    if windows is None:
+        windows = _windows_held(drawn, "_x")
+    else:
+        keys = [k for k in ("country", "i", "t") if k in windows and k in drawn]
+        if keys:
+            of, held = (pd.MultiIndex.from_frame(f[keys].astype(str)) for f in (windows, drawn))
+            windows = windows[of.isin(held)]
+    if windows is None or windows["RecallWindow"].nunique() < 2:
+        return
+    from .recall import RecallWindowHeterogeneityWarning
+
+    def listed(held):
+        labels = held.astype(object).where(held.notna(), "not recorded")
+        return ", ".join(sorted(set(map(str, labels)), key=_window_key))
+
+    where = [c for c in ("country", "t") if c in windows]
+    if where:
+        per = [f"{' '.join(map(str, k))}: {listed(g['RecallWindow'])}"
+               for k, g in windows.groupby(where, observed=True)]
+    else:
+        per = [listed(windows["RecallWindow"])]
+    warnings.warn(
+        "lorenz_curve: the amounts were asked over different recall windows ("
+        + "; ".join(per) + ").  They are added or compared as recorded: nothing was dropped "
+        "or rescaled, so an item asked over 12 months counts a year of spending and one "
+        "asked over 7 days a week, and the curve and its Gini depend on that mix.  To avoid "
+        "it, keep the rows of one RecallWindow before drawing, or draw only waves and groups "
+        "asked over the same one.",
+        RecallWindowHeterogeneityWarning, stacklevel=3)
+
+
+def _window_key(window):
+    """Sort '7 days' < '30 days' < '3 months' < '12 months'; a bare number counts as
+    days; anything else last."""
+    number, _, unit = str(window).partition(" ")
+    days = {"": 1, "day": 1, "week": 7, "month": 30.4, "year": 365}.get(unit.rstrip("s"))
+    known = days and number.replace(".", "", 1).isdigit()
+    return (float(number) * days if known else float("inf"), str(window))
+
+
 def _country_measure(country, waves, value, basis):
     """Household-grain welfare measure for one Country and a list of waves.
 
@@ -583,14 +646,15 @@ def _country_measure(country, waves, value, basis):
     the measure actually holds -- ``Country.waves`` can list a wave with no
     food rows); a list reads only those.
 
-    Returns ``(series, names, sources)`` where ``series`` is ``_x`` indexed
+    Returns ``(series, names, sources, windows)`` where ``series`` is ``_x`` indexed
     by ``(i, t)``; ``names`` is a dict of the words the chart uses for the
     measure (``axis`` for the y-label, ``text`` for the subtitle, ``short``
     for the direct label, ``absent`` for the no-record disclosure); and
     ``sources`` is the frame of distinct ``(t, s)`` acquisition-source pairs
     the food table held (``None`` for any other measure), read off the level
     that is already here rather than by calling the API twice -- the caller
-    uses it to say when ``basis='total'`` had nothing to add.
+    uses it to say when ``basis='total'`` had nothing to add.  ``windows`` is
+    :func:`_windows_held` of the table, ``None`` where it states no window.
     """
     if value is None:
         kw = {"waves": waves}
@@ -611,7 +675,7 @@ def _country_measure(country, waves, value, basis):
             "short": "spending",
             "absent": "acquisition" if total else "purchase",
         }
-        return _sum_to_households(fe, "Expenditure"), names, sources
+        return _sum_to_households(fe, "Expenditure"), names, sources, _windows_held(fe)
 
     if isinstance(value, pd.Series):
         s = value
@@ -622,7 +686,7 @@ def _country_measure(country, waves, value, basis):
             s = s[s.index.get_level_values("t").astype(str).isin(waves)]
         name = str(s.name) if s.name is not None else "value"
         names = {"axis": name, "text": name, "short": name, "absent": name}
-        return _sum_to_households(s), names, None
+        return _sum_to_households(s), names, None, None
 
     if isinstance(value, str):
         method = getattr(country, value, None)
@@ -646,7 +710,7 @@ def _country_measure(country, waves, value, basis):
                 "a Series indexed by (i, t) if you mean to draw it anyway."
             )
         names = {"axis": value, "text": value, "short": value, "absent": value}
-        return _sum_to_households(tbl, "Expenditure"), names, None
+        return _sum_to_households(tbl, "Expenditure"), names, None, _windows_held(tbl)
 
     raise TypeError("value= takes None, a table name, or a pandas Series indexed by "
                     f"(i, t); got {type(value).__name__}")
@@ -824,6 +888,13 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
     -------
     matplotlib.axes.Axes
 
+    Warns
+    -----
+    RecallWindowHeterogeneityWarning
+        The amounts were asked over different recall windows (``RecallWindow``,
+        as in ``nonfood_expenditures``).  Every row is still used as recorded.
+        A Series passed as ``value`` states no window, so it cannot warn.
+
     Notes
     -----
     Counts in the subtitle are of households actually drawn (and, per
@@ -875,7 +946,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             # wave IT holds.  `Country.waves` is the config's list and can end
             # in a wave with no food rows. The pyramid and
             # the map read their table's own `t` for the same reason.
-            measure, names, sources = _country_measure(country, None, value, basis)
+            measure, names, sources, windows = _country_measure(country, None, value, basis)
             if "t" not in measure.index.names:
                 raise ValueError("the measure has no 't' level; cannot place it in a wave")
             held = list(pd.unique(measure.index.get_level_values("t").dropna().astype(str)))
@@ -885,7 +956,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         else:
             # A named wave: read only that (0.3 s vs 13 s on warm Uganda).
             waves, is_list = _select_waves(country.waves, wave, cname)
-            measure, names, sources = _country_measure(country, waves, value, basis)
+            measure, names, sources, windows = _country_measure(country, waves, value, basis)
             if "t" not in measure.index.names:
                 raise ValueError("the measure has no 't' level; cannot place it in a wave")
         hh = measure.reset_index()
@@ -1003,6 +1074,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 hh["size"] = pd.to_numeric(hh[size_col], errors="coerce")
         word = "spending" if col == "Expenditure" else str(col)
         names = {"axis": word, "text": word, "short": word, "absent": word}
+        windows = _windows_held(frame, col) if long_shape else None
         if "t" in hh.columns:
             waves, is_list = _select_waves(pd.unique(hh["t"].dropna()), wave, "frame")
             hh["t"] = hh["t"].astype(str)
@@ -1089,6 +1161,8 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         n_hh += len(sub)
         if per == "person":
             n_people += float(sub["size"].sum())
+
+    _warn_mixed_windows(windows, pd.concat([sub for _, _, sub in series]))
 
     # ---- draw --------------------------------------------------------------
     if ax is None:

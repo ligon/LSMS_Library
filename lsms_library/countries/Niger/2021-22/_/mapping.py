@@ -49,6 +49,17 @@ from lsms_library.ehcvm import (  # noqa: E402
 def sample(df):
     return _stamp_region_milieu_stratum(df, 'Niger')
 
+
+def subjective_well_being(df):
+    """Drop the rows without an answer here, before the ids are linked (no table serves them).
+
+    s20a has a blank row for each of 347 household numbers that are not on the cover.  Two of
+    them, 95-4 and 479-6, are the 2018-19 numbers of today's 95-11 and 479-11 (GH #2425), so
+    their rows would share an id with those households; ``id_walk`` refuses that.
+    """
+    return df.dropna(subset=['Own Step'])
+
+
 # GH #1452: `Quantity_kg` from the survey's own unit-weight table, national median;
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
 
