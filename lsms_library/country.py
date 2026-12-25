@@ -15726,13 +15726,10 @@ def _normalize_dataframe_index(
 
     current_names = list(df.index.names)
 
-    # Undo map_index()'s legacy j->i swap when the schema actually declares 'j'.
-    # map_index() renames a 'j' index level to 'i' whenever a table has no
-    # household 'i' level (a legacy old-parquet convention).  For a cluster-
-    # level item feature (e.g. community_prices, index (t, v, j, u) with no
-    # household i), that rename turns the declared 'j' into an *undeclared* 'i',
-    # which the level-drop + duplicate-collapse below then discards entirely --
-    # silent data loss (the food item collapses, leaving one price per cluster).
+    # Older files can carry the item under the household name. The
+    # reader already preserves j for cluster and market prices (#2297).
+    # Dropping an unrecognized i before restoring j can collapse distinct
+    # items into a single row for the remaining levels.
     # When the schema wants 'j' (not 'i') and the frame carries the swapped 'i'
     # but no 'j', restore the name so the level survives.  Household tables
     # (declared 'i') and tables declaring both i and j are untouched.

@@ -258,7 +258,9 @@ class TestDelivered:
         wave = ll.Country('Mali')['2021-22'].market_prices()
         assert list(wave.index.names) == INDEX and len(wave) == len(df)
         assert wave.index.is_unique
-        by_row = lambda frame: frame.reset_index().set_index('price_obs').sort_index()
+        def by_row(frame):
+            return frame.reset_index().set_index('price_obs').sort_index()
+
         pd.testing.assert_frame_equal(by_row(wave)[['j', 'u', 'Price']],
                                       by_row(df)[['j', 'u', 'Price']], check_dtype=False)
         feat = ll.Feature('market_prices')(['Mali'])
