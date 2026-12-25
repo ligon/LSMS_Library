@@ -113,4 +113,19 @@ def test_the_last_resort_must_be_current_too(private_root, monkeypatch, stored, 
     _write(private_root.with_name("cluster_features.parquet"), ["w1"], stamp=False, hash_=stored)
     spine, prov = diagnostics._compute_panel_spine(_Stub())
     assert (spine is not None) is served
-    assert prov.startswith("cached cluster_features" if served else "no household_roster")
+    assert prov.startswith("cached cluster_features" if served else "not checked: no household_roster")
+    assert prov.endswith("household_roster failed: RuntimeError: no roster")
+
+
+@pytest.mark.parametrize("check", ["_check_panel_attrition_monotonic", "_check_ids_applied_consistently",
+                                   "_check_panel_ids_targets_exist", "_check_id_walk_idempotent"])
+def test_a_failed_rebuild_does_not_read_as_a_pass(private_root, monkeypatch, check):
+    """An outdated parquet is refused; if the rebuild fails too, nothing was checked."""
+    def fails(self):
+        raise RuntimeError("no roster")
+    monkeypatch.setattr(_Stub, "household_roster", fails)
+    _write(private_root, ["w1", "w2", "w3"], stamp=True, hash_="before-the-edit")
+    c = _Stub()
+    c.panel_ids = c.updated_ids = {"w2": {"b": "a"}}
+    result = getattr(diagnostics, check)(c)
+    assert result.status == "warn" and "RuntimeError: no roster" in result.message
