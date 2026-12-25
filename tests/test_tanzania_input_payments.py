@@ -104,17 +104,38 @@ class TestSynthetic:
         assert paid['1'] == 0 and pd.isna(paid['2'])
 
     def test_one_product_in_both_slots_is_added_as_its_amounts_are(self):
-        row, = _build([{**UREA, 'ag3a_54': 1, 'ag3a_55': 2, 'ag3a_56': 25, 'ag3a_58': 0}])[1].itertuples()
-        assert (row.Quantity, row.Value_purchased) == (75, 60000)
+        row, = _build([{**UREA, 'ag3a_54': 1, 'ag3a_55': 2, 'ag3a_56': 25, 'ag3a_58': 25000}])[1].itertuples()
+        assert (row.Quantity, row.Value_purchased) == (75, 85000)
 
     def test_a_payment_without_a_row_is_refused(self):
+        # Its line names no plot.
         with pytest.raises(ValueError, match='1 payments have no row'):
-            _build([UREA, {**UREA, 'plot': 2, 'ag3a_47': 2}])
-        # Nor is one lost because its line names no plot.
+            _build([UREA, {**UREA, 'plot': None}])
+        # Its line names no crop and no amount, so the table has no seed row.
+        blank = {'crop': None, 'ag4a_10_1': None}
         with pytest.raises(ValueError, match='1 payments have no row'):
-            _build([UREA, {**UREA, 'plot': None, 'ag3a_47': 2}])
-        # A 0 for an input that was not used is not a payment.
-        assert len(_build([UREA, {**UREA, 'plot': 2, 'ag3a_47': 2, 'ag3a_51': 0}])[1]) == 1
+            _build([UREA], [{**blank, 'ag4a_12': 500}])
+        assert len(_build([UREA], [{**blank, 'ag4a_12': 0}])[1]) == 1
+
+    @pytest.mark.parametrize('answer', [2, None])
+    @pytest.mark.parametrize('used, paid', [('ag3a_41', 'ag3a_45'), ('ag3a_47', 'ag3a_51'), ('ag3a_54', 'ag3a_58'),
+                                            ('ag3a_60', 'ag3a_63'), ('ag3a_65a', 'ag3a_65c')])
+    def test_a_payment_on_an_input_not_marked_as_used_is_refused(self, used, paid, answer):
+        # Plot 1 uses urea, in the slot that is not under test.
+        other = {'ag3a_54': 1, 'ag3a_55': 2, 'ag3a_56': 50, 'ag3a_58': None} if used == 'ag3a_47' else {
+            **UREA, 'ag3a_51': None}
+        line = {**other, 'ag3a_48': 2, 'ag3a_55': 2, used: answer}
+        with pytest.raises(ValueError, match='1 payments are on an input marked as not used'):
+            _build([{**line, paid: 500}])
+        # A 0 there says nothing, so the payment of the urea that was used stays missing.
+        row, = _build([{**line, paid: 0}])[1].itertuples()
+        assert row.Quantity == 50 and pd.isna(row.Value_purchased)
+
+    def test_a_negative_payment_is_refused(self):
+        for plots, seeds in (([{**UREA, 'ag3a_51': -1}], []), ([UREA], [{'crop': 11, 'ag4a_12': -1}]),
+                             ([{**UREA, 'ag3a_54': 2, 'ag3a_58': -1}], [])):
+            with pytest.raises(ValueError, match='1 payments are negative'):
+                _build(plots, seeds)
 
     def test_a_payment_with_two_rows_is_refused(self):
         spray = {'ag3a_60': 1, 'ag3a_62_1': 1, 'ag3a_63': 44}
