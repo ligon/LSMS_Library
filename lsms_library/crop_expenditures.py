@@ -158,6 +158,13 @@ class CropExpendituresError(ValueError):
     """An argument of ``crop_expenditures()`` that cannot be honoured."""
 
 
+class FitPricesNothingWarning(UserWarning):
+    """The fit in ``metrology=`` gives no price in a country and round where inputs were bought.
+
+    Its rows then say :data:`NO_FIT` and have no value, so a total falls for want of a fit.
+    """
+
+
 # ---------------------------------------------------------------------------
 # what a country says about its rounds
 # ---------------------------------------------------------------------------
@@ -247,8 +254,11 @@ def _usable(units: Iterable[Any], country: str) -> np.ndarray:
     return np.asarray(_usable_units(units), dtype=bool) & ~units.isin(_catch_all_units(country)[0]).to_numpy()
 
 
-def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str) -> pd.DataFrame:
-    """One line per served row, as text and floats, with its place."""
+def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str, held_out: frozenset = frozenset()) -> pd.DataFrame:
+    """One line per served row, as text and floats, with its place.
+
+    Purchases are screened without those of *held_out*, which price nothing and so need no verdict.
+    """
     from .quantity_audit import implausible_purchases, implausible_quantities
     d = plot_inputs.reset_index()
     flat = pd.DataFrame({k: _labels(d, k) for k in ('t', 'v', 'i', 'plot_id', 'input')})
@@ -262,7 +272,9 @@ def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str) -> 
     flat['purchased'], flat['applied'] = _labels(d, 'Purchased').eq('True'), _labels(d, 'Applied').eq('True')
     flat['farm'] = flat.plot_id.eq(FARM)
     flat['used_bad'] = np.asarray(implausible_quantities(plot_inputs, 'Quantity', table='plot_inputs'), dtype=bool)
-    flat['bought_bad'] = np.asarray(implausible_purchases(plot_inputs), dtype=bool)
+    judged = ~flat.i.isin(held_out).to_numpy()
+    flat['bought_bad'] = False
+    flat.loc[judged, 'bought_bad'] = np.asarray(implausible_purchases(plot_inputs[judged]), dtype=bool)
     return _placed(flat, geo, country)
 
 
@@ -498,8 +510,12 @@ def _bought_as(rows: pd.DataFrame, rules: Rules) -> pd.Series:
     return label
 
 
-def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_step: Callable) -> pd.DataFrame:
-    """Household crop sales as evidence for seed, ``kg`` being the survey's own kilograms of a sale."""
+def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_step: Callable,
+                held_out: frozenset = frozenset()) -> pd.DataFrame:
+    """Household crop sales as evidence for seed, ``kg`` being the survey's own kilograms of a sale.
+
+    The sales of *held_out* go before any other is judged against the country median.
+    """
     if crop_production is None or not len(crop_production):
         crop_production = pd.DataFrame(columns=['t', 'v', 'i', 'crop', 'Unit_sold', 'Quantity_sold', 'Value_sold'])
     c = crop_production.reset_index()
@@ -507,7 +523,7 @@ def _sale_lines(crop_production: pd.DataFrame | None, geo, country: str, size_st
     s['j'], s['u'] = _labels(c, 'crop' if 'crop' in c else 'j'), _labels(c, 'Unit_sold', UNKNOWN_UNIT)
     s['q'], s['paid'], kg = _numbers(c, 'Quantity_sold'), _numbers(c, 'Value_sold'), _numbers(c, 'Quantity_sold_kg')
     s['kg'] = kg.where(kg.gt(0), s.q * _numbers(c, 'KgFactor_sold'))
-    s = s[s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country)
+    s = s[~s.i.isin(held_out) & s.paid.gt(0) & (s.q.gt(0) | s.kg.gt(0)) & _usable(s.u, country)
           & ~s.j.str.contains(HARVEST_NOT_SEED, regex=True)]
     s = _placed(s.assign(input=SEED, grade=AS_REPORTED, own_cluster_only=False), geo, country).reset_index(drop=True)
     s['unit'] = s.u
@@ -921,10 +937,11 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
     """Either view, from the served ``plot_inputs`` and ``crop_production`` of one country.
 
     *geo* has ``Region`` and ``District`` on ``(t, v)``.  The purchases and sales of the households
-    in *held_out* price nothing, their own rows included; their rows are served all the same.
+    in *held_out* price nothing, their own rows included, and no other purchase or sale is judged by
+    them; their rows are served all the same.
     """
     rules, held = rules if rules is not None else rules_for(country), frozenset(held_out)
-    flat = _flat(plot_inputs, geo, country)
+    flat = _flat(plot_inputs, geo, country, held)
     lines = _purchase_lines(flat, country)
     if view == 'purchases':
         x = lines.drop(columns='u').rename(columns={'bought_u': 'u', 'paid': 'Expenditure', 'bought': 'Quantity_purchased'})
@@ -932,8 +949,8 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
         record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in x.groupby('t').pair}}
     else:
         evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
-        sales = _sale_lines(crop_production, geo, country, size_step)
-        x = household_table(flat, lines, evidence, sales[~sales.i.isin(held)], held, country, rules,
+        sales = _sale_lines(crop_production, geo, country, size_step, held)
+        x = household_table(flat, lines, evidence, sales, held, country, rules,
                             price_step=price_step, size_step=size_step)
         levels, columns = HOUSEHOLD_LEVELS, ['Expenditure', 'Quantity_purchased', 'Quantity', 'Price', 'Value', 'Price_source',
                                              'Price_level', 'Price_households', 'Price_note', 'Derivation']
@@ -989,6 +1006,8 @@ def serve(country: Any, *, waves=None, view: str = 'households', units=None, met
     record = out.attrs[ATTRS_KEY]
     if held:
         record[country.name]['holdout'] = {'households': len(held), 'found': len(held & set(plots.index.unique('i')))}
+    if 'prices' in fits:
+        _warn_prices_nothing(record[country.name]['waves'], country.name)
     if fits:
         record[country.name]['metrology'] = {k: [f.fit_id for f in v] for k, v in fits.items()}
     # The ids of plot_inputs are final; without the flag they would be walked a second time.
@@ -1011,7 +1030,19 @@ def _warn_not_matched(held: frozenset, plots: pd.DataFrame, country: str) -> Non
     missing = len(held - set(plots.index.unique('i')))
     if missing:
         warnings.warn(f"{country}/{TABLE}: {missing} of the {len(held)} households in holdout= have no plot_inputs row in "
-                      "the waves read, so nothing of theirs was withheld", HoldoutNotMatchedWarning, stacklevel=4)
+                      "the waves read, so nothing of theirs was withheld", HoldoutNotMatchedWarning, stacklevel=6)
+
+
+def _warn_prices_nothing(waves: Mapping[str, Any], country: str) -> None:
+    """:class:`FitPricesNothingWarning`, from the counts per round; a round without payments says nothing of a fit."""
+    import warnings
+    lost = {t: w['notes'][NO_FIT]['rows'] for t, w in waves.items()
+            if NO_FIT in w['notes'] and FITTED not in w['price_source'] and w['Expenditure'] > 0}
+    if lost:
+        warnings.warn(f"{country}/{TABLE}: the fit in metrology= prices nothing in {', '.join(lost)}; uses left without a "
+                      f"value there: {sum(lost.values()):,} ({NO_FIT!r}).  It must be made from this country's purchases of "
+                      "the round, with the names that crop_expenditures.fit_targets writes",
+                      FitPricesNothingWarning, stacklevel=6)
 
 
 def derivation_counts(df: pd.DataFrame, country: str) -> dict[str, int]:

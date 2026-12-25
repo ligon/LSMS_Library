@@ -11,6 +11,9 @@ import lsms_library as ll
 costs = ll.Country('Mali').crop_expenditures()
 ```
 
+With `plot_inputs` already in the cache, a whole country takes 7 to 16 seconds, one
+round 3 to 4.
+
 **Read this before adding anything up.** Medians and most rows are sound. Totals
 and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
@@ -139,6 +142,7 @@ Rows with a use but no value:
 | `mixed category` | "other fertilizer" and the like, where other households' purchases say too little; only an own purchase prices it |
 | `price as high as fertilizer` | compost in kilograms, Mali 2014-15, see below; only an own purchase prices it |
 | `unit names nothing` | the unit is missing or "other" |
+| `no price in the fit` | only with `metrology=`: the fit has no price for the input in this unit |
 | `price only in a smaller unit`, `fewer than 3 other buyers`, `bought only in other units`, `crop sale is not the seed`, `nobody bought it` | no price to be had |
 
 Rows with a value:
@@ -175,6 +179,9 @@ place level per round, with the value behind each note.
   too high.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
   wrote kilograms as sacks. All of the ten largest values look like that.
+* **Seed, Mali 2014-15.** 81 seed amounts in `plot_inputs` are 9,999.9, which looks like
+  a code for "missing" and not like an amount. Most of these uses have no value; 16 rows
+  do, 0.03 million CFA together.
 * **Herbicide in grams, Mali.** 1,000 CFA per gram in 2021-22 (27 purchases) and 40
   in 2018-19 (28). With two rounds nothing says which is off, so both are only noted.
 * **Carts.** In Burkina Faso 2018-19 a cart used and a cart bought are priced as one
@@ -205,11 +212,14 @@ purchases. Nothing in `plot_inputs` marks them.
 * `units='iu'` adds the use in kilograms or litres, where the unit states its size.
 * `market=`, `currency=` and `numeraire=` work as on other tables.
 * `holdout=` takes household ids, or `{country: ids}`. Their purchases and sales
-  then price nothing, themselves included, and their rows are still served. Compare
-  the prices they get with what they paid, and you have tested the method. That is
-  how the scores below were made.
+  then price nothing, themselves included, and no other purchase or sale is judged by
+  them. Their rows are still served, and the amounts they used still count where a use
+  is compared with what others use. Compare the prices they get with what they paid,
+  and you have tested the method. That is how the scores below were made.
 * `ll.Feature('crop_expenditures')()` stacks the three countries and takes the same
-  options.
+  options. Where `Country(...)` would raise an error because a country does not serve
+  the table, or because a fit used a withheld household, `Feature` only warns and
+  leaves that country out. If no country is left, the frame is empty.
 
 ### A Metrology fit in place of the local medians
 
@@ -234,6 +244,9 @@ household's own purchase still comes first, and all the rules above still hold.
   them, so `Price_households` is missing.
 * A fitted size needs ten purchases in the unit and ten in kilograms or litres. Ten is
   our choice, not a finding.
+* A fit that prices nothing in a round leaves many uses without a value, with the note
+  `no price in the fit`. A `FitPricesNothingWarning` names the country and the round.
+  For several countries, give a list with a fit of each.
 * With `holdout=`, a fit that used one of those households is refused.
 
 ## How good the prices are

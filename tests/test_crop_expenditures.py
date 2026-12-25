@@ -1,7 +1,7 @@
 """``crop_expenditures`` (GH #2395): what crop inputs cost, and what those used were worth.
 
 The first part runs the calculation on small made-up tables.  The second reads the served tables
-of Burkina Faso, Mali and Niger, and skips only where a source file is not held.
+of Burkina Faso, Mali and Niger, needs credentials (``requires_s3``), and skips only where a source file is not held.
 """
 import json
 import warnings
@@ -158,6 +158,7 @@ def test_an_own_price_far_off_gives_way_unless_the_same_wrong_unit_is_on_both_si
     other = buyers(5, 100)
     low = of(table([line('h', 100, 100, 100), *other]), 'h')
     assert (low.Price, low.Price_source, low.Value) == (100, X.LOCAL, 10000) and X.REPLACED in notes(low)
+    assert low.Price_households == 5                                     # it bought too, and is not one of them
     high = of(table([line('h', 10, 20000, 10), *other]), 'h')            # used what it bought
     assert (high.Price, high.Value, notes(high)) == (2000, 20000, [X.TOO_HIGH])
     more = of(table([line('h', 21, 20000, 10), *other]), 'h')            # used over twice of it
@@ -187,6 +188,9 @@ def test_a_unit_that_a_cluster_uses_for_something_smaller_gives_no_value():
     assert seen[X.DOUBTFUL]['rows'] == 1
     two = [r for r in rows if r['i'] != 'c2']
     assert of(table(two), 'h').Price == 20000
+    def among(n):                                                        # the three low ones among n purchases there
+        return of(table([*rows, *buyers(n - 3, 20000, u='Sac', prefix='n')]), 'h')
+    assert notes(among(6)) == [X.DOUBTFUL] and among(7).Price == 20000   # half of them is enough
 
 
 # --- units ------------------------------------------------------------------
@@ -455,6 +459,30 @@ def test_a_withheld_household_prices_nothing_and_is_still_served():
     assert pd.isna(of(table([seeds('Mil')], sold, held_out={'s0'}), 'h').Price)
 
 
+def test_a_withheld_household_judges_no_other_purchase_or_sale():
+    """With its lines a price is far off, or a quantity beyond what others buy; without them nothing says so."""
+    sold = [sale('w', 'Mil', 10, 2000), sale('x', 'Mil', 10, 50000), *[sale(f's{k}', 'Mil', 10, 2000) for k in range(3)]]
+    paid = [line('w', 10, 1000, 10), line('x', np.nan, 10 ** 6, 10 ** 4), *buyers(28, 100)]
+    rows = [seeds('Mil'), line('r', 5), *paid]
+    whole, out = table(rows, sold), table(rows, sold, held_out={'w'})
+    assert [of(whole, i).Price_households for i in 'hr'] == [4, 29]      # x is left out
+    assert [of(out, i).Price_households for i in 'hr'] == [4, 29]        # w is left out, and x is back
+    gone = table([rows[0], rows[1], line('w', 10), *paid[1:]], sold[1:])
+    for i in ('h', 'r', 'x', 'w', 'b0'):
+        pd.testing.assert_series_equal(of(out, i).drop(['Expenditure', 'Quantity_purchased']),
+                                       of(gone, i).drop(['Expenditure', 'Quantity_purchased']))
+
+
+def test_a_withheld_seed_use_is_not_priced_at_its_own_payment():
+    rules = X.Rules(use_from_plots=(W,), payment_for_use=({'t': W, 'input': 'Seed', 'derivation': 'k'},))
+    rows = [line(i, 10, 3000, input='Seed', crop='Mil', plot='p') for i in ('w', 'k')]
+    sold = [sale(f's{k}', 'Mil', 10, 2000) for k in range(3)]
+    assert of(table(rows, sold, rules=rules), 'w').Price_source == X.FOR_USE
+    out = table(rows, sold, rules=rules, held_out={'w'})
+    assert (of(out, 'w').Price, of(out, 'w').Price_source, of(out, 'w').Expenditure) == (200, X.SALES, 3000)
+    assert (of(out, 'k').Price, of(out, 'k').Price_source) == (300, X.FOR_USE)
+
+
 def test_units_iu_adds_kilograms_where_the_label_states_them():
     out = table([line('h', 2, u='Sac (50 kg)'), line('k', 2, u='Tas'), line('p', 3, u='Litre')], units='iu')
     got = out[['Quantity_iu', 'iu', 'iu_source']].astype(object).where(out[['Quantity_iu', 'iu', 'iu_source']].notna(), None)
@@ -571,6 +599,63 @@ def test_holdout_refuses_a_fit_that_used_the_household():
         check('held_out', reports=False)
 
 
+class Served:
+    """A country whose tables are these made-up ones; with none, reading them is an error."""
+
+    name, data_scheme = COUNTRY, ['crop_production']
+
+    def __init__(self, rows=None):
+        self.rows = rows
+
+    def plot_inputs(self, waves=None):
+        assert self.rows is not None, 'read before the arguments were checked'
+        return frame(self.rows)
+
+    def cluster_features(self, waves=None):
+        return geography(('2021-22', W))
+
+    def crop_production(self, waves=None):
+        return None
+
+    def _materialization_entry(self, name):
+        return None
+
+    def _finalize_result(self, df, *args, **kw):
+        return df
+
+
+@pytest.fixture
+def stubs(monkeypatch):
+    """``serve`` takes the stub fits above as fits."""
+    monkeypatch.setattr(X, 'read_metrology', lambda m: m or {})
+    monkeypatch.setattr(X, '_state_derivations', lambda *a: None)
+
+
+def test_the_call_refuses_a_fit_that_used_a_withheld_household(stubs):
+    holdout = _check_table_kwargs(X.TABLE, holdout=['h'])['holdout']
+    fit = Fit('v', [], [(COUNTRY, 'h', 'in_fit')])
+    for kind in X.KINDS:
+        with pytest.raises(X.CropExpendituresError, match='fit it again without them'):
+            X.serve(Served(), holdout=holdout, metrology={kind: [fit]})
+
+
+def test_a_fit_that_prices_nothing_in_a_round_says_so(stubs):
+    good = dict(t='2021-22', input='Urea')
+    rows = [line('h', 5), *buyers(3, 100), line('m', 5, **good), *buyers(3, 100, prefix='u', **good),
+            line('n', 5, input='DAP'), line('o', 5, t='2014-15')]        # nobody bought anything in 2014-15
+    def said(country, waves=(W, '2021-22', '2014-15')):
+        fit = Fit('country', [dict(good='NPK', u='Kg', market=country, native_price=80., native_n=9)])
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            out = X.serve(Served([r for r in rows if r['t'] in waves]), metrology={'prices': [fit]})
+        return out, [str(w.message) for w in caught if w.category is X.FitPricesNothingWarning]
+    out, one = said(COUNTRY)
+    assert of(out, 'h').Price == 80 and notes(of(out, 'n')) == notes(of(out, 'm')) == [X.NO_FIT]
+    assert len(one) == 1 and 'prices nothing in 2021-22; uses left without a value there: 1 ' in one[0]
+    assert 'prices nothing in 2018-19, 2021-22; uses left without a value there: 3 ' in said('Mali')[1][0]
+    assert said(COUNTRY, (W,))[1] == [] and said('Mali', ('2014-15',))[1] == []
+
+
 # --- the call and the declarations ------------------------------------------
 
 @pytest.mark.parametrize('kw, error', [
@@ -654,7 +739,7 @@ SERVED = {
 }
 
 
-@pytest.fixture(scope='module', params=list(SERVED))
+@pytest.fixture(scope='module', params=[pytest.param(c, marks=pytest.mark.requires_s3) for c in SERVED])
 def served(request):
     """``(country, plot_inputs, table, purchase view)``."""
     from lsms_library import Country
@@ -774,6 +859,7 @@ def test_a_withheld_household_is_valued_from_the_others(served):
     assert len(off) > 10 and off.abs().median() < .405
 
 
+@pytest.mark.requires_s3
 def test_feature_serves_both_views_of_every_country():
     import lsms_library as ll
     f = ll.Feature(X.TABLE)

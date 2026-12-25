@@ -394,6 +394,12 @@ So the rules of §4.10 took 29 wrong rows and no right one off the top. (The oth
 
 Before the compost rule Mali 2014-15 had 94.6% and 144. Its 29 compost purchases in kilograms and grams now get no price from others; nothing else moved.
 
+**What a withheld household still influences** (changed after the review of #2470). Its sales, and its purchases, now leave before the others are judged: the ten-times screen on sales and Site Q on purchases. Before, a withheld sale helped to set the median that decides which other sales are far off; the review counted 13 to 15 rows per draw in Mali 2014-15. In one draw per country I compared every column with the old code: 20 rows of Mali differ (13 yam seed 2014-15, 7 `Other inorganic` in `Sac` 2017-18), none in the other two.
+- Four draws in each country: the table with `holdout=` is the same, row for row, as with those sales and purchases taken out of the source tables beforehand. (Rows that a withheld household has only for a purchase, 90 to 1,272 per draw, exist only with `holdout=`.)
+- The *amounts used* by withheld households still count where a use is compared with other uses (Site Q on `Quantity`, 100 times the usual), because their rows are served. Taking the households out altogether changes 0 to 6 of the other households' rows per draw, of 28,000 to 53,000: 2, 0, 0, 2 in Burkina Faso, 6, 4, 2, 3 in Mali, 1, 0, 1, 0 in Niger.
+- **The published scores do not change.** Repeated with the old and the new code on the same four splits, every figure in the table above is the same. Of the 150,264 prices behind it 3 moved: two purchases of `Other inorganic` in `Sac` in Mali 2017-18, from 204 to 220 CFA, and one of rice seed in Niger 2021-22, from 155 to 150. The scores hardly use sales, so they could not show the old order.
+- Without `holdout=` both views are the same frame as before, cell for cell, in all three countries.
+
 As agreed, no score uses the plot answers any more, since they now mark rows. The test cannot see inputs nobody buys, seed priced by crop sales, or wrong quantities.
 
 Burkina Faso on the trial's own folds, this table / the trial's column A on the rows it shares:
@@ -451,6 +457,7 @@ For example, a 50 kg sack in cluster 104, 2021-22: the fit says 19,709 CFA from 
 - **What Metrology would still need** is a public `capeau_dercon_purchases(view)`, about the size of `_fit_sales.py`. That belongs with GH #2210, not here; draft text in §16.
 - **A size must be refused in two ways.** For manure, 2018-19, `Charrette` comes out at 60 kg from 105 purchases with `factor_anchor_n` = 1: refused by a floor on that count. But for urea `Charrette` comes out at 1.5 kg with 33 anchors and only 7 purchases. So the floor must be on both `factor_anchor_n` and `factor_n`, and a fitted size below 10 purchases or 10 anchors is refused. **Settled**; the guide says that the number is a choice, not a finding.
 - **The fit counts reports, not households, and includes the asking household.** `price_n` cannot fill `Price_households`, which stays NA; a fitted price has to be labelled as such.
+- **A fit that prices nothing in a round says so.** The rows had the note `no price in the fit`, and `attrs` counted them, but the total fell in silence: with a fit of Niger, Burkina Faso 2021-22 drops from 293.8 to 227.8 million (5,974 uses). Now `FitPricesNothingWarning` names the country and each such round, so a fit of one round used on several is named too. A round without payments (Niger 2011-12, 2014-15) is not named, since no fit could be made for it. The warning does not appear when the fit prices at least one row of the round.
 - **`holdout=` cannot un-train a fit.** With both given, the adapter compares the withheld households with the fit's own reports and refuses if any was used. A fit made without them is accepted.
 - **Places.** Today each place level is one fit, so `metrology=` also accepts a list, narrowest first. PR #2312 (read at `360bfbf78`) leaves the contract file unchanged and pools national to village prices in one fit; one fit is then enough, and nothing here changes.
 
@@ -535,6 +542,8 @@ Left as it is, for Sue to know:
 - three of the 91 manure rows had a sound own price (§4.10);
 - compost and `Other organic`, Mali 2017-18, are priced as high as fertilizer too: 40.4 million (§4.10). Compost in Kg, Mali 2014-15, is settled.
 
+Two findings about Mali 2014-15 that belong to `plot_inputs`, not here. 81 seed amounts are 9,999.9, which looks like the code for "missing" (54 rows of this table, 16 of them with a value, 0.03 million together); the guide says so. And the survey asked what was paid for seed (`s1eq06`, 3,396 lines with an amount, 17.3 million by my count); `plot_inputs` does not serve it, so this round has no `Expenditure` for seed.
+
 ## §12 What I could not check
 
 - Whether a `Charrettée` and a `Charrette` are physically the same load. No document says.
@@ -559,6 +568,12 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 - *Faults* (at `e8f60aab3`; the module and its tests are the same since). 62 single faults in `crop_expenditures.py`, each noticed by the made-up rows alone. The first runs found gaps, now closed: 7 rules that no test covered, 2 conditions that did nothing (removed), and the joining of correction keys.
 - *Neighbours*, cold. Before the merge (`e8f60aab3`): 1,165 passed, 3 skipped. After it (`cf691c691`): 1,600 passed, 5 skipped, 7 failed. One of the seven was real: the payments head brings a list on which every public function says how it treats a frame of several countries, and `implausible_purchases` was not on it. It judges each country alone; the list now says so, with a made-up pair of countries that fails when the country is left out. The other six were food builds of GhanaLSS and Malawi killed for want of memory. With one worker each, at `b2e038cc0`, their files pass whole: `test_purchase_gap_valuation.py` 126 passed, `test_feature_attrs_carriers.py` and `test_pooled_country_transforms.py` together 303 passed.
 - *The compost rule* came after all of this, as `a2401413d` on `6c6532696`. The checks ran on that code just before the commit; after them one test was renamed and this text written. Six tests more make 107: 79 on made-up rows and 28 on the served tables, built cold: all pass. 14 faults more make 76, each noticed by the made-up rows alone (two of them only after the renaming: the fault run leaves out tests with a country in their name). Hash probe against `785bec4dd`: 0 of 485 country tables, 0 of 2,077 wave tables and 0 of 49 fingerprints moved; the control moves 485, 2,059 and 49. `test_derivations.py`, `test_schema_consistency.py`, `test_pooled_country_transforms.py` and `test_feature_attrs_carriers.py`: 666 passed. The other neighbours were not run again; nothing outside this module and its registry entries changed.
+- *After the review of #2470.* The review found two failing tests that name what this table extends and that I had not run: the options page must come from `scripts/gen_data_method_docs.py`, and the new `attrs` record belongs on the list in `test_gh1136_roster_derived_attrs.py`. Both are done. It also named four rules without a test; they have one now, as do the two changes above. That makes 111 tests (83 on made-up rows, 28 on the served tables) and 85 faults. All checks ran on this code just before the commit, built cold in private roots:
+  - this table's tests: 111 passed; the 85 faults: each noticed by the made-up rows alone;
+  - 41 other test files that name what the table extends or the code it touches, with data: 3,101 passed, 3 skipped, none failed;
+  - hash probe against `785bec4dd`: 0 of 485 country tables, 0 of 2,077 wave tables, 0 of 49 fingerprints; the control moves 485, 2,059 and 49;
+  - the options page is what the generator writes, and `mkdocs build --strict` passes;
+  - the whole unit tier, with no credentials and no data at all: 23,767 passed, 7,671 skipped, none failed. A first run had failed on this table's 28 data tests: they lacked the mark `requires_s3`, so they would have failed in CI too. (The review's machine held data and could not see this.) They have the mark now. With credentials all 111 still run and pass. The 41 files, the faults and the probe ran before the marks were added; the module did not change after them.
 - *Merge.* For the three countries the payments branch changes notes and descriptions only: a paragraph in Burkina Faso's `CONTENTS.org`, the wording of one test in the Mali and Niger registries, a sentence in `data_info.yml`. It also brings development `555f16471`. Before and after the merge (`e8f60aab3` and `f661d338c`), both built cold in private roots, `plot_inputs`, `crop_production`, `cluster_features` and both views of this table are the same frame, cell for cell, in all three countries (`arm.py`, `armcmp.py`). So the totals and scores above stand.
 
 **When the table is widened** to the other EHCVM countries, two things in the payments branch matter: sixteen corrected payments of Côte d'Ivoire carry a `Derivation` key, which has to be placed in `PAYMENT_CLASSES` (a test compares, for the countries served), and 13 payments of 9,999 are missing, so those purchases have a quantity and no payment.
@@ -577,7 +592,8 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 >
 > - `Expenditure` is what was paid, as recorded. `Value` is what the use was worth: at the household's own price, else the median of at least three other households nearby, else (seed only) at what others sold the crop for. Each row says which, and how many households stand behind it.
 > - A row whose value cannot be trusted has none, and `Price_note` says why. Every note is counted in `attrs`. In Mali 2014-15, for example, compost in kilograms was bought at the price of fertilizer, and some of it probably is fertilizer. So 21 uses have no value, and households that bought compost keep their own price.
-> - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. `holdout=` hides households, to test any method on the same payments.
+> - `metrology=` puts a Metrology fit in the place of the local medians or of the unit sizes. If the fit has no price at all for a round, a warning says so.
+> - `holdout=` hides households, to test any method on the same payments. Their purchases and sales price nothing, and nobody else's are judged by them.
 >
 > **Medians and most rows are sound; totals are not.** Of the ten largest values in each of the ten rounds, 38 of the 66 that could be judged are wrong or doubtful, because of wrong units or digits in the survey. The guide says so at the top.
 >
@@ -598,7 +614,7 @@ Tests, each with a mutant that must fail: own household left out; 3 others; `Dis
 >
 > **Caches:** no hash moves against #2463: 0 of 485 country tables, 0 of 2,077 wave tables, 0 of 49 build fingerprints. A no-op statement in `df_data_grabber`, as a control, moves 485, 2,059 and 49.
 >
-> **Tests:** 107 for this table: 79 on made-up rows and 28 on the served rounds, which hold the totals above. 76 deliberate faults in the module, one at a time, each make a test fail. The tests of the code it touches pass too (about 1,600), some of them only when given more memory.
+> **Tests:** 111 for this table: 83 on made-up rows and 28 on the served rounds, which hold the totals above. 85 deliberate faults in the module, one at a time, each make a test fail. 41 other test files that name what the table extends or the code it touches pass with data (3,101 passed, 3 skipped). The whole unit tier passes without credentials or data (23,767 passed, 7,671 skipped).
 >
 > Rules, evidence and what could not be checked: `.coder/ledger/2395-crop-expenditures.md`. Guide: `docs/guide/crop-expenditures.md`.
 >
