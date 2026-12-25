@@ -8,6 +8,7 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 | `Expenditure` | the amount recorded for the item, over that item's own window |
 | `RecallWindow` | the window the questionnaire asks about; one month is written `30 days` |
 | `Answer` | Ethiopia and Nigeria: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
+| `Derivation` | Uganda: filled only where the library computed the amount; see [Uganda](#uganda) |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
 before you add items together.
@@ -17,8 +18,8 @@ before you add items together.
 | Ethiopia | `30 days` or `12 months`, by item. The forms before 2021-22 say "one month" |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
+| Uganda | `30 days` or `12 months`, by item. The 12-month items (clothes, furniture, school fees and so on) are new since 2026-12-24 |
 | Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items, and 2023Q3 and 2024Q1 no 6-month items |
-| Uganda | `30 days`. The forms' 365-day list (clothes, furniture, school fees and so on) is not in this table |
 
 
 An item the household did not buy has no row. It is not served as 0.
@@ -198,15 +199,48 @@ A total over all items is not comparable with the earlier rounds.
 
 ## Uganda
 
+**Do not add up all of a household's rows.** The table has two lists: what was spent in the last
+30 days, and what was spent in the last 365 days. Before 2026-12-24 it had only the first. For the
+same total as before, keep that list:
+
+```python
+df = ll.Country('Uganda').nonfood_expenditures()
+monthly = df[df['RecallWindow'] == '30 days']
+```
+
 Amounts are what was bought, taken from own production and received free, added up. They
 include the rent an owner-occupier would have paid.
 
-In 2018-19 and 2019-20 the form also asks for the household's total health spending. The total
-is not in this table, because it would count the same spending twice. Where it is more than the
-health items add up to, the difference is `Health Expenditure, Not Itemised`, and `Derivation`
-says so on those rows. In 2005-06 the same item is an amount the form recorded as not split, so
-`Derivation` is empty. To see the recorded totals:
+The later forms also ask for the household's total health spending (2018-19 and 2019-20) and total
+education spending (2015-16 on). The totals are not in this table, because they would count the
+same spending twice. Where a total is more than its items add up to, the difference is
+`Health Expenditure, Not Itemised` or `Education Expenses, Not Itemised`, and `Derivation` says so
+on those rows. In 2005-06 both items are recorded amounts, so `Derivation` is empty: codes 506 and 610,
+which the form does not print. The file labels 506 "combined (health + medical care)", and
+610 completes the education total of the per-child questions. To see the recorded totals:
 
 ```python
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
 ```
+
+Some education totals are wrong, often by a digit too many. The form also asks for education spending
+child by child. Where those answers equal the items, or the total is about ten times (8 to 12
+times) what they add up to, there is no `Education Expenses, Not Itemised` row: 86 households, UGX 539
+million. To see them, with the recorded total:
+
+```python
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')
+```
+
+Some items have another name here than in the released files, because the amounts contradict the
+file's label:
+
+| code | label in the file | served as |
+|---|---|---|
+| 506, in 2018-19 and 2019-20 | Total expenditure on health | `Transport to and From Health Facility` |
+| 4651, in 2019-20 | Maintenance and repair of vehicles | `Public Transport (Bodaboda/Bicycle)` |
+| 2011, 2021 and 2031, in 2018-19 | men's, women's and children's clothing, second hand | the same, `New` |
+
+2018-19 has no utensils, public transport, airtime, mobile money, internet or detergent in the
+released files, so its total is not comparable with other rounds.
