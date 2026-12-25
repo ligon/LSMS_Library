@@ -81,18 +81,39 @@ def asked_after(name, variable):
     return dict(ask=route(((name, variable), [1])))
 
 
-def visit_record(t, form, id_column, files, gate=None):
+def visit_record(t, form, id_column, files, gate):
     """1 where the release shows that an agriculture visit reached the household, else 0.
 
-    ``files``: ``(path, id column)`` of the sections the form prints for that
-    visit alone; a row in one of them is a record of it.  So is an answer to
+    ``files``: the sections the form prints for that visit alone; a row in one
+    of them is a record of it.  So is an answer to
     ``gate``, the visit's own crop gate in ``form``.
     """
     held = set()
-    for path, column in files:
-        held |= set(_format_agsec_hhid(raw(path)[column], t))
+    for path in files:
+        held |= set(_format_agsec_hhid(raw(path)[id_column], t))
     shown = _format_agsec_hhid(form[id_column], t).isin(held)
-    return (shown if gate is None else shown | form[gate].notna()).astype(int)
+    return (shown | form[gate].notna()).astype(int)
+
+
+def with_visits(t, form, id_column, sections_1, sections_2, crops, animals):
+    """``form`` (AGSEC1) with the record of each visit, for the waves that have
+    crop gates and release no response code of a visit: 2009-10, 2018-19, 2019-20.
+
+    ``visit_1`` / ``visit_2``: :func:`visit_record` on the files of Sections 3, 4
+    and 5, which are split by visit (``sections_1``, ``sections_2``; written out in
+    the wave script, because the cache follows literal paths only), and on that
+    visit's gate in ``crops``.  ``animals_asked``: a record of visit 1, at
+    which the ``animals`` gates are served, or an answer to any of them.
+    """
+    out = form.assign(visit_1=visit_record(t, form, id_column, sections_1, crops[0]),
+                      visit_2=visit_record(t, form, id_column, sections_2, crops[1]))
+    return out.assign(animals_asked=(out['visit_1'].eq(1)
+                                     | form[list(animals)].notna().any(axis=1)).astype(int))
+
+
+VISITS = {1: ('visit_1', [1]), 2: ('visit_2', [1])}
+ANIMALS_ASKED = ('animals_asked', [1])
+RECORDS = ['visit_1', 'visit_2', 'animals_asked']
 
 
 def if_visited(routing, visited):
