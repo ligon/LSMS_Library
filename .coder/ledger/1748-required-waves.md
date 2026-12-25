@@ -85,3 +85,25 @@ At `132bdcdc0`, all 237 selected tests passed across eight files, including
 six legacy target cases. At `763f6fa10`, all 13 year-label cases passed,
 including the six earlier failures at the fallback plus the direct Wave
 reader. The latter now returns the same text year as the logical visit.
+
+### Publication during the final country fallback
+
+The last Make or script attempt can also see a new country file while
+its own producer writes nothing. At `36505fc13` a second process could
+supply A alone or supply B from different inputs during a B-only request.
+In both cases a new country cache could claim B with the caller's hash.
+A Make backend call could even return A. The seven independent timing
+failures reproduced on development at `0cd8a9241`.
+
+For a changed live country file, check its stamps and read the data
+through one file descriptor. A marked snapshot must match this table's
+inputs and cover the original request. Treat it as a read, preserving
+its own coverage and audit evidence. An unmarked country producer can
+still build a sparse answer. The unchanged incumbent rule (#1288) and
+the private output paths remain separate.
+
+All 16 timing cases passed after the change. Four additional cases
+failed before the fix and passed afterwards. The eight committed cases
+cover matching, short, different-input and unverifiable publications
+for both Make and a direct country script. A valid peer covering an
+extra, empty wave keeps its original manifest.

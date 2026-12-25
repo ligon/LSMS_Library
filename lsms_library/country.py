@@ -66,7 +66,7 @@ from .local_tools import (
     _MALI_PREPARED_CROP_MONTHS_KEY,
     _ETHIOPIA_PREPARED_CROP_MONTHS_KEY,
     _BUILD_DROPS_KEY,
-    _CACHE_HASH_KEY,
+    _CACHE_HASH_KEY, _CACHE_WAVES_KEY,
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
@@ -9235,8 +9235,11 @@ class Country:
             legacy/default/JSON calls retain the original defaults.
             """
             legacy_wave = _with_output and wave is not None and not wave_only
+            live_country = _with_output and wave is None and build_root is None
 
-            def result(value, produced=False, *, retained_empty=False):
+            def result(value, produced=False, *, retained_empty=False, snapshot=False):
+                if live_country:
+                    return value, produced, snapshot
                 if legacy_wave:
                     # A private zero-row output carries stronger evidence than
                     # an arbitrary public path or a successful exit (#1829).
@@ -9523,9 +9526,10 @@ class Country:
                 if output_path.suffix == ".json":
                     with open(output_path, "r", encoding="utf-8") as json_file:
                         return result(json.load(json_file), produced)
-                country_candidate = legacy_wave and output_path == country_output
+                country_candidate = output_path == country_output
                 footer = None
-                if legacy_wave:
+                snapshot = False
+                if legacy_wave or (live_country and produced):
                     # A peer can publish a different wave or a build from
                     # different inputs while our script exits successfully
                     # without writing anything. Admit and read the same file.
@@ -9533,12 +9537,19 @@ class Country:
                         footer = _CountryCacheFooter(stream)
                         if country_candidate:
                             covered = footer._country_coverage_manifest()
-                            if covered is not None and str(wave) not in covered:
-                                return None
+                            needed = requested_wave_set if live_country else {str(wave)}
+                            if _CACHE_WAVES_KEY in footer.metadata:
+                                if covered is None or not needed.issubset(covered):
+                                    return None
                             if _CACHE_HASH_KEY in footer.metadata:
                                 expected = self._table_cache_hash(method_name, list(self.waves))
                                 if footer._country_hash_grade(expected) != "fresh":
                                     return None
+                                snapshot = live_country
+                            elif live_country and covered is not None:
+                                # A marked publication needs a verifiable source.
+                                # Legacy country producers write unmarked files.
+                                return None
                         elif sibling and not retained:
                             # Shared PP/PH output is eligible only when all
                             # its visits still match the launch stamp (#1829).
@@ -9586,7 +9597,7 @@ class Country:
                 # Replay only a result this invocation will actually use.
                 _replay_wave_stamp(output_path, self.name, method_name, wave,
                                    footer=footer, physical_rows=len(df_local))
-                return result(mapped, produced, retained_empty=retained_empty)
+                return result(mapped, produced, retained_empty=retained_empty, snapshot=snapshot)
 
             output = None
             if makefile_path is not None:
@@ -10410,6 +10421,7 @@ class Country:
                 except Exception:
                     use_owned_script = False  # uncertain stage route: keep legacy fallback
             fallback_provenance = None
+            snapshot = False
             if use_owned_script:
                 # An author declares this independent producer, not just
                 # the existence of a script or a plausible Make graph.
@@ -10423,7 +10435,7 @@ class Country:
             else:
                 if evict_country_cache:
                     self._evict_stale_country_cache(method_name)
-                country_fallback, produced = run_make_target(
+                country_fallback, produced, snapshot = run_make_target(
                     method_name, wave=None, _with_output=True)
             # A country builder that produced an output remains responsible
             # for its whole request. Its internal concatenation is opaque
@@ -10438,6 +10450,13 @@ class Country:
                 if country_fallback:
                     return result(country_fallback, waves)
                 return result({}, waves)
+            if snapshot:
+                # A peer published during the last Make/script attempt (#1748).
+                # Its own stamp answers this request. Do not replace it with
+                # our expanded build set or our audit metadata (#891).
+                if not _with_coverage:
+                    return self._restrict_to_waves(country_fallback, waves)
+                return country_fallback, None, [], None, None
             if isinstance(country_fallback, pd.DataFrame) and not country_fallback.empty:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache

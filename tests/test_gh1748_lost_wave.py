@@ -782,3 +782,56 @@ def test_a_peer_cannot_turn_an_unchanged_stale_wave_into_new_output(
         holder.wait()
     monkeypatch.delenv("LSMS_NO_CACHE", raising=False)
     assert survey.facts() == {A: 1., B: 99.}
+
+
+@pytest.mark.parametrize("producer", ["make", "script"])
+@pytest.mark.parametrize("peer", ["short", "foreign", "unverifiable", "current"])
+def test_last_country_fallback_checks_the_result_it_would_publish(
+        survey, monkeypatch, producer, peer):
+    """An unrelated publication can land *during* the last no-op fallback."""
+    import pandas as pd
+
+    country_dir = survey.script.parents[2] / "_"
+    country_script = country_dir / "facts.py"
+    survey.script.write_text("# no output from B\n")
+    if producer == "script":
+        (country_dir / "Makefile").rename(country_dir / "disabled")
+        country_script.write_text("# no output from the country script\n")
+    own_key = survey.country()._table_cache_hash("facts", [A, B])
+    assert own_key
+    original, calls = subprocess.run, []
+
+    def run(argv, *args, **kwargs):
+        if len(argv) < 2:
+            return original(argv, *args, **kwargs)
+        if argv[1] == str(survey.script):
+            calls.append("wave")
+        elif calls == ["wave"] and (
+                (argv[0] == "make" and argv[-1] == str(survey.country_file))
+                or argv[1] == str(country_script)):
+            # Make sees a file and exits without running a rule. The
+            # script variant also exits successfully without writing.
+            calls.append("country")
+            assert not survey.country_file.exists()
+            visit = A if peer == "short" else B
+            frame = pd.DataFrame({"t": [visit], "i": ["peer"], "x": [88.0]})
+            survey.country_file.parent.mkdir(exist_ok=True, parents=True)
+            key = {"foreign": "different-inputs", "unverifiable": None}.get(peer, own_key)
+            L.to_parquet(frame.set_index(["t", "i"]), survey.country_file,
+                         absolute_path=True, cache_hash=key,
+                         cache_waves=[A, B] if peer == "current" else [visit])
+        return original(argv, *args, **kwargs)
+
+    monkeypatch.setattr(C.subprocess, "run", run)
+    if peer == "current":
+        assert survey.facts([B]) == {B: 88.0}
+        # The peer also covered an empty A. Keep that publication intact.
+        assert L.read_parquet_cache_waves(survey.country_file) == [A, B]
+        assert survey.facts([B]) == {B: 88.0}
+    else:
+        with pytest.raises(C.LostWaveError) as failure:
+            survey.facts([B])
+        assert failure.value.waves == (B,)
+        if L.read_parquet_cache_hash(survey.country_file) == own_key:
+            assert B not in L.read_parquet_cache_waves(survey.country_file)
+    assert calls == ["wave", "country"]
