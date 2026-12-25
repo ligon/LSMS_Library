@@ -2621,9 +2621,13 @@ needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51
   the amount used on the plot.  Payment divided by it is a price only if all of it was bought.
 - On the 7 plots with one product in both fertilizer slots the two payments are added, as the two amounts
   are (ruling of 2026-10-23 above).  Four of the seven pairs have the same amount and the same payment.
-- *Possibly one payment written on several plots.*  Of the household-inputs paid for on two or more plots
-  (108 / 575), 21 / 153 have the same payment on each.  Mostly the amounts are the same too.  In 1 / 15 the
-  amounts differ, for example 5 and 15 kg of urea at 7,500 each.  The form asks per plot, so all are served.
+- *Possibly one payment written on several plots.* Of the household-inputs (seed by crop) paid for on two or
+  more plots (108 / 577), 21 / 152 have the same payment on each.  If each were one purchase, 0.6 / 4.9
+  million shillings would be counted more than once (2 / 3 percent of the wave).  In 1 / 15 the amounts
+  differ, for example 5 and 15 kg of urea at 7,500 each; in the others the amount is the same too, so the
+  price says nothing.  The amount per hectare leans to a payment for each plot: 1.2 times the usual rate of
+  households with one plot, against 0.6 times if the amount was meant once for all plots.  Some may still be
+  one purchase.  The form asks per plot, so all are served.
 
 *Payments that look wrong are served as recorded.*  Against the usual price of the same input, crop
 and unit in the same wave (at least 5 purchases), 10 / 74 payments are 10 times too high or more and
