@@ -4,6 +4,8 @@ Country: Tanzania
 Logical Table Waves:
   household_geovariables: ['2008-09', '2010-11', '2012-13']
   plot_geovariables: ['2008-09', '2010-11', '2012-13']
+  # GH #2290: 2008-09 is the first round, so it has no earlier location to compare with.
+  household_residence: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
 
 # The ordinary crop route has one reviewed Python recipe per physical Wave.
 # GH #2097: the shared 2008-15 folder produces crop_production too (one
@@ -32,8 +34,8 @@ Independent Wave Leaves:
       "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "d710f49fd72c9f417057c234352dcdd98c17196923d5ffdfa6ac59ca0eafdcfd"
-      "2020-21": "ec2adefc84e4e7b7a77497a709604d39fbbc154837333481bac4c2702a50d1a9"
+      "2019-20": "e9d7e65b85c5d0c909c1a35a24474233f31f4d06c65969990ece9592a3813378"
+      "2020-21": "6526973b65c699de28b888974da73ba48264098cd7b99e1bc737a094275eba84"
   plot_labor:
     absent_alias_groups:
       "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
@@ -76,6 +78,24 @@ Data Scheme:
     DistanceToDistrictHeadquarters: float
     HouseholdElevation: float
     HouseholdSlope: float
+    materialize: make
+
+  household_residence:
+    # GH #2290: is the household recorded where it was in the previous round of its
+    # sample (BaselineWave), and which region and district does it live in now?  One row
+    # per interviewed household from the second round on.  _/tanzania_residence.py holds
+    # the rule.  `v` is the SAMPLING cluster and is not joined.  ResidenceRegion /
+    # ResidenceDistrict are the household's own current place; cluster_features' Region /
+    # District describe the sampled cluster.  No ward is served (ruling 16 of 2026-12-23).
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}      # blank: new sample
+    HouseholdStatus: str
+    ResidenceStatus: str
+    ResidenceBasis: str
+    ResidenceRegion: {type: str, optional: true}   # old address withheld in 2019-20 and 2020-21
+    ResidenceDistrict: {type: str, optional: true}
+    BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make
 
   plot_geovariables:
@@ -448,6 +468,15 @@ Data Scheme:
     # conversion between the two units is implied.
     Unit_purchased:
       type: str
+      optional: true
+    # GH #2395: what the household paid for the purchased part, in shillings as
+    # recorded (ag3a_45 / 51 / 58 / 63 / 65c, ag4a_12): blank is missing, 0 is 0.
+    # Built by _/tanzania_input_payments.py.  Seed and organic fertilizer have
+    # the amount bought beside it.  Inorganic fertilizer, herbicide and pesticide
+    # do not: the survey asks only the amount USED, which is not what was paid for
+    # where part of it was not bought.
+    Value_purchased:
+      type: float
       optional: true
     Improved: bool
     materialize: make

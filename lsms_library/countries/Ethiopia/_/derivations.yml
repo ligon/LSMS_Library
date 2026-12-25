@@ -830,3 +830,101 @@ Ethiopia::household_rainfall::2013-14-not-served:
     tests/test_gh2294_ethiopia_malawi_household_rainfall.py (the two regularities).
   contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- Household rainfall (GH #2294)"'
   since: '2026-12-23'
+
+Ethiopia::plot_inputs::payment-hundredfold:
+  waves: ['2013-14', '2015-16', '2018-19']
+  columns: [Value_purchased]
+  rule: >-
+    A fertilizer payment 100 times too large is divided by 100.  The usual price is the wave's
+    median of Birr per kg bought for that input.  A payment is divided where its price is at
+    least 30 times the usual one, and the price after dividing is half to twice the usual one or
+    within 5 percent of a price another holder of the same EA recorded for the input.  It is left
+    alone where the kg bought are 1/100 of the kg used, because there the slip is in the quantity, and
+    where the recorded price is within 15 percent of the median price the other holders of the EA
+    recorded, because then it is what the village paid.
+    The lines are 2015-16 NPS 56, Urea 19 and DAP 1; 2013-14 Urea 7 and DAP 1; 2018-19 DAP 4.  Any
+    other count stops the build.  The rule also names one line each of 2018-19 NPS, 2021-22 NPS and
+    2015-16 other inorganic fertilizer.  They were read and are served as recorded, and a new line in
+    any wave or fertilizer stops the build too.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_payment_hundredfold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_payment_hundredfold
+  raw_variables:
+    - sect3_pp_w2.pp_s3q16_a / pp_s3q16c / pp_s3q16d (Urea kg used, kg bought, Birr); pp_s3q19_a / pp_s3q19c / pp_s3q19d (DAP)
+    - sect3_pp_w3.pp_s3q16 / pp_s3q16c / pp_s3q16d (Urea); pp_s3q19 / pp_s3q19c / pp_s3q19d (DAP); pp_s3q20a_2 / pp_s3q20a_4 / pp_s3q20a_5 (NPS)
+    - sect3_pp_w4.s3q22a / s3q22c / s3q22d (DAP)
+  assumptions:
+    - text: >-
+        the payment lost its decimal point, so 14,725 is 147.25 Birr.  No document says so
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24, for the three waves (GH #2395).  Measured: the 56 NPS
+        lines cost 14.5 Birr per kg at the median after dividing (usual 14.6) and lie in 6 EAs that
+        also hold 135 ordinary lines.
+        On 84 of the 88 lines another holder of the EA recorded the divided price within 5 percent.
+    - text: >-
+        three Urea payments of 2015-16 (26,250, 26,250 and 2,625 Birr, one holder) are divided on
+        the EA's price alone: 5.25 Birr per kg after dividing, 0.44 of the usual price
+      basis: derived-from-data
+      evidence: >-
+        Two other holders of the EA recorded 5.20 to 5.30 Birr per kg on 8 lines, and this
+        holder's fourth line is 5.25.  The EA test admits no other line.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py (the keyed rows are these lines, each 1/100 of
+    the released payment; the rule run on every wave and input).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
+  since: '2026-12-24'
+
+Ethiopia::plot_inputs::seed-payment-hundredfold:
+  waves: ['2015-16']
+  columns: [Value_purchased]
+  rule: >-
+    A seed payment 100 times too large is divided by 100, by the rule of payment-hundredfold run for
+    each crop with at least five lines that have a price.  The usual price is the median Birr per kg
+    bought for the crop.  A payment is divided where its price is at least 30 times the usual one, and
+    the price after dividing is half to twice the usual one or within 5 percent of a price another
+    holder of the same EA recorded for the crop.  It is left alone where the recorded price is within
+    15 percent of the median price the other holders of the EA recorded.  21 lines, 310,242 Birr as
+    recorded; any other count stops the build.  Each line is divided before the household's lines for
+    the crop are added up, so a marked row can hold ordinary lines too.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_seed_payment_hundredfold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_seed_payment_hundredfold
+  raw_variables:
+    - sect5_pp_w3.pp_s5q05_a / pp_s5q05_b / pp_s5q08 (kg bought, grams, Birr); crop_code; ea_id; holder_id
+  assumptions:
+    - text: >-
+        the payment lost its decimal point, so 19,200 Birr for 9.6 kg of teff is 192.  No document
+        says so
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24 (GH #2395).  One holder has teff, millet and nueg on two
+        lines each, with equal kg and payments exactly 100 times apart.  15 of the 21 lines are in
+        EAs where fertilizer payments of the same wave are divided.
+    - text: >-
+        three lines pass the rule narrowly and are divided all the same: wheat, 18.91 kg for 10,800
+        Birr, 0.52 of the usual price after dividing (holder 0103010020403201); godere, 8.5 kg for
+        1,200, 0.56 (0404100070114901); berbere, 40 g for 350, 1.58, in an EA whose other prices run
+        from 5 to 333 Birr per kg (0401160010303001)
+      basis: modelling-choice
+      evidence: >-
+        Shown to the maintainer with the ruling of 2026-12-24.
+    - text: >-
+        one line is divided by the EA test alone: maize, 12.012 kg for 66,302 Birr (holder
+        0404100070102302), the largest payment of the 21.  After dividing it is 2.63 times the usual
+        price, outside half to twice
+      basis: modelling-choice
+      evidence: >-
+        One other holder of the EA paid 54.95 Birr per kg, against 55.20 here.  The EA's five ordinary
+        prices run from 3.57 to 54.95, median 21.15; the usual price of the wave is 21.0.  Found by
+        the second review of PR #2446, checked in sect5_pp_w3.
+    - text: >-
+        a price the village paid is a real one: onion at 1,700 Birr per kg (holder 0509040030200401)
+        is left as recorded
+      basis: derived-from-data
+      evidence: >-
+        The other four onion lines of the EA are at 1,500.  Of the other 21 lines, and of the 88
+        fertilizer lines, none is near the median of its EA: the closest is 0.49 of the recorded price.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py (the 21 lines are listed there by holder, crop and
+    payment, and every household's total is recomputed from section 5).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
+  since: '2026-12-24'

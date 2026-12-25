@@ -60,8 +60,9 @@ A line the survey says adds nothing is nil, not omitted: `Applied` False,
 a zero quantity, or for nitrogen a zero share (TSP, potash).
 Most nitrogen omissions are organic fertilizer (manure, compost), which is
 refused a nitrogen share by policy (GH #867): in the 14 `plot_inputs`
-countries, 27,942 of 29,136 partial nitrogen plots omit an organic line, and
-774 omit a line for a mass reason.
+countries, 27,879 of 30,274 partial nitrogen plots omit an organic line.
+For 1,099 plots, a missing quantity or unit, a currency unit or a missing
+conversion factor prevents conversion to mass. A plot can be in both groups.
 **A `partial` total is a lower bound only where an omitted line was an
 application.** A seed line with no quantity can be a crop on which no seed
 was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
@@ -69,7 +70,7 @@ roster and does not carry the answer to "Did you use any seed or seedlings
 for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
 plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
 household answered "No". Nigeria has the same, much smaller: 2 of its 789
-partial seed plots, and 230 of its 25,693 `none` seed plots, omit only lines
+partial seed plots, and 230 of its 25,701 `none` seed plots, omit only lines
 the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
 A "plot" is the transform's own key. Where a country has no plot level
@@ -183,6 +184,45 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
+
+### Plot labour: two rounds serve hired days only
+
+`plot_labor` has one row per plot and labour source (`family`, `hired`,
+`other`). Two rounds serve hired labour alone, so their plot and household
+totals, `transformations.total_labor_days` included, leave out most of the
+work. Do not compare them with the other rounds:
+
+| round | why there is no family row |
+|---|---|
+| Nigeria 2023-24 (`t = '2024Q1'`) | the form asks days *per week*, and no released file gives the number of weeks |
+| Uganda 2018-19 | the released files hold no family days |
+
+Check a frame before you add up its sources:
+
+```python
+import lsms_library as ll
+
+labor = ll.Country('Nigeria').plot_labor()
+labor.groupby(['t', 'source'])['PersonDays'].sum().unstack()
+```
+
+In Nigeria 2023-24 a plot with no hired row was not reported as hiring. It is
+not a plot without work. Exchange labour is left out too, because the release
+holds it only for plots that also hired.
+
+**The days cover two different windows.** On 710 of the 3,434 plots they are
+counted from the household's last phone interview (median 63.5 days), on the
+others from the planting visit (median 188 days). The 710 rows carry
+`Nigeria::plot_labor::w5-hired-since-last-phone-call` in `Derivation`, next to
+the key for workers times days, which every row of the round has. For the
+season, their days and pay are a lower bound. `Wage` in this round includes the
+estimated value of pay in kind, without food.
+
+```python
+c = ll.Country('Nigeria')
+c.derivation_inputs('Nigeria::plot_labor::w5-hired-since-last-phone-call')
+c.derivation_inputs('Nigeria::plot_labor::w5-family-days-per-week')  # the family answers
+```
 
 ### Malawi's harvest values need their check column
 
@@ -418,6 +458,9 @@ A table is monetary for every country once one of its columns is declared moneta
 `plot_features` became so with Niger's parcel values and rents, so its pooled frame has
 a `currency` index level everywhere; `currency=None` leaves it out
 ([details](niger-parcels.md#they-add-a-currency-level-to-the-pooled-table)).
+`numeraire=` converts only the columns declared monetary: raw answers served under their
+question codes, such as Malawi's `ag_h10` or Burkina Faso's `s16bq09c`, stay in local
+currency although the row carries the new label.
 
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
@@ -495,16 +538,32 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
   The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
-  `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
+  `{country: declaration}`; a country left out has none, and a name with no rows in the frame
+  brings an `UnmatchedCountryWarning`. Definitions (the `groups=` and `weights=`
   of the food scores) may be shared, or given as `{country: definition}`.
 - **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
   They pass each country's unit declarations; a direct call uses only those you give it.
-- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
-  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+- **Counts in `attrs`** from `food_quantities_from_acquired`, `food_prices_from_acquired`,
+  `food_expenditures_from_acquired` and `nb_plots` are a plain record on a country's own
+  table. On a frame with a `country` level, each country has a separate record.
+
+  ```python
+  one = ll.Country('Mali').food_acquired()
+  food_quantities_from_acquired(one).attrs['kg_factor_sources']['metric']          # Mali's count
+  food = ll.Feature('food_acquired')(['Mali', 'Niger'])
+  food_quantities_from_acquired(food).attrs['kg_factor_sources']['Mali']['metric']  # the same count
+  ```
+
+  `sale_kg_check` keys its counts by country even on a country's own table. On a one-country
+  slice of a pooled frame, `food_kg_factors` gives a plain record unless `unit_kg=` or
+  `no_kg=` is keyed by country. Likewise, `food_acquired_valued` gives plain valuation counts
+  on that slice unless `geo=` has a country level. Empty slices have no country to select
+  from those declarations or geography tables.
+
+  `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
   Inside them, a count by wave is kept by country: `survey_kg_rows_by_wave` is
-  `{country: {wave: n}}`, and so is every `by_wave`. On a frame with one country,
-  `food_acquired_valued` keeps `country` in the index but gives its counts without it.
+  `{country: {wave: n}}`, and so is every `by_wave`.
 - **Two small differences from a country's own table.** Malawi's own `crop_production` calls the
   crop level `crop`, and `Feature` calls it `j`. `median_price_valuation(Country('Malawi').crop_production(), ['v'])`
   therefore raises until you rename the level. And `Feature` drops Niger's `visit`, which moved

@@ -1901,9 +1901,13 @@ def inputs_survey_kg_estimate(wave):
 # crop / unit labels arrive as the strings the harmonize_* tables key on):
 #   2011-12  ecvmaas2c_p1  : (hid, crop, input-type) — as02cq02 input,
 #                            as02cq04 crop, as02cq05a/b qty+unit,
-#                            as02cq03 purchased(1/2), as02cq08a purchased qty.
-#   2014-15  ECVMA2_AS02CP1: same layout, UPPERCASE columns (AS02CQ*),
-#                            i from (GRAPPE, MENAGE).
+#                            as02cq03 used(1/2) gate, as02cq07 purchased(1/2),
+#                            as02cq08a purchased qty (in the unit of use),
+#                            as02cq08b amount paid, FCFA.  ecvmaas3c_p1 is the
+#                            same for the 2010/11 dry season (as03cq*).
+#   2014-15  ECVMA2_AS02CP1: UPPERCASE columns (AS02CQ*), i from (GRAPPE,
+#                            MENAGE, EXTENSION).  Not the same question 8:
+#                            AS02CQ08B is the purchase UNIT, AS02CQ08C the FCFA.
 #   2018-19  s16b_me_ner2018: (grappe, menage, input-type) — s16bq01 input
 #                            (crop embedded in seed label -> harmonize_seed_crop),
 #                            s16bq03a/b qty+unit, s16bq05 purchased(Oui/Non),
@@ -1988,6 +1992,180 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
             + numeric.astype('Int64').astype('string'))
 
 
+# Answers of the 2011-12 input lines that are served as missing (GH #2395 and #2475, maintainer
+# 2026-12-24).  The dry season, December 2010 to May 2011 (3C), is the EARLIER one; the rains of 2011
+# (2C) follow it, although they come first on the form.
+PURCHASE_IN_BOTH_SEASONS = 'Niger::plot_inputs::purchase-in-both-seasons'
+USE_IN_BOTH_SEASONS = 'Niger::plot_inputs::use-in-both-seasons'
+UNIT_CODE_AS_QUANTITY_BOUGHT = 'Niger::plot_inputs::unit-code-as-quantity-bought'
+#: Key -> the columns that are missing on its lines.
+_ECVMA_2011_WITHHELD = {
+    PURCHASE_IN_BOTH_SEASONS: ['Quantity_purchased', 'Value_purchased'],
+    USE_IN_BOTH_SEASONS: ['Quantity'],
+    UNIT_CODE_AS_QUANTITY_BOUGHT: ['Quantity_purchased'],
+}
+#: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
+_ECVMA_2011_RULED = {
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 84, USE_IN_BOTH_SEASONS: 80, UNIT_CODE_AS_QUANTITY_BOUGHT: 350},
+    '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: 215},
+}
+#: Section -> the prefix of its variables and its file.
+_ECVMA_2011_INPUTS = {'2C': ('as02cq', 'ecvmaas2c_p1.dta'), '3C': ('as03cq', 'ecvmaas3c_p1.dta')}
+
+
+def _ecvma_2011_answers(raw, section):
+    """The used lines of one section's numeric read, under names common to both sections."""
+    prefix, _ = _ECVMA_2011_INPUTS[section]
+    names = {'line': '02', 'used': '03', 'crop': '04', 'use': '05a', 'unit': '05b',
+             'bought': '08a', 'paid': '08b'}
+    out = raw[['hid'] + [prefix + q for q in names.values()]].set_axis(['hid', *names], axis=1)
+    return out[out['used'].eq(1)].apply(pd.to_numeric, errors='coerce')
+
+
+def _ecvma_2011_repeated(rainy, dry):
+    """The purchases of 2C that 3C has too: one row each, with the rows of the two files, ``row`` and
+    ``row_3c``, and the uses, ``use``, ``unit``, ``use_3c`` and ``unit_3c``.
+
+    The same purchase is the same household, input, quantity bought and amount paid, both above zero.
+    The input is the input line (question 2), but lines 11 and up are open lines for seed: there it is
+    the crop (4), whatever the line.  A purchase filed n times in one section needs n lines in the other.
+    """
+    same = ['hid', 'input', 'bought', 'paid', 'nth']
+    sides = []
+    for x in (_ecvma_2011_answers(rainy, '2C'), _ecvma_2011_answers(dry, '3C')):
+        seed = x['line'].ge(11)
+        x = x.assign(input=x['line'].mask(seed, -x['crop']), row=x.index)
+        x = x[x['bought'].gt(0) & x['paid'].gt(0) & x['input'].notna()]
+        sides.append(x.assign(nth=x.groupby(same[:-1]).cumcount())[same + ['row', 'use', 'unit']])
+    return sides[0].merge(sides[1], on=same, suffixes=('', '_3c'), validate='one_to_one')
+
+
+def derive_purchase_in_both_seasons(rainy, dry):
+    """The 2C lines whose purchase is filed with the same numbers in 3C, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::purchase-in-both-seasons``.  *rainy* and *dry* are the
+    numeric reads of ``ecvmaas2c_p1`` and ``ecvmaas3c_p1``.  A 2C line is True when 3C has a line of
+    the same household (``hid``) and input (question 2; for seed, the crop of question 4) with the same
+    quantity bought (8a) and the same amount paid (8b), both above zero, the input used (question 3) in
+    both seasons.  On these lines the quantity bought and the amount are served as missing: the purchase
+    stays on the 3C line, which for seed can have another line number.
+    """
+    return pd.Series(rainy.index.isin(_ecvma_2011_repeated(rainy, dry)['row']), index=rainy.index)
+
+
+def derive_use_in_both_seasons(rainy, dry):
+    """The 2C lines filed whole a second time in 3C, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::use-in-both-seasons``.  The lines of
+    :func:`derive_purchase_in_both_seasons` on which the quantity used (5a) and its unit (5b) are the
+    same in 3C too.  On these lines the quantity used is served as missing as well: the use stays on the
+    3C line.
+    """
+    x = _ecvma_2011_repeated(rainy, dry)
+    x = x[x['use'].eq(x['use_3c']) & x['unit'].eq(x['unit_3c'])]
+    return pd.Series(rainy.index.isin(x['row']), index=rainy.index)
+
+
+def derive_unit_code_as_quantity_bought(raw, section):
+    """The lines of one section whose quantity bought is a code of the unit list, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::unit-code-as-quantity-bought``.  *raw* is the numeric read of
+    the file of *section* (2C or 3C).  A line is True when, the input used and paid for (8b above
+    zero), the quantity bought (8a) is the code of the line's own unit (5b) and is not the quantity
+    used (5a), which is above zero; or when it is 99, the unit list's "Manquant".  The quantity bought
+    has no unit question of its own.
+    """
+    x = _ecvma_2011_answers(raw, section)
+    own = (x['paid'].gt(0) & x['use'].gt(0)
+           & x['bought'].eq(x['unit']) & x['bought'].ne(x['use']))
+    return pd.Series(raw.index.isin(x.index[own | x['bought'].eq(99)]), index=raw.index)
+
+
+def ecvma_2011_input_rulings(rainy, dry):
+    """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold.
+
+    The seasons come first: a 2C line whose purchase is served in 3C has no quantity bought left, so
+    it does not carry the unit code's key.  Its 3C line can.
+    """
+    twice = derive_purchase_in_both_seasons(rainy, dry)
+    return {'2C': {PURCHASE_IN_BOTH_SEASONS: twice,
+                   USE_IN_BOTH_SEASONS: derive_use_in_both_seasons(rainy, dry),
+                   UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(rainy, '2C') & ~twice},
+            '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(dry, '3C')}}
+
+
+def check_ecvma_2011_input_rulings(rulings):
+    """Stop the build unless every rule finds as many lines as it was ruled on.
+
+    The message is in the output of the build script; the caller gets its ``CalledProcessError``."""
+    found = {section: {key: int(lines.sum()) for key, lines in keys.items()}
+             for section, keys in rulings.items()}
+    if found != _ECVMA_2011_RULED:
+        raise AssertionError(f'plot_inputs 2011-12: the released lines changed.  The rulings of GH #2395 '
+                             f'and #2475 are for {_ECVMA_2011_RULED}; these files have {found}')
+
+
+def withhold_ecvma_2011_answers(df, lines):
+    """*df* with the ruled answers missing and the keys in ``Derivation``.  *lines* is key -> a
+    boolean array in the order of *df*."""
+    keys = pd.Series(pd.NA, index=df.index, dtype='string')
+    for key, hit in lines.items():
+        df.loc[hit, _ECVMA_2011_WITHHELD[key]] = float('nan')
+        keys[hit] = [union_keys([old, key]) for old in keys[hit]]
+    return df.assign(Derivation=keys)
+
+
+def _ecvma_2011_filed(wave, key):
+    """Section -> its released lines that carry *key*, under their own names, on ``(t, i, input_obs)``;
+    and the whole files."""
+    from lsms_library.paths import countries_root
+    if wave != '2011-12':
+        raise ValueError(f"{key} is ['2011-12'], not {wave!r}")
+    data = Path(countries_root()) / 'Niger' / wave / 'Data' / 'NER_2011_ECVMA_v01_M_Stata8'
+    raw = {section: tools.get_dataframe(str(data / name), convert_categoricals=False)
+           for section, (_, name) in _ECVMA_2011_INPUTS.items()}
+    out = {}
+    for section, keys in ecvma_2011_input_rulings(raw['2C'], raw['3C']).items():
+        prefix, name = _ECVMA_2011_INPUTS[section]
+        if key not in keys:
+            continue
+        lines = raw[section].loc[keys[key], ['hid'] + [
+            prefix + q for q in ('02', '03', '04', '05a', '05b', '07', '08a', '08b')]]
+        hh = lines['hid'].apply(i)
+        obs = _ecvma_input_observations(hh, lines[prefix + '02'], data / name, script_path=__file__)
+        out[section] = lines.set_axis(pd.MultiIndex.from_arrays(
+            [[wave] * len(lines), hh, obs], names=['t', 'i', 'input_obs']))
+    return out, raw
+
+
+def _ecvma_2011_pairs(wave, key):
+    """The two filed lines of each pair side by side, on the served 2C row."""
+    filed, raw = _ecvma_2011_filed(wave, key)
+    rainy = filed['2C']
+    lines = raw['2C'].loc[ecvma_2011_input_rulings(raw['2C'], raw['3C'])['2C'][key]].index
+    rows = _ecvma_2011_repeated(raw['2C'], raw['3C']).set_index('row')['row_3c'].loc[lines]
+    dry = raw['3C'].loc[rows, [c.replace('as02cq', 'as03cq') for c in rainy if c != 'hid']]
+    return pd.concat([rainy, dry.set_axis(rainy.index)], axis=1)
+
+
+def inputs_purchase_in_both_seasons(wave):
+    """The registry ``inputs`` callable of purchase-in-both-seasons: the 2C line and the 3C line of
+    each purchase, side by side under their own names, on the served 2C row."""
+    return _ecvma_2011_pairs(wave, PURCHASE_IN_BOTH_SEASONS)
+
+
+def inputs_use_in_both_seasons(wave):
+    """The registry ``inputs`` callable of use-in-both-seasons: as for the purchase, both lines."""
+    return _ecvma_2011_pairs(wave, USE_IN_BOTH_SEASONS)
+
+
+def inputs_unit_code_as_quantity_bought(wave):
+    """The registry ``inputs`` callable of unit-code-as-quantity-bought: the filed lines of 2C and of
+    3C, each under its own names, on the served row."""
+    filed, _ = _ecvma_2011_filed(wave, UNIT_CODE_AS_QUANTITY_BOUGHT)
+    return pd.concat([filed['2C'], filed['3C']])
+
+
 _PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
 
 
@@ -2006,6 +2184,15 @@ def _finish_plot_inputs(df, t):
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
+    # The amount paid and the purchase's own unit (GH #2395), only where the caller has them:
+    # the ECVMA leaves (2011-12 records no purchase unit).  The EHCVM leaves attach theirs with
+    # the other acquisition columns, and parcels have none.
+    if 'Value_purchased' in df.columns:
+        df['Value_purchased'] = pd.to_numeric(df['Value_purchased'], errors='coerce').astype('Float64')
+    if 'Unit_purchased' in df.columns:
+        df['Unit_purchased'] = df['Unit_purchased'].astype('string')
+    bought = [col for col in ['Unit_purchased', 'Value_purchased'] if col in df.columns]
+    marked = ['Derivation'] if 'Derivation' in df.columns else []    # 2011-12 only
     if 'Purchased' not in df.columns:
         df['Purchased'] = pd.NA
     df['Purchased'] = df['Purchased'].astype('boolean')
@@ -2032,7 +2219,7 @@ def _finish_plot_inputs(df, t):
     if 'input_obs' not in df.columns:
         df['input_obs'] = 'unresolved_observation'
     df['input_obs'] = df['input_obs'].astype('string')
-    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased', 'Applied']
+    keep = _PLOT_INPUT_KEYS + ['Quantity', 'Purchased', 'Quantity_purchased'] + bought + ['Applied'] + marked
     return df[keep].set_index(_PLOT_INPUT_KEYS)
 
 

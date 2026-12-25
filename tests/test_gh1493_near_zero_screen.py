@@ -286,7 +286,7 @@ class TestTheFoodDispatch:
             c.food_prices(units='unitvalue')
         try:
             prices = quantity_reports('Malawi', 'food_prices')
-            waves = {r['wave'] for r in prices}
+            waves = set(c.waves)
             assert sorted((r['units'], r['wave']) for r in prices) == sorted(
                 (u, w) for u in ('kgvalue', 'unitvalue') for w in waves)
             assert all('units' not in r for r in quantity_reports('Malawi', 'food_acquired'))

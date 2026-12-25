@@ -4928,7 +4928,7 @@ Preferred Label | Food | Unit | Basis | Note=) appended to each wave's
 =categorical_mapping.org=, onto that wave's =harmonize_food= Preferred Label
 where the axis names the item (=Food=yes=), the later waves' spelling where a
 food is not on the wave's axis (=Food=own=: 1987-88 has no Bread / Pepper /
-Juice / Guinea corn / specific-oil labels; 1998-99 had no Cocoyam leaves /
+Juice / Guinea corn / specific-oil / smoked or dried fish / evaporated milk labels; 1998-99 had no Cocoyam leaves /
 Tomato paste / Snail until GH #2376), and an own label for non-foods -- made unique per code (=Orange [ln 771]= is
 a toilet roll, =Apple [ln 812]= a wrist watch, =Sony [ln 640]= a corded
 phone, =Sony [ln 669]= a radio) wherever a non-food name is also a food
@@ -6161,6 +6161,21 @@ from the 1998-99 form, as for the whole of that list; goat and mutton have the s
 price there, so prices cannot confirm which is which.  =obs= is renumbered for goat, mutton,
 beer, pito and wine; the 1,380 palm oil prices keep theirs.
 
-*Still two names.*  Other price items differ from the name =food_acquired= serves, for
-example =Tomato= and =Tomato (fresh)=, =Chocolate Drink= and =Chocolate=, =Pepper (dry)= and
-=Pepper (dried)=.  The full list is in =.coder/ledger/2393-ghana-food-names.md=.
+*Every other price item* now takes the name its food has in =food_acquired=, through
+=ghanalss.to_country_food_labels= (=_/glss_prices.py=).  The org tables still name an item in
+the wave's own words.  39,658 of 660,168 prices change name, no price is lost, and =obs= is
+renumbered where two items now share a name.  173,899 more household purchases find a price
+of their food in their own cluster and round: 1,822,179, from 1,648,280 of 4,508,382.  In
+2005-06 none can, as no prices were released.
+
+Cases decided one by one:
+- 1987-88 and 1988-89 price smoked herring, dried tilapia and a tin of evaporated milk.  The
+  household list has one item for all fish and one for "milk or milk powder".  The prices are
+  =Fish (smoked)=, =Fish (dried)= and =Milk (evaporated)=, and join no food of those waves.
+- 2016-17 "LIVE CHICKEN (BROILER)" is =Chicken (live)=, with the other live birds.  The food
+  =Chicken= of that wave is a whole dressed broiler.
+- 1998-99 "Guinea corn" and "Sorghum" are both =Guinea Corn/Sorghum=, as in the household
+  data.  In 2012-13 and 2016-17 baby milk stays with =Milk (powder)=, for the same reason.
+- 1991-92 and 1998-99 =Chocolate= is chocolate drink (Milo, Bournvita), in both tables.  In
+  2012-13 it is a chocolate bar.
+=Description= holds the form's own item name.

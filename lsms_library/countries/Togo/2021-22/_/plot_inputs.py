@@ -6,6 +6,7 @@ has s16bq02 = Oui.
   s16bq03a/b                 the quantity used, and its unit: `u`
   s16bq05, s16bq07a/b        a gift or donation, its quantity and unit
   s16bq08, s16bq09a/b        a purchase, its quantity and unit
+  s16bq09c                   the CFA paid for it: Value_purchased (GH #2214), as recorded
 
 THE PURCHASE IS s16bq08 (the Stata labels of both waves; Burkina Faso's GH #1188).
 Both waves read it: Togo 2018's script read s16bq05 and s16bq07a, the gift question, under
@@ -72,6 +73,8 @@ df = pd.DataFrame({
     'Purchased': src['s16bq08'].astype('string').str.strip().map(yes_no).astype('boolean').values,
     'Quantity_purchased': pd.to_numeric(codes['s16bq09a'], errors='coerce').astype('Float64').values,
     'Unit_purchased': _units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased': pd.to_numeric(codes['s16bq09c'], errors='coerce').astype('Float64').values,
     'Received_as_gift': src['s16bq05'].astype('string').str.strip().map(yes_no).astype('boolean').values,
     'Quantity_received_as_gift': pd.to_numeric(codes['s16bq07a'], errors='coerce').astype('Float64').values,
     'Unit_received_as_gift': _units(src['s16bq07b']).values,

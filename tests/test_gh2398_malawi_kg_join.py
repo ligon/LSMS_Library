@@ -220,9 +220,11 @@ HALVES = {   # household files: (food module, cover page, id column)
 def _run(monkeypatch, malawi, wave, lines, factors=None):
     """Run the wave's real script on ``lines`` = [(household food, unit code)],
     two units of each bought in the North.  Returns [kilograms per unit].  A
-    third entry is the item number, where the name does not settle it."""
+    third entry is the item number, where the name does not settle it; a fourth
+    the text written beside the unit."""
     names = dict(_items(wave).dropna(subset=["item"])[["item", "item_code"]].itertuples(index=False))
-    codes = [int(line[2] if len(line) > 2 else names[line[0].capitalize()]) for line in lines]
+    codes = [int(line[2] if len(line) > 2 and line[2] else names[line[0].capitalize()]) for line in lines]
+    texts = [line[3] if len(line) > 3 else "" for line in lines]
     lines = [line[:2] for line in lines]
     inputs, ids = {"ihs_foodconversion_factor_2020.dta": factors}, []
     for food_file, cover, key in HALVES[wave]:
@@ -234,7 +236,7 @@ def _run(monkeypatch, malawi, wave, lines, factors=None):
             g[f"hh_g{q}a"] = 2.0 if bought else 0.0
             g[f"hh_g{q}b"] = [u if bought else "" for _, u in lines]
             for text in ("_label", "_oth", "_os"):
-                g[f"hh_g{q}b{text}"] = ""
+                g[f"hh_g{q}b{text}"] = texts if bought and text == "_oth" else ""
         g["hh_g05"] = 100.0
         inputs[food_file] = g
         inputs[cover] = pd.DataFrame({key: hh, "region": "North"})
@@ -254,7 +256,7 @@ def _run(monkeypatch, malawi, wave, lines, factors=None):
     monkeypatch.setitem(sys.modules, "malawi", malawi)
     monkeypatch.setattr(local_tools, "get_dataframe", read)
     monkeypatch.setattr(local_tools, "to_parquet", lambda frame, name: written.update({name: frame}))
-    runpy.run_path(str(folder / "food_acquired.py"))
+    runpy.run_path(str(folder / "food_acquired.py"), run_name="__main__")
     out = written["food_acquired.parquet"].xs("purchased", level="s")
     per_unit = (out.Quantity_kg.astype(float) / out.Quantity.astype(float)).droplevel(["t", "j", "u"])
     assert per_unit.index.is_unique
@@ -295,7 +297,8 @@ def test_2019_20_script_joins_on_the_item_number(monkeypatch, malawi):
            ("FRESH FISH", "9", 0.3), ("GROUND NUT (NUTS)", "6A", 0.4),
            ("GROUNDNUT (SHELLED)", "6A", 0.6), ("OTHER (SPECIFY)", "10", 0.8),
            ("PORK, FILLET", "9", 0.9), ("BEEF, HAM", "9", 0.7)],
-        columns=["item_name", "unit_code", "factor"]).assign(region="North")
+        columns=["item_name", "unit_code", "factor"]).assign(region="North", Otherunit="")
+    published["unit_name"] = "UNIT " + published.unit_code
     assert set(published.item_name) == set(items.factor_item)
     assert _run(monkeypatch, malawi, "2019-20", [
         ("Okra / therere", "10A"), ("Sugar", "22"), ("Bean, white", "1"), ("Fresh milk", "9"),
@@ -303,6 +306,21 @@ def test_2019_20_script_joins_on_the_item_number(monkeypatch, malawi):
         # Ten foods have this label; the published one is 414, other vegetables.
         ("Other (specify)", "10", 414), ("Other (specify)", "10", 117)], published) == [
         0.2, 0.5, None, None, 0.6, None, None, 0.8, None]
+
+
+def test_2019_20_script_reads_the_specify_text(monkeypatch, malawi):
+    """Unit 23, OTHER (SPECIFY): the file prints one figure per text."""
+    items = _items("2019-20").dropna(subset=["factor_item"])
+    soya, okra = "SOYBEAN FLOUR", "OKRA"
+    published = pd.DataFrame(
+        [(name, str(900 + n), f"UNIT {n}", "", 1.0) for n, name in enumerate(items.factor_item.unique())]
+        + [(soya, "23", "OTHER (SPECIFY)", "CUP", 0.5), (soya, "23", "OTHER (SPECIFY)", "BASIN", 4.5),
+           (soya, "9", "PIECE", "", 0.2), (okra, "23", "OTHER (SPECIFY)", "BASIN", 3.0)],
+        columns=["item_name", "unit_code", "unit_name", "Otherunit", "factor"]).assign(region="North")
+    flour = ("Soyabean flour", "23", None)
+    assert _run(monkeypatch, malawi, "2019-20", [
+        (*flour, "CUP"), (*flour, "GRAMS"), (*flour, "PIECE"), (*flour, "SATCHET"), (*flour, "350L BOTTLE"),
+        ("Okra / therere", "23", None, "CUP")], published) == [0.5, None, 0.2, None, None, None]
 
 
 # --- cache keys --------------------------------------------------------------

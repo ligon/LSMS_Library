@@ -654,6 +654,90 @@ def attach_food_factors(df, table, items, by='item', food='i'):
     return df
 
 
+def _specify_text(value):
+    """An other-specify text for comparison: case, spaces and brackets aside.
+
+    'Pail (Small)' and 'PAIL SMALL' are one unit; 'PAILS' and 'PAIL' are two.
+    """
+    return pd.NA if pd.isna(value) else re.sub(r'[()\s]+', '', str(value).upper()).strip('.')
+
+
+def _states_metric_amount(label):
+    """Does the library read kilograms off this unit label ('Grams', '50 Kg')?"""
+    from lsms_library.transformations import KNOWN_METRIC, _parse_explicit_metric
+    if pd.isna(label):
+        return False
+    return (str(label).strip().lower() in KNOWN_METRIC
+            or _metric_kg_factor(label) is not None
+            or _parse_explicit_metric(label) is not None)
+
+
+def specify_text_factors(factors, items, by='item'):
+    """Published factors keyed by what an OTHER (SPECIFY) line wrote.
+
+    The IHS5 file prints code 23 once per specify text (``Otherunit``), not
+    once per food.  Returns two Series like :func:`published_food_factors`'s,
+    whose ``unit`` level is a text: the file's own code-23 texts, and the names
+    of the units that have their own code.  A name printed with two codes for
+    one food and region is left out of the second.
+    """
+    other = is_other_specify_code(factors['unit_code'])
+    text = factors['Otherunit'].map(_specify_text).where(other)
+    name = factors['unit_name'].map(_specify_text).mask(other)
+    twice = factors.assign(name=name)[name.notna()].duplicated(['region', 'item_name', 'name'], keep=False)
+    name = name.mask(twice.reindex(name.index, fill_value=False))
+    return tuple(published_food_factors(factors.assign(unit_code=key), items, by=by)
+                 for key in (text, name))
+
+
+def attach_specify_factors(df, by_text, by_name, food='i'):
+    """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
+
+    In order: the file's figure for this text; for a text that states a metric
+    amount none, so that the library reads the label; the figure of the unit
+    with this name; otherwise none (GH #2457, decision B).  There is no average
+    over texts: it gave soya flour in grams the weight of a bucket.
+    Call it before :func:`handling_unusual_units`, which rewrites the texts.
+    """
+    region, foods = df['m'].astype('string'), df[food].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        other = is_other_specify_code(df[f'unitcode_{src}']).to_numpy()
+        text = df[f'unitsdetail_{src}'].map(_specify_text).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, text], names=by_text.index.names)
+        own = by_text.reindex(key).to_numpy(dtype=float)
+        name = by_name.reindex(key).to_numpy(dtype=float)
+        metric = (df[f'unitsdetail_{src}'].map(_clean_freetext_unit)
+                  .map(_states_metric_amount).to_numpy(dtype=bool))
+        by_rule = np.where(np.isnan(own), np.where(metric, np.nan, name), own)
+        df[f'cfactor_{src}'] = np.where(other, by_rule, df[f'cfactor_{src}'].to_numpy(dtype=float))
+    return df
+
+
+def solid_volume_label(text):
+    """A volume text as a unit that is not read as a weight ('5L BUCKET' -> 'BUCKET (LITRES: 5)').
+
+    The library counts a litre as a kilogram.  A volume of flour or fish has no known weight
+    (GH #2457, rule 3), so the label keeps the volume in a form that the reader leaves alone.
+    A text that states no volume, or also a weight, comes back unchanged.
+    """
+    from lsms_library.transformations import _FLUID_UNITS, _parse_explicit_metric
+    label = _clean_freetext_unit(text)
+    if pd.isna(label):
+        return text
+    label = str(label).strip().upper()
+    if label.lower() in _FLUID_UNITS:
+        return f'{label} (VOLUME)'
+    if (_parse_explicit_metric(label) is None
+            or _parse_explicit_metric(label, volume_as_mass=False) is not None):
+        return text
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*|MILLI\w*)', label)
+    if m is None:
+        return text
+    unit = 'MILLILITRES' if m.group(2).startswith(('ML', 'MI')) else 'LITRES'
+    rest = (label[:m.start()] + ' ' + label[m.end():]).strip(' ()') or 'VOLUME'
+    return f'{rest} ({unit}: {m.group(1)})'
+
+
 # ---- Food-label normalization & harmonize_food application ----------------
 #
 # Three flavors of mangled en-dash show up in the raw food-item .dta values

@@ -14,37 +14,28 @@ gate.  The form ties the animal gates to neither visit: they are served at visit
 and evidence: CONTENTS.org.
 """
 from lsms_library.countries.Uganda._.uganda_participation import (
-    animal_gates, build_wave, crop_gates, if_visited, link_questions, raw, routed_on, screen,
-    visit_record)
+    ANIMALS_ASKED, RECORDS, VISITS, animal_gates, build_wave, crop_gates, if_visited,
+    link_questions, raw, routed_on, screen, with_visits)
 from lsms_library.local_tools import to_parquet
 
 T, S19, AG = '2018-19', 'GSEC19', 'AGSEC1'
-VISIT_1 = [('../Data/AGSEC3A.dta', 'hhid'), ('../Data/AGSEC4A.dta', 'hhid'),
-           ('../Data/AGSEC5A.dta', 'hhid')]
-VISIT_2 = [('../Data/AGSEC3B.dta', 'hhid'), ('../Data/AGSEC4B.dta', 'hhid'),
-           ('../Data/AGSEC5B.dta', 'hhid')]
-ANIMALS = ['lvstck', 'hh_anm', 'hh_plty']
+VISIT_1 = ['../Data/AGSEC3A.dta', '../Data/AGSEC4A.dta', '../Data/AGSEC5A.dta']
+VISIT_2 = ['../Data/AGSEC3B.dta', '../Data/AGSEC4B.dta', '../Data/AGSEC5B.dta']
+CROPS, ANIMALS = ['hh_crp2', 'hh_crp1'], ['lvstck', 'hh_anm', 'hh_plty']
 
 if __name__ == '__main__':
-    form = raw('../Data/AGSEC1.dta')
-    form = form.assign(visit_1=visit_record(T, form, 'hhid', VISIT_1, 'hh_crp2'),
-                       visit_2=visit_record(T, form, 'hhid', VISIT_2, 'hh_crp1'))
-    form['animals_asked'] = (form['visit_1'].eq(1)
-                             | form[ANIMALS].notna().any(axis=1)).astype(int)
+    form = with_visits(T, raw('../Data/AGSEC1.dta'), 'hhid', VISIT_1, VISIT_2,
+                       CROPS, ANIMALS)
     screens = [
         screen(T, S19, '../Data/GSEC19.dta', 'hhid', ['s19q01', 's19q02']),
-        screen(T, AG, '../Data/AGSEC1.dta', 'hhid',
-               ['hh_crp1', 'hh_crp2', *ANIMALS, 'visit_1', 'visit_2', 'animals_asked'],
-               frame=form),
+        screen(T, AG, '../Data/AGSEC1.dta', 'hhid', [*CROPS, *ANIMALS, *RECORDS], frame=form),
     ]
     questions = [
         *link_questions(T, S19, 's19q01', 's19q02'),
-        *crop_gates(T, AG, 'hh_crp2', 'hh_crp1', absent=(),
-                    visited={1: ('visit_1', [1]), 2: ('visit_2', [1])},
-                    **routed_on(S19, 's19q01')),
+        *crop_gates(T, AG, *CROPS, absent=(), visited=VISITS, **routed_on(S19, 's19q01')),
         *animal_gates([(AG, gate) for gate in ANIMALS],
                       ['12_months', '6_months', '3_months'], absent=(),
-                      **if_visited(routed_on(S19, 's19q02'), ('animals_asked', [1]))),
+                      **if_visited(routed_on(S19, 's19q02'), ANIMALS_ASKED)),
     ]
     to_parquet(build_wave(T, raw('../Data/GSEC1.dta'), 'hhid', screens, questions, __file__),
                'farm_participation.parquet')

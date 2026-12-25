@@ -103,7 +103,8 @@ lost are among them.
 - Without `country`: 162 calls give a frame and `attrs` identical to base, or the same error.
 - Niger: `Feature` merges the `visit` level of `food_acquired`, so factors estimated from its frame
   differ from those of `Country('Niger').food_quantities()` (110,043 of 457,381 rows, 0.14% of the
-  kilograms). That is the frame, not the transform; the other five agree in every row.
+  kilograms) when the call is given Niger's own declarations. Without them 124,401 rows differ and
+  the kilograms are 11.9% higher, because Niger's `no_kg` excludes stock cubes. That is the frame, not the transform; the other five agree in every row.
 - Caches (base `6f2ac938e`): 86 of 587 table hashes move, all 30 of Ethiopia, 22 of GhanaLSS and 34 of Uganda, with
   576 of 2,489 wave hashes and those three framework hashes; 0 of 53 build hashes.
   On one data root, base and then head: the three countries' `nutrition`, `food_quantities` and
@@ -112,6 +113,23 @@ lost are among them.
   2.76 / 1.95, quantities 3.64 / 2.20, prices 2.74 / 1.72; no slower.
 - The food functions read no unit declaration from `attrs`: a direct call uses `unit_kg=` or none.
   `Country(...)` and `Feature('food_quantities')` pass each country's own.
+
+## Messages, after the review of the kilogram ladder
+Reuses `UnmatchedNoKgCellWarning`'s pattern (`Mali: ...`, from `attrs['country']`). No value moves.
+- `UnmatchedCountryWarning` (`_pooled.py`): a declaration names a country with no rows in the frame.
+- `StatedVsInferredKgWarning` and `UnpriceableRowsWarning` start with the country where the frame
+  says it, so also on `Country(...)` and `Feature(...)` tables. The crop side's estimate names it too.
+- `is_record` now reads any mapping to something other than numbers or text as keyed by country, `None`
+  included, and a table of numbers is always plain, even when its labels are the frame's countries.
+- Empty pooled frames have no country to select. In `_pooled.per_country`, use the existing
+  empty-result path without country-keyed declarations. A row-wise function needs no
+  country-indexed geography there. Reducers retain side tables for schema metadata. Passing the country
+  record through again sent `food_kg_factors` or `food_acquired_valued` back to the dispatcher.
+  Preserve the index and counts of a call with no declaration. Test the empty slice alongside
+  the existing one-country and several-country cases in `tests/test_pooled_country_transforms.py`.
+- A single-country slice supplies its own warning name and structured country field,
+  even if a stale attribute names another country.
+- Not changed: a generator as `serve_waves=` is used up on one country as well; it takes a collection.
 
 ## Not covered
 The guard sees the modules in its `MODULES`; a transform added to another module is not noticed,

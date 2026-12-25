@@ -16,6 +16,8 @@ SHARED = {'niger_i': 'i', **{name: name for name in (
 EARLY = {name: name for name in ('_crop_maps', '_crop_labels', '_ecvma_input_observations')}
 MODERN = {name: name for name in ('_seed_crop_labels', 'ehcvm_parcel_plot_inputs',
                                   'ehcvm_plot_inputs_with_parcels')}
+EXTRA = {'2011-12': ('ecvma_2011_input_rulings', 'check_ecvma_2011_input_rulings', 'withhold_ecvma_2011_answers'),
+         '2021-22': ('_na_exact',)}
 
 
 @pytest.mark.parametrize('wave', WAVES)
@@ -32,7 +34,7 @@ def test_stock_plot_input_binds_only_the_configured_country_operands(wave):
     aliases = {node.targets[0].id: ast.literal_eval(node.value.slice) for node in bindings
                if isinstance(node.value, ast.Subscript) and isinstance(node.value.value, ast.Name)
                and node.value.value.id == '_country'}
-    extra = {'_na_exact': '_na_exact'} if wave == '2021-22' else {}
+    extra = {name: name for name in EXTRA.get(wave, ())}
     assert aliases == SHARED | (EARLY if wave in WAVES[:2] else MODERN) | extra
     writers = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
                and isinstance(node.func, ast.Name) and node.func.id == 'to_parquet']

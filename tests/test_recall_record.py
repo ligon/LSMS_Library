@@ -351,13 +351,20 @@ class TestAttach:
         assert "recall" not in df.attrs
 
     def test_attach_swallows_a_failure(self, monkeypatch):
-        import lsms_library.recall as R
+        from importlib import import_module
 
-        def broken(*args):
-            raise RuntimeError("x")
-        monkeypatch.setattr(R, "records_for_frame", broken)
+        # The package also exports a function named recall.
+        module = import_module("lsms_library.recall")
+        calls = []
+
+        def broken(frame, country):
+            calls.append(country)
+            raise RuntimeError("unavailable recall record")
+
+        monkeypatch.setattr(module, "records_for_frame", broken)
         df = pd.DataFrame({"x": [1]})
-        attach(df, "Ethiopia", "food_acquired")                 # must not raise
+        module.attach(df, "Ethiopia", "food_acquired")
+        assert calls == ["Ethiopia"]
         assert "recall" not in df.attrs
 
     def test_records_for_frame_filters_on_t(self):
