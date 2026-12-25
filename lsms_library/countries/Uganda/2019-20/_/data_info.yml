@@ -114,6 +114,20 @@ sample:
     merge_how: left
     final_index: [t, i]
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# 25 lines of the file carry no amount and give no row.  12 households have a
+# recorded total of zero, served as released.
+consumption:
+    file: ../Data1/pov2019_20.dta
+    idxvars:
+        i: hhid
+    myvars:
+        nrrexp30: nrrexp30
+        cpexp30: cpexp30
+        welfare: welfare
+        hsize: hsize
+
 cluster_features:
     dfs: [locating_cover]
     locating_cover:

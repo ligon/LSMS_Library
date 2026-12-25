@@ -34,7 +34,9 @@ K = sys.modules["lsms_library.consumption"]
 
 EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger",
          "Senegal", "Togo"]
-WIRED = sorted(EHCVM + ["EthiopiaRHS"])
+#: Stage 2: each wired wave's module names its own series and their evidence.
+STAGE2 = ["Ethiopia", "Malawi", "Nigeria", "Tanzania", "Uganda"]
+WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
 
 
 def _wide(rows, index=("t", "i")):
@@ -82,6 +84,13 @@ def test_melt_serves_one_row_per_household_and_series():
         assert str(out[col].dtype).startswith("string")
 
 
+def test_melt_without_a_household_size_serves_the_column_empty():
+    """Malawi 2010-11: the file has none, and the declared column must still be there."""
+    out = K.melt_aggregates(pd.DataFrame({"x": [1.0, 2.0]}, index=pd.Index(["a", "b"], name="i")),
+                            {"x": ("total", "household", "year", None, None)})
+    assert out["HouseholdSize"].isna().all() and out["HouseholdSize"].dtype == "float64"
+
+
 def test_melt_carries_columns_onto_each_row():
     df = _wide([{"t": "w", "i": "1", "tot": 1.0, "food": 1.0, "rpc": 1.0, "size": 1, "p": 7.0}])
     out = _melt(df, carry={"Index": "p"})
@@ -94,6 +103,32 @@ def test_rule1_exact_repeat_dropped_and_counted():
     with pytest.warns(K.ConsumptionRepeatWarning, match="1 exact repeated"):
         out = _melt(df)
     assert len(out) == 6
+
+
+@pytest.mark.parametrize("n", [0, 2])
+def test_uganda_counts_repeated_inputs_once_per_wave_even_after_caching(n, tmp_path):
+    """Count deleted source lines, not the long series or the households left."""
+    from importlib import import_module
+    from lsms_library import local_tools
+
+    module = import_module("lsms_library.countries.Uganda.2013-14._.mapping")
+    row = {"t": "2013-14", "i": "1", "nrrexp30": 9., "cpexp30": 6., "welfare": 3., "hsize": 2}
+    source = _wide([row] * (1 + n) + [dict(row, i="2")])
+    key = "Uganda::consumption::exact-repeat-dropped"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", K.ConsumptionRepeatWarning)
+        wave = module.consumption(source)
+    assert len(wave) == 6
+    path = tmp_path / "consumption.parquet"
+    local_tools.to_parquet(wave, path, absolute_path=True, cache_hash="test")
+    cached = pd.read_parquet(path)
+    D.attach(cached, "Uganda", "consumption")
+    for harmonised in (False, True):
+        got = K.serve(cached, "Uganda", harmonised=harmonised)
+        assert "WaveRepeatsDropped" not in got
+        record = got.attrs["derivations"]["Uganda"][key]
+        assert record["dropped_rows"] == n and record["rows"] == 0
+        assert len(got) == (0 if harmonised else 6)
 
 
 def test_rule2_conflicting_rows_refused():
@@ -459,12 +494,30 @@ def _module_literal(path, name):
     raise KeyError(name)
 
 
+def _specs(path):
+    """The module-level consumption specs of one wave module, by name."""
+    return {node.targets[0].id: ast.literal_eval(node.value)
+            for node in ast.parse(path.read_text()).body
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id.endswith("_CONSUMPTION")}
+
+
+def _wave_modules(country):
+    return {p.parent.parent.name: p
+            for p in sorted((Path(countries_root()) / country).glob("*/_/*.py")) if _specs(p)}
+
+
 def _spec_cases():
     yield "EHCVM", K.EHCVM_WELFARE, K.EHCVM_WELFARE_EVIDENCE
     erhs = Path(countries_root()) / "EthiopiaRHS" / "_" / "ethiopiarhs.py"
     evidence = _module_literal(erhs, "_CONSUMPTION_EVIDENCE")
     for wave, spec in _module_literal(erhs, "_CONSUMPTION").items():
         yield f"EthiopiaRHS-{wave}", spec["series"], evidence
+    for country in STAGE2:
+        for wave, path in _wave_modules(country).items():
+            for name, spec in _specs(path).items():
+                yield (f"{country}-{wave}-{name}", spec["series"],
+                       _module_literal(path, name + "_EVIDENCE"))
 
 
 @pytest.mark.parametrize("name,series,evidence", list(_spec_cases()),
@@ -481,6 +534,7 @@ def test_every_stated_convention_has_evidence(name, series, evidence):
         covered = {}
         for key, ev in (evidence.get(var) or {}).items():
             for field in key.split(", "):
+                assert field not in covered, (name, var, field, "overlapping evidence")
                 covered[field] = ev
         for field in ("Basis",) + K.CONVENTION_COLUMNS:
             if stated[field] is None:
@@ -488,6 +542,16 @@ def test_every_stated_convention_has_evidence(name, series, evidence):
             assert field in covered, (name, var, field)
             kind, text = covered[field]
             assert kind in K.EVIDENCE_KINDS and kind != "not-stated", (name, var, field, kind)
+            # The cross-file checks are restricted to the exact series below.
+            if (name, var, field) == ("Uganda-2019-20-_CONSUMPTION", "nrrexp30", "Prices"):
+                assert kind == "regional-price-fit" and "nominal" in text
+            else:
+                assert kind != "regional-price-fit"
+            if (name in {f"Nigeria-{w}-_CONSUMPTION" for w in ("2010-11", "2012-13", "2015-16")}
+                    and var == "totcons" and field in ("Basis", "Period")):
+                assert kind == "annualisation-check" and "365/30" in text
+            else:
+                assert kind != "annualisation-check"
             if kind == "derived-from-data":
                 assert " = " in text and "<=" not in text, (name, var, field, text)
             if kind == "inequality":
@@ -502,9 +566,10 @@ def test_every_stated_convention_has_evidence(name, series, evidence):
 def test_registry_entries():
     recs = D.framework_records()
     h, a, p = (recs[k] for k in K.HARMONISE_KEYS)
-    assert sorted(h.countries) == WIRED
+    # Neither Uganda wave has a total classified as nominal or price-unknown.
+    assert sorted(h.countries) == [c for c in WIRED if c != "Uganda"]
     assert a.countries == ["EthiopiaRHS"]
-    assert p.countries == []
+    assert p.countries == ["Nigeria"]
     for rec in (h, a, p):
         assert D.resolve_callable(rec.function) is K.harmonise
         D.resolve_callable(rec.inputs)
@@ -557,6 +622,99 @@ def test_country_declares_the_long_table(country):
     t = _scheme(country)["consumption"]
     assert t["index"] == "(t, i, Component, Basis, Variable)"
     assert "v" not in t["index"]
+
+
+_ST = "spatially and temporally adjusted"
+_HY = ("household", "year")
+_NG = ("per capita", "year", None, None)
+_AEQ = ("per adult equivalent", "year", "spatially adjusted", None)
+
+#: Every stage-2 total, written out here a second time so that a changed word in
+#: a wave module is a changed test: (Basis, Period, Prices, PriceBase).
+TOTALS = {
+    "Ethiopia": {
+        **{w: {"total_cons_ann": (*_HY, "nominal", None)}
+           for w in ("2011-12", "2013-14", "2015-16")},
+        **{w: {"total_cons_ann": (*_HY, "nominal", None), "spat_totcons_aeq": _AEQ}
+           for w in ("2018-19", "2021-22")}},
+    "Malawi": {
+        "2004-05": {"rexpagg": (*_HY, _ST, "national February/March 2004")},
+        "2010-11": {"expagg": (*_HY, "nominal", None),
+                    "rexpagg": (*_HY, _ST, "national Feb/Mar 2010")},
+        "2013-14": {"rexpagg": (*_HY, _ST, "national March 2013")},
+        "2016-17": {"expagg": (*_HY, "nominal", None), "rexpagg": (*_HY, _ST, "April 2016")},
+        "2019-20": {"expagg": (*_HY, "nominal", None),
+                    "rexpagg": (*_HY, _ST, "national April 2019")},
+        "2024-25": {"expagg": (*_HY, "nominal", None), "rexpagg": (*_HY, _ST, "July 2024")}},
+    "Nigeria": {
+        **{w: {"totcons": _NG} for w in ("2010-11", "2012-13", "2015-16")},
+        "2018-19": {"totcons_pc": ("per capita", "year", "nominal", None),
+                    "totcons_adj": ("per capita", "year", _ST, "2018-19")},
+        "2023-24": {"totcons_adj": ("per capita", "year", _ST, "2023")}},
+    "Tanzania": {
+        "2008-15_REFRESH_CONSUMPTION": {"expm": (*_HY, "nominal", None)},
+        "2008-15_EXTENDED_CONSUMPTION": {"expm": (*_HY, "nominal", None),
+                                         "expmR": (*_HY, _ST, "NPS round 4 (2014-15)")},
+        "2019-20": {"expm": (*_HY, "nominal", None), "expmR": (*_HY, _ST, "NPS-SDD 2019-20")},
+        "2020-21": {"expm": (*_HY, "nominal", None)}},
+    "Uganda": {
+        w: {"nrrexp30": ("household", "month", "spatially adjusted", None),
+            "cpexp30": ("household", "month", "real", base),
+            "welfare": ("per adult equivalent", "month", "real", base)}
+        for w, base in (("2013-14", "2005/06"), ("2019-20", "2009/10"))},
+}
+
+
+@pytest.mark.parametrize("country", STAGE2)
+def test_stage2_totals_conventions(country):
+    got = {}
+    for wave, path in _wave_modules(country).items():
+        for name, spec in _specs(path).items():
+            K._check_series(spec["series"])     # every word is in the vocabularies
+            got[wave if name == "_CONSUMPTION" else wave + name] = {
+                v: tuple(c[1:]) for v, c in spec["series"].items() if c[0] == "total"}
+    assert got == TOTALS[country]
+
+
+@pytest.mark.parametrize("country", STAGE2)
+def test_stage2_component_coverage(country):
+    """A coordinated omission from the YAML and series spec must still fail."""
+    for wave, path in _wave_modules(country).items():
+        for name, spec in _specs(path).items():
+            expected = {}
+            if country == "Ethiopia":
+                expected = {"food_cons_ann": "food", "nonfood_cons_ann": "nonfood",
+                            "educ_cons_ann": "education"}
+                if wave in ("2018-19", "2021-22"):
+                    expected.update(fafh_cons_ann="food away from home", utilities_cons_ann="utilities")
+            elif country == "Malawi":
+                if wave == "2004-05":
+                    expected = {"rexpfood": "food", "rexpnfd": "nonfood"}
+                else:
+                    expected = {"rexp_cat01": "food"}
+                    if wave in ("2010-11", "2024-25"):
+                        expected["exp_cat01"] = "food"
+            elif country == "Tanzania":
+                expected = {"foodIN": "food", "foodOUT": "food away from home"}
+                if wave == "2019-20" or name == "_EXTENDED_CONSUMPTION":
+                    expected.update(foodINR="food", foodOUTR="food away from home")
+                else:
+                    expected.update(rent_exp="rent", dur_exp="durables")
+            assert {v: c[0] for v, c in spec["series"].items() if c[0] != "total"} == expected, (wave, name)
+
+
+@pytest.mark.parametrize("country", STAGE2)
+def test_stage2_block_names_the_specs_columns(country):
+    """A wave's `consumption:` block reads exactly the columns its spec names."""
+    blocks = {w: b["consumption"] for w, b in _wave_blocks(country) if "consumption" in b}
+    modules = _wave_modules(country)
+    assert modules and set(blocks) <= set(modules)
+    for wave, block in blocks.items():
+        spec = _specs(modules[wave])["_CONSUMPTION"]
+        named = list(spec["series"])
+        if spec.get("household_size"):
+            named.append(spec["household_size"])
+        assert block["myvars"] == {v: v for v in named}, wave
 
 
 def _wave_blocks(country):

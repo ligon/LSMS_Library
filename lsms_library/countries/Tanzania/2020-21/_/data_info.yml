@@ -122,6 +122,21 @@ interview_date:
             format: '%Y-%m-%dT%H:%M:%S'
             calendar: gregorian
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# `expm` includes `rent_exp` and `dur_exp`.
+consumption:
+    file: consumption_real_y5.dta
+    idxvars:
+        i: y5_hhid
+    myvars:
+        expm: expm
+        foodIN: foodIN
+        foodOUT: foodOUT
+        rent_exp: rent_exp
+        dur_exp: dur_exp
+        hhsize: hhsize
+
 housing:
     file: hh_sec_i.dta
     idxvars:

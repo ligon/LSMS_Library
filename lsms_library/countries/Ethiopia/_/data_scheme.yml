@@ -135,6 +135,16 @@ Data Scheme:
     index: (t, i)
     Int_t: datetime
 
+  # GH #2212: the household consumption aggregates released with the survey,
+  # served long (lsms_library/consumption.py).  The unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
+
   food_acquired:
     # Canonical post-2026-05-05 (GH #169); s in {purchased, produced,
     # inkind} since GH #874 (2026-09-12).  ESS SECTION 5A / 6A asks each

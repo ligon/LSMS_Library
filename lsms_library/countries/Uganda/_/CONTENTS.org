@@ -4831,25 +4831,68 @@ equal the counts in GH #2166.
 gives the same counts, as it should: the two 2019-20 registrations are
 one set of files (see "Annual durable flows and non-consumption payments
 are separate, unwired inputs" above).  In =pov2019_20=,
-=nrrexp30= (monthly nominal household expenditure) is missing on 25
-records and zero or negative on 12 more; =hsize= is missing on 25 and
+=nrrexp30= (labelled monthly nominal household expenditure) is missing on 25
+records and zero on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
 
-What a reader of these files must do (none exists; the producer-aggregate
-packet, GH #2212, would add one):
-- drop only rows that are identical on every column, and refuse a key
-  whose rows disagree;
-- check one aggregate row per household before joining, and refuse a
-  many-to-many join;
-- leave the total missing for a cover-only household, and keep an
-  aggregate-only key visible rather than dropping it silently;
-- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
-  per-person figure, never as zero.
+The =consumption()= method serves both files (GH #2212, next section).
+- Collapse repeats identical on the fields read. The single repeat in
+  2013-14 agrees on all 26 raw fields. Reject conflicting records.
+- Check for one aggregate row per household before joining and reject a
+  many-to-many join.
+- Leave the total missing when a household appears only on the cover.
+  Keep an aggregate-only key when it has a reported amount. A record with
+  no amount yields no long row. The coverage counts below show the gaps.
+- A missing or non-positive =hsize= or =nrrexp30= cannot supply a
+  per-person figure.
 
 Not established: whether the 2019-20 differences come from a sample
 definition (for example interviews completed after the aggregate was
 built) or a documented crosswalk.  No producer document was read for this
 note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Two waves ship one; we hold none for 2005-06, 2009-10, 2010-11, 2011-12, 2015-16 and
+2018-19.  Amounts are shillings per MONTH; size is =hsize=.  Each wave's =mapping.py= names
+the series and their evidence; =tests/test_consumption_stage2.py= checks them on the files.
+
+| series     | what                                  | prices                                  |
+|------------+---------------------------------------+-----------------------------------------|
+| =nrrexp30= | household total                       | spatially adjusted (food, by region)    |
+| =cpexp30=  | household total                       | constant: 2005/06 in 2013-14, 2009/10 in 2019-20 |
+| =welfare=  | =cpexp30= per adult equivalent, exact | the same                                |
+
+- The 2013-14 label describes regional adjustment. In 2019-20 the producer
+  labels =nrrexp30= nominal. We infer a spatial adjustment from the eight
+  most common ratios below. Subtract reported nonfood (monthly plus yearly
+  times 30/365, leaving out items 507 and 606) and divide the remainder by
+  seven-day food times 30/7. Group by region and urban or rural residence.
+
+  | region   | rural |  urban |
+  |----------+-------+--------|
+  | Central  | 0.9468 | 0.8580 |
+  | Eastern  | 1.0218 | 0.8922 |
+  | Northern | 1.1082 | 0.9959 |
+  | Western  | 1.0866 | 1.0563 |
+
+  The same eight modes appear among all 3,053 households with positive totals
+  and food amounts and among the 633 reporting no value for own-produced food.
+  In the latter group 362 match within 0.1% and 544 within 5%. None matches
+  one within 0.1%. Across all 3,053, only 1,409 match within 5%. Revaluation
+  of own produce could explain some of the difference. The producer's exact
+  calculation is unknown.
+- On this evidence =consumption(harmonised=True)= omits both waves. The
+  native call keeps the released values, including all twelve reported zeros.
+- One 2013-14 line repeats on all 26 raw columns. The reader compares the
+  selected fields and household key. It drops one line, writes the count
+  into =WaveRepeatsDropped= and reports it under
+  =Uganda::consumption::exact-repeat-dropped= as =dropped_rows= on each read.
+  =rows= counts surviving tagged rows, so remains zero.
+- In 2019-20, 24 aggregate-only records carry ids and geography but no
+  total or household size. One further record matching the cover lacks a
+  total. The melt serves 3,074 households. Another 23 cover households have
+  no aggregate record. Their absence remains unexplained.
 
 * nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 

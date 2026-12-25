@@ -236,7 +236,8 @@ def test_erhs_harmonised(served):
 
 @pytest.mark.parametrize("harmonised", [False, True])
 def test_feature_assembles_and_serializes(tmp_path, harmonised):
-    df = ll.Feature("consumption")(harmonised=harmonised)
+    # The five countries of stage 2: tests/test_consumption_stage2.py.
+    df = ll.Feature("consumption")([*EHCVM_WAVES, "EthiopiaRHS"], harmonised=harmonised)
     assert df.index.names[0] == "country"
     assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
     assert set(df.index.get_level_values("country")) == set(EHCVM_WAVES) | {"EthiopiaRHS"}

@@ -307,6 +307,21 @@ individual_education:
             - hh_c09
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# IHS cross-section only: no aggregate is released for the IHPS households.
+consumption:
+    file: Cross_Sectional/ihs4 consumption aggregate.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        rexp_cat01: rexp_cat01
+        hhsize: hhsize
+
 housing:
     file:
         - Cross_Sectional/hh_mod_f.dta

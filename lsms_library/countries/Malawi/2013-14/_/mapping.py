@@ -115,3 +115,43 @@ def interview_date(df):
 def household_roster(df):
     """Serve the stated Visit 2 age where Visit 1 has none (malawi.py)."""
     return _fill_visit_2_age(df, wave='2013-14')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'national March 2013'),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'national March 2013'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'rexpagg': {
+        'Basis': ('derived-from-data',
+             'rexpagg = pcrexpagg x hhsize exactly, and poor = (pcrexpagg < '
+             'absolute_povline) for every household'),
+        'Period, Prices': ('variable-label',
+             'Total real annual consumption per household - 2013 Prices, '
+             'Spatially & Temporall[y adjusted; cut at 80 characters]'),
+        'PriceBase': ('variable-label',
+             'price_indexL: Laspeyres monthly Spatial and Temporal Price Index '
+             '(Base National March 2013)'),
+    },
+    'rexp_cat01': {
+        'Period': ('variable-label', 'Food/Bev, real annual consumption'),
+        'Basis, Prices, PriceBase': ('derived-from-data', 'rexpagg = rexp_cat01 + ... + rexp_cat12 exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

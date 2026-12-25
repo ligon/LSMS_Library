@@ -348,6 +348,44 @@ the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010
 - The average moves between waves: the same household's average annual total differs by a
   median 40 mm.  Compare a year with the average of its own wave.
 
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+All six waves ship one.  Each wave's =mapping.py= (2004-05: =2004-05.py=) names the series
+and where each convention comes from; =tests/test_consumption_stage2.py= checks them on the
+files.  Every amount is a household's, per year, in kwacha.
+
+| wave    | file                                           | households | sample without a total | series                                     | prices of the adjusted series |
+|---------+------------------------------------------------+------------+-----------------+--------------------------------------------+-------------------------------|
+| 2004-05 | =ihs2_pov.dta=                                 |     11,280 |               0 | =rexpagg=, =rexpfood=, =rexpnfd=           | national Feb/Mar 2004         |
+| 2010-11 | =Full_Sample/ihs3fc2M_consumption.dta=         |     12,271 |               0 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | national Feb/Mar 2010     |
+| 2013-14 | =Round 2 (2013) Consumption Aggregate.dta=     |      4,000 |               0 | =rexpagg=, =rexp_cat01=                    | national March 2013           |
+| 2016-17 | =Cross_Sectional/ihs4 consumption aggregate.dta= |   12,447 |           2,508 | =expagg=, =rexpagg=, =rexp_cat01=          | April 2016                    |
+| 2019-20 | =Cross_Sectional/ihs5_consumption_aggregate.dta= |   11,434 |           3,178 | =expagg=, =rexpagg=, =rexp_cat01=          | national April 2019           |
+| 2024-25 | =Cross_Sectional/ihs6_consumptionaggregates.dta= |   12,502 |           2,334 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | July 2024                 |
+
+- *The label of =rexpagg= in 2016-17 is wrong.*  It says "per capita".  The value is the
+  household's: it equals =rexpaggpc= times =hhsize=, and the file's poverty flag is
+  =rexpaggpc= below the line for every household.
+- Where both totals are present, the adjusted total equals the nominal total
+  divided by the combined spatial and temporal index.  The label of the 2016-17 index still names Feb/Mar 2010; the labels
+  of the amounts say April 2016.
+- *The 2010-11 full-sample file has no household size.*  =HouseholdSize= is missing in that wave and
+  is not filled from the roster.  Every read that includes the wave warns
+  (=NullReadWarning=); a read of other waves does not.
+- =consumption(harmonised=True)= serves the nominal =expagg= of 2010-11, 2016-17, 2019-20
+  and 2024-25.  2004-05 and 2013-14 release adjusted totals only and serve none.
+- *What the total contains.*  Actual rents and the estimated rent of owned dwellings
+  (=cat041=, =cat042=), and the use value of durables (IHS3 report, chapter 7).
+- In 2024-25 the sum of the twelve adjusted expenditure groups differs from the
+  released total by more than 0.01% for 405 households. The largest gap is 11.2%.
+- In 2016-17 and 2019-20, 2,508 and 3,178 IHPS households lack a total. In
+  2024-25, all 815 IHPS refresh interviews have one and appear once under
+  their IHS6 ids. Among 14,836 sample households, 1,948 retained IHPS and 386
+  other cross-sectional households have no total.
+- The 2010 panel file (=Round 1 (2010) Consumption Aggregate.dta=) has sizes
+  and a 2013-price aggregate for 3,246 households in the full sample. We use
+  the full sample for all households and leave size missing in that wave.
+
 * 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
 
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
