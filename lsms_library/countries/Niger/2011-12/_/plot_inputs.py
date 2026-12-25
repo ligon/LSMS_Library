@@ -17,10 +17,11 @@ wave serves no Unit_purchased. Section 3D is other costs
 The dry season is the EARLIER one: 3C is December 2010 to May 2011, 2C the rains
 of 2011, though 2C comes first on the form. Answers served as missing, each under
 a key in Derivation (niger.ecvma_2011_input_rulings; NigerCONTENTS, 2026-12-24):
-- a purchase filed with the same numbers in both seasons stays on its 3C line; the
-  2C line loses 08a and 08b, and keeps its Purchased;
-- where the quantity used, its unit and the crop are the same too, the 2C line loses
-  05a as well.  Its row, input, crop and unit stay;
+- a purchase of the same input (for seed, the same crop, on any line) filed with the
+  same numbers in both seasons stays on its 3C line; the 2C line loses 08a and 08b,
+  and keeps its Purchased;
+- where the quantity used and its unit are the same too, the 2C line loses 05a as
+  well.  Its row, input, crop and unit stay;
 - an 08a that is the code of the line's unit, or 99, is missing (GH #2475). 08b and
   05a stay.
 """

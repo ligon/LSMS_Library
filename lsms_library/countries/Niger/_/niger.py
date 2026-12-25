@@ -2006,7 +2006,7 @@ _ECVMA_2011_WITHHELD = {
 }
 #: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
 _ECVMA_2011_RULED = {
-    '2C': {PURCHASE_IN_BOTH_SEASONS: 78, USE_IN_BOTH_SEASONS: 71, UNIT_CODE_AS_QUANTITY_BOUGHT: 358},
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 84, USE_IN_BOTH_SEASONS: 80, UNIT_CODE_AS_QUANTITY_BOUGHT: 350},
     '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: 215},
 }
 #: Section -> the prefix of its variables and its file.
@@ -2022,13 +2022,22 @@ def _ecvma_2011_answers(raw, section):
     return out[out['used'].eq(1)].apply(pd.to_numeric, errors='coerce')
 
 
-def _ecvma_2011_same_in_3c(rainy, dry, also=()):
-    """The 2C lines whose purchase, and whose *also* answers, 3C has on the same input line."""
-    asked = ['hid', 'line', 'bought', 'paid', *also]
-    here, there = (x[x['bought'].gt(0) & x['paid'].gt(0)][asked].fillna(-1) for x in (
-        _ecvma_2011_answers(rainy, '2C'), _ecvma_2011_answers(dry, '3C')))
-    same = pd.MultiIndex.from_frame(here).isin(pd.MultiIndex.from_frame(there))
-    return pd.Series(rainy.index.isin(here.index[same]), index=rainy.index)
+def _ecvma_2011_repeated(rainy, dry):
+    """The purchases of 2C that 3C has too: one row each, with the rows of the two files, ``row`` and
+    ``row_3c``, and the uses, ``use``, ``unit``, ``use_3c`` and ``unit_3c``.
+
+    The same purchase is the same household, input, quantity bought and amount paid, both above zero.
+    The input is the input line (question 2), but lines 11 and up are open lines for seed: there it is
+    the crop (4), whatever the line.  A purchase filed n times in one section needs n lines in the other.
+    """
+    same = ['hid', 'input', 'bought', 'paid', 'nth']
+    sides = []
+    for x in (_ecvma_2011_answers(rainy, '2C'), _ecvma_2011_answers(dry, '3C')):
+        seed = x['line'].ge(11)
+        x = x.assign(input=x['line'].mask(seed, -x['crop']), row=x.index)
+        x = x[x['bought'].gt(0) & x['paid'].gt(0) & x['input'].notna()]
+        sides.append(x.assign(nth=x.groupby(same[:-1]).cumcount())[same + ['row', 'use', 'unit']])
+    return sides[0].merge(sides[1], on=same, suffixes=('', '_3c'), validate='one_to_one')
 
 
 def derive_purchase_in_both_seasons(rainy, dry):
@@ -2036,22 +2045,25 @@ def derive_purchase_in_both_seasons(rainy, dry):
 
     Registered as ``Niger::plot_inputs::purchase-in-both-seasons``.  *rainy* and *dry* are the
     numeric reads of ``ecvmaas2c_p1`` and ``ecvmaas3c_p1``.  A 2C line is True when 3C has a line of
-    the same household (``hid``) and input line (question 2) with the same quantity bought (8a) and
-    the same amount paid (8b), both above zero, the input used (question 3) in both seasons.  On these
-    lines the quantity bought and the amount are served as missing: the purchase stays on the 3C line.
+    the same household (``hid``) and input (question 2; for seed, the crop of question 4) with the same
+    quantity bought (8a) and the same amount paid (8b), both above zero, the input used (question 3) in
+    both seasons.  On these lines the quantity bought and the amount are served as missing: the purchase
+    stays on the 3C line, which for seed can have another line number.
     """
-    return _ecvma_2011_same_in_3c(rainy, dry)
+    return pd.Series(rainy.index.isin(_ecvma_2011_repeated(rainy, dry)['row']), index=rainy.index)
 
 
 def derive_use_in_both_seasons(rainy, dry):
     """The 2C lines filed whole a second time in 3C, as a boolean Series.
 
     Registered as ``Niger::plot_inputs::use-in-both-seasons``.  The lines of
-    :func:`derive_purchase_in_both_seasons` on which the quantity used (5a), its unit (5b) and the
-    crop (4) are the same in 3C too; a crop asked in neither season is the same.  On these lines the
-    quantity used is served as missing as well: the use stays on the 3C line.
+    :func:`derive_purchase_in_both_seasons` on which the quantity used (5a) and its unit (5b) are the
+    same in 3C too.  On these lines the quantity used is served as missing as well: the use stays on the
+    3C line.
     """
-    return _ecvma_2011_same_in_3c(rainy, dry, also=('use', 'unit', 'crop'))
+    x = _ecvma_2011_repeated(rainy, dry)
+    x = x[x['use'].eq(x['use_3c']) & x['unit'].eq(x['unit_3c'])]
+    return pd.Series(rainy.index.isin(x['row']), index=rainy.index)
 
 
 def derive_unit_code_as_quantity_bought(raw, section):
@@ -2083,7 +2095,9 @@ def ecvma_2011_input_rulings(rainy, dry):
 
 
 def check_ecvma_2011_input_rulings(rulings):
-    """Stop the build unless every rule finds as many lines as it was ruled on."""
+    """Stop the build unless every rule finds as many lines as it was ruled on.
+
+    The message is in the output of the build script; the caller gets its ``CalledProcessError``."""
     found = {section: {key: int(lines.sum()) for key, lines in keys.items()}
              for section, keys in rulings.items()}
     if found != _ECVMA_2011_RULED:
@@ -2128,11 +2142,10 @@ def _ecvma_2011_pairs(wave, key):
     """The two filed lines of each pair side by side, on the served 2C row."""
     filed, raw = _ecvma_2011_filed(wave, key)
     rainy = filed['2C']
-    dry = raw['3C'][raw['3C']['as03cq03'].eq(1)]
-    dry = dry[['hid'] + [c.replace('as02cq', 'as03cq') for c in rainy if c != 'hid']]
-    out = rainy.merge(dry, left_on=['hid', 'as02cq02'], right_on=['hid', 'as03cq02'],
-                      how='left', validate='one_to_one')
-    return out.set_axis(rainy.index)
+    lines = raw['2C'].loc[ecvma_2011_input_rulings(raw['2C'], raw['3C'])['2C'][key]].index
+    rows = _ecvma_2011_repeated(raw['2C'], raw['3C']).set_index('row')['row_3c'].loc[lines]
+    dry = raw['3C'].loc[rows, [c.replace('as02cq', 'as03cq') for c in rainy if c != 'hid']]
+    return pd.concat([rainy, dry.set_axis(rainy.index)], axis=1)
 
 
 def inputs_purchase_in_both_seasons(wave):

@@ -965,11 +965,13 @@ Niger::plot_inputs::purchase-in-both-seasons:
     2011-12 asks inputs twice: the dry season, December 2010 to May 2011 (3C,
     ecvmaas3c_p1), and the 2011 rainy season (2C, ecvmaas2c_p1).  Where one household
     has the same quantity bought (question 8a) and the same amount paid (8b), both above
-    zero, on the same input line (question 2) in both, with the input used in both, the
-    purchase is served on the dry-season row, the earlier season, and Quantity_purchased
-    and Value_purchased are NA on the rainy-season row, which carries this key.  Both rows
+    zero, for the same input in both, with the input used in both, the purchase is served on
+    the dry-season row, the earlier season, and Quantity_purchased and Value_purchased are NA
+    on the rainy-season row, which carries this key.  The input is the input line (question
+    2); for seed, on lines 11 and up, it is the crop (question 4), on whatever line.  Both rows
     stay, with their Purchased as recorded; use-in-both-seasons withholds the quantity used on
-    71 of them.  78 rows, 43 households, 4,533,000 FCFA.
+    80 of them.  84 rows, 48 households, 4,687,400 FCFA; 24 rows are seed, 10 of them on
+    another line in 3C.
   function: lsms_library.countries.Niger._.niger:derive_purchase_in_both_seasons
   inputs: lsms_library.countries.Niger._.niger:inputs_purchase_in_both_seasons
   raw_variables: [hid, as02cq02, as02cq03, as02cq04, as02cq05a, as02cq05b, as02cq07, as02cq08a,
@@ -988,10 +990,19 @@ Niger::plot_inputs::purchase-in-both-seasons:
         not say so.
       basis: derived-from-data
       evidence: >-
-        78 of the 244 lines with a payment in both seasons are equal in both numbers.  Dealing
-        the dry season's payments out at random among the households with the same input line
-        gives 8 on average and 15 at most (200 draws).  On 71 of the 78 the quantity used, its
-        unit and the crop are equal too.
+        of 196 inputs a household paid for in both seasons, 84 are equal in both numbers.  Dealing
+        the dry season's payments out at random among the households with the same input line, all
+        seed together, gives 7 to 8 on average and 16 at most (300 draws).  On 80 of the 84 the
+        quantity used and its unit are equal too.
+    - text: >-
+        seed of one crop is one input whatever its line, and seed of two crops is two, also on one
+        line.
+      basis: questionnaire
+      evidence: >-
+        the slots 11 and up are open lines all called "Semences", and question 4 asks for the crop.
+        Among the seed a household paid for in both seasons, the same crop on another line has the
+        same two numbers in 10 of 24 pairs, another crop on the same line in 4 of 72 (three in
+        household 4111, which paid 1,500 FCFA for 2 sachets of each of its seeds).
     - text: >-
         the purchase belongs to the earlier season, so a round total counts it once.
       basis: modelling-choice
@@ -999,9 +1010,10 @@ Niger::plot_inputs::purchase-in-both-seasons:
         maintainer ruling 2026-12-24 on GH #2395, "keep for the earlier season, and don't
         duplicate in later."
   validated_against: >-
-    tests/test_gh2395_niger_input_payments.py: the 78 rows found again from the released files
+    tests/test_gh2395_niger_input_payments.py: the 84 rows found again from the released files
     without this function, both columns NA on them and on no other row that has an answer, the
-    dry-season rows equal to the released file, and derivation_inputs returning both filed lines.
+    dry-season rows equal to the released file, derivation_inputs returning both filed lines, and
+    by name the 10 seeds on another line and the 4 lines with another seed.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
   since: '2026-12-24'
 
@@ -1009,12 +1021,12 @@ Niger::plot_inputs::use-in-both-seasons:
   waves: ['2011-12']
   columns: [Quantity]
   rule: >-
-    On the rows of purchase-in-both-seasons where the quantity used (question 5a), its unit
-    (5b) and the crop (4) are the same in the dry season (3C) and the rainy season (2C) too,
-    the whole line was filed twice.  The use is served on the dry-season row, the earlier
+    On the rows of purchase-in-both-seasons where the quantity used (question 5a) and its unit
+    (5b) are the same in the dry season (3C) and the rainy season (2C) too, the whole line was
+    filed twice.  The use is served on the dry-season row, the earlier
     season, and Quantity is NA on the rainy-season row, which carries both keys.  The row
     stays, with its input, crop, unit and Purchased, so it still says that the input was
-    used.  71 rows, 39 households.
+    used.  80 rows, 45 households.
   function: lsms_library.countries.Niger._.niger:derive_use_in_both_seasons
   inputs: lsms_library.countries.Niger._.niger:inputs_use_in_both_seasons
   raw_variables: [hid, as02cq02, as02cq03, as02cq04, as02cq05a, as02cq05b, as02cq07, as02cq08a,
@@ -1022,19 +1034,19 @@ Niger::plot_inputs::use-in-both-seasons:
                   as03cq08a, as03cq08b]
   assumptions:
     - text: >-
-        a line equal in purchase, use, unit and crop is one line written twice, not two equal
-        uses.  The files do not say so.  Some true uses may be lost: of the other 166 pairs of
-        lines with a payment in both seasons, whose purchases differ, 24 have the same use,
-        unit and crop.  At that share about 11 of the 78 would agree without being copied.
+        a line equal in input, purchase, use and unit is one line written twice, not two equal
+        uses.  The files do not say so.  Some true uses may be lost: of the other 112 pairs with
+        a payment in both seasons, whose purchases differ, 27 have the same use and unit.  At
+        that share at most about 20 of the 84 would agree without being copied.
       basis: derived-from-data
       evidence: >-
-        71 of 78 pairs with the same purchase agree in use, unit and crop, against 24 of the
-        166 pairs with different purchases.
+        80 of 84 pairs with the same purchase agree in use and unit, against 27 of the 112 pairs
+        with different purchases (11 of the 27 have the same payment and may be copies too).
     - text: the use belongs to the earlier season, so a round total counts it once.
       basis: modelling-choice
       evidence: maintainer ruling 2026-12-24 on GH #2395.
   validated_against: >-
-    tests/test_gh2395_niger_input_payments.py: the 71 rows found again from the released files
+    tests/test_gh2395_niger_input_payments.py: the 80 rows found again from the released files
     without this function, Quantity NA on them and on no other row that has an answer, the
     dry-season rows equal to the released file.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
@@ -1048,8 +1060,8 @@ Niger::plot_inputs::unit-code-as-quantity-bought:
     above zero is the code of the line's own unit (5b) and not the quantity used (5a, above
     zero): 590 lines, 388 of 2C and 202 of 3C.  Also on the 13 lines of 3C where it is 99, the
     unit list's code "Manquant".  The amount paid, the quantity used and Purchased stay as
-    recorded.  30 of the 388 are rows of purchase-in-both-seasons, which has already withheld
-    the quantity; they carry that key and not this one.  So 573 rows carry this key, 358 of 2C
+    recorded.  38 of the 388 are rows of purchase-in-both-seasons, which has already withheld
+    the quantity; they carry that key and not this one.  So 565 rows carry this key, 350 of 2C
     and 215 of 3C.
   function: lsms_library.countries.Niger._.niger:derive_unit_code_as_quantity_bought
   inputs: lsms_library.countries.Niger._.niger:inputs_unit_code_as_quantity_bought
@@ -1080,7 +1092,7 @@ Niger::plot_inputs::unit-code-as-quantity-bought:
   validated_against: >-
     tests/test_gh2395_niger_input_payments.py: the 590 and the 13 lines found again from the
     released files without this function, Quantity_purchased NA on them and on no other row that
-    has an answer, and derivation_inputs returning the recorded numbers of the 573 rows.
+    has an answer, and derivation_inputs returning the recorded numbers of the 565 rows.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
   since: '2026-12-24'
 

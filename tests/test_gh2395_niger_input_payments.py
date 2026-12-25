@@ -7,10 +7,11 @@ AS02CQ08C (2014-15).  In 2014-15 the 08B is the *unit* of the purchase.  A blank
 recorded 0 is 0, each round's all-nines code is NA, and a payment admits no row.  2011-12
 records no unit for the quantity bought, so it serves no ``Unit_purchased``.
 
-One exception to "as recorded" (maintainer, 2026-12-24): a purchase filed with the same
-numbers in both seasons of 2011-12 is served in the dry season, the earlier one, and is missing
-on the rainy-season row (``Niger::plot_inputs::purchase-in-both-seasons``).  Where the quantity
-used, its unit and the crop are the same too, so is the use (``use-in-both-seasons``).
+One exception to "as recorded" (maintainer, 2026-12-24): a purchase of the same input, for seed of
+the same crop, filed with the same numbers in both seasons of 2011-12 is served in the dry season,
+the earlier one, and is missing on the rainy-season row
+(``Niger::plot_inputs::purchase-in-both-seasons``).  Where the quantity used and its unit are the
+same too, so is the use (``use-in-both-seasons``).
 
 And one of GH #2475: a 2011-12 quantity bought that is the code of the line's unit, or 99, is
 missing (``unit-code-as-quantity-bought``).
@@ -60,11 +61,23 @@ BOTH = 'Niger::plot_inputs::purchase-in-both-seasons'
 USE = 'Niger::plot_inputs::use-in-both-seasons'
 # Lines, households and FCFA of the purchases filed in both seasons of 2011-12, and the
 # lines and households of those whose use was too.
-IN_BOTH_SEASONS = (78, 43, 4533000.0)
-USED_IN_BOTH_SEASONS = (71, 39)
+IN_BOTH_SEASONS = (84, 48, 4687400.0)
+USED_IN_BOTH_SEASONS = (80, 45)
+# Read off the released files by hand, not found with a rule: household, crop as `crop` serves it,
+# line of 2C, line of 3C, FCFA.  The same seed, quantity and amount on two different lines.
+SAME_SEED_ON_ANOTHER_LINE = [
+    (1210, 'Oignon frais', 12, 11, 20000), (2713, 'Oignon frais', 11, 12, 60000),
+    (3101, 'Poivron frais', 12, 11, 20000), (3712, 'Poivron frais', 15, 14, 12500),
+    (3717, 'Poivron frais', 13, 11, 17500), (3801, 'Poivron frais', 14, 11, 3850),
+    (3805, 'Poivron frais', 14, 11, 4800), (6508, 'Niébé/Haricots secs', 14, 11, 10000),
+    (6515, 'Patate douce', 15, 12, 1000), (6515, 'Niébé/Haricots secs', 14, 11, 10000)]
+# household, line of both, crop in 2C, crop in 3C, quantity bought, FCFA: two purchases.
+ANOTHER_SEED_ON_THE_SAME_LINE = [
+    (4111, 11, 'oseille', 'laitue', 2, 1500), (4111, 13, 'gombo', 'poivron', 2, 1500),
+    (4111, 14, 'courge', 'oignon', 2, 1500), (15804, 12, 'niébé', 'haricot vert', 3, 750)]
 CODE = 'Niger::plot_inputs::unit-code-as-quantity-bought'
 # section -> quantities bought that are the unit's code, that are 99, and that BOTH withholds already.
-UNIT_CODES = {'2C': (388, 0, 30), '3C': (202, 13, 0)}
+UNIT_CODES = {'2C': (388, 0, 38), '3C': (202, 13, 0)}
 # The 2014-15 unit codes as `u` serves them (AS02CQ05B, AS02CQ08B: the same nine labels).
 UNITS = {1: 'Kg', 2: 'Gramme', 3: 'Tiya', 4: 'Tas', 5: 'Litre', 6: 'Sachet',
          7: 'Charrette asine', 8: 'Charrette bovine', 9: 'Sac'}
@@ -218,30 +231,42 @@ class TestSynthetic:
     def _filed(section, **answers):
         """One line of 2C or 3C, by the names of its questions."""
         pre = SECTIONS[section][2][:-2]
-        line = {'02': 11, '03': 1, '04': None, '05a': 4, '05b': 6, '07': 1, '08a': 2, '08b': 300}
+        line = {'02': 11, '03': 1, '04': 8, '05a': 4, '05b': 6, '07': 1, '08a': 2, '08b': 300}
         line.update({k[1:]: v for k, v in answers.items() if k != 'hid'})
         return pd.DataFrame([{'hid': answers.get('hid', 7), **{pre + k: v for k, v in line.items()}}],
                             index=[40], dtype='float64')
 
     def test_what_counts_as_the_same_purchase(self, monkeypatch):
-        """Household, input line, quantity and amount equal, above zero, the input used in both."""
-        no = [dict(q02=12), dict(hid=8), dict(q08a=3), dict(q08b=301), dict(q03=2)]
-        both = [dict(q08b=0), dict(q08a=0), dict(q08b=None), dict(q08a=None), dict(q03=2)]
-        cases = [({}, {})] + [({}, x) for x in no] + [(x, x) for x in both]
+        """Household, input, quantity and amount equal, above zero, the input used in both.  The input is
+        the line, but for seed (11 and up) the crop, on any line."""
+        urea = dict(q02=3, q04=None)
+        yes = [({}, {}), ({}, dict(q02=14)), (dict(q02=17), {}), (dict(q05a=1, q05b=2), {}), (urea, urea)]
+        no = [dict(q04=9), dict(q04=None), dict(q02=12, q04=9), dict(hid=8), dict(q08a=3), dict(q08b=301),
+              dict(q03=2), urea]
+        no = [({}, x) for x in no] + [(x, {}) for x in no] + [(urea, {**urea, 'q02': 4})]
+        no += [(x, x) for x in (dict(q08b=0), dict(q08a=0), dict(q08b=None), dict(q08a=None), dict(q03=2),
+                                dict(q04=None))]
         derive = _niger(monkeypatch).derive_purchase_in_both_seasons
-        got = [derive(self._filed('2C', **a), self._filed('3C', **b)).to_dict() for a, b in cases]
-        assert got == [{40: True}] + [{40: False}] * 10
-        assert derive(self._filed('2C', q05a=1, q05b=2, q04=3), self._filed('3C')).all()  # whatever the use
+        for want, cases in ((True, yes), (False, no)):
+            for a, b in cases:
+                assert derive(self._filed('2C', **a), self._filed('3C', **b)).to_dict() == {40: want}, (a, b)
+
+    def test_one_line_repeats_one_line(self, monkeypatch):
+        """The same purchase on two rainy-season lines and on one dry-season line: one is repeated."""
+        twice = pd.concat([self._filed('2C'), self._filed('2C', q02=12).set_axis([41])])
+        dry = pd.concat([self._filed('3C', q02=13), self._filed('3C', q02=14).set_axis([41])])
+        derive = _niger(monkeypatch).derive_purchase_in_both_seasons
+        assert [derive(twice, x).sum() for x in (dry.iloc[:1], dry)] == [1, 2]
+        assert derive(twice.iloc[:1], dry).sum() == 1
 
     def test_what_counts_as_the_same_use(self, monkeypatch):
-        """The same purchase, and the same quantity used, unit and crop, or a crop in neither."""
+        """The same purchase, and the same quantity used and unit."""
         niger = _niger(monkeypatch)
-        for case, want in [({}, True), (dict(q04=8), False), (dict(q05a=5), False),
+        for case, want in [({}, True), (dict(q02=12), True), (dict(q04=9), False), (dict(q05a=5), False),
                            (dict(q05b=7), False), (dict(q08b=301), False)]:
             for a, b in ((case, {}), ({}, case)):
                 got = niger.derive_use_in_both_seasons(self._filed('2C', **a), self._filed('3C', **b))
                 assert got.tolist() == [want], (a, b)
-        assert niger.derive_use_in_both_seasons(self._filed('2C', q04=8), self._filed('3C', q04=8)).all()
 
     @pytest.mark.parametrize('section', ['2C', '3C'])
     def test_what_counts_as_a_unit_code(self, monkeypatch, section):
@@ -339,10 +364,12 @@ class TestReleased:
             _, name3, slot3, used3, q3, _, qb3, paid3, _ = SECTIONS['3C']
             dry = get_dataframe(str(ROOT / wave / 'Data' / _DATA[wave] / name3),
                                 convert_categoricals=False, missing_codes=False)
-            dry = dry[dry[used3].eq(1)]
-            filed = {(str(int(h)), int(s)): [_number(x) for x in rest] for h, s, *rest in zip(
-                dry['hid'], *(dry[c] for c in (slot3, qb3, paid3, q3, 'as03cq05b', 'as03cq04')))}
-            pairs = [(filed.get((r.hh, r.slot)), [_number(x) for x in (r.qb, r.paid, r.q, r.unit, r.crop)])
+            dry = dry[dry[used3].eq(1) & dry[qb3].gt(0) & dry[paid3].gt(0)]
+            what = lambda s, c: int(s) if s < 11 else f'seed of crop {int(c)}'      # noqa: E731
+            filed = {(str(int(h)), what(s, c)): [_number(x) for x in rest] for h, s, c, *rest in zip(
+                dry['hid'], *(dry[c] for c in (slot3, 'as03cq04', qb3, paid3, q3, 'as03cq05b')))}
+            assert len(filed) == len(dry)           # no input, and no crop, on two of these lines
+            pairs = [(filed.get((r.hh, what(r.slot, r.crop))), [_number(x) for x in (r.qb, r.paid, r.q, r.unit)])
                      if r.used == 1 and r.qb > 0 and r.paid > 0 else (None, None) for r in lines.itertuples()]
             lines['moved'] = [there is not None and there[:2] == here[:2] for there, here in pairs]
             lines['twice'] = [there is not None and there == here for there, here in pairs]
@@ -455,8 +482,13 @@ class TestReleased:
         assert rows['Quantity'].isna().sum() == USED_IN_BOTH_SEASONS[0]
         assert rows['Purchased'].all()
         assert rows.index.get_level_values('input_obs').str.contains('as02cq02=').all()
-        for q in ('02', '08a', '08b'):
+        for q in ('08a', '08b'):
             assert filed['as02cq' + q].eq(filed['as03cq' + q]).all()
+        fixed = filed['as02cq02'].lt(11)
+        assert filed.loc[fixed, 'as02cq02'].eq(filed.loc[fixed, 'as03cq02']).all()
+        assert filed.loc[~fixed, 'as03cq02'].ge(11).all() and (int(fixed.sum()), int((~fixed).sum())) == (60, 24)
+        assert filed.loc[~fixed, 'as02cq04'].eq(filed.loc[~fixed, 'as03cq04']).all()
+        assert int(filed['as02cq02'].ne(filed['as03cq02']).sum()) == len(SAME_SEED_ON_ANOTHER_LINE)
         assert filed['as02cq08b'].sum() == IN_BOTH_SEASONS[2]
         assert whole.index.sort_values().equals(rows.index[rows['Quantity'].isna()].sort_values())
         assert whole['as02cq05a'].eq(whole['as03cq05a']).all()
@@ -466,9 +498,60 @@ class TestReleased:
         pairs = list(zip(filed.index.get_level_values('i'), filed['as03cq02'].astype(int)))
         kept = dry.set_index(['i', 'slot']).loc[pairs]
         assert kept['Value_purchased'].tolist() == filed['as03cq08b'].tolist()
+        # The rainy-season row and the row that keeps its purchase say the same input and crop, in words.
+        rows = rows.loc[filed.index]
+        assert kept['input'].tolist() == rows['input'].tolist() and kept['crop'].tolist() == rows['crop'].tolist()
+
+    def test_the_crop_says_which_seed(self):
+        """On households read by hand: the same seed on another line is served once, another seed on the
+        same line twice.  In the words of the served table and of the files, not in the rule's codes."""
+        from lsms_library.local_tools import get_dataframe
+        words = {}
+        for section in ('2C', '3C'):
+            wave, name, slot, *_ = SECTIONS[section]
+            path, q = str(ROOT / wave / 'Data' / _DATA[wave] / name), slot[:-2]
+            label, number = get_dataframe(path), get_dataframe(path, convert_categoricals=False)
+            for k in number.index[number['hid'].isin([x[0] for x in ANOTHER_SEED_ON_THE_SAME_LINE])]:
+                words[section, int(number.at[k, 'hid']), number.at[k, slot]] = (
+                    str(label.at[k, q + '04']).strip().lower(), number.at[k, q + '08a'], number.at[k, q + '08b'])
+        served, ids = _served('2011-12')
+        out = served.reset_index()
+        out['line'] = out['input_obs'].str.rsplit(':', n=1).str[1]
+        out = out.set_index(['i', 'line'])
+        row = lambda h, line: out.loc[(ids.get(str(h), str(h)), line)]      # noqa: E731
+        for h, crop, slot, slot3, paid in SAME_SEED_ON_ANOTHER_LINE:
+            rainy, dry = row(h, f'as02cq02={slot}'), row(h, f'as03cq02={slot3}')
+            assert (rainy['crop'], dry['crop']) == (crop, crop)
+            assert pd.isna(rainy['Value_purchased']) and dry['Value_purchased'] == paid, h
+            assert BOTH in rainy['Derivation'] and (USE in rainy['Derivation']) == (h != 3805)
+        for h, slot, crop, crop3, bought, paid in ANOTHER_SEED_ON_THE_SAME_LINE:
+            assert words['2C', h, slot] == (crop, bought, paid) and words['3C', h, slot] == (crop3, bought, paid)
+            for line in (f'as02cq02={slot}', f'as03cq02={slot}'):
+                r = row(h, line)
+                assert r['Value_purchased'] == paid and pd.notna(r['Quantity']), (h, line)
+                assert pd.isna(r['Derivation']) or r['Derivation'] == CODE
+
+    def test_no_purchase_is_served_in_both_seasons(self):
+        """By the served words for input and crop, with the recorded quantity bought (the unit-code rule
+        withholds some)."""
+        from lsms_library.local_tools import get_dataframe
+        served, ids = _served('2011-12')
+        out = served[served['Value_purchased'].gt(0)].reset_index()
+        found = {}
+        for section in ('2C', '3C'):
+            wave, name, slot, *_ = SECTIONS[section]
+            raw = get_dataframe(str(ROOT / wave / 'Data' / _DATA[wave] / name), convert_categoricals=False)
+            raw = raw[raw[slot].notna()]
+            bought = {(ids.get(h, h), int(s)): q for h, s, q in zip(
+                _household(raw, wave), raw[slot], raw[slot[:-2] + '08a'])}
+            rows = out[out['input_obs'].str.contains(f'/{name}@', regex=False)]
+            slots = rows['input_obs'].str.rsplit('=', n=1).str[1].astype(int)
+            found[section] = {(r.i, r.input, r.crop, bought[r.i, s], r.Value_purchased)
+                              for r, s in zip(rows.itertuples(), slots) if bought[r.i, s] > 0}
+        assert len(found['3C']) == 661 and not found['2C'] & found['3C']
 
     def test_the_unit_codes_can_be_read_back(self):
-        """derivation_inputs gives the filed numbers; with the 30 that BOTH withholds, all 603."""
+        """derivation_inputs gives the filed numbers; with the 38 that BOTH withholds, all 603."""
         import lsms_library as ll
         served = _served('2011-12')[0].reset_index()
         rows = served[served['Derivation'].eq(CODE).fillna(False)].set_index(['t', 'i', 'input_obs'])
@@ -477,7 +560,7 @@ class TestReleased:
             filed = ll.Country('Niger').derivation_inputs(CODE)
             pairs = ll.Country('Niger').derivation_inputs(BOTH)
         assert filed.index.is_unique and filed.index.sort_values().equals(rows.index.sort_values())
-        assert (filed['as02cq08a'].count(), filed['as03cq08a'].count()) == (358, 215)
+        assert (filed['as02cq08a'].count(), filed['as03cq08a'].count()) == (350, 215)
         assert rows['Quantity_purchased'].isna().all() and rows['Value_purchased'].gt(0).all()
         assert rows['Quantity'].notna().all() and rows['Purchased'].all()
         for s, dry in (('as02cq', False), ('as03cq', True)):
