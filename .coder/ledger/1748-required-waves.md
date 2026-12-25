@@ -39,9 +39,11 @@ kind of evidence. Country-only producers remain responsible for their output.
 Check only requested declarations. A successfully returned zero-row frame
 can complete a wave. Do not infer completion from the surviving rows alone.
 Keep #1590's coverage of other completed waves, including #1831 publication
-arbitration. Keep existing source, date and setup errors. No extra live file
-inspection and no state shared across callers. A warm hit uses the existing
-manifest. A missing interview date wave must not silently trigger imputed
+arbitration. Keep existing source, date and setup errors. Inspect the wave and
+country candidates around each attempt. Read the metadata and payload of
+a country candidate on the same descriptor. After publication, decide the
+caller’s coverage from the build result alone. Share no state between calls.
+A warm hit uses the existing manifest. A missing interview date wave must not silently trigger imputed
 dates when a conversion needs the dates.
 
 ## §5 Reuse decision
@@ -77,3 +79,9 @@ At `8cf338653` an integer year passed the physical-scope check but lost
 every row during the subsequent string comparison. Seven regression cases
 failed and six string controls passed. The fix compares the same year in
 the wave and legacy readers and retains the logical label for warm subsets.
+
+At `132bdcdc0`, all 237 selected tests passed across eight files, including
+#1829’s single W1 launch for a mixed request, #1288, #381, #1292, and
+six legacy target cases. At `763f6fa10`, all 13 year-label cases passed,
+including the six earlier failures at the fallback plus the direct Wave
+reader. The latter now returns the same text year as the logical visit.

@@ -167,6 +167,19 @@ cache automatically — no manual step required. The recompute is cheap
 (~1–4 ms; small config/sidecar reads only, no `.dta` hashing, no S3, no
 directory walk), preserving the v0.7.0 fast-path win.
 
+A wave can legitimately have no observations. That differs from a build
+that leaves no usable output for a requested wave. In the latter case the
+wave loader raises `lsms_library.errors.LostWaveError` with `country`,
+`table` and `waves` attributes (#1748). It checks the requested waves that
+declare the table, including when the cache also needs other waves rebuilt.
+A successful zero-row result with evidence from the producer counts as a
+completed wave. A missing output cannot borrow a previous country file.
+
+If this happens, check the named wave’s inputs and build logs, then retry
+the request. Other completed waves may still be cached. A conversion that
+needs interview dates propagates this error so that a lost wave cannot
+silently switch the calculation to nominal dates.
+
 A country compiler that reads other harmonized country tables can declare
 them in the top-level `Cache Dependencies` mapping in `data_scheme.yml`.
 Uganda's `income` declares `earnings` and `enterprise_income`. Their
