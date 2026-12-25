@@ -9170,7 +9170,13 @@ class Country:
             Its private transaction also uses wave_only for declared inputs;
             legacy/default/JSON calls retain the original defaults.
             """
-            def result(value, produced=False):
+            legacy_wave = _with_output and wave is not None and not wave_only
+
+            def result(value, produced=False, *, retained_empty=False):
+                if legacy_wave:
+                    # A private zero-row output carries stronger evidence than
+                    # an arbitrary public path or a successful exit (#1829).
+                    return value, produced, retained_empty
                 return (value, produced) if _with_output else value
 
             # GH #1468 / #914: committed crosswalks are sources. Neither a
@@ -9238,28 +9244,24 @@ class Country:
             # presence does not prove this invocation produced it: both make
             # and a no-output script may exit zero and leave it untouched
             # (GH #1590, #1288). When the caller requests proof, check the
-            # identity around each successful invocation. Wave-specific
-            # outputs remain attributable to their own wave/folder. No
-            # output is evicted here and t values are not evidence.
+            # identity around each successful invocation. Check both paths
+            # on a wave fallback. A failed recipe can leave a wave file
+            # that a later, unrelated no-op target must not certify (#1748).
             country_output = unique_candidates[-1]
 
             def prior_output():
-                return output_identity(country_output) if _with_output else None
-
-            def produced_output(path, prior):
-                return (not _with_output or path != country_output
-                        or output_identity(path) != prior)
+                return ({path: output_identity(path) for path in unique_candidates}
+                        if _with_output else {})
 
             def produced_candidate(prior):
                 for candidate in unique_candidates:
-                    if candidate.exists():
-                        produced = produced_output(candidate, prior)
-                        # GH #1748: a no-op Make target can be the incumbent
-                        # country file, even with rows from an older build of
-                        # this same wave. Continue to the private handoff.
-                        if wave is not None and not wave_only and not produced:
-                            continue
-                        return candidate, produced
+                    current = output_identity(candidate)
+                    if current is None:
+                        continue
+                    produced = current != prior.get(candidate)
+                    if legacy_wave and not produced:
+                        continue  # keep trying later targets and the private handoff
+                    return candidate, produced
                 return None
 
             if makefile_path is None and script_path is None:
@@ -9441,10 +9443,42 @@ class Country:
                 if output_path.suffix == ".json":
                     with open(output_path, "r", encoding="utf-8") as json_file:
                         return result(json.load(json_file), output_produced)
+                if legacy_wave and output_path == country_output:
+                    # Another caller can publish a different subset while
+                    # this wave's script runs. Read the coverage and rows
+                    # from one descriptor. A producer may also write a new
+                    # country file without a manifest (#1590).
+                    with output_path.open("rb") as stream:
+                        footer = _CountryCacheFooter(stream)
+                        covered = footer._country_coverage_manifest()
+                        if covered is not None and str(wave) not in covered:
+                            return result(None)
+                        df_local, error, _ = _read_open_country_parquet_cache(output_path, stream)
+                        if error is not None:
+                            raise error
+                        _replay_wave_stamp(output_path, self.name, method_name, wave,
+                                           footer=footer, physical_rows=len(df_local))
+                    mapped = map_index(df_local)
+                    if (covered is None and len(mapped) and 't' in mapped.index.names
+                            and str(wave) not in set(map(str, mapped.index.unique('t')))):
+                        return result(None)
+                    return result(mapped, output_produced)
                 df_local = get_dataframe(str(output_path))
                 # GH #868: a wave script's grain report exists only in its stamp.
                 _replay_wave_stamp(output_path, self.name, method_name, wave)
-                return result(map_index(df_local), output_produced)
+                mapped = map_index(df_local)
+                if legacy_wave and output_path != target_path:
+                    # The only remaining candidate is the direct wave
+                    # script's private handoff. Validate its physical scope.
+                    if 't' in mapped.index.names:
+                        observed = set(map(str, mapped.index.unique('t')))
+                        if not observed <= _logical_folder_visits(self, wave_folder):
+                            return result(None)
+                        if len(mapped) == 0:
+                            present = set(mapped.columns) | set(mapped.index.names)
+                            if set(_required_scheme_columns(scheme_entry)) <= present:
+                                return result(mapped, output_produced, retained_empty=True)
+                return result(mapped, output_produced)
 
             output: tuple[Path, bool] | None = None
             if makefile_path is not None:
@@ -10037,7 +10071,7 @@ class Country:
                             wave_result, _ = run_make_target(
                                 method_name, wave=w, _with_output=True, wave_only=True)
                     else:
-                        wave_result, completed = run_make_target(
+                        wave_result, completed, successful_empty = run_make_target(
                             method_name, wave=w, _with_output=True)
                     # GH #535: run_make_target reads the whole shared folder's
                     # script output, so for a country whose ``waves`` splits one
@@ -10112,10 +10146,13 @@ class Country:
                 # a declared wave with no produced output does not (GH #1590).
                 if completed:
                     completed_waves.append(w)
-                barren_outcomes.append(
-                    (not wave_has_table and wave_result is None) or successful_empty)
-                if successful_empty:
-                    empty_witnesses.append(wave_result)
+                # A cache expansion can add an unrequested producer
+                # (#891). It must neither supply nor veto an empty answer.
+                if str(w) in requested_wave_set:
+                    barren_outcomes.append(
+                        (not wave_has_table and wave_result is None) or successful_empty)
+                    if successful_empty:
+                        empty_witnesses.append(wave_result)
                 if food_empty:
                     direct_food_empty.append(w)
                 if has_result:
@@ -10243,6 +10280,7 @@ class Country:
                 # schema or hide another declared wave's missing outcome.
                 if (empty_witnesses
                         or {str(w) for w in waves} >= {str(w) for w in self.waves}):
+                    require_requested_waves(None, completed_waves, exhausted=True)
                     raise _rebuild_failure_error(self.name, method_name)
                 return result(_empty_declared_frame(scheme_entry))
 
