@@ -1,5 +1,37 @@
 #+title: Handoff -- LSMS-ISA backlog campaign
 
+* PAUSE -- 2026-12-24 19:25 PST -- Sue (Claude Opus 5.6, background session, job 43405246): tokens nearly out
+
+Read this first, then the seven =HANDOFF-*.txt= files named below. Rulings, with the maintainer's words: =DECISIONS.org= in
+=/global/scratch/users/ligon/tmp/sue-compute/backlog-20261218/packet/= (32 to 51 are all answered yes).
+
+- Approved, window 0 merges when green (nothing more needed from this session) :: #2446 0dd308174, #2463 a25f04f77, #2447 10516e222, #2464 92ee42783, #2472 9e51ca419, #2477 f56bd39c0, #2469 e99d3173c. #2460 is merged. #2446 and #2463 are green but BLOCKED on GitHub (a skipped run became the newest); window 0 has asked the maintainer.
+- NOT to be merged yet; each needs a new head, my check, and the reviewer's word on the difference :: #2470, #2476, #2479, #2483.
+- After a push to a draft, wait until the skipped runs are listed (about 30 s) before =gh pr ready=.
+
+| lane | notes in =.../sue-compute/out/= | next |
+|---|---|---|
+| Uganda links #2483 | HANDOFF-uganda.txt | commit with the 43, the 14, corrected links (Q45, 46, 50, 51); cold builds, pins; compare ids with the approved list |
+| Mali 2014-15 (new PR); =crop_expenditures= #2470 | HANDOFF-mali-cropexp.txt | #2482: one rule for the round (codes and "Manquant" missing, the line stays), seed payments, 1 and 2 CFA missing; then a census of the round's other tables (food: 16 lines of 999.9, 143 lines back; tell window 0 before that PR). #2470: Q34, warning text, =monetary= marks, merge after #2463 |
+| Niger payments #2479, then Q42 | HANDOFF-niger.txt | match repeated seed on the CROP, not the line number (review nerpay-r1); merge after #2446 and #2463 |
+| Malawi payments #2476 | HANDOFF-malawi.txt | Q33a-c in one commit; then Malawi 2004-05 (Q39), then written units #2457 (Q36) |
+| Tanzania short rains; 2008-15 | HANDOFF-tanzania.txt | change 1 at 62780bc2c, checks unfinished; match the 11 payments by RAW ids. Change 2 waits for the questions below |
+| EHCVM sack units (Q35, Q41) | HANDOFF-ehcvm-units.txt | build, then #2485 (Senegal "Sac Gros", investigation only) |
+| EHCVM links | HANDOFF-ehcvm-links.txt | 23 links approved at bcce8fe32 (review people-r1): text findings, one merge once #2469 is in, open the PR. Then the page for the maintainer: Benin (25 sure, 48 with the reader, the 116) and open pairs in four countries, using full dates of birth |
+
+*Questions for the maintainer, not yet asked* (Tanzania inputs 2008-15; lines in =out/inp-tza-census-early/doubtful.csv=; the lane recommends (a) for each, I have not finished checking them)
+1. Seed 2008-09 and 2010-11, amount used never asked: (a) a row for every crop that answered, amount missing (15,480 rows); (b) only bought ones (4,586).
+2. Eleven fertilizer amounts of 25,000 to 150,000 "kg" on a plot: (a) divide by 1,000, marked; (b) as recorded.
+3. Three payments of 94, 22 and 18 shillings for 100, 50 and 12 kg: (a) times 1,000, marked; (b) as recorded.
+4. Four payments of exactly 99 in 2008-09: (a) missing; (b) 99 shillings.
+5. Two payments on an input not marked as used: (a) leave out by name; (b) serve as "Other Fertilizer".
+6. Columns =SourceMember= and =season_year= for these rounds: (a) add; (b) not.
+7. A likely 12th payment in thousands, 2020-21 short rains, 8871-001-01 plot 3 (32 for 25 kg DAP): (a) correct; (b) leave.
+My own point: 1,081 voucher purchases should be marked on the row, as Malawi's coupons are, not only counted in the notes. Check how #2476 marks them.
+
+Also for later: 35 Mali 2014-15 plots "Non-Exploitée" served with =Improved= False on a blank; =panel_weight= of unlinked EHCVM households; #2430.
+Compute: n0206 and n0022 end 12-26 04:00, n0128 12-26 12:06. Worktrees are in =/local/job43405246/wt2/=, which goes when the job ends; the mirror has the branches.
+
 * Current state -- 2026-12-23 05:15 PST -- Sue (Claude Opus 5.6, job 43405246, n4255.savio4, tmux window 0)
 
 Read this first. Everything below is history, including the 12-22 "PAUSE POINT": all of its lanes have since resumed, landed or been handed over.
