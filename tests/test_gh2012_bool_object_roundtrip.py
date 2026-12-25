@@ -49,6 +49,25 @@ def test_text_and_mixed_columns_stay_text(tmp_path, values):
     assert y["c"].isna().tolist() == [False, False, True]
 
 
+@pytest.mark.parametrize("scalar,large", [
+    (int, 2**53 + 1), (np.int64, 2**53 + 1), (np.uint64, 2**53 + 1),
+    (np.int64, 2**63 - 1), (np.int64, -(2**53 + 1)), (np.uint64, 2**64 - 1),
+])
+def test_adjacent_integers_next_to_a_float_keep_their_digits(tmp_path, scalar, large):
+    other = large - 1 if large > 0 else large + 1
+    values = [scalar(large), scalar(other), 0.5, pd.NA]
+    y = _roundtrip(pd.DataFrame({"x": pd.Series(values, dtype=object)}), tmp_path)
+    assert y.x.tolist() == [str(large), str(other), "0.5", pd.NA]
+    assert y.x.nunique() == 3
+
+
+def test_exact_large_integer_next_to_a_float_can_be_stored_as_a_number(tmp_path):
+    values = [np.uint64(2**54), np.int64(-2**53), 0.5, None]
+    y = _roundtrip(pd.DataFrame({"x": pd.Series(values, dtype=object)}), tmp_path)
+    assert y.x.dtype == np.dtype("float64")
+    assert y.x.tolist()[:3] == [2**54, -2**53, 0.5] and pd.isna(y.x[3])
+
+
 def test_an_all_null_column_is_unchanged(tmp_path):
     y = _roundtrip(pd.DataFrame({"c": pd.Series([None, None], dtype=object)}), tmp_path)
     assert pd.api.types.is_string_dtype(y["c"]) and y["c"].isna().all()
