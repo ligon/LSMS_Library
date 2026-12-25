@@ -150,6 +150,10 @@ _EXCLUDED_CALLABLES = frozenset({
     # ordinary one, so it determines no byte of content.
     "lsms_library.country._no_cache",
     "lsms_library.country.Wave._fresh_script_parquet",
+    # GH #1748: the shared-folder gate also runs directly from the legacy
+    # fallback in _aggregate_wave_data. It checks a file's eligibility for
+    # reuse. Decoding and assembling the admitted rows stay fingerprinted.
+    "lsms_library.country.Country._wave_file_is_current",
     "lsms_library.country.Country._read_assumed_fresh_cache",
     # GH #1829 (ruling 2026-12-01, option B): the proven-empty visit route.
     # It runs before and around the unchanged orchestrator, never inside it:
