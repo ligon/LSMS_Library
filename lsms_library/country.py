@@ -3769,7 +3769,8 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
 # _has_country_builder).  Renewed again for GH #2369 (food_acquired lists the
-# IHS3 factor file) after the same recheck.  Any executable Makefile edit must renew it, after
+# IHS3 factor file) and for GH #2398 (food_acquired lists the kg_factor_items.csv
+# files) after the same recheck.  Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
 _MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3'
