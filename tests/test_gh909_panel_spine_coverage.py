@@ -126,6 +126,6 @@ def test_a_failed_rebuild_does_not_read_as_a_pass(private_root, monkeypatch, che
     monkeypatch.setattr(_Stub, "household_roster", fails)
     _write(private_root, ["w1", "w2", "w3"], stamp=True, hash_="before-the-edit")
     c = _Stub()
-    c.panel_ids = c.updated_ids = {"w2": {"b": "a"}}
+    c.panel_ids, c.updated_ids = {("w2", "b"): ("w1", "a")}, {"w2": {"b": "a"}}
     result = getattr(diagnostics, check)(c)
     assert result.status == "warn" and "RuntimeError: no roster" in result.message
