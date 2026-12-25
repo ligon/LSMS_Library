@@ -109,7 +109,9 @@ Ruling of 2026-12-24: serve them on rows of their own, marked, with what the hou
     than to the usual price without one, and 13 are exactly the coupon price.  So the coupon row keeps the purchase.
     The Module F row keeps its answer to "did you buy" and loses payment, quantity and unit
     (=Malawi::plot_inputs::coupon-purchase-repeated=; 88,400 kwacha).
-  - *Seed is served twice, as recorded* (same ruling).  Its prices do not say which of the two is meant.
+  - *Seed is served as recorded* (same ruling).  The 20 coupon lines match 21 purchase slots
+    without a coupon.  In 2010-11 one maize coupon for 5 kg at 100 kwacha matches both H16 and
+    H26 on the same seed line.  Prices alone cannot tell us whether these repeat the same purchase.
   - One more fertilizer line of 2010-11 is probably of this kind: "50 bags of 50 kg" for 500 kwacha with a
     coupon, beside 50 kg for 500 without.
 - *Equal purchases inside one module* are separate lines of the release, so each is served.  Same household,
@@ -160,10 +162,12 @@ recorded, of 34,000 fertilizer purchases with a price per kilogram, 226 cost 10 
     2019-20 and four in 2024-25): grams written as kilograms.
 - On 49 more lines the payment repeats the quantity.
 - *No payment error of 100 or 1,000 times upwards was found*, unlike Ethiopia's 2015-16.  Checked on
-  2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon. 222 fertilizer lines in kg
-  or grams (180 without a coupon, 42 with one) cost 30 times the usual price per kilogram or more, and the
-  quantity explains 221.  On 161 the "grams" are kilograms.  On 60 the "kilograms" count 50 kg bags: 1 "kg"
-  for 23,500 kwacha, where a bag cost 22,000.  The one left is 68,400 kwacha for 1 kg of NPK (2016-17).
+  2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon. Of the 222 fertilizer lines
+  priced at least 30 times the usual price per kilogram, 180 are without a coupon and 42 with one.
+  The units recorded are grams (163), kilograms (58) and a 2 kg bag (1).  The quantity likely explains 221.
+  On 161 the "grams" appear to be kilograms.  On 60 the quantity appears to count 50 kg bags
+  (57 recorded in kilograms, two in grams and one in 2 kg bags).  For example, one "kg" cost
+  23,500 kwacha when a bag cost 22,000.  The one left is 68,400 kwacha for 1 kg of NPK (2016-17).
 - The largest of the 60 are 400 "kg" of NPK and of Urea for 6.6 and 6.2 million (one household, 2016-17)
   and 100 "kg" of NPK for 2.3 million (2013-14).  The last would also be usual if the payment were 100
   times too large.

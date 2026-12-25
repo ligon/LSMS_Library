@@ -45,8 +45,8 @@ purchase's quantity and unit beside it; move no other column, row or wave.
   `_seed_acquisition_block` gives a row to every purchase with a quantity or a payment, 0 included.
 - `derivations.yml`: `purchase-line-no-input` (a deletion, 102 lines) and `coupon-seed-from-text` (187 rows).
 - `_correct_input_payments`, at the end of `_append_input_purchases`: decisions 10 and 11 below, each with a key
-  in `derivations.yml` (`payment-in-thousands`, `coupon-purchase-repeated`).  Both stop the build if they find
-  another number of lines in a wave than the ones reviewed.
+  in `derivations.yml` (`payment-in-thousands`, `coupon-purchase-repeated`).  Both reject an unexpected
+  nonzero count in a wave. Zero matches are allowed for an absent source. Data tests check the full counts.
 - `data_scheme.yml`: the column and its note, the script hashes, the Makefile digest; `country.py`: the same digest.
 - CONTENTS.org and the comment in `data_scheme.yml` no longer say 2004-05 has no plot-input roster.
 
@@ -189,7 +189,7 @@ Checks:
 - **`git merge-tree`** is clean against #2408, #2428, #2441, #2446, #2450 and #2454.  #2447 and #2418 have
   conflicts with development, in files this branch does not touch.
 - **Payments too large**: the rule used for Ethiopia, run by wave, input (seed by crop) and unit, with and
-  without a coupon, finds no group.  `CONTENTS.org` has the 222 high fertilizer prices, 221 of them errors of the
+  without a coupon, finds no group.  `CONTENTS.org` has the 222 high fertilizer prices, 221 likely due to the
   quantity, and the 157 high seed prices, where five single payments would be usual after a division by 100.
 
 **Units in words, for the change of #2457 that follows this one.**  2,267 released purchase lines have the unit
@@ -211,8 +211,8 @@ and 32.0 million kwacha), by the rules used for F and H.  This branch and its fi
 `CONTENTS.org` has the counts by wave.  Serving them is a change of its own: the amounts used (Modules K and M) are
 not in the library either, and the table has no season.
 
-Not checked: the World Bank panel and EPAR for the same payments; whether the 20 seed pairs are one purchase or
-two.
+Not checked: the World Bank panel and EPAR for the same payments; whether the purchases matching the
+20 seed coupon lines are the same purchases. They occupy 21 non-coupon slots, since one line matches twice.
 
 ### First census of the released files, before anything was built (corrected above)
 
@@ -306,8 +306,8 @@ bag purchases have 20 bags or more.
 > - 157 seed lines cost 30 times the usual price or more; 137 of them are in grams, with the quantity the
 >   likely error.  Five single payments of 2010-11 and 2019-20 (334,500 kwacha) would be usual if they were 100
 >   times too large.  They are served as recorded and named in `CONTENTS.org`.
-> - 20 seed purchases also have a twin with a coupon (same household, crop, kilograms and payment).  Their prices do not say
->   which is meant, so both are served.
+> - Twenty seed coupon lines match 21 purchases without a coupon on household, crop, kilograms and payment.
+>   One coupon matches two sources on the same seed record. All remain as recorded.
 > - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
 > - **Not served: the dry season.**  Its own modules record 7,781 payments for inputs and 6,202 for seed (114 million
 >   kwacha in five waves).  Nothing of the dry season's inputs is in the library yet.

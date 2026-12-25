@@ -5296,7 +5296,7 @@ PAYMENTS_IN_THOUSANDS = {
         'Cowpea (Khobwe)': {'cs-24-310207630002': 8}},
 }
 
-#: Module F lines that repeat a coupon purchase, by wave.  Another count stops the build.
+#: Module F lines that repeat a coupon purchase. An unexpected nonzero count stops the build.
 _COUPON_PURCHASES_REPEATED = {'2010-11': 8, '2016-17': 9, '2019-20': 1, '2024-25': 2}
 
 _PURCHASE_UNIT_KG = {'Gram': 0.001, 'Kilogramme': 1, '2 kg Bag': 2, '3 kg Bag': 3, '5 kg Bag': 5,

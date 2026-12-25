@@ -997,8 +997,9 @@ Malawi::plot_inputs::coupon-purchase-repeated:
     A fertilizer purchase of Module F (without a coupon) that repeats one of Module E (with a
     coupon) counts once.  Same household, fertilizer, kilograms and payment, all above 0.  The
     coupon row keeps the purchase.  The Module F row stays, with its answer to "did you buy", and
-    loses payment, quantity bought and unit.  20 lines: 8, 9, 1 and 2 by wave.  Another count stops
-    the build.
+    loses payment, quantity bought and unit.  20 lines (8, 9, 1 and 2 by wave).  An unexpected nonzero
+    count stops the build.  A source may be absent, so zero matches are allowed.  The data tests
+    check the released counts.
   function: lsms_library.countries.Malawi._.malawi:derive_coupon_purchase_repeated
   inputs: lsms_library.countries.Malawi._.malawi:inputs_coupon_purchase_repeated
   raw_variables:
