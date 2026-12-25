@@ -122,6 +122,11 @@ def test_a_tin_is_not_a_derica_in_any_round(ng):
         sys.path.remove(path)
     for source in ('W3-first', 'W3-second', 'W4'):
         assert pp.pp_unit_map(source)[14] == 'tin' and pp.pp_unit_map(source)[40] == 'Derica'
+    # 2015Q3 needs no renaming: its own form numbers the containers as the household card.
+    for source in ('W3-first', 'W3-second'):
+        units = pp.pp_unit_map(source)
+        same = {c: u for c, u in HOUSEHOLD.items() if 10 <= c <= 122 and c in units}
+        assert len(same) > 10 and {c: units[c] for c in same} == same
     # The joint label of 2019Q1 stays; so does the harvest decoder's reading.
     assert ng._canon_community_unit('40. DERICA/TIN') == 'Derica'
     assert ng._canon_unit('14. TIN') == 'Derica'

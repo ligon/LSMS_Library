@@ -108,7 +108,9 @@ Built as planned for the coordinator; the three choices are the maintainer's to 
 
 To undo it on #2452, before 2005-06 was added: `git revert 4aa2dba87 0b4d75215`, the text correction
 and this commit together. Since the merge of development `555f16471` that has one conflict, in
-`.github/pr_data_shards.json`: keep both sides. The three-round table then comes back.
+`.github/pr_data_shards.json`: keep the line of `test_gh2291_malawi_household_residence.py` and one
+line of `test_gh2293_uganda_plantings.py`, with either time. The table then serves five rounds,
+2011-12 to 2019-20, as before the commit.
 
 ## 2005-06, corrected after review (2026-12-24)
 

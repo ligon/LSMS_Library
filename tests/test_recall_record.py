@@ -350,6 +350,23 @@ class TestAttach:
         attach(df, "NoSuchCountry", "food_acquired")            # must not raise
         assert "recall" not in df.attrs
 
+    def test_attach_swallows_a_failure(self, monkeypatch):
+        from importlib import import_module
+
+        # The package also exports a function named recall.
+        module = import_module("lsms_library.recall")
+        calls = []
+
+        def broken(frame, country):
+            calls.append(country)
+            raise RuntimeError("unavailable recall record")
+
+        monkeypatch.setattr(module, "records_for_frame", broken)
+        df = pd.DataFrame({"x": [1]})
+        module.attach(df, "Ethiopia", "food_acquired")
+        assert calls == ["Ethiopia"]
+        assert "recall" not in df.attrs
+
     def test_records_for_frame_filters_on_t(self):
         import pandas as pd
         c = "Ethiopia"
@@ -408,7 +425,8 @@ class TestWhichTablesCarryTheRecord:
         assert named <= _every_table()
 
     def test_a_table_that_sounds_like_food_is_in_one_class(self):
-        """The only tables a new one could be confused with.  Any other needs no entry."""
+        """Tables whose name says food.  A table with another name gets no record unless
+        it is added to the list."""
         food = {t for t in _every_table()
                 if re.search("(?<!non)food|nutri|consum|diet|meal|calor", t)}
         left = food - TABLES_WITH_RECORD - set(ABOUT_OTHER_FOOD_QUESTIONS)

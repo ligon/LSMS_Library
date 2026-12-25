@@ -6452,6 +6452,11 @@ kept (it usually means that the count is already in kilograms, see Uganda's entr
 of this date): 4 rows, among them 4,400 sacks of cotton of 100 kg reported at 1
 kg, which refusing would serve as 440,000 kg.  Refusing those four as well gives
 19,911,829 kg.  2018-19 and 2021-22 carry no reported factor and do not move.
+Many of the 33 are probably right, and the label wrong: 19 say 2 or 3 kg for a sack of 50
+or 100 kg, which is what a =Plat yorouba= weighs in this wave (median 3 kg).  Only 4 of the
+33 record a sale, and all 4 sold in =Plat yorouba=.  One row, 105 "sacks" of 50 kg of paddy
+at 2 kg with 84 plates sold, is now 5,250 kg instead of 210.  The 19 make 24,809 of the
+31,348 kg that the rule adds (0.16%).
 Sold weights (=KgFactor_sold=): two more are refused (164 -> 166 rejected); the number of usable sale
 prices, 2,229, does not change.
 

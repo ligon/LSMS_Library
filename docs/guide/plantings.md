@@ -103,7 +103,9 @@ The index is `(t, v, i, plot_id, j, season, planting_obs)`.
 To join `crop_production`, use `(t, i, plot_id, j, season)`. Both tables can have
 several rows for one of these keys, so group each side to one row per key first.
 **In 2005-06 the two tables join by household and crop only**, on `(t, i, j, season)`: that
-round recorded the harvest without a plot (`plot_id = 'Farm-level'`).
+round recorded the harvest without a plot (`plot_id = 'Farm-level'`). Add up each side by household,
+crop and visit first: 5,564 of the 19,790 keys are on more than one `plantings` line, and a plain
+merge would count their harvest once per line.
 
 | column | what it holds |
 |---|---|

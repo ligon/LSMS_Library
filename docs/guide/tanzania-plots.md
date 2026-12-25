@@ -80,6 +80,7 @@ is coded as not owned. NA means the release does not say. Besides the 951 plots 
 |---|---|---|
 | how the plot was acquired is blank, and so are the title questions (long rains) | 275 | 10 |
 | land allocated by the village council (long rains / short rains) | not affected | 187 / 33 |
+| acquired in some "other" way (code 11), where the form skips the question, and one inherited plot without an answer (long rains / short rains) | 77 / 2 | 49 / 5 |
 
 The 2020-21 form asks for the certificate of land allocated by the village council, but the
 release has no answer to that question. It does have the answer about *other* documents: 48 of

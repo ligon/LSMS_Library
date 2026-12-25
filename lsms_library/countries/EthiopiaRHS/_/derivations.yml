@@ -23,7 +23,8 @@ EthiopiaRHS::food_acquired::household-number-of-raw-module:
     - text: Serve the food under the right number, rather than as recorded.
       basis: modelling-choice
       evidence: >-
-        GH #1883, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+        GH #1883. The choice was listed for the maintainer in PR #2412, which was merged as
+        built on 2026-12-24; no separate ruling on it is recorded.
   validated_against: >-
     All 44 rows of the five have the item, quantity and value of the raw module's
     rows (three unit codes of 10_86 differ).  Compared both ways, no other raw

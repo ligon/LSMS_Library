@@ -86,6 +86,17 @@ def test_a_report_of_exactly_one_is_served_and_stays_named():
     assert harvest_kg(df)["Harvest_kg"].max() == 1200.0
 
 
+def test_the_waves_median_is_judged_too():
+    """A row with no report of its own, served the median of reports of 1: named as well."""
+    rows = [(f"m{k}", "Sack (100 kgs)", 1.0, 1.0) for k in range(SURVEY_MEDIAN_MIN_REPORTS)]
+    f = harvest_kg_factors(_frame(rows + [("none", "Sack (100 kgs)", 1.0, np.nan)]))
+    last = f.iloc[-1]
+    assert (last.KgFactorSource, last.kg_per_unit) == ("survey_median", 1.0)
+    assert last.kg_used_off_label and last.kg_label_ratio == pytest.approx(0.01)
+    assert f.attrs[KG_USED_OFF_LABEL_ATTR]["by_source"] == {
+        "reported": SURVEY_MEDIAN_MIN_REPORTS, "survey_median": 1}
+
+
 def test_a_sold_factor_of_exactly_one_is_kept_too():
     df = _frame([("a", "Kg", 1.0, 1.0)], Unit_sold=["Sack (100 kgs)"],
                 Quantity_sold=[700.0], KgFactor_sold=[1.0])

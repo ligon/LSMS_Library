@@ -93,6 +93,12 @@ def test_only_a_run_on_a_ready_pr_carries_the_required_name(required):
     assert '${{' in job['name'] and job['name'].strip() != required
 
 
+def test_only_the_draft_flag_can_skip_the_unit_tests():
+    """Any further condition could skip them on a ready PR, and GitHub counts a
+    skipped job as passed.  The other gate is pinned in test_gh932_pr_data_validation."""
+    assert _load('ci.yml')['jobs']['unit']['if'] == '${{ github.event.pull_request.draft != true }}'
+
+
 @pytest.mark.parametrize('file', FILES)
 def test_no_job_skipped_on_a_draft_carries_a_required_name(file):
     names = {_check_name(name, job, _pr(True)) for name, job in _load(file)['jobs'].items()}

@@ -3338,6 +3338,7 @@ as =Other Crop=.  "Forest" can mean planted trees, which the table keeps (codes 
 990), so the text does not say clearly that nothing was planted.  That is a judgement:
 - H0450901, parcel 2, plot 2, 5 acres: 2,000 units were harvested from it, all sold for 22,000 shillings.
 - H0480401, parcel 3, plot 4, 7 acres: no harvest line.  Its year of planting (2012) is no evidence, given the dates above.
+Both say that no seed was used, like the lines left out; trees planted earlier need none.
 One line of 2005-06 visit A reads "ROCKY LAND" (=unknown_crop=) and one "BUSH" with the
 code of yam; both stay.  2009-10 visit A and 2013-14 have no such text on a line
 without a crop.  2009-10 visit B, 2010-11, 2018-19 and 2019-20 have no column for the crop in writing.
@@ -10640,7 +10641,7 @@ poultry, or other domestic birds" (from 2011-12).
   + 2009-10, animal gates: 3, 3 and 4 blanks after a No to livestock are =no-answer=.  All these households said Yes to crops,
     and the manuals of 2010-11 and 2011-12, which name the 2009 seasons, then administer the form "in its entirety"; so does the
     2010-11 form (PDF p. 39).  Against: the 2011-12 household form names the same 2009 seasons and prints "If only the answer to question 1 is
-    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 36).  No 2009-10 form is held,
+    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 36, printed 34).  No 2009-10 form is held,
     so whether these 10 rows (5 households) were to be asked is open.  They follow the rule above and stay =no-answer=.  The three of
     household =1021001107= have no row and no answer, but its cover names visit 1.
   + 2005-06, poultry: 9 blanks.  The manual and the form itself (PDF p. 27) give the whole form after a Yes to crops, which 8 of the 9 said: =no-answer=.
@@ -10699,9 +10700,11 @@ variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45
   =Condition_sold=).  Never add the two tables.
 
 *The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
-=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual names
-both the harvest's and the sale's column there ("6a and 7c").  Of the 3,360 records there with a positive Q12, 1,187 have both units
-and 37 have two different ones (21 in visit A, 16 in visit B), served in the harvest's unit as ruled.
+=harvest-record=).  The manuals speak of the unit under Q12 (gifts) only, and all four name both the harvest's
+and the sale's column there: 2010-11, 2011-12 and the catalogue's 2009-10 "columns 6a and 7a", 2019-20 "6a and
+7c".  So the unit is a ruling, not the manuals' word.  Harvest and sale have two different units in 402 of the
+30,832 gifts of the seven waves (96, 47, 42, 110, 45, 25 and 37 by wave), of 8,897 with both units.  They are
+served in the harvest's unit as ruled.
 Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
 
 *Blank is not zero.*  =Response= says =reported= or =blank=.  50 records linked to =crop_production= have a
@@ -10712,7 +10715,7 @@ quantity (=blank=, with the =Value=).
 damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 162, 163 or 211.  The other two
 (300 and 320) equal what the other uses leave of the harvest, so they are quantities.
 *Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
-one unit throughout), the loss equals that part as a quantity only in 186, as a percentage only in 95, either way in
+one unit throughout), the loss equals that part, to within 2%, as a quantity only in 186, as a percentage only in 95, either way in
 29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
 
 *99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
@@ -10732,9 +10735,9 @@ rows in visit A, 84 in B), 2015-16 (28) and 2018-19 visit B (1,265).  States too
 *The uses overlap*: Q12 includes gifts still expected (three manuals) and Q15 seed still in store (2010-11 manual,
 p. 20, and 2011-12; the 2019-20 manual says only "saved for seed"),
 so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
-one unit throughout (2018-19 visit A left out), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
+one recorded unit throughout (so without 2018-19 visit A, whose harvests have none), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
 every wave.  So the answers are on the scale of the harvest's number, as they should be in its unit.  It is no proof of the
-unit: of 1,594 records whose sale names another unit than the harvest, 80% add up within a tenth too, raw number to
+unit: of 1,594 records whose sale names another unit than the harvest (those with no use but the sale included), 80% add up within a tenth too, raw number to
 raw number, so some answers may have been made to add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
 =realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
 four waves, for which none is held (the catalogue's 2009-10 manual says it too, so that wave could be filled).
@@ -10814,6 +10817,13 @@ why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
 GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
 exception).  =crop_disposition= reads no reported factor and does not move.
 
+*Many refused low reports are probably right, and the label wrong.*  The rule then
+serves too many kilograms.  Two matoke rows, 150 and 134 "Sack (100 kgs)" reported at 7
+and 8 kg, were sold as =Bunch (Medium)=, and are now 15,000 and 13,400 kg instead of
+1,050 and 1,072.  The six refused matoke reports add 38,658 kg together.  One 2005-06 row,
+500 sacks of maize in the cob at 0.5 kg, goes from 250 to 40,000 kg.  Over all waves the
+rule adds 91,349 kg, 0.17%.
+
 Sold weights (=KgFactor_sold=, 2015-16 only): 6 more are refused (11 -> 17 rejected) and take the sold unit's
 label; the wave's sold kilograms go 2,601,647 -> 2,608,216, and =median_price_valuation='s default is unchanged.
 The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 high, 5 of them already refused;
@@ -10822,7 +10832,11 @@ The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 h
 *Some of the new weights are plainly wrong and are served* (2009-10): cabbage
 1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
 40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
-judge them, and neither Site Q nor the price screen of GH #1755 names them.  The
+judge them, and neither Site Q nor the price screen of GH #1755 names them.  They are not
+the only ones: sugarcane in 2009-10, 10,000 pieces x 9.07 = 90,700 kg (later waves' median
+is 2 kg a piece); and in 2005-06 cassava 75 heaps x 150 = 11,250, matoke 40 bunches x 200 =
+8,000, beans 109 half-litre cups x 54.5 = 5,941.  Reports above 5 times the later waves'
+median for the same crop and unit: 107 rows in 2005-06, 65 in 2009-10.  The
 2009-10 mean parcel yield nearly doubles (2,242 -> 4,435 kg/ha; median 890 ->
 1,458): use the median.
 

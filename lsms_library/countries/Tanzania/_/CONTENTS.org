@@ -6630,8 +6630,10 @@ answered for every acquisition code, owned or not.  The printed forms of those t
 and 10 past =28a=.  Code 4, land allocated by the village council, skips it
 on the 2019-20 form but is sent TO it on the 2020-21 form, where the release
 has no answer to =28a= on any such plot (187 / 33 rows).  Types 1 to 5 of
-=28d= make Certificate True on an owned plot only: 23 / 3 not-owned plots of
-2019-20 and 84 / 11 of 2020-21 name one and are False by the ownership rule.
+=28d= make Certificate True unless the plot is coded as not owned: 23 / 3 not-owned plots of
+2019-20 and 84 / 11 of 2020-21 name one and are False by the ownership rule.  Twelve plots
+acquired in some "other" way (code 11), whose =Owned= is blank, are True by it: 9 in the long
+rains of 2019-20, 2 / 1 in 2020-21.
 
 The second column is not supported by any routing: how the plot was acquired is
 not known, so neither is whether the question applied.  The World Bank's code

@@ -88,6 +88,16 @@ def test_a_pair_has_one_item_number(wave):
     assert not items.dropna(subset=["item"]).duplicated(["item_code", "factor_item"]).any()
 
 
+@pytest.mark.parametrize("wave,foods,without", [
+    ("2010-11", 124, 53), ("2013-14", 124, 53), ("2016-17", 141, 71), ("2019-20", 142, 35)])
+def test_every_food_is_listed_with_or_without_a_factor(wave, foods, without):
+    """A lost line stops the build ("foods missing from kg_factor_items.csv"), but only
+    where there is data to build.  Beef of 2010-11 is one: listed, with no factor."""
+    items = _items(wave).dropna(subset=["item_code"])
+    assert items["item_code"].nunique() == foods
+    assert items.loc[items["factor_item"].isna(), "item_code"].nunique() == without
+
+
 @pytest.mark.parametrize("wave", IHS3_WAVES)
 def test_a_pair_is_one_food_by_name(wave):
     paired = _items(wave).dropna(subset=["item", "factor_item"])

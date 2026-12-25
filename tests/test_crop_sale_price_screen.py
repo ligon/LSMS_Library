@@ -82,6 +82,16 @@ def test_how_many_neighbours_and_how_close(neighbours, price, kept):
     assert pd.isna(value(out, 'h1', 'stored')['Value']) != kept
 
 
+@pytest.mark.parametrize('price,neighbours,country', [(1320.0, 440.0, 1.0), (100.0, 300.0, 5000.0)])
+def test_exactly_three_times_its_neighbours_price_is_kept(price, neighbours, country):
+    rows = (sellers(20, price=country) + chat(3, price=neighbours)
+            + [row('h1', 'sold', 1.0, 'Tas', value=price, v='E')])
+    out = valued(rows)
+    assert pd.isna(value(out, 'h1', 'sold')['valuation_caution'])
+    # the three support one another, each with the two others and h1
+    assert counts(out)['donors']['kept_by_neighbours'] == 4
+
+
 @pytest.mark.parametrize('other', [dict(v='F'), dict(v=None), dict(condition='Epis'),
                                    dict(u='Plat')])
 def test_support_is_from_the_same_cluster_state_and_unit(other):
@@ -303,6 +313,20 @@ def test_ethiopias_section_12_sales_are_compared_once():
     extra = out.attrs[V.ATTRS_KEY]['Ethiopia']['extra_sale_donors']['waves'][E1]
     assert extra['sales_priced'] == 4 and extra['per_unit'] == 3
     assert extra['excluded_sale_price'] == extra[HIGH] == 1 and extra['excluded_site_q'] == 0
+
+
+def test_ethiopias_section_12_sales_kept_by_neighbours_are_counted_apart():
+    """2013-14's chat sellers are section 12 sales: the count of the table's own is 0."""
+    cp = pd.DataFrame([dict(t=E1, v=v, i=f'{v}{k}', j='Avocado', production_obs='reported:s12:1:1',
+                            Quantity_sold=1.0, Unit_sold='Kg', Value_sold=p, Derivation=S12)
+                       for v, n, p in (('A', 20, 1.0), ('E', 4, 440.0)) for k in range(n)]
+                      ).set_index(['t', 'v', 'i', 'j'])
+    out = V.value_disposition(EthiopiaLike(cp), frame([eth_row('E0', 'consumed', 2.0)]))
+    assert out['Value'].tolist() == [880.0]
+    record = out.attrs[V.ATTRS_KEY]['Ethiopia']
+    extra = record['extra_sale_donors']['waves'][E1]
+    assert extra['kept_by_neighbours'] == 4 and extra['excluded_sale_price'] == 0
+    assert record['waves'][E1]['donors']['kept_by_neighbours'] == 0
 
 
 def test_the_warning_uses_the_columns_names_and_is_silent_when_nothing_is_found():

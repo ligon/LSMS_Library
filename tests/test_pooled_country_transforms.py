@@ -58,6 +58,11 @@ mean different things.  Give each function one entry there:
   OTHER    it never receives a frame of several countries, or another test covers that:
            'name': 'the reason' or 'tests/file.py::test_name'.
 '''
+GONE = '''
+{names}: listed in tests/test_pooled_country_transforms.py, but not a public function of
+MODULES any more.  If it was removed, delete its entry; if it was renamed, give the entry
+the new name.
+'''
 ADD_A_MODULE = '''
 lsms_library modules {names} are not listed in tests/test_pooled_country_transforms.py.
 If a user can hand a served table to one of the module's functions, add the module to
@@ -371,11 +376,15 @@ def _public(module):
 
 
 def test_every_public_function_is_classified():
-    names = set().union(*map(_public, MODULES))
+    public = {module: _public(module) for module in MODULES}
+    names = set().union(*public.values())
     listed = [*KEEPS, *REFUSES, *OTHER]
-    new = sorted(names - set(listed))
+    new = sorted(f'{module}.{name}' for module, found in public.items()
+                 for name in found - set(listed))
     assert not new, ADD_A_FUNCTION.format(names=', '.join(new))
-    assert set(listed) - names == {'panel_attrition'}
+    # panel_attrition lives in local_tools, which is not one of MODULES.
+    gone = sorted(set(listed) - names - {'panel_attrition'})
+    assert not gone, GONE.format(names=', '.join(gone))
     assert len(listed) == len(set(listed))
 
 

@@ -7918,9 +7918,10 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         off ``plot_features.AreaUnit``, which describes the source unit.
         For example, Malawi labels GPS readings as ``acres`` and estimates
         according to their recorded or assumed unit.  ``attrs`` carries
-        ``survey_kg_rows_by_wave``, ``survey_kg_off_label`` and ``derivations`` from
-        :func:`harvest_kg`: what the kilograms are, which no ``Yield_kg`` value can say
-        (GH #1436).
+        ``survey_kg_rows_by_wave``, ``survey_kg_off_label``, ``kg_used_off_label``
+        and ``derivations`` from :func:`harvest_kg`: what the kilograms are, which
+        no ``Yield_kg`` value can say (GH #1436).  The counts cover every harvest row
+        passed in, including rows with no matching area, which have no yield.
 
     Notes
     -----
@@ -9103,8 +9104,8 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         those totals omit nothing.  Nigeria has the same, much smaller: 900
         of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
         899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
-        its 25,693 ``none`` plots omit only such lines (measured 2026-12-23,
-        GH #2351).  A ``partial`` total is a lower bound only where an
+        its 25,701 ``none`` plots omit only such lines (GH #2351,
+        updated after PR #2413).  A ``partial`` total is a lower bound only where an
         omitted line was an application.
 
     Notes
@@ -9324,8 +9325,10 @@ def livestock_engaged(livestock):
     our roster only contains rows for households that own *something*, every
     HH in the output is True — the ``'No'`` households are those *absent*
     from the roster (present elsewhere in the survey).  An analyst recovers
-    the full Yes/No vector by reindexing against the household universe
-    (e.g. ``sample()``) and filling absent HH with False.
+    the full Yes/No vector by reindexing on
+    ``sample.reorder_levels(['t', 'i']).index`` with ``fill_value=False``:
+    ``sample()`` is ``(i, t)``, and pandas matches levels by position, so its
+    own index gives False everywhere.
     """
     if has_country(livestock):
         return per_country(livestock_engaged, livestock)

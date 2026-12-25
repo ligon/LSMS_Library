@@ -74,8 +74,9 @@ without a marker (and any `.partial`), names the incomplete ones, and refuses
 aside) unless `--allow-mixed-scope` is passed.
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
-failure but omit its row-level detail from their reports. Run the Country or
-Feature call locally to inspect the full diagnostic.
+failure but omit its row-level detail from their reports. For row details, run
+the Country or Feature call locally with `LSMS_QUANTITY_DETAIL=1`; without it
+the message gives counts only.
 
 **What it checks**
 

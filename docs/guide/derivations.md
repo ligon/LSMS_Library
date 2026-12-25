@@ -197,7 +197,8 @@ already corrected. See [crop input costs](crop-expenditures.md).
 
 The other entries filled by a call, `purchase-gap-median` and `relabel-sum`,
 work differently: they also return rows from earlier calls in the session,
-for every country, so filter on `country` (and on `labels` for `relabel-sum`).
+for every country and wave. So filter on `country` (and on `labels` for
+`relabel-sum`) and pass `wave=`.
 
 For an index-valued derivation, household rekeying alone does not identify
 the contributing source records. GhanaLSS visit-date inputs retain their

@@ -58,8 +58,8 @@ def _spread(column, value, *, u="Kg", ordinary=3.0):
     return pd.DataFrame(rows).set_index(["t", "i", "plot_id", "j", "u"])
 
 
-def _survey_kg():
-    odd = survey_kg._row(HOUSEHOLD, "Tiya", t="2020", q=1.0, kg=HIGH, plot=PLOT)
+def _survey_kg(kg=HIGH):
+    odd = survey_kg._row(HOUSEHOLD, "Tiya", t="2020", q=1.0, kg=kg, plot=PLOT)
     return survey_kg._frame(survey_kg._market("2020") + survey_kg._harvests("2020", extra=[odd]))
 
 
@@ -91,6 +91,8 @@ CASES = {
               Q.QuantityImplausibleWarning, "Price", "built-table-quantity"),
     "survey kilograms": ("crop_production", _survey_kg, Q.SurveyKgPriceWarning,
                          "kg_survey", Q._SURVEY_KG_PRICE_SITE),
+    "survey kilograms, low": ("crop_production", lambda: _survey_kg(LOW),
+                              Q.SurveyKgPriceWarning, "kg_survey", Q._SURVEY_KG_PRICE_SITE),
     "reported factor": ("crop_production", _reported_kg, Q.ReportedKgFactorPriceWarning,
                         "KgFactor", Q._REPORTED_KG_FACTOR_PRICE_SITE),
     "sale above harvest": ("crop_production",
@@ -112,6 +114,7 @@ RULES = {
     "lower tail": "more than 100x below the 10th percentile of comparable rows",
     "price": "more than 100x above the 90th percentile of comparable rows",
     "survey kilograms": _BAND,
+    "survey kilograms, low": _BAND.replace("above", "below", 1),
     "reported factor": _BAND,
     "sale above harvest": "above its row's 'Quantity'",
     "sale value": "above its row's 'Value_harvested'",
@@ -148,11 +151,14 @@ def test_a_warning_names_the_field_and_the_count_but_no_row(case, monkeypatch):
     counted = "counted" in report
     judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report and not counted else ""
     of = f"{report['n_judged']:,} plot(s)" if counted else f"{report['rows']:,} row(s)"
-    assert text.split(" NOTHING HAS")[0] == (
+    assert text == (
         f"Testland/{table} 2020: 1 of {of}{judged} "
-        f"report a '{column}' {RULES[case]}.")
-    assert all(word in text for word in ("NOTHING HAS BEEN CHANGED", "quantity_reports(",
-                                         DETAIL, STRICT))
+        f"report a '{column}' {RULES[case]}. "
+        "NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they are stored. "
+        "A flag, not a verdict. This message names no row: in this process "
+        f"quantity_reports(country='Testland', table='{table}') returns them, "
+        "and LSMS_QUANTITY_DETAIL=1 adds examples here. "
+        "Set LSMS_QUANTITY_STRICT=1 to make this fatal.")
     offender, = report["offenders"]
     assert offender["i"] == HOUSEHOLD
     for unit in {offender.get("u"), offender.get("unit_part")} - {None}:

@@ -2580,7 +2580,7 @@ def _emit_quantity_report(report: dict[str, Any]) -> None:
             # Keep row detail out of its text before either route captures it.
             raise QuantityImplausibleError(
                 "Site Q rejected an implausible recorded value in strict mode. "
-                "Inspect the local diagnostic for row details."
+                f"Repeat the call locally with {_QUANTITY_DETAIL_ENV}=1 for row details."
             )
         raise QuantityImplausibleError(_format_quantity_report(report))
     msg = _format_quantity_report(report)
@@ -2612,7 +2612,9 @@ def quantity_reports(country: str | None = None,
     filed under ``table='food_acquired'``, and
     ``quantity_reports(table='food_quantities')`` is therefore empty even
     when that call warned.  ``food_prices`` also files its own ``Price`` findings
-    under ``table='food_prices'`` (GH #1493).  A report's ``direction`` is
+    under ``table='food_prices'`` (GH #1493), and each of those names the
+    ``units=`` basis of its call in ``units`` (``'kgvalue'`` by default).
+    A report's ``direction`` is
     ``'high'``, or ``'low'`` for :func:`audit_near_zero`.
     """
     out: list[dict[str, Any]] = []
@@ -2631,7 +2633,7 @@ def quantity_reports(country: str | None = None,
 # fingerprint because they provably cannot change a returned value.
 # ---------------------------------------------------------------------------
 
-def check_quantities(df: Any, *, country: str, table: str) -> Any:
+def check_quantities(df: Any, *, country: str, table: str, units: str | None = None) -> Any:
     """Site Q.  Audit a built table's screened quantity columns.
 
     Returns *df* unchanged -- always, and by contract.  Call it for its effect,
@@ -2647,6 +2649,9 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
     :func:`quantity_reports(table=...)` must look for it.  ``food_prices`` is
     screened in its own right as well, on ``Price`` (GH #1493), and files that
     under ``table='food_prices'``.
+
+    *units* is the ``units=`` basis of the frame, where it has one; each report
+    then carries it as ``report['units']``.
     """
     columns = _SCREENED_COLUMNS.get(str(table), ())
     if not columns:
@@ -2725,6 +2730,8 @@ def check_quantities(df: Any, *, country: str, table: str) -> Any:
     from .comparable_sets import screen_comparable_sets
     reports.extend(screen_comparable_sets(df, country=country, table=table))
     for report in reports:
+        if units is not None:
+            report["units"] = units
         _record_quantity_report(report)
     return df
 
