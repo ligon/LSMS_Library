@@ -225,3 +225,12 @@ def inputs_fertilizer_payment_at_sack_price(wave):
     '''Registry `inputs`: the corrected fertilizer payments, as filed.'''
     return _purchase_correction_inputs(wave, SACK_PRICE_PAYMENTS.get(wave, ()),
                                        SACK_PRICE_PAYMENT_KEY)
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Cote d'Ivoire (GH #2142):
+    ``lsms_library.labor_days.ehcvm_labor_inputs`` for each built wave."""
+    from lsms_library.labor_days import ehcvm_labor_inputs
+    if wave is not None and str(wave) != '2018-19':
+        raise KeyError(f"Cote d'Ivoire plot_labor is built for 2018-19 only, not {wave!r}")
+    return ehcvm_labor_inputs('CotedIvoire/2018-19/Data/Menage/s16a_me_CIV2018.dta', '2018-19', i)

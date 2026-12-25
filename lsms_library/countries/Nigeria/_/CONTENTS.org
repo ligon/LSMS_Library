@@ -8581,3 +8581,48 @@ estimated naira value to the daily rate; food is left out.
 *The planting visit stays out, as in every round.*  =sect11c1b_plantingw5=
 asks the same hired questions "since your household started to work on crop
 cultivation activities on [PLOT]": 3,718 plots, 2,249 households, 80,236 days.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=) in 2010-11 to
+2018-19.  All served values, rows and indexes are unchanged.  The reader
+=plot_labor_inputs()= covers all five post-harvest rounds at =(t, i, plot_id)=,
+including the hired answers and window dates for 2023-24 (GH #2005).
+For =wave='2023-24'= or =wave='2024Q1'= it retains the W5 =source= level
+(=hired=) so these answers join the shorter-window inputs directly.
+
+- /Family, 2010-11 to 2015-16/: =::plot_labor::weeks-times-days=.  =sa2q1{a-d}{1,2,3}= are a
+  member's id, weeks and days per week, so =PersonDays= is weeks x days per week.  The
+  docstrings and GH #2142's table said workers x days.  No head count enters.
+  When weeks are blank and both member id and days are present, the builder counts
+  days alone, including recorded zeros.  In 2010-11 this affects 63 slots on 42 plots
+  and contributes 237 person-days.  In 2012-13 it affects 5 slots on 5 plots and
+  contributes 21 person-days.
+  In 2010-11, 1,424 slots report more than 7 days per week (up to 90).  Seven lack a
+  member id.  The remaining 1,417 contribute 143,691 of 517,789 family person-days,
+  including 135 from slots with blank weeks.
+- /Family, 2018-19/: =::plot_labor::member-day-sum=, one =sa2aq1b= cell per member.
+- /Hired/: =::plot_labor::workers-times-days=.  2018-19 asks the days "a typical hired
+  [PERSON]" worked; the earlier forms ask "how many days did you hire men to work on this
+  plot?", which does not say whether that is each man's days or all men's.
+- /Other/: days of men, women and children (=member-day-sum=) to 2015-16, workers x days
+  in 2018-19.
+- /A 0 with no answer behind it carries no key/: 261 family rows of 2010-11 and 341 of
+  2012-13 contain member ids, but no member id is paired with recorded days.  Only
+  ids of 0 appear on 6 and 252 of those rows respectively.  Four rows in 2010-11
+  and one in 2012-13 have days beside a blank member id.  Eleven hired rows (1, 8,
+  2) give a positive worker count and no days.  On 19 more hired rows (18 in
+  2010-11, 1 in 2012-13) the only days are in a category with no worker count.
+- /Nobody hired/: a hired row whose recorded worker counts are all 0 and whose days are
+  blank carries =::plot_labor::gate-zero= (287, 3,816 and 3,791 rows of 2010-11, 2012-13
+  and 2015-16, with 0 already served before this change).  On 10 other plots (7, 3, 0)
+  every recorded hired count is zero and some days are positive.  Their days sum to 47
+  including categories with missing counts.  Across all plots in those three waves,
+  9 categories on 8 plots pair a zero count directly with positive days (29 days).
+  Their products contribute zero.  Uganda's ruling serves the days in such a pair.
+- /What 2015-16 does not read/: its post-harvest file has eight member slots and a second
+  family question.  The builder reads slots 1 to 4 (242,931 days).  Slots 5 to 8 hold
+  17,458 days, and the block on work between planting and harvesting (=sa2q1b_*=) 548,092.
+  Its hired and exchange questions for that period (=sa2q1c= to =sa2q1k=, =sa2q1n_*=) are
+  not read either: 65,148 and 3,349 days.  The 2010-11 and 2012-13 forms ask about
+  harvest work alone at this visit, with four slots.

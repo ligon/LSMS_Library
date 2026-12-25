@@ -9,11 +9,14 @@ is the construct NGA_GHS{1..5}.do reads then collapses to the household
 totals total_labor_days / total_family_labor_days / total_hired_labor_days
 / hired_labor_value.  We keep the PRE-collapse per-(plot, source) rows.
 
-Stores REPORTED item-level fields (and Derivation, W5's window key):
+Stores reported item-level fields and the keys that explain them:
   PersonDays  reported person-days of that source on the plot
-              (family = Sigma slots #workers*days; hired/other = Sigma
-              man/woman/child #*days; mirrors the WB per-group products
-              BEFORE the rowtotal/total collapse).
+              (family = Sigma member slots weeks * days per week, W4 the
+              member's days; hired = Sigma man/woman/child #workers*days;
+              other = their days, W4 #workers*days; mirrors the WB per-group
+              products BEFORE the rowtotal/total collapse).
+  Derivation  the registry key of that construction (GH #2142), plus
+              the shorter reporting window where it applies in W5.
   Wage        pay of hired labor (W5: with the estimated value of
               pay in kind) = Sigma man/woman/child of
               (reported daily wage * hired days).  NaN for family/other.

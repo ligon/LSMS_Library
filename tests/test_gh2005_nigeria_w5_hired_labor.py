@@ -111,7 +111,9 @@ def test_release_v03_is_refused_by_file_and_release(hired, roster, cover):
 
 def test_the_reader_refuses_a_round_it_does_not_hold():
     with pytest.raises(KeyError, match='no W5 labour'):
-        ng.plot_labor_inputs(wave='2018-19')
+        ng.inputs_w5_hired_since_last_phone_call(wave='2018-19')
+    with pytest.raises(KeyError, match='no wave'):
+        ng.plot_labor_inputs(wave='2023Q3')
 
 
 def test_the_registry_names_both():
@@ -169,7 +171,15 @@ def test_the_earlier_rounds_are_as_they_were(served):
     old = served[served.index.get_level_values('t') != T]
     got = old.groupby(['t', 'source']).PersonDays.agg(['size', 'sum'])
     assert {k: tuple(v) for k, v in got.iterrows()} == EARLIER
-    assert old.Derivation.isna().all()
+    # GH #2142 keys these constructions too. Neither W5-specific key
+    # belongs on an earlier plot. The 632 zeros without a sum stay unkeyed.
+    assert old.Derivation.dropna().value_counts().to_dict() == {
+        '::plot_labor::weeks-times-days': 15507,
+        '::plot_labor::member-day-sum': 22200,
+        PRODUCT_KEY: 13154,
+        '::plot_labor::gate-zero': 7894,
+    }
+    assert old.Derivation.isna().sum() == 632
 
 
 @pytest.mark.requires_s3
@@ -217,7 +227,7 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
     assert [len(h) for h in homes] == [442, 1678] and len(homes[0] & homes[1]) == 21
     assert '189131' in homes[1] - homes[0]
     counts = served.attrs['derivations']['Nigeria']
-    assert counts[PRODUCT_KEY]['rows'] == 3434
+    assert counts[PRODUCT_KEY]['rows'] == 13154 + 3434
     assert counts[KEY]['rows'] == 710 and counts[FAMILY_KEY]['rows'] == 0
 
     c = ll.Country('Nigeria')
@@ -228,7 +238,7 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
     called, visit, visit2 = (ng._w5_date(raw[k]) for k in (
         'last_interview_plot', 'ppVisitDate', 'ppVisitDate2'))
     assert (called > visit).all() and (visit == visit2).all()
-    rest = c.derivation_inputs(PRODUCT_KEY).drop(raw.index)
+    rest = c.derivation_inputs(PRODUCT_KEY, wave=T).drop(raw.index)
     assert (ng._w5_date(rest.last_interview_plot) == ng._w5_date(rest.ppVisitDate)).all()
     end = _source('Household/secta_harvestw5').set_index('hhid').InterviewStart
     for rows, median in ((raw, 63.5), (rest, 188)):
@@ -248,7 +258,17 @@ def test_the_product_key_returns_the_answers_of_every_hired_row(served):
     import lsms_library as ll
     from lsms_library.labor_days import workers_times_days
     w5 = _w5(served)
-    raw = ll.Country('Nigeria').derivation_inputs(PRODUCT_KEY)
+    model = ll.Country('Nigeria')
+    raw = model.derivation_inputs(PRODUCT_KEY, wave='2023-24')
+    pd.testing.assert_frame_equal(raw, model.derivation_inputs(PRODUCT_KEY, wave=T),
+                                  check_exact=True)
+    # With all five rounds requested, W5 joins the other wide answers on
+    # (t, i, plot_id). All its cells and rows must survive the concatenation.
+    inputs = model.derivation_inputs(PRODUCT_KEY)
+    assert set(inputs.index.get_level_values('t')) == {t for t, _ in EARLIER} | {T}
+    merged = inputs.loc[inputs.index.get_level_values('t') == T, raw.columns]
+    pd.testing.assert_frame_equal(merged, raw.droplevel('source'),
+                                  check_exact=True, check_dtype=False)
     w5 = w5.reorder_levels(raw.index.names).sort_index()
     raw = raw.sort_index()
     assert raw.index.is_unique and raw.index.tolist() == w5.index.tolist()

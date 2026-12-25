@@ -2284,3 +2284,15 @@ have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 
 sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
 household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
 (2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  The =::plot_labor::workers-times-days= key covers two
+ways of asking about person-days.  In 2009-10, =S4AIX1= through =S4AIX8= ask for the
+number of days and the average number of workers for casual, permanent and family
+labour (Part A, p. 133, A290).  The builder multiplies these two answers.  In
+2013-14 and 2017-18 it multiplies each category's worker count by the average days
+per worker.  =self= is the respondent's own reported days and carries no key.
+=derivation_inputs= returns the worker and day cells, and again as =<name>_summed= with
+the negative codes blanked.

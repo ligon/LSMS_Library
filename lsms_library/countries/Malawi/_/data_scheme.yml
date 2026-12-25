@@ -709,9 +709,9 @@ Data Scheme:
     # hired_labor_value.  We keep the PRE-collapse reported person-days per
     # source:
     #   PersonDays -- reported person-days of that source on the plot.  For
-    #                 family labor the survey records (days x #people) per
-    #                 person-slot/week block, so PersonDays sums those
-    #                 day*count products; for hired/other it sums the reported
+    #                 family labor the survey records each member's weeks
+    #                 and days per week, by activity, so PersonDays sums
+    #                 weeks*days (`Derivation`, GH #2142); for hired/other it sums the reported
     #                 man/woman/child day counts across the two visit columns.
     #   Wage       -- reported cash daily wage paid to HIRED labor (mean of
     #                 the reported man/woman/child daily wages recorded for
