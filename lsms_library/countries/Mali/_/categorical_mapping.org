@@ -403,10 +403,10 @@ accented cover labels pass through unchanged.
 | Tabac (à mâcher, à priser ou à fumer)                                                                | Tabac                                        | x       | ---     | ---     |
 | Tamarin                                                                                              | Tamarin                                      | x       | ---     | ---     |
 | Taro, macabo                                                                                         | Taro, macabo                                 | x       | x       | x       |
-| Thé                                                                                                  | Thé                                          | ---     | x       | x       |
 | Thé en boisson chaude pris hors du domicile                                                          | Thé en boisson chaude pris hors du domicile  | x       | ---     | ---     |
-| Thé en paquet ou sachet                                                                              | Thé en paquet ou en sachet                   | x       | ---     | ---     |
-| Thé en paquet ou en sachet                                                                           | Thé en paquet ou en sachet                   | x       | ---     | ---     |
+| Thé en paquet ou sachet                                                                              | Thé                                          | x       | ---     | ---     |
+| Thé en paquet ou en sachet                                                                           | Thé                                          | x       | ---     | ---     |
+| Thé                                                                                                  | Thé                                          | ---     | x       | x       |
 | Tomate fraîche                                                                                       | Tomate fraîche                               | x       | x       | x       |
 | Tomate sechée                                                                                        | Tomate séchée                                | x       | ---     | ---     |
 | Tomate séchée                                                                                        | Tomate séchée                                | ---     | x       | x       |

@@ -3174,7 +3174,7 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
-=plantings= serves the plot-crop roster in every round from 2009-10 to 2019-20 (those
+=plantings= serves the plot-crop roster in every round from 2005-06 to 2019-20 (those
 before 2018-19 since 2026-12-24):
 =AGSEC4A= for visit A, =AGSEC4B= for visit B.  The planted area (Q7; Q8 in 2009-10 and 2010-11) is asked in acres and served
 in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
@@ -3183,7 +3183,7 @@ The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recor
 *What to know before using it.*
 
 - *Visit A is not one season.*  It is the first season of the year from 2009-10 to
-  2013-14 and the second season of the year before from 2015-16 on
+  2013-14 and the second season of the year before in 2005-06 and from 2015-16 on
   (=CROP_VISIT_REFERENCE=).  Match rounds by season, not by visit letter.
 - *Q7 is the plot's area, repeated on every crop of the plot.*  The
   questionnaires (2018-19 =agriculture_qx.pdf= and 2019-20
@@ -3207,9 +3207,10 @@ The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recor
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
   it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
   2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  2009-10 and 2010-11
-  record a share on 90 pure-stand lines, 3 of them 100.  The other seven visits record none.
-- *A pure stand can list several crops.*  426 plots do, 146 of them in 2009-10 and
-  2010-11, 133 in 2011-12 and 111 in 2018-19.  On 137 plots the stand itself differs between crops of the
+  record a share on 90 pure-stand lines, 3 of them 100.  2005-06 does on 9,700 of 9,706, 9,621 of
+  them 100.  The other seven visits record none.
+- *A pure stand can list several crops.*  558 plots do, 132 of them in 2005-06, 146 of them in 2009-10 and
+  2010-11, 133 in 2011-12 and 111 in 2018-19.  On 203 plots the stand itself differs between crops of the
   plot.  Served as recorded.
 - *Shares are not renormalised.*  See the last two rows below.
 - *Not land held.*  =plot_features= describes parcels, in hectares, and does not
@@ -3261,17 +3262,46 @@ The rounds of 2011-12, 2013-14 and 2015-16:
 
 | | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
 |-+-----------+-----------+-----------+-----------+-----------+-----------|
-| lines served | 10,938 | 9,060 | 10,550 | 9,144 | 10,823 | 9,691 |
-| lines with an area | 10,938 | 9,032 | 10,550 | 9,133 | 10,823 | 9,678 |
-| plots with an area | 7,153 | 6,222 | 7,247 | 6,586 | 7,508 | 6,628 |
+| left out: fallow, grass, pasture, grazing land, by text | 5 | 1 | 0 | 0 | 0 | 0 |
+| lines served | 10,933 | 9,059 | 10,550 | 9,144 | 10,823 | 9,691 |
+| lines with an area | 10,933 | 9,031 | 10,550 | 9,133 | 10,823 | 9,678 |
+| plots with an area | 7,149 | 6,221 | 7,247 | 6,586 | 7,508 | 6,628 |
 | uneven plots (largest over twice the smallest) | 11 (6) | 49 (18) | 19 (9) | 67 (28) | 9 (4) | 76 (34) |
-| hectares, one value per even plot, areas under 20 | 2,018 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
+| hectares, one value per even plot, areas under 20 | 2,016 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
 | even plots at 20 hectares or more | 0 | 2 | 4 | 3 | 0 | 1 |
 | largest area recorded, acres | 45 | 80 | 100 | 125 | 25 | 50 |
 | mixed-stand lines without a share | 0 | 1 | 0 | 51 | 0 | 67 |
 | shares above 100 | 0 | 0 | 0 | 2 | 0 | 0 |
-| lines without a row in =crop_production=, by label | 1,607 | 1,209 | 2,886 | 1,618 | 1,888 | 2,227 |
+| lines without a row in =crop_production=, by label | 1,602 | 1,208 | 2,886 | 1,618 | 1,888 | 2,227 |
 | harvested plots with a planted area, percent | 99.8 | 99.5 | 99.9 | 99.9 | 100 | 100 |
+
+*Land use written out.*  Some lines name a use of land in the text column and not in the
+code.  Where the code is missing, not in the list, 0 or 890 "Other Crop", and the text is
+"fallow", "under fallow", "grass", "pasture" or "grazing land", the line is left out with
+the coded ones and =derivation_inputs= returns it
+(=_PLANTING_LAND_USE_TEXTS=).  Whole texts are compared, so "lemon grass" would stay.
+
+| round | lines left out by text |
+|-+-----------|
+| 2005-06 A | 5: "FALLOW" 2, "UNDER FALLOW" 2, "GRAZING LAND" 1 |
+| 2005-06 B | 2: "FALLOW" 1, "GRAZING LAND" 1 |
+| 2011-12 A | 5: "fallow" 2, "grass" 1, "pasture" 1, "grazing land" 1 |
+| 2011-12 B | 1: "grass" |
+
+None has a recorded harvest.  In 2005-06, whose harvest has no plot, those households have
+no harvest line without a crop or under 890.  The six lines of 2011-12 do have two signs of
+a crop.  Five have a planting date, always January (2010 on two, 2011 on three; one "fallow"
+line has none), and the five of visit A have a harvest line that says only that the crop is "still immature".
+All six say that no seed was used.  Of the visit A lines without seed that have a date, 52%
+say January, against 4% of those with seed, so the dates look filled in.  The stands, shares and seed answers on them
+are also common on coded fallow lines.  Two lines of 2015-16 visit A read "forest" and stay
+as =Other Crop=.  "Forest" can mean planted trees, which the table keeps (codes 960 and
+990), so the text does not say clearly that nothing was planted.  That is a judgement:
+- H0450901, parcel 2, plot 2, 5 acres: 2,000 units were harvested from it, all sold for 22,000 shillings.
+- H0480401, parcel 3, plot 4, 7 acres: no harvest line.  Its year of planting (2012) is no evidence, given the dates above.
+One line of 2005-06 visit A reads "ROCKY LAND" (=unknown_crop=) and one "BUSH" with the
+code of yam; both stay.  2009-10 visit A and 2013-14 have no such text on a line
+without a crop.  2009-10 visit B, 2010-11, 2018-19 and 2019-20 have no column for the crop in writing.
 
 *Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
 the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
@@ -3280,15 +3310,16 @@ would give the 178 plots of 2010-11 visit A 415 hectares, where their smallest a
 add up to 43.
 
 *Lines that are hard to key.*
-- Without a parcel or plot number: 372 lines (358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
+- Without a parcel or plot number: 425 lines (53 in 2005-06, 358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
   5 in 2015-16), on =unknown_plot= as in =crop_production=.
 - Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
   code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
   =plot_inputs= too.
-- A crop listed twice on a plot, or twice by one household without a plot: 98 lines, 40 of them in 2009-10.
+- A crop listed twice on a plot, or twice by one household without a plot: 240 lines, 142 of them in 2005-06 and 40 in 2009-10.
   Eight groups of 2011-12 (17 lines) are code 890, Other Crop, with the name in a text column.  Every one of them has its file row in
   =planting_obs= (=reported:crop_code:890/row:<file>:<row>=).
-- No crop and no answer: 3,689 lines of 2009-10 and 2 of 2013-14 visit B, left out
+- No crop and no answer: 565 lines of 2005-06 (see below), 3,689 of 2009-10 and 2 of 2013-14
+  visit B, left out
   (=Uganda::plantings::empty-lines-left-out=).
 
 *Crop code 790 is Watermelon.*  The value labels of AGSEC4A and AGSEC4B say so in
@@ -3320,29 +3351,60 @@ hectares).  No other plot entry of those households, at either visit, is above 4
 acres.  They are probably errors too, which is again an inference.
 2019-20 has no area above 14 acres (5.7 hectares).
 
-*2005-06 is not served.*  What differs from the rounds after it:
-- /The question./  "What is the total area of this plot? (in acres)" (questionnaire pp. 6
+*2005-06* was first left out and is served since 2026-12-24 (approved by the maintainer on
+2026-12-24).
+
+| | 2005-06 A | 2005-06 B |
+|-+-----------+-----------|
+| roster lines in the file | 14,468 | 17,727 |
+| left out: no crop, and no area, stand or share | 7 | 558 |
+| left out: pasture, fallow, bush, natural forest, by code | 1,792 | 1,759 |
+| left out: the same, by text | 5 | 2 |
+| lines served | 12,664 | 15,408 |
+| lines with an area | 12,570 | 15,351 |
+| lines on =unknown_plot= | 33 | 20 |
+| lines with =unknown_crop= | 40 | 54 |
+| plots with an area | 7,860 | 9,162 |
+| uneven plots (largest over twice the smallest) | 64 (37) | 129 (64) |
+| hectares, one value per even plot, areas under 20 | 2,177 | 2,373 |
+| even plots at 20 hectares or more | 1 | 2 |
+| largest area recorded, acres | 50 | 150 |
+| mixed-stand lines without a share | 7 | 12 |
+| lines without a row in =crop_production=, by label | 754 | 1,900 |
+| parcels also in =plot_features=, percent | 98.8 | 98.9 |
+
+What differs from the rounds after it:
+- /The question./  "What is the total area of this plot? (in acres)" (Q3, questionnaire pp. 6
   and 10), against "Total area of plot planted" in 2009-10 and 2010-11.
-- /Two areas at visit B./  By GPS (=a4bq3a=) and as the farmer estimates (=a4bq3b=).  On the
-  plots with both, GPS over farmer has a median of 0.83 and quartiles of 0.52 and 1.26.
-- /No plot in the harvest./  It is recorded by household and crop, so the roster joins
-  =crop_production= by household and crop only.
+- /Two areas at visit B./  The farmer's estimate (=a4bq3b=) is served: the five manuals below
+  ask for the holder's estimate.  The GPS area (=a4bq3a=) is not served.  It is on 12,667 of the 15,408
+  crop lines, 25 of them without an estimate.  On the 7,232 plots with both, GPS over farmer has
+  a median of 0.83 and quartiles of 0.52 and 1.26.
+- /No plot in the harvest./  =crop_production= has the round on =plot_id = 'Farm-level'=, so
+  =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.  Add up each side by
+  household, crop and visit first: 5,564 of the 19,790 keys are on more than one roster line, and
+  a plain merge counts a harvest once for each plot of the crop.
+  11,910 of 12,664 lines find a harvest in visit A and 13,508 of 15,408 in visit B.  With the visits
+  swapped only 9,032 and 10,776 do, so A and B mean the same visit in both tables.
+- /558 lines of visit B have lost their first half./  Crop, area, stand, share, crop manager and seed
+  type are blank, but 534 answer whether manure, fertilizer and pesticide were used.  So
+  something probably grew there.  They cover 465 plots, 332 of them with no other line, and there
+  is nothing to serve.  The 7 lines of visit A are empty (one holds only a crop code, 1).
 
 What does not differ:
 - /The manual./  Every agriculture manual held here says "The Enumerator should record the holder's
   estimates of the size of the plots one by one in acres": 2005-06 (PDF p. 51), 2009-10
   (World Bank catalogue 1001, p. 65), 2010 (p. 18), 2011-12 (p. 19) and 2019-20 (p. 23).
   So the manuals do not separate "size of the plot" from "area planted" in any round.
-- /Fallow./  All five manuals put a fallow plot on a line of its own, and so does the 2005-06 file:
-  codes 910 to 950 are on 1,792 lines of visit A and 1,759 of visit B, 1,406 and 1,379 of
-  them fallow.  (This note first said that the 2005-06 area includes fallow.  It does not.)
-- /The size./  Without those lines the median plot is 0.5 acre at both visits, as in 2009-10
-  and 2010-11, and the total of even plots under 20 hectares is 2,184 and 2,379 hectares (farmer's
-  estimate), against 1,731 to 2,462.
+- /Fallow./  All five manuals put a fallow plot on a line of its own, and so does the file:
+  codes 910 to 950, of which 1,406 and 1,379 are fallow.  They are left out as in 2009-10
+  and 2010-11.  (This note first said that the 2005-06 area includes fallow.  It does not.)
+- /The size./  The median plot is 0.5 acre at both visits, as in 2009-10 and 2010-11.
 
-The reasons that
-=Country.farm_participation= gives for a wave it does not serve are that table's own;
-=plantings= has no such report, so the reason is here and in the guide.
+Crop codes: 52 served lines have no code, and 42 hold one that the list does not have (=743= on 6, =1=, =30=,
+=180=, =220=, =740= ...).  All are =unknown_crop=, with the code in =planting_obs=.  The crop's name in
+writing (=a4aq5a=, =a4bq5a=) is used only to find land use (above), as =crop_production= does not use it either.
+The round has no =plot_inputs=, =plot_labor= or =crop_disposition=.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of
 this table.
@@ -10139,6 +10201,190 @@ Who else it could reach: nobody.  The nearest cases in the raw file, all served 
 - born in 2013 with no stated age: 10, already 0 by the nominal year;
 - no usable birth year (201 twice, 31, 1892): 4, still with no age.
 
+* farm_participation: the link section, the crop gates and the three animal gates (GH #2211, 2026-12-24)
+
+One row per household, wave and question, in all eight waves (=YYYY/_/farm_participation.py= over
+=_/uganda_participation.py=; mapping and rulings: =SkunkWorks/farm_participation.org=; spine:
+=_/farm_participation_spine.json=).  A No to one question is never "does not farm": a No to the cattle
+gate says nothing about goats, and a No for one season nothing about the other.
+
+** The household form's link section (18 in 2005-06, 19 after), =instrument= cover
+
+| wave | Q1, crops | served as | Yes | No | Q2, animals | served as | Yes | No |
+|------+-----------+-----------+-----+----+-------------+-----------+-----+----|
+| 2005-06 | =GSEC18.h18q1= | crops / season_pair, 2004 S2+2005 S1 | 2,297 | 823 | =h18q2= | livestock_or_fishing / 12_months | 1,824 | 1,296 |
+| 2009-10 | =GSEC1.h19q1= | crops / unstated | 2,341 | 615 | =h19q2= | livestock_or_fishing / unstated | 1,974 | 982 |
+| 2010-11 | =GSEC19.AGhh= | agriculture / unstated | 2,208 | 508 | | | | |
+| 2013-14 | =GSEC19.h19q1= | crops / season_pair, 2013 S1+S2 | 2,446 | 673 | =h19q2= | livestock / 12_months | 1,830 | 1,289 |
+| 2015-16 | =gsec19.h19q1= | crops / season_pair, 2014 S2+2015 S1 | 2,613 | 691 | =h19q2= | livestock / 12_months | 1,915 | 1,389 |
+| 2018-19 | =GSEC19.s19q01= | crops / season_pair, 2017 S2+2018 S1 | 2,622 | 553 | =s19q02= | livestock / 12_months | 2,008 | 1,119 |
+| 2019-20 | =gsec19.s19q01= | crops / season_pair, 2018 S2+2019 S1 | 2,508 | 569 | =s19q02= | livestock / 12_months | 1,986 | 1,091 |
+
+- Q1 as printed (2013-14): "During the 2013 first cropping season (1st Season of 2013: Jan. - June 2013)
+  and the second cropping season (2nd Season of 2013 July - Dec. 2013), has any member of your
+  household cultivated crops including perennial crops (e.g. fruits)?"  Q2: "During the last 12
+  months, has any member of your household raised livestock or poultry?"
+- *2005-06 Q2 includes fishing.*  The manual: "Question 2 asks whether any member of the
+  household has raised livestock, poultry, or fishery at any point in time during the last 12
+  months."  A Yes may be fishing alone, so it is =livestock_or_fishing=.
+- *2009-10 Q2's label is cut off* at "has any member of your household raised livestock, poultry, ".  No
+  2009-10 household form or manual is held, so the missing word is not known.  It is served
+  =livestock_or_fishing=, because 2005-06's question, three words the same, goes on "or fishery".
+  Evidence against: 2013-14's label is also "raised livestock,po..." where its form prints
+  "livestock or poultry"; and the 2011-12 form, whose Section 19 still prints the 2009
+  seasons, asks Q2 as "livestock or poultry" and fishery as a separate Q3.
+  Evidence for: the 2005-06 household form prints "raised livestock, poultry, or fishery?"; and the household
+  manuals of 2010-11 (PDF p. 127) and 2011-12 (p. 129) describe Q1 as "Jan-June 2009" and "July - Dec 2009", the
+  2009-10 round's seasons, and Q2 as "livestock, poultry, or fishery", though their own forms print "livestock or poultry".
+  The manual held for 2019-20 repeats 2005-06's text, 2004 seasons included, so a manual's wording can be older than
+  its round.  At most about 31 of the 1,974 Yes said No to all three animal gates.  If it is only
+  "livestock or poultry", the 1,974 Yes are livestock, and the wider name understates what is known;
+  the opposite error would claim livestock for a household that only fishes.  Neither label states a
+  period, so both questions are =unstated=.
+- *2010-11 releases one answer for the two questions*: =AGhh=, "HH Engaged in Crop Farming or Raising
+  Livestock", served =agriculture=.  Its labels "Agriculture hh" / "Non-agriculture hh" are read as Yes / No.
+- *2011-12's Section 19 is printed and not released.*  Its Q3 (fishery) is not released in any wave.
+- Blank: 19 households in 2009-10 on both items, 21 in 2019-20 on both, 48 in 2018-19 on Q2 (=no-answer=).
+  No row (=unobserved=): 3 in 2005-06 (=1021000507=, =2233002603=, =3071000507=), 1 in 2015-16, 8 in 2018-19 that are
+  on the cover.
+- *2005-06 also asks Section 17A Q1a*, crops over the last 12 months (=GSEC17A.h17q1a=): 2,310 Yes / 805 No,
+  1 blank, 7 households without a row.  Served as crops / 12_months / cover, beside Section 18's Q1.
+
+** The crop gates, "Did you grow any crops in ...?", =instrument= agriculture-module
+
+| wave | visit 1 (4A Q1) | season | Yes | No | visit 2 (4B Q1) | season | Yes | No |
+|------+-----------------+--------+-----+----+-----------------+--------+-----+----|
+| 2009-10 | =AGSEC1.a4aq1= | 2009 S1 | 2,293 | 67 | =a4bq1= | 2009 S2 | 2,123 | 179 |
+| 2010-11 | =AGSEC1.a4aq1= | 2010 S1 | 2,109 | 53 | =a4bq1= | 2010 S2 | 1,910 | 130 |
+| 2018-19 | =AGSEC1.hh_crp2= | 2017 S2 | 2,237 | 215 | =hh_crp1= | 2018 S1 | 2,152 | 38 |
+| 2019-20 | =agsec1.hh_crp2= | 2018 S2 | 2,204 | 270 | =hh_crp1= | 2019 S1 | 2,379 | 66 |
+
+- =season_1= and =season_2= are the calendar year's cropping seasons, not the order of the visits: from
+  2015-16 the first visit asks about the second season of the year before
+  (=uganda.crop_visit_reference=).  So =hh_crp1=, named for the season, is visit 2's question.
+- 2018-19's names match the printed gates: 4A "Did you grow any crops in JULY TO DEC of 2017?" and 4B
+  "... in the last season?"; the labels are "HH grew crops in second season" and "... in first season".
+- *2010-11's visit 2 did not take place for 88 households* (=AGSEC1.a1bq7s= = 3, "Not done").  Their
+  =a4bq1= holds 34 No, 5 Yes and 49 blanks; 78 have a first-season plot and 3 a second-season one, against
+  1,850 of the 1,993 visited.  The gate is =unobserved= for all 88 (ruling F1 of PR #2267, 2026-12-22, made
+  for Malawi); the 3 with plots lose a real Yes by it.  127 households have no visit-2 status; 80 have second-season
+  plots, so their answers are served (80 Yes, 16 No) and their 31 blanks are =unobserved=.
+- Visit 1 "Not done" (=a1bq6= = 3: 9 households in 2010-11, 17 in 2013-14, 16 in 2015-16) is not
+  used, and their gates are served as recorded.  The evidence is mixed: visit 2 is "Not done" too for 9, 4
+  and 4 of them (blank for 0, 10 and 10), yet 4, 5 and 4 have first-season plots, in 2010-11 as many as
+  answered Yes to =a4aq1=, so part of the form was asked.
+- *2018-19: a blank gate is =no-answer= only with a record of its visit* (2026-12-24, issue 2211).  The form has a
+  response code for each visit and the release does not.  A record is a row in a section the form prints for that visit
+  alone (3A, 4A, 5A "FIRST VISIT"; 3B, 4B, 5B "SECOND VISIT"), or an answer to that visit's crop gate; for an animal
+  gate also an answer to either of the other two.
+  Blanks after a Yes to the link question:
+
+  | gate | visit | blank | with a record, =no-answer= | without, =unobserved= | what the release shows |
+  |------+-------+-------+---------------------------+----------------------+------------------------|
+  | =hh_crp1=, 2018 S1 | 2 | 448 | 0 | 448 | 435 have a first-visit row; 412 interviewed in Feb-Mar 2018 |
+  | =hh_crp2=, 2017 S2 | 1 | 212 | 8 | 204 | 210 have a second-visit row; 188 interviewed in Aug-Oct 2018 |
+  | =lvstck= | 1 | 139 | 33 | 106 | 133 have a second-visit row; all interviewed in Aug-Oct 2018 |
+  | =hh_anm= | 1 | 139 | 33 | 106 | the same |
+  | =hh_plty= | 1 | 140 | 34 | 106 | the same |
+
+  The form does not say at which visit the animal sections were asked; the gates are served at visit 1.  The 106 are the same
+  households on each gate: they left all three blank and have no row in Sections 6 or 10.  Of the 1,798 livestock households with
+  a first-visit record, 31 left all three blank; of the 210 without one, 106:
+
+  | record held | livestock households | all three gates blank |
+  |-------------+----------------------+-----------------------|
+  | first visit only | 335 | 0 |
+  | both visits | 1,463 | 31 |
+  | second visit only | 138 | 102 |
+  | neither | 72 | 4 |
+
+  So the gates were mostly asked at the first visit.  Against: 4B Q1, a second-visit question, sends a No on to Section 6, and
+  102 of the 106 have a second-visit record.  Four of the 106 said No to crops, so no crop
+  row could exist for them and its absence says less.  Sections 2, 8, 9 and 11 are not tied to one visit and are no record.
+- *The same test is not applied to 2019-20 or 2009-10*, and the second-visit crop gate of 2019-20 is a reason to apply it.  Among
+  households that said Yes to crops:
+
+  | 2019-20 =hh_crp1= | households | interviewed in March-May 2019 |
+  |-------------------+------------+-------------------------------|
+  | answered | 2,445 | 500 (20%) |
+  | blank, with a second-visit row | 29 | 6 (21%) |
+  | blank, no second-visit row | 34 | 21 (62%) |
+
+  33 of the 34 have a first-visit row.  In 2018-19 households in that position are =unobserved=; these 34 are =no-answer=.  The
+  pattern is weaker than in 2018-19, where 412 of the 413 households interviewed in February-March 2018 left the gate
+  blank; here 21 of the 527 interviewed in March-May 2019 are blank with no record.  The first-visit crop gate shows no such
+  pattern (1 of its 9 blanks without a record).
+  The test would make 88 blanks =unobserved=.  2019-20, 64: 34 (=hh_crp1=), 9 (=hh_crp2=), 7 on each animal gate.  2009-10, 24
+  after a Yes: 5 (4A), 7 (4B), 4 on each animal gate.  The other blanks have a record: 2019-20 29 of 63, 25 of 34 and
+  21 of 28; 2009-10 24 of 29, 61 of 68, and 4, 4 and 2 on the animal gates.  Whether to apply it is put to the maintainer in PR #2428.
+- *2010-11's blank gates* (46 at 4A, 49 at 4B with a visit 2, and 61, 76 and 60 animal gates) are =no-answer=.  The wave releases
+  only =AGhh=, crops or livestock, which sends a household to the form and not to a section; 28 of
+  them left all five gates blank.  Only a visit recorded "Not done" makes a gate =unobserved= (ruling F1); 24 of the 46 have no
+  first-visit status at all, which is not that.
+- *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank) and =hh_crp2= (2,208 / 9 / 477).  No 2015-16
+  agriculture form is held and no label says what period or question they answer.  Nor is 2018-19's =culcrp= ("cultivated
+  crops", 2,634 / 608, no blank), which matches no printed question.
+- *Not released:* the 4A and 4B gates of 2011-12 and 2013-14, which their forms print.
+
+** The three animal gates, "Has any member of your household raised or owned ...?"
+
+=cattle_and_pack_animals= (6A Q1; 10A in 2005-06), =small_animals= (6B; 10B: goats, sheep, pigs) and =poultry=
+(6C; 10C).  The poultry question's words change: "poultry, bees or other domesticated birds" (2005-06, 2010-11), "rabbits,
+poultry, or other domestic birds" (from 2011-12).
+
+| wave | cattle: period | Yes / No | small animals: period | Yes / No | poultry: period | Yes / No |
+|------+----------------+----------+-----------------------+----------+-----------------+----------|
+| 2005-06 | 12 months | 768 / 1,562 | 6 months | 1,331 / 993 | 3 months | 1,432 / 899 |
+| 2009-10 | unstated | 907 / 1,510 | unstated | 1,445 / 972 | unstated | 1,559 / 859 |
+| 2010-11 | 12 months | 851 / 1,296 | 6 months | 1,285 / 847 | 3 months | 1,379 / 769 |
+| 2011-12 | 12 months | 825 / 1,452 | 12 months | 1,340 / 937 | 3 months | 1,288 / 986 |
+| 2013-14 | 12 months | 778 / 1,713 | not released | | not released | |
+| 2015-16 | unstated | 795 / 1,894 | unstated | 1,312 / 1,377 | unstated | 1,273 / 1,417 |
+| 2018-19 | 12 months | 810 / 1,086 | 6 months | 1,334 / 561 | 3 months | 1,307 / 587 |
+| 2019-20 | 12 months | 884 / 1,074 | 6 months | 1,397 / 561 | 3 months | 1,300 / 658 |
+
+- *The periods differ between the three gates of one wave*, so their Yes counts are not a ranking.
+- 2011-12's form prints 12 months for small animals and its file label says 6; the form is followed.
+- 2009-10 and 2015-16: no agriculture form is held and the labels state no period.
+- No form says at which visit the animal sections were asked; they are served at =visit= 1.
+- 2013-14 releases the cattle gate alone, once per household, in =AGSEC6A_1=, under the integer
+  =HHID= that =uganda._format_agsec_hhid= decodes.
+
+** Who was not asked
+
+- *The rule.*  The 2005-06 manual: Q1 Yes, the whole agriculture form; "In only the answer to question 2 is
+  'yes', then only section 10 and 11"; both No, the form "should not be administered".  So a
+  household with no row in an agriculture file is =not-asked= where it said No to both link
+  questions (both are in =Routing=; in 2010-11, =AGhh= = 0), and =unobserved= otherwise.
+- That leaves =unobserved= households that said Yes and have no agriculture form: 2 in 2013-14, 42 in 2015-16
+  (40 with Yes to crops), about 40 per gate in 2005-06, and in 2009-10 the 18 whose link answers are blank.
+- *In 2018-19 every household has an =AGSEC1= row*, and after a No to the crop (livestock) question every
+  crop (animal) gate is blank: 553 and 1,119 households.  There, and in 2019-20, a blank gate is
+  =not-asked= after that No, =no-answer= after a Yes (in 2018-19, only with a record of the visit, above), =unobserved=
+  where the link answer is itself blank.
+- *A blank gate after a No, where that skip was not followed, is =unobserved=* (built 2026-12-24 after ruling Q1 on Malawi
+  2016-17; put to the maintainer in PR #2428).  By round:
+  + 2009-10, crop gates.  No 2009-10 form is held.  The rule above skips the crop sections after a No to crops, but of the 86
+    such households on the form 48 answered 4A (5 Yes, 43 No) and 28 answered 4B (4 Yes, 24 No).  The other 38 and 58 are =unobserved=.
+  + 2013-14 and 2015-16, animal gates.  The forms print "only the crop farming questionnaire" after a Yes to crops alone;
+    665 of 667 and 731, 732 and 732 of 734 households answered all the same.  The blanks, 2 and 3, 2, 2, are =unobserved=.
+  + 2009-10, animal gates: 3, 3 and 4 blanks after a No to livestock are =no-answer=.  All these households said Yes to crops,
+    and the manuals of 2010-11 and 2011-12, which name the 2009 seasons, then administer the form "in its entirety"; so does the
+    2010-11 form.  Against: the 2011-12 household form names the same 2009 seasons and prints "If only the answer to question 1 is
+    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 37).  No 2009-10 form is held,
+    so these 10 rows (5 households) are open.  Seven have a first-visit row or another animal gate answered; the
+    other three are one household, =1021001107=, with every gate blank.
+  + 2005-06, poultry: 9 blanks.  The manual and the form itself (PDF p. 27) give the whole form after a Yes to crops, which 8 of the 9 said: =no-answer=.
+    The ninth said No to both questions and has the form: =unobserved=.
+  One blank first-season gate in 2009-10 and one on each animal gate in 2015-16 belong to households whose link answer is
+  blank or missing; they are =unobserved= too.
+- *2011-12* has no released link answer, so the 630 cover households with no =AGSEC1= row are =unobserved=, not
+  =not-asked=.
+- *Households on the agriculture form and not on the cover* are served and counted (=outside_cover=): 57 in
+  2011-12, 72 in 2015-16 and 66 in 2018-19 (7 of them with a link row).  Their link questions are =unobserved=.  In 2015-16
+  the agriculture form was completed for 70 of the 72 (=a1bq6=) while the household's consumption interview was
+  "Not done" (=interview=), so their gates are answers.
+
 * crop_disposition: the uses on the harvest record (GH #2108, 2026-12-23)
 
 Built by =uganda.crop_disposition_for_wave= from AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to
@@ -10230,15 +10476,24 @@ quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too l
 
 *Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
 for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
-and losses, 133,202 are valued and 36,978 are not.  Weak points:
+and losses, 132,524 are valued and 37,656 are not.  Weak points:
 - uses are priced in the harvest's unit, which they have only by the ruling above;
 - uses that overlap are each valued, so do not add up the values;
 - kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
-- *a few absurd own-sale prices dominate the totals*.  The valued uses add up to UGX 31.7 billion, and 100 of them
-  hold 73% of it.  The twelve largest hold 67%: they belong to seven households whose own sale is recorded in
-  grams or in a few kilograms (one sold 2 grams of yam for 70,000, so three 50 kg sacks are valued at 5.25 billion;
-  another sold 2 kg of pigeon peas for 560,000).  The rule does not ask whether an own-sale price is plausible.
-  Medians are usable; do not use a total until such prices are screened.  Ethiopia's table has the same problem;
+- *a few absurd own-sale prices used to dominate the totals; they price nothing since 2026-12-24*.  One household
+  sold 2 grams of yam for 70,000, so three 50 kg sacks were valued at 5.25 billion.  A sale priced more than 10
+  times above or below the median of at least three other selling households (877 sales: 363 above, 514 below) now
+  leaves the household's own uses blank (631) and prices nobody else's (47 more blank).  The total goes from UGX
+  31.7 billion to 9.06 billion, and the 100 largest uses hold 11% of it (they held 73%).  6,878 uses (4.8% of the
+  value) are priced from fewer than three sellers and 994 (0.6%) from an own sale nobody could be compared with:
+  kept, and named in =valuation_caution=.  5,259 more uses get =price_implied= kilograms, 3,607 of them
+  matoke in bunches of 2013-14, because one absurd sale no longer keeps the prices too far apart for a
+  weight.  One new weight is wrong: cassava in 20-litre tins, 2013-14, 125 kg a tin (34 uses, valued per tin);
+- *an error most sellers share passes the comparison*.  In 2013-14 several households sold maize "dry, with shell
+  and stalk" in half-kilogram tins at 80,000 to 140,000 a kilogram, 160 to 280 times the price of maize per kilogram.
+  They agree with each other, so their own uses in 100 kg sacks are still valued at that price.  Over all waves, 27
+  uses (UGX 114 million, 1.3%) are still priced above 10 times the wave's median price per kilogram of the crop in
+  any state, of the 100,906 that have kilograms and at least five sellers to compare with;
 - *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
   priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
 Check: on 22,165 records with a sale and a valued use in the same unit (38,967 uses), the price used over the

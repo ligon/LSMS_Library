@@ -8306,3 +8306,121 @@ this ruling, and not built here: GH #2351 (review eaaa6774; entry above).
 *Cost.*  =nigeria.py= is in every Nigeria table's hash: 24 of 563 L2-country
 hashes and 240 of 2,346 wave hashes move, Nigeria only; =build_transforms_fingerprint=
 0 of 47 and =framework_imports_fingerprint= 0 of 38.
+
+* 2026-12-24 -- farm_participation: the AG items, Section 11A's two questions and fishing (GH #2211)
+
+One row per household, ROUND and question, =t= being the round.  One country script
+(=_/farm_participation.py=, no Make rule: this Makefile's text is pinned by reviewed digests) builds
+all ten rounds.  Mapping and rulings: =SkunkWorks/farm_participation.org=; spine:
+=_/farm_participation_spine.json=.  Every household served has a =v= from =sample()=.  All 131,891
+served codes were compared with the raw cells: the only differences are the 9 =conflict= rows below.
+A No to one question is never "does not farm".
+
+** What each round asks
+
+| round | variable | the form's words | activity / reference / instrument | Yes | No | no-answer | not-asked | unobserved |
+|-------+----------+------------------+-----------------------------------+-----+----+-----------+-----------+------------|
+| 2010Q3 | cover =ag1= | "Did a member of this household cultivate any land?" | crops / unstated / cover | 3,173 | 1,798 | 26 | | |
+| | cover =ag2= | "Does a member of this household own land that was not cultivated" | land_not_cultivated / unstated / cover | 1,781 | 3,186 | 30 | | |
+| | =s11aq1= | "Since the beginning of the year ... cultivate any land?" | crops / since_year_start / plot-roster | 3,113 | 83 | 93 | 1,647 | 61 |
+| | =s11aq2= | "Since the beginning of the year, did you or any member of your household own any land that you did not cultivate?" | land_not_cultivated / since_year_start / plot-roster | 959 | 2,233 | 97 | 1,647 | 61 |
+| 2011Q1 | =sa9a1q1= | "... involved in fishing activities, catching fish or raising fish, since the last interview?" | fishing / since_last_interview / agriculture-module | 54 | 112 | | | 4,751 |
+| 2012Q3 | cover =ag1= | "practice any agricultural activity such as crop, livestock or fish farming" | agriculture / unstated / cover | 3,222 | 1,524 | | | 21 |
+| | cover =ag2= | as 2010Q3 | land_not_cultivated / unstated / cover | 779 | 3,967 | | | 21 |
+| | =s11aq1= | label as 2010Q3 | crops / since_year_start / plot-roster | 2,949 | 158 | 4 | 1,504 | 152 |
+| | =s11aq2= | label as 2010Q3 | land_not_cultivated / since_year_start / plot-roster | 796 | 2,313 | 2 | 1,504 | 152 |
+| 2013Q1 | =sa9aq1= | as 2011Q1, printed the same | fishing / since_last_interview / agriculture-module | 67 | 2,975 | | | 1,728 |
+| 2015Q3 | cover =ag1= | as 2012Q3 | agriculture / unstated / cover | 2,992 | 1,619 | | | |
+| | cover =ag2= | as 2010Q3 | land_not_cultivated / unstated / cover | 767 | 3,844 | | | |
+| | =s11aq1= | "Since the beginning of the agricultural season ... cultivate any land?" | crops / current_season / plot-roster | 2,830 | 180 | 6 | 1,595 | |
+| | =s11aq2= | "Since the beginning of the agricultural season ... own any land that you did not cultivate?" | land_not_cultivated / current_season / plot-roster | 730 | 2,279 | 7 | 1,595 | |
+| 2016Q1 | cover =ag1= | as 2012Q3 | agriculture / unstated / cover (1 conflict) | 2,896 | 1,683 | | | |
+| | cover =ag2= | as 2010Q3 | land_not_cultivated / unstated / cover (8 conflict) | 528 | 4,044 | | | |
+| | =sa9aq1= | "... fishing activities, catching fish or raising fish, in the last 12 months?" | fishing / 12_months / agriculture-module | 43 | 2,863 | | 1,674 | |
+| 2018Q3 | cover =ag1a= | "... cultivate any crops including tree crops?" | crops / current_season / cover | 3,514 | 1,539 | | | |
+| | cover =ag2a= | "Since the beginning of the 2018/2019 agricultural season, did any member of your household own or use any land that you did not cultivate, for example dwelling plot, pastureland, forest, and business/commercial plots?" | land_not_cultivated_own_or_use / current_season / cover | 2,654 | 2,398 | 1 | | |
+| | cover =ag4= | "In the past 12 months ... involved in keeping livestock even if not owned by the household?" | livestock / 12_months / cover | 2,316 | 2,736 | 1 | | |
+| | cover =ag5= | "Does your household currently own any livestock that is not kept by members of your household? Even if not owned by the household?" | livestock_not_kept / current / cover | 722 | 4,330 | 1 | | |
+| 2019Q1 | cover =ag4= | "... fishing activities, catching fish or raising fish, in the last 12 months?" | fishing / 12_months / cover | 154 | 4,826 | | | |
+| 2023Q3 | cover =ag1= | "Since the beginning of the 2023/24 agricultural season ... cultivate any crops including tree crops?" | crops / current_season / cover | 3,402 | 1,369 | | | |
+| | cover =ag2= | as 2018Q3, 2023/2024 | land_not_cultivated_own_or_use / current_season / cover | 3,495 | 1,276 | | | |
+| | cover =ag3= | as 2018Q3 =ag4= | livestock / 12_months / cover | 1,938 | 2,833 | | | |
+| | cover =ag4= | as 2018Q3 =ag5=, without its last sentence | livestock_not_kept / current / cover | 702 | 4,069 | | | |
+| | cover =ag1a= | "... cultivate any crops including tree crops in the past 5 agricultural seasons?" | crops / past_5_seasons / cover, =Retrospective= | 3,116 | 1,655 | | | |
+| | cover =ag1b__1= to =__5= | the seasons, 2022/23 back to 2018/19 | crops / retro_1 to retro_5 / cover, =Retrospective= | 2,911 / 2,862 / 2,856 / 2,801 / 2,764 | 205 / 254 / 260 / 315 / 352 | | 1,655 each | |
+| 2024Q1 | cover =ag5= | "... fishing activities, catching fish, raising fish, or hired fishers in the last 12 months?" | fishing / 12_months / cover | 235 | 4,481 | 1 | | |
+
+=ag3= and =ag4= change meaning: =ag3= is the interviewer's routing item in 2010Q3 to 2016Q1
+("agricultural questionnaire required") and livestock in 2023Q3; =ag4= is livestock in 2018Q3,
+fishing in 2019Q1, and livestock not kept in 2023Q3.
+
+** Decisions a reader needs
+
+- *A household not interviewed has no rows, whatever its cells say.*  The covers fill AG items for
+  households whose own status is "refused", "moved away", "not found" and the like: all 113 in
+  2012Q3 (5 Yes, 108 No), 71 of 85 in 2015Q3, 11 of 12 in 2016Q1, 8 of 296 in 2023Q3, 1 of 3 in 2010Q3
+  and 2 of 54 in 2024Q1.  No such household has a roster (0 in every round), so these are not
+  answers.  They are counted as =not_interviewed= in =attrs=.  Partly completed interviews
+  are served.  Some agriculture files hold rows for such households: Section 11A has 1 in 2012Q3
+  (=180048=, "household not located", No and Yes; it holds a whole agriculture questionnaire) and 19 in 2018Q3 (one with answers, all No).
+  They are not served either.
+- *"Land not cultivated" is two questions.*  Until 2015Q3 the forms ask about land the household
+  OWNS; from 2018Q3 about land it owns OR USES, naming dwelling plots, pasture, forest and business
+  plots.  The share of Yes goes from 16-36% to 53% and 73%.  They are served as two activities.
+- *2010Q3's =s11aq2= has a misleading label*, "own any land?".  The printed question ends "that you
+  did not cultivate".  2012Q3 has the same label, and its form prints the same question: "Since the beginning of
+  the year, did you or any member of your household own any land that you did not cultivate?"
+  (=GHS_Panel_PP_Agriculture.pdf=, PDF p. 24).
+- *The land and livestock-not-kept answers against the rosters.*  Both questions are served as
+  answered.  Their Yes is often not matched in the roster:
+
+  | round, question | Yes | of them, a plot not cultivated is listed | of the No |
+  |-----------------+-----+------------------------------------------+-----------|
+  | 2010Q3 cover / 11A | 1,781 / 959 | 83 / 86 | 19 / 16 |
+  | 2012Q3 cover / 11A | 779 / 797 | 82 / 96 | 25 / 11 |
+  | 2015Q3 cover / 11A | 768 / 730 | 98 / 107 | 29 / 20 |
+  | 2018Q3 cover | 2,654 | 1,843 | 288 |
+  | 2023Q3 cover | 3,497 | 2,567 | 150 |
+
+  (Counts of released answers, before the non-interviewed are left out.)  What the roster asks
+  for: 2010Q3 and 2015Q3, "Please list for me all the plots that you or anyone in your household
+  owned or cultivated since the new year"; 2018Q3, "owned or cultivated since the beginning of the
+  agricultural season 2018/2019"; 2023Q3, "owned or used for any purpose ... Be sure to list all plots
+  whether owned, rented, or used for free including cultivated, dwelling, pastureland, forest, and
+  business/commercial plots".  So the forms do ask for owned plots that were not cultivated, and
+  before 2018 few were listed.  That does not show which answer is wrong.
+  The two forms also disagree with each other: 2010Q3 876 households say Yes on the cover and No
+  in 11A, 147 the reverse; 2012Q3 203 and 246; 2015Q3 205 and 169.  The periods differ (none stated;
+  since the start of the year or season), so =attrs= does not count these as disagreements.
+
+  Livestock not kept: of the 722 Yes in 2018Q3, 174 list an animal the household does not keep (74 of the
+  No do), and 721 list some animal; of 703 in 2023Q3, 122 (59 of the No) and 650.  624 and 609 of the Yes
+  also keep livestock.  The 2018Q3 and 2023Q3 rosters ask "Does your household own any [ANIMAL] that is not kept by
+  your household?", and the 2023-24 manual says to "CONSIDER animals that are owned by the household but are
+  raised elsewhere".
+- *Section 11A's missing rows.*  A household with no 11A row, or a blank one, is =not-asked=
+  only where the cover's =ag3= says no agriculture form was required (its =Routing=); a row where =ag3=
+  is Yes is =no-answer= if blank and =unobserved= if absent.  21 households of 2012Q3 are on the agriculture
+  form alone; their cover questions are =unobserved=.
+- *Fishing in 2011Q1 and 2013Q1.*  The section was released for 166 and 3,042 households, against 3,220
+  and 3,176 on the agriculture form's cover.  61 of the 166 are not on that cover, so being
+  absent from it does not show a household was not asked, and those covers release no routing item.
+  Every household without a row is therefore =unobserved=.  *Do not read 2011Q1's 54 / 112 as a rate.*
+  2016Q1's cover releases =ag3=, so its 1,674 are =not-asked=.
+- *2016Q1 asked the crop and land questions again* and got new answers: against 2015Q3, 131
+  households go from Yes to No and 42 from No to Yes on =ag1=.  Its two copies
+  (=secta_harvestw3=, =sectaa_harvestw3=) contradict each other on 1 household for =ag1= and 8 for =ag2=.
+  Nothing says which is right; they are =conflict=, with both codes and both variables.
+- *2019Q1's and 2024Q1's crop and land items are not served.*  The answers never change between
+  visits, so we read them as carried over: 2019Q1 =ag1a= 3,476 / 1,504 and =ag2a= 2,624 / 2,356, 2024Q1 =ag1=
+  3,402 / 1,369 and =ag2= 3,495 / 1,276, no household switching.  The forms print the
+  questions, and no document says the answers were carried over.
+- *One answer released twice.*  2018Q3's and 2023Q3's =sect11a= repeats the cover, as do 2019Q1's and
+  2024Q1's =sectaa= for fishing.  The cover is served, and the build refuses a contradiction
+  between the copies (a cell blank in one and filled in the other is allowed).
+- *Recalled seasons* stay at =t= 2023Q3 with =Retrospective= True; they never fill 2018Q3 (GH #2177).  The question
+  is "Please indicate in which of the past 5 agricultural seasons ...  SELECT ALL THAT APPLY", so a No to one season is a
+  box left unticked, not a spoken No.
+- *Periods the design note left =unstated=.*  The printed forms state them, so they are served: 2015Q3's Section 11A
+  ("since the beginning of the agricultural season", =current_season=, no year), 2018Q3's and 2023Q3's land item
+  (=current_season=) and the livestock and fishing items of those two waves (=12_months=).

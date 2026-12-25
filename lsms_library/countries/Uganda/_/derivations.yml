@@ -932,55 +932,74 @@ Uganda::plot_features::unchanged-parcel-area-not-carried:
   since: '2026-12-22'
 
 Uganda::plantings::empty-lines-left-out:
-  waves: ['2009-10', '2013-14']
+  waves: ['2005-06', '2009-10', '2013-14']
   rows: 0
   rule: >-
     A deletion.  A line of the plot-crop roster (AGSEC4A, AGSEC4B) with no crop, no
     planted area, no crop stand and no crop share says nothing about a planting, and
-    plantings does not serve it: 1,493 lines of 2009-10 visit A, 2,196 of 2009-10 visit B
-    and 2 of 2013-14 visit B.  In 2009-10 visit B, 219 of them hold a code that the crop list does
+    plantings does not serve it: 7 lines of 2005-06 visit A, 558 of 2005-06 visit B, 1,493
+    of 2009-10 visit A, 2,196 of 2009-10 visit B and 2 of 2013-14 visit B.  In 2009-10 visit B, 219 of them hold a code that the crop list does
     not have (42 on most), which names no crop.  A line that names a crop stays, with
     its missing answers NA.
   function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
   inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
   raw_variables: [HHID, parcelID, plotID, cropID, a4aq2, a4aq4, a4aq6, a4aq7, a4aq8, a4aq9,
-                  a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9]
+                  a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9, a4aq1, a4aq3, a4aq5b, a4bq1,
+                  a4bq3b, a4bq5b]
   assumptions:
     - text: >-
         The line is an unused line of the form and not a planting whose answers were lost.
-        The two of 2013-14 hold only a household, a parcel and a line number.
+        The two of 2013-14 hold only a household, a parcel and a line number.  This does
+        not hold for 2005-06 visit B: 534 of its 558 lines answer whether manure, fertilizer
+        and pesticide were used, so a planting was probably there.  Its crop, area, stand and share
+        are lost, and 332 plots have no other line.
       basis: modelling-choice
-      evidence: Read in the released AGSEC4A and AGSEC4B of 2009-10 and AGSEC4B of 2013-14.
+      evidence: Read in the released AGSEC4A and AGSEC4B of 2005-06 and 2009-10 and AGSEC4B of 2013-14.
   contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
   since: '2026-12-24'
 
 Uganda::plantings::land-use-lines-left-out:
-  waves: ['2009-10', '2010-11']
+  waves: ['2005-06', '2009-10', '2010-11', '2011-12']
   rows: 0
   rule: >-
-    A deletion.  The rosters of 2009-10 and 2010-11 also list land without a crop: natural pasture
+    A deletion.  The rosters of 2005-06, 2009-10 and 2010-11 also list land without a crop: natural pasture
     (910), improved pasture (920), fallow (930), bush (940) and natural forest trees (950).
-    plantings holds land under crops and leaves these lines out: 319 and 373 in 2009-10,
-    visits A and B, and 529 and 457 in 2010-11.  Fallow is 1,502 of the 1,678.  Plantation
-    trees (960) and other forest trees (990) stay.
+    plantings holds land under crops and leaves these lines out: 1,792 and 1,759 in 2005-06,
+    visits A and B, 319 and 373 in 2009-10, and 529 and 457 in 2010-11.  Fallow is 4,287 of
+    these 5,229.  Plantation
+    trees (960) and other forest trees (990) stay.  13 more lines are left out by the crop as
+    written, 5 and 2 in 2005-06 and 5 and 1 in 2011-12: their code is missing, not in the
+    list or 890 "Other Crop", and the text is exactly "fallow", "under fallow", "grass",
+    "pasture" or "grazing land".  5,242 lines in all.
   function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
   inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_land_use
-  raw_variables: [HHID, a4aq6, a4bq6, cropID]
+  raw_variables: [HHID, a4aq5a, a4aq5b, a4bq5a, a4bq5b, a4aq6, a4bq6, cropID, Crop_Other1,
+                  Crop_Other2, cropID_other]
   assumptions:
     - text: >-
         The planted area is land under a crop, so fallow, pasture, bush and natural forest
-        are not part of it.  No later round lists them, and served here they would make the
-        planted area of two rounds a different quantity.
+        are not part of it.  No later round has codes for them, and served here they would make the
+        planted area of three rounds a different quantity.
       basis: modelling-choice
       evidence: >-
-        Both forms ask in the header of Section 4 about "all crops, including perennial
+        The forms of 2009-10 and 2010-11 ask in the header of Section 4 about "all crops, including perennial
         crops (e.g. fruits) and fallow land"; the 2010 manual gives a fallow plot
-        its own line (example, PDF p. 19).
+        its own line (example, PDF p. 19), and so does the 2005-06 manual (PDF p. 52).
+    - text: >-
+        A line that names no crop by code and a use of land in writing is that use of land.
+        None of the 13 has a recorded harvest.  Two "forest" lines of 2015-16 are served:
+        "forest" can mean planted trees, which the table keeps (960, 990), so the text does
+        not say clearly that nothing was planted.  One of the two also has a harvest that was
+        sold.  Five of the six lines of 2011-12 have a planting date, always January, and five a
+        harvest line that says only "still immature".  All six say that no seed was used, so the
+        dates look filled in.  Keeping the one group and leaving out the other is a judgement.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A, AGSEC4B, AGSEC5A, AGSEC5B and AGSEC7 files of these rounds.
     - text: >-
         Codes 960 "Plantation trees" and 990 "Other forest trees" are planted trees.  The code list
         names natural forest trees apart (950), so 990 is read as other trees that a
-        household grows.  Its wording does not say "planted".  48 lines; 45 of the
-        47 with an area are of an acre or less.
+        household grows.  Its wording does not say "planted".  53 lines; of the 47 of
+        2009-10 and 2010-11 with an area, 45 are of an acre or less.
       basis: modelling-choice
       evidence: >-
         Crop codes, 2010 agriculture manual, Annex 2 (PDF p. 31), and the same list in the

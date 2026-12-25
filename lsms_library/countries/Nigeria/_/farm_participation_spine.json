@@ -1,0 +1,13 @@
+{
+  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, by ROUND, asserted by _/farm_participation.py (farm_participation.check_spine) and served in attrs['farm_participation']. cover: households the round's own household cover records as interviewed, wholly or partly; outside_cover: households an agriculture file holds and the cover does not (served, counted): 21 in 2012Q3; not_interviewed: cover households with a non-interview status (no rows, whatever their cells say). Measured 2026-12-24; edit only after reviewing a new release.",
+  "2010Q3": {"cover": 4997, "outside_cover": 0, "not_interviewed": 3},
+  "2011Q1": {"cover": 4917, "outside_cover": 0, "not_interviewed": 22},
+  "2012Q3": {"cover": 4746, "outside_cover": 21, "not_interviewed": 113},
+  "2013Q1": {"cover": 4770, "outside_cover": 0, "not_interviewed": 84},
+  "2015Q3": {"cover": 4611, "outside_cover": 0, "not_interviewed": 85},
+  "2016Q1": {"cover": 4580, "outside_cover": 0, "not_interviewed": 12},
+  "2018Q3": {"cover": 5053, "outside_cover": 0, "not_interviewed": 210},
+  "2019Q1": {"cover": 4980, "outside_cover": 0, "not_interviewed": 45},
+  "2023Q3": {"cover": 4771, "outside_cover": 0, "not_interviewed": 296},
+  "2024Q1": {"cover": 4717, "outside_cover": 0, "not_interviewed": 54}
+}

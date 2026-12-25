@@ -1,5 +1,6 @@
 {
-  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by each wave script (farm_participation.check_spine) and served in attrs['farm_participation']. cover: interviewed cover households (every one has rows); outside_cover: screen households absent from the cover (served, counted); not_interviewed: cover households released with a non-interview result (no rows). Malawi releases its covers already filtered to interviewed households (hh_mod_a_filt; IHPS interview_status 1-5 only), so 0 counts only what is released. Measured 2026-12-21; edit only after reviewing a new release.",
+  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by each wave script (farm_participation.check_spine) and served in attrs['farm_participation']. cover: interviewed cover households (every one has rows); outside_cover: screen households absent from the cover (served, counted); not_interviewed: cover households released with a non-interview result (no rows). Malawi releases its covers already filtered to interviewed households (hh_mod_a_filt; IHPS interview_status 1-5 only), so 0 counts only what is released. Measured 2026-12-21, 2004-05 (sec_a) 2026-12-24; edit only after reviewing a new release.",
+  "2004-05": {"cover": 11280, "outside_cover": 0, "not_interviewed": 0},
   "2010-11": {"cover": 12271, "outside_cover": 0, "not_interviewed": 0},
   "2013-14": {"cover": 4000, "outside_cover": 0, "not_interviewed": 0},
   "2016-17": {"cover": 14955, "outside_cover": 0, "not_interviewed": 0},

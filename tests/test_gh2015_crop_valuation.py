@@ -871,7 +871,8 @@ def test_a_valued_call_changes_no_default_value(country):
     assert valued.index.equals(default.index)
     assert set(default.columns) < set(valued.columns)
     assert set(valued.columns) - set(default.columns) == {
-        'KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'}
+        'KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld',
+        'valuation_caution'}
     for col in default.columns:
         known = default[col].notna()
         pd.testing.assert_series_equal(valued.loc[known, col], default.loc[known, col],
@@ -912,6 +913,9 @@ def test_a_valued_call_changes_no_default_value(country):
                                                 if s not in V._KG_DERIVED])]
     assert len(priced) and set(key(priced)) <= sale_keys
     record = valued.attrs[V.ATTRS_KEY][country]
+    marks = valued['valuation_caution'].dropna().astype(str).value_counts().to_dict()
+    assert {k: marks.get(k, 0) for k in V.SALE_PRICE_CAUTIONS + V.USE_CAUTIONS} == dict(zip(
+        V.SALE_PRICE_CAUTIONS + V.USE_CAUTIONS, PINNED_MARKS[country]))
     # Counts are provisional until #2261 merges: say which state this is.
     from lsms_library import transformations
     if not hasattr(transformations, 'PRICE_IMPLIED_CATCH_ALL_UNITS'):
@@ -1231,6 +1235,14 @@ def test_a_one_wave_valued_call_is_the_slice_of_the_all_waves_call():
 # pinned (the post-#2261 head, warm root, 2026-12-22; ledger section 9)
 # ---------------------------------------------------------------------------
 
+#: Rows by ``valuation_caution``, in the order ``SALE_PRICE_CAUTIONS + USE_CAUTIONS``
+#: (rulings of 2026-12-24).
+PINNED_MARKS = {
+    'Mali': (9, 15, 38, 200, 29),
+    'Burkina_Faso': (5, 16, 33, 883, 12),
+    'Ethiopia': (100, 221, 1687, 4643, 1193),
+    'Uganda': (363, 514, 3975, 6878, 994)}
+
 #: Per wave, the positive reported non-sale uses: how many, how many valued,
 #: where their kilograms come from and why the rest are not valued.  Pinned so
 #: that any change is seen; re-measure and re-pin with the ledger.
@@ -1238,49 +1250,95 @@ PINNED_COVERAGE = {
     'Mali': {
         '2021-22': {
             'recipients': 9317,
-            'valued': 7663,
+            'valued': 7634,
             'kg': {'metric': 7620, 'none': 1697},
-            'withheld': {'no_sale_in_state': 705, 'no_sale_of_crop': 15, 'sale_in_state_other_unit_no_kg': 879, 'unit_catch_all_no_kg': 55},
+            'withheld': {
+                'no_sale_in_state': 705,
+                'no_sale_of_crop': 15,
+                'own_sale_price_implausible': 29,
+                'sale_in_state_other_unit_no_kg': 879,
+                'unit_catch_all_no_kg': 55,
+            },
         },
     },
     'Burkina_Faso': {
         '2021-22': {
             'recipients': 12212,
-            'valued': 10321,
-            'kg': {'metric': 987, 'none': 5014, 'price_implied': 6211},
-            'withheld': {'no_sale_in_state': 203, 'no_sale_of_crop': 38, 'quantity_implausibly_high': 1, 'sale_in_state_other_unit_no_kg': 766, 'unit_catch_all_no_kg': 883},
+            'valued': 10282,
+            'kg': {'metric': 987, 'none': 3594, 'price_implied': 7631},
+            'withheld': {
+                'no_sale_in_state': 203,
+                'no_sale_of_crop': 38,
+                'only_implausible_sale_prices': 13,
+                'own_sale_price_implausible': 26,
+                'quantity_implausibly_high': 1,
+                'sale_in_state_other_unit_no_kg': 766,
+                'unit_catch_all_no_kg': 883,
+            },
         },
     },
     'Ethiopia': {
         '2011-12': {
             'recipients': 14709,
-            'valued': 14652,
+            'valued': 14632,
             'kg': {'metric': 14709},
-            'withheld': {'no_sale_of_crop': 18, 'quantity_implausibly_low': 39},
+            'withheld': {
+                'no_sale_of_crop': 18,
+                'own_sale_price_implausible': 20,
+                'quantity_implausibly_low': 39,
+            },
         },
         '2013-14': {
             'recipients': 23312,
-            'valued': 23226,
+            'valued': 23178,
             'kg': {'metric': 7061, 'none': 79, 'survey_kg': 16172},
-            'withheld': {'quantity_implausibly_high': 1, 'quantity_implausibly_low': 6, 'sale_in_state_other_unit_no_kg': 15, 'unit_catch_all_no_kg': 1, 'unit_unusable_no_kg': 63},
+            'withheld': {
+                'own_sale_price_implausible': 48,
+                'quantity_implausibly_high': 1,
+                'quantity_implausibly_low': 6,
+                'sale_in_state_other_unit_no_kg': 15,
+                'unit_catch_all_no_kg': 1,
+                'unit_unusable_no_kg': 63,
+            },
         },
         '2015-16': {
             'recipients': 19540,
-            'valued': 17789,
-            'kg': {'metric': 9022, 'none': 4542, 'price_implied': 5976},
-            'withheld': {'kg_no_kg_sale_in_state': 33, 'no_sale_of_crop': 63, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1272, 'unit_catch_all_no_kg': 375, 'unit_unusable_no_kg': 2},
+            'valued': 17723,
+            'kg': {'metric': 9022, 'none': 4424, 'price_implied': 6094},
+            'withheld': {
+                'kg_no_kg_sale_in_state': 33,
+                'no_sale_of_crop': 63,
+                'own_sale_price_implausible': 66,
+                'quantity_implausibly_high': 6,
+                'sale_in_state_other_unit_no_kg': 1272,
+                'unit_catch_all_no_kg': 375,
+                'unit_unusable_no_kg': 2,
+            },
         },
         '2018-19': {
             'recipients': 15117,
-            'valued': 12579,
-            'kg': {'metric': 6933, 'none': 6570, 'price_implied': 1614},
-            'withheld': {'kg_no_kg_sale_in_state': 43, 'no_sale_of_crop': 49, 'quantity_implausibly_high': 6, 'sale_in_state_other_unit_no_kg': 1886, 'unit_catch_all_no_kg': 554},
+            'valued': 12536,
+            'kg': {'metric': 6933, 'none': 6503, 'price_implied': 1681},
+            'withheld': {
+                'kg_no_kg_sale_in_state': 43,
+                'no_sale_of_crop': 49,
+                'own_sale_price_implausible': 43,
+                'quantity_implausibly_high': 6,
+                'sale_in_state_other_unit_no_kg': 1886,
+                'unit_catch_all_no_kg': 554,
+            },
         },
         '2021-22': {
             'recipients': 11342,
-            'valued': 9775,
-            'kg': {'metric': 6457, 'none': 3563, 'price_implied': 1322},
-            'withheld': {'kg_no_kg_sale_in_state': 18, 'no_sale_of_crop': 32, 'sale_in_state_other_unit_no_kg': 1165, 'unit_catch_all_no_kg': 352},
+            'valued': 9724,
+            'kg': {'metric': 6457, 'none': 3460, 'price_implied': 1425},
+            'withheld': {
+                'kg_no_kg_sale_in_state': 18,
+                'no_sale_of_crop': 32,
+                'own_sale_price_implausible': 51,
+                'sale_in_state_other_unit_no_kg': 1165,
+                'unit_catch_all_no_kg': 352,
+            },
         },
     },
 }
@@ -1290,21 +1348,34 @@ PINNED_COVERAGE = {
 PINNED_COVERAGE_SECTION_12 = {
     '2011-12': {
         'recipients': 1140,
-        'valued': 1140,
+        'valued': 1137,
         'kg': {'metric': 1140},
-        'withheld': {},
+        'withheld': {'own_sale_price_implausible': 3},
     },
     '2013-14': {
         'recipients': 7925,
-        'valued': 7863,
+        'valued': 7832,
         'kg': {'metric': 1332, 'none': 46, 'survey_kg': 6547},
-        'withheld': {'no_sale_of_crop': 13, 'quantity_implausibly_high': 3, 'sale_in_state_other_unit_no_kg': 17, 'unit_unusable_no_kg': 29},
+        'withheld': {
+            'no_sale_of_crop': 13,
+            'own_sale_price_implausible': 31,
+            'quantity_implausibly_high': 3,
+            'sale_in_state_other_unit_no_kg': 17,
+            'unit_unusable_no_kg': 29,
+        },
     },
     '2015-16': {
         'recipients': 7408,
-        'valued': 6166,
-        'kg': {'metric': 2390, 'none': 4202, 'price_implied': 816},
-        'withheld': {'kg_no_kg_sale_in_state': 4, 'no_sale_of_crop': 9, 'sale_in_state_other_unit_no_kg': 868, 'unit_catch_all_no_kg': 359, 'unit_unusable_no_kg': 2},
+        'valued': 6107,
+        'kg': {'metric': 2390, 'none': 3918, 'price_implied': 1100},
+        'withheld': {
+            'kg_no_kg_sale_in_state': 4,
+            'no_sale_of_crop': 9,
+            'own_sale_price_implausible': 59,
+            'sale_in_state_other_unit_no_kg': 868,
+            'unit_catch_all_no_kg': 359,
+            'unit_unusable_no_kg': 2,
+        },
     },
 }
 
@@ -1321,9 +1392,9 @@ PINNED_PRICE_IMPLIED = {
     'Burkina_Faso': {
         '2021-22': {
             'asked': 11225,
-            'served': {'t,j,state,u': 6211},
-            'refused': {'state_pooled': 753},
-            'no_offer': 4261,
+            'served': {'t,j,state,u': 7631},
+            'refused': {'state_pooled': 899},
+            'no_offer': 2695,
         },
     },
     'Ethiopia': {
@@ -1335,21 +1406,21 @@ PINNED_PRICE_IMPLIED = {
         },
         '2015-16': {
             'asked': 15536,
-            'served': {'t,j,u': 6792},
+            'served': {'t,j,u': 7194},
             'refused': {'catch_all': 97},
-            'no_offer': 8647,
+            'no_offer': 8245,
         },
         '2018-19': {
             'asked': 8184,
-            'served': {'t,j,u': 1614},
+            'served': {'t,j,u': 1681},
             'refused': {'catch_all': 92},
-            'no_offer': 6478,
+            'no_offer': 6411,
         },
         '2021-22': {
             'asked': 4885,
-            'served': {'t,j,u': 1322},
+            'served': {'t,j,u': 1425},
             'refused': {'catch_all': 65},
-            'no_offer': 3498,
+            'no_offer': 3395,
         },
     },
 }
@@ -1359,41 +1430,41 @@ PINNED_GROSS = {
     'Mali': {
         'one-unit': {
             'crops': 3360,
-            'value_class': {'full': 2796, 'none': 552, 'partial': 12},
+            'value_class': {'full': 2791, 'none': 552, 'partial': 17},
             'kg_class': {'full': 2795, 'none': 537, 'partial': 28},
             'parts': 6756,
-            'parts_valued': 5631,
+            'parts_valued': 5621,
             'parts_kg': 5621,
-            'parts_unvalued': 1125,
+            'parts_unvalued': 1135,
         },
         'multi-unit': {
             'crops': 1168,
-            'value_class': {'full': 852, 'none': 55, 'partial': 261},
-            'kg_class': {'full': 823, 'none': 47, 'partial': 298},
+            'value_class': {'full': 842, 'partial': 271, 'none': 55},
+            'kg_class': {'full': 823, 'partial': 298, 'none': 47},
             'parts': 3103,
-            'parts_valued': 2647,
+            'parts_valued': 2631,
             'parts_kg': 2612,
-            'parts_unvalued': 456,
+            'parts_unvalued': 472,
         },
     },
     'Burkina_Faso': {
         'one-unit': {
             'crops': 3952,
-            'value_class': {'full': 3372, 'none': 525, 'partial': 55},
-            'kg_class': {'full': 2441, 'none': 1291, 'partial': 220},
+            'value_class': {'full': 3364, 'none': 526, 'partial': 62},
+            'kg_class': {'full': 2871, 'none': 885, 'partial': 196},
             'parts': 7573,
-            'parts_valued': 6780,
-            'parts_kg': 5184,
-            'parts_unvalued': 793,
+            'parts_valued': 6764,
+            'parts_kg': 5944,
+            'parts_unvalued': 809,
         },
         'multi-unit': {
             'crops': 2257,
-            'value_class': {'full': 1508, 'none': 119, 'partial': 630},
-            'kg_class': {'full': 830, 'none': 590, 'partial': 837},
+            'value_class': {'full': 1494, 'partial': 643, 'none': 120},
+            'kg_class': {'full': 1061, 'partial': 901, 'none': 295},
             'parts': 5854,
-            'parts_valued': 4823,
-            'parts_kg': 3347,
-            'parts_unvalued': 1031,
+            'parts_valued': 4802,
+            'parts_kg': 4000,
+            'parts_unvalued': 1052,
         },
     },
 }
@@ -1440,7 +1511,8 @@ def test_a_valued_call_on_a_wave_without_the_table_has_the_valued_columns():
     c.crop_disposition()                          # the all-waves table, as a user has it
     got = c.crop_disposition(valuation='sale_price', waves=['2018-19'])
     assert len(got) == 0 and got.attrs[V.ATTRS_KEY]['Mali']['waves'] == {}
-    for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'):
+    for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld',
+                'valuation_caution'):
         assert str(got[col].dtype) == 'string', col
     for col in ('Quantity_kg', 'Value'):
         assert pd.api.types.is_float_dtype(got[col].dtype), col

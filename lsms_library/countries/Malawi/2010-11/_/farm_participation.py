@@ -15,6 +15,14 @@ answered one block).  X14 (a plan to harvest) is out of scope.
 households: one answer released twice, asserted equal (ruling 4).  The Full
 Sample holds one panel household (X01 Yes) the Panel file lacks.
 
+The agriculture questionnaire asks the livestock question again (Module R,
+``ag_r00``, repeated on every animal line and constant within a household).
+Its file holds the households that said Yes to a Module X item; every one of
+the 1,870 it does not hold answered No to Module X's livestock item, so they
+are ``not-asked``.  The Panel copy repeats it for the panel households and is
+asserted equal.  From 2016-17 Module R holds only the Yes households and the
+gate says nothing new, so no later wave serves it: see CONTENTS.org.
+
 Mapping and rulings: SkunkWorks/farm_participation.org.
 """
 from pathlib import Path
@@ -25,11 +33,18 @@ from lsms_library.local_tools import format_id, get_dataframe, to_parquet
 
 T = '2010-11'
 X, COPY = 'Full_Sample/Household/hh_mod_x', 'Panel/Household/hh_mod_x'
+R, R_COPY = 'Full_Sample/Agriculture/ag_mod_r1', 'Panel/Agriculture/ag_mod_r1'
 PANEL_BLOCK = ['hh_x10', 'hh_x11', 'hh_x13', 'hh_x16']
 
 
 def _raw(path):
     return get_dataframe(path, convert_categoricals=False, missing_codes=False)
+
+
+def _one_row(path):
+    """Module R's animal lines as one row per household: ``ag_r00`` repeats on
+    each line, and a household with two answers would fail the copy check."""
+    return _raw(path)[['case_id', 'ag_r00']].drop_duplicates()
 
 
 def build_wave():
@@ -44,6 +59,13 @@ def build_wave():
                              ids=copy['case_id'].map(format_id), columns=PANEL_BLOCK)
     assert_copies_equal(x, panel_copy, [(v, v) for v in PANEL_BLOCK],
                         households=panel_copy.frame.index)
+    raw_r = _one_row('../Data/Full_Sample/Agriculture/ag_mod_r1.dta')
+    copy_r = _one_row('../Data/Panel/Agriculture/ag_mod_r1.dta')
+    r = read_screen(R, '../Data/Full_Sample/Agriculture/ag_mod_r1.dta', frame=raw_r,
+                    ids=raw_r['case_id'].map(format_id), columns=['ag_r00'])
+    r_copy = read_screen(R_COPY, '../Data/Panel/Agriculture/ag_mod_r1.dta', frame=copy_r,
+                         ids=copy_r['case_id'].map(format_id), columns=['ag_r00'])
+    assert_copies_equal(r, r_copy, [('ag_r00', 'ag_r00')], households=r_copy.frame.index)
     cross, panel = dict(skip=route(('hh_x01', [1])), ask=route(('hh_x01', [2]))), \
         dict(skip=route(('hh_x01', [2])), ask=route(('hh_x01', [1])))
     questions = [
@@ -57,8 +79,10 @@ def build_wave():
                  (Source(X, 'hh_x07', **cross), Source(X, 'hh_x11', **panel))),
         Question('fishing_or_fish_trading', '12_months', 'cover',
                  (Source(X, 'hh_x09', **cross), Source(X, 'hh_x16', **panel))),
+        Question('livestock', '12_months', 'agriculture-module',
+                 (Source(R, 'ag_r00', absent=route(((X, 'hh_x07'), [2]), ((X, 'hh_x11'), [2]))),)),
     ]
-    df, counts = build(T, cover['case_id'].map(format_id), {X: x}, questions)
+    df, counts = build(T, cover['case_id'].map(format_id), {X: x, R: r}, questions)
     check_spine(T, counts, 0, load_spine(Path(__file__).resolve().parents[2]))
     return df
 
