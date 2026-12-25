@@ -87,16 +87,16 @@ _RECEIPT_COUNTS = ("shard", "shards", "tests", "executed", "marked_skips", "all_
 _RUNNER_FILES = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
 _MAX_PIN_LINE = 4096
 _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
-# Later Uganda default-label generation. Existing workflow EXPECT stays
-# public and is only used by the historical --public-pins mode.
+# Both complete Uganda comparisons include the panel identifiers (#2425).
+# Only the historical --public-pins mode accepts an EXPECT value.
 _PRIVATE_WINDOWS_FLAG = "--private-uganda-windows-pins"
-_PRIVATE_ASSET_REFERENCE = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
+_PRIVATE_WINDOWS_REFERENCE = "LSMS_UGANDA_WINDOWS_V3"
 _PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14557, "Uganda:assets": 116808}
-# Public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
+# Superseded public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
 # 14547:0be66a3b9f14 (every reported shock, with Experienced), then to
 # 14557:7daa8b5f99c6 (one membership rule, Month, Derivation); the
 # measurements are in ci.yml.
-_SHOCKS_REFERENCE = "7daa8b5f99c6"
+_OLD_SHOCKS_REFERENCE = "7daa8b5f99c6"
 _OLD_ASSETS_REFERENCE = "9202ed542a14"
 _PRIVATE_RESULT = re.compile(
     rb"PRIVATE_RESULT (?P<spec>Uganda:(?:shocks|assets)) rows=(?P<rows>[0-9]{1,9}) "
@@ -565,13 +565,18 @@ def _pin_results(log: Path, expect: str):
 
 
 def _private_windows_expect(env):
-    """The later asset reference is mandatory, exact-format and not legacy."""
-    asset = env.get(_PRIVATE_ASSET_REFERENCE, "")
-    if not _PIN_DIGEST.fullmatch(asset) or asset == _OLD_ASSETS_REFERENCE:
+    """Require the paired post-#2425 shock and asset references before a build."""
+    pair = env.get(_PRIVATE_WINDOWS_REFERENCE, "").split(":")
+    if len(pair) != 3 or pair[0] != "2425":
+        return None
+    _, shocks, assets = pair
+    if (not _PIN_DIGEST.fullmatch(shocks) or not _PIN_DIGEST.fullmatch(assets)
+            or shocks == assets or shocks == _OLD_SHOCKS_REFERENCE
+            or assets == _OLD_ASSETS_REFERENCE):
         return None
     return {
-        spec: (rows, asset if spec == "Uganda:assets" else _SHOCKS_REFERENCE)
-        for spec, rows in _PRIVATE_WINDOWS_ROWS.items()
+        "Uganda:shocks": (_PRIVATE_WINDOWS_ROWS["Uganda:shocks"], shocks),
+        "Uganda:assets": (_PRIVATE_WINDOWS_ROWS["Uganda:assets"], assets),
     }
 
 

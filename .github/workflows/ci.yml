@@ -309,13 +309,13 @@ jobs:
           PROBE_STRIP: '\Git\,mingw64,chocolatey'
           REQUIRE_CONDA_TOOLS: "1"
           REQUIRE_INSTALLED_LIBRARY: "1"
-          LSMS_UGANDA_ASSETS_WINDOWS_V2: ${{ secrets.LSMS_UGANDA_ASSETS_WINDOWS_V2 }}
+          LSMS_UGANDA_WINDOWS_V3: ${{ secrets.LSMS_UGANDA_WINDOWS_V3 }}
           LSMS_DATA_DIR: ${{ runner.temp }}\lsmsdata
           LSMS_BUILD_WORKERS: "1"
           PYTHONUNBUFFERED: "1"
-        # The private wrapper validates the presence of the new asset
-        # reference before the installed-wheel child runs. It fixes the
-        # Uganda table pair and never forwards child text or either digest.
+        # #2483 changed household keys in both frames. The private wrapper
+        # requires the two post-repair comparisons together before the
+        # installed-wheel child runs. Only counts and verdicts are public.
         run: >-
           python "%GITHUB_WORKSPACE%\scripts\private_ci_check.py"
           --stage windows-script-build --private-uganda-windows-pins
