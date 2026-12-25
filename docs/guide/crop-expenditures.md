@@ -16,7 +16,7 @@ and means are not: a few rows with a wrong unit or digit carry much of them.
 We read the ten largest values of each of the ten rounds against the household's
 payment and its answers per plot. Of the 66 that could be judged, 38 were wrong
 or doubtful, most by 5 times or more. The one percent of rows with the largest
-values holds 12 to 28% of a round's total. So use medians, or look at the largest
+values holds 12 to 22% of a round's total. So use medians, or look at the largest
 rows yourself.
 
 Rows with something to know about them carry a `Price_note`. Not every note speaks
