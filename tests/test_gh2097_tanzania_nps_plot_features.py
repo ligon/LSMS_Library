@@ -8,6 +8,7 @@ import csv
 import importlib.util
 import inspect
 from pathlib import Path
+import re
 import warnings
 
 import pandas as pd
@@ -351,6 +352,52 @@ def test_control_answers_reach_their_own_long_row(plot_features_for_wave):
     assert got == {"1": ["cultivated", True, None], "2": [None, False, "given_away"],
                    "3": ["fallow", None, None], "4": ["cultivated", None, None]}
     assert out.xs("short rains", level="season")[CONTROL].isna().all().all()
+    # The plot given up was asked no title question: NA there, not False.
+    # Plot 1 has a title, plot 3 is rented and plot 4 answers "no certificate".
+    want = pd.Series([True, pd.NA, False, False, False, False], index=out.index, dtype="boolean",
+                     name="Certificate")
+    pd.testing.assert_series_equal(out["Certificate"], want)
+    # A plot with no title answer that was not given up is NA too, with or
+    # without the plot history (2019-20 has none); every other value is kept.
+    blank = sec3a.copy()
+    blank.loc[blank["plotnum"].eq(4), [c for c in blank if c.startswith("ag3a_")]] = float("nan")
+    want[("2020-21", "s1", "4", "long rains")] = pd.NA
+    for past in (history, None):
+        kept, _ = T.modern_plot_features("2020-21", 5639, sec02, blank, sec3b, COLMAP, COLMAP3B,
+                                         ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=past)
+        assert pd.isna(kept.loc[("2020-21", "s1", "4", "long rains"), "StillHeld"])
+        pd.testing.assert_series_equal(kept["Certificate"], want)
+
+
+def test_a_plot_given_up_keeps_a_recorded_certificate_answer(plot_features_for_wave):
+    history, sec02, sec3a, sec3b = _history()
+    history.loc[history["plotnum"].eq(1), ["ag01_04", "ag01_11"]] = [2, 1]  # plot 1 answers in 3A
+    out, _ = T.modern_plot_features("2020-21", 5639, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
+                                    ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
+    long = out.xs("long rains", level="season").droplevel(["t", "i"])
+    assert long.loc[["1", "2"], "StillHeld"].tolist() == [False, False]
+    assert long.loc["1", "Certificate"] and pd.isna(long.loc["2", "Certificate"])
+
+
+def test_village_council_land_has_no_certificate_answer_in_2020_21(plot_features_for_wave):
+    nan = float("nan")
+    history, sec02, sec3a, sec3b = _history()
+    # Plots 1, 3: code 4, 28a blank, a document (4) or none (8) in 28d.  Plot 4:
+    # code 4 with a recorded "no certificate".  In 3B, plot 1 is code 4.
+    sec3a = sec3a.assign(ag3a_25=[4, nan, 4, 4], ag3a_28a=[nan, nan, nan, 3], ag3a_28d=[4, nan, 8, 8])
+    sec3b = sec3b.assign(ag3b_25=[4, 7, nan], ag3b_28a=[nan] * 3, ag3b_28d=[8, 8, nan])
+
+    def certificate(catalog):
+        out, _ = T.modern_plot_features("2020-21", catalog, sec02, sec3a, sec3b, COLMAP, COLMAP3B,
+                                        ("ag2a_05a", None), plot_features_for_wave, MEMBERS, history=history)
+        return {(k[2], k[3].split()[0]): (None if pd.isna(v) else bool(v))
+                for k, v in out["Certificate"].items()}
+
+    assert certificate(5639) == {("1", "long"): None, ("2", "long"): None, ("3", "long"): None,
+                                 ("4", "long"): False, ("1", "short"): None, ("3", "short"): False}
+    # 2019-20's form does not send code 4 to the certificate question.
+    assert certificate(3885) == {("1", "long"): False, ("2", "long"): None, ("3", "long"): False,
+                                 ("4", "long"): False, ("1", "short"): False, ("3", "short"): False}
 
 
 def test_use_and_reason_words_are_declared():
@@ -381,6 +428,15 @@ def test_control_refuses_members_that_do_not_match(member, change, match):
     frames[member] = change(frames[member])
     with pytest.raises(ValueError, match=match):
         T.plot_control(**frames, household="sdd_hhid", plot="plotnum")
+
+
+@pytest.mark.parametrize("t", ["2019-20", "2020-21"])
+def test_a_plot_twice_in_3a_is_refused_by_name(plot_features_for_wave, t):
+    history, sec02, sec3a, sec3b = _history()
+    twice = pd.concat([sec3a, sec3a.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match=f"plot_features {t}: duplicate 3A keys"):
+        T.modern_plot_features(t, 5639, sec02, twice, sec3b, COLMAP, COLMAP3B, ("ag2a_05a", None),
+                               plot_features_for_wave, MEMBERS, history=history if t == "2020-21" else None)
 
 
 def test_an_unknown_use_code_is_refused():
@@ -476,6 +532,57 @@ def test_served_flags_and_rented_out_by_round_sample_and_season(served):
     assert got == SERVED_FLAGS
 
 
+# Certificate True / False / NA.  Rounds 1-4 are as before issue 2427.  2019-20
+# has 275 long rows NA that were False (acquisition and title questions blank);
+# 2020-21 has 961 (951 plots given up and 10 others), and 187 long and 33 short
+# rows of land allocated by the village council (certificate question blank).
+SERVED_CERTIFICATE = {
+    ("2008-09", "long rains"): (377, 4749, 2), ("2008-09", "short rains"): (3, 82, 1322),
+    ("2010-11", "long rains"): (639, 5399, 0), ("2010-11", "short rains"): (2, 29, 1377),
+    ("2012-13", "long rains"): (1034, 6411, 2), ("2012-13", "short rains"): (0, 26, 1666),
+    ("2014-15", "long rains"): (921, 4701, 12), ("2014-15", "short rains"): (1, 21, 2052),
+    ("2019-20", "long rains"): (315, 1638, 352), ("2019-20", "short rains"): (19, 194, 2),
+    ("2020-21", "long rains"): (1123, 4240, 1197), ("2020-21", "short rains"): (139, 668, 38),
+}
+
+
+@pytest.mark.requires_s3
+def test_served_certificate(served):
+    _, f = served
+    c = f["Certificate"].astype("boolean")
+    got = {k: (int(g.eq(True).sum()), int(g.eq(False).sum()), int(g.isna().sum()))
+           for k, g in c.groupby([f["t"], f["season"]])}
+    assert got == SERVED_CERTIFICATE
+
+
+@pytest.mark.requires_s3
+def test_certificate_groups_in_the_released_answers():
+    """Rows with no acquisition or title answer, then village-council land with no 28a answer."""
+    from lsms_library.local_tools import get_dataframe
+
+    def read(path, *columns):
+        return get_dataframe(str(TZ / path), convert_categoricals=False)[list(columns)]
+
+    got = {}
+    for name, path, keys, q, catalog, gate in (
+            ("2019-20 long", "2019-20/Data/AG_SEC_3A.dta", ["sdd_hhid", "plotnum"], "ag3a", 3885, []),
+            ("2020-21 long", "2020-21/Data/ag_sec_3a.dta", ["y5_hhid", "plot_id"], "ag3a", 5639, []),
+            ("2020-21 short", "2020-21/Data/ag_sec_3b.dta", ["y5_hhid", "plot_id"], "ag3b", 5639, ["ag3b_00"])):
+        d = read(path, *keys, *gate, f"{q}_25", f"{q}_28a", f"{q}_28d").set_index(keys)
+        if gate:
+            d = d[d["ag3b_00"] == 1]
+        colmap = {"acquire": f"{q}_25", "legal_cert": f"{q}_28a", "cert_other": f"{q}_28d"}
+        blank = T.certificate_unknown(d, colmap)
+        land = T.certificate_unknown(d, colmap, T.CERTIFICATE_UNANSWERED.get(catalog, frozenset())) & ~blank
+        assert d.loc[land, f"{q}_25"].eq(4).all() and d.loc[land, f"{q}_28d"].notna().all()
+        got[name] = (int(blank.sum()), int(land.sum()))
+        if name == "2020-21 long":
+            asked = read("2020-21/Data/ag_sec_01.dta", *keys, "ag01_04").set_index(keys)["ag01_04"]
+            gone = asked.eq(2).reindex(d.index)
+            assert int((blank & gone).sum()) == int(gone.sum()) == 951 and not (land & gone).any()
+    assert got == {"2019-20 long": (275, 0), "2020-21 long": (961, 187), "2020-21 short": (0, 33)}
+
+
 # Issue 2427, long-rains rows: SeasonUse, then StillHeld and its reasons.
 SEASON_USE = {
     "2019-20": {"cultivated": 1031, "other": 719, "fallow": 216, "rented_out": 25, "forest": 23,
@@ -506,6 +613,7 @@ def test_served_use_and_control(served):
     assert y5.loc[~gone, "NoLongerHeldReason"].isna().all()
     # A plot given up has neither an area nor a use; it keeps its row.
     assert y5.loc[gone, ["Area", "SelfReportedArea", "SeasonUse"]].isna().all().all()
+    assert y5.loc[gone, "Certificate"].isna().all()
     # The same question as Fallow and as Tenure's rented_out override.
     modern = f[long & f["t"].isin(SEASON_USE)]
     assert (modern["SeasonUse"].eq("fallow").fillna(False)
@@ -565,18 +673,119 @@ def test_nb_plots_counts_a_plot_once_per_household_and_wave():
     assert nb_plots(flat)["Nb_plots"].tolist() == [2, 1]
 
 
+def _held(values, keys):
+    return pd.DataFrame({"StillHeld": pd.array(values, dtype="boolean")}, index=pd.MultiIndex.from_tuples(
+        keys, names=["i", "t", "plot_id", "season"]))
+
+
+def test_nb_plots_leaves_out_plots_given_up():
+    # Issue 2427.  NA counts; False does not, in any season; h2 gave up its only plot.
+    df = _held([True, False, None, None, None, False], [
+        ("h1", "w", "1", "long rains"), ("h1", "w", "2", "long rains"), ("h1", "w", "2", "short rains"),
+        ("h1", "w", "3", "long rains"), ("h3", "w", None, "long rains"), ("h2", "w", "1", "long rains")])
+    got = nb_plots(df)
+    assert got["Nb_plots"].to_dict() == {("w", "h1"): 2, ("w", "h3"): 1}  # no row for h2, not 0
+    assert str(got["Nb_plots"].dtype) == "int64"
+    assert got.attrs["given_up_excluded"] == {"plots": 2, "households_lost": 1}
+    assert got.attrs["farm_level_excluded"] == {"rows": 0, "households_lost": 0}
+    pd.testing.assert_frame_equal(got, nb_plots(df.astype({"StillHeld": object})))
+
+
+def test_nb_plots_reads_still_held_saved_as_text():
+    keys = [("h1", "w", "1", "long rains"), ("h1", "w", "2", "long rains"), ("h1", "w", "3", "long rains")]
+    df = _held([True, False, None], keys)
+    want = nb_plots(df)
+    assert want["Nb_plots"].tolist() == [2]
+    for text in (["True", "False", None], ["true", " FALSE ", ""], ["1.0", "0.0", "nan"]):
+        pd.testing.assert_frame_equal(nb_plots(df.assign(StillHeld=text)), want)
+    with pytest.raises(ValueError, match="StillHeld has values.*no"):
+        nb_plots(df.assign(StillHeld=["yes", "no", None]))
+
+
+def test_nb_plots_missing_plot_key_given_up_takes_no_other_row_with_it():
+    # Two rows of h1 have no plot key: only the one that says False goes.
+    df = _held([False, None, True], [("h1", "w", None, "long rains"), ("h1", "w", None, "short rains"),
+                                     ("h1", "w", "1", "long rains")])
+    assert nb_plots(df)["Nb_plots"].tolist() == [2]
+
+
+def _guide_blocks():
+    text = (ROOT / "docs/guide/tanzania-plots.md").read_text()
+    return re.findall(r"```python\n(.*?)```", text, flags=re.S)
+
+
+def _run_guide_zeros():
+    block = next(b for b in _guide_blocks() if "fill_value=0" in b)
+    names = {"ll": ll}
+    exec(block, names)  # carries its own assertion that the total stays the same
+    return names
+
+
+def test_guide_zero_example_keeps_the_total(monkeypatch):
+    plots = _held([True, False, None, False], [
+        ("h1", "w", "1", "long rains"), ("h1", "w", "2", "long rains"),
+        ("h2", "w", "1", "long rains"), ("h3", "w", "1", "long rains")])
+    sample = pd.DataFrame({"weight": 1.0}, index=pd.MultiIndex.from_product(
+        [["h1", "h2", "h3", "h4"], ["w"]], names=["i", "t"]))  # as served
+
+    class Fake:
+        def __init__(self, name):
+            assert name == "Tanzania"
+
+        def plot_features(self):
+            return plots
+
+        def sample(self):
+            return sample
+
+    monkeypatch.setattr(ll, "Country", Fake)
+    names = _run_guide_zeros()
+    # h3 gave up its only plot and h4 lists none.
+    assert names["with_zeros"]["Nb_plots"].to_dict() == {
+        ("w", "h1"): 1, ("w", "h2"): 1, ("w", "h3"): 0, ("w", "h4"): 0}
+    # What the guide warns about: sample()'s own order gives 0 everywhere.
+    assert names["counts"].reindex(sample.index, fill_value=0)["Nb_plots"].sum() == 0
+
+
+@pytest.mark.requires_s3
+def test_guide_zero_example_on_served_tables():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        got = _run_guide_zeros()["with_zeros"]["Nb_plots"].xs("2020-21", level="t")
+    assert (int(got.sum()), int(got.eq(0).sum())) == (5609, 1880)
+
+
+def test_nb_plots_without_a_false_answer_is_unchanged():
+    df = _held([True, None, None], [("h1", "w", "1", "long rains"), ("h1", "w", "1", "short rains"),
+                                    ("h2", "w", "1", "long rains")])
+    got, plain = nb_plots(df), nb_plots(df.drop(columns="StillHeld"))
+    pd.testing.assert_frame_equal(got, plain)
+    assert got.attrs == plain.attrs == {"farm_level_excluded": {"rows": 0, "households_lost": 0}}
+
+
+def test_nb_plots_farm_level_row_beside_a_plot_given_up():
+    df = _held([None, False, False], [("h1", "w", "Farm-level", "long rains"), ("h1", "w", "1", "long rains"),
+                                      ("h2", "w", "1", "long rains")])
+    got = nb_plots(df)
+    assert got.empty
+    assert got.attrs["farm_level_excluded"] == {"rows": 1, "households_lost": 1}
+    assert got.attrs["given_up_excluded"] == {"plots": 2, "households_lost": 2}
+
+
 # Sum of nb_plots by wave over served plot_features, cold build 2026-12-22 (S2-Q9
 # and S2-Q10): 40,753 plot-seasons, 33,286 plots.  Counting rows gave 6,535,
 # 7,446, 9,139, 7,708, 2,520 and 7,405.
 NB_PLOTS = {"2008-09": 5215, "2010-11": 6076, "2012-13": 7474, "2014-15": 5656,
-            "2019-20": 2305, "2020-21": 6560}
+            "2019-20": 2305, "2020-21": 5609}
+# 2020-21 listed 6,560; 951 were given up, all the plots of 100 households (issue 2427).
 
 
 @pytest.mark.requires_s3
 def test_served_nb_plots_counts_each_plot_once(served):
     frame, _ = served
     got = nb_plots(frame)
-    assert len(got) == 14974
+    assert len(got) == 14874
+    assert got.attrs["given_up_excluded"] == {"plots": 951, "households_lost": 100}
     assert got.groupby(level="t")["Nb_plots"].sum().to_dict() == NB_PLOTS
 
 
