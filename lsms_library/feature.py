@@ -29,6 +29,7 @@ from .paths import countries_root
 from .catalog import _is_registered
 from .errors import LabelUnavailableError, UnitsUnavailableError, PeriodUnavailableError
 from . import _parcel_operand
+from . import crop_expenditures as _crop_expenditures
 from . import population as _population
 from . import sampling as _sampling
 # NOT `from . import recall` / `from . import derivations`: the package binds
@@ -279,6 +280,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         ("unknown_age_members",),
         _merge_into("unknown_age_members", _unknown_age_merge_attrs),
     ),
+    # GH #2395: crop_expenditures' counts by step and note, {country: record}.
+    _AttrsCarrier(
+        "crop_expenditures",
+        (_crop_expenditures.ATTRS_KEY,),
+        _merge_into(_crop_expenditures.ATTRS_KEY, _crop_expenditures.merge_attrs),
+    ),
 )
 
 def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
@@ -384,7 +391,7 @@ def _all_known_features() -> set[str]:
     Used to reject typos with a helpful suggestion rather than silently
     returning an empty frame.
     """
-    names: set[str] = set(_DERIVED_SOURCE)
+    names: set[str] = {*_DERIVED_SOURCE, _crop_expenditures.TABLE}
     try:
         for f in Path(countries_root()).glob("*/_/data_scheme.yml"):
             try:
@@ -1172,6 +1179,9 @@ def _discover_countries_for_table(table_name: str) -> list[str]:
     For derived tables (e.g. household_characteristics), discovers
     countries that have the source table (e.g. household_roster).
     """
+    if table_name == _crop_expenditures.TABLE:
+        # GH #2395: calculated, and only where the country's rules file exists.
+        return _crop_expenditures.countries()
     # If this is a derived table, look for its source instead
     lookup_name = _DERIVED_SOURCE.get(table_name, table_name)
 
@@ -1462,7 +1472,7 @@ class Feature:
         gated = {k: v for k, v in kwargs.items() if k in _TABLE_GATED_KWARGS}
         checked = _check_table_kwargs(self.table_name, **gated)
         kwargs.update({k: checked[k] for k in gated})
-        if checked["metrology"] is not None:
+        if checked["metrology"] is not None and self.table_name != _crop_expenditures.TABLE:
             raise TypeError("Pass provider= when constructing Feature to select a Metrology result")
         if checked["holdout"] is not None:
             checked["holdout"].require_countries()   # GH #2289
@@ -1495,6 +1505,8 @@ class Feature:
                 kwargs["waves"] = list(kwargs["waves"])
         frames: list[pd.DataFrame] = []
         canonical_levels = _canonical_index_levels(self.table_name)
+        if checked["view"] == "purchases":
+            canonical_levels = canonical_levels + ["purchase_obs"]   # GH #2395
         required_levels = _required_index_levels(self.table_name)
         fabricate_missing = _fabricates_missing_levels(self.table_name)  # #506
         aliases = _level_aliases(self.table_name)                       # #569

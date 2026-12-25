@@ -198,6 +198,11 @@ Index Info:
     # household x crop record takes the sentinels below, `plot_id: Farm-level`
     # included.  `v` is kept for crop_production's reason.
     crop_disposition: (t, v, i, plot_id, j, season, production_obs, use)
+    # GH #2395: calculated from plot_inputs and never declared by a country
+    # (lsms_library/crop_expenditures.py).  `u` describes every quantity in the
+    # row, so a purchase in another unit than the use is a row of its own.
+    # view='purchases' adds `purchase_obs`, the number of the purchase line.
+    crop_expenditures: (t, v, i, input, j, grade, u)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
     # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
@@ -3032,6 +3037,96 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  crop_expenditures:
+    # GH #2395.  Calculated when asked for from the served plot_inputs and, for seed,
+    # crop_production: lsms_library/crop_expenditures.py, docs/guide/crop-expenditures.md.
+    grade:
+      type: str
+      note: |
+        INDEX level.  `improved` or `not improved` where plot_inputs serves
+        `Improved` (Mali 2014-15 and 2017-18, seed), else `as_reported`.
+      spellings:
+        improved: []
+        not improved: []
+        as_reported: []
+    Expenditure:
+      type: float
+      monetary: true
+      note: |
+        What the household paid for the input in this unit, as plot_inputs
+        serves it: the sum of `Value_purchased` over its lines.  NA where no
+        payment was recorded.  Never an imputed value.
+    Quantity_purchased:
+      type: float
+      note: How much was bought, in the row's `u`.
+    Quantity:
+      type: float
+      note: |
+        How much was used, bought or not, in the row's `u`.  The household
+        total where the survey asks one; the sum over plots in Mali 2014-15
+        and 2017-18, which ask per plot.  Never the two added.  NA where the
+        household bought in this unit and used none in it.
+    Price:
+      type: float
+      monetary: true
+      note: |
+        Price of one `u`, from the step `Price_source` names.  NA where no
+        step gives a price that can be trusted; `Price_note` says why.
+    Value:
+      type: float
+      monetary: true
+      note: |
+        What the input used was worth: `Quantity` x `Price`, and for a
+        `payment_for_use` the payment itself.  NA where there is no use, no
+        price, or a quantity or unit that cannot be right.  A few rows with
+        wrong units or digits still carry much of the totals: see the guide.
+    Price_source:
+      type: str
+      note: |
+        Where `Price` comes from: `own`, `own_stated_size`, `payment_for_use`,
+        `local_median`, `local_median_stated_size`, `crop_sales`,
+        `crop_sales_stated_size` (seed only), or `fitted` with metrology=;
+        `_fitted_size` in place of `_stated_size` where a fit may have given a
+        size.  This column speaks for `Price` and `Value`.  `Derivation`,
+        where present, speaks for `Expenditure` and the quantities.  So the
+        two never describe the same number.
+    Price_level:
+      type: str
+      note: |
+        Place of the households behind a local or crop-sale price, or of the
+        fit: `v`, `District` (with its Region), `Region`, `country`.  NA for
+        the household's own price.
+    Price_households:
+      type: int
+      note: |
+        Number of OTHER households behind a local or crop-sale price, three
+        or more.  NA for an own price and for a fit, which counts reports.
+    Price_note:
+      type: str
+      note: |
+        Why the row has no value, or what to know about it; several are
+        joined by `; `.  The closed list is `crop_expenditures.NOTES`, and
+        `attrs['crop_expenditures']` counts each per round.
+    pair:
+      type: str
+      note: |
+        view='purchases' only: whether payment and quantity can be divided.
+        `complete`, `no_quantity`, `no_payment`, `zero_payment`, `no_unit`,
+        `neither`.  Only `complete` lines price anything.
+      spellings:
+        complete: []
+        no_quantity: []
+        no_payment: []
+        zero_payment: []
+        no_unit: []
+        neither: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        The registry key of a correction plot_inputs made to the payment or a
+        quantity of this row (issue #2395; `a+b` where several).  It never
+        speaks for `Price` or `Value`: `Price_source` does.
   crop_disposition:
     # GH #2015 / #2125 / #2108 (rulings @ligon 2026-12-21).  Design and invariants:
     # SkunkWorks/crop_disposition.org.  Builder: lsms_library/crop_disposition.py.

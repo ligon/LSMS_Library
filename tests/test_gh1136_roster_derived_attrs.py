@@ -67,6 +67,7 @@ NOT_CARRIED = {
     "unknown_age_members": (
         "members this table leaves out for want of an age (GH #2023), counted "
         "while it is derived; the roster leaves nobody out"),
+    "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
 }
 
 

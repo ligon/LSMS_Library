@@ -1297,3 +1297,26 @@ Burkina_Faso::planned_crop_sales::crop-code-from-roster-text:
     tests/test_gh2209_planned_crop_sales.py.
   contents: 'Burkina_Faso/_/CONTENTS.org, "planned_crop_sales: sales the household expects to make"'
   since: '2026-12-24'
+
+Burkina_Faso::crop_expenditures::manure-cart-labels-pooled: &carts
+  waves: ['2018-19']
+  columns: [Price, Value]
+  rule: >-
+    crop_expenditures() is calculated from the served plot_inputs (GH #2395).  In this round the
+    unit of use Charrettée and the unit of purchase Charrette price each other, for this input
+    only.  Both labels are served as recorded.
+  function: lsms_library.crop_expenditures:_priced_as
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: [u and Unit_purchased of the served plot_inputs]
+  assumptions:
+    - text: >-
+        a Charrettée used and a Charrette bought are the same load.  Both are code 5 of section
+        s16b.  Of 131 households that used carts and bought the input, 120 bought it in code 5,
+        73 of them the number they used.  No document says that the two are one load
+      basis: derived-from-data
+      evidence: "GH #1740; Burkina_Faso/_/CONTENTS.org; GH #2395, maintainer ruling 2026-12-24"
+  since: '2026-12-24'
+
+# On its own so that it can be left out alone: its country price rests on 9 purchases by 8
+# households, and its rows are noted `few buyers`.
+Burkina_Faso::crop_expenditures::compost-cart-labels-pooled: *carts

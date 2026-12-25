@@ -93,6 +93,7 @@ from ._build_registry import (
     explicit_build_dependency_fingerprint, framework_imports_fingerprint,
 )
 from .null_read_audit import check_declared_columns
+from . import crop_expenditures as _crop_expenditures
 from . import datetime_parse as _datetime_parse
 from . import _wave_column_schema
 from .datetime_parse import (
@@ -1174,7 +1175,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        shipped_factors=None, holdout=None, harmonised=False) -> dict:
+                        shipped_factors=None, holdout=None, harmonised=False, view=None) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1214,6 +1215,18 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if isinstance(age_cuts, Iterator):
         age_cuts = tuple(age_cuts)
     _split_labels_arg(labels)
+    if name == 'crop_expenditures':
+        # GH #2395: metrology= gives prices or unit sizes there, so units='iu'
+        # is not its condition as it is for food.
+        from .crop_expenditures import check_request
+        view = check_request(view=view, labels=labels, units=units,
+                             metrology=metrology, holdout=holdout,
+                             allow_inferred=allow_inferred)
+    elif view is not None:
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'view'; "
+            "only 'crop_expenditures' accepts it."
+        )
     if age_cuts is not None:
         if name not in Country._ROSTER_DERIVED:
             raise TypeError(
@@ -1226,7 +1239,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if units == 'iu' and name in {'food_acquired', 'food_quantities'}:
         from .metrology._food import check_food_request
         check_food_request(metrology, allow_inferred, labels, period)
-    elif units is not None:
+    elif units is not None and name != 'crop_expenditures':
         if name not in {'food_prices', 'food_quantities'}:
             raise TypeError(
                 f"{name}() got an unexpected keyword argument 'units'; "
@@ -1236,7 +1249,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             )
         from .transformations import _check_derived_food_units
         _check_derived_food_units(name, units)
-    if units != 'iu' and (metrology is not None or allow_inferred is not True):
+    if (units != 'iu' and name != 'crop_expenditures'
+            and (metrology is not None or allow_inferred is not True)):
         raise TypeError("metrology and allow_inferred require units='iu'")
     if basis is not None:
         if name != 'food_expenditures':
@@ -1305,14 +1319,15 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if holdout is not None:
         # GH #2289: households whose sales price nothing.  Read once here, so
         # a one-shot iterator is not spent by the first country.
-        if name != 'crop_disposition':
+        if name not in {'crop_disposition', 'crop_expenditures'}:
             raise TypeError(
                 f"{name}() got an unexpected keyword argument 'holdout'; only "
-                "'crop_disposition' accepts it, with valuation=.  For a "
+                "'crop_disposition' accepts it, with valuation=, and "
+                "'crop_expenditures'.  For a "
                 "Metrology fit pass it to Metrology.capeau_dercon_sales()."
             )
         from .crop_valuation import read_holdout
-        holdout = read_holdout(holdout, valuation)
+        holdout = read_holdout(holdout, valuation, table=name)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1340,7 +1355,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
                 volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
-                holdout=holdout, harmonised=harmonised)
+                holdout=holdout, harmonised=harmonised, view=view)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -11838,12 +11853,16 @@ class Country:
                 pass
             return method
 
-        if name in self.data_scheme or name in self._FOOD_DERIVED or name in self._ROSTER_DERIVED:
+        # GH #2395: calculated from plot_inputs, so never declared; a country
+        # serves it when it has the rules file the calculation reads.
+        crop_expenditures = name == 'crop_expenditures' and _crop_expenditures.supports(self.name)
+        if (name in self.data_scheme or name in self._FOOD_DERIVED or name in self._ROSTER_DERIVED
+                or crop_expenditures):
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
                        metrology=None, allow_inferred=True, shipped_factors=None,
-                       holdout=None, harmonised=False):
+                       holdout=None, harmonised=False, view=None):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11854,7 +11873,7 @@ class Country:
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
                     allow_inferred=allow_inferred, shipped_factors=shipped_factors,
-                    holdout=holdout, harmonised=harmonised)
+                    holdout=holdout, harmonised=harmonised, view=view)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 if checked['holdout'] is not None:
                     # GH #2289: a mapping naming a country this call does not
@@ -11902,6 +11921,12 @@ class Country:
                     # Attach the LCU label as an index level so the post-step
                     # convert() can relabel it to the target basis.
                     currency = 'index'
+                if crop_expenditures:
+                    return _crop_expenditures.serve(
+                        self, waves=None if waves is None else self._validate_waves(waves),
+                        view=checked['view'], units=units, metrology=metrology,
+                        holdout=checked['holdout'], market=market,
+                        currency=currency, numeraire=numeraire)
                 if units == 'iu':
                     from .metrology import Metrology
                     if isinstance(metrology, Metrology):
@@ -12530,6 +12555,26 @@ class Country:
                     "    takes the {country: households} form only.  Every country\n"
                     "    named must be one the call reads (GH #2289).\n"
                 )
+            if crop_expenditures:
+                doc_parts.append(
+                    "view : {'households', 'purchases'}, optional\n"
+                    "    The household table (default), or one row per recorded\n"
+                    "    purchase line, never added and never converted.\n"
+                    "metrology : Metrology, list of them, or dict, optional\n"
+                    "    Take the local prices from a fit in place of the median\n"
+                    "    over other households: one fit, or several with the\n"
+                    "    narrowest place first.  {'sizes': fit} gives sizes to\n"
+                    "    units that state none; {'prices': ..., 'sizes': ...}\n"
+                    "    does both.\n"
+                    "holdout : households, or {country: households}, optional\n"
+                    "    Households whose purchases and crop sales price nothing,\n"
+                    "    their own use included.  Their rows are still served.\n"
+                    "units : {'iu'}, optional\n"
+                    "    Append Quantity_iu, iu (kg or L), Quantity_iu_se,\n"
+                    "    iu_source and iu_rung.\n"
+                    "See lsms_library.crop_expenditures and\n"
+                    "docs/guide/crop-expenditures.md (GH #2395).\n"
+                )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(
                     "metrology : Metrology, optional\n"
@@ -12836,6 +12881,8 @@ class Country:
             except (AttributeError, TypeError):
                 pass
             return method
+        if name == 'crop_expenditures':
+            raise AttributeError(_crop_expenditures.unsupported(self.name))
         raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
 
     def __dir__(self):
@@ -12851,6 +12898,7 @@ class Country:
             list(self.data_scheme)
             + list(self._FOOD_DERIVED.keys())
             + list(self._ROSTER_DERIVED.keys())
+            + _crop_expenditures.listed(self.name)
             + list(self._DEPRECATED.keys())
         )
         return base + [n for n in dynamic if n not in base]
