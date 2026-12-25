@@ -382,7 +382,7 @@ unit of the wave's purchases of the same input in the same unit.  Farm = the hou
 | 2021-22 | 1016/6 | NPK | 1,250 kg | 31,250,000 | 25,000 | 340 | 73.5 | 1.47 | 2.5 | 500 | 25,000 | 625,000 |
 | 2021-22 | 1031/10 | urea | 350 kg | 6,650,000 | 19,000 | 350 | 54.3 | 1.09 | 3.5 | 100 | 5,000 | 133,000 |
 | 2021-22 | 1062/10 | urea | 125 kg | 1,500,000 | 12,000 | 350 | 34.3 | 0.69 | 22 | 5.7 | 284 | 30,000 |
-| 2021-22 | 1021/11 | NPK | 10 Sac(50kg), 500 kg used | 7,500,000 | 750,000 a sack | 16,500 a sack (467) | 45.5 | 0.91 | not read | | | 150,000 |
+| 2021-22 | 1021/11 | NPK | 10 Sac(50kg), 500 kg used | 7,500,000 | 750,000 a sack | 16,500 a sack (467) | 45.5 | 0.91 | 2.5 | 200 | | 150,000 |
 
 Totals: 2018-19 CFA 376,806,250 filed on the twelve lines (herbicide 280,000,000, fertilizer
 96,806,250), served 2,216,125; 2021-22 55,400,000 filed on the five, served 1,108,000 (47,900,000
@@ -409,14 +409,26 @@ and 958,000 before 1021/11).
 - *1021/11 (2021-22)*, ruled later the same day (relayed by the coordinator): the one line here
   bought by a sack unit.  10 `Sac(50kg)` (`s16bq09b` 8) for 7,500,000, and 500 `Kilogramme` used
   (`s16bq03b` 2): the quantity is stated twice, in two units, and the two agree at 50 kg a sack.
-  Of the wave's 755 fertilizer purchases by the `Sac(50kg)` whose use is in kilograms, the median
-  use is 50 kg a sack.  The payment is 750,000 a sack against a median of 16,500 (the 467 NPK
-  purchases by the `Sac(50kg)`; urea 15,000, 313): 45 times, and among fertilizer purchases by a
-  sack unit the only one at 20 or more times its median.  Divided by 50: 15,000 a sack, 300 a kg
-  (the median NPK purchase by the kilogram, 340).  The household's other purchase, 4 kg of
-  herbicide used and bought for 28,000, is not touched; it files 24 input codes and no repeated
-  key, so it is not a damaged household (`out/p1-facts/facts.txt`).  Its farm size was not read:
-  the ruling rests on the quantity used.
+  Of the wave's 755 inorganic fertilizer purchases (792 with organic) by the `Sac(50kg)` whose use
+  is in kilograms, the median use is 50 kg a sack.  The payment is 750,000 a sack against a
+  median of 16,500 (the 467 NPK purchases by the `Sac(50kg)`; urea 15,000, 313): 45 times, and
+  among inorganic fertilizer purchases by a sack unit the only one at 20 or more times its
+  median.  Divided by 50: 15,000 a sack, 300 a kg (the median NPK purchase by the kilogram, 340),
+  exactly what 1021/10 in the same grappe paid for the same input (7 `Sac(50kg)` of NPK for
+  105,000, 350 kg used) and for its urea (2 for 30,000).  The household's one field is 2.5 ha of
+  cocoa: 200 kg a hectare.  Those two facts are the second review's (`sucoder-dispatch/
+  addc55612bcc467b8fdb9cf0759d8f94/evidence/more.txt`, `raw.txt`).  The household's other
+  purchase, 4 kg of herbicide used and bought for 28,000, is not touched; it files 24 input codes
+  and no repeated key, so it is not a damaged household (`out/p1-facts/facts.txt`).
+- *Organic, not corrected* (second review of #2463, finding 1): 2021-22 889/6, animal manure, 1.5
+  `Sac(100kg)` for 600,000, 110 times the median of 36 purchases; 884/12, household waste, 4
+  `Sac(50kg)` for 80,000, against a median of only 3 purchases.  Served as filed; in the part 2
+  table for the maintainer.
+- *Senegal, staying as recorded*: 2018-19 496/11 (NPK, 75 kg for 750,000) and 2021-22 70/6 (NPK,
+  25 kg for 312,500; DAP or other, 50 kg for 600,000).  70/6 by the coordinator's reading of the
+  whole household (2026-12-24): it writes "Sac Gros" for every used input but the pesticides, its
+  "25 Kilogramme" of NPK for 312,500 is 12,500 a sack, and 17 ha (4 of potatoes, 3 of onions)
+  take 75 sacks at about 220 kg a hectare.  Both are in the part 2 table.
 - *Not corrected:* Mali 2018-19 414/4, 105 "Kilogramme" of NPK bought for 1,260,000 (12,000 a
   "kg"), the quantity used 5 Tonne; its urea, 23 "Tonne" bought for 276,000.  Ruled sacks, not an
   inflated payment: served as filed.  It meets the search rule, which is why the list is pinned.
@@ -648,8 +660,9 @@ maps, the #2343 manure rule if a 16A.24 98 occurs, and the tests.
 Tested as `2266575a4` plus this commit, applied and committed in each scratch clone only
 (`scripts-agwem/civpay/part1/`: `p1_tests.sh`, `p1_build.sh`, `p1_cmp.py`, `p1_hash.sh`,
 `p1_mut.sh`; outputs `out/p1-*`).
-- The four changed test files with data, through the CI wrapper (`out/p1-tests`): 219 of 219, no
-  skip.
+- The three test files this commit changes, and `tests/test_derivations.py`, with data, through
+  the CI wrapper (`out/p1-tests`): 219 of 219, no skip.  (The commit message and the PR body said
+  "the four changed test files"; the second review, finding 4.)
 - Cold builds of Côte d'Ivoire at `2266575a4` and with this commit, private roots (`out/p1-base`,
   `out/p1-head`, compared in `out/p1-cmp`): every other table equal (21 of 22); in `plot_inputs`
   (`Country`, `Feature('plot_inputs')` and the 2021-22 wave parquet; the 2018-19 parquet equal)
@@ -715,11 +728,12 @@ Tested as `2266575a4` plus this commit, applied and committed in each scratch cl
 >     2021-22 1062/10 was corrected by its own ruling, on its cocoa income.
 >   - 2021-22 1021/11 was bought by the sack, ruled later the same day: 10 `Sac(50kg)` of NPK for
 >     7,500,000, that is 750,000 a sack against a median of 16,500 (45 times).  The quantity is
->     stated twice, in two units, and the two agree: 500 kg used.  Served as 150,000.
+>     stated twice, in two units, and the two agree: 500 kg used.  Served as 150,000, 15,000 a
+>     sack, which is exactly what 1021/10 in the same grappe paid for the same input.
 >
 > `Derivation` marks each row, and `derivation_inputs` returns the filed values on the served
 > index.  The causes are inferred, not documented: from prices and farm size, and for 1021/11 from
-> the quantity used.  The 50 kg sack is an assumption on the lines bought by the kilogram; 1021/11's
+> the quantity used and what its grappe paid.  The 50 kg sack is an assumption on the lines bought by the kilogram; 1021/11's
 > unit names it.
 >
 > The list is pinned in `CotedIvoire/_/cotedivoire.py`, not chosen by a rule.  Each pin names its
@@ -739,8 +753,8 @@ Tested as `2266575a4` plus this commit, applied and committed in each scratch cl
 > The rule that found the lines (100 kg or more, 20 to 90 times the median) would move with the
 > medians, and it already takes in Mali 2018-19 414/4, which is left as filed (its "kg" are
 > sacks).  Also left as filed, and listed for the maintainer: three smaller lines (2018-19 789/3
-> and 1044/12, 2021-22 473/28; 50 to 75 kg).  Among fertilizer purchases by a sack unit, a price
-> 20 or more times the median picks 1021/11 alone.  None of the 17 is in a damaged 2021-22
+> and 1044/12, 2021-22 473/28; 50 to 75 kg).  Among inorganic fertilizer purchases by a sack unit,
+> a price 20 or more times the median picks 1021/11 alone.  None of the 17 is in a damaged 2021-22
 > household.
 >
 > **Côte d'Ivoire 2018-19: the gram fillers are missing** (#2426, ruling 2026-12-24: "serve as
@@ -813,15 +827,32 @@ Tested as `2266575a4` plus this commit, applied and committed in each scratch cl
 >   reports are the same;
 > - hashes move in Côte d'Ivoire only: `Country._table_cache_hash` 22 (all of its tables),
 >   `Wave._input_hash` 132, `build_transforms_fingerprint` 0, `framework_imports_fingerprint` 0;
-> - the four changed test files with data: 219 of 219 through the CI wrapper, no skip;
+> - the three test files the commit changes, and `tests/test_derivations.py`, with data: 219 of 219
+>   through the CI wrapper, no skip;
 > - three mutants, all killed: the pin dropped, the check of the quantity used off, and the pin
 >   without its quantity used.
+>
+> **After the second review** (approved at `68fa6ae7c`; findings 1 to 4).  Text only, no served
+> value:
+> - "the only fertilizer purchase by a sack unit at 20 or more times its median" is true of
+>   inorganic fertilizer, and now says so, and so does the 755 (792 with organic);
+> - the 1021/11 entry in `derivations.yml` now says its cause is inferred, and from what: the
+>   quantity used, and 1021/10 in the same grappe, which paid exactly 15,000 a sack for NPK (7
+>   `Sac(50kg)` for 105,000).  Its one field is 2.5 ha of cocoa, 200 kg a hectare;
+> - the Senegal lines that stay as recorded are named below;
+> - the count of test files above.
 >
 > **Still open for the maintainer** (served as filed; ledger §7):
 > - quantities bought equal to the amount paid;
 > - tiny payments;
-> - the other fertilizer lines at a sack's price per kilogram, among them the three smaller ones
->   above and Mali 414/4 (the coordinator takes a plan for them to the maintainer separately);
+> - the other fertilizer lines at a sack's price per kilogram (the coordinator takes a plan for
+>   them to the maintainer separately):
+>   - the three smaller ones above, and Mali 414/4;
+>   - Senegal 2018-19 496/11 (NPK, 75 kg for 750,000) and 2021-22 70/6 (NPK, 25 kg for 312,500;
+>     DAP or other, 50 kg for 600,000), which stay as recorded;
+>   - two organic purchases of Côte d'Ivoire 2021-22: 889/6, animal manure, 1.5 `Sac(100kg)` for
+>     600,000 (110 times the median of 36 purchases), and 884/12, household waste, 4 `Sac(50kg)`
+>     for 80,000 (a median of only 3 purchases);
 > - Côte d'Ivoire's gift quantity 370 g.
 >
 > **Update merge.** `785bec4dd` merges development `555f16471`. Two conflicts, both sides kept: the entries at the end of

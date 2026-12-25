@@ -720,17 +720,21 @@ CotedIvoire::plot_inputs::fertilizer-payment-at-sack-price:
         day (crop_production and s16b, 2021-22).
     - text: >-
         2021-22 1021/11 states its quantity twice, in two units, and the two agree: 10 Sac(50kg)
-        bought and 500 kg used, as the wave's 755 fertilizer purchases by the Sac(50kg) whose use
-        is in kilograms agree at the median (50 kg used a sack).  So 7,500,000 is 750,000 a sack,
-        45 times the median of NPK bought by the Sac(50kg) (16,500, 467 purchases), and no other
-        fertilizer purchase by a sack unit is at 20 or more times its median.  Divided by 50 it is
-        15,000 a sack, 300 a kilogram (the median by the kilogram is 340).  A price no reading of
-        the unit makes ordinary.
+        bought and 500 kg used, as the wave's 755 inorganic fertilizer purchases by the Sac(50kg)
+        whose use is in kilograms agree at the median (50 kg used a sack).  So 7,500,000 is
+        750,000 a sack, 45 times the median of NPK bought by the Sac(50kg) (16,500, 467
+        purchases), and no other inorganic fertilizer purchase by a sack unit is at 20 or more
+        times its median.  Divided by 50 it is 15,000 a sack, 300 a kilogram (the median by the
+        kilogram is 340): exactly what 1021/10, in the same grappe, paid for the same input (7
+        Sac(50kg) of NPK for 105,000) and for its urea (2 for 30,000).  Its one field is 2.5 ha of
+        cocoa, so 500 kg is 200 kg a hectare.  A price no reading of the unit makes ordinary.  The
+        cause is inferred from the quantity used and what the grappe paid, not documented.
       basis: derived-from-data
       evidence: >-
         maintainer ruling 2026-12-24, relayed by the coordinator (to correct the line as a
-        derivation, the evidence being the quantity stated twice); .coder/ledger/
-        sweep-ehcvm-payments-20261223.md, section 7b.
+        derivation, the evidence being the quantity stated twice); 1021/10 and the field, the
+        second review of PR #2463 (2026-12-24); .coder/ledger/sweep-ehcvm-payments-20261223.md,
+        section 7b.
     - text: >-
         the sack is 50 kg, the only sack size the EHCVM unit cards print beside 100 kg
         (2021-22's s16bq09b: Sac(50kg), Sac(100kg)); 2018-19's card prints no sack at all
