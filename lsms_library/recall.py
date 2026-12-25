@@ -109,7 +109,17 @@ __all__ = [
     "period_days", "period_refusal", "unavailable_reason", "to_period",
     "ask_shortfall",
     "merge_period_attrs",
+    "RecallWindowHeterogeneityWarning",
 ]
+
+
+class RecallWindowHeterogeneityWarning(UserWarning):
+    """Amounts asked over different recall windows were added together.
+
+    Advisory only: every row is used as recorded.  Raised where amounts are summed
+    (``lorenz_curve``), for a table that states its window on each row (``RecallWindow``);
+    reading or pooling such a table does not warn.
+    """
 
 #: ``df.attrs`` key holding ``{country: {wave: RecallRecord}}``.
 ATTRS_KEY = "recall"
