@@ -33,15 +33,29 @@ Hash probe: 22 of 584 country tables and 154 of 2,470 wave tables, all GhanaLSS;
 
 The purchase-based gates of `ghana_gate.py` were not run again: no purchase changes.
 
-## 4 Price items that still have another name than the food
-The food name `food_acquired` serves is on the right.
+## 4 The other price items (branch `sweep/price-food-names-20261224`, on `209111e7a`)
+`price_item_table` now passes every `Food=yes` item through `ghanalss.to_country_food_labels`, which raises on a name the wave's food list lacks. The org tables keep the wave's own words, so the test that both lists share one vocabulary still holds.
 
-- 1987-88, 1988-89: Cassava (fresh) / Cassava; Fish / Fish (fresh and frozen), for smoked herring and dried tilapia; Milk / Milk (fresh), for a tin of evaporated milk.
-- 1991-92, 1998-99: Guinea corn/sorghum / Guinea Corn/Sorghum (1998-99 also Sorghum); Kenkey / Kenkey/Banku; Eggplant/Cucumber / Eggplant; Pepper (dry) / Pepper (dried); Tomato / Tomato (fresh); Chocolate Drink / Chocolate. 1991-92 only: Tomato Puree / Tomato (paste).
-- 2012-13: Guinea corn/sorghum / Guinea Corn/Sorghum; Chicken (live) / Chicken; Crustaceans / Crustacean; Milk (powdered) / Milk (powder); Milk (tinned, condensed) / Milk (tinned, condensed/unsweetened); Cola Nut / Kola Nut; Cassava (fresh) / Cassava; Other Nut/Seed / Other Nuts/Seeds.
-- 2016-17: Guinea corn/sorghum / Guinea Corn/Sorghum; White Oats / White Oat; Chicken (broiler) / Chicken; Guineafowl / Guinea Fowl; Milk (tinned, condensed) / Milk (tinned, condensed/unsweetened); Milk (powdered) / Milk (powder); Pepper (fresh) / Pepper; Pepper (dried, red) / Pepper (dried); Cassava (fresh) / Cassava.
+39,658 prices change name (1987-88 2,193; 1988-89 1,644; 1991-92 5,260; 1998-99 5,316; 2012-13 14,663; 2016-17 10,582). `Price`, `NumberOfUnits`, `u` and `Description` are the same rows.
 
-One change would settle these: pass the food items of the price table through `to_country_food_labels`, as `food_acquired` does.
+Household purchases with a price of the same food in their own cluster and round:
+
+| wave | purchases | in a priced cluster | before | after | gain |
+|---|---|---|---|---|---|
+| 1987-88 | 50,830 | 47,027 | 15,997 | 17,057 | 1,060 |
+| 1988-89 | 49,312 | 31,769 | 11,067 | 11,743 | 676 |
+| 1991-92 | 394,835 | 270,308 | 155,283 | 197,246 | 41,963 |
+| 1998-99 | 561,732 | 467,724 | 270,062 | 333,332 | 63,270 |
+| 2005-06 | 966,597 | 0 | 0 | 0 | 0 |
+| 2012-13 | 1,511,750 | 1,271,587 | 942,571 | 985,887 | 43,316 |
+| 2016-17 | 973,326 | 396,479 | 253,300 | 276,914 | 23,614 |
+| all | 4,508,382 | 2,484,894 | 1,648,280 | 1,822,179 | 173,899 |
+
+No purchase loses one. Own-produced rows gain 50,632 (289,053 to 339,685). The match is on food, not unit: most purchases before 2016-17 record an amount of money only.
+
+`labels=` works as before and finds more names: with `labels='Aggregate'`, 250,342 price rows keep their name instead of 288,387; most of these are not food.
+
+Merged names: only guinea corn and sorghum (1998-99), as in the household data. Split names: smoked and dried fish (1987-88, 1988-89). The reasons for each case are in `CONTENTS.org`.
 
 ## 5 Judgements
 - "SHEEP - LIVE" (2016-17, 197 prices) is `Mutton`, because "GOAT - LIVE" is `Goat`. It was `Goat`.
