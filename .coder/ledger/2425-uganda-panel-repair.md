@@ -312,6 +312,7 @@ including the 13 whose scripts read `updated_ids.json` themselves.
 | `sample` | 24,561 | 252 / 285 / 252 / 239 |
 | `shocks` | 14,557 | 74 / 75 / 106 / 91 |
 
+This is the comparison with 48d407485. At the last merge `nonfood_expenditures` has 249,735 rows (#2424) and `plantings` 137,941 (#2452).
 A table lists fewer households than 252 / 285 / 252 / 239 where it does not record them all. `cluster_features` has no household; `household_geovariables` and `household_rainfall` stop at 2011-12.
 
 **Other reads**, each against the cold frame, in fresh processes, for the same 39 calls. Warm: equal. `assume_cache_fresh=True`: equal. `Feature()`: the same number of rows and the same ids.
@@ -366,11 +367,17 @@ Two larger runs were killed for memory partway and are not counted; what they le
 
 **Third merge, development dc34b5ec0.** No Uganda file, no Uganda cache key (30 tables, 240 waves). After CI's Uganda prebuild 859 passed, 5 declared skips; with all 17 pinned tables built, every pin holds (67 passed, no skip).
 
-**Last merge, development 76ab97eab (#2411, #2419, #2439, #2442, #2443).** #2443 serves the reported kilogram factors of 2005-06 and 2009-10 in Uganda's `crop_production`. All 39 calls were built cold again (commit 8f03892c8). 37 equal the first build of this branch cell for cell;
+**Fourth merge, development 76ab97eab (#2411, #2419, #2439, #2442, #2443).** #2443 serves the reported kilogram factors of 2005-06 and 2009-10 in Uganda's `crop_production`. All 39 calls were built cold again (commit 8f03892c8). 37 equal the first build of this branch cell for cell;
 the two others are the tables development changed, `crop_production` (#2443) and `nonfood_expenditures` (#2424). Both were built on development 76ab97eab as well and are equal after the renaming, with an id map made from the two `updated_ids.json`:
 156,351 rows, 5,129 with a changed id; 249,735 rows, 11,159 with a changed id (`compare_with_development.py`, `results/log_compare_with_development.txt`).
 
+**Last merge, development b5cbfe7a4 (#2450, #2452, #2455, #2462).** #2452 serves Uganda's `plantings` from 2009-10 on (137,941 rows, 33,624 before), so it now holds rounds whose ids change. All 39 calls were built cold once more, at 8826c0937. 37 equal the build before this merge cell for cell.
+`plantings` equals development's own build after the renaming: 5,426 rows with a changed id. In `plot_inputs` 11 seed rows of 2013-14 have the crop `Watermelon` where they had `790`, as #2452 says; no id moves.
+Tests at 8826c0937, with data and every table built: the changed files, the pins and the tests nearest to the merge, 20 files, 1,383 passed, no failure, no skip.
+
 **Older tests that expect an id.** No test, fixture or note names an id that changes, apart from the new test file, on purpose (searched for the old and the raw form of all 1,028). The crosswalk files are the same, line for line, as when the data tests above ran.
+The changed test files and the older ones that build household ids or read `updated_ids`, 57 files, ran again at 8f03892c8 with data and with every Uganda table built: 2,343 passed, no failure, no skip. Among them are 20 tests in three files
+(`test_gh2126_uganda_unchanged_carry.py`, `test_gh2293_uganda_plantings.py`, `test_uganda_plot_labor_flag.py`) that have no `requires_s3` mark and skip without credentials, so the unit tier does not run them.
 
 ## §11 Draft PR body
 
@@ -405,7 +412,7 @@ Addresses #2425.
 
 - Only `i` changes. Cold builds of every Uganda table and the derived tables (39 calls, 5.7 million rows) equal the builds of 48d407485 after the renaming, to the last bit. No row is lost or added.
 - `fct` has no household. Its values are the same, but its food columns come in another order, because they follow the order of the households.
-- All tables were built again after merging development 76ab97eab. `crop_production` and `nonfood_expenditures` moved, because development changed them (#2443, #2424); both equal development's own build after the renaming. The other tables did not move.
+- All tables were built again after merging development b5cbfe7a4. Development had changed `crop_production` (#2443), `nonfood_expenditures` (#2424) and `plantings` (#2452); each equals development's own build after the renaming. #2452 also gives 11 seed rows of `plot_inputs` the crop name Watermelon. Nothing else moved.
 - A household keeps its weights and its cluster `v` in every round. More of them can now be compared: `panel_weight` is there on both sides for 1,631 households from 2011-12 to 2013-14 (was 1,614), and for 1,842 from 2013-14 to 2015-16 (was 1,817).
 - `sampling.yml`: still no linked household keeps `v` into 2013-14, and 88.9% keep it into 2015-16 (was 88.3%). No boundary changes its kind.
 
@@ -425,7 +432,7 @@ The csv files are in `bench/research/uganda_panel_repair/results/`; `household_l
 - Cache keys move for all 34 Uganda tables and for no other country, so Uganda rebuilds once.
 - `tests/test_gh2425_uganda_panel_links.py` looks each person up again with separate code. Ten deliberate faults were put in, and all were caught.
 - `uganda_baseline.json`: 14 content hashes move, among them the pair for `nutrition` (one per kind of processor), which `test_uganda_invariance_hash_variants.py` also holds. No shape, column set or type moves. A build of 48d407485 gives all 17 old hashes.
-- No older test expected an old id, so none needed a correction.
+- No older test expected an old id, so none needed a correction. The tests that build household ids or read `updated_ids` were run with data and every Uganda table built.
 - The tests that read Uganda data pass, except `test_uganda_api_vs_replication.py`, which was not run: it needs a replication package that is not on this machine. The unit tests without credentials: 23,663 passed. 5 ran out of time on busy machines and pass when run again or given more time.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
