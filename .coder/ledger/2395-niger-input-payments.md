@@ -14,6 +14,15 @@ nothing, add no row and no other column, move no other table, wave or country.  
 approved it on 2026-12-24 as a separate change.  Doubts are counted and listed, not decided.
 Added the same day: the unit of the purchase in 2014-15, in the existing `Unit_purchased`.
 
+Ruled the same day, after the counts were reported, for 2011-12:
+
+1. A purchase filed with the same numbers in both seasons: "keep for the earlier season, and don't
+   duplicate in later."
+2. The same for the use, where it was copied too.
+3. A quantity bought that is the code of the unit is missing (#2475, option 2).
+
+These three are the only answers not served as recorded.  Each has a derivation key.
+
 ## §2 Existing machinery
 
 | symbol | path | what it does | reuse / extend / new |
@@ -24,6 +33,7 @@ Added the same day: the unit of the purchase in 2014-15, in the existing `Unit_p
 | `Value_purchased` of the EHCVM rounds | GH #2214 | the column and its contract | the model |
 | `missing_codes.yml`, tier B | GH #1983, #2161 | codes decoded at the read | extend: two entries |
 | `Independent Wave Leaves` | `Niger/_/data_scheme.yml` (GH #1742) | build keys, sha256 of each script | made anew for the two scripts |
+| `derivations.yml`, `Derivation` | `lsms_library/derivations.py`; GH #2343 in this table | a key on each row whose recorded answer is not served, and the recorded numbers back | extend: three entries |
 | `purchase-above-use` | `lsms_library/comparable_sets.py` | report-only screen, by declaration | not declared for Niger (§6) |
 
 ## §3 Definitions in force
@@ -51,18 +61,26 @@ No payment is carried twice.
   purchase answer is the missing code, and its unit code 9 would read as `Sac`.
 - `_finish_plot_inputs` keeps the two where the caller supplies them.  The EHCVM leaves attach theirs
   after this function, and parcels have none, so their frames do not change.
+- Three rules on 2011-12, `niger.ecvma_2011_input_rulings`, each a commit of its own:
+  - `purchase-in-both-seasons`: 78 rows of 2C lose `Value_purchased` and `Quantity_purchased`;
+  - `use-in-both-seasons`: 71 of these lose `Quantity` too;
+  - `unit-code-as-quantity-bought`: 358 rows of 2C and 215 of 3C lose `Quantity_purchased`.
+  - The seasons come first: a 2C row whose purchase is on its 3C row carries no unit-code key.
+  - `check_ecvma_2011_input_rulings` stops the build if the released files give other numbers of rows.
 - `missing_codes.yml`: 999,999 in `as02cq08b` (15 lines), 99,999,999 in `AS02CQ08C` (3 lines).
 - `data_scheme.yml`: the two build keys and the comment.  `CONTENTS.org`: a section and two
   corrected sentences.  Comments in `niger.py` that called `as02cq03` "purchased" and the 2014-15
   layout "the same" are corrected.
 - Tests: `tests/test_gh2395_niger_input_payments.py`; four files that pin the ECVMA columns or the
-  2014-15 script follow the new column.
+  2014-15 script follow the new columns.  Two of them build 2011-12 from invented lines, so they leave
+  out the check of the released numbers.
 
 ## §6 Reported, not decided
 
-FCFA served, lines and zeros per input:
+FCFA recorded, lines and zeros per input.  The rainy season also has the 78 lines that are served in the dry
+season only; §7 has what is served.
 
-Each cell: lines served / FCFA / of them zero.  In brackets, lines not served because the amount is a code.
+Each cell: lines / FCFA / of them zero.  In brackets, lines not counted because the amount is a code.
 
 | input | 2011-12 rainy (2C) | 2011-12 dry (3C) | 2014-15 |
 |---|---|---|---|
@@ -84,65 +102,105 @@ Each cell: lines served / FCFA / of them zero.  In brackets, lines not served be
   quantity: 2011-12 hid 11410 (slots 5, 8, 13, 14) and 2014-15 152-18-0 (slots 13, 14).  For these 6
   the maintainer confirmed on 2026-12-24 that the amount is missing and the quantity stays.
 - **Rows:** every payment is on a used line, so none lacks a row and none was added.
-- **2011-12 quantity bought:** where it differs from the quantity used, it is the line's unit code on 590
-  of 881 lines (388 of 641 in 2C, 202 of 240 in 3C), where about 69 would be expected; 13 lines of 3C
-  say 99.  It holds for all eleven codes.  Counting rule in `CONTENTS.org`.  An issue is drafted.
-  Whether the 603 are served as missing is with the maintainer; not built.
-  - Where it would go: `2011-12/_/plot_inputs.py::_build_input_source`, before `_finish_plot_inputs`, on
-    lines whose quantity bought equals `05b` and not `05a`, with a key in `Niger/_/derivations.yml` and
-    the `Derivation` column; the 13 with 99 as a tier-B code of `as03cq08a` in `missing_codes.yml`.
+- **2011-12 quantity bought (#2475), decided:** where it differs from the quantity used, it is the line's
+  unit code on 590 of 881 lines (388 of 641 in 2C, 202 of 240 in 3C), where about 69 would be expected.
+  It holds for all eleven codes.  13 lines of 3C say 99, the unit list's "manquant".  Served as missing.
+  - Before the overlap: 388 and 202 lines with the unit's code, 13 with 99, together 603.  30 of the 388 are
+    among the 78 of the next point, with their 3C lines among the 202.  After it: 358 + 202 + 13 = 573 rows
+    carry the unit-code key, and the other 30 the season key only.
+  - Lost: at most about 69 true quantities.  Asking the statistics office (option 4) stays open in #2475.
+  - Not touched: hid 3716 slot 5 of 2C, bought 5 in 50 kg sacks (code 5), used 10, paid 0.  The count is of lines
+    with a payment above zero.  And 212 lines where the quantity bought is both the code and the quantity used.
+  - *Open, small:* the quantity USED is 99 on 13 lines of 3C and 1 of 2C, 3 of them with the unit "manquant".
+    Served as recorded, as before.
 - **Unit of the purchase, 2014-15:** on 143 of 2,872 purchases it is not the unit of use (84 seed, 15
   urea, 11 pesticides, 9 NPK, 6 manure, 5 DAP, 4 herbicides, 3 other phytosanitary, 2 each
   fungicides, mixed fertilizer and compost).  On 84 the two quantities are the same number.
-- **Same purchase in both seasons, 2011-12:** 78 lines of 43 households, 4,533,000 FCFA; 44 are in
-  grappes 31, 37 and 38.  On 71 the quantity used, unit and crop are the same too.  The maintainer
-  (2026-12-24): "keep for the earlier season, and don't duplicate in later."  *Open:* the question
-  put to them took the rainy season for the earlier one.  The survey's documents say it is the dry
-  one (3C, December 2010 to May 2011; sources in `CONTENTS.org`).  Nothing is withheld yet.  If the
-  rainy rows lose the payment, 2C goes from 23,380,105 to 18,847,105 FCFA; if the dry rows do, 3C goes
-  from 17,379,150 to 12,846,150.
+- **Same purchase in both seasons, 2011-12, decided:** 78 lines of 43 households, 4,533,000 FCFA; 44 are in
+  grappes 31, 37 and 38.  On 71 the quantity used, unit and crop are the same too.  The purchase, and the use
+  on the 71, stay in the earlier season.  The question put to the maintainer took the rainy season for the
+  earlier one; the survey's documents, and the harvests, say it is the dry one (3C, December 2010 to May
+  2011; evidence for and against in `CONTENTS.org`).  So the 2C rows lose them.  The seasons were checked
+  again by the coordinator from the data files.
+  - The other 7 keep their use in 2C: 1201 slot 14 and 2903 slot 8 have another quantity used, 5607 slot 3
+    another unit, 4111 slots 11, 13 and 14 and 15804 slot 12 another crop.
+  - Lost: a few true uses.  24 of the 166 pairs whose purchases differ have the same use, unit and crop.
 - **Far-off amounts:** 191 of 5,765 purchases are 10 or more times off the median price per unit,
-  16 of them 100 times below and none 100 times above.  `2395-niger-input-payments/far-off-prices.tsv`.  No round has a
-  common factor.  The maintainer (2026-12-24): leave them as recorded; the list stays with the change.
+  16 of them 100 times below and none 100 times above.  `2395-niger-input-payments/far-off-prices.tsv`.  Counted on
+  the recorded numbers, before the three rules; 34 of the 103 lines of 2011-12 have since lost the quantity bought
+  (33 to the unit-code rule, 1 to the season rule).  No round has a common factor.  The maintainer (2026-12-24): leave them as recorded; the list stays with the change.
 - **Payments in kind:** the variable labels count them in; the manual speaks of cash.
 - **Purchase above use:** Niger has no `comparable_sets.yml`.  Not declared here.
 - **Gifts, 2014-15:** `AS02CQ10A` to `AS02CQ10C` are not served.
 
 ## §7 Measurements
 
-Last build: head `3fd42464d` against development `76ab97eab`, which is merged in.  Later commits edit notes
-and this file.  Lines marked (a) were measured at `caa8119a1` against `98642e781`, before the purchase
-unit was added; that commit touches the same Niger files and no other.
+Last build: `0fb117aa3` against development `76ab97eab`, which is merged in; later commits edit notes and this
+file.  Lines marked (a) were measured at `caa8119a1` against `98642e781`, before the purchase unit and the three
+rules were added; nothing outside Niger's `plot_inputs` was changed after it.  The three rules were built and
+tested together; the commits of the first two were not tested on their own.
 
-- **Payments served**, summed from the served table, equal the raw files line by line, input by input
-  (table in §6): 2011-12 3,366 lines, 40,759,255 FCFA; 2014-15 2,870 lines, 28,706,000 FCFA.
+- **Payments served**, summed from the served table: 2011-12 3,288 lines, 36,226,255 FCFA (2C 2,615 lines,
+  18,847,105, 5 zeros; 3C 673 lines, 17,379,150, 7 zeros); 2014-15 2,870 lines, 28,706,000 FCFA.  Before the three
+  rules they equalled the raw files line by line, input by input (table in §6); the difference is the 78 lines
+  and their 4,533,000 FCFA.
+- **`plot_inputs`, cold**: the same 97,345 rows and index.  Against development:
+
+  | column | round | values that change | |
+  |---|---|---|---|
+  | `Value_purchased` | 2011-12, 2014-15 | 3,288 and 2,870 | missing before, served now |
+  | `Unit_purchased` | 2014-15 | 2,872 | missing before, served now |
+  | `Quantity_purchased` | 2011-12 | 651 (78 + 573) | served before, missing now |
+  | `Quantity` | 2011-12 | 71 | served before, missing now |
+  | `Derivation` | 2011-12 | 651 | a key where there was none |
+
+- **The keys**, counted in the served table: 358 rows of 2C and 215 of 3C with the unit-code key, 71 of 2C with
+  the two season keys, 7 of 2C with the purchase key.  `attrs['derivations']` says 573, 78 and 71.
+- **Quantities bought served in 2011-12**: 2C 2,689 before, 2,253 now; 3C 673 before, 458 now.
+- **No price without a quantity bought**: of 3,276 payments above zero, 581 have no quantity bought, the 573 and 8
+  lines of 2C that had none before (households 6308, 6318, 13911, 14602, 16112 on three lines, and 21711).  Payment over quantity bought gives a number on none of the 581, and
+  `transformations.median_price_valuation` takes no price from the 573.  No function of the library computes an
+  input price from this table: `Value_purchased` is read by `currency`, `Quantity_purchased` by `quantity_audit`,
+  both by `comparable_sets`, which Niger does not declare.  `crop_valuation` does not read `plot_inputs`.
+- **Transforms, 2011-12**, before and after the rules:
+
+  | | rows | total before | total after | rows that change |
+  |---|---|---|---|---|
+  | `nitrogen_kg` | 379, 379 | 25,476.0 | 21,835.8 | 20, all lower (-14.3%) |
+  | `seed_kg` | 765, 765 | 82,871.0 | 82,871.0 | 0 |
+  | `fertilizer_rate` | 0, 0 | | | |
+
+  The copied use is 33 fertilizer lines (17 urea, 15 NPK, 1 DAP), 30 of them in units with a weight; 13 seed lines,
+  none with a weight; 23 pesticide and similar lines; 2 manure lines.  `nitrogen_partial_plots` counts 263
+  households in 2011-12, 251 before.  The other rounds are equal; so are `crop_production` and `plot_features`.
 - **Units served**, 2014-15: 2,872, one on every purchase and on no other line, equal to the raw file line by
   line.  The nine labels are the nine of `u`; no new spelling.
-- **`plot_inputs`, cold**: the same 97,345 rows and index.  Only `Value_purchased` (3,366 values in 2011-12, 2,870 in
-  2014-15) and `Unit_purchased` (2,872 in 2014-15) change, all NA before.  In the all-rounds table and in
-  `Feature`, `Value_purchased` now comes before `Applied` instead of after `Unit_purchased`.
-- **One round alone**, cold, warm, and after an all-rounds request: 2011-12 gains `Value_purchased`; 2014-15 gains
-  `Unit_purchased` and `Value_purchased`.  2018-19 and 2021-22 are equal.
+- **One round alone**, cold, warm, and after an all-rounds request: 2011-12 gains `Value_purchased` and
+  `Derivation`; 2014-15 gains `Unit_purchased` and `Value_purchased`.  2018-19 and 2021-22 are equal.
 - **`Feature('plot_inputs')`** for Niger and Burkina Faso: the same change and no other.
-- **Transforms**: nothing in the library reads the purchase unit.  `nitrogen_kg`, `seed_kg` and `fertilizer_rate`
-  are equal, frames and notes; so are `crop_production` and `plot_features`.  `crop_valuation` does not read
-  `plot_inputs`.
+- **Column order**: with all rounds and in `Feature`, `Value_purchased` now comes before `Applied` instead of
+  after `Unit_purchased`.
 - **All 25 Niger tables, cold** (a): all equal but `plot_inputs`; `panel_ids` and `updated_ids` equal.
-- **`LSMS_BUILD_BACKEND=make` and `LSMS_NO_CACHE=1`** (a): equal to the ordinary build.
+- **`LSMS_BUILD_BACKEND=make` and `LSMS_NO_CACHE=1`**: `plot_inputs` equal to the ordinary build, cold.
+- **The recorded numbers back**: `derivation_inputs` gives 78, 71 and 573 rows, each with the answers of both
+  seasons under the names of the files.
 - **Money** (a): `currency='column'` gives XOF; `numeraire='FX'` divides each payment by the round's rate (471.2
   and 493.8).
 - **Reports**: one new Site Q report.  Site Q judges a purchased quantity only where the purchase has a unit, so
-  2014-15 is now judged.  It names one line, household 1609: 600 sachets of onion seed bought for 1,500 FCFA,
-  102 times the 90th percentile.  Left as recorded.  Null, grain and index reports are the same.  Missing
-  codes: the two new decisions, 15 and 3 cells.
-- **Hashes** (a): 26 of 588 tables and 104 of 2,495 waves move, all Niger; 0 of 53 build fingerprints, 0 of 38
-  framework ones.  Positive control, a no-op in `df_data_grabber`: 588 tables, 2,465 waves, 53 fingerprints.
-- **Tests that changed, with data**, through the CI shard plugin at `3fd42464d`: 6 files, 111 passed, 0 skipped.
-@@OLDER@@
-- **Mutants**: 23, 22 killed: 16 for the payment and 7 for the unit.  The survivor takes the column out of the
-  currency module only, and `data_info.yml` still says it is money, so nothing changes.
+  2014-15 is now judged and 2011-12 is not.  It names one line, household 1609: 600 sachets of onion seed bought for
+  1,500 FCFA, 102 times the 90th percentile.  Left as recorded.  Null, grain and index reports are the same.
+  Missing codes: the two new decisions, 15 and 3 cells.
+- **Hashes** against development: 27 of 591 tables and 108 of 2,506 waves move, all Niger; 0 of 54 build
+  fingerprints, 0 of 38 framework ones.  Positive control, a no-op in `df_data_grabber`: 591 tables, 2,476 waves, 54
+  fingerprints.
+- **Tests that changed, with data**, through the CI shard plugin at `0fb117aa3`, with `test_derivations.py`: 7 files,
+  171 passed, 0 skipped.
+- **Mutants**, one fault at a time in the scripts and `niger.py`.  The payment and the unit, before the rules: 23,
+  22 killed; the survivor takes the column out of the currency module only, and `data_info.yml` still says it is
+  money, so nothing changes.  The three rules, at `0fb117aa3`: 20, 19 killed; the survivor leaves out the
+  `fillna(-1)` that makes two unasked crops the same, and pandas compares them as the same anyway.
 - **Unit tier** (a), whole suite with no credentials, at `12841fec3`: 23,659 passed, 7,579 skipped (they need
-  data), 4 expected failures, none failed.
+  data), 4 expected failures, none failed.  Not repeated with the three rules.
 - **Merging**: `git merge-tree` is clean against development `76ab97eab`.  Other branches:
   - `sweep/niger-panel-unlink-20261224`: the last section of `CONTENTS.org`; keep both.
   - `sweep/ethiopia-input-payments-20261224`: neighbouring lines in `.github/pr_data_shards.json`; keep both.
@@ -154,25 +212,53 @@ households, which are not released.
 
 ## Draft PR body
 
-> Addresses #2395 (step 1, Niger 2011-12 and 2014-15).
+> Addresses #2395 (step 1, Niger 2011-12 and 2014-15).  Addresses #2475 (option 2; option 4, asking the statistics
+> office, stays open).
 >
 > Niger's `plot_inputs` now says what households paid for their inputs in the 2011-12 and 2014-15 rounds
 > too: `Value_purchased`, in FCFA.  For 2014-15 it also gives the unit of the purchase, `Unit_purchased`.
 > The two later rounds already had both.  Each value is on the row of the line it was recorded on.  Nothing
-> is filled in: a blank is missing and a recorded zero is zero.
+> is filled in: a blank is missing and a recorded zero is zero.  No row is added or lost.
 >
-> | round | lines with a payment | FCFA | of them zero | not served |
-> |---|---|---|---|---|
-> | 2011-12, rainy season | 2,693 | 23,380,105 | 5 | 15 |
-> | 2011-12, dry season | 673 | 17,379,150 | 7 | 0 |
-> | 2014-15 | 2,870 | 28,706,000 | 14 | 3 |
+> | round | lines with a payment | FCFA | of them zero |
+> |---|---|---|---|
+> | 2011-12, rainy season | 2,615 | 18,847,105 | 5 |
+> | 2011-12, dry season | 673 | 17,379,150 | 7 |
+> | 2014-15 | 2,870 | 28,706,000 | 14 |
 >
-> These equal the released files, input by input; the ledger has the table.
+> The rainy season has 78 more recorded payments, 4,533,000 FCFA, which the first rule below leaves out.  With them
+> the amounts equal the released files, input by input; the ledger has the table.
 >
-> - **Not served: 18 lines whose amount is a code**, 999,999 in 2011-12 and 99,999,999 in 2014-15.  Both are
->   all nines, far above the next amount (486,000 and 1,200,000).  On 12 of the 18 the whole purchase is
->   "missing".  The other 6 say the input was bought and give a quantity, for example one million FCFA for 5
->   tiya of cowpea seed.  Their rows and quantities stay; only the amount is missing.
+> **Three rules for 2011-12, decided by the maintainer on 2026-12-24.**  They make recorded answers missing,
+> also answers that the table gives today.  The rows stay.  Each rule has a key in the column `Derivation`, and
+> `Country('Niger').derivation_inputs(key)` gives the recorded numbers back.
+>
+> | rule | rows | made missing |
+> |---|---|---|
+> | the same purchase was filed in both seasons: it stays in the earlier one, the dry season | 78, all rainy season | payment, quantity bought |
+> | the use was filed twice too (same quantity, unit and crop): it stays in the dry season | 71 of these 78 | quantity used |
+> | the quantity bought is the code of the unit, not a quantity (#2475) | 573 (358 rainy, 215 dry) | quantity bought |
+>
+> - **How the 573 follow from the counts in #2475.**  590 lines have the code of their unit as the quantity bought,
+>   and 13 more have 99, the code for "missing": 603.  30 of the 590 are rainy-season lines whose purchase the first
+>   rule has already made missing; they carry only that key.  603 - 30 = 573.
+> - **The dry season is the earlier one.**  It ran from December 2010 to May 2011; the rainy season is that of
+>   2011.  Two labels and one sentence of the manual say otherwise.  The evidence is in `Niger/_/CONTENTS.org`.
+> - **Some true answers are lost.**  At most about 69 of the 590 quantities bought are true quantities that happen to
+>   equal the code.  A few of the 71 uses are true as well: of the 166 pairs of lines whose purchases differ, 24
+>   also have the same use.
+> - **A payment without a quantity bought has no price per unit.**  Do not divide it by the quantity used.
+> - The build stops if the released files no longer give these numbers of rows.
+>
+> **What it does to totals of 2011-12.**  `nitrogen_kg` falls from 25,476 to 21,836 kg (14%), on 20 of 379
+> households, because their fertilizer was counted in both seasons.  Its report on incomplete totals counts 12 more
+> households.  `seed_kg` keeps its 765 rows and its total; `fertilizer_rate` has no row for this round.
+>
+> **Also worth knowing**
+>
+> - **18 payments are missing because the amount is a code**, 999,999 in 2011-12 (15 lines) and 99,999,999 in
+>   2014-15 (3).  On 12 of them the whole purchase is "missing".  The other 6 say the input was bought and
+>   give a quantity; the quantity stays as recorded.
 > - **The unit of the purchase, 2014-15.**  Every one of the 2,872 purchases has one.  On 143 it is not the unit
 >   the input was used in, so divide the amount by the quantity bought and read the price per
 >   `Unit_purchased`, not per `u`.
@@ -180,19 +266,11 @@ households, which are not released.
 >   unit".
 > - **Question 8 changes its letters.**  In 2011-12, 8b is the amount; in 2014-15, 8B is the unit and 8C the
 >   amount.  The tests check which one each script reads.
-> - No row is added or lost: every payment is on a line whose input was used.
+> - 191 purchases were ten or more times off the usual price per unit, counted before the three rules (list in the
+>   ledger folder).  34 of them have since lost the quantity bought; the others are served as recorded.
 >
-> Known limits, all served as recorded and written up in `Niger/_/CONTENTS.org`:
->
-> - **Adding the two seasons of 2011-12 counts some purchases twice.**  On 244 household and input lines both
->   seasons have a payment.  78 of them have the same quantity and the same amount: 43 households, 4,533,000
->   FCFA, 26% of the dry season's total.  44 of the 78 are in three villages.
-> - In 2011-12 the quantity bought is often the code of the unit instead of a quantity (590 of the 881 lines
->   where it differs from the quantity used).  The payment is not affected.
-> - 191 purchases are ten or more times off the usual price per unit (list in the ledger folder).
->
-> Every other value and row of the table is unchanged, and so is every other table and country.  What else a
-> user can notice: a request for one of these two rounds alone has the new columns; in the table of all rounds
+> Every other value of the table is unchanged, and so is every other table and country.  What else a user can
+> notice: a request for one of these two rounds alone has the new columns; in the table of all rounds
 > `Value_purchased` now comes before `Applied` instead of after `Unit_purchased`; and reading 2014-15 now warns
 > about one purchase, 600 sachets of onion seed for 1,500 FCFA.
 >

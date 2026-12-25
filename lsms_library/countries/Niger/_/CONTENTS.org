@@ -5136,7 +5136,7 @@ The author's tests use invented records and do not establish served counts or na
 
 * 2026-12-09 -- Ordinary plot-input Wave column membership (GH #1742)
 
-The two ECVMA leaves emit =Quantity=, =Purchased=, =Quantity_purchased=, =Value_purchased= (since 2026-12-24, GH #2395) and a nullable =Applied=, even though =Applied= is missing throughout their own output.
+The two ECVMA leaves emit =Quantity=, =Purchased=, =Quantity_purchased=, =Value_purchased= (since 2026-12-24, GH #2395; 2014-15 also =Unit_purchased=, 2011-12 also =Derivation=) and a nullable =Applied=, even though =Applied= is missing throughout their own output.
 The four EHCVM acquisition columns are absent from those physical older outputs, not four emitted all-missing fields as the November pooled-frame note could suggest.
 The two EHCVM leaves emit those acquisition fields before =Applied=, and their parcel answers remain separate from household reports.
 On an admitted ordinary wider build, a singleton warm read follows its own Wave's emitted column order using the existing same-file evidence.
@@ -6841,8 +6841,20 @@ spending of each household, prices, and every kilogram factor (the later waves h
 * 2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)
 
 =plot_inputs.Value_purchased= now carries the amount paid in 2011-12 and 2014-15, as it does in the
-EHCVM rounds (GH #2214), and =Unit_purchased= the unit of the purchase in 2014-15: local currency, as recorded, on the row of the line it was recorded on.
-Blank is missing, a recorded zero is zero, nothing is filled in, and a payment admits no row.
+EHCVM rounds (GH #2214), and =Unit_purchased= the unit of the purchase in 2014-15: local currency, as
+recorded, on the row of the line it was recorded on.  Blank is missing, a recorded zero is zero,
+nothing is filled in, and a payment admits no row.
+
+*Three rules make recorded answers of 2011-12 missing* (maintainer, 2026-12-24).  Each has a key in
+=Derivation=, and =Country('Niger').derivation_inputs(key)= gives the recorded numbers back.
+
+| key, =Niger::plot_inputs::= | rows | missing on them |
+|-
+| =purchase-in-both-seasons= | 78 of 2C | =Value_purchased=, =Quantity_purchased= |
+| =use-in-both-seasons= | 71 of these 78 | =Quantity= too |
+| =unit-code-as-quantity-bought= (GH #2475) | 573: 358 of 2C, 215 of 3C | =Quantity_purchased= |
+
+The build stops if the released files no longer give these numbers of rows.
 
 *The idiosyncrasy: question 8 changes its letters.*  In 2011-12, =08b= is the FCFA paid (=as02cq08b=
 in 2C, =as03cq08b= in 3C).  In 2014-15, =AS02CQ08B= is the *unit* of the purchase and =AS02CQ08C= the
@@ -6851,11 +6863,11 @@ dry season (December 2010 to May 2011).  *The dry season, 3C, is the earlier one
 second on the form.  Only =input_obs= tells them apart, and only =input_obs= ties a payment to its
 line, since a household has up to seven seed lines.
 
-| source file | variable | payments recorded | codes, missing | served | of them zero | FCFA served |
+| source file | variable | payments recorded | codes, missing | also in 3C, missing | served | of them zero | FCFA served |
 |-
-| 2011-12 2C =ecvmaas2c_p1= | =as02cq08b= | 2,708 | 15 | 2,693 | 5 | 23,380,105 |
-| 2011-12 3C =ecvmaas3c_p1= | =as03cq08b= | 673 | 0 | 673 | 7 | 17,379,150 |
-| 2014-15 =ECVMA2_AS02CP1= | =AS02CQ08C= | 2,873 | 3 | 2,870 | 14 | 28,706,000 |
+| 2011-12 2C =ecvmaas2c_p1= | =as02cq08b= | 2,708 | 15 | 78 (4,533,000 FCFA) | 2,615 | 5 | 18,847,105 |
+| 2011-12 3C =ecvmaas3c_p1= | =as03cq08b= | 673 | 0 | 0 | 673 | 7 | 17,379,150 |
+| 2014-15 =ECVMA2_AS02CP1= | =AS02CQ08C= | 2,873 | 3 | 0 | 2,870 | 14 | 28,706,000 |
 
 Every payment is on a line with input used = Oui, so none lacks a row.  Every line with purchased =
 Oui has a payment, and no Non line does.
@@ -6872,60 +6884,84 @@ Oui has a payment, and no Non line does.
 - *Unit of the quantity bought, 2014-15.*  =AS02CQ08B= is served as =Unit_purchased=, in the words of
   =u=, on all 2,872 purchases.  On 143 it is not the unit of use (84 seed, 15 urea, 11 pesticides, 9
   NPK, 6 manure, 5 DAP, 4 herbicides, 3 other phytosanitary, 2 each fungicides, mixed fertilizer and
-  compost; on 2 of them the unit of use is not recorded), most often =Tiya= and =Kg= (40).  =Value_purchased / Quantity_purchased= is a price per
-  =Unit_purchased=, not per =u=.  On 84 of the 143 the two quantities are the same number, so one of
-  the two units may be a slip.  Prices do not settle which: of 95 that can be compared, 42 are
+  compost; on 2 of them the unit of use is not recorded), most often =Tiya= and =Kg= (40).
+  =Value_purchased / Quantity_purchased= is a price per =Unit_purchased=, not per =u=.  On 84 of the
+  143 the two quantities are the same number, so one of the two units may be a slip.  Prices do not settle which: of 95 that can be compared, 42 are
   nearer the usual price in the purchase unit and 52 in the unit of use.  Served as recorded.
 - =AS02CQ08B= also has 9, =Sac=, on 270-8-0 slot 12.  Every purchase answer of that line is the
   missing code (9, 999, 9, 99,999,999), so its unit is not served.
 - *Unit of the quantity bought, 2011-12.*  Not recorded, so =Unit_purchased= is NA.  The form asks for
   the quantity in the unit of use ("même unité qu'en 2C.5b", 3C.5b in 3C), but the next item shows
-  that many of the numbers written are not in that unit.  Do not read the NA as "same unit".
-- *2011-12 quantities bought that look like unit codes.*  Counted are the 3,309 lines with a payment, a
-  unit, and both quantities above zero and not 98, 99, 999 or 9999.  On 881 the quantity bought is
-  not the quantity used, and on 590 of these (255 households) it is exactly the line's unit code: 388
-  of 641 in 2C, 202 of 240 in 3C.  It holds for all eleven codes, the high ones too (8 on 62 of 66
-  litre lines, 9 on 59 of 87 sachet lines).  About 69 would be expected, by how often the same number
-  is bought in that unit on the lines where bought and used agree.  2014-15, whose form has a field
-  for the unit, shows no clear sign of it (65 of 359, about 40 expected).  508 of the 590 can be
-  compared with the usual price: the payment is nearer to it divided by the quantity used on 366, by
-  the quantity bought on 141.  So =Quantity_purchased= is in doubt there, not the payment.  On another
-  212 lines the quantity bought is both the code and the quantity used, and nothing can be said.  13
-  lines of 3C say 99.  Served as recorded.
-- *Same purchase in both seasons.*  *A household total for 2011-12 counts these twice.*  On 244
-  household and input lines both seasons have a payment above zero.  78 of them have the same payment
-  and the same quantity bought: 43 households, 4,533,000 FCFA, which is 26% of the dry season's
-  17,379,150 and 19% of the rainy season's 23,380,105.  44 of the 78 are in three villages (grappes
-  31, 37 and 38).  Chance does not explain them: dealing the dry season's payments out at random
-  among the households with the same input line gives 8 such pairs on average, 15 at most (200 draws).
-  Whether one purchase was written twice is not recorded.
+  that many of the numbers written were not quantities.  Do not read the NA as "same unit".
+- *2011-12 quantities bought that are unit codes (GH #2475).*  Counted are the 3,309 lines with a
+  payment, a unit, and both quantities above zero and not 98, 99, 999 or 9999.  On 881 the quantity
+  bought is not the quantity used, and on 590 of these (255 households) it is exactly the line's unit
+  code: 388 of 641 in 2C, 202 of 240 in 3C.  It holds for all eleven codes, the high ones too (8 on
+  62 of 66 litre lines, 9 on 59 of 87 sachet lines).  2014-15, whose form has a field for the unit,
+  shows no clear sign of it (65 of 359, about 40 expected).  508 of the 590 can be compared with the
+  usual price: the payment is nearer to it divided by the quantity used on 366, by the quantity
+  bought on 141.  So the quantity bought is in doubt there, not the payment.
+  - Served since: =Quantity_purchased= is missing on the 590, and on 13 lines of 3C that say 99, the
+    unit list's code "manquant".  The payment and the quantity used stay.
+  - 30 of the 590 are among the 78 below, rows of 2C whose purchase is missing already.  They carry
+    that key only; their 3C rows carry this one.  So 590 + 13 = 573 rows with this key + 30.
+  - *Some true quantities are lost*, at most about 69 of the 590: so many would be the unit's code
+    anyway, by how often the same number is bought in that unit where bought and used agree.
+  - Not touched: 212 lines where the quantity bought is both the code and the quantity used, so that
+    nothing can be said, and hid 3716 slot 5 of 2C, where it is the code but the payment is 0.
+  - A payment without a quantity bought has no price per unit.  Do not divide it by the quantity
+    used: a household need not have bought all it used.
+- *Same purchase in both seasons.*  On 244 household and input lines both seasons have a payment above
+  zero.  78 of them have the same payment and the same quantity bought: 43 households, 4,533,000
+  FCFA, which is 26% of the dry season's 17,379,150 and 19% of the 23,380,105 recorded for the rainy
+  season.  44 of the 78 are in three villages (grappes 31, 37 and 38).  Chance does not explain them:
+  dealing the dry season's payments out at random among the households with the same input line gives
+  8 such pairs on average, 15 at most (200 draws).  Whether one purchase was written twice is not
+  recorded.
   - The use is the same too: on 71 of the 78 the quantity used, its unit and the crop are equal (39
-    households), on 75 the quantity and unit.  So a total of what was used also counts them twice.
+    households), on 75 the quantity and unit.  Of the 166 other pairs, whose purchases differ, 24 have
+    the same quantity used, unit and crop.
+  - Maintainer, 2026-12-24: "keep for the earlier season, and don't duplicate in later", and the same
+    for the use on the 71.  The earlier season is the dry one, so the 3C row keeps everything.  The 2C
+    row stays, with its input, crop, unit and =Purchased=, and loses the payment, the quantity bought
+    and, on the 71, the quantity used.  The recorded payments of the round add up to 40,759,255 FCFA,
+    the served ones to 36,226,255.
+  - *A missing quantity on such a row is not "not known": it is on the 3C row.*  =nitrogen_kg= adds
+    both seasons, so it now counts this fertilizer once.  20 households have less nitrogen, and the
+    2011-12 total falls from 25,476 to 21,836 kg (14%).  Its report on totals that leave a line out
+    (=attrs['nitrogen_partial_plots']=) counts 12 more households, though the line is only not repeated.
+    =seed_kg= does not change: the 13 seed lines are in units without a weight.  =fertilizer_rate= has
+    no row for 2011-12.
+  - *A few true uses are lost.*  At the share of the 166 (24, or 14%), about 11 of the 78 would have
+    the same use without being copied.
   - The crop does not say which season a repeated purchase belongs to: 18 of the 78 are seed, and
     on 13 the household grew the crop in both seasons.
-  - Which season is earlier: the dry one, 3C, December 2010 to May 2011.  2C is the 2011 rainy
-    season, just begun when it was asked.
-    - Form =ECVMA_Quest_AGR_P1_V10.pdf=, PDF p. 20, 2C.4 and 2C.5 "durant la saison des pluies
-      2011/2012"; PDF p. 25, 3C.4 "durant la contre-saison 2010/2011 (Décembre 2010-Mai 2011)".
-    - =ECVMA_Manuel_Enqueteur_P1_V10.pdf=, PDF p. 83, 2C.5 "pendant la saison des pluies 2011/2012";
-      PDF p. 84, "la dernière saison sèche (décembre 2010/ Mai 2011)"; PDF p. 67, that work was done
-      "entre décembre 2010 et mai 2011 alors que les ménages sont interrogés de juillet à août 2011".
-    - =ECVMA_Information_de_Base_V9_eng.pdf=, PDF p. 5, "The first visit takes place during the
-      planting season"; PDF p. 11 and 12, the visits ran from 18 July to 17 September 2011 and from 3
-      November 2011 to 2 January 2012.  The released files hold no interview date of a household.
-    - The harvest of the same rainy season was asked at the second visit (2E; =as02eq29a= "la saison des
-      pluies 2011"), that of the dry season already at the first (3E).
-    - The answers: credit for 2C's inputs falls due in 2011 on 158 lines, 103 of them October to
-      December, in 2012 on 10, and in 2010 on 2 (=as02cq12a=, =as02cq12b=).  The dry crops were first
-      sown from August 2010 to April 2011 (=as03eq04a=, =as03eq04b=; 529 of 576 lines).
-    - Against it: the French labels of =as02cq05a= and =as02cq05b= ("saison des pluies 2010/2011"; the
-      English file's label says 2011/2012), and one sentence of the manual (PDF p. 83, 2C.4), next to
-      one that says 2011/2012.  Read as slips.
-  - Maintainer, 2026-12-24: "keep for the earlier season, and don't duplicate in later."  Not built
-    yet: both seasons are still served as recorded, until the season meant is confirmed.
+- *Which season is earlier: the dry one*, 3C, December 2010 to May 2011.  2C is the 2011 rainy
+  season, just begun when it was asked.
+  - Form =ECVMA_Quest_AGR_P1_V10.pdf=, PDF p. 20, 2C.4 and 2C.5 "durant la saison des pluies
+    2011/2012"; PDF p. 25, 3C.4 "durant la contre-saison 2010/2011 (Décembre 2010-Mai 2011)".
+  - =ECVMA_Manuel_Enqueteur_P1_V10.pdf=, PDF p. 83, 2C.5 "pendant la saison des pluies 2011/2012";
+    PDF p. 84, "la dernière saison sèche (décembre 2010/ Mai 2011)"; PDF p. 67, that work was done
+    "entre décembre 2010 et mai 2011 alors que les ménages sont interrogés de juillet à août 2011".
+  - =ECVMA_Information_de_Base_V9_eng.pdf=, PDF p. 5, "The first visit takes place during the
+    planting season"; PDF p. 11 and 12, the visits ran from 18 July to 17 September 2011 and from 3
+    November 2011 to 2 January 2012.  The released files hold no interview date of a household.
+  - The dry season's harvest was asked at the first visit already (3E, =ecvmaas3e_p1=), that of the
+    rainy season only at the second (2E, =ecvmaas2e_p2=; =as02eq29a= "la saison des pluies 2011").
+    All 43 households of the repeated purchases have lines in 3E, 34 of them in 2E.
+  - The answers: credit for 2C's inputs falls due in 2011 on 158 lines, 103 of them October to
+    December, in 2012 on 10, and in 2010 on 2 (=as02cq12a=, =as02cq12b=).  The dry crops were first
+    sown from August 2010 to April 2011 (=as03eq04a=, =as03eq04b=; 529 of 576 lines).
+  - *Two slips say otherwise.*  The French labels of =as02cq05a= and =as02cq05b= call 2C "saison des
+    pluies 2010/2011" (the English file's label says 2011/2012, as the form does), and so does one
+    sentence of the manual (PDF p. 83, on 2C.4), next to one that says 2011/2012.  2C is not the rains
+    of 2010: the first visit began in July 2011, and the harvest of 2C's season was asked only at the
+    second, in November.
 - *Far-off amounts.*  191 of 5,765 comparable purchases are 10 or more times above or below the
-  median price per unit of their input, unit and round (62 in 2C, 41 in 3C, 88 in 2014-15).  Most
-  read as a wrong quantity or unit, not a wrong payment.  Served as recorded; listed in
+  median price per unit of their input, unit and round (62 in 2C, 41 in 3C, 88 in 2014-15), counted
+  on the recorded numbers, before the three rules.  Most read as a wrong quantity or unit, not a
+  wrong payment.  On 34 of the 103 of 2011-12 a rule has since made the quantity bought missing; the
+  other 157 are served as recorded.  Listed in
   =.coder/ledger/2395-niger-input-payments/far-off-prices.tsv=.
 - Section 3D (=farm_cost_operands=, 2011-12) is packaging, fuel, water, electricity, insurance,
   interest, taxes, royalties and transport.  It holds no payment for these inputs.  2014-15 also
