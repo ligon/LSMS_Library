@@ -101,6 +101,80 @@ Malawi::people_last7days::partial-sum-hours:
   contents: 'Malawi/_/CONTENTS.org, GH #1967 F'
   since: '2026-12-13'
 
+Malawi::food_acquired::kg-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), and its text states a metric amount ("GRAMS", "500G PACKET"),
+    so the kilograms come from the text. A text that starts with an amount is served as `kg`, with
+    the quantity in kilograms; the others keep their text as `u`, which the library reads. A litre
+    counts as a kilogram, for liquids only. The published file has no figure for this text.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: the answered quantity counts units of the stated size.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2, approved by the maintainer 2026-12-24.
+    - text: eleven unclear spellings are read as listed in SPECIFY_TEXTS ("HALF LITR" as 0.5 litre).
+      basis: modelling-choice
+      evidence: read one by one with food, quantity and price; GH #2457.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::kg-factor-of-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity_kg]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY). Quantity times the published kilograms for the text, by
+    region and food: the file's figure for exactly this text, or that of the listed unit with this
+    name ("PIECE", "PAIL (SMALL)"). A row that sums several lines has the key if one of them was read.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_factor_of_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+    - ihs_foodconversion_factor_2020.region, item_name, unit_code, unit_name, Otherunit, factor
+  assumptions:
+    - text: a text that equals the name of a listed unit means that unit.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2. A name printed with two codes for one food and region is not used.
+    - text: where both exist, the figure printed for the text comes before that of the listed unit (38 lines).
+      basis: modelling-choice
+      evidence: The file prints it for this answer, code 23 with this text. Malawi/_/CONTENTS.org, 2026-12-24.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::volume-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), its text states a volume, and the food is a solid. The
+    quantity is as answered; `u` states the volume in a form that is not read as a weight
+    ("5L BUCKET" is served as "Bucket (Litres: 5)"), and the row has no kilograms.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_volume_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: milk, sour milk, yoghurt, oil, two sauces, honey and drinks are liquids; every other food is a solid.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2 (a volume counts only for liquids); the list is LIQUID_FOODS.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
 Malawi::food_acquired::borrow-ihs5-factor:
   waves: ['2024-25']
   columns: [Quantity_kg]

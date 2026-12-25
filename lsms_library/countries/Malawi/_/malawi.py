@@ -730,7 +730,7 @@ def solid_volume_label(text):
     if (_parse_explicit_metric(label) is None
             or _parse_explicit_metric(label, volume_as_mass=False) is not None):
         return text
-    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*)', label)
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*|MILLI\w*)', label)
     if m is None:
         return text
     unit = 'MILLILITRES' if m.group(2).startswith(('ML', 'MI')) else 'LITRES'
