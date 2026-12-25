@@ -6,21 +6,49 @@ another process had just written and not read yet; that process then served its
 table without the wave.  So a rebuild holds a shared ``flock`` on
 ``var/<table>.build.lock``, the kind ``_country_publication`` uses, until the
 outermost table call returns.  A rebuild that finds nobody else there deletes
-as it always did.
+as it always did. With concurrent readers the path stays in place, even if
+it is stale. A writer can replace the file between a stamp check and unlink.
+The wave read gate rejects the files this call would have removed.
 
 The operating system holds the lock, not the file: a process that ends in any
 way gives it up, and the file may stay or be deleted.  Without a lock (a
 read-only root, a file system with none, or another node where locks are
-local) a rebuild deletes, as before; nothing raises or waits for one.
+local) a rebuild deletes as before. A known exclusive holder gets a short
+grace period. Failure to join it aborts the call before any unlocked launch.
 """
 from contextlib import contextmanager
 import contextvars
 import functools
 import json
 import os
+import threading
 import time
+from typing import NamedTuple
 
-# {lock path: descriptor} of the table call being served, or None outside one.
+
+class _Lease(NamedTuple):
+    fd: int
+    # Under a shared lock a rebuild rejects files at the read gate.
+    # "all" means a repeat descent of our own call, "stale" a peer's build.
+    reject: str | None = None
+
+
+class _Call(dict):
+    """Locks belong to this synchronous call, even if its context is copied."""
+
+    def __init__(self):
+        super().__init__()
+        self.owner = threading.get_ident()
+
+
+def _current():
+    held = _HELD.get()
+    if held is not None and held.owner == threading.get_ident():
+        return held
+    return None
+
+
+# {lock path: lease} of the table call being served, or None outside one.
 # Forked wave workers inherit it: their copies are the same lock.
 _HELD: contextvars.ContextVar = contextvars.ContextVar("lsms_build_turns", default=None)
 # The paths this process's ancestors hold: they wait for it, and are not others.
@@ -42,7 +70,9 @@ def _lock(fd, *, alone: bool) -> bool | None:
 
 def _share(fd) -> bool:
     deadline = time.monotonic() + _WAIT
-    while (got := _lock(fd, alone=False)) is False and time.monotonic() < deadline:
+    while (got := _lock(fd, alone=False)) is False:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Timed out waiting for a wave cache eviction. Retry the table call.")
         time.sleep(0.01)
     return bool(got)
 
@@ -64,31 +94,49 @@ def _ancestors() -> list:
 
 def tell_child(env) -> None:
     """Name the locks held here to a child that builds on our behalf."""
-    if held := _HELD.get():
+    if held := _current():
         env[_ENV] = json.dumps(sorted({*_ancestors(), *map(str, held)}))
+
+
+def deferred(path):
+    """Which hashless files are logically absent for this rebuild?"""
+    held = _current()
+    if held and path in held:
+        return held[path].reject
+    return None
 
 
 @contextmanager
 def rebuild(path):
-    """Join the rebuilds of one table; yield whether another process has one.
+    """Yield whether a peer is active. Only an exclusive holder can unlink.
 
-    The caller deletes inside the block.  If alone, it is locked exclusively
-    there, so nobody can start in between.
+    A repeated descent of the same call or a forked worker must not upgrade
+    a shared descriptor. flock upgrades can drop the existing lock. Treat
+    those wave files as absent locally, just as after an exclusive eviction.
     """
-    held = _HELD.get()
-    fd = held.get(path) if held else None  # a second descent of the same call
+    held = _current()
+    if held and path in held:
+        held[path] = _Lease(held[path].fd, "all")
+        yield False
+        return
+
+    fd = _open(path)
     if fd is None:
-        fd = _open(path)
+        yield False
+        return
     kept = False
     try:
-        alone = None if fd is None else _lock(fd, alone=True)
+        alone = _lock(fd, alone=True)
         shared = alone is False and _share(fd)
-        yield shared and str(path) not in _ancestors()
+        peer = shared and str(path) not in _ancestors()
+        if shared and held is not None:
+            held[path] = _Lease(fd, "stale" if peer else "all")
+        yield peer
         if held is not None and (shared or (alone and _share(fd))):
-            held[path] = fd
+            held.setdefault(path, _Lease(fd))
             kept = True
     finally:
-        if not kept and fd is not None:
+        if not kept:
             if held:
                 held.pop(path, None)
             os.close(fd)
@@ -97,29 +145,35 @@ def rebuild(path):
 @contextmanager
 def _call():
     """One table call; the outermost gives up its locks at the end."""
-    if _HELD.get() is not None:
+    if _current() is not None:
         yield
         return
-    held = {}
+    held = _Call()
     token = _HELD.set(held)
     try:
         yield
     finally:
+        # A scheduled callback may still have a copy of our context. It
+        # must get a new lifetime, even if an fd number has since been reused.
+        held.owner = None
         _HELD.reset(token)
-        for fd in held.values():
-            os.close(fd)
+        while held:
+            _, lease = held.popitem()
+            os.close(lease.fd)
 
 
 @contextmanager
 def launch(path):
     """Hold the lock from a wave script's launch until its file is read."""
     with _call():
-        held = _HELD.get()
+        held = _current()
         if path not in held and (fd := _open(path)) is not None:
-            if _share(fd):
-                held[path] = fd
-            else:
-                os.close(fd)
+            try:
+                if _share(fd):
+                    held[path] = _Lease(fd)
+            finally:
+                if path not in held:
+                    os.close(fd)
         yield
 
 

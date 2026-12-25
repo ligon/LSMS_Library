@@ -13,11 +13,11 @@ file.  With nobody else there a rebuild deletes and builds again, as before:
 the stamp in a file names its inputs, not what its script managed to read.
 """
 import contextvars
-import fcntl
 import multiprocessing
 import os
 from pathlib import Path
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import sys
 
 import pytest
@@ -25,6 +25,9 @@ import yaml
 
 from lsms_library import _build_turns as T, country as C, local_tools as L
 from lsms_library.paths import countries_root, data_root
+
+fcntl = pytest.importorskip("fcntl", reason="requires POSIX file locks")
+
 
 NAME, A, B = "LostWave1748", "2000", "2001"
 SCRIPT = """
@@ -233,23 +236,99 @@ def _holder(lock):
     return process
 
 
-def test_only_a_current_file_is_spared_and_only_while_it_is_used(survey):
+def test_reject_a_stale_file_without_unlinking_a_concurrent_publication(survey):
     survey.facts()
+    survey.script.write_text(SCRIPT.format(wave=B, value=2.0))
     holder = _holder(survey.lock)
     try:
+        # A stale name may refer to a different inode by the time we unlink.
         survey.evict_elsewhere()
-        assert survey.wave_file.exists()
-        good = survey.script.read_text()
-        survey.script.write_text(good + "# edited\n")
+        assert survey.wave_file.is_file()
+        assert not survey.country()._wave_file_is_current(survey.wave_file, "facts")
+        assert survey.facts() == {A: 1.0, B: 2.0}
+        assert survey.country()._wave_file_is_current(survey.wave_file, "facts")
         survey.evict_elsewhere()
-        assert not survey.wave_file.exists()  # its stamp names other inputs
-        survey.script.write_text(good)
-        assert survey.facts() == {A: 1.0, B: 1.0}
+        assert survey.wave_file.is_file()
     finally:
         holder.kill()
         holder.wait()
     survey.evict_elsewhere()
     assert not survey.wave_file.exists()
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_an_exclusive_eviction_never_allows_an_unlocked_launch(survey, monkeypatch, direct):
+    # File locking works here. A slow exclusive holder is different from a
+    # filesystem that does not support locking.
+    survey.lock.parent.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(T, "_WAIT", 0)
+    with survey.lock.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(TimeoutError, match="evict"):
+            if direct:
+                survey.country()[B].grab_data("facts")
+            else:
+                survey.facts([B])
+        assert not survey.wave_file.exists()
+    assert survey.facts([B]) == {B: 1.0}
+
+
+def test_private_producer_cannot_remove_an_ordinary_readers_output(survey):
+    @T.table_call
+    def private_call():
+        country = survey.country()
+        scope = C._OwnedWaveScope(country, "facts", "key", "make", {B: "digest"}, {})
+        token = C._OWNED_WAVE_SCOPE.set(scope)
+        try:
+            country._evict_hashless_wave_caches("facts")
+            # The private producer must still build, even though this public
+            # file is current. It cannot claim credit for the reader's file.
+            assert country[B]._fresh_script_parquet("facts", [survey.wave_file])[:2] == (None, None)
+        finally:
+            C._OWNED_WAVE_SCOPE.reset(token)
+
+    called = survey.after_make(lambda: contextvars.Context().run(private_call))
+    frame = survey.country()[B].grab_data("facts")
+    assert called and frame.x.tolist() == [1.0]
+
+
+def test_a_publication_after_eviction_cannot_replace_a_private_build(survey):
+    @T.table_call
+    def private_call():
+        country = survey.country()
+        scope = C._OwnedWaveScope(country, "facts", "key", "make", {B: "digest"}, {})
+        token = C._OWNED_WAVE_SCOPE.set(scope)
+        try:
+            country._evict_hashless_wave_caches("facts")
+            assert not survey.wave_file.exists()
+            contextvars.Context().run(lambda: survey.country()[B].grab_data("facts"))
+            assert survey.wave_file.is_file()
+            assert country[B]._fresh_script_parquet("facts", [survey.wave_file]) == (None, None, True)
+        finally:
+            C._OWNED_WAVE_SCOPE.reset(token)
+
+    private_call()
+
+
+def test_deferred_eviction_is_local_to_the_rebuild(survey, monkeypatch):
+    survey.facts()
+    country = survey.country()
+    holder = _holder(survey.lock)
+    monkeypatch.setattr(C.Country, "_country_cache_dependencies", {"facts": ["other"]})
+    try:
+        @T.table_call
+        def rebuild():
+            country._evict_hashless_wave_caches("facts")
+            assert survey.wave_file.is_file()
+            path, frame, force = country[B]._fresh_script_parquet("facts", [survey.wave_file])
+            assert path is None and frame is None and force
+
+        rebuild()
+        path, frame, _ = country[B]._fresh_script_parquet("facts", [survey.wave_file])
+        assert path == survey.wave_file and frame.x.tolist() == [1.0]
+    finally:
+        holder.kill()
+        holder.wait()
 
 
 def test_a_table_with_sibling_dependencies_is_never_spared(survey, monkeypatch):
@@ -337,6 +416,51 @@ def test_the_lock_lasts_until_the_outermost_call_returns(tmp_path, fail):
             outer()
     else:
         outer()
+    assert _free(path)
+
+
+def test_a_copied_context_starts_a_new_call_after_its_owner_returns(tmp_path):
+    path = tmp_path / "facts.build.lock"
+    other = tmp_path / "other.build.lock"
+
+    @T.table_call
+    def capture():
+        with T.rebuild(path):
+            pass
+        assert not _free(path)
+        return contextvars.copy_context()
+
+    @T.table_call
+    def later():
+        with T.rebuild(path), T.launch(other):
+            assert not _free(path) and not _free(other)
+
+    context = capture()
+    assert _free(path)
+    for _ in range(2):
+        with (tmp_path / "unrelated").open("w") as unrelated:
+            context.run(later)
+            assert _free(path) and _free(other) and _free(unrelated.name)
+
+
+def test_a_concurrent_thread_with_a_copied_context_is_a_peer(tmp_path):
+    path = tmp_path / "facts.build.lock"
+
+    @T.table_call
+    def peer():
+        with T.rebuild(path) as other:
+            assert other
+
+    @T.table_call
+    def outer():
+        with T.rebuild(path):
+            pass
+        with ThreadPoolExecutor(max_workers=1) as workers:
+            workers.submit(contextvars.copy_context().run, peer).result(timeout=10)
+        assert not _free(path)
+        assert T.deferred(path) is None
+
+    outer()
     assert _free(path)
 
 

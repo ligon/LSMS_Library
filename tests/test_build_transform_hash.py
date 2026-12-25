@@ -961,6 +961,11 @@ def test_wave_read_gates_are_not_folded_into_any_build_fingerprint():
         assert qn not in names, f"wave read gate leaked into the build fingerprint: {qn}"
     grab = inspect.getsource(lsms_library.country.Wave.grab_data)
     assert "self._read_l2_wave_cache(" in grab and "self._fresh_script_parquet(" in grab
+    # GH #1748 checks the stamp here, after the eviction lock is shared.
+    # The helper is now reached from this gate, outside the eviction walk.
+    gate = inspect.getsource(lsms_library.country.Wave._fresh_script_parquet)
+    assert "self.country._wave_file_is_current(" in gate
+    assert "lsms_library.country.Country._wave_file_is_current" not in names
     agg = inspect.getsource(lsms_library.country.Country._aggregate_wave_data)
     assert "self._read_assumed_fresh_cache(" in agg
 
@@ -1017,7 +1022,6 @@ _MECHANISM = (
 # eviction and gave it the build lock.
 _MECHANISM_ONLY_CALLEES = {
     "lsms_library.country.Country._delete_hashless_wave_caches",
-    "lsms_library.country.Country._wave_file_is_current",
     "lsms_library.country._build_lock",
 }
 

@@ -2984,11 +2984,30 @@ class Wave:
         if handed is not None:
             return handed
         expected_wave_hash = self._input_hash(request)
+        deferred = _build_turns.deferred(_build_lock(self.country, request))
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (owned is not None and owned.country is self.country and owned.table == request
+                and self.wave_folder in owned.scripts and self.wave_folder not in owned.artifacts):
+            # A peer can publish even after our exclusive eviction. The private
+            # producer still needs its own output for the GH #1831 guard.
+            deferred = "all"
         force = False
         causes = []
         for candidate in candidates:
             if candidate.exists():
-                if cache_freshness(candidate, expected_wave_hash) == "stale":
+                grade = cache_freshness(candidate, expected_wave_hash)
+                if (deferred is not None and
+                        (grade == "legacy" or (grade == "unverifiable" and
+                                              read_parquet_cache_hash(candidate) is None)) and
+                        (deferred == "all" or
+                         not self.country._wave_file_is_current(candidate, request))):
+                    # Another reader can still need the shared name. Force our
+                    # own production exactly as if the path had been removed,
+                    # including an owned leaf's private handoff (GH #1831).
+                    force = True
+                    causes.append(f"refused {candidate}: deferred wave cache eviction")
+                    continue
+                if grade == "stale":
                     # A producer's own stale key (Uganda crop): refuse, and
                     # force Make so an mtime skip cannot hand it back.
                     _refuse_unbuildable_wave(self, request, candidate,
@@ -7485,18 +7504,19 @@ class Country:
         Stamped parquets, including YAML outputs and the opted-in Uganda
         crop scripts, have their own Wave gates and are left alone.
 
-        While another process rebuilds this table on the same data root, a
-        file whose launch stamp (GH #2079) names the current inputs is left
-        alone too: that process may have just written it and not have read it
-        yet, and deleting it lost the wave (GH #1748, :mod:`._build_turns`).
+        Never unlink while another call holds the shared lock. Even a
+        rejected file could be replaced between inspection and unlink. The
+        wave read gate rejects those files for this call instead (GH #1748).
         """
         if method_name in JSON_CACHE_METHODS:  # committed: no wave file to share
-            return self._delete_hashless_wave_caches(method_name, keep_current=False)
-        with _build_turns.rebuild(_build_lock(self, method_name)) as others:
-            self._delete_hashless_wave_caches(method_name, keep_current=others)
+            return self._delete_hashless_wave_caches(method_name)
+        lock = _build_lock(self, method_name)
+        with _build_turns.rebuild(lock) as others:
+            if not others and _build_turns.deferred(lock) is None:
+                self._delete_hashless_wave_caches(method_name)
 
-    def _delete_hashless_wave_caches(self, method_name: str, *, keep_current: bool) -> None:
-        """The deletion itself; *keep_current* spares files in use elsewhere."""
+    def _delete_hashless_wave_caches(self, method_name: str) -> None:
+        """Physical eviction when there is no concurrent builder."""
         country_root = data_root(self.name)
         # Glob matches round-name dirs too (Nigeria 2012Q3/, 2013Q1/),
         # mirroring clear_cache's discovery.
@@ -7504,8 +7524,7 @@ class Country:
             if p.parent.parent.name in ("_", "var"):
                 continue
             try:
-                if (read_parquet_cache_hash(p) is None
-                        and not (keep_current and self._wave_file_is_current(p, method_name))):
+                if read_parquet_cache_hash(p) is None:
                     p.unlink()
                     logger.debug(f"v0.8.0 evicted hashless stale wave cache: {p}")
             except OSError:

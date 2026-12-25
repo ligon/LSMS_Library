@@ -147,9 +147,13 @@ and, at Country level, the publication path:
       does not touch the wave file). Before a default
       country rebuild descends into wave loading, it still evicts existing
       hashless wave parquets for that table (GH #479). While another process
-      rebuilds the same table on the same data root, those whose launch stamp
-      names the current inputs stay, as that process may not have read them
-      yet (GH #1748; `var/{table}.build.lock`). A producer that writes
+      rebuilds the same table on the same data root, both processes leave
+      wave files in place. A rebuild rejects an unusable file at read time
+      and runs its own producer. It can reuse a peer's result when the
+      launch stamp matches and the table allows that reuse. If an exclusive
+      eviction holds `var/{table}.build.lock` for more than two seconds,
+      a waiting caller raises `TimeoutError` and can retry (GH #1748).
+      A producer that writes
       its own `lsms_cache_hash` (Uganda crop) is checked against it as well.
 - **No computable expected hash.** The gate treats freshness as unverifiable,
   not as a hash mismatch. Other eligibility and read checks still apply.
