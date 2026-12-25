@@ -663,17 +663,22 @@ def test_uganda_harvest_kg_baseline():
     # gains 11,689 household-crop rows and 7,126,356.675454274 kg, and no other
     # wave moves (134,164 -> 156,351; 133,761 -> 155,948; 88,980 -> 100,669).
     # Ruling 2026-12-21 (PR #2206 review, finding 3; GH #2216): 2005-06's Q3d is
-    # served as `KgFactor_raw`, which no rung reads, until #2216's stated-mass
+    # kept off the ladder (in its own column, since removed) until #2216's stated-mass
     # rule lands.  Cold against 3d4b6f0eb (step ug16-f23): the same 156,351
     # rows; 2005-06 harvest_kg 11,689 rows / 7,126,356.675454274 kg ->
     # 8,945 / 3,894,610.460127214 (its 22,187 rows: reported 20,162,
     # survey_median 571, none 1,454 -> metric 14,266, none 7,921); every other
     # wave's harvest_kg is frame-equal.
+    # GH #2216 / #2129 (2026-12-24, cold against 6f641566f): 2005-06's Q3d and
+    # 2009-10's Q6d are `KgFactor`, and a report more than 10x from its label's
+    # stated mass is refused, except a report of exactly 1 below it.  Rows
+    # 97,925 -> 103,386 (2005-06 8,945 -> 11,689, 2009-10 11,589 -> 14,306);
+    # kilograms per wave in `Uganda/_/CONTENTS.org`.
     assert len(cp) == 156_351
     assert (cp.index.get_level_values("plot_id") != "unknown_plot").sum() == 155_948
     # GH #1460, ruled @ligon 2026-11-04: `harvest_kg` excludes `unknown_plot` and
     # reports it, per the consumer rule in lsms_library/data_info.yml.
-    assert len(res) == 97_925
+    assert len(res) == 103_386
     # GH #1968, cold against 41b106c9f. Only 2010-11 gains kilograms.
     # Of 705 gaps, 696 carry zero quantity and nine contribute 251 units.
     unit = ((cp.index.get_level_values("t") == "2010-11")
@@ -689,12 +694,13 @@ def test_uganda_harvest_kg_baseline():
     assert (len(quantity), quantity.eq(0).sum(), quantity.sum()) == (705, 696, 251)
     assert f.loc[served, "kg_per_unit"].eq(20).all()
     # 42,026,694.99297963 + 251 * (20 - 8), + 3,894,610.460127214 for 2005-06
-    # (#2152; 7,126,356.675454274 while Q3d was `KgFactor`, ruling 2026-12-21).
-    assert res["Harvest_kg"].sum() == pytest.approx(45_924_317.45310685, rel=1e-9)
+    # (#2152; 7,126,356.675454274 while Q3d was `KgFactor`, ruling 2026-12-21):
+    # 45,924,317.45310685 until GH #2216 / #2129.
+    assert res["Harvest_kg"].sum() == pytest.approx(52_888_867.01843408, rel=1e-9)
     farm = res.index.get_level_values("plot_id") == "Farm-level"
-    assert (farm.sum(), (res.index.get_level_values("t")[farm] == "2005-06").all()) == (8_945, True)
+    assert (farm.sum(), (res.index.get_level_values("t")[farm] == "2005-06").all()) == (11_689, True)
     assert res.attrs["unknown_plot_excluded"] == {
-        "rows": 403, "rows_with_kg": 304, "kg": pytest.approx(70_277.25)}
+        "rows": 403, "rows_with_kg": 379, "kg": pytest.approx(118_788.8999866858)}
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: Uganda has no `Quantity_kg`.
     # GH #1559 (2026-12-21): `price_implied` joins at 0, off by default; no number moves.
     # GH #2152: the 22,187 2005-06 rows added reported 20,162, survey_median 571,
@@ -702,10 +708,12 @@ def test_uganda_harvest_kg_baseline():
     # Ruling 2026-12-21 (GH #2216): with Q3d raw they add metric 14,266 and
     # none 7,921 instead, and nothing else (was 116,939 / 5,412 / 23,679 /
     # 10,321 / 522 with Q3d as `KgFactor`).
+    # GH #2216 / #2129: both waves' reports on the ladder, 121 refused as
+    # `off_label` (was 96,777 / 4,841 / 37,945 / 16,788 / 439).
     assert res.attrs["kg_factor_sources"] == {
-        "survey_kg": 0, "reported": 96_777, "shipped": 0, "survey_median": 4_841,
-        "metric": 37_945, "inferred": 0, "price_implied": 0, "none": 16_788,
-        "reported_implausible": 439, "shipped_implausible": 0,
+        "survey_kg": 0, "reported": 136_511, "shipped": 0, "survey_median": 6_245,
+        "metric": 8_463, "inferred": 0, "price_implied": 0, "none": 5_132,
+        "reported_implausible": 784, "shipped_implausible": 0,
         "shipped_matched": 0, "declared": 0, "survey_kg_zero": 0}
     # GH #931 (2026-10-19): `declared` joins the dict and NO NUMBER MOVES.
     # Uganda's own `u` table maps nothing to a unit the merged `u_kg` declares

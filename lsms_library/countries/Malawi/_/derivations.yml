@@ -46,6 +46,70 @@
 # summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
 # key: it is the survey's "did not sell", not a sale.
 
+Malawi::interview_date::food-date-year-from-cover:
+  waves: ['2013-14']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2013-14's form records the day and month Module G (food consumption) was
+    started and has no box for the year.  The year is the household's own
+    cover year, Visit 1's or, where that is blank, Visit 2's.  The build stops
+    if the two visits' years differ, or if the published consumption file's
+    year of interview differs.  A date whose day or month is blank or
+    impossible is missing, not padded.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_date_year
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_date_year
+  raw_variables: [hh_g_start_day, hh_g_start_month, hh_a23a_3, hh_a37a_3, intyear]
+  assumptions:
+    - text: The food module was started in the year the household was visited.
+      basis: derived-from-data
+      evidence: >-
+        Every recorded cover year is 2013, at both visits.  The published
+        consumption file (Round 2 (2013) Consumption Aggregate.dta) has
+        intyear, "Year of interview (for consumption)", 2013 for all 4,000
+        households, and its intmonth equals the Module G month for 3,958.
+    - text: Take the year from the cover and state it, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-23. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    3,844 of the 3,997 dates equal one of the household's two recorded visit
+    dates (79 more are one day from one).
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-23'
+
+Malawi::interview_date::food-date-of-named-visit:
+  waves: ['2010-11']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2010-11's food file (Module G) names the visit that collected food and has
+    no date.  The date served is the cover's date of that visit: hh_a23_1 for
+    Visit 1, hh_a23_2 for Visit 2.  The build stops at a visit other than 1 or
+    2, or if a household's food files name two visits.  A visit whose cover
+    date is blank gives no date.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_visit_date
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_visit_date
+  raw_variables: [visit, hh_a23_1, hh_a23_2]
+  assumptions:
+    - text: The food module was asked on the cover's date of the visit it names.
+      basis: derived-from-data
+      evidence: >-
+        visit is labelled "Panel Visit" and has one value per household in
+        hh_mod_g1, hh_mod_g2 and hh_mod_g3, 1 for the cross-section and Panel A
+        and 2 for Panel B.  The information document of 2016 says that half the
+        panel had the full household questionnaire at Visit 1 and the rest at Visit 2.
+    - text: Serve the date and state how it is made, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    The month and year of interview in the panel's published consumption file
+    (Round 1 (2010) Consumption Aggregate.dta) equal the date's for 1,631 of
+    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.  The
+    cover dates the other four on 31 May or 1 June 2011, against August to
+    October 2010 in the consumption file; they are served as recorded.
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-24'
+
 Malawi::plot_features::blank-area-unit-acres:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [AreaSelfReported, Area, AreaUnit]
@@ -1259,3 +1323,48 @@ Malawi::sample::ihps-v-draw-ea:
     2019-20 EA.
   contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)"'
   since: '2026-12-12'
+
+Malawi::household_residence::baseline-distance-band:
+  waves: ['2013-14', '2016-17', '2019-20']
+  columns: [BaselineDistance]
+  rule: >-
+    The panel cover's distance from the household's 2010 location, in kilometres, served
+    as a band.  2013-14 and 2016-17: at most 1 km, over 1 to 5 km, over 5 km, a limit
+    belonging to the nearer band.  2019-20: a 0 is `under 5 km` and anything else, always
+    5 or more, is `5 km or more`.  A panel household with no distance is `unrecorded` and
+    a cross-section household `not applicable`; neither carries this key.
+  function: lsms_library.countries.Malawi._.malawi_household_residence:derive_distance_band
+  inputs: lsms_library.countries.Malawi._.malawi_household_residence:inputs_distance_band
+  raw_variables:
+    - HH_MOD_A_FILT_13.dta (2013-14) y2_hhid, dist_to_IHS3location
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, dist_to_IHS3location
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, dist_to_IHS3location
+  assumptions:
+    - text: >-
+        The distance runs from the household's 2010 location to where it lives now.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf p. 29: a Euclidean distance from the confidential
+        household GPS, "from the original 2010 location to the current location".  A Basic
+        Information Document, not the instrument.  The 2019-20 label says "baseline EA"
+        instead of location.
+    - text: >-
+        A 2019-20 distance of 0 means less than about 5 km, not that the household is
+        where it was.
+      basis: derived-from-data
+      evidence: >-
+        The field is whole kilometres and has nothing between 0 and 5.  Of the 381
+        households the 2016-17 cover puts over 1 and up to 5 km away, and whose 2019-20
+        distance to their 2016 location is recorded as 0, 362 are recorded as 0 km from
+        baseline in 2019-20, 10 as 5 and 9 as more.  The covers also contradict each
+        other: 72 such households were over 5 km away in 2016-17 and are recorded as 0 in
+        2019-20.  They are served as recorded, `under 5 km`.  tests/test_gh2291_malawi_household_residence.py.
+    - text: Three bands, cut at 1 and 5 km, are served instead of the distance.
+      basis: modelling-choice
+      evidence: >-
+        Ruling 24 of 2026-12-23.  1 km is the line cluster_features uses (GH #1260); above
+        5 km the producer gives a household its own offset point (2016 document, p. 29).
+  validated_against: >-
+    tests/test_gh2291_malawi_household_residence.py (counts by wave against the covers).
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-23 -- Distance from the 2010 location (GH #2291)"'
+  since: '2026-12-23'

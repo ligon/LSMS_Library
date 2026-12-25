@@ -3122,18 +3122,27 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
-=plantings= serves every line of the plot-crop roster in 2018-19 and 2019-20:
-=AGSEC4A= for visit A, =AGSEC4B= for visit B.  Question 7 is asked in acres and served
+=plantings= serves the plot-crop roster in every round from 2009-10 to 2019-20 (those
+before 2018-19 since 2026-12-24):
+=AGSEC4A= for visit A, =AGSEC4B= for visit B.  The planted area (Q7; Q8 in 2009-10 and 2010-11) is asked in acres and served
 in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
-Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
+The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recorded.  Guide: =docs/guide/plantings.md=.
 
 *What to know before using it.*
 
+- *Visit A is not one season.*  It is the first season of the year from 2009-10 to
+  2013-14 and the second season of the year before from 2015-16 on
+  (=CROP_VISIT_REFERENCE=).  Match rounds by season, not by visit letter.
 - *Q7 is the plot's area, repeated on every crop of the plot.*  The
   questionnaires (2018-19 =agriculture_qx.pdf= and 2019-20
   =unps2019_20_ag_questionnaire.pdf=, pp. 12 and 23) ask "What was the total area
   of [PLOT] planted?" in acres, and add "ANSWER SHOULD NOT VARY ACROSS CROPS ON THE
-  SAME PLOT".  It never does in these two waves.  A sum over crops double counts.
+  SAME PLOT".  So do the 2011-12 form (PDF pp. 11 and 19) and the 2015-16 form (World
+  Bank catalogue 3460, not held here).  It never does in 2018-19 and 2019-20.  In the
+  three rounds before it does on 231 plots.  The forms of 2009-10 and 2010-11 say that
+  "the total plot area should be entered in column 8 for each crop", and there it varies
+  on 717 plots; see /Uneven plots/ below.  A sum over crops
+  double counts.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
   116 plots of 2018-19 visit A list more than one of them.  =planting_obs= holds the code
   (=reported:crop_code:<n>=), so both rows stay.  Join to =crop_production= on
@@ -3144,13 +3153,96 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 - *A missing share is not a pure stand.*  The form skips Q9 on a pure stand
   (the printed skip is ">> 9.1", but ">>9" on p. 23 of the 2019-20 form).  Visit
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
-  it is served.  The other three visits record no share on a pure stand.
-- *A pure stand can list several crops.*  112 plots do (106 in 2018-19 visit A, 5 in
-  visit B, 1 in 2019-20 visit A), 87 of them under different crop labels.  On 5 plots
-  of 2018-19 the stand itself differs between crops of the plot.  Served as recorded.
+  it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
+  2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  2009-10 and 2010-11
+  record a share on 90 pure-stand lines, 3 of them 100.  The other seven visits record none.
+- *A pure stand can list several crops.*  426 plots do, 146 of them in 2009-10 and
+  2010-11, 133 in 2011-12 and 111 in 2018-19.  On 137 plots the stand itself differs between crops of the
+  plot.  Served as recorded.
 - *Shares are not renormalised.*  See the last two rows below.
 - *Not land held.*  =plot_features= describes parcels, in hectares, and does not
   change.  =plot_id= here is household-parcel-plot, as in =crop_production=.
+
+The rounds of 2009-10 and 2010-11:
+
+| | 2009-10 A | 2009-10 B | 2010-11 A | 2010-11 B |
+|-+-----------+-----------+-----------+-----------|
+| roster lines in the file | 13,987 | 13,422 | 12,191 | 9,878 |
+| left out: no crop and no answer | 1,493 | 2,196 | 0 | 0 |
+| left out: pasture, fallow, bush, natural forest | 319 | 373 | 529 | 457 |
+| lines served | 12,175 | 10,853 | 11,662 | 9,421 |
+| lines with an area | 11,951 | 10,707 | 11,631 | 9,368 |
+| lines on =unknown_plot= | 124 | 234 | 0 | 0 |
+| plots with an area | 7,974 | 7,350 | 7,554 | 6,386 |
+| uneven plots (largest over twice the smallest) | 235 (122) | 216 (116) | 178 (100) | 88 (37) |
+| hectares, one value per even plot, areas under 20 | 2,462 | 2,005 | 2,132 | 1,731 |
+| even plots at 20 hectares or more | 21 | 4 | 6 | 8 |
+| largest area recorded, acres | 200 | 200 | 100 | 260 |
+| mixed-stand lines without a share | 236 | 179 | 83 | 131 |
+| shares above 100 | 1 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,433 | 1,670 | 1,770 | 1,605 |
+| harvested plots with a planted area, percent | 99.2 | 99.2 | 99.1 | 98.7 |
+
+*Land without a crop.*  These two rosters also list pasture (910, 920), fallow (930), bush
+(940) and natural forest trees (950); both forms ask for "fallow land" in the section's
+header.  =plantings= holds land under crops, so the 1,678 lines are left out
+(=Uganda::plantings::land-use-lines-left-out=; =derivation_inputs= returns them).  With one
+area per plot, and plots of 20 hectares or more set aside, they hold 239 and 230 hectares in 2009-10
+and 413 and 311 in 2010-11 (one uneven plot of visit A set aside).  Two codes stay.  960 is "Plantation trees" (139 lines).  990 is "Other
+forest trees" on the code list (2010 manual, Annex 2, PDF p. 31; 48 lines, label =Other
+Forest=).  The list has natural forest trees on their own line, so 990 is read as trees
+the household grows, but the wording does not say that they were planted.
+
+*2009-10 has lines without a plot and codes without a label.*  The 358 lines on
+=unknown_plot= carry a crop code.  They are served even without an area, a stand or a
+share: 253 lines of 2009-10 have a crop and no answer, and =crop_production= has a harvest of
+the same household, crop and visit for 226 of them (218 on the same plot).  Two answered lines
+of visit B hold the codes 20 and 621, which no list has: =unknown_crop= here and in
+=crop_disposition=, but =plot_inputs= serves the code itself as =j=.  Visit B has 219 more
+lines with such codes (42 on most) and no answer; they are left out as empty.
+
+*The share is of the plot.*  Q9 in these two rounds asks "what percentage of intercropped
+area was under this crop?".  The header and the manuals show that it is the share of the plot and adds up to 100
+(2010 manual, PDF p. 19), so it is the same quantity as later.
+
+The rounds of 2011-12, 2013-14 and 2015-16:
+
+| | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
+|-+-----------+-----------+-----------+-----------+-----------+-----------|
+| lines served | 10,938 | 9,060 | 10,550 | 9,144 | 10,823 | 9,691 |
+| lines with an area | 10,938 | 9,032 | 10,550 | 9,133 | 10,823 | 9,678 |
+| plots with an area | 7,153 | 6,222 | 7,247 | 6,586 | 7,508 | 6,628 |
+| uneven plots (largest over twice the smallest) | 11 (6) | 49 (18) | 19 (9) | 67 (28) | 9 (4) | 76 (34) |
+| hectares, one value per even plot, areas under 20 | 2,018 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
+| even plots at 20 hectares or more | 0 | 2 | 4 | 3 | 0 | 1 |
+| largest area recorded, acres | 45 | 80 | 100 | 125 | 25 | 50 |
+| mixed-stand lines without a share | 0 | 1 | 0 | 51 | 0 | 67 |
+| shares above 100 | 0 | 0 | 0 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,607 | 1,209 | 2,886 | 1,618 | 1,888 | 2,227 |
+| harvested plots with a planted area, percent | 99.8 | 99.5 | 99.9 | 99.9 | 100 | 100 |
+
+*Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
+the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
+=quantity_audit=) counts the plots on every read.  Taking the largest, as EPAR does,
+would give the 178 plots of 2010-11 visit A 415 hectares, where their smallest answers
+add up to 43.
+
+*Lines that are hard to key.*
+- Without a parcel or plot number: 372 lines (358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
+  5 in 2015-16), on =unknown_plot= as in =crop_production=.
+- Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
+  code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
+  =plot_inputs= too.
+- A crop listed twice on a plot, or twice by one household without a plot: 98 lines, 40 of them in 2009-10.
+  Eight groups of 2011-12 (17 lines) are code 890, Other Crop, with the name in a text column.  Every one of them has its file row in
+  =planting_obs= (=reported:crop_code:890/row:<file>:<row>=).
+- No crop and no answer: 3,689 lines of 2009-10 and 2 of 2013-14 visit B, left out
+  (=Uganda::plantings::empty-lines-left-out=).
+
+*Crop code 790 is Watermelon.*  The value labels of AGSEC4A and AGSEC4B say so in
+2013-14 and 2015-16, and =harmonize_crop= lacked it.  Eleven roster lines carry it and no
+harvest line does.  =plot_inputs= served those 11 seed rows under =j = '790'= and
+now serves =Watermelon=.
 
 | | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
 |-+-----------+-----------+-----------+-----------|
@@ -3161,8 +3253,8 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 | hectares, one value per plot, areas under 20 | 1,665 | 1,506 | 1,737 | 1,954 |
 | hectares summed over crops, which is wrong | 2,615 | 2,235 | 2,699 | 3,021 |
 | mixed-stand lines without a share | 7 | 23 | 0 | 3 |
-| mixed plots with every share recorded | 1,875 | 1,560 | | |
-| of these, shares add to 100 | 1,804 | 1,213 | | |
+| plots with every line mixed and every share recorded | 1,731 | 1,556 | 1,904 | 2,224 |
+| of these, shares add to 100 | 1,677 | 1,212 | 1,863 | 2,145 |
 
 *Areas that cannot be right.*  2018-19 holds the acres 2017 (three plots, visit A)
 and 2018 (one plot, visit B), about 816 hectares.  They equal the year of the season each visit asks
@@ -3176,17 +3268,29 @@ hectares).  No other plot entry of those households, at either visit, is above 4
 acres.  They are probably errors too, which is again an inference.
 2019-20 has no area above 14 acres (5.7 hectares).
 
-*Other waves are not served.*  The same questions exist, with problems that need a
-decision first.  Plots whose areas disagree across crops, visit A / visit B:
+*2005-06 is not served.*  What differs from the rounds after it:
+- /The question./  "What is the total area of this plot? (in acres)" (questionnaire pp. 6
+  and 10), against "Total area of plot planted" in 2009-10 and 2010-11.
+- /Two areas at visit B./  By GPS (=a4bq3a=) and as the farmer estimates (=a4bq3b=).  On the
+  plots with both, GPS over farmer has a median of 0.83 and quartiles of 0.52 and 1.26.
+- /No plot in the harvest./  It is recorded by household and crop, so the roster joins
+  =crop_production= by household and crop only.
 
-| wave | disagree | other obstacles |
-|------+----------+-----------------|
-| 2015-16 | 9 / 76 | no agriculture questionnaire held; visit B records a share of 100 on 4,210 pure-stand lines; crop code 790 has no label; repeated crop lines |
-| 2013-14 | 19 / 67 | shares up to 609; crop code 790; 100 recorded on some pure stands |
-| 2011-12 | 11 / 49 | repeated crop lines |
-| 2010-11 | 180 / 93 | Q9 asks the share of the /intercropped/ area |
-| 2009-10 | 238 / 219 | as 2010-11; shares up to 500 / 850; many blank plot and crop codes |
-| 2005-06 | 78 / 148 | asks the plot's total area, not the planted area; visit B has a GPS and an estimated one |
+What does not differ:
+- /The manual./  Every agriculture manual held here says "The Enumerator should record the holder's
+  estimates of the size of the plots one by one in acres": 2005-06 (PDF p. 51), 2009-10
+  (World Bank catalogue 1001, p. 65), 2010 (p. 18), 2011-12 (p. 19) and 2019-20 (p. 23).
+  So the manuals do not separate "size of the plot" from "area planted" in any round.
+- /Fallow./  All five manuals put a fallow plot on a line of its own, and so does the 2005-06 file:
+  codes 910 to 950 are on 1,792 lines of visit A and 1,759 of visit B, 1,406 and 1,379 of
+  them fallow.  (This note first said that the 2005-06 area includes fallow.  It does not.)
+- /The size./  Without those lines the median plot is 0.5 acre at both visits, as in 2009-10
+  and 2010-11, and the total of even plots under 20 hectares is 2,184 and 2,379 hectares (farmer's
+  estimate), against 1,731 to 2,462.
+
+The reasons that
+=Country.farm_participation= gives for a wave it does not serve are that table's own;
+=plantings= has no such report, so the reason is here and in the guide.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of
 this table.
@@ -4725,63 +4829,112 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** WAITING No =RecallWindow=, and the window is ITEM-SPECIFIC -- a real gap
+** =RecallWindow= is 30 days on every row, in every round
 
-*Do not read the absent column as "Uganda uses one window".*  An earlier draft
-of this section said exactly that and it is *false*.  The evidence is in the
-=.dta='s own variable labels (=pyreadstat.read_dta(..., metadataonly=True)=,
-2013-14 =GSEC15C.dta=, verbatim):
+/Recorded 2026-12-24.  Until then this section said the window varied by item and was
+unknown./  Every round reads one section, and its heading gives one window:
+"Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
-: h15cq2  In the past [RECALL] did household purchase any [ITEM]?
-: h15cq5  How much came from purchases in the past [RECALL]? VALUE
-: h15cq7  How much came from own-production in the past [RECALL]? VALUE
-: h15cq9  How much came from gifts\in-kind sources in the past [RECALL]? VALUE
+| round   | file      | source (PDF pages)                                                  |
+|---------+-----------+---------------------------------------------------------------------|
+| 2005-06 | =GSEC14B= | household questionnaire pp. 20--21; interviewer manual p. 34        |
+| 2009-10 | =GSEC15c= | no form is held; the catalogue's file description, DDI p. 45 (and p. 15) |
+| 2010-11 | =GSEC15c= | household questionnaire pp. 32--33; manual p. 121                   |
+| 2011-12 | =GSEC15C= | household questionnaire pp. 29--30; manual p. 123                   |
+| 2013-14 | =GSEC15C= | household questionnaire pp. 13--14                                  |
+| 2015-16 | =gsec15c= | household questionnaire pp. 15--16                                  |
+| 2018-19 | =GSEC15C= | household questionnaire pp. 20--22, heading and every question      |
+| 2019-20 | =gsec15c= | household questionnaire pp. 20--22; manual pp. 25--26; basic information document p. 16 |
 
-=[RECALL]= is a *CAPI fill*, exactly like =[ITEM]= beside it: the recall period
-*varies by item* and the label is the un-substituted template.  2011-12 carries
-the identical labels.  So Uganda's non-food module is the same shape as Togo's
-section 9 -- amounts reported over item-specific windows -- and this table sums
-them.
+*The "[RECALL]" in the labels of 2010-11 to 2015-16 is filled by section, not by item.*
+The food file =GSEC15B= has the same words, "How much came from own-production in the past
+[RECALL]?", and its form says 7 days for every food.  The 2010-11 and 2011-12 manuals
+call the two screens "Household Food Consumption in last 7 days" and "FREQUENT NON-FOOD
+EXPENDITURES (1 MONTH)".
 
-The window is *not in the shipped extract*: no wave's file carries a recall
-variable (2013-14 ships =HHID itmcd h15cq2..h15cq10 wgt_X= and nothing else),
-and =nonfood_items.org= has only =Code / Preferred Label / Aggregate Label=.
-2018-19 / 2019-20 dropped the placeholder from the labels entirely (=CEC05.
-Value purchased=), so those waves say even less.
+*Those two manuals contradict themselves on one point.*  Their notes for own production and
+gifts (T6nfQ3, T6nfQ4; pp. 122 and 124) say "during the past 7 days".  The words are the
+food section's, and the general rule one page earlier says 30 days for all three sources.
+The amounts agree with 30 days.  At 7 days, own-produced and free items should fall to about
+a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amounts):
 
-Recovering it means reading the questionnaire item list per wave and adding a
-recall column to =nonfood_items.org=.  =RecallWindow= is declared
-=optional: true= in =lsms_library/data_info.yml= precisely so that can be done
-later without a migration.  *Out of scope for GH #817, which was about shape.*
-Same gap, same class, as Nigeria's =sect8= / =sect11= pooling.
+|                          | 2009-10 | 2010-11 | 2011-12 | 2013-14 |
+|--------------------------+---------+---------+---------+---------|
+| firewood, own production |   8,000 |  10,000 |  12,000 |  12,000 |
+| firewood, free           |   9,000 |  10,000 |  10,000 |  12,000 |
+| washing soap, free       |   2,000 |   2,600 |   4,000 |   4,000 |
 
-*** The 2019-20 PRINTED form states one window for all of Part C -- evidence, not a verdict (2026-09-12)
+A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
+value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-The paragraph above rests on the =[RECALL]= CAPI fill in the 2011-12 /
-2013-14 variable labels.  The 2019-20 household questionnaire
-(=2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf=, pp. 20--22) prints a
-*single* window, on the banner of every Part C page and inside every Part C
-prompt:
+** The health total is not an item (2018-19 and 2019-20)
 
-#+begin_quote
-Part C: Non-Durable Goods and Frequently Purchased Services (During the last 30 days)
-#+end_quote
+/Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
+last is a total of the others.  The value labels do not say so correctly: they call both
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).
 
-#+begin_quote
-CECO 4  How many [CECO 3] of [ITEM] did your household purchased during the
-        last 30 days?
-#+end_quote
+| code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
+|------+----------------------------------------+--------------------------------------+-------------------------------------|
+|  505 | others                                 | "other" in 287 of 325 households     | outpatient care                     |
+|  506 | transport to and from health facility  | "transport" in 547 of 570            | passenger transport by road         |
+|  507 | total                                  | "total" in 1,739 of 1,796            | inpatient care                      |
 
-with Part D printing "(During the last 365 days)" the same way.
+The illness module, =GSEC5= Q12 of 2019-20, asks the same 30-day amounts of each member.  507
+equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,700 of 1,796 in
+2019-20.  The households where it does not:
 
-*This does not settle the question, and does not retire the entry above.*  Two
-readings survive it: the item-specific fill was replaced by a fixed 30-day
-window by 2019-20, or the printed paper form is the *un-substituted template*
-and CAPI still varied the window per item -- which is exactly what made
-=[RECALL]= a placeholder in the first place.  What would settle it is the
-2019-20 CAPI instrument (the item roster with its per-item recall attribute),
-which is not among the shipped documentation.  Until then the window for this
-table stays *recorded as unknown, with this evidence attached*.
+|                                       | 2018-19 | 2019-20 |
+|---------------------------------------+---------+---------|
+| total above its items                 |     145 |      59 |
+| total and no item at all              |      33 |      14 |
+| total below its items                 |      49 |      23 |
+| items and no total (not in the 1,600) |     185 |      16 |
+
+In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
+the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
+
+What the table serves:
+- 507 is not served.  What it holds beyond the items is, as =Health Expenditure, Not Itemised=
+  (=Derivation= =Uganda::nonfood_expenditures::health-not-itemised=).  All totals can be read back with
+  =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
+- 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
+  gives it has no amounts.
+- In 2005-06, 506 is "combined (health + medical care)" on the file (51 rows, UGX 1,439,600) and is
+  not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+  Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** Item codes that no form names
+
+Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
+rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
+is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
+UGX 10,500) have no label and are not on the form either.
+
+** In 2019-20, code 4651 is motorcycle taxi fares
+
+The forms of 2018-19 and 2019-20 print code 465_1 twice: "Maintenance and repair of vehicles,
+motorcycles and bicycles" (p. 21) and "Public transport -- Bodaboda Motorcycle" (p. 22).  The
+file's label for 4651 is the repairs one in both rounds.  In 2019-20 that label is wrong:
+
+|                                        | 2018-19: 4651        | 2019-20: 4624        | 2019-20: 4651               |
+|----------------------------------------+----------------------+----------------------+-----------------------------|
+| rows                                   | 519                  | 493                  | 1,343                       |
+| UGX                                    | 16,355,600           | 15,839,900           | 21,638,500                  |
+| product class in the file              | repair of vehicles   | none                 | passenger transport by road |
+| payers owning a vehicle or bicycle     | 96%                  | 97%                  | 40%                         |
+| ... and all households                 | 40%                  | 39%                  | 39%                         |
+
+So repairs moved to 4624, and 4651 is fares.  Earlier rounds have the fares under 465: 1,183 rows
+and UGX 15,838,000 in 2013-14, 1,226 and 16,638,000 in 2015-16, median 8,000 (10,000 here).
+The wave script serves 4651 as 465, =Public Transport (Bodaboda/Bicycle)=, the name of those
+rounds.  465 itself (bicycle taxis, 47 rows, UGX 814,900) has the same name, as the older rounds do
+not separate the two.  2018-19 keeps 4651 as repairs.
+
+** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
+
+The 2018-19 form lists them (pp. 20--22: 463, 465, 465_1, 108, 109, 467_1, 467_2, 450_1, 451_1, 452_1).
+=GSEC15C= of that round has no amount for any.  In 2019-20 they are UGX 85 million.  So the round's
+total is too low by comparison with the others.
 
 ** =labels='Aggregate'= silently does nothing on this table
 
@@ -8942,8 +9095,8 @@ new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
 4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
 (the line number is unique within a household in both files, so the 187 / 186
 lines that repeat a household-crop-unit-condition stay separate records,
-GH #1198); =u=, =condition=, =Quantity=, =KgFactor_raw= (Q3d; it was
-=KgFactor= until the ruling of 2026-12-21, below), =Quantity_sold=,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor= (Q3d; held in
+=KgFactor_raw= from 2026-12-21 to 2026-12-24, see that entry), =Quantity_sold=,
 =Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
 asks the sold quantity with no unit of its own, and a sold-unit consumer falls
 back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
@@ -8986,7 +9139,8 @@ hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
 told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
 share of zeros (779 against 872).
 
-*Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
+*Q3d was served raw (ruling 2026-12-21).* SUPERSEDED on 2026-12-24 (GH #2216):
+it is =KgFactor= again, and =KgFactor_raw= is gone; see the entry of that date. The review of PR #2206 (finding 3)
 found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
 =KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
 positive Q3d and a unit label that states a mass (=volume_as_mass=False=),
@@ -9100,6 +9254,9 @@ script reads the roster.
 
 * crop_production: KgFactor_raw, 2009-10's harvest factor unread (GH #2129, U8, 2026-12-20)
 
+SUPERSEDED on 2026-12-24: the screen rule asked for below landed (GH #2216), Q6d
+is =KgFactor=, and =KgFactor_raw= is removed.  See the entry of that date.
+
 Ruled by the maintainer on 2026-12-20 (G5 of
 =.coder/ledger/uganda-rulings-20261219.md=), after the 2026-12-19 condition for
 wiring it failed. That condition was that the reported-factor screen reject the
@@ -9144,7 +9301,7 @@ Since the ruling of 2026-12-21 (PR #2206 review), 2005-06's Q3d is served in
 this column too (see the U13 entry); the rule is GH #2216, and both waves are
 to be wired as =KgFactor= when it lands.
 
-=tests/test_gh2129_uganda_kgfactor_raw.py=.
+=tests/test_gh2129_uganda_kgfactor.py=.
 
 * household_characteristics: an unknown age and household size -- not changed (GH #2068, U14, 2026-12-20)
 
@@ -9923,3 +10080,169 @@ Who else it could reach: nobody.  The nearest cases in the raw file, all served 
 - born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
 - born in 2013 with no stated age: 10, already 0 by the nominal year;
 - no usable birth year (201 twice, 31, 1892): 4, still with no age.
+
+* crop_disposition: the uses on the harvest record (GH #2108, 2026-12-23)
+
+Built by =uganda.crop_disposition_for_wave= from AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to
+2019-20.  Rulings @ligon 2026-12-21 (GH #2108; design =SkunkWorks/crop_disposition.org=).  One row per
+harvest record and use the file ships, for every record that answers a use: 130,180 records, 998,546 rows.
+Visits are not calendar seasons (GH #2151).
+
+| use                  | question                                                            |
+|----------------------+---------------------------------------------------------------------|
+| =sold=               | Q7a, value Q8; the sale's own unit and state                        |
+| =given=              | Q12, gifts and payments in kind                                     |
+| =consumed=           | Q13                                                                 |
+| =processed_for_sale= | Q14a                                                                |
+| =animal_feed=        | Q14b, =a5?q114b= in 2011-12 A and in 2015-16 A and B                |
+| =seed=               | Q15                                                                 |
+| =lost=               | Q16, a percentage of the harvest                                    |
+| =stored=             | Q22 in 2009-10 and 2010-11 (Q21 there is the purpose); Q21 from 2011-12 |
+
+Checked against the printed forms of 2010-11, 2011-12, 2013-14, 2018-19 and 2019-20 and the 2009-10
+data description.  The agriculture forms of 2009-10 and 2015-16 are not held here, so here 2015-16 rests on its
+variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45967 and, the manual, 45972; entry
+3460, download 46595).  The review of PR #2405 read them, and they confirm every column.
+
+*A record links to =crop_production= by its keys, but not every one does.*
+
+| wave    | records | in =crop_production= | harvest and sale all blank | crop not known |
+|---------+---------+----------------------+----------------------------+----------------|
+| 2009-10 |  20,519 |               20,461 |                         46 |             12 |
+| 2010-11 |  20,541 |               20,356 |                        185 |              0 |
+| 2011-12 |  19,525 |               19,524 |                          1 |              0 |
+| 2013-14 |  17,290 |               17,276 |                          0 |             14 |
+| 2015-16 |  19,649 |               19,639 |                          0 |             10 |
+| 2018-19 |  15,622 |               15,622 |                          0 |              0 |
+| 2019-20 |  17,034 |               17,034 |                          0 |              0 |
+| all     | 130,180 |              129,912 |                        232 |             36 |
+
+- The 268 without a row there are served here: =crop_production= has no row for a record with no harvest
+  and no sale, nor for one whose crop is blank or not in the crop table (=unknown_crop= here).
+- Six visit-B records of 2019-20 (two households, crop codes 811 and 812, both =Coffee=) share a plot, crop
+  and condition slot.  =crop_production= tells them apart by unit and state, which are columns here, so here
+  they take its suffix for a repeated identity, =/row:<file row>=.  Strip it to link them.
+- =sold= is the sale =crop_production= serves (=Quantity_sold=, =Value_sold=, =Unit_sold=,
+  =Condition_sold=).  Never add the two tables.
+
+*The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
+=harvest-record=).  The manuals of 2010-11 and 2011-12 say so under Q12 only.  The 2019-20 manual names
+both the harvest's and the sale's column there ("6a and 7c").  Of the 3,360 records there with a positive Q12, 1,187 have both units
+and 37 have two different ones (21 in visit A, 16 in visit B), served in the harvest's unit as ruled.
+Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
+
+*Blank is not zero.*  =Response= says =reported= or =blank=.  50 records linked to =crop_production= have a
+positive use and no harvest quantity, and 3 have one beside a harvest of 0.  50 sales have a value and no
+quantity (=blank=, with the =Value=).
+
+*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.  They look like
+damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 162, 163 or 211.  The other two
+(300 and 320) equal what the other uses leave of the harvest, so they are quantities.
+*Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
+one unit throughout), the loss equals that part as a quantity only in 186, as a percentage only in 95, either way in
+29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
+
+*99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
+is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
+where there was no harvest and no loss, the visit-A form (p. 11) does not; 26 of the 28 have a blank harvest
+and no other use; the next largest seed answer is 210.  Not to be confused with Q6's 99999 in 2009-10 (GH #861).
+
+*2018-19 visit A ships only Q7, Q8 and Q12.*  Its form asks the other six uses (pp. 14-15), so they were
+asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs['crop_disposition_uses']=
+carries it.
+
+*=u_native= and =condition_native= are often a bare code*, =UML=<code>=: the 2009-10 and 2010-11 files ship no
+value labels for units or states (all their rows), and later files leave some unit codes unlabelled: 2013-14 (3,392
+rows in visit A, 84 in B), 2015-16 (28) and 2018-19 visit B (1,265).  States too: 2011-12 (18), 2013-14 (214) and
+2015-16 (3,205, nearly all visit B).  =u= and =condition= are decoded through the country's crop tables in every wave.
+
+*The uses overlap*: Q12 includes gifts still expected (three manuals) and Q15 seed still in store (2010-11 manual,
+p. 20, and 2011-12; the 2019-20 manual says only "saved for seed"),
+so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
+one unit throughout (2018-19 visit A left out), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
+every wave.  So the answers are on the scale of the harvest's number, as they should be in its unit.  It is no proof of the
+unit: of 1,594 records whose sale names another unit than the harvest, 80% add up within a tenth too, raw number to
+raw number, so some answers may have been made to add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
+=realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
+four waves, for which none is held (the catalogue's 2009-10 manual says it too, so that wave could be filled).
+
+*Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
+quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
+4 sale values as too high, so every wave raises under =LSMS_QUANTITY_STRICT=1=.
+
+*Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
+for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
+and losses, 133,202 are valued and 36,978 are not.  Weak points:
+- uses are priced in the harvest's unit, which they have only by the ruling above;
+- uses that overlap are each valued, so do not add up the values;
+- kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
+- *a few absurd own-sale prices dominate the totals*.  The valued uses add up to UGX 31.7 billion, and 100 of them
+  hold 73% of it.  The twelve largest hold 67%: they belong to seven households whose own sale is recorded in
+  grams or in a few kilograms (one sold 2 grams of yam for 70,000, so three 50 kg sacks are valued at 5.25 billion;
+  another sold 2 kg of pigeon peas for 560,000).  The rule does not ask whether an own-sale price is plausible.
+  Medians are usable; do not use a total until such prices are screened.  Ethiopia's table has the same problem;
+- *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
+  priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
+Check: on 22,165 records with a sale and a valued use in the same unit (38,967 uses), the price used over the
+record's own sale price has median 1.00, tenth to ninetieth percentile 0.92 to 1.10.  Most of that is the household's own price.
+With each household's sales withheld in turn (five groups, 38,370 uses) it is 1.00, 0.56 to 1.95, and 86% are
+within a factor of two; medians by wave are 1.00 to 1.04.
+
+Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
+(GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.
+
+* 2026-12-24 -- Reported kilograms per unit: 2009-10 and 2005-06 join the ladder, and a report far from its label is refused (GH #2216, #2129)
+
+*The rule* (=transformations._reported_factor_rules=, every country).  A reported
+=KgFactor= or =KgFactor_sold= is refused, with the reason =off_label=, when it is
+more than 10x above or below the mass its unit's label states ("Sack (100 kgs)",
+"Gram").  A label that states only a volume, or no size, is not judged.  A refused
+row goes on down the ladder unchanged: the wave's median report for the unit, then
+the label.  =KgFactor= itself is served as recorded.
+
+*A report of exactly 1 below the band is kept* (ruling @ligon
+2026-12-24, "Option B").  THE IDIOSYNCRASY: on a
+sized sack, a reported 1 usually means that the COUNT is already in kilograms:
+"540 Sack (100 kgs)" of maize at 1 kg a sack is 540 kg, not 54,000.  Of the 27
+such rows here with a count of 50 or more that also sold, 22 sold in =Kg=, against
+191 of 15,340 rows whose sack report agrees with the label.  Refusing them would
+add 1.0 million kg over the eight waves.  They stay named in
+=attrs['kg_used_off_label']= (109 rows here).  LIMIT: 66 of the exact-1 rows have
+a count under 50, where 1 may well be an error; they stay about 44,000 kg light.
+
+*Wiring.*  2009-10's Q6d (=a5aq6d= / =a5bq6d=) and 2005-06's Q3d (=a7aq3d= /
+=a7bq3d=) are =KgFactor=, as in the other six waves.  =KgFactor_raw=, added on
+2026-12-20 and in no release, is removed.
+
+*Measured cold* (against =6f641566f=): =harvest_kg= in million kg.
+
+| wave    | rows before | rows after | before | wired, no rule | wired, rule, 1 refused | served now |
+|---------+-------------+------------+--------+----------------+------------------------+------------|
+| 2005-06 |       8,945 |     11,689 |  3.895 |          7.126 |                  7.207 |      7.161 |
+| 2009-10 |      11,589 |     14,306 |  4.046 |          7.687 |                  7.979 |      7.683 |
+| 2010-11 |      13,888 |     13,888 |  6.914 |          6.914 |                  6.936 |      6.921 |
+| 2011-12 |      14,132 |     14,132 |  8.187 |          8.187 |                  8.313 |      8.189 |
+| 2013-14 |      12,237 |     12,237 |  5.268 |          5.268 |                  5.342 |      5.292 |
+| 2015-16 |      13,579 |     13,579 |  5.165 |          5.165 |                  5.170 |      5.169 |
+| 2018-19 |      12,329 |     12,329 |  6.155 |          6.155 |                  6.333 |      6.155 |
+| 2019-20 |      11,226 |     11,226 |  6.295 |          6.295 |                  6.644 |      6.319 |
+
+=harvest_kg= leaves out =unknown_plot= rows and reports them (GH #1460); that is
+why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
+GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
+exception).  =crop_disposition= reads no reported factor and does not move.
+
+Sold weights (=KgFactor_sold=, 2015-16 only): 6 more are refused (11 -> 17 rejected) and take the sold unit's
+label; the wave's sold kilograms go 2,601,647 -> 2,608,216, and =median_price_valuation='s default is unchanged.
+The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 high, 5 of them already refused;
+35 low); it judges none in 2005-06.
+
+*Some of the new weights are plainly wrong and are served* (2009-10): cabbage
+1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
+40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
+judge them, and neither Site Q nor the price screen of GH #1755 names them.  The
+2009-10 mean parcel yield nearly doubles (2,242 -> 4,435 kg/ha; median 890 ->
+1,458): use the median.
+
+=tests/test_gh2216_off_label_factor.py=, =tests/test_gh2129_uganda_kgfactor.py=.
+Ledger: =.coder/ledger/2216-2129-uganda-kgfactor.md=.
