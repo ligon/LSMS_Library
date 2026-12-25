@@ -255,6 +255,11 @@ Data Scheme:
     Unit_purchased:
       type: str
       optional: true
+    # GH #2214: s16bq09c, the CFA paid for the quantity bought.  Served as
+    # recorded; monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
+      optional: true
     Received_as_gift:
       type: bool
       optional: true

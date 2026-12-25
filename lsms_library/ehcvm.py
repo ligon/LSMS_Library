@@ -1862,9 +1862,6 @@ UNKNOWN_MANURE_CODE = 98
 #: wave's own value labels for the two codes.
 ORGANIC_INPUT_CODES = (1, 2)
 
-#: The source variables the rule reads, in the order of the files.
-UNKNOWN_MANURE_RAW_VARIABLES = ("grappe", "menage", "s16aq24a", "s16bq01", "s16bq03a")
-
 
 class UnknownManureTotalError(Exception):
     """The rule cannot be applied as written: a source read as labels rather than

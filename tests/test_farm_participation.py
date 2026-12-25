@@ -655,18 +655,31 @@ def _wave(cover, outside, not_interviewed, responses, disagreements=None):
 # the comment says so.
 DELIVERED = {
     'Malawi': {
+        # IHS2's gates head the agriculture modules, released together in Filters
+        '2004-05': _wave(11280, 0, 0, {
+            'crops/dimba/agriculture-module/1': {'no': 7630, 'unobserved': 28, 'yes': 3622},
+            'crops/rainy/agriculture-module/1': {
+                'no': 1462, 'no-answer': 3, 'unobserved': 28, 'yes': 9787},
+            'livestock/12_months/agriculture-module/1': {
+                'no': 4191, 'unobserved': 28, 'yes': 7061},
+            'permanent_crops/unstated/agriculture-module/1': {
+                'no': 6728, 'unobserved': 28, 'yes': 4524},
+        }),
         '2010-11': _wave(12271, 0, 0, {
             'crops_or_land/dimba/cover/1': {
                 'no': 7857, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 1166},
             # the note: X03 7,487 / 1,537 + Full_Sample X10 2,611 / 636
             'crops_or_land/rainy/cover/1': {'no': 2173, 'yes': 10098},
             'fishing_or_fish_trading/12_months/cover/1': {'no': 12037, 'yes': 234},
+            # Module R, the agriculture form
+            'livestock/12_months/agriculture-module/1': {
+                'no': 4689, 'no-answer': 2, 'not-asked': 1870, 'yes': 5710},
             'livestock/12_months/cover/1': {'no': 6704, 'yes': 5567},
             'permanent_crops/12_months/cover/1': {
                 'no': 6752, 'no-answer': 1, 'not-asked': 3246, 'unobserved': 1, 'yes': 2271},
             'permanent_crops/6_months/cover/1': {
                 'no': 2799, 'not-asked': 9021, 'unobserved': 3, 'yes': 448},
-        }),
+        }, {'livestock/12_months': {'agriculture-module@1|cover@1': 407}}),
         '2013-14': _wave(4000, 0, 0, {
             # 17 interview_status 5 households (14 No, 3 blank) unobserved
             'crops/dimba/cover/2': {'no': 3176, 'unobserved': 17, 'yes': 807},
@@ -674,9 +687,11 @@ DELIVERED = {
             # the note: X16 blank on Panel B, X22 blank on Panel A
             'fishing_or_fish_trading/12_months/cover/1': {'no': 2001, 'not-asked': 1967, 'yes': 32},
             'fishing_or_fish_trading/12_months/cover/2': {'no': 1941, 'not-asked': 2033, 'yes': 26},
+            'livestock/12_months/agriculture-module/1': {
+                'no': 1252, 'no-answer': 79, 'not-asked': 781, 'yes': 1888},
             'livestock/12_months/cover/1': {'no': 2093, 'no-answer': 1, 'yes': 1906},
             'permanent_crops/12_months/cover/2': {'no': 2532, 'unobserved': 17, 'yes': 1451},
-        }),
+        }, {'livestock/12_months': {'agriculture-module@1|cover@1': 2}}),
         '2016-17': _wave(14955, 0, 0, {
             'crops/dimba/cover/2': {'no': 2070, 'not-asked': 12447, 'unobserved': 22, 'yes': 416},
             'crops_or_land/dimba/cover/1': {'no': 11371, 'not-asked': 2508, 'yes': 1076},
@@ -893,6 +908,14 @@ def test_tanzania_seasons(tanzania):
         '2012-13': ['long rainy season 2012'], '2014-15': ['long rainy season 2014']}
     short = tanzania[tanzania['reference'].eq('short_rainy') & tanzania['t'].eq('2020-21')]
     assert short['Season'].value_counts().to_dict() == {'OCT-DEC 2019': 971, 'OCT-DEC 2020': 1856}
+    first = tanzania[tanzania['reference'].eq('short_rainy') & tanzania['t'].eq('2008-09')]
+    assert set(first['Season']) == {'short rainy season 2008'} and len(first) == 3265
+
+
+@pytest.mark.requires_s3
+def test_tanzania_asks_about_no_earlier_season(tanzania):
+    # Every question is about now, the last 12 months or one season.
+    assert tanzania['Retrospective'].notna().all() and not tanzania['Retrospective'].any()
 
 
 @pytest.mark.requires_s3

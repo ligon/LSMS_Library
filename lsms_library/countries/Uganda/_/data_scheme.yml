@@ -451,14 +451,15 @@ Data Scheme:
     source_variable: str
   plantings:
     # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
-    # 2009-10 to 2019-20.  One row per crop listed on a plot at a visit,
+    # 2005-06 to 2019-20.  One row per crop listed on a plot at a visit,
     # harvested or not; the fallow, pasture, bush and natural forest lines of
-    # 2009-10 and 2010-11 are left out.  PlotAreaPlanted is the whole PLOT's planted area in
+    # 2005-06, 2009-10 and 2010-11, and six such lines of 2011-12, are left out.  PlotAreaPlanted is the whole PLOT's planted area in
     # HECTARES (asked in acres, AreaUnit), repeated on each of its crops:
-    # never sum it over crops.  Before 2018-19 the crops of 948 plots
+    # never sum it over crops.  Before 2018-19 the crops of 1,141 plots
     # carry different areas; UnevenPlotAreaWarning counts them.
     # planting_obs is `reported:crop_code:<n>`, the roster's crop code (with the file row on a repeated line).  Join to crop_production
-    # on (t, i, plot_id, j, season).  See uganda.plantings_for_wave, CONTENTS.org
+    # on (t, i, plot_id, j, season); 2005-06 only on (t, i, j, season), because its
+    # harvest has no plot.  See uganda.plantings_for_wave, CONTENTS.org
     # and docs/guide/plantings.md.
     index: (t, i, plot_id, j, season, planting_obs)
     PlotAreaPlanted: float
@@ -731,11 +732,34 @@ Data Scheme:
     # unchanged.  Rows exist only where a household reported the item
     # (sparsity convention); the old `fillna(0)` is gone.
     #
-    # RecallWindow is '30 days' on every row.  Every round reads one section,
-    # headed "(During the last 30 days)" on the form.  The 365-day section
-    # (GSEC14C / GSEC15D) is not in this table.  Sources by round, and what the
-    # "[RECALL]" in the files' labels is: _/CONTENTS.org, "RecallWindow is 30 days".
+    # RecallWindow is '30 days' on the rows of that section and '12 months' on
+    # those of GSEC14C / GSEC15D, headed "(During the last 365 days)", whose `j`
+    # is the `nonfood_items_365.org` Preferred Label.  No label is in both.
+    # Sources by round: _/CONTENTS.org, "RecallWindow by section".
     index: (t, i, j)
     Expenditure: float
     RecallWindow: str
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, wave and participation question: the
+    # household form's link section (18 in 2005-06, 19 after), the crop gates
+    # of the agriculture form (4A / 4B Q1, one season and visit each) and the
+    # gates of its three animal sections.  A No to one is never "does not
+    # farm".  Mapping: _/uganda_participation.py and SkunkWorks/
+    # farm_participation.org; wordings, counts and what is not served:
+    # _/CONTENTS.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

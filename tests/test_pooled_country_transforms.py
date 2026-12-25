@@ -24,6 +24,7 @@ import pytest
 from lsms_library import (cluster_agreement, crop_disposition, crop_valuation, demands,
                           farm_participation, food_audit, local_tools,
                           quantity_audit, transformations as T, visualizations)
+from tests.test_gh2015_crop_valuation import FakeCountry
 
 MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
            'farm_participation', 'food_audit', 'demands', 'visualizations',
@@ -122,6 +123,14 @@ def crop_factor(k):
 
 def crop_survey(k):
     return crop(k).assign(Quantity_kg=lambda d: d.Quantity * 3)
+
+
+def uses(k):
+    return _frame([dict(t=WAVE, v=f'v{h % 2}', i=f'h{h}', crop='Maize', use=use, Quantity=2.,
+                        u='Tas', condition='Grain', Quantity_kg=np.nan, Response='reported',
+                        Value=2. * k if use == 'sold' else np.nan, source_variable='q')
+                   for h in range(12) for use in ('sold', 'stored')],
+                  ['t', 'v', 'i', 'crop', 'use'])
 
 
 def inputs(k):
@@ -299,6 +308,8 @@ REFUSES = {
     'count_agreement': (roster, lambda d: cluster_agreement.count_agreement(
         d.assign(Latitude=1., Longitude=2.))),
     'panel_attrition': (labor, lambda d: local_tools.panel_attrition(d, [WAVE])),   # local_tools
+    'value_disposition': (uses, lambda d: crop_valuation.value_disposition(
+        FakeCountry('Mali'), d)),
 }
 
 #: name -> why no pooled call is made here.
@@ -328,7 +339,7 @@ OTHER = {
     **dict.fromkeys(['age_intervals', 'dummies', 'format_interval', 'is_use_answer_label'],
                     'no survey table'),
     **dict.fromkeys(['legacy_area_output', 'legacy_locality', 'pp_ph_area_t', 'main',
-                     'value_disposition', 'unlist_derivations', 'settle_derivations',
+                     'unlist_derivations', 'settle_derivations',
                      'last_purchase_screen', 'section_7b_unit_labels', 'attach_attrs',
                      'ehcvm_unit_weight_spread', 'load_spine', 'load_not_served',
                      'report_not_served'], 'one country, named'),

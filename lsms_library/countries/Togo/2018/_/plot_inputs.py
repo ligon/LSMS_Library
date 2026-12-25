@@ -24,7 +24,10 @@ Received_as_gift / Quantity_received_as_gift, as Togo 2021-22 and Burkina Faso
 (GH #1188) serve them.  Each acquisition unit is decoded from its OWN value
 labels (s16bq09b has a 12-answer card, s16bq07b and s16bq03b five) and served
 in the vocabulary the API serves `u` in (ehcvm.served_unit_labels, as 2021-22).
-`u` still describes the quantity USED.  s16bq09c (purchase value) is not read.
+`u` still describes the quantity USED.
+s16bq09c, the CFA paid for the quantity bought, is Value_purchased (GH #2214, on
+Niger's ruling U11): as recorded, monetary, never masked with a quantity code, and
+never a reason to serve a row.
 
 *** TOGO PATH / WAVE QUIRKS: source in 2018/Data1/; wave dir 2018; code
 suffix tgo2018; t='2018'; standardized module (NOT Togo_survey2018_*). ***
@@ -122,7 +125,7 @@ def _finish_plot_inputs(df, t):
     columns, fill the CROP_NA / UNIT_NA sentinels so every index level is
     non-null, drop rows with no input identity, build the
     (t, i, input, crop, u) index."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased', 'Quantity_received_as_gift']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -142,7 +145,7 @@ def _finish_plot_inputs(df, t):
     df['u'] = df['u'].astype('string').fillna(UNIT_NA)
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
-            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift',
             'Unit_received_as_gift']
     df = df[[c for c in keep if c in df.columns]]
@@ -180,6 +183,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,

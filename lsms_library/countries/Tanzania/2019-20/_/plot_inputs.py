@@ -17,6 +17,7 @@ import sys
 sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
 from tanzania import plot_inputs_for_wave
+from tanzania_input_payments import with_payments
 
 
 sec3a = get_dataframe('../Data/AG_SEC_3A.dta', convert_categoricals=False)
@@ -25,6 +26,7 @@ sec4a = get_dataframe('../Data/AG_SEC_4A.dta', convert_categoricals=False)
 colmap = dict(hhid='sdd_hhid', plot='plotnum', crop='cropid')
 
 df = plot_inputs_for_wave('2019-20', sec3a, sec4a, colmap)
+df = with_payments(df, '2019-20', sec3a, sec4a, colmap)
 assert df.index.is_unique, "plot_inputs 2019-20: (t,i,plot_id,input,crop,u,input_obs) not unique"
 assert len(df) > 0
 to_parquet(df, 'plot_inputs.parquet')
