@@ -2632,9 +2632,11 @@ needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51
 *Payments that look wrong are served as recorded.*  Against the usual price of the same input, crop
 and unit in the same wave (at least 5 purchases), 10 / 74 payments are 10 times too high or more and
 19 / 118 are a tenth or less.
-- *18 purchases in kilograms are about 1,000 times too low*, such as 50 kg of DAP for 70 shillings:
-  7 in 2019-20 and 11 in 2020-21.  Most of them become ordinary prices when multiplied by 1,000, so they were
-  probably entered in thousands.  Malawi has the same pattern.
+- *20 payments below 1,000 shillings, for an input in kilograms, are less than a hundredth of the usual price*
+  (6 / 14).  Malawi has the same pattern.
+  - 12 were probably entered in thousands (5 / 7): 50 kg of DAP for 70 shillings, where 70,000 is usual.  Times
+    1,000 they cost 0.7 to 1.3 times the usual price.
+  - On five the payment repeats the quantity (3 kg, 3 shillings).  Three fit neither.
 - Many of the others are herbicide and pesticide whose unit looks wrong (500 "litres" for 13,000 shillings, 10
   "millilitres" for 5,000), and seed whose unit is =Unknown=.
 - *No group of payments 100 or 1,000 times too high was found*, unlike Ethiopia's 2015-16.  20 payments, all

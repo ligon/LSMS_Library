@@ -47,7 +47,8 @@ listed, not decided.
 2. The short rains of both waves have 122 and 676 payments; the table holds the long rains only.
 3. The same payment stands on several plots for 173 of 685 household-inputs.  It may be one payment written more
    than once: 5.5 million of 183.3 million shillings.  Served on each plot, as the form asks.
-4. 18 payments look 1,000 times too small (Malawi has 50).  Served as recorded.
+4. 12 payments were probably entered in thousands: times 1,000 they cost 0.7 to 1.3 times the usual price.  Malawi
+   has 50 of fertilizer and 13 of seed, and the same answer should hold here.  Served as recorded.
 
 ## §7 Measurements
 
@@ -62,7 +63,9 @@ Checks, at `242fd5d4d`, the merge of development `dc34b5ec0`, unless a line says
 - **Reports**: grain, quantity, null and missing-code reports are the same.
 - **Hashes**, base against head: 28 of 591 tables and 168 of 2,506 waves move, all of them Tanzania's;
   no build or framework fingerprint moves.  The control, an unused constant added to the new module, moves the
-  same 28 and 168.  The later merge of development `76ab97eab` moves none of Tanzania's.
+  same 28 and 168.  Development was merged twice more: `76ab97eab` moves none of Tanzania's hashes;
+  `b5cbfe7a4` changes Tanzania's certificates in `plot_features`, not this table (a build at `ca7774740` gives the same
+  `plot_inputs`).
 - **Tests that changed, with data**, through the CI wrapper at `dbb7a1a36`: 2 files, 19 run and
   passed, none skipped.
 - **Other tests that read this table**, with data (at `7f89dc45b`): 179 passed, 11 skipped (the caches of three
@@ -71,8 +74,8 @@ Checks, at `242fd5d4d`, the merge of development `dc34b5ec0`, unless a line says
 - **Unit tier**, whole suite with no credentials: 23,775 passed, 7,638 skipped, 7 failed.  All seven are time
   limits on a loaded node, in `test_pr_docs_lane.py` and `test_malawi_xs_d50_plot_labor.py`.  Run again alone, the two
   files pass (20 tests).
-- **`git merge-tree`**: clean against development `76ab97eab` and #2408, #2428, #2441, #2446 and #2450.  #2447
-  conflicts in Tanzania's `CONTENTS.org`, as it does with development itself; keep both sides.
+- **`git merge-tree`**: the head with development `b5cbfe7a4` is clean against #2408, #2428, #2441, #2446, #2454,
+  #2474 and #2476.  #2447 conflicts in Tanzania's `CONTENTS.org`; keep both sides.
 - **Payments too large**: the rule used for Ethiopia finds no group in either wave (`CONTENTS.org`).
 
 Not checked: the World Bank panel and EPAR for the same payments.
@@ -93,7 +96,7 @@ Not checked: the World Bank panel and EPAR for the same payments.
 > - In 173 cases a household has the same payment for an input on two or more plots.  The survey asks per plot, and the
 >   amounts per hectare fit a payment for each plot better, so each is served.  If each case were one payment
 >   written several times, 5.5 million shillings (3%) would be counted more than once.
-> - 18 payments look 1,000 times too small and are served as recorded.
+> - 12 payments were probably entered in thousands.  They are served as recorded.
 > - Not in this table before or now: the short rains, and the four rounds of 2008-15.
 >
 > Every row and every other column is unchanged, and so is every other table.  The tests compare every payment
