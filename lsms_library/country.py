@@ -59,7 +59,7 @@ from .local_tools import (
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
     _read_script_wave_parquet,
-    _WAVE_STAMP_ENV, _WAVE_STAMP_SCOPE,
+    _WAVE_STAMP_ENV, _WAVE_STAMP_SCOPE, _WAVE_STAMP_KEY,
     _read_open_country_parquet_cache,
     _NIGERIA_W5_DATE_COLUMNS_KEY,
     _CountryCacheFooter,
@@ -7595,7 +7595,7 @@ class Country:
             except OSError:
                 pass
 
-    def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
+    def _wave_file_is_current(self, path: Path, method_name: str, *, footer=None) -> bool:
         """Does *path*'s launch stamp name the current inputs of all its visits?
 
         The stamp names inputs, not what the script managed to read, so this
@@ -7619,12 +7619,13 @@ class Country:
                   if self.wave_folder_map.get(w, w) == folder
                   and method_name in self[w].data_scheme]
         try:
-            with open(path, "rb") as stream:
-                footer = _CountryCacheFooter(stream)
-                return bool(visits) and all(
-                    _script_wave_key(visit, method_name) is not None
-                    and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
-                    for visit in visits)
+            if footer is None:
+                with open(path, "rb") as stream:
+                    footer = _CountryCacheFooter(stream)
+            return bool(visits) and all(
+                _script_wave_key(visit, method_name) is not None
+                and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
+                for visit in visits)
         except (OSError, ValueError):  # unreadable: evict it, as before
             return False
 
@@ -9319,18 +9320,27 @@ class Country:
 
             def produced_candidate(prior):
                 for candidate in unique_candidates:
+                    shared = (legacy_wave and candidate != country_output
+                              and len(_logical_folder_visits(self, wave_folder)) > 1)
+                    if shared:
+                        # #1829 keeps a private copy for this mixed request.
+                        # A peer may remove or replace the public path even
+                        # after Make succeeds. Check our own output first.
+                        outputs = _PROVEN_WAVE_OUTPUTS.get()
+                        key = (self.name, method_name, str(candidate.absolute()))
+                        held = outputs.get(key) if outputs else None
+                        if held is not None and held.is_file():
+                            return read_output(held, True, sibling=True, retained=True)
                     current = output_identity(candidate)
                     if current is None:
                         continue
-                    # A mixed PP/PH request can legitimately reuse its
-                    # shared physical output (#1829). A file first written
-                    # by an intervening failed recipe cannot qualify.
-                    sibling = (legacy_wave and candidate != country_output
-                               and current == initial_wave)
+                    # An unchanged shared file can serve the sibling visit.
+                    # An intervening failed recipe cannot qualify its output.
+                    sibling = shared and current == initial_wave
                     produced = sibling or current != prior.get(candidate)
                     if legacy_wave and not produced:
                         continue
-                    answer = read_output(candidate, produced)
+                    answer = read_output(candidate, produced, sibling=sibling)
                     if answer is not None:
                         return answer
                 return None  # keep trying later targets and the private handoff
@@ -9507,7 +9517,7 @@ class Country:
             if build_root is None:
                 warm_script_sources(method_name, wave=wave)
 
-            def read_output(output_path, produced, *, retained=False):
+            def read_output(output_path, produced, *, retained=False, sibling=False):
                 if _path_only:
                     return output_path
                 if output_path.suffix == ".json":
@@ -9515,15 +9525,32 @@ class Country:
                         return result(json.load(json_file), produced)
                 country_candidate = legacy_wave and output_path == country_output
                 footer = None
-                if country_candidate:
-                    # A peer may publish a different subset during our
-                    # invocation. Check coverage and rows on one descriptor.
-                    # Newly written country files can lack a manifest (#1590).
+                if legacy_wave:
+                    # A peer can publish a different wave or a build from
+                    # different inputs while our script exits successfully
+                    # without writing anything. Admit and read the same file.
                     with output_path.open("rb") as stream:
                         footer = _CountryCacheFooter(stream)
-                        covered = footer._country_coverage_manifest()
-                        if covered is not None and str(wave) not in covered:
-                            return None
+                        if country_candidate:
+                            covered = footer._country_coverage_manifest()
+                            if covered is not None and str(wave) not in covered:
+                                return None
+                            if _CACHE_HASH_KEY in footer.metadata:
+                                expected = self._table_cache_hash(method_name, list(self.waves))
+                                if footer._country_hash_grade(expected) != "fresh":
+                                    return None
+                        elif sibling and not retained:
+                            # Shared PP/PH output is eligible only when all
+                            # its visits still match the launch stamp (#1829).
+                            if not self._wave_file_is_current(output_path, method_name, footer=footer):
+                                return None
+                        elif sibling or _WAVE_STAMP_KEY in footer.metadata:
+                            if _wave_stamp_refusal(footer, self[wave], method_name, after_build=True):
+                                return None
+                        elif _CACHE_HASH_KEY in footer.metadata:
+                            expected = self[wave]._input_hash(method_name)
+                            if footer._country_hash_grade(expected) != "fresh":
+                                return None
                         df_local, error, _ = _read_open_country_parquet_cache(output_path, stream)
                         if error is not None:
                             raise error
@@ -9537,19 +9564,25 @@ class Country:
                     has_t = 't' in mapped.index.names
                     observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
                     if country_candidate:
-                        if covered is None and (
-                                not len(mapped) or (has_t and str(wave) not in observed)):
-                            return None  # unmarked empty or another visit
-                    elif has_t:
-                        # An empty visit can share a physical file with its
-                        # other visits. A different folder cannot prove it.
-                        if not observed <= _logical_folder_visits(self, wave_folder):
+                        if covered is None and (not len(mapped)
+                                or (has_t and str(wave) not in observed)
+                                or (not has_t and len(self.waves) > 1)):
+                            return None  # unmarked empty or no evidence of this visit
+                    elif has_t and not observed <= _logical_folder_visits(self, wave_folder):
+                        return None  # an output from a different physical folder
+                    if not len(mapped):
+                        # Even a newly written empty parquet must answer
+                        # this table before it can earn wave coverage.
+                        levels = set(mapped.index.names)
+                        if not country_candidate and len(_logical_folder_visits(self, wave_folder)) == 1:
+                            # _normalize_dataframe_index supplies t when the
+                            # folder identifies a single wave (#1748).
+                            levels.add('t')
+                        present = levels | set(mapped.columns)
+                        if (not set(_declared_index_levels(scheme_entry)) <= levels
+                                or not set(_required_scheme_columns(scheme_entry)) <= present):
                             return None
-                        if retained and not len(mapped):
-                            present = set(mapped.columns) | set(mapped.index.names)
-                            retained_empty = (set(_declared_index_levels(scheme_entry))
-                                              <= set(mapped.index.names)
-                                              and set(_required_scheme_columns(scheme_entry)) <= present)
+                        retained_empty = retained
                 # Replay only a result this invocation will actually use.
                 _replay_wave_stamp(output_path, self.name, method_name, wave,
                                    footer=footer, physical_rows=len(df_local))

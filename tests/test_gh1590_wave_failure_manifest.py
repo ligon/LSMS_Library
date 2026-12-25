@@ -813,3 +813,93 @@ def test_script_year_matches_the_served_wave_and_warm_subset(
     survey.getters.clear()
     assert survey.load([BAD]).x.tolist() == [7.0]
     assert not survey.getters
+
+
+@pytest.mark.parametrize('output', ['public', 'retained'])
+@pytest.mark.parametrize('missing', ['i', 'x', 'all'])
+def test_unrelated_empty_parquet_cannot_complete_a_wave(survey, monkeypatch, output, missing):
+    survey.script()
+    survey.fault = 'missing'
+
+    def empty_file(argv, *, env, **kwargs):
+        data = pd.DataFrame({'t': [BAD], 'i': ['row'], 'x': [1.]})
+        if missing == 'all':
+            frame = pd.DataFrame()
+        else:
+            frame = data.set_index(['t', 'i']).rename_axis(
+                index={'i': 'q'} if missing == 'i' else {}).rename(
+                columns={'x': 'z'} if missing == 'x' else {}).iloc[:0]
+        path = (Path(env[C._WAVE_RESULT]) if output == 'retained' else
+                survey.cache.parent.parent / BAD / '_' / 'facts.parquet')
+        path.parent.mkdir(exist_ok=True, parents=True)
+        L.to_parquet(frame, path, absolute_path=True)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(C.subprocess, 'run', empty_file)
+    with pytest.raises(C.LostWaveError) as exc:
+        survey.load([GOOD, BAD])
+    assert exc.value.waves == (BAD,)
+    if survey.cache.exists():
+        assert BAD not in L.read_parquet_cache_waves(survey.cache)
+
+
+@pytest.mark.parametrize('candidate', ['foreign', 'foreign-empty', 'undated', 'current'])
+def test_legacy_wave_checks_the_country_publication_before_reusing_it(
+        survey, monkeypatch, candidate):
+    survey.script()
+    survey.fault = 'missing'
+    expected = survey.country()._table_cache_hash('facts', [GOOD, BAD])
+    assert expected
+
+    def publish(argv, **kwargs):
+        # A second process completes its own B while our script exits
+        # successfully without writing a wave file.
+        other = pd.DataFrame({'t': [BAD], 'i': ['row'], 'x': [88.]}).set_index(['t', 'i'])
+        markers = {'cache_hash': expected if candidate == 'current' else 'other-inputs',
+                   'cache_waves': [BAD]}
+        if candidate == 'foreign-empty':
+            other = other.iloc[:0]
+        elif candidate == 'undated':
+            other = other.droplevel('t')
+            markers = {}
+        survey.cache.parent.mkdir(exist_ok=True, parents=True)
+        L.to_parquet(other, survey.cache, absolute_path=True, **markers)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(C.subprocess, 'run', publish)
+    if candidate == 'current':
+        out = survey.load([GOOD, BAD])
+        assert out.xs(BAD, level='t').x.tolist() == [88.]
+    else:
+        with pytest.raises(C.LostWaveError) as exc:
+            survey.load([GOOD, BAD])
+        assert exc.value.waves == (BAD,)
+        if survey.cache.exists() and L.read_parquet_cache_hash(survey.cache) == expected:
+            assert L.read_parquet_cache_waves(survey.cache) == [GOOD]
+            assert set(L.get_dataframe(survey.cache).index.unique('t')) == {GOOD}
+
+
+@pytest.mark.parametrize('shared', [False, True])
+def test_only_a_single_visit_folder_supplies_the_year_on_an_empty_wave(
+        survey, monkeypatch, shared):
+    survey.script()
+    survey.fault = 'missing'
+    if shared:
+        path = survey.country_path / '_/data_scheme.yml'
+        schema = yaml.safe_load(path.read_text())
+        schema['wave_folder_map'] = {EMPTY: BAD}
+        path.write_text(yaml.safe_dump(schema))
+
+    def empty_file(argv, *, env, **kwargs):
+        frame = pd.DataFrame({'i': ['row'], 'x': [1.]}).set_index('i').iloc[:0]
+        L.to_parquet(frame, Path(env[C._WAVE_RESULT]), absolute_path=True)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(C.subprocess, 'run', empty_file)
+    if shared:
+        with pytest.raises(C.LostWaveError) as exc:
+            survey.load([GOOD, BAD])
+        assert exc.value.waves == (BAD,)
+    else:
+        assert set(survey.load([GOOD, BAD]).index.unique('t')) == {GOOD}
+        assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]

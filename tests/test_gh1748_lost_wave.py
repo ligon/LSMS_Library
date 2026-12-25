@@ -749,3 +749,36 @@ def test_a_physical_integer_year_matches_a_logical_string_wave(survey):
     assert direct.x.tolist() == [3.0]
     assert survey.facts() == {A: 1.0, B: 3.0}
     assert survey.facts([B]) == {B: 3.0}
+
+
+@pytest.mark.parametrize("no_cache", [False, True])
+def test_a_peer_cannot_turn_an_unchanged_stale_wave_into_new_output(
+        survey, monkeypatch, no_cache):
+    # Without a Makefile the fallback runs the script directly. A shared
+    # rebuild lock leaves the old file in place, even when its stamp fails.
+    (survey.script.parents[2] / "_/Makefile").unlink()
+    assert survey.facts() == {A: 1., B: 1.}
+    previous = L.read_parquet_cache_hash(survey.country_file)
+    assert previous
+    survey.script.write_text("# no output for this wave\n")
+    assert not survey.country()._wave_file_is_current(survey.wave_file, "facts")
+    if no_cache:
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    holder = _holder(survey.lock)
+    try:
+        with pytest.raises(C.LostWaveError) as lost:
+            survey.facts()
+        assert lost.value.waves == (B,)
+        assert survey.wave_file.exists()
+        # The successful wave may earn its own entry under the new key.
+        if (survey.country_file.exists()
+                and L.read_parquet_cache_hash(survey.country_file) != previous):
+            assert L.read_parquet_cache_waves(survey.country_file) == [A]
+            assert set(L.get_dataframe(survey.country_file).index.unique("t")) == {A}
+        survey.script.write_text(SCRIPT.format(wave=B, value=99.))
+        assert survey.facts() == {A: 1., B: 99.}
+    finally:
+        holder.kill()
+        holder.wait()
+    monkeypatch.delenv("LSMS_NO_CACHE", raising=False)
+    assert survey.facts() == {A: 1., B: 99.}
