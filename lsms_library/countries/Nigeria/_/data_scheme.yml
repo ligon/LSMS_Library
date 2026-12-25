@@ -913,8 +913,10 @@ Data Scheme:
     #               a second key says that the days are counted from the
     #               last phone call and not from the planting visit, so they
     #               are a lower bound for the season
-    #               (w5-hired-since-last-phone-call).  NA on the earlier rounds.
-    #               Declared in lsms_library/data_info.yml, not here.
+    #               (w5-hired-since-last-phone-call).  Earlier rounds carry
+    #               the construction or gate keys of GH #2142.  Only the
+    #               632 zeros without a complete answer have no key.
+    #               Declared in lsms_library/data_info.yml.
     index: (t, i, plot_id, source)
     PersonDays: float
     Wage: float
