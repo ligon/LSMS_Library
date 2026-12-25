@@ -139,6 +139,15 @@ def plots(k):
                   ['t', 'i', 'plot_id'])
 
 
+def plots_given_up(k):
+    """B reports plots it no longer holds (all of h1's); A does not ask."""
+    df = plots(k)
+    if k == 1:
+        return df
+    i, p = df.index.get_level_values('i'), df.index.get_level_values('plot_id')
+    return df.assign(StillHeld=pd.array(~((i == 'h1') | (p == 'p3')), dtype='boolean'))
+
+
 def labor(k):
     return _frame([dict(t=WAVE, i=f'h{h}', plot_id='p1', source=s, PersonDays=k * (h + 1.))
                    for h in range(3) for s in ('family', 'hired')],
@@ -249,7 +258,7 @@ KEEPS = {
     'rcsi': [(coping, T.rcsi)],
     'rcsi_phase': [(coping, lambda d: T.rcsi_phase(d['Days']).to_frame())],
     'farm_size': [(plots, T.farm_size)],
-    'nb_plots': [(plots, T.nb_plots)],
+    'nb_plots': [(plots, T.nb_plots), (plots_given_up, T.nb_plots)],
     'gross_crop_revenue': [(crop, T.gross_crop_revenue)],
     'livestock_sales_value': [(livestock, T.livestock_sales_value)],
     'hdds': [(food_days, lambda d: T.hdds(d, groups=HDDS))],
@@ -533,6 +542,12 @@ def test_what_a_function_records_is_kept_by_country():
         for c, k in (('A', 1.), ('B', 7.))}
     assert want['A'] != want['B']
     assert got.attrs['valuation_sources'] == want
+
+
+def test_only_the_country_that_gave_up_plots_says_so():
+    got = T.nb_plots(_pool(plots_given_up)).attrs
+    assert got['given_up_excluded'] == {'B': {'plots': 14, 'households_lost': 1}}
+    assert set(got['farm_level_excluded']) == {'A', 'B'}
 
 
 def test_an_error_names_its_country():

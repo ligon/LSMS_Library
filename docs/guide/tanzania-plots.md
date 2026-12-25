@@ -1,9 +1,11 @@
 # Tanzania plots, 2019-20 and 2020-21 (`plot_features`)
 
 The 2020-21 interview started from the plots a household had listed in an earlier
-interview, and asked whether it still held each one. A plot it had given up keeps its row
-in `plot_features`, with no area. Three columns say which rows those are and how each plot
-was used (GH #2427). They are filled on `long rains` rows only.
+interview, and asked of each one "Does the household still control this [PLOT]?" (the
+label of `ag01_04`; this page says "holds"). A plot it had given up keeps its row in
+`plot_features`, with no area. That is not a plot of area zero: it is a plot the household
+no longer has. Three columns say which rows those are and how each plot was used
+(GH #2427). They are filled on `long rains` rows only.
 
 ```python
 import lsms_library as ll
@@ -23,6 +25,9 @@ which `StillHeld` is NA because the question was not asked. Do not filter on
 | `NoLongerHeldReason` | why not (`ag01_11`) | 2020-21 |
 | `SeasonUse` | how the plot was used in the long rains (`ag3a_03`) | 2019-20, 2020-21 |
 
+The printed 2020-21 form we hold does not contain the questions about earlier plots, so
+their wording here comes from the labels in the data.
+
 ## 2020-21: plots given up
 
 | `StillHeld` | plots | without `Area` |
@@ -33,14 +38,17 @@ which `StillHeld` is NA because the question was not asked. Do not filter on
 | NA, listed before, no answer | 1 | 1 |
 
 The reasons for the 951 are `taken` 303, `given_away` 208, `stopped_renting` 185 (the
-form's answer covers sharecropping too), `sold` 170, `abandoned` 71 and
+label reads "STOPPED RENTING/SHARECROPPING"), `sold` 170, `abandoned` 71 and
 `redistributed_by_village` 11; 3 have no reason. The survey does not say who took a plot.
 
-These plots have no crops, labour or inputs in 2020-21. Counting rows of `plot_features`
-as the farm's plots therefore counts plots the household no longer has: `nb_plots` gives
-6,560 plots in 2020-21, or 5,609 after dropping them, and 100 households then have none.
-They also carry `Certificate` False, which the build sets where the question was blank; it
-is not an answer about these plots.
+`StillHeld` is the answer on the day of the interview (December 2020 to January 2022), not
+for the season its row describes. The interview then skipped a plot given up, so these
+plots have no crops, labour or inputs in 2020-21 because they were not asked about; one
+could still have been farmed in the season and given up later. Their `Certificate` is NA.
+Counting rows of `plot_features` as the farm's plots counts plots the household no longer
+has. `transformations.nb_plots` leaves them out: 5,609 plots in 2020-21, not 6,560. In 100
+households every listed plot was given up. They have no row in its result, like any
+household that lists no plot; reindex on `sample()` if you need a 0 for both.
 
 ## 2019-20: the same pattern, with no question behind it
 
@@ -61,6 +69,8 @@ not record it. `StillHeld` stays NA for them and nothing is derived.
 | `other` | 719 | 617 |
 | NA | 275 | 957 |
 
-`other` is the household's own answer; its text is not served. `Fallow` and the
-`rented_out` value of `Tenure` come from the same question: `Tenure` reads both
+`other` does not mean land outside the farm. The release has no text for it, but in 2020-21
+households gave agricultural as the current use of 432 of the 617 `other` plots.
+
+`Fallow` and the `rented_out` value of `Tenure` come from the same question: `Tenure` reads both
 `rented_out` and `given_out` as `rented_out`, and `SeasonUse` keeps them apart.
