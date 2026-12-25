@@ -82,8 +82,8 @@ jobs:
   # that name: the check then stays "Expected" until the ready run reports.
   # GitHub does not document how it names a skipped job.  In public check runs
   # read on 2026-12-24 it was the text of the `name` expression, not its value.
-  # Neither is `unit-tests`, and the job id is not either, so that no way of
-  # naming a skipped job can satisfy the ruleset.
+  # Neither is `unit-tests`, and the job id is not either.  A name evaluated
+  # without the event would be, but the `if` beside it does see the event.
   unit:
     name: ${{ github.event.pull_request.draft == true && 'unit-tests (draft, not run)' || 'unit-tests' }}
     if: ${{ github.event.pull_request.draft != true }}

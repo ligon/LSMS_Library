@@ -8,9 +8,9 @@ on:
     # job was named pr-data-metadata-edit.  On PR #1711 GitHub then showed the
     # required pr-data-validation as "Expected" and kept the merge BLOCKED,
     # although a passing run on the same head existed: the newest run of this
-    # workflow on the head appears to replace older ones (observed there, not
-    # documented).  A run whose jobs all skip is still a run, so the cure is
-    # at the trigger, not in the jobs.
+    # workflow on the head replaces older ones (observed there; GitHub's docs
+    # say so too since).  A run whose jobs all skip is still a run, so the
+    # cure is at the trigger, not in the jobs.
     #
     # What a base change does now.  Per GitHub's webhook docs a base change
     # emits only `edited` ("...or the base branch of a pull request was
