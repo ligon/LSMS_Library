@@ -314,6 +314,8 @@ OTHER = {
                                        'test_a_feature_frame_keeps_countries_apart',
     'audit_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'audit_near_zero': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
+    'audit_uneven_plot_areas': 'tests/test_gh2293_uganda_plantings.py::'
+                               'test_the_uneven_screen_keeps_countries_apart',
     'check_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'gross_output_check': 'keyed by country in its own code; equal on the real Mali and '
                           'Burkina Faso frame (ledger), no synthetic test',
