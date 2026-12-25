@@ -7527,6 +7527,28 @@ Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
   the catch-all unit (352 to 554).  A national median of fewer than 10 sales values 14-20% of
   the uses from W3 (2,725 / 2,983 / 1,629), 1.0-1.4% before.  The 116 =contradicts-gate= uses
   (60, 55, 1) are neither valued nor donors.
+- *Implausible sale prices* (issue 2015, 2026-12-24).  A sale priced more than 10 times above or
+  below the median of at least three other selling households prices nothing, unless it is within 3
+  times of the median of at least three other households of its cluster: 319 sales, 158 of
+  them section 12's.  321 rows are marked (100 above, 221 below).  Of the 392 rows the country's
+  medians alone would mark, nine are this table's copies of
+  section 12 sales that =crop_production= does not offer as a price, and one sale that it does
+  offer has no marked copy here.  321 uses are left blank (23, 79, 125, 43, 51
+  by wave) and 92,869 stay valued.  The total goes from 569.5 to 114.2 million birr; most of the
+  difference is 2018-19 (476.6 to 27.1), where one use held 79% of the country's total.  4,643
+  uses (5.0% of the value) are priced from fewer than three sellers and 1,193 (0.9%) from an own
+  sale nobody could be compared with; both are kept, and named in =valuation_caution=.  The
+  counts in the entry above are from before this.  =gross_output_check= weighs a harvest without
+  the marked sales, as the uses are weighed.  One absurd price could keep a unit's or a
+  crop's prices too far apart (more than 10 times) for a weight; without it, more uses have
+  =price_implied= kilograms (W3 7,194, W4 1,681, W5 1,425, section 12's included), and 24
+  household-crops of 2018-19 and 17 of 2021-22 move from "no common unit" to compared.
+  *The neighbours keep 71 rows (65 sales), 69 of them chat*, in 21 clusters; 42 uses worth 0.32
+  million birr are valued by them.  In 2013-14 cluster 130101088801304 all ten chat sales are far above
+  the country's 30 birr a kilogram; nine (350 to 750) support each other and are kept, the tenth (6 kg
+  for 37,600) is not.  *Known limit:* in 2015-16 cluster 070205088801302 five households sold teff by the
+  kilogram, two at 12.5 and 15 birr and three at 650, 700 and 1,400, which is near the price of a
+  quintal.  The first two of the three are kept, with 165,500 birr of uses; the third is not.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Other (Specify)= this country's catch-all unit, and the valuation reads that
     name (counts here measured before review 889c06b8's donor fix, which moves W2 and W3 only).  An =Other (Specify)= use is no longer priced per unit: 1,034 uses valued before are

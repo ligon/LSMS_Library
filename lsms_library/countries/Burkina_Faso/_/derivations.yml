@@ -435,7 +435,7 @@ Burkina_Faso::sample::region-milieu-stratum:
         ehcvm_welfare_2b_bfa2021.dta.
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 3,227 households in both waves 42 (7 clusters)
+        2018-19 label forward.  Of 3,212 households in both waves 42 (7 clusters)
         change stratum: Plateau-Central Urbain to Rural, Nord Urbain to Rural.
       basis: modelling-choice
       evidence: Burkina_Faso/_/CONTENTS.org, GH #812 ruling option W2, 2026-11-04.
@@ -445,6 +445,138 @@ Burkina_Faso::sample::region-milieu-stratum:
     by stratum.
   contents: 'Burkina_Faso/_/CONTENTS.org, "EHCVM strata are region x milieu labels (GH #812)"'
   since: '2026-11-04'
+
+# GH #2425 (maintainer, 2026-12-24): of the 3,227 households of the 2021-22 panel
+# component, 14 have nobody left from the 2018-19 list and get an id of their own; three more
+# are corrected by name, by their people.
+Burkina_Faso::panel_ids::all-preloaded-left-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 panel household is NOT linked to the 2018-19 household its cover names
+    (grappe_EHCVM1, menage_EHCVM1) when Data/Panel/s01_me_bfa2021.dta records its whole
+    pre-loaded 2018-19 roster as gone: at least one s01 row answers s01q00aa, and every such
+    row answers 2 (Non).  It is served as "E2_" + its own 2021-22 number in every 2021-22
+    table.  14 households, against the cover, which calls all 14 panel households.
+  function: lsms_library.countries.Burkina_Faso._.panel_ids:all_preloaded_left
+  inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_all_preloaded_left
+  raw_variables: [hhid_EHCVM1, grappe_EHCVM1, menage_EHCVM1, s00q07d, s00q07e, s00q08, pid, s01q00aa, s01q00b, s01q00b_autre, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        s01q00aa is the survey's own record that a pre-loaded 2018-19 member is no longer
+        a member of the household: code 2 is Non.
+      basis: variable-label
+      evidence: Data/Panel/s01_me_bfa2021.dta, s01q00aa, codes 1 and 2, blank on rows not pre-loaded.
+    - text: >-
+        the list was the 2018-19 household's own, and it is whole: on all 14 the people
+        recorded as gone (pid) are exactly the 2018-19 roster (s01q00a), the head included.
+        Hardly any current member resembles somebody on it: matched one to one on sex and
+        birth year within one year, 9 of the 81 (11.1%), against 16 (19.8%) in the next
+        household of the grappe; on the other panel households it is 60.2% against 16.1%.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_bfa2018.dta and Data/Panel/s01_me_bfa2021.dta, 2026-12-24
+        (.coder/ledger/2425-burkina-panel-unlink.md).
+    - text: >-
+        the files do not show that another family lives there now.  Of a person not on the
+        list the roster asks whether they are new or were forgotten in 2018-19 (s01q00d: 1
+        new, 2 forgotten).  Of the 14 present heads 13 are coded forgotten and 1 new, against
+        57 forgotten heads on the 3,204 linked households that have a list; of the 81
+        current members 75 are coded forgotten, and in 10 households everybody is.  A
+        forgotten person is missing from the list by definition, so the low match above does
+        not speak against them.  In 4 households the notes on 15 of the people recorded as
+        gone say that the list was wrong ("erreur d'enregistrement", "membre autre ménage",
+        "n'est pas connu du ménage"; s01q00b_autre).  head_s01q00d in the inputs, the one
+        computed column, is the present head's code.
+      basis: derived-from-data
+      evidence: >-
+        Data/Panel/s01_me_bfa2021.dta, s01q00d, s01q00b_autre, 2026-12-24; pinned in
+        tests/test_gh2425_burkina_panel_unlink.py.
+    - text: >-
+        a household with nobody left from the 2018-19 list is served as a household of its
+        own, though it was found by the 2018-19 household's number.  This is a choice about
+        the id, made with the codes above known.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): do in Burkina Faso what Benin does
+        (Benin::panel_ids::all-preloaded-left-not-linked, "Unlink the 63").
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release, and that no 2021-22 household outside
+    panel_ids.json is served under a 2018-19 id; tests/test_gh2425_burkina_panel_unlink.py
+    re-derives the 14 from the raw files with its own rule and reads the served ids.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Burkina_Faso::panel_ids::linked-by-people-not-number:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Three named exceptions to the 2018-19 number the 2021-22 cover gives (grappe_EHCVM1,
+    menage_EHCVM1).  Household 457-40 is linked to 2018-19's (457, 96), id 457096, and not
+    to (457, 85); household 166-41 to (166, 96), id 166096, and not to (166, 19): in each case
+    the people are those of the first and not of the second, which the cover names.  Today's
+    457-42, which the cover links to (457, 96), has none of its people and is served as
+    E2_457042.  So 2 households are linked to another number, 1 has an id of its own, and no
+    2021-22 household has the ids 457085 and 166019.
+  function: lsms_library.countries.Burkina_Faso._.panel_ids:linked_by_people
+  inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_linked_by_people
+  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c, s01q14]
+  assumptions:
+    - text: >-
+        457-40 is 2018-19's (457, 96).  All four people of (457, 96) are there, each with the
+        same sex, birth year and relationship: a man born 1990 (head), his wife (1998) and
+        daughters (2016, 2018); a girl born 2022 is added.  Of the six people of (457, 85) one
+        matches on sex and birth year within one year.  The roster keeps only the head of
+        (457, 85) as "still a member", though he was born in 1994 and the present head in
+        1990; it codes the wife and the two daughters "forgotten in 2018-19", and its notes
+        call the others on that list a neighbour's children (s01q00b_autre).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_bfa2018.dta and Data/Panel/s01_me_bfa2021.dta, s01q01, s01q02, s01q03c, 2026-12-24.
+    - text: >-
+        166-41 is 2018-19's (166, 96), which is not in 2021-22 under its own number.  Then: a man
+        born 1990 (head), his wife (1996), sons (2015, 2018), a daughter (2018).  Now: a man born
+        1989 (head), his wife (1994), sons (2014, 2018), a daughter (2012).  The relationships
+        are the same; three of the five match on sex and birth year within one year, the wife
+        within two, the daughter not (six years).  Of (166, 19), a couple born 1936 and 1970,
+        nobody matches.  The roster keeps the head of (166, 19) as "still a member" and codes the
+        four others "forgotten in 2018-19".  Weaker evidence than for 457-40, for two reasons.
+        The religion changed: the man and the three children were recorded as Christian and the
+        wife as Muslim, and now all five are Muslim (s01q14); of the heads found again who were
+        Christian, 27 of 743 are Muslim now.  And such a fit is not rare: 304 of the 3,227
+        households have at least three people, and 60% of the list, of some household other than
+        the one on their cover (sex, birth year within one year, relationship).
+      basis: derived-from-data
+      evidence: the same files and variables, and s01q14, 2026-12-24.
+    - text: >-
+        457-42 is not 2018-19's (457, 96): none of its seven people matches one of the four.
+        Against this, the roster codes the first person of that list, the head, born 1990, as
+        "still a member" (s01q00aa = 1): he is recorded now as a son born 1998.  Two other
+        households are possible, and no 2021-22 household has the id of either.
+        (457, 36), id 457036.  For it: sons born 1998, 2014 and 2015 (now 1998, 2014 and 2016)
+        and a man born 1969 as head (now 1965), 3 of 7 within one year and 4 within four, all with
+        the same relationship.  Against it: the family was Christian and is Muslim now (s01q14);
+        his wife (1979) and the sons born 2007 and 2012 are not there now, and the sons born 1994
+        and 1995 were not listed then.
+        (457, 85), id 457085.  For it: a man born 1994 (head then, a son now) and a woman born
+        2004 (his sister then, "not related" to the head now) match within one year, and two sons
+        (1995, 1998) match his brothers (1991, 2001) within four and three years; five of its six
+        people were Muslim; and its number is on the cover of 457-40, so the two covers may have
+        been exchanged.  Against it: nobody has the same relationship; the present head was not
+        listed then, nor were two sons (2014, 2016); the mother (1970) and a sister (2009) are not
+        there now.
+        Not enough to link it to either by name.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        in these three the people decide, not the number.  By name, not a rule.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_burkina_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
 
 Burkina_Faso::food_acquired::nsu-national-unit-weight:
   waves: ['2018-19', '2021-22']
