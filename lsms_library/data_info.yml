@@ -3662,6 +3662,11 @@ Columns:
         household form gives most unit numbers to other containers
         (`Nigeria::community_prices::w3-c8-household-numbering`, GH #2176).
         NA elsewhere: `u` is there the file's own label, harmonized.
+        Do not join its size word to `u`: the size is the price form's.
+        Number 21 (520 rows) is "Mudu Medium" here and "Congo Large" on the
+        household form; number 31 (703 rows) "Derica Medium" and "Mudu
+        Large".  The household size is `household_label` in
+        `derivation_inputs`.
   market_prices:
     # GH #2297.  One row per price observation in the release: nothing averaged,
     # de-duplicated or selected.  Not `community_prices`: that table is a

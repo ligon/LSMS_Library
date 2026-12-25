@@ -3117,7 +3117,8 @@ are not on the printed household card, but the label list of =s10bq3b= in
 *Number 14, "Tin", is =tin= in every round of this table* (second ruling,
 2026-12-24), as =food_acquired= serves it: 47 rows of 2016Q1, and 39 of 2015Q3
 and 131 of 2018Q3 that were served as Derica.  The survey's weights say a tin is
-not a derica (ledger).  2019Q1's number 40, "DERICA/TIN", stays Derica.
+not a derica (ledger).  The joint label "DERICA/TIN" stays Derica: priced rows of 2019Q1
+(776), 2023Q3 (855) and 2024Q1 (642).
 =crop_production= still reads a harvest unit "TIN" as Derica (=_canon_unit=).
 
 *Joining to household units* now rests on this: both sides follow one numbering, by
@@ -6326,7 +6327,8 @@ The deletion entry's =inputs= mask (=_c8_raw_inputs=) used the harvest
 =_canon_unit=, which still reads the typo as =l=; it now decodes with
 =_canon_community_unit=, so it names exactly the rows the build drops.
 
-Two exact aliases in =_COMMUNITY_UNIT_LABELS=, nothing else: the shared
+Two exact aliases in =_COMMUNITY_UNIT_LABELS=, nothing else (a third, =tin=, came on
+2026-12-24): the shared
 =_canon_unit= (harvest, sold and input units) is unchanged, and still returns
 =Sack/Bag= / =l= for these two strings.  The labels are on the W4/W5 PP C2
 cards too (W4 103 + W5 464 priced =251= rows, W5 36 =CENTLITRES= rows),

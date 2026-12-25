@@ -167,7 +167,7 @@ more); clusters where only one unit is recorded are not judged; numbers without 
 | `community_prices` 2016Q1, 47 rows | number 14, household card "Tin" | Cigarette cup | `tin` |
 | `community_prices` 2015Q3, 39 rows | number 14, "TIN" | Derica | `tin` |
 | `community_prices` 2018Q3, 131 rows | number 14, "TIN" | Derica | `tin` |
-| `community_prices` 2019Q1 | number 40, "DERICA/TIN" | Derica | Derica |
+| `community_prices` 2019Q1, 2023Q3, 2024Q1: 776, 855 and 642 priced rows | the joint label "DERICA/TIN" | Derica | Derica |
 | `community_prices` 2011Q1 and 2013Q1, 1,800 and 1,753 rows | a tin printed in the item's name (coffee, milk) | `tin` | `tin` |
 | `food_acquired` 2015Q3 and 2016Q1, 118 and 30 rows | number 14, "TIN" | `tin` | `tin` |
 
