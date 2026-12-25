@@ -597,6 +597,13 @@ def test_empty_food_slice_needs_no_geography():
     got = T.food_acquired_valued(frame, 'median_price', geo=geo)
     pd.testing.assert_frame_equal(got, T.food_acquired_valued(frame, 'median_price'))
 
+    # A reducer drops the country level before calling the single-country
+    # function. Its empty result still reports the declared valuation levels.
+    total = T.food_expenditures_from_acquired(
+        frame, basis='total', valuation='median_price', geo=geo)
+    assert total.empty
+    assert total.attrs['valuation_geo_levels'] == ['v', 'Region']
+
 
 @pytest.mark.parametrize('call', [T.food_kg_factors, T.food_quantities_from_acquired,
                                   T.food_prices_from_acquired])
@@ -685,6 +692,16 @@ def test_a_misspelt_country_is_reported(call, several):
         with warnings.catch_warnings():
             warnings.simplefilter('error', UnmatchedCountryWarning)
             call(frame, **{name: {'B': declared}})
+
+
+@pytest.mark.parametrize('attrs', [{}, {'country': 'A'}])
+def test_unmatched_cell_reports_the_country_of_the_rows(attrs):
+    frame = _pool(food).loc[['B']]
+    frame.attrs = attrs.copy()
+    with pytest.warns(T.UnmatchedNoKgCellWarning, match='^B: ') as caught:
+        T.food_kg_factors(frame, no_kg=[('Missing', None)])
+    assert caught[0].message.country == 'B'
+    assert frame.attrs == attrs
 
 
 def test_the_warnings_name_their_country():

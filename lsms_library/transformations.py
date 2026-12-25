@@ -182,7 +182,8 @@ class UnmatchedNoKgCellWarning(UserWarning):
     land there through ``waves=``: since GH #1487 the cell is judged against
     every wave the estimator read, not the waves served.
 
-    Carries ``country`` (from ``df.attrs``, may be ``None``) and ``cells``
+    Carries ``country`` (from the rows, falling back to ``df.attrs`` when
+    unspecified, possibly ``None``) and ``cells``
     (the unmatched ``(item, unit)`` pairs, ``unit=None`` meaning every unit).
     """
 
@@ -277,12 +278,17 @@ def _money_only_rows(v, units, expected):
     return all_null & big_enough & q_null & np.asarray(expected, dtype=bool)
 
 
-def _whose_rows(df):
+def _rows_country(df):
     """Prefer the rows' own country to an attribute inherited from a slice."""
-    country = df.attrs.get('country')
     if has_country(df) and len(df):
         _, labels = country_codes(df, 'unit warning')
-        country = labels[0] if len(labels) == 1 else None
+        return labels[0] if len(labels) == 1 else None
+    return df.attrs.get('country')
+
+
+def _whose_rows(df):
+    """Country prefix for a warning, when known."""
+    country = _rows_country(df)
     return f"{country}: " if country else ""
 
 
@@ -3207,8 +3213,8 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     unmatched = [c for c in dict.fromkeys(no_kg)
                  if c not in read_cells or not read_cells[c].any()]
     if unmatched:
-        country = df.attrs.get('country')
-        where = _whose_rows(df)
+        country = _rows_country(df)
+        where = f"{country}: " if country else ""
         desc = ', '.join(f"{item!r}/{'every unit' if unit is None else repr(unit)}"
                          for item, unit in unmatched)
         warnings.warn(UnmatchedNoKgCellWarning(

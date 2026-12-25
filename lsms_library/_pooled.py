@@ -190,10 +190,13 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         for name in records:
             if is_record(kwargs[name]):
                 kwargs[name] = None
-        for name in data:
-            side = kwargs[name]
-            if isinstance(side, (pd.DataFrame, pd.Series)) and 'country' in side.index.names:
-                kwargs[name] = None
+        if rows:
+            # Reducers already dropped the country level. Their side tables
+            # still supply schema metadata such as the valuation levels.
+            for name in data:
+                side = kwargs[name]
+                if isinstance(side, (pd.DataFrame, pd.Series)) and 'country' in side.index.names:
+                    kwargs[name] = None
         out = fn(frame, **kwargs)
         return out if rows else _under_country(out)
     if rows:

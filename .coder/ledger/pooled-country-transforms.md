@@ -122,10 +122,13 @@ Reuses `UnmatchedNoKgCellWarning`'s pattern (`Mali: ...`, from `attrs['country']
 - `is_record` now reads any mapping to something other than numbers or text as keyed by country, `None`
   included, and a table of numbers is always plain, even when its labels are the frame's countries.
 - Empty pooled frames have no country to select. In `_pooled.per_country`, use the existing
-  empty-result path without country-keyed declarations or side tables. Passing the country
+  empty-result path without country-keyed declarations. A row-wise function needs no
+  country-indexed geography there. Reducers retain side tables for schema metadata. Passing the country
   record through again sent `food_kg_factors` or `food_acquired_valued` back to the dispatcher.
   Preserve the index and counts of a call with no declaration. Test the empty slice alongside
   the existing one-country and several-country cases in `tests/test_pooled_country_transforms.py`.
+- A single-country slice supplies its own warning name and structured country field,
+  even if a stale attribute names another country.
 - Not changed: a generator as `serve_waves=` is used up on one country as well; it takes a collection.
 
 ## Not covered
