@@ -14,6 +14,8 @@ the stamp in a file names its inputs, not what its script managed to read.
 """
 import contextvars
 import fcntl
+import multiprocessing
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -267,28 +269,98 @@ def test_without_file_locks_everything_is_as_before(survey, monkeypatch):
     assert not survey.wave_file.exists()
 
 
-def test_the_lock_lasts_until_the_call_returns(tmp_path):
+@pytest.mark.parametrize("fail", [False, True])
+def test_the_lock_lasts_until_the_outermost_call_returns(tmp_path, fail):
     path = tmp_path / "var/facts.build.lock"
 
     @T.table_call
-    def outer(fail):
+    def nested():
         with T.rebuild(path) as others:
-            assert not others
-        with T.rebuild(path) as others:  # a second descent of the same call
-            assert not others
+            assert not others  # our own caller is not another process
         assert not _free(path)
 
-        @T.table_call
-        def nested():
+    @T.table_call
+    def outer():
+        for _ in range(2):  # a second descent of the same call
             with T.rebuild(path) as others:
-                assert others
+                assert not others
         nested()
         assert not _free(path)
         if fail:
             raise ValueError
 
-    outer(False)
+    if fail:
+        with pytest.raises(ValueError):
+            outer()
+    else:
+        outer()
     assert _free(path)
-    with pytest.raises(ValueError):
-        outer(True)
+
+
+def test_a_child_does_not_take_its_ancestor_for_another_process(tmp_path):
+    """A Make recipe's script that asks for a table its caller is serving."""
+    path = tmp_path / "var/facts.build.lock"
+    code = ("import sys; from pathlib import Path; from lsms_library import _build_turns as T\n"
+            "with T.rebuild(Path(sys.argv[1])) as others: print(others)")
+
+    @T.table_call
+    def outer():
+        with T.rebuild(path):
+            pass
+        env = dict(os.environ)
+        seen = [subprocess.check_output([sys.executable, "-c", code, str(path)], env=env, text=True)]
+        C._stamp_child_env(env)
+        return seen + [subprocess.check_output([sys.executable, "-c", code, str(path)],
+                                               env=env, text=True)]
+    assert outer() == ["True\n", "False\n"]
+
+
+def test_a_forked_worker_shares_the_lock_and_does_not_keep_it(tmp_path):
+    path = tmp_path / "var/facts.build.lock"
+
+    def worker():
+        with T.rebuild(path) as others:
+            os._exit(1 if others else 0)
+
+    @T.table_call
+    def outer():
+        with T.rebuild(path):
+            pass
+        process = multiprocessing.get_context("fork").Process(target=worker)
+        process.start()
+        process.join()
+        assert process.exitcode == 0 and not _free(path)
+    outer()
     assert _free(path)
+
+
+def test_a_warm_read_and_a_read_only_root_make_no_lock_file(survey):
+    assert survey.facts() == {A: 1.0, B: 1.0}
+    survey.lock.unlink()
+    assert survey.facts() == {A: 1.0, B: 1.0}
+    assert not survey.lock.exists()
+    var = survey.lock.parent
+    var.chmod(0o555)
+    try:
+        assert survey.facts() == {A: 1.0, B: 1.0}  # warm
+        with T.rebuild(survey.lock) as others:
+            assert others is False
+        assert not survey.lock.exists()
+    finally:
+        var.chmod(0o755)
+
+
+def test_cache_clear_leaves_the_lock_file_and_works_during_a_build(survey):
+    from typer.testing import CliRunner
+    from lsms_library.cli import app
+    survey.facts()
+    holder = _holder(survey.lock)
+    try:
+        done = CliRunner().invoke(app, ["cache", "clear", "--country", NAME])
+        assert done.exit_code == 0, done.output
+        assert not survey.wave_file.exists() and not survey.country_file.exists()
+        assert survey.lock.exists() and not _free(survey.lock)
+    finally:
+        holder.kill()
+        holder.wait()
+    assert survey.facts() == {A: 1.0, B: 1.0}

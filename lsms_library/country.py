@@ -14790,6 +14790,7 @@ def _stamp_child_env(env, stamp=None) -> None:
     stamp = stamp or _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
     if stamp:
         env[_WAVE_STAMP_ENV] = stamp
+    _build_turns.tell_child(env)  # GH #1748
 
 
 def _wave_stamp_refusal(footer, wave, table: str, input_hash=None, *,
