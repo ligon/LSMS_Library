@@ -293,8 +293,9 @@ household's own purchase still comes first, and all the rules above still hold.
   in other units. The example excludes those purchases and keeps repeated
   lines distinct. A fit that lists them in its training data, or leaves
   their training status unknown, raises `CropExpendituresError`. The
-  table cannot verify training data omitted from a fit's reports. It
-  refuses direct fitted prices for those two gram units in all cases.
+  table also checks the catalogue for purchases in either gram unit,
+  even if the fit omits the reports. Direct fitted prices for those two
+  units are always excluded.
 * A fitted price needs three reports. It counts reports, the household's own among
   them, so `Price_households` is missing.
 * A fitted size needs ten purchases in the unit and ten in kilograms or litres. Ten is

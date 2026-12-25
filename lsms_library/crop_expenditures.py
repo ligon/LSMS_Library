@@ -905,14 +905,22 @@ def _check_fit_purchases(country: str, rules: Rules, *steps: Callable) -> None:
     cells = fit_targets(pd.DataFrame(rules.own_only), country, 'country')
     columns = ['period', 'stage', 'good', 'form', 'native_unit']
     excluded = pd.MultiIndex.from_frame(cells.rename(columns={'u': 'native_unit'})[columns])
+    filters = dict(countries=[country], waves=cells.t.unique().tolist())
+
+    def check(fit, rows):
+        if pd.MultiIndex.from_frame(rows[columns]).isin(excluded).any():
+            raise CropExpendituresError(
+                f"{TABLE}() metrology=: fit {fit.fit_id[:12]} includes purchases restricted to their own "
+                f"households in {country}. Refit without the own_only purchases in {TABLE}.yml")
+
     for fit in fits.values():
+        # Reports are optional and may be incomplete. A positive native count
+        # independently shows that purchases in this unit supported the fit.
+        rows = fit.conversions(**filters)
+        check(fit, rows[rows.native_n.gt(0)].rename(columns={'u': 'native_unit'}))
         for r in fit.manifest['reports']:
-            rows = fit.measurements(r['table'], role=r['role'], countries=[country], waves=cells.t.unique().tolist())
-            trained = ~rows.evaluation.isin(['held_out', 'external'])
-            if pd.MultiIndex.from_frame(rows.loc[trained, columns]).isin(excluded).any():
-                raise CropExpendituresError(
-                    f"{TABLE}() metrology=: fit {fit.fit_id[:12]} includes purchases restricted to their own "
-                    f"households in {country}. Refit without the own_only purchases in {TABLE}.yml")
+            rows = fit.measurements(r['table'], role=r['role'], **filters)
+            check(fit, rows[~rows.evaluation.isin(['held_out', 'external'])])
 
 
 def _refuse_trained(fits: Mapping[str, list], country: str, held_out: frozenset) -> None:

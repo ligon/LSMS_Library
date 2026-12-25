@@ -430,20 +430,31 @@ def test_gram_purchases_price_only_the_buyer_even_in_the_same_cluster(crop):
     pd.testing.assert_frame_equal(clean, table(rows, view='purchases', **kw))
 
 
-def test_niger_fit_preserves_repeated_lines_and_refuses_old_gram_evidence(monkeypatch):
+@pytest.mark.parametrize('reports_attached', [True, False])
+def test_niger_fit_preserves_repeated_lines_and_refuses_old_gram_evidence(monkeypatch, reports_attached):
     """A shared price per kg lets a gram purchase affect even a household asking for kg."""
     from bench.research.crop_expenditures.fit import fit_purchases
+    from lsms_library import Metrology
 
+    if not reports_attached:
+        original = Metrology.from_tables
+
+        def bare(manifest, *, prices, conversions, reports):
+            return original(manifest, prices=prices, conversions=conversions)
+
+        monkeypatch.setattr(Metrology, 'from_tables', staticmethod(bare))
     t = '2014-15'
     seed = dict(t=t, input='Seed', crop='Niébé/Haricots secs')
     kg = buyers(12, 500, **seed)
     rows = [line('h', 2, **seed), *kg, kg[0], *buyers(12, 1000, prefix='g', u='Gramme', **seed)]
     view = table(rows, rounds=(t,), view='purchases')
     clean = fit_purchases(view, COUNTRY, 'country')
-    reports = clean.measurements(X.TABLE, role='purchase')
-    assert reports.index.is_unique and len(reports) == 13
-    assert set(reports.index.get_level_values('purchase_obs').astype(str)) == {'1', '2'}
-    assert set(reports.native_unit) == {'Kg'}
+    assert bool(clean.manifest['reports']) == reports_attached
+    if reports_attached:
+        reports = clean.measurements(X.TABLE, role='purchase')
+        assert reports.index.is_unique and len(reports) == 13
+        assert set(reports.index.get_level_values('purchase_obs').astype(str)) == {'1', '2'}
+        assert set(reports.native_unit) == {'Kg'}
     rules = X.rules_for(COUNTRY)
     with monkeypatch.context() as m:
         m.setattr(X, 'rules_for', lambda country: PLAIN)
@@ -612,7 +623,10 @@ class Fit:
         self.manifest = {'domain': {'market': level}, 'reports': [{'table': 'x', 'role': 'y'}] if len(reports) else []}
         self.answers, self.reports, self.fit_id = answers, reports, fit_id
 
-    def conversions(self, rows):
+    def conversions(self, rows=None, *, countries=None, waves=None):
+        if rows is None:
+            # This stub answers lookups only. Real fits with catalogues are exercised above.
+            return pd.DataFrame(columns=['period', 'stage', 'good', 'form', 'u', 'native_n'])
         out = rows.copy()
         for c in ('native_price', 'native_n', 'price_equivalent', 'factor_n', 'factor_anchor_n'):
             out[c] = np.nan
@@ -623,6 +637,29 @@ class Fit:
 
     def measurements(self, table, role):
         return pd.DataFrame(self.reports, columns=['country', 'i', 'evaluation']).set_index(['country', 'i'])
+
+
+@pytest.mark.parametrize('state, count, refused', [
+    ('in_fit', 0, True), ('unknown', 0, True), ('external', 0, False), ('held_out', 0, False),
+    ('held_out', 3, True),  # the reports account for only part of the evidence
+])
+def test_niger_checks_both_fit_reports_and_catalogue(state, count, refused):
+    keys = dict(period='2014-15', stage=X.STAGE, good='Seed: Oignon frais', form=X.AS_REPORTED)
+
+    class Partial(Fit):
+        def conversions(self, **filters):
+            return pd.DataFrame([dict(**keys, u='Gramme', native_n=count)])
+
+        def measurements(self, table, role, **filters):
+            return pd.DataFrame([dict(**keys, native_unit='Gramme', evaluation=state)])
+
+    fit = Partial('country', [], reports=[1])
+    step = X.FittedPrices([fit], COUNTRY)
+    if refused:
+        with pytest.raises(X.CropExpendituresError, match='Refit without the own_only purchases'):
+            X._check_fit_purchases(COUNTRY, X.rules_for(COUNTRY), step)
+    else:
+        X._check_fit_purchases(COUNTRY, X.rules_for(COUNTRY), step)
 
 
 def test_a_fit_takes_the_place_of_the_local_median_and_of_nothing_else():
