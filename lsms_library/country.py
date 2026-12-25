@@ -7490,6 +7490,8 @@ class Country:
         alone too: that process may have just written it and not have read it
         yet, and deleting it lost the wave (GH #1748, :mod:`._build_turns`).
         """
+        if method_name in JSON_CACHE_METHODS:  # committed: no wave file to share
+            return self._delete_hashless_wave_caches(method_name, keep_current=False)
         with _build_turns.rebuild(_build_lock(self, method_name)) as others:
             self._delete_hashless_wave_caches(method_name, keep_current=others)
 
