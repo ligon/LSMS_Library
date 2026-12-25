@@ -13,7 +13,7 @@ import lsms_library as ll
 from lsms_library import quantity_audit
 from lsms_library.conversion import _load_factors, convert
 from lsms_library.currency import _monetary_columns
-from lsms_library.local_tools import df_from_orgfile, get_dataframe, source_fingerprint
+from lsms_library.local_tools import df_from_orgfile, get_dataframe, map_index, source_fingerprint
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
 
@@ -116,6 +116,16 @@ def test_an_unmatched_food_or_a_blank_key_is_refused(wave_module):
     num.loc[0, 'semaine'] = None
     with pytest.raises(wave_module.MarketPriceError, match='semaine is blank on 1'):
         wave_module.market_price_observations(lab, num, 'x', FOODS)
+
+
+def test_price_observation_is_an_item_even_without_a_cluster():
+    row = ('2021-22', 'region', 'rural', 'rice', 'Kg', 'r1')
+    x = pd.DataFrame({'Price': [50]}, index=pd.MultiIndex.from_tuples([row], names=INDEX))
+    pd.testing.assert_frame_equal(map_index(x.copy()), x)
+    legacy = x.droplevel(['Region', 'Rural', 'u', 'price_obs'])
+    pd.testing.assert_frame_equal(map_index(legacy.copy()), legacy.rename_axis(index={'j': 'i'}))
+    community = x.rename_axis(index={'Region': 'v'}).droplevel(['Rural', 'price_obs'])
+    pd.testing.assert_frame_equal(map_index(community.copy()), community)
 
 
 def test_declarations():
@@ -243,11 +253,14 @@ class TestDelivered:
             assert ll.Feature('market_prices')(['Mali']).empty
 
     def test_wave_and_feature(self, served):
-        """`Country[wave]` still names the item level `i`: map_index's rename for tables
-        with neither `i` nor `v`, undone on the Country path only (ledger 2297 section 6)."""
+        """The raw observation key identifies the same product on all routes."""
         df = served[0]
         wave = ll.Country('Mali')['2021-22'].market_prices()
-        assert list(wave.index.names) == [{'j': 'i'}.get(n, n) for n in INDEX] and len(wave) == len(df)
+        assert list(wave.index.names) == INDEX and len(wave) == len(df)
+        assert wave.index.is_unique
+        by_row = lambda frame: frame.reset_index().set_index('price_obs').sort_index()
+        pd.testing.assert_frame_equal(by_row(wave)[['j', 'u', 'Price']],
+                                      by_row(df)[['j', 'u', 'Price']], check_dtype=False)
         feat = ll.Feature('market_prices')(['Mali'])
         assert list(feat.index.names) == ['country', *INDEX, 'currency']
         flat = feat.droplevel(['country', 'currency'])
