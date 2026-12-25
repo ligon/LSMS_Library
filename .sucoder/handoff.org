@@ -28,7 +28,7 @@ Read this, then Sue's PAUSE below. S = =/global/scratch/users/ligon/tmp/sue-comp
 | #2418 consumption stage 2 | aca0fa875 | comparison and wider tests, then push |
 | Waiting | Nigeria 2015-16 labour 41f57fa4b (after #2413; + =followup-2433.org=), labor-totals 72cb47851, #2142 15061c00a, framework d0aa44f22 (last), #2456 AGENTS.md | |
 
-*All lanes and the merge master are stopped; nobody watches CI.* Newer heads than in the table, all UNTESTED since their last change: #2458 e084abc27; #2423 bcd8bb509; lone rounds sweep/required-column-empty-20261224 7e1e48616; "other" guard 3759078c2 (finished, read =out/osc/v2.log=); Malawi crops b63acf766. Feature warning: no code yet. Details in =pause-20261224.org=.
+*All lanes and the merge master are stopped; nobody watches CI.* Newer heads than in the table, all UNTESTED since their last change: #2458 e084abc27; #2423 bcd8bb509; lone rounds sweep/required-column-empty-20261224 7e1e48616; "other" guard 3759078c2 (NOT finished: 2,841 tests pass, 1 fails: =test_eaci_quantity_codes_and_expenditures= pins 108,528 rows, gets 106,776; confirm the 1,752 are all =Autre= before moving the pin); Malawi crops b63acf766. Feature warning: no code yet. Details in =pause-20261224.org=.
 Found, not wired (ask later): Panama 1997 DOES have a household weight (=factor2=, E97BASE2.DTA), Tajikistan 1999 water and lighting (SSEC2.DTA).
 
 *Questions for the maintainer, NOT answered*
