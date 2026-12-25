@@ -90,6 +90,19 @@ that one name means one thing across tables. The numbers above are unchanged.
   `Residence...` always the household, where the old names put two meanings of `Region` in
   one frame.
 
+## The household ids of #2447 and #2464 (merged at 92ee42783)
+
+- Ids that change: 763 in 2012-13, 301 in 2014-15, 269 in 2019-20, 2 in 2020-21, none in
+  2010-11. Matched on the form's own number, all 19,168 rows are equal to the build before.
+  So every count by status, distance, region and district above still holds.
+- The `sample()` join of 2020-21 finds 1,723 of 1,754 (1,722 before). The one that is new is
+  2450-001-01, now 2450-001. In the other 31 a split-off has the id the form names.
+- `same location` households whose `i` finds the form's household, before and now: 2010-11
+  2,616 and 2,616 of 2,699; 2012-13 2,458 and 3,000 of 3,111; 2014-15 412 and 591 of 614;
+  2019-20 606 and 605 of 611; 2020-21 1,722 and 1,723 of 1,754.
+- `i` finds another household in 2 cases now (24 before): 0069-002 in 2014-15 and
+  0503-001-001 in 2019-20. The clusters are the same.
+
 ## Carried over, unrelated
 
 - #2340 residual (EthiopiaRHS): the food table says `Noug/Suf`, which now holds only noug

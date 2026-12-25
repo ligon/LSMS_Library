@@ -85,7 +85,7 @@ v = tza.sample(waves=['2014-15'])['v'].droplevel('t')
 stay = stay.assign(cluster_2014=stay.index.get_level_values('i').map(v))
 ```
 
-1,722 of the 1,754 households get a cluster. The other 32 are blank. The library's panel id
+1,723 of the 1,754 households get a cluster. The other 31 are blank. The library's panel id
 `i` follows the former household head, who in these cases left with the split-off, while the
 form calls the household left behind the original. The form's own previous id finds them:
 

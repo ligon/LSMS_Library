@@ -243,7 +243,7 @@ def test_the_forms_previous_id_finds_the_households_the_panel_id_does_not(
         country, served, sample):
     stay = served.loc["2020-21"].query("ResidenceStatus == 'same location'")
     before = set(sample.loc["2014-15"].index)
-    assert (len(stay), int(stay.index.isin(before).sum())) == (1754, 1722)
+    assert (len(stay), int(stay.index.isin(before).sum())) == (1754, 1723)
     raw = _quiet(lambda: country.derivation_inputs(tza.STATUS_KEY, wave="2020-21"))
     raw = raw.reset_index().set_index("i")
     assert set(raw.index) == set(served.loc["2020-21"].index)
@@ -251,6 +251,18 @@ def test_the_forms_previous_id_finds_the_households_the_panel_id_does_not(
     from lsms_library.local_tools import get_dataframe
     cover = get_dataframe(str(countries_root() / "Tanzania/2008-15/Data/NPS-R4/hh_sec_a.dta"))
     assert previous.isin(set(cover.y4_hhid)).all() and previous.is_unique
+
+
+@pytest.mark.requires_s3
+def test_how_many_that_stayed_have_an_id_of_the_previous_round(served, sample):
+    """CONTENTS.org has the table: 2 of these 8,537 are another household's id."""
+    stay = served[served.ResidenceStatus.eq(SAME)]
+    found = {}
+    for t, rows in stay.groupby(level="t"):
+        (base,) = set(rows.BaselineWave)
+        found[t] = int(rows.index.get_level_values("i").isin(sample.loc[base].index).sum())
+    assert found == {"2010-11": 2616, "2012-13": 3000, "2014-15": 592,
+                     "2019-20": 606, "2020-21": 1723}
 
 
 @pytest.mark.requires_s3

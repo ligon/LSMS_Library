@@ -690,7 +690,7 @@ Columns:
         country does not say.  The status is the FORM's: it compares the household
         the form calls the original with the previous id written on the form.  The
         library's panel id `i` follows the former household head instead, so a few
-        `same location` households have another `i` in BaselineWave (32 of 1,754 in
+        `same location` households have another `i` in BaselineWave (31 of 1,754 in
         Tanzania 2020-21); `derivation_inputs` returns the form's previous id.
       spellings:
         same location: []

@@ -6597,8 +6597,21 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
   =cluster_features= sets aside (#1441).
 - The status compares the household the FORM calls original with the previous id written on
   the form.  =panel_ids.py= gives the library's id to the household of the former head.
-  32 of the 1,754 =same location= households of 2020-21 therefore have another =i= in
-  2014-15.  =derivation_inputs= returns the form's id.
+  So a =same location= household can have another =i= in the previous round of its sample
+  (measured on the ids of #2464; =derivation_inputs= returns the form's id):
+
+  | wave | same location | =i= finds the form's household | finds another | finds none |
+  |---+---+---+---+---|
+  | 2010-11 | 2,699 | 2,616 | 0 | 83 |
+  | 2012-13 | 3,111 | 3,000 | 0 | 111 |
+  | 2014-15 | 614 | 591 | 1 | 22 |
+  | 2019-20 | 611 | 605 | 1 | 5 |
+  | 2020-21 | 1,754 | 1,723 | 0 | 31 |
+
+  In all 31 of 2020-21 a split-off has the id of the household the form names.  The two that
+  find another are 0069-002 (2014-15) and 0503-001-001 (2019-20, the head who moved, above).
+  Both lie in the cluster of the form's household.  0419-001 (2014-15) is counted as found:
+  its form still has 1875-105, which round 3's corrected key made 1877-001.
 - =dist_Y1Y2= (2010-11, producer's geovariables) is 0 or more than 5 km, never between, and
   is 0 for 334 households recorded at a new location.  =BaselineDistance= serves it as
   =under 5 km= (3,497), =5 km or more= (420) and =unrecorded= (7).

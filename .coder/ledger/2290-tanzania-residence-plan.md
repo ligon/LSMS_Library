@@ -245,6 +245,7 @@ panel id follows the former head into the split-off (`panel_ids.py`), while the 
 household left behind the original. The registry note should say that the status compares the
 form's household, not the library's panel id. The build can return the form's previous id through
 `derivation_inputs`, which recovers the 32.
+[On the ids of #2464 it is 1,723 and 31; see the build ledger.]
 
 ## 6. Decisions, each with a recommendation
 
