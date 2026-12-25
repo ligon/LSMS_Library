@@ -1152,3 +1152,63 @@ Mali::panel_ids::other-people-against-roster-not-linked:
     tests/test_gh2425_mali_panel_people.py compares the two members by number in the raw rosters.
   contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
   since: '2026-12-24'
+
+Mali::crop_expenditures::seed-payment-for-use:
+  waves: ['2017-18']
+  columns: [Price, Value]
+  rule: >-
+    crop_expenditures() is calculated from the served plot_inputs (GH #2395).  In this round the
+    payment on a seed line prices the seed used on that line, for that household only: Value is
+    the payment, and Price the payment over the quantity.  Seed the household used on lines
+    without a payment is priced by the next step, and the row says so where none serves it.  The
+    payment never prices another household.
+  function: lsms_library.crop_expenditures:_payments_for_use
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables: [Quantity, u and Value_purchased of the served plot_inputs seed rows]
+  assumptions:
+    - text: >-
+        the payment is for the quantity used: the question asks what was paid for "ces semences"
+        and no quantity bought is asked
+      basis: questionnaire
+      evidence: "EAC-I 2017-18, s11cq12; Mali/_/CONTENTS.org; ledger 2395 §4.2"
+    - text: >-
+        a low payment may be a subsidised one, which is why it prices nobody else.  1,119 seed
+        lines supplied by an institution and 83 gifts (eaci17_s11dp1, a file plot_inputs does not
+        serve) keep the payment recorded for them
+      basis: modelling-choice
+      evidence: "GH #2395, settled 2026-12-24; bench/research/crop_expenditures/mali_seed.py"
+  since: '2026-12-24'
+
+Mali::crop_expenditures::compost-priced-as-fertilizer:
+  waves: ['2014-15', '2017-18']
+  columns: [Price, Value]
+  rule: >-
+    Compost used in kilograms, or in a unit that states them, and in 2017-18 also in Sac, has no
+    price and no value from other households' purchases, at any place level, through a stated size or from a fit.  Price_note says
+    "price as high as fertilizer".  A household that bought compost itself keeps its own price,
+    noted "own price not checked", since the others' price is no yardstick for it.
+  function: lsms_library.crop_expenditures:_priced_as_fertilizer
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables:
+    - Value_purchased, Quantity_purchased and u of the served plot_inputs Farm-level rows of compost
+    - the same of urea, DAP and NPK, to compare
+  assumptions:
+    - text: >-
+        some of these purchases are probably fertilizer on the compost line, so they do not say what
+        compost is worth.  Bought in Kg, compost costs 220 CFA (median of 26 purchases), as urea
+        (230, 625), DAP (230, 301) and NPK (238, 94) do, while a whole cart of compost costs 500
+        (16).  Seven of the 26 are whole 50 kg amounts in the price range of urea, such as 100 kg
+        for 22,000 and 150 kg for 33,000; two more pay 12,500 for one "Kg", about the price of a 50
+        kg sack.  No document says what these households bought
+      basis: derived-from-data
+      evidence: "GH #2395, maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+    - text: >-
+        2017-18 is the same: compost costs 240 CFA per Kg (median of 5 purchases), as urea (163),
+        DAP (92) and NPK (25) do, and 11,833 per Sac (30), where they cost 11,500 (1,354, 622 and
+        278).  A cart costs 500 (7).  Of the 30, 19 pay 11,000 to 16,250 for a sack, 16 of them in
+        clusters 773 and 774.  "Other organic" costs 11,000 per Sac (34) and keeps its value: the
+        release calls it "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)"
+        (s7bq01), a product sold in sacks
+      basis: derived-from-data
+      evidence: "GH #2395, second maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+  since: '2026-12-24'

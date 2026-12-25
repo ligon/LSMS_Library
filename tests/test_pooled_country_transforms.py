@@ -39,7 +39,7 @@ ELSEWHERE = {
         crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
         missing_codes nigeria_harvest planned_crop_sales shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
-        currency derivations diagnostics null_index_audit null_read_audit population recall
+        crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
         sampling unknown_age_audit''',
     'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
         'metrology',
@@ -222,6 +222,12 @@ def slip(k):
     return _frame(rows, ['t', 'i', 'plot_id', 'j', 'u', 's'])
 
 
+def bought(k):
+    """2000 is a slip where households buy 1 to 5, and ordinary in B."""
+    return slip(k).rename(columns={'Quantity': 'Quantity_purchased'}).assign(
+        input='Urea', Unit_purchased='Kg').set_index('input', append=True)
+
+
 def _pool(make):
     return pd.concat({'A': make(1.), 'B': make(7.)}, names=['country'])
 
@@ -295,6 +301,8 @@ KEEPS = {
         (slip, lambda d, t=t: pd.DataFrame({'x': quantity_audit.implausible_quantities(
             d, 'Quantity', table=t)}, index=d.index))
         for t in ('food_acquired', 'crop_production')],
+    'implausible_purchases': [
+        (bought, lambda d: pd.DataFrame({'x': quantity_audit.implausible_purchases(d)}, index=d.index))],
     'survey_kg_price_factors': [(crop_survey, quantity_audit.survey_kg_price_factors)],
     'reported_kg_factor_price_factors': [
         (crop_factor, quantity_audit.reported_kg_factor_price_factors)],

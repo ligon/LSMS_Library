@@ -113,7 +113,8 @@ sample:
     # GH #1536 (ruling @ligon 2026-11-12, "Fill, registered").  A household whose
     # own comm is blank (movers, split-offs) takes `ea` from its label in another
     # wave: the comm waves first, by HHID, which is unchanged 2005-06 .. 2011-12,
-    # then 2013-14's GSEC1.ea by HHID_old.  The hooks (uganda.ea_comm_waves,
+    # then 2013-14's GSEC1.ea by HHID_old (positional, no household link, issue 2425;
+    # it does name the right family, and ea is one per family).  The hooks (uganda.ea_comm_waves,
     # uganda.ea_2013_14) keep only this wave's cover households with a blank comm,
     # so the outer merge adds no row; uganda.sample fills and stamps
     # `Uganda::sample::ea-same-household`.  A lost cover costs the fill, not `v`.

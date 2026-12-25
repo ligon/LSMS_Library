@@ -72,8 +72,9 @@ Use the dictionary form to target other mapped columns or index levels.
 | `waves=` | all | subset of waves; defaults to all available |
 | `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
-| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
+| `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
+| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'`; `crop_expenditures` | choose the live ladder or the reports in a [saved fit](metrology.md); on `crop_expenditures`, prices or unit sizes from a fit |
 | `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
@@ -81,7 +82,7 @@ Use the dictionary form to target other mapped columns or index levels.
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
 | `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices, leaving out a sale priced more than 10x away from other sellers' unless its neighbours' prices support it ([how](feature.md#crop-uses-are-valued-at-sale-prices-that-have-been-compared)) |
 | `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
-| `holdout=` | `crop_disposition` with `valuation=` | households whose sales price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
+| `holdout=` | `crop_disposition` with `valuation=`, `crop_expenditures` | households whose sales (or purchases) price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
 | `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |

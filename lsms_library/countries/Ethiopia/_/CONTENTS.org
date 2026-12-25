@@ -6650,6 +6650,38 @@ file (=_/missing_codes.yml=):
   tier C: no decision decodes them, and they are an exception in GH #2161's
   residual.
 
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Every wave ships =cons_agg_w<n>.dta=.  Each wave's =mapping.py= names the series and where
+each convention comes from; =tests/test_consumption_stage2.py= checks them on the files.
+The main total is annual nominal household consumption in birr. Size is =hh_size=.
+The two latest rounds also supply an adjusted total per adult equivalent.
+
+| wave    | households in the file | with a total |
+|---------+------------------------+--------------|
+| 2011-12 |                  3,969 |        3,832 |
+| 2013-14 |                  5,262 |        5,071 |
+| 2015-16 |                  4,954 |        4,717 |
+| 2018-19 |                  6,770 |        6,770 |
+| 2021-22 |                  4,959 |        4,959 |
+
+- In wave order, 137, 216, 264, 124 and 40 households in =sample()= lack a total.
+  Of these, 0, 25, 27, 124 and 40 have no row in the producer's aggregate file.
+  Earlier files flag failed food conversions and missing consumption
+  (=no_conv=, =no_cons=).
+- =total_cons_ann= is exactly the sum of its parts: food, nonfood and education, and from
+  2018-19 also food away from home and utilities.  =food= is food at home in those waves.
+- ESS3 omits house rent for comparability with ESS1. The 2018-19 item data
+  are consistent with that omission. The 2021-22 file has no rent answer.
+  The inclusion of service flows from durable goods remains unconfirmed.
+- The main ESS3 aggregate excludes 18 foods added to the item list.
+
+- =spat_totcons_aeq= (2018-19, 2021-22) is per adult equivalent and corrects food prices
+  only for region.
+- *Annual* means 52 weeks: =food_cons_ann= is exactly 52 times the 7-day purchases for 458
+  households in 2011-12, 2,050 in 2018-19 and 1,626 in 2021-22, by far the most common ratio.
+- =consumption(harmonised=True)= serves =total_cons_ann=.
+
 * 2026-12-23 -- =nonfood_expenditures=: the last-month and last-12-months lists (GH #2327)
 
 Every wave's household form asks two lists of non-food items: a Yes/No screen, then "How

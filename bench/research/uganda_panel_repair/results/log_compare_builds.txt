@@ -1,0 +1,39 @@
+anthropometry                                 29553 rows  equal  | renamed households/rows 2013-14:115/155 2015-16:108/135 2018-19:246/920 2019-20:233/776 | ids not renamed {'base': 0, 'head': 0}
+assets                                       116808 rows  equal  | renamed households/rows 2013-14:250/1214 2015-16:284/1369 2018-19:232/790 2019-20:218/795 | ids not renamed {'base': 0, 'head': 0}
+cluster_features                               4964 rows  equal  | renamed households/rows  | ids not renamed {}
+crop_disposition                             998546 rows  equal  | renamed households/rows 2013-14:178/8320 2015-16:222/12040 2018-19:212/7212 2019-20:191/10032 | ids not renamed {'base': 0, 'head': 0}
+crop_production                              156351 rows  equal  | renamed households/rows 2013-14:178/1064 2015-16:222/1504 2018-19:212/1306 2019-20:191/1255 | ids not renamed {'base': 0, 'head': 0}
+earnings                                      21719 rows  equal  | renamed households/rows 2013-14:240/240 2015-16:280/280 2018-19:249/249 2019-20:218/218 | ids not renamed {'base': 0, 'head': 0}
+enterprise_income                             13935 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:147/147 2018-19:50/50 2019-20:96/96 | ids not renamed {'base': 0, 'head': 0}
+fct                                              15 rows  equal  | renamed households/rows  | ids not renamed {}
+food_acquired                                356836 rows  equal  | renamed households/rows 2013-14:252/3958 2015-16:284/4332 2018-19:252/4263 2019-20:236/3693 | ids not renamed {'base': 0, 'head': 0}
+food_expenditures                            247730 rows  equal  | renamed households/rows 2013-14:251/2869 2015-16:281/3035 2018-19:249/2906 2019-20:233/2578 | ids not renamed {'base': 0, 'head': 0}
+food_expenditures__basis-total               356744 rows  equal  | renamed households/rows 2013-14:252/3956 2015-16:284/4331 2018-19:252/4263 2019-20:236/3693 | ids not renamed {'base': 0, 'head': 0}
+food_prices                                  348621 rows  equal  | renamed households/rows 2013-14:246/3895 2015-16:279/4275 2018-19:249/4148 2019-20:232/3612 | ids not renamed {'base': 0, 'head': 0}
+food_prices__units-kgprice                   325485 rows  equal  | renamed households/rows 2013-14:246/3654 2015-16:279/4019 2018-19:248/3797 2019-20:231/3359 | ids not renamed {'base': 0, 'head': 0}
+food_prices__units-unitprice                 327005 rows  equal  | renamed households/rows 2013-14:246/3654 2015-16:279/4019 2018-19:248/3844 2019-20:231/3387 | ids not renamed {'base': 0, 'head': 0}
+food_prices__units-unitvalue                 349368 rows  equal  | renamed households/rows 2013-14:246/3895 2015-16:279/4275 2018-19:249/4190 2019-20:232/3639 | ids not renamed {'base': 0, 'head': 0}
+food_quantities                              356752 rows  equal  | renamed households/rows 2013-14:252/3956 2015-16:284/4329 2018-19:252/4263 2019-20:236/3693 | ids not renamed {'base': 0, 'head': 0}
+food_quantities__units-units                 355826 rows  equal  | renamed households/rows 2013-14:252/3958 2015-16:284/4330 2018-19:252/4253 2019-20:236/3689 | ids not renamed {'base': 0, 'head': 0}
+household_characteristics                     24364 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:285/285 2018-19:252/252 2019-20:237/237 | ids not renamed {'base': 0, 'head': 0}
+household_geovariables                         8541 rows  equal  | renamed households/rows  | ids not renamed {'base': 0, 'head': 0}
+household_rainfall                            46524 rows  equal  | renamed households/rows  | ids not renamed {'base': 0, 'head': 0}
+household_roster                             144704 rows  equal  | renamed households/rows 2013-14:252/1359 2015-16:285/1394 2018-19:252/1404 2019-20:237/1192 | ids not renamed {'base': 0, 'head': 0}
+household_roster__market-Region              144704 rows  equal  | renamed households/rows 2013-14:252/1359 2015-16:285/1394 2018-19:252/1404 2019-20:237/1192 | ids not renamed {'base': 0, 'head': 0}
+housing                                       24210 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:284/284 2018-19:252/252 2019-20:237/237 | ids not renamed {'base': 0, 'head': 0}
+income                                        15375 rows  equal  | renamed households/rows 2013-14:172/172 2015-16:197/197 2018-19:126/126 2019-20:143/143 | ids not renamed {'base': 0, 'head': 0}
+individual_education                          46526 rows  equal  | renamed households/rows 2013-14:240/525 2015-16:270/549 2018-19:233/512 2019-20:222/482 | ids not renamed {'base': 0, 'head': 0}
+interview_date                                24275 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:284/284 2018-19:252/252 2019-20:238/238 | ids not renamed {'base': 0, 'head': 0}
+labor                                         14561 rows  equal  | renamed households/rows 2018-19:242/534 2019-20:232/590 | ids not renamed {'base': 0, 'head': 0}
+livestock                                     27073 rows  equal  | renamed households/rows 2013-14:132/264 2015-16:147/291 2018-19:138/307 2019-20:150/317 | ids not renamed {'base': 0, 'head': 0}
+members_present_last7days                     15382 rows  equal  | renamed households/rows 2013-14:251/251 2018-19:252/252 2019-20:237/237 | ids not renamed {'base': 0, 'head': 0}
+months_food_inadequate                        14796 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:284/284 | ids not renamed {'base': 0, 'head': 0}
+nonfood_expenditures                         251587 rows  equal  | renamed households/rows 2013-14:252/2776 2015-16:284/3104 2018-19:252/2587 2019-20:237/2837 | ids not renamed {'base': 0, 'head': 0}
+nutrition                                     23777 rows  equal  | renamed households/rows 2013-14:246/246 2015-16:279/279 2018-19:249/249 2019-20:232/232 | ids not renamed {'base': 0, 'head': 0}
+people_last7days                              99578 rows  equal  | renamed households/rows 2013-14:252/1115 2015-16:285/915 2018-19:252/641 2019-20:236/804 | ids not renamed {'base': 0, 'head': 0}
+plantings                                     33624 rows  equal  | renamed households/rows 2018-19:213/1312 2019-20:194/1334 | ids not renamed {'base': 0, 'head': 0}
+plot_features                                 43439 rows  equal  | renamed households/rows 2013-14:185/390 2015-16:230/494 2018-19:218/570 2019-20:197/439 | ids not renamed {'base': 0, 'head': 0}
+plot_inputs                                  149278 rows  equal  | renamed households/rows 2013-14:183/1278 2015-16:228/1633 2018-19:213/1418 2019-20:194/1416 | ids not renamed {'base': 0, 'head': 0}
+plot_labor                                   177023 rows  equal  | renamed households/rows 2013-14:183/1849 2015-16:228/2376 2018-19:178/474 2019-20:194/1884 | ids not renamed {'base': 0, 'head': 0}
+sample                                        24561 rows  equal  | renamed households/rows 2013-14:252/252 2015-16:285/285 2018-19:252/252 2019-20:239/239 | ids not renamed {'base': 0, 'head': 0}
+shocks                                        14557 rows  equal  | renamed households/rows 2013-14:74/88 2015-16:75/85 2018-19:106/118 2019-20:91/109 | ids not renamed {'base': 0, 'head': 0}

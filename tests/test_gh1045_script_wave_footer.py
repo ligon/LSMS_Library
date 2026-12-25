@@ -78,6 +78,12 @@ def test_script_wave_replays_the_opened_file(script, monkeypatch, route, change)
         frame = decode(stream, **kwargs)
         if change == 'evict':
             country._evict_hashless_wave_caches(TABLE)
+            if route == 'fresh':
+                # During a launch the ordinary eviction now defers (GH #1748).
+                # Remove the public name externally to exercise the same
+                # open-descriptor guarantee on this route too.
+                assert path.exists()
+                path.unlink()
             assert not path.exists()
         else:
             os.replace(replacement, path)

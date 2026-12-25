@@ -61,6 +61,20 @@ assets:
         - i
         - j
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave1_visit1.csv: {t: '2010Q3'}
+        - cons_agg_wave1_visit2.csv: {t: '2011Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
+
 shocks:
     # GH #1562 (ruling 2026-11-13).  Read ONCE, under the post-harvest quarter
     # whose file this is, as individual_education is; unpinned, the block was

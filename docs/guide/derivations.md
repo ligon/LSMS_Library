@@ -190,6 +190,11 @@ country in this Python session, and none before the first:
 
 The number of rows a key served is in that call's `attrs['derivations']`.
 
+**`crop_expenditures` says it in a column of its own.** There `Price_source` tells
+how a price and value were made, and `attrs['derivations']` lists the entries behind
+them. `Derivation` speaks only for a payment or quantity that `plot_inputs` had
+already corrected. See [crop input costs](crop-expenditures.md).
+
 The other entries filled by a call, `purchase-gap-median` and `relabel-sum`,
 work differently: they also return rows from earlier calls in the session,
 for every country and wave. So filter on `country` (and on `labels` for

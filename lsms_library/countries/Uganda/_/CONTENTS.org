@@ -92,12 +92,13 @@ exactly the rows that received a value, and the 72 of 2015-16 carry
 =Uganda::sample::agriculture-cover=, as they did for =v=.
 
 *What the inheritance does NOT rest on: =ea= being unchanged across waves.*  All
-2,872 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
-that cannot come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
+2,914 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
+that could hardly come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
 =HHID= 3,119 of 3,119; 2015-16 =hh= and =HHID= 3,305 of 3,305; =DynID= // 100 too),
-and the link is string identity between those ids: =gsec1.hh= with its wave token
-moved back (=-05-= -> =-04-=, the =Waves= table in =uganda.py=; 2015-16 has no
-=HHID_old=).  So that result pins UBOS's encoding and says nothing about whether the
+and the link is by person number, which carries the same family digits.  (Until 2026-12-24
+we linked 2,872 households by matching the numbers in their ids. Counting guests, members
+favoured a different household in 60 cases. Excluding guests, they did so in 59 (GH #2425).
+The final rule also checks returning heads.) So that result pins UBOS's encoding and says nothing about whether the
 label or the tracking key is right.  The encoding is also *not a route*: parsing
 =t0_hhid= would give the 149 households below an answer for 119, and the ruling is
 that no route means NA.
@@ -108,6 +109,7 @@ that no route means NA.
 | check                                                             | result                | shuffled    |
 |-------------------------------------------------------------------+-----------------------+-------------|
 | =ea= vs 2011-12 =comm=, 1,717 households linked by =HHID_old=     | 212 pairs, one-to-one | 1,684 pairs |
+| the same, 1,736 households linked by person number (2026-12-24)   | 212 pairs, one-to-one | not run     |
 | =t0_hhid= child and parent in the same district                   | 2,729 of 2,978        | 30          |
 | =hhidold= child and parent in the same district                   | 2,977 of 2,986        | 50          |
 | persons linked by =pid_unps=: same sex                            | 11,203 of 11,296      | 5,687       |
@@ -180,7 +182,8 @@ both covers hold.  So it fills those 72 directly, and the 49 of 2018-19 and 45 o
 the equality.  *The key stays =GSEC1='s.*  =AGSEC1.t0_hhid= in 2018-19 is a different
 matter and is not followed: it disagrees with =GSEC1.t0_hhid= on 86 of the 3,176
 households both files hold, and on those 86 its value (1-3 or 7 characters) is never
-a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA.
+a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA for =ea=.
+The 57 household links confirmed from the rosters in issue 2425 do not supply =ea= either.
 
 *Mechanics.*  =origin_ea= is a real =dfs:= sub-df with the 2015-16 =gsec1= and =AGSEC1=
 as its =file:= list, and its country-level hook re-keys that frame to the current wave's =hhid=.
@@ -238,7 +241,9 @@ a reviewed table, =comm_ea= in =categorical_mapping.org=, read by =uganda.comm_e
 
 - A =comm= one of the 212 the survey later numbers takes that number.  The pairs are
   =GSEC1.ea= (2013-14) against =GSEC1.comm= (2011-12), linked by =HHID_old=, 1,717
-  households, one to one.  Stamped =Uganda::sample::ea-comm-link=.
+  households, one to one.  Stamped =Uganda::sample::ea-comm-link=.  =HHID_old= often names
+  the wrong household of the family (issue 2425), but a family has one =ea=, so the pairs
+  stand: by person number they are the same 212, over 1,736 households.
 - The other 110 of the 322 frame EAs rotated out before any household could link them.
   Each takes its own 8-digit =comm=.  Stamped =Uganda::sample::ea-own-comm=.
 - A blank =comm= stays NA, as does a code that is not 8 digits: 2009-10's 541 =@lat,lon=
@@ -278,7 +283,10 @@ per PSU.  (Still 427 after GH #1536: every label it fills is one another wave al
 serves.)  Every household linked across a boundary keeps =ea= on all seven (measured before
 GH #1536, whose filled households keep it by construction): 2,410 of
 2,410, 2,207 of 2,207, 2,510 of 2,510, 1,717 of 1,717, 2,872 of 2,872, 3,022 of 3,022 and
-2,868 of 2,868.  (Only the first three test anything.  The other four cannot come out
+2,868 of 2,868.  (With the links of issue 2425, 2026-12-24, the fourth and fifth are 1,736 of 1,736 and
+2,914 of 2,914, counting only households with =ea= in both waves.  The sixth retains 3,022
+such pairs.  The 57 additional household links have no 2018-19 =ea=.  The first three count
+GH #1536's fills too now, 2,607, 2,647 and 2,510.)  (Only the first three test anything.  The other four cannot come out
 otherwise: the table's construction, UBOS's encoding above, and twice a walked id and an
 inherited =ea= that follow one tracking key.)  A second column would split the one thing
 the column is for.  The column is a label: its form and its numeric order mean nothing,
@@ -309,6 +317,89 @@ that moves.
 
 1. /The 73 + 76 of 2018-19./  A wave 6 household file would settle what those ids
    name.  Until then they stay NA; parsing the id is the alternative already declined.
+
+*** =HHID_old= of 2013-14 is positional: never use it as a link (issue 2425, 2026-12-24)
+
+=GSEC1.HHID_old= of 2013-14 reads like the household's earlier id, and it is not.  A 2013-14 id is
+=H<family>-04-<NN>=.  =HHID_old= is the NN-th entry of that family's text-sorted list of every household
+id it had from 2005-06 to 2011-12, for 2,074 of the 2,076 households that could have one, blanks included.
+It says which family, and nothing about who lives there.  Of its 1,833 links, 215 named a household that
+supplies fewer of the members than another does, 192 of them one that supplies nobody.  *Do not
+use it as a household link.*  It is safe only where the family is all that matters, as for =ea=
+(one per family): the =comm_ea= table and the 2009-10 =ea= fill of GH #1536.
+
+2015-16 records no earlier household. Its number =H<family>-05-<NN>= used to be read as
+2013-14's =H<family>-04-<NN>=. The numbers were given out again. Another household supplied
+more people for 60 of 2,872 recorded links when counting guests, 59 excluding them.
+
+*How to trace the link.* =GSEC2.PID_Old= of 2013-14 is the =PID= of 2005-06 to 2011-12, and
+=gsec2.pid= of 2015-16 is the 2013-14 =PID=. The maintainer approved the rule in =_/panel_ids.py=
+on 2026-12-24. See =_/evidence/household_links.csv= for the earlier household, counts of
+shared people, former head and served id. The derivation registry records the rule as
+=Uganda::panel_ids::links-by-person-number=.
+
+| Decision                                              | into 2013-14 | into 2015-16 |
+|-------------------------------------------------------+--------------+--------------|
+| Recorded link kept                                    |        1,619 |        2,810 |
+| Replaced by the household supplying more people       |          197 |           52 |
+| Dropped, only one shared person other than the head   |           17 |            6 |
+| Dropped, nobody known and the former head elsewhere   |            0 |            4 |
+| Added where no link was recorded                      |           32 |           55 |
+
+At a split into 2013-14 or 2015-16 the household holding the former head gets the plain id,
+then the household with a valid recorded link, then the one with the most shared people.
+Other claimants get suffixes such as =X_1=. A dropped link leaves the household its own
+number. Ten such households in 2015-16 retain the raw form because the =-04-= form
+would link to a different household. For other 2015-16 households without an earlier
+household the existing =-04-= convention stays.
+
+*Exceptions and ambiguous cases.*
+- Where nobody can be looked up, four recorded links into 2013-14 and five into 2015-16
+  remain. In another four cases the former head appears elsewhere. Three earlier ids move
+  to the household holding all the earlier members (=H1290503=, =H2560903= and =H2620603=).
+  =H1950402= loses its link without a replacement.
+- A 2013-14 person number carried by two people identifies neither. This keeps the recorded
+  household for =H3210402=. Guests do not vote on the new link, which matters for =H1960202=.
+- A returning head keeps the recorded link if that household was listed in the preceding
+  round (=H2971002=). =H06104-04-03= is different. Its recorded household was last present
+  in 2010-11. The head was listed under a new number in 2011-12 in the household that
+  supplied the other members. The link follows that household.
+- =H22110-04-01= keeps the recorded link by decision. One member was seen in 2011-12,
+  three in 2009-10. =H13205-04-02= joins two households, five people from each including
+  both heads. The tie keeps the recorded link.
+
+*2018-19 and 2019-20.* The household covers use =t0_hhid= and =hhidold= respectively.
+For splits in these rounds the first claimant in file order still takes the plain id.
+In particular, the 2018-19 claimants holding the former heads of =H3510401= and =H0730701=
+have the suffixes, with seven and four shared members respectively. The plain-id claimants
+share none. Issue 2430 covers this choice.
+
+The 66 households only on the 2018-19 farm cover =AGSEC1= are in both =sample()= and the
+roster. Their =v= starts with =unlocated-= and they have no =ea=, =weight= or =panel_weight=.
+Under =Uganda::panel_ids::farm-cover-links= the named 2015-16 household must exist, no
+other 2018-19 household may name it, and the rosters must support the link.
+- In 43 households the former head still heads the household. All 213 people found by
+  number in 2015-16 were in the household named.
+- In 12 more, all 46 known people agree. Eleven heads differ and one head number has
+  inconsistent sex codes.
+- Two have no person numbers. The eight residents match by sex and each is three or four
+  years older, within the approved range of two to four. Revisit these two and the preceding
+  twelve with issue 2430.
+- Nine keep their own id. Eight name a household absent from 2015-16. The ninth conflicts
+  with a household-cover link that has stronger roster evidence.
+
+*Checks on the original discrepancies.* At the household identified by member numbers, sex
+agrees for 99.9% of 775 people. Parish agrees for 43.5% of households, against 8.4% at the
+household =HHID_old= names. For 2015-16 the corresponding rates are 100%, 64.3% and
+10.7%. The 2013-14 =panel_weight= already followed the people.
+
+*Effect on the panel.* The four later rounds change 252, 290, 314 and 280 served household
+ids respectively (1,136 in all). The first four rounds retain their shared numbering.
+The roster has 1,223 households in all eight rounds, up from 1,186. In =sample()=, 2,592
+of the 2,914 households linked from 2013-14 to 2015-16 keep =v=. From 2015-16 to 2018-19
+there are 3,079 linked sample households, including the 57 linked through the farm cover.
+See =.coder/ledger/2425-uganda-panel-repair.md= and =bench/research/uganda_panel_repair/=
+for the audit and the list of changed ids.
 
 *** =v= across waves: three different defects (GH #942)
 
@@ -1946,7 +2037,7 @@ cluster, so it is no cleaner than the parish:
 | =region=             |           27 |              0 |           35 |              0 |
 
 - Panel households (=rotate= "Covered in wave 2011/12") carry =ea= 1-322.  For
-  the 1,717 linked by =HHID_old= to 2011-12 =GSEC1.HHID=, the 212 2011-12 =comm=
+  the 1,717 linked by =HHID_old= to 2011-12 =GSEC1.HHID= (1,736 by person number, issue 2425), the 212 2011-12 =comm=
   values and the 212 =ea= values pair one-to-one: =ea= renumbers the 2005-06
   frame EA and carries it with movers, exactly like =comm= (cause 1 above).
 - Refresh households ("rotated in 2013/14") carry =ea= 324-430, 105 EAs from
@@ -4741,25 +4832,68 @@ equal the counts in GH #2166.
 gives the same counts, as it should: the two 2019-20 registrations are
 one set of files (see "Annual durable flows and non-consumption payments
 are separate, unwired inputs" above).  In =pov2019_20=,
-=nrrexp30= (monthly nominal household expenditure) is missing on 25
-records and zero or negative on 12 more; =hsize= is missing on 25 and
+=nrrexp30= (labelled monthly nominal household expenditure) is missing on 25
+records and zero on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
 
-What a reader of these files must do (none exists; the producer-aggregate
-packet, GH #2212, would add one):
-- drop only rows that are identical on every column, and refuse a key
-  whose rows disagree;
-- check one aggregate row per household before joining, and refuse a
-  many-to-many join;
-- leave the total missing for a cover-only household, and keep an
-  aggregate-only key visible rather than dropping it silently;
-- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
-  per-person figure, never as zero.
+The =consumption()= method serves both files (GH #2212, next section).
+- Collapse repeats identical on the fields read. The single repeat in
+  2013-14 agrees on all 26 raw fields. Reject conflicting records.
+- Check for one aggregate row per household before joining and reject a
+  many-to-many join.
+- Leave the total missing when a household appears only on the cover.
+  Keep an aggregate-only key when it has a reported amount. A record with
+  no amount yields no long row. The coverage counts below show the gaps.
+- A missing or non-positive =hsize= or =nrrexp30= cannot supply a
+  per-person figure.
 
 Not established: whether the 2019-20 differences come from a sample
 definition (for example interviews completed after the aggregate was
 built) or a documented crosswalk.  No producer document was read for this
 note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Two waves ship one; we hold none for 2005-06, 2009-10, 2010-11, 2011-12, 2015-16 and
+2018-19.  Amounts are shillings per MONTH; size is =hsize=.  Each wave's =mapping.py= names
+the series and their evidence; =tests/test_consumption_stage2.py= checks them on the files.
+
+| series     | what                                  | prices                                  |
+|------------+---------------------------------------+-----------------------------------------|
+| =nrrexp30= | household total                       | spatially adjusted (food, by region)    |
+| =cpexp30=  | household total                       | constant: 2005/06 in 2013-14, 2009/10 in 2019-20 |
+| =welfare=  | =cpexp30= per adult equivalent, exact | the same                                |
+
+- The 2013-14 label describes regional adjustment. In 2019-20 the producer
+  labels =nrrexp30= nominal. We infer a spatial adjustment from the eight
+  most common ratios below. Subtract reported nonfood (monthly plus yearly
+  times 30/365, leaving out items 507 and 606) and divide the remainder by
+  seven-day food times 30/7. Group by region and urban or rural residence.
+
+  | region   | rural |  urban |
+  |----------+-------+--------|
+  | Central  | 0.9468 | 0.8580 |
+  | Eastern  | 1.0218 | 0.8922 |
+  | Northern | 1.1082 | 0.9959 |
+  | Western  | 1.0866 | 1.0563 |
+
+  The same eight modes appear among all 3,053 households with positive totals
+  and food amounts and among the 633 reporting no value for own-produced food.
+  In the latter group 362 match within 0.1% and 544 within 5%. None matches
+  one within 0.1%. Across all 3,053, only 1,409 match within 5%. Revaluation
+  of own produce could explain some of the difference. The producer's exact
+  calculation is unknown.
+- On this evidence =consumption(harmonised=True)= omits both waves. The
+  native call keeps the released values, including all twelve reported zeros.
+- One 2013-14 line repeats on all 26 raw columns. The reader compares the
+  selected fields and household key. It drops one line, writes the count
+  into =WaveRepeatsDropped= and reports it under
+  =Uganda::consumption::exact-repeat-dropped= as =dropped_rows= on each read.
+  =rows= counts surviving tagged rows, so remains zero.
+- In 2019-20, 24 aggregate-only records carry ids and geography but no
+  total or household size. One further record matching the cover lacks a
+  total. The melt serves 3,074 households. Another 23 cover households have
+  no aggregate record. Their absence remains unexplained.
 
 * nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 
@@ -7513,9 +7647,13 @@ another wave, stamped =Uganda::sample::ea-same-household=.  =v= is not involved 
   original-sample EA, which is why a label exists elsewhere for most of them.
 - =HHID= is unchanged 2005-06 .. 2011-12, and no =updated_ids= entry covers those waves, so 2009-10's
   served =i= is the raw =HHID= (2,975 of its 2,979 households are on =GSEC1=; the other 4 only on
-  =AGSEC3B= / =GSEC12=).  2013-14 links back through =HHID_old=, the 2011-12 =HHID=, which is what
-  =updated_ids['2013-14']= walks.  The route therefore reads RAW ids through =format_id=, never the
-  walked =i=, and reaches exactly the households the walked =i= links.
+  =AGSEC3B= / =GSEC12=).  The route reads RAW ids through =format_id=, never the walked =i=: for
+  2013-14, =HHID_old=.
+- /Corrected 2026-12-24 (issue 2425):/ =HHID_old= does not name the same household.  It is positional
+  (see "=HHID_old= of 2013-14 is positional"), so the 2013-14 row this route reads is a household of the same
+  /family/.  The label is right all the same, because a family has one =ea=.  Of the 22 households that take their
+  label only from 2013-14, 13 are linked to a 2013-14 household by person number, and 9 are not; all 22 carry
+  their family's =ea=.  No served =ea= changed.
 - A split-off inherits its parent's EA, as under GH #689: the value is the PSU through which the
   lineage entered the sample.
 
@@ -7530,7 +7668,9 @@ household holds must agree or the build raises =OriginEaError=, as =gsec1= / =AG
 =comm= waves come first because they name the frame EA of the same =HHID= directly and 2005-06 is
 the wave the panel was sampled in; 2013-14 is reached only for 22 households no =comm= wave records.
 Measured on the served base frame by walked =i=: 0 of the 514 holds two different labels in any of
-the seven other waves, so the order decides nothing today.
+the seven other waves, so the order decides nothing today.  (Still 0 with the links of issue 2425.  505 of the 514
+then hold a label elsewhere under one =i=, the 9 above being the rest, and one of the 55 without a label,
+=208100010910=, is linked to a 2013-14 household that has one, 141.  It is not filled.)
 
 *Measured, cold, development =e5fdd2fa8= against the candidate (burst job 41249476).*
 

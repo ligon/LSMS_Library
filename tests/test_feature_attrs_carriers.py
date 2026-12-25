@@ -67,14 +67,15 @@ class TestTheRegistry:
         # `labels_collisions` for GH #1964; `crop_disposition_valuation` (GH #2015
         # stage 2) and `crop_disposition_uses` (GH #2264); `consumption_harmonised`
         # for GH #2212; `farm_participation` for GH #2211; `unknown_age_members`
-        # for GH #2023.
+        # for GH #2023; `crop_expenditures` for GH #2395.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
              "coordinates_withheld", "labels_ambiguous", "iu_coverage",
              "missing_codes", "labels_collisions", "crop_disposition_valuation",
              "crop_disposition_uses", "consumption_harmonised",
-             "farm_participation", "unknown_age_members"]
+             "farm_participation", "unknown_age_members",
+             "crop_expenditures"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -108,6 +109,8 @@ class TestTheRegistry:
         assert not F._ATTRS_CARRIERS[17].per_country
         assert F._ATTRS_CARRIERS[16].keys == ("farm_participation",)
         assert not F._ATTRS_CARRIERS[16].per_country
+        assert F._ATTRS_CARRIERS[18].keys == ("crop_expenditures",)
+        assert not F._ATTRS_CARRIERS[18].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -122,7 +125,8 @@ class TestTheRegistry:
             "coordinates_withheld", "labels_ambiguous", "iu_coverage",
             "missing_codes", "labels_collisions", "crop_disposition_valuation",
             "crop_disposition_uses", "consumption_harmonised",
-            "farm_participation", "unknown_age_members"}
+            "farm_participation", "unknown_age_members",
+            "crop_expenditures"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -152,7 +156,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[16],
                                 sys.modules["lsms_library.farm_participation"].merge_attrs),
                                (F._ATTRS_CARRIERS[17],
-                                sys.modules["lsms_library.unknown_age_audit"].merge_attrs)):
+                                sys.modules["lsms_library.unknown_age_audit"].merge_attrs),
+                               (F._ATTRS_CARRIERS[18],
+                                sys.modules["lsms_library.crop_expenditures"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

@@ -459,10 +459,12 @@ Uganda::sample::ea-tracking-key:
       basis: modelling-choice
       evidence: >-
         No document states it, and ea being unchanged 2013-14 -> 2015-16 is not
-        evidence: characters 2-4 of the household id are ea and the link is string
-        identity between ids, so that result pins UBOS's encoding. Independent of
+        evidence: characters 2-4 of the household id are ea, and a 2015-16 household
+        is only ever linked within its family, whose households all share those
+        characters, so that result pins UBOS's encoding. Independent of
         the id's digits: ea pairs one-to-one with 2011-12 comm (212 pairs over 1,717
-        households linked by HHID_old); t0_hhid child and parent share a district
+        households linked by HHID_old, and the same 212 over 1,736 linked by person
+        number, issue 2425); t0_hhid child and parent share a district
         for 2,729 of 2,978 and hhidold for 2,977 of 2,986; for persons linked by
         pid_unps, sex agrees for 11,203 of 11,296 and the age gap is 1-5 years for
         99.8%, and the person's 2015-16 household is the one t0_hhid names for 13,166
@@ -492,7 +494,9 @@ Uganda::sample::ea-comm-link:
       evidence: >-
         Ruling @ligon, 2026-11-04 (GH #1459).  No document states it.  On the 1,717
         households linked 2011-12 -> 2013-14 by HHID_old, 212 comm and 212 ea pair
-        one-to-one (shuffled, 1,684 pairs).  ea is also the rank of comm among the 322
+        one-to-one (shuffled, 1,684 pairs).  HHID_old is positional and often names another
+        household of the family (issue 2425), but a family has one ea; by person number the
+        pairs are the same 212, over 1,736 households.  ea is also the rank of comm among the 322
         frame EAs of 2005-06, sorted, on all 212, which does not read a household.
   validated_against: >-
     tests/test_gh1459_uganda_early_ea.py re-derives the table from the raw covers
@@ -530,8 +534,9 @@ Uganda::sample::ea-same-household:
     A 2009-10 cover household whose own comm gives no ea (blank: movers, split-offs
     and five originals) takes the same household's ea in another wave: its comm in
     2005-06, 2010-11 or 2011-12 by HHID, which the survey keeps unchanged across
-    those waves, through the comm_ea table; else its 2013-14 GSEC1.ea, by HHID_old
-    (the 2011-12 HHID).  The labels a household holds must agree, or the build
+    those waves, through the comm_ea table; else the 2013-14 GSEC1.ea of the household
+    HHID_old names, which is one of the same family and not always the same household
+    (issue 2425); a family has one ea.  The labels a household holds must agree, or the build
     raises OriginEaError.  Raw source ids through format_id, never the walked
     household id.  A household with no label in those waves stays NA, and no ea
     that is already served changes.  v is not involved and does not change.
@@ -552,7 +557,9 @@ Uganda::sample::ea-same-household:
         2005-06 197, 2010-11 440, 2011-12 420, 2013-14 246, 2015-16 229, 2018-19 207,
         2019-20 197 (measured on the served sample by walked household id, 2026-11-12).
         The comm waves and 2013-14 reach all 514 by raw id: 492 through comm, 22 only
-        through HHID_old.
+        through HHID_old.  With the links of issue 2425 (2026-12-24) the four later waves hold
+        237, 220, 203 and 197, still with no conflict; 9 of the 22 have no 2013-14 household
+        of their own and take their family's ea.
     - text: >-
         when several waves hold a label, the comm waves' is used, and 2013-14's only
         for a household they do not record: the comm waves name the frame EA of the
@@ -568,6 +575,93 @@ Uganda::sample::ea-same-household:
     household (Uganda/_/CONTENTS.org).
   contents: 'Uganda/_/CONTENTS.org, "2009-10 ea from the same household in another wave (GH #1536)"'
   since: '2026-11-12'
+
+# Issue 2425.  The crosswalk itself: which earlier household a 2013-14 or 2015-16 household
+# is linked to.  A link is an id, not a column, so no served row carries this key (`rows: 0`).
+Uganda::panel_ids::links-by-person-number:
+  waves: ['2013-14', '2015-16']
+  rows: 0
+  rule: >-
+    A household is linked to the earlier household its members were last listed in, by the
+    survey's person numbers (PID_Old of 2013-14 is the PID of 2005-06 to 2011-12; pid of
+    2015-16 is the PID of 2013-14). The recorded link (HHID_old; the household number of
+    2015-16 with its round token moved back) stays unless one other household is the home of
+    strictly more of the members; guests do not count. It also stays where the former head of
+    the recorded household heads this one, whoever joined, if that household was listed in the
+    round just before. It is dropped where nobody is known and the former head is in another
+    household (0 and 4). A replacement resting on one person who was not the head is not made:
+    the household has no earlier id (17 and 6). A household with no link gets one where nobody
+    else claims the earlier household and it holds the former head, or, where the head is in no
+    later household, half or more of the people (32 and 55). Where two households descend from
+    one, the one holding the former head takes the plain id. H22110-04-01 keeps its recorded
+    link. Replaced: 197 and 52.
+  function: lsms_library.countries.Uganda._.panel_ids:link
+  inputs: lsms_library.countries.Uganda._.panel_ids:inputs_links_by_person_number
+  raw_variables: [HHID, HHID_old, hh, PID, PID_Old, pid, h2q4, h2q5, h2q7]
+  assumptions:
+    - text: HHID_old is positional and names no household by its people.
+      basis: derived-from-data
+      evidence: >-
+        For 2,074 of 2,076 households of 2013-14 it is the NN-th entry of the family's
+        text-sorted list of every household id of 2005-06 to 2011-12, NN being the last
+        part of the 2013-14 number, blanks included. 192 of its 1,833 links name a
+        household that supplies nobody.
+    - text: a person number names the same person in both rounds.
+      basis: derived-from-data
+      evidence: >-
+        Where the people contradict the recorded link (215 households of 2013-14, 60 of 2015-16
+        with guests counted), the people
+        found at the household of their numbers agree on sex for 99.9% and are of the expected
+        age for 95.8%; into 2015-16 sex agrees for 100%. The parish, which the lookup does not
+        read, agrees for 43.5% of those households against 8.4% under the recorded link; into
+        2015-16, 64.3% against 10.7% (.coder/ledger/2425-uganda-panel-repair.md).
+    - text: >-
+        a household's identity follows its members, and, where they split, its former head: the
+        head in the last round it was listed with someone present, now present.
+      basis: modelling-choice
+      evidence: >-
+        Decision of the maintainer on issue 2425, 2026-12-24. No document defines when a UNPS
+        household is the same household.
+  validated_against: >-
+    _/panel_ids.py refuses any release whose counts differ and any id given twice;
+    tests/test_gh2425_uganda_panel_links.py re-derives the links from the raw files with its own
+    rule. _/evidence/household_links.csv lists the evidence per household.
+  contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
+  since: '2026-12-24'
+
+Uganda::panel_ids::farm-cover-links:
+  waves: ['2018-19']
+  rows: 0
+  rule: >-
+    Of 66 households on the farm cover (AGSEC1) alone, 57 link to the 2015-16 household
+    named by t0_hhid. The earlier household must exist, and no other household on either
+    cover can name it. In 55 cases, all known people come from it. The former head still
+    heads 43 of those households, 11 have a different head and one has inconsistent sex
+    codes for the same head number. The last two links have no person numbers. Both
+    rosters must have residents, whose counts and sexes match, with each age two to four
+    years higher in 2018-19. The other nine households retain their own ids.
+  function: lsms_library.countries.Uganda._.panel_ids:farm_cover_links
+  inputs: lsms_library.countries.Uganda._.panel_ids:inputs_farm_cover_links
+  raw_variables: [hhid, t0_hhid, pid_unps, hh, HHID, pid, h2q3, h2q4, h2q7, h2q8]
+  assumptions:
+    - text: A farm cover link needs independent roster evidence.
+      basis: derived-from-data
+      evidence: >-
+        All 259 people found by number in 2015-16 were in the household the cover names.
+        The two households without numbers have eight residents between them. On the 3,176
+        households of both covers, AGSEC1.t0_hhid differs from GSEC1.t0_hhid on 86, always
+        a short number and never a 2015-16 id. Only the household cover is followed for ea
+        (ruling of 2026-11-04).
+    - text: Accept the 43 links with a confirmed head and the 14 with other roster evidence.
+      basis: modelling-choice
+      evidence: >-
+        Decision of the maintainer on issue 2425, 2026-12-24. Revisit the 14 with issue
+        2430. The household link supplies no location or weight.
+  validated_against: >-
+    tests/test_gh2425_uganda_panel_links.py checks all 66 from the raw files.
+    _/evidence/household_links.csv lists the 57 links.
+  contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
+  since: '2026-12-24'
 
 Uganda::shocks::year-inferred:
   waves: ['2009-10', '2010-11', '2011-12']
@@ -672,6 +766,31 @@ Uganda::plot_inputs::seed-visit-b-repeat:
     part of the rule, and derivation_inputs returns it.
   contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
   since: '2026-12-20'
+
+# GH #2166 rule 1, on the one wired file it applies to (GH #2212).
+Uganda::consumption::exact-repeat-dropped:
+  waves: ['2013-14']
+  columns: [Consumption]
+  rows: 0
+  rule: >-
+    A DELETION.  One household is on two lines of the released 2013-14
+    consumption aggregate file, identical in the household size and in every
+    served amount.  One line is served; the other is dropped.  The build warns
+    (ConsumptionRepeatWarning). The wave stores WaveRepeatsDropped. Country
+    and Feature reads report the source count as dropped_rows in this entry
+    alongside rows = 0 surviving tagged rows. derivation_inputs returns the
+    dropped line. Two lines that differ would
+    stop the build (ConsumptionKeyError).
+  function: lsms_library.consumption:melt_aggregates
+  inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_consumption_exact_repeat
+  raw_variables: [HHID, nrrexp30, cpexp30, welfare, hsize]
+  assumptions:
+    - text: the two identical lines are one record written twice, not two households.
+      basis: derived-from-data
+      evidence: >-
+        They carry the same HHID, which the household cover (GSEC1) holds once.
+  contents: 'Uganda/_/CONTENTS.org, "2026-12-21 -- The producer''s consumption aggregates: keys and coverage (GH #2166)"'
+  since: '2026-12-24'
 
 # BABIES WHO JOINED AFTER THE RECORDED INTERVIEW (ruled 2026-12-23): the 0 is inferred
 # from the end of fieldwork, not worked out from a birth date and a known visit.

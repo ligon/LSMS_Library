@@ -7090,3 +7090,18 @@ Oui has a payment, and no Non line does.
 - Section 3D (=farm_cost_operands=, 2011-12) is packaging, fuel, water, electricity, insurance,
   interest, taxes, royalties and transport.  It holds no payment for these inputs.  2014-15 also
   asks the quantity and value of gifts (=AS02CQ10A= to =AS02CQ10C=); they are not served.
+
+* 2026-12-25 -- Seed prices in =crop_expenditures= (GH #2395, #2479)
+
+The 2011-12 form asked for payments without a purchase unit. None of its
+3,370 purchase lines can supply a unit price. The 2014-15 form has a
+separate unit question. Of 2,872 purchase lines, 2,854 are complete.
+
+The 2014-15 unit =Gramme= deserves particular care. Four onion seed
+purchases recorded as 1 or 3 grams give a median price of 15,000 CFA per
+gram, whereas a reported 500 grams cost 700 in total. For cowpea seed the
+median of 35 purchases is 1,000 per gram and that of 36 kg purchases is
+500 per kg. The form does not resolve which quantities or units are wrong.
+The local median supplies 47 values for those two seeds in grams,
+16,878,700 CFA in total. See =docs/guide/crop-expenditures.md= for a
+sensitivity check that keeps all payments.

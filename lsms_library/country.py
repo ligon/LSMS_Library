@@ -83,6 +83,7 @@ from .currency import CURRENCY_LEVEL, attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
+from . import _build_turns
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
                      LabelUnavailableError, UnitsUnavailableError,
@@ -92,6 +93,7 @@ from ._build_registry import (
     explicit_build_dependency_fingerprint, framework_imports_fingerprint,
 )
 from .null_read_audit import check_declared_columns
+from . import crop_expenditures as _crop_expenditures
 from . import datetime_parse as _datetime_parse
 from . import _wave_column_schema
 from .datetime_parse import (
@@ -1173,7 +1175,7 @@ def _preserve_mali_s05_variety(df: pd.DataFrame) -> pd.DataFrame:
 def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                         basis=None, valuation=None, period=None,
                         volume_as_mass=True, metrology=None, allow_inferred=True,
-                        shipped_factors=None, holdout=None, harmonised=False) -> dict:
+                        shipped_factors=None, holdout=None, harmonised=False, view=None) -> dict:
     """Refuse a kwarg table *name* does not take, or an invalid value of one.
 
     The country-INDEPENDENT half of a generated table method's argument
@@ -1213,6 +1215,18 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if isinstance(age_cuts, Iterator):
         age_cuts = tuple(age_cuts)
     _split_labels_arg(labels)
+    if name == 'crop_expenditures':
+        # GH #2395: metrology= gives prices or unit sizes there, so units='iu'
+        # is not its condition as it is for food.
+        from .crop_expenditures import check_request
+        view = check_request(view=view, labels=labels, units=units,
+                             metrology=metrology, holdout=holdout,
+                             allow_inferred=allow_inferred)
+    elif view is not None:
+        raise TypeError(
+            f"{name}() got an unexpected keyword argument 'view'; "
+            "only 'crop_expenditures' accepts it."
+        )
     if age_cuts is not None:
         if name not in Country._ROSTER_DERIVED:
             raise TypeError(
@@ -1225,7 +1239,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if units == 'iu' and name in {'food_acquired', 'food_quantities'}:
         from .metrology._food import check_food_request
         check_food_request(metrology, allow_inferred, labels, period)
-    elif units is not None:
+    elif units is not None and name != 'crop_expenditures':
         if name not in {'food_prices', 'food_quantities'}:
             raise TypeError(
                 f"{name}() got an unexpected keyword argument 'units'; "
@@ -1235,7 +1249,8 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
             )
         from .transformations import _check_derived_food_units
         _check_derived_food_units(name, units)
-    if units != 'iu' and (metrology is not None or allow_inferred is not True):
+    if (units != 'iu' and name != 'crop_expenditures'
+            and (metrology is not None or allow_inferred is not True)):
         raise TypeError("metrology and allow_inferred require units='iu'")
     if basis is not None:
         if name != 'food_expenditures':
@@ -1304,14 +1319,15 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
     if holdout is not None:
         # GH #2289: households whose sales price nothing.  Read once here, so
         # a one-shot iterator is not spent by the first country.
-        if name != 'crop_disposition':
+        if name not in {'crop_disposition', 'crop_expenditures'}:
             raise TypeError(
                 f"{name}() got an unexpected keyword argument 'holdout'; only "
-                "'crop_disposition' accepts it, with valuation=.  For a "
+                "'crop_disposition' accepts it, with valuation=, and "
+                "'crop_expenditures'.  For a "
                 "Metrology fit pass it to Metrology.capeau_dercon_sales()."
             )
         from .crop_valuation import read_holdout
-        holdout = read_holdout(holdout, valuation)
+        holdout = read_holdout(holdout, valuation, table=name)
     if period is not None:
         # GH #851 Phase II.  food_prices gets its own sentence (a price is
         # not a flow); the message lives in recall.py.
@@ -1339,7 +1355,7 @@ def _check_table_kwargs(name, *, labels='Preferred', age_cuts=None, units=None,
                 valuation=valuation, period=period, metrology=metrology,
                 allow_inferred=allow_inferred,
                 volume_as_mass=volume_as_mass, shipped_factors=shipped_factors,
-                holdout=holdout, harmonised=harmonised)
+                holdout=holdout, harmonised=harmonised, view=view)
 
 
 def _label_targets_missing(df, labels: dict | None) -> list:
@@ -2983,11 +2999,30 @@ class Wave:
         if handed is not None:
             return handed
         expected_wave_hash = self._input_hash(request)
+        deferred = _build_turns.deferred(_build_lock(self.country, request))
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (owned is not None and owned.country is self.country and owned.table == request
+                and self.wave_folder in owned.scripts and self.wave_folder not in owned.artifacts):
+            # A peer can publish even after our exclusive eviction. The private
+            # producer still needs its own output for the GH #1831 guard.
+            deferred = "all"
         force = False
         causes = []
         for candidate in candidates:
             if candidate.exists():
-                if cache_freshness(candidate, expected_wave_hash) == "stale":
+                grade = cache_freshness(candidate, expected_wave_hash)
+                if (deferred is not None and
+                        (grade == "legacy" or (grade == "unverifiable" and
+                                              read_parquet_cache_hash(candidate) is None)) and
+                        (deferred == "all" or
+                         not self.country._wave_file_is_current(candidate, request))):
+                    # Another reader can still need the shared name. Force our
+                    # own production exactly as if the path had been removed,
+                    # including an owned leaf's private handoff (GH #1831).
+                    force = True
+                    causes.append(f"refused {candidate}: deferred wave cache eviction")
+                    continue
+                if grade == "stale":
                     # A producer's own stale key (Uganda crop): refuse, and
                     # force Make so an mtime skip cannot hand it back.
                     _refuse_unbuildable_wave(self, request, candidate,
@@ -2999,7 +3034,9 @@ class Wave:
                     candidate, recover=True)
                 if error is not None:
                     if observed is not None:
-                        _reject_unreadable_cache(candidate, observed, error)
+                        lock = _build_lock(self.country, request)
+                        with _build_turns.repair_lock(lock, self.wave_folder, exclusive=True):
+                            _reject_unreadable_cache(candidate, observed, error)
                         force = True
                         causes.append(f"refused {candidate}: it is unreadable")
                     continue
@@ -3769,11 +3806,12 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # people_last7days lists) after rechecking that the Makefile still has no
 # Country cluster_features rule or script (the `make -n` probe of
 # _has_country_builder).  Renewed again for GH #2369 (food_acquired lists the
-# IHS3 factor file) and for GH #2398 (food_acquired lists the kg_factor_items.csv
-# files) after the same recheck.  Any executable Makefile edit must renew it, after
+# IHS3 factor file), GH #2398 (the kg_factor_items.csv files) and GH #2395
+# (plot_inputs lists the four 2024-25 Module E and F sidecars) after the same
+# recheck. Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
@@ -7489,10 +7527,21 @@ class Country:
         Deleting them forces the descent's ``grab_data`` to run the recipe.
         Stamped parquets, including YAML outputs and the opted-in Uganda
         crop scripts, have their own Wave gates and are left alone.
+
+        Never unlink while another call holds the shared lock. Even a
+        rejected file could be replaced between inspection and unlink. The
+        wave read gate rejects those files for this call instead (GH #1748).
         """
+        if method_name in JSON_CACHE_METHODS:  # committed: no wave file to share
+            return self._delete_hashless_wave_caches(method_name)
+        lock = _build_lock(self, method_name)
+        with _build_turns.rebuild(lock) as others:
+            if not others and _build_turns.deferred(lock) is None:
+                self._delete_hashless_wave_caches(method_name)
+
+    def _delete_hashless_wave_caches(self, method_name: str) -> None:
+        """Physical eviction when there is no concurrent builder."""
         country_root = data_root(self.name)
-        if not country_root.exists():
-            return
         # Glob matches round-name dirs too (Nigeria 2012Q3/, 2013Q1/),
         # mirroring clear_cache's discovery.
         for p in country_root.glob(f"*/_/{method_name}.parquet"):
@@ -7504,6 +7553,39 @@ class Country:
                     logger.debug(f"v0.8.0 evicted hashless stale wave cache: {p}")
             except OSError:
                 pass
+
+    def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
+        """Does *path*'s launch stamp name the current inputs of all its visits?
+
+        The stamp names inputs, not what the script managed to read, so this
+        never spares a file on its own: see :meth:`_evict_hashless_wave_caches`.
+        Never for a table with declared ``Cache Dependencies`` (the stamp does
+        not cover the sibling table), nor under ``LSMS_NO_CACHE`` in a country
+        with no ``_/Makefile``, where the eviction is what makes the lever
+        rebuild (GH #479); elsewhere the Wave gate itself applies the lever.
+        Nor a wave whose script this build runs itself (GH #1831): such builds
+        read a private copy, so nobody loses the public one, and only an own
+        copy lets the country file be published under its guard.
+        """
+        folder = path.parent.parent.name
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (method_name in self._country_cache_dependencies
+                or (_no_cache() and not (self.file_path / "_" / "Makefile").exists())
+                or (owned is not None and owned.country is self
+                    and owned.table == method_name and folder in owned.scripts)):
+            return False
+        visits = [self[w] for w in self.waves
+                  if self.wave_folder_map.get(w, w) == folder
+                  and method_name in self[w].data_scheme]
+        try:
+            with open(path, "rb") as stream:
+                footer = _CountryCacheFooter(stream)
+                return bool(visits) and all(
+                    _script_wave_key(visit, method_name) is not None
+                    and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
+                    for visit in visits)
+        except (OSError, ValueError):  # unreadable: evict it, as before
+            return False
 
     def _evict_stale_country_cache(self, method_name: str) -> None:
         """Delete the L2-country parquet before the COUNTRY-level fallback runs.
@@ -11777,12 +11859,16 @@ class Country:
                 pass
             return method
 
-        if name in self.data_scheme or name in self._FOOD_DERIVED or name in self._ROSTER_DERIVED:
+        # GH #2395: calculated from plot_inputs, so never declared; a country
+        # serves it when it has the rules file the calculation reads.
+        crop_expenditures = name == 'crop_expenditures' and _crop_expenditures.supports(self.name)
+        if (name in self.data_scheme or name in self._FOOD_DERIVED or name in self._ROSTER_DERIVED
+                or crop_expenditures):
             def method(waves=None, market=None, labels='Preferred', age_cuts=None,
                        units=None, volume_as_mass=True, currency=None, numeraire=None,
                        basis=None, valuation=None, period=None, *,
                        metrology=None, allow_inferred=True, shipped_factors=None,
-                       holdout=None, harmonised=False):
+                       holdout=None, harmonised=False, view=None):
                 # Table-gated kwargs and invalid values are refused before
                 # anything is read, by the one rule Feature also applies up
                 # front (_check_table_kwargs, GH #1911).  Use the values it
@@ -11793,7 +11879,7 @@ class Country:
                     basis=basis, valuation=valuation, period=period,
                     volume_as_mass=volume_as_mass, metrology=metrology,
                     allow_inferred=allow_inferred, shipped_factors=shipped_factors,
-                    holdout=holdout, harmonised=harmonised)
+                    holdout=holdout, harmonised=harmonised, view=view)
                 age_cuts, valuation = checked['age_cuts'], checked['valuation']
                 if checked['holdout'] is not None:
                     # GH #2289: a mapping naming a country this call does not
@@ -11841,6 +11927,12 @@ class Country:
                     # Attach the LCU label as an index level so the post-step
                     # convert() can relabel it to the target basis.
                     currency = 'index'
+                if crop_expenditures:
+                    return _crop_expenditures.serve(
+                        self, waves=None if waves is None else self._validate_waves(waves),
+                        view=checked['view'], units=units, metrology=metrology,
+                        holdout=checked['holdout'], market=market,
+                        currency=currency, numeraire=numeraire)
                 if units == 'iu':
                     from .metrology import Metrology
                     if isinstance(metrology, Metrology):
@@ -12212,9 +12304,10 @@ class Country:
                             derived = self._add_market_index(derived, column=market, table=name)
                         # GH #2023: outside the except too, so the strict
                         # lever's refusal is never read as a failed build.
-                        # stacklevel 5: past the two decorators, at the user's line.
+                        # Skip the method and its build lock, sampling and
+                        # missing-code wrappers to reach the caller's line.
                         return report_unknown_ages(derived, ages, country=self.name,
-                                                   stacklevel=5)
+                                                   stacklevel=6)
 
                 # The selection is carried to _finalize_result out of band (see
                 # _LABEL_SELECTION): _aggregate_wave_data is @build_transform()-
@@ -12469,6 +12562,26 @@ class Country:
                     "    are in the valuation record under 'holdout'.  Feature\n"
                     "    takes the {country: households} form only.  Every country\n"
                     "    named must be one the call reads (GH #2289).\n"
+                )
+            if crop_expenditures:
+                doc_parts.append(
+                    "view : {'households', 'purchases'}, optional\n"
+                    "    The household table (default), or one row per recorded\n"
+                    "    purchase line, never added and never converted.\n"
+                    "metrology : Metrology, list of them, or dict, optional\n"
+                    "    Take the local prices from a fit in place of the median\n"
+                    "    over other households: one fit, or several with the\n"
+                    "    narrowest place first.  {'sizes': fit} gives sizes to\n"
+                    "    units that state none; {'prices': ..., 'sizes': ...}\n"
+                    "    does both.\n"
+                    "holdout : households, or {country: households}, optional\n"
+                    "    Households whose purchases and crop sales price nothing,\n"
+                    "    their own use included.  Their rows are still served.\n"
+                    "units : {'iu'}, optional\n"
+                    "    Append Quantity_iu, iu (kg or L), Quantity_iu_se,\n"
+                    "    iu_source and iu_rung.\n"
+                    "See lsms_library.crop_expenditures and\n"
+                    "docs/guide/crop-expenditures.md (GH #2395).\n"
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(
@@ -12765,7 +12878,7 @@ class Country:
             # INTERNALLY -- the v-join's `sample()`, the market / location /
             # valuation lookups -- do not report on waves the caller did not
             # ask for.  `functools.wraps` carries the name and doc set above.
-            method = outermost_call(method)
+            method = outermost_call(_build_turns.table_call(method))
             # GH #1983: source reads made while this table is served file their
             # missing-code reports under it.
             method = _missing_codes.table_scope(self.name, name)(method)
@@ -12776,6 +12889,8 @@ class Country:
             except (AttributeError, TypeError):
                 pass
             return method
+        if name == 'crop_expenditures':
+            raise AttributeError(_crop_expenditures.unsupported(self.name))
         raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
 
     def __dir__(self):
@@ -12791,6 +12906,7 @@ class Country:
             list(self.data_scheme)
             + list(self._FOOD_DERIVED.keys())
             + list(self._ROSTER_DERIVED.keys())
+            + _crop_expenditures.listed(self.name)
             + list(self._DEPRECATED.keys())
         )
         return base + [n for n in dynamic if n not in base]
@@ -14736,13 +14852,23 @@ def _wave_stamp_json(country, table: str, folders=None) -> str | None:
     return json.dumps(stamps, sort_keys=True)
 
 
+def _build_lock(country, table: str) -> Path:
+    return data_root(country.name) / "var" / f"{table}.build.lock"
+
+
 @contextmanager
 def _launch_wave_stamp(wave, table: str):
-    """Scope a launch of *wave*'s *table* producer: its child gets the stamp."""
+    """Scope a launch of *wave*'s *table* producer: its child gets the stamp.
+
+    Until the scope ends, a rebuild elsewhere does not delete the output
+    (GH #1748): callers keep it open until they have read the file."""
     token = _WAVE_STAMP_SCOPE.set(
         _wave_stamp_json(wave.country, table, folders={wave.wave_folder}))
     try:
-        yield
+        lock = _build_lock(wave.country, table)
+        with _build_turns.launch(lock):
+            with _build_turns.repair_lock(lock, wave.wave_folder, exclusive=False):
+                yield
     finally:
         _WAVE_STAMP_SCOPE.reset(token)
 
@@ -14757,6 +14883,7 @@ def _stamp_child_env(env, stamp=None) -> None:
     stamp = stamp or _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
     if stamp:
         env[_WAVE_STAMP_ENV] = stamp
+    _build_turns.tell_child(env)  # GH #1748
 
 
 def _wave_stamp_refusal(footer, wave, table: str, input_hash=None, *,

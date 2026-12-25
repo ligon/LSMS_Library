@@ -1,6 +1,270 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
+
+=plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
+Nothing is imputed.  It is on =Farm-level= rows only, and *it covers the rainy season only* (see "The dry
+season is not served" below).
+
+Payments are as recorded, but for two corrections (ruling of 2026-12-24), marked in =Derivation=:
+- 55 payments were entered in thousands of kwacha and are served times 1,000 (listed below).
+- 20 fertilizer purchases are told in Module F and again as a coupon purchase.  They count once, on
+  the coupon row.
+
+*Fertilizer, manure and chemicals: Module F, 2010-11 to 2024-25, not served before.*
+
+*The idiosyncrasy.*  Modules D and K ask per plot what was used; Module F asks per household what was
+bought, and not for which plot.  So each recorded purchase is one =Farm-level= row (ruling of
+2026-12-24, as Mali's P8), with =Carrier_role= =reported_F_purchase=.
+- It holds =Purchased= (F04), =Quantity_purchased=, =Unit_purchased= and =Value_purchased=.  =Quantity=
+  is missing, because the amount used is Module D's; =u= is =Unknown= for the same reason.
+- One row per purchase, not per household and input: 201 household-inputs have two or three (several
+  sources, or the input listed twice), 38 of them in different units.  =input_obs= names the release row and the
+  quantity question.  The household's total is the sum of its rows; nothing is split or added up.
+- The payment is the value of the input itself (F10; F19 and F29 for the panel's two sources).  The
+  panel's third source has no value question (8 rows).  Transport and up-front payments are separate
+  questions and are not served.
+- Module F asks for purchases without a coupon.  Those with one are the next block.
+
+| Wave    |   Rows | With a payment | Payment of 0 | Kwacha      | "Yes", nothing recorded | After a "No" |
+|---------+--------+----------------+--------------+-------------+-------------------------+--------------|
+| 2010-11 |  6,849 |          6,825 |            0 | 53,328,602  |                       0 |            2 |
+| 2013-14 |  2,488 |          2,481 |           33 | 43,168,695  |                       3 |            4 |
+| 2016-17 |  9,300 |          8,761 |          103 | 207,626,885 |                     524 |        1,558 |
+| 2019-20 | 10,593 |         10,589 |          119 | 269,456,792 |                       1 |            0 |
+| 2024-25 | 10,061 |         10,057 |           78 | 893,686,343 |                       0 |            0 |
+
+- The 20 rows without their repeated purchase are not in the column "Yes, nothing recorded".
+- *A purchase recorded after "No, did not buy"* (F04) follows the rule of the #2006 entry below.
+  =Purchased= stays False, the purchase is beside it, and =Binding_status= is
+  =recorded_after_No_to_purchase=.  In 2016-17 these are 1,286 rows of the panel and 272 of the
+  cross-section.  75 rows follow "all of it came by coupon" (F03 Yes): 24 of them also follow a No and have
+  the mark, and 51 (4, 11 and 36 in the first three waves) have none.
+- 2010-11 repeats 26 records exactly, 8 of them with a purchase; each is served once.  One 2013-14
+  purchase has input code 17, which has no label, and makes no row.  In 2024-25 a household held by both
+  files is served from the cross-section, as in the rest of the table.
+- 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
+  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  The maintainer ruled on
+  2026-12-24 that it is to be added, as its own change.
+
+*The dry season is not served.*  Modules L (inputs) and N (seed) ask the same purchase questions about the dry
+season, "dimba".  They are not in the library, and neither are the amounts used then (Modules K and M).  So
+the payments here are not a household's whole year.  Payments recorded there:
+
+| Wave    | Inputs (Module L) | Kwacha     | Seed (Module N) | Kwacha     |
+|---------+-------------------+------------+-----------------+------------|
+| 2010-11 |               823 | 1,593,723  |             943 | 682,117    |
+| 2013-14 |               409 | 1,459,493  |             518 | 593,810    |
+| 2016-17 |             1,055 | 5,378,678  |             914 | 2,321,731  |
+| 2019-20 |             2,306 | 13,692,489 |           1,730 | 5,418,605  |
+| 2024-25 |             3,188 | 59,997,053 |           2,097 | 22,982,615 |
+
+*Bought with a coupon, seed included: Module E, 2010-11 to 2024-25, not served before.*
+
+Ruling of 2026-12-24: serve them on rows of their own, marked, with what the household paid.  The mark is
+=Carrier_role= =reported_E_coupon_purchase=.
+- *The payment is a subsidised price, not a market price.* The middle payment per kilogram of fertilizer,
+  payments of 0 included, is 10, 4, 19, 31 and 19 percent, by wave, of the middle one without a coupon.
+  Leave this =Carrier_role= out before valuing inputs with these payments.
+- No coupon purchase shares a row with one without a coupon.  The columns are those of Module F's rows.
+  Seed has its crop.
+- The payment is E15, "how much did you pay to redeem this coupon".  The coupon's own price (E04), bribes
+  (E15_1) and transport are separate questions and are not served.  The 2024-25 release prints the
+  text of the bribes question as the label of E15.  Its questionnaire does not, and the usual answer,
+  15,000 kwacha a bag, is the programme's contribution.
+
+| Wave    |   Rows | Fertilizer | Chemicals |  Seed | With a payment | Payment of 0 | Kwacha     | After a "No" |
+|---------+--------+------------+-----------+-------+----------------+--------------+------------+--------------|
+| 2010-11 | 11,092 |      8,721 |         8 | 2,363 |         11,088 |          348 | 5,177,990  |            0 |
+| 2013-14 |  3,036 |      2,045 |         0 |   991 |          3,031 |          590 | 1,041,661  |            0 |
+| 2016-17 |  6,215 |      4,280 |         0 | 1,935 |          6,213 |          953 | 11,687,554 |           73 |
+| 2019-20 |  3,143 |      2,075 |         0 | 1,068 |          3,142 |        1,049 | 12,310,065 |            0 |
+| 2024-25 |  3,427 |      3,074 |         0 |   353 |          3,427 |          327 | 47,406,302 |            0 |
+| All     | 26,913 |     20,195 |         8 | 6,710 |         26,901 |        3,267 | 77,623,572 |           73 |
+
+- *Each wave has its own list of input codes*, and they are not Module F's.  Code 20 is rice seed here and
+  manure there.  In 2013-14, 16 lines have input code 10 or 11, which is the number of their coupon type
+  and not a chemical.
+- *Legume seed in 2010-11* has no code.  187 lines coded "Other chemical (specify)" say soya, groundnut,
+  beans or pigeon pea seed.  They are served as that seed, marked in =Derivation=
+  (=Malawi::plot_inputs::coupon-seed-from-text=).
+- *101 coupon lines have no row*, because they do not say what was bought: 34, 27, 1, 0 and 39 by wave.
+  In 2010-11, 23 of the 34 say only "flex voucher", and three have a word that may be Chichewa for
+  groundnut (=mtedza=, =ntedza=) or for cowpea (=nsewula=).  The 39 of 2024-25 are "Any other input".
+  With the Module F line above they are registered as a deletion
+  (=Malawi::plot_inputs::purchase-line-no-input=); =derivation_inputs= returns the 102 lines.
+- *Households in two files.*  Only 2024-25 has them.  The refreshment households are in both files, and
+  they are served from the cross-section, by the same list as every other table of the wave
+  (=ihps24_refreshed=, from the panel's cover page).  The 194 coupon lines of 98 households in
+  the panel file are the same lines, field by field, in the cross-section's.  In 2010-11, 17 exact repeats of a record are dropped.
+- A purchase after "No, did not redeem" (E06, 2016-17) is marked like Module F's.  In 2010-11 the same
+  question asks for a number of coupons, so its 2 is not a No.
+- *Is a coupon purchase also in Module F or H?*  No line of a release feeds two rows.  Modules F and H ask for
+  purchases without a coupon.  1,240 coupon seed lines are of households that also bought the crop's
+  seed without one, as the survey allows.  But 20 fertilizer lines (8, 0, 9, 1 and 2 by wave) and 20 seed
+  lines (4, 2, 6, 5 and 3) have the same kilograms and the same payment in both modules.  They may be one
+  purchase told twice; the release does not say.
+  - *Fertilizer counts once* (ruling of 2026-12-24).  19 of the 20 payments are nearer to the wave's usual coupon price
+    than to the usual price without one, and 13 are exactly the coupon price.  So the coupon row keeps the purchase.
+    The Module F row keeps its answer to "did you buy" and loses payment, quantity and unit
+    (=Malawi::plot_inputs::coupon-purchase-repeated=; 88,400 kwacha).
+  - *Seed is served as recorded* (same ruling).  The 20 coupon lines match 21 purchase slots
+    without a coupon.  In 2010-11 one maize coupon for 5 kg at 100 kwacha matches both H16 and
+    H26 on the same seed line.  Prices alone cannot tell us whether these repeat the same purchase.
+  - One more fertilizer line of 2010-11 is probably of this kind: "50 bags of 50 kg" for 500 kwacha with a
+    coupon, beside 50 kg for 500 without.
+- *Equal purchases inside one module* are separate lines of the release, so each is served.  Same household,
+  input, quantity, unit and payment above 0: 271 repeats with a coupon (484,250 kwacha), 14 in Module F (138,350)
+  and 49 in seed (205,350; 34 are two varieties of a crop that have one name here).  Two coupons in a household are
+  ordinary.  In Module F nine are the first and second source of one line.  Five stand on two lines of 2013-14; two of
+  those five differ in nothing but the line number and may be entered twice.
+- Doubtful payments are as recorded.  Per kilogram, 112 are 10 times the wave's usual coupon price for that
+  input or more, and 418 a tenth or less.  Two lines have a quantity of 0.
+
+*Seed: Module H.*  The seed rows (=reported_H_component=) held the payment already, as
+=Acquisition_value=.  =Value_purchased= now repeats it on the same row, so that one column
+holds payments in every country.  41,131 rows have a payment, 441 of them 0.
+- *It is the same money.  Never add the two columns.*  Free seed has neither.
+- Its quantity is =Acquisition_quantity=.  Where the crop is on one plot, the plot row's
+  =Quantity_purchased= is that same purchase again.
+- *500 purchases have a row since 2026-12-24 that had none.*  The ruling of that day widens the one of
+  2026-11-10 (GH #1190), which gave a row to a first or second purchase only with a crop, a quantity and a
+  payment other than 0.  Now a quantity or a payment is enough, and a payment of 0 is 0.
+
+| New seed rows                     | 2010-11 | 2013-14 | 2016-17 | 2019-20 | 2024-25 | All |
+|-----------------------------------+---------+---------+---------+---------+---------+-----|
+| Payment of 0                      |      28 |      22 |     137 |     141 |     113 | 441 |
+| Quantity, payment missing         |      13 |      23 |       1 |       0 |       2 |  39 |
+| Payment, quantity missing         |      14 |       2 |       1 |       3 |       0 |  20 |
+
+- The ruling spoke of 451 payments of 0.  Ten of them are 2024-25 households held by both files, served once.
+- One payment of 0 (2013-14) has no quantity either, and 11 have a quantity of 0.  Two 2010-11 payments
+  name no crop and are =unknown_crop=.
+- Free seed (H26, H37, H38) and the panel's third source (H36) keep their rules.
+
+*Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
+no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
+for a plot with no quantity: =plots_none= goes from 6,190 to 35,076.  =attrs['seed_partial_plots']= does the same for coupon
+seed: from 2,082 to 7,255.  Leave these rows out before reading them.
+
+*Payments without a coupon that look wrong are served as recorded*, but for the 55 listed below.  As
+recorded, of 34,000 fertilizer purchases with a price per kilogram, 226 cost 10 times the wave's usual price for the input or more, and
+397 a tenth or less.  Three groups have one clear cause:
+- 117 fertilizer lines in grams cost what kilograms cost (50 "grams" for 5,500 kwacha): the unit is
+  wrong, not the payment.  104 of them are in 2010-11 and 2013-14.
+- 103 fertilizer lines in 50 kg bags cost what single kilograms cost, 77 of them 50 "bags": again the unit.
+- 56 fertilizer lines would cost half to twice the usual price if the payment were 1,000 times larger.
+  They are two cases:
+  - On 50 the payment was most likely entered in thousands (10 kg for 16 kwacha, where 16,000 is usual): 2, 0,
+    8, 11 and 29 by wave.  48 are in kilograms and two (2024-25) in 50 kg bags.  45 are corrected.
+  - On six the payment is ordinary and the quantity is impossible (2,500 to 160,000 "kilograms", two in
+    2019-20 and four in 2024-25): grams written as kilograms.
+- On 49 more lines the payment repeats the quantity.
+- *No payment error of 100 or 1,000 times upwards was found*, unlike Ethiopia's 2015-16.  Checked on
+  2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon. Of the 222 fertilizer lines
+  priced at least 30 times the usual price per kilogram, 180 are without a coupon and 42 with one.
+  The units recorded are grams (163), kilograms (58) and a 2 kg bag (1).  The quantity likely explains 221.
+  On 161 the "grams" appear to be kilograms.  On 60 the quantity appears to count 50 kg bags
+  (57 recorded in kilograms, two in grams and one in 2 kg bags).  For example, one "kg" cost
+  23,500 kwacha when a bag cost 22,000.  The one left is 68,400 kwacha for 1 kg of NPK (2016-17).
+- The largest of the 60 are 400 "kg" of NPK and of Urea for 6.6 and 6.2 million (one household, 2016-17)
+  and 100 "kg" of NPK for 2.3 million (2013-14).  The last would also be usual if the payment were 100
+  times too large.
+- Seed bought without a coupon: 157 of the 40,016 lines with a usual price cost 30 times it or more.  137 are
+  in grams, 136 of them 50 "grams" or fewer, and 74 cost what kilograms cost: the quantity is wrong.  Of the
+  other 20, five have a payment that is itself 6 to 100 times the usual one and would cost 0.4 to 1.8 times the
+  usual price after a division by 100: maize 81,500 kwacha for a 3 kg bag and "Other" 5,000 for 1 kg
+  (2010-11); maize 180,000 for 12 kg, Irish potato 48,000 for 5 kg and "Other" 20,000 for 1 kg (2019-20).
+  They are single lines in three crops and two waves, so they stay as recorded (ruling of 2026-12-24).  429 lines have no usual
+  price (fewer than five purchases of the crop in the unit).
+- The largest seed payment is 3,500,000 kwacha for maize with a quantity of 0 and no unit (2024-25).
+- For chemicals a price per litre says nothing: many lines in "litres" are millilitres.
+
+*Payments in thousands of kwacha* (ruling of 2026-12-24).  Some lines have 16 where 16,000 kwacha is
+usual.  No document explains it.  There is no general rule: 63 lines were read one by one, 55 are served
+times 1,000 (=Malawi::plot_inputs::payment-in-thousands=) and 8 as recorded.
+- *The yardstick* is the wave's median payment per kg for the same fertilizer, or for the same crop code of
+  seed.  "Times usual" is the price after multiplying, divided by it.
+- *Corrected*: the price is then 0.67 to 1.5 times the usual one.  One line is at 1.52, but the household paid
+  exactly 1,000 times as much for the same kilograms of another fertilizer.  "Twin" marks the ten lines with
+  such a second purchase (for seed: of the same crop).
+- 45 are fertilizer (2, 8, 9 and 26 by wave) and 10 are seed (0, 1, 2 and 7).  2013-14 has none.
+- For seed both =Value_purchased= and =Acquisition_value= are multiplied; =ag_h10= and =ag_h19= keep the answer.
+- "In the release" is the household's id in the file, where it differs from the one served.
+
+| Wave    | Household          | In the release | Bought                        | Amount    | Recorded | Served  | Usual per kg | Times usual | Twin |
+|---------+--------------------+----------------+-------------------------------+-----------+----------+---------+--------------+-------------+------|
+| 2010-11 | 314317140190       |                | CAN                           | 50 kg     |        5 |   5,000 |          100 |        1.00 |      |
+| 2010-11 | 314317140190       |                | Urea                          | 50 kg     |        5 |   5,000 |           98 |        1.02 |      |
+| 2016-17 | cs-17-304066110119 |                | Maize seed, code 3            | 15 kg     |       10 |  10,000 |          700 |        0.95 |      |
+| 2016-17 | cs-17-106012220324 |                | NPK                           | 35 kg     |       15 |  15,000 |          389 |        1.10 |      |
+| 2016-17 | cs-17-207044260106 |                | NPK                           | 150 kg    |       52 |  52,000 |          389 |        0.89 |      |
+| 2016-17 | cs-17-209064730278 |                | NPK                           | 100 kg    |       42 |  42,000 |          389 |        1.08 |      |
+| 2016-17 | cs-17-209064740196 |                | NPK                           | 75 kg     |       29 |  29,000 |          389 |        0.99 |      |
+| 2016-17 | cs-17-313038250122 |                | NPK                           | 100 kg    |       32 |  32,000 |          389 |        0.82 |      |
+| 2016-17 | 312015160204       | 1721-001       | Urea                          | 25 kg     |       12 |  12,000 |          360 |        1.33 | yes  |
+| 2016-17 | cs-17-303065840277 |                | Urea                          | 100 kg    |       26 |  26,000 |          360 |        0.72 |      |
+| 2016-17 | cs-17-306026530031 |                | Urea                          | 25 kg     |       11 |  11,000 |          360 |        1.22 | yes  |
+| 2019-20 | cs-19-204033130246 |                | Maize seed, code 3            | 10 kg     |       12 |  12,000 |          900 |        1.33 |      |
+| 2019-20 | 307053910228       | 1910-002       | NPK                           | 50 kg     |       23 |  23,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-201232560020 |                | NPK                           | 116 kg    |       51 |  51,000 |          440 |        1.00 |      |
+| 2019-20 | cs-19-204063210172 |                | NPK                           | 50 kg     |       21 |  21,000 |          440 |        0.95 |      |
+| 2019-20 | cs-19-208024130010 |                | NPK                           | 175 kg    |       55 |  55,000 |          440 |        0.71 |      |
+| 2019-20 | cs-19-208064230016 |                | NPK                           | 150 kg    |       69 |  69,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-309066850016 |                | NPK                           | 50 kg     |       23 |  23,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-313017570087 |                | NPK                           | 150 kg    |       63 |  63,000 |          440 |        0.95 |      |
+| 2019-20 | cs-19-302105220151 |                | Rice seed, code 26            | 50 kg     |       12 |  12,000 |          250 |        0.96 |      |
+| 2019-20 | 307094380119       | 1961-002       | Urea                          | 25 kg     |       11 |  11,000 |          400 |        1.10 |      |
+| 2019-20 | cs-19-305065900043 |                | Urea                          | 12 kg     |        6 |   6,000 |          400 |        1.25 |      |
+| 2024-25 | cs-24-303055810009 |                | CAN                           | 175 kg    |      223 | 223,000 |        1,520 |        0.84 |      |
+| 2024-25 | cs-24-310207630002 |                | Cowpea (Khobwe) seed, code 50 | 4 kg      |        8 |   8,000 |        1,800 |        1.11 |      |
+| 2024-25 | cs-24-307056740009 |                | Maize seed, code 1            | 5 kg      |        7 |   7,000 |        1,000 |        1.40 |      |
+| 2024-25 | 209066050092       | 0645-002       | Maize seed, code 3            | 9 kg      |       20 |  20,000 |        2,917 |        0.76 |      |
+| 2024-25 | cs-24-204069060011 |                | Maize seed, code 3            | 7 kg      |       21 |  21,000 |        2,917 |        1.03 |      |
+| 2024-25 | cs-24-206114030009 |                | Maize seed, code 3            | 5 kg      |       13 |  13,000 |        2,917 |        0.89 |      |
+| 2024-25 | cs-24-309027230016 |                | Maize seed, code 3            | 4 kg      |       12 |  12,000 |        2,917 |        1.03 |      |
+| 2024-25 | cs-24-312068040005 |                | Maize seed, code 4            | 5 kg      |        4 |   4,000 |        1,000 |        0.80 | yes  |
+| 2024-25 | 208031560195       | 0531-001       | NPK                           | 1 x 50 kg |       65 |  65,000 |        1,600 |        0.81 |      |
+| 2024-25 | 308066110222_1_1   | 1253-002       | NPK                           | 23 kg     |       35 |  35,000 |        1,600 |        0.95 |      |
+| 2024-25 | 312010070145       | 1374-002       | NPK                           | 10 kg     |       16 |  16,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-105092170012 |                | NPK                           | 25 kg     |       40 |  40,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-107392480002 |                | NPK                           | 75 kg     |      150 | 150,000 |        1,600 |        1.25 |      |
+| 2024-25 | cs-24-204059040004 |                | NPK                           | 50 kg     |       86 |  86,000 |        1,600 |        1.07 | yes  |
+| 2024-25 | cs-24-206013820009 |                | NPK                           | 25 kg     |       40 |  40,000 |        1,600 |        1.00 | yes  |
+| 2024-25 | cs-24-208074590003 |                | NPK                           | 5 kg      |        8 |   8,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-209104830014 |                | NPK                           | 150 kg    |      255 | 255,000 |        1,600 |        1.06 |      |
+| 2024-25 | cs-24-302045530004 |                | NPK                           | 17 kg     |       24 |  24,000 |        1,600 |        0.88 |      |
+| 2024-25 | cs-24-305016200006 |                | NPK                           | 225 kg    |      330 | 330,000 |        1,600 |        0.92 |      |
+| 2024-25 | cs-24-306026600004 |                | NPK                           | 50 kg     |       80 |  80,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-306026600009 |                | NPK                           | 10 kg     |       16 |  16,000 |        1,600 |        1.00 | yes  |
+| 2024-25 | cs-24-313028180002 |                | NPK                           | 40 kg     |       96 |  96,000 |        1,600 |        1.50 |      |
+| 2024-25 | 308066110198_1_2   | 1264-007       | Urea                          | 20 kg     |       42 |  42,000 |        1,580 |        1.33 |      |
+| 2024-25 | 308066110222_1_1   | 1253-002       | Urea                          | 23 kg     |       30 |  30,000 |        1,580 |        0.83 |      |
+| 2024-25 | cs-24-107392480002 |                | Urea                          | 75 kg     |      150 | 150,000 |        1,580 |        1.27 |      |
+| 2024-25 | cs-24-204043430014 |                | Urea                          | 30 kg     |       36 |  36,000 |        1,580 |        0.76 |      |
+| 2024-25 | cs-24-210855160009 |                | Urea                          | 25 kg     |       30 |  30,000 |        1,580 |        0.76 | yes  |
+| 2024-25 | cs-24-302045530004 |                | Urea                          | 17 kg     |       24 |  24,000 |        1,580 |        0.89 |      |
+| 2024-25 | cs-24-303065850012 |                | Urea                          | 50 kg     |       86 |  86,000 |        1,580 |        1.09 |      |
+| 2024-25 | cs-24-305066360004 |                | Urea                          | 20 kg     |       30 |  30,000 |        1,580 |        0.95 | yes  |
+| 2024-25 | cs-24-307066760016 |                | Urea                          | 5 kg      |       12 |  12,000 |        1,580 |        1.52 | yes  |
+| 2024-25 | cs-24-308057040012 |                | Urea                          | 100 kg    |      140 | 140,000 |        1,580 |        0.89 |      |
+| 2024-25 | cs-24-308057060001 |                | Urea                          | 25 kg     |       31 |  31,000 |        1,580 |        0.79 | yes  |
+
+Left as recorded: times 1,000 these eight would cost 1.56 to 1.86 times the usual price, or 0.54, and no second
+purchase shows the slip.
+
+| Wave    | Household          | In the release | Bought             | Amount    | Recorded | Served | Usual per kg | Times usual |
+|---------+--------------------+----------------+--------------------+-----------+----------+--------+--------------+-------------|
+| 2019-20 | 210487640032_1     | 1211-001       | Maize seed, code 3 | 20 kg     |       30 |     30 |          900 |        1.67 |
+| 2019-20 | cs-19-308016440192 |                | NPK                | 25 kg     |       19 |     19 |          440 |        1.73 |
+| 2019-20 | cs-19-308016440192 |                | Urea               | 25 kg     |       18 |     18 |          400 |        1.80 |
+| 2024-25 | cs-24-101071180012 |                | CAN                | 4 x 50 kg |      480 |    480 |        1,520 |        1.58 |
+| 2024-25 | cs-24-101011040010 |                | Maize seed, code 3 | 5 kg      |       25 |     25 |        2,917 |        1.71 |
+| 2024-25 | cs-24-309017200016 |                | Maize seed, code 3 | 12 kg     |       65 |     65 |        2,917 |        1.86 |
+| 2024-25 | cs-24-101041140009 |                | NPK                | 10 kg     |       25 |     25 |        1,600 |        1.56 |
+| 2024-25 | cs-24-105022020007 |                | Urea               | 125 kg    |      107 |    107 |        1,580 |        0.54 |
+
 * 2026-12-23 -- Distance from the 2010 location (GH #2291)
 
 =household_residence=, =(t, i)=: how far each household lives from its 2010 (IHS3)
@@ -86,6 +350,44 @@ the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010
 - The average moves between waves: the same household's average annual total differs by a
   median 40 mm.  Compare a year with the average of its own wave.
 
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+All six waves ship one.  Each wave's =mapping.py= (2004-05: =2004-05.py=) names the series
+and where each convention comes from; =tests/test_consumption_stage2.py= checks them on the
+files.  Every amount is a household's, per year, in kwacha.
+
+| wave    | file                                           | households | sample without a total | series                                     | prices of the adjusted series |
+|---------+------------------------------------------------+------------+-----------------+--------------------------------------------+-------------------------------|
+| 2004-05 | =ihs2_pov.dta=                                 |     11,280 |               0 | =rexpagg=, =rexpfood=, =rexpnfd=           | national Feb/Mar 2004         |
+| 2010-11 | =Full_Sample/ihs3fc2M_consumption.dta=         |     12,271 |               0 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | national Feb/Mar 2010     |
+| 2013-14 | =Round 2 (2013) Consumption Aggregate.dta=     |      4,000 |               0 | =rexpagg=, =rexp_cat01=                    | national March 2013           |
+| 2016-17 | =Cross_Sectional/ihs4 consumption aggregate.dta= |   12,447 |           2,508 | =expagg=, =rexpagg=, =rexp_cat01=          | April 2016                    |
+| 2019-20 | =Cross_Sectional/ihs5_consumption_aggregate.dta= |   11,434 |           3,178 | =expagg=, =rexpagg=, =rexp_cat01=          | national April 2019           |
+| 2024-25 | =Cross_Sectional/ihs6_consumptionaggregates.dta= |   12,502 |           2,334 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | July 2024                 |
+
+- *The label of =rexpagg= in 2016-17 is wrong.*  It says "per capita".  The value is the
+  household's: it equals =rexpaggpc= times =hhsize=, and the file's poverty flag is
+  =rexpaggpc= below the line for every household.
+- Where both totals are present, the adjusted total equals the nominal total
+  divided by the combined spatial and temporal index.  The label of the 2016-17 index still names Feb/Mar 2010; the labels
+  of the amounts say April 2016.
+- *The 2010-11 full-sample file has no household size.*  =HouseholdSize= is missing in that wave and
+  is not filled from the roster.  Every read that includes the wave warns
+  (=NullReadWarning=); a read of other waves does not.
+- =consumption(harmonised=True)= serves the nominal =expagg= of 2010-11, 2016-17, 2019-20
+  and 2024-25.  2004-05 and 2013-14 release adjusted totals only and serve none.
+- *What the total contains.*  Actual rents and the estimated rent of owned dwellings
+  (=cat041=, =cat042=), and the use value of durables (IHS3 report, chapter 7).
+- In 2024-25 the sum of the twelve adjusted expenditure groups differs from the
+  released total by more than 0.01% for 405 households. The largest gap is 11.2%.
+- In 2016-17 and 2019-20, 2,508 and 3,178 IHPS households lack a total. In
+  2024-25, all 815 IHPS refresh interviews have one and appear once under
+  their IHS6 ids. Among 14,836 sample households, 1,948 retained IHPS and 386
+  other cross-sectional households have no total.
+- The 2010 panel file (=Round 1 (2010) Consumption Aggregate.dta=) has sizes
+  and a 2013-price aggregate for 3,246 households in the full sample. We use
+  the full sample for all households and leave size missing in that wave.
+
 * 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
 
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
@@ -128,6 +430,7 @@ missing Module X row as NO.  Counts and method:
 
 * 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
 
+[2026-12-24: =plot_inputs= reads Module F now, by the rule at the end; entry above.]
 Sue (AgW docs owner).  Documentation only; no served value changes.  No
 Malawi table reads Agriculture Module F (other inputs) in any wave: the
 only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
@@ -169,7 +472,7 @@ No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
 panel's first-source amounts follow a No that should have ended the row,
 against 3.8% in the cross-section, is not established.
 
-Rule for a future paid-input reader (GH #2006 asks for one; none exists):
+Rule for a paid-input reader (GH #2006 asked for one; =plot_inputs= since 2026-12-24):
 keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
 recorded after F04 = No as contradicting the printed skip rather than
 choosing between them, and never read F04 = No as a known zero or accept
@@ -3719,7 +4022,8 @@ columns =Area= (hectares, float), =AreaUnit= (source unit of =Area=, GH #1967 E)
 offset / redacted in the public release).
 
 Built for the four IHS3+ waves; *2004-05 (IHS2) deferred* -- it has no
-standard plot roster.  Each wave's =Malawi/<wave>/_/plot_features.py=
+standard plot roster.  [2026-12-24: it has one, =sec_o.dta=, with area, soil, tenure and
+inputs per plot; not wired.]  Each wave's =Malawi/<wave>/_/plot_features.py=
 merges Module C (area) with Module D (soil / irrigation / tenure) on
 =(hhid, plotkey)= and calls the shared =malawi.plot_features_for_wave=
 helper; the country-level =Malawi/_/plot_features.py= concatenates them.
@@ -8098,7 +8402,8 @@ outside the selected quantity-bearing support.
 
 Four existing drivers append these rows AFTER unchanged G/D assembly. First/second
 purchases keep their exact recorded quantity + own recorded nonzero value gate
-(including negative value and zero/negative quantity). Gift keeps recorded quantity
+(including negative value and zero/negative quantity).  [Widened by the ruling of 2026-12-24, top entry: a
+quantity or a payment, 0 included, is enough.] Gift keeps recorded quantity
 and native crop regardless of H37. Third keeps recorded H36 quantity/native crop
 regardless of H34, where its own block exists; later XS blocks are not invented.
 No G match or unique plot owner is required for these household observations.

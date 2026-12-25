@@ -207,6 +207,19 @@ individual_education:
             - hh_c09
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# The file has no household size, so HouseholdSize is NA in this wave.
+consumption:
+    file: Full_Sample/ihs3fc2M_consumption.dta
+    idxvars:
+        i: case_id
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        exp_cat01: exp_cat01
+        rexp_cat01: rexp_cat01
+
 housing:
     file: Full_Sample/Household/hh_mod_f.dta
     idxvars:
