@@ -3352,7 +3352,8 @@ Columns:
         followed by reported days, which are served) and
         `::plot_labor::workers-times-days` (`PersonDays` summed over worker
         categories of a worker count times days, against a printed form that
-        asks the category's total days; ruling G9 Q1, 2026-12-20).  The `source` index level says
+        asks the category's total days; ruling G9 Q1, 2026-12-20; Nigeria
+        2023-24, whose form asks one worker's days, is no such conflict).  The `source` index level says
         which gate.  A row may carry two, joined with `+`.
   plot_inputs:
     Derivation:
