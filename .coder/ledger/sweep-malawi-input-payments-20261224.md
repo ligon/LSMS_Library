@@ -242,7 +242,8 @@ bag purchases have 20 bags or more.
 >   payment, 20 with a payment and no quantity.
 > - 2016-17: 1,558 purchases follow a "No" to the purchase question, and 73 coupon purchases a "No" to
 >   redeeming the coupon.  They are served with `Purchased` False and marked in `Binding_status`.
-> - Doubtful payments are served as recorded.  56 of them look 1,000 times too small.
+> - Doubtful payments are served as recorded.  50 of them look 1,000 times too small.  Six more lines cost as little
+>   because the quantity is wrong: grams written as kilograms.
 > - 222 fertilizer lines cost 30 times the usual price per kg or more.  In 221 the quantity is the likely error
 >   ("grams" that are kg, "kg" that count 50 kg bags), not the payment.  So no payment is divided by 100 here,
 >   unlike in Ethiopia.

@@ -120,9 +120,12 @@ purchases with a price per kilogram, 226 cost 10 times the wave's usual price fo
 - 117 fertilizer lines in grams cost what kilograms cost (50 "grams" for 5,500 kwacha): the unit is
   wrong, not the payment.  104 of them are in 2010-11 and 2013-14.
 - 103 fertilizer lines in 50 kg bags cost what single kilograms cost, 77 of them 50 "bags": again the unit.
-- 56 fertilizer lines in kilograms cost 1,000 times too little (10 kg for 16 kwacha, where 16,000 is
-  usual): 2, 0, 9, 14 and 31 by wave.  The payment was most likely entered in thousands; 54 of them are
-  half to twice the usual price after multiplying.
+- 56 fertilizer lines would cost half to twice the usual price if the payment were 1,000 times larger.
+  They are two cases:
+  - On 50 the payment was most likely entered in thousands (10 kg for 16 kwacha, where 16,000 is usual): 2, 0,
+    8, 11 and 29 by wave.  48 are in kilograms and two (2024-25) in 50 kg bags.
+  - On six the payment is ordinary and the quantity is impossible (2,500 to 160,000 "kilograms", two in
+    2019-20 and four in 2024-25): grams written as kilograms.
 - On 49 more lines the payment repeats the quantity.
 - *No payment error of 100 or 1,000 times upwards was found*, unlike Ethiopia's 2015-16.  Checked on
   2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon.  222 fertilizer lines in kg or grams cost
