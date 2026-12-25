@@ -153,6 +153,9 @@ and, at Country level, the publication path:
       launch stamp matches and the table allows that reuse. If an exclusive
       eviction holds `var/{table}.build.lock` for more than two seconds,
       a waiting caller raises `TimeoutError` and can retry (GH #1748).
+      A separate `var/{table}.build.{folder}.lock` keeps recovery of an
+      unreadable wave from deleting a replacement during a script launch.
+      This wait has the same limit. Concurrent producers can share both locks.
       A producer that writes
       its own `lsms_cache_hash` (Uganda crop) is checked against it as well.
 - **No computable expected hash.** The gate treats freshness as unverifiable,

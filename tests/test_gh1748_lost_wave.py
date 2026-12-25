@@ -273,6 +273,42 @@ def test_an_exclusive_eviction_never_allows_an_unlocked_launch(survey, monkeypat
     assert survey.facts([B]) == {B: 1.0}
 
 
+def test_recovery_cannot_delete_a_file_during_its_replacement(survey, monkeypatch):
+    monkeypatch.setattr(T, "_WAIT", 0)
+    survey.wave_file.parent.mkdir(parents=True, exist_ok=True)
+    survey.wave_file.write_bytes(b"old unreadable output")
+
+    def read():
+        return survey.country()[B].grab_data("facts")
+
+    with C._launch_wave_stamp(survey.country()[B], "facts"):
+        with pytest.raises(TimeoutError, match="repair"):
+            contextvars.Context().run(read)
+        assert survey.wave_file.read_bytes() == b"old unreadable output"
+    with pytest.warns(UserWarning, match="Unreadable managed cache"):
+        assert read().x.tolist() == [1.0]
+
+
+def test_repair_rechecks_and_unlinks_before_any_concurrent_launch(survey, monkeypatch):
+    monkeypatch.setattr(T, "_WAIT", 0)
+    survey.wave_file.parent.mkdir(parents=True, exist_ok=True)
+    survey.wave_file.write_bytes(b"old unreadable output")
+    unlink = Path.unlink
+    reached = []
+
+    def before_unlink(path, *args, **kwargs):
+        if path == survey.wave_file and not reached:
+            reached.append(True)
+            with pytest.raises(TimeoutError, match="repair"):
+                contextvars.Context().run(survey.facts, [B])
+        return unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", before_unlink)
+    with pytest.warns(UserWarning, match="Unreadable managed cache"):
+        assert survey.country()[B].grab_data("facts").x.tolist() == [1.0]
+    assert reached and survey.facts([B]) == {B: 1.0}
+
+
 def test_private_producer_cannot_remove_an_ordinary_readers_output(survey):
     @T.table_call
     def private_call():
@@ -416,6 +452,43 @@ def test_the_lock_lasts_until_the_outermost_call_returns(tmp_path, fail):
             outer()
     else:
         outer()
+    assert _free(path)
+
+
+def test_a_probe_before_rebuild_releases_only_its_own_lock(tmp_path):
+    path = tmp_path / "facts.build.lock"
+
+    @T.table_call
+    def check():
+        with T.launch(path):
+            with T.launch(path):
+                assert not _free(path)
+            assert not _free(path)
+        assert _free(path)
+        with T.rebuild(path) as peer:
+            assert not peer and T.deferred(path) is None
+        with T.launch(path):
+            assert not _free(path)
+        assert not _free(path)
+
+    check()
+    assert _free(path)
+
+
+def test_an_unsupported_first_launch_does_not_discard_a_later_lease(tmp_path, monkeypatch):
+    path = tmp_path / "facts.build.lock"
+
+    @T.table_call
+    def check():
+        with monkeypatch.context() as once:
+            once.setattr(T, "_wait", lambda *a, **kw: False)
+            with T.launch(path):
+                once.undo()
+                with T.rebuild(path):
+                    pass
+        assert not _free(path)
+
+    check()
     assert _free(path)
 
 

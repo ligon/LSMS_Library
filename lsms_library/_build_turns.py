@@ -68,11 +68,12 @@ def _lock(fd, *, alone: bool) -> bool | None:
         return None
 
 
-def _share(fd) -> bool:
+def _wait(fd, *, alone=False) -> bool:
     deadline = time.monotonic() + _WAIT
-    while (got := _lock(fd, alone=False)) is False:
+    while (got := _lock(fd, alone=alone)) is False:
         if time.monotonic() >= deadline:
-            raise TimeoutError("Timed out waiting for a wave cache eviction. Retry the table call.")
+            raise TimeoutError("Timed out waiting for a wave cache eviction or repair. "
+                               "Retry the table call.")
         time.sleep(0.01)
     return bool(got)
 
@@ -127,18 +128,18 @@ def rebuild(path):
     kept = False
     try:
         alone = _lock(fd, alone=True)
-        shared = alone is False and _share(fd)
+        shared = alone is False and _wait(fd)
         peer = shared and str(path) not in _ancestors()
         if shared and held is not None:
             held[path] = _Lease(fd, "stale" if peer else "all")
         yield peer
-        if held is not None and (shared or (alone and _share(fd))):
+        if held is not None and (shared or (alone and _wait(fd))):
             held.setdefault(path, _Lease(fd))
             kept = True
     finally:
         if not kept:
-            if held:
-                held.pop(path, None)
+            if held and path in held and held[path].fd == fd:
+                held.pop(path)
             os.close(fd)
 
 
@@ -163,18 +164,44 @@ def _call():
 
 
 @contextmanager
+def repair_lock(path, folder, *, exclusive):
+    """Exclude a GH #1071 unlink while a script produces or reads its file.
+
+    A country rebuild already holds the shared table lock when it discovers
+    an unreadable file. Upgrading that descriptor would drop protection for
+    other waves, including forked workers. Use a separate lock per physical
+    folder. Recovery holds it only while rechecking the identity and unlinking.
+    """
+    name = str(folder).replace("/", "_").replace("\\", "_")
+    fd = _open(path.with_name(f"{path.stem}.{name}.lock"))
+    try:
+        if fd is not None:
+            _wait(fd, alone=exclusive)
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+@contextmanager
 def launch(path):
     """Hold the lock from a wave script's launch until its file is read."""
     with _call():
         held = _current()
-        if path not in held and (fd := _open(path)) is not None:
-            try:
-                if _share(fd):
-                    held[path] = _Lease(fd)
-            finally:
-                if path not in held:
-                    os.close(fd)
-        yield
+        if path in held or (fd := _open(path)) is None:
+            yield
+            return
+        try:
+            if _wait(fd):
+                held[path] = _Lease(fd)
+            yield
+        finally:
+            # A launch on its own protects just this producer and read. A
+            # later descent (e.g. after a GH #1829 probe with no output)
+            # must still be able to acquire an exclusive eviction lock.
+            if path in held and held[path].fd == fd:
+                held.pop(path)
+            os.close(fd)
 
 
 def table_call(fn):

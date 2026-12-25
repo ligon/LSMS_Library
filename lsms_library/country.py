@@ -3019,7 +3019,9 @@ class Wave:
                     candidate, recover=True)
                 if error is not None:
                     if observed is not None:
-                        _reject_unreadable_cache(candidate, observed, error)
+                        lock = _build_lock(self.country, request)
+                        with _build_turns.repair_lock(lock, self.wave_folder, exclusive=True):
+                            _reject_unreadable_cache(candidate, observed, error)
                         force = True
                         causes.append(f"refused {candidate}: it is unreadable")
                     continue
@@ -14806,8 +14808,10 @@ def _launch_wave_stamp(wave, table: str):
     token = _WAVE_STAMP_SCOPE.set(
         _wave_stamp_json(wave.country, table, folders={wave.wave_folder}))
     try:
-        with _build_turns.launch(_build_lock(wave.country, table)):
-            yield
+        lock = _build_lock(wave.country, table)
+        with _build_turns.launch(lock):
+            with _build_turns.repair_lock(lock, wave.wave_folder, exclusive=False):
+                yield
     finally:
         _WAVE_STAMP_SCOPE.reset(token)
 
