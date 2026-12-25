@@ -8,12 +8,13 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
-# #1990, maintainer approval 2026-12-16. Cold builds at 19c9548f9 with
-# #2014 and the restored oil sachets reproduced these exact single-thread
-# OpenBLAS results in separate private roots. They replace the #1509 pair
-# e9fb4c67... and 324429c1... (see Uganda/_/CONTENTS.org).
-PRIMARY = "3ca437e8267090b3da8ed0c3f2e7534f403ed7f9da9f19f04b6c87c2bb2c1296"
-HASWELL = "76f7f704fd15ef3aecee9971b87f59e83f3819942ba4ac59739a5968b13c75d3"
+# Issue 2425 changes 252 / 290 / 314 / 280 household ids. First appearance
+# of foods in the sorted quantities changes the column order of both sides
+# of the matrix product. With that order held fixed every value agrees.
+# Cold single-thread OpenBLAS builds differ from one another in two cells
+# by one ULP. See .coder/ledger/2425-uganda-panel-repair.md, section 15.
+PRIMARY = "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2"
+HASWELL = "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
 UNMEASURED = "0" * 64
 
 

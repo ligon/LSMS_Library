@@ -1070,7 +1070,9 @@ _EA_SAME_HOUSEHOLD_KEY = 'Uganda::sample::ea-same-household'
 _EA_COMM_WAVES_COL = '_ea_comm_waves'
 _EA_2013_14_COL = '_ea_2013_14'
 #: The covers they read, by original id: the ``comm`` waves by ``HHID``, which is
-#: unchanged 2005-06 .. 2011-12, and 2013-14 by ``HHID_old``, the 2011-12 ``HHID``.
+#: unchanged 2005-06 .. 2011-12, and 2013-14 by ``HHID_old``.  That column is positional
+#: and must not be used as a household link (issue 2425).  It is safe here because it always
+#: names a household of the same family, and ``ea`` is one per family.
 _EA_COMM_COVERS = ('2005-06/Data/GSEC1.dta', '2010-11/Data/GSEC1.dta',
                    '2011-12/Data/GSEC1.dta')
 _EA_2013_14_COVER = '2013-14/Data/GSEC1.dta'
@@ -1318,13 +1320,16 @@ def _plot_key(hh, parcel, plot):
     return key.mask(hh.notna() & (parcel.isna() | plot.isna()), 'unknown_plot')
 
 
-# Data to link household ids across waves
+# The recorded number of a household's earlier household, by wave: file, id, earlier id.
+# 2013-14 and 2015-16 have none that can be used: `HHID_old` of 2013-14 is positional and
+# must not be used as a link, and 2015-16's number was given out again (issue 2425).
+# Those two are linked by person number in panel_ids.py.
 Waves = {'2005-06':(),
          '2009-10':(), # ID of parent household  in ('GSEC1.dta',"HHID",'HHID_parent'), but not clear how to use
          '2010-11':(),
          '2011-12':(),
-         '2013-14':('GSEC1.dta','HHID','HHID_old'),
-         '2015-16':('gsec1.dta','HHID','hh',lambda s: s.replace('-05-','-04-')),
+         '2013-14':(),
+         '2015-16':(),
          '2018-19':('GSEC1.dta','hhid','t0_hhid'),
          '2019-20':('HH/gsec1.dta','hhid','hhidold')}
 

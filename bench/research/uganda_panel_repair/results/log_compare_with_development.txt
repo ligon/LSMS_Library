@@ -1,0 +1,15 @@
+development 76ab97eab
+ids changed {'2013-14': 252, '2015-16': 285, '2018-19': 252, '2019-20': 239}
+crop_production: rows 156351 / 156351; rows with a changed id 5129; equal without renaming False; equal after renaming True; other types []
+nonfood_expenditures: rows 249735 / 249735; rows with a changed id 11159; equal without renaming False; equal after renaming True; other types []
+sample: rows 24561 / 24561; rows with a changed id 1028; equal without renaming False; equal after renaming True; other types []
+development b5cbfe7a4
+ids changed {'2013-14': 252, '2015-16': 285, '2018-19': 252, '2019-20': 239}
+plantings: rows 137941 / 137941; rows with a changed id 5426; equal without renaming False; equal after renaming True; other types []
+crop_production: rows 156351 / 156351; rows with a changed id 5129; equal without renaming False; equal after renaming True; other types []
+sample: rows 24561 / 24561; rows with a changed id 1028; equal without renaming False; equal after renaming True; other types []
+development 1f2ab43e6
+ids changed {'2013-14': 252, '2015-16': 285, '2018-19': 252, '2019-20': 239}
+plantings: rows 166007 / 166007; rows with a changed id 5426; equal without renaming False; equal after renaming True; other types []
+farm_participation: rows 135202 / 135202; rows with a changed id 5618; equal without renaming False; equal after renaming True; other types []
+sample: rows 24561 / 24561; rows with a changed id 1028; equal without renaming False; equal after renaming True; other types []

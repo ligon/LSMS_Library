@@ -1289,7 +1289,7 @@
       "Derivation",
       "Earnings"
     ],
-    "content_hash": "9d11f0f3326bf7ed0ba45aae47e08727971d4c727dfa5b87422de68f12b5fbc0",
+    "content_hash": "ebd803da4e9fc645c69d7cf4f16eeddb6f6f4ee4f7afc5c3cc0d09ac0d7c4f8e",
     "dtypes": {
       "Derivation": "string",
       "Earnings": "float64"
@@ -1312,7 +1312,7 @@
       "revenue",
       "wagebill"
     ],
-    "content_hash": "db49477cdaa1666a966fe163a5d62c48ed895c9eeb7ef4453bae1cc921115421",
+    "content_hash": "a763a58c3435f069083aff9a071a06885a487dfd7db2cad228a890d4662e0b9b",
     "dtypes": {
       "losses": "float64",
       "materials": "float64",
@@ -1446,7 +1446,7 @@
       "Yams (arrowroot)",
       "Yoghurt"
     ],
-    "content_hash": "db9f7ab890482e8c25ab4490c6bcded689adbaee5eb994c90bbc4f001ca07d4c",
+    "content_hash": "5eff05323e0b75bf91733b813f8673c234d6dcd907527458b725963772b41bd5",
     "dtypes": {
       "Apples": "float64",
       "Avocado": "float64",
@@ -1576,7 +1576,7 @@
       "Price",
       "Quantity"
     ],
-    "content_hash": "9dd749050ac33d3b1734bf86402aa709c59feffc090d7e77a0e7f5e8c762879f",
+    "content_hash": "b8c5ab7e315258f86599fab738be431b179874a251f974c4e72fcf69a5ebc7bb",
     "dtypes": {
       "Expenditure": "float64",
       "Price": "float64",
@@ -1660,7 +1660,7 @@
       "Relationship",
       "Sex"
     ],
-    "content_hash": "b2bfead554e5fc88516f5efa7a4e2e31ef9f474c93d162a8eeda85e4dd4da566",
+    "content_hash": "b259233e94cb21090adbc4fb57f2b48a68552eda1a2a68f6a41f418042b4e022",
     "dtypes": {
       "Age": "float64",
       "Derivation": "string",
@@ -1683,7 +1683,7 @@
       "Floor",
       "Roof"
     ],
-    "content_hash": "7ad3dfddc31e7ab23ad7ee8761d6b06524cf363090951f07cf69fe211e24c8f4",
+    "content_hash": "211ac41fd5916cc62ca0abb71c9fa620ab3340f6016cf769524dedf90843d003",
     "dtypes": {
       "Floor": "string",
       "Roof": "string"
@@ -1701,7 +1701,7 @@
     "columns": [
       "income"
     ],
-    "content_hash": "40675ee8c4b0663d5f775019a9c7fec492ffaac27e13262a47dff977b18cbc44",
+    "content_hash": "7a661b38b89335b56b60aaf1f019113703e9038a8ef32a1c94b5922d812c5c3d",
     "dtypes": {
       "income": "float64"
     },
@@ -1719,7 +1719,7 @@
       "Derivation",
       "Int_t"
     ],
-    "content_hash": "54e8674b13b4684a6f9e6af394cc2a62624343fde45400abe7971c9ccec7dddf",
+    "content_hash": "9ab8e41912ed85ea7fe72abdd7487c29e78164a82adf2a3523478a2d3142730d",
     "dtypes": {
       "Derivation": "string",
       "Int_t": "datetime64[us]"
@@ -1742,7 +1742,7 @@
       "HoursLastWeek",
       "WeeksPerMonth"
     ],
-    "content_hash": "dc67ddb03661098ba00ebab89357e6ecf598a07cbe53c91db51bfa6c75703c87",
+    "content_hash": "9299570e6e39ae1268a70f21aa4fb963852bcfd45cb2ffd4e8cd8ec922b0e9f6",
     "dtypes": {
       "DaysLastWeek": "Int64",
       "Derivation": "string",
@@ -1769,7 +1769,7 @@
       "Men",
       "Women"
     ],
-    "content_hash": "44455b3c557f3ecdbd3dd48e31a78f2937f15d379dd7d4a74ba48b3767a6c6f9",
+    "content_hash": "b4c244ad498c205c2099e5efe5e7a5e791e0755b96e125c07f82355033d2a1b3",
     "dtypes": {
       "Boys": "float64",
       "Girls": "float64",
@@ -1803,9 +1803,9 @@
       "Vitamin C",
       "Zinc"
     ],
-    "content_hash": "3ca437e8267090b3da8ed0c3f2e7534f403ed7f9da9f19f04b6c87c2bb2c1296",
+    "content_hash": "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2",
     "content_hash_variants": [
-      "76f7f704fd15ef3aecee9971b87f59e83f3819942ba4ac59739a5968b13c75d3"
+      "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
     ],
     "dtypes": {
       "Calcium": "float64",
@@ -1840,7 +1840,7 @@
       "wage_work",
       "working_age"
     ],
-    "content_hash": "5570a851ffd4c98eb1b83cf0ce7fb0ba2129484a8a18fc3047013be58ce1e204",
+    "content_hash": "5eda89327bbde25b61c25f2a574bff1bc317ceee8f3e367fc4fb274241df9e87",
     "dtypes": {
       "SOB_work": "boolean",
       "farm_work": "boolean",
@@ -1869,7 +1869,7 @@
       "v",
       "weight"
     ],
-    "content_hash": "0803aacc9bef97e898eb9545ed317a6b1890f373c6e7eca67f1e413766b7fd24",
+    "content_hash": "4c1da3524ef38f857c2149c9e683b1da11e8cb9a6aa604439857b0ac28723888",
     "dtypes": {
       "Derivation": "string",
       "District": "str",
@@ -1906,7 +1906,7 @@
       "Onset",
       "Year"
     ],
-    "content_hash": "3aa6d591a2e0341f96db906576a264eadf53f02ae8c4bd9cc6421b7c7c9518f9",
+    "content_hash": "8f978f16ef7d9f8d5bcd1fee28fc5dd9d9a8409963ab724ae4eeda64cdf5059f",
     "dtypes": {
       "AffectedAssets": "string",
       "AffectedConsumption": "string",
