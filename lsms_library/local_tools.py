@@ -2398,7 +2398,24 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
-def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True) -> pd.DataFrame:
+@contextmanager
+def _pyreadstat_path(f, suffix):
+    """Give path-only decoders a closed file, even on Windows."""
+    if isinstance(f, str):
+        yield f
+        return
+    from shutil import copyfileobj
+    f.seek(0)
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        with tmp:
+            copyfileobj(f, tmp)
+        yield tmp.name
+    finally:
+        os.unlink(tmp.name)
+
+
+def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True, columns: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
     Hope is that caller can be agnostic about file type,
@@ -2414,12 +2431,48 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     tags (e.g. {"answer": {".d": "Not applicable"}}) to labels before
     extraction. It adds one selected-column native scan; all other decoding
     and the omitted/empty-option fallback remain unchanged.
+
+    columns (GH #2030): Stata only. Pass a list or tuple of names, even
+    for a single column. Return just these columns, in this
+    order, so an undecodable string in a column nobody asked for cannot stop
+    the read (Malawi 2016-17 ``ag_mod_d.dta``, ``ag_d55_2oth``).  File
+    resolution, the in-tree refusal, the missing-code decode and the
+    null-read audit are the full read's.  The decoders are the full read's
+    too: pandas reads the whole file and the columns are selected from it,
+    so where a full read works the result is that read's columns; where
+    pandas cannot decode the file, pyreadstat reads only these columns (its
+    dtypes, as on the full read's fallback).  A requested column the file
+    does not carry raises ``KeyError`` naming it; a requested column that
+    cannot be decoded raises the full read's ``ValueError``.  Another format
+    raises ``ValueError``.  A file with curated missing-code decisions
+    (``_/missing_codes.yml``) still needs each decision's variable among
+    ``columns`` (``MissingCodeConfigError``, as for any subset reader).
     """
+    # An invalid repeat request cannot leave a prior success on record.
+    # Match the named role before validation without resolving a source path
+    # (which can create directories). Recheck any redirected path below.
+    capture = _DVC_L1_STATA_CAPTURE.get()
+    admitted = _LOCAL_SOURCE_READ.get()
+    if capture is not None and os.path.abspath(fn) == capture[0]:
+        capture[1].clear()
+    if admitted is not None and Path(os.path.abspath(fn)) == admitted.role:
+        admitted.decoded = False
     missing_map = _validate_stata_missing_map(stata_missing_map)
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
+    if columns is not None:
+        if isinstance(columns, (str, bytes)):
+            raise ValueError('columns must be a sequence of names, e.g. ["id"]')
+        columns = list(columns)
+        if (not columns or not all(isinstance(c, str) and c for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError(f'columns must be distinct non-empty strings; got {columns!r}')
+        if categories_only:
+            raise ValueError('columns requires a data read, not categories_only')
+        if missing_map and not set(missing_map) <= set(columns):
+            raise ValueError('stata_missing_map columns must be among columns: '
+                             f'{sorted(set(missing_map) - set(columns))}')
     fn = _resolve_data_path(fn)
-    capture = _DVC_L1_STATA_CAPTURE.get()
     receipt = None
     expected_address = None
     if capture is not None and os.path.abspath(fn) == capture[0]:
@@ -2492,15 +2545,9 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
 
     def _pyreadstat_via_tempfile(reader, f, suffix, **kwargs):
         """Call a pyreadstat reader on a stream by writing to a temp file."""
-        f.seek(0)
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(f.read())
-            tmp_path = tmp.name
-        try:
-            df_pr, meta = reader(tmp_path, **kwargs)
+        with _pyreadstat_path(f, suffix) as path:
+            df_pr, _ = reader(path, **kwargs)
             return df_pr
-        finally:
-            os.unlink(tmp_path)
 
     def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding, *,
                   _stata_decoded=None):
@@ -2514,6 +2561,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if dct is not None:
             if missing_map:
                 raise ValueError('stata_missing_map is only supported for Stata data')
+            if columns is not None:
+                raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
             if isinstance(f, str):
                 raw = Path(f).read_bytes()
             else:
@@ -2528,6 +2577,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         head = _sniff_head(f)
         if missing_map and not _is_stata_dta(head):
             raise ValueError('stata_missing_map is only supported for Stata data')
+        if columns is not None and not _is_stata_dta(head):
+            raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
         if Path(fn).suffix.lower() == '.dta' and not _is_stata_dta(head):
             raise ValueError(f'{fn} has a .dta suffix but no Stata header')
         # GH #1070: likewise a ``.parquet``.  Its CSV fallback served a
@@ -2605,12 +2656,18 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 release = _stata_release(head)
                 if encoding is None and release is not None and release < 118:
                     out = _redecode_cp1252(out, f)
+                if columns is not None:
+                    # Validate the projection before the native tag scan so
+                    # an absent field raises the same KeyError either way.
+                    out = _select_columns(out, columns, fn)
                 if missing_map:
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
                 if _stata_decoded is not None:
                     _stata_decoded.append(True)
                 return out
 
+            if columns is not None:
+                return _read_stata_columns(f, fn, columns, convert_categoricals, encoding)
             try:
                 # pyreadstat handles older Stata formats that pandas StataReader cannot.
                 if isinstance(f, str):
@@ -2713,7 +2770,6 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
             return df
         return read_file(stream, convert_categoricals=convert_categoricals, encoding=encoding)
 
-    admitted = _LOCAL_SOURCE_READ.get()
     if admitted is not None:
         if Path(os.path.abspath(fn)) != admitted.role:
             raise LocalSourceUnavailable(f'{fn}: outside the bound local source role')
@@ -2829,6 +2885,36 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if captured is not None:
         receipt["sha256"] = captured
     return df
+
+def _select_columns(df, columns, fn):
+    """``df[columns]``, refusing a column the file does not carry (GH #2030)."""
+    absent = [c for c in columns if c not in df.columns]
+    if absent:
+        raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+    return df[list(columns)]
+
+
+def _read_stata_columns(f, fn, columns, convert_categoricals, encoding):
+    """pyreadstat read of only *columns* (GH #2030), the full read's fallback
+    decoder restricted to what was asked for.  Absent columns raise
+    ``KeyError``; a decoding failure raises the full read's ``ValueError``."""
+    with _pyreadstat_path(f, Path(fn).suffix or '.dta') as path:
+        try:
+            _, meta = pyreadstat.read_dta(path, metadataonly=True, encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded') from exc
+        absent = [c for c in columns if c not in set(meta.column_names)]
+        if absent:
+            raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+        try:
+            df, _ = pyreadstat.read_dta(path, usecols=list(columns),
+                                        apply_value_formats=convert_categoricals,
+                                        encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded '
+                             f'in the requested columns {list(columns)}') from exc
+        return df[list(columns)]
+
 
 #def regularize_string(s):
 
@@ -4547,11 +4633,57 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
     # Guatemala's individual_education, 5,328 of Tajikistan's, 242 of
     # Ethiopia's.  Masking after the cast is information-preserving: only
     # cells that were *actually* missing become null.
+    #
+    # GH #2012 / #2083: an object column whose observed values are all bools,
+    # or all real numbers, is not a mixed one -- typically a typed column
+    # joined onto rows that lack it, or a numeric column whose labelled
+    # missing codes the GH #1983 decode turned into nulls (Mali's EHCVM GPS).
+    # Bools are stored as ``boolean``, integers as ``Int64``, and floats (or
+    # ints mixed with floats) as ``float64``, so a cached read gives what an
+    # uncached one does, nulls included, instead of the text 'True' or
+    # '14.66'.  A column holding STRINGS ('True', '3') is text and stays text;
+    # so does an index level, a column with no observed value, and a number
+    # the dtype cannot hold exactly (an int past int64, or past 2**53 beside
+    # floats).
     idxnames = df.index.names
     all = df.reset_index()
-    for column in all:
+    n_index = all.shape[1] - df.shape[1]
+    for k, column in enumerate(all):
         if all[column].dtype=='O':
             na = all[column].isna()
+            # NaT in an object column can affect infer_dtype even with
+            # skipna=True. Classify the same observed cells we will store.
+            kind = (pd.api.types.infer_dtype(all[column][~na], skipna=False)
+                    if k >= n_index else None)
+            if kind == 'boolean':
+                all[column] = all[column].mask(na, pd.NA).astype('boolean')
+                continue
+            if kind in ('integer', 'floating', 'mixed-integer-float'):
+                vals = all[column].to_numpy(dtype=object, copy=True)
+                vals[na.to_numpy()] = None
+                try:
+                    if kind == 'integer':
+                        cast = pd.array(vals, dtype='Int64')
+                        exact = True
+                    else:
+                        vals[na.to_numpy()] = np.nan
+                        cast = vals.astype('float64')
+                        observed = ~na.to_numpy()
+                        if kind == 'mixed-integer-float':
+                            # NumPy equality promotes a large integer to the
+                            # rounded float it is meant to check. Python int
+                            # and float compare without that loss (#2083).
+                            exact = not any(
+                                float(y) != (int(x) if isinstance(x, np.integer) else x)
+                                for x, y in zip(vals[observed], cast[observed])
+                            )
+                        else:
+                            exact = bool((cast[observed] == vals[observed]).all())
+                except (OverflowError, TypeError, ValueError):
+                    exact = False
+                if exact:
+                    all[column] = cast
+                    continue
             all[column] = all[column].astype(str).astype('string[pyarrow]').mask(na)
     if index:
         resolved_idxnames = []
@@ -5296,14 +5428,10 @@ def map_index(df: pd.DataFrame) -> pd.DataFrame:
     needs_swap = False
     if 'j' in index_names:
         if 'i' not in index_names:
-            # The legacy j->i swap rescues OLD household parquets that stored
-            # the household id under 'j'.  A cluster-level item feature
-            # (e.g. community_prices, indexed by the cluster 'v' with NO
-            # household 'i') legitimately uses 'j' for the food item -- swapping
-            # it to 'i' makes 'j' undeclared and the food item gets dropped +
-            # collapsed away downstream (silent data loss).  Detect that shape
-            # by the presence of 'v' without 'i' and leave 'j' intact.
-            needs_swap = 'v' not in index_names
+            # Old household parquets stored the household under j. A
+            # cluster (v) or an individual market price (price_obs) can
+            # instead have an item j without any household (#2297).
+            needs_swap = 'v' not in index_names and 'price_obs' not in index_names
         else:
             try:
                 needs_swap = index_names.index('j') < index_names.index('i')

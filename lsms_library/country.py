@@ -59,14 +59,14 @@ from .local_tools import (
     _read_parquet_with_index_policy,
     _read_managed_parquet_cache,
     _read_script_wave_parquet,
-    _WAVE_STAMP_ENV, _WAVE_STAMP_SCOPE,
+    _WAVE_STAMP_ENV, _WAVE_STAMP_SCOPE, _WAVE_STAMP_KEY,
     _read_open_country_parquet_cache,
     _NIGERIA_W5_DATE_COLUMNS_KEY,
     _CountryCacheFooter,
     _MALI_PREPARED_CROP_MONTHS_KEY,
     _ETHIOPIA_PREPARED_CROP_MONTHS_KEY,
     _BUILD_DROPS_KEY,
-    _CACHE_HASH_KEY,
+    _CACHE_HASH_KEY, _CACHE_WAVES_KEY,
     _WAVE_HANDOFF_PREFIX,
     _WAVE_RESULT,
     _WAVE_RESULT_PARENT,
@@ -86,7 +86,7 @@ from .build_transforms import build_context
 from . import _build_turns
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
-                     LabelUnavailableError, UnitsUnavailableError,
+                     LabelUnavailableError, LostWaveError, UnitsUnavailableError,
                      UnregisteredCountryError, WaveInputGenerationError)
 from ._build_registry import (
     build_transform, build_transforms_fingerprint,
@@ -647,6 +647,20 @@ class _OwnedWaveScope:
                         for level in required_index)
                 and frame.index.get_level_values('t').isin(
                     _logical_folder_visits(self.country, wave.wave_folder)).all())
+
+
+def _select_wave_rows(frame, wave):
+    """Use the same logical labels for filtering and coverage (#1748)."""
+    labels = frame.index.get_level_values('t')
+    if isinstance(wave, str) and not isinstance(labels.dtype, pd.StringDtype):
+        # Some scripts write a physical year as an integer. Keep string
+        # labels as they are, including any significant leading zeroes.
+        aliases = {value: wave for value in labels.unique()
+                   if isinstance(value, (int, np.integer)) and str(value) == wave}
+        if aliases:
+            frame = frame.rename(index=aliases, level='t')
+            labels = frame.index.get_level_values('t')
+    return frame[labels == wave]
 
 
 def _logical_folder_visits(country, folder):
@@ -1704,6 +1718,22 @@ def _merge_categorical_tables(global_maps: dict, country_maps: dict, *,
     return merged
 
 
+def _no_kg_factor_hash_parts(cdir: Path) -> list[str]:
+    """Hash part for ``_/no_kg_factor.yml`` (GH #2089), ``[]`` without one.
+
+    ``Country._no_kg_factor_cells`` reads the file at query time, so a
+    country script that builds from the Country food API (Uganda
+    ``nutrition``) bakes the declaration into its parquet.  Hashed into every
+    table of a country that has the file, like ``data_scheme.yml``: a
+    harmless over-invalidation of its other tables.  Absent file, no part, so
+    no other country's hash moves.
+    """
+    path = Path(cdir) / "no_kg_factor.yml"
+    if not path.is_file():
+        return []
+    return ["cnokg=" + (cached_file_hash(path) or "none")]
+
+
 def _categorical_dir_hash_parts(prefix: str, level: Path) -> list[str]:
     """Hash parts for ``<level>/categorical_mapping/*.org`` (GH #953).
 
@@ -1977,8 +2007,13 @@ def _rebuild_failure_error(country_name: str, method_name: str) -> RuntimeError:
     table via any path.  Message enumerates the common root causes
     so callers can diagnose without reading the library source.
     """
+    return RuntimeError(_rebuild_failure_message(country_name, method_name))
+
+
+def _rebuild_failure_message(country_name: str, method_name: str) -> str:
+    """Describe exhausted fallbacks for both ordinary and lost-wave failures."""
     var_path = data_root(country_name) / "var" / f"{method_name}.parquet"
-    return RuntimeError(
+    return (
         f"Could not materialize {country_name}/{method_name}: no wave-level "
         f"build succeeded and no cached parquet was found at {var_path}.\n\n"
         f"Common causes:\n"
@@ -3625,7 +3660,7 @@ class Wave:
         if owned_artifact is not None and scope.valid_physical_frame(self, df):
             origin = owned_artifact
         df = check_adding_t(df)
-        df = df[df.index.get_level_values('t') == self.year]
+        df = _select_wave_rows(df, self.year)
         if malawi_month_selected and df.empty:
             return missing_wave()
         if isinstance(origin, _OwnedWaveArtifact) and df.empty:
@@ -4416,10 +4451,12 @@ class Country:
         """Declared ``(item, unit)`` cells that get NO inferred kg (GH #1042).
 
         Read from ``countries/{C}/_/no_kg_factor.yml`` at READ time and passed
-        to :func:`transformations.food_kg_factors` as ``no_kg=``.  A ``.yml``
-        sibling of ``data_scheme.yml`` is not a build input (``_input_hash`` /
-        ``_table_cache_hash`` glob ``_BUILD_INPUT_SUFFIXES`` plus ``*.org``),
-        so declaring a cell moves no cache hash -- like ``population.yml``.
+        to :func:`transformations.food_kg_factors` as ``no_kg=``.  A country
+        script that builds from the Country food API (Uganda ``nutrition``)
+        bakes it into a parquet, so since GH #2089 the file is hashed into
+        every L2-country hash of a country that has it
+        (:func:`_no_kg_factor_hash_parts`); ``Wave._input_hash`` does not read
+        it.
 
         Each entry needs ``item`` and a non-empty ``reason``; ``units`` is an
         optional list (absent = every unit of the item).  An entry without a
@@ -5070,8 +5107,10 @@ class Country:
         (Tanzania offline); PR #2213 review.
         A country with no ``District`` column gets a
         shorter ladder, which is not an error -- the national fallback in
-        ``median_price_valuation`` is unconditional, so every row is still
-        priced -- but it means the imputed price comes from a coarser market
+        ``median_price_valuation`` is unconditional, so the missing rungs
+        cost no row its price (rows the donor and Site Q rules leave
+        unvalued stay so whatever the ladder, GH #2084) -- but it means the imputed
+        price comes from a coarser market
         than the caller may assume.  Ethiopia is the case in point: it degrades
         to fewer rungs than EPAR's own admin cascade.  So the rungs available
         and the rungs missing are BOTH named in a
@@ -5135,10 +5174,10 @@ class Country:
                     f"give.")
             elif not gap_rung:
                 consequence = (
-                    f"Every row is still priced (the national rung is an "
-                    f"unconditional fallback), but the imputed price is drawn "
-                    f"from a coarser market than the full {full} ladder would "
-                    f"give.")
+                    f"The missing rungs cost no row its price (the national "
+                    f"rung is an unconditional fallback), but the imputed "
+                    f"price is drawn from a coarser market than the full "
+                    f"{full} ladder would give.")
             else:
                 consequence = (
                     f"purchase_gap_median has no unconditional fallback: a gap "
@@ -5148,8 +5187,9 @@ class Country:
                     f"{full} ladder would give.")
                 if 'median_price' in named:
                     consequence = (
-                        "The rows median_price values are still all priced "
-                        "(its national rung is an unconditional fallback); "
+                        "The missing rungs cost no median_price row its "
+                        "price (its national rung is an unconditional "
+                        "fallback); "
                         + consequence)
             warnings.warn(
                 f"{self.name}/{table}(valuation=...): geographic "
@@ -6866,6 +6906,7 @@ class Country:
                     continue
                 country_parts.append(f"corg:{org.name}=" + (cached_file_hash(org) or "none"))
             country_parts += _categorical_dir_hash_parts("corg", cdir)  # GH #953
+            country_parts += _no_kg_factor_hash_parts(cdir)  # GH #2089
             if any(not p.endswith("=none") for p in country_parts):
                 any_hash = True
             if not any_hash:
@@ -7554,7 +7595,7 @@ class Country:
             except OSError:
                 pass
 
-    def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
+    def _wave_file_is_current(self, path: Path, method_name: str, *, footer=None) -> bool:
         """Does *path*'s launch stamp name the current inputs of all its visits?
 
         The stamp names inputs, not what the script managed to read, so this
@@ -7578,12 +7619,13 @@ class Country:
                   if self.wave_folder_map.get(w, w) == folder
                   and method_name in self[w].data_scheme]
         try:
-            with open(path, "rb") as stream:
-                footer = _CountryCacheFooter(stream)
-                return bool(visits) and all(
-                    _script_wave_key(visit, method_name) is not None
-                    and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
-                    for visit in visits)
+            if footer is None:
+                with open(path, "rb") as stream:
+                    footer = _CountryCacheFooter(stream)
+            return bool(visits) and all(
+                _script_wave_key(visit, method_name) is not None
+                and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
+                for visit in visits)
         except (OSError, ValueError):  # unreadable: evict it, as before
             return False
 
@@ -9192,7 +9234,16 @@ class Country:
             Its private transaction also uses wave_only for declared inputs;
             legacy/default/JSON calls retain the original defaults.
             """
-            def result(value, produced=False):
+            legacy_wave = _with_output and wave is not None and not wave_only
+            live_country = _with_output and wave is None and build_root is None
+
+            def result(value, produced=False, *, retained_empty=False, snapshot=False):
+                if live_country:
+                    return value, produced, snapshot
+                if legacy_wave:
+                    # A private zero-row output carries stronger evidence than
+                    # an arbitrary public path or a successful exit (#1829).
+                    return value, produced, retained_empty
                 return (value, produced) if _with_output else value
 
             # GH #1468 / #914: committed crosswalks are sources. Neither a
@@ -9260,17 +9311,42 @@ class Country:
             # presence does not prove this invocation produced it: both make
             # and a no-output script may exit zero and leave it untouched
             # (GH #1590, #1288). When the caller requests proof, check the
-            # identity around each successful invocation. Wave-specific
-            # outputs remain attributable to their own wave/folder. No
-            # output is evicted here and t values are not evidence.
+            # identity around each successful invocation. Check both paths
+            # on a wave fallback. A failed recipe can leave a wave file
+            # that a later, unrelated no-op target must not certify (#1748).
             country_output = unique_candidates[-1]
+            initial_wave = output_identity(unique_candidates[0]) if legacy_wave else None
 
             def prior_output():
-                return output_identity(country_output) if _with_output else None
+                return ({path: output_identity(path) for path in unique_candidates}
+                        if _with_output else {})
 
-            def produced_output(path, prior):
-                return (not _with_output or path != country_output
-                        or output_identity(path) != prior)
+            def produced_candidate(prior):
+                for candidate in unique_candidates:
+                    shared = (legacy_wave and candidate != country_output
+                              and len(_logical_folder_visits(self, wave_folder)) > 1)
+                    if shared:
+                        # #1829 keeps a private copy for this mixed request.
+                        # A peer may remove or replace the public path even
+                        # after Make succeeds. Check our own output first.
+                        outputs = _PROVEN_WAVE_OUTPUTS.get()
+                        key = (self.name, method_name, str(candidate.absolute()))
+                        held = outputs.get(key) if outputs else None
+                        if held is not None and held.is_file():
+                            return read_output(held, True, sibling=True, retained=True)
+                    current = output_identity(candidate)
+                    if current is None:
+                        continue
+                    # An unchanged shared file can serve the sibling visit.
+                    # An intervening failed recipe cannot qualify its output.
+                    sibling = shared and current == initial_wave
+                    produced = sibling or current != prior.get(candidate)
+                    if legacy_wave and not produced:
+                        continue
+                    answer = read_output(candidate, produced, sibling=sibling)
+                    if answer is not None:
+                        return answer
+                return None  # keep trying later targets and the private handoff
 
             if makefile_path is None and script_path is None:
                 warnings.warn(f"No Makefile or script found for {self.name}/{wave or '_'} {method_name}.")
@@ -9321,7 +9397,7 @@ class Country:
                                           wave_folder if wave_only else None)
                 return env
 
-            def try_make(make_dir: Path) -> tuple[Path, bool] | None:
+            def try_make(make_dir: Path):
                 if make_dir is None or not (make_dir / "Makefile").exists():
                     return None
                 makefile = make_dir / "Makefile"
@@ -9409,12 +9485,12 @@ class Country:
                         warnings.warn(f"Makefile execution failed for {self.name}/{wave or '_'} {method_name}: {error}")
                         continue
                     # Check the data_root candidate locations (GH #803: never in-tree)
-                    for candidate in unique_candidates:
-                        if candidate.exists():
-                            return candidate, produced_output(candidate, prior)
+                    output = produced_candidate(prior)
+                    if output is not None:
+                        return output
                 return None
 
-            def try_script(script: Path, retained: Path | None = None) -> tuple[Path, bool] | None:
+            def try_script(script: Path, retained: Path | None = None):
                 if script is None or not script.exists():
                     return None
                 python_bin = sys.executable or "python3"
@@ -9428,11 +9504,8 @@ class Country:
                 subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=env)
                 logger.info(f"Python fallback executed for {script.parent.name}.{method_name}.")
                 if retained is not None and retained.is_file():
-                    return retained, True
-                for candidate in unique_candidates:
-                    if candidate.exists():
-                        return candidate, produced_output(candidate, prior)
-                return None
+                    return read_output(retained, True, retained=True)
+                return produced_candidate(prior)
 
             # Pre-warm the DVC cache for this feature's source files
             # before invoking make / the wave script.  See
@@ -9447,19 +9520,91 @@ class Country:
             if build_root is None:
                 warm_script_sources(method_name, wave=wave)
 
-            def read_output(output: tuple[Path, bool]):
-                output_path, output_produced = output
+            def read_output(output_path, produced, *, retained=False, sibling=False):
                 if _path_only:
                     return output_path
                 if output_path.suffix == ".json":
                     with open(output_path, "r", encoding="utf-8") as json_file:
-                        return result(json.load(json_file), output_produced)
-                df_local = get_dataframe(str(output_path))
-                # GH #868: a wave script's grain report exists only in its stamp.
-                _replay_wave_stamp(output_path, self.name, method_name, wave)
-                return result(map_index(df_local), output_produced)
+                        return result(json.load(json_file), produced)
+                country_candidate = output_path == country_output
+                footer = None
+                snapshot = False
+                if legacy_wave or (live_country and produced):
+                    # A peer can publish a different wave or a build from
+                    # different inputs while our script exits successfully
+                    # without writing anything. Admit and read the same file.
+                    with output_path.open("rb") as stream:
+                        footer = _CountryCacheFooter(stream)
+                        if country_candidate:
+                            covered = footer._country_coverage_manifest()
+                            needed = requested_wave_set if live_country else {str(wave)}
+                            if _CACHE_WAVES_KEY in footer.metadata:
+                                if covered is None or not needed.issubset(covered):
+                                    return None
+                            if _CACHE_HASH_KEY in footer.metadata:
+                                expected = self._table_cache_hash(method_name, list(self.waves))
+                                if footer._country_hash_grade(expected) != "fresh":
+                                    return None
+                                snapshot = live_country
+                            elif covered is not None:
+                                # A marked publication needs a verifiable source.
+                                # Legacy country producers write unmarked files.
+                                return None
+                        elif sibling and not retained:
+                            # Shared PP/PH output is eligible only when all
+                            # its visits still match the launch stamp (#1829).
+                            if not self._wave_file_is_current(output_path, method_name, footer=footer):
+                                return None
+                        elif sibling or _WAVE_STAMP_KEY in footer.metadata:
+                            if _wave_stamp_refusal(footer, self[wave], method_name, after_build=True):
+                                return None
+                        elif _CACHE_HASH_KEY in footer.metadata:
+                            expected = self[wave]._input_hash(method_name)
+                            if footer._country_hash_grade(expected) != "fresh":
+                                return None
+                        df_local, error, _ = _read_open_country_parquet_cache(output_path, stream)
+                        if error is not None:
+                            raise error
+                        # Preserve decoder errors on broken producer output.
+                        # A transient footer failure can hide a peer's markers
+                        # even when the payload decodes. Do not adopt it.
+                        if not footer.parsed:
+                            return None
+                else:
+                    df_local = get_dataframe(str(output_path))
+                mapped = map_index(df_local)
+                retained_empty = False
+                if legacy_wave:
+                    if 't' in mapped.columns and 't' not in mapped.index.names:
+                        mapped = mapped.set_index('t', append=True)
+                    has_t = 't' in mapped.index.names
+                    observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
+                    if country_candidate:
+                        if covered is None and (not len(mapped)
+                                or (has_t and str(wave) not in observed)
+                                or (not has_t and len(self.waves) > 1)):
+                            return None  # unmarked empty or no evidence of this visit
+                    elif has_t and not observed <= _logical_folder_visits(self, wave_folder):
+                        return None  # an output from a different physical folder
+                    if not len(mapped):
+                        # Even a newly written empty parquet must answer
+                        # this table before it can earn wave coverage.
+                        levels = set(mapped.index.names)
+                        if not country_candidate and len(_logical_folder_visits(self, wave_folder)) == 1:
+                            # _normalize_dataframe_index supplies t when the
+                            # folder identifies a single wave (#1748).
+                            levels.add('t')
+                        present = levels | set(mapped.columns)
+                        if (not set(_declared_index_levels(scheme_entry)) <= levels
+                                or not set(_required_scheme_columns(scheme_entry)) <= present):
+                            return None
+                        retained_empty = retained
+                # Replay only a result this invocation will actually use.
+                _replay_wave_stamp(output_path, self.name, method_name, wave,
+                                   footer=footer, physical_rows=len(df_local))
+                return result(mapped, produced, retained_empty=retained_empty, snapshot=snapshot)
 
-            output: tuple[Path, bool] | None = None
+            output = None
             if makefile_path is not None:
                 output = try_make(makefile_path.parent)
 
@@ -9480,15 +9625,13 @@ class Country:
                             prefix=_WAVE_HANDOFF_PREFIX,
                             dir=target_path.parent.absolute()) as tmp:
                         output = try_script(script_path, Path(tmp) / target_path.name)
-                        if output is not None:
-                            return read_output(output)
                 else:
                     output = try_script(script_path)
 
             if output is None:
                 logger.warning(f"Data file {target_path} still missing after running fallbacks.")
                 return result(None)
-            return read_output(output)
+            return output
 
         def private_raw_inputs(root, extra_tables=()):
             # The manifest omits sources already covered by wave hashes;
@@ -9624,6 +9767,29 @@ class Country:
             prepare_make_waves(data_root(), _make_wave_inputs_only)
             return None
 
+        def require_requested_waves(frame, completed, *, exhausted=False):
+            # GH #1748: check this invocation's evidence. Another process can
+            # publish a different subset (or none) while we serve our result.
+            # A successful empty wave counts. An unproven stage fallback may
+            # have usable rows (#1590) but still earns no coverage on disk.
+            if completed is None or method_name in JSON_CACHE_METHODS:
+                return frame
+            missing = requested_wave_set.difference(map(str, completed))
+            if missing and isinstance(frame, pd.DataFrame) and 't' in frame.index.names:
+                missing.difference_update(map(str, frame.index.unique('t')))
+            lost = sorted(w for w in missing if method_name in self[w].data_scheme)
+            if lost:
+                message = (f"{self.name}/{method_name}: no output for requested wave(s) "
+                           f"{', '.join(lost)}. Check the wave producer and retry the build.")
+                if exhausted:
+                    # Keep the diagnostic, including the attempted cache path
+                    # (#381), when every producer failed to materialize a file.
+                    raise LostWaveError(
+                        f"{message}\n\n{_rebuild_failure_message(self.name, method_name)}",
+                        self.name, method_name, lost)
+                raise LostWaveError(message, self.name, method_name, lost)
+            return frame
+
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
                             _with_coverage=False, _observe_no_cache_schema=False,
                             _recover_local_shocks=frozenset()):
@@ -9631,9 +9797,11 @@ class Country:
             direct_food_empty = []
 
             def result(value, coverage=None, *, direct_empty=(), provenance=None, columns=None):
+                if coverage is None:
+                    coverage = completed_waves
                 if not _with_coverage:
-                    return value
-                return (value, list(completed_waves if coverage is None else coverage),
+                    return require_requested_waves(value, coverage)
+                return (value, list(coverage),
                         list(direct_empty), provenance, columns)
 
             empty = absent_subset_frame()
@@ -10027,7 +10195,7 @@ class Country:
                             wave_result, _ = run_make_target(
                                 method_name, wave=w, _with_output=True, wave_only=True)
                     else:
-                        wave_result, completed = run_make_target(
+                        wave_result, completed, successful_empty = run_make_target(
                             method_name, wave=w, _with_output=True)
                     # GH #535: run_make_target reads the whole shared folder's
                     # script output, so for a country whose ``waves`` splits one
@@ -10044,9 +10212,7 @@ class Country:
                     if (isinstance(wave_result, pd.DataFrame)
                             and not wave_result.empty
                             and 't' in (wave_result.index.names or [])):
-                        wave_result = wave_result[
-                            wave_result.index.get_level_values('t') == w
-                        ]
+                        wave_result = _select_wave_rows(wave_result, w)
                 elif use_legacy and (eth_ordinary_month or malawi_month_visit):
                     wave_result = None  # no admitted rows to normalize or report grain on
                 if malawi_month_visit:
@@ -10102,10 +10268,13 @@ class Country:
                 # a declared wave with no produced output does not (GH #1590).
                 if completed:
                     completed_waves.append(w)
-                barren_outcomes.append(
-                    (not wave_has_table and wave_result is None) or successful_empty)
-                if successful_empty:
-                    empty_witnesses.append(wave_result)
+                # A cache expansion can add an unrequested producer
+                # (#891). It must neither supply nor veto an empty answer.
+                if str(w) in requested_wave_set:
+                    barren_outcomes.append(
+                        (not wave_has_table and wave_result is None) or successful_empty)
+                    if successful_empty:
+                        empty_witnesses.append(wave_result)
                 if food_empty:
                     direct_food_empty.append(w)
                 if has_result:
@@ -10183,6 +10352,7 @@ class Country:
                     logger.warning(
                         f"{self.name}/{method_name}: not caching the selected build because "
                         f"{', '.join(dict.fromkeys(unproved_empty_waves))} had an unqualified physical sibling")
+                    require_requested_waves(combined, completed_waves)
                     return combined, None, [], None, None  # answers, not a coverage stamp
                 empty_columns = {w: schema for w, schema in empty_yaml_visits.items()
                                  if schema is not None}
@@ -10232,6 +10402,7 @@ class Country:
                 # schema or hide another declared wave's missing outcome.
                 if (empty_witnesses
                         or {str(w) for w in waves} >= {str(w) for w in self.waves}):
+                    require_requested_waves(None, completed_waves, exhausted=True)
                     raise _rebuild_failure_error(self.name, method_name)
                 return result(_empty_declared_frame(scheme_entry))
 
@@ -10255,6 +10426,7 @@ class Country:
                 except Exception:
                     use_owned_script = False  # uncertain stage route: keep legacy fallback
             fallback_provenance = None
+            snapshot = False
             if use_owned_script:
                 # An author declares this independent producer, not just
                 # the existence of a script or a plausible Make graph.
@@ -10268,12 +10440,8 @@ class Country:
             else:
                 if evict_country_cache:
                     self._evict_stale_country_cache(method_name)
-                if _with_coverage:
-                    country_fallback, produced = run_make_target(
-                        method_name, wave=None, _with_output=True)
-                else:
-                    country_fallback = run_make_target(method_name, wave=None)
-                    produced = True  # this caller does not publish coverage
+                country_fallback, produced, snapshot = run_make_target(
+                    method_name, wave=None, _with_output=True)
             # A country builder that produced an output remains responsible
             # for its whole request. Its internal concatenation is opaque
             # here (GH1287/1292); never infer completion from observed t.
@@ -10287,13 +10455,26 @@ class Country:
                 if country_fallback:
                     return result(country_fallback, waves)
                 return result({}, waves)
+            if snapshot:
+                # A peer published during the last Make/script attempt (#1748).
+                # Its own stamp answers this request. Do not replace it with
+                # our expanded build set or our audit metadata (#891).
+                if not _with_coverage:
+                    return self._restrict_to_waves(country_fallback, waves)
+                return country_fallback, None, [], None, None
             if isinstance(country_fallback, pd.DataFrame) and not country_fallback.empty:
                 if not produced:
                     # GH #1288: preserve the legacy response, not a cache
                     # write. None is distinct from a publishable empty manifest.
+                    # Even the Make backend can land here after a wave
+                    # produced nothing. Incumbent rows can predate an edit.
+                    require_requested_waves(None, completed_waves)
+                    if not _with_coverage:
+                        return country_fallback
                     return country_fallback, None, [], None, None
                 return result(country_fallback, waves, provenance=fallback_provenance)
 
+            require_requested_waves(None, completed_waves, exhausted=True)
             raise _rebuild_failure_error(self.name, method_name)
 
         def load_json_cache(method_name):
@@ -10652,6 +10833,13 @@ class Country:
                         "refusing to publish its cache")
                 return ordinary_started_hash
 
+            def serve_ordinary_waves(*, manual=False):
+                # Publish just the proved coverage first. A retry for a good
+                # subset can use it even if this request has lost a wave.
+                built = load_ordinary_waves()
+                frame = finish_ordinary_waves(*built, manual=manual)
+                return require_requested_waves(frame, built[1])
+
             def finish_ordinary_waves(df, completed_waves, direct_empty, provenance, wave_schema, *, manual=False):
                 # Do not promote a configured stage, any dropped build, or a
                 # legacy/opaque Wave hit into positive direct-source proof.
@@ -10796,7 +10984,7 @@ class Country:
                     if not stage_infos:
                         # GH #891: build the union, cache the union (stamped with
                         # its coverage), return only what was asked for.
-                        return finish_ordinary_waves(*load_ordinary_waves())
+                        return serve_ordinary_waves()
 
                     deduped_infos: list[StageInfo] = []
                     seen_refs: set[str] = set()
@@ -11097,7 +11285,8 @@ class Country:
                                     combined_outputs = consolidate_stage_outputs(
                                         stage_outputs, stage_coverage)
                                     if combined_outputs is not None:
-                                        return combined_outputs
+                                        return require_requested_waves(
+                                            combined_outputs, stage_coverage)
                                     fallback_to_waves = True
                                     break
 
@@ -11109,6 +11298,7 @@ class Country:
                         if fallback_to_waves:
                             return load_from_waves(waves, evict_country_cache=evict_country_cache)
                         if not stage_outputs:
+                            require_requested_waves(None, stage_coverage)
                             raise KeyError(f"No data produced for {method_name} via DVC.")
 
                     single_stage = (
@@ -11124,8 +11314,9 @@ class Country:
 
                     combined_outputs = consolidate_stage_outputs(stage_outputs, stage_coverage)
                     if combined_outputs is None:
+                        require_requested_waves(None, stage_coverage)
                         raise KeyError(f"No data produced for {method_name} via DVC.")
-                    return combined_outputs
+                    return require_requested_waves(combined_outputs, stage_coverage)
             except (DvcException, FileNotFoundError) as e:
                 if strict_stage_read_failure:
                     raise  # never turn a new recovery's fresh/postread error into another build
@@ -11148,7 +11339,7 @@ class Country:
                 # countries (Uganda, Senegal, etc.) whose stages fail at
                 # reproduce never populate the cache and rebuild from
                 # source on every call.
-                return finish_ordinary_waves(*load_ordinary_waves(), manual=True)
+                return serve_ordinary_waves(manual=True)
             finally:
                 if repo is not None:
                     repo.close()
@@ -12788,7 +12979,16 @@ class Country:
                     "(``purchase_gaps_quantity_implausibly_high`` and ``_low``).\n"
                     "A purchase whose quantity Site Q flags, amounts estimated\n"
                     "from other households, flagged quantities, withheld values\n"
-                    "and filled amounts never serve as prices.\n"
+                    "and filled amounts never serve as prices.  Since 2026-12-20\n"
+                    "the non-purchase rungs ``median_price`` and ``own_price``\n"
+                    "use the same donor rule (GH #2084), and\n"
+                    "``attrs['valuation_prior_donors']`` counts what they\n"
+                    "withheld.  Since 2026-12-21 they also leave a produced or\n"
+                    "gifted acquisition unvalued when Site Q flags its own\n"
+                    "quantity, and count it per tail in\n"
+                    "``attrs['valuation_sources']``\n"
+                    "(``candidates_quantity_implausibly_high`` and ``_low``)\n"
+                    "and ``attrs['valuation_withheld_candidates']``.\n"
                     "Accuracy is measured on EHCVM rounds only (Burkina Faso,\n"
                     "Mali, Niger), through this rung with a fifth of households\n"
                     "held out: about 76% of cluster prices, 64% of district, 58%\n"
@@ -12987,11 +13187,13 @@ _SCHEME_DTYPE_MAP = {
 }
 
 # Maps string representations of booleans to Python booleans.
-# Needed because pyarrow serialises Python bool values in object-dtype
-# Series as the strings 'True' / 'False', so cached parquets that were
-# written before an explicit BooleanDtype was enforced at write time
-# arrive back as string columns.  pd.to_numeric('True') returns NaN,
-# so naive numeric coercion silently wipes every value.
+# Needed because ``local_tools.to_parquet`` stringified every object column
+# before GH #2012, so a Python-bool column with a null in it (object dtype)
+# was written as the text 'True' / 'False' -- pyarrow itself would have kept
+# the bools.  Since #2012 such a column is written as ``boolean``, but cached
+# parquets written before it, and sources that carry the words as text,
+# still arrive as strings.  pd.to_numeric('True') returns NaN, so naive
+# numeric coercion silently wipes every value.
 _STR_TO_BOOL: dict[str, bool] = {
     'True': True, 'False': False,
     'true': True, 'false': False,
@@ -15632,9 +15834,9 @@ def most_complete_row(df: pd.DataFrame, levels: list[str],
       is that the served value does not come from the selected row, so the
       column has no standing to choose it:
         * the additive measures (``_ADDITIVE_MEASURE_COLUMNS``), summed;
-        * ``Price`` wherever it is RE-DERIVED from those sums (``Expenditure``
-          and ``Quantity`` both present) -- @ligon, 2026-09-12, for consistency
-          with the measures it is computed from;
+        * ``Price`` on food_acquired whenever Quantity or Expenditure is
+          summed. Under Q-2104 (c), a summed group has no single quote.
+          A one-row group keeps its own Price.
         * ``Derivation``, on EITHER branch -- it is a LIBRARY-COMPUTED provenance
           flag rather than survey content, so it must never break a tie between
           two SURVEY rows, not even on the selection branch where it rides along
@@ -15721,10 +15923,11 @@ def _normalize_dataframe_index(
     - Reorders index levels to match the declared order.
     - Drops unexpected index levels.
     - Synthesizes missing 't' levels for wave-specific tables.
-    - Collapses duplicate entries: SUMs the additive measure columns for
-      tables in ``_ADDITIVE_MEASURE_COLUMNS`` (``table_name``), re-derives a
-      per-unit ``Price`` from those sums, unions ``Derivation`` there, and
-      SELECTS one observed row of the group for every other column --
+    - Sums duplicate entries for the measures in ``_ADDITIVE_MEASURE_COLUMNS``
+      and unions ``Derivation`` for those groups. A ``food_acquired`` group
+      that sums either quantity or expenditure leaves ``Price`` blank (#2104).
+      A single record keeps its own quote or missing value.
+      Selects one observed row of the group for every other column via
       ``most_complete_row``, the group's most complete row (GH #871).  It used
       to keep "the first row per group", which was never what it did: pandas'
       ``groupby().first()`` is a per-column first-non-null and returned a
@@ -15744,13 +15947,10 @@ def _normalize_dataframe_index(
 
     current_names = list(df.index.names)
 
-    # Undo map_index()'s legacy j->i swap when the schema actually declares 'j'.
-    # map_index() renames a 'j' index level to 'i' whenever a table has no
-    # household 'i' level (a legacy old-parquet convention).  For a cluster-
-    # level item feature (e.g. community_prices, index (t, v, j, u) with no
-    # household i), that rename turns the declared 'j' into an *undeclared* 'i',
-    # which the level-drop + duplicate-collapse below then discards entirely --
-    # silent data loss (the food item collapses, leaving one price per cluster).
+    # Older files can carry the item under the household name. The
+    # reader already preserves j for cluster and market prices (#2297).
+    # Dropping an unrecognized i before restoring j can collapse distinct
+    # items into a single row for the remaining levels.
     # When the schema wants 'j' (not 'i') and the frame carries the swapped 'i'
     # but no 'j', restore the name so the level survives.  Household tables
     # (declared 'i') and tables declaring both i and j are untouched.
@@ -15817,9 +16017,11 @@ def _normalize_dataframe_index(
     # Aggregate duplicates if any remain
     if not df.index.is_unique:
         present_levels = [lvl for lvl in declared if lvl in df.index.names]
-        from .feature import _ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands
+        from .feature import (_ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands,
+                              _reduce_food_price)
         additive = _ADDITIVE_MEASURE_COLUMNS.get(table_name) if table_name else None
         present_additive = [c for c in (additive or ()) if c in df.columns]
+        reduce_price = _reduce_food_price(table_name, df.columns)
         # Convert unordered categoricals to strings so the groupby below works
         for col in df.columns:
             if hasattr(df[col], 'cat') and not df[col].cat.ordered:
@@ -15832,8 +16034,10 @@ def _normalize_dataframe_index(
         # GH #514/#323: collapsing a non-unique canonical index silently
         # DISCARDS the dropped rows.  For additive-measure tables
         # (food_acquired, whose source legitimately records the same item across
-        # several transactions per (t,v,i,j,u,s)) SUM the additive columns and
-        # re-derive any per-unit Price from the summed totals -- no data lost.
+        # several transactions per (t,v,i,j,u,s)) SUM the additive columns, and
+        # serve a per-unit Price blank on each summed row (ruling Q-2104 (c),
+        # 2026-12-20: a sum of quotes is no quote); every other row keeps the
+        # Price it was recorded with, or its blank.
         # Every other column is SELECTED, not reduced: `most_complete_row` serves
         # one observed row of the group (GH #871).
         # Single source of truth for the additive column map lives in feature.py
@@ -15846,9 +16050,12 @@ def _normalize_dataframe_index(
         report = _audit_index_collapse(df, present_levels)
         if report is not None and present_additive and not report.get("unauditable"):
             # The additive SUM is lossless over the columns it RECONCILES -- the
-            # additive measures themselves, plus a per-unit ``Price`` re-derived
-            # below from the summed totals -- so a disagreement confined to those
-            # is expected and is NOT destruction.  A disagreement in any OTHER
+            # additive measures themselves, plus a per-unit ``Price``, which is
+            # blank on a summed row by ruling (Q-2104 (c)) -- so a disagreement
+            # confined to those is expected and is NOT reported as destruction.
+            # The summed rows' own quotes are not served (before the ruling they
+            # were replaced by Expenditure / Quantity); that loss is the ruling's,
+            # not the audit's to report.  A disagreement in any OTHER
             # column still is, so RE-AUDIT on what the sum does not fix rather than
             # silencing the whole report.
             #
@@ -15861,7 +16068,7 @@ def _normalize_dataframe_index(
             # SILENT `Age` destruction -- the #323 disease, reintroduced by its own
             # fix.  Losslessness is per column, so the audit must be too.
             reconciled = list(present_additive)
-            if 'Price' in df.columns and {'Expenditure', 'Quantity'} <= set(df.columns):
+            if reduce_price:
                 reconciled.append('Price')
             # GH #871: on THIS branch `Derivation` is reconciled too -- the union
             # of the summed rows' keys carries every one of them, so a
@@ -15885,7 +16092,7 @@ def _normalize_dataframe_index(
         # GH #871: SELECT an observed row for every column core does not reduce.
         # The additive measures are excluded from the completeness score because
         # their served value does not come from the selected row (they are
-        # summed; `Price` is re-derived from those sums).  `Derivation` is
+        # summed; `Price` is blank on a summed row, Q-2104 (c)).  `Derivation` is
         # excluded on BOTH branches, deliberately: it is a library-computed
         # provenance flag rather than survey content, so it must never decide
         # which of two SURVEY rows is served -- not even on the selection branch,
@@ -15893,11 +16100,11 @@ def _normalize_dataframe_index(
         reduced = set(present_additive)
         if _DERIVATION_COLUMN in df.columns:
             reduced.add(_DERIVATION_COLUMN)
-        if present_additive and 'Price' in df.columns and {
-                'Expenditure', 'Quantity'} <= set(df.columns):
-            # Re-derived from the summed totals a few lines below, so its served
-            # value does not come from the selected row either -- the same reason
-            # the additive measures are excluded (@ligon, 2026-09-12).
+        if reduce_price:
+            # Blank on a summed row a few lines below (ruling Q-2104 (c)), so its
+            # served value there does not come from the selected row either --
+            # the same reason the additive measures are excluded (@ligon,
+            # 2026-09-12).  A one-row group serves its own row's Price.
             reduced.add('Price')
         selected = most_complete_row(df, present_levels, exclude=reduced)
 
@@ -15938,9 +16145,15 @@ def _normalize_dataframe_index(
                 # provenance is the UNION of the inputs' keys, not one of them.
                 overlay[_DERIVATION_COLUMN] = _union_derivation_keys_by_group(
                     df[_DERIVATION_COLUMN], present_levels, selected.index)
+            if reduce_price:
+                # Ruling Q-2104 (c) (maintainer, 2026-12-20): a summed group
+                # has no single recorded price, so its Price is blank; a
+                # one-row group keeps its own recorded Price, or its blank.
+                # (Until then Price = Expenditure / Quantity on EVERY row of a
+                # frame holding a duplicate key.)
+                summed = grouped.size().reindex(selected.index).to_numpy() > 1
+                overlay['Price'] = selected['Price'].mask(summed)
             df = selected.assign(**overlay)
-            if 'Price' in df.columns and {'Expenditure', 'Quantity'} <= set(df.columns):
-                df['Price'] = df['Expenditure'] / df['Quantity'].where(df['Quantity'] != 0)
         else:
             df = selected
 

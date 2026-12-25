@@ -8,8 +8,15 @@ questions at a glance:
 - **Where is work still needed?** (the red, amber and magenta cells)
 - **Which cells are safe to feed into downstream analysis?** (the greens: `sane` / `blessed`)
 
-Both views below are rendered from the committed snapshot
-(`.coder/coverage/latest.csv`); they reflect the last time the matrix was built.
+Both views use the committed snapshot (`.coder/coverage/latest.csv`).
+For v0.21.0 we rebuilt the tables from source on 25 December 2026.
+The auto-refresh banner tracks the separate scheduled job.
+
+To interpret a `dropped` cell, check how the survey combines visits.
+For example, Nigeria’s [annual consumption estimates](consumption.md)
+for 2018–19 and 2023–24 cover both visits. They appear in `2019Q1` and
+`2024Q1` respectively. The earlier visits, `2018Q3` and `2023Q3`, have
+no separate consumption rows.
 
 ## Survey timeline
 

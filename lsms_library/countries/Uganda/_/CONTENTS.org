@@ -7292,6 +7292,22 @@ existing fertilizer-rate paired-identity rule. No native household or plot
 key is rewritten. This entry records the shared implementation and synthetic
 controls, not new source counts or a completed source verification campaign.
 
+* 2026-12-25 -- Stored shock effects keep their boolean type (GH #2012)
+
+In =var/shocks.parquet=, =AffectedAssets=, =AffectedConsumption=,
+=AffectedIncome= and =AffectedProduction= now store nullable booleans.
+The country writer previously converted these four columns to strings.
+=Country('Uganda').shocks()= already converted the flags back to booleans
+on read. Its output and the occurrence rule in GH #1917 stay the same.
+Use a boolean comparison when reading the parquet directly.
+
+Across eight rounds and 14,557 rows these columns contain 24,722 true,
+18,629 false and 14,877 missing entries. Converting just these four
+columns in the previously pinned table reproduces the updated table
+exactly, including row order and the other nine columns. Converting
+back to text recovers the previous fingerprint. The regression manifest
+changes the four types and the content fingerprint of this entry only.
+
 * Explicit invariance comparison coverage (GH #1480, 2026-11-08)
 
 Ordinary pytest now reports the number of baseline entries and pinned fields

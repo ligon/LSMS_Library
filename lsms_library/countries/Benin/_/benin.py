@@ -178,3 +178,18 @@ def interview_date(df):
     'Interview end'; collapsing `visit` with `first` reproduces the legacy
     single-date table."""
     return tools.melt_visit_intervals(df)
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Benin (GH #2142):
+    ``lsms_library.labor_days.ehcvm_labor_inputs`` for each built wave."""
+    from lsms_library.labor_days import ehcvm_labor_inputs
+    # 2021-22's ids are 2018's with this prefix (2021-22/_/mapping.py ID_PREFIX)
+    built = {
+        '2018-19': ('Benin/2018-19/Data/s16a_me_ben2018.dta', i),
+        '2021-22': ('Benin/2021-22/Data/s16a_me_ben2021.dta', lambda r: 'E2_' + i(r)),
+    }
+    if wave is not None and str(wave) not in built:
+        raise KeyError(f'Benin plot_labor has no wave {wave!r}; waves: {sorted(built)}')
+    return pd.concat([ehcvm_labor_inputs(path, t, household)
+                      for t, (path, household) in built.items() if wave in (None, t)])

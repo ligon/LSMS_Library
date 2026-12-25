@@ -6806,6 +6806,67 @@ production? Quantity", =s6aq06a= "6a. ... gifts and other sources?
 Quantity", and =s6aq04= the only amount).  Reading that PDF would let the
 record say =not_asked=.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (birr) | Amount |
+|-
+| Before the quantity checks | 21,268,177.89 |
+| After checking purchases | 21,201,819.22 |
+| After both checks | 20,330,281.54 |
+
+- With the region-qualified districts from GH #2156, 124 purchases
+  are excluded. This changes 469 median prices (332 in 2011-12, 43 in
+  2013-14, 22 in 2015-16 and 72 in 2018-19), reducing the total by
+  66,358.67. Three 2011-12 rows worth 37.41 lose their own price.
+  Falling back to the median recovers all three. With this fallback,
+  456 prices change and the total falls by 47,033.89.
+- The recipient rule flags 36 acquisitions (24 high and 12 low, of
+  which 31 were produced and 5 received in kind). There are 30 in
+  2011-12 and 2 each in 2013-14, 2018-19 and 2021-22. The 32 with
+  a median price account for 871,537.67, including 812,537.23 in
+  2011-12. None had an own price.
+
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+ESS2 (2013-14) reads =Age= from the reported age and the Ethiopian-calendar
+birth date, against a nominal 1 July 2013 (=2013-14/_/mapping.py=; see "ESS2
+(2013-14): roster age and the household-cover interview date" above), so
+that wave's parquet holds fractions. The other waves hold whole years at the
+wave stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 126,376 people, 533 are served a different =Age= (all in
+2013-14), and every one rounds back to the value served before; the index,
+the null pattern and the dtype are unchanged. In
+=household_characteristics=, 41 people cross an age bracket (12 of them
+across 4) and 5 become under 1; 38 households' age-and-sex counts change,
+none of them in total size, and no household is added. None is removed.
+
 * 2026-12-23 -- =food_away=: meals and drinks away from home (GH #2323)
 
 W2-W5 ask the household, for eight fixed groups (breakfast, lunch, dinner, snacks, dairy
@@ -7156,7 +7217,6 @@ before this change.
 Cache: every Ethiopia table re-warms (=ethiopia.py= and two wave scripts);
 no other country's hash moves.  Tests: =tests/test_gh1959_ethiopia_unit_facts.py=
 (rules data-free; raw oracles and measured counts cache-gated).
-
 * 2026-12-18 -- ESS1-3 household cover: the Section 5 "missing / incomplete" marks are not interview completion (GH #2141)
 
 The cover of each held household questionnaire (W1 =2_HH_Questionnaire_English.pdf=, W2 =Household_Questionnaire_English_wave2.pdf=, W3 =ESS3 HH Questionnaire_English.pdf=, PDF p. 2 in each) asks, after each of up to three contacts, Q16 / Q20 / Q24 "SECTIONS MISSING/INCOMPLETE AFTER 1ST / 2ND / 3RD INTERVIEW".
@@ -8258,3 +8318,39 @@ measured child, and the months answer is the whole age.  Nothing changes there.
 - 1,534 children aged 5 now have more than 60 months (531, 561, 0 and 442 from 2013-14 on), so
   tables of the WHO child standards that end at 60 months no longer give them a height-for-age,
   weight-for-age or BMI-for-age score.  Weight-for-height does not use the age.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=) in all five
+waves; no served value, row or index moved.  Each row sums a post-planting line and one
+post-harvest line per crop, and carries the keys of the lines with an answer.
+
+- /Family/: =::plot_labor::weeks-times-days=, each member's weeks x days per week.  A slot
+  whose member id is 0 adds nothing.  In 2011-12, 75 such slots report positive weeks
+  and days, of which 74 pass the plot filter.  A blank member id keeps a complete
+  pair of weeks and days.  Among the retained slots, 79 such pairs have a blank id
+  (18, 19, 40, 2 and 0 in survey order).  In the 2011-12 post-planting file 304 slots
+  report more than 7 days a week.  The plot filter retains 295, of which 294 have a
+  nonzero member id and recorded weeks.  They contribute 9,832 person-days.
+- /Hired/ and /other/: =::plot_labor::workers-times-days=.  The form asks "how many days did
+  your household hire men, women and children?"; its days column is headed "Number of
+  days" in 2011-12 and "Total number of days" from 2013-14 (not in the post-harvest
+  exchange block).  The retained lines have 78,474 categories with both counts and
+  days reported.  Of the 62,090 with a positive worker count, 22,385 report fewer
+  days than workers, which is incompatible with a total of at least one day per worker.
+- /Nobody hired/: the form has "record 0 if none hired" and leaves the days blank.  A row
+  whose lines are all such zeros carries =::plot_labor::gate-zero=; the 0 was served
+  before.  In 34 hired or exchange blocks all recorded counts are zero and some days
+  are positive.  Across all retained blocks, 57 categories on 53 blocks pair a zero
+  count directly with positive days.  Their products contribute zero.  Uganda's
+  ruling serves the days in such a pair.
+- /A 0 with no answer behind it carries no key/: 1,864 family rows of the first three
+  waves (470, 736, 658), of which 1,765 have only member ids of 0 and 99 name a member
+  without a complete weeks-and-days pair.  In these 99 rows, 15 named slots report
+  weeks alone and 156 report days alone.  Another 108 hired or exchange rows
+  (24, 78, 6) have no complete pair.
+- The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
+  =derivation_inputs= uses too.
+- /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
+  =pp_s3q27_ca=; the column map names =pp_s3q27_ka=, so the slot is skipped (11 days on
+  3 plots).

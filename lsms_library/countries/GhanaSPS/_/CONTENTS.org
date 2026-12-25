@@ -2241,6 +2241,35 @@ fabricate a national market to hide the dependency failure. GH #110 was closed
 as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
 whose plan already includes =cluster_features=.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (cedis) | Amount |
+|-
+| Before the quantity checks | 4,968,501.27 |
+| After checking purchases | 4,968,512.02 |
+| After both checks | 4,968,512.02 |
+
+- Excluding 18 purchases changes six median prices, all in 2013-14,
+  adding 10.75 to the total. Own prices stay the same. With median
+  fallback four prices change, adding 2.75 to the total.
+- No recipient quantity is flagged.
+
 * 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
 
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
@@ -2256,3 +2285,15 @@ have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 
 sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
 household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
 (2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  The =::plot_labor::workers-times-days= key covers two
+ways of asking about person-days.  In 2009-10, =S4AIX1= through =S4AIX8= ask for the
+number of days and the average number of workers for casual, permanent and family
+labour (Part A, p. 133, A290).  The builder multiplies these two answers.  In
+2013-14 and 2017-18 it multiplies each category's worker count by the average days
+per worker.  =self= is the respondent's own reported days and carries no key.
+=derivation_inputs= returns the worker and day cells, and again as =<name>_summed= with
+the negative codes blanked.

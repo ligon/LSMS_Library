@@ -887,6 +887,32 @@ The pre-EHCVM 1985-89 waves (CILSS/EPAM) also lack a continuous
 months-of-presence variable; these surveys predate the EHCVM design
 and do not include MonthsSpent or equivalent fields.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions. 1985-86 to 1988-89 hold whole years at the wave
+stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 176,279 people, 105,969 are served a different =Age= (2018-19
+56,899, 2021-22 49,070), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 6,061 people cross an age bracket (1,845 of
+them across 4) and 1,758 become under 1; 4,992 households' age-and-sex
+counts change, 60 of them in total size, and no household is added. None is
+removed.
+
 * Unit handling for =food_acquired=
 
 ** Correction and decimal-comma parsing (GH #1143, 2026-10-20)
@@ -2120,6 +2146,36 @@ columns row for row; every =Unit_*= label is a =u= label.  =seed_kg= and =nitrog
 =Feature('plot_inputs')= equals the Country table.  *Cost:* Cote d'Ivoire 21 of 21 =Country._table_cache_hash=
 and the 21 2018-19 =Wave._input_hash= against the previous head (already moving against =f138a3d61=).
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (XOF) | Amount |
+|-
+| Before the quantity checks | 352,802,255.34 |
+| After checking purchases | 352,802,255.34 |
+| After both checks | 352,802,252.84 |
+
+- No purchase price source changes.
+- Two low quantities (0.006 and 0.01) in 2021-22 are withheld from
+  valuation. Only the gift had a median price, worth 2.50. The other
+  was own production. Neither had an own price. With median fallback
+  the total falls by the same 2.50.
+
 * 2018-19 NSU questionnaire workbook (GH #1983)
 
 The four sheets of =2018-19/Documentation/CIV-EHCVM1-QNR-NSU-EXCEL.xlsx=
@@ -2501,3 +2557,14 @@ Hash census of every country, base =9e88bb898= against the head:
 - No other country moves, and no =build_transforms_fingerprint=.
 - The canonical =Value_purchased= note in =lsms_library/data_info.yml=, changed in the same work,
   moves no hash of any country (measured alone).
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved. Family rows: =::plot_labor::member-day-sum=, the members' day
+cells over the three phases (16A.33 / 35 / 37). Hired rows:
+=::plot_labor::workers-times-days=, =s16aq39a= x =b= and 41, 43, by category. The form
+asks =b= as the category's total days, so the product conflicts with it, as in Mali,
+Niger and Burkina Faso; but =b= is below the number of workers, impossible for a total,
+on 8,841 of the 19,334 cells with both. No gate answered No has a recorded day, and such
+a plot gets no row, so there is no gate key. =derivation_inputs= returns the 16A cells.

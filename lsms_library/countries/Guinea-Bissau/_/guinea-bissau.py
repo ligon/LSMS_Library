@@ -18,3 +18,12 @@ def interview_date(df):
     'Interview end'; collapsing `visit` with `first` reproduces the legacy
     single-date table."""
     return tools.melt_visit_intervals(df)
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Guinea-Bissau (GH #2142):
+    ``lsms_library.labor_days.ehcvm_labor_inputs`` for each built wave."""
+    from lsms_library.labor_days import ehcvm_labor_inputs
+    if wave is not None and str(wave) != '2018-19':
+        raise KeyError(f"Guinea-Bissau plot_labor is built for 2018-19 only, not {wave!r}")
+    return ehcvm_labor_inputs('Guinea-Bissau/2018-19/Data/s16a_me_gnb2018.dta', '2018-19', i)

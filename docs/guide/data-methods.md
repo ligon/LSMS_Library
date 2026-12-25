@@ -466,7 +466,16 @@ also left unvalued, and counted per tail in
 (``purchase_gaps_quantity_implausibly_high`` and ``_low``).
 A purchase whose quantity Site Q flags, amounts estimated
 from other households, flagged quantities, withheld values
-and filled amounts never serve as prices.
+and filled amounts never serve as prices.  Since 2026-12-20
+the non-purchase rungs ``median_price`` and ``own_price``
+use the same donor rule (GH #2084), and
+``attrs['valuation_prior_donors']`` counts what they
+withheld.  Since 2026-12-21 they also leave a produced or
+gifted acquisition unvalued when Site Q flags its own
+quantity, and count it per tail in
+``attrs['valuation_sources']``
+(``candidates_quantity_implausibly_high`` and ``_low``)
+and ``attrs['valuation_withheld_candidates']``.
 Accuracy is measured on EHCVM rounds only (Burkina Faso,
 Mali, Niger), through this rung with a fifth of households
 held out: about 76% of cluster prices, 64% of district, 58%

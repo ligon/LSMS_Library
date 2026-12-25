@@ -68,6 +68,8 @@ from .country import _check_table_kwargs
 from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
+from .transformations import VALUATION_CARRIED_ATTRS as _VALUATION_CARRIED_ATTRS
+from .transformations import merge_valuation_attrs as _valuation_merge_attrs
 from ._food_expenditure_coverage import (
     _attach_coverage, _coverage_handoff, _result_coverage,
 )
@@ -149,6 +151,16 @@ def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
         if merged:
             result.attrs[key] = merged
     return _attach
+
+
+def _attach_valuation(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
+    """Re-attach each ``food_expenditures(valuation=...)`` record, keyed by
+    country, through ``transformations.merge_valuation_attrs`` (ruling
+    Q-2084r-F).  One key at a time, so a record no kept country carried stays
+    absent rather than becoming an empty dict."""
+    for key in _VALUATION_CARRIED_ATTRS:
+        _merge_into(key, lambda sources, key=key: _valuation_merge_attrs(sources, key))(
+            result, sources)
 
 
 def _attach_market_fallbacks(result: pd.DataFrame, sources: list[Mapping[str, Any]]) -> None:
@@ -280,6 +292,18 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         ("unknown_age_members",),
         _merge_into("unknown_age_members", _unknown_age_merge_attrs),
     ),
+    # Ruling Q-2084r-F (maintainer 2026-12-21): the valuation counts
+    # (`valuation_sources`, `valuation_withheld_candidates`,
+    # `valuation_prior_donors`), flat on the Country frame, keyed by country
+    # at capture.  R11's purchase-gap counts already reach every country
+    # through `food_purchase_coverage`; these did not, so a pooled call lost
+    # the Q-2084 and Q-2084r counts for every unreviewed country.
+    _AttrsCarrier(
+        "valuation",
+        _VALUATION_CARRIED_ATTRS,
+        _attach_valuation,
+        per_country=True,
+    ),
     # GH #2395: crop_expenditures' counts by step and note, {country: record}.
     _AttrsCarrier(
         "crop_expenditures",
@@ -328,16 +352,20 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     records ``food_quantities(units='kgs')`` / ``food_prices`` write
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
     ``kg_factor_wave_spread``, ``kg_factor_declared_none``; GH #850 / #1042;
-    and ``kg_factor_evidence``, GH #1509).
-    Those partition and count the rows the kg inference RAN OVER, and the
+    and ``kg_factor_evidence``, GH #1509), and the valuation records
+    (``valuation_sources``, ``valuation_withheld_candidates``,
+    ``valuation_prior_donors``; GH #2084), whose counts and amounts were
+    taken over the whole unconverted read.
+    The kg records partition and count the rows the kg inference RAN OVER, and the
     inference pooled over every wave read -- the very reason the slice, not a
     ``waves=`` re-call, is what gets converted -- so on a degraded
     single-country call their row counts exceed the rows served (Uganda
     ``food_quantities``: ~355k rows partitioned, 46,330 served; red team r2
     §5.4).  They are left as the inference's own account of itself; a
-    recount over the slice would describe a run that never happened.  They
-    die at a multi-country concat anyway (no carrier), so only a
-    single-country ``Feature`` call sees them.
+    recount over the slice would describe a run that never happened.  The
+    kg records die at a multi-country concat anyway (no carrier), so only a
+    single-country ``Feature`` call sees them; the valuation records are
+    carried (ruling Q-2084r-F), keyed by country.
 
     Nor is the per-household ask ``shortfall`` measured here (option A,
     @ligon 2026-10-20): it is read off the served ``food_acquired``'s
@@ -839,6 +867,12 @@ _ADDITIVE_MEASURE_COLUMNS = {
 }
 
 
+def _reduce_food_price(table_name, columns):
+    """A group that sums either food measure has no single quote (#2104)."""
+    return (table_name == "food_acquired" and "Price" in columns
+            and any(c in columns for c in _ADDITIVE_MEASURE_COLUMNS[table_name]))
+
+
 def _numeric_additive_operands(df: pd.DataFrame, columns: list[str],
                                context: str) -> pd.DataFrame:
     """Prepare consumed text operands without changing numeric inputs (GH1499).
@@ -953,9 +987,11 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
                               country: str | None = None) -> pd.DataFrame:
     """Collapse duplicate index tuples left after dropping an extra index level.
 
-    For additive-measure tables (GH #501) sum the additive columns and re-derive
-    any unit-``Price`` column from the summed totals (price is per-unit, NOT
-    additive).  Every other column is SELECTED rather than reduced: GH #871
+    For additive-measure tables (GH #501) sum the additive columns; a
+    unit-``Price`` column is blank on each summed row (price is per-unit, NOT
+    additive, and a sum of quotes is no quote: ruling Q-2104 (c), 2026-12-20)
+    and every other row keeps its own.  Every other column is SELECTED rather
+    than reduced: GH #871
     serves the MOST COMPLETE OBSERVED ROW of the group (``most_complete_row``),
     where this used to serve a per-column ``groupby().first()`` composite that
     existed in no country's data.
@@ -975,18 +1011,21 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
 
     additive = _ADDITIVE_MEASURE_COLUMNS.get(table_name)
     present = [c for c in (additive or ()) if c in df.columns]
+    reduce_price = _reduce_food_price(table_name, df.columns)
 
     report = _audit_index_collapse(df, list(df.index.names))
     if report is not None and present and not report.get("unauditable"):
         # The additive SUM is lossless over the columns it RECONCILES -- the
-        # measures themselves plus a ``Price`` re-derived from the summed totals --
-        # so re-audit on what it does NOT fix rather than silencing wholesale.
+        # measures themselves plus a ``Price`` that is blank on a summed row by
+        # ruling (Q-2104 (c); the summed rows' quotes are the ruling's loss, not
+        # the audit's) -- so re-audit on what it does NOT fix rather than
+        # silencing wholesale.
         # `assets` carries a per-unit `Age` no reducer preserves at (t, i, j);
         # silencing the whole report would trade a recovered `Value` for a silent
         # `Age` destruction.  Kept identical to country._normalize_dataframe_index
         # so the two access paths agree (GH #323).
         reconciled = list(present)
-        if "Price" in df.columns and {"Expenditure", "Quantity"} <= set(df.columns):
+        if reduce_price:
             reconciled.append("Price")
         # GH #871: on the additive branch `Derivation` is reconciled as well --
         # the union of the summed rows' keys keeps every one of them.  Only here;
@@ -1019,8 +1058,8 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
         # which survey row is served.  Same rule as
         # country._normalize_dataframe_index (GH #871).
         reduced.add(_DERIVATION_COLUMN)
-    if present and "Price" in df.columns and {"Expenditure", "Quantity"} <= set(df.columns):
-        # Re-derived from the summed totals below; excluded for the same reason
+    if reduce_price:
+        # Blank on a summed row below (Q-2104 (c)); excluded for the same reason
         # as the additive measures (@ligon, 2026-09-12).
         reduced.add("Price")
     out = most_complete_row(df, levels, exclude=reduced)
@@ -1043,9 +1082,12 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     if _DERIVATION_COLUMN in df.columns:
         overlay[_DERIVATION_COLUMN] = union_keys_by_group(
             df[_DERIVATION_COLUMN], levels, out.index)
+    if reduce_price:
+        # Ruling Q-2104 (c): blank on a summed group, a one-row group's own
+        # Price otherwise.  Same rule as country._normalize_dataframe_index.
+        summed = grouped.size().reindex(out.index).to_numpy() > 1
+        overlay["Price"] = out["Price"].mask(summed)
     out = out.assign(**overlay)
-    if "Price" in out.columns and {"Expenditure", "Quantity"} <= set(out.columns):
-        out["Price"] = out["Expenditure"] / out["Quantity"].where(out["Quantity"] != 0)
     pairing = _pairing_record(df, levels)
     if pairing is not None:
         out.attrs[PAIRING_ATTR] = pairing

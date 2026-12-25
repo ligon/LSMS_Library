@@ -67,7 +67,7 @@ class TestTheRegistry:
         # `labels_collisions` for GH #1964; `crop_disposition_valuation` (GH #2015
         # stage 2) and `crop_disposition_uses` (GH #2264); `consumption_harmonised`
         # for GH #2212; `farm_participation` for GH #2211; `unknown_age_members`
-        # for GH #2023; `crop_expenditures` for GH #2395.
+        # for GH #2023, `valuation` for GH #2084 and `crop_expenditures` for GH #2395.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",
@@ -75,7 +75,7 @@ class TestTheRegistry:
              "missing_codes", "labels_collisions", "crop_disposition_valuation",
              "crop_disposition_uses", "consumption_harmonised",
              "farm_participation", "unknown_age_members",
-             "crop_expenditures"]
+             "valuation", "crop_expenditures"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -109,8 +109,12 @@ class TestTheRegistry:
         assert not F._ATTRS_CARRIERS[17].per_country
         assert F._ATTRS_CARRIERS[16].keys == ("farm_participation",)
         assert not F._ATTRS_CARRIERS[16].per_country
-        assert F._ATTRS_CARRIERS[18].keys == ("crop_expenditures",)
-        assert not F._ATTRS_CARRIERS[18].per_country
+        assert F._ATTRS_CARRIERS[18].keys == T.VALUATION_CARRIED_ATTRS == (
+            "valuation_sources", "valuation_withheld_candidates",
+            "valuation_prior_donors")
+        assert F._ATTRS_CARRIERS[18].per_country
+        assert F._ATTRS_CARRIERS[19].keys == ("crop_expenditures",)
+        assert not F._ATTRS_CARRIERS[19].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -126,7 +130,7 @@ class TestTheRegistry:
             "missing_codes", "labels_collisions", "crop_disposition_valuation",
             "crop_disposition_uses", "consumption_harmonised",
             "farm_participation", "unknown_age_members",
-            "crop_expenditures"}
+            *T.VALUATION_CARRIED_ATTRS, "crop_expenditures"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -157,11 +161,15 @@ class TestTheRegistry:
                                 sys.modules["lsms_library.farm_participation"].merge_attrs),
                                (F._ATTRS_CARRIERS[17],
                                 sys.modules["lsms_library.unknown_age_audit"].merge_attrs),
-                               (F._ATTRS_CARRIERS[18],
+                               (F._ATTRS_CARRIERS[19],
                                 sys.modules["lsms_library.crop_expenditures"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"
+        # The valuation records are defined by `transformations`
+        # (`food_acquired_valued`), so their union rule lives there too.
+        assert F._ATTRS_CARRIERS[18].attach is F._attach_valuation
+        assert F._valuation_merge_attrs is T.merge_valuation_attrs
 
     def test_an_empty_union_writes_no_key(self):
         """"No record" and "an empty record" must not become the same thing."""
@@ -176,6 +184,16 @@ class TestTheRegistry:
         frame.attrs = dict(payload)
         assert T.merge_unit_kg_attrs([payload]) == \
             T.merge_unit_kg_attrs([frame]) == {"Someland": {"quintal": 100.0}}
+
+    def test_valuation_merge_accepts_a_bare_attrs_mapping(self):
+        """Same two shapes for the GH #2084 records (ruling Q-2084r-F)."""
+        for key in T.VALUATION_CARRIED_ATTRS:
+            payload = {key: {"Someland": {"rows": 1}}}
+            frame = pd.DataFrame({"x": [1]})
+            frame.attrs = dict(payload)
+            assert T.merge_valuation_attrs([payload], key) == \
+                T.merge_valuation_attrs([frame], key) == {"Someland": {"rows": 1}}
+            assert T.merge_valuation_attrs([{}], key) == {}
 
     @pytest.mark.parametrize("mod", [R, D])
     def test_merge_attrs_accepts_a_bare_attrs_mapping(self, mod):
@@ -549,6 +567,88 @@ class TestLabelsAmbiguousSurvivesAssembly:
         assert set(out.attrs["labels_ambiguous"]) == {"Liberia"}
 
 
+def _valuation_records(name):
+    """Country-level valuation records: FLAT, no country in them, and
+    different per country by design (that is what kills them at the concat).
+    Benin's call writes no ``valuation_prior_donors`` and Togo's none at all."""
+    n = {"Liberia": 3, "Benin": 7}.get(name)
+    if n is None:
+        return {}
+    out = {"valuation_sources": {"reported": 10 * n, "median_price": n,
+                                 "candidates_quantity_implausibly_high": n - 1},
+           "valuation_withheld_candidates": {
+               "quantity_implausibly_high": {"rows": n - 1, "amount": 5.0 * n}}}
+    if name == "Liberia":
+        out["valuation_prior_donors"] = {"withheld_rows": 2}
+    return out
+
+
+class _ValuedCountry:
+    """Fake country whose ``food_expenditures`` writes the three valuation
+    records on a ``valuation=`` call, as ``food_acquired_valued`` does."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def food_expenditures(self, basis=None, valuation=None, **kwargs):
+        idx = pd.MultiIndex.from_tuples(
+            [("2018", "c1", "h1", "Rice"), ("2018", "c1", "h2", "Rice")],
+            names=["t", "v", "i", "j"])
+        df = pd.DataFrame({"Expenditure": [1.0, 2.0]}, index=idx)
+        if valuation is not None:
+            df.attrs.update(_valuation_records(self.name))
+        return df
+
+
+class TestValuationSurvivesAssembly:
+    """GH #2084, ruling Q-2084r-F (maintainer 2026-12-21): the valuation
+    counts are per country and differ by design, so a pooled concat drops
+    them; R11's purchase-gap counts reached every country through
+    ``food_purchase_coverage``, these did not."""
+
+    @pytest.fixture
+    def valued_feature(self, monkeypatch):
+        import lsms_library as ll
+        monkeypatch.setattr(ll, "Country", lambda name, **kw: _ValuedCountry(name))
+        f = F.Feature("food_expenditures")
+        object.__setattr__(f, "_countries", ["Liberia", "Benin", "Togo"])
+        return f
+
+    def _call(self, f, countries, **kw):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return f(countries, currency=None, **kw)
+
+    def test_two_disagreeing_countries_each_keep_their_records(self, valued_feature):
+        out = self._call(valued_feature, ["Liberia", "Benin"], basis="total",
+                         valuation="median_price")
+        assert set(out.index.get_level_values("country")) == {"Liberia", "Benin"}
+        for key in ("valuation_sources", "valuation_withheld_candidates"):
+            assert out.attrs[key] == {c: _valuation_records(c)[key]
+                                      for c in ("Liberia", "Benin")}, key
+        # Benin wrote no prior-donor record: it contributes no entry.
+        assert out.attrs["valuation_prior_donors"] == {
+            "Liberia": {"withheld_rows": 2}}
+
+    def test_a_single_country_is_keyed_too(self, valued_feature):
+        """A one-frame concat PRESERVES attrs, so the flat Country record
+        would leak through un-keyed if the re-attach did not overwrite it."""
+        out = self._call(valued_feature, ["Benin"], basis="total",
+                         valuation="median_price")
+        assert out.attrs["valuation_sources"] == {
+            "Benin": _valuation_records("Benin")["valuation_sources"]}
+        assert "valuation_prior_donors" not in out.attrs
+
+    def test_a_country_without_records_contributes_none(self, valued_feature):
+        out = self._call(valued_feature, ["Liberia", "Togo"], basis="total",
+                         valuation="median_price")
+        assert set(out.attrs["valuation_sources"]) == {"Liberia"}
+
+    def test_no_valuation_no_key(self, valued_feature):
+        out = self._call(valued_feature, ["Liberia", "Benin"])
+        assert not set(T.VALUATION_CARRIED_ATTRS) & set(out.attrs)
+
+
 class TestUnitsUnavailableDegrades:
     """GH #828: a country whose food_acquired has no `Price` used to return an
     empty frame under `units='unitprice'|'kgprice'`, and Feature concatenated
@@ -711,6 +811,49 @@ class TestDelivered:
         """The control: generalising the hook must not have cost the carrier it
         was generalised from."""
         assert set(assembled.attrs[P.ATTRS_KEY]) == set(self.PAIR)
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+class TestValuationDelivered:
+    """Ruling Q-2084r-F on real data: Guatemala's counts are on no reviewed
+    coverage record, so before the carrier a pooled call lost them, while
+    Tanzania's survived only per role in ``food_expenditure_coverage``.
+    Skipped when the two countries cannot be built here."""
+
+    PAIR = ["Guatemala", "Tanzania"]
+
+    @pytest.fixture(scope="class")
+    def pooled(self):
+        try:
+            import lsms_library as ll
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                kw = dict(basis="total", valuation="median_price")
+                pooled = ll.Feature("food_expenditures")(self.PAIR, **kw)
+                alone = {c: ll.Country(c).food_expenditures(**kw).attrs
+                         for c in self.PAIR}
+                return pooled, alone
+        except (MissingCodeConfigError, MissingCodeError):
+            raise
+        except Exception as e:                # pragma: no cover - no microdata
+            pytest.skip(f"{self.PAIR} food_expenditures not buildable here: {e}")
+
+    def test_both_countries_keep_every_record(self, pooled):
+        out, alone = pooled
+        for key in T.VALUATION_CARRIED_ATTRS:
+            assert set(out.attrs[key]) == set(self.PAIR), key
+            for c in self.PAIR:
+                assert out.attrs[key][c] == alone[c][key], (key, c)
+
+    def test_the_counts_are_nonzero_where_the_census_found_them(self, pooled):
+        """Guatemala withholds 42 median_price valuations and Tanzania 82
+        (ledger, fw-q2084r-ef6d7be): both pools are non-empty."""
+        out, _ = pooled
+        for c in self.PAIR:
+            src = out.attrs["valuation_sources"][c]
+            assert (src["candidates_quantity_implausibly_high"]
+                    + src["candidates_quantity_implausibly_low"]) > 0, c
 
 
 # ---------------------------------------------------------------------------

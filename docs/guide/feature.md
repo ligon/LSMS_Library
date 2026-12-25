@@ -187,10 +187,16 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 
 ### Plot labour: two rounds serve hired days only
 
-`plot_labor` has one row per plot and labour source (`family`, `hired`,
-`other`). Two rounds serve hired labour alone, so their plot and household
-totals, `transformations.total_labor_days` included, leave out most of the
-work. Do not compare them with the other rounds:
+`plot_labor` distinguishes family, hired and other labour. A plot can
+have several rows for the same source. Keep the full index to distinguish
+seasons, stages, workers and separate observations where the survey records
+them. For a calculated `PersonDays` value, check `Derivation` for the rule.
+For example, a rule can sum the days reported for each family member or
+multiply the weeks worked by the days per week.
+
+Two rounds serve hired labour alone. Plot and household totals, including
+those from `transformations.total_labor_days`, leave out most of the work
+in these rounds. Compare hired days separately.
 
 | round | why there is no family row |
 |---|---|
@@ -342,6 +348,20 @@ Report a median beside a total. The valued uses are not the whole harvest either
 sales, losses and uses without a price are not in these totals.
 
 ## Prices and international units
+
+### Keeping a reported price
+
+The default `Feature("food_acquired")` view can combine several reports.
+It adds their quantities and spending, and leaves `Price` missing because
+the sum has no single survey quote. A row based on one report keeps the
+price recorded there, including a missing price. Dividing expenditure by
+quantity gives a unit value, which can differ from the recorded quote.
+
+For example, `ll.Feature("food_acquired")(["GhanaLSS"])` combines visits.
+To inspect the original quotes and the visits they came from, use
+`ll.Country("GhanaLSS").food_acquired()` and keep the `visit` index level.
+
+### Converting reports to international units
 
 `ll.Feature("food_acquired")(["Uganda"], units="iu")` adds estimates to the
 native reports. A country-specific index level such as `visit` becomes a

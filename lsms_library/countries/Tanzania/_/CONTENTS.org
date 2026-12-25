@@ -5200,6 +5200,54 @@ The other eight illustrate why a scale comparison adds information.
 These amounts measure exposure.  The release does not establish which
 answer to correct.  No source value is replaced with a total.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (TZS) | Amount |
+|-
+| Before the quantity checks | 1,063,581,516.37 |
+| After checking purchases | 1,063,317,172.96 |
+| After both checks | 900,454,261.16 |
+
+- Excluding 181 purchases changes 798 median prices, including 423
+  in 2020-21 and 235 in 2014-15. This lowers the total by 264,343.40.
+  Two rows worth 1,800,001 together lose their own price (2012-13 and
+  2019-20). With median fallback both receive a price, 792 prices change
+  and the total falls by 2,060,478.18.
+- The recipient rule flags 82 acquisitions (30 high and 52 low, of
+  which 57 were produced and 25 received in kind). All had a median
+  price. Removing those valuations cuts the total by 162,862,911.81
+  (15.3%). By wave, 21 in 2008-09 account for 19,962,533.97, 4 in
+  2010-11 for 7,700,007.04, 2 in 2012-13 for 53,833,338.15, 17 in
+  2014-15 for 42,772,579.40 and 38 in 2020-21 for 38,594,453.24.
+  Four had an own price worth 987,448.33 together, almost entirely
+  in 2008-09. With median fallback the amount removed is 162,571,407.47.
+- The #1993 exposure table (the 2026-12-16 entry above, measured there on
+  =ade1c0a45=) moves: 78 of its Kg rows are withheld by the recipient rule,
+  among them the 13 forward rows Site Q flags high and 14 reverse rows.
+  Forward rows 21 -> 8 (2008-09 10 -> 4, 2014-15 6 -> 1, 2020-21 J1A 5 -> 3;
+  kg against g 19 -> 8, mixed dimensions 2 -> 0), reverse 24 -> 10, priced
+  Kg rows 64,349 -> 64,271, and the forward rows' share of the optional wave
+  total 10.81% / 12.93% / 8.22% -> 0.52% / 0.01% / 0.20% (TZS 64.1 million
+  -> 0.95 million; against =ef6d7bbe4=, whose shares differ from the table's
+  in the last digit). =tests/test_gh1993_tanzania_food_totals.py= pins the
+  new counts, and that no Site Q-high forward row is priced.
+
 * 2026-12-18 -- cluster_features District: 2020-21 =Mbozi= under two Region labels (GH #2147)
 
 The PR #2154 review counted Tanzania's =(t, District)= labels in

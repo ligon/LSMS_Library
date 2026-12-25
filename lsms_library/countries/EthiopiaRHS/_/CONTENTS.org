@@ -1919,6 +1919,31 @@ The association and household keys are unique within each file across
 modules. The #323 check for repeated lines within a food module
 addresses a separate pattern.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The roster parquets of 1989, 1994b, 1995, 1997 and 1999 hold fractional
+ages; where the fraction comes from (the source variables or =age_handler=)
+was not traced here. The
+other rounds hold whole years at the wave stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 51,574 people, 15,304 are served a different =Age= (1989 18,
+1994b 8,827, 1995 4,311, 1997 1,074, 1999 1,074), and every one rounds back
+to the value served before; the index, the null pattern and the dtype are
+unchanged. In =household_characteristics=, 1,162 people cross an age bracket
+(315 of them across 4) and 496 become under 1; 861 households' age-and-sex
+counts change, none of them in total size, and no household is added. None
+is removed.
+
 * 2026-12-23 — Food codes with no value label (GH #2340)
 Until this change 46 codes were served as bare numbers on 1,663 positive
 purchases of 1994a-1997.  This file said they could not be named without

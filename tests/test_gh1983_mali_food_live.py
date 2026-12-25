@@ -41,8 +41,16 @@ def test_eaci_quantity_codes_and_expenditures():
     total = feature(["Mali"], waves=[wave], basis="total", valuation="median_price")
     assert len(purchases) == len(paid) == 90_885
     assert purchases.Expenditure.sum() == paid.Expenditure.sum() == 152_532_260
-    assert len(total) == 108_528
-    assert total.Expenditure.sum() == pytest.approx(253_255_290.16240436, abs=.01)
+    # Ruling Q-2084r (2026-12-21, "Blank and count, like R11"): median_price
+    # leaves unvalued a produced or gifted row whose own quantity Site Q
+    # flags.  In Mali 2014-15 that is 24 rows it priced (all flagged high),
+    # XOF 29,628,444.29; the frame has 22 fewer rows (was 108,528).
+    assert len(total) == 108_506
+    # Ruling Q-2084, the full donor rule (2026-12-20): median_price no longer
+    # takes a purchase Site Q flags as a donor; 43 of Mali 2014-15's valued
+    # rows reprice, XOF +961.43 (was 253,255,290.16).  Then Q-2084r, above
+    # (was 253,256,251.59).
+    assert total.Expenditure.sum() == pytest.approx(223_627_807.30135921, abs=.01)
     assert total.xs("purchased", level="s").Expenditure.sum() == paid.Expenditure.sum()
 
 

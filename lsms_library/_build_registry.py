@@ -150,6 +150,10 @@ _EXCLUDED_CALLABLES = frozenset({
     # ordinary one, so it determines no byte of content.
     "lsms_library.country._no_cache",
     "lsms_library.country.Wave._fresh_script_parquet",
+    # GH #1748: the shared-folder gate also runs directly from the legacy
+    # fallback in _aggregate_wave_data. It checks a file's eligibility for
+    # reuse. Decoding and assembling the admitted rows stay fingerprinted.
+    "lsms_library.country.Country._wave_file_is_current",
     "lsms_library.country.Country._read_assumed_fresh_cache",
     # GH #1829 (ruling 2026-12-01, option B): the proven-empty visit route.
     # It runs before and around the unchanged orchestrator, never inside it:
@@ -374,10 +378,12 @@ _EXCLUDED_CALLABLES = frozenset({
     # run_make_target, so without this exclusion re-wording the warning would
     # move every table's fingerprint.
     "lsms_library.country._warn_intree_parquet_artefact",
-    # GH #1069: only formats the bare RuntimeError at exhausted routes.
+    # GH #1069: the bare RuntimeError and the text it shares with the
+    # exhausted LostWaveError diagnostic (GH #1748).
     # Preserve the caller's raise/admission policy in the build fingerprint,
     # not the terminal diagnostic text. This does not exclude any selector.
     "lsms_library.country._rebuild_failure_error",
+    "lsms_library.country._rebuild_failure_message",
     # GH #1069 (ruling R12 a): the rest of the cache MECHANISM.  Each decides
     # whether an existing artefact is served, deleted, fetched or reported;
     # none writes a byte of a build's output, and the content callees they

@@ -421,10 +421,12 @@ class TestQuantityRule:
         assert block['withheld_quantity_implausibly_low'] == 0
         assert block['filled'] == 1 and block['remaining_gaps'] == 1
 
-    def test_existing_rungs_carry_no_withheld_column(self):
+    def test_existing_rungs_do_not_judge_a_gap(self):
+        # Ruling Q-2084r gives the non-purchase rungs the column, for their
+        # own candidates; a purchase gap is the gap rung's alone.
         df = _fa(_site_q_cell() + [BIG])
         out = food_acquired_valued(df, ('own_price', 'median_price'))
-        assert 'valuation_withheld' not in out.columns
+        assert out['valuation_withheld'].isna().all()
         assert HIGH_COUNT not in out.attrs['valuation_sources']
         assert LOW_COUNT not in out.attrs['valuation_sources']
 
@@ -684,21 +686,31 @@ class TestExistingRungsUnchanged:
     """Section 4.1: a call that names no purchase-gap rung returns what it
     returned before -- no new column, no new attrs key, no new count.  (GH
     #2084 adds its withheld-donor report, ``valuation_prior_donors``, to
-    every median_price / own_price call; ruling Q-2084 (b) withholds those
+    every median_price / own_price call; rulings Q-2084 withhold those
     donors, which moves a value only where a purchase carries a non-donor
-    ``Derivation`` key, and this corpus carries none.)"""
+    ``Derivation`` key or a quantity Site Q flags, and this corpus has
+    neither.  Ruling Q-2084r adds the R11 accounting for a candidate whose
+    own quantity Site Q flags: the ``valuation_withheld`` column,
+    ``attrs['valuation_withheld_candidates']`` and two counts, all zero
+    here.)"""
 
     @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
                                        ('own_price', 'median_price')])
     def test_no_new_columns_or_counts(self, rungs):
         df, geo = _mixed_corpus()
         out = food_acquired_valued(df, rungs, geo=geo, threshold=1)
-        assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price']
+        assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price',
+                                     'valuation_withheld']
+        assert out['valuation_withheld'].isna().all()
         assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels',
-                                  'valuation_prior_donors'}
+                                  'valuation_prior_donors', 'valuation_withheld_candidates'}
+        assert {k: v['rows'] for k, v in out.attrs['valuation_withheld_candidates'].items()} \
+            == {'quantity_implausibly_high': 0, 'quantity_implausibly_low': 0}
         assert set(VALUATION_SOURCES) <= set(out.attrs['valuation_sources'])
         assert GAP not in out.attrs['valuation_sources']
         assert not any(k.startswith('purchase_gap') for k in out.attrs['valuation_sources'])
+        assert out.attrs['valuation_sources']['candidates_quantity_implausibly_high'] == 0
+        assert out.attrs['valuation_sources']['candidates_quantity_implausibly_low'] == 0
         # A purchased row with no amount stays as it was.
         assert _row(out, 'g1')['ValuationSource'] == 'none'
 

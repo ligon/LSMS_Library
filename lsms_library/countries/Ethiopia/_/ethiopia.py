@@ -4,6 +4,8 @@ from collections import defaultdict
 from cfe.df_utils import use_indices
 import warnings
 import json
+from lsms_library.labor_days import (WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS, line_keys,
+                                     nobody_worked, union_line_keys)
 from lsms_library.local_tools import get_dataframe, DVCFS, format_id, df_from_orgfile, age_in_months
 import os
 
@@ -5162,6 +5164,128 @@ def _eth_industry_label_map():
     return _harmonize_code_label('harmonize_industry')
 
 
+#: wave -> (file number, household id column, family member slots PP, PH)
+_PLOT_LABOR_WAVES = {
+    '2011-12': (1, 'household_id', 6, 8),
+    '2013-14': (2, 'household_id2', 7, 8),
+    '2015-16': (3, 'household_id2', 4, 4),
+    '2018-19': (4, 'household_id', 4, 4),
+    '2021-22': (5, 'household_id', 4, 4),
+}
+
+
+def plot_labor_colmap(wave):
+    """``plot_labor_for_wave``'s column map for one wave.
+
+    W1-W3 stem the hired / family / other blocks ``pp_s3q28_`` / ``pp_s3q27_``
+    / ``pp_s3q29_`` and ``ph_s10q01_`` / ``02_`` / ``03_``; W4-W5
+    ``s3q30`` / ``s3q29`` / ``s3q31`` and ``s10q01`` / ``02`` / ``03``.
+    """
+    n, hhid, pp_slots, ph_slots = _PLOT_LABOR_WAVES[wave]
+    pp, ph, sep, hired, family, other = (('pp_', 'ph_', '_', 28, 27, 29) if n < 4
+                                         else ('', '', '', 30, 29, 31))
+    colmap = dict(
+        hhid=hhid, holder_id='holder_id', parcel_id='parcel_id', field_id='field_id',
+        pp_filter=(f'{pp}s3q03', (1, 2)),
+        pp_f_members=labor_family_triples(f'{pp}s3q{family}', pp_slots, sep=sep),
+        ph_f_members=labor_family_triples(f'{ph}s10q02', ph_slots, sep=sep))
+    for block, stem, cells in (
+            ('pp_h', f'{pp}s3q{hired}{sep}', ('n', 'd', 'w')),
+            ('pp_o', f'{pp}s3q{other}{sep}', ('n', 'd')),
+            ('ph_h', f'{ph}s10q01{sep}', ('n', 'd', 'w')),
+            ('ph_o', f'{ph}s10q03{sep}', ('n', 'd'))):
+        letters = iter('abcdefghi')
+        for who in ('m', 'w', 'c'):
+            for cell in cells:
+                colmap[f'{block}_{cell}_{who}'] = stem + next(letters)
+    return colmap
+
+
+def _slots_in(df, members):
+    """The (id, weeks, days) triples whose three columns the file carries, as
+    the builder reads them.  It skips 2013-14's post-planting slot 7, whose days
+    are ``pp_s3q27_ca`` in the file and ``pp_s3q27_ka`` in the column map (11
+    days on 3 plots; GH #2142, not changed)."""
+    return [slot for slot in members if set(slot) <= set(df.columns)]
+
+
+def _zero_member_id(ids):
+    """Only an explicit zero excludes the slot. A blank can have a time pair."""
+    return pd.to_numeric(ids, errors='coerce').eq(0).fillna(False)
+
+
+def _labor_line_keys(df, colmap, block):
+    """Registry key of each line of one labour block (GH #2142): a sum of
+    weeks x days a week for a family block (a slot whose member id is 0 is
+    nobody's and adds nothing), else of workers x days, where some pair has
+    both cells.  A hired or other line whose worker counts are 0 and whose days
+    are blank -- how the form records that nobody was hired -- is a gate zero.
+    Any other 0 served over no pair carries no key."""
+    num = lambda col: pd.to_numeric(df[col], errors='coerce').astype('Float64')
+    pair = pd.Series(False, index=df.index)
+    if block.endswith('_f'):
+        # _family_block can use the two time columns without a member-id
+        # column. A reported id of zero still excludes the slot.
+        for who, weeks, days in colmap[f'{block}_members']:
+            if weeks not in df or days not in df:
+                continue
+            complete = num(weeks).notna() & num(days).notna()
+            if who and who in df:
+                complete &= ~_zero_member_id(df[who])
+            pair |= complete
+        return line_keys(pair, {WEEKS_TIMES_DAYS: True})
+
+    def cells(kind):
+        # Match the day builder when either the map or the file omits a cell.
+        cols = [colmap.get(f'{block}_{kind}_{who}') for who in 'mwc']
+        return df.reindex(columns=cols).apply(pd.to_numeric, errors='coerce')
+
+    workers, days = cells('n'), cells('d')
+    pair |= (workers.notna().to_numpy() & days.notna().to_numpy()).any(axis=1)
+    nobody = nobody_worked(workers, days)
+    return line_keys(pair | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Ethiopia (GH #2142).
+
+    One row per plot of the post-planting roster (Section 3, the cultivated
+    and rented-out plots the builder keeps) and per plot and crop of the
+    post-harvest labour file (Section 10), indexed ``(t, i, plot_id)``, cells
+    by their original names.  ``PersonDays`` sums the two.  Each family slot's
+    weeks come again as the builder uses them, ``<weeks>_summed``: 0 where the
+    member id is 0.
+    """
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    if wave is not None and str(wave) not in _PLOT_LABOR_WAVES:
+        raise KeyError(f'Ethiopia plot_labor has no wave {wave!r}; '
+                       f'waves: {sorted(_PLOT_LABOR_WAVES)}')
+    frames = []
+    for w, (n, *_rest) in _PLOT_LABOR_WAVES.items():
+        if wave is not None and str(wave) != w:
+            continue
+        c = plot_labor_colmap(w)
+        for part, fn in (('pp', f'sect3_pp_w{n}.dta'), ('ph', f'sect10_ph_w{n}.dta')):
+            raw = get_dataframe(str(countries_root() / 'Ethiopia' / w / 'Data' / fn),
+                                convert_categoricals=False)
+            if part == 'pp':
+                col, keep = c['pp_filter']
+                raw = raw[pd.to_numeric(raw[col], errors='coerce').isin(keep)]
+            cells = [v for k, v in c.items()
+                     if k.startswith((f'{part}_h_', f'{part}_o_'))]
+            members = _slots_in(raw, c[f'{part}_f_members'])
+            out = raw[cells + [x for triple in members for x in triple]].copy()
+            for who, weeks, _days in members:
+                nobody = _zero_member_id(raw[who])
+                out[f'{weeks}_summed'] = pd.to_numeric(raw[weeks], errors='coerce').mask(nobody, 0)
+            out.index = pd.MultiIndex.from_arrays(
+                [[w] * len(raw), raw[c['hhid']].apply(format_id).to_numpy(),
+                 _plot_id_from(raw, c).to_numpy()], names=['t', 'i', 'plot_id'])
+            frames.append(out)
+    return pd.concat(frames)
+
+
 def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
     """Build canonical ``plot_labor`` for one Ethiopia ESS wave (GAP 3.2).
 
@@ -5225,7 +5349,8 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
     Returns
     -------
     pd.DataFrame indexed by ``(t, i, plot_id, source)`` with columns
-        ``PersonDays`` (Float64), ``Wage`` (Float64, NaN for family/other).
+        ``PersonDays`` (Float64), ``Wage`` (Float64, NaN for family/other),
+        ``Derivation`` (the registry keys of the lines summed; GH #2142).
     """
     c = colmap
 
@@ -5316,9 +5441,9 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
             if weeks is None or days is None:
                 continue
             if did_col and did_col in df.columns:
-                did = pd.to_numeric(df[did_col], errors='coerce')
-                weeks = weeks.where(did != 0, 0)
-                days = days.where(did != 0, 0)
+                nobody = _zero_member_id(df[did_col])
+                weeks = weeks.mask(nobody, 0)
+                days = days.mask(nobody, 0)
             md = weeks * days
             total = md if total is None else total.add(md, fill_value=0)
         return total
@@ -5353,7 +5478,8 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
             if days is None:
                 continue
             d = pd.DataFrame({'i': pp_i.values, 'plot_id': pp_pid.values,
-                              'source': src, 'PersonDays': days.values})
+                              'source': src, 'PersonDays': days.values,
+                              'Derivation': _labor_line_keys(pp, c, f'pp_{src[0]}').to_numpy()})
             d['Wage'] = wage.values if wage is not None else pd.NA
             pieces.append(d)
 
@@ -5370,13 +5496,14 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
             if days is None:
                 continue
             d = pd.DataFrame({'i': ph_i.values, 'plot_id': ph_pid.values,
-                              'source': src, 'PersonDays': days.values})
+                              'source': src, 'PersonDays': days.values,
+                              'Derivation': _labor_line_keys(ph, c, f'ph_{src[0]}').to_numpy()})
             d['Wage'] = wage.values if wage is not None else pd.NA
             pieces.append(d)
 
     if not pieces:
         return pd.DataFrame(
-            columns=['PersonDays', 'Wage'],
+            columns=['PersonDays', 'Wage', 'Derivation'],
             index=pd.MultiIndex.from_arrays([[], [], [], []],
                                             names=['t', 'i', 'plot_id', 'source']))
 
@@ -5398,12 +5525,16 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
     out['i'] = out['i'].astype('string')
     out['plot_id'] = out['plot_id'].astype('string')
     out['source'] = out['source'].astype('string')
-    g = out.groupby(['t', 'i', 'plot_id', 'source'], dropna=False)
+    by = ['t', 'i', 'plot_id', 'source']
+    g = out.groupby(by, dropna=False)
     res = g.agg(PersonDays=('PersonDays', 'sum'),
                 Wage=('Wage', 'mean'))
+    keys = union_line_keys(out, by)
+    assert keys.index.equals(res.index), 'plot_labor: keys and sums are grouped differently'
+    res['Derivation'] = keys
     res['PersonDays'] = res['PersonDays'].astype('Float64')
     res['Wage'] = res['Wage'].astype('Float64')
-    res = res[['PersonDays', 'Wage']]
+    res = res[['PersonDays', 'Wage', 'Derivation']]
     return res.sort_index()
 
 

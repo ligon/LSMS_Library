@@ -939,6 +939,7 @@ def test_editing_the_read_gate_moves_no_hash(monkeypatch):
 _WAVE_GATES = (
     "lsms_library.country.Wave._read_l2_wave_cache",       # YAML-path L2-wave read
     "lsms_library.country.Wave._fresh_script_parquet",     # script-path candidate check
+    "lsms_library.country.Country._wave_file_is_current",  # shared-folder launch stamp
     "lsms_library.country.Country._read_assumed_fresh_cache",  # assume_cache_fresh serve
 )
 
@@ -962,12 +963,12 @@ def test_wave_read_gates_are_not_folded_into_any_build_fingerprint():
     grab = inspect.getsource(lsms_library.country.Wave.grab_data)
     assert "self._read_l2_wave_cache(" in grab and "self._fresh_script_parquet(" in grab
     # GH #1748 checks the stamp here, after the eviction lock is shared.
-    # The helper is now reached from this gate, outside the eviction walk.
+    # A sibling visit's legacy fallback checks the same gate directly.
     gate = inspect.getsource(lsms_library.country.Wave._fresh_script_parquet)
     assert "self.country._wave_file_is_current(" in gate
-    assert "lsms_library.country.Country._wave_file_is_current" not in names
     agg = inspect.getsource(lsms_library.country.Country._aggregate_wave_data)
     assert "self._read_assumed_fresh_cache(" in agg
+    assert "self._wave_file_is_current(" in agg
 
 
 def test_editing_a_wave_read_gate_moves_no_hash(monkeypatch):

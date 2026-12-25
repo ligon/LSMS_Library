@@ -67,6 +67,12 @@ NOT_CARRIED = {
     "unknown_age_members": (
         "members this table leaves out for want of an age (GH #2023), counted "
         "while it is derived; the roster leaves nobody out"),
+    # GH #2084, ruling Q-2084r-F (2026-12-21): the valuation= records of the
+    # derived food tables.
+    "valuation_sources": "written by food valuation= only; the roster has no valuation",
+    "valuation_withheld_candidates": (
+        "written by food valuation= only; the roster has no valuation"),
+    "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
     "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
 }
 

@@ -315,10 +315,10 @@ Q-2084 (b)) it skips a purchase whose recorded derivation marks an amount
 estimated from other households, a suspect lot or a withheld value, so the
 9,355 Niger amounts above no longer price the household’s own produce. In
 Niger 2018–19 that leaves unvalued the 64 acquisitions only such a purchase
-priced. An estimate the survey reader did not record as one can still
-pass through. Unlike the purchase-gap step below, `own_price` and
-`median_price` still take a price from a purchase whose quantity Site Q
-flags as implausible.
+priced. It also skips a purchase whose quantity the implausible-quantity
+check flags (ruling Q-2084, the full donor rule), as the purchase-gap step
+below does. An estimate the survey reader did not record as one can still
+pass through.
 
 ```python
 bills = ll.Country("Niger").food_expenditures(basis="total", valuation="median_price")
@@ -326,6 +326,42 @@ donors = bills.attrs["valuation_prior_donors"]
 print(donors["withheld_rows"], donors["withheld_by_key"])
 print(donors["median_price"])  # rows valued; those priced from a group that lost a purchase
 ```
+
+A quantity flagged as implausibly high or low also prevents
+`own_price` and `median_price` from assigning a value to an acquisition
+such as a gift or a household’s own produce. The quantity remains
+available in `food_acquired()`. To see how much was left out, check the
+number of flagged reports and the amount that the first eligible
+valuation method would have assigned.
+
+```python
+bills = ll.Country("Tanzania").food_expenditures(basis="total", valuation="median_price")
+counts = bills.attrs["valuation_sources"]
+print(counts["candidates_quantity_implausibly_high"],
+      counts["candidates_quantity_implausibly_low"])
+held = bills.attrs["valuation_withheld_candidates"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"], held["by_source"])
+```
+
+In Tanzania, this flags 30 high and 52 low quantities. Together they
+would have added about TZS 162.9 million at the screened median prices.
+Compare the number of reports with the amount before drawing conclusions
+from the spending totals.
+
+On a `Feature` result, `valuation_sources`,
+`valuation_withheld_candidates` and `valuation_prior_donors` are keyed
+by country, even when you select a single survey. Each entry contains
+that country’s own counts.
+
+```python
+pooled = ll.Feature("food_expenditures")(["Guatemala", "Tanzania"],
+                                         basis="total", valuation="median_price")
+print(pooled.attrs["valuation_sources"]["Guatemala"]["candidates_quantity_implausibly_low"])
+```
+
+Each country's record is the one `Country(...)` reports, so its `amount`s
+are in that country's own currency, also under `numeraire=`, which
+converts the frame's columns and not its `attrs`.
 
 ### Filling purchase gaps (opt-in)
 
@@ -473,24 +509,34 @@ are for private inspection. In `support.rows`, compare `donor_prices` with
 `donor_households` and `donor_clusters` because several prices can come
 from one household or cluster. These counts describe the current
 valuation step. A donor price is one eligible purchase amount divided by
-its quantity. Since 2026-12-20 (GH #2084, ruling Q-2084 (b)) the median
-step leaves out a purchase whose recorded derivation marks an earlier
-estimate, as the purchase-gap step already did. In Niger 2018–19, 17,464
-acquisitions are median-valued and none uses a price group that holds an
-earlier estimate. Before the change 5,195 of 17,468 did, and for 41 every
-donor amount in the group was one; four drew on 54 purchases from 54
-households in one district that all repeated one regional price, whose
-seven source reports come from four other districts. Now 5,191 are priced
-from a group that lost at least one such purchase, and those four use a
-national group of 214 prices. In `support.rows`, `donor_prior_assignments`
-counts the purchases left out of each row’s selected group;
-`attrs["valuation_prior_donors"]` on the valued bills gives the totals per
-step. Check the original price sources before using a count as evidence
-of local coverage or precision.
+its quantity. The median step excludes purchases whose recorded
+derivation identifies a previous estimate, and purchases with a quantity
+flagged as implausible.
+
+In Niger 2018–19, 9,355 purchases carried estimates from other households.
+Before screening, 5,195 of 17,468 median valuations drew on a group
+containing such an estimate. For 41, every donor amount was an estimate.
+Four acquisitions relied on 54 households in one district that repeated
+a single regional price based on seven reports from four other districts.
+
+After screening, 17,464 acquisitions received median valuations.
+Of these, 5,191 used groups that lost at least one donor. The four
+acquisitions now draw on a national group of 214 prices. Across **all**
+Niger rounds, the quantity screen excludes a further 203 purchases.
+None of these additional exclusions is in 2018–19. Separately, the
+quantity screen leaves eight nonpurchase reports unpriced in 2011–12
+and 2014–15.
+
+In `support.rows`, `donor_prior_assignments` counts both kinds of excluded
+purchases in the group selected for a row. Check
+`attrs["valuation_prior_donors"]` on the valued bills for counts by method.
+A high donor count can give a misleading impression of local coverage
+or precision.
 
 A cluster can identify the original sampling area even after households
-move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
+move. In Malawi’s 2024–25 retained panel, 201 of 1,693 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
+Those valuations cover 123 households.
 For local price comparisons, check what `v` measures in that survey.
 Pass current labels to count this directly:
 

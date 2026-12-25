@@ -39,11 +39,16 @@ its own, Mali first. The shape must take Burkina Faso 2021-22 later. Burkina is 
 
 ## §4 Invariants
 
-- No `i`, no `v`. `map_index` renames `j` to `i` on such a frame. The Country path renames it
-  back (`_normalize_dataframe_index`); a `Country[wave]` read does not. A fix in
-  `Wave.__getattr__` was written, measured and taken out: it moves 575 of 575 table hashes.
-- Because the items sit under `i` at that point, the build's `id_walk` runs over product labels. It
-  renames none: no label is a household id. `test_labels` compares every `u` and the food `j`.
+- No `i`, no `v`. The earlier `map_index` treated an item index without a
+  cluster as a legacy household key. Country repaired the name, while a
+  direct Wave call exposed `i`. The old build also passed products through
+  the household crosswalk. No current label matched a household ID.
+- For the framework rebuild, use `price_obs` in `data_info.yml` as evidence
+  of a price observation, alongside the existing `v` test for cluster prices.
+  With no `i` present, retain `j` at the shared mapping step. This preserves
+  the household convention in older files and avoids a second renaming
+  rule in `Wave.__getattr__`. The latter approach was withdrawn earlier
+  because it would invalidate the whole cache on its own.
 - Mali's Makefile is digest-pinned (`Independent Wave Leaves`), so the table takes the YAML path.
 - Year, month and week are integers, not calendar columns (`CALENDAR_TABLES` is unchanged).
 - Privacy: the hook accepts exactly the twelve known columns. The error counts an extra column and does
@@ -84,8 +89,9 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
    bone-in and boneless apart in `u`.
 3. **Collection date.** Built: columns. Alternative: `Year` and `Month` as index levels, which are
    never blank in Mali or Burkina.
-4. **`Country[wave]` names the items `i`.** Built: documented. Alternative: the four-line fix,
-   bundled with the next change that rebuilds everything.
+4. **Item level on the Wave path.** The framework rebuild now retains `j` on
+   price observations. Check cold and warm paths, plus a legacy household
+   file using the old `j` name.
 5. **All products.** Built: food, goods, services and rent together, told apart by
    `SourceProductCode`. Alternative: food only.
 
@@ -134,3 +140,20 @@ with up to three readings. Prices above zero: 185,954 / 104,789 / 101,465.
   because `produitID` has capitals; it was discarded.
 - Hashes, `8a2c81291` to `5704ad03d`: 0 of 576 country tables, 0 of 2,415 wave tables, 0 of 49 build
   fingerprints, 0 of 38 import fingerprints.
+
+### Framework follow-up on the item index
+
+The single-wave reader used to rename the product to `i` because the
+market observation has neither a household nor a cluster. The presence of
+`price_obs` now preserves `j`. Generic legacy household files still receive
+the old correction. The only registered table with that marker is
+`market_prices`.
+
+At `26587cb75`, compared with `294973497`, the 175,352 rows on all three
+routes matched exactly on cold and warm reads after correcting the wave
+level name. The only attribute change was the disappearance of the
+inapplicable `id_converted` flag from Country and Feature. A separate
+source comparison on `132bdcdc0` found 73,594 unit labels normalized
+by the country reader, including 39,462 from `kg` to `Kg`. The source unit
+text, codes and recorded measurements agree throughout. All 18 market
+tests passed. No change to currency conversion or the Burkina Faso scope.

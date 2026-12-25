@@ -569,6 +569,31 @@ rather than expecting a =MonthsSpent= column in =household_roster()=.
 Togo has no pre-EHCVM waves in the library, so no continuous
 months-of-presence variable is available for any wave.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 56,295 people, 51,549 are served a different =Age= (2018
+25,753, 2021-22 25,796), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 3,148 people cross an age bracket (796 of them
+across 4) and 752 become under 1; 2,634 households' age-and-sex counts
+change, 17 of them in total size, and no household is added. None is
+removed.
+
 * household_roster 2018: =Frere, soeur= read with a C1 control byte (GH #801)
 
 =Data1/s01_me_tgo2018.dta= is Stata format 115 with no declared encoding, and its
@@ -2092,3 +2117,15 @@ other table, column and row of the country is unchanged, as are the grain, Site 
 and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
 their wave, so 23 of 23 =Country._table_cache_hash= and 46 of 46 =Wave._input_hash= move; no other
 country, 0 =build_transforms_fingerprint=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved. Family rows: =::plot_labor::member-day-sum=, the members' day
+cells over the three phases (16A.33 / 35 / 37). Hired rows:
+=::plot_labor::workers-times-days=, =s16aq39a= x =b= and 41, 43, by category. The forms
+of both waves ask =b= as the category's total days, so the product conflicts with it, as
+in Mali, Niger and Burkina Faso; but =b= is below the number of workers, impossible for
+a total, on 2,278 of 14,536 cells with both in 2018 and 4,212 of 16,682 in 2021-22. No
+gate answered No has a recorded day, and such a plot gets no row, so there is no gate
+key. =derivation_inputs= returns the 16A cells.

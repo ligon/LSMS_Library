@@ -164,3 +164,21 @@ def test_resolved_workspace_alias_remains_inadmissible(tmp_path, no_network_fall
     with pytest.raises(lt.LocalSourceUnavailable, match='tracked workspace copy'):
         with lt.local_source_only(alias):
             pytest.fail('workspace alias was admitted')
+
+
+@pytest.mark.parametrize("invalid", [
+    {"columns": "marker"}, {"columns": []},
+    {"columns": ["marker"], "stata_missing_map": {"absent": {".d": "unasked"}}},
+])
+def test_invalid_repeat_projection_clears_the_prior_receipt(
+        tmp_path, monkeypatch, no_network_fallback, invalid):
+    path, _, good, md5 = _role(tmp_path, monkeypatch)
+    with lt.local_source_only(path) as admitted, lt._capture_dvc_l1_stata(
+            path, expected_address=md5) as receipt:
+        assert lt.get_dataframe(path, columns=["marker"]).marker.tolist() == [15]
+        assert admitted.decoded and receipt == {"sha256": hashlib.sha256(good).hexdigest()}
+        with pytest.raises(ValueError):
+            lt.get_dataframe(path, **invalid)
+        assert not admitted.decoded and receipt == {}
+        assert lt.get_dataframe(path, columns=["marker"]).marker.tolist() == [15]
+        assert admitted.decoded and receipt == {"sha256": hashlib.sha256(good).hexdigest()}

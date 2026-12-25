@@ -3,6 +3,8 @@ import os
 import re
 import pandas as pd
 import numpy as np
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS,
+                                     line_keys, nobody_worked)
 
 if __name__ == '__main__':
     import sys
@@ -3380,12 +3382,12 @@ def anthropometry_for_wave(t, anthro, roster, weight_cols, height_cols,
 # days / total_hired_labor_days / hired_labor_value.  We keep the
 # PRE-collapse per-(plot, source) rows:
 #   PersonDays  reported person-days of that source on the plot.
-#               family = Sigma over worker slots of (#workers * days each)
-#                        (or days alone where #workers is missing -- mirrors
-#                        the WB `replace hh_labordays = days if persons==.`).
+#               family = sum of weeks x days per week per member (W1-W3,
+#                        days alone where weeks are missing), or the sum
+#                        of members' days (W4).
 #               hired  = Sigma over man/woman/child of (#hired * days each).
-#               other  = Sigma over man/woman/child of reported free/exchange
-#                        person-days.
+#               other  = sum of free/exchange days by category (W1-W3),
+#                        or the products of worker counts and days (W4).
 #   Wage        cash paid to hired labor on the plot = Sigma over
 #               man/woman/child of (reported daily wage * hired days).
 #               Except W5: its daily rate includes the estimated value of
@@ -3421,9 +3423,11 @@ def _num(df, col):
 
 def _family_days_wide(df, slots=('a', 'b', 'c', 'd'),
                       id_t='sa2q1{let}1', n_t='sa2q1{let}2', d_t='sa2q1{let}3'):
-    """Family person-days from the wide W1-W3 secta2 roster: Sigma over worker
-    slots a-d of (#workers * days), using days alone where #workers is
-    missing (mirrors NGA_GHS1.do:642-643).  NaN where no slot is filled."""
+    """Family person-days from the wide W1-W3 secta2 roster: Sigma over member
+    slots a-d of (weeks * days per week), using days per week alone where the
+    weeks are missing (mirrors NGA_GHS1.do:642-643).  Each slot is one member
+    ({let}1 is the member's id), so no head count enters.  NaN where no slot
+    names a member; 0 where one does and no slot has its days."""
     total = pd.Series(0.0, index=df.index)
     any_slot = pd.Series(False, index=df.index)
     for let in slots:
@@ -3461,6 +3465,29 @@ def _mwc_days_direct(df, d_cols):
     return total.where(any_grp, np.nan)
 
 
+def _family_wide_keys(df, slots=('a', 'b', 'c', 'd')):
+    """Registry key of each :func:`_family_days_wide` row (GH #2142): a slot
+    with a member and days makes it a weeks x days sum.  A 0 served where no
+    slot has days is neither a sum nor an answer, and carries no key."""
+    recorded = pd.Series(False, index=df.index)
+    for let in slots:
+        recorded |= _num(df, f'sa2q1{let}1').notna() & _num(df, f'sa2q1{let}3').notna()
+    return line_keys(recorded, {WEEKS_TIMES_DAYS: True})
+
+
+def _mwc_keys(df, n_cols, d_cols):
+    """Registry key of each :func:`_mwc_days` row (GH #2142): a workers x days
+    sum where some category has both cells; a gate zero where every recorded
+    worker count is 0 and no days are.  A 0 served beside a positive count with
+    no days carries no key."""
+    product = pd.Series(False, index=df.index)
+    for nc, dc in zip(n_cols, d_cols):
+        product |= _num(df, nc).notna() & _num(df, dc).notna()
+    # Match _num above when a roster omits a whole category.
+    nobody = nobody_worked(df.reindex(columns=n_cols), df.reindex(columns=d_cols))
+    return line_keys(product | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
+
+
 def _hired_cash(df, n_cols, d_cols, w_cols):
     """Pay of hired labor = Sigma over (man, woman, child) of
     (daily wage * hired person-days).  In 2023-24 the wage includes the
@@ -3479,12 +3506,14 @@ def _hired_cash(df, n_cols, d_cols, w_cols):
     return total.where(any_pay, np.nan)
 
 
-def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
+def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage, keys):
     """Build the (t, i, plot, source) frame from per-plot day/cash Series.
 
     family / hired / other : person-days Series aligned to the plot rows.
     wage : hired-labor cash Series (NaN for family/other rows).
-    Returns DataFrame indexed by (t, i, plot, source) with PersonDays, Wage.
+    keys : {source: Derivation Series} aligned to the plot rows.
+    Returns DataFrame indexed by (t, i, plot, source) with PersonDays, Wage,
+    Derivation.
     """
     i = hhid.apply(format_id)
     p = plot.apply(format_id)
@@ -3497,6 +3526,7 @@ def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
             'plot_id': p.values,
             'source': source,
             'PersonDays': pd.to_numeric(days, errors='coerce').values,
+            'Derivation': keys[source].to_numpy(),
         })
         if source == LABOR_HIRED:
             piece['Wage'] = pd.to_numeric(wage, errors='coerce').values
@@ -3511,7 +3541,8 @@ def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
     out = out.sort_values(['i', 'plot_id', 'source'])
     out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'source'], keep='first')
     out = out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
-    return out[['PersonDays', 'Wage']]
+    out['Derivation'] = out['Derivation'].astype('string')
+    return out[['PersonDays', 'Wage', 'Derivation']]
 
 
 def plot_labor_wide(t, df):
@@ -3524,8 +3555,12 @@ def plot_labor_wide(t, df):
     wage = _hired_cash(df, ('sa2q2', 'sa2q5', 'sa2q8'),
                        ('sa2q3', 'sa2q6', 'sa2q9'),
                        ('sa2q4', 'sa2q7', 'sa2q10'))
+    keys = {LABOR_FAMILY: _family_wide_keys(df),
+            LABOR_HIRED: _mwc_keys(df, ('sa2q2', 'sa2q5', 'sa2q8'),
+                                   ('sa2q3', 'sa2q6', 'sa2q9')),
+            LABOR_OTHER: line_keys(other.notna(), {MEMBER_DAY_SUM: True})}
     return _plot_labor_assemble(t, df['hhid'], df['plotid'],
-                                family, hired, other, wage)
+                                family, hired, other, wage, keys)
 
 
 def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
@@ -3551,7 +3586,9 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     h['hired'] = _mwc_days(h, n_cols, d_cols).values
     h['other'] = _mwc_days(h, other_n, other_d).values
     h['wage'] = _hired_cash(h, n_cols, d_cols, w_cols).values
-    h_plot = h[['_i', '_plot', 'hired', 'other', 'wage']].drop_duplicates(
+    h['hired_key'] = _mwc_keys(h, n_cols, d_cols)
+    h['other_key'] = _mwc_keys(h, other_n, other_d)
+    h_plot = h[['_i', '_plot', 'hired', 'other', 'wage', 'hired_key', 'other_key']].drop_duplicates(
         ['_i', '_plot'])
 
     merged = fam_plot.merge(h_plot, on=['_i', '_plot'], how='outer')
@@ -3563,6 +3600,9 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     hired = merged.get('hired')
     other = merged.get('other')
     wage = merged.get('wage')
+    # GH #2142: a family row sums its members' day cells (one row per member)
+    keys = {LABOR_FAMILY: line_keys(family.notna(), {MEMBER_DAY_SUM: True}),
+            LABOR_HIRED: merged['hired_key'], LABOR_OTHER: merged['other_key']}
     rows = []
     for source, days in ((LABOR_FAMILY, family),
                          (LABOR_HIRED, hired),
@@ -3573,6 +3613,7 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
             'source': source,
             'PersonDays': pd.to_numeric(days, errors='coerce').values
             if days is not None else np.nan,
+            'Derivation': keys[source].to_numpy(),
         })
         piece['Wage'] = (pd.to_numeric(wage, errors='coerce').values
                          if source == LABOR_HIRED and wage is not None else np.nan)
@@ -3583,14 +3624,71 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     out = out.sort_values(['i', 'plot_id', 'source'])
     out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'source'], keep='first')
     out = out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
-    return out[['PersonDays', 'Wage']]
+    out['Derivation'] = out['Derivation'].astype('string')
+    return out[['PersonDays', 'Wage', 'Derivation']]
+
+
+#: plot_labor's files, W1-W4: {wave: (family file, hired / other file)}; the
+#: W1-W3 roster holds both.  The country script reads the same ones.
+_PLOT_LABOR_FILES = {
+    '2010-11': ('Data/Post Harvest Wave 1/Agriculture/secta2_harvestw1.dta',),
+    '2012-13': ('Data/Post Harvest Wave 2/Agriculture/secta2_harvestw2.dta',),
+    '2015-16': ('Data/secta2_harvestw3.dta',),
+    '2018-19': ('Data/secta2a_harvestw4.dta', 'Data/secta2b_harvestw4.dta'),
+}
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Nigeria (GH #2142).
+
+    One row per file row, with the original cell names.  W1-W3 have one row
+    per plot.  W4 has a row per member and a hired/other row per plot.  W5
+    has one hired row per plot including the dates of the last interview
+    and the planting visit (GH #2005).  The combined index is ``(t, i, plot_id)``.
+    Asking for W5 alone retains its ``source`` level (always ``hired``).
+    W1-W3 carry each family slot's weeks again as the builder uses them,
+    ``sa2q1{a-d}2_summed``: 1 where the weeks are blank beside recorded days
+    per week, blank where the slot names no member.
+    """
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    waves = [*_PLOT_LABOR_FILES, '2023-24']
+    rounds = {k: w for w in waves for k in (w, PH_QUARTER[w])}
+    selected = rounds.get(str(wave))
+    if wave is not None and selected is None:
+        raise KeyError(f'Nigeria plot_labor_inputs has no wave {wave!r}. Waves: {waves}')
+    wide = [f'sa2q1{let}{n}' for let in 'abcd' for n in (1, 2, 3)]
+    wide += [f'sa2q{n}' for n in range(2, 11)] + [f'sa2q12{g}' for g in 'abc']
+    split = ['indiv', 'sa2aq1b'] + [f'sa2bq{n}' for n in range(2, 11)]
+    split += [f'sa2bq{n}{g}' for n in (14, 15) for g in 'abc']
+    frames = []
+    for w, files in _PLOT_LABOR_FILES.items():
+        if selected is not None and selected != w:
+            continue
+        for fn in files:
+            raw = get_dataframe(str(countries_root() / 'Nigeria' / w / fn),
+                                convert_categoricals=False)
+            out = raw[[c for c in wide + split if c in raw.columns]].copy()
+            for let in 'abcd' if 'sa2q1a1' in out else ():
+                weeks, days = _num(out, f'sa2q1{let}2'), _num(out, f'sa2q1{let}3')
+                used = weeks.where(weeks.notna() | days.isna(), 1.0)
+                out[f'sa2q1{let}2_summed'] = used.where(_num(out, f'sa2q1{let}1').notna())
+            out.index = pd.MultiIndex.from_arrays(
+                [[PH_QUARTER[w]] * len(raw), raw['hhid'].apply(format_id),
+                 raw['plotid'].apply(format_id)], names=['t', 'i', 'plot_id'])
+            frames.append(out)
+    if selected in (None, '2023-24'):
+        hired = _w5_hired_answers('2023-24').drop(columns='since_call')
+        if selected == '2023-24':
+            return hired
+        frames.append(hired.droplevel('source'))
+    return pd.concat(frames)
 
 
 # W5 (2023-24) post-harvest labour, GH #2005.  Only the HIRED block is served.
 # A person type is 1 men, 2 women, 3 children under 15.
 W5_HIRED_WINDOW_KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
-# = lsms_library.labor_days.WORKERS_TIMES_DAYS (a test holds them equal).
-WORKERS_TIMES_DAYS_KEY = '::plot_labor::workers-times-days'
+WORKERS_TIMES_DAYS_KEY = WORKERS_TIMES_DAYS
 _W5_PH = 'Post Harvest Wave 5/'
 _W5_HIRED = [f'sa2bq{q}_{k}' for q in (1, 2, 3, 5) for k in (1, 2, 3)]
 _W5_WINDOW = ['mm_plot', 'last_interview_plot', 'ppVisitDate', 'ppVisitDate2']
@@ -3699,17 +3797,6 @@ def _w5_labor_index(raw, source):
         [[PH_QUARTER['2023-24']] * len(raw), raw['hhid'].map(format_id),
          raw['plotid'].map(format_id), [source] * len(raw)],
         names=['t', 'i', 'plot_id', 'source'])
-
-
-def plot_labor_inputs(wave=None):
-    """The answers behind the rows keyed ``::plot_labor::workers-times-days``.
-
-    2023-24 is the one keyed round.  One row per served row, native names,
-    with ``last_interview_plot``, the date the days are counted from, and the
-    dates of the planting visit.
-    """
-    wave = '2023-24' if wave is None else wave
-    return _w5_hired_answers(wave).drop(columns='since_call')
 
 
 def _w5_hired_answers(wave):

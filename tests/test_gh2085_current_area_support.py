@@ -219,16 +219,20 @@ def test_malawi_2024_retained_panel_prices_from_other_districts():
     # 98,682.92) (v0.20.0).  Re-measured on development 9b1978096 (node step
     # mwf-issue2, 2026-12-20).  These are served numbers: a change to Malawi's
     # food_acquired, sample() or the price ladder can move them, and then this
-    # pin moves with it, with the reason.
+    # pin moves with it, with the reason.  Moved once, 2026-12-24: 1,694 rows
+    # and MWK 7,450,487.98 became the two numbers below under GH #2084, because
+    # a gifted or produced row whose own quantity Site Q flags is no longer
+    # priced (one row, MWK 4,625,000) and flagged purchases no longer donate
+    # (MWK +1,247.50).  The 201 and the 46 did not move.
     c = ll.Country('Malawi')
     w = ['2024-25']
     sample = c.sample(waves=w)
     audit = valuation_support(c, waves=w, current=sample[['District', 'Region']])
     rows = audit.rows.reset_index().join(sample[['SampleComponent']], on=['i', 't'])
     local = rows[rows.SampleComponent.eq('IHPS') & rows.valuation_level.eq('v')]
-    assert len(local) == 1694
+    assert len(local) == 1693
     assert local.i.nunique() == 889
-    assert local.Expenditure.sum() == pytest.approx(7450487.98, abs=0.01)
+    assert local.Expenditure.sum() == pytest.approx(2826735.48, abs=0.01)
     for area, n, households, mwk in (('District', 201, 123, 351389.87),
                                      ('Region', 46, 27, 98682.92)):
         support = local[f'current_{area}_support']

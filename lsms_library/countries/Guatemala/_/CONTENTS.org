@@ -720,3 +720,37 @@ Storage precision matters here. The shorter fractional all-nine screen
 patterns round to exactly 10,000 and 100,000 in this single-precision
 field. The resulting 141 and ten matches can be ordinary round amounts.
 There are no exact 9,999 or 99,999 values.
+
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (quetzales) | Amount |
+|-
+| Before the quantity checks | 4,043,678.51 |
+| After checking purchases | 4,043,685.94 |
+| After both checks | 4,027,097.91 |
+
+- Excluding 72 purchases changes 627 median prices in 2000 and adds
+  7.43 to the total. One row worth 600 loses its own price. With
+  median fallback, that row receives a price, 528 prices change and
+  the total falls by 544.59.
+- The recipient rule flags 42 acquisitions in 2000 (2 high and 40 low,
+  of which 23 were in kind and 19 labelled =other=). All 42 had a
+  median price. The two high quantities alone account for 16,586.30
+  of the 16,588.03 removed. Five had an own price worth 0.18 together.
+  With median fallback the amount removed is 16,588.03.

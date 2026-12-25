@@ -172,6 +172,14 @@ class _Support:
         # stays NA where no rung chose a cell or provenance is unknown.
         self.counts["donor_prior_assignments"] = np.full(len(self.level), np.nan)
 
+    def withhold(self, held):
+        # Ruling Q-2084r: a candidate whose own quantity Site Q flags, in
+        # either tail, is not priced.  It is neither imputed nor short of a
+        # donor, so it gets the rule's own status and leaves the eligible set.
+        for reason, mask in held.items():
+            self.status = np.where(mask, reason, self.status)
+            self.eligible = self.eligible & ~mask
+
     def check_geography(self, source, target, joined):
         # The only large ID in a survey can round to a different ID
         # present only in the map. Compare the join itself, including
@@ -223,9 +231,9 @@ class _Support:
             self.area_counts[area, "unknown"][take] = unknown.to_numpy(dtype=float)[take]
 
     def observe_prior(self, held):
-        # GH #2084: purchases withheld from the chosen cell because their
-        # amount is itself an estimate (ruling Q-2084 (b)); NA where
-        # provenance is unknown.
+        # GH #2084: purchases withheld from the chosen cell by the donor
+        # rule (rulings Q-2084: a non-donor Derivation class, or a quantity
+        # Site Q flags).
         self.counts["donor_prior_assignments"] = np.where(
             self.eligible & pd.notna(self.level), held, np.nan)
 
@@ -425,16 +433,20 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
-    donor_prior_assignments counts the purchases withheld from the cell
-    because their amount is itself an estimate (a non-donor Derivation
-    class, e.g. Niger's GH #1708 local median; ruling Q-2084 (b)); they do
-    not donate.  NA when the frame has no Derivation column, so provenance
-    is unknown and nothing is withheld (GH #2084).
+    donor_prior_assignments counts the purchases withheld from the cell by
+    the purchase-gap rung's donor rule (rulings Q-2084): an amount that is
+    itself an estimate (a non-donor Derivation class, e.g. Niger's GH #1708
+    local median), or a quantity Site Q flags in either tail; they do not
+    donate.  Without a Derivation column only the Site Q half can withhold
+    (the attrs record's provenance is 'unknown'), GH #2084.
     ValuationSource 'reported' means the input already carried an amount,
     which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
-    and units from a compatible acquisition without a usable donor.
+    and units from a compatible acquisition without a usable donor, and
+    marks quantity_implausibly_high or quantity_implausibly_low where the
+    acquisition's own quantity is one Site Q flags (ruling Q-2084r): such
+    an acquisition is left unvalued, as the purchase-gap rung leaves a gap.
 
     by_support reports the unweighted amount and share of all imputed
     money for each selected level and number of prices within a round.

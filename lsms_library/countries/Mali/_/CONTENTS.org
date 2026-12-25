@@ -863,6 +863,31 @@ variable:
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
 
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions. 2014-15 and 2017-18 hold whole years at the wave
+stage and do not move.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 220,732 people, 55,781 are served a different =Age= (2018-19
+28,565, 2021-22 27,216), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 3,437 people cross an age bracket (969 of them
+across 4) and 1,083 become under 1; 2,128 households' age-and-sex counts
+change, 6 of them in total size, and no household is added. None is removed.
+
 * farm_participation 2021-22: the 16A.00 gate, on the YAML path (GH #2211, 2026-12-21; ruling 2026-12-22)
 
 *Why the YAML path.*  Mali's =_/Makefile= has no generic =%.parquet= rule, so a wave script
@@ -924,7 +949,6 @@ released non-interviews only (ruling Q5, 2026-12-22): none here.
   (fishing), and no fishing row is served (ruling Q7 (a), 2026-12-22).  Stage 1 serves the
   cultivation gate only (ruling 11; 2014-15, 2017-18, 2018-19, livestock and fishing are
   stage 2).
-
 * plot_features (GH #167)
 
 Mali is the EHCVM reference implementation for =plot_features=; the
@@ -1599,6 +1623,22 @@ processes and by household id in others.  Measured on development: 6,474 of
 220,732 positions differ between seeds, all in 2018-19 and 2021-22.  The EAC-I
 waves were unaffected.  The keys now come in a fixed order (=t=, then the
 declared =merge_on=), so cold, cold and warm builds are order-identical.
+
+** Cold and warm now serve numeric =MonthsSpent= (GH #2083, 2026-12-20)
+
+The table above describes the writer before GH #2083.  =to_parquet= now
+stores an object column whose observed values are all integers as =Int64=,
+and all floats (or integers beside floats) as =float64=; text, a number
+beside text, and every index level stay text.  2014-15's wave parquet
+therefore holds =MonthsSpent= and =Age= as integers instead of text, and the
+country parquet holds both as =double=.  Measured cold and warm in a private
+root (framework sweep, step =fw-cmp2012a=): =household_roster()= serves
+=MonthsSpent= as =Float64= on both reads (was =object= cold and =string=
+warm), 220,732 rows, 43,823 missing on both sides, and the 176,909
+nonmissing values equal as numbers (sum 2,085,227 both sides);
+=household_characteristics()= is frame-identical.  The ruling on cold/warm
+scalar types in general is GH #2031; this entry records only what the
+writer now does.
 
 ** Existing documentation/source contradiction: eligibility is not duration
 
@@ -2585,6 +2625,10 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   them apart.  Codes 3, 4, 5, 6 and 9 (Gramme, Service, Flacon, Unite, Metre) are the file's own.
   Boneless meat by the heap (141) becomes =Tas=, again with =SourceUnit= apart.  Codes 6 (rent, 1,906
   rows) and 147 (18,470 rows) are both =Unité= in the file, so only =SourceUnitCode= separates them.
+- *Comparing access paths.*  =Wave=, =Country= and =Feature= each name the item =j=.
+  Match on =price_obs= when comparing readers.  The country reader normalizes =u= on
+  73,594 rows, including 39,462 changes from =kg= to =Kg=.  Both =SourceUnit= and
+  =SourceUnitCode= agree on all 175,352 rows.
 - *Matching =food_acquired=.*  44,913 of the 137,048 food rows have a =(j, u)= pair it serves in this
   wave: 37,023 in =Kg= and 7,890 in =Litre=.  It has no =Gramme=, =Unité=, =Tas=, =Boite=,
   =Bouteille=, =Paquet= or =Flacon=, and its =Sachet= is on other items.  Its counted units mostly carry
@@ -6368,6 +6412,42 @@ produced 14,866 and inkind 4,187 rows, every one with a positive quantity,
 a physical unit and no =Expenditure=.  (2018-19: 15,714 / 16,413; 2021-22:
 12,607 / 16,886 -- unchanged, already disclosed.)
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (XOF) | Amount |
+|-
+| Before the quantity checks | 512,847,510.90 |
+| After checking purchases | 512,848,472.33 |
+| After both checks | 483,220,028.04 |
+
+- Excluding 31 purchases changes 43 median prices, all in 2014-15,
+  adding 961.43 to the total. One row worth 18.92 loses its own
+  price. With median fallback that row receives a price, 22 prices
+  change and the total rises by 3,402.51.
+- The recipient rule flags 25 high quantities, all in 2014-15 (20
+  produced and 5 received in kind, ranging from 700 to 6,000). The
+  24 with a median price account for 29,628,444.29. Six had an own
+  price worth 4,740,000 together. With median fallback the amount
+  removed is 31,121,777.62. The two later rounds are unchanged.
+- The =tests/test_gh1983_mali_food_live.py= pin of the 2014-15 =Feature=
+  total under =median_price= moves with the recipient rule: 108,528 ->
+  108,506 rows, XOF 253,256,251.59 -> 223,627,807.30.
 
 * 2026-12-11 -- crop_production: 2017-18 =s7fq13b= is served, through EAC-I's own fold (GH #1436, R39 a)
 

@@ -357,6 +357,8 @@ OTHER = {
                      'last_purchase_screen', 'section_7b_unit_labels', 'attach_attrs',
                      'ehcvm_unit_weight_spread', 'load_spine', 'load_not_served',
                      'report_not_served'], 'one country, named'),
+    'merge_valuation_attrs': 'tests/test_pooled_country_transforms.py::'
+                             'test_valuation_records_stay_with_their_country',
     **dict.fromkeys(['merge_unit_kg_attrs', 'merge_attrs', 'valuation_inputs',
                      'quantity_reports', 'conversion_targets'], 'records, keyed by country'),
     **dict.fromkeys(['read_holdout', 'check_shipped_factors', 'check_valuation',
@@ -386,6 +388,17 @@ def test_every_public_function_is_classified():
     gone = sorted(set(listed) - names - {'panel_attrition'})
     assert not gone, GONE.format(names=', '.join(gone))
     assert len(listed) == len(set(listed))
+
+
+@pytest.mark.parametrize('key', sorted(T.VALUATION_CARRIED_ATTRS))
+def test_valuation_records_stay_with_their_country(key):
+    """Feature merges country records from frames and plain attrs mappings."""
+    first = pd.DataFrame()
+    first.attrs[key] = {'A': {'rows': 3}}
+    second = {key: {'B': {'rows': 7}}}
+    expected = {'A': {'rows': 3}, 'B': {'rows': 7}}
+    assert T.merge_valuation_attrs([first, {}, second], key) == expected
+    assert T.merge_valuation_attrs([second, first], key) == expected
 
 
 def test_every_module_is_placed():

@@ -8675,6 +8675,42 @@ labels say "How much came from own-production? QUANTITY", and its only
 money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
 weaker tier of its files.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (MWK) | Amount |
+|-
+| Before the quantity checks | 1,172,889,547.51 |
+| After checking purchases | 1,172,927,034.72 |
+| After both checks | 1,140,554,080.79 |
+
+- Excluding 507 purchases changes 421 median prices across six waves,
+  including 156 in 2024-25, adding 37,487.21 to the total. Two rows
+  worth 180,001 together lose their own price in 2024-25. With median
+  fallback both receive a price, 404 prices change and the total falls
+  by 141,211.79.
+- The recipient rule flags 66 acquisitions (32 high and 34 low, of
+  which 51 were in kind and 15 produced). There are 8 in 2004-05,
+  8 in 2010-11, 12 in 2013-14, 2 in 2016-17, 14 in 2019-20 and 22
+  in 2024-25. The 64 with a median price account for 32,372,953.93,
+  including 29,518,944.76 in 2024-25. Six had an own price, all in
+  2024-25, worth 6,806,850 together. With median fallback the amount
+  removed is 29,754,802.72.
 
 * 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
 
@@ -9246,3 +9282,25 @@ What is peculiar here:
 
 Published kilograms of 2019-20: 402,567 -> 297,110; =food_quantities= in kilograms 584,670 -> 479,755.  Pinned by
 =tests/test_malawi_other_unit_text.py=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  This supersedes "No =Derivation= key is stamped" in the
+2026-12-11 entry (GH #1934).
+
+- /Family/: =::plot_labor::weeks-times-days=.  D42 / 43 / 44 list each member's weeks,
+  days per week and hours per day, so =PersonDays= is weeks x days per week.  The config
+  comments, a docstring and GH #2142's table called it "days x #people"; no head count
+  enters.  The forms of all four waves say "How many weeks did each household member
+  work?" and "... how many days did each household member work per week?".
+- /Hired/ and /other/: =::plot_labor::member-day-sum=, the days of men, women and
+  children.  =derivation_inputs= gives those cells again as =<name>_summed=: blank where
+  the builder used the form's other question (D46 against D47 / 48, D50 against D52 / 54).
+- 73 hired rows are served 0 days beside a wage (11 in 2013-14, 62 in 2016-17).  Each
+  has a recorded 0, so it carries the key; no row in the four waves has a wage and no day.
+- The builder multiplies days per week above 7 by the recorded weeks.  This affects
+  74 cells in 2010-11, 11 in 2013-14, 543 (Cross_Sectional) and 159 (Panel) in
+  2016-17, and 497 (Cross_Sectional) and 131 (Panel) in 2019-20.  All 543 such
+  cells in the 2016-17 cross-section have positive weeks and contribute 38,124
+  person-days.

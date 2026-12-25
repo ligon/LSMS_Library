@@ -60,8 +60,12 @@ Most food rows still cannot be matched to `food_acquired` on both `j` and `u`. I
 Mali 44,913 of 137,048 can, all in `Kg` or `Litre`. `food_acquired` gives most
 other units a size, such as `Tas (Petit)`, and this file records none.
 
-`Country('Mali')['2021-22'].market_prices()`, the single-wave form, names the
-item level `i` instead of `j`. Use `Country('Mali').market_prices()`.
+`Country('Mali')['2021-22'].market_prices()` names the item level `j`,
+as do the country and pooled calls. If you saved a single-wave extract
+with the earlier name `i`, rename that level to `j` before combining it
+with a new extract. The country call also standardises some unit spellings
+(for example `kg` becomes `Kg`). Use `SourceUnit` and `SourceUnitCode` for
+the original labels and codes.
 
 `attrs` carries the household survey's population and sampling records, as on
 every table of the country. They do not describe how these prices were
