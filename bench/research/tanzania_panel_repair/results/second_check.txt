@@ -1,0 +1,15 @@
+cut cut links 86 sex-age agreement (86, 0.236) | links new 19 (19, 0.908) | links kept (6542, 0.94) | same rounds paired at random (4731, 0.267)
+    2010-11 2012-13 cut (15, 0.326) new (3, 0.733) kept (2889, 0.952)
+    2012-13 2014-15 cut (70, 0.221) new (16, 0.951) kept (486, 0.946)
+   cut links where two or more persons agree by sex and age 18 [('3002-001', '3002-001', (3, 4)), ('3261-001', '3261-001', (3, 4)), ('3035-001', '3035-001', (2, 3)), ('2318-001', '2318-001', (2, 10)), ('1803005002049201', '2948-001', (2, 8)), ('0901010003003901', '1500-001', (2, 3)), ('0701008005002401', '0771-001', (3, 4)), ('0718-010', '0718-010', (2, 5)), ('2771-001', '0623-001', (2, 9)), ('1568-001', '0335-001', (2, 5)), ('1077-001', '0251-001', (2, 6)), ('5301016318001701', '3545-001', (2, 3))]
+   new links where none agree [((('2012-13', '0598-001'), ('2014-15', '0152-001')), (0, 2), 2)]
+   nobody-shared pairs left 24 of which not explained by a chain of links that each share someone 0
+   heads {('2012-13', 'new', 'head is in the holder'): 3, ('2012-13', 'freed', 'head not interviewed'): 14, ('2012-13', 'freed', 'head is in the holder'): 1, ('2014-15', 'new', 'head is in the holder'): 19, ('2014-15', 'freed', 'head not interviewed'): 15, ('2014-15', 'freed', 'head is in the holder'): 9}
+add cut links 86 sex-age agreement (86, 0.236) | links new 80 (80, 0.886) | links kept (6542, 0.94) | same rounds paired at random (4711, 0.258)
+    2010-11 2012-13 cut (15, 0.326) new (52, 0.859) kept (2889, 0.952)
+    2012-13 2014-15 cut (70, 0.221) new (28, 0.943) kept (486, 0.946)
+   cut links where two or more persons agree by sex and age 18 [('3002-001', '3002-001', (3, 4)), ('3261-001', '3261-001', (3, 4)), ('3035-001', '3035-001', (2, 3)), ('2318-001', '2318-001', (2, 10)), ('1803005002049201', '2948-001', (2, 8)), ('0901010003003901', '1500-001', (2, 3)), ('0701008005002401', '0771-001', (3, 4)), ('0718-010', '0718-010', (2, 5)), ('2771-001', '0623-001', (2, 9)), ('1568-001', '0335-001', (2, 5)), ('1077-001', '0251-001', (2, 6)), ('5301016318001701', '3545-001', (2, 3))]
+   new links where none agree [((('2012-13', '0598-001'), ('2014-15', '0152-001')), (0, 2), 2), ((('2010-11', '0801020318005502'), ('2012-13', '1368-001')), (0, 1), 1), ((('2010-11', '5302006001001402'), ('2012-13', '3631-001')), (0, 1), 1)]
+   nobody-shared pairs left 23 of which not explained by a chain of links that each share someone 0
+   heads {('2012-13', 'new', 'head is in the holder'): 52, ('2012-13', 'freed', 'head not interviewed'): 14, ('2012-13', 'freed', 'head is in the holder'): 1, ('2014-15', 'new', 'head is in the holder'): 31, ('2014-15', 'freed', 'head not interviewed'): 15, ('2014-15', 'freed', 'head is in the holder'): 9}
+recorded previous household is not the one sharing most persons 20 among changed households []

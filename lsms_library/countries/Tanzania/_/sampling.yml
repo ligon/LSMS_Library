@@ -58,7 +58,9 @@ Sampling:
       cluster_id_continuity: wave-scoped
       cluster_id_note: |-
         UPD4 round 3 has 82 one-to-one changes in linked cluster IDs.
-        Measured 2026-10-19: 591 of 2,904 linked households change `v`.
+        Measured 2026-12-24: 588 of 2,893 linked households change `v`
+        (591 of 2,904 before GH #2425 cut the links that joined
+        different households).
         The raw upd4_hh_a.dta tracking-line layer shows 1,565 of 7,082
         lines changing across 83 distinct ID pairs, 81 last-digit-only,
         and one earlier cluster ID mapping to multiple later IDs.
@@ -73,13 +75,14 @@ Sampling:
       source_file: 'lsms_library/countries/Tanzania/2008-15/Data/upd4_hh_a.dta'
       locator: 'clusterid by (UPHI, round), round 2 vs round 3; CONTENTS.org "Cluster id renumbering at round 3 (GH #942)"'
       cluster_id_measurement:
-        linked_households: 2904
-        households_changed: 591
+        linked_households: 2893
+        households_changed: 588
         clusters_renumbered: 82
         note: |-
-          Historical measurement recorded 2026-10-19, ported without
-          remeasurement: 591 of 2,904 linked households changed `v`, in
-          82 strict one-to-one changes of IDs. This counts linked ID
+          Re-measured 2026-12-24 after GH #2425: 588 of 2,893 linked
+          households change `v`, in the same 82 strict one-to-one
+          changes of IDs as before (then 591 of 2,904). One link rests
+          on no shared person number (0771-001). This counts linked ID
           pairs, not physically unchanged PSUs. NBS documents fieldwork
           regrouping across EAs, but no household-movement classifier
           has been applied and no net-of-movers count is recorded.
@@ -88,11 +91,12 @@ Sampling:
         source_type: derived-from-data
         confidence: high
         locator: >-
-          lsms_library/countries/Tanzania/_/sampling.yml@79f5979cf8022e64928c5150950dfb00456994da,
-          2012-13 panel.cluster_id_note; same country's CONTENTS.org,
-          "Cluster id renumbering at round 3 (GH #942)" (measured 2026-10-19
-          through Country("Tanzania").sample()); GH #1135 H3 table
-          (2,904 linked, 591 change), preserved in reviewed source
+          Country("Tanzania").sample(), 2026-12-24; CONTENTS.org, "Cluster id
+          renumbering at round 3 (GH #942)" and "household links that joined
+          different households are cut (GH #2425)".  The earlier counts (2,904
+          linked, 591 change):
+          lsms_library/countries/Tanzania/_/sampling.yml@79f5979cf8022e64928c5150950dfb00456994da
+          and the GH #1135 H3 table, reviewed source
           f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2014-15':
@@ -113,44 +117,42 @@ Sampling:
         Partial, with some earlier IDs appearing again. Of the 82
         one-to-one ID changes in round 3, 12 round-2 IDs reappear for
         linked households (58 households). Six of the 82 round-3 IDs
-        still occur in 2014-15, but no linked household keeps one. The
-        other non-reverting households (10, in 8 clusters) carry
-        new-format IDs. Of 556 linked households, 521 have `v` on both
-        sides, and 413 of those keep it. A further 35 link to refresh
-        IDs, a linkage itself unverified because rounds 3 and 4 reuse
-        1,857 r_hhid strings. This wave pools the Extended Panel
-        (tracked) with a newly drawn Refresh sample.
+        still occur in 2014-15, but no linked household keeps one. Of
+        502 linked households, 468 have `v` on both sides, and 410 of
+        those keep it. All 502 are Extended Panel households and share
+        a person across the two rounds: GH #2425 cut the links that
+        joined different households, among them 35 to the Refresh sample
+        made by reused r_hhid strings (rounds 3 and 4 share 1,857).
+        This wave pools the Extended Panel (tracked) with a newly drawn
+        Refresh sample.
       source_type: derived-from-data
       confidence: medium
       source_file: null
-      locator: 're-measured 2026-10-19 through Country("Tanzania").sample(); CONTENTS.org "Cluster id renumbering at round 3 (GH #942)"'
+      locator: 're-measured 2026-12-24 through Country("Tanzania").sample(); CONTENTS.org "Cluster id renumbering at round 3 (GH #942)"'
       cluster_id_measurement:
-        linked_households: 521
-        households_changed: 108
-        clusters_renumbered: 35
+        linked_households: 468
+        households_changed: 58
+        clusters_renumbered: 12
         note: |-
-          Historical counts recorded 2026-10-19, with the strict-ID oracle
-          count recorded 2026-10-23; ported without remeasurement. Of 556
-          linked households, 521 had `v` on both sides: 413 kept it and
-          108 changed. These changes mixed 12 round-3 clusters returning
-          to their round-2 id (58 households), 10 households in 8 clusters
-          taking new-format ids, and 35 linked to refresh-sample ids.
-          That refresh linkage was itself unverified because rounds 3
-          and 4 reuse r_hhid strings. The reviewed strict-ID oracle counted
-          35 of 57 earlier ids as one-to-one renumberings; the other 22
-          split. This partly unverified linkage warrants medium confidence.
-          No net-of-movers count is recorded.
+          Re-measured 2026-12-24 after GH #2425. Of 502 linked households,
+          468 have `v` on both sides: 410 keep it and 58 change, all in
+          the 12 round-3 clusters that return to their round-2 id. Before,
+          521 of 556 had `v` on both sides and 108 changed, in 35 strict
+          one-to-one renumberings; the other 50 changes were links that
+          joined different households: 35 to Refresh ids and 15 to other
+          Extended households with the same number. No net-of-movers count
+          is recorded.
         source_type: derived-from-data
-        confidence: medium
+        confidence: high
         locator: >-
+          Country("Tanzania").sample(), 2026-12-24; CONTENTS.org, "Cluster id
+          renumbering at round 3 (GH #942)" and "household links that joined
+          different households are cut (GH #2425)".  The earlier counts (521
+          linked, 108 change, 35 renumbered):
           lsms_library/countries/Tanzania/_/sampling.yml@79f5979cf8022e64928c5150950dfb00456994da,
-          2014-15 panel.cluster_id_note (re-measured 2026-10-19 through
-          Country("Tanzania").sample()); same country's CONTENTS.org,
-          "Cluster id renumbering at round 3 (GH #942)"; GH #1135 H3 table
-          (521 linked, 108 change); historical clusters_renumbered:
-          slurm_logs/isa_backlog_2026-10-21/1135-measurement-record/oracle.json
-          (strict_k, Tanzania 2012-13->2014-15, measured 2026-10-23),
-          preserved in reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
+          the GH #1135 H3 table, and
+          slurm_logs/isa_backlog_2026-10-21/1135-measurement-record/oracle.json,
+          reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2019-20':
     served_strata:

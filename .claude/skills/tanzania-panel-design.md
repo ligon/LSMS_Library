@@ -31,19 +31,32 @@ by design, not a data error.  `panel_attrition()` will show 0 in the
 
 ## Split-off detection
 
-Within the 2008-15 multi-round data, household splits are identified
-by the r_hhid suffix:
+The suffix of a 2008-15 `r_hhid` (`01` in round 2, `001` in rounds 3-4)
+says that the household holds **member 1 of the household it came from**.
+It does **not** say that it is the original household: a split-off that
+took member 1 along has it, and an original household that lost member 1
+does not. (`_is_primary_hhid` in `tanzania.py` calls it "primary"; that
+file is pinned by a digest.) The previous household's number and the
+original / split-off status are on the round's own cover (`hh_a09`,
+`hh_a10`).
 
-- **Round 2** (16-digit): suffix `01` = primary, `02`+ = split-off
-- **Rounds 3-4** (NNNN-NNN): suffix `001` = primary, others = split-off
+`map_08_15()` links the `01` / `001` households to their 2008-09
+household, split-offs among them (`...-s02`). Others start as new
+households, and so do the later rounds of a split-off that is served
+under its own number, although their people were interviewed before.
 
-`map_08_15()` in `tanzania.py` only links primary households backward;
-split-offs start as new households.
+`map_08_15()` ranks households afresh in every round, and rounds 3 and 4
+reuse 1,857 numbers, so its links from 2012-13 on are corrected by
+`repair_2008_15()` in `panel_ids.py` (GH #2425): an id stays with a
+household only if it shares a person with the last holder. A 2012-13
+number that 2014-15 gave to an unrelated household is served as
+`Y3-NNNN-NNN`. Details: `Tanzania/_/CONTENTS.org`, `#panel-links-2425`.
 
 ## ID chain through updated_ids
 
 - Extended panel: `sdd_hhid` -> `y4_hhid` (0001-001 format) ->
-  `r_hhid` (2014-15) -> chained to base UPHI-derived ID
+  `r_hhid` (2014-15) -> chained to the id served in 2014-15 (a 2008-09
+  number, or the household's own where it has no earlier link)
 - Refresh panel: `y5_hhid` -> `y4_hhid` (1000-001 format) ->
   `r_hhid` in 2014-15 (first appearance, no further chaining)
 
