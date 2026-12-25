@@ -745,3 +745,43 @@ def test_an_expanded_missing_wave_cannot_veto_a_requested_empty(survey, manual):
     assert L.read_parquet_cache_waves(survey.cache) == [BAD]
     survey.fault = None
     assert len(survey.load([BAD, EMPTY], country=country)) == 1
+
+
+@pytest.mark.parametrize('peer', [
+    'narrow', 'unmarked', 'empty', 't_column', 'foreign_wave', 'direct',
+])
+def test_only_the_requested_wave_can_satisfy_a_fallback(survey, monkeypatch, peer):
+    survey.script()
+    survey.fault = 'missing'
+    (survey.country_path / BAD / '_/Makefile').write_text('# fake target\n')
+    target = survey.cache.parent.parent / BAD / '_/facts.parquet'
+    calls = []
+
+    def write(path, label, **kwargs):
+        frame = pd.DataFrame({'t': [label], 'i': ['synthetic'], 'x': [float(label)]})
+        frame = frame.set_index(['t', 'i'])
+        if peer == 'empty' and path == survey.cache:
+            frame = frame.iloc[:0]
+        if peer == 't_column' and path == survey.cache:
+            frame = frame.reset_index('t')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        L.to_parquet(frame, path, absolute_path=True, **kwargs)
+
+    def produce(argv, *args, **kwargs):
+        calls.append(argv[0])
+        if len(calls) == 1:
+            if peer == 'foreign_wave':
+                write(target, GOOD)
+            elif peer == 'direct':
+                write(survey.cache, BAD)
+            else:
+                write(survey.cache, GOOD, cache_waves=[GOOD] if peer == 'narrow' else None)
+        elif argv[0] != 'make':
+            write(target, BAD)
+        return subprocess.CompletedProcess(argv, 0, stderr='')
+
+    monkeypatch.setattr(C.subprocess, 'run', produce)
+    got = survey.load([GOOD, BAD])
+    assert got.groupby(level='t').x.sum().to_dict() == {GOOD: float(GOOD), BAD: float(BAD)}
+    assert (calls == ['make']) == (peer == 'direct')
+    assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]

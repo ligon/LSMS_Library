@@ -9248,6 +9248,7 @@ class Country:
             # on a wave fallback. A failed recipe can leave a wave file
             # that a later, unrelated no-op target must not certify (#1748).
             country_output = unique_candidates[-1]
+            initial_wave = output_identity(unique_candidates[0]) if legacy_wave else None
 
             def prior_output():
                 return ({path: output_identity(path) for path in unique_candidates}
@@ -9258,11 +9259,18 @@ class Country:
                     current = output_identity(candidate)
                     if current is None:
                         continue
-                    produced = current != prior.get(candidate)
+                    # A mixed PP/PH request can legitimately reuse its
+                    # shared physical output (#1829). A file first written
+                    # by an intervening failed recipe cannot qualify.
+                    sibling = (legacy_wave and candidate != country_output
+                               and current == initial_wave)
+                    produced = sibling or current != prior.get(candidate)
                     if legacy_wave and not produced:
-                        continue  # keep trying later targets and the private handoff
-                    return candidate, produced
-                return None
+                        continue
+                    answer = read_output(candidate, produced)
+                    if answer is not None:
+                        return answer
+                return None  # keep trying later targets and the private handoff
 
             if makefile_path is None and script_path is None:
                 warnings.warn(f"No Makefile or script found for {self.name}/{wave or '_'} {method_name}.")
@@ -9313,7 +9321,7 @@ class Country:
                                           wave_folder if wave_only else None)
                 return env
 
-            def try_make(make_dir: Path) -> tuple[Path, bool] | None:
+            def try_make(make_dir: Path):
                 if make_dir is None or not (make_dir / "Makefile").exists():
                     return None
                 makefile = make_dir / "Makefile"
@@ -9406,7 +9414,7 @@ class Country:
                         return output
                 return None
 
-            def try_script(script: Path, retained: Path | None = None) -> tuple[Path, bool] | None:
+            def try_script(script: Path, retained: Path | None = None):
                 if script is None or not script.exists():
                     return None
                 python_bin = sys.executable or "python3"
@@ -9420,7 +9428,7 @@ class Country:
                 subprocess.run([python_bin, str(script)], cwd=script.parent, check=True, env=env)
                 logger.info(f"Python fallback executed for {script.parent.name}.{method_name}.")
                 if retained is not None and retained.is_file():
-                    return retained, True
+                    return read_output(retained, True, retained=True)
                 return produced_candidate(prior)
 
             # Pre-warm the DVC cache for this feature's source files
@@ -9436,51 +9444,55 @@ class Country:
             if build_root is None:
                 warm_script_sources(method_name, wave=wave)
 
-            def read_output(output: tuple[Path, bool]):
-                output_path, output_produced = output
+            def read_output(output_path, produced, *, retained=False):
                 if _path_only:
                     return output_path
                 if output_path.suffix == ".json":
                     with open(output_path, "r", encoding="utf-8") as json_file:
-                        return result(json.load(json_file), output_produced)
-                if legacy_wave and output_path == country_output:
-                    # Another caller can publish a different subset while
-                    # this wave's script runs. Read the coverage and rows
-                    # from one descriptor. A producer may also write a new
-                    # country file without a manifest (#1590).
+                        return result(json.load(json_file), produced)
+                country_candidate = legacy_wave and output_path == country_output
+                footer = None
+                if country_candidate:
+                    # A peer may publish a different subset during our
+                    # invocation. Check coverage and rows on one descriptor.
+                    # Newly written country files can lack a manifest (#1590).
                     with output_path.open("rb") as stream:
                         footer = _CountryCacheFooter(stream)
                         covered = footer._country_coverage_manifest()
                         if covered is not None and str(wave) not in covered:
-                            return result(None)
+                            return None
                         df_local, error, _ = _read_open_country_parquet_cache(output_path, stream)
                         if error is not None:
                             raise error
-                        _replay_wave_stamp(output_path, self.name, method_name, wave,
-                                           footer=footer, physical_rows=len(df_local))
-                    mapped = map_index(df_local)
-                    if (covered is None and len(mapped) and 't' in mapped.index.names
-                            and str(wave) not in set(map(str, mapped.index.unique('t')))):
-                        return result(None)
-                    return result(mapped, output_produced)
-                df_local = get_dataframe(str(output_path))
-                # GH #868: a wave script's grain report exists only in its stamp.
-                _replay_wave_stamp(output_path, self.name, method_name, wave)
+                else:
+                    df_local = get_dataframe(str(output_path))
                 mapped = map_index(df_local)
-                if legacy_wave and output_path != target_path:
-                    # The only remaining candidate is the direct wave
-                    # script's private handoff. Validate its physical scope.
-                    if 't' in mapped.index.names:
-                        observed = set(map(str, mapped.index.unique('t')))
+                retained_empty = False
+                if legacy_wave:
+                    if 't' in mapped.columns and 't' not in mapped.index.names:
+                        mapped = mapped.set_index('t', append=True)
+                    has_t = 't' in mapped.index.names
+                    observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
+                    if country_candidate:
+                        if covered is None and (
+                                not len(mapped) or (has_t and str(wave) not in observed)):
+                            return None  # unmarked empty or another visit
+                    elif has_t:
+                        # An empty visit can share a physical file with its
+                        # other visits. A different folder cannot prove it.
                         if not observed <= _logical_folder_visits(self, wave_folder):
-                            return result(None)
-                        if len(mapped) == 0:
+                            return None
+                        if retained and not len(mapped):
                             present = set(mapped.columns) | set(mapped.index.names)
-                            if set(_required_scheme_columns(scheme_entry)) <= present:
-                                return result(mapped, output_produced, retained_empty=True)
-                return result(mapped, output_produced)
+                            retained_empty = (set(_declared_index_levels(scheme_entry))
+                                              <= set(mapped.index.names)
+                                              and set(_required_scheme_columns(scheme_entry)) <= present)
+                # Replay only a result this invocation will actually use.
+                _replay_wave_stamp(output_path, self.name, method_name, wave,
+                                   footer=footer, physical_rows=len(df_local))
+                return result(mapped, produced, retained_empty=retained_empty)
 
-            output: tuple[Path, bool] | None = None
+            output = None
             if makefile_path is not None:
                 output = try_make(makefile_path.parent)
 
@@ -9501,15 +9513,13 @@ class Country:
                             prefix=_WAVE_HANDOFF_PREFIX,
                             dir=target_path.parent.absolute()) as tmp:
                         output = try_script(script_path, Path(tmp) / target_path.name)
-                        if output is not None:
-                            return read_output(output)
                 else:
                     output = try_script(script_path)
 
             if output is None:
                 logger.warning(f"Data file {target_path} still missing after running fallbacks.")
                 return result(None)
-            return read_output(output)
+            return output
 
         def private_raw_inputs(root, extra_tables=()):
             # The manifest omits sources already covered by wave hashes;

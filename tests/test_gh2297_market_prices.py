@@ -258,6 +258,7 @@ class TestDelivered:
         wave = ll.Country('Mali')['2021-22'].market_prices()
         assert list(wave.index.names) == INDEX and len(wave) == len(df)
         assert wave.index.is_unique
+
         def by_row(frame):
             return frame.reset_index().set_index('price_obs').sort_index()
 
@@ -268,5 +269,6 @@ class TestDelivered:
                                       check_dtype=False, check_exact=True)
         feat = ll.Feature('market_prices')(['Mali'])
         assert list(feat.index.names) == ['country', *INDEX, 'currency']
+        assert all('id_converted' not in frame.attrs for frame in (wave, df, feat))
         flat = feat.droplevel(['country', 'currency'])
         pd.testing.assert_frame_equal(flat, df, check_index_type=False)
