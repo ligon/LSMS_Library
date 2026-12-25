@@ -142,6 +142,13 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     monkeypatch.chdir(root / wave / '_')
     monkeypatch.syspath_prepend(str(root / '_'))
     monkeypatch.delitem(sys.modules, country.lower(), raising=False)
+    if country == 'CotedIvoire':
+        # GH #2214: the country module pins seventeen lines of the released files, and a pin
+        # its file does not hold raises; these source-shaped lines hold none of them.
+        import importlib
+        module = importlib.import_module('cotedivoire')
+        monkeypatch.setattr(module, 'HERBICIDE_PURCHASES', {})
+        monkeypatch.setattr(module, 'SACK_PRICE_PAYMENTS', {})
     try:
         runpy.run_path(str(root / wave / '_' / 'plot_inputs.py'),
                        run_name='__gh1123_regression__')
@@ -260,6 +267,15 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
         unknown = pd.Series(False, index=raw.index)
     purchased = raw['s16bq08'].map({1: True, 2: False})
     qpur = pd.to_numeric(raw['s16bq09a'], errors='coerce')
+    if (country, wave) == ('CotedIvoire', '2018-19'):
+        # GH #2214 (maintainer, 2026-12-24): 761/3's herbicide purchase is served at a
+        # thousandth, a registered derivation pinned in the country module.
+        from lsms_library.derivations import resolve_callable
+        names = resolve_callable('lsms_library.countries.CotedIvoire._.cotedivoire:'
+                                 'derive_herbicide_purchase_thousandfold').__globals__
+        mask = names['_pinned_lines'](raw, names['HERBICIDE_PURCHASES'][wave], wave, 'test')
+        assert int(mask.sum()) == 1
+        qpur = qpur.mask(mask, qpur / 1000)
     gift = raw['s16bq05'].map({1: True, 2: False})
     qgift = pd.to_numeric(raw['s16bq07a'], errors='coerce')
     keep = ~(qty.isna() & purchased.isna() & qpur.isna() & gift.isna() & qgift.isna()

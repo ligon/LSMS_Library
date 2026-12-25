@@ -20,8 +20,10 @@ answers under Purchased / Quantity_purchased; they now ride in
 Received_as_gift / Quantity_received_as_gift, as Senegal 2021-22 (GH #1483)
 serves them.  Each acquisition unit is decoded from its OWN value labels and
 served in the vocabulary the API serves `u` in (ehcvm.served_unit_labels).
-`u` still describes the quantity USED.  s16bq09c (purchase value) is not
-read.  See _/CONTENTS.org.
+`u` still describes the quantity USED.
+s16bq09c, the CFA paid for the quantity bought, is Value_purchased (GH #2214, on
+Niger's ruling U11): as recorded, monetary, never masked with a quantity code, and
+never a reason to serve a row.  See _/CONTENTS.org.
 
 We keep s16bq02==1 (applied) rows.  The EHCVM roster has NO crop column —
 the seed's crop is embedded in the input-type label ('Semences de petit
@@ -117,7 +119,7 @@ def _finish_plot_inputs(df, t):
     2018-19 line lacks a unit, so the fill serves 0 rows today) — so neither
     index level is null and no row is lost to the framework's NaN-key
     duplicate collapse."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased', 'Quantity_received_as_gift']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -137,7 +139,7 @@ def _finish_plot_inputs(df, t):
     df['u'] = df['u'].astype('string').fillna('Unknown')
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
-            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift',
             'Unit_received_as_gift']
     df = df[[c for c in keep if c in df.columns]]
@@ -172,6 +174,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,
