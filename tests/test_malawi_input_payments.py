@@ -8,6 +8,10 @@ missing there.  A blank payment is missing and a recorded 0 is 0.  A purchase re
 after "No, did not buy" keeps that No and is marked.  Seed bought without a coupon (Module
 H) already had rows; ``Value_purchased`` repeats their ``Acquisition_value``.
 
+Payments are served as recorded but for two registered corrections: 55 entered in thousands of
+kwacha (``THOUSANDS``) are served times 1,000, and a Module F purchase that repeats a coupon
+purchase (20) keeps no payment, quantity or unit.
+
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased``
 (``requires_s3``) finds every purchase in the released files again, without the builder,
 and compares it with the served row that names its release row and field.
@@ -68,12 +72,13 @@ UNITS = {1: 'Gram', 2: 'Kilogramme', 3: '2 kg Bag', 4: '3 kg Bag', 5: '5 kg Bag'
          6: '10 kg Bag', 7: '50 kg Bag', 8: 'Liter', 9: 'Milliliter', 10: 'Bucket',
          11: 'Wheelbarrow', 12: 'Ox-Cart', 13: 'Other (Specify)'}
 # wave -> (rows, rows with a payment, payments of 0, kwacha, "Yes" with nothing recorded,
-#          recorded after a No).  Counted in the released files, not in the build.
-COUNTS = {'2010-11': (6849, 6833, 0, 53324612.0, 0, 2),
+#          recorded after a No).  Counted in the released files, not in the build, with the two
+#          corrections; a repeated coupon purchase is not a "Yes" with nothing recorded.
+COUNTS = {'2010-11': (6849, 6825, 0, 53328602.0, 0, 2),
           '2013-14': (2488, 2481, 33, 43168695.0, 3, 4),
-          '2016-17': (9300, 8770, 103, 207440004.0, 524, 1558),
-          '2019-20': (10593, 10590, 119, 269140614.0, 1, 0),
-          '2024-25': (10061, 10059, 78, 891658418.0, 0, 0)}
+          '2016-17': (9300, 8761, 103, 207626885.0, 524, 1558),
+          '2019-20': (10593, 10589, 119, 269456792.0, 1, 0),
+          '2024-25': (10061, 10057, 78, 893686343.0, 0, 0)}
 COUPON_COUNTS = {'2010-11': (11092, 11088, 348, 5177990.0, 0, 0),
                  '2013-14': (3036, 3031, 590, 1041661.0, 0, 0),
                  '2016-17': (6215, 6213, 953, 11687554.0, 0, 73),
@@ -87,6 +92,29 @@ SEED_ADDED = {'2010-11': (28, 13, 14), '2013-14': (22, 23, 2), '2016-17': (137, 
 NO_INPUT = {'2010-11': (34, 0), '2013-14': (27, 1), '2016-17': (1, 0), '2024-25': (39, 0)}
 NO_INPUT_KEY = 'Malawi::plot_inputs::purchase-line-no-input'
 TEXT_KEY = 'Malawi::plot_inputs::coupon-seed-from-text'
+SMALL_KEY = 'Malawi::plot_inputs::payment-in-thousands'
+REPEATED_KEY = 'Malawi::plot_inputs::coupon-purchase-repeated'
+# The 55 payments in thousands of kwacha: (wave, release file) -> {release row: payment as recorded}.
+THOUSANDS = {
+    ('2010-11', 'Full_Sample/Agriculture/ag_mod_f.dta'): {24783: 5, 24784: 5},
+    ('2016-17', 'Cross_Sectional/ag_mod_f.dta'): {
+        18349: 15, 48105: 52, 56171: 42, 56303: 29, 71370: 26, 83275: 11, 111451: 32},
+    ('2016-17', 'Panel/ag_mod_f_16.dta'): {20718: 12},
+    ('2019-20', 'Cross_Sectional/ag_mod_f.dta'): {
+        5221: 21, 18733: 51, 22216: 6, 61333: 55, 77629: 63, 103045: 23, 104413: 69},
+    ('2019-20', 'Panel/ag_mod_f_19.dta'): {22082: 23, 22685: 11},
+    ('2024-25', 'Cross_Sectional/ag_mod_f.dta'): {
+        16153: 40, 17761: 150, 17764: 150, 31600: 36, 33025: 86, 39529: 40, 52141: 8, 56641: 255,
+        59536: 30, 64849: 24, 64852: 24, 69735: 223, 70420: 86, 76501: 330, 78880: 30, 82777: 80,
+        82837: 16, 85552: 12, 90148: 140, 90400: 31, 109021: 96},
+    ('2024-25', 'Panel/ag_mod_f_24.dta'): {5425: 65, 14197: 35, 14200: 30, 14404: 42, 15913: 16},
+    ('2016-17', 'Cross_Sectional/ag_mod_h.dta'): {14684: 10},
+    ('2019-20', 'Cross_Sectional/ag_mod_h.dta'): {2221: 12, 16132: 12},
+    ('2024-25', 'Cross_Sectional/ag_mod_h.dta'): {
+        5614: 21, 6876: 13, 16392: 7, 18637: 12, 20925: 8, 23199: 4},
+    ('2024-25', 'Panel/ag_mod_h_24.dta'): {1146: 20}}
+REPEATED = {'2010-11': 8, '2013-14': 0, '2016-17': 9, '2019-20': 1, '2024-25': 2}
+KG = {'Gram': 0.001, 'Kilogramme': 1, '2 kg Bag': 2, '3 kg Bag': 3, '5 kg Bag': 5, '10 kg Bag': 10, '50 kg Bag': 50}
 
 
 def _module():
@@ -236,7 +264,9 @@ class TestSynthetic:
                             'Quantity_purchased': [2.0], 'Unit_purchased': pd.array(['Gram'], dtype='string'),
                             'Value_purchased': pd.array([3.0], dtype='Float64'),
                             'Carrier_role': pd.array([pd.NA], dtype='string'),
-                            'Binding_status': pd.array([pd.NA], dtype='string')},
+                            'Binding_status': pd.array([pd.NA], dtype='string'),
+                            'Derivation': pd.array([pd.NA], dtype='string'),
+                            'Acquisition_value': pd.array([3.0], dtype='Float64')},
                            index=pd.MultiIndex.from_tuples([('2016-17', 'H', 'p', 'Seed', 'Maize', 'kg', 'g')],
                                                            names=new.index.names))
         out = mwi._append_input_purchases(old, [new])
@@ -244,6 +274,58 @@ class TestSynthetic:
         assert pd.isna(out['Quantity'].iloc[1]) and out['Carrier_role'].iloc[1] == ROLE
         with pytest.raises(ValueError, match='colliding'):
             mwi._append_input_purchases(out, [new])
+
+    def _frame(self, *lines):
+        """``lines`` = [(household, input, crop, role, quantity, unit, payment)] of 2016-17."""
+        df = pd.DataFrame(lines, columns=['i', 'input', 'crop', 'Carrier_role', 'Quantity_purchased',
+                                          'Unit_purchased', 'Value_purchased'])
+        df = df.assign(t='2016-17', plot_id='Farm-level', u='Unknown', Derivation=pd.NA, Purchased=True,
+                       input_obs=[f'g{n}' for n in range(len(df))],
+                       Acquisition_value=df['Value_purchased'].where(df['Carrier_role'].eq(SEED_ROLE)))
+        text = ['i', 'input', 'crop', 'Carrier_role', 'Unit_purchased', 'Derivation']
+        num = ['Quantity_purchased', 'Value_purchased', 'Acquisition_value']
+        return df.astype({**dict.fromkeys(text, 'string'), **dict.fromkeys(num, 'Float64')}).set_index(
+            ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs'])
+
+    def test_a_named_payment_is_served_times_1000_and_no_other(self, mwi, monkeypatch):
+        monkeypatch.setattr(mwi, 'PAYMENTS_IN_THOUSANDS', {'2016-17': {'Urea Fertilizer': {'H': 12}, 'Maize': {'H': 7}}})
+        n = '(not crop-specific)'
+        old = self._frame(('H', 'Urea Fertilizer', n, ROLE, 25, 'Kilogramme', 12),
+                          ('H', 'Seed', 'Maize', SEED_ROLE, None, None, 7),
+                          ('H', 'Urea Fertilizer', n, ROLE, 25, 'Kilogramme', 9000),      # another payment
+                          ('H', 'Seed', 'Beans', SEED_ROLE, None, None, 7),               # another crop
+                          ('J', 'Urea Fertilizer', n, ROLE, 25, 'Kilogramme', 12),        # another household
+                          ('H', 'Urea Fertilizer', n, COUPON, 50, 'Kilogramme', 12))      # with a coupon
+        out = mwi._correct_input_payments(old)
+        assert out['Value_purchased'].tolist() == [12000, 7000, 9000, 7, 12, 12]
+        assert out['Acquisition_value'].tolist() == [pd.NA, 7000, pd.NA, 7, pd.NA, pd.NA]
+        assert out['Derivation'].tolist() == [SMALL_KEY] * 2 + [pd.NA] * 4
+        moved = ['Value_purchased', 'Acquisition_value', 'Derivation']
+        pd.testing.assert_frame_equal(out.drop(columns=moved), old.drop(columns=moved))
+        with pytest.raises(mwi.InputPaymentError, match='1 rows of 2016-17, reviewed 2'):
+            mwi._correct_input_payments(old.iloc[1:])
+        assert not issubclass(mwi.InputPaymentError, (ValueError, RuntimeError, KeyError))
+
+    def test_a_repeated_coupon_purchase_counts_once(self, mwi, monkeypatch):
+        n = '(not crop-specific)'
+        old = self._frame(('H', 'Urea Fertilizer', n, ROLE, 50, 'Kilogramme', 500),
+                          ('H', 'Urea Fertilizer', n, COUPON, 1, '50 kg Bag', 500),
+                          ('H', 'Urea Fertilizer', n, ROLE, 50, 'Kilogramme', 600),       # another payment
+                          ('H', 'Urea Fertilizer', n, ROLE, 5, 'Kilogramme', 500),        # another quantity
+                          ('H', 'DAP Fertilizer', n, ROLE, 50, 'Kilogramme', 500),        # another fertilizer
+                          ('J', 'Urea Fertilizer', n, ROLE, 50, 'Kilogramme', 500),       # another household
+                          ('K', 'Urea Fertilizer', n, ROLE, 50, 'Kilogramme', 0),         # nothing paid
+                          ('K', 'Urea Fertilizer', n, COUPON, 50, 'Kilogramme', 0),
+                          ('K', 'Urea Fertilizer', n, ROLE, None, None, 500),             # no quantity
+                          ('K', 'Urea Fertilizer', n, COUPON, None, None, 500))
+        with pytest.raises(mwi.InputPaymentError, match='1 rows of 2016-17, reviewed 9'):
+            mwi._correct_input_payments(old)
+        monkeypatch.setattr(mwi, '_COUPON_PURCHASES_REPEATED', {'2016-17': 1})
+        out = mwi._correct_input_payments(old)
+        moved = ['Quantity_purchased', 'Unit_purchased', 'Value_purchased']
+        assert out.iloc[0][moved].isna().all() and out['Purchased'].iloc[0]
+        assert out['Derivation'].tolist() == [REPEATED_KEY] + [pd.NA] * 9
+        pd.testing.assert_frame_equal(out.iloc[1:].drop(columns='Derivation'), old.iloc[1:].drop(columns='Derivation'))
 
 
 def _raw(wave, name):
@@ -318,6 +400,21 @@ def _purchases_in_the_files(wave, role):
     return want, unnamed
 
 
+def _entered_in_thousands(wave, key, paid):
+    return THOUSANDS.get((wave, key[0]), {}).get(key[1]) == paid
+
+
+@functools.lru_cache(maxsize=None)
+def _repeated_in_the_files(wave):
+    """{key of a Module F line: key of the coupon line with its household, input, kg and payment}."""
+    def by_purchase(role):
+        return {(i, what, crop, round(q * KG.get(u, np.nan), 6), v): key
+                for key, (i, what, crop, _, q, u, v) in _purchases_in_the_files(wave, role)[0].items()
+                if q > 0 and v > 0 and u in KG}
+    coupon = by_purchase(COUPON)
+    return {key: coupon[k] for k, key in by_purchase(ROLE).items() if k in coupon}
+
+
 SEED_SLOTS = [('ag_h07a', 'ag_h10'), ('ag_h16a', 'ag_h19'), ('ag_h26a', 'ag_h29')]
 
 
@@ -368,32 +465,41 @@ class TestReleased:
     @pytest.mark.parametrize('wave', WAVES)
     def test_every_recorded_purchase_is_one_row_and_as_recorded(self, served, country, wave, role):
         moved, (want, _) = country.updated_ids.get(wave, {}), _purchases_in_the_files(wave, role)
-        got = self._rows(served, country, wave, role)
-        assert set(got) == set(want)
+        got, repeated = self._rows(served, country, wave, role), _repeated_in_the_files(wave)
+        assert set(got) == set(want) and len(repeated) == REPEATED[wave]
+        corrected = {}
         for key, (i, name, crop, asked, qty, unit, paid) in want.items():
             r = got[key]
+            if role == ROLE and _entered_in_thousands(wave, key, paid):
+                corrected[key], paid = SMALL_KEY, paid * 1000
+            elif role == ROLE and key in repeated:
+                corrected[key], qty, unit, paid = REPEATED_KEY, None, None, None
+            assert corrected.get(key) == (None if pd.isna(r.Derivation) or r.Derivation == TEXT_KEY else r.Derivation), key
             assert (r.i, r.input, r.crop) == (moved.get(i, i), name, crop), key
             assert _same(r.Quantity_purchased, qty) and _same(r.Value_purchased, paid), key
             assert (pd.isna(r.Unit_purchased) if unit is None else
                     r.Unit_purchased == (unit if isinstance(unit, str) else f'Input unit code {unit:.0f}')), key
             assert pd.isna(r.Purchased) if asked is None else r.Purchased == asked, key
             assert (r.Binding_status == AFTER_NO) if asked is False else pd.isna(r.Binding_status), key
+        named = {(f, n) for (w, f), rows in THOUSANDS.items() if w == wave and '_h' not in f for n in rows}
+        assert {k[:2] for k, v in corrected.items() if v == SMALL_KEY} == (named if role == ROLE else set())
 
     @pytest.mark.parametrize('role', [ROLE, COUPON])
     @pytest.mark.parametrize('wave', WAVES)
     def test_counts(self, served, wave, role):
         rows = served[served['Carrier_role'].eq(role).fillna(False)].xs(wave, level='t')
         paid = rows['Value_purchased']
-        nothing = rows[['Quantity_purchased', 'Value_purchased']].isna().all(axis=1)
+        nothing = (rows[['Quantity_purchased', 'Value_purchased']].isna().all(axis=1)
+                   & ~rows['Derivation'].eq(REPEATED_KEY).fillna(False))
         assert (len(rows), int(paid.notna().sum()), int(paid.eq(0).sum()), float(paid.sum()), int(nothing.sum()),
                 int(rows['Binding_status'].eq(AFTER_NO).sum())) == (COUNTS if role == ROLE else COUPON_COUNTS)[wave]
 
-    @pytest.mark.parametrize('role,extra', [(ROLE, set()), (COUPON, {'Derivation'})])
-    def test_purchase_rows_hold_nothing_else(self, served, role, extra):
+    @pytest.mark.parametrize('role', [ROLE, COUPON])
+    def test_purchase_rows_hold_nothing_else(self, served, role):
         rows = served[served['Carrier_role'].eq(role).fillna(False)]
         filled = {c for c in rows if rows[c].notna().any()}
         assert filled == {'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
-                          'Carrier_role', 'Binding_status'} | extra
+                          'Carrier_role', 'Binding_status', 'Derivation'}
         flat = rows.index.to_frame(index=False)
         assert flat['plot_id'].eq('Farm-level').all() and flat['u'].eq('Unknown').all()
         assert (flat['crop'].eq('(not crop-specific)') == flat['input'].ne('Seed')).all() and served.index.is_unique
@@ -405,7 +511,11 @@ class TestReleased:
         got = {k: r for k, r in self._rows(served, country, wave, SEED_ROLE).items() if k[2] in dict(SEED_SLOTS)}
         assert set(got) == set(want)
         for key, (i, code, qty, paid) in want.items():
-            r = got[key]
+            r, small = got[key], _entered_in_thousands(wave, key, paid)
+            assert (r.Derivation == SMALL_KEY) if small else pd.isna(r.Derivation), key
+            native = getattr(r, dict(SEED_SLOTS)[key[2]])
+            assert _same(native, paid), key                  # the answer as recorded is on the row too
+            paid = paid * 1000 if small else paid
             assert r.i == moved.get(i, i) and r.input == 'Seed' and r.plot_id == 'Farm-level', key
             assert _same(r.Acquisition_quantity, qty) and _same(r.Value_purchased, paid), key
             assert pd.isna(r.Acquisition_unit) == pd.isna(qty) and pd.isna(r.Quantity), key
@@ -440,6 +550,34 @@ class TestReleased:
         assert set(rows['Carrier_role']) == {COUPON} and set(lines.index) == set(rows.index) and len(rows) == 187
         text = lines['ag_e07_os'].str.strip().str.upper().map(SEED_TEXT)
         assert (rows['crop'].reindex(lines.index) == text).all() and lines['ag_e0d'].eq(11).all()
+
+    @pytest.mark.parametrize('key', [SMALL_KEY, REPEATED_KEY])
+    def test_the_corrected_rows_join_to_their_lines(self, served, country, key):
+        rows = served[served['Derivation'].eq(key).fillna(False)].reset_index().set_index(['t', 'i', 'input_obs'])
+        waves = ('2010-11', '2016-17', '2019-20', '2024-25')
+        lines = pd.concat([country.derivation_inputs(key, wave=w) for w in waves])
+        assert set(lines.index) == set(rows.index) and len(rows) == len(lines) == (55 if key == SMALL_KEY else 20)
+        lines = lines.reindex(rows.index)
+        if key == SMALL_KEY:
+            assert (rows['Value_purchased'].astype(float) == 1000 * lines['Value_purchased'].astype(float)).all()
+        else:
+            kept = served.reset_index().set_index('input_obs').loc[lines['repeats']]
+            assert kept['Carrier_role'].eq(COUPON).all()
+            assert kept['Value_purchased'].astype(float).tolist() == lines['Value_purchased'].astype(float).tolist()
+            assert kept.index.is_unique and rows[['Quantity_purchased', 'Unit_purchased', 'Value_purchased']].isna().all(axis=None)
+
+    @pytest.mark.parametrize('wave', [w for w in WAVES if w != '2013-14'])
+    def test_a_payment_times_1000_is_the_usual_price(self, served, wave):
+        # The yardstick of the ruling: the wave's median payment per kg, by fertilizer or by crop code.
+        for role, qty, unit, what, low, high in (
+                (ROLE, 'Quantity_purchased', 'Unit_purchased', 'input', 0.71, 1.52),
+                (SEED_ROLE, 'Acquisition_quantity', 'Acquisition_unit', 'Native_crop', 0.75, 1.41)):
+            x = served[served['Carrier_role'].eq(role).fillna(False)].xs(wave, level='t').reset_index()
+            price = x['Value_purchased'].astype(float) / (x[qty].astype(float) * x[unit].map(KG).astype(float))
+            usual = price.where(price.gt(0) & np.isfinite(price)).groupby(x[what]).transform('median')
+            small = x['Derivation'].eq(SMALL_KEY).fillna(False).to_numpy(dtype=bool)
+            assert (price / usual)[small].between(low, high).all() and small.sum() == sum(
+                len(rows) for (w, f), rows in THOUSANDS.items() if w == wave and ('_h' in f) == (role == SEED_ROLE))
 
     def test_a_payment_is_on_a_farm_level_row(self, served):
         # The survey records no payment by plot, so household totals need no care for plots.

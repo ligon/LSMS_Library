@@ -487,7 +487,13 @@ if wave == '2024-25':
             '_E_SEED_TEXTS','COUPON_SEED_FROM_TEXT','PURCHASE_LINE_NO_INPUT','_purchased_input',
             'derive_coupon_seed_from_text','_purchase_amount','derive_purchase_line_no_input',
             '_PURCHASE_SOURCES','_purchase_lines','inputs_purchase_line_no_input',
-            'inputs_coupon_seed_from_text'}
+            'inputs_coupon_seed_from_text',
+            # ... and the two corrections of their payments (ruling 2026-12-24).
+            'InputPaymentError','PAYMENT_IN_THOUSANDS','PAYMENTS_IN_THOUSANDS',
+            'COUPON_PURCHASE_REPEATED','_COUPON_PURCHASES_REPEATED','_PURCHASE_UNIT_KG','_as_reviewed',
+            'derive_payment_in_thousands','_same_purchase','derive_coupon_purchase_repeated',
+            '_correct_input_payments','_recorded_purchases','inputs_payment_in_thousands',
+            'inputs_coupon_purchase_repeated'}
     # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
     # and the sidecar reference its production_obs names.  Read only by _harvest_block
     # (already exempt below) and the wave scripts.

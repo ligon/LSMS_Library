@@ -5192,29 +5192,35 @@ def derive_purchase_line_no_input(df, *, t, code, coupon):
     return pd.concat(amounts, axis=1).notna().any(axis=1) & label.isna()
 
 
-#: The purchase files, as the wave scripts read them: (household field, prefix, F, E).
+#: The purchase files, as the wave scripts read them: (household field, prefix, F, E, H).  H
+#: is here only for the waves where :data:`PAYMENTS_IN_THOUSANDS` names seed.
 _PURCHASE_SOURCES = {
     '2010-11': (('case_id', '', 'Full_Sample/Agriculture/ag_mod_f.dta',
                  'Full_Sample/Agriculture/ag_mod_e.dta'),),
     '2013-14': (('y2_hhid', '', 'AG_MOD_F_13.dta', 'AG_MOD_E2_13.dta'),),
-    '2016-17': (('case_id', 'cs-17-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
-                ('y3_hhid', '', 'Panel/ag_mod_f_16.dta', 'Panel/ag_mod_e2_16.dta')),
-    '2019-20': (('case_id', 'cs-19-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
-                ('y4_hhid', '', 'Panel/ag_mod_f_19.dta', 'Panel/ag_mod_e2_19.dta')),
-    '2024-25': (('case_id', 'cs-24-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta'),
-                ('y5_hhid', '', 'Panel/ag_mod_f_24.dta', 'Panel/ag_mod_e2_24.dta')),
+    '2016-17': (('case_id', 'cs-17-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y3_hhid', '', 'Panel/ag_mod_f_16.dta', 'Panel/ag_mod_e2_16.dta', 'Panel/ag_mod_h_16.dta')),
+    '2019-20': (('case_id', 'cs-19-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y4_hhid', '', 'Panel/ag_mod_f_19.dta', 'Panel/ag_mod_e2_19.dta', 'Panel/ag_mod_h_19.dta')),
+    '2024-25': (('case_id', 'cs-24-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y5_hhid', '', 'Panel/ag_mod_f_24.dta', 'Panel/ag_mod_e2_24.dta', 'Panel/ag_mod_h_24.dta')),
 }
 
 
-def _purchase_lines(wave):
-    """((t, i, input_obs)-indexed source lines, code, coupon) of each purchase file, without the
+def _purchase_lines(wave, modules='FE'):
+    """((t, i, input_obs)-indexed source lines, code, module) of each purchase file, without the
     exact repeats of 2010-11 and the 2024-25 interviews that the cross-section also holds."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
 
     data = countries_root() / 'Malawi' / wave / 'Data'
     for hhid, prefix, *files in _PURCHASE_SOURCES[wave]:
-        for coupon, name in enumerate(files):
+        for module, name in zip('FEH', files):
+            if module not in modules:
+                continue
             raw = get_dataframe(str(data / name), convert_categoricals=False)
             ident = raw[hhid].map(format_id).astype('string')
             keep = ~ident.isin(ihps24_refreshed() if hhid == 'y5_hhid' else ())
@@ -5223,28 +5229,184 @@ def _purchase_lines(wave):
             reference = _seed_source_reference(data / name)
             raw = raw.assign(t=wave, i=prefix + ident, source=name,
                              input_obs=[f'row:{reference}:{p}' for p in range(len(raw))])[keep]
-            code = raw[next(c for c in ('ag_f0d', 'ag_f0c', 'input_id', 'ag_e07') if c in raw)]
-            if wave == '2013-14' and not coupon:
+            code = raw[next(c for c in ('ag_f0d', 'ag_f0c', 'input_id', 'ag_e07', 'crop_code') if c in raw)]
+            if wave == '2013-14' and module == 'F':
                 code = code.mask(raw['ag_f0b'].eq(101), 0)
-            yield raw.set_index(['t', 'i', 'input_obs']), code.to_numpy(), bool(coupon)
+            yield raw.set_index(['t', 'i', 'input_obs']), code.to_numpy(), module
 
 
 def inputs_purchase_line_no_input(wave):
     """The source lines behind the deletion :data:`PURCHASE_LINE_NO_INPUT`."""
-    return pd.concat([raw[derive_purchase_line_no_input(raw, t=wave, code=code, coupon=coupon)
-                          .to_numpy()] for raw, code, coupon in _purchase_lines(wave)])
+    return pd.concat([raw[derive_purchase_line_no_input(raw, t=wave, code=code, coupon=module == 'E')
+                          .to_numpy()] for raw, code, module in _purchase_lines(wave)])
 
 
 def inputs_coupon_seed_from_text(wave):
     """The source lines behind :data:`COUPON_SEED_FROM_TEXT`, under the served ``input_obs``."""
-    raw = pd.concat([raw for raw, _, coupon in _purchase_lines(wave) if coupon])
+    raw = pd.concat([raw for raw, *_ in _purchase_lines(wave, 'E')])
     raw = raw[derive_coupon_seed_from_text(raw).notna().to_numpy()].reset_index('input_obs')
     raw['input_obs'] += '/field:ag_e08a'
     return raw.set_index('input_obs', append=True)
 
 
+class InputPaymentError(Exception):
+    """A payment correction names other rows than the ones it was reviewed on.
+    An ``Exception``, not a ``ValueError``: it must not read as a failed build."""
+
+
+PAYMENT_IN_THOUSANDS = 'Malawi::plot_inputs::payment-in-thousands'
+COUPON_PURCHASE_REPEATED = 'Malawi::plot_inputs::coupon-purchase-repeated'
+
+#: Payments entered in thousands of kwacha, read one by one (ruling 2026-12-24, #2395):
+#: wave -> input, or crop of the seed -> household as in the release (``cs-``
+#: marks the cross-section) -> payment as recorded.  CONTENTS.org lists them with the usual prices, and the eight left as recorded.
+PAYMENTS_IN_THOUSANDS = {
+    '2010-11': {'CAN Fertilizer': {'314317140190': 5}, 'Urea Fertilizer': {'314317140190': 5}},
+    '2016-17': {
+        'NPK 23:21:0+4S Fertilizer': {
+            'cs-17-106012220324': 15, 'cs-17-207044260106': 52, 'cs-17-209064730278': 42,
+            'cs-17-209064740196': 29, 'cs-17-313038250122': 32},
+        'Urea Fertilizer': {
+            '1721-001': 12, 'cs-17-303065840277': 26, 'cs-17-306026530031': 11},
+        'Maize': {'cs-17-304066110119': 10}},
+    '2019-20': {
+        'NPK 23:21:0+4S Fertilizer': {
+            '1910-002': 23, 'cs-19-201232560020': 51, 'cs-19-204063210172': 21,
+            'cs-19-208024130010': 55, 'cs-19-208064230016': 69, 'cs-19-309066850016': 23,
+            'cs-19-313017570087': 63},
+        'Urea Fertilizer': {'1961-002': 11, 'cs-19-305065900043': 6},
+        'Maize': {'cs-19-204033130246': 12},
+        'Rice': {'cs-19-302105220151': 12}},
+    '2024-25': {
+        'NPK 23:21:0+4S Fertilizer': {
+            '0531-001': 65, '1253-002': 35, '1374-002': 16,
+            'cs-24-105092170012': 40, 'cs-24-107392480002': 150, 'cs-24-204059040004': 86,
+            'cs-24-206013820009': 40, 'cs-24-208074590003': 8, 'cs-24-209104830014': 255,
+            'cs-24-302045530004': 24, 'cs-24-305016200006': 330, 'cs-24-306026600004': 80,
+            'cs-24-306026600009': 16, 'cs-24-313028180002': 96},
+        'Urea Fertilizer': {
+            '1264-007': 42, '1253-002': 30, 'cs-24-107392480002': 150,
+            'cs-24-204043430014': 36, 'cs-24-210855160009': 30, 'cs-24-302045530004': 24,
+            'cs-24-303065850012': 86, 'cs-24-305066360004': 30, 'cs-24-307066760016': 12,
+            'cs-24-308057040012': 140, 'cs-24-308057060001': 31},
+        'CAN Fertilizer': {'cs-24-303055810009': 223},
+        'Maize': {
+            '0645-002': 20, 'cs-24-204069060011': 21, 'cs-24-206114030009': 13,
+            'cs-24-307056740009': 7, 'cs-24-309027230016': 12, 'cs-24-312068040005': 4},
+        'Cowpea (Khobwe)': {'cs-24-310207630002': 8}},
+}
+
+#: Module F lines that repeat a coupon purchase, by wave.  Another count stops the build.
+_COUPON_PURCHASES_REPEATED = {'2010-11': 8, '2016-17': 9, '2019-20': 1, '2024-25': 2}
+
+_PURCHASE_UNIT_KG = {'Gram': 0.001, 'Kilogramme': 1, '2 kg Bag': 2, '3 kg Bag': 3, '5 kg Bag': 5,
+                     '10 kg Bag': 10, '50 kg Bag': 50}
+
+
+def _as_reviewed(hit, rows, reviewed, key):
+    """``hit``, which must be all the reviewed rows of a wave, or none (another file)."""
+    for t, n in pd.Series(hit).groupby(rows['t'].to_numpy()).sum().items():
+        if n not in (0, reviewed.get(t, 0)):
+            raise InputPaymentError(f'{key}: {n} rows of {t}, reviewed {reviewed.get(t, 0)}')
+    return hit
+
+
+def derive_payment_in_thousands(rows):
+    """True on the purchases without a coupon that :data:`PAYMENTS_IN_THOUSANDS` names.
+
+    ``rows`` holds purchases of whole waves with their payments as recorded.  The payment
+    served is the recorded one times 1,000.
+    """
+    named = {(t, i, what, paid) for t, x in PAYMENTS_IN_THOUSANDS.items()
+             for what, y in x.items() for i, paid in y.items()}
+    what = rows['crop'].where(rows['input'].eq('Seed'), rows['input'])
+    hit = np.array([k in named for k in zip(rows['t'], rows['i'], what, rows['Value_purchased'])], dtype=bool)
+    hit &= rows['Carrier_role'].isin([INPUT_PURCHASE_ROLE, SEED_ACQUISITION_ROLE]).to_numpy(dtype=bool)
+    reviewed = {t: sum(map(len, x.values())) for t, x in PAYMENTS_IN_THOUSANDS.items()}
+    return _as_reviewed(hit, rows, reviewed, PAYMENT_IN_THOUSANDS)
+
+
+def _same_purchase(rows):
+    """(wave, household, input, kg, payment) of a purchase, missing unless kg and payment are above 0."""
+    kg, paid = (pd.to_numeric(rows[c], errors='coerce').astype('Float64').astype('float64')
+                for c in ('Quantity_purchased', 'Value_purchased'))
+    kg = (kg * rows['Unit_purchased'].map(_PURCHASE_UNIT_KG).astype('float64')).round(6)
+    key = pd.Series(list(zip(rows['t'], rows['i'], rows['input'], kg, paid)), index=rows.index, dtype=object)
+    return key.where(kg.gt(0) & paid.gt(0))
+
+
+def derive_coupon_purchase_repeated(rows):
+    """True on the Module F lines that repeat a coupon purchase of Module E (#2395).
+
+    Same household, input, kilograms and payment, both above 0.  Module F asks for purchases
+    WITHOUT a coupon, so the coupon row keeps the purchase and this one loses its payment,
+    quantity and unit.
+    """
+    key, role = _same_purchase(rows), rows['Carrier_role']
+    coupon = key[role.eq(COUPON_PURCHASE_ROLE).fillna(False).to_numpy(dtype=bool)].dropna()
+    hit = (role.eq(INPUT_PURCHASE_ROLE).fillna(False) & key.isin(set(coupon))).to_numpy(dtype=bool)
+    return _as_reviewed(hit, rows, _COUPON_PURCHASES_REPEATED, COUPON_PURCHASE_REPEATED)
+
+
+def _correct_input_payments(frame):
+    """Both corrections, each on the payments as recorded, marked in ``Derivation``."""
+    rows = frame.reset_index()
+    small, repeated = derive_payment_in_thousands(rows), derive_coupon_purchase_repeated(rows)
+    out = frame.copy()
+    for name in ('Value_purchased', 'Acquisition_value'):      # one payment, in two columns for seed
+        out[name] = out[name].where(~small, out[name] * 1000)
+    for name in ('Quantity_purchased', 'Unit_purchased', 'Value_purchased'):
+        out[name] = out[name].mask(repeated)
+    out['Derivation'] = out['Derivation'].mask(small, PAYMENT_IN_THOUSANDS).mask(repeated, COUPON_PURCHASE_REPEATED)
+    return out
+
+
+def _recorded_purchases(wave, modules):
+    """Every purchase line of these modules as recorded: the release's own fields, and the
+    columns both corrections read, at the served ``input_obs``."""
+    seed_slots = tuple(zip(*(_H_SLOTS_XS[k] + _H_SLOTS_PANEL[k] for k in 'quv')))
+    read = {'F': (_F_SLOTS, _MWI_F_UNIT_LABELS, INPUT_PURCHASE_ROLE),
+            'E': (_E_SLOTS, _MWI_F_UNIT_LABELS, COUPON_PURCHASE_ROLE),
+            'H': (seed_slots, _MWI_PURCH_UNIT_LABELS, SEED_ACQUISITION_ROLE)}
+    pieces = []
+    for raw, code, module in _purchase_lines(wave, modules):
+        raw = raw.reset_index()
+        if module == 'H':
+            crop, native = _seed_crop_identity(pd.Series(code))
+            label, crop = 'Seed', _crop_2024_seed_labels(crop, native) if wave == '2024-25' else crop
+        else:
+            label, crop = _purchased_input(raw, code, t=wave, coupon=module == 'E')
+        slots, units, role = read[module]
+        for q, u, v in slots:
+            if q in raw:
+                pieces.append(raw.assign(
+                    input_obs=raw['input_obs'] + '/field:' + q, input=label, crop=crop,
+                    Carrier_role=role, Quantity_purchased=_purchase_amount(raw, q),
+                    Unit_purchased=_int_codes(raw[u]).map(units),
+                    Value_purchased=_purchase_amount(raw, v)))
+    return pd.concat(pieces, ignore_index=True)
+
+
+def inputs_payment_in_thousands(wave):
+    """The source lines behind :data:`PAYMENT_IN_THOUSANDS`, under the served ``input_obs``;
+    ``Value_purchased`` is the payment as recorded."""
+    rows = _recorded_purchases(wave, 'FH')
+    return rows[derive_payment_in_thousands(rows)].set_index(['t', 'i', 'input_obs']).dropna(axis=1, how='all')
+
+
+def inputs_coupon_purchase_repeated(wave):
+    """The Module F lines behind :data:`COUPON_PURCHASE_REPEATED` as recorded, under the served
+    ``input_obs``; ``repeats`` is the ``input_obs`` of the coupon purchase."""
+    rows = _recorded_purchases(wave, 'FE')
+    key, coupon = _same_purchase(rows), rows['Carrier_role'].eq(COUPON_PURCHASE_ROLE)
+    kept = dict(zip(key[coupon], rows.loc[coupon, 'input_obs']))
+    rows = rows.assign(repeats=key.map(kept.get))[derive_coupon_purchase_repeated(rows)]
+    return rows.set_index(['t', 'i', 'input_obs']).dropna(axis=1, how='all')
+
+
 def _append_input_purchases(frame, purchases):
-    """Append the Module F and E rows after the seed rows; no existing row or dtype moves."""
+    """Append the Module F and E rows after the seed rows, then correct the reviewed payments
+    (:func:`_correct_input_payments`).  Nothing else of an existing row, and no dtype, moves."""
     extra = pd.concat(purchases)
     if not extra.index.is_unique or extra.index.isin(frame.index).any():
         raise ValueError('Malawi input purchase has colliding source keys')
@@ -5253,7 +5415,7 @@ def _append_input_purchases(frame, purchases):
     typed = pd.DataFrame({
         name: (extra[name].astype(frame[name].dtype) if name in extra
                else frame[name].iloc[:0].reindex(extra.index)) for name in frame})
-    out = pd.concat([frame, typed])
+    out = _correct_input_payments(pd.concat([frame, typed]))
     out.attrs = dict(frame.attrs)
     return out
 

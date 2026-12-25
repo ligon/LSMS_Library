@@ -44,6 +44,9 @@ purchase's quantity and unit beside it; move no other column, row or wave.
 - Seed (module H): `Value_purchased` on the `Farm-level` row of a purchase, beside `Acquisition_value`;
   `_seed_acquisition_block` gives a row to every purchase with a quantity or a payment, 0 included.
 - `derivations.yml`: `purchase-line-no-input` (a deletion, 102 lines) and `coupon-seed-from-text` (187 rows).
+- `_correct_input_payments`, at the end of `_append_input_purchases`: decisions 10 and 11 below, each with a key
+  in `derivations.yml` (`payment-in-thousands`, `coupon-purchase-repeated`).  Both stop the build if they find
+  another number of lines in a wave than the ones reviewed.
 - `data_scheme.yml`: the column and its note, the script hashes, the Makefile digest; `country.py`: the same digest.
 - CONTENTS.org and the comment in `data_scheme.yml` no longer say 2004-05 has no plot-input roster.
 
@@ -55,7 +58,7 @@ purchase's quantity and unit beside it; move no other column, row or wave.
 3. 2016-17 after a "No" to the purchase question: served, `Purchased` False,
    `Binding_status` `recorded_after_No_to_purchase`.
 4. A payment of 0 is served as 0 (module F).
-5. Doubtful payments: served as recorded, listed, none corrected.
+5. Doubtful payments: served as recorded, listed, none corrected.  (Later: 10 and 11.)
 
 6. Coupon purchases: served on marked rows of their own, seed included, never on a row with a purchase
    without a coupon.  The note says that the payment is a subsidised price.
@@ -63,6 +66,18 @@ purchase's quantity and unit beside it; move no other column, row or wave.
    ruling of 2026-11-10 (#1190) for these rows.
 8. Coupon lines without a usable input name: no row, registered as a deletion.
 9. 2004-05 (`sec_o.dta`): its own branch and PR, later.
+
+The maintainer's answers of 2026-12-24 to question 33, after the review of `cf82bc319`:
+
+10. 45 fertilizer and 10 seed payments entered in thousands are served times 1,000, named one by one
+    (`malawi.PAYMENTS_IN_THOUSANDS`; `CONTENTS.org` has the list with the usual prices).  Five and three more stay.
+11. The 20 fertilizer purchases of Module F that repeat a coupon purchase count once: the coupon row keeps the
+    purchase, the other row loses payment, quantity and unit.
+12. The 20 seed pairs and the five high seed payments stay as recorded.
+
+Chosen here: the ten seed payments are corrected in `Acquisition_value` too, because it is the same money as
+`Value_purchased`.  The answer as recorded stays on the row, in `ag_h10` or `ag_h19`.  So ten cells of a column that
+was served before this branch change.
 
 Numbers that differ from the ones ruled on, because the ruling used a first census of the released lines:
 
@@ -80,7 +95,9 @@ label (questionnaire; `CONTENTS.org`); a coupon purchase is `Purchased` True unl
 
 ## §7 Measurements
 
-Served counts and the doubtful values: `Malawi/_/CONTENTS.org`, "what households paid".  By input:
+Served counts and the doubtful values: `Malawi/_/CONTENTS.org`, "what households paid".  By input, before
+decision 11, which takes payment, quantity and unit from 20 lines of "fertilizer, no coupon" (8, 0, 9, 1 and 2 by
+wave):
 
 | Wave | Input | Rows | Payment | Quantity | Unit | All three | Zero |
 |---|---|---|---|---|---|---|---|
@@ -118,7 +135,29 @@ Served counts and the doubtful values: `Malawi/_/CONTENTS.org`, "what households
 
 Checks:
 
-At `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwise.  Later commits edit text only.
+**The two corrections (decisions 10 and 11)**, cold build of all 28 tables against `8dc31cf35`:
+
+- 200 cells of `plot_inputs` differ and nothing else: `Value_purchased` 75 (55 times 1,000, 20 now missing),
+  `Acquisition_value` 10, `Quantity_purchased` 20, `Unit_purchased` 20, `Derivation` 75.  Rows, their order, columns
+  and dtypes are equal, and so are the other 27 tables, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, and the grain,
+  quantity-screen, empty-column and missing-code reports.
+- Payments without a coupon, before and after (kwacha):
+
+| Wave | Module F | | Seed (Module H) | |
+|---|---|---|---|---|
+| 2010-11 | 6,833: 53,324,612 | 6,825: 53,328,602 | 6,598: 7,192,954 | the same |
+| 2013-14 | 2,481: 43,168,695 | the same | 2,214: 4,635,710 | the same |
+| 2016-17 | 8,770: 207,440,004 | 8,761: 207,626,885 | 8,752: 37,869,606 | 8,752: 37,879,596 |
+| 2019-20 | 10,590: 269,140,614 | 10,589: 269,456,792 | 10,544: 48,984,226 | 10,544: 49,008,202 |
+| 2024-25 | 10,059: 891,658,418 | 10,057: 893,686,343 | 13,023: 210,471,446 | 13,023: 210,556,361 |
+
+- The coupon rows are unchanged.  `inputs_payment_in_thousands` and `inputs_coupon_purchase_repeated` return exactly
+  the 55 and the 20 lines, under the served keys.
+- 13 test files that read Malawi's `plot_inputs`, with data: 444 passed.  19 altered versions of the two corrections (another
+  factor, a line left out, no check of the count, the coupon row blanked instead, and so on) each fail a test.
+
+**Before them**, at `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwise.  Commits up to
+`61997bd8e` edit text only.
 
 - **Cold builds** in private roots, base `76ab97eab` against `8dc31cf35`.  All 28 tables built and 27 are
   equal (`panel_ids` is a committed file, unchanged).  `plot_inputs` goes from 301,805 to 368,509 rows: none lost, 66,704 added (17,996 / 5,571 / 15,654 / 13,880 / 13,603 by wave).  On the shared rows every earlier
@@ -140,7 +179,9 @@ At `8dc31cf35`, the merge of development `76ab97eab`, unless a line says otherwi
 - **Unit tier**, whole suite with no credentials, at `bd287a2e9`: 23,592 passed, 7,541 skipped, 4 xfailed, 3
   failed.  All three are time limits on a loaded node (180 s for a subprocess, twice, in
   `test_country_cache_dependencies.py`; 10 s for a `git commit` in `test_pr_docs_lane.py`).  Both files pass when run
-  alone at `292b45a2c` (37 passed).  It is running again at `8dc31cf35`; the coordinator gets the result.
+  alone at `292b45a2c` (37 passed).  At `8dc31cf35`: 23,900 passed, 7,676 skipped, 3 failed, again time limits
+  (`test_gh1480_uganda_invariance_coverage.py`, `test_country_cache_dependencies.py`,
+  `test_gh1275_malawi_assets.py`).  Run again alone, the three files pass (89 tests).
 - **Tests of the digests renewed in the merge** (`test_gh1742_malawi_cluster_empty_digest.py`,
   `test_gh1237_malawi_make_prereqs.py`): 105 passed; the `test_gh1831_malawi_*` files,
   `test_malawi_plot_inputs_cached_reader.py` and `test_derivations.py` with data: 79 passed with the first of
@@ -165,8 +206,8 @@ What that change must keep in mind:
 - Four lines have a text beside the code for a kilogram; there the code wins.
 - The scale check above compares prices within one unit, so it saw these lines as one mixed group.
 
-Not checked: the World Bank panel and EPAR for the same payments; whether the 40 pairs above are one purchase
-or two.
+Not checked: the World Bank panel and EPAR for the same payments; whether the 20 seed pairs are one purchase or
+two.
 
 ### First census of the released files, before anything was built (corrected above)
 
@@ -229,11 +270,22 @@ bag purchases have 20 bags or more.
 > fertilizer, manure, chemicals and seed it bought, in the five waves from 2010-11.
 > Nothing is imputed: a blank is missing and a recorded zero is zero.
 >
+> Two corrections, both ruled on 2026-12-24 and marked in `Derivation`:
+>
+> - **55 payments were entered in thousands of kwacha and are served times 1,000** (45 fertilizer, 10 seed).  They are
+>   named one by one in `CONTENTS.org`, with the usual price.  Eight more that look alike stay as recorded, also named.
+>   For seed the same payment stands in `Acquisition_value`, which was served before; its ten cells change too.  The
+>   answer as recorded stays in `ag_h10` or `ag_h19`.
+> - **20 fertilizer purchases are told twice, with and without a coupon.  They count once:** the coupon row keeps the
+>   purchase, the other loses payment, quantity and unit (88,400 kwacha).
+>
+> What is served:
+>
 > - Fertilizer, manure and chemicals without a coupon: 39,291 new rows, one per purchase, with quantity, unit and payment.
 >   The survey asks these purchases of the household and not of the plot, so the rows have
 >   `plot_id='Farm-level'` and no amount used.
 > - **Purchases with a coupon: 26,913 new rows** (fertilizer 20,195, seed 6,710, chemicals 8), 26,901 with a
->   payment and 3,267 of those 0.  The payment is a subsidised price, 4 to 32 percent of the price without
+>   payment and 3,267 of those 0.  The payment is a subsidised price, 4 to 31 percent of the price without
 >   a coupon.  These rows have `Carrier_role == 'reported_E_coupon_purchase'`.  Leave them out before using
 >   `Value_purchased` as a price.
 > - Seed without a coupon: the payment was already in `Acquisition_value`.  It is now in `Value_purchased`
@@ -242,19 +294,18 @@ bag purchases have 20 bags or more.
 >   payment, 20 with a payment and no quantity.
 > - 2016-17: 1,558 purchases follow a "No" to the purchase question, and 73 coupon purchases a "No" to
 >   redeeming the coupon.  They are served with `Purchased` False and marked in `Binding_status`.
-> - Doubtful payments are served as recorded.  50 of them look 1,000 times too small.  Six more lines cost as little
->   because the quantity is wrong: grams written as kilograms.
-> - 222 fertilizer lines cost 30 times the usual price per kg or more.  In 221 the quantity is the likely error
->   ("grams" that are kg, "kg" that count 50 kg bags), not the payment.  So no payment is divided by 100 here,
->   unlike in Ethiopia.
+> - Other doubtful payments are served as recorded.
+> - 222 fertilizer lines (42 of them with a coupon) cost 30 times the usual price per kg or more.  In 221 the quantity
+>   is the likely error ("grams" that are kg, "kg" that count 50 kg bags), not the payment.  So no payment is divided
+>   by 100 here, unlike in Ethiopia.
 > - 157 seed lines cost 30 times the usual price or more; 137 of them are in grams, with the quantity the
 >   likely error.  Five single payments of 2010-11 and 2019-20 (334,500 kwacha) would be usual if they were 100
 >   times too large.  They are served as recorded and named in `CONTENTS.org`.
-> - 40 coupon purchases have the same input, kilograms and payment as a purchase without a coupon in the same
->   household.  They may be one purchase told twice; both are served.
+> - 20 seed purchases also have a twin with a coupon (same household, crop, kilograms and payment).  Their prices do not say
+>   which is meant, so both are served.
 > - Not served: 102 lines that do not say what was bought (registered as a deletion), and 2004-05.
 >
-> Every existing row and every other column is unchanged, and so is every other table.  `nitrogen_kg`,
+> Every existing row is kept, and but for those ten cells every other column and every other table is unchanged.  `nitrogen_kg`,
 > `seed_kg` and `fertilizer_rate` give the same numbers.  The counts in their notes rise, because they count
 > the purchase rows too: fertilizer lines whose name is matched go from 70,243 to 125,637, and plots with no amount
 > from 6,190 to 35,076 (nitrogen) and from 2,082 to 7,255 (seed).
