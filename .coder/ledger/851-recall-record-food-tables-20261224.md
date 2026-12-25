@@ -4,7 +4,8 @@
   of the 20 countries with a `recall.yml`, except `food_consumed`. `housing`, `plot_inputs`
   and `nonfood_expenditures` said "7 days, asked once".
 - **What the record is about:** every `recall.yml` says in its header that it is about
-  the survey's food numbers, and every quotation in one is from a food module. Cambodia,
+  the survey's food numbers, and the quotations are from food modules, except four of
+  GhanaLSS (1991-92, 1998-99, 2012-13, 2016-17) about the schedule of visits. Cambodia,
   EthiopiaRHS and GhanaSPS have records with no quotation.
 - **Now:** `recall.TABLES_WITH_RECORD` lists the tables that carry it: `food_acquired`,
   `food_expenditures`, `food_prices`, `food_quantities`, `nutrition`. From any other table
