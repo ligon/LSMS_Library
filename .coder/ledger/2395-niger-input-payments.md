@@ -162,7 +162,7 @@ tested together; the commits of the first two were not tested on their own.
   `transformations.median_price_valuation` takes no price from the 573.  No function of the library computes an
   input price from this table: `Value_purchased` is read by `currency`, `Quantity_purchased` by `quantity_audit`,
   both by `comparable_sets`, which Niger does not declare.  `crop_valuation` does not read `plot_inputs`.
-- **Transforms, 2011-12**, before and after the rules:
+- **Transforms, 2011-12**, before and after this change:
 
   | | rows | total before | total after | rows that change |
   |---|---|---|---|---|
@@ -172,7 +172,7 @@ tested together; the commits of the first two were not tested on their own.
 
   The copied use is 33 fertilizer lines (17 urea, 15 NPK, 1 DAP), 30 of them in units with a weight; 13 seed lines,
   none with a weight; 23 pesticide and similar lines; 2 manure lines.  `nitrogen_partial_plots` counts 263
-  households in 2011-12, 251 before.  The other rounds are equal; so are `crop_production` and `plot_features`.
+  households in 2011-12, 251 before.  The other rounds are equal; so are the tables `crop_production` and `plot_features`.
 - **Units served**, 2014-15: 2,872, one on every purchase and on no other line, equal to the raw file line by
   line.  The nine labels are the nine of `u`; no new spelling.
 - **One round alone**, cold, warm, and after an all-rounds request: 2011-12 gains `Value_purchased` and
@@ -180,7 +180,9 @@ tested together; the commits of the first two were not tested on their own.
 - **`Feature('plot_inputs')`** for Niger and Burkina Faso: the same change and no other.
 - **Column order**: with all rounds and in `Feature`, `Value_purchased` now comes before `Applied` instead of
   after `Unit_purchased`.
-- **All 25 Niger tables, cold** (a): all equal but `plot_inputs`; `panel_ids` and `updated_ids` equal.
+- **All 25 Niger tables, cold** (a): all equal but `plot_inputs`; `panel_ids` and `updated_ids` equal.  With the
+  three rules only `plot_inputs`, `crop_production` and `plot_features` were built again; the rules are called by
+  the 2011-12 script of `plot_inputs` alone.
 - **`LSMS_BUILD_BACKEND=make` and `LSMS_NO_CACHE=1`**: `plot_inputs` equal to the ordinary build, cold.
 - **The recorded numbers back**: `derivation_inputs` gives 78, 71 and 573 rows, each with the answers of both
   seasons under the names of the files.
@@ -195,17 +197,36 @@ tested together; the commits of the first two were not tested on their own.
   fingerprints.
 - **Tests that changed, with data**, through the CI shard plugin at `0fb117aa3`, with `test_derivations.py`: 7 files,
   171 passed, 0 skipped.
+- **Older tests, with data**, at `0fb117aa3`: the 67 files that read `plot_inputs`, `Value_purchased`,
+  `Unit_purchased`, `Quantity_purchased` or Niger's derivations.  2,831 passed, 11 skipped, 1 failed:
+  `test_gh1742_niger_plot_inputs_owner.py` lists the names each script may take from `niger.py`, and the 2011-12
+  script takes three more for the rules.  The list has them since `b1ca1cb27`.  The skips: 5 of other countries'
+  tables and 1 of Niger's `plot_features` that want a warm cache, 2 on the interview dates of Mali and Tanzania, 1 on
+  GhanaLSS food, 2 that do not apply.
+  - Left out for their length: `test_infant_ages.py`, `test_ehcvm_unit_weights.py`, `test_ehcvm_7day.py`.  They read
+    ages, unit weights and food.
+  - 69 more files that name Niger, with data (a), before the unit and the rules: 1,939 passed, 7 skipped, none failed.
+- **Tests that need no data**, at `b1ca1cb27`: the 258 files that name Niger or go through all countries' scripts,
+  derivations or missing codes.  8,175 passed, 82 skipped, 4 expected failures; 1 ran out of its own five seconds on the
+  loaded node (`test_niger_make_integration.py`) and passed when run by itself.
 - **Mutants**, one fault at a time in the scripts and `niger.py`.  The payment and the unit, before the rules: 23,
   22 killed; the survivor takes the column out of the currency module only, and `data_info.yml` still says it is
   money, so nothing changes.  The three rules, at `0fb117aa3`: 20, 19 killed; the survivor leaves out the
   `fillna(-1)` that makes two unasked crops the same, and pandas compares them as the same anyway.
 - **Unit tier** (a), whole suite with no credentials, at `12841fec3`: 23,659 passed, 7,579 skipped (they need
-  data), 4 expected failures, none failed.  Not repeated with the three rules.
+  data), 4 expected failures, none failed.  With the three rules only the files of the line above were run again; CI
+  runs the rest.
 - **Merging**: `git merge-tree` is clean against development `76ab97eab`.  Other branches:
   - `sweep/niger-panel-unlink-20261224`: the last section of `CONTENTS.org`; keep both.
   - `sweep/ethiopia-input-payments-20261224`: neighbouring lines in `.github/pr_data_shards.json`; keep both.
   - `sweep/ehcvm-payments-20261223` and `sweep/crop-expenditures-20261224`: the count of code decisions in
     `test_gh1983_review_fixes.py`, now `164 + 32 + 1 + 2`; add the counts, do not pick a side.
+  - `sweep/crop-expenditures-20261224` (read at `97dc25dd8`): its
+    `test_every_registered_correction_of_a_purchase_is_classed` wants each key of `plot_inputs` in
+    `PAYMENT_CLASSES`, so whichever branch comes second must class the three new keys, or that test fails.  An
+    unclassed key may not price others, which is the safe side.  In 2011-12 it will meet 78 purchases with neither
+    payment nor quantity bought, 581 payments without a quantity bought, and no purchase unit on any row; its rules
+    for Niger do not price a payment by the quantity used, and should not.  Not run together with this branch.
 
 Not checked: the World Bank panel and EPAR for the same payments; the paper questionnaires of single
 households, which are not released.
@@ -269,7 +290,9 @@ households, which are not released.
 > - 191 purchases were ten or more times off the usual price per unit, counted before the three rules (list in the
 >   ledger folder).  34 of them have since lost the quantity bought; the others are served as recorded.
 >
-> Every other value of the table is unchanged, and so is every other table and country.  What else a user can
+> Every other value of the table is unchanged.  No other table reads what was changed; all 25 tables of Niger were
+> compared before the three rules, and `crop_production` and `plot_features` again after them.  Niger's cached
+> tables are rebuilt once (27 of the 591 cached tables, 108 of 2,506 waves, all Niger).  What else a user can
 > notice: a request for one of these two rounds alone has the new columns; in the table of all rounds
 > `Value_purchased` now comes before `Applied` instead of after `Unit_purchased`; and reading 2014-15 now warns
 > about one purchase, 600 sachets of onion seed for 1,500 FCFA.
