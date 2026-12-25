@@ -42,13 +42,16 @@ listed, not decided.
 
 ## §6 Questions
 
-1. The four rounds of 2008-15 asked the payments and we hold the files, but `plot_inputs` does not build those
-   rounds.  Building them is a table of its own.
-2. The short rains of both waves have 122 and 676 payments; the table holds the long rains only.
-3. The same payment stands on several plots for 173 of 685 household-inputs.  It may be one payment written more
-   than once: 5.5 million of 183.3 million shillings.  Served on each plot, as the form asks.
-4. 12 payments were probably entered in thousands: times 1,000 they cost 0.7 to 1.3 times the usual price.  Malawi
+1. **Is a payment counted twice?**  The same payment stands on several plots for 173 of 685 household-inputs, and
+   may be one payment written more than once: 5.5 million of 183.3 million shillings.  In four more cases both
+   fertilizer slots of one plot have the same amount and payment, and are added: 154,100 shillings.
+   Options: (a) as recorded, which the form supports (now served); (b) as recorded, with a mark; (c) only on the
+   first plot.
+2. 15 payments were probably entered in thousands: times 1,000 they cost half to twice the usual price.  Malawi
    has 50 of fertilizer and 13 of seed, and the same answer should hold here.  Served as recorded.
+3. The four rounds of 2008-15 asked the payments and we hold the files, but `plot_inputs` does not build those
+   rounds.  Building them is a table of its own.
+4. The short rains of both waves have 122 and 676 payments; the table holds the long rains only.
 
 ## §7 Measurements
 
@@ -66,7 +69,7 @@ Checks, at `242fd5d4d`, the merge of development `dc34b5ec0`, unless a line says
   same 28 and 168.  Development was merged twice more: `76ab97eab` moves none of Tanzania's hashes;
   `b5cbfe7a4` changes Tanzania's certificates in `plot_features`, not this table (a build at `ca7774740` gives the same
   `plot_inputs`).
-- **Tests that changed, with data**, through the CI wrapper at `dbb7a1a36`: 2 files, 19 run and
+- **Tests that changed, with data**, through the CI wrapper at `ca7774740`: 2 files, 19 run and
   passed, none skipped.
 - **Other tests that read this table**, with data (at `7f89dc45b`): 179 passed, 11 skipped (the caches of three
   other countries).
@@ -92,11 +95,12 @@ Not checked: the World Bank panel and EPAR for the same payments.
 >   already there: 819 rows and 32.7 million shillings in 2019-20, 4,029 rows and 150.6 million in 2020-21.
 > - The amount bought is asked for seed and organic fertilizer only.  For the others the row has the amount
 >   used.
-> - One product named in both fertilizer slots of a plot (7 plots): the payments are added, as the amounts are.
+> - One product named in both fertilizer slots of a plot (7 plots): the payments are added, as the amounts are.  In four
+>   of the seven both slots have the same amount and payment.
 > - In 173 cases a household has the same payment for an input on two or more plots.  The survey asks per plot, and the
 >   amounts per hectare fit a payment for each plot better, so each is served.  If each case were one payment
->   written several times, 5.5 million shillings (3%) would be counted more than once.
-> - 12 payments were probably entered in thousands.  They are served as recorded.
+>   written several times, 5.5 million shillings (3%) would be counted more than once.  This is before the maintainer.
+> - 15 payments were probably entered in thousands.  They are served as recorded.
 > - Not in this table before or now: the short rains, and the four rounds of 2008-15.
 >
 > Every row and every other column is unchanged, and so is every other table.  The tests compare every payment
