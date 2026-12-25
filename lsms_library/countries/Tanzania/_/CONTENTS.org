@@ -2639,8 +2639,9 @@ input marked as not used, and any payment that has two rows.  The files hold non
     households with several plots used 1.1 times.  Most cases are one 50 or 25 kg bag on each plot.
   - The price does not decide it.  In 73 of the 79 the kilograms are the same too, so one line written twice
     would cost the usual price as well.
-  - Three cases have different kilograms and fit one payment for both plots better (3149-001-01, 4332-001-01 and
-    6016-001-02 of 2020-21; 237,500 shillings).  They stay as recorded too.
+  - Three cases have different kilograms and fit one payment for both plots better (served as 3149-001, 4332-001
+    and 6016-001, in the files 3149-001-01, 4332-001-01 and 6016-001-02, all of 2020-21; 237,500 shillings).  They
+    stay as recorded too.
   - *Seed* stays open: the same comparison gives 1.3 and 0.7, against 1.0.
   - The review of #2477 counted all inputs together, by another method: about 1.2 times the usual amount per hectare
     against about 0.6, over 172 cases.  Urea alone points the other way (about 1.6 against 0.8, 26 cases).  In about 158 of
