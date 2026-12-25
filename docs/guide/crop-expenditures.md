@@ -305,7 +305,7 @@ error measures use priced purchases only.
 | | 2018-19 | 5,359 | 96% | 1.14 | 5.0% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |
 | Niger | 2014-15 | 2,842 | 94% | 1.25 | 3.3% |
-| | 2018-19 | 4,557 | 98% | 1.20 | 1.0% |
+| | 2018-19 | 4,557 | 98% | 1.20 | 1.1% |
 | | 2021-22 | 3,593 | 98% | 1.20 | 0.4% |
 
 These are averages of four five-way household splits from
