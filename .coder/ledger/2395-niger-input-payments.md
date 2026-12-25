@@ -107,7 +107,7 @@ Each cell: lines / FCFA / of them zero.  In brackets, lines not counted because 
   It holds for all eleven codes.  13 lines of 3C say 99, the unit list's "manquant".  Served as missing.
   - Before the overlap: 388 and 202 lines with the unit's code, 13 with 99, together 603.  30 of the 388 are
     among the 78 of the next point, with their 3C lines among the 202.  After it: 358 + 202 + 13 = 573 rows
-    carry the unit-code key, and the other 30 the season key only.
+    carry the unit-code key, and the other 30 the season keys only (28 of them both, 2 the purchase key).
   - Lost: at most about 69 true quantities.  Asking the statistics office (option 4) stays open in #2475.
   - Not touched: hid 3716 slot 5 of 2C, bought 5 in 50 kg sacks (code 5), used 10, paid 0.  The count is of lines
     with a payment above zero.  And 212 lines where the quantity bought is both the code and the quantity used.
@@ -262,7 +262,7 @@ households, which are not released.
 >
 > - **How the 573 follow from the counts in #2475.**  590 lines have the code of their unit as the quantity bought,
 >   and 13 more have 99, the code for "missing": 603.  30 of the 590 are rainy-season lines whose purchase the first
->   rule has already made missing; they carry only that key.  603 - 30 = 573.
+>   rule has already made missing; they carry the season keys only.  603 - 30 = 573.
 > - **The dry season is the earlier one.**  It ran from December 2010 to May 2011; the rainy season is that of
 >   2011.  Two labels and one sentence of the manual say otherwise.  The evidence is in `Niger/_/CONTENTS.org`.
 > - **Some true answers are lost.**  At most about 69 of the 590 quantities bought are true quantities that happen to
