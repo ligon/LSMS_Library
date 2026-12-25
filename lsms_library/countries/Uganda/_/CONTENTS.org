@@ -4881,12 +4881,22 @@ The largest amounts are such totals.  In 2019-20 three are exactly ten times the
 
 *These households have no "not itemised" row*: those of the last two groups, 33, 46 and 7, with UGX
 18,218,500, 371,217,500 and 149,999,900.  What is served is UGX 134,276,352 (212 households), 442,390,196 (563)
-and 55,586,132 (83).  The rule is =total_contradicted= in =uganda.py=: the module has an amount, and equals the
-items within 1 shilling, or the total is 8 to 12 times the module's.  In two 2018-19 households (total 63,575,000
+and 55,586,132 (83).  The maintainer approved leaving
+them out on 2026-12-24.  The rule is =total_contradicted= in =uganda.py=: the module has an amount, and equals the
+items (less than 1 shilling apart), or the total is 8 to 12 times the module's.  In two 2018-19 households (total 63,575,000
 and 60,929,000) the module has 5.4 and 5.1 million more than the items; that is not served either.  Read
 the 86 households back with
 =derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')=.  Health totals are served as
 before: in 2019-20 the illness module contradicts one household of 73 (UGX 31,500), and 2018-19 releases none.
+
+The two limits are the library's choice.  Households near them:
+- About ten times.  The nearest left out are at 8.71 (H05704-05-01, UGX 8,930,000) and 11.11 (4671909a..., 260,000); the
+  nearest still served at 6.73 (10c39a24..., 15,000) and 13.1 (aac4b6d3..., 67,800).
+- Agreement.  In 12, 6 and 1 households the items are within 1% of the module without equalling it, and the total is not the
+  module's either (UGX 2,743,011, 1,614,300 and 1,992).  They are still served.  The largest are H25408-05-01 (1,485,000,
+  items 3,000 below the module) and ee86cbf9... (1,400,500, 10,000 below); H36504-05-01 and H42406-05-01 miss by 1 shilling.
+- A total that is wrong by another factor is still served: 9a4d875c... has 26,419,000 against 13,167,000 in the
+  module (12,852,000 served), 1bbe3e1e... 5,407,000 against 1,107,000 (4,860,000 served).
 
 122,994,000 would be the second largest amount of the whole 365-day list.  In 2018-19 the five largest (62.6, 59.8,
 57.2, 53.7 and 36.0 million) come from totals 8.8 to 10 times the module's.

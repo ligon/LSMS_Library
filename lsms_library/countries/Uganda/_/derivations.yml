@@ -985,7 +985,7 @@ Uganda::nonfood_expenditures::education-total-contradicted:
   rule: >-
     A DELETION.  `Education Expenses, Not Itemised` is not served for a household whose
     education module (GSEC4, h4q15g added up over its members) has an amount, and either equals
-    the household's education items within 1 shilling, or is 8 to 12 times smaller than the
+    the household's education items (less than 1 shilling apart), or is 8 to 12 times smaller than the
     recorded total (code 606).  The items are served as recorded.  derivation_inputs returns
     the education rows of these 86 households, their recorded total included.
   function: lsms_library.countries.Uganda._.uganda:total_contradicted
@@ -999,7 +999,9 @@ Uganda::nonfood_expenditures::education-total-contradicted:
         the module in 30, 35 and 6 of them.  The total is 8 to 12 times the module's in 3, 17
         and 3 (in 0, 6 and 2 the items equal the module as well).  No household lies between 6.8
         and 8.7 times, nor between 11.2 and 13.  In two of 2018-19 the module's total is
-        about 5 million more than the items; that part is lost too.
+        about 5 million more than the items; that part is lost too.  Leaving these households
+        out was approved by the maintainer on 2026-12-24; the limits (1 shilling, 8 to 12) are
+        the library's choice, and CONTENTS.org lists the households near them.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
   since: '2026-12-24'
 
