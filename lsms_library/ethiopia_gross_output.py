@@ -331,7 +331,10 @@ def _harvest_kilograms(country, cd, harvest, shipped_factors):
     value = np.r_[V._floats(cd, 'Value'), np.full(m, np.nan)]
     with np.errstate(invalid='ignore'):
         sales = np.r_[(V._strings(cd['use']) == 'sold') & (V._strings(cd['Response']) == 'reported')
-                      & (quantity[:n] > 0) & (value[:n] > 0) & ~_donor_flags(cd),
+                      & (quantity[:n] > 0) & (value[:n] > 0) & ~_donor_flags(cd)
+                      # the sales whose price the valuation left out (its own verdicts)
+                      & ~np.isin(V._strings(cd['valuation_caution']),
+                                 V.SALE_PRICE_CAUTIONS[:2]),
                       np.zeros(m, dtype=bool)]
     is_harvest = np.r_[np.zeros(n, dtype=bool), np.ones(m, dtype=bool)]
     with np.errstate(invalid='ignore'):
@@ -449,6 +452,7 @@ def household_crop_check(crop_disposition: pd.DataFrame, crop_production: pd.Dat
                                       "crop_disposition(valuation='sale_price')")
     _check_valued_alike(crop_disposition.attrs.get(V.ATTRS_KEY), shipped_factors)
     cd = _flat(crop_disposition, 'crop_disposition', 'use', 'Response', 'Quantity_kg', 'KgSource',
+               'valuation_caution',
                'Value')
     cd = cd[~is_share(cd['use'])].reset_index(drop=True)   # a proportion is no amount (issue 2125)
     cp = _flat(crop_production, 'crop_production', 'plot_id')

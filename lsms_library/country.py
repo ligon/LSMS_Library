@@ -3772,7 +3772,7 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # IHS3 factor file) after the same recheck.  Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '10cb3cab20c80e65cee6e96d409c620ae470cd8783cb47d2163bcb614155b5e7'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '08f891e7622f5e1ed69b59cb2b48782a1bd3d615e3cd2b953d4b74b65a611ce3'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
@@ -12183,7 +12183,6 @@ class Country:
                         attach_sampling(
                             derived, self.name,
                             known_waves=self.waves if sampling_records(self.name) else None)
-                        attach_recall(derived, self.name)
                         carried = _merge_derivations([roster])
                         if carried:
                             derived.attrs['derivations'] = carried
@@ -12240,7 +12239,7 @@ class Country:
                                     result.attrs.pop(attr, None)
                                 attach_population(result, self.name)
                                 attach_sampling(result, self.name, known_waves=self.waves)
-                                attach_recall(result, self.name)
+                                attach_recall(result, self.name, name)
                                 attach_derivations(result, self.name, name)
                         else:
                             result = self._serve_with_proven_empty_visits(
@@ -12435,8 +12434,13 @@ class Country:
                     "    farm-gate sale prices of the same crop, state and wave:\n"
                     "    the household's own, then the median over households at\n"
                     "    v, District, Region and national (10 sales), per unit and\n"
-                    "    per kilogram.  Adds KgSource, ValuationSource,\n"
-                    "    valuation_level and valuation_withheld, and counts in\n"
+                    "    per kilogram.  A sale priced more than 10x above or\n"
+                    "    below the median of three or more other households\n"
+                    "    prices nothing, unless it is within 3x of the median of\n"
+                    "    three or more others in its cluster.  Adds KgSource,\n"
+                    "    ValuationSource,\n"
+                    "    valuation_level, valuation_withheld and\n"
+                    "    valuation_caution, and counts in\n"
                     "    attrs['crop_disposition_valuation'].  Off by default\n"
                     "    (GH #2015).  See lsms_library.crop_valuation.\n"
                     "shipped_factors : DataFrame, optional\n"

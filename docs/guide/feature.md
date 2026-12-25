@@ -209,16 +209,88 @@ link only after you remove the `/row:...` ending of `production_obs`, and then
 need the unit as well, because two records there share the key.
 
 `crop_disposition(valuation='sale_price')` works for Uganda too, only when you
-ask for it. **Do not use a total of these values yet.** A few households recorded
-their own sale in grams or a few kilograms, which gives an absurd price: 100 of
-the 133,202 valued uses hold 73% of the UGX 31.7 billion. Ethiopia's table has the
-same problem: one use holds 79% of its total. Medians are usable. Three more
-cautions: uses are priced in the harvest's unit, which the
+ask for it. Before you use a total, read
+[the next section](#crop-uses-are-valued-at-sale-prices-that-have-been-compared).
+Three more cautions: uses are priced in the harvest's unit, which the
 survey does not state; overlapping uses are each valued, so their values should
 not be added up; and kilograms come from units that state a mass or from
 relative prices, not from the weight the household reported for its unit.
 Almost no use of 2011-12 is valued, because that wave does not record the
 condition in which a crop was sold.
+
+### Crop uses are valued at sale prices that have been compared
+
+`crop_disposition(valuation='sale_price')` prices what a household ate, gave
+away or stored at its own sale price for that crop, or else at a median of other
+sales. Some recorded sales give an absurd price: "2 grams" of yam for 70,000
+shillings. So each sale's price is first compared with the median price of at
+least three other households, one vote each: same wave, crop, condition and unit,
+or else per kilogram. More than 10 times above or below it, the sale stays as
+recorded but prices nothing. The exception is a true local price: a sale is kept
+when its price is within 3 times of the median of at least three other households
+in its cluster, on the same basis (per unit or per kilogram) as the comparison it
+failed. The neighbours are compared within one round, and count even
+if their own sales failed the comparison too. Ethiopia's section 12 sales follow
+the same rule. The maintainer approved this exception on 2026-12-24. The limit is
+3 and not 10 because at 10 it would also keep 26 sales in Uganda that no
+neighbours' price comes near. Nothing changes unless you ask for the valuation.
+
+Each case has a name, the same in the columns, in the counts by wave
+(`df.attrs['crop_disposition_valuation']`) and in the warning:
+
+| Column | Name | Meaning |
+|---|---|---|
+| `valuation_withheld` | `own_sale_price_implausible` | The household's own sale failed the comparison. The use is left blank, not given the median, because a wrong unit can run through a household's answers. |
+| `valuation_withheld` | `only_implausible_sale_prices` | Only other households' failed sales could have priced the use. Blank. |
+| `valuation_caution`, use rows | `priced_from_fewer_than_three_sellers` | The price is a median over one or two selling households. The value is kept; drop these rows to be stricter. |
+| `valuation_caution`, use rows | `own_sale_price_not_compared` | Too few others sold the crop to judge the household's own price. The value is kept. |
+| `valuation_caution`, sale rows | `sale_price_implausibly_high`, `sale_price_implausibly_low` | The sale failed the comparison. |
+| `valuation_caution`, sale rows | `sale_price_not_compared` | Too few other sellers. The sale keeps its price. |
+
+A sale kept because of its neighbours is an ordinary sale and has no mark. The
+counts by wave give their number: `donors` → `kept_by_neighbours`.
+
+Totals of the valued uses, in millions of local currency, by round. The last
+column is the share of the new total priced from one or two selling households.
+
+| Round | Before the check | Now | Held by the 10 largest uses | One or two sellers |
+|---|---:|---:|---:|---:|
+| Uganda 2009-10 | 3,776 | 1,454 | 13% | 3% |
+| Uganda 2010-11 | 12,889 | 1,461 | 6% | 5% |
+| Uganda 2013-14 | 1,985 | 1,660 | 11% | 5% |
+| Uganda 2015-16 | 1,756 | 1,684 | 3% | 6% |
+| Uganda 2018-19 | 9,050 | 912 | 18% | 3% |
+| Uganda 2019-20 | 2,288 | 1,889 | 6% | 5% |
+| Ethiopia 2011-12 | 10.8 | 10.8 | 5% | 1% |
+| Ethiopia 2013-14 | 21.1 | 20.4 | 4% | 0% |
+| Ethiopia 2015-16 | 21.8 | 21.4 | 6% | 7% |
+| Ethiopia 2018-19 | 476.6 | 27.1 | 17% | 7% |
+| Ethiopia 2021-22 | 39.2 | 34.6 | 14% | 6% |
+
+Mali and Burkina Faso 2021-22 change by less than 1%. A few absurd prices no
+longer decide a total. These errors can still be in one:
+
+- **An error that most sellers share.** In Uganda in 2013-14 several households
+  sold maize in half-kilogram tins at 160 to 280 times its usual price per
+  kilogram. They agree with each other, so their prices pass.
+- **A wrong weight on a sale whose price per sack is ordinary.** One household in
+  Mali sold 15 sacks of 100 kg and recorded 5 kg. Its sale passes, and prices its
+  50 kg of groundnuts at 1.5 million. This and the case above concern about 30
+  uses that we found, priced per kilogram by the household's own sale, about 1% of Uganda's total and less than that in the others.
+- **A wrong quantity in the use itself.** Only extreme amounts are left out. In
+  the rounds where ten uses hold more than a tenth of the total, look at them.
+- **An error that neighbours share.** In one Ethiopian cluster in 2015-16, three
+  of the five households that sold teff by the kilogram report 650 to 1,400 birr
+  a kilogram, about the price of a quintal (100 kg). Two of them support each
+  other enough to be kept, and add 165,500 birr, or 0.1% of the country's total.
+- **A true local price without support.** A sale needs three neighbours who sold
+  the same crop in the same condition and unit. Half of the marked sales in
+  Ethiopia and four in five in Uganda have fewer, and are judged by the country's
+  price alone.
+- **Prices with too few other sellers** to compare: at most 2% of any round.
+
+Report a median beside a total. The valued uses are not the whole harvest either:
+sales, losses and uses without a price are not in these totals.
 
 ## Prices and international units
 
@@ -408,20 +480,18 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 
 | On a frame of several countries | Functions |
 |---|---|
-| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs` |
-
-**Four functions still merge countries, without a warning:** `conversion_to_kgs`, `food_kg_factors`,
-`food_quantities_from_acquired` and `food_prices_from_acquired`; use `Feature('food_quantities')` and
-`Feature('food_prices')`, which work country by country.
+| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` |
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.
-  Definitions (the `groups=` and `weights=` of the food scores) may be shared, or given as
-  `{country: definition}`.
-- **Counts in `attrs`** come back as `{country: record}` from `food_acquired_valued`,
-  `food_expenditures_from_acquired`, `nb_plots` and `sale_kg_check`. `median_price_valuation`,
-  `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+  The unit declarations of the food functions (`unit_kg=`, `no_kg=`) are given as
+  `{country: declaration}`; a country left out has none. Definitions (the `groups=` and `weights=`
+  of the food scores) may be shared, or given as `{country: definition}`.
+- **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
+  They pass each country's unit declarations; a direct call uses only those you give it.
+- **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
+  `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:

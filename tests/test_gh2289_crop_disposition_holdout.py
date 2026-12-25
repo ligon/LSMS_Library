@@ -184,9 +184,9 @@ def test_omitted_the_frame_and_its_record_are_as_before():
 # --- one sale source --------------------------------------------------------
 
 def test_a_withheld_household_is_priced_by_the_others():
-    """h1 sells at 1000 a Tas; the other twelve at 10.  Its own sale prices its
+    """h1 sells at 90 a Tas; the other twelve at 10.  Its own sale prices its
     use until it is withheld; its sale row is served either way."""
-    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=1000.0),
+    rows = sellers(12, price=10.0) + [row('h1', 'sold', 1.0, 'Tas', value=90.0),
                                       row('h1', 'consumed', 2.0, 'Tas')]
     df = frame(rows)
     plain = valued(FakeCountry(geo=GEO), df)
@@ -225,10 +225,10 @@ def test_a_crop_only_the_withheld_sold_has_no_price():
 
 def test_the_per_kilogram_prices_leave_the_withheld_out():
     rows = sellers(12, price=2.0, u='Kg', kg_each=1.0) + [
-        row('h1', 'sold', 1.0, 'Kg', value=500.0, kg=1.0),
+        row('h1', 'sold', 1.0, 'Kg', value=15.0, kg=1.0),
         row('h1', 'consumed', 1.0, 'Sac (50 Kg)')]
     df = frame(rows)
-    assert value(valued(FakeCountry(geo=GEO), df), 'h1', 'consumed')['Value'] == 25000.0
+    assert value(valued(FakeCountry(geo=GEO), df), 'h1', 'consumed')['Value'] == 750.0
     use = value(valued(FakeCountry(geo=GEO), df, holdout=['h1']), 'h1', 'consumed')
     assert (use['ValuationSource'], use['Value']) == ('median_sale_kg', 100.0)
 

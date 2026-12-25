@@ -133,7 +133,7 @@ UNIT_PINS = {
     ('W1', 101): 'Kg', ('W1', 102): 'g', ('W1', 13): 'Sack/Bag',
     ('W2', 10): 'Derica', ('W2', 4): 'cl',
     ('W3-first', 31): 'Mudu', ('W3-first', 42): 'Derica', ('W3-first', 22): 'Mudu',
-    ('W3-first', 32): 'Derica', ('W3-first', 14): 'Derica', ('W3-first', 10): 'Basket',
+    ('W3-first', 32): 'Derica', ('W3-first', 14): 'tin', ('W3-first', 10): 'Basket',
     ('W4', 251): 'Bag of 20 Sachets', ('W4', 250): 'Packet/Sachet', ('W4', 100): 'Bunch',
     ('W5', 251): 'Bag of 20 Sachets', ('W5', 4): 'cl', ('W5', 40): 'Derica',
     ('W5', 120): 'Packet/Sachet', ('W5', 125): 'Packet/Sachet', ('W5', 270): 'Cube',
