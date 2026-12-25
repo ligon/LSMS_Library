@@ -197,6 +197,11 @@ column. Niger's 49 curated damaged keys are kept by the ruling, so
 row. At that commit the one conflict on a curated bucket column was
 Nigeria's `Unground Ogbono` (food code 142 `Unground Ogbono`, crop code 3190
 `Ogbono`); `tests/test_food_labels.py` keeps it as a fixture case.
+Mali's `Code` has 71 such labels since 2026-12-24, tea among them: the household
+and market forms of 2014-15 spell `Thé` differently from the later waves. The
+report counts every row of the name, so the 11,631 tea rows of 2018-19 and
+2021-22 in `food_acquired` are in it with the 4,062 of 2014-15, although their
+label has not changed.
 Per-country curation remains open under #787.
 Reaggregation can sum an unmatched label into a target with the same spelling,
 so inspect the warning before using the result.
