@@ -8324,7 +8324,9 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
 
 - /Family/: =::plot_labor::weeks-times-days=, each member's weeks x days per week.  A slot
   whose member id is 0 adds nothing.  In 2011-12, 75 such slots report positive weeks
-  and days, of which 74 pass the plot filter.  In the post-planting file 304 slots
+  and days, of which 74 pass the plot filter.  A blank member id keeps a complete
+  pair of weeks and days.  Among the retained slots, 79 such pairs have a blank id
+  (18, 19, 40, 2 and 0 in survey order).  In the 2011-12 post-planting file 304 slots
   report more than 7 days a week.  The plot filter retains 295, of which 294 have a
   nonzero member id and recorded weeks.  They contribute 9,832 person-days.
 - /Hired/ and /other/: =::plot_labor::workers-times-days=.  The form asks "how many days did

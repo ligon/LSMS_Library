@@ -224,6 +224,22 @@ def test_ethiopia_family_keys_follow_available_time_columns(part, case, expected
         assert key == expected[1]
 
 
+@pytest.mark.parametrize("part", ["pp", "ph"])
+@pytest.mark.parametrize("dtype", ["Int64", "Float64", "string"])
+def test_ethiopia_only_a_reported_zero_excludes_a_complete_slot(part, dtype):
+    eth = _module("Ethiopia")
+    c = eth.plot_labor_colmap("2018-19")
+    who, weeks, days = c[f"{part}_f_members"][0]
+    data = pd.DataFrame({"household_id": ["a", "b", "c"], "holder_id": "h",
+                         "parcel_id": 1, "field_id": 1, "s3q03": 1,
+                         who: pd.Series([pd.NA, 0, 1], dtype=dtype), weeks: 2, days: 4})
+    pp, ph = (data, None) if part == "pp" else (None, data)
+    out = eth.plot_labor_for_wave("2018-19", pp, ph, c)
+    assert _by_source(out) == {("a", "family"): (8.0, WPD),
+                               ("b", "family"): (0.0, None),
+                               ("c", "family"): (8.0, WPD)}
+
+
 def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
     eth = _module("Ethiopia")
     c = eth.plot_labor_colmap("2018-19")

@@ -5437,8 +5437,11 @@ def plot_labor_for_wave(t, pp_roster, ph_labor, colmap):
                 continue
             if did_col and did_col in df.columns:
                 did = pd.to_numeric(df[did_col], errors='coerce')
-                weeks = weeks.where(did != 0, 0)
-                days = days.where(did != 0, 0)
+                # As in _labor_line_keys, only a recorded zero excludes
+                # the slot. A blank id can accompany a complete time pair.
+                keep = did.ne(0).fillna(True)
+                weeks = weeks.where(keep, 0)
+                days = days.where(keep, 0)
             md = weeks * days
             total = md if total is None else total.add(md, fill_value=0)
         return total

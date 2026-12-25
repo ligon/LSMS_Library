@@ -205,3 +205,17 @@ pair. The key now follows the builder on both visits. A recorded member id
 of zero excludes the slot, and a missing week or day leaves no pair. The
 current files supply the id columns. This change leaves the input reader,
 its selection of triples, and the day calculation unchanged.
+
+### Nullable member identifiers in Ethiopian family labour
+
+A blank member identifier can accompany a complete pair of weeks and
+days. For nullable pandas columns the old comparison with zero masked
+both time values when the identifier was missing. This contradicted the
+derivation key and the ordinary float64 calculation. Both the sum and
+the key now exclude a slot only on an explicit zero.
+
+At `36505fc13` all six new cases failed across the two visits and three
+nullable types. Fourteen existing controls passed. The corrected version
+passed all 122 tests in four files. The ten survey sources have ordinary
+float64 identifiers across all 52 retained columns. All 79 complete time
+pairs beside blank identifiers already entered the sum in those files.
