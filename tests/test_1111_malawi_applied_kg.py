@@ -95,6 +95,12 @@ def drive(monkeypatch):
                     'gardenid': ['RG01'], 'plotid': ['R1'],
                     'ag_g04a': [3.0], 'ag_g04b': [1], 'ag_g0f': [2],
                 })
+            if 'ag_mod_f' in name:              # nothing bought (GH #2395)
+                return pd.DataFrame({**ids, 'ag_f0b': [102], 'ag_f0c': [4], 'ag_f0d': [4], 'ag_f04': [2],
+                                     'ag_f16a': [pd.NA], 'ag_f16b': [pd.NA], 'ag_f19': [pd.NA]})
+            if 'ag_mod_e' in name:
+                return pd.DataFrame({**ids, 'ag_e06': [2], 'ag_e07': [pd.NA], 'ag_e08a': [pd.NA],
+                                     'ag_e08b': [pd.NA], 'ag_e15': [pd.NA]})
             assert 'ag_mod_h' in name
             return pd.DataFrame({
                 **ids, 'ag_h0b': [1], 'ag_h0c': [1], 'crop_code': [1],
@@ -106,7 +112,8 @@ def drive(monkeypatch):
                 'ag_h29': [pd.NA],
                 'ag_h07a': [pd.NA] if wave == '2010-11' else [5.0],
                 'ag_h07b': [4],
-                'ag_h09': [pd.NA], 'ag_h10': [10.0], 'ag_h38a': [pd.NA],
+                'ag_h09': [pd.NA],
+                'ag_h10': [pd.NA] if wave == '2010-11' else [10.0], 'ag_h38a': [pd.NA],
                 'ag_h38b': [pd.NA], 'ag_h40': [pd.NA],
             })
 

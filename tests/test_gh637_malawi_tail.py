@@ -202,7 +202,7 @@ class TestRepeatedRecords:
 
     @pytest.mark.parametrize('script, frames', [
         ('crop_production.py', {'g', 'p', 'i_mod', 'q'}),
-        ('plot_inputs.py', {'d', 'g', 'h'}),
+        ('plot_inputs.py', {'d', 'e', 'f', 'g', 'h'}),
     ])
     def test_2010_11_scripts_drop_repeats_from_every_module_they_read(self, script, frames):
         tree = ast.parse((ROOT / '2010-11' / '_' / script).read_text())
@@ -335,6 +335,16 @@ def _ihs5_quantities_by_coordinate(q):
     return rows.sort_values(['i', 'plot_id', 'Quantity']).reset_index(drop=True)
 
 
+def _without_purchase_rows(x):
+    """The rows these pins and the oracle are about.  The purchases of Modules F and E are
+    rows of their own since #2395 (tests/test_malawi_input_payments.py checks those)."""
+    purchases = {'reported_F_purchase', 'reported_E_coupon_purchase'}
+    assert purchases <= set(x['Carrier_role'].dropna())
+    own = x[x['Carrier_role'].isin(purchases)]
+    assert own['Quantity'].isna().all() and own['Quantity_received_as_gift'].isna().all()
+    return x[~x['Carrier_role'].isin(purchases)]
+
+
 @pytest.mark.requires_s3
 class TestDelivered:
     @pytest.mark.parametrize('wave', WAVES)
@@ -356,7 +366,7 @@ class TestDelivered:
 
     @pytest.mark.parametrize('wave', WAVES)
     def test_seed_quantity_and_purchases(self, plot_inputs, wave):
-        x = plot_inputs.xs(wave, level='t')
+        x = _without_purchase_rows(plot_inputs.xs(wave, level='t'))
         seed = x[x.index.get_level_values('input') == 'Seed']
         assert float(seed['Quantity'].sum()) == pytest.approx(SEED_SUM[wave], abs=1e-6)
         assert float(x['Quantity_purchased'].sum()) == pytest.approx(PURCHASED_SUM[wave], abs=1e-6)
@@ -438,7 +448,7 @@ class TestRawOracle:
         G = G[one_unit].groupby(key)['qg'].sum()
         refused = refused[refused.isin(eligible)]
         P, G = P[P.index.isin(eligible)], G[G.index.isin(eligible)]
-        x = plot_inputs.xs(wave, level='t')
+        x = _without_purchase_rows(plot_inputs.xs(wave, level='t'))
         seed = x[x.index.get_level_values('input') == 'Seed']
         # seed planted: every G observation's own amount (all-NA ones are
         # dropped at finalization, which cannot move a sum)

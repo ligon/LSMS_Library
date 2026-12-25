@@ -414,8 +414,12 @@ def test_every_served_purchase_row_says_its_unit_or_why_not():
     assert len(bought) > 0
     # unit and amount are present together: a blank pair is the refusal, nothing else
     assert (bought['Quantity_purchased'].isna() == bought['Unit_purchased'].isna()).all()
-    assert pi.loc[pi['Quantity_purchased'].notna(), 'Purchased'].fillna(False).all()
+    # On the planted rows.  A purchase row of Module F or E (#2395) serves the answer to
+    # "did you buy", which can be No or blank beside a quantity.
+    planted = pi[pi['Carrier_role'].isna()]
+    assert planted.loc[planted['Quantity_purchased'].notna(), 'Purchased'].fillna(False).all()
     # one vocabulary with the served u: a planted and a bought kilogram match
     u = set(pi.index.get_level_values('u').astype(str))
     for column in ('Unit_purchased', 'Unit_received_as_gift'):
-        assert set(pi[column].dropna().astype(str)) <= u, column
+        # a code without a label is served as its number (two Module F lines, code 0)
+        assert {x for x in pi[column].dropna().astype(str) if ' unit code ' not in x} <= u, column
