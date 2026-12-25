@@ -150,11 +150,17 @@ those foods has a source: 170002, 350056, 350070, 350078 and 350099. Their kilog
 not known.
 
 A few large amounts carry much of the 42.9 kg. In 2012Q3, 155 rows of 128 households (0.2%
-of the rows) record 50 or more in kilograms, and many look like grams entered as kilograms.
-They hold 15.8% of the visit's kilograms; without them the average is about 36.1 kg. At the
-other visits such rows matter less: 3.0% of the kilograms in 2013Q1, 0.6% in 2015Q3 and 0.1%
-in 2016Q1. They are served as recorded, so check large amounts before you use a mean, or use
-the median.
+of the rows) have the unit `Kg` and an amount of 50 or more, and many look like grams entered
+as kilograms. But 82 of them are roots and tubers, mostly yam and cassava, where 50 kg can be
+real. The 155 hold 15.8% of the visit's kilograms; without them the average is about 36.1 kg.
+At the other visits such rows matter less: 3.0% of the kilograms in 2013Q1, 0.6% in 2015Q3 and
+0.1% in 2016Q1.
+
+Another 60 rows of 2012Q3, in 49 households, record 50 litres or more. Of these 33 are oils or
+fats, nearly all 75 or 150, which look like centilitres. They hold 4.3% of the visit's
+kilograms (2.0% in 2013Q1); without both groups the average is 34.2 kg. All are served as
+recorded, so check large amounts before you use a mean, or use the median. A filter on
+`Quantity_kg >= 50` finds more rows (285, in 227 households), because it includes containers.
 
 ### Foods with no answer recorded
 
