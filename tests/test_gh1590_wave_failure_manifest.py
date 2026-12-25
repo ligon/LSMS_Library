@@ -321,7 +321,9 @@ def test_stage_producer_only_covers_proven_outputs(survey, monkeypatch, scenario
             fixed = pd.DataFrame({'t': [BAD], 'i': ['stage'], 'x': [2001.0]}).set_index(['t', 'i'])
             L.to_parquet(fixed, infos[1].output_path, absolute_path=True)
             assert len(survey.load([BAD])) == 1
-            assert L.read_parquet_cache_waves(survey.cache) == [GOOD, BAD]
+            # A no-cache subset rebuild deliberately writes just the request.
+            expected = [BAD] if scenario == 'failed_missing_no_cache' else [GOOD, BAD]
+            assert L.read_parquet_cache_waves(survey.cache) == expected
 
 
 # Independent review boundary probes, retained as regression controls.
@@ -726,3 +728,20 @@ def test_country_stage_cannot_reuse_rejected_cache_but_can_produce_output(survey
         assert got['x'].tolist() == [2001.0]
         assert survey.cache.read_bytes() == before
         assert L.read_parquet_cache_hash(survey.cache) == 'previous-orchestrator'
+
+@pytest.mark.parametrize('manual', [False, True])
+def test_an_expanded_missing_wave_cannot_veto_a_requested_empty(survey, manual):
+    if manual:
+        survey.no_repo()
+    survey.script()
+    country = survey.country()
+    assert len(survey.load([BAD], country=country)) == 1
+    survey.fault = 'missing'
+    survey.getters.clear()
+    frame = survey.load([EMPTY], country=country)
+    assert frame.empty and 'x' in frame
+    assert set(survey.getters) == {BAD, EMPTY}
+    # The empty answer leaves the earlier coverage alone.
+    assert L.read_parquet_cache_waves(survey.cache) == [BAD]
+    survey.fault = None
+    assert len(survey.load([BAD, EMPTY], country=country)) == 1

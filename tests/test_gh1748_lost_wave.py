@@ -184,6 +184,57 @@ def test_existing_country_rows_cannot_answer_for_a_changed_script(survey, monkey
         survey.facts([B])
 
 
+@pytest.mark.parametrize("backend", ["dvc", "make", "no-cache"])
+def test_peer_publication_during_a_no_output_script_is_not_its_result(
+        survey, monkeypatch, backend):
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.write_text("# exits 0 without publishing B\n")
+    if backend == "no-cache":
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    else:
+        monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    original, hits = subprocess.run, []
+
+    def publish_a(argv, *args, **kwargs):
+        completed = original(argv, *args, **kwargs)
+        if len(argv) > 1 and argv[1] == str(survey.script) and not hits:
+            hits.append(True)
+            with monkeypatch.context() as peer:
+                peer.setenv("LSMS_BUILD_BACKEND", "dvc")
+                peer.delenv("LSMS_NO_CACHE", raising=False)
+                assert contextvars.Context().run(survey.facts, [A]) == {A: 1.0}
+                assert L.read_parquet_cache_waves(survey.country_file) == [A]
+        return completed
+
+    monkeypatch.setattr(C.subprocess, "run", publish_a)
+    with pytest.raises(C.LostWaveError, match=B):
+        survey.facts()
+    assert hits and L.read_parquet_cache_waves(survey.country_file) == [A]
+
+
+def test_a_failed_make_output_cannot_satisfy_an_unrelated_noop(survey):
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.with_name("failed.py").write_text(SCRIPT.format(wave=B, value=717.0))
+    survey.script.with_name("Makefile").write_text(
+        f"{survey.wave_file}:\n\t{sys.executable} ./failed.py\n\t@false\n"
+        f"{survey.country_file}:\n\t@true\n")
+    with pytest.warns(UserWarning, match="Makefile execution failed"):
+        assert survey.facts() == {A: 1.0, B: 1.0}
+    assert survey.facts([B]) == {B: 1.0}
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+def test_private_empty_direct_output_is_an_answer(survey, monkeypatch, backend):
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    (survey.script.parents[2] / "_/Makefile").rename(survey.script.parents[2] / "_/disabled")
+    survey.script.write_text(SCRIPT.format(wave=B, value=1.0).replace(
+        "index=index)", "index=index).iloc[:0]"))
+    frame = survey.country().facts(waves=[B])
+    assert len(frame) == 0 and "x" in frame and not survey.country_file.exists()
+    assert survey.facts() == {A: 1.0}
+    assert survey.facts([B]) == {}
+
+
 def test_a_lost_unrequested_wave_is_not_part_of_the_question(survey):
     # Seed a country covering B. A subsequent expansion to A may try B too.
     assert survey.facts([B]) == {B: 1.0}
