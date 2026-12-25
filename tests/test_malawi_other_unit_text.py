@@ -167,6 +167,11 @@ def test_the_key_says_how_the_text_was_read(driver, monkeypatch, text, key):
     assert len(got) == 3 and all((pd.isna(k) and key is None) or k == key for k in got.Derivation)
 
 
+def test_a_printed_figure_keeps_the_text(driver, monkeypatch):
+    got = _serve(driver, monkeypatch, ["5L BUCKET"], food="1")
+    assert got.u.eq("5L Bucket").all() and got.Quantity_kg.eq(9.0).all()
+
+
 def test_a_listed_code_has_no_key(driver, monkeypatch):
     assert _serve(driver, monkeypatch, ["GRAMS"], food="1", code="9").Derivation.isna().all()
 
