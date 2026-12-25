@@ -590,6 +590,31 @@ def test_geography_is_a_countrys_own():
     pd.testing.assert_frame_equal(one, got.loc[['B']], check_dtype=False)
 
 
+def test_empty_food_slice_needs_no_geography():
+    frame = _pool(food).iloc[:0]
+    geo = pd.DataFrame({'Region': ['N']}, index=pd.MultiIndex.from_tuples(
+        [('A', WAVE, 'v0')], names=['country', 't', 'v']))
+    got = T.food_acquired_valued(frame, 'median_price', geo=geo)
+    pd.testing.assert_frame_equal(got, T.food_acquired_valued(frame, 'median_price'))
+
+
+@pytest.mark.parametrize('call', [T.food_kg_factors, T.food_quantities_from_acquired,
+                                  T.food_prices_from_acquired])
+@pytest.mark.parametrize('declaration', [
+    {'unit_kg': {'A': {'bol': 2.}}},
+    {'unit_kg': {'A': None}},
+    {'no_kg': {'B': [('Rice', None)]}},
+])
+def test_empty_food_slice_has_no_country_to_declare(call, declaration):
+    frame = _pool(food).iloc[:0]
+    expected = call(frame)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', UnmatchedCountryWarning)
+        got = call(frame, **declaration)
+    pd.testing.assert_frame_equal(got, expected)
+    assert got.attrs == expected.attrs
+
+
 def test_a_definition_is_shared_or_given_by_country():
     frame = _pool(food_days)
     weights = {g: 1. for g in FCS}
@@ -681,6 +706,14 @@ def test_the_warnings_name_their_country():
         assert len(plain) == 1 and plain[0].startswith('food_kg_factors: ')
         got = messages(fn, _pool(odd), T.StatedVsInferredKgWarning)
         assert [m.split(':')[0] for m in got] == ['A', 'B']
+
+    # A single country selected from a pool need not have a country attribute.
+    one = _pool(odd).loc[['B']]
+    for attrs in ({}, {'country': 'A'}):
+        one.attrs = attrs.copy()
+        got = messages(T.food_kg_factors, one, T.StatedVsInferredKgWarning)
+        assert len(got) == 1 and got[0].startswith('B: ')
+        assert one.attrs == attrs
 
     def gaps(frame):
         lost = frame.index.get_level_values('j') == 'Beans'

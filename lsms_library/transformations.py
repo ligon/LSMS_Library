@@ -278,8 +278,11 @@ def _money_only_rows(v, units, expected):
 
 
 def _whose_rows(df):
-    """``'Mali: '`` for a frame that says so in ``attrs``, as every split part does."""
+    """Prefer the rows' own country to an attribute inherited from a slice."""
     country = df.attrs.get('country')
+    if has_country(df) and len(df):
+        _, labels = country_codes(df, 'unit warning')
+        country = labels[0] if len(labels) == 1 else None
     return f"{country}: " if country else ""
 
 

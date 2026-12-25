@@ -183,7 +183,17 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         got.attrs = {}
         parts[country] = got
         places.append(place if served is None else place[served[place]])
-    if not labels:                      # no row, so no country to call *fn* for
+    if not labels:
+        # Run once for the empty schema. There is no country to select from a
+        # record or a pooled side table. Passing either back to a row-wise
+        # function with the country level intact would dispatch here again.
+        for name in records:
+            if is_record(kwargs[name]):
+                kwargs[name] = None
+        for name in data:
+            side = kwargs[name]
+            if isinstance(side, (pd.DataFrame, pd.Series)) and 'country' in side.index.names:
+                kwargs[name] = None
         out = fn(frame, **kwargs)
         return out if rows else _under_country(out)
     if rows:

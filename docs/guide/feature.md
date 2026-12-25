@@ -419,8 +419,9 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   of the food scores) may be shared, or given as `{country: definition}`.
 - **For the library's own food tables, use `Feature('food_quantities')` and `Feature('food_prices')`.**
   They pass each country's unit declarations; a direct call uses only those you give it.
-- **Counts in `attrs`** are one record on a single country's own table, and `{country: record}` on a
-  frame with a `country` level, from the food functions, `nb_plots` and `sale_kg_check`:
+- **Counts in `attrs`** from `food_quantities_from_acquired`, `food_prices_from_acquired`,
+  `food_expenditures_from_acquired` and `nb_plots` are a plain record on a country's own
+  table. On a frame with a `country` level, each country has a separate record.
 
   ```python
   one = ll.Country('Mali').food_acquired()
@@ -429,8 +430,13 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   food_quantities_from_acquired(food).attrs['kg_factor_sources']['Mali']['metric']  # the same count
   ```
 
-  One exception: `food_kg_factors` on a frame with a `country` level but only one country gives the
-  plain record, unless `unit_kg=` or `no_kg=` is given as `{country: declaration}`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
+  `sale_kg_check` keys its counts by country even on a country's own table. On a one-country
+  slice of a pooled frame, `food_kg_factors` gives a plain record unless `unit_kg=` or
+  `no_kg=` is keyed by country. Likewise, `food_acquired_valued` gives plain valuation counts
+  on that slice unless `geo=` has a country level. Empty slices have no country to select
+  from those declarations or geography tables.
+
+  `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:
