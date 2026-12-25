@@ -179,6 +179,8 @@ hypothetical whole-harvest value, not an observed sale or a substitute for
 the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [2013 dictionary][nigeria-a3-w2].
 
+`numeraire=` converts Nigeria's `Value_harvested`, at the rate of `Value_sold`.
+
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
@@ -191,6 +193,10 @@ number as the count. `Value_harvested_check` marks those lines
 (`low_per_unit`, `low_per_unit_equals_count`) and the lines it could not judge
 (`not_judged`). An empty check is not a verified value, and very high values
 are not marked.
+
+`gross_crop_revenue(value_col='Value_harvested')` runs for Malawi too, and it
+includes the marked lines. To leave them out, drop them by
+`Value_harvested_check` first.
 
 ### Uganda's crop uses sit on the harvest record
 
@@ -229,11 +235,12 @@ or else per kilogram. More than 10 times above or below it, the sale stays as
 recorded but prices nothing. The exception is a true local price: a sale is kept
 when its price is within 3 times of the median of at least three other households
 in its cluster, on the same basis (per unit or per kilogram) as the comparison it
-failed. The neighbours are compared within one round, and count even
-if their own sales failed the comparison too. Ethiopia's section 12 sales follow
-the same rule. The maintainer approved this exception on 2026-12-24. The limit is
-3 and not 10 because at 10 it would also keep 26 sales in Uganda that no
-neighbours' price comes near. Nothing changes unless you ask for the valuation.
+failed. The maintainer approved this exception on 2026-12-24. The neighbours are
+compared within one round, and count even if their own sales failed the
+comparison too. Ethiopia's section 12 sales follow the same rule. The limit is
+3 and not 10 because at 10 it would also keep 26 sales in Uganda, none of them
+within 3 times of its neighbours' median. Nothing changes unless you ask for the
+valuation.
 
 Each case has a name, the same in the columns, in the counts by wave
 (`df.attrs['crop_disposition_valuation']`) and in the warning:
@@ -248,7 +255,9 @@ Each case has a name, the same in the columns, in the counts by wave
 | `valuation_caution`, sale rows | `sale_price_not_compared` | Too few other sellers. The sale keeps its price. |
 
 A sale kept because of its neighbours is an ordinary sale and has no mark. The
-counts by wave give their number: `donors` → `kept_by_neighbours`.
+counts by wave give their number: `donors` → `kept_by_neighbours`, and for
+Ethiopia's section 12 sales `extra_sale_donors` → `kept_by_neighbours`. In
+Ethiopia 2013-14 all 18 kept sales are in the second.
 
 Totals of the valued uses, in millions of local currency, by round. The last
 column is the share of the new total priced from one or two selling households.
@@ -284,9 +293,9 @@ longer decide a total. These errors can still be in one:
   a kilogram, about the price of a quintal (100 kg). Two of them support each
   other enough to be kept, and add 165,500 birr, or 0.1% of the country's total.
 - **A true local price without support.** A sale needs three neighbours who sold
-  the same crop in the same condition and unit. Half of the marked sales in
-  Ethiopia and four in five in Uganda have fewer, and are judged by the country's
-  price alone.
+  the same crop in the same condition and unit. Of the marked sales, 199 of 321
+  in Ethiopia and 695 of 877 in Uganda have fewer, and are judged by the
+  country's price alone.
 - **Prices with too few other sellers** to compare: at most 2% of any round.
 
 Report a median beside a total. The valued uses are not the whole harvest either:
@@ -493,13 +502,20 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 - **Counts in `attrs`** come back as `{country: record}` from the food functions, `nb_plots` and
   `sale_kg_check`. `median_price_valuation`, `sold_kg_factors`, `harvest_kg`, `harvest_kg_factors`, `yield_kg`, `nitrogen_kg`, `seed_kg`,
   `crop_diversity` and `tlu` count over the whole frame.
+  Inside them, a count by wave is kept by country: `survey_kg_rows_by_wave` is
+  `{country: {wave: n}}`, and so is every `by_wave`. On a frame with one country,
+  `food_acquired_valued` keeps `country` in the index but gives its counts without it.
+- **Two small differences from a country's own table.** Malawi's own `crop_production` calls the
+  crop level `crop`, and `Feature` calls it `j`. `median_price_valuation(Country('Malawi').crop_production(), ['v'])`
+  therefore raises until you rename the level. And `Feature` drops Niger's `visit`, which moved
+  49 of 428,634 values when the two were compared.
 - **A column one country lacks is empty in its rows.** `Feature` fills it with missing values, so a
   function that would raise for that country alone returns no rows for it, or missing values:
   `livestock_sales_value()` on Ethiopia and Malawi has no Ethiopian rows, because Ethiopia records no
   value per animal.
 - **A bare slice is not a country's own table.** `frame.xs('Ethiopia', level='country')` loses the
   country's name, so a function cannot find Ethiopia's unit weights among those of all the
-  countries in `attrs['unit_kg']`, and uses none. `median_price_valuation` then gives another value
+  countries in `attrs['unit_kg']`, warns, and uses none. `median_price_valuation` then gives another value
   for 30,480 of Ethiopia's 98,350 harvests; the pooled values are the right ones. Take the table
   from `ll.Country('Ethiopia')`, or put the name back:
 
