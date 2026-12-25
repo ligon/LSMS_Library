@@ -10032,10 +10032,10 @@ gate says nothing about goats, and a No for one season nothing about the other.
   | 2019-20 | =hh_crp2=, 2018 S2 | 1 | 34 | 25 | 9 |
   | 2019-20 | =hh_crp1=, 2019 S1 | 2 | 63 | 29 | 34 |
   | 2019-20 | =lvstck=, =hh_anm=, =hh_plty=, each | 1 | 28 | 21 | 7 |
-  | 2009-10 | =a4aq1=, 2009 S1 | 1 | 29 | 26 | 3 |
-  | 2009-10 | =a4bq1=, 2009 S2 | 2 | 68 | 65 | 3 |
-  | 2009-10 | =a6aq1=, =a6bq1=, each | 1 | 8 | 4 | 4 |
-  | 2009-10 | =a6cq1= | 1 | 6 | 2 | 4 |
+  | 2009-10 | =a4aq1=, 2009 S1 | 1 | 29 | 9 | 20 |
+  | 2009-10 | =a4bq1=, 2009 S2 | 2 | 68 | 22 | 46 |
+  | 2009-10 | =a6aq1=, =a6bq1=, each | 1 | 8 | 3 | 5 |
+  | 2009-10 | =a6cq1= | 1 | 6 | 1 | 5 |
 
   The evidence is weaker than in 2018-19.  Of the 34 on =hh_crp1=, 33 have a first-visit row and 21 (62%) were interviewed in
   March-May 2019, against 500 of the 2,445 that answered (20%) and 6 of the 29 with a second-visit row (21%).  But where 412 of
@@ -10045,26 +10045,29 @@ gate says nothing about goats, and a No for one season nothing about the other.
   same 5,792 parcels, every one of them in Section 2, whatever was answered: 27 of the 67 households that said No at 4A
   have an A row and 155 of the 179 that said No at 4B a B row.  Many of these rows hold a parcel number and nothing else, as
   the 3,689 lines with no crop and no answer that =plantings= leaves out as empty.  So:
-  + the 18 rows of 2009-10 in the last column have no row at all for the gate's visit, not even a parcel number;
-  + 88 *further* blanks are =no-answer= on parcel-number rows alone: 24 at =a4aq1=, 58 at =a4bq1= and 2 on each animal gate.  Whether
-    those are =no-answer= is open.
+  + a row counts only if it holds something beyond the parcel number;
+  + of the 81 =unobserved= rows of 2009-10, 18 have no row at all for the gate's visit and 63
+    have parcel numbers alone;
+  + 25 more have parcel numbers alone and stay =no-answer=, because the cover names the visit: 7 at =a4aq1=, 15 at =a4bq1= and
+    1 on each animal gate.  (88 in all: 24, 58, 2, 2 and 2.)
 - *2009-10's cover says at which visit the household form was completed* (=visit=: 1, 2, or 3, "Interviewed in Oct-Dec 2010 in 1
-  Visit"), and a gate of that visit stays =no-answer= (the rule is in the docstring of =2009-10/_/farm_participation.py=).  It keeps 6
-  gates with no row: 4A of =1021001107= and =4033000608=, 4B of =2073000505=, =2163000310=, =3203002107= and =415300070907=.
+  Visit"), and a gate of that visit stays =no-answer= (the rule is in the docstring of =2009-10/_/farm_participation.py=).  It keeps the 25
+  above and 6 gates with no row: 4A of =1021001107= and =4033000608=, 4B of =2073000505=, =2163000310=, =3203002107= and =415300070907=.
   Two of these households have answers on the agriculture form.  =4033000608= said Yes at all three animal gates and has answers
   in 6A, 6B, 6C and 7; =415300070907= said No at 4A, answered the three animal gates and has answers in 6A and 7,
   but nothing shows that these are from visit 2.  The other four left every gate blank.  The value 3 names neither visit:
-  4B of =205300090606= is =unobserved=.  The covers of 2018-19 and 2019-20 have no such variable.
+  4B of =205300090606= is =unobserved=, as are 2 of the 63.  The covers of 2018-19 and 2019-20 have no such variable.
 - *The animal gates' test says less where the household said No to crops*, since it could have no crop row: 3 of the 7 households
-  of 2019-20 and 1 of the 4 of 2009-10, as 4 of the 106 in 2018-19.
-- *Not tested: poultry in 2005-06 and 2011-12.*  16 and 3 blanks are =no-answer=.  2005-06 has no crop gate; the 3 of 2011-12 all
-  have a first-visit row.
+  of 2019-20 and 1 of the 4 of 2009-10 with no row, as 4 of the 106 in 2018-19.
+- *Not tested: poultry in 2005-06 and 2011-12.*  16 and 3 blanks are =no-answer=.  The rule would keep the 3 of 2011-12: they
+  answered the other two animal gates (none has a row in 3A, 4A or 5A).  Of the 16 of 2005-06 it would keep 8 (a row in 4A or 5A, or
+  another animal gate answered) and make 8 =unobserved=: 7 with second-visit rows alone and 1 with none.
 - *The rounds that release a visit status* (maintainer, 2026-12-24).  A blank gate asked at visit 1 is =no-answer= only
   with "Completed" or "Partially done" for that visit (=AGSEC1.a1bq6=), a row in 3A, 4A or 5A, or an answer; no blank rests on a row
   that is empty.
   + 2010-11: 103 blanks of 28 households have none of these and are =unobserved=, 28 at 4A and 25 on each animal gate.  The status
     is blank for 24 households and "Not done" for 4.
-  + 2013-14: 1 of the 2 cattle blanks after a Yes (both visits "Not Done").
+  + 2013-14: 1 of the 2 cattle blanks after a Yes (both visits "Not Done").  The other has 3A rows that name who managed the plots.
   + The household covers of these two rounds give a result and a date and name no visit.
   + 2015-16: 1 household, =H1710201=, 3 animal gates, has none either, but its cover has "Response code - 1st visit" (=h1bq6a=) = 1,
     "Completed all of interview".  By 2009-10's rule the 3 stay =no-answer=.

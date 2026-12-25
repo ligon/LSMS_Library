@@ -87,15 +87,20 @@ def visit_record(t, form, id_column, files, gate=None, named=None):
     ``files``: the sections the form prints for that visit alone; a row in one
     of them is a record of it.  So is an answer to
     ``gate``, the visit's own crop gate in ``form``.  Not so in 2009-10, whose
-    files of both visits list every parcel of Section 2, answered or not: there a
-    row shows only that the household has a parcel list.
+    files of both visits list every parcel of Section 2, answered or not: there
+    ``files`` maps each path to its parcel column, and a row with nothing in it but
+    the household and the parcel is no record.
 
     ``named``: for each row of ``form``, whether the release names this visit as one
     that took place: a "Completed" or "Partially done" status, or 2009-10's cover.
     """
     held = set()
     for path in files:
-        held |= set(_format_agsec_hhid(raw(path)[id_column], t))
+        rows = raw(path)
+        if isinstance(files, dict):
+            rest = rows.drop(columns=[id_column, files[path]])
+            rows = rows[(rest.notna() & rest.ne('')).any(axis=1)]
+        held |= set(_format_agsec_hhid(rows[id_column], t))
     shown = _format_agsec_hhid(form[id_column], t).isin(held)
     if gate is not None:
         shown |= form[gate].notna()

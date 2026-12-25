@@ -17,10 +17,11 @@ agriculture form has an answer from the gate's visit, or the cover names that vi
 otherwise it is ``unobserved``.
 
 * The visit: 4A is visit 1, 4B is visit 2, the animal gates are served at visit 1.
-* An answer from the visit: still any row in that visit's files of Sections 3 to 5, or its
-  crop gate; for an animal gate also another animal gate.  A row is no record of a
-  visit in this round: the six files list the same 5,792 parcels, answered or not, and
-  88 blanks rest on parcel-number rows alone.
+* An answer from the visit: its crop gate, or a row in that visit's files of Sections 3 to 5
+  with anything beyond a parcel number; for an animal gate also another animal gate.
+  A row alone is no record of a visit in this round: the six files list the same 5,792
+  parcels, answered or not.  88 blanks have only such rows: the cover names the visit
+  of 25, and 63 are ``unobserved``.
 * The cover: ``GSEC1.visit``, the visit at which the household form was completed.  Its
   value 3, one visit in October to December 2010, names neither.
 
@@ -33,8 +34,11 @@ from lsms_library.countries.Uganda._.uganda_participation import (
 from lsms_library.local_tools import to_parquet
 
 T, COVER, AG = '2009-10', 'GSEC1', 'AGSEC1'
-VISIT_1 = ['../Data/AGSEC3A.dta', '../Data/AGSEC4A.dta', '../Data/AGSEC5A.dta']
-VISIT_2 = ['../Data/AGSEC3B.dta', '../Data/AGSEC4B.dta', '../Data/AGSEC5B.dta']
+# each file with its parcel column
+VISIT_1 = {'../Data/AGSEC3A.dta': 'a3aq1', '../Data/AGSEC4A.dta': 'a4aq2',
+           '../Data/AGSEC5A.dta': 'a5aq1'}
+VISIT_2 = {'../Data/AGSEC3B.dta': 'a3bq1', '../Data/AGSEC4B.dta': 'a4bq2',
+           '../Data/AGSEC5B.dta': 'a5bq1'}
 CROPS, ANIMALS = ['a4aq1', 'a4bq1'], ['a6aq1', 'a6bq1', 'a6cq1']
 
 if __name__ == '__main__':

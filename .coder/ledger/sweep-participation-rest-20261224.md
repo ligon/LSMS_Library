@@ -70,8 +70,9 @@
 - 2010-11 (103) and 2013-14 (1): no status, row or answer for visit 1, now
   `unobserved` (maintainer, 2026-12-24).
 - In 2009-10 the six files of Sections 3 to 5 list the same 5,792 parcels, so
-  a row there is no record of a visit.  88 further blanks (24, 58, 2, 2, 2) are
-  `no-answer` on such rows alone.
+  a row with only a parcel number is no record of a visit.  88 further blanks
+  (24, 58, 2, 2, 2) rested on such rows alone: 63 now `unobserved`; the cover
+  names the visit of the other 25, which stay.
 - Write source paths out in the wave script.  A path built from a pattern is
   not in the wave's cache hash.
 
