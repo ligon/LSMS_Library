@@ -203,7 +203,7 @@ Niger::sample::region-milieu-stratum:
       evidence: Niger/_/CONTENTS.org, "the NPK slot's label, and strata by wave" (GH #812).
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 5,055 households in both waves 35 (3 clusters)
+        2018-19 label forward.  Of 5,028 households in both waves 35 (3 clusters)
         change stratum: Niamey Rural to Niamey Urbain, Diffa Rural to Diffa Urbain.  The
         files are not unanimous on this.  The 2021-22 cover and welfare files write those 2
         Niamey clusters Urbain, while ehcvm_ponderations_ner2021.dta still codes them Rural
@@ -1046,3 +1046,268 @@ Niger::plot_features::second-visit-gps-area:
       evidence: 'GH #2364, maintainer ruling 2026-12-23: these ten only.'
   contents: 'Niger/_/CONTENTS.org, "2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)"'
   since: '2026-12-23'
+
+# GH #2425 (maintainer, 2026-12-24): of the 5,055 2021-22 households the cover flags
+# "Ménage panel", 27 have nobody left from the 2018-19 list and get an id of their own (26 by
+# the pre-loaded roster, 1 without one); the 460 others the cover gives no 2018-19 number are
+# listed in panel_ids.json, and so are two households linked against the flag.  A fifth entry
+# names four households that go by their people and not by their number, and a sixth one
+# household, 100-10, that is not linked.
+Niger::panel_ids::all-preloaded-left-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Ménage panel" is NOT linked to the 2018-19
+    household of the same (grappe, menage) when s01_me_ner2021.dta records its whole
+    pre-loaded 2018-19 roster as gone: at least one s01 row answers s01q00aa, and every
+    such row answers 2 (Non).  It is served as "E2_" + the digits of its "E_" id in every
+    2021-22 table.  26 households, against the cover's flag; 22 were in panel_ids.json and
+    4 met the 2018-19 id only because the string is the same.
+  function: lsms_library.countries.Niger._.panel_ids:all_preloaded_left
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_all_preloaded_left
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, membres__id, s01q00aa, s01q00b_autre, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        s01q00aa is the survey's own record that a pre-loaded 2018-19 member is no longer
+        a member of the household: code 2 is Non.
+      basis: variable-label
+      evidence: s01_me_ner2021.dta, s01q00aa, codes 1 and 2, blank on rows not pre-loaded.
+    - text: >-
+        hardly any current member resembles somebody on the 2018-19 list.  Matched one to
+        one on sex and birth year within one year, 7 of the 92 current members are in the
+        same number's 2018-19 roster (7.6%), against 6 (6.5%) in the next household of the
+        grappe; on the other flagged households it is 68.3% against 16.9%.  The list was
+        whole: on all 26 as many people are recorded as gone as the 2018-19 roster has, the
+        head included (in 23 with the same member numbers).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta, 2026-12-24
+        (.coder/ledger/2425-niger-panel-unlink.md).
+    - text: >-
+        the files do not show that another family lives there now.  Of a person not on the
+        list the roster asks whether they are new or were forgotten in 2018-19 (s01q00d: 1
+        new, 2 forgotten).  Of the 26 present heads 16 are coded forgotten, 8 new and 2 have
+        no answer, against 89 forgotten heads on the 5,028 linked households; of the 92 current
+        members 47 are coded forgotten, and in 8 households everybody is.  A forgotten person
+        is missing from the list by definition, so the low match above does not speak against
+        them.  In 4 households the notes on the 16 people recorded as gone say that the list
+        was wrong ("n'appartient pas au ménage", "membre imaginaire", "membre fictif";
+        s01q00b_autre).  head_s01q00d in the inputs, the one computed column, is the present
+        head's code.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2021.dta, s01q00d, s01q00b_autre, 2026-12-24; pinned in
+        tests/test_gh2425_niger_panel_unlink.py.
+    - text: >-
+        a household with nobody left from the 2018-19 list is served as a household of its
+        own, though the number and often the dwelling are the same.  This is a choice about
+        the id, made with the codes above known.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): do in Niger what Benin does
+        (Benin::panel_ids::all-preloaded-left-not-linked, "Unlink the 63"); confirmed the
+        same day, with the "forgotten" codes known.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release, and that no 2021-22 household outside
+    panel_ids.json is served under a 2018-19 id; tests/test_gh2425_niger_panel_unlink.py
+    re-derives the classes from the raw files with its own rule and reads the served ids.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::no-preloaded-roster-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Ménage panel" is NOT linked to the 2018-19
+    household of the same (grappe, menage) when no row of its 2021-22 roster was pre-loaded
+    (s01q00aa blank on every row), so that no 2018-19 member is recorded as remaining.  It is
+    served as "E2_" + the digits of its "E_" id in every 2021-22 table.  1 household:
+    (476, 8), served as E2_476008.  It was not in panel_ids.json and met the 2018-19 id only
+    because the string is the same.
+  function: lsms_library.countries.Niger._.panel_ids:no_preloaded_roster
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_no_preloaded_roster
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, membres__id, s01q00aa, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        a household is linked if the survey marks it as a repeat and at least one earlier
+        member remains.  This one is marked as a repeat, and none remains.
+      basis: modelling-choice
+      evidence: >-
+        maintainer's rule of 2026-12-24 (GH #2425), applied to this household by the
+        coordinator the same day; confirmed by the maintainer.
+    - text: >-
+        the rosters are of different people.  2018-19: women born 1949 (head), 1980 and 1990.
+        2021-22: a man born 1959 (head), his wife born 1968, and five girls and women born
+        1999 to 2014 (one by her age).  None matches on sex and birth year within one year.
+        The question whether the present head is new or was forgotten (s01q00d) is blank.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta (s01q01, s01q02, s01q03c), 2026-12-24
+        (.coder/ledger/2425-niger-panel-unlink.md).
+  validated_against: >-
+    _/panel_ids.py asserts the count on the release; tests/test_gh2425_niger_panel_unlink.py
+    re-derives it from the raw files and compares the two rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::linked-by-people-not-number:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Four 2021-22 households flagged PanelHH = "Ménage panel" do not get the 2018-19 id of
+    their own number.  Three are linked to the 2018-19 household whose people they have: 95-11
+    to (95, 4), id E_95004; 104-2 to (104, 10), id E_104010; 479-11 to (479, 6), id E_479006.
+    Today's 104-10, whose number that takes, has none of its people and is served as
+    E2_104010.  No 2021-22 household has the ids E_95011, E_104002 and E_479011.
+  function: lsms_library.countries.Niger._.panel_ids:linked_by_people
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_linked_by_people
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        the people, matched one to one on sex and birth year within one year (age where no
+        birth year was recorded, as mostly in 2018-19).  By this match none of the four has anybody
+        of its own number.  95-11 has 5 of the 6 of (95, 4), 3 exactly: a man born 1968 (head), his
+        wife (1983, then 1982), children (2006; 2009, then 2008 or 2010; 2015); a girl of 1 is
+        missing.  104-2 has 3 of the 4 of (104, 10), 2 exactly: a woman born 1993 (wife, now
+        head), her husband (1988, then 1989) and a daughter (2014); a son born 2016 is missing.
+        479-11 has 3 of the 4 of (479, 6), 2 exactly: a woman born 1987 (head, now wife), a son
+        (2013, then 2014) and a daughter (2016); a son born 2010 is missing.  In 2021-22 (95, 4)
+        and (479, 6) are not found under their own numbers.  Of the 15 people of the three who
+        were not on the pre-loaded list, 13 are coded "forgotten in 2018-19" and 2, both born
+        in 2019, new.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q02, s01q03c, s01q04a, 2026-12-24.
+    - text: >-
+        these are likely, not certain.  The least certain is 95-11.  (95, 3) also has 5, but of
+        8 and with another head (born 1976), and seven of its people are recorded as still
+        there.  (95, 2) has 4 of 6, 3 exactly, among them the head (1968) and his wife (1982);
+        in 2021-22 that number holds people who resemble its list little, two of six.  For
+        104-2, (104, 11) has 3 as well, but of 9.  For 479-11 the best other has 2 of 4.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        104-10 is not 2018-19's (104, 10): 0 of 4 match.  Now a woman born 1956 (head), sons
+        born 1995 and 2003 and a daughter born 1998; then a man born 1988, his wife (1993) and
+        children (2014, 2016).  Nor does it fit another household of the grappe (at most 1).  Against
+        this, the roster records all four as "still a member".
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        the roster's own answer (s01q00aa = 1, "still a member") speaks against the three links
+        too, and is taken to be wrong.  95-11: both people of its own number are recorded as still
+        there (a man born 1990 and a woman born 1997), and the two in those places were born 1968
+        and 1982.  104-2: one of two (a woman born 1963; now 1993).  479-11: the only one (a man
+        born 1991; now 1981).
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        in these four the people decide, not the number.  By name, not a rule.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_niger_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::other-people-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    One 2021-22 household flagged PanelHH = "Ménage panel" is NOT linked to the 2018-19
+    household of its number, although its roster records members of 2018-19 as still there:
+    100-10, served as E2_100010 in every 2021-22 table.  By name, not a rule.
+  function: lsms_library.countries.Niger._.panel_ids:other_people
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_other_people
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a, s01q07]
+  assumptions:
+    - text: >-
+        the people are others.  2018-19: a man of 30 (head) and a woman of 20 (spouse), both
+        married; that round records only their ages, 30 and 20, and no birth year.  2021-22: a
+        woman born 1965 (head, widowed) and her daughter born 2004, never married.  Nobody
+        matches on sex and birth year (2018 less the age), not even within five years.  Neither
+        fits another household of the grappe: at most one person does.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q02, s01q03c, s01q04a, s01q07,
+        2026-12-24.
+    - text: >-
+        the survey says otherwise.  The cover calls it a panel household, interviewed in 2018/19
+        (s00q07d), in the same dwelling (s00q07e), and records the number 100-10; the roster
+        records both people as "still a member" (s01q00aa = 1).  These answers are taken to be
+        wrong here.
+      basis: modelling-choice
+      evidence: maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_niger_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::recorded-number-against-flag-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Ménage non-panel" IS linked to the 2018-19
+    household whose number its cover records (s00q07f1, s00q07f2) when the cover also says
+    that it was interviewed in 2018/19 (s00q07d = Oui) and lives in the same dwelling
+    (s00q07e = Oui).  It is served under that 2018-19 id in every 2021-22 table.
+    2 households: (456, 24) is E_456008, and (464, 23) is E_464007.
+  function: lsms_library.countries.Niger._.panel_ids:recorded_against_flag
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_recorded_against_flag
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, s01q00aa, s01q01, s01q03c]
+  assumptions:
+    - text: >-
+        the panel flag is wrong for these two and the cover's three other answers are right.
+        They are the only two of the 1,567 "Ménage non-panel" households with s00q07d = Oui.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): link (456, 24) to (456, 8) and (464, 23) to (464, 7).
+    - text: >-
+        the people are the same.  Every member matches on sex and birth year, and every one is
+        recorded as still a member (s01q00aa = 1): a man born 1981, alone both times; and a man
+        born 1983, a woman born 1990 and boys born 2015 and 2018.
+      basis: derived-from-data
+      evidence: s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q03c, 2026-12-24.
+    - text: >-
+        no other household is involved: numbers (456, 8) and (464, 7) are not in use in
+        2021-22, and (456, 24) and (464, 23) were not in use in 2018-19.
+      basis: derived-from-data
+      evidence: s00_me_ner2018.dta and s00_me_ner2021.dta; asserted by _/panel_ids.py `check`.
+  validated_against: >-
+    _/panel_ids.py asserts the count on the release; tests/test_gh2425_niger_panel_unlink.py
+    re-derives the two from the raw covers and compares their rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::panel-flag-same-number-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Ménage panel" for which the cover records no
+    2018-19 number (s00q07f1 / s00q07f2 blank) IS linked to the 2018-19 household of its own
+    (grappe, menage), if at least one pre-loaded 2018-19 member remains (s01q00aa = 1).
+    Stated in panel_ids.json; until 2026-12-24 these households met their 2018-19 id only
+    because the string is the same.  460 households; a 461st, 95-11, is linked by its people
+    (Niger::panel_ids::linked-by-people-not-number).
+  function: lsms_library.countries.Niger._.panel_ids:same_number_linked
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_same_number_linked
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, s01q00aa, membres__id]
+  assumptions:
+    - text: >-
+        a panel household keeps its number.  Wherever the cover does record the 2018-19
+        number, on 4,589 of 4,589 households, it equals the current one; the cover records
+        it exactly where the household says it is in the same dwelling (s00q07e = Oui).
+      basis: derived-from-data
+      evidence: s00_me_ner2021.dta, PanelHH, s00q07e, s00q07f1, s00q07f2, 2026-12-24.
+    - text: >-
+        a household marked as a repeat in which an earlier member remains is the 2018-19
+        household.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release;
+    tests/test_gh2425_niger_panel_unlink.py re-derives them from the raw files.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
