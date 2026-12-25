@@ -319,6 +319,18 @@ def test_a_corrected_payment_prices_others_only_when_its_key_is_classed(monkeypa
     assert of(table(rows), 'h').Price == 100
 
 
+@pytest.mark.parametrize("reason, may_price", [
+    ("purchase-in-both-seasons", False),
+    ("unit-code-as-quantity-bought", False),
+    ("use-in-both-seasons", True),
+])
+def test_a_use_correction_is_distinct_from_an_unusable_purchase(reason, may_price):
+    key = f"Niger::plot_inputs::{reason}"
+    rows = [line("h", 1), *buyers(3, 100, Derivation=key)]
+    price = of(table(rows), "h").Price
+    assert price == 100 if may_price else pd.isna(price)
+
+
 def test_a_quantity_site_q_names_neither_prices_nor_is_valued():
     usual = [line(f'b{k}', 10, 1000, 10) for k in range(40)]
     row = of(table([line('h', 10, 5 * 10 ** 8, 10 ** 6), *usual]), 'h')       # 500 a unit, not far off
@@ -773,12 +785,12 @@ def test_an_edit_here_rebuilds_no_table():
 
 # --- the served tables ------------------------------------------------------
 
-#: million CFA, rows with a use, rows with a value: approved 2026-12-24, ledger 2395 §4.10
+#: Million CFA, rows with a use, rows with a value. See ledger 2395 §4.10 including PR #2479.
 SERVED = {
     'Burkina_Faso': {'2018-19': (509.2, 22877, 21801), '2021-22': (293.8, 12218, 11156)},
     'Mali': {'2014-15': (67.1, 9604, 5876), '2017-18': (858.9, 28970, 27432), '2018-19': (560.0, 12504, 10923),
              '2021-22': (543.6, 12401, 11209)},
-    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (17.3, 8111, 5259), '2018-19': (110.2, 13401, 13167),
+    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (96.3, 8111, 7865), '2018-19': (110.2, 13401, 13167),
               '2021-22': (63.1, 12408, 10070)},
 }
 
@@ -812,7 +824,23 @@ def test_served_rows_are_one_per_key_and_lose_no_household(served):
 
 
 def test_served_payments_are_the_recorded_ones(served):
-    _, plots, out, lines = served
+    c, plots, out, lines = served
+    if c.name == 'Niger':
+        for wave, paid, total, complete in [('2011-12', 36071855, 3370, 0),
+                                            ('2014-15', 28706000, 2872, 2854)]:
+            purchases = lines.xs(wave, level='t')
+            assert len(purchases) == total and purchases.pair.eq('complete').sum() == complete
+            assert purchases.Expenditure.sum() == paid
+        early = out.xs('2011-12', level='t')
+        assert set(early.Price_source.dropna()) == {X.SALES, X.SALES_SIZE}
+        later = out.xs('2014-15', level='t')
+        assert round(later.Value.sum()) == 96278968
+        grain = later.reset_index()
+        risk = (grain.input.eq('Seed') & grain.u.eq('Gramme') &
+                grain.j.isin(['Oignon frais', 'Niébé/Haricots secs']) &
+                grain.Price_source.str.startswith('local_median', na=False))
+        assert grain.loc[risk, 'Value'].count() == 47
+        assert grain.loc[risk, 'Value'].sum() == pytest.approx(16878700)
     recorded = plots.Value_purchased.astype(float).where(lambda x: x.gt(0)).groupby('t').sum()
     for frame_ in (out, lines):
         np.testing.assert_allclose(frame_.Expenditure.astype(float).groupby('t').sum(), recorded)

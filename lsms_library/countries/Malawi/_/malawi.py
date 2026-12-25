@@ -27,7 +27,7 @@ import sys
 import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
-from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import format_id, melt_visit_intervals
 from lsms_library.local_tools import age_in_months
 
 
@@ -586,16 +586,156 @@ def recorded_food_lines(df):
     leaves the table as it is and the build shorter.  A line with only a
     quantity consumed is such a line.
 
-    The matching of food names to the factor files now sees only the foods on
-    kept lines.  Today that is every food, in every wave.
+    Steps after this one see only the foods on kept lines; today that is every
+    food of the wave.  The factor join does not depend on it: names join by the
+    wave's written list (:func:`published_food_factors`), one food at a time.
     """
     amounts = df[['quantity_bought', 'quantity_produced', 'quantity_gifted', 'expenditure']]
     return df[(amounts > 0).any(axis=1)]
 
 
-def conversion_table_matching(df, conversions, conversion_label_name, num_matches=3, cutoff=0.6):
-    return conversion_table_matching_global(df, conversions, conversion_label_name,
-                                            num_matches=num_matches, cutoff=cutoff)
+def published_food_factors(factors, items, by='item'):
+    """Published kilograms per unit, keyed as the household file asks for them.
+
+    ``factors`` is the published table (columns ``region``, ``item_name``,
+    ``unit_code``, ``factor``).  ``items`` is the wave's written list,
+    ``<wave>/_/kg_factor_items.csv``: one row per household food and the
+    published food it reads (GH #2398).  A row with an empty ``factor_item``
+    says the food has none; a row with an empty ``item`` says no household
+    food reads that published entry.  ``units``, where given, restricts the
+    row to those unit codes.
+
+    Returns a Series indexed ``(region, <by>, unit)``, with unit codes in the
+    one form :func:`_norm_unit_code` gives.  Raises if the list and the
+    published table name different foods, or if two published cells would
+    answer one household line.
+    """
+    items = items.astype('string')
+    named = set(items['factor_item'].dropna())
+    published = set(factors['item_name'].astype('string'))
+    if named != published:
+        raise ValueError('kg_factor_items.csv and the published factors differ on '
+                         f'{sorted(named ^ published)}')
+    rows = []
+    for row in items.dropna(subset=['item', 'factor_item']).itertuples(index=False):
+        cells = factors[factors['item_name'].astype('string') == row.factor_item]
+        unit = cells['unit_code'].map(_norm_unit_code)
+        if pd.notna(row.units):
+            unit = unit.where(unit.isin([_norm_unit_code(u) for u in row.units.split()]))
+        rows.append(pd.DataFrame({'region': cells['region'].astype('string'),
+                                  by: getattr(row, by), 'unit': unit,
+                                  'factor': cells['factor']}))
+    out = (pd.concat(rows).dropna(subset=['unit'])
+           .set_index(['region', by, 'unit'])['factor'])
+    if out.index.has_duplicates:
+        raise ValueError('two published factors for one food, region and unit: '
+                         f'{sorted(set(out.index[out.index.duplicated()]))[:5]}')
+    return out
+
+
+def attach_food_factors(df, table, items, by='item', food='i'):
+    """Add ``cfactor_<source>``: the published kilograms per unit of each line.
+
+    ``table`` comes from :func:`published_food_factors`; ``food`` names the
+    column of ``df`` its ``by`` level is compared with, ``m`` the region.  The
+    raw ``unitcode_<source>`` columns are read, never rewritten: 2013-14 pads
+    its codes ('09', '06B'), the other waves and the published tables do not.
+    Raises on a household food the wave's list does not name.
+    """
+    foods = df[food].astype('string')
+    unlisted = set(foods.dropna()) - set(items[by].astype('string').dropna()) - {'Nan'}
+    if unlisted:
+        raise ValueError(f'foods missing from kg_factor_items.csv: {sorted(unlisted)}')
+    region = df['m'].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        unit = df[f'unitcode_{src}'].map(_norm_unit_code).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, unit], names=table.index.names)
+        df[f'cfactor_{src}'] = table.reindex(key).to_numpy()
+    return df
+
+
+def _specify_text(value):
+    """An other-specify text for comparison: case, spaces and brackets aside.
+
+    'Pail (Small)' and 'PAIL SMALL' are one unit; 'PAILS' and 'PAIL' are two.
+    """
+    return pd.NA if pd.isna(value) else re.sub(r'[()\s]+', '', str(value).upper()).strip('.')
+
+
+def _states_metric_amount(label):
+    """Does the library read kilograms off this unit label ('Grams', '50 Kg')?"""
+    from lsms_library.transformations import KNOWN_METRIC, _parse_explicit_metric
+    if pd.isna(label):
+        return False
+    return (str(label).strip().lower() in KNOWN_METRIC
+            or _metric_kg_factor(label) is not None
+            or _parse_explicit_metric(label) is not None)
+
+
+def specify_text_factors(factors, items, by='item'):
+    """Published factors keyed by what an OTHER (SPECIFY) line wrote.
+
+    The IHS5 file prints code 23 once per specify text (``Otherunit``), not
+    once per food.  Returns two Series like :func:`published_food_factors`'s,
+    whose ``unit`` level is a text: the file's own code-23 texts, and the names
+    of the units that have their own code.  A name printed with two codes for
+    one food and region is left out of the second.
+    """
+    other = is_other_specify_code(factors['unit_code'])
+    text = factors['Otherunit'].map(_specify_text).where(other)
+    name = factors['unit_name'].map(_specify_text).mask(other)
+    twice = factors.assign(name=name)[name.notna()].duplicated(['region', 'item_name', 'name'], keep=False)
+    name = name.mask(twice.reindex(name.index, fill_value=False))
+    return tuple(published_food_factors(factors.assign(unit_code=key), items, by=by)
+                 for key in (text, name))
+
+
+def attach_specify_factors(df, by_text, by_name, food='i'):
+    """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
+
+    In order: the file's figure for this text; for a text that states a metric
+    amount none, so that the library reads the label; the figure of the unit
+    with this name; otherwise none (GH #2457, decision B).  There is no average
+    over texts: it gave soya flour in grams the weight of a bucket.
+    Call it before :func:`handling_unusual_units`, which rewrites the texts.
+    """
+    region, foods = df['m'].astype('string'), df[food].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        other = is_other_specify_code(df[f'unitcode_{src}']).to_numpy()
+        text = df[f'unitsdetail_{src}'].map(_specify_text).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, text], names=by_text.index.names)
+        own = by_text.reindex(key).to_numpy(dtype=float)
+        name = by_name.reindex(key).to_numpy(dtype=float)
+        metric = (df[f'unitsdetail_{src}'].map(_clean_freetext_unit)
+                  .map(_states_metric_amount).to_numpy(dtype=bool))
+        by_rule = np.where(np.isnan(own), np.where(metric, np.nan, name), own)
+        df[f'cfactor_{src}'] = np.where(other, by_rule, df[f'cfactor_{src}'].to_numpy(dtype=float))
+    return df
+
+
+def solid_volume_label(text):
+    """A volume text as a unit that is not read as a weight ('5L BUCKET' -> 'BUCKET (LITRES: 5)').
+
+    The library counts a litre as a kilogram.  A volume of flour or fish has no known weight
+    (GH #2457, rule 3), so the label keeps the volume in a form that the reader leaves alone.
+    A text that states no volume, or also a weight, comes back unchanged.
+    """
+    from lsms_library.transformations import _FLUID_UNITS, _parse_explicit_metric
+    label = _clean_freetext_unit(text)
+    if pd.isna(label):
+        return text
+    label = str(label).strip().upper()
+    if label.lower() in _FLUID_UNITS:
+        return f'{label} (VOLUME)'
+    if (_parse_explicit_metric(label) is None
+            or _parse_explicit_metric(label, volume_as_mass=False) is not None):
+        return text
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*|MILLI\w*)', label)
+    if m is None:
+        return text
+    unit = 'MILLILITRES' if m.group(2).startswith(('ML', 'MI')) else 'LITRES'
+    rest = (label[:m.start()] + ' ' + label[m.end():]).strip(' ()') or 'VOLUME'
+    return f'{rest} ({unit}: {m.group(1)})'
 
 
 # ---- Food-label normalization & harmonize_food application ----------------

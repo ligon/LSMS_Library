@@ -147,4 +147,4 @@ class TestServed:
         assert set(inputs.index.get_level_values("i")) >= set(served.i.astype(str))
 
     def test_the_ehcvm_panel_is_untouched(self):
-        assert len(ll.Country("Mali").panel_ids) == 5011
+        assert len(ll.Country("Mali").panel_ids) == 5023      # 5011 before GH #2425

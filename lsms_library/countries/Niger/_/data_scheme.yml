@@ -20,8 +20,8 @@ Independent Wave Leaves:
   plot_inputs:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
-      "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
+      "2011-12": "6174332b7257aaf19de931669cbc9967815512c5b8c9e426cd48d8fe561aa396"
+      "2014-15": "6269afa11f14b5c8601919f6f68cd4f6e4952734691ad18238a9a81401300a64"
       "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
       "2021-22": "0a88843a641e236753e1b393d8550a0dc6dd2c35c0d7ec21302602b98802d2ae"
 
@@ -494,13 +494,24 @@ Data Scheme:
     # EHCVM waves only (2026-11-13, ruling "Extend to all four now"):
     # Purchased / Quantity_purchased read the purchase s16bq08 / s16bq09a, and
     # the gift s16bq05 / s16bq07a, which they used to serve, rides beside it;
-    # each acquisition quantity has its own unit.  NA on the ECVMA waves.
+    # each acquisition quantity has its own unit.  Since GH #2395 2014-15 serves
+    # the purchase's unit too (AS02CQ08B); its gift is not served.
+    # 2011-12 records no unit for the quantity bought.  Its form asks for it in
+    # the unit of use, but on many lines the number written was the code of the
+    # unit (CONTENTS.org, 2026-12-24).  So NA there means NOT RECORDED: do not
+    # read it as "same unit as `u`", and do not fill it from `u`.
+    # Three keys in Derivation mark the 2011-12 answers served as missing (GH
+    # #2395, #2475; _/derivations.yml): a purchase, and a use, filed with the
+    # same numbers in both seasons stay on the dry-season row, the earlier one
+    # (84 and 80 rainy rows); a unit code is not a quantity bought (565 rows).
     Unit_purchased:
       type: str
       optional: true
     # What the household paid for the purchase, CFA (GH #2214, ruling U11
-    # 2026-12-21, Uganda's column): s16bq09c, EHCVM waves only.  Served as
-    # recorded; monetary (`currency._DEFAULT_MONETARY`).  NA on the ECVMA waves.
+    # 2026-12-21, Uganda's column): s16bq09c in the EHCVM waves.  Since GH #2395
+    # the ECVMA waves too: as02cq08b and as03cq08b (2011-12), AS02CQ08C
+    # (2014-15; AS02CQ08B there is the unit).  Served as recorded, but for the 84
+    # rows above; monetary (`currency._DEFAULT_MONETARY`).  The ECVMA labels count payments in kind.
     Value_purchased:
       type: float
       optional: true
@@ -812,3 +823,28 @@ Data Scheme:
       type: bool
       optional: true
     materialize: make
+
+  planned_crop_sales:
+    # GH #2209.  What the household plans to sell LATER from the stock it holds, and the
+    # unit price it expects.  A forecast: never add it to harvest, sales or stocks.
+    # 2018-19 asks it of each plot and crop line (s16c); 2021-22 of each household and
+    # crop (s16d), on plot_id = 'Farm-level'.  Price_expected is nominal FCFA per ONE
+    # `u`, as recorded; some look like totals (_/CONTENTS.org).  Canonical notes and the
+    # Response vocabulary: lsms_library/data_info.yml, Columns: planned_crop_sales.
+    index: (t, i, plot_id, crop)
+    Response: str
+    Quantity_planned: float
+    Quantity_response: str
+    u: str
+    u_native: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    Price_expected: float
+    Price_response: str
+    Stock_purpose: str
+    Reason_not_selling: str
+    source_variable: str

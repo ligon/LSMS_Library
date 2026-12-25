@@ -281,6 +281,56 @@ Nigeria::community_prices::c8-metric-size:
   contents: Nigeria/_/CONTENTS.org, "The C8 SIZE field" (GH #834)
   since: '2026-09-13'
 
+# GH #2176 (ruling @ligon 2026-12-24, option A).
+Nigeria::community_prices::w3-c8-household-numbering:
+  waves: ['2015-16']
+  columns: [u]
+  rows: {t: ['2016Q1']}
+  rule: >-
+    `u` is the container that the HOUSEHOLD form of the same round gives the
+    recorded unit number c8q2, not the one printed for the community price
+    form.  The two forms number the containers differently: 11 is Congo on the
+    price form and Paint Rubber on the household form.  Price is the recorded
+    price, unchanged.  `u_native` keeps the label printed for the price form,
+    size included.  Only rows whose container differs carry this key: 20,447 of
+    26,586.  A number the two give the same container, such as 22 (Mudu) and 33
+    (Derica), keeps it.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_c8_household_unit
+  inputs: lsms_library.countries.Nigeria.2015-16._.mapping:inputs_c8_household_numbering
+  raw_variables: [c8q2, c8q3, item_cd, state, lga, ea]
+  assumptions:
+    - text: >-
+        The enumerators recorded the numbers of the household numbering.  No
+        document states which list was in use.  This is inferred from the
+        prices, and it is not proven for any single row.
+      basis: modelling-choice
+      evidence: >-
+        Ledger .coder/ledger/2176-nigeria-unit-code-conflict.md.  Matched by
+        number, 88% of 13,912 household purchases are within a factor of two
+        of the cluster's price; matched by printed container, 58% of 1,031, and
+        an unrelated container does as well (55%).  The same place, food and
+        location repeats the number of the visit before in 9,301 of 14,526
+        pairs, the printed container in 409.  Against it: 8 of 20,455 records
+        use 22 or 33, which the printed household card lacks.
+    - text: >-
+        The rows that could not be tested follow the same numbering as the
+        others.  Only about one changed price in five could be tested by its
+        price per kilogram.
+      basis: modelling-choice
+      evidence: >-
+        Of the rows tested, the household container fits better in 77% (2,681,
+        against household purchases) and 82% (2,618, against 2015Q3).  Records
+        whose numbering is known give 73% and 83%.  It does not fit well in Osun
+        (30 of 70 and 20 of 63, because of number 20) or for dried fish (5 of 30
+        and 5 of 24).
+  validated_against: >-
+    Cold build: prices and rows equal those served before, only `u`, `u_native`
+    and this key differ, and no two rows share a key
+    (tests/test_gh637_nigeria_w3_obs.py).  Not a check of the choice itself:
+    only the survey's own choice list could settle that.
+  contents: Nigeria/_/CONTENTS.org, "W3 C8 container codes" (GH #2176)
+  since: '2026-12-24'
+
 # A DELETION: a metric-unit C8 row whose package size is unrecorded is DROPPED
 # by the build (a price of an unrecorded package is not a per-unit price;
 # serving it as g/cl would misprice by the package size, ~189x/~42x
@@ -1868,6 +1918,90 @@ Nigeria::food_acquired::w5-metric-conflict:
     conflicting factors on served acquisition rows.
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
+
+# GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
+# the household gave them; on a plot of the mixed-mode phone study they are
+# counted from the last phone call, except household 189131, plots 1 and 2,
+# whose days are counted from the planting visit.  A value under a name that implies a
+# longer window: the function serves the recorded number and adds this key.
+Nigeria::plot_labor::w5-hired-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [PersonDays, Wage]
+  rows: {t: '2024Q1', source: hired}
+  rule: >-
+    The hired days and pay of this plot are counted from the household's last
+    mixed-mode phone interview, not from the planting visit.  PersonDays is
+    workers x days of a typical worker, summed over men, women and children
+    (sa2bq2 x sa2bq3), and Wage is that times the pay per person per day
+    (sa2bq5), exactly as on the 2024Q1 rows without this key.  What differs is
+    the window: a median of 63.5 days before the interview against 188 days
+    for the other plots.  Hired work between the planting visit and that last
+    call is in no file held here, so for the season these days and this pay
+    are a LOWER BOUND.  Nothing is scaled up.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_hired_labor
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_hired_since_last_phone_call
+  raw_variables: [sa2bq1_1, sa2bq1_2, sa2bq1_3, sa2bq2_1, sa2bq2_2, sa2bq2_3,
+                  sa2bq3_1, sa2bq3_2, sa2bq3_3, sa2bq5_1, sa2bq5_2, sa2bq5_3,
+                  mm_plot, last_interview_plot, ppVisitDate, ppVisitDate2]
+  assumptions:
+    - text: >-
+        sa2bq3 is the days of ONE typical worker over the whole window, so
+        workers x days is the plot's hired person-days
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 8, A2b Q3: "Since
+        [PP/MM INTERVIEW DATE], how many days did a typical hired [PERSON
+        TYPE] work on [PLOT]?"; ghs_panel_w5_ph_interviewer_manual.pdf p. 89,
+        Q3: "ONE (typical) PERSON ONLY, not the total"
+    - text: >-
+        the plots counted from the last phone interview are those with
+        mm_plot = 1 whose last_interview_plot is not the household's planting
+        visit (ppVisitDate, ppVisitDate2 in secta_harvestw5).  mm_plot = 1
+        alone also takes in household 189131, plots 1 and 2, whose date is
+        the planting visit
+      basis: questionnaire
+      evidence: >-
+        The Basic Information Document, section 5.1: for the targeted
+        households the reference period of A2a, A2b and 11C2 is "the last
+        completed interview (including the monthly phone calls ...)".  The
+        plot roster's own labels: mm_plot "WAS THIS PLOT COVERED IN THE MM
+        STUDY", last_interview_plot "LAST INTERVIEW DATE DEPENDING ON MM PLOTS
+        OR NOT".  The 710 dates run from 14 October to 21 December 2023; every
+        one of the 2,722 plots with mm_plot = 2 has the planting-visit date.
+        Why the form showed that date for household 189131 is not recorded.
+  validated_against: >-
+    No recorded day count exceeds its plot's window (3,434 plots).
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'
+
+# NOT SERVED: the family answers of the same visit.  `rows: 0` names them on
+# every read; derivation_inputs returns them.
+Nigeria::plot_labor::w5-family-days-per-week:
+  waves: ['2023-24']
+  columns: [PersonDays]
+  rows: 0
+  rule: >-
+    2024Q1 has no source='family' row.  The post-harvest form asks each member
+    how many days PER WEEK (sa2aq2) and how many hours per day (sa2aq3) they
+    typically worked on the plot, and no released labour file gives the
+    number of weeks.  So there is no total of days to serve, and the weekly
+    figure is not put in PersonDays.  A missing family row in 2024Q1 is work
+    not served, never zero work: a plot total of this round is hired labour
+    alone.
+  function: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  raw_variables: [indiv, sa2aq1, sa2aq2, sa2aq3]
+  assumptions:
+    - text: sa2aq2 is days per week, not days in the period
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 7, A2a Q2: "Since
+        [PP/MM INTERVIEW DATE], how many days per week has [NAME] worked ...
+        typically on [PLOT]?"; the manual, p. 88, "typical number of days per
+        week".  All 14,005 answers lie in 1-7.  The column's heading on the
+        form, "DAYS (TOTAL)", contradicts the question.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'
 
 Nigeria::plot_inputs::seed-named-crop-blank-code:
   waves: ['2010-11']

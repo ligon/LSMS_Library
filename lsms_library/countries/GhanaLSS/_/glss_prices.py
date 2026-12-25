@@ -15,10 +15,12 @@ own price file and calls :func:`assemble` here to produce the canonical table:
           cover reads "LOCALITY / CLUSTER", GLSS3-6 "REGION / DISTRICT / NAME
           OF LOCALITY / EA (/ MARKET NUMBER)", GLSS7 "REGION / DISTRICT /
           CLUSTER / MARKET NAME".
-* ``j``   the priced item, on the wave's ``harmonize_food`` Preferred-Label
-          axis where the item is a food ``food_acquired`` carries; non-food
-          items (and foods the wave's axis does not name) carry their OWN label
-          on the same axis.  Decoded per wave through the ``harmonize_price_item``
+* ``j``   the priced item.  Where it is a food ``food_acquired`` carries, it
+          has the name ``food_acquired`` serves: the table names the item in
+          the wave's own words, and ``ghanalss.to_country_food_labels`` turns
+          that into the country's name, as for the household tables (GH #2393).
+          Non-food items, and foods the wave's list does not name, carry their
+          OWN label.  Decoded per wave through the ``harmonize_price_item``
           table in ``<wave>/_/categorical_mapping.org`` -- every wave's price
           list is its OWN code scheme (none coincides with the consumption
           ``Code_9b`` scheme), so the decode is by name, wave by wave.
@@ -61,8 +63,9 @@ Reported columns ONLY:
                      See CONTENTS.org, GLSS7 price survey, and GH #826.
 * ``Description``    the free text the survey attaches to the row beyond
                      ``j``/``u``: the form's own item label (so two items the
-                     ``harmonize_food`` axis folds together -- "Goat (fresh)"
-                     and "Fresh mutton" -> ``Goat`` -- stay distinguishable),
+                     ``harmonize_food`` axis folds together -- "Milo (Tin)"
+                     and "Bournvita (Tin)" -> ``Chocolate`` -- stay
+                     distinguishable),
                      the 2012-13 non-food basis (``s2desc``, "20 PIECES"), the
                      2016-17 brand (``itname``) and other-unit text.
 
@@ -83,6 +86,8 @@ import pandas as pd
 
 from lsms_library.local_tools import df_from_orgfile, format_id, get_dataframe
 from lsms_library.paths import countries_root
+
+from ghanalss import to_country_food_labels
 
 COUNTRY = 'GhanaLSS'
 
@@ -105,9 +110,9 @@ def price_item_table(wave: str) -> pd.DataFrame:
     """The wave's ``harmonize_price_item`` org table, indexed by integer ``Code``.
 
     Columns: ``Label`` (the form / value-label item name), ``Preferred Label``
-    (the ``j`` axis), ``Food`` (``yes`` = on the wave's ``harmonize_food``
-    axis; ``own`` = a food the wave's axis does not name, own label;
-    ``no`` = non-food), ``Unit`` (the ``u`` the form fixes for the item, blank
+    (the ``j`` axis: the country's food name, also where the org table has the
+    wave's), ``Food`` (``yes`` = on the wave's ``harmonize_food`` axis; ``own``
+    = a food the wave's axis does not name, own label; ``no`` = non-food), ``Unit`` (the ``u`` the form fixes for the item, blank
     where the file records a unit per row), ``Basis`` (the number of ``Unit``
     the form's price refers to, blank where the file records a quantity per
     row), ``Note``.
@@ -128,6 +133,12 @@ def price_item_table(wave: str) -> pd.DataFrame:
     assert t['Code'].is_unique, f'{path}: duplicate Code in harmonize_price_item'
     assert (t['Preferred Label'] != '').all(), \
         f'{path}: blank Preferred Label in harmonize_price_item'
+    # The country's food name, which food_acquired serves.  Raises on a
+    # Food=yes label the wave's food list lacks.
+    food = t['Food'] == 'yes'
+    assert food.any(), f'{path}: no Food=yes item in harmonize_price_item'
+    t.loc[food, 'Preferred Label'] = to_country_food_labels(
+        t.loc[food, ['Preferred Label']], wave, level='Preferred Label')['Preferred Label']
     return t.set_index('Code')
 
 

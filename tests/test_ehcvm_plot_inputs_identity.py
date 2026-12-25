@@ -143,7 +143,7 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     monkeypatch.syspath_prepend(str(root / '_'))
     monkeypatch.delitem(sys.modules, country.lower(), raising=False)
     if country == 'CotedIvoire':
-        # GH #2214: the country module pins sixteen lines of the released files, and a pin
+        # GH #2214: the country module pins seventeen lines of the released files, and a pin
         # its file does not hold raises; these source-shaped lines hold none of them.
         import importlib
         module = importlib.import_module('cotedivoire')
@@ -283,10 +283,17 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     assert int((~keep).sum()) == HOLLOW.get((country, wave), 0)
     qty = qty.mask(unknown)    # after the hollow test: a blanked line is still served
     ic = [_expected_input_crop(country, wave, c) for c in raw['s16bq01']]
+    # The API serves ids after the panel crosswalk (GH #2425: 34 of Niger's 2021-22 households
+    # are not served under their own grappe and menage), so the expected ids go through it too.
+    served = (Country(country).updated_ids or {}).get(wave, {})
+    ids = [_HHID[country](g, m) for g, m in zip(raw['grappe'], raw['menage'])]
+    ids = [served.get(i, i) for i in ids]
+    if (country, wave) == ('Niger', '2021-22'):
+        assert 'E2_109003' in ids and 'E_109003' not in ids
     expected = collections.Counter(
-        (_HHID[country](g, m), inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))
-        for g, m, (inp, crop), q, p, qp, gf, qg, k in zip(
-            raw['grappe'], raw['menage'], ic, qty, purchased, qpur, gift, qgift, keep) if k)
+        (i, inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))
+        for i, (inp, crop), q, p, qp, gf, qg, k in zip(
+            ids, ic, qty, purchased, qpur, gift, qgift, keep) if k)
 
     api = built(country)
     if country == 'Niger':

@@ -150,6 +150,11 @@ PAYMENT_CLASSES = {
     'Mali::plot_inputs::tonne-code-withheld': 'own',
     'Mali::plot_inputs::organic-total-98-unknown': 'not-a-payment',
     'Niger::plot_inputs::organic-total-98-unknown': 'not-a-payment',
+    # In 2011-12 the second report of a purchase is suppressed, and an
+    # apparent unit code has no usable denominator. Neither can set a price.
+    'Niger::plot_inputs::purchase-in-both-seasons': 'suspect',
+    'Niger::plot_inputs::use-in-both-seasons': 'not-a-payment',
+    'Niger::plot_inputs::unit-code-as-quantity-bought': 'suspect',
 }
 PRICING_CLASSES = ('own', 'not-a-payment')
 

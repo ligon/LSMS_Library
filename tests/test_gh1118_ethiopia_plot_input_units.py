@@ -73,12 +73,17 @@ def test_reported_kg_is_retained_when_only_use_or_improved_is_known(eth, ids):
 def test_holder_crop_purchase_does_not_fan_out_to_multiple_plots(eth, ids):
     crops = pd.DataFrame(dict(hh=['H'] * 3, holder=[1] * 3, parcel=[1] * 3,
                               field=[1, 2, 3], crop=[1, 1, 2], qty=[4, 5, 6]))
-    purchases = pd.DataFrame(dict(holder=[1, 1], crop=[1, 2], bought=[1, 1], qty=[9, 7]))
+    purchases = pd.DataFrame(dict(hh=['H'] * 2, holder=[1, 1], crop=[1, 2], bought=[1, 1], qty=[9, 7]))
     result = eth.plot_inputs_for_wave(
         '2018-19', None, crops, purchases,
         dict(ids, seed_src='planting', seed_crop_code='crop', seed_qty='qty',
              p_holder_id='holder', p_crop_code='crop', p_purch_flag='bought',
              p_purch_qty='qty'))
+    # The Maize purchase, of a crop on two plots, is on one Farm-level row (#2395).
+    farm = result.xs('Farm-level', level='plot_id')
+    assert farm.index.get_level_values('j').tolist() == ['Maize']
+    assert farm.Quantity_purchased.tolist() == [9] and farm.u.tolist() == ['Kg']
+    result = result.drop(index='Farm-level', level='plot_id')
     assert len(result) == 3
     assert result.Quantity.tolist() == [4, 5, 6]
     assert result.xs('Maize', level='j')[['Purchased', 'Quantity_purchased']].isna().all().all()

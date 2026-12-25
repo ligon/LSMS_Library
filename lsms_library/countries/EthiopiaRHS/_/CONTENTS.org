@@ -557,8 +557,8 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   data_info maps its own code column via
   =mappings: ['harmonize_food','<wave>','Preferred Label']=).
   =labels='Aggregate'= works.  The codes with no value label (~5.5%
-  of rows) were named in 2026-12 from each round's own form; 15 rows
-  stay numeric (GH #2340, below).  Sex strays (1989 codes
+  of rows) were named in 2026-12 from each round's own form; 6 rows
+  stay numeric (1994a code 223; GH #2340, below).  Sex strays (1989 codes
   0/6) -> NA via =erhs_sex=.  (=_/bellemare_etal13.yml= is an
   unreferenced provenance stub -- the Bellemare-etal13 (2013) label
   scheme it documents already lives as the =Bellemare-etal13 Label=
@@ -2106,8 +2106,6 @@ These codes keep two names, or have a question open:
   The food row of those forms prints only "Teff 1"; their code list prints WHITE
   TEFF 1.  1994a has one code for teff, 100.
 - 71 is Tella for households and Tej in the prices.  See the next section.
-- Price rows whose code is not in =harmonize_community_food= are dropped, among
-  them 58 Lettuce (1997 and 2004) and 70 Tella/Tej (1994a to 1997).
 
 The names of two more codes needed care:
 - 62 is Mutton/Goat, in every round and in the prices.  The household forms print
@@ -2137,5 +2135,49 @@ as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
 - In the 1997 price survey tej costs 1.16 birr on average, tella 0.60.
 - 202 of the 290 households with 71 in 1997 had it in 1994b or 1995.
 - Only 2 rows have code 70.  No household has both, so no two rows merge.
+- Households paid 0.50 birr a tassa.  The village price of tella is 0.533 a kilogram
+  in 10 of 15 woredas, and tej costs more than tella in 8 of the 9 that have both
+  (median twice as much).  A tassa of milk cost 0.86 of the kilogram price in village 8
+  but 0.23 in village 14.  Over 504 purchases of other foods a tassa holds 0.93 kg at
+  the median, 0.62 to 0.68 in the villages where most of this drink was bought by it.
+  So the price by the tassa is nearer the village price of tella than of tej.
+- By the birchiko it is nearer that of tej: 21 purchases at 0.50, and a birchiko holds
+  about 0.32 kg.
+- That is a match of levels only.  The tella price hardly varies, so comparing
+  villages with one another shows nothing.
+- 99 of the 312 rows are in 5 villages where the price survey found no tej.  It
+  found tella in all 18.
+- The prices of 1994a, 1994b and 1995 carry one older code for both drinks, 161
+  TELLA/TEJ, which the survey team recoded to 70, tella.  They cannot tell the two
+  apart.  Only the 1997 prices can.
 Some of the 312 may be tej; nothing marks them.  In the price file 70 and 71 are
 two items, so there 71 stays Tej, and it prices no household food from 1994a on.
+70 is served as Tella (72 village prices, 1994a to 1997).  It prices the household
+rows of all four rounds.
+
+** Prices that are not served
+Until 2026-12-24 =harmonize_community_food= lacked every item that the 2009 price
+file does not name, so their rows were dropped.  No decision was on record except
+for codes above 100.  22 items were added under their names in =harmonize_food=:
+145 village prices, 133 of 1997 and 12 of 2004.  Two foods have ten or more
+household purchases by the kilogram in 1997 to compare: macaroni (median 5.25 in
+the survey, 4.50 paid) and honey (13.00 and 16.00).  Still dropped:
+- 83 Spices, 72 rows of 1994a to 1997.  In 58 of 60 readings the price is exactly
+  1.00, and in the other two 2.00.  Households paid 5 to 14 birr a kilogram.  The
+  figure looks like a filler, not a price.  (Tella's 0.533 repeats too, but it is
+  what households paid, and it varies in the earlier rounds.)
+- 77 malt (bikil), 1 row of 1997.  It has no name in =harmonize_food=.
+- 364, 403, 501, 512, 523 and 524, 15 rows of 1997.  No list names them, and
+  codes above 100 were left out when the table was made.
+- =pricenum= in =price1234_rev.tab=, "price per number/piece" (1997 only).  The
+  table serves prices per kilogram.
+In =price2009.tab= 17 rows have a typed name, "Salata" or "Aja", and no code.  The
+6 with a price per kilogram are served as Lettuce and Oats, by the household forms
+(58 SELATA, 8 OATS (Aja)).  23 rows of 2009 have a price in a local unit and none per
+kilogram, and are not served: 9 of Salata, 7 of cabbage, 2 each of fasolia and araqi,
+and one each of gesho, fenugreek and yoghurt.
+
+Two low prices are served as the file has them.  Shiferaw has one price, 0.06 birr a
+kilogram; it matches no household row.  Adenguare is 0.175 in village 15, against 2.00
+and 2.50 in the two other villages that have a price, and all 70 household rows with an
+adenguare price are in village 15.  Households there paid roughly 0.7 a kilogram.

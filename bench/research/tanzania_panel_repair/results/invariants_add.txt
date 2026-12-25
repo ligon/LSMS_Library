@@ -1,0 +1,28 @@
+2010-11 entries 3077 -> 3077 injective True targets that are also keys 0 targets held raw by a household that keeps it 0 keys not households 0
+2012-13 entries 3544 -> 3595 injective True targets that are also keys 0 targets held raw by a household that keeps it 0 keys not households 0
+2014-15 entries 636 -> 638 injective True targets that are also keys 0 targets held raw by a household that keeps it 0 keys not households 0
+2019-20 entries 907 -> 907 injective True targets that are also keys 0 targets held raw by a household that keeps it 0 keys not households 0
+2020-21 entries 3042 -> 3042 injective True targets that are also keys 0 targets held raw by a household that keeps it 0 keys not households 0
+id_walk once equals the map True second pass changes nothing True
+                                                     before  after
+2008-09 2010-11 not 001: ORIGINAL, has 001 sibling       56     56
+                not 001: ORIGINAL, no 001 sibling        73     73
+                not 001: split-off, has 001 sibling     674    674
+                not 001: split-off, no 001 sibling       44     44
+2010-11 2012-13 linked                                 2888   2940
+                not 001: ORIGINAL, has 001 sibling       41     41
+                not 001: ORIGINAL, no 001 sibling        77     77
+                not 001: split-off, has 001 sibling    1070   1070
+                not 001: split-off, no 001 sibling       78     78
+                not linked                              774    722
+2012-13 2014-15 linked                                  485    513
+                not 001: ORIGINAL, has 001 sibling        8      8
+                not 001: ORIGINAL, no 001 sibling        18     18
+                not 001: split-off, has 001 sibling     192    192
+                not 001: split-off, no 001 sibling       23     23
+                not linked                              247    219
+wider option: households whose id changes on top of the repair {'2012-13': 722, '2014-15': 295, '2019-20': 262} 1279
+claimed twice under the wider option 0 []
+consecutive links, and those with nobody shared: now ({('2008-09', '2010-11'): 3077, ('2010-11', '2012-13'): 2904, ('2012-13', '2014-15'): 556, ('2014-15', '2019-20'): 907, ('2008-09', '2012-13'): 76, ('2010-11', '2014-15'): 13, ('2008-09', '2014-15'): 2, ('2014-15', '2020-21'): 3042}, {('2010-11', '2012-13'): 15, ('2012-13', '2014-15'): 70, ('2010-11', '2014-15'): 1, ('2014-15', '2020-21'): 1}) 
+ repair ({('2008-09', '2010-11'): 3077, ('2010-11', '2012-13'): 2941, ('2012-13', '2014-15'): 514, ('2014-15', '2019-20'): 907, ('2008-09', '2012-13'): 76, ('2010-11', '2014-15'): 12, ('2008-09', '2014-15'): 2, ('2014-15', '2020-21'): 3042}, {}) 
+ wider ({('2008-09', '2010-11'): 3077, ('2010-11', '2012-13'): 3662, ('2012-13', '2014-15'): 732, ('2014-15', '2019-20'): 907, ('2008-09', '2014-15'): 1, ('2010-11', '2014-15'): 1, ('2014-15', '2020-21'): 3042}, {})

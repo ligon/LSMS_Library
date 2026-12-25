@@ -134,11 +134,14 @@ def test_the_shared_vocabulary_holds_every_label():
     columns = info["Columns"]["household_residence"]
     served = {label for bands in mwi.BANDS.values() for _, label in bands} | {MISSING, NONE}
     assert set(columns["BaselineDistance"]["spellings"]) == served
-    # Tanzania (GH #2290) will not fill Malawi's distance
+    # Tanzania (GH #2290) shares the table: each country's own columns are optional
     assert columns["BaselineDistance"]["optional"] is True
     scheme = ll.Country("Malawi", preload_panel_ids=False).resources["Data Scheme"][
         "household_residence"]
-    assert set(scheme) == (set(columns) - {"Derivation"}) | {"index"}
+    assert set(scheme) == {"index", "Arm", "BaselineWave", "BaselineDistance"}
+    assert set(scheme) - {"index"} <= set(columns)
+    assert all(columns[c]["optional"] is True for c in set(columns) - {"Arm"})
+    assert {"panel", "cross-section"} <= set(columns["Arm"]["spellings"])
     record = records_for("Malawi", "household_residence")[mwi.KEY]
     assert list(record.waves) == WAVES
 

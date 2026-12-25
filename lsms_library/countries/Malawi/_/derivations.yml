@@ -46,6 +46,70 @@
 # summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
 # key: it is the survey's "did not sell", not a sale.
 
+Malawi::interview_date::food-date-year-from-cover:
+  waves: ['2013-14']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2013-14's form records the day and month Module G (food consumption) was
+    started and has no box for the year.  The year is the household's own
+    cover year, Visit 1's or, where that is blank, Visit 2's.  The build stops
+    if the two visits' years differ, or if the published consumption file's
+    year of interview differs.  A date whose day or month is blank or
+    impossible is missing, not padded.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_date_year
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_date_year
+  raw_variables: [hh_g_start_day, hh_g_start_month, hh_a23a_3, hh_a37a_3, intyear]
+  assumptions:
+    - text: The food module was started in the year the household was visited.
+      basis: derived-from-data
+      evidence: >-
+        Every recorded cover year is 2013, at both visits.  The published
+        consumption file (Round 2 (2013) Consumption Aggregate.dta) has
+        intyear, "Year of interview (for consumption)", 2013 for all 4,000
+        households, and its intmonth equals the Module G month for 3,958.
+    - text: Take the year from the cover and state it, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-23. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    3,844 of the 3,997 dates equal one of the household's two recorded visit
+    dates (79 more are one day from one).
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-23'
+
+Malawi::interview_date::food-date-of-named-visit:
+  waves: ['2010-11']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2010-11's food file (Module G) names the visit that collected food and has
+    no date.  The date served is the cover's date of that visit: hh_a23_1 for
+    Visit 1, hh_a23_2 for Visit 2.  The build stops at a visit other than 1 or
+    2, or if a household's food files name two visits.  A visit whose cover
+    date is blank gives no date.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_visit_date
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_visit_date
+  raw_variables: [visit, hh_a23_1, hh_a23_2]
+  assumptions:
+    - text: The food module was asked on the cover's date of the visit it names.
+      basis: derived-from-data
+      evidence: >-
+        visit is labelled "Panel Visit" and has one value per household in
+        hh_mod_g1, hh_mod_g2 and hh_mod_g3, 1 for the cross-section and Panel A
+        and 2 for Panel B.  The information document of 2016 says that half the
+        panel had the full household questionnaire at Visit 1 and the rest at Visit 2.
+    - text: Serve the date and state how it is made, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    The month and year of interview in the panel's published consumption file
+    (Round 1 (2010) Consumption Aggregate.dta) equal the date's for 1,631 of
+    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.  The
+    cover dates the other four on 31 May or 1 June 2011, against August to
+    October 2010 in the consumption file; they are served as recorded.
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-24'
+
 Malawi::plot_features::blank-area-unit-acres:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [AreaSelfReported, Area, AreaUnit]
@@ -100,6 +164,80 @@ Malawi::people_last7days::partial-sum-hours:
     a complete sum and an unanswered activity group in tests/test_gh1967_malawi.py.
   contents: 'Malawi/_/CONTENTS.org, GH #1967 F'
   since: '2026-12-13'
+
+Malawi::food_acquired::kg-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), and its text states a metric amount ("GRAMS", "500G PACKET"),
+    so the kilograms come from the text. A text that starts with an amount is served as `kg`, with
+    the quantity in kilograms; the others keep their text as `u`, which the library reads. A litre
+    counts as a kilogram, for liquids only. The published file has no figure for this text.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: the answered quantity counts units of the stated size.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2, approved by the maintainer 2026-12-24.
+    - text: eleven unclear spellings are read as listed in SPECIFY_TEXTS ("HALF LITR" as 0.5 litre).
+      basis: modelling-choice
+      evidence: read one by one with food, quantity and price; GH #2457.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::kg-factor-of-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity_kg]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY). Quantity times the published kilograms for the text, by
+    region and food: the file's figure for exactly this text, or that of the listed unit with this
+    name ("PIECE", "PAIL (SMALL)"). A row that sums several lines has the key if one of them was read.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_factor_of_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+    - ihs_foodconversion_factor_2020.region, item_name, unit_code, unit_name, Otherunit, factor
+  assumptions:
+    - text: a text that equals the name of a listed unit means that unit.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2. A name printed with two codes for one food and region is not used.
+    - text: where both exist, the figure printed for the text comes before that of the listed unit (38 lines).
+      basis: modelling-choice
+      evidence: The file prints it for this answer, code 23 with this text. Malawi/_/CONTENTS.org, 2026-12-24.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::volume-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), its text states a volume, and the food is a solid. The
+    quantity is as answered; `u` states the volume in a form that is not read as a weight
+    ("5L BUCKET" is served as "Bucket (Litres: 5)"), and the row has no kilograms.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_volume_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: milk, sour milk, yoghurt, oil, two sauces, honey and drinks are liquids; every other food is a solid.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2 (a volume counts only for liquids); the list is LIQUID_FOODS.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
 
 Malawi::food_acquired::borrow-ihs5-factor:
   waves: ['2024-25']

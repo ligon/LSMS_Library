@@ -383,6 +383,13 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
     new.body.remove(imported)
     retired, = [n for n in old.body if getattr(n, 'name', None) == '_age_months']
     old.body.remove(retired)
+    # GH #2398: food factors join by a written list; the matcher by spelling is gone,
+    # with its name in the shared import.  Nothing else of that import changes.
+    retired, = [n for n in old.body if getattr(n, 'name', None) == 'conversion_table_matching']
+    old.body.remove(retired)
+    matcher, = [n for n in old.body if isinstance(n, ast.ImportFrom)
+                and any(a.name == 'conversion_table_matching_global' for a in n.names)]
+    matcher.names = [a for a in matcher.names if a.name != 'conversion_table_matching_global']
     # GH #1967 adds only literal keys and source paths at module scope.
     for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES'):
         assignment, = [n for n in new.body if isinstance(n, ast.Assign)
@@ -482,6 +489,11 @@ if wave == '2024-25':
             'harvest_value_check'}
     # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
     added|={'recorded_food_lines'}
+    # ... and its join by written list, called by the food scripts only.
+    added|={'published_food_factors','attach_food_factors'}
+    # GH #2457 (2026-12-24): food units written as text; called by the 2019-20 food script only.
+    added|={'_specify_text','_states_metric_amount','specify_text_factors','attach_specify_factors',
+            'solid_volume_label'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

@@ -2,7 +2,7 @@
 from lsms_library.local_tools import to_parquet
 import sys
 sys.path.append('../../_')
-from uganda import HEALTH_TOTAL, nonfood_expenditures
+from uganda import nonfood_expenditures, recorded_total
 
 round = '2019-20'
 
@@ -18,7 +18,13 @@ myvars = dict(fn='../Data/HH/gsec15c.dta',
               # 4651 is motorcycle taxi fares in this round, whatever its label says; repairs are
               # 4624 (_/CONTENTS.org, "In 2019-20, code 4651 is motorcycle taxi fares").
               recode={506: 5041, 4651: 465},
-              total=HEALTH_TOTAL[round])
+              total=recorded_total('health', round))
+
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/HH/gsec15d.dta', item='CED02', HHID='hhid',
+        purchased='CED03', produced='CED04', given='CED05',
+        total=recorded_total('education', round, '../Data/HH/gsec4.dta'))
 
 x = nonfood_expenditures(**myvars)
 

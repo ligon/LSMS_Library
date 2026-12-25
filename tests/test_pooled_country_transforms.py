@@ -2,8 +2,8 @@
 
 Ids, round labels, units and prices are local to a country, so a transform given
 a ``Feature()`` frame must serve each country what that country alone gives, or
-refuse.  Every public function of ``MODULES`` is listed in ``KEEPS``, ``REFUSES``,
-``FAULTY`` or ``OTHER``, and every module in ``MODULES`` or ``ELSEWHERE``; a new one
+refuse.  Every public function of ``MODULES`` is listed in ``KEEPS``, ``REFUSES``
+or ``OTHER``, and every module in ``MODULES`` or ``ELSEWHERE``; a new one
 fails here, with a message that says what to add.
 
 The two synthetic countries share wave, households, clusters, plots, items and
@@ -21,9 +21,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lsms_library._pooled import UnmatchedCountryWarning
 from lsms_library import (cluster_agreement, crop_disposition, crop_valuation, demands,
                           farm_participation, food_audit, local_tools,
                           quantity_audit, transformations as T, visualizations)
+from tests.test_gh2015_crop_valuation import FakeCountry
 
 MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
            'farm_participation', 'food_audit', 'demands', 'visualizations',
@@ -35,7 +37,7 @@ MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
 ELSEWHERE = {
     'build one country\'s tables': '''build_transforms calendars consumption coping
         crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
-        missing_codes nigeria_harvest shock_events recall_table coordinates''',
+        missing_codes nigeria_harvest planned_crop_sales shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
         crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
         sampling unknown_age_audit''',
@@ -124,6 +126,14 @@ def crop_survey(k):
     return crop(k).assign(Quantity_kg=lambda d: d.Quantity * 3)
 
 
+def uses(k):
+    return _frame([dict(t=WAVE, v=f'v{h % 2}', i=f'h{h}', crop='Maize', use=use, Quantity=2.,
+                        u='Tas', condition='Grain', Quantity_kg=np.nan, Response='reported',
+                        Value=2. * k if use == 'sold' else np.nan, source_variable='q')
+                   for h in range(12) for use in ('sold', 'stored')],
+                  ['t', 'v', 'i', 'crop', 'use'])
+
+
 def inputs(k):
     return _frame([dict(t=WAVE, i=f'h{h}', plot_id=p, input=x, j='Maize', u=u,
                         Quantity=1. + h % 3, Expenditure=(1. + h % 3) * kg * k)
@@ -137,6 +147,15 @@ def plots(k):
                    for h in range(12)
                    for p in (('p1', 'p2') if k == 1 else ('p1', 'p2', 'p3'))],
                   ['t', 'i', 'plot_id'])
+
+
+def plots_given_up(k):
+    """B reports plots it no longer holds (all of h1's); A does not ask."""
+    df = plots(k)
+    if k == 1:
+        return df
+    i, p = df.index.get_level_values('i'), df.index.get_level_values('plot_id')
+    return df.assign(StillHeld=pd.array(~((i == 'h1') | (p == 'p3')), dtype='boolean'))
 
 
 def labor(k):
@@ -225,6 +244,18 @@ KEEPS = {
         (food, T.food_expenditures_from_acquired),
         (food, lambda d: T.food_expenditures_from_acquired(
             d, basis='total', valuation=('median_price', 'purchase_gap_median'), threshold=3))],
+    'food_kg_factors': [
+        (food, T.food_kg_factors),
+        (food, lambda d: T.food_kg_factors(d, no_kg=[('Rice', 'Tas')], unit_kg={'bol': 2.})
+            if 'country' not in d.index.names else T.food_kg_factors(
+                d, no_kg=dict.fromkeys('AB', [('Rice', 'Tas')]),
+                unit_kg=dict.fromkeys('AB', {'bol': 2.})))],
+    'food_quantities_from_acquired': [
+        (lambda k: food(k).assign(Quantity=lambda d: d['Quantity'] * k),
+         lambda d, u=u: T.food_quantities_from_acquired(d, u)) for u in ('kgs', 'units')],
+    'food_prices_from_acquired': [
+        (food, lambda d, u=u: T.food_prices_from_acquired(d, u))
+        for u in ('kgvalue', 'unitvalue', 'kgprice', 'unitprice')],
     'harvest_kg_factors': [
         (crop, lambda d: T.harvest_kg_factors(d)),
         (crop_factor, lambda d: T.harvest_kg_factors(d, min_reports=3)),
@@ -243,7 +274,7 @@ KEEPS = {
     'rcsi': [(coping, T.rcsi)],
     'rcsi_phase': [(coping, lambda d: T.rcsi_phase(d['Days']).to_frame())],
     'farm_size': [(plots, T.farm_size)],
-    'nb_plots': [(plots, T.nb_plots)],
+    'nb_plots': [(plots, T.nb_plots), (plots_given_up, T.nb_plots)],
     'gross_crop_revenue': [(crop, T.gross_crop_revenue)],
     'livestock_sales_value': [(livestock, T.livestock_sales_value)],
     'hdds': [(food_days, lambda d: T.hdds(d, groups=HDDS))],
@@ -274,6 +305,7 @@ KEEPS = {
 
 #: name -> (makers, call): several countries are refused, out loud.
 REFUSES = {
+    'conversion_to_kgs': (food, lambda d: T.conversion_to_kgs(d, index=['t', 'i'])),
     'valuation_support': (food, food_audit.valuation_support),
     'purchase_influence': (food, food_audit.purchase_influence),
     'prepare_demand_inputs': (demand, lambda d: demands.prepare_demand_inputs(
@@ -285,16 +317,8 @@ REFUSES = {
     'count_agreement': (roster, lambda d: cluster_agreement.count_agreement(
         d.assign(Latitude=1., Longitude=2.))),
     'panel_attrition': (labor, lambda d: local_tools.panel_attrition(d, [WAVE])),   # local_tools
-}
-
-#: name -> (makers, call): KNOWN FAULTY.  These still merge countries; the kilogram
-#: ladder's own change re-warms three countries' caches and comes separately.  Their
-#: test asserts the fault, so it fails when they are fixed and they move to KEEPS.
-FAULTY = {
-    'conversion_to_kgs': (food, lambda d: pd.Series(T.conversion_to_kgs(d, index=['t', 'i']))),
-    'food_kg_factors': (food, lambda d: T.food_kg_factors(d)[['kg_per_unit']]),
-    'food_quantities_from_acquired': (food, T.food_quantities_from_acquired),
-    'food_prices_from_acquired': (food, T.food_prices_from_acquired),
+    'value_disposition': (uses, lambda d: crop_valuation.value_disposition(
+        FakeCountry('Mali'), d)),
 }
 
 #: name -> why no pooled call is made here.
@@ -310,6 +334,8 @@ OTHER = {
                                        'test_a_feature_frame_keeps_countries_apart',
     'audit_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'audit_near_zero': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
+    'audit_uneven_plot_areas': 'tests/test_gh2293_uganda_plantings.py::'
+                               'test_the_uneven_screen_keeps_countries_apart',
     'check_quantities': 'tests/test_pooled_country_transforms.py::test_site_q_reports_by_country',
     'gross_output_check': 'keyed by country in its own code; equal on the real Mali and '
                           'Burkina Faso frame (ledger), no synthetic test',
@@ -322,7 +348,7 @@ OTHER = {
     **dict.fromkeys(['age_intervals', 'dummies', 'format_interval', 'is_use_answer_label'],
                     'no survey table'),
     **dict.fromkeys(['legacy_area_output', 'legacy_locality', 'pp_ph_area_t', 'main',
-                     'value_disposition', 'unlist_derivations', 'settle_derivations',
+                     'unlist_derivations', 'settle_derivations',
                      'last_purchase_screen', 'section_7b_unit_labels', 'attach_attrs',
                      'ehcvm_unit_weight_spread', 'load_spine', 'load_not_served',
                      'report_not_served'], 'one country, named'),
@@ -346,7 +372,7 @@ def _public(module):
 
 def test_every_public_function_is_classified():
     names = set().union(*map(_public, MODULES))
-    listed = [*KEEPS, *REFUSES, *FAULTY, *OTHER]
+    listed = [*KEEPS, *REFUSES, *OTHER]
     new = sorted(names - set(listed))
     assert not new, ADD_A_FUNCTION.format(names=', '.join(new))
     assert set(listed) - names == {'panel_attrition'}
@@ -476,12 +502,6 @@ def test_several_countries_are_refused(makers, fn):
         fn(_pool(makers))
 
 
-@pytest.mark.parametrize('makers, fn', _calls(FAULTY))
-def test_known_faulty_still_merge_countries(makers, fn):
-    got, want = fn(_pool(makers)), _separate(makers, fn)
-    assert 'country' not in got.index.names or not np.allclose(got, want, equal_nan=True)
-
-
 # --- the splitter ----------------------------------------------------------
 
 SPLIT = [(labor, T.total_labor_days), (plots, T.farm_size), (roster, T.dependency_ratio),
@@ -546,6 +566,12 @@ def test_what_a_function_records_is_kept_by_country():
     assert got.attrs['valuation_sources'] == want
 
 
+def test_only_the_country_that_gave_up_plots_says_so():
+    got = T.nb_plots(_pool(plots_given_up)).attrs
+    assert got['given_up_excluded'] == {'B': {'plots': 14, 'households_lost': 1}}
+    assert set(got['farm_level_excluded']) == {'A', 'B'}
+
+
 def test_an_error_names_its_country():
     frame = _pool(coping)
     frame = frame.drop(index=[k for k in frame.index if k[0] == 'B' and k[3] == 'BorrowFood'])
@@ -565,9 +591,9 @@ def test_every_option_is_handed_on():
             seen += 1
             assert call.args[0].id == fn.name
             options = {a.arg for a in fn.args.args[1:] + fn.args.kwonlyargs}
-            own = {'rows', 'data', 'definitions', 'absent', 'what'}
+            own = {'rows', 'data', 'definitions', 'records', 'absent', 'served', 'what'}
             assert {k.arg for k in call.keywords} - own == options, fn.name
-    assert seen >= 13
+    assert seen >= 16
 
 
 # --- side inputs -----------------------------------------------------------
@@ -600,6 +626,38 @@ def test_geography_is_a_countrys_own():
     pd.testing.assert_frame_equal(one, got.loc[['B']], check_dtype=False)
 
 
+def test_empty_food_slice_needs_no_geography():
+    frame = _pool(food).iloc[:0]
+    geo = pd.DataFrame({'Region': ['N']}, index=pd.MultiIndex.from_tuples(
+        [('A', WAVE, 'v0')], names=['country', 't', 'v']))
+    got = T.food_acquired_valued(frame, 'median_price', geo=geo)
+    pd.testing.assert_frame_equal(got, T.food_acquired_valued(frame, 'median_price'))
+
+    # A reducer drops the country level before calling the single-country
+    # function. Its empty result still reports the declared valuation levels.
+    total = T.food_expenditures_from_acquired(
+        frame, basis='total', valuation='median_price', geo=geo)
+    assert total.empty
+    assert total.attrs['valuation_geo_levels'] == ['v', 'Region']
+
+
+@pytest.mark.parametrize('call', [T.food_kg_factors, T.food_quantities_from_acquired,
+                                  T.food_prices_from_acquired])
+@pytest.mark.parametrize('declaration', [
+    {'unit_kg': {'A': {'bol': 2.}}},
+    {'unit_kg': {'A': None}},
+    {'no_kg': {'B': [('Rice', None)]}},
+])
+def test_empty_food_slice_has_no_country_to_declare(call, declaration):
+    frame = _pool(food).iloc[:0]
+    expected = call(frame)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', UnmatchedCountryWarning)
+        got = call(frame, **declaration)
+    pd.testing.assert_frame_equal(got, expected)
+    assert got.attrs == expected.attrs
+
+
 def test_a_definition_is_shared_or_given_by_country():
     frame = _pool(food_days)
     weights = {g: 1. for g in FCS}
@@ -613,6 +671,129 @@ def test_a_definition_is_shared_or_given_by_country():
 def test_final_index_may_still_name_the_country():
     got = T.roster_to_characteristics(_pool(roster), final_index=['t', 'country', 'i'])
     assert got.index.names == ['t', 'country', 'i']
+
+
+def test_unit_declarations_must_say_whose_they_are():
+    frame = _pool(food)
+    for call in (T.food_kg_factors, T.food_quantities_from_acquired, T.food_prices_from_acquired):
+        for plain in (dict(unit_kg={'bol': 2.}), dict(no_kg=[('Rice', None)])):
+            with pytest.raises(ValueError, match='does not say which one'):
+                call(frame, **plain)
+            call(food(1.), **plain)
+            call(frame.loc[['A']], **plain)
+    # A country the record does not name declares nothing.
+    got = T.food_kg_factors(frame, unit_kg={'B': {'bol': 2.}}, no_kg={'A': [('Rice', None)]})
+    pd.testing.assert_frame_equal(got.xs('A', level='country'),
+                                  T.food_kg_factors(food(1.), no_kg=[('Rice', None)]))
+    pd.testing.assert_frame_equal(got.xs('B', level='country'),
+                                  T.food_kg_factors(food(7.), unit_kg={'bol': 2.}))
+    one = T.food_kg_factors(frame.loc[['B']], unit_kg={'B': {'bol': 2.}})
+    pd.testing.assert_frame_equal(one.droplevel('country'),
+                                  T.food_kg_factors(food(7.), unit_kg={'bol': 2.}))
+
+
+def test_a_declaration_does_not_reach_the_next_country():
+    """A comes first and declares; B, which declares nothing, is served as without it."""
+    frame = _pool(food)
+    for call in (T.food_kg_factors, T.food_quantities_from_acquired, T.food_prices_from_acquired):
+        for declared in (dict(unit_kg={'bol': 2.}), dict(no_kg=[('Rice', None)])):
+            plain = {'A': call(food(1.), **declared), 'B': call(food(7.))}
+            for other in ({}, {'B': None}, {'B': type(*declared.values())()}):
+                got = call(frame, **{k: {'A': v, **other} for k, v in declared.items()})
+                pd.testing.assert_frame_equal(got, pd.concat(plain, names=['country']))
+            assert not plain['A'].equals(call(food(1.)))
+            one = call(frame.loc[['A']], **{k: {'A': None} for k in declared})
+            pd.testing.assert_frame_equal(one.droplevel('country'), call(food(1.)))
+
+
+def test_units_named_like_the_countries_are_still_a_plain_table():
+    frame = _pool(food)
+    for call in (T.food_kg_factors, T.food_quantities_from_acquired, T.food_prices_from_acquired):
+        with pytest.raises(ValueError, match='does not say which one'):
+            call(frame, unit_kg={'A': 2., 'B': 3., 'bol': 2.})
+        call(frame.loc[['A']], unit_kg={'A': 2.})
+
+
+@pytest.mark.parametrize('call', [T.food_kg_factors, T.food_quantities_from_acquired,
+                                  T.food_prices_from_acquired])
+@pytest.mark.parametrize('several', [True, False])
+def test_a_misspelt_country_is_reported(call, several):
+    frame = _pool(food) if several else _pool(food).loc[['B']]
+    for name, declared in (('unit_kg', {'bol': 2.}), ('no_kg', [('Rice', None)])):
+        with pytest.warns(UnmatchedCountryWarning, match=f"{name}= names 'Bee'") as caught:
+            got = call(frame, **{name: {'Bee': declared}})
+        ours = [w for w in caught if w.category is UnmatchedCountryWarning]
+        assert len(ours) == 1 and ours[0].filename == __file__
+        pd.testing.assert_frame_equal(got, call(frame))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', UnmatchedCountryWarning)
+            call(frame, **{name: {'B': declared}})
+
+
+@pytest.mark.parametrize('attrs', [{}, {'country': 'A'}])
+def test_unmatched_cell_reports_the_country_of_the_rows(attrs):
+    frame = _pool(food).loc[['B']]
+    frame.attrs = attrs.copy()
+    with pytest.warns(T.UnmatchedNoKgCellWarning, match='^B: ') as caught:
+        T.food_kg_factors(frame, no_kg=[('Missing', None)])
+    assert caught[0].message.country == 'B'
+    assert frame.attrs == attrs
+
+
+def test_the_warnings_name_their_country():
+    def odd(k):
+        """A gram priced as if it weighed a kilogram contradicts its own label."""
+        frame = food(k)
+        more = frame.xs('Kg', level='u', drop_level=False).rename({'Kg': 'Gramme'}, level='u')
+        return pd.concat([frame, more])
+
+    def messages(fn, frame, category):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            fn(frame)
+        return [str(w.message) for w in caught if w.category is category]
+
+    alone = {c: odd(k) for c, k in (('A', 1.), ('B', 7.))}
+    for fn in (T.food_kg_factors, T.food_quantities_from_acquired, T.food_prices_from_acquired):
+        plain = messages(fn, alone['A'], T.StatedVsInferredKgWarning)
+        assert len(plain) == 1 and plain[0].startswith('food_kg_factors: ')
+        got = messages(fn, _pool(odd), T.StatedVsInferredKgWarning)
+        assert [m.split(':')[0] for m in got] == ['A', 'B']
+
+    # A single country selected from a pool need not have a country attribute.
+    one = _pool(odd).loc[['B']]
+    for attrs in ({}, {'country': 'A'}):
+        one.attrs = attrs.copy()
+        got = messages(T.food_kg_factors, one, T.StatedVsInferredKgWarning)
+        assert len(got) == 1 and got[0].startswith('B: ')
+        assert one.attrs == attrs
+
+    def gaps(frame):
+        lost = frame.index.get_level_values('j') == 'Beans'
+        return T.food_prices_from_acquired(frame.assign(Quantity=frame.Quantity.mask(lost)))
+    got = messages(gaps, _pool(food), T.UnpriceableRowsWarning)
+    assert [m.split('(')[0] for m in got] == ['A: food_prices', 'B: food_prices']
+    assert messages(gaps, food(1.), T.UnpriceableRowsWarning)[0].startswith('food_prices(')
+
+    def harvest(k):
+        frame = odd(k).xs('purchased', level='s')
+        return frame.assign(plot_id='p').set_index('plot_id', append=True)
+    got = messages(T._crop_inferred_kg_factors, _pool(harvest), T.StatedVsInferredKgWarning)
+    assert [m.split(':')[0] for m in got] == ['A', 'B']
+
+
+def test_a_wave_subset_of_a_pooled_frame_is_a_slice():
+    def two(k):
+        return pd.concat([food(k), food(k * 1.5).rename({WAVE: '2012-13'}, level='t')])
+    frame = _pool(two).sample(frac=1, random_state=2)
+    whole = T.food_kg_factors(frame)
+    part = T.food_kg_factors(frame, serve_waves=['2012-13'])
+    kept = frame.index.get_level_values('t') == '2012-13'
+    pd.testing.assert_frame_equal(part, whole[kept])
+    q = T.food_quantities_from_acquired(frame)
+    pd.testing.assert_frame_equal(
+        T.food_quantities_from_acquired(frame, serve_waves=['2012-13']),
+        q[q.index.get_level_values('t') == '2012-13'])
 
 
 def test_a_donor_key_cannot_stand_for_the_country():

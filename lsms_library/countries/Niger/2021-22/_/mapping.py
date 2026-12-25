@@ -49,6 +49,17 @@ from lsms_library.ehcvm import (  # noqa: E402
 def sample(df):
     return _stamp_region_milieu_stratum(df, 'Niger')
 
+
+def subjective_well_being(df):
+    """Drop the rows without an answer here, before the ids are linked (no table serves them).
+
+    s20a has a blank row for each of 347 household numbers that are not on the cover.  Two of
+    them, 95-4 and 479-6, are the 2018-19 numbers of today's 95-11 and 479-11 (GH #2425), so
+    their rows would share an id with those households; ``id_walk`` refuses that.
+    """
+    return df.dropna(subset=['Own Step'])
+
+
 # GH #1452: `Quantity_kg` from the survey's own unit-weight table, national median;
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
 
@@ -295,6 +306,55 @@ def shocks(df):
 _MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 6,
           'Juillet': 7, 'Août': 8, 'Septembre': 9, 'Octobre': 10, 'Novembre': 11,
           'Décembre': 12}
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (niger.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per (household, crop) of s16d (no plot: ``Farm-level``); *df* (the YAML
+    read of the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    from niger import (_crop_condition_labels, _crop_labels, _crop_maps,
+                       _crop_sold_conditions, _unit_labels, i as niger_i)
+    path = str(countries_root() / 'Niger' / '2021-22' / 'Data' / 's16d_me_ner2021.dta')
+    # niger.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Niger 2021-22: s16d read {len(lab)} rows, YAML {len(df)}')
+        # The file repeats a crop's record once per harvest line: 3,329 exact copies, and
+        # 212 that differ only in the amount consumed (s16dq02a).  All 212 say no stock;
+        # the build stops if one ever holds a plan or a forecast.
+        keep = _planned_crop_sales.one_record_per_crop(
+            num, _planned_crop_sales.EHCVM2, 's16dq01')
+        lab, num = lab[keep], num[keep]
+        crop_map, unit_map = _crop_maps()
+        keys = pd.DataFrame({
+            't': '2021-22',
+            'i': [niger_i(pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(num['grappe'], num['menage'])],
+            'plot_id': _planned_crop_sales.FARM_LEVEL,
+            'crop': _crop_labels(num['s16dq01'], lab['s16dq01'], crop_map).to_numpy(),
+        })
+
+        def units(field):
+            u = _unit_labels(lab[field], unit_map)
+            return u.where(u.ne('Unknown'), pd.NA)
+
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM2, units=units,
+            conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm2'),
+            condition_labels=lambda f: _crop_condition_labels(lab[f]))
 
 
 def _birth_month(value):

@@ -14,13 +14,13 @@ costs = ll.Country('Mali').crop_expenditures()
 With `plot_inputs` already in the cache, a whole country takes 7 to 16 seconds, one
 round 3 to 4.
 
-**Read this before adding anything up.** Medians and most rows are sound. Totals
-and means are not: a few rows with a wrong unit or digit carry much of them.
-We read the ten largest values of each of the ten rounds against the household's
-payment and its answers per plot. Of the 66 that could be judged, 37 were wrong
-or doubtful, most by 5 times or more. The one percent of rows with the largest
-values holds 12 to 22% of a round's total. So use medians, or look at the largest
-rows yourself.
+**Check the largest values before using a sum or mean.** The largest 1% of
+priced uses account for 18% to 35% of each round's total. We checked the
+ten largest in each of ten rounds against payments, reported quantities and
+prices. Of the 75 we could assess, 45 were wrong or doubtful. A unit error
+can dominate the total even when the median is stable. In Niger 2014-15 two
+onion seed estimates alone contribute 15 million CFA francs. See the
+[example below](#known-weak-spots) before using these estimates.
 
 Rows with something to know about them carry a `Price_note`. Not every note speaks
 against the value: some say that the value is the payment, or that there was nothing
@@ -42,10 +42,12 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 | | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
 | | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
-| Niger | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
+| Niger | 2011-12 | 5,565, 26.1 | 0, 0 | 0, 0 |
+| | 2014-15 | 7,865, 96.3 | 203, 14.1 | 56, 12.3 |
+| | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
 | | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
 
-Niger's two earlier rounds have no such rows. In Burkina Faso 2018-19, 1,529 of the
+In Burkina Faso 2018-19, 1,529 of the
 1,627 are compost carts priced from 8 households.
 
 Do this for values only. Dropping the whole rows would also drop payments: 220 of
@@ -54,8 +56,8 @@ same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
 household's total with its answers per plot. It has already taken the value from 52
-rows whose total is too high. Of the 37 above, 11 carry some note and only two carry
-that one.
+rows whose total is too high. Of the 45 doubtful values above, 15 carry a note
+and only two carry that one.
 
 ## Which countries and rounds
 
@@ -70,8 +72,8 @@ households interviewed:
 | | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
 | | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
 | | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
-| Niger | 2011-12 | not served | 26.1, seed only | 9,161 | 5,565 |
-| | 2014-15 | not served | 17.3, seed only | 8,111 | 5,259 |
+| Niger | 2011-12 | 36.1 | 26.1, seed only | 9,161 | 5,565 |
+| | 2014-15 | 28.7 | 96.3 | 8,111 | 7,865 |
 | | 2018-19 | 43.2 | 110.2 | 13,401 | 13,167 |
 | | 2021-22 | 26.3 | 63.1 | 12,408 | 10,070 |
 
@@ -121,8 +123,9 @@ The first step that has an answer:
 4. `crop_sales`, seed only: what other households sold that crop for. Where both
    prices exist, seed usually costs about 1.6 times the crop, so **these values are
    about a third too low**. Cotton, vegetables and melons are left out, because what
-   is sold is not what is sown. This step gives every value of Niger 2011-12 and
-   2014-15, and most seed values of Mali 2014-15 and 2017-18.
+   is sold is not what is sown. This step supplies all 5,565 values for
+   Niger 2011-12, nine in Niger 2014-15 and most seed values in Mali
+   2014-15 and 2017-18.
 
 `_stated_size` at the end of a source means that the price was carried between
 units by the size in their labels (`Sac (50 kg)`, `Kg`). Prices are carried to a
@@ -162,6 +165,32 @@ without a use. `costs.attrs['crop_expenditures']` counts every note, source and
 place level per round, with the value behind each note.
 
 ### Known weak spots
+
+**Seed in grams, Niger 2014-15.** Four onion seed purchases recorded as one
+or three grams imply a median of 15,000 CFA per gram. Applying that price
+to two uses of 500 grams gives 7.5 million each. One household reports
+paying just 700 for all 500 grams. The other has no matching payment, so
+`own price replaced` catches only the first. Cowpea seed has a similar
+problem. The unit recorded on the form may be wrong.
+
+To check sensitivity, set aside these local estimates while keeping the
+reported payments and quantities. This sets aside 47 values totalling
+16,878,700 CFA. It leaves all other prices unchanged.
+
+```python
+niger = ll.Country('Niger').crop_expenditures(waves=['2014-15']).reset_index()
+check = (
+    niger.input.eq('Seed') & niger.u.eq('Gramme')
+    & niger.j.isin(['Oignon frais', 'Niébé/Haricots secs'])
+    & niger.Price_source.str.startswith('local_median', na=False)
+)
+value_for_comparison = niger.Value.mask(check)
+```
+
+**Other comparisons across Niger rounds.** The 2014-15 and 2021-22
+medians per kilogram differ more than tenfold for fungicide and sesame
+seed. Only two rounds have enough observations. We retain the values and
+flag estimates that use these medians through a stated size.
 
 * **Manure and compost, Mali 2014-15.** Purchases in kilograms put manure at 250
   CFA per kg (26 purchases), 20 times what later rounds say (10, 12 and 7 CFA). Its
@@ -207,6 +236,12 @@ bought = lines[lines.pair == 'complete']
 price = bought.Expenditure / bought.Quantity_purchased
 ```
 
+Niger 2011-12 has 3,370 purchase lines. The questionnaire lacks a
+purchase unit, so none yields a price. Niger 2014-15 records the unit
+separately from the payment. Of 2,872 lines, 2,854 have a positive amount,
+quantity and usable unit. These yield 2,842 distinct household purchase
+keys after combining lines in the same unit.
+
 In Mali 2017-18, 193 lines of "other inorganic" fertilizer already add up several
 purchases. Nothing in `plot_inputs` marks them.
 
@@ -248,28 +283,34 @@ household's own purchase still comes first, and all the rules above still hold.
   them, so `Price_households` is missing.
 * A fitted size needs ten purchases in the unit and ten in kilograms or litres. Ten is
   our choice, not a finding.
-* A fit that has no price for a round leaves many uses without a value, with the note
-  `no price in the fit`. A `FitPricesNothingWarning` names the country and the round. A
-  fit of one input is no such case: it has prices, though not for the other inputs.
-  For several countries, give a list with a fit of each.
+* A `FitPricesNothingWarning` names a round when payments are positive, the
+  fit matches no row and at least one use has no value because the fit lacks a
+  price. The match count includes purchases without a use and is taken before
+  price checks. Niger 2011-12 has payments but no purchase unit to train a fit on.
+  For several countries, give a list with a fit for each country.
 * With `holdout=`, a fit that used one of those households is refused.
 
 ## How good the prices are
 
 We withheld a fifth of the households at a time and compared the price the table
-then gives their purchases with what they paid (averages of four random splits). The
-last two columns speak of the priced purchases only, not of all:
+then gives their purchases with what they paid (averages of four random splits). Both
+error measures use priced purchases only.
 
 | | round | purchases | priced | half within a factor of | more than 10 times off |
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 2.6% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
-| Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.6% |
-| | 2017-18 | 5,053 | 98% | 1.03 | 1.4% |
-| | 2018-19 | 5,359 | 96% | 1.14 | 4.9% |
+| Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.5% |
+| | 2017-18 | 5,053 | 98% | 1.02 | 1.4% |
+| | 2018-19 | 5,359 | 96% | 1.14 | 5.0% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |
-| Niger | 2018-19 | 4,557 | 98% | 1.20 | 1.0% |
+| Niger | 2014-15 | 2,842 | 94% | 1.25 | 3.3% |
+| | 2018-19 | 4,557 | 98% | 1.20 | 1.0% |
 | | 2021-22 | 3,593 | 98% | 1.20 | 0.4% |
+
+These are averages of four five-way household splits from
+`bench/research/crop_expenditures/hidden.py`. Niger 2011-12 has no
+complete purchase against which to score an estimate.
 
 Many of the prices more than 10 times off are recorded payments with a wrong unit or
 digit, so the last column says as much about the survey as about the medians. The test

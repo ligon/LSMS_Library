@@ -11,10 +11,21 @@ Ledger: ``.coder/ledger/pooled-country-transforms.md``.
 """
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping
+from numbers import Number
 
 import numpy as np
 import pandas as pd
+
+
+class UnmatchedCountryWarning(UserWarning):
+    """A ``{country: declaration}`` names a country the frame has no row of.
+
+    That entry declares nothing, so a misspelt name would leave its country without
+    its declaration and say nothing.  A record for more countries than the frame
+    holds (a slice of a ``Feature`` frame) lands here too, and is harmless.
+    """
 
 
 def has_country(frame) -> bool:
@@ -71,9 +82,7 @@ def one_country_input(value, country, labels, name, what, *, required=True):
     elif isinstance(value, Mapping) and labels and set(labels) <= {str(k) for k in value}:
         return {str(k): v for k, v in value.items()}[country]
     if required and len(labels) > 1:
-        raise ValueError(
-            f"{what}: the frame holds {len(labels)} countries and {name}= does not say "
-            "which one it is for; key it by country, or call one country at a time")
+        raise ValueError(_whose(labels, name, what))
     return value
 
 
@@ -84,8 +93,38 @@ def _carried(value, inherited) -> bool:
         return False
 
 
+def is_record(value) -> bool:
+    """Is *value* a declared record of the form ``{country: declaration}``?
+
+    A plain unit table maps labels to numbers and plain no-kg cells are a list of
+    pairs, so a mapping to anything but numbers can only be keyed by country,
+    whatever the labels are.  ``None`` for a country declares nothing.
+    """
+    return (isinstance(value, Mapping) and bool(value)
+            and not any(isinstance(v, (Number, str)) for v in value.values()))
+
+
+def _check_record(value, labels, name, what):
+    """Refuse a plain declaration for several countries; report names not in the frame."""
+    if is_record(value):
+        absent = [str(c) for c in value if c not in labels]
+        if absent and labels:
+            warnings.warn(
+                f"{what}: {name}= names {', '.join(map(repr, absent))}, but the frame has no "
+                f"rows for that name (it holds {', '.join(labels)}).  "
+                "Such an entry declares nothing; check the spelling.",
+                UnmatchedCountryWarning, stacklevel=4)
+    elif value and len(labels) > 1:
+        raise ValueError(_whose(labels, name, what))
+
+
+def _whose(labels, name, what):
+    return (f"{what}: the frame holds {len(labels)} countries and {name}= does not say "
+            "which one it is for; key it by country, or call one country at a time")
+
+
 def per_country(fn, frame, *, rows=False, data=(), definitions=(),
-                absent=(), what=None, **kwargs):
+                records=(), absent=(), served=None, what=None, **kwargs):
     """``fn(frame, **kwargs)`` for each country of *frame*, put back together.
 
     ``rows=False``: *fn* reduces.  It sees a country-less frame, and the results
@@ -96,6 +135,9 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
     *data* and *definitions* name the *kwargs* that :func:`one_country_input`
     resolves (refused, or shared, when they name no country).  ``attrs`` that *fn*
     wrote become ``{country: value}``; those it only passed on stay as they were.
+    *records* names those that declare something for some countries only
+    (:func:`is_record`); a country the record does not name has none.
+    *served* masks the rows *fn* returns, with ``rows=True``, when it leaves some out.
     *absent* names columns whose presence *fn* branches on: one that is all NA for a
     country, which is how ``Feature`` fills a column its table lacks, is taken out
     of that country's rows.
@@ -112,6 +154,8 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         if named:
             frame = (frame.droplevel('country') if frame.index.nlevels > 1
                      else frame.reset_index(drop=True))
+    for name in records:
+        _check_record(kwargs[name], labels, name, what)
     parts, places, written = {}, [], {}
     for k, country in enumerate(labels):
         place = np.flatnonzero(codes == k)
@@ -121,6 +165,9 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
                                   if c in part.columns and part[c].isna().all()])
         part.attrs = {**inherited, 'country': country}
         given = dict(kwargs)
+        for name in records:
+            given[name] = (given[name].get(country) if is_record(given[name])
+                           else given[name] or None)
         for name in (*data, *definitions):
             given[name] = one_country_input(given[name], country, labels, name, what,
                                             required=name in data)
@@ -135,17 +182,28 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
         got = got.copy(deep=False)
         got.attrs = {}
         parts[country] = got
-        places.append(place)
-    if not labels:                      # no row, so no country to call *fn* for
+        places.append(place if served is None else place[served[place]])
+    if not labels:
+        # Run once for the empty schema. There is no country to select from a
+        # record or a pooled side table. Passing either back to a row-wise
+        # function with the country level intact would dispatch here again.
+        for name in records:
+            if is_record(kwargs[name]):
+                kwargs[name] = None
+        if rows:
+            # Reducers already dropped the country level. Their side tables
+            # still supply schema metadata such as the valuation levels.
+            for name in data:
+                side = kwargs[name]
+                if isinstance(side, (pd.DataFrame, pd.Series)) and 'country' in side.index.names:
+                    kwargs[name] = None
         out = fn(frame, **kwargs)
         return out if rows else _under_country(out)
     if rows:
         out = pd.concat(list(parts.values()))
         order = np.concatenate(places)
         if not (order[1:] > order[:-1]).all():
-            back = np.empty(len(order), dtype=np.intp)
-            back[order] = np.arange(len(order))
-            out = out.iloc[back]
+            out = out.iloc[np.argsort(order)]
     else:
         held = {c: p for c, p in parts.items() if len(p)}
         out = (pd.concat(held, names=['country']) if held

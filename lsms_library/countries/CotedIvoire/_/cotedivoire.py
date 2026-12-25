@@ -28,11 +28,13 @@ def interview_date(df):
 
 
 # GH #2214 (maintainer rulings 2026-12-24: "Yes, go on the 16 payments", and for 2021-22 grappe
-# 1062 menage 10 "correct it"): sixteen s16b purchase lines whose filed amounts are corrected, by
+# 1062 menage 10 "correct it"; 2021-22 grappe 1021 menage 11 by a ruling relayed by the
+# coordinator the same day): seventeen s16b purchase lines whose filed amounts are corrected, by
 # two operations, each a registered derivation (_/derivations.yml).  A PINNED LIST, not a rule:
-# the ruling names these lines, and the search that found them (inorganic fertilizer bought by
-# the kilogram, 100 kg or more, at 20-90 times the median price per kilogram) is not the reason
-# for any of them; a rule would move with the medians and pick up a line nobody ruled on (Mali
+# the ruling names these lines, and the searches that found them (inorganic fertilizer bought by
+# the kilogram, 100 kg or more, at 20-90 times the median price per kilogram; for 1021/11, a
+# Sac(50kg) price 20 or more times the median) are not the reason for any of them; a rule
+# would move with the medians and pick up a line nobody ruled on (Mali
 # 2018-19 grappe 414 menage 4 meets it and is not an inflated payment).  Each pin carries the
 # filed answers it must still find, so an edited source file raises rather than correcting
 # another line.  CONTENTS.org, 2026-12-24 entry; .coder/ledger/sweep-ehcvm-payments-20261223.md.
@@ -48,7 +50,8 @@ HERBICIDE_PURCHASES = {
     ),
 }
 
-#: The same fields.  Payment divided by 50: kilograms paid at a 50 kg sack's price.
+#: The same fields.  Payment divided by 50: kilograms paid at a 50 kg sack's price.  A pin may
+#: append (s16bq03a, s16bq03b), the quantity used and its unit, which must then hold as filed too.
 SACK_PRICE_PAYMENTS = {
     '2018-19': (
         (761, 3, 3, 500.0, 2, 8500000.0),         # urea, Kilogramme
@@ -70,6 +73,9 @@ SACK_PRICE_PAYMENTS = {
         # Ruled separately ("correct it"): 125 kg on 22 ha is 6 kg a hectare, and 125 sacks
         # would be 284; the household's cocoa harvest sold for CFA 488,125.
         (1062, 10, 3, 125.0, 2, 1500000.0),       # urea
+        # Ruled with the quantity stated twice: 10 Sac(50kg) bought (s16bq09b 8) and 500
+        # Kilogramme used (s16bq03b 2) agree, so 7,500,000 is 750,000 a sack (median 16,500).
+        (1021, 11, 5, 10.0, 8, 7500000.0, 500.0, 2),   # NPK
     ),
 }
 
@@ -81,11 +87,17 @@ class PurchaseCorrectionError(Exception):
 
 def _pinned_lines(codes, pins, wave, key):
     """Positional mask, one value per row of ``codes`` (the applied s16b rows, stored codes),
-    of the ``pins``; raises unless each names exactly one line holding its filed purchase."""
+    of the ``pins``; raises unless each names exactly one line holding its filed purchase, and
+    its filed quantity used where the pin carries one."""
+    if any(len(pin) not in (6, 8) for pin in pins):
+        raise PurchaseCorrectionError(f'{key} {wave}: a pin has 6 or 8 fields')
     mask = np.zeros(len(codes), dtype=bool)
+    used = ('s16bq03a', 's16bq03b') if any(len(pin) == 8 for pin in pins) else ()
     num = {c: pd.to_numeric(codes[c], errors='coerce').to_numpy(dtype=float)
-           for c in ('grappe', 'menage', 's16bq01', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c')}
-    for grappe, menage, code, quantity, unit, paid in pins:
+           for c in ('grappe', 'menage', 's16bq01', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c')
+           + used}
+    for pin in pins:
+        grappe, menage, code, quantity, unit, paid = pin[:6]
         hit = (num['grappe'] == grappe) & (num['menage'] == menage) & (num['s16bq01'] == code)
         if hit.sum() != 1:
             raise PurchaseCorrectionError(
@@ -97,6 +109,13 @@ def _pinned_lines(codes, pins, wave, key):
                 f'{key} {wave}: grappe {grappe} menage {menage} s16bq01 {code} holds '
                 f'(s16bq08, s16bq09a, s16bq09b, s16bq09c) = {filed}, not '
                 f'{(1.0, float(quantity), float(unit), float(paid))}; the file has changed')
+        if len(pin) == 8:
+            filed = tuple(float(num[c][hit][0]) for c in used)
+            if filed != (float(pin[6]), float(pin[7])):
+                raise PurchaseCorrectionError(
+                    f'{key} {wave}: grappe {grappe} menage {menage} s16bq01 {code} holds '
+                    f'(s16bq03a, s16bq03b) = {filed}, not {(float(pin[6]), float(pin[7]))}; '
+                    f'the file has changed')
         if (mask & hit).any():
             # 1037/1 and 1037/2 file identical urea and NPK lines: a mistyped household
             # would find the other one's line and leave its own uncorrected.
