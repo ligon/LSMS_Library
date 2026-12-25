@@ -9617,7 +9617,8 @@ def farm_size(plot_features, *, area_col='Area'):
 
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
-    directly.  Plots with NaN/zero area drop from the sum.  A
+    directly.  Plots with NaN/zero area drop from the sum, and so do
+    plots given up (``StillHeld`` False), which have no area.  A
     ``plot_id == 'Farm-level'`` row's area is summed with the plots': it is
     area the household holds that no plot row carries (Uganda 2018-19, the
     carried 2015-16 total of parcels whose own rows have none, GH #2126).
@@ -9645,7 +9646,8 @@ def nb_plots(plot_features):
     described once per season (Tanzania's ``season`` level, GH #2097) counts
     once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
     still counted once, as each such row was before; without a plot level
-    the count is of rows.
+    the count is of rows.  A plot the household reports it no longer holds
+    (``StillHeld`` False) is not counted (GH #2427).
 
     Parameters
     ----------
@@ -9658,7 +9660,9 @@ def nb_plots(plot_features):
         One integer ``Nb_plots`` column indexed by ``(t, i)``.
         ``attrs['farm_level_excluded']`` is ``{'rows', 'households_lost'}``:
         the ``plot_id == 'Farm-level'`` rows left out, and the households
-        that had no other row and so have no count.
+        that had no other row and so have no count.  Where given-up plots
+        were left out, ``attrs['given_up_excluded']`` is
+        ``{'plots', 'households_lost'}``.
 
     Notes
     -----
@@ -9671,6 +9675,16 @@ def nb_plots(plot_features):
     ``plot_id`` sentinels: "a count of plots drops every such row"), so it is
     not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
     is carried forward (GH #2126); its parcels are counted on their own rows.
+
+    A household all of whose plots were given up has NO row, not a zero (GH
+    #2427): 100 households in Tanzania 2020-21.  This table never serves a 0,
+    because a household that lists no plot has no ``plot_features`` row to
+    count, so a 0 for these alone would make them differ from every other
+    household without land.  To count both as 0, reindex on
+    ``sample.reorder_levels(['t', 'i']).index``: ``sample()`` is ``(i, t)``, and
+    pandas matches levels by position, so its own index gives 0 everywhere.
+    ``StillHeld`` NA (a new plot, no answer, or a survey that does not ask) is
+    counted.
     """
     if has_country(plot_features):
         return per_country(nb_plots, plot_features)
@@ -9685,6 +9699,8 @@ def nb_plots(plot_features):
             .fillna(False).to_numpy(dtype=bool))
     farm_rows, df = df.loc[farm], df.loc[~farm]
     plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    gone = _given_up(df, group_by, plot)
+    gone_rows, df = df.loc[gone], df.loc[~gone]
     if plot is None:
         count = df.groupby(group_by).size()
     else:
@@ -9697,7 +9713,37 @@ def nb_plots(plot_features):
     out = count.to_frame('Nb_plots').sort_index()
     out.attrs['farm_level_excluded'] = {'rows': int(farm.sum()),
                                         'households_lost': int(len(lost))}
+    if gone.any():
+        lost = gone_rows.groupby(group_by).size().index.difference(count.index)
+        out.attrs['given_up_excluded'] = {
+            'plots': int(len(gone_rows) if plot is None else
+                         len(gone_rows.index.to_frame(index=False)[group_by + [plot]].drop_duplicates())),
+            'households_lost': int(len(lost))}
     return out
+
+
+def _given_up(plot_features, group_by, plot):
+    """Rows of the plots a household says it no longer holds (GH #2427).
+
+    ``StillHeld`` is recorded on one season's row, so a plot that is False on
+    any row is given up on all of them.  No row where the column is absent.
+    Text (a table saved to CSV and read back) is read as the answer it spells;
+    any other word raises, because it would otherwise count as not given up.
+    """
+    if 'StillHeld' not in plot_features.columns:
+        return np.zeros(len(plot_features), dtype=bool)
+    held = plot_features['StillHeld'].astype('string').str.strip().str.lower()
+    unknown = held[~held.isin(['true', 'false', '1', '0', '1.0', '0.0', '', 'nan', 'none', '<na>'])]
+    if unknown.notna().any():
+        raise ValueError(f"StillHeld has values that are not True, False or missing: "
+                         f"{sorted(unknown.dropna().unique())[:5]}")
+    gone = held.isin(['false', '0', '0.0']).to_numpy(dtype=bool)
+    if plot is None or not gone.any():
+        return gone
+    keys = plot_features.index.to_frame(index=False)[group_by + [plot]]
+    named = keys[plot].notna().to_numpy()
+    whole = pd.MultiIndex.from_frame(keys)
+    return gone | (named & whole.isin(whole[gone & named]))
 
 
 # ---------------------------------------------------------------------------
@@ -9823,8 +9869,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
 
     A household present in ``crop_production`` that reported no sale at all
     is ABSENT from the output, never 0 -- ``sum(min_count=1)``, the same
-    never-zero-fill rule as :func:`rcsi`.  Reindex against ``sample()`` if
-    you want the non-sellers as explicit zeros.
+    never-zero-fill rule as :func:`rcsi`.  Reindex against
+    ``sample.reorder_levels(['t', 'i']).index`` if you want the non-sellers as
+    explicit zeros (``sample()`` itself is ``(i, t)`` and would match nothing).
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -11787,8 +11834,9 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     asset-count orientation above) and by tiny scaling/standardisation
     conventions.  Compare via Spearman rank, not equality.  Households absent
     from the ``assets`` roster (own nothing of the relevant class) are absent
-    from the result; reindex against the HH universe and fill with the wave
-    minimum if you need them.
+    from the result; reindex against the HH universe, in ``(t, i)`` order
+    (``sample()`` is ``(i, t)``), and fill with the wave minimum if you need
+    them.
     """
     if has_country(assets):
         return per_country(asset_index, assets, absent=('Quantity',), split=split,

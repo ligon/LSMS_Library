@@ -5565,7 +5565,8 @@ on every long row.  The round-4 code-11 plots (10 Refresh, 2 Extended) skip
 both title questions, so their Certificate is NA.  Kept from before: in
 2019-20 and 2020-21 a plot with no acquisition answer (275 and 961 long
 rows; both title questions blank) is served Certificate False; the WB code
-leaves it missing.
+leaves it missing.  [2026-12-24: NA on the 951 of 2020-21 that were given up,
+GH #2427, and later that day on the remaining 275 and 10.]
 
 *Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
 corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
@@ -5766,6 +5767,8 @@ household by household (index and values).
 | 2014-15 |               7,708 | 5,656 |                 1,228 |
 | 2019-20 |               2,520 | 2,305 |                   156 |
 | 2020-21 |               7,405 | 6,560 |                   581 |
+
+[2026-12-24: 5,609 in 2020-21, without the plots given up (GH #2427).]
 
 In 2019-20 and 2020-21 the plot count equals the long-rains rows (2,305 and
 6,560): after S2-Q9 every modern short-rains plot is also a long-rains plot.
@@ -6141,7 +6144,9 @@ keep no animals.
 
 Not served: =lf12_01= (caught fish, 117 / 130; no value labels) and =lf13_01=
 (fish trading, 139 / 109) come from inside round 3's fishery section.  Of the
-households that answered them, 121 have =lf08_09= blank.  In Extended,
+households that answered them, 121 have =lf08_09= blank, and all 121 said Yes
+to one of the two.  They are =unobserved= beside the 127 served as Yes, so
+round 3's count of fishing households is too low.  In Extended,
 =lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
 
 *Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
@@ -6172,6 +6177,13 @@ key (=1875-105= is =1877-001=, =2431-105= is =2432-006=;
 cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
 =3765-004=): served, counted as =outside_cover=, with no =v=.
 
+*Answers and the plot and crop files.*  The answers are served as given; some
+disagree with the rosters.  2008-09: 88 of the 1,000 long-rains No have a plot
+in the roster.  2020-21: 379 of the 2,133 long-rains No and 167 of the 1,943
+"cultivate" No have a plot in =ag_sec_02=, which is not a long-rains list; 51
+and 23 of them have crops.  2012-13: of the 171 cover households with no
+=FILTERS= row, 89 have long-rains plots.  Counted in the review of PR #2408.
+
 *Two answers that differ.*  Extended asks about long-rains plots on both forms;
 2 households said Yes on one and No on the other.  Both rows are kept (ruling
 6).
@@ -6183,11 +6195,12 @@ Pinned: =tests/test_farm_participation.py=.
 =plot_features= serves three recorded answers on =long rains= rows.  No row is
 removed and no area is filled in.
 
-- =StillHeld= (=ag01_04= of =ag_sec_01=), 2020-21 only: 2,834 yes, 951 no,
+- =StillHeld= (=ag01_04= of =ag_sec_01=, labelled "Does the household still
+  control this [PLOT]?"), 2020-21 only: 2,834 yes, 951 no,
   2,775 blank.  2,774 of the blanks are plots new in the round, which are not
   asked; one is a plot listed before with no answer (=3018-001-02=, plot 1).
 - =NoLongerHeldReason= (=ag01_11=), asked of the 951: taken 303, given away
-  208, stopped renting or sharecropping 185, sold 170, abandoned 71,
+  208, stopped renting 185 (value label "STOPPED RENTING/SHARECROPPING"), sold 170, abandoned 71,
   redistributed by village 11, blank 3.
 - =SeasonUse= (=ag3a_03=), 2019-20 and 2020-21.  It is not called =LandUse=:
   Cambodia's =LandUse= is the kind of land.
@@ -6201,19 +6214,25 @@ longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
 the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
 of this stops being true.
 
+The printed 2020-21 form we hold has no plot history, so the wording of these
+questions rests on the labels.  The answer is as of the interview (December
+2020 to January 2022), not of the season of the row.
+
 The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
-=plot_inputs=.  They are in 694 households, 100 of which list no other plot.
-=transformations.nb_plots= counts them (6,560 plots; 5,609 without them).
-Their =Certificate= is False because the build sets False where the question
-is blank, as it did before; it is not an answer.
+=plot_inputs=, because the interview did not ask about them; it does not
+follow that nothing was grown before they were given up.  They are in 694 households, 100 of which list no other plot.
+=transformations.nb_plots= leaves them out, and their =Certificate= is NA
+(next entry).
 
 *2019-20 has no such question.*  270 plots from the earlier roster have
 neither an area nor a use.  It is the same pattern as the 951, so giving them
 up is likely, but it is NOT recorded, and nothing is derived for them.  Two
 sets have 275 plots: no use (the 270, 4 new plots, and 1 earlier plot that has
 an area) and no area (the 270, the same 4, and 1 new plot that has a use).
-"Other" is 719 of the 2,305 answers, 651 of them on new plots; the release's
-text for it was not read.
+"Other" is 719 of the 2,305 answers, 652 of them on new plots.  Neither round's
+=ag_sec_3a= has a specify field for it.  It does not mean land outside the
+farm: in 2020-21 the history form gives agricultural as the current use of
+432 of the 617.
 
 *Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
 history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
@@ -6222,3 +6241,92 @@ plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
 the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
 
 Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.
+
+* 2026-12-24 -- plots given up: not counted, and Certificate NA (GH #2427)
+
+Both follow the maintainer's approval of 2026-12-24.  They concern the 951
+plots of 2020-21 with =StillHeld= False.  The 270 plots of 2019-20 are not
+touched: that they were given up is only likely.
+
+*nb_plots.*  A plot with =StillHeld= False is not counted.  2020-21 goes from
+6,560 plots to 5,609 and changes for 694 households.  In 100 of them every
+listed plot was given up.  They get no row, not a 0: the table has never
+served a 0, because a household that lists no plot has no =plot_features= row.
+=attrs['given_up_excluded']= gives both numbers.  =farm_size=, =yield_kg= and
+=fertilizer_rate= use only rows with a positive area, so these plots never
+entered them.
+
+*Certificate.*  NA on the 951 long-rains rows, False before.
+=plot_features_for_wave= sets False wherever the acquisition question
+(=ag3a_25=) is blank, and a plot given up was asked nothing in 3A.
+
+*Other rows with False from a blank question* (long rains / short rains):
+
+| t       | not owned, question not asked | acquisition blank too |
+|---------+-------------------------------+-----------------------|
+| 2008-09 | 827 / 64                      | 0                     |
+| 2010-11 | 902 / 25                      | 0                     |
+| 2012-13 | 1,132 / 21                    | 0                     |
+| 2014-15 | 1,509 / 18                    | 0                     |
+| 2019-20 | 534 / 52                      | 275 / 0               |
+| 2020-21 | 1,538 / 200                   | 10 / 0                |
+
+The first column follows the World Bank's rule that a certificate needs
+ownership.  In the released answers the certificate question is filled in on
+owned plots only: in rounds 1-4 (two exceptions in 2008-09; the forms were
+not read), and in 2019-20 and 2020-21, where =ag3a_28a= is answered for
+acquisition codes 1, 2, 5 and 9.  The other-documents question (=ag3a_28d=) is
+answered for every acquisition code, owned or not.  The printed forms of those two rounds send codes 3, 6, 7, 8
+and 10 past =28a=.  Code 4, land allocated by the village council, skips it
+on the 2019-20 form but is sent TO it on the 2020-21 form, where the release
+has no answer to =28a= on any such plot (187 / 33 rows).  Types 1 to 5 of
+=28d= make Certificate True on an owned plot only: 23 / 3 not-owned plots of
+2019-20 and 84 / 11 of 2020-21 name one and are False by the ownership rule.
+
+The second column is not supported by any routing: how the plot was acquired is
+not known, so neither is whether the question applied.  The World Bank's code
+leaves them missing.  The 275 are the plots of 2019-20 with no use; the 10 are
+9 new plots and =3018-001-02= plot 1.
+
+The table is the state before the next entry, which makes those 285 rows and
+the 187 / 33 NA.
+
+* 2026-12-24 -- Certificate NA where the release does not say (GH #2427)
+
+Both groups were False before; the maintainer approved NA.  They share no row
+with each other or with the 951 plots given up.  A recorded "no certificate"
+(=28a= code 3) stays False, and so does every other not-owned plot.
+
+- *Acquisition blank too*, 285 long-rains rows: 275 in 2019-20, 10 in 2020-21.
+  =ag3a_25=, =ag3a_28a= and =ag3a_28d= are all blank, so nothing supports a
+  False.  2019-20's 275 are the 270 earlier plots with neither area nor use,
+  which were probably given up (not recorded), 4 new plots and 1 earlier plot
+  that has an area.
+- *Land allocated by the village council*, 2020-21: 187 long-rains and 33
+  short-rains rows (acquisition code 4).  The form sends them to the
+  certificate question (=28a=); the release has no answer to it on any of them.
+  =28d=, "What OTHER types of ownership or legal documents", is answered on all
+  220: 48 (40 / 8) name a document of types 1 to 5, mostly a letter of
+  allocation from the village government, 171 (146 / 25) say no documentation
+  and 1 names official correspondence.  None of that settles =28a=: in the
+  long rains 122 of the 354 owned plots with a granted right of occupancy also
+  say no documentation to =28d=.  The 48 are not True because code 4 is not
+  coded as owned.  =Owned= stays False on all 220.
+
+*Not changed.*  2019-20 has the same land on 30 / 4 rows, but its form skips
+=28a= for them; they stay False.  Round 4 has 86 such long-rains plots with
+=28a= and =28d= both blank, also False: its Extended form skips =28a= too.
+Rounds 1-3 do not ask how a plot was
+acquired.  In rounds 1-4 a plot with no ownership or acquisition answer is
+already NA unless its title question was answered.
+
+| long rains | True, of those with a value, before | after          |
+|------------+-------------------------------------+----------------|
+| 2019-20    | 14.1% of 2,228                      | 16.1% of 1,953 |
+| 2020-21    | 20.2% of 5,560                      | 20.9% of 5,363 |
+
+"Before" already leaves out the 951.  Short rains 2020-21: 16.5% of 840, then
+17.2% of 807.  No True changes.
+
+Pinned: =test_served_certificate= and
+=test_village_council_land_has_no_certificate_answer_in_2020_21=.
