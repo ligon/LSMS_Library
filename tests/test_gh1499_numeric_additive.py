@@ -2,6 +2,7 @@
 import copy
 from decimal import Decimal
 import traceback
+import warnings
 
 import pandas as pd
 import pytest
@@ -212,10 +213,13 @@ def test_nonadditive_payload_and_price_do_not_gain_numeric_authority(route):
     df["Price"] = ["first-price", "second-price"]
     df["Code"] = ["0007", "0007"]
     before = copy.deepcopy(df)
-    with pytest.warns(GrainCollapseWarning):
+    # Q-2104 (c) also covers Quantity alone. No quote is parsed
+    # as numeric, chosen or reported as an unresolved conflict.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GrainCollapseWarning)
         out = collapse(df, route)
     assert out["Quantity"].iloc[0] == 5
-    assert out["Price"].iloc[0] == "first-price"
+    assert pd.isna(out["Price"].iloc[0])
     assert out["Code"].iloc[0] == "0007"
     assert out.index[0] == ("wave", "001", "002", "03")
     unchanged(df, before)

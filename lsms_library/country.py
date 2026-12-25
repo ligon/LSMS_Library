@@ -6049,8 +6049,7 @@ class Country:
 
     def _aggregate_asset_labels(self, df: pd.DataFrame) -> pd.DataFrame:
         """Return the Value-only asset view at the requested coarse label grain."""
-        from .feature import (_ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands,
-                              _reduce_food_price)
+        from .feature import _ADDITIVE_MEASURE_COLUMNS, _numeric_additive_operands
 
         columns = list(_ADDITIVE_MEASURE_COLUMNS['assets'])
         currency_column = CURRENCY_LEVEL in df.columns
@@ -15594,10 +15593,9 @@ def most_complete_row(df: pd.DataFrame, levels: list[str],
       is that the served value does not come from the selected row, so the
       column has no standing to choose it:
         * the additive measures (``_ADDITIVE_MEASURE_COLUMNS``), summed;
-        * ``Price`` wherever ``Expenditure`` and ``Quantity`` are both present
-          -- @ligon, 2026-09-12, for consistency with those measures.  It was
-          then RE-DERIVED from the sums; since ruling Q-2104 (c) (2026-12-20)
-          a summed row's ``Price`` is blank and a one-row group keeps its own;
+        * ``Price`` on food_acquired whenever Quantity or Expenditure is
+          summed. Under Q-2104 (c), a summed group has no single quote.
+          A one-row group keeps its own Price.
         * ``Derivation``, on EITHER branch -- it is a LIBRARY-COMPUTED provenance
           flag rather than survey content, so it must never break a tie between
           two SURVEY rows, not even on the selection branch where it rides along

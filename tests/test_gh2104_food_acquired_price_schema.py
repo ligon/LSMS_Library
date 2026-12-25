@@ -144,7 +144,7 @@ def test_a_frame_with_unique_keys_keeps_its_quotes_and_blanks():
 
 @pytest.mark.parametrize("route", ["country", "feature"])
 @pytest.mark.parametrize("measure,total", [("Quantity", 5.0), ("Expenditure", 40.0)])
-@pytest.mark.parametrize("quotes", [[6.0, 6.0], [6.0, 9.0], [6.0, None]])
+@pytest.mark.parametrize("quotes", [[6.0, 6.0], [6.0, 9.0], [6.0, float("nan")]])
 def test_summing_one_measure_also_blanks_the_quote(route, measure, total, quotes):
     frame = _frame()[[measure, "Price"]].copy()
     frame.iloc[:2, 1] = quotes
