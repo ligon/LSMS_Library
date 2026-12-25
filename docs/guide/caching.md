@@ -179,11 +179,15 @@ Country loader raises `lsms_library.errors.LostWaveError` with `country`,
 `table` and `waves` attributes (#1748). It checks the requested waves that
 declare the table, including when the cache also needs other waves rebuilt.
 A successful zero-row result with evidence from the producer counts as a
-completed wave. If another process publishes a country cache during a
-fallback, the loader checks the input fingerprint and wave coverage
-before using it. A failed metadata read disqualifies that file, even
-if the rows are readable. A verified cache keeps the coverage recorded
-by its producer.
+completed wave.
+
+If another process publishes a country cache during a fallback, the
+loader checks the input fingerprint and wave coverage before using it.
+A failed metadata read disqualifies that file, even if the rows are
+readable. The final country fallback can serve a verified cache without
+rewriting it. A wave fallback can take just one wave from the same file.
+The loader may then cache the assembled result with fewer waves. A later
+request for a wave outside that coverage triggers a rebuild.
 
 If you get `LostWaveError`, check the named wave’s inputs and build logs,
 then retry the request. Other completed waves may still be cached. A conversion that

@@ -1,5 +1,7 @@
 # Prior-Art Ledger — sweep/framework-20261220 (framework owner, ISA backlog sweep)
 
+For the current results see [Release measurements for v0.21.0](#release-measurements-for-v0210).
+
 > Per-task ledger for the framework lane of the 2026-12-20 ISA backlog sweep.
 > Inherits `STANDING.md` §0; cites `CLAUDE.md` (= `AGENTS.md`, a symlink) and
 > `lsms_library/data_info.yml` rather than re-copying them.
@@ -1961,58 +1963,47 @@ this merge, and none is current** until the corpus comparison is run again.
 > the withholding is the default rather than an opt-in: `median_price` and
 > `own_price` withhold as donors every purchase the purchase-gap rung
 > withholds for its `Derivation` key (estimated from other households, a
-> suspect lot, a withheld value).  In Niger 2018-19 `median_price` reprices
-> 1,220 non-purchases and leaves 4 unvalued, XOF -174,813.19, the
-> sensitivity in this issue to the franc; `own_price` leaves 64 unvalued,
-> XOF -243,425.  No other country moves.  Purchase amounts, the #1708 rule
-> and the defaults of `food_expenditures` without `valuation=` are
-> unchanged.  The test with a repeated estimate that lets a small cell reach
-> its threshold is cluster B in `tests/test_gh2084_prior_donor_report.py`.
-> Rows left unvalued by the withholding are counted in the sweep ledger's
-> census, not in the attrs record.
+> suspect lot, a withheld value).
 >
-> The other half of the donor rule (maintainer, 2026-12-20, "the full donor
-> rule") is in the group-4 PR: the two rungs also withhold a purchase whose
-> quantity Site Q flags, in either tail, with the predicate and accounting
-> the purchase-gap rung uses (R11).  `valuation_prior_donors` gains
-> `donors_excluded_implausible_quantity`.  It withholds 1,563 purchases in
-> 14 countries and moves eight: `median_price` reprices 2,821 rows
-> (Tanzania 798, Guatemala 627, Ethiopia 513, Malawi 421, Panama 264,
-> Nigeria 149, Mali 43, GhanaSPS 6) and `own_price` leaves 13 unvalued; it
-> moves no Niger row.  No cache hash moves.
+> In the original #2213 comparison, the derivation rule alone affected
+> Niger in 2018–19. With `median_price`, 1,220 nonpurchases changed
+> price and four lost their valuation, a decrease of XOF 174,813.19.
+> With `own_price`, 64 lost their valuation, a decrease of XOF 243,425.
+> Purchase amounts, the #1708 rule and the defaults of
+> `food_expenditures` without `valuation=` stayed unchanged. The
+> repeated estimate that lets a small cell reach its threshold is
+> cluster B in `tests/test_gh2084_prior_donor_report.py`. The census
+> here measures how many valuations the derivation rule removed.
+> The donor report counts excluded purchases.
 >
-> The recipient side (maintainer, 2026-12-21, "Blank and count, like R11")
-> is in the same PR: the two rungs leave a produced or gifted row unvalued
-> when Site Q flags its own quantity, in either tail, and count it per tail
-> (`valuation_sources['candidates_quantity_implausibly_high' / '_low']`,
-> `attrs['valuation_withheld_candidates']` with the amount a rung would have
-> filled, `valuation_withheld` per row, and per role in the total-basis
-> coverage).  463 rows withheld in 11 countries; `median_price` leaves 452
-> unvalued that it had priced (Tanzania 82, TZS 162.9 million; Malawi 64,
-> MWK 32.4 million; Mali 24, XOF 29.6 million; Niger 8, XOF 4.9 million;
-> Nigeria 179; Ethiopia 32; Guatemala 42; Panama 20; Cote d'Ivoire 1),
-> `own_price` 32.  No cache hash moves.  Each moved country's CONTENTS.org
-> has its counts by wave.
+> Q-2084 and Q-2084r extend the same quantity check to price sources
+> and recipients. The updated comparison from 2026-12-25 covers 20
+> food surveys. Excluding 1,562 more purchases changes 2,777 median
+> valuations and removes 13 own-price valuations. Screening the
+> recipients leaves 463 nonpurchases unpriced, of which 452 otherwise
+> had a median and 32 an own price. The two changes overlap on 13
+> median valuations. The net change affects 3,216 median prices.
+> The existing purchase-gap results stay the same.
+>
+> Check `valuation_prior_donors`, `valuation_sources` and
+> `valuation_withheld_candidates` for counts and amounts. The
+> `Feature` result now keys all three reports by country. The country
+> notes record the differences by round.
 
 ### Close #2104 (on merge of the group-4 PR)
 
-> By maintainer ruling (Q-2104 (c), 2026-12-20) both additive collapses
-> (`Country._normalize_dataframe_index`, `feature._collapse_duplicate_index`)
-> now serve a summed row's `Price` blank, since a sum of quotes is no
-> quote, and every other row its own recorded `Price` or its blank.  They
-> used to re-derive `Price = Expenditure / Quantity` on every row of a
-> frame holding a duplicate key.  Measured cold in private roots, three
-> classes: frames with no duplicate key are unchanged (the Country route
-> in all five countries that serve `food_acquired.Price`, and `Feature` in
-> Guatemala, Panama, Serbia and Uganda; `food_prices` frame-equal in all
-> four `units` modes); summed rows go from a unit value to blank
-> (GhanaLSS `Feature`, which drops `visit`: 1,052,683 rows); rows standing
-> alone in such a frame go back to their recorded value or blank (624,795
-> GhanaLSS rows: 584,702 become blank, 928 take a recorded quote).
-> Non-null `Price` in GhanaLSS's `Feature` frame goes from 1,676,514 to
-> 40,017; 1,107,464 of the blanked values were the fabricated 1.0 on
-> `u='Value'` rows.  `Price` stays "reconciled" in the grain audit, so no
-> `GrainCollapseWarning` fires.  The schema note landed with #2213.
+> Under ruling Q-2104 (c), `Country._normalize_dataframe_index` and
+> `feature._collapse_duplicate_index` preserve each single report's
+> quote or blank. Rows summing multiple reports have no single price.
+> In GhanaLSS, dropping `visit` produces 1,106,800 sums and 631,105
+> single reports. Of the sums, 1,077,996 lose a calculated unit value.
+> Of the single reports, 591,012 lose a calculated value, 40 return
+> to the recorded price and 888 regain a quote. The number of nonmissing
+> prices goes from 1,708,137 to 40,017. Of the changed entries, 1,139,087
+> previously held a 1.0 on monetary rows. Country data, the pooled data
+> for Guatemala, Panama, Serbia and Uganda, and all four `food_prices`
+> modes in the five surveys are unchanged. The grain audit treats
+> `Price` as reconciled.
 
 ### Close #2136 (resolved at base)
 
@@ -2385,3 +2376,217 @@ Title: Framework sweep, group 4 (re-warm): writer dtypes, `columns=`, the
 > tests, mutants, censuses and §6 questions: `.coder/ledger/sweep-framework-20261220.md`.
 >
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## Release measurements for v0.21.0
+
+On 2026-12-25 the two revisions were development `0cd8a9241`, which
+includes all 24 outstanding PRs, and `1ef6f468c` with the framework
+changes. Both include #2213, #2376 and the survey repairs. These
+measurements supersede the historical totals and draft issue text above.
+The subsequent tests, fixture, guide, country notes, ledger and
+coverage snapshot leave the data producers unchanged.
+
+### A. Country calls and reuse of caches
+
+We started each revision with an empty private data directory on the
+same host, then repeated each call in a second process against that
+revision's data. The comparison covered the default call to all 599
+declared country and table combinations in 38 surveys. It compared
+row and column content, index levels, types, missing counts, attributes
+and normalized warning and error output for like reads across revisions.
+
+Each pass returned 568 data frames containing 69,290,241 rows in
+all and 12 dictionaries. The same 19 calls failed on both revisions.
+Two calls in Armenia and two in Nepal lacked source files. The
+remaining nine in Nepal and six in Peru had no configured wave source
+for the request or a prerequisite. The only changes among the default
+country results were the added `plot_labor.Derivation` annotations in
+nine surveys and the `id_converted` metadata for Mali market prices.
+Warnings and failures agreed across revisions for each pass. On both
+revisions, repeating the calls produced fewer warnings than building
+from scratch (1,392 versus 1,883).
+
+- All 599 country fingerprints, 2,535 populated wave fingerprints and
+  55 build fingerprints changed. The other 30 wave slots had no
+  fingerprint on either side. Against v0.20.0, all 559 existing country
+  fingerprints changed, with 40 new combinations in 13 surveys.
+- In a separate upgrade test, normal reads after running v0.20.0,
+  repeat reads and independent fresh builds agreed for nine tables.
+  The test covered Uganda's shocks, assets and work questions, plot
+  inputs for Nigeria and Senegal, Ethiopian plot labour, Mali's roster
+  and new market prices, and Tanzania's roster.
+- Liberia's `interview_date` uses `datetime64[s]` on a build and
+  `datetime64[ms]` on a cache hit on both revisions. All 2,787 returned
+  timestamps agreed at a common resolution. The stored table has another
+  199 rows with no date. The public call drops those rows on both routes.
+
+### B. Food expenditures at total basis
+
+We ran `median_price`, `own_price`, `('own_price', 'median_price')`
+and `purchase_gap_median` against the two populated data directories.
+A third run with only the recipient screen disabled separates the effect
+of excluding a price source from the effect of excluding a recipient.
+Price changes are counts on aligned acquisition rows. Amounts refer to
+the published expenditure tables and each survey's own currency.
+The two rules can affect the same row. The counts overlap.
+
+Of 22 surveys declaring `food_acquired`, 20 returned all four
+valuations, covering 13,923,942 acquisitions per mode. Nepal and Peru
+had the same unavailable inputs under all three conditions. The three
+nonpurchase modes excluded 1,562 purchases in 14 surveys and flagged
+463 recipients in 11 surveys (144 high and 319 low). The table counts
+changes in the assigned price for each mode. Column two compares
+development with the donor rule alone. Column three adds the recipient
+rule. The last column compares development directly with both rules.
+
+| Valuation | Changed by donor rule | Lost to recipient rule | Affected by either |
+| --- | ---: | ---: | ---: |
+| Median | 2,777 | 452 | 3,216 |
+| Own | 13 | 32 | 45 |
+| Own with median fallback | 2,575 | 452 | 3,015 |
+| Purchase gap | 0 | 0 | 0 |
+
+For the median, the two sets overlap on 13 acquisitions. For the
+tuple they overlap on 12. The previous purchase-gap check already
+withheld its own 45 flagged recipients and returned identical frames
+and reports throughout. The retained amounts and counts reconcile
+with the public reports by tail, survey and method.
+
+In Ethiopia, repeating the median comparison with bare zone numbers
+reproduces the earlier 513 repriced rows and a 2,560.04 birr increase.
+Changing only the geographic key to the region and zone pair from
+#2156 gives 469 repriced rows and a 66,358.67 birr decrease. Screening
+the recipients then removes 871,537.67 birr, compared with 902,034.03
+under the old grouping.
+
+The #2213 exclusion of estimates identified by `Derivation` was already
+in development. In Niger it excludes the same 9,355 purchases in 2018–19
+under both derivation keys. They count once per row. The quantity rule
+adds 203 exclusions across all rounds, bringing the total to 9,558. The
+extra exclusions leave Niger’s assigned prices unchanged. Of the 17,464 nonpurchases
+valued at a median in 2018–19, 5,191 use a cell from which an estimated
+purchase was excluded. In Malawi 2024–25, 201 of 1,693 valuations checked
+for local support have donors only outside the current district. They
+cover 123 households. The country guide gives the call and its scope.
+
+For Guatemala alone and pooled with Tanzania, each of the three
+nonpurchase modes kept all three per-country reports. We compared the
+contents with `Country`, checked row counts and summed spending, and
+verified the Niger and Tanzania examples in the country guide.
+
+### C. Recorded prices in pooled food data
+
+The five surveys serving `Price` are GhanaLSS, Guatemala, Panama, Serbia
+and Uganda. For each, we compared `Country.food_acquired`, its pooled
+`Feature` view and `Country.food_prices` in `kgvalue`, `unitvalue`,
+`kgprice` and `unitprice` modes. Only the pooled GhanaLSS price column
+changed. Grouping the 5,446,545 source rows independently by the pooled
+key reproduced all 1,737,905 results, including the missing entries.
+
+GhanaLSS has 1,106,800 sums and 631,105 single reports at the pooled
+grain. The nonmissing count falls from 1,708,137 to 40,017. Of the
+1,669,936 changed values, 1,139,087 were ones created by dividing a
+monetary amount by itself. Keeping visits preserves the 893,800 recorded
+prices. The survey's `CONTENTS.org` reconciles the counts with #2376.
+
+### D. Parquet types and kilogram exclusions
+
+The writer census selected 20 tables in 15 surveys. We repeated 103
+single-wave calls on each revision. Comparing the two revisions, 186
+fields in 50 single-wave tables (42 rounds in 14 surveys) moved from text to boolean (175),
+integer (5) or floating point (6). The boolean columns contain 430,821
+false and 1,162,288 true values. All compared values agreed after type
+conversion, including the missing masks. The corresponding country-level
+types remained the same.
+
+The #1480 check caught a change in the file used to build the Uganda
+country result. The old manifest passed 333 of 335 checks on the new output. Only the
+types and content fingerprint of `var/shocks.parquet` failed. Converting
+the four `Affected*` fields of the pinned file from text to nullable
+booleans reproduced the new file exactly, with 24,722 true values,
+18,629 false values and 14,877 blanks. Reversing the conversion
+reproduced the old fingerprint. The finalized data matched across
+revisions. Commit `34d56fce1` updates these four types and the one
+content fingerprint. All 67 entries and 335 fields are still required.
+An independent review compared a cold result with a second process
+reading the same cache. All 14 public columns, their types, missing
+values and attributes agreed between revisions. Eight negative controls
+detected changes to the expected output.
+
+In a separate Uganda checkout we removed 12 kilogram exclusions and
+ran `nutrition` with existing caches and again in a fresh directory.
+The first read after the edit agreed with the fresh build, which changed
+9,438 values across 13 nutrient columns in 23,777 rows. Restoring the
+file restored the original results on both the next read and its repeat.
+
+### E. Tests and independent review
+
+The final country fallback and the wave fallback have different effects
+on a wider file another process just published. The former leaves it
+in place. A wave fallback for B can read B from a verified file covering
+A and B, then store a result covering only B. We reproduced this with
+the #1590 fixture. The next request for A rebuilt the union of A and B.
+A subsequent request for both read them from the cache. The four
+combinations of initial and follow-up requests and the 13 existing
+fallback checks passed.
+
+An independent review approved the implementation at `1ef6f468c`
+after checking 620 tests without skips, 133 pricing probes and 15
+calls with custom quantity columns. Six tests of concurrent publication
+exposed a failed first read of file metadata on the preceding revision.
+All six now reject the unverified output, while a payload decoding error
+still propagates. Separate mutation tests detected all 57 changes to live
+behavior. Replacing an initialization that the next assignment always
+overwrites was a control.
+
+The first full run after the fixture change at `34d56fce1` exposed
+two #866 tests looking for a two-item assignment. The Make fallback
+now returns a third value to identify a snapshot. Both failures
+reproduced on their own. At `b234da60c` the tests find the live
+country call in the syntax tree. They require the conditional eviction
+immediately before that call on the same branch, and the final raise
+when the build fails. All 18 tests passed on private copies of warm
+tables, including nine deliberately corrupted caches. The guards
+accepted four controls and rejected 11 changes to the control flow
+or the call arguments.
+
+The full suite on `327206d03` had
+29,938 passes, 3,056 skips and 8 expected failures. The separate
+complete Uganda comparison passed all 335 checks before pytest.
+The targeted invariance and Uganda shock tests also passed (133).
+
+### F. Packaged coverage
+
+The release snapshot uses the full readiness check in each of 38
+surveys. One run started with empty table caches at `34d56fce1` and
+a local cache of the raw inputs. The other used the caches from the
+country calls at `1ef6f468c`. After removing machine-specific path
+prefixes from two Armenia error messages, the CSVs were byte-identical.
+All 3,168 keys were unique. The row counts summed to the corresponding
+country result for all 568 data frames. The full rebuild and the
+journal update produced the same file.
+
+Compared with development's 2,768 entries, this adds 401 and retires
+one. Ethiopia now has five rounds of `nonfood_expenditures` in place
+of the single undeclared entry. Of the original entries, 206 changed
+row counts within a grade, 24 changed only the detail and 40 moved
+to `sane`. Of these 40, 33 were `absent` and seven were `builds`.
+The number graded `sane` rose from 1,708 to 1,900. No entry lost that
+grade. Manual verdicts and the list of human-reviewed entries are
+unchanged.
+
+Rebuilding v0.20.0 separately gives a different comparison from
+reading the published journal. Its 38 surveys returned 2,790 entries
+and 1,721 graded `sane`. All 1,721 retain that grade. Of the 179 more
+in v0.21.0, 144 are new entries and 35 were previously `absent`.
+
+The configuration alone gives 3,167 entries. The extra entry is
+Uganda's `fct`, with 15 rows and no wave index. Building the tables
+also resolves 24 ID maps and shows which rounds country scripts serve.
+Two Armenia entries still lack `INDSECA.dta`. Five existing `dropped`
+entries remain. The two new ones are Nigeria's `consumption` for
+`2018Q3` and `2023Q3`. Each annual series covers both visits and
+appears in the post-harvest quarter only, with 9,952 rows across two
+series in `2019Q1` and 4,715 rows in `2024Q1`. See the
+[consumption guide](../../docs/guide/consumption.md) and
+`tests/test_consumption_stage2.py`.
