@@ -9,7 +9,8 @@ records no unit for the quantity bought, so it serves no ``Unit_purchased``.
 
 One exception to "as recorded" (maintainer, 2026-12-24): a purchase filed with the same
 numbers in both seasons of 2011-12 is served in the dry season, the earlier one, and is missing
-on the rainy-season row (``Niger::plot_inputs::purchase-in-both-seasons``).
+on the rainy-season row (``Niger::plot_inputs::purchase-in-both-seasons``).  Where the quantity
+used, its unit and the crop are the same too, so is the use (``use-in-both-seasons``).
 
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased`` (``requires_s3``)
 recomputes every served line of both rounds from the released files, read natively and
@@ -53,8 +54,11 @@ CODE_ON_A_PURCHASE = {('2C', '11410', s) for s in (5, 8, 13, 14)} | {
 
 
 BOTH = 'Niger::plot_inputs::purchase-in-both-seasons'
-# Lines, households and FCFA of the purchases filed in both seasons of 2011-12.
+USE = 'Niger::plot_inputs::use-in-both-seasons'
+# Lines, households and FCFA of the purchases filed in both seasons of 2011-12, and the
+# lines and households of those whose use was too.
 IN_BOTH_SEASONS = (78, 43, 4533000.0)
+USED_IN_BOTH_SEASONS = (71, 39)
 # The 2014-15 unit codes as `u` serves them (AS02CQ05B, AS02CQ08B: the same nine labels).
 UNITS = {1: 'Kg', 2: 'Gramme', 3: 'Tiya', 4: 'Tas', 5: 'Litre', 6: 'Sachet',
          7: 'Charrette asine', 8: 'Charrette bovine', 9: 'Sac'}
@@ -86,12 +90,14 @@ class TestConfig:
         from lsms_library import currency
         assert 'Value_purchased' in currency._monetary_columns('plot_inputs', 'Niger')
 
-    def test_the_repeated_purchases_are_registered(self):
+    @pytest.mark.parametrize('key,columns', [
+        (BOTH, ['Quantity_purchased', 'Value_purchased']), (USE, ['Quantity'])])
+    def test_the_withheld_answers_are_registered(self, monkeypatch, key, columns):
         from lsms_library.derivations import derivation_records
-        entry = derivation_records('Niger')[BOTH]
-        assert entry['waves'] == ['2011-12']
-        assert entry['columns'] == ['Quantity_purchased', 'Value_purchased']
-        assert callable(entry.resolve()) and entry['inputs'].endswith(':inputs_purchase_in_both_seasons')
+        entry = derivation_records('Niger')[key]
+        assert (entry['waves'], entry['columns']) == (['2011-12'], columns)
+        assert callable(entry.resolve()) and callable(entry.resolve('inputs'))
+        assert _niger(monkeypatch)._ECVMA_2011_WITHHELD[key] == columns
 
     def test_the_payment_codes(self):
         from lsms_library.missing_codes import load_decisions
@@ -194,11 +200,12 @@ class TestSynthetic:
         out = out.set_axis(out.index.get_level_values('input_obs').str.rsplit(':', n=1).str[1])
         assert out.index[out['Derivation'].notna()].tolist() == ['as02cq02=12']
         rainy, dry = out.loc['as02cq02=12'], out.loc['as03cq02=12']
-        assert rainy['Derivation'] == BOTH and pd.isna(dry['Derivation'])
-        assert pd.isna(rainy['Value_purchased']) and pd.isna(rainy['Quantity_purchased'])
-        assert (dry['Value_purchased'], dry['Quantity_purchased']) == (1250, 2)
-        for row in (rainy, dry):                            # the use and the answer 7 stay
-            assert (row['Quantity'], row['Purchased']) == (2, True)
+        assert rainy['Derivation'] == f'{BOTH}+{USE}' and pd.isna(dry['Derivation'])
+        withheld = ['Quantity', 'Quantity_purchased', 'Value_purchased']
+        assert rainy[withheld].isna().all() and dry[withheld].tolist() == [2, 2, 1250]
+        assert rainy['Purchased'] and dry['Purchased']                  # the row and answer 7 stay
+        others = out.drop(index=['as02cq02=12'])
+        assert others['Quantity'].eq(2).all()
 
     @staticmethod
     def _filed(section, **answers):
@@ -218,6 +225,16 @@ class TestSynthetic:
         got = [derive(self._filed('2C', **a), self._filed('3C', **b)).to_dict() for a, b in cases]
         assert got == [{40: True}] + [{40: False}] * 10
         assert derive(self._filed('2C', q05a=1, q05b=2, q04=3), self._filed('3C')).all()  # whatever the use
+
+    def test_what_counts_as_the_same_use(self, monkeypatch):
+        """The same purchase, and the same quantity used, unit and crop, or a crop in neither."""
+        niger = _niger(monkeypatch)
+        for case, want in [({}, True), (dict(q04=8), False), (dict(q05a=5), False),
+                           (dict(q05b=7), False), (dict(q08b=301), False)]:
+            for a, b in ((case, {}), ({}, case)):
+                got = niger.derive_use_in_both_seasons(self._filed('2C', **a), self._filed('3C', **b))
+                assert got.tolist() == [want], (a, b)
+        assert niger.derive_use_in_both_seasons(self._filed('2C', q04=8), self._filed('3C', q04=8)).all()
 
     def test_the_purchase_unit_is_its_own_in_the_words_of_u(self, built):
         wave, out = built
@@ -281,16 +298,20 @@ class TestReleased:
                               'used': raw[used], 'q': raw[q], 'bought': raw[bought],
                               'qb': raw[qb], 'paid': raw[paid]})
         lines['i'] = lines['hh'].map(lambda x: ids.get(x, x))
-        lines['moved'] = False
-        if section == '2C':                         # the same purchase on a used line of 3C
-            _, name3, slot3, used3, _, _, qb3, paid3, _ = SECTIONS['3C']
+        for column, question in (('crop', '04'), ('unit', '05b' if slot.islower() else '05B')):
+            lines[column] = raw[slot[:-2] + question]
+        lines['moved'] = lines['twice'] = False     # on a used line of 3C too: the purchase, all of it
+        if section == '2C':
+            _, name3, slot3, used3, q3, _, qb3, paid3, _ = SECTIONS['3C']
             dry = get_dataframe(str(ROOT / wave / 'Data' / _DATA[wave] / name3),
                                 convert_categoricals=False, missing_codes=False)
-            filed = {(str(int(h)), int(s)): (b, p) for h, s, u, b, p in
-                     zip(dry['hid'], dry[slot3], dry[used3], dry[qb3], dry[paid3]) if u == 1}
-            lines['moved'] = [r.used == 1 and r.qb > 0 and r.paid > 0
-                              and filed.get((r.hh, r.slot)) == (r.qb, r.paid)
-                              for r in lines.itertuples()]
+            dry = dry[dry[used3].eq(1)]
+            filed = {(str(int(h)), int(s)): [_number(x) for x in rest] for h, s, *rest in zip(
+                dry['hid'], *(dry[c] for c in (slot3, qb3, paid3, q3, 'as03cq05b', 'as03cq04')))}
+            pairs = [(filed.get((r.hh, r.slot)), [_number(x) for x in (r.qb, r.paid, r.q, r.unit, r.crop)])
+                     if r.used == 1 and r.qb > 0 and r.paid > 0 else (None, None) for r in lines.itertuples()]
+            lines['moved'] = [there is not None and there[:2] == here[:2] for there, here in pairs]
+            lines['twice'] = [there is not None and there == here for there, here in pairs]
         out = served.reset_index()
         out = out[out['input_obs'].str.contains(f'/{name}@dvc:', regex=False)]
         out = out.assign(slot=out['input_obs'].str.rsplit('=', n=1).str[1].astype(int))
@@ -312,8 +333,8 @@ class TestReleased:
         used, bought = QUANTITY_CODES[section]['used'], QUANTITY_CODES[section]['bought']
         want = {}
         for r in lines[lines['used'].eq(1)].itertuples():
-            value = (None if r.q in used or (section == '2C' and (r.hh, r.q) == ('15312', 998))
-                     else _number(r.q),
+            coded = r.q in used or (section == '2C' and (r.hh, r.q) == ('15312', 998))
+            value = (None if coded or r.twice else _number(r.q),
                      {1: True, 2: False}.get(r.bought),
                      None if r.qb in bought or r.moved else _number(r.qb),
                      None if r.paid == code or r.moved else _number(r.paid))
@@ -326,7 +347,10 @@ class TestReleased:
         assert set(got) == set(want)
         if section != '2014-15':
             key = {(r.i, r.slot): r.Derivation for r in out.itertuples() if pd.notna(r.Derivation)}
-            assert key == {(r.i, r.slot): BOTH for r in lines[lines['moved']].itertuples()}
+            assert key == {(r.i, r.slot): f'{BOTH}+{USE}' if r.twice else BOTH
+                           for r in lines[lines['moved']].itertuples()}
+            twice = lines[lines['twice']]
+            assert (len(twice), twice['hh'].nunique()) == (USED_IN_BOTH_SEASONS if section == '2C' else (0, 0))
 
     def test_total_per_input(self, cell):
         """The FCFA per input, the released side told apart by the slot (11 to 17 are seed)."""
@@ -382,17 +406,23 @@ class TestReleased:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             filed = ll.Country('Niger').derivation_inputs(BOTH)
+            whole = ll.Country('Niger').derivation_inputs(USE)
         assert len(filed) == IN_BOTH_SEASONS[0] and filed.index.is_unique
         assert filed.index.sort_values().equals(rows.index.sort_values())
         assert rows[['Quantity_purchased', 'Value_purchased']].isna().all(axis=None)
+        assert rows['Quantity'].isna().sum() == USED_IN_BOTH_SEASONS[0]
         assert rows['Purchased'].all()
         assert rows.index.get_level_values('input_obs').str.contains('as02cq02=').all()
         for q in ('02', '08a', '08b'):
             assert filed['as02cq' + q].eq(filed['as03cq' + q]).all()
         assert filed['as02cq08b'].sum() == IN_BOTH_SEASONS[2]
+        assert whole.index.sort_values().equals(rows.index[rows['Quantity'].isna()].sort_values())
+        assert whole['as02cq05a'].eq(whole['as03cq05a']).all()
+        assert whole.equals(filed.loc[whole.index])
         dry = served[served['input_obs'].str.contains('/ecvmaas3c_p1.dta@', regex=False)]
         dry = dry.assign(slot=dry['input_obs'].str.rsplit('=', n=1).str[1].astype(int))
-        kept = dry.set_index(['i', 'slot']).loc[list(zip(filed.index.get_level_values('i'), filed['as03cq02'].astype(int)))]
+        pairs = list(zip(filed.index.get_level_values('i'), filed['as03cq02'].astype(int)))
+        kept = dry.set_index(['i', 'slot']).loc[pairs]
         assert kept['Value_purchased'].tolist() == filed['as03cq08b'].tolist()
 
     def test_2011_has_no_purchase_unit(self):

@@ -1996,13 +1996,15 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
 # dry season, December 2010 to May 2011 (3C), is the EARLIER one; the rains of 2011 (2C) follow it,
 # although they come first on the form.
 PURCHASE_IN_BOTH_SEASONS = 'Niger::plot_inputs::purchase-in-both-seasons'
+USE_IN_BOTH_SEASONS = 'Niger::plot_inputs::use-in-both-seasons'
 #: Key -> the columns that are missing on its lines.
 _ECVMA_2011_WITHHELD = {
     PURCHASE_IN_BOTH_SEASONS: ['Quantity_purchased', 'Value_purchased'],
+    USE_IN_BOTH_SEASONS: ['Quantity'],
 }
 #: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
 _ECVMA_2011_RULED = {
-    '2C': {PURCHASE_IN_BOTH_SEASONS: 78},
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 78, USE_IN_BOTH_SEASONS: 71},
     '3C': {},
 }
 #: Section -> the prefix of its variables and its file.
@@ -2039,9 +2041,21 @@ def derive_purchase_in_both_seasons(rainy, dry):
     return _ecvma_2011_same_in_3c(rainy, dry)
 
 
+def derive_use_in_both_seasons(rainy, dry):
+    """The 2C lines filed whole a second time in 3C, as a boolean Series.
+
+    Registered as ``Niger::plot_inputs::use-in-both-seasons``.  The lines of
+    :func:`derive_purchase_in_both_seasons` on which the quantity used (5a), its unit (5b) and the
+    crop (4) are the same in 3C too; a crop asked in neither season is the same.  On these lines the
+    quantity used is served as missing as well: the use stays on the 3C line.
+    """
+    return _ecvma_2011_same_in_3c(rainy, dry, also=('use', 'unit', 'crop'))
+
+
 def ecvma_2011_input_rulings(rainy, dry):
     """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold."""
-    return {'2C': {PURCHASE_IN_BOTH_SEASONS: derive_purchase_in_both_seasons(rainy, dry)},
+    return {'2C': {PURCHASE_IN_BOTH_SEASONS: derive_purchase_in_both_seasons(rainy, dry),
+                   USE_IN_BOTH_SEASONS: derive_use_in_both_seasons(rainy, dry)},
             '3C': {}}
 
 
@@ -2103,6 +2117,11 @@ def inputs_purchase_in_both_seasons(wave):
     """The registry ``inputs`` callable of purchase-in-both-seasons: the 2C line and the 3C line of
     each purchase, side by side under their own names, on the served 2C row."""
     return _ecvma_2011_pairs(wave, PURCHASE_IN_BOTH_SEASONS)
+
+
+def inputs_use_in_both_seasons(wave):
+    """The registry ``inputs`` callable of use-in-both-seasons: as for the purchase, both lines."""
+    return _ecvma_2011_pairs(wave, USE_IN_BOTH_SEASONS)
 
 
 _PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
