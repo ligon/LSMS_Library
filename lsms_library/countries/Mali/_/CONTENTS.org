@@ -4208,7 +4208,7 @@ Cold, =111b64ed7= against =309cc7b48=.  20 of the 23 frame tables are equal whol
 - *=food_quantities= and =food_prices= move in OTHER waves, and that is not a label.*  The kilograms are inferred per (j, u) pooled across
   waves (GH #850, #1487), so 2018-19 rows now vote in the cells of the foods they share with 2014-15 and 2021-22.  Rows keep their
   labels and their native quantities; only the inferred factor moves.  Median ratio on moved rows: quantity 1.002 and 1.012, p5 to p95 0.80
-  to 1.04 and 0.73 to 1.13, price 0.998 and 0.988.  Largest cells by rows: =Gombo=, =Thé en paquet ou en sachet=, =Oignon=, =Poisson fumé=.
+  to 1.04 and 0.73 to 1.13, price 0.998 and 0.988.  Largest cells by rows: =Gombo=, =Thé en paquet ou en sachet= (=Thé= since 2026-12-24), =Oignon=, =Poisson fumé=.
   Whether the new factors are better was not scored.
 - *=labels='Aggregate'= cannot move*: Mali's table has no such column, so =LabelUnavailableError= before and after.
 
@@ -6800,6 +6800,14 @@ Rulings @ligon 2026-12-22.  Ledger: =.coder/ledger/sweep-crop-disposition-value-
   in the use's state; 15 are a crop never sold.  41 sales bear the F4 sack signature (15 one
   sack's weight, 30 the count typed as kilograms, 4 both), and none donates a price per
   kilogram (ruling Q6 (b)).  The 6 priced sales Site Q names donate nothing.
+  Since 2026-12-24 a sale priced more than 10 times above or below the median of at least three other selling
+  households prices nothing: 24 sales (9 above, 15 below), 29 uses left blank, so 7,634 are valued.  The total goes
+  from FCFA 1.007 to 1.013 billion: some medians rose once the low prices left them.  200 uses (1.8% of the value)
+  are priced from fewer than three sellers and 29 (0.9%) from an own sale nobody could be compared with; both are
+  kept, and named in =valuation_caution=.  Not caught: a sale whose price per sack is ordinary and
+  whose recorded kilograms are not (15 =Sac (100 Kg)= of groundnut, 5 kg), which prices 7 uses
+  (0.5% of the value) at 10 to 120 times the usual price per kilogram.  The counts above are
+  from before this.
 - *Catch-all unit and price-implied kilograms* (#2261, merged 2026-12-22; ruling Q2 (a)).
   - #2261 names =Autre= Mali's catch-all unit, and the valuation reads that name
     (=transformations.PRICE_IMPLIED_CATCH_ALL_UNITS=).  An =Autre= use is no longer priced per
@@ -6935,11 +6943,24 @@ and gift quantity is served as recorded.
 Three market prices had another name than the same food in =food_acquired=, so no
 household purchase found them.  =harmonize_food= now gives one name:
 
-| Wave    | Market form label         | Was              | Now                          | Price rows |
-|---------+---------------------------+------------------+------------------------------+------------|
-| 2018-19 | =Oeufs=                   | =Oeufs=          | =Œufs=                       |      2,042 |
-| 2018-19 | =Farine de Maïs=          | =Farine de Maïs= | =Farine de maïs=             |        338 |
-| 2014-15 | =Thé en paquet ou sachet= | =Thé=            | =Thé en paquet ou en sachet= |      6,102 |
+| Wave    | Market form label         | Price was        | Food was                     | Both now         | Price rows |
+|---------+---------------------------+------------------+------------------------------+------------------+------------|
+| 2018-19 | =Oeufs=                   | =Oeufs=          | =Œufs=                       | =Œufs=           |      2,042 |
+| 2018-19 | =Farine de Maïs=          | =Farine de Maïs= | =Farine de maïs=             | =Farine de maïs= |        338 |
+| 2014-15 | =Thé en paquet ou sachet= | =Thé=            | =Thé en paquet ou en sachet= | =Thé=            |      6,102 |
+
+/Tea is =Thé= in every wave/, in foods and in prices (maintainer, 2026-12-24; Niger has the
+same ruling).  In 2014-15 it is the household that changed name, on 4,062 rows.  Only the name
+changed: tea shares no (food, unit) weight across the waves, because 2018-19 and 2021-22 have
+the survey's own kilograms.  =Thé en boisson chaude pris hors du domicile= stays apart.
+
+/2014-15 tea has no estimated kilograms/ (=no_kg_factor.yml=; maintainer, 2026-12-24).  Only 7
+purchases are in kilograms, at 75 to 3,000 FCFA a kilogram.  So 4,026 of the 4,062 rows used to get
+the weight of a container over all foods, 0.29 kg a =Paquet= and 0.15 a =Sachet=, where the market
+weighed green tea at 0.06 and 0.025 kg (medians).  They now stay in their own unit in =food_quantities=
+and have no price per kilogram; use native units.  The 14 rows in kilograms or grams keep their weight.
+All 11,631 later tea rows have the survey's kilograms, so nothing changes there.  The market's own weights
+could give an estimate one day; none is built.
 
 Same good, checked on the labels, the units and the price in the same cluster and unit
 (market over household, median): eggs 1.00 (221 cells), maize flour 1.00 (15 cells), green tea
@@ -6959,4 +6980,5 @@ Same good, checked on the labels, the units and the price in the same cluster an
   over type 1 is 1.00 (451 cells) and chinchard over type 3 is 1.00 (84 cells), but capitaine over type 2 is 1.39 (74
   cells).  No document found states it.
 - In =harmonize_food= each market spelling stands above the household one: =labels='Code'= takes the
-  last row of a name, so it still gives the household's label for a food.
+  last row of a name, so it still gives the household's label for a food.  Tea has three
+  spellings, and the last is =Thé=, that of the two later waves: the 2014-15 rows get it too.

@@ -1,0 +1,27 @@
+base R2-R3 2904 loc missing 0
+changed            False  True 
+loc                            
+DISTANCE TRACKING     97     15
+IN SAME LOCATION    1956    527
+LOCAL TRACKING       260     49
+ shares a line 2889
+base R3-R4 556
+ext    chg    line 
+False  True   False     35
+True   False  False     15
+              True     398
+       True   False     18
+              True      55
+dtype: int64
+head R2-R3 2893 loc missing 0
+changed            False  True 
+loc                            
+DISTANCE TRACKING     96     15
+IN SAME LOCATION    1952    524
+LOCAL TRACKING       257     49
+ shares a line 2892
+head R3-R4 502
+ext   chg    line
+True  False  True    410
+      True   True     58
+dtype: int64

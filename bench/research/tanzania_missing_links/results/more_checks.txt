@@ -1,0 +1,24 @@
+change 1
+   ('2012-13', 'rank ids', 564, 'taken over from an earlier round', 0, 'first used here', 564)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   ('2014-15', 'rank ids', 177, 'taken over from an earlier round', 67, 'first used here', 110)
+   ('of these, some members were in a ranked household of the round before whose id ends', 8, ['0567-001', '0087-001', '0549-001', '0744-001', '0247-001', '0566-001'])
+A
+   ('2012-13', 'rank ids', 26, 'taken over from an earlier round', 0, 'first used here', 26)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   ('2014-15', 'rank ids', 11, 'taken over from an earlier round', 4, 'first used here', 7)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   raw ids of issue 2428 in the list [] 1497 households [('2012-13', '0067-001'), ('2014-15', '0106-001'), ('2014-15', '0627-001')]
+B
+   ('2012-13', 'rank ids', 26, 'taken over from an earlier round', 0, 'first used here', 26)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   ('2014-15', 'rank ids', 11, 'taken over from an earlier round', 4, 'first used here', 7)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   raw ids of issue 2428 in the list [] 1497 households [('2012-13', '0067-001'), ('2014-15', '0106-001'), ('2014-15', '0627-001')]
+C
+   ('2012-13', 'rank ids', 26, 'taken over from an earlier round', 0, 'first used here', 26)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   ('2014-15', 'rank ids', 11, 'taken over from an earlier round', 4, 'first used here', 7)
+   ('of these, some members were in a ranked household of the round before whose id ends', 0, [])
+   raw ids of issue 2428 in the list [] 1497 households [('2012-13', '0067-001'), ('2014-15', '0106-001'), ('2014-15', '0627-001')]
+A: same id, nobody shared, new [('2008-09', '05060080060055', '2012-13', '0569-001'), ('2008-09', '07010090490099', '2014-15', '0194-001'), ('2008-09', '07010211740026', '2012-13', '0932-001'), ('2008-09', '07010211740026', '2014-15', '0222-001'), ('2008-09', '08060120020036', '2012-13', '1487-001'), ('2008-09', '11010020050245', '2012-13', '1921-001'), ('2008-09', '19030020760148', '2012-13', '3103-001'), ('2008-09', '19060040030038', '2014-15', '0718-001'), ('2008-09', '54010160140006', '2012-13', '3767-001'), ('2010-11', '1906004003003801', '2014-15', '0718-001')]
