@@ -83,6 +83,7 @@ from .currency import CURRENCY_LEVEL, attach_currency, is_monetary_table
 # on the hot read path (_finalize_result), so it is hoisted.
 from .transformations import UNIT_KG_ATTRS_KEY, validate_acquisition_source
 from .build_transforms import build_context
+from . import _build_turns
 from .errors import (CountryInputGenerationError, CrosswalkFormatError,
                      DeclaredWaveConfigError,
                      LabelUnavailableError, UnitsUnavailableError,
@@ -2983,11 +2984,30 @@ class Wave:
         if handed is not None:
             return handed
         expected_wave_hash = self._input_hash(request)
+        deferred = _build_turns.deferred(_build_lock(self.country, request))
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (owned is not None and owned.country is self.country and owned.table == request
+                and self.wave_folder in owned.scripts and self.wave_folder not in owned.artifacts):
+            # A peer can publish even after our exclusive eviction. The private
+            # producer still needs its own output for the GH #1831 guard.
+            deferred = "all"
         force = False
         causes = []
         for candidate in candidates:
             if candidate.exists():
-                if cache_freshness(candidate, expected_wave_hash) == "stale":
+                grade = cache_freshness(candidate, expected_wave_hash)
+                if (deferred is not None and
+                        (grade == "legacy" or (grade == "unverifiable" and
+                                              read_parquet_cache_hash(candidate) is None)) and
+                        (deferred == "all" or
+                         not self.country._wave_file_is_current(candidate, request))):
+                    # Another reader can still need the shared name. Force our
+                    # own production exactly as if the path had been removed,
+                    # including an owned leaf's private handoff (GH #1831).
+                    force = True
+                    causes.append(f"refused {candidate}: deferred wave cache eviction")
+                    continue
+                if grade == "stale":
                     # A producer's own stale key (Uganda crop): refuse, and
                     # force Make so an mtime skip cannot hand it back.
                     _refuse_unbuildable_wave(self, request, candidate,
@@ -2999,7 +3019,9 @@ class Wave:
                     candidate, recover=True)
                 if error is not None:
                     if observed is not None:
-                        _reject_unreadable_cache(candidate, observed, error)
+                        lock = _build_lock(self.country, request)
+                        with _build_turns.repair_lock(lock, self.wave_folder, exclusive=True):
+                            _reject_unreadable_cache(candidate, observed, error)
                         force = True
                         causes.append(f"refused {candidate}: it is unreadable")
                     continue
@@ -7483,10 +7505,21 @@ class Country:
         Deleting them forces the descent's ``grab_data`` to run the recipe.
         Stamped parquets, including YAML outputs and the opted-in Uganda
         crop scripts, have their own Wave gates and are left alone.
+
+        Never unlink while another call holds the shared lock. Even a
+        rejected file could be replaced between inspection and unlink. The
+        wave read gate rejects those files for this call instead (GH #1748).
         """
+        if method_name in JSON_CACHE_METHODS:  # committed: no wave file to share
+            return self._delete_hashless_wave_caches(method_name)
+        lock = _build_lock(self, method_name)
+        with _build_turns.rebuild(lock) as others:
+            if not others and _build_turns.deferred(lock) is None:
+                self._delete_hashless_wave_caches(method_name)
+
+    def _delete_hashless_wave_caches(self, method_name: str) -> None:
+        """Physical eviction when there is no concurrent builder."""
         country_root = data_root(self.name)
-        if not country_root.exists():
-            return
         # Glob matches round-name dirs too (Nigeria 2012Q3/, 2013Q1/),
         # mirroring clear_cache's discovery.
         for p in country_root.glob(f"*/_/{method_name}.parquet"):
@@ -7498,6 +7531,39 @@ class Country:
                     logger.debug(f"v0.8.0 evicted hashless stale wave cache: {p}")
             except OSError:
                 pass
+
+    def _wave_file_is_current(self, path: Path, method_name: str) -> bool:
+        """Does *path*'s launch stamp name the current inputs of all its visits?
+
+        The stamp names inputs, not what the script managed to read, so this
+        never spares a file on its own: see :meth:`_evict_hashless_wave_caches`.
+        Never for a table with declared ``Cache Dependencies`` (the stamp does
+        not cover the sibling table), nor under ``LSMS_NO_CACHE`` in a country
+        with no ``_/Makefile``, where the eviction is what makes the lever
+        rebuild (GH #479); elsewhere the Wave gate itself applies the lever.
+        Nor a wave whose script this build runs itself (GH #1831): such builds
+        read a private copy, so nobody loses the public one, and only an own
+        copy lets the country file be published under its guard.
+        """
+        folder = path.parent.parent.name
+        owned = _OWNED_WAVE_SCOPE.get()
+        if (method_name in self._country_cache_dependencies
+                or (_no_cache() and not (self.file_path / "_" / "Makefile").exists())
+                or (owned is not None and owned.country is self
+                    and owned.table == method_name and folder in owned.scripts)):
+            return False
+        visits = [self[w] for w in self.waves
+                  if self.wave_folder_map.get(w, w) == folder
+                  and method_name in self[w].data_scheme]
+        try:
+            with open(path, "rb") as stream:
+                footer = _CountryCacheFooter(stream)
+                return bool(visits) and all(
+                    _script_wave_key(visit, method_name) is not None
+                    and _wave_stamp_refusal(footer, visit, method_name, after_build=True) is None
+                    for visit in visits)
+        except (OSError, ValueError):  # unreadable: evict it, as before
+            return False
 
     def _evict_stale_country_cache(self, method_name: str) -> None:
         """Delete the L2-country parquet before the COUNTRY-level fallback runs.
@@ -12204,9 +12270,10 @@ class Country:
                             derived = self._add_market_index(derived, column=market, table=name)
                         # GH #2023: outside the except too, so the strict
                         # lever's refusal is never read as a failed build.
-                        # stacklevel 5: past the two decorators, at the user's line.
+                        # Skip the method and its build lock, sampling and
+                        # missing-code wrappers to reach the caller's line.
                         return report_unknown_ages(derived, ages, country=self.name,
-                                                   stacklevel=5)
+                                                   stacklevel=6)
 
                 # The selection is carried to _finalize_result out of band (see
                 # _LABEL_SELECTION): _aggregate_wave_data is @build_transform()-
@@ -12757,7 +12824,7 @@ class Country:
             # INTERNALLY -- the v-join's `sample()`, the market / location /
             # valuation lookups -- do not report on waves the caller did not
             # ask for.  `functools.wraps` carries the name and doc set above.
-            method = outermost_call(method)
+            method = outermost_call(_build_turns.table_call(method))
             # GH #1983: source reads made while this table is served file their
             # missing-code reports under it.
             method = _missing_codes.table_scope(self.name, name)(method)
@@ -14728,13 +14795,23 @@ def _wave_stamp_json(country, table: str, folders=None) -> str | None:
     return json.dumps(stamps, sort_keys=True)
 
 
+def _build_lock(country, table: str) -> Path:
+    return data_root(country.name) / "var" / f"{table}.build.lock"
+
+
 @contextmanager
 def _launch_wave_stamp(wave, table: str):
-    """Scope a launch of *wave*'s *table* producer: its child gets the stamp."""
+    """Scope a launch of *wave*'s *table* producer: its child gets the stamp.
+
+    Until the scope ends, a rebuild elsewhere does not delete the output
+    (GH #1748): callers keep it open until they have read the file."""
     token = _WAVE_STAMP_SCOPE.set(
         _wave_stamp_json(wave.country, table, folders={wave.wave_folder}))
     try:
-        yield
+        lock = _build_lock(wave.country, table)
+        with _build_turns.launch(lock):
+            with _build_turns.repair_lock(lock, wave.wave_folder, exclusive=False):
+                yield
     finally:
         _WAVE_STAMP_SCOPE.reset(token)
 
@@ -14749,6 +14826,7 @@ def _stamp_child_env(env, stamp=None) -> None:
     stamp = stamp or _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
     if stamp:
         env[_WAVE_STAMP_ENV] = stamp
+    _build_turns.tell_child(env)  # GH #1748
 
 
 def _wave_stamp_refusal(footer, wave, table: str, input_hash=None, *,
