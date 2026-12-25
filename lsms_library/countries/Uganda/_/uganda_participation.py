@@ -81,18 +81,60 @@ def asked_after(name, variable):
     return dict(ask=route(((name, variable), [1])))
 
 
-def visit_record(t, form, id_column, files, gate=None):
+def visit_record(t, form, id_column, files, gate=None, named=None):
     """1 where the release shows that an agriculture visit reached the household, else 0.
 
-    ``files``: ``(path, id column)`` of the sections the form prints for that
-    visit alone; a row in one of them is a record of it.  So is an answer to
-    ``gate``, the visit's own crop gate in ``form``.
+    ``files``: the sections the form prints for that visit alone; a row in one
+    of them is a record of it.  So is an answer to
+    ``gate``, the visit's own crop gate in ``form``.  Not so in 2009-10, whose
+    files of both visits list every parcel of Section 2, answered or not: there
+    ``files`` maps each path to its parcel column, and a row with nothing in it but
+    the household and the parcel is no record.
+
+    ``named``: for each row of ``form``, whether the release names this visit as one
+    that took place: a "Completed" or "Partially done" status, or 2009-10's cover.
     """
     held = set()
-    for path, column in files:
-        held |= set(_format_agsec_hhid(raw(path)[column], t))
+    for path in files:
+        rows = raw(path)
+        if isinstance(files, dict):
+            rest = rows.drop(columns=[id_column, files[path]])
+            rows = rows[(rest.notna() & rest.ne('')).any(axis=1)]
+        held |= set(_format_agsec_hhid(rows[id_column], t))
     shown = _format_agsec_hhid(form[id_column], t).isin(held)
-    return (shown if gate is None else shown | form[gate].notna()).astype(int)
+    if gate is not None:
+        shown |= form[gate].notna()
+    if named is not None:
+        shown |= named
+    return shown.astype(int)
+
+
+def animals_record(form, animals):
+    """1 where ``form`` has a record of visit 1 (``visit_1``), at which the
+    ``animals`` gates are served, or an answer to any of them; else 0."""
+    return (form['visit_1'].eq(1) | form[list(animals)].notna().any(axis=1)).astype(int)
+
+
+def with_visits(t, form, id_column, sections_1, sections_2, crops, animals, cover_visit=None):
+    """``form`` (AGSEC1) with the record of each visit, for the waves that have
+    crop gates and release no response code of a visit: 2009-10, 2018-19, 2019-20.
+
+    ``visit_1`` / ``visit_2``: :func:`visit_record` on the files of Sections 3, 4
+    and 5, which are split by visit (``sections_1``, ``sections_2``; written out in
+    the wave script, because the cache follows literal paths only), and on that
+    visit's gate in ``crops``.  ``animals_asked``: :func:`animals_record`.
+    ``cover_visit``: for each row of ``form``, the visit its cover names (2009-10).
+    """
+    named = {v: None if cover_visit is None else cover_visit.eq(v) for v in (1, 2)}
+    out = form.assign(
+        visit_1=visit_record(t, form, id_column, sections_1, crops[0], named[1]),
+        visit_2=visit_record(t, form, id_column, sections_2, crops[1], named[2]))
+    return out.assign(animals_asked=animals_record(out, animals))
+
+
+VISITS = {1: ('visit_1', [1]), 2: ('visit_2', [1])}
+ANIMALS_ASKED = ('animals_asked', [1])
+RECORDS = ['visit_1', 'visit_2', 'animals_asked']
 
 
 def if_visited(routing, visited):
