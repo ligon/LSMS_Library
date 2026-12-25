@@ -801,6 +801,7 @@
 |  760 | Jackfruit        |
 |  770 | Avocado          |
 |  780 | Passion Fruits   |
+|  790 | Watermelon       |
 |  810 | Coffee           |
 |  811 | Coffee           |
 |  812 | Coffee           |
@@ -1681,6 +1682,8 @@
 # waves, so one label names a PSU across all eight.  The 212 rows are every pair seen
 # on one household across 2011-12 -> 2013-14: `GSEC1.ea` (2013-14) against
 # `GSEC1.comm` (2011-12), linked by `HHID_old` -> `HHID`, 1,717 households, one to one.
+# (`HHID_old` is positional and no household link, issue 2425; it does name a household of
+# the same family, and `ea` is one per family, so the pairs stand.)
 # `hh linked` counts them.
 #
 # NOT in the table: the other 110 of the 322 frame EAs, rotated out at 2013-14 before

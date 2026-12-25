@@ -92,3 +92,20 @@ decisions:
         locator: "s16d_me_ben2021.dta s16dq02a (consumed quantity): 9,999 is the variable's maximum, 1 cell (grappe 139, menage 5, crop 56, unit Kg), beside s16dq05a = 9,999 Tonne on the same record; not served at base, so not in the #1983 census queue"
       - kind: documentation
         locator: "Benin/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # GH #2214 (maintainer ruling 2026-12-24): a purchase payment of exactly 9,999
+  # is missing.  CONTENTS.org, 2026-12-23 entry on Value_purchased.
+  - file: 2021-22/Data/s16b_me_ben2021.dta
+    variable: s16bq09c
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): a purchase payment s16bq09c of exactly 9,999 is missing in Togo 2018, Benin 2021-22 and Senegal 2018-19, as Senegal 2021-22 already is (GH #2161); the purchase, its quantity and its unit stay"
+      - kind: mass-point
+        locator: "s16b_me_ben2021.dta: 9,999 is the only s16bq09c amount off the five-franc grid, 2 of 5,175 payments; at face value one is plausible and one is not: 459/56 pesticide, 4 kg, 2,500 CFA/kg (median 2,250 over 10 other purchases), and 139/5 NPK, 450 kg, 22 CFA/kg (median 300 over 881, p25 240; the same household's s16dq02a 9,999 is decoded above)"
+      - kind: documentation
+        locator: "Côte d'Ivoire's 2018-19 CAPI (both vagues) checks that the s16bq09c amount is a multiple of 5 above 0 ('L'on vérifie que le montant renseigné est un multiple de 5'); that rule was read only in Côte d'Ivoire's CAPI, and this country's CAPI was not read, so 9,999 is read as a code by its shape and by the ruling, not by this instrument"
+      - kind: documentation
+        locator: "Benin/_/CONTENTS.org, '2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)'; .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7a"

@@ -89,3 +89,69 @@ def inputs_joined_after_interview(wave):
         [[wave] * len(rows), [_tools.format_id(x) for x in rows['HHID']],
          [_tools.format_id(x) for x in rows['PID']]], names=['t', 'i', 'pid'])
     return rows[['h2q8', 'h2q9a', 'h2q9b', 'h2q9c', 'h2q6', 'year', 'month']].set_axis(index)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'nrrexp30': ('total', 'household', 'month', 'spatially adjusted', None),
+        'cpexp30': ('total', 'household', 'month', 'real', '2005/06'),
+        'welfare': ('total', 'per adult equivalent', 'month', 'real', '2005/06'),
+    },
+    'household_size': 'hsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'nrrexp30': {
+        'Basis, Period, Prices': ('variable-label',
+             'Monthly nominal household expenditures in market prices & after '
+             'regional price a[djustments; cut at 80 characters]'),
+    },
+    'cpexp30': {
+        'Basis, Period, Prices': ('variable-label',
+             'Monthly household expenditures in constant prices after adjusting'
+             ' for regional p[rices; cut at 80 characters]'),
+        'PriceBase': ('variable-label',
+             'spline: Poverty line in 2005/06 constant prices; poor_13 = '
+             '(welfare < spline) for every household'),
+    },
+    'welfare': {
+        'Basis, Period, Prices, PriceBase': ('derived-from-data',
+             'welfare = cpexp30 / equiv exactly, and equiv is the adult '
+             'equivalence scale'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    out = _melt_aggregates(df, **_CONSUMPTION)
+    # The melt refuses conflicting duplicates, so every remaining repeat
+    # in the original index was an exact copy. Keep this wave statistic
+    # through parquet and concatenation (which can discard frame attrs).
+    out['WaveRepeatsDropped'] = int(df.index.duplicated().sum())
+    return out
+
+
+def inputs_consumption_exact_repeat(wave=None):
+    """The line of the 2013-14 aggregate file that `melt_aggregates` drops, raw.
+
+    Uganda::consumption::exact-repeat-dropped (GH #2166 rule 1).
+    One HHID occurs twice, identical in every served column.
+    """
+    from lsms_library.paths import countries_root
+    raw = _tools.get_dataframe(str(Path(countries_root()) / 'Uganda' / '2013-14' / 'Data'
+                                   / 'UNPS 2013-14 Consumption Aggregate.dta'))
+    used = ['HHID', *_CONSUMPTION['series'], _CONSUMPTION['household_size']]
+    rows = raw.loc[raw[used].duplicated(keep='first'), used]
+    index = pd.MultiIndex.from_arrays(
+        [['2013-14'] * len(rows), [_tools.format_id(x) for x in rows['HHID']]],
+        names=['t', 'i'])
+    return rows.drop(columns='HHID').set_axis(index)

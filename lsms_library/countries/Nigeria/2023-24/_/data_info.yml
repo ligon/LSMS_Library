@@ -35,6 +35,20 @@ individual_education:
             - s2q9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One amount per household for the year, built from both visits; it sits on the
+# post-harvest quarter, so the post-planting quarter has no row by design.
+consumption:
+    file:
+        - totcons_final.dta: {t: '2024Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons_adj: totcons_adj
+        hhsize: hhsize
+
 shocks:
     # GH #1917 (ruling 2026-12-10): post-harvest Section 12, "Economic shocks"
     # (sect12_harvestw5, ghs_panel_w5_ph_household_questionnaire.pdf pp.
@@ -86,6 +100,17 @@ food_consumed:
     file:
         - Post Harvest Wave 5/Household/sect5b_harvestw5.dta:
             t: '2024Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - Post Planting Wave 5/Household/sect6b_plantingw5.dta:
+            t: '2023Q3'
+            Q1: s6bq1
+            purchased: s6bq3
+            produced: s6bq4
+            inkind: s6bq5
+            Unit: s6bq2b
+            Other: s6bq2b_os
+            Size: s6bq2c
+            Factor: s6bq2_cvn
     converted_categoricals: false
     idxvars:
         t: hhid

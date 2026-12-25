@@ -75,6 +75,40 @@ def inputs_c8_unrecorded_size_drop(wave):
     return _c8_raw_inputs(_folder(wave), keep='dropped')
 
 
+def inputs_c8_household_numbering(wave='2015-16'):
+    """The registry `inputs` callable for `w3-c8-household-numbering` (GH #2176).
+
+    One row per priced C8 record whose served `u` is not the container the price file
+    prints: the recorded number ``c8q2``, its printed label, the household numbering's
+    label and the price, indexed by the served (t, v, j, u, variety, obs).
+    """
+    import nigeria as ng
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    folder = _folder(wave)
+    foods, pieces = ng._crop_labels_from_anywhere(), []
+    for sp in ng._C8_SOURCE[folder]:
+        fn = str(countries_root() / 'Nigeria' / folder / sp['fn'])
+        raw = get_dataframe(fn, convert_categoricals=False)
+        label = get_dataframe(fn)[sp['unit']].astype('string')
+        code = pd.to_numeric(raw[sp['unit']], errors='coerce')
+        out = pd.DataFrame({
+            't': ng.PH_QUARTER[folder],
+            'v': raw.apply(lambda r: ng.cluster_id(r['state'], r['lga'], r['ea']), axis=1),
+            'j': pd.to_numeric(raw[sp['item']], errors='coerce').astype('Int64')
+                   .map(foods).astype('string'),
+            'u': ng.derive_c8_household_unit(code),
+            'variety': ng.C8_NO_VARIETY, 'obs': int(sp['obs']),
+            'item_cd': raw[sp['item']], 'c8q2': code, 'c8q2_label': label,
+            'household_label': code.map(ng.W3_PH_HOUSEHOLD_UNIT_CARD).astype('string'),
+            'c8q3': pd.to_numeric(raw[sp['price']], errors='coerce')})
+        printed = label.map(ng._canon_community_unit).astype('string')
+        keep = (out[['v', 'j', 'u']].notna().all(axis=1) & printed.notna()
+                & printed.ne(out['u']) & out['c8q3'].gt(0)).fillna(False)
+        pieces.append(out[keep])
+    return pd.concat(pieces).set_index(['t', 'v', 'j', 'u', 'variety', 'obs']).sort_index()
+
+
 def shocks(df):
     """W3 shocks: one row per experienced shock (GH #1917).
 
@@ -84,6 +118,40 @@ def shocks(df):
     """
     from nigeria_shocks import experienced_shocks
     return experienced_shocks(df, '2015-16')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons': ('total', 'per capita', 'year', None, None),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons': {
+        'Basis, Period': ('annualisation-check',
+             'Ruling S4. The item columns sum to totcons. Separately, for '
+             'kerosene and firewood, item times hhsize matches the reported '
+             '30-day spending times 365/30 to 0.1% in over 97.5% of cases '
+             'with positive amounts in both files, at each visit.'),
+        'Prices': ('not-stated',
+             'no label or document says whether the amounts are deflated. '
+             'Kerosene and firewood are not; the food items were not checked'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
 
 
 def food_consumed(df):

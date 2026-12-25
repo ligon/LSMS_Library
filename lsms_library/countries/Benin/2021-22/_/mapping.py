@@ -330,7 +330,6 @@ def plot_ids(frame, field, parcel):
 # whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
 # lsms_library.ehcvm.derive_unknown_manure_total; Benin::plot_inputs::organic-total-98-unknown).
 from lsms_library.ehcvm import (  # noqa: E402
-    NamedUnknownTotal as _NamedUnknownTotal,
     unknown_manure_total_inputs as _unknown_manure_total_inputs,
 )
 

@@ -517,6 +517,9 @@ def test_date_warnings_replay_on_the_wave_and_country_reads(wave_build, country)
     assert _by_row(public)[1, 'Sécheresse'].Year == 2017
     messages = sorted(str(w.message) for w in cold if w.category is ShockDateWarning)
     assert len(messages) == 2
+    # The country read also applies the crosswalk, and Niger's gives the invented 7-1 an id
+    # of its own (GH #2425); ``wave_build`` finalizes one wave without it.
+    public = local_tools.id_walk(public, Country(country).updated_ids).sort_index()
     # First reads the wave into a country cache, second reads that cache.
     for _ in range(2):
         datetime_parse._clear_datetime_reports()

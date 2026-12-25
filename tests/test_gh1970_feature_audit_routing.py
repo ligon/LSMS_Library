@@ -42,6 +42,16 @@ def test_site_q_classes_route_to_their_own_check(category, check):
     assert SECRET not in f.detail
 
 
+@pytest.mark.parametrize("category", [
+    ReportedKgFactorPriceWarning, SurveyKgPriceWarning, QuantityImplausibleWarning])
+def test_a_site_q_screen_that_failed_does_not_promise_rows(category):
+    f = _typed(category, f"Invented/food_acquired: screen could not run (ValueError {SECRET}).")
+    assert (f.status, f.severity, f.metrics) == ("warn", "C", {"audit_failed": True})
+    assert f.detail == scan._SITE_Q_FAILED
+    ran = _typed(category)
+    assert ran.detail.endswith(scan._SITE_Q_ROWS) and ran.metrics == {}
+
+
 def test_the_reported_factor_row_precedes_its_parent():
     classes = [cls for cls, _, _ in scan._SITE_Q_WARNING_TAXONOMY]
     assert classes.index(ReportedKgFactorPriceWarning) < classes.index(SurveyKgPriceWarning)

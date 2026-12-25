@@ -159,7 +159,7 @@
 # only by that call: a default consumption() frame does not list them
 # (consumption.unlist_harmonise_entries).
 ::consumption::harmonised-total:
-  countries: [Benin, Burkina_Faso, CotedIvoire, EthiopiaRHS, Guinea-Bissau, Mali, Niger, Senegal, Togo]
+  countries: [Benin, Burkina_Faso, CotedIvoire, Ethiopia, EthiopiaRHS, Guinea-Bissau, Malawi, Mali, Niger, Nigeria, Senegal, Tanzania, Togo]
   columns: [Consumption]
   rule: >-
     Only under consumption(harmonised=True).  For each household, one row is
@@ -184,7 +184,9 @@
     - the served consumption rows of Component 'total' (t, v, i, Component,
       Basis, Variable; Consumption, HouseholdSize, Period, Prices) -- EHCVM
       ehcvm_welfare dtot and hhsize; EthiopiaRHS cons6 / hhsize6 (2004) and
-      cons7 / hhsize (2009)
+      cons7 / hhsize (2009); Malawi expagg and hhsize;
+      Ethiopia total_cons_ann and hh_size; Tanzania expm and hhsize;
+      Nigeria totcons (2010-11 to 2015-16) or totcons_pc (2018-19) and hhsize
   assumptions:
     - text: >-
         a total the producer does not mark as deflated is eligible, whether it
@@ -228,17 +230,16 @@
       evidence: "ERHS 'Overview and Acknowledgements and Data Description', footnote 17 (EthiopiaRHS/2004/Documentation): 'all food consumption in the last week, scaled to a month (by 4.28)'"
 
 ::consumption::per-capita-to-household:
-  countries: []
+  countries: [Nigeria]
   columns: [Consumption]
   rule: >-
     Only under consumption(harmonised=True), on a chosen (total, per capita)
     row: Consumption times the producer's HouseholdSize from the same file,
     annualised as ::consumption::annualised when its Period is not a year, and
     Basis becomes 'household'.  A missing, zero or negative household size
-    serves no row and is counted.  No country stamps it yet: every stage-1
-    household has a household total (EHCVM dtot, EthiopiaRHS cons6 / cons7),
-    and EthiopiaRHS's per-capita series is deflated, so not eligible.  A
-    country joins the list in the change that stamps its rows.
+    serves no row and is counted.  Nigeria's producer releases per-person
+    totals only.  Every other country in ::consumption::harmonised-total has a
+    household total.
   function: lsms_library.consumption:harmonise
   inputs: lsms_library.consumption:per_capita_inputs
   raw_variables:
@@ -446,7 +447,7 @@
       evidence: "count of 2026-12-20 (review of PR 2200, F2; .coder/ledger/labor-gate-20261220.md): the held 2019-20 and 2020-21 files hold no negative day cell and 10 above 730, all hired cells of 2020-21 after a Yes to the hire question: 5,000 to 450,000.  The ceiling is the library's (tanzania._PLOT_LABOR_DAY_CEILING); no document states one"
 
 ::plot_labor::workers-times-days:
-  countries: [Burkina_Faso, Mali, Niger]
+  countries: [Burkina_Faso, Mali, Niger, Nigeria]
   columns: [PersonDays]
   rule: >-
     PersonDays is the sum, over the worker categories (EHCVM's men, women,
@@ -461,7 +462,11 @@
     for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
     2F.14): a coordinator extension of the ruling (2026-12-21), because the
     2014-15 forms word the questions as 2017-18's do.
-    This CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
+    Also the hired rows of Nigeria 2023-24 (t 2024Q1; GH #2005), the one
+    Nigerian round keyed so far: its form asks the days of ONE typical
+    worker, so there the product follows the question and what comes next
+    does not apply.
+    In the other three countries this CONFLICTS with the printed forms (ruling G9 Q1, 2026-12-20, which
     asks the registration to say so).  EHCVM asks b as "le nombre de jours
     total effectue par chaque categorie" (and the EHCVM2 enumerator manual,
     for 16A.41, "demander globalement le nombre de jours consacres par
@@ -496,10 +501,12 @@
     - Mali EAC-I 2014-15 EACIMAINOUVRE_p1 s2bq{05,07,09} a x b, d x e,
       g x h; EACIS2F_p2 s2fq{04,10} a x b, c x d, e x f and
       s2fq{06,08,12,14} a x b, d x e, g x h
+    - Nigeria 2023-24 secta2b_harvestw5 sa2bq2_{1,2,3} x sa2bq3_{1,2,3}
   assumptions:
     - text: >-
         b is the days each worker of the category gave, not the category's
-        total, against the printed question
+        total, against the printed question (Nigeria's question asks exactly
+        this: "how many days did a typical hired [PERSON TYPE] work")
       basis: modelling-choice
       evidence: "maintainer ruling Q1 (a), 2026-12-20 (packet DECISIONS.org G9 Q1): serve workers x days for EHCVM hired in Mali, Burkina Faso and Niger and for Mali EAC-I 2017-18, as a registered derivation naming the conflict with the printed form; extended to Mali EAC-I 2014-15 by the coordinator, 2026-12-21, because the wording is identical (the questions are; the column headings are not, see the rule).  The b < a counts are scripts-plk/plk_ab.py (.coder/ledger/sweep-plot-labor-keys-20261221.md); the forms were read for .coder/ledger/sweep-ehcvm-a-20261220.md and sweep-plot-labor-keys-20261221.md"
     - text: >-
@@ -654,7 +661,7 @@
 # (2026-12-22): a state conversion (Q3) and a food-purchase price (Q5).
 
 ::crop_disposition::kg-stated-mass:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use with a positive
@@ -678,7 +685,7 @@
       evidence: "GH #2015 stage 2, ruling Q2 (a), 2026-12-22; the same layers crop_production's harvest_kg serves"
 
 ::crop_disposition::kg-shipped-factor:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=..., shipped_factors=table), with a
@@ -705,7 +712,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q8-1, 2026-12-22: the caller passes the factors, under their own KgSource; never used by default"
 
 ::crop_disposition::kg-price-implied:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Quantity_kg]
   rule: >-
     Only under crop_disposition(valuation=...).  A reported use (not a sale)
@@ -719,7 +726,8 @@
     called with its guards: a country's catch-all unit, a factor above 250 kg
     (carts to 682 kg, granaries uncapped) and a row whose own weight was
     refused are not served.  The sales are the valuation's donors (reported,
-    positive quantity and value, not flagged by Site Q), less F4 sacks; in
+    positive quantity and value, not flagged by Site Q, not more than 10
+    times off the other sellers' price), less F4 sacks; in
     Ethiopia W1-W3 the section 12 sales too.  State-matched (t,j,state,u); the
     rung's t,j,u cell, which pools states, is accepted only where neither the
     use nor any of those sales of the crop records a state.  Ranked below a
@@ -744,7 +752,7 @@
       evidence: "GH #2015 stage 2, maintainer ruling Q3 (a), 2026-12-22"
 
 ::crop_disposition::value-own-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     Only under crop_disposition(valuation='sale_price').  A reported non-sale
@@ -785,9 +793,24 @@
         (Quantity_sold, Sale_price) donates nothing
       basis: modelling-choice
       evidence: "maintainer rulings Q6 (a) and (b) and Q8-4, 2026-12-22; F4: Mali/_/CONTENTS.org, crop_production Quantity_sold_kg"
+    - &crop_value_price_screen
+      text: >-
+        a sale priced more than 10 times above or below the median of at least
+        three other households (one vote each; the same crop, state and unit in
+        the wave, else the crop and state per kilogram, else the crop in any
+        state per kilogram) is wrong in its price, quantity or unit: it prices
+        nobody's use, and a use of its own household that it would have priced
+        is left blank and counted, not given the median, since the same mistake
+        may run through the household's record.  It is kept where its price is
+        within 3 times of the median of at least three other households of its
+        cluster, on the basis that failed it, whether or not their own sales are
+        outside the band.  A sale with fewer other sellers
+        to compare keeps its price
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015); 10x is #1559's band, quantity_audit.SURVEY_KG_PRICE_BAND; crop_valuation.SALE_PRICE_BAND; neighbours: same day, crop_valuation.NEIGHBOUR_BAND"
 
 ::crop_disposition::value-own-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-own-sale-price-unit, per kilogram: a use with kilograms whose
@@ -797,10 +820,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-median-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use no own price serves is valued at Quantity times the median price
@@ -811,10 +834,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-unit:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-unit where no cell, the national one included,
@@ -827,6 +850,15 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - &crop_value_few_sellers
+      text: >-
+        a median over one or two selling households is served, and marked
+        priced_from_fewer_than_three_sellers in valuation_caution so a user can
+        drop it (a cell of 10 sales can have so few sellers too, and is marked
+        alike)
+      basis: modelling-choice
+      evidence: "maintainer ruling, 2026-12-24 (GH #2015)"
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it; the cell's count rides in valuation_inputs
@@ -835,7 +867,7 @@
       evidence: "maintainer ruling Q4 (a), 2026-12-22"
 
 ::crop_disposition::value-median-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     A use with kilograms that no own price and no 10-sale cell per unit
@@ -845,10 +877,10 @@
   function: lsms_library.crop_valuation:value_disposition
   inputs: lsms_library.crop_valuation:valuation_inputs
   raw_variables: *crop_value_raw
-  assumptions: [*crop_value_farmgate, *crop_value_donors]
+  assumptions: [*crop_value_farmgate, *crop_value_donors, *crop_value_price_screen]
 
 ::crop_disposition::value-thin-national-sale-price-kg:
-  countries: [Burkina_Faso, Ethiopia, Mali]
+  countries: [Burkina_Faso, Ethiopia, Mali, Uganda]
   columns: [Value]
   rule: >-
     As value-median-sale-price-kg where no cell holds 10 sales: the national
@@ -859,8 +891,188 @@
   assumptions:
     - *crop_value_farmgate
     - *crop_value_donors
+    - *crop_value_price_screen
+    - *crop_value_few_sellers
     - text: >-
         a national median of fewer than 10 sales is served under its own key
         so a user can drop it
       basis: modelling-choice
       evidence: "maintainer ruling Q4 (a), 2026-12-22"
+
+# GH #2395: crop_expenditures, calculated from plot_inputs when asked for.  `Price_source` and
+# `Price_note` say per row which entry applies (crop_expenditures.DERIVATION_KEYS,
+# .derivation_counts); attrs['derivations'] lists the ones a call used.  The table's own
+# `Derivation` column speaks only for payments and quantities plot_inputs had already corrected.
+::crop_expenditures::own-price:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Quantity used times the household's own price: its payments over its quantities, summed over
+    its complete purchase lines of the same input, crop, grade and unit in the round, or through
+    stated sizes where it bought in another unit.  A price more than 10 times off the local median
+    gives way to the local median, except one that is too high while the household used at most
+    twice what it bought in that unit.
+  function: lsms_library.crop_expenditures:household_table
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: &input_purchases
+    - the served plot_inputs Quantity, u, Quantity_purchased, Unit_purchased, Value_purchased, Purchased and Improved
+    - Region and District of the cluster, from the served cluster_features
+  assumptions:
+    - text: >-
+        what a household paid for part of an input is the worth of all it used of it.  Where the
+        price is too high and use matches purchase, the same wrong unit stands on both sides and
+        the value is the payment
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; .coder/ledger/2395-crop-expenditures.md §4.2"
+
+::crop_expenditures::local-median:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Quantity used times the median price that at least three OTHER households paid for the same
+    input, crop, grade and unit in the same round, in the narrowest of cluster, District (with its
+    Region), Region and country.  A household counts once, at its payments over its quantities.  A
+    purchase more than 10 times off its country median (5 purchases or more) prices nobody else,
+    but one that is too low may price its own cluster.  Quantities Site Q names price nothing.
+  function: lsms_library.crop_expenditures:local_medians
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        an input that was not bought, or whose own purchase cannot be priced, is worth what
+        neighbours paid.  Categories that pool products ("other ...") are priced by others only in
+        the rounds countries/{C}/_/crop_expenditures.yml lists, on 30 or more hidden purchases of
+        which half came within a factor of 1.5
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; the three-household floor and the District key are GH #2147's"
+
+::crop_expenditures::price-through-size:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A price per kilogram or litre, from purchases or sales in units that state their size (or, for
+    crop sales, with the survey's own kilograms), times the size of the row's unit.  Sizes fall in
+    three bands: under 50 g or ml, up to 200 kg or L, and above.  A price is carried within a band
+    or to a smaller one, never to a larger one.
+  function: lsms_library.crop_expenditures:stated_sizes
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        a kilogram costs the same in any package.  Not going up a band keeps a price per gram off
+        a tonne: the same number was often recorded for use and purchase in units 1,000 times apart
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; ledger §4.2, household 3210130 (1250 Tonne of NPK)"
+
+::crop_expenditures::crop-sale-price:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Seed no purchase prices is worth the median price at least three other households got for the
+    same crop, in the same places as local-median.  A sale more than 10 times off its country
+    median per container, or per kilogram, prices nothing.  Sales of cotton, vegetables and melons
+    never price their seed, and mixed categories are left out.
+  function: lsms_library.crop_expenditures:_sale_prices
+  inputs: lsms_library.crop_expenditures:sale_inputs
+  raw_variables:
+    - the served crop_production Quantity_sold, Unit_sold, Value_sold, Quantity_sold_kg and KgFactor_sold
+    - the served plot_inputs Quantity and u of seed
+  assumptions:
+    - text: >-
+        seed is worth what the harvest of the crop sells for.  Where both can be compared it is
+        about a third too low.  For cotton, vegetables and melons the thing sold is another good
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; ledger §4.5"
+
+::crop_expenditures::metrology-fit:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    Only under metrology=.  The price of one recorded unit from the caller's Metrology fit, in the
+    place of the local median (Price_source fitted; three reports or more), or the size the fit
+    gives a unit that states none, on ten purchases in that unit and ten in the anchor unit or
+    more (Price_source ending in _fitted_size).  Every other rule of the table applies unchanged.
+  function: lsms_library.crop_expenditures:FittedPrices
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        the fit's own assumptions, stated in its manifest.  It counts reports, the asking
+        household's among them.  Ten is a choice: below it a cart of manure came out at 60 kg on
+        one anchor
+      basis: modelling-choice
+      evidence: "GH #2395, ledger §6"
+
+::crop_expenditures::no-value:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A use whose price or size cannot be right keeps its recorded quantity and unit and has no
+    value; Price_note says why.  Besides uses nobody can price: a quantity Site Q names; a use over
+    100 times the 90th percentile of the input's uses in the round, in kg or L (30 uses or more,
+    floor 1); a price from outside a cluster where at least half of three or more purchases by
+    others in that unit are over 10 times below their country median (unit doubtful); a
+    household total more than 10 times above its own plot answers at another household's price
+    (plots-disagree); a price unlike the country's other rounds where those agree
+    (price-unlike-other-rounds). In Mali other households paid fertilizer prices for
+    compost in kilograms in 2014-15 and 2017-18 and in sacks in 2017-18.
+    Only an own purchase can price these uses (compost-priced-as-fertilizer).
+  function: lsms_library.crop_expenditures:household_table
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        a blank with its reason is better than a number many times too large.  "Unit doubtful"
+        finds Mali 2017-18 clusters that wrote kilograms as sacks; it ends when plot_inputs is
+        corrected
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer rulings 2026-12-24; ledger §4.2, §4.6 and §4.9"
+
+::crop_expenditures::plots-disagree:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Value]
+  rule: >-
+    Only a note, except where stated.  In EHCVM the household gives a total per input and, on
+    another form, an amount per plot.  Where both can be measured alike and lie more than 10 times
+    apart, Price_note says "plots disagree": "value is the payment" where the price is the
+    household's own and it used at most twice what it bought, so the value stands; "total too
+    high" elsewhere, and such a row has no value; "total too low" where the plots are above.  The
+    plot answers never replace the total.  A bare Sac counts as 25 to 50 kg of mineral fertilizer
+    and 25 to 100 kg of anything else, and the smallest ratio that allows is used.
+  function: lsms_library.crop_expenditures:plot_answers
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables:
+    - the served plot_inputs Quantity and u of the Farm-level rows and of the plot rows
+  assumptions:
+    - text: >-
+        a sack of mineral fertilizer holds 25 to 50 kg: 2,056 of the 2,066 purchases in a sack of
+        stated size are of 25 or 50 kg.  Household 3290160 (Burkina Faso 2018-19, 40,000 kg of
+        NPK) is marked only because of this
+      basis: derived-from-data
+      evidence: "measured 2026-12-24 on the served purchases of the six EHCVM rounds; bench/research/crop_expenditures/disagree.py"
+    - text: >-
+        the mark finds only part of the errors: 11 of the 38 largest rows read one by one and
+        judged wrong
+      basis: derived-from-data
+      evidence: "ledger §4.7 and §4.9"
+
+::crop_expenditures::price-unlike-other-rounds:
+  countries: [Burkina_Faso, Mali, Niger]
+  columns: [Price, Value]
+  rule: >-
+    A median of five purchases or more, over 10 times off the median of the same country's other
+    rounds for the same input, crop, grade and unit (or per kg or L).  Rows priced from such a
+    cell are noted.  They lose price and value only where two or more other rounds agree with each
+    other within 10 times, since between two rounds nothing says which is off.  Today that is one
+    case: manure in Kg, Mali 2014-15, at 250 CFA (26 purchases) against 10 (9), 12 (17) and 7 (5).
+    The cells and their figures are in countries/{C}/_/crop_expenditures.yml.
+  function: lsms_library.crop_expenditures:compare_rounds
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: *input_purchases
+  assumptions:
+    - text: >-
+        the price of an input does not change more than tenfold between rounds of one country, so
+        such a cell has a unit or a digit wrong, and its purchases agree with each other only
+        because they share the error
+      basis: modelling-choice
+      evidence: "GH #2395, maintainer ruling 2026-12-24; crop_expenditures.compare_rounds, 14 of 347 comparable purchase cells marked after #2479"

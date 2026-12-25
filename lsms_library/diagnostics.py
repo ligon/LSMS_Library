@@ -1310,22 +1310,35 @@ def _parquet_covers_waves(path, waves) -> tuple[bool, int, int]:
     return (n > 0 and k == n), k, n
 
 
+def _parquet_is_current(country, table: str, path) -> bool:
+    """Is this L2-country parquet's stored content hash the current one (GH #2468)?
+
+    Graded as the country read gate grades it: ``fresh``, or ``unverifiable``
+    where no hash can be computed.  A parquet without a hash is not current at
+    this tier (GH #809).  Only the hash is asked: ``LSMS_NO_CACHE`` is not.
+    """
+    from .local_tools import cache_freshness
+    expected = country._table_cache_hash(table, list(country.waves))
+    return cache_freshness(path, expected) in ("fresh", "unverifiable")
+
+
 def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     """Compute a household-level panel spine from scratch, with provenance.
 
     The spine is the reference for which ``(i, t)`` pairs are present,
     used by attrition and id-consistency checks. Preference order:
 
-    1. ``household_roster`` via the ``Country`` API (applies id_walk,
-       kinship expansion, and all finalize-result hooks). Collapsed to
-       unique ``(i, t)`` rows.
-    2. The cached ``household_roster.parquet`` under ``data_root()``
+    1. The cached ``household_roster.parquet`` under ``data_root()``
        (cheaper; skips the full finalize pipeline but still has
        canonical IDs after id_walk).
+    2. ``household_roster`` via the ``Country`` API (applies id_walk,
+       kinship expansion, and all finalize-result hooks). Collapsed to
+       unique ``(i, t)`` rows.
     3. ``cluster_features.parquet`` (legacy fallback, may lack ``i``).
 
     Returns ``(df, provenance)`` or ``(None, reason)`` if no spine is
-    available. **Callers should prefer :func:`_panel_spine` which
+    available; the reason names the error that stopped the roster's build,
+    and the checks then warn, because nothing was tested. **Callers should prefer :func:`_panel_spine` which
     memoises the result on the country object to avoid rebuilding
     across multiple checks in one report.**
 
@@ -1336,13 +1349,18 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     ``panel_ids_targets_exist`` check reported a 100% miss against a spine
     that simply did not contain the other waves (GH #909).  A parquet with
     no manifest (pre-#891) cannot prove its coverage and is skipped too.
+    Its content hash must be the current one as well (GH #2468): after an edit
+    of ``updated_ids.json`` an outdated parquet still holds the old ids, and
+    the id checks reported a fault that was not there.  Both cached files are
+    held to this; the API path rebuilds the roster.
     """
     parquet_path = data_root(country.name) / "var" / "household_roster.parquet"
     covered, k, n = _parquet_covers_waves(parquet_path, getattr(country, "waves", ()))
     if covered:
         try:
-            df = pd.read_parquet(parquet_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "household_roster", parquet_path)
+            df = pd.read_parquet(parquet_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
@@ -1356,6 +1374,7 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
 
     # Next try the API (applies the full finalize pipeline including
     # id_walk, which is what we want for a post-walk spine).
+    failure = ""
     try:
         roster = country.household_roster()
         if (isinstance(roster, pd.DataFrame)
@@ -1368,29 +1387,30 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
             )
             return spine, "household_roster (API)"
     except (OSError, ArrowInvalid, KeyError, ValueError, AttributeError,
-            RuntimeError):
+            RuntimeError) as exc:
         # API build failure (missing wave / bad config / DVC fetch) ->
         # fall through to the cluster_features fallback.  Programmer bugs
         # (NameError, TypeError on bad caller args) propagate.
-        pass
+        failure = f"; household_roster failed: {type(exc).__name__}: {str(exc)[:200]}"
 
     # Last-resort: legacy cluster_features parquet.
     cf_path = data_root(country.name) / "var" / "cluster_features.parquet"
     if cf_path.exists():
         try:
-            df = pd.read_parquet(cf_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "cluster_features", cf_path)
+            df = pd.read_parquet(cf_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
                     .set_index(["i", "t"])
                 )
-                return spine, f"cached cluster_features.parquet"
+                return spine, "cached cluster_features.parquet" + failure
         except (OSError, ArrowInvalid, KeyError):
             # Stale / corrupt cluster_features parquet -> caller gets None.
             pass
 
-    return None, "no household_roster / cluster_features available"
+    return None, "not checked: no household_roster / cluster_features available" + failure
 
 
 def _panel_spine(country) -> tuple[pd.DataFrame | None, str]:
@@ -1426,7 +1446,7 @@ def _check_panel_attrition_monotonic(country) -> Check:
     try:
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("attrition_monotonic", "pass", provenance)
+            return Check("attrition_monotonic", "warn", provenance)
 
         spine_waves = sorted(spine.index.get_level_values("t").unique())
         if len(spine_waves) < 2:
@@ -1527,7 +1547,7 @@ def _check_ids_applied_consistently(country) -> Check:
 
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("ids_applied_consistently", "pass", provenance)
+            return Check("ids_applied_consistently", "warn", provenance)
 
         issues: list[str] = []
         # For each wave with a non-empty mapping, check whether the
@@ -1619,7 +1639,7 @@ def _check_panel_ids_targets_exist(country) -> Check:
 
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("panel_ids_targets_exist", "pass", provenance)
+            return Check("panel_ids_targets_exist", "warn", provenance)
 
         ids_by_wave = {
             w: set(spine.xs(w, level="t").index.get_level_values("i").unique())
@@ -1737,7 +1757,7 @@ def _check_id_walk_idempotent(country) -> Check:
         from .local_tools import id_walk
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("id_walk_idempotent", "pass", provenance)
+            return Check("id_walk_idempotent", "warn", provenance)
 
         ui = country.updated_ids
         if not ui or not any(m for m in ui.values()):

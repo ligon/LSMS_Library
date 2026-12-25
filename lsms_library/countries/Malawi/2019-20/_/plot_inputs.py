@@ -25,6 +25,8 @@ crop_production harvest line carries: the plot's single Module D question-20
 COW PEAS is served ``Cowpea (Khobwe)``.
 H quantity components also have acquisition-only Farm-level rows (GH #1190);
 planted Quantity/Applied and all legacy attached fields remain NA on those rows.
+Purchases of fertilizer, manure and chemicals (Module F) and purchases with a coupon,
+seed included (Module E), are Farm-level rows too (#2395).
 See lsms_library/countries/Malawi/_/malawi.py.
 """
 import sys
@@ -38,6 +40,7 @@ from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     _seed_block, _seed_purchase_block, _seed_gift_block,
                     assemble_plot_inputs, _seed_source_reference,
                     _seed_acquisition_block, _append_seed_acquisitions,
+                    _input_purchase_block, _append_input_purchases,
                     attach_module_d_text, D20_TEXT_COL)
 
 
@@ -46,6 +49,10 @@ G_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_g.dta'
 G_PANEL_SOURCE = '../Data/Panel/ag_mod_g_19.dta'
 H_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_h.dta'
 H_PANEL_SOURCE = '../Data/Panel/ag_mod_h_19.dta'
+F_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_f.dta'
+F_PANEL_SOURCE = '../Data/Panel/ag_mod_f_19.dta'
+E_XS_SOURCE = '../Data/Cross_Sectional/ag_mod_e2.dta'
+E_PANEL_SOURCE = '../Data/Panel/ag_mod_e2_19.dta'
 
 
 def _plotkey(df):
@@ -136,6 +143,18 @@ df = _append_seed_acquisitions(df, [
         row_positions=h_pn_rows,
         source_ref=_seed_source_reference(H_PANEL_SOURCE, script_path=__file__)),
 ])
+
+purchases = []
+for source, hhid, prefix, code in ((F_XS_SOURCE, 'case_id', 'cs-19-', 'ag_f0c'),
+                                   (F_PANEL_SOURCE, 'y4_hhid', '', 'ag_f0c'),
+                                   (E_XS_SOURCE, 'case_id', 'cs-19-', 'ag_e07'),
+                                   (E_PANEL_SOURCE, 'y4_hhid', '', 'ag_e07')):
+    f = get_dataframe(source, convert_categoricals=False)
+    f['hhid'] = prefix + f[hhid].apply(format_id)
+    purchases.append(_input_purchase_block(
+        f, t=WAVE, row_positions=range(len(f)), code=f[code], coupon=code == 'ag_e07',
+        source_ref=_seed_source_reference(source, script_path=__file__)))
+df = _append_input_purchases(df, purchases)
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"

@@ -37,9 +37,9 @@
 |  503 | Hospital/Clinic Charges                               | Hospital/Clinic Charges       |
 |  504 | Traditional Doctors Fees/Medicines                    | Health Expenditure            |
 |  505 | Other Health/Medical Care                             | Health Expenditure            |
-|  506 | Total Health Expenditure                              | Health Expenditure            |
-|  507 | Total Health Expenditure                              | Health Expenditure            |
-|  509 | Total Health Expenditure                              | Health Expenditure            |
+|  506 | Health Expenditure, Not Itemised                      | Health Expenditure            |
+|  507 | Health Expenditure, Not Itemised                      | Health Expenditure            |
+|  509 | Other Health/Medical Care                             | Health Expenditure            |
 |  601 | Sports, Theaters, etc                                 | Sports, Theaters, Lodging etc |
 |  602 | Dry Cleaning/Laundry                                  | Laundry                       |
 |  603 | Houseboys/girls, Shamba Boys, etc                     | Houseboys/girls               |

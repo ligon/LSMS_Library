@@ -911,3 +911,34 @@ decisions:
         locator: "as01q09 holds 1 on 8 parcels, its third most frequent value after 0 (1,847) and the code 999,999 (1,610); 5 of the 8 are flagged not measured (as01q13 = 2).  The next values up, 2, 3, 4 and 5, occur once each"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-23 -- Parcel use, amounts and the second visit in plot_features (GH #2361, #2362, #2363)'"
+
+  # GH #2395: the amount paid for an input (plot_inputs.Value_purchased).  Each round's
+  # field has its own code; 2011-12's dry-season file (ecvmaas3c_p1, as03cq08b) has none.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2c_p1.dta
+    variable: as02cq08b
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "999,999 FCFA on 15 of 2,708 payments, all nines of a six-digit field (DDI: as02cq08b width 6, range 0-999999); the next value is 486,000, and every other payment is a multiple of 5"
+      - kind: mass-point
+        locator: "11 of the 15 lines are missing throughout the purchase: as02cq07 = 9 (Manquant) and the quantity bought as02cq08a = 999, decoded under GH #2161 (hid 1708, 5806, 15312, 20504, 20607, 21009)"
+      - kind: impossible
+        locator: "the other 4 are hid 11410 (slots 5, 8, 13 and 14, as02cq07 = 1): one million FCFA each for 10 kg of NPK, 18 sachets of fungicide, 5 tiya of cowpea seed and 3 tiya of groundnut seed.  The round's cowpea and groundnut payments in tiya have medians of 1,800 and 5,000 and a maximum of 140,000; the household's own two other payments are 3,000 and 15,000"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS02CP1.dta
+    variable: AS02CQ08C
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: field-maximum
+        locator: "99,999,999 FCFA on 3 of 2,873 payments, all nines; the next value is 1,200,000, and every other payment is a multiple of 5.  The same file's value of gifts, AS02CQ10C, has the same maximum"
+      - kind: mass-point
+        locator: "one of the 3 lines is missing throughout the purchase: 270-8-0 slot 12, AS02CQ07 = 9 and AS02CQ08A = 999, decoded under GH #2161"
+      - kind: impossible
+        locator: "the other 2 are 152-18-0 slots 13 and 14 (AS02CQ07 = 1): 100 million FCFA each for 4 and 5 tiya of seed; the household's third payment is 250"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)'"

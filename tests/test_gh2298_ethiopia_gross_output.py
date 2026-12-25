@@ -36,9 +36,10 @@ class FakeEthiopia:
 
 
 def use(i, q, u='Kg', *, j='Maize', t=W5, use='consumed', response='reported', kg=None,
-        source=None, value=None, vsource='none', obs='a'):
+        source=None, value=None, vsource='none', obs='a', caution=None):
     return dict(t=t, i=i, j=j, production_obs=obs, use=use, Quantity=q, u=u, Quantity_kg=kg,
-                KgSource=source, Value=value, ValuationSource=vsource, Response=response)
+                KgSource=source, Value=value, ValuationSource=vsource, Response=response,
+                valuation_caution=caution)
 
 
 def harvest(i, q, u='Kg', *, j='Maize', t=W5, plot='1_1_1', obs='1'):
@@ -260,6 +261,21 @@ def test_a_sale_site_q_flags_gives_the_harvest_no_weight(monkeypatch):
     out = run(monkeypatch, [*sales, use('a', 5.0, kg=5.0, source='metric')],
               [harvest('a', 3.0, 'Tasa')])
     assert one(out, 'a')['harvest'] == pytest.approx(9.0)
+
+
+def test_a_sale_whose_price_was_left_out_gives_the_harvest_no_weight(monkeypatch):
+    """A kilogram at 10.  Six Tasa at 20 and six at 40, a median of 30 (3 kg); with the
+    six at 40 left out by the valuation, 20 (2 kg), as the uses were weighed."""
+    def harvest_of(caution):
+        sales = [use(f's{k}', 1.0, use='sold', kg=1.0, source='metric', value=10.0,
+                     vsource='reported') for k in range(10)]
+        sales += [use(f't{k}', 1.0, 'Tasa', use='sold', source='none',
+                      value=20.0 + 20.0 * (k % 2), vsource='reported',
+                      caution=caution if k % 2 else None) for k in range(12)]
+        return one(run(monkeypatch, [*sales, use('a', 5.0, kg=5.0, source='metric')],
+                       [harvest('a', 3.0, 'Tasa')]), 'a')['harvest']
+    assert harvest_of('sale_price_not_compared') == pytest.approx(9.0)
+    assert harvest_of('sale_price_implausibly_high') == pytest.approx(6.0)
 
 
 def test_a_value_the_valuation_filled_does_not_hide_a_flagged_sale(monkeypatch):
@@ -691,7 +707,7 @@ def _pin(crops, reasons, bases):
 #: ``{shipped table passed: {wave: (household-crops, not comparable, by basis)}}``.
 #: Only ``no_common_unit`` and the bases move with the table.
 PINNED: dict = {
-    False: {W4: _pin(10330, (518, 81, 0, 0, 1111, 154, 1, 1437, 2167), (1116, 3031, 483, 0, 231)),
-            W5: _pin(8241, (345, 69, 0, 4, 1038, 416, 5, 454, 1911), (1370, 1982, 451, 0, 196))},
+    False: {W4: _pin(10330, (518, 81, 0, 0, 1111, 154, 1, 1437, 2143), (1116, 3031, 483, 0, 255)),
+            W5: _pin(8241, (345, 69, 0, 4, 1038, 416, 5, 454, 1894), (1370, 1982, 451, 0, 213))},
     True: {W4: _pin(10330, (518, 81, 0, 0, 1111, 154, 1, 1437, 838), (1116, 3031, 483, 1554, 6)),
            W5: _pin(8241, (345, 69, 0, 4, 1038, 416, 5, 454, 719), (1370, 1982, 451, 1355, 33))}}

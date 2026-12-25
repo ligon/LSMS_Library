@@ -8,9 +8,9 @@ on:
     # job was named pr-data-metadata-edit.  On PR #1711 GitHub then showed the
     # required pr-data-validation as "Expected" and kept the merge BLOCKED,
     # although a passing run on the same head existed: the newest run of this
-    # workflow on the head appears to replace older ones (observed there, not
-    # documented).  A run whose jobs all skip is still a run, so the cure is
-    # at the trigger, not in the jobs.
+    # workflow on the head replaces older ones (observed there; GitHub's docs
+    # say so too since).  A run whose jobs all skip is still a run, so the
+    # cure is at the trigger, not in the jobs.
     #
     # What a base change does now.  Per GitHub's webhook docs a base change
     # emits only `edited` ("...or the base branch of a pull request was
@@ -35,8 +35,9 @@ on:
     # The second case depends on the strict setting, read from the rulesets
     # API on 2026-11-13.  If it is ever cleared, a retarget reuses an older
     # validation against an older development, as the other required check,
-    # unit-tests (ci.yml, default types), always has.  The premise that a base
+    # unit-tests (ci.yml, no `edited` either), always has.  The premise that a base
     # change emits only `edited` comes from the docs and was not tested here.
+    # Read again on 2026-12-24: the setting is now false, so this applies.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 # No workflow concurrency: a later event must not replace a pending
@@ -47,8 +48,11 @@ env:
   PYTHONPATH: ${{ github.workspace }}
 
 jobs:
+  # A draft PR runs nothing here: `classify` skips, so the shards skip with it.
+  # The classifier still refuses a draft, as a second guard.
   classify:
     name: Classify PR data request
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
@@ -436,15 +440,20 @@ jobs:
     # (GH #1714), and it must RUN whatever happened above: GitHub counts a job
     # skipped by a conditional as a passing required check.
     #
+    # On a draft it does not run, and then it must not carry the required name:
+    # the check stays "Expected" until the run that "ready for review" starts.
+    # See `unit` in ci.yml for how GitHub names a skipped job.  Only the
+    # draft flag may skip or rename it, never a result of another job.
+    #
     # It has no checkout, no secret and no token permission.  It passes only if
     # the classifier accepted the event, all four legs finished with success,
     # and their receipts add up to pytest's own full collection.
     #
     # No concurrency group: a later event cancels the legs, and this job then
     # reports the cancellation as a failure of the older run.
-    if: ${{ always() }}
+    if: ${{ always() && github.event.pull_request.draft != true }}
     needs: [classify, shard]
-    name: pr-data-validation
+    name: ${{ github.event.pull_request.draft == true && 'pr-data-validation (draft, not run)' || 'pr-data-validation' }}
     runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 10

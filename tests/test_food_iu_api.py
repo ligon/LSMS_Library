@@ -511,6 +511,7 @@ def test_wave_subset_recomputes_metadata_excluding_other_rounds(live):
     for key in ("sampling", "population", "recall", "derivations"):
         assert "2019-20" not in subset.attrs.get(key, {}).get("Uganda", {})
         assert "2019-20" in df.attrs[key]["Uganda"]
+    assert set(subset.attrs["recall"]["Uganda"]) == {"2018-19"}     # its own record, as food
 
 
 def test_recall_shortfall_is_invariant_to_reporting_grams_or_kg(live, monkeypatch):

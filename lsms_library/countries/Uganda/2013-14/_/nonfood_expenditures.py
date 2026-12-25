@@ -14,6 +14,11 @@ myvars = dict(fn='../Data/GSEC15C.dta',
               produced='h15cq7',
               given='h15cq9')
 
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/GSEC15D.dta', item='h15dq2', HHID='HHID',
+        purchased='h15dq3', produced='h15dq4', given='h15dq5')
+
 x = nonfood_expenditures(**myvars)
 
 # `t` is stamped by the WAVE script, mirroring the sibling food_acquired path

@@ -44,7 +44,7 @@ What a valued call adds, per row
     per-kilogram ones included, is ruled too, 2026-12-22).  States are never pooled: a sale prices only a use in
     the state it was sold in.  NA with a reason (``valuation_withheld``) where
     nothing prices the row.
-``KgSource``, ``ValuationSource``, ``valuation_level``, ``valuation_withheld``
+``KgSource``, ``ValuationSource``, ``valuation_level``, ``valuation_withheld``, ``valuation_caution``
     The per-row carriers.  A row carrying them carries no new ``Derivation``
     key (one carrier per row); the registry entries are listed in
     ``attrs['derivations']`` with their row counts, on valued calls only.
@@ -76,6 +76,40 @@ donors, F4 sacks left out (their price per kilogram is the one Q6 (b) bars).  A 
 ``Quantity_kg`` Site Q flags is not valued and is counted
 (``quantity_implausibly_high`` / ``_low``).
 
+Sale prices are compared first (maintainer ruling, 2026-12-24)
+-------------------------------------------------------------
+Each priced sale is compared with the median price of at least three OTHER
+households, one vote each (a household's total value over its total quantity):
+the same wave, crop, state and unit; where fewer than three sold that, the same
+crop and state per kilogram; then the crop in any state per kilogram.  That last
+step only judges a price and never supplies one, so states are still never pooled
+(Q3).  The kilograms are the instrument's own or a mass the unit states, never a
+caller's shipped factor, so ``shipped_factors=`` moves no verdict.  An F4 sale's
+kilograms neither judge nor are judged.
+A price more than 10 times the median, or less than a tenth of it
+(``quantity_audit.SURVEY_KG_PRICE_BAND``, #1559's), is implausible.  The sale
+stays as recorded and prices nothing:
+- a use its own household's implausible sale would have priced, where no other sale
+  of the household prices it, is left blank, not given the median
+  (``own_sale_price_implausible``);
+- it leaves every median that prices a use, and the price-implied kilograms (it still
+  votes in the medians the other sales are compared with); a use that only such sales
+  could price is left blank too (``only_implausible_sale_prices``).
+A price outside the band is kept all the same where the sale's NEIGHBOURS support it
+(ruling, 2026-12-24): where it is within 3 times (:data:`NEIGHBOUR_BAND`) of the median of
+at least three other households of the sale's own cluster (``v``), same wave, crop and
+state, on the basis that failed it (per unit, else per kilogram).  The neighbours vote whether or not
+their own sales are outside the band, so a cluster whose prices really differ from the
+country's comes back whole; so does one whose sellers share an error.  A kept sale is an
+ordinary one: it prices uses, votes in every median and has no ``valuation_caution``.
+The record counts them (``donors['kept_by_neighbours']``).
+A sale with too few other sellers to compare keeps its price and is counted.
+``valuation_caution`` names these cases and two more on rows that keep their value
+(:data:`VALUATION_CAUTIONS`): a use priced from fewer than three selling
+households, and a use priced only by own sales that could not be compared.
+A call that finds any warns once (:class:`SalePriceScreenWarning`), with the same
+names, and the record counts them per wave.
+
 A share of the crop (``crop_disposition_uses.SHARE_USES``: ``Percent``, no amount) is
 neither priced, a donor nor given kilograms: its reason is ``share_not_amount``, and
 :func:`gross_output_check` leaves it out.
@@ -85,9 +119,9 @@ Withheld households (GH #2289)
 ``holdout=`` names households whose sales price nothing, so that their uses,
 and the sales themselves, can be predicted from everybody else's.  They leave
 every donor role at once: the own-sale prices, the medians and their counts,
-the price-implied kilograms, and the donors read from another table.  Site Q
-judges the remaining sales without them, so no withheld sale reaches a
-prediction through the screen either.  Every row is still served, with a sale's
+the price-implied kilograms, and the donors read from another table.  Site Q and
+the price comparison judge the remaining sales without them, so no withheld sale
+reaches a prediction through a screen either, and none gets a verdict.  Every row is still served, with a sale's
 recorded amount.  The record counts the withheld sales per source and wave
 (``record['holdout']``).  Omitted, nothing changes, the record included.
 
@@ -125,7 +159,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ._pooled import refuse_pooled
 from .crop_disposition_uses import is_share
+from .quantity_audit import SURVEY_KG_PRICE_BAND
 
 #: The values ``crop_disposition(valuation=...)`` accepts.
 VALUATIONS = ('sale_price',)
@@ -135,6 +171,37 @@ ATTRS_KEY = 'crop_disposition_valuation'
 
 #: Price ladder threshold: sales per cell (ruling Q4 (a)).
 THRESHOLD = 10
+
+#: How far a sale's price may lie from the other sellers' median: below the first
+#: or above the second times it is implausible (ruling, 2026-12-24).
+SALE_PRICE_BAND = SURVEY_KG_PRICE_BAND
+
+#: The other selling households a comparison needs, and the sellers below which a
+#: median price is marked (ruling, 2026-12-24).
+MIN_SELLERS = 3
+
+#: A sale outside the band is kept where at least :data:`MIN_NEIGHBOURS` other
+#: households of its cluster sold, at a median price it is within 3 times of (ruling,
+#: 2026-12-24).  Not 10: a sale 11 times off the country's price and 9 times off its
+#: neighbours' would then be kept, which is what all 26 such sales of Uganda were like.
+MIN_NEIGHBOURS = 3
+NEIGHBOUR_BAND = (1 / 3, 3.0)
+
+#: What a sale's price was compared with, in order.
+SALE_PRICE_COMPARISONS = ('unit_same_state', 'kg_same_state', 'kg_any_state')
+
+#: ``valuation_caution``: on a sale row, what the comparison found; on a valued use,
+#: a weakness of its price.  NA elsewhere.
+SALE_PRICE_CAUTIONS = (
+    'sale_price_implausibly_high',   # above the band: the sale prices nothing
+    'sale_price_implausibly_low',    # below it
+    'sale_price_not_compared',       # too few other sellers: it keeps its price
+)
+USE_CAUTIONS = (
+    'priced_from_fewer_than_three_sellers',  # a median over one or two households
+    'own_sale_price_not_compared',           # priced only by own sales not compared
+)
+VALUATION_CAUTIONS = SALE_PRICE_CAUTIONS + USE_CAUTIONS
 
 #: Where a row's kilograms come from.
 KG_SOURCES = ('survey_kg', 'shipped', 'metric', 'price_implied', 'zero', 'none')
@@ -170,6 +237,8 @@ WITHHELD_REASONS = (
     'sale_value_missing',      # a sold quantity with no value
     'quantity_implausibly_high',  # Site Q's upper tail flags Quantity or Quantity_kg
     'quantity_implausibly_low',   # Site Q's lower tail flags Quantity or Quantity_kg
+    'own_sale_price_implausible',    # the household's own sale is outside the band
+    'only_implausible_sale_prices',  # only other households' such sales could price it
     'no_sale_of_crop',         # no donating sale of the crop in the wave
     'no_sale_in_state',        # sold, but never in this use's state (Q3 stub)
     'kg_no_kg_sale_in_state',  # has kilograms; no kilogram-priced sale in state
@@ -227,7 +296,8 @@ EXTRA_SALE_DONORS = {
 #: its ``Region``, so a District code repeated in two Regions names two cells.
 #: No served District repeats today: Ethiopia's carries its Region since GH
 #: #2156 (``'RRZZ'``), and in step ``cdb-s7-chk`` no District of Ethiopia or
-#: Burkina Faso, in any wave, is in more than one Region (Mali serves none).
+#: Burkina Faso, in any wave, is in more than one Region (Mali serves none),
+#: nor is any of Uganda (2026-12-23, the served ``cluster_features``).
 #: The pair is kept, as ``transformations.PURCHASE_GAP_QUALIFIED_GEO`` keeps it.
 #: A row missing a rung's geography pools with no other row there.
 _GEO_RUNGS = ('v', 'District', 'Region')
@@ -279,6 +349,13 @@ class HoldoutNotMatchedWarning(UserWarning):
     """
 
 
+class SalePriceScreenWarning(UserWarning):
+    """A valued call compared the sale prices and left some out, or priced uses from
+    fewer than three sellers.  Counts only, under the names ``valuation_withheld``,
+    ``valuation_caution`` and the record use.
+    """
+
+
 class Holdout:
     """The households a ``holdout=`` names, read once (:func:`read_holdout`).
 
@@ -287,12 +364,13 @@ class Holdout:
     call reads, once :meth:`require_read` has passed them.
     """
 
-    __slots__ = ('by_country', 'ids', 'read')
+    __slots__ = ('by_country', 'ids', 'read', 'table')
 
-    def __init__(self, by_country=None, ids=None):
+    def __init__(self, by_country=None, ids=None, table='crop_disposition'):
         self.by_country = by_country
         self.ids = ids
         self.read = frozenset()
+        self.table = table
 
     def of(self, country: str) -> frozenset:
         """The ids withheld in *country*; empty where a mapping omits it."""
@@ -304,7 +382,7 @@ class Holdout:
         """Refuse ids alone where more than one country could read them."""
         if self.by_country is None:
             raise CropValuationError(
-                "Feature('crop_disposition')(holdout=...) needs {country: households}: "
+                f"Feature('{self.table}')(holdout=...) needs {{country: households}}: "
                 "household ids repeat across countries, so ids alone would withhold "
                 "unrelated households")
 
@@ -323,24 +401,24 @@ class Holdout:
         unread = sorted(set(self.by_country) - countries)
         if unread:
             raise CropValuationError(
-                f"crop_disposition() holdout= names {', '.join(unread)}, which this call "
+                f"{self.table}() holdout= names {', '.join(unread)}, which this call "
                 f"does not read, so nothing would be withheld there.  It reads "
                 f"{', '.join(sorted(countries)) or 'no country'}; name only countries it reads")
         self.read = countries
 
 
-def _household_ids(households: Any) -> frozenset:
+def _household_ids(households: Any, table: str = 'crop_disposition') -> frozenset:
     if isinstance(households, (str, bytes, Mapping, pd.DataFrame)) or not isinstance(
             households, Iterable):
         raise CropValuationError(
-            "crop_disposition() holdout= must be a collection of household ids (index "
+            f"{table}() holdout= must be a collection of household ids (index "
             f"level i), or {{country: such a collection}}; got {type(households).__name__}")
     ids = list(households)
     bad = next((x for x in ids if not isinstance(x, str) or not x.strip()), None)
     if bad is not None or any(x is None for x in ids):
         got = 'blank string' if isinstance(bad, str) else type(bad).__name__
         raise CropValuationError(
-            "crop_disposition() holdout= holds household ids as the table serves them, "
+            f"{table}() holdout= holds household ids as the table serves them, "
             f"non-empty strings; got a {got}.  For a boolean flag on a "
             "served frame pass df.index.get_level_values('i')[flag].")
     return frozenset(ids)
@@ -362,7 +440,7 @@ def _meant_countries(keys: Iterable[Any], known: Iterable[str]) -> list[str]:
     return sorted(folded[k] for k in got)
 
 
-def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
+def read_holdout(holdout: Any, valuation: Any, table: str = 'crop_disposition') -> Holdout | None:
     """``holdout=`` as a :class:`Holdout`, refusing what cannot name households.
 
     Before any read.  No refusal prints an id, nor a mapping key it does not
@@ -372,26 +450,26 @@ def read_holdout(holdout: Any, valuation: Any) -> Holdout | None:
     """
     if holdout is None:
         return None
-    if valuation is None:
+    if valuation is None and table == 'crop_disposition':
         raise TypeError(
             "crop_disposition() holdout= withholds households' sales from the prices of "
             "valuation=; pass valuation='sale_price' as well")
     if isinstance(holdout, Holdout):
         return holdout
     if not isinstance(holdout, Mapping):
-        return Holdout(ids=_household_ids(holdout))
+        return Holdout(ids=_household_ids(holdout, table), table=table)
     from .paths import countries_root
     known = {p.parent.parent.name for p in countries_root().glob('*/_/data_scheme.yml')}
     unknown = [c for c in holdout if not isinstance(c, str) or c not in known]
     if unknown:
         meant = _meant_countries(unknown, known)
         raise CropValuationError(
-            "crop_disposition() holdout= takes a mapping as {country: households}, and "
+            f"{table}() holdout= takes a mapping as {{country: households}}, and "
             f"{len(unknown)} of its {len(holdout)} keys are no country of the library."
             + (f"  Did you mean {', '.join(meant)}?" if meant else '')
             + "  Household ids go in a list, or in {country: list}; for a flag per "
             "household pass the ids it flags, never {household: flag}.")
-    return Holdout(by_country={c: _household_ids(x) for c, x in holdout.items()})
+    return Holdout(by_country={c: _household_ids(x, table) for c, x in holdout.items()}, table=table)
 
 
 def check_shipped_factors(shipped_factors: Any, valuation: Any) -> None:
@@ -803,6 +881,47 @@ def _median_ladder(geo, keys, donor, value, denominator, recipients):
     return price, level, count
 
 
+def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, votes,
+                       per_unit, per_kg, within=(), least=MIN_SELLERS):
+    """``(ratio, compared_with)`` per sale: its price over the other sellers' median.
+
+    *judged* are the sales to compare and *votes* those the medians are over;
+    *per_unit* / *per_kg* say which prices a sale has.  The first of
+    :data:`SALE_PRICE_COMPARISONS` with *least* other households is used; None, and a
+    NaN ratio, where none has.  *within* are further keys of every cell: the cluster,
+    for the neighbours' median.
+    """
+    ratio = np.full(len(hh), np.nan)
+    by = np.full(len(hh), None, dtype=object)
+    for name, keys, amount, has in (
+            ('unit_same_state', (t, crop, state, u), quantity, per_unit),
+            ('kg_same_state', (t, crop, state), kg, per_kg),
+            ('kg_any_state', (t, crop), kg, per_kg)):
+        at = np.flatnonzero((judged | votes) & has)
+        if not len(at):
+            continue
+        cells = pd.DataFrame({str(k): col[at] for k, col in enumerate((*within, *keys))})
+        median, others = _other_sellers(cells, hh[at], votes[at], value[at], amount[at])
+        take = judged[at] & (by[at] == None) & (others >= least)   # noqa: E711
+        ratio[at[take]] = value[at[take]] / amount[at[take]] / median[take]
+        by[at[take]] = name
+    return ratio, by
+
+
+def _selling_households(geo, keys, donor, hh, level, recipients):
+    """The households whose sales are in the cell that priced each recipient."""
+    out = np.full(len(hh), np.nan)
+    d = np.flatnonzero(donor)
+    for name in pd.unique(level[recipients]):
+        r = np.flatnonzero(recipients & (level == name))
+        cols = ([] if name == 'national' else [geo[name]]) + list(keys)
+        sellers = (pd.DataFrame({k: c[d] for k, c in enumerate(cols)}).assign(hh=hh[d])
+                   .groupby(list(range(len(cols))))['hh'].nunique())
+        out[r] = sellers.reindex(
+            pd.MultiIndex.from_arrays([c[r] for c in cols])).to_numpy(dtype=float)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # the read-time entry point
 # ---------------------------------------------------------------------------
@@ -963,6 +1082,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     (GH #2289; :func:`read_holdout`); every row is still served.
     """
     from . import quantity_audit as qa
+    refuse_pooled(df, 'value_disposition', 'one call values the sales of one country, '
+                  "the one named; Feature('crop_disposition')(valuation='sale_price') does several")
     check_valuation(valuation)
     check_shipped_factors(shipped_factors, valuation)
     holdout = read_holdout(holdout, valuation)
@@ -978,14 +1099,15 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         # no geography).
         for col in ('Quantity_kg', 'Value'):
             out[col] = _like(df, col, np.array([], dtype=float))
-        for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld'):
+        for col in ('KgSource', 'ValuationSource', 'valuation_level', 'valuation_withheld',
+                    'valuation_caution'):
             out[col] = pd.array([], dtype='string')
         none = np.array([], dtype=object)
         catch_labels, catch_known = _catch_all_units(name)
         out.attrs[ATTRS_KEY] = {name: _record(
             valuation, none, none, none, np.array([], dtype=float), none, none,
             np.array([], dtype=bool), donors={}, catch_labels=catch_labels,
-            catch_known=catch_known, rungs=[],
+            catch_known=catch_known, rungs=[], caution=none, compared=none,
             shipped=(None if shipped_factors is None else
                      {**dict.fromkeys(('rows_offered', 'rows_rejected_by_screen', 'rows_served',
                                        'extra_sale_donors_served'), 0),
@@ -1078,6 +1200,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     # donors (Q6): the sales a price may come from
     priced_sale = sold & positive & np.isfinite(value0) & (value0 > 0)
     donor = priced_sale & ~(flag_high | flag_low | flag_value) & ~held
+    priced_sale0 = priced_sale
 
     # recipients: a non-sale use with a positive quantity and no served value
     use_row = positive & ~sold & ~np.isfinite(value0) & ~from_extra
@@ -1091,6 +1214,33 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
         copies = pd.Series(t[priced_sale & same]).value_counts().sort_index()
         extra['own_table_copies'] = {str(w): int(k) for w, k in copies.items()}
         priced_sale, donor = priced_sale & ~same, donor & ~same
+
+    # the sales' prices, compared with other sellers' (ruling 2026-12-24).  Judged:
+    # every sale Site Q lets donate, the table's copies of the extra donors included,
+    # so that their served rows say so too.
+    offered = donor
+    judged = priced_sale0 & ~(flag_high | flag_low | flag_value) & ~held
+    own_kg = kg0.copy()
+    stated, layer, *_ = _stated_kilograms(country, u_raw, q, state,
+                                          np.flatnonzero(judged & ~survey_kg), t=t, crop=crop)
+    own_kg[layer != None] = stated[layer != None]                        # noqa: E711
+    prices = {'votes': offered, 'per_unit': usable,
+              'per_kg': np.isfinite(own_kg) & (own_kg > 0) & ~f4}
+    ratio, compared = _judge_sale_prices(
+        hh, t, crop, state, u, value0, q, own_kg, judged=judged, **prices)
+    with np.errstate(invalid='ignore'):
+        too_low, too_high = ratio < SALE_PRICE_BAND[0], ratio > SALE_PRICE_BAND[1]
+        # kept where the neighbours' median, on the basis that failed it, supports it
+        local, local_by = _judge_sale_prices(
+            hh, t, crop, state, u, value0, q, own_kg, judged=too_low | too_high,
+            within=(_tokens(v, 'v'),), least=MIN_NEIGHBOURS, **prices)
+        kept = ((local >= NEIGHBOUR_BAND[0]) & (local <= NEIGHBOUR_BAND[1])
+                & (local_by == compared))
+    too_low, too_high = too_low & ~kept, too_high & ~kept
+    caution = np.select([too_high, too_low, judged & (compared == None)],  # noqa: E711
+                        SALE_PRICE_CAUTIONS, None).astype(object)
+    donor = offered & ~(too_high | too_low)
+    failing = offered & ~donor
 
     # kilograms: the served ones first, then a shipped factor the caller
     # passed, then a stated mass, then (a use row only) the price-implied
@@ -1125,6 +1275,7 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     vsource = np.full(N, None, dtype=object)
     vlevel = np.full(N, None, dtype=object)
     ncell = np.full(N, np.nan)
+    sellers = np.full(N, np.nan)
 
     def take(mask, got, src, lvl=None, cnt=None, per='unit'):
         hit = mask & (vsource == None) & np.isfinite(got) & (got > 0)   # noqa: E711
@@ -1145,6 +1296,13 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     take(open_(recipient) & has_kg,
          _own_prices(hh, kg_keys, donor_k, value0, kg, open_(recipient) & has_kg),
          'own_sale_kg', per='kg')
+    # a use the household's own implausible sale would have priced is left blank
+    fail_u, fail_k = failing & usable, failing & has_kg & ~f4
+    lost = ((open_(recipient) & usable & np.isfinite(
+                _own_prices(hh, unit_keys, fail_u, value0, q, open_(recipient) & usable)))
+            | (open_(recipient) & has_kg & np.isfinite(
+                _own_prices(hh, kg_keys, fail_k, value0, kg, open_(recipient) & has_kg))))
+    recipient = recipient & ~lost
     geo = _geography(country, t, v, waves)
     pu, lu, cu = _median_ladder(geo, unit_keys, donor_u, value0, q, open_(recipient) & usable)
     take(open_(recipient) & usable & (lu != 'national<10'), pu, 'median_sale_unit', lu, cu)
@@ -1156,6 +1314,19 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
          national, cu)
     take(open_(recipient) & has_kg & (lk == 'national<10'), pk, 'median_sale_kg_thin',
          national, ck, per='kg')
+    median = np.isfinite(ncell)
+    for per, keys, donors in (('unit', unit_keys, donor_u), ('kg', kg_keys, donor_k)):
+        at = median & (basis == per)
+        got = _selling_households(geo, keys, donors, hh, vlevel, at)
+        sellers[at] = got[at]
+    own = vlevel == 'own'
+    seen = donor & (compared != None)                                    # noqa: E711
+    own_seen = np.where(
+        basis == 'unit', _own_prices(hh, unit_keys, donor_u & seen, value0, q, own),
+        _own_prices(hh, kg_keys, donor_k & seen, value0, kg, own))
+    caution[own & ~np.isfinite(own_seen)] = 'own_sale_price_not_compared'
+    with np.errstate(invalid='ignore'):
+        caution[sellers < MIN_SELLERS] = 'priced_from_fewer_than_three_sellers'
 
     with np.errstate(invalid='ignore'):
         filled = np.where(basis == 'unit', price * q, np.where(basis == 'kg', price * kg, np.nan))
@@ -1171,8 +1342,10 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     # why the rest are not valued
     withheld = np.full(N, None, dtype=object)
     unvalued = (vsource == None) & ~from_extra                          # noqa: E711
-    sold_crop = set(zip(t[donor], crop[donor]))
-    sold_state = set(zip(t[donor], crop[donor], state[donor]))
+    sold_crop = set(zip(t[offered], crop[offered]))
+    sold_state = set(zip(t[offered], crop[offered], state[offered]))
+    failed_unit = set(zip(t[fail_u], crop[fail_u], state[fail_u], u[fail_u]))
+    failed_kg = set(zip(t[fail_k], crop[fail_k], state[fail_k]))
     for k in np.flatnonzero(unvalued):
         if share[k]:
             why = 'share_not_amount'
@@ -1190,6 +1363,11 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
             why = 'quantity_implausibly_high'
         elif flag_low[k]:
             why = 'quantity_implausibly_low'
+        elif lost[k]:
+            why = 'own_sale_price_implausible'
+        elif ((usable[k] and (t[k], crop[k], state[k], u[k]) in failed_unit)
+              or (has_kg[k] and (t[k], crop[k], state[k]) in failed_kg)):
+            why = 'only_implausible_sale_prices'
         elif (t[k], crop[k]) not in sold_crop:
             why = 'no_sale_of_crop'
         elif (t[k], crop[k], state[k]) not in sold_state:
@@ -1210,16 +1388,18 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     extra_record = None
     if extra is not None:
         extra_record = _extra_record(extra, t[n:], priced_sale[n:], donor[n:], donor_u[n:],
-                                     donor_k[n:], catch_all[n:], held[n:])
+                                     donor_k[n:], catch_all[n:], held[n:], failing[n:],
+                                     caution[n:], kept[n:])
     holdout_record = (None if holdout is None else
                       _holdout_record(withheld_ids, hh, t, from_extra, priced_sale & held,
                                       extra))
     (t, use, q, kg, kg_source, survey_kg, value, vsource, vlevel, withheld, price, basis,
      ncell, priced_sale, donor, donor_u, donor_k, f4, catch_all, has_kg, implied_asked,
-     held) = (
+     held, failing, caution, compared, sellers) = (
         a[:n] for a in (t, use, q, kg, kg_source, survey_kg, value, vsource, vlevel,
                         withheld, price, basis, ncell, priced_sale, donor, donor_u,
-                        donor_k, f4, catch_all, has_kg, implied_asked, held))
+                        donor_k, f4, catch_all, has_kg, implied_asked, held, failing,
+                        caution, compared, sellers))
     implied = {k: a[:n] for k, a in implied.items()}
 
     # serve: fill only where the default call serves NA
@@ -1230,12 +1410,15 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     out['ValuationSource'] = pd.array(vsource, dtype='string')
     out['valuation_level'] = pd.array(vlevel, dtype='string')
     out['valuation_withheld'] = pd.array(withheld, dtype='string')
+    out['valuation_caution'] = pd.array(caution, dtype='string')
 
     record = _record(
         valuation, t, use, vsource, value, withheld, kg_source, fill_kg,
         donors={'sales_priced': priced_sale, 'per_unit': donor_u, 'per_kg': donor_k,
                 'f4_signature': priced_sale & f4,
-                'excluded_site_q': priced_sale & ~held & ~donor,
+                'excluded_site_q': priced_sale & ~held & ~donor & ~failing,
+                'excluded_sale_price': failing,
+                'kept_by_neighbours': priced_sale & kept[:n],
                 'excluded_catch_all_unit': donor & catch_all,
                 'excluded_f4_kg': donor & has_kg & f4,
                 **({} if holdout is None else {'excluded_holdout': priced_sale & held})},
@@ -1248,7 +1431,8 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
                   'table_digest': factor_table_digest(shipped_factors, name),
                   **({'note': shipped_note} if shipped_note else {})}),
         extra=extra_record,
-        implied=_implied_record(t, implied_asked, kg_source, implied))
+        implied=_implied_record(t, implied_asked, kg_source, implied),
+        caution=caution, compared=np.where(priced_sale, compared, None))
     if holdout_record is not None:
         record['holdout'] = holdout_record
     out.attrs[ATTRS_KEY] = {name: record}
@@ -1257,10 +1441,45 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     for src in _KG_DERIVED:
         counts[DERIVATION_KEYS[src]] = int(np.sum(kg_source == src))
     settle_derivations(out, name, counts)
+    _warn_sale_prices(name, record)
     # Last: a call that raises above leaves the previous call's rows stored.
     _file_inputs(name, df, flat, q, kg, kg_source, value, vsource, vlevel,
-                 price, basis, ncell, implied)
+                 price, basis, ncell, sellers, implied)
     return out
+
+
+def _warn_sale_prices(name: str, record: Mapping[str, Any]) -> None:
+    """:class:`SalePriceScreenWarning`, from the record's own counts."""
+    def total(*path, waves):
+        got = 0
+        for w in waves.values():
+            for key in path:
+                w = w.get(key, {}) if isinstance(w, Mapping) else {}
+            got += w if isinstance(w, int) else 0
+        return got
+
+    waves = record['waves']
+    extra = (record['extra_sale_donors'] or {}).get('waves', {})
+    # the donors' count: Ethiopia's section 12 sales once, not also as the table's copies
+    left_out = (total('donors', 'excluded_sale_price', waves=waves)
+                + total('excluded_sale_price', waves=extra))
+    blank = [f"{n:,} {label}" for label in ('own_sale_price_implausible',
+                                            'only_implausible_sale_prices')
+             if (n := total('withheld', label, waves=waves))]
+    few = total('caution', USE_CAUTIONS[0], 'rows', waves=waves)
+    said = []
+    if left_out:
+        said.append(f"{left_out:,} sales whose price is more than {SALE_PRICE_BAND[1]:g}x above "
+                    f"or below the median of at least {MIN_SELLERS} other households, and not "
+                    f"supported by {MIN_NEIGHBOURS} neighbours, price nothing ({' / '.join(SALE_PRICE_CAUTIONS[:2])} in valuation_caution)")
+    if blank:
+        said.append(f"uses left blank for it: {', '.join(blank)} (valuation_withheld)")
+    if few:
+        said.append(f"{few:,} uses keep a value {USE_CAUTIONS[0]} (valuation_caution)")
+    if said:
+        warnings.warn(f"{name}/crop_disposition(valuation='sale_price'): {'; '.join(said)}.  "
+                      f"Counts by wave are in attrs['{ATTRS_KEY}'].",
+                      SalePriceScreenWarning, stacklevel=4)
 
 
 def _warn_not_served(name: str, withheld_ids: frozenset, hh: np.ndarray) -> None:
@@ -1281,7 +1500,7 @@ def _holdout_record(withheld_ids, hh, t, from_extra, excluded, extra) -> dict[st
     ``excluded_sales`` is ``{source: {wave: n}}``, the priced sales of the
     withheld households: ``crop_disposition``'s own for every wave served, and
     the extra source's for every donor wave read.  In each source and wave,
-    ``sales_priced`` = the donors + ``excluded_site_q`` + these.
+    ``sales_priced`` = the donors + ``excluded_site_q`` + ``excluded_sale_price`` + these.
     """
     found = len(withheld_ids & set(hh))
 
@@ -1296,14 +1515,18 @@ def _holdout_record(withheld_ids, hh, t, from_extra, excluded, extra) -> dict[st
             'households_not_found': len(withheld_ids) - found, 'excluded_sales': sales}
 
 
-def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all, held) -> dict[str, Any]:
-    """Per wave: the extra sales read, priced, Site Q-excluded and donating."""
+def _extra_record(extra, t, priced, donor, per_unit, per_kg, catch_all, held, failing,
+                  caution, kept) -> dict[str, Any]:
+    """Per wave: the extra sales read, priced, excluded (by Site Q, by price) and donating."""
     waves: dict[str, Any] = {}
     for w in sorted(set(t)):
         at = t == w
         waves[str(w)] = {
             'sales_priced': int(np.sum(priced & at)),
-            'excluded_site_q': int(np.sum(priced & ~held & ~donor & at)),
+            'excluded_site_q': int(np.sum(priced & ~held & ~donor & ~failing & at)),
+            'excluded_sale_price': int(np.sum(failing & at)),
+            'kept_by_neighbours': int(np.sum(priced & kept & at)),
+            **{label: int(np.sum((caution == label) & at)) for label in SALE_PRICE_CAUTIONS},
             'per_unit': int(np.sum(per_unit & at)),
             'per_kg': int(np.sum(per_kg & at)),
             'excluded_catch_all_unit': int(np.sum(donor & catch_all & at)),
@@ -1347,9 +1570,10 @@ def _implied_record(t, asked, kg_source, implied) -> dict[str, Any]:
 
 def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
             donors, catch_labels, catch_known, rungs, shipped=None,
-            extra=None, implied=None) -> dict[str, Any]:
+            extra=None, implied=None, caution=None, compared=None) -> dict[str, Any]:
     frame = pd.DataFrame({'t': t, 'use': use, 'src': vsource, 'why': withheld,
-                          'kg': kg_source, 'value': value, 'fill': fill_kg})
+                          'kg': kg_source, 'value': value, 'fill': fill_kg,
+                          'caution': caution, 'compared': compared})
     for name, mask in donors.items():
         frame[f'd:{name}'] = mask
     frame['value'] = frame['value'].where(~frame['src'].isin(['none', 'zero']), 0.0)
@@ -1369,6 +1593,10 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
                       if k not in ('none', 'zero') and k in sums.index},
             'by_use': by_use,
             'withheld': counts(fw['why'].dropna(), WITHHELD_REASONS),
+            'caution': {k: {'rows': int(g['value'].size), 'value': float(g['value'].sum())}
+                        for k in VALUATION_CAUTIONS
+                        if len(g := fw[fw['caution'] == k])},
+            'sale_prices_compared': counts(fw['compared'].dropna(), SALE_PRICE_COMPARISONS),
             'kg': counts(fw['kg'].dropna(), KG_SOURCES),
             'kg_filled': int(fw['fill'].sum()),
             'donors': {name: int(fw[f'd:{name}'].sum()) for name in donors},
@@ -1376,6 +1604,13 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
     return {
         'valuation': valuation,
         'threshold': THRESHOLD,
+        'sale_price_screen': {
+            'rule': ('ruling 2026-12-24: a sale priced outside the band of the median of '
+                     'min_sellers other households prices nothing, and its household\'s '
+                     'uses are left blank, unless it is within neighbour_band of the median '
+                     'of min_neighbours other households of its own cluster'),
+            'band': list(SALE_PRICE_BAND), 'min_sellers': MIN_SELLERS,
+            'neighbour_band': list(NEIGHBOUR_BAND), 'min_neighbours': MIN_NEIGHBOURS},
         'geography': rungs + ['national'],
         'catch_all_units': (list(catch_labels) if catch_known
                             else 'not read: no PRICE_IMPLIED_CATCH_ALL_UNITS (#2261) here'),
@@ -1418,7 +1653,7 @@ _INPUTS: dict[tuple[str, str], pd.DataFrame] = {}
 
 _INPUT_COLUMNS = ('u', 'condition', 'Quantity', 'Quantity_kg', 'KgSource', 'Value',
                   'ValuationSource', 'valuation_level', 'valuation_price',
-                  'valuation_basis', 'valuation_sales', 'kg_price_rung',
+                  'valuation_basis', 'valuation_sales', 'valuation_sellers', 'kg_price_rung',
                   'kg_price_implied', 'kg_price_unit_price', 'kg_price_kg_price',
                   'kg_price_n_unit', 'kg_price_n_kg')
 
@@ -1431,7 +1666,7 @@ def _replace_inputs(country, by_wave):
 
 
 def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
-                 price, basis, ncell, implied):
+                 price, basis, ncell, sellers, implied):
     derived = np.isin(kg_source, _KG_DERIVED)
     for src in DERIVATION_KEYS:
         if src not in _KG_DERIVED:
@@ -1447,7 +1682,7 @@ def _file_inputs(country, df, flat, q, kg, kg_source, value, vsource, vlevel,
         'Quantity': q[pos], 'Quantity_kg': kg[pos], 'KgSource': kg_source[pos],
         'Value': value[pos], 'ValuationSource': vsource[pos], 'valuation_level': vlevel[pos],
         'valuation_price': price[pos], 'valuation_basis': basis[pos],
-        'valuation_sales': ncell[pos]})
+        'valuation_sales': ncell[pos], 'valuation_sellers': sellers[pos]})
     # the price-implied factor and its sales, on the rows it served
     served = kg_source[pos] == 'price_implied'
     data['kg_price_rung'] = np.where(served, implied['rung'][pos], None)
@@ -1469,8 +1704,8 @@ def valuation_inputs(wave=None, country=None) -> pd.DataFrame:
     crop, use)`` in EHCVM, ``(i, t, v, j, production_obs, use)`` in Ethiopia),
     so they join to the served rows; then the unit and state, the quantity, the
     kilograms and where they came from, the value, the rung, its geography, the
-    unit or kilogram price applied and the number of sales in the serving cell
-    (NA for a household's own price); on a row given price-implied kilograms,
+    unit or kilogram price applied and the number of sales, and of selling
+    households, in the serving cell (NA for a household's own price); on a row given price-implied kilograms,
     the rung, the factor, the median unit and kilogram prices behind it and
     their sales (``kg_price_*``; kilograms = Quantity x unit price / kilogram
     price).  The donors are the served sold rows of
@@ -1610,7 +1845,8 @@ def _literal_kilograms(units: np.ndarray) -> np.ndarray:
 def _other_sellers(cells: pd.DataFrame, hh: np.ndarray, votes: np.ndarray, kg, q):
     """``(median, n)`` per row: the other households' kilograms per unit in its cell.
 
-    One vote per household: its total kilograms over its total quantity.
+    One vote per household: its total kilograms over its total quantity.  Also a price,
+    with values and amounts (:func:`_judge_sale_prices`).
     """
     median = np.full(len(cells), np.nan)
     count = np.zeros(len(cells), dtype=int)
@@ -1810,10 +2046,11 @@ _DERIVED_HARVEST = 'harvest-from-dispositions'
 GROSS_OUTPUT_NOT_BUILT_KEY = 'crop_gross_output_not_built'
 
 #: Countries :func:`gross_output_check` returns no rows for, and why.  Its check is
-#: #2015's, on EHCVM's per-crop finished question, which Ethiopia does not ask.  GH
+#: #2015's, on EHCVM's per-crop finished question, which neither asks.  GH
 #: #2298 (rulings @ligon 2026-12-23) reports Ethiopia's 2018-19 and 2021-22 on its own
 #: population, "not known unfinished", in ``ethiopia_gross_output``; each reason states
-#: why another wave is not checked, with the ``waves`` it holds for.
+#: why another wave is not checked, with the ``waves`` it holds for.  Uganda (GH #2108)
+#: has no report of its own: ``reported_by`` is None.
 #: :func:`gross_output_check` returns these as a structured record, not an error.
 GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
     'Ethiopia': {
@@ -1844,6 +2081,22 @@ GROSS_OUTPUT_NOT_BUILT: dict[str, dict[str, Any]] = {
                      "condition of the harvested crop (W4, ruling 6; W5 by an "
                      "extension of it, not a ruling).  W1 (2011-12) has no such "
                      "code"},
+        ),
+    },
+    'Uganda': {
+        'ruling': 'none',
+        'issue': 'GH #2108',
+        'reported_by': None,
+        'waves_reported': (),
+        'reasons': (
+            {'code': 'no_household_crop_finished_question', 'waves': 'all',
+             'text': "no wave asks, per household and crop, whether the harvest was "
+                     "finished; from 2018-19 AGSEC5 Q5.3 asks it per plot and crop, "
+                     "and is served as crop_production.harvest_status"},
+            {'code': 'uses_overlap', 'waves': 'all',
+             'text': "the uses need not add up to the harvest: the manuals held "
+                     "(2010-11, 2011-12, 2019-20) count expected gifts under Q12, and "
+                     "those of 2010-11 and 2011-12 seed still in store under Q15"},
         ),
     },
 }
@@ -1904,7 +2157,7 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     (a Country frame, or a Feature frame with its ``country`` level) carrying
     the record flags ``harvest_finished`` / ``harvest_recorded`` (ruling Q7 (a);
     EHCVM-2 Mali and Burkina Faso).  A frame without them is refused, except
-    for Ethiopia (below).
+    for Ethiopia and Uganda (below).
 
     ``population``
         #2015's filter, from the served flags: ``one-unit`` or ``multi-unit``
@@ -1938,12 +2191,12 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     parts not valued, their native quantities by unit, and the share of the
     parts' kilograms that sits on unvalued parts.  Nothing is changed.
 
-    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia) is not an error.  Its
+    A country in :data:`GROSS_OUTPUT_NOT_BUILT` (Ethiopia, Uganda) is not an error.  Its
     rows are left out of the result, and ``attrs['crop_gross_output_not_built']`` =
     ``{country: {'built': False, 'status': 'reported separately', 'reported_by',
     'waves_reported', 'ruling', 'issue', 'reasons', 'waves', 'rows',
-    'summary_missing'}}`` says why, and which function reports its 2018-19 and
-    2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
+    'summary_missing'}}`` says why, and which function, if any, reports
+    it: Ethiopia's 2018-19 and 2021-22 (``ethiopia_gross_output.household_crop_check``, GH #2298).  Where
     *crop_production* holds Ethiopia's rows, that report's counts are in
     ``attrs['crop_gross_output']['Ethiopia']``, per wave and in their own shape;
     otherwise ``summary_missing`` says why not.  *shipped_factors* is the table the
@@ -1979,7 +2232,8 @@ def gross_output_check(crop_disposition: pd.DataFrame,
             "gross_output_check returns no rows for " + "; ".join(
                 f"{c} (ruling {r['ruling']}; {r['issue']}: "
                 + ", ".join(x['code'] for x in r['reasons'])
-                + f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                + (f"; {r['reported_by']} reports {', '.join(r['waves_reported'])})"
+                   if r['reported_by'] else ")")
                 for c, r in not_built.items())
             + f".  Their rows are left out; the reasons are in "
               f"attrs['{GROSS_OUTPUT_NOT_BUILT_KEY}'].",

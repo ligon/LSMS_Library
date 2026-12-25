@@ -7,25 +7,37 @@ recorded, in local currency. The index is `(t, v, i, j)`; `j` is the item.
 |---|---|
 | `Expenditure` | the amount recorded for the item, over that item's own window |
 | `RecallWindow` | the window the questionnaire asks about; one month is written `30 days` |
-| `Answer` | Ethiopia only: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
+| `Answer` | Ethiopia and Nigeria: the recorded answer to the item's Yes/No question, `yes`, `no`, `blank` or `undocumented` |
+| `Derivation` | Uganda: filled only where the library computed the amount; see [Uganda](#uganda) |
 
 **Amounts are never annualised.** One wave can mix windows, so check `RecallWindow`
-before you add items together.
+before you add items together. `ll.lorenz_curve(country, value='nonfood_expenditures')` adds
+them all, and warns (`lsms_library.recall.RecallWindowHeterogeneityWarning`) when the windows of the
+households it draws differ. To draw one window:
+
+```python
+import lsms_library as ll
+
+x = ll.Country('Togo').nonfood_expenditures()
+x = x[x['RecallWindow'] == '30 days']
+ll.lorenz_curve('Togo', wave='2018', value=x['Expenditure'])
+```
 
 | country | `RecallWindow` |
 |---|---|
 | Ethiopia | `30 days` or `12 months`, by item. The forms before 2021-22 say "one month" |
 | Togo | `7 days`, `30 days`, `3 months`, `6 months` or `12 months`, by item |
 | GhanaLSS | `12 months` |
-| Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items |
+| Uganda | `30 days` or `12 months`, by item. The 12-month items (clothes, furniture, school fees and so on) are new since 2026-12-24 |
+| Nigeria | `7 days`, `30 days`, `6 months` or `12 months`, by item. 2015Q3 and 2018Q3 ask no 12-month items, and 2023Q3 and 2024Q1 no 6-month items |
 
-Where `RecallWindow` is missing, as in Uganda, the window is not known from the table.
 
 An item the household did not buy has no row. It is not served as 0.
 
 An NA amount does not mean the same thing in every country. In Togo it is always a purchase
-whose amount is missing. In Ethiopia it is usually a question left unanswered. So in a
-`Feature` table, do not count Ethiopia's NA rows as buyers.
+whose amount is missing. In Ethiopia and Nigeria it is usually a question left unanswered.
+So in a `Feature` table, do not count their NA rows as buyers, and do not use the number of
+rows as the number of items bought.
 
 ## Ethiopia
 
@@ -117,8 +129,8 @@ total or a mean.
 Three items are on a form but not in the released file: house rent in 2021-22, and the
 two contribution items of the last row in 2018-19.
 
-`df.attrs['recall']` on an Ethiopia table describes the food questions (7 days). It
-says nothing about this table; use `RecallWindow`.
+There is no `attrs['recall']` on this table, because that record describes the food
+questions (7 days). Use `RecallWindow`.
 
 ## Nigeria
 
@@ -126,11 +138,119 @@ says nothing about this table; use `RecallWindow`.
 12-month windows of the later visit can reach back past the earlier one, so do not add a
 household's two visits for those items.
 
-Only amounts above 0 are served, so there is no NA and no 0. **A missing row does not
-always mean the household said No.** In the released files 382 items were answered Yes
-with the amount blank or 0, and 11,079 have the Yes/No question blank. These have no row. In
-Ethiopia the same cases are rows, with NA or 0. Nearly all the blank questions belong to
-households in 2012-13 whose whole list is blank. 37 served amounts stand beside a No.
+Rows and `Answer` mean what they mean for Ethiopia: an amount, 0 where 0 was recorded beside
+a Yes, NA where the amount is not known, and no row for a No. **To count buyers, count the
+rows with an amount above 0, not all rows.**
+
+| rows | 2010Q3 | 2011Q1 | 2012Q3 | 2013Q1 | 2015Q3 | 2016Q1 | 2018Q3 | 2019Q1 | 2023Q3 | 2024Q1 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| amount above 0 | 56,412 | 52,616 | 52,020 | 54,192 | 60,763 | 53,526 | 69,412 | 65,989 | 66,482 | 67,822 |
+| 0, answered Yes | 22 | 34 | 12 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
+| NA, answered Yes | 97 | 91 | 27 | 74 | 0 | 0 | 15 | 0 | 0 | 0 |
+| NA, Yes/No question left blank | 0 | 0 | 8,015 | 2,747 | 2 | 15 | 21 | 279 | 0 | 0 |
+
+One more NA row, in 2016Q1, has an answer no document explains (`undocumented`). 37 of the
+amounts are beside a No (2 in 2011Q1, 34 in 2012Q3, 1 in 2013Q1); `Answer` is `no` there.
+
+Nearly all the blank questions of 2012-13 are from households with a whole list blank. 95
+households in 2012Q3 and 31 in 2013Q1 have every list blank, so all their rows are NA. **Add up a
+household with `sum(min_count=1)`: a plain `sum()` turns these households into zero
+spenders.** In 2012Q3 nearly all are marked as completed interviews, so the reason is not
+known. In 2013Q1, 19 of the 31 did not complete the interview (moved or refused, for
+example). Those 19 are in `sample()` but not in `household_roster()`.
+
+### Did the household say No, or not answer?
+
+For an item the round asked about:
+
+| the household has | a missing row means |
+|---|---|
+| at least one row in that round | No |
+| no row at all in that round | No to everything, or the household is not in the released files. The table cannot tell them apart |
+
+* **2010Q3 and 2011Q1**: the files list only the items a household reported, so an
+  unanswered question cannot be seen. A missing row is a No, or an item not listed.
+* **Households in the roster with no row at all** are few: 32, 105, 70, 29, 32, 18, 4, 1, 26
+  and 10, in the order of the rounds above. In 2013Q1, 2016Q1 and 2023Q3 all of them said No to
+  everything. In 2018Q3 and 2019Q1 none did: they are not in the files.
+
+```python
+import lsms_library as ll
+
+nonfood = ll.Country('Nigeria').nonfood_expenditures().droplevel('v')
+kerosene = nonfood.xs('Kerosene', level='j')['Expenditure'].reorder_levels(['t', 'i'])
+
+# Kerosene was asked in every round.
+# Every household with a row in the round: a No becomes 0, an NA stays NA.
+households = nonfood.reset_index()[['t', 'i']].drop_duplicates()
+kerosene = kerosene.reindex(households.set_index(['t', 'i']).index, fill_value=0)
+```
 
 For poles and for thatch the amount is the value of what the household consumed, whether
 gathered or bought.
+
+### Wave 5 asks another list
+
+2023Q3 and 2024Q1 ask 116 items, over 7 days, 30 days or 12 months. An item keeps its
+earlier label only where the forms name the same item (62 items). **Even then the window
+can differ**: clothing materials, utensils, bedding, phones, donations and others were asked
+over 6 months before and are asked over 12 now, and laundry over 30 days. Both visits ask
+the 12-month items, so a household's two amounts overlap.
+
+| before | 2023Q3 and 2024Q1 |
+|---|---|
+| Clothes and shoes for men, women, boys and girls | Clothes for adults and for children; shoes, leather sandals, rubber sandals, other footwear |
+| Health care | Health care (excl. pharmaceutical products); Pharmaceutical products |
+| Other clothing materials | Other clothing materials (excl. cotton, silk, polyester, wool); each of the four |
+| Rain gear | Umbrella; Raincoat |
+| House rent, building materials, marriage and funeral costs, mattresses and others | not asked |
+
+A total over all items is not comparable with the earlier rounds.
+
+## Uganda
+
+**Do not add up all of a household's rows.** The table has two lists: what was spent in the last
+30 days, and what was spent in the last 365 days. Before 2026-12-24 it had only the first. For the
+same total as before, keep that list:
+
+```python
+df = ll.Country('Uganda').nonfood_expenditures()
+monthly = df[df['RecallWindow'] == '30 days']
+```
+
+Amounts are what was bought, taken from own production and received free, added up. They
+include the rent an owner-occupier would have paid.
+
+The later forms also ask for the household's total health spending (2018-19 and 2019-20) and total
+education spending (2015-16 on). The totals are not in this table, because they would count the
+same spending twice. Where a total is more than its items add up to, the difference is
+`Health Expenditure, Not Itemised` or `Education Expenses, Not Itemised`, and `Derivation` says so
+on those rows. In 2005-06 both items are recorded amounts, so `Derivation` is empty: codes 506 and 610,
+which the form does not print. The file labels 506 "combined (health + medical care)", and
+610 completes the education total of the per-child questions. To see the recorded totals:
+
+```python
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-not-served')
+```
+
+Some education totals are wrong, often by a digit too many. The form also asks for education spending
+child by child. Where those answers equal the items, or the total is about ten times (8 to 12
+times) what they add up to, there is no `Education Expenses, Not Itemised` row: 86 households, UGX 539
+million. To see them, with the recorded total:
+
+```python
+ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')
+```
+
+Some items have another name here than in the released files, because the amounts contradict the
+file's label:
+
+| code | label in the file | served as |
+|---|---|---|
+| 506, in 2018-19 and 2019-20 | Total expenditure on health | `Transport to and From Health Facility` |
+| 4651, in 2019-20 | Maintenance and repair of vehicles | `Public Transport (Bodaboda/Bicycle)` |
+| 2011, 2021 and 2031, in 2018-19 | men's, women's and children's clothing, second hand | the same, `New` |
+
+2018-19 has no utensils, public transport, airtime, mobile money, internet or detergent in the
+released files, so its total is not comparable with other rounds.

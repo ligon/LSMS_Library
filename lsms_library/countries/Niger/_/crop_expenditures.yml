@@ -1,0 +1,37 @@
+# What crop_expenditures (GH #2395) must know about this country's rounds.  Read by
+# lsms_library/crop_expenditures.py (Rules); a country serves the table when it has this file.
+# Not a build input: an edit moves no cache.  Evidence: .coder/ledger/2395-crop-expenditures.md.
+
+# Categories that pool several products ("other ...").  Other households price one only in the rounds
+# with `others: true`: 30 or more hidden purchases priced, half of them within a factor of 1.5
+# (error <= .405, the median absolute log error), and no failed round in the country.  Any label
+# with "other" or "autre" that is not listed takes the household's own price only.
+# In 2014-15 there are only 24 complete household purchases of Other
+# phytosanitary and 16 of Autre crop, below the 30-purchase minimum.
+mixed:
+  - input: Other phytosanitary
+    j: (not crop-specific)
+    scores:
+      '2018-19': {priced: 68, error: 0.059, others: true}
+      '2021-22': {priced: 6, error: 0.164, others: false}
+  - input: Seed
+    j: Autre crop
+    scores:
+      '2018-19': {priced: 368, error: 0.365, others: true}
+      '2021-22': {priced: 260, error: 0.262, others: true}
+  - input: Seed
+    j: Autre céréale
+    scores:
+      '2018-19': {priced: 10, error: 0.294, others: false}
+      '2021-22': {priced: 20, error: 0.168, others: false}
+
+# Medians (5 or more purchases) over ten times off those of the country's other rounds, as
+# crop_expenditures.compare_rounds finds them; tests/test_crop_expenditures.py recalculates them.
+# Between two rounds nothing says which is off, so the rows keep their values and are noted.
+unlike_rounds:
+  - {t: '2018-19', input: Seed, j: Autre crop, grade: as_reported, u: Boîte, median: 3333.33, purchases: 21, others: 300}
+  - {t: '2021-22', input: Seed, j: Autre crop, grade: as_reported, u: Boîte, median: 300, purchases: 5, others: 3333.33}
+  - {t: '2014-15', input: Fungicide, j: (not crop-specific), grade: as_reported, per: kg, median: 1500, purchases: 11, others: 15500}
+  - {t: '2021-22', input: Fungicide, j: (not crop-specific), grade: as_reported, per: kg, median: 15500, purchases: 54, others: 1500}
+  - {t: '2014-15', input: Seed, j: Sésame, grade: as_reported, per: kg, median: 21739.13, purchases: 9, others: 1500}
+  - {t: '2021-22', input: Seed, j: Sésame, grade: as_reported, per: kg, median: 1500, purchases: 5, others: 21739.13}

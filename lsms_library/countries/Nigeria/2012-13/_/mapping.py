@@ -1,8 +1,8 @@
 # Formatting Functions for Nigeria GHS-Panel 2012-13 (W2)
 #
 # Every callable defined or imported here becomes a formatting function for
-# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the two table hooks
-# below (`individual_education`, `shocks`).
+# BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the table hooks below
+# (`individual_education`, `shocks`, `food_consumed`).
 import os
 import re
 import sys
@@ -68,3 +68,48 @@ def shocks(df):
     """
     from nigeria_shocks import experienced_shocks
     return experienced_shocks(df, '2012-13')
+
+
+def food_consumed(df):
+    """Food eaten in seven days at both visits, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons': ('total', 'per capita', 'year', None, None),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons': {
+        'Basis, Period': ('annualisation-check',
+             'Ruling S4. The item columns sum to totcons. Separately, for '
+             'kerosene and firewood, item times hhsize matches the reported '
+             '30-day spending times 365/30 to 0.1% in over 97.5% of cases '
+             'with positive amounts in both files, at each visit.'),
+        'Prices': ('not-stated',
+             'no label or document says whether the amounts are deflated. '
+             'Kerosene and firewood are not; the food items were not checked. '
+             'The held file is a CSV and has no labels'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

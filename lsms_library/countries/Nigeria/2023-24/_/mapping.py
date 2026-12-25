@@ -224,6 +224,38 @@ def shocks(df):
     return experienced_shocks(out, '2023-24')
 
 
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons_adj': ('total', 'per capita', 'year', 'spatially and temporally adjusted', '2023'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons_adj': {
+        'Basis, Period, PriceBase': ('variable-label',
+             'Total cons exp, annual, pc, 2023 prices, spatio-temporal '
+             'adjustment within surve[y; cut at 80 characters]'),
+        'Prices': ('variable-label',
+             'the same label; reg_def_mean is the "Spatial price deflator, '
+             'average of two visits"'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
+
+
 def food_consumed(df):
     """Food eaten in seven days, by source (issue 2352).
 

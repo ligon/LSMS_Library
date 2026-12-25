@@ -2,6 +2,7 @@
 import ast
 import importlib.util
 from pathlib import Path
+import re
 import sys
 import warnings
 
@@ -78,6 +79,10 @@ def components(mw, h, wave='2013-14', half='single', positions=None, ref=None):
         row_positions=list(range(len(h))) if positions is None else positions)
 
 
+def plain(x):
+    return None if pd.isna(x) else x
+
+
 def oracle(h, wave, half, positions, ref):
     cropcol = 'ag_h0b' if wave == '2010-11' else 'ag_h0c' if wave == '2013-14' else 'crop_code'
     slots = list(SLOTS[half])
@@ -86,15 +91,17 @@ def oracle(h, wave, half, positions, ref):
     slots += [('ag_h38a', 'ag_h38b', None, 'gift')]
     expected = []
     for pos, (_, r) in zip(positions, h.iterrows()):
-        if pd.isna(r[cropcol]):
-            continue
         for q, u, v, kind in slots:
-            if q not in h or pd.isna(r[q]):
+            if q not in h:
                 continue
-            if v and (v not in h or pd.isna(r[v]) or r[v] == 0):
+            # A purchase needs a quantity or a payment, 0 included, and no crop name
+            # (rulings 2026-12-24, #2395); the others need a quantity and a crop.
+            if pd.isna(r[q]) and (v is None or v not in h or pd.isna(r[v])):
                 continue
-            unit = 'Unknown' if pd.isna(r[u]) else UNITS[r[u]]
-            expected.append((f'row:{ref}:{pos}/field:{q}', r[q], unit,
+            if v is None and pd.isna(r[cropcol]):
+                continue
+            unit = None if pd.isna(r[q]) else 'Unknown' if pd.isna(r[u]) else UNITS[r[u]]
+            expected.append((f'row:{ref}:{pos}/field:{q}', plain(r[q]), unit,
                              r[v] if v else pd.NA, kind, pos, q))
     return expected
 
@@ -116,8 +123,8 @@ def test_independent_source_row_field_oracle(mw, wave, half):
     got = components(mw, h, wave, half, positions)
     expected = oracle(h, wave, half, positions, source(mw, wave, half))
     assert got.index.get_level_values('input_obs').tolist() == [x[0] for x in expected]
-    assert got.Acquisition_quantity.tolist() == [x[1] for x in expected]
-    assert got.Acquisition_unit.tolist() == [x[2] for x in expected]
+    assert [plain(x) for x in got.Acquisition_quantity] == [x[1] for x in expected]
+    assert [plain(x) for x in got.Acquisition_unit] == [x[2] for x in expected]
     assert got.Acquisition_kind.tolist() == [x[4] for x in expected]
     assert got.Source_row.tolist() == [x[5] for x in expected]
     assert got.Component_field.tolist() == [x[6] for x in expected]
@@ -144,7 +151,7 @@ def test_independent_source_row_field_oracle(mw, wave, half):
 @pytest.mark.parametrize('quantity', [0., -2., 1.5, None])
 def test_literal_third_and_gift_flags_decoys(mw, flag, quantity):
     h = hframe(1)
-    h['ag_h16a'] = np.nan; h['ag_h26a'] = np.nan
+    h[['ag_h16a', 'ag_h19', 'ag_h26a', 'ag_h29']] = np.nan
     h['ag_h0c'] = 1
     for q, f in [('ag_h36a','ag_h34'), ('ag_h38a','ag_h37')]:
         h[q] = quantity; h[f] = flag
@@ -383,6 +390,13 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
     new.body.remove(imported)
     retired, = [n for n in old.body if getattr(n, 'name', None) == '_age_months']
     old.body.remove(retired)
+    # GH #2398: food factors join by a written list; the matcher by spelling is gone,
+    # with its name in the shared import.  Nothing else of that import changes.
+    retired, = [n for n in old.body if getattr(n, 'name', None) == 'conversion_table_matching']
+    old.body.remove(retired)
+    matcher, = [n for n in old.body if isinstance(n, ast.ImportFrom)
+                and any(a.name == 'conversion_table_matching_global' for a in n.names)]
+    matcher.names = [a for a in matcher.names if a.name != 'conversion_table_matching_global']
     # GH #1967 adds only literal keys and source paths at module scope.
     for name in ('BLANK_AREA_UNIT_KEY', 'PARTIAL_SUM_HOURS_KEY', '_PLOT_HOURS_SOURCES'):
         assignment, = [n for n in new.body if isinstance(n, ast.Assign)
@@ -466,6 +480,20 @@ if wave == '2024-25':
             # native H answers served as text in every wave, read only by
             # _seed_acquisition_block (already exempt above).
             '_H_TEXT_ACROSS_WAVES','_as_recorded_text'}
+    # GH #2395 (2026-12-24): the Module F and E purchase rows, appended after the seed rows.
+    added|={'INPUT_PURCHASE_ROLE','PURCHASE_AFTER_NO','_F_SLOTS','_F_2024_FIELDS',
+            '_MWI_F_UNIT_LABELS','_input_purchase_block','_append_input_purchases',
+            'COUPON_PURCHASE_ROLE','_E_SLOTS','_E_2024_FIELDS','_E_SEED_CROPS','_E_LISTED',
+            '_E_SEED_TEXTS','COUPON_SEED_FROM_TEXT','PURCHASE_LINE_NO_INPUT','_purchased_input',
+            'derive_coupon_seed_from_text','_purchase_amount','derive_purchase_line_no_input',
+            '_PURCHASE_SOURCES','_purchase_lines','inputs_purchase_line_no_input',
+            'inputs_coupon_seed_from_text',
+            # ... and the two corrections of their payments (ruling 2026-12-24).
+            'InputPaymentError','PAYMENT_IN_THOUSANDS','PAYMENTS_IN_THOUSANDS',
+            'COUPON_PURCHASE_REPEATED','_COUPON_PURCHASES_REPEATED','_PURCHASE_UNIT_KG','_as_reviewed',
+            'derive_payment_in_thousands','_same_purchase','derive_coupon_purchase_repeated',
+            '_correct_input_payments','_recorded_purchases','inputs_payment_in_thousands',
+            'inputs_coupon_purchase_repeated'}
     # GH #2195 (2026-12-21): the crop sentinel of a positive harvest with no crop code,
     # and the sidecar reference its production_obs names.  Read only by _harvest_block
     # (already exempt below) and the wave scripts.
@@ -476,8 +504,17 @@ if wave == '2024-25':
     # GH #2023 (2026-12-23): the panel's Visit 2 age, for the roster, working_age and
     # (first_stated_age) the anthropometry block compared above.
     added|={'first_stated_age','fill_visit_2_age'}
+    # GH #2011 / #2034 (2026-12-24): the check beside the household's own harvest value.
+    # Called only by assemble_crop_production (already exempt below).
+    added|={'VALUE_CHECK_FACTOR','VALUE_CHECK_MIN_ROWS','VALUE_CHECK_MAX_FAR_SHARE',
+            'harvest_value_check'}
     # GH #2398 (2026-12-23): drops empty food lines first; called by the food scripts only.
     added|={'recorded_food_lines'}
+    # ... and its join by written list, called by the food scripts only.
+    added|={'published_food_factors','attach_food_factors'}
+    # GH #2457 (2026-12-24): food units written as text; called by the 2019-20 food script only.
+    added|={'_specify_text','_states_metric_amount','specify_text_factors','attach_specify_factors',
+            'solid_volume_label'}
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,
@@ -529,7 +566,11 @@ def driver_inputs(wave,half):
     # row0 repeats at1; row2 equal projected payload but differs in unused field.
     h=h.iloc[[0,0,0,2]].reset_index(drop=True);h['unused']=['a','a','b','c']
     h['ag_h0b']=1;h['ag_h0c']=1;h['crop_code']=1
-    return d,g,h
+    # GH #2395: one purchase, entered twice.
+    f=pd.DataFrame({hh:['h','h'],'ag_f0b':102,'ag_f0c':4,'ag_f0d':4,'ag_f04':1,
+                    'ag_f16a':50.,'ag_f16b':2,'ag_f19':900.})
+    e=pd.DataFrame({hh:['h','h'],'ag_e06':1,'ag_e07':4,'ag_e08a':50.,'ag_e08b':2,'ag_e15':500.})
+    return d,g,h,f,e
 
 
 def run_driver(mw,monkeypatch,wave,baseline=False):
@@ -542,9 +583,9 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
     def invented_reader(path,**kwargs):
         assert kwargs=={'convert_categoricals':False}
         part='Cross_Sectional' if 'Cross_Sectional' in path else 'Panel' if 'Panel/' in path else 'Full_Sample' if wave=='2010-11' else 'single'
-        d,g,h=driver_inputs(wave,part)
-        kind='d' if 'mod_d' in path.lower() else 'g' if 'mod_g' in path.lower() else 'h'
-        result={'d':d,'g':g,'h':h}[kind]
+        d,g,h,f,e=driver_inputs(wave,part)
+        kind=re.search('mod_([dghfe])',path.lower())[1]
+        result={'d':d,'g':g,'h':h,'f':f,'e':e}[kind]
         seen.append((part,kind));original[part]=h.copy(deep=True)
         return result.copy(deep=True)
     def invented_restricted(path,usecols):
@@ -571,10 +612,19 @@ def run_driver(mw,monkeypatch,wave,baseline=False):
 def test_actual_extracted_driver_assembly_and_write_boundary(mw,monkeypatch,wave):
     old,raw,reads=run_driver(mw,monkeypatch,wave,baseline=True)
     new,raw2,reads2=run_driver(mw,monkeypatch,wave)
-    assert reads==reads2
+    assert reads==[x for x in reads2 if x[1] not in ('f','e')]
+    # GH #2395: the Module F rows come after, then Module E's; 2010-11 drops the repeated record.
+    halves=[x[0] for x in reads2 if x[1]=='f']
+    assert halves==list(raw2)==[x[0] for x in reads2 if x[1]=='e']
+    for role,paid in (('reported_E_coupon_purchase',500),('reported_F_purchase',900)):
+        bought=new[new.Carrier_role.eq(role).fillna(False)]
+        assert len(bought)==len(halves)*(1 if wave=='2010-11' else 2)
+        assert bought.Value_purchased.eq(paid).all() and bought.index.equals(new.index[-len(bought):])
+        new=new.iloc[:-len(bought)]
     exact(new.loc[old.index,old.columns],old)
     extra=new.iloc[len(old):]
     assert extra[list(old)].isna().all().all()
+    pd.testing.assert_series_equal(extra.Value_purchased,extra.Acquisition_value,check_names=False)
     expected=[]
     for half,h in raw2.items():
         positions=np.arange(len(h))
@@ -676,6 +726,8 @@ def test_an_empty_native_h_column_is_dropped_only_while_blank_in_the_file(mw, co
     wave, half = H_EMPTY_IN_RELEASE.get(col, ('2010-11', 'Full_Sample'))
     h = hframe()
     h[col] = np.array(values, dtype=object)   # positional: hframe's index is [44] * n
+    # The last row names no crop and, here, buys nothing, so no row carries it.
+    h.iloc[-1, [h.columns.get_loc(c) for q in SLOTS['Full_Sample'] for c in (q[0], q[2])]] = np.nan
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = components(mw, h, wave, half)

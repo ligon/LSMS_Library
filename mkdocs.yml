@@ -71,14 +71,18 @@ nav:
       - Recall Windows & Periods: guide/recall.md
       - Meals Away from Home: guide/food-away.md
       - Planted Area by Crop: guide/plantings.md
+      - Crop Input Costs: guide/crop-expenditures.md
       - Consumption Aggregates: guide/consumption.md
       - Non-Food Spending: guide/nonfood-expenditures.md
       - Market Prices: guide/market-prices.md
+      - Planned Crop Sales: guide/planned-crop-sales.md
       - Feature: guide/feature.md
       - Prices and international units: guide/metrology.md
       - Caching: guide/caching.md
       - Panel Data: guide/panel-data.md
+      - Where Households Live: guide/household-residence.md
       - Niger Parcels 2011-15: guide/niger-parcels.md
+      - Tanzania Plots 2019-21: guide/tanzania-plots.md
       - Coverage Matrix: guide/coverage.md
       - Population Record: guide/population.md
       - Derived Values: guide/derivations.md

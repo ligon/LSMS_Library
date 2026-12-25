@@ -27,7 +27,7 @@ import sys
 import warnings
 from decimal import Decimal, InvalidOperation
 sys.path.append('../../../_/')
-from lsms_library.local_tools import conversion_table_matching_global, format_id, melt_visit_intervals
+from lsms_library.local_tools import format_id, melt_visit_intervals
 from lsms_library.local_tools import age_in_months
 
 
@@ -586,16 +586,156 @@ def recorded_food_lines(df):
     leaves the table as it is and the build shorter.  A line with only a
     quantity consumed is such a line.
 
-    The matching of food names to the factor files now sees only the foods on
-    kept lines.  Today that is every food, in every wave.
+    Steps after this one see only the foods on kept lines; today that is every
+    food of the wave.  The factor join does not depend on it: names join by the
+    wave's written list (:func:`published_food_factors`), one food at a time.
     """
     amounts = df[['quantity_bought', 'quantity_produced', 'quantity_gifted', 'expenditure']]
     return df[(amounts > 0).any(axis=1)]
 
 
-def conversion_table_matching(df, conversions, conversion_label_name, num_matches=3, cutoff=0.6):
-    return conversion_table_matching_global(df, conversions, conversion_label_name,
-                                            num_matches=num_matches, cutoff=cutoff)
+def published_food_factors(factors, items, by='item'):
+    """Published kilograms per unit, keyed as the household file asks for them.
+
+    ``factors`` is the published table (columns ``region``, ``item_name``,
+    ``unit_code``, ``factor``).  ``items`` is the wave's written list,
+    ``<wave>/_/kg_factor_items.csv``: one row per household food and the
+    published food it reads (GH #2398).  A row with an empty ``factor_item``
+    says the food has none; a row with an empty ``item`` says no household
+    food reads that published entry.  ``units``, where given, restricts the
+    row to those unit codes.
+
+    Returns a Series indexed ``(region, <by>, unit)``, with unit codes in the
+    one form :func:`_norm_unit_code` gives.  Raises if the list and the
+    published table name different foods, or if two published cells would
+    answer one household line.
+    """
+    items = items.astype('string')
+    named = set(items['factor_item'].dropna())
+    published = set(factors['item_name'].astype('string'))
+    if named != published:
+        raise ValueError('kg_factor_items.csv and the published factors differ on '
+                         f'{sorted(named ^ published)}')
+    rows = []
+    for row in items.dropna(subset=['item', 'factor_item']).itertuples(index=False):
+        cells = factors[factors['item_name'].astype('string') == row.factor_item]
+        unit = cells['unit_code'].map(_norm_unit_code)
+        if pd.notna(row.units):
+            unit = unit.where(unit.isin([_norm_unit_code(u) for u in row.units.split()]))
+        rows.append(pd.DataFrame({'region': cells['region'].astype('string'),
+                                  by: getattr(row, by), 'unit': unit,
+                                  'factor': cells['factor']}))
+    out = (pd.concat(rows).dropna(subset=['unit'])
+           .set_index(['region', by, 'unit'])['factor'])
+    if out.index.has_duplicates:
+        raise ValueError('two published factors for one food, region and unit: '
+                         f'{sorted(set(out.index[out.index.duplicated()]))[:5]}')
+    return out
+
+
+def attach_food_factors(df, table, items, by='item', food='i'):
+    """Add ``cfactor_<source>``: the published kilograms per unit of each line.
+
+    ``table`` comes from :func:`published_food_factors`; ``food`` names the
+    column of ``df`` its ``by`` level is compared with, ``m`` the region.  The
+    raw ``unitcode_<source>`` columns are read, never rewritten: 2013-14 pads
+    its codes ('09', '06B'), the other waves and the published tables do not.
+    Raises on a household food the wave's list does not name.
+    """
+    foods = df[food].astype('string')
+    unlisted = set(foods.dropna()) - set(items[by].astype('string').dropna()) - {'Nan'}
+    if unlisted:
+        raise ValueError(f'foods missing from kg_factor_items.csv: {sorted(unlisted)}')
+    region = df['m'].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        unit = df[f'unitcode_{src}'].map(_norm_unit_code).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, unit], names=table.index.names)
+        df[f'cfactor_{src}'] = table.reindex(key).to_numpy()
+    return df
+
+
+def _specify_text(value):
+    """An other-specify text for comparison: case, spaces and brackets aside.
+
+    'Pail (Small)' and 'PAIL SMALL' are one unit; 'PAILS' and 'PAIL' are two.
+    """
+    return pd.NA if pd.isna(value) else re.sub(r'[()\s]+', '', str(value).upper()).strip('.')
+
+
+def _states_metric_amount(label):
+    """Does the library read kilograms off this unit label ('Grams', '50 Kg')?"""
+    from lsms_library.transformations import KNOWN_METRIC, _parse_explicit_metric
+    if pd.isna(label):
+        return False
+    return (str(label).strip().lower() in KNOWN_METRIC
+            or _metric_kg_factor(label) is not None
+            or _parse_explicit_metric(label) is not None)
+
+
+def specify_text_factors(factors, items, by='item'):
+    """Published factors keyed by what an OTHER (SPECIFY) line wrote.
+
+    The IHS5 file prints code 23 once per specify text (``Otherunit``), not
+    once per food.  Returns two Series like :func:`published_food_factors`'s,
+    whose ``unit`` level is a text: the file's own code-23 texts, and the names
+    of the units that have their own code.  A name printed with two codes for
+    one food and region is left out of the second.
+    """
+    other = is_other_specify_code(factors['unit_code'])
+    text = factors['Otherunit'].map(_specify_text).where(other)
+    name = factors['unit_name'].map(_specify_text).mask(other)
+    twice = factors.assign(name=name)[name.notna()].duplicated(['region', 'item_name', 'name'], keep=False)
+    name = name.mask(twice.reindex(name.index, fill_value=False))
+    return tuple(published_food_factors(factors.assign(unit_code=key), items, by=by)
+                 for key in (text, name))
+
+
+def attach_specify_factors(df, by_text, by_name, food='i'):
+    """``cfactor_<source>`` of code-23 lines, from the text the line wrote.
+
+    In order: the file's figure for this text; for a text that states a metric
+    amount none, so that the library reads the label; the figure of the unit
+    with this name; otherwise none (GH #2457, decision B).  There is no average
+    over texts: it gave soya flour in grams the weight of a bucket.
+    Call it before :func:`handling_unusual_units`, which rewrites the texts.
+    """
+    region, foods = df['m'].astype('string'), df[food].astype('string')
+    for src in ('consumed', 'bought', 'produced', 'gifted'):
+        other = is_other_specify_code(df[f'unitcode_{src}']).to_numpy()
+        text = df[f'unitsdetail_{src}'].map(_specify_text).astype('string')
+        key = pd.MultiIndex.from_arrays([region, foods, text], names=by_text.index.names)
+        own = by_text.reindex(key).to_numpy(dtype=float)
+        name = by_name.reindex(key).to_numpy(dtype=float)
+        metric = (df[f'unitsdetail_{src}'].map(_clean_freetext_unit)
+                  .map(_states_metric_amount).to_numpy(dtype=bool))
+        by_rule = np.where(np.isnan(own), np.where(metric, np.nan, name), own)
+        df[f'cfactor_{src}'] = np.where(other, by_rule, df[f'cfactor_{src}'].to_numpy(dtype=float))
+    return df
+
+
+def solid_volume_label(text):
+    """A volume text as a unit that is not read as a weight ('5L BUCKET' -> 'BUCKET (LITRES: 5)').
+
+    The library counts a litre as a kilogram.  A volume of flour or fish has no known weight
+    (GH #2457, rule 3), so the label keeps the volume in a form that the reader leaves alone.
+    A text that states no volume, or also a weight, comes back unchanged.
+    """
+    from lsms_library.transformations import _FLUID_UNITS, _parse_explicit_metric
+    label = _clean_freetext_unit(text)
+    if pd.isna(label):
+        return text
+    label = str(label).strip().upper()
+    if label.lower() in _FLUID_UNITS:
+        return f'{label} (VOLUME)'
+    if (_parse_explicit_metric(label) is None
+            or _parse_explicit_metric(label, volume_as_mass=False) is not None):
+        return text
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*(M?L\w*|MILLI\w*)', label)
+    if m is None:
+        return text
+    unit = 'MILLILITRES' if m.group(2).startswith(('ML', 'MI')) else 'LITRES'
+    rest = (label[:m.start()] + ' ' + label[m.end():]).strip(' ()') or 'VOLUME'
+    return f'{rest} ({unit}: {m.group(1)})'
 
 
 # ---- Food-label normalization & harmonize_food application ----------------
@@ -1684,7 +1824,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
                    plant_m=None, plant_y=None, harv_m=None, intercrop=None,
                    perennial=False, t=None, unit_text=None, crop_text=None,
                    crop_text_reason=None, source_ref=None, condition_native=None,
-                   condition_native_labels=None):
+                   condition_native_labels=None, value=None):
     """Reshape one harvest module (G or P) to canonical long rows.
 
     All keyword args are RAW column names in ``df`` (or None when the
@@ -1708,6 +1848,11 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     COLUMN as the file's label, never on the ``condition`` level, which stays
     ``unknown_condition`` for every P row.  A blank answer, a Module G row and a wave that
     did not ask (2010-11, 2013-14) are NA.
+
+    ``value`` is Module G's ``ag_g13_1`` (2019-20 and 2024-25 only; GH #2011), the
+    household's estimate in kwacha of what the line's harvest is worth, served as
+    ``Value_harvested`` exactly as entered: a 0 stays 0, a blank stays NA.  A module or
+    wave that does not ask passes None and is NA.  A named column the file lacks raises.
 
     ``unit_text`` is the module's own unit specify-text column (2016-17 /
     2019-20: ``ag_g13b_oth`` for G, ``ag_p09b_oth`` for P).  Where given, a
@@ -1768,6 +1913,11 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     quantity = (pd.to_numeric(df[qty], errors='coerce').astype('Float64')
                 if qty is not None and qty in df.columns
                 else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+
+    # GH #2011: as entered; text in the answer is an error, not a blank.
+    value_harvested = (pd.to_numeric(df[value], errors='raise').astype('Float64')
+                       if value is not None
+                       else pd.Series(pd.NA, index=df.index, dtype='Float64'))
 
     # GH #2195: a positive harvest on a line with no crop code keeps its row.
     no_code = (pd.isna(np.asarray(crop_label, dtype=object))
@@ -1836,6 +1986,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
         'intercropped':   intercropped.values,
         'perennial':      pd.array([perennial] * len(df), dtype='boolean'),
         'condition_native': native_condition.values,
+        'Value_harvested': value_harvested.values,
     })
     # Drop rows with no crop identity (crop code missing) — not a planted
     # item.  Keep rows with a crop even if Quantity is NaN (reported "no
@@ -2569,6 +2720,9 @@ def _consolidate_harvest(harvest_pieces):
     if 'condition_native' not in harv:
         harv['condition_native'] = pd.NA
     harv['condition_native'] = harv['condition_native'].astype('string')
+    if 'Value_harvested' not in harv:
+        harv['Value_harvested'] = pd.NA
+    harv['Value_harvested'] = harv['Value_harvested'].astype('Float64')
     keys = ['i', 'plot_id', 'crop', 'u', 'condition', '_crop_code',
             'production_obs']
     grouped = harv.groupby(keys, as_index=False, dropna=False)
@@ -2596,6 +2750,12 @@ def _consolidate_harvest(harvest_pieces):
     mixed = states['condition_native'].gt(1).to_numpy()
     differ = answers['condition_native'].gt(1).to_numpy()
     out['condition_native'] = first['condition_native'].astype('string').mask(mixed, pd.NA).array
+    # GH #2011: the summed lines' estimated values add as their quantities do, and a
+    # group with no recorded value stays NA.
+    worth = grouped['Value_harvested'].sum(min_count=1)
+    if not out[keys].equals(worth[keys]):                  # pragma: no cover
+        raise AssertionError('_consolidate_harvest: group order differs between reducers')
+    out['Value_harvested'] = worth['Value_harvested'].array
     lines = grouped.size()['size'].to_numpy()
     out.attrs['condition_native_mixed'] = {
         'groups_answers_differ': int(differ.sum()),
@@ -2754,6 +2914,8 @@ def _farm_level_sales(t, decisions, harv=None):
         'crop_variety': _map_codes(code, _malawi_code_map(_VARIETY_TABLE)),
         # A harvest answer: a sale states none (GH #2193).
         'condition_native': pd.Series(pd.NA, index=sale.index, dtype='string'),
+        # The value of a harvest: this row has none (GH #2011).
+        'Value_harvested': pd.Series(pd.NA, index=sale.index, dtype='Float64'),
         'planting_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'harvest_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
         'intercropped': pd.Series(pd.NA, index=sale.index, dtype='boolean'),
@@ -2779,6 +2941,65 @@ def _farm_level_sales(t, decisions, harv=None):
     return out, tally
 
 
+#: GH #2034 (proposed rule, for the maintainer to confirm; CONTENTS.org has the counts).
+#: Ordinary amounts and far too low ones form two groups, with few rows between about
+#: 1/60 and 1/18 of the cell's median: 1/30 lies there.
+VALUE_CHECK_FACTOR = 30
+VALUE_CHECK_MIN_ROWS = 30
+#: A cell with a larger share of rows this far from its median, on either side, may
+#: have its median in the wrong group.  No cell of 2019-20 or 2024-25 has one.
+VALUE_CHECK_MAX_FAR_SHARE = 0.30
+
+
+def harvest_value_check(rows):
+    """``Value_harvested_check`` for one wave's rows (GH #2034).  Marks, never edits.
+
+    Each row with a positive ``Value_harvested`` and ``Quantity`` has its value per
+    unit compared with the median of its cell: the rows of the same wave, crop and
+    unit ``u``, both files of the wave together, the low rows included.
+
+    ``low_per_unit``
+        below 1/``VALUE_CHECK_FACTOR`` of the median, value and count differ;
+    ``low_per_unit_equals_count``
+        below it, and the value is the same number as the count;
+    ``not_judged``
+        no usable median: under ``VALUE_CHECK_MIN_ROWS`` such rows in the cell, a unit
+        that names none ('Other (Specify)' or missing), or a share above
+        ``VALUE_CHECK_MAX_FAR_SHARE`` of the cell more than the factor away from its
+        median, on either side.
+
+    NA is not marked, which is not verified.  A value equal to its count is NA when it is
+    not low, so equality alone is no mark; so is a value far ABOVE the median, and
+    a recorded 0, which the value itself shows.  A mark says that value and count do not
+    fit together, not which of them is wrong.
+
+    A row's mark depends on its wave's other rows.  It is computed once, when the wave
+    is built, from every row of that wave and of no other, so a request for one wave
+    carries the marks of a request for all.
+    """
+    value = pd.to_numeric(rows['Value_harvested'], errors='coerce').astype('float64')
+    count = pd.to_numeric(rows['Quantity'], errors='coerce').astype('float64')
+    pair = (value.gt(0) & count.gt(0)).to_numpy()
+    out = pd.Series(pd.NA, index=rows.index, dtype='string')
+    if not pair.any():
+        return out
+    d = pd.DataFrame({'crop': rows['crop'].astype('string').to_numpy(dtype=object),
+                      'u': rows['u'].astype('string').to_numpy(dtype=object),
+                      'price': (value / count).to_numpy()})[pair]
+    cells = d.groupby(['crop', 'u'], dropna=False)['price']
+    ratio = d['price'] / cells.transform('median')
+    low = ratio < 1 / VALUE_CHECK_FACTOR
+    far = low | (ratio > VALUE_CHECK_FACTOR)
+    share = far.astype(float).groupby([d['crop'], d['u']], dropna=False).transform('mean')
+    judged = (cells.transform('size').ge(VALUE_CHECK_MIN_ROWS) & share.le(VALUE_CHECK_MAX_FAR_SHARE)
+              & d['u'].notna() & d['u'].ne('Other (Specify)'))
+    equal = (value == count).to_numpy()[pair]
+    word = np.where(~judged, 'not_judged', np.where(
+        low & equal, 'low_per_unit_equals_count', np.where(low, 'low_per_unit', None)))
+    out.iloc[np.flatnonzero(pair)] = pd.array(word, dtype='string')
+    return out
+
+
 def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_unit_sales=True,
                              preserve_attached_sale_masks=False):
     """Combine reshaped harvest (_harvest_block) and sale (_sale_block)
@@ -2800,7 +3021,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     Returns
     -------
     pd.DataFrame indexed (t, i, plot, crop) with columns Quantity, u,
-    condition, production_obs, Quantity_sold, Value_sold, Derivation,
+    condition, production_obs, Value_harvested, Value_harvested_check,
+    Quantity_sold, Value_sold, Derivation,
     planting_month, harvest_month, intercropped, perennial.  Quantities and values remain
     reported; attachment/basis interpretation may be derived by the ladder
     below. The reported harvest condition is preserved. ``u``, ``condition``
@@ -2967,6 +3189,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     named = harv.pop(_CROP_TEXT_WITNESS).to_numpy(dtype=bool)
     harv['Derivation'] = union_derivation_key(harv['Derivation'], named,
                                               CROP_TEXT_KEYS['crop_production'])
+
+    harv['Value_harvested_check'] = harvest_value_check(harv)
 
     out = harv.set_index(['t', 'i', 'plot_id', 'crop'])
     # Readable by a test without parsing a warning message.  It does NOT
@@ -3270,7 +3494,8 @@ def _crop_pieces(wave):
                            intercrop='ag_g01', perennial=False, t=wave,
                            unit_text=h.get('gtext'), crop_text=crop_text,
                            crop_text_reason=crop_reason,
-                           source_ref=crop_source_fingerprint(d / h['g'], script_path=__file__)),
+                           source_ref=crop_source_fingerprint(d / h['g'], script_path=__file__),
+                           value='ag_g13_1' if 'ag_g13_1' in g.columns else None),
             _harvest_block(p, hhid='hhid', plotkey=h['pplot'], cropcode=pcrop,
                            qty='ag_p09a', unit='ag_p09b', plant_y='ag_p04',
                            harv_m='ag_p06c', perennial=True, t=wave,
@@ -4764,7 +4989,8 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
 
     Reuse the historical bindings and the closed 2024-25 H07/H38 binding
     (ledgers 1190-selected-farm-carrier and 1275-malawi-plot-inputs, §§2–5).
-    First/second purchases retain their own nonzero recorded-value gate;
+    A first/second purchase is a row where it records a quantity or a payment, and a
+    payment of 0 is 0 (rulings 2026-12-24, #2395; 2026-11-10 asked for one above 0);
     gift and third quantities retain contradictory/missing flags. No reduction.
     Raw H scalars stay under their native names, including source answers whose
     semantic binding is unresolved. H36_1 payers and transport are never values.
@@ -4821,13 +5047,15 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
         quantity = pd.to_numeric(raw[qcol], errors='coerce').astype('Float64')
         value = (pd.to_numeric(raw[vcol], errors='coerce').astype('Float64')
                  if vcol in raw else pd.Series(pd.NA, index=raw.index, dtype='Float64'))
-        keep = native.notna() & quantity.notna()
-        if vcol is not None:
-            keep &= value.notna() & value.ne(0)
+        # Two 2010-11 payments name no crop: they are served as unknown_crop.
+        keep = quantity.notna() | value.notna()
+        if vcol is None:
+            keep &= native.notna()
         codes = (_int_codes(raw[ucol]) if ucol in raw
                  else pd.Series(pd.NA, index=raw.index, dtype='Int64'))
         unit = codes.map(_MWI_PURCH_UNIT_LABELS).astype('string')
         unit = unit.fillna('Seed unit code ' + codes.astype('string')).fillna(U_UNKNOWN)
+        unit = unit.where(quantity.notna())
         status = ('held_v01_field_binding' if modern
                   else 'existing_field_binding;raw_source_answers_uninterpreted')
         if t == '2013-14':
@@ -4844,7 +5072,7 @@ def _seed_acquisition_block(df, *, t, source_ref, source_half, row_positions):
             'input_obs': 'row:' + source_ref + ':' + positions.astype('string') + '/field:' + qcol,
             'Carrier_role': SEED_ACQUISITION_ROLE,
             'Acquisition_quantity': quantity, 'Acquisition_unit': unit,
-            'Acquisition_value': value, 'Acquisition_kind': kind,
+            'Acquisition_value': value, 'Value_purchased': value, 'Acquisition_kind': kind,
             'Acquisition_flag': _use_answer(raw, flag),
             'Acquisition_source': raw[source].astype('string') if source in raw else pd.NA,
             'Source_path': path, 'Source_sidecar_sha256': source_ref.rsplit(':', 1)[1],
@@ -4907,6 +5135,372 @@ def _append_seed_acquisitions(legacy, components):
         extra[name] = legacy[name].iloc[:0].reindex(extra.index)
     out = pd.concat([legacy, extra])
     out.attrs = dict(legacy.attrs)
+    return out
+
+
+#: ``Carrier_role`` of a purchase of fertilizer, manure or chemicals without a coupon
+#: (Module F, #2395).
+INPUT_PURCHASE_ROLE = 'reported_F_purchase'
+
+#: ``Carrier_role`` of a purchase with a coupon (Module E; in 2024-25 through the
+#: Affordable Inputs Programme).  Its payment is a SUBSIDISED price, not a market price:
+#: leave this role out before valuing inputs (ruling 2026-12-24, #2395).
+COUPON_PURCHASE_ROLE = 'reported_E_coupon_purchase'
+
+#: ``Binding_status`` of a purchase recorded after "No, did not buy" (#2006's rule).
+PURCHASE_AFTER_NO = 'recorded_after_No_to_purchase'
+
+#: Module F's purchase sources: quantity, unit, value.  F07/F10 is the cross-section's
+#: one source; F16, F26 and F36 are the panel's three, and the third has no value question.
+_F_SLOTS = (('ag_f07a', 'ag_f07b', 'ag_f10'), ('ag_f16a', 'ag_f16b', 'ag_f19'),
+            ('ag_f26a', 'ag_f26b', 'ag_f29'), ('ag_f36a', 'ag_f36b', None))
+_F_2024_FIELDS = ('ag_f0c', 'ag_f04', 'ag_f07a', 'ag_f07b', 'ag_f10')
+
+#: Module E's.  E15 is what was paid to redeem the coupon; bribes (E15_1), transport and
+#: the price of the coupon itself are other questions.  In 2024-25 the release prints the
+#: bribes question as E15's label; its questionnaire does not.
+_E_SLOTS = (('ag_e08a', 'ag_e08b', 'ag_e15'),)
+_E_2024_FIELDS = ('input_id', 'ag_e08a', 'ag_e08b', 'ag_e15')
+
+#: Units of Modules E and F, in the spellings ``u`` is served in.
+_MWI_F_UNIT_LABELS = {**_MWI_FERT_UNIT_LABELS, **_MWI_ORGANIC_UNIT_LABELS,
+                      8: 'Liter', 9: 'Milliliter'}
+
+#: Module E seed codes, each with a harmonize_crop code of its crop.  Its other codes are
+#: harmonize_input's, but NOT 20: rice seed here, manure there.
+_E_SEED_CROPS = {12: 2, 13: 37, 15: 3, 16: 34, 17: 16, 18: 35, 19: 36, 20: 26, 22: 32}
+
+#: The input codes on each wave's own Module E list.  2013-14 has 19 lines with another
+#: number, 16 of them the coupon's type (10, 11), which is a chemical in 2010-11.
+_E_LISTED = {'2010-11': tuple(range(1, 14)), '2024-25': (1, 4, 12, 15, 20, 22),
+             **dict.fromkeys(('2013-14', '2016-17', '2019-20'), (1, 4, 6, 12, 15, 16, 17, 18, 19))}
+
+#: 2010-11 has no code for legume seed: 187 lines are 14, "Other chemical (specify)", with
+#: one of these texts.
+_E_SEED_TEXTS = {'SOY BEANS SEED': 35, 'GROUNDNUTS SEED': 16, 'BEANS SEED': 34,
+                 'PIGEON PEAS SEED': 36}
+
+COUPON_SEED_FROM_TEXT = 'Malawi::plot_inputs::coupon-seed-from-text'
+PURCHASE_LINE_NO_INPUT = 'Malawi::plot_inputs::purchase-line-no-input'
+
+
+def derive_coupon_seed_from_text(df):
+    """harmonize_crop code of a 2010-11 coupon line (E07 = 14) whose text names a seed."""
+    if 'ag_e07_os' not in df:
+        return pd.Series(pd.NA, index=df.index, dtype='Int64')
+    text = df['ag_e07_os'].astype('string').str.strip().str.upper()
+    return text.map(_E_SEED_TEXTS).astype('Int64').where(_int_codes(df['ag_e07']).eq(14))
+
+
+def _purchased_input(raw, code, *, t, coupon):
+    """(input, crop) labels of each line; the input is missing where the line names none."""
+    codes = _int_codes(pd.Series(code).reset_index(drop=True))
+    if not coupon:
+        return _input_labels(codes.replace(0, _MWI_INPUT_ORGANIC)), NOT_CROP_SPECIFIC
+    codes = codes.where(codes.isin(_E_LISTED[t]))
+    crop = codes.map(_E_SEED_CROPS).astype('Int64').fillna(derive_coupon_seed_from_text(raw))
+    label = _input_labels(codes.where(codes.lt(12))).mask(crop.notna(), 'Seed')
+    crop = crop.map(_malawi_code_map('harmonize_crop')).astype('string')
+    return label, crop.fillna(NOT_CROP_SPECIFIC)
+
+
+def _purchase_amount(raw, column):
+    if column not in raw:
+        return pd.Series(pd.NA, index=raw.index, dtype='Float64')
+    return pd.to_numeric(raw[column], errors='coerce').astype('Float64')
+
+
+def _input_purchase_block(df, *, t, source_ref, row_positions, code, coupon=False):
+    """Purchases of inputs: Module F without a coupon, Module E with one (#2395).
+
+    One ``Farm-level`` row per recorded purchase (household, input, source), because the
+    survey asks what the household bought and not for which plot.  Nothing is summed or
+    split: the household's total is the sum of its rows.  ``Quantity`` is missing, since
+    the amount used is Module D's (seed: G's).  A blank payment is missing and a recorded
+    0 is 0.  A coupon purchase is never on a row with one without a coupon.
+
+    A source enters where it records a quantity or a value; a Module F line that says
+    "Yes" (F04) and records nothing gives one row on its first source.  ``Purchased`` is
+    F04 as answered; for a coupon it is True, unless the household said it did not redeem
+    the coupon (E06, 2016-17).  A purchase after such a "No" is marked
+    :data:`PURCHASE_AFTER_NO`.  ``code`` is the input code, 0 for organic; a line that
+    names no input makes no row (:func:`derive_purchase_line_no_input`).  ``input_obs``
+    names the release row and the quantity field.
+    """
+    from lsms_library.transformations import U_UNKNOWN
+
+    raw = df.reset_index(drop=True)
+    label, crop = _purchased_input(raw, code, t=t, coupon=coupon)
+    slots = [s for s in (_E_SLOTS if coupon else _F_SLOTS) if s[0] in raw]
+    recorded = pd.DataFrame({q: _purchase_amount(raw, q).notna() | _purchase_amount(raw, v).notna()
+                             for q, _, v in slots})
+    if coupon:
+        # In 2010-11 E06 is a number of coupons, not a yes or no.
+        bought = _use_answer(raw, 'ag_e06' if t in ('2016-17', '2019-20') else None).fillna(True)
+    else:
+        bought = _use_answer(raw, 'ag_f04')
+        recorded[slots[0][0]] |= bought.fillna(False).astype(bool) & ~recorded.any(axis=1)
+    pieces = []
+    for q, u, v in slots:
+        unit = _int_codes(raw[u])
+        name = unit.map(_MWI_F_UNIT_LABELS).astype('string')
+        name = name.fillna('Input unit code ' + unit.astype('string'))
+        name = name.fillna(U_UNKNOWN).where(_purchase_amount(raw, q).notna())
+        piece = pd.DataFrame({
+            't': t, 'i': raw['hhid'].astype('string'), 'plot_id': 'Farm-level',
+            'input': label, 'crop': crop, 'u': U_UNKNOWN,
+            'input_obs': [f'row:{source_ref}:{p}/field:{q}' for p in row_positions],
+            'Purchased': bought, 'Quantity_purchased': _purchase_amount(raw, q),
+            'Unit_purchased': name, 'Value_purchased': _purchase_amount(raw, v),
+            'Carrier_role': COUPON_PURCHASE_ROLE if coupon else INPUT_PURCHASE_ROLE,
+            'Binding_status': pd.Series(PURCHASE_AFTER_NO, index=raw.index, dtype='string')
+                                .where(bought.eq(False).fillna(False).astype(bool)),
+        })
+        if coupon:
+            piece['Derivation'] = pd.Series(COUPON_SEED_FROM_TEXT, index=raw.index, dtype='string') \
+                .where(derive_coupon_seed_from_text(raw).notna())
+        pieces.append(piece[recorded[q] & label.notna()])
+    out = pd.concat(pieces, ignore_index=True)
+    keys = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
+    if out['i'].isna().any():
+        raise ValueError('Malawi input purchase lacks household identity')
+    return out.astype({k: 'string' for k in keys}).set_index(keys)
+
+
+def derive_purchase_line_no_input(df, *, t, code, coupon):
+    """True where a Module E or F line records a purchase but names no input."""
+    raw = df.reset_index(drop=True)
+    label, _ = _purchased_input(raw, code, t=t, coupon=coupon)
+    amounts = [_purchase_amount(raw, c) for s in (_E_SLOTS if coupon else _F_SLOTS)
+               for c in (s[0], s[2]) if c in raw]
+    return pd.concat(amounts, axis=1).notna().any(axis=1) & label.isna()
+
+
+#: The purchase files, as the wave scripts read them: (household field, prefix, F, E, H).  H
+#: is here only for the waves where :data:`PAYMENTS_IN_THOUSANDS` names seed.
+_PURCHASE_SOURCES = {
+    '2010-11': (('case_id', '', 'Full_Sample/Agriculture/ag_mod_f.dta',
+                 'Full_Sample/Agriculture/ag_mod_e.dta'),),
+    '2013-14': (('y2_hhid', '', 'AG_MOD_F_13.dta', 'AG_MOD_E2_13.dta'),),
+    '2016-17': (('case_id', 'cs-17-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y3_hhid', '', 'Panel/ag_mod_f_16.dta', 'Panel/ag_mod_e2_16.dta', 'Panel/ag_mod_h_16.dta')),
+    '2019-20': (('case_id', 'cs-19-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y4_hhid', '', 'Panel/ag_mod_f_19.dta', 'Panel/ag_mod_e2_19.dta', 'Panel/ag_mod_h_19.dta')),
+    '2024-25': (('case_id', 'cs-24-', 'Cross_Sectional/ag_mod_f.dta', 'Cross_Sectional/ag_mod_e2.dta',
+                 'Cross_Sectional/ag_mod_h.dta'),
+                ('y5_hhid', '', 'Panel/ag_mod_f_24.dta', 'Panel/ag_mod_e2_24.dta', 'Panel/ag_mod_h_24.dta')),
+}
+
+
+def _purchase_lines(wave, modules='FE'):
+    """((t, i, input_obs)-indexed source lines, code, module) of each purchase file, without the
+    exact repeats of 2010-11 and the 2024-25 interviews that the cross-section also holds."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    data = countries_root() / 'Malawi' / wave / 'Data'
+    for hhid, prefix, *files in _PURCHASE_SOURCES[wave]:
+        for module, name in zip('FEH', files):
+            if module not in modules:
+                continue
+            raw = get_dataframe(str(data / name), convert_categoricals=False)
+            ident = raw[hhid].map(format_id).astype('string')
+            keep = ~ident.isin(ihps24_refreshed() if hhid == 'y5_hhid' else ())
+            if wave == '2010-11':
+                keep &= ~raw.duplicated()
+            reference = _seed_source_reference(data / name)
+            raw = raw.assign(t=wave, i=prefix + ident, source=name,
+                             input_obs=[f'row:{reference}:{p}' for p in range(len(raw))])[keep]
+            code = raw[next(c for c in ('ag_f0d', 'ag_f0c', 'input_id', 'ag_e07', 'crop_code') if c in raw)]
+            if wave == '2013-14' and module == 'F':
+                code = code.mask(raw['ag_f0b'].eq(101), 0)
+            yield raw.set_index(['t', 'i', 'input_obs']), code.to_numpy(), module
+
+
+def inputs_purchase_line_no_input(wave):
+    """The source lines behind the deletion :data:`PURCHASE_LINE_NO_INPUT`."""
+    return pd.concat([raw[derive_purchase_line_no_input(raw, t=wave, code=code, coupon=module == 'E')
+                          .to_numpy()] for raw, code, module in _purchase_lines(wave)])
+
+
+def inputs_coupon_seed_from_text(wave):
+    """The source lines behind :data:`COUPON_SEED_FROM_TEXT`, under the served ``input_obs``."""
+    raw = pd.concat([raw for raw, *_ in _purchase_lines(wave, 'E')])
+    raw = raw[derive_coupon_seed_from_text(raw).notna().to_numpy()].reset_index('input_obs')
+    raw['input_obs'] += '/field:ag_e08a'
+    return raw.set_index('input_obs', append=True)
+
+
+class InputPaymentError(Exception):
+    """A payment correction names other rows than the ones it was reviewed on.
+    An ``Exception``, not a ``ValueError``: it must not read as a failed build."""
+
+
+PAYMENT_IN_THOUSANDS = 'Malawi::plot_inputs::payment-in-thousands'
+COUPON_PURCHASE_REPEATED = 'Malawi::plot_inputs::coupon-purchase-repeated'
+
+#: Payments entered in thousands of kwacha, read one by one (ruling 2026-12-24, #2395):
+#: wave -> input, or crop of the seed -> household as in the release (``cs-``
+#: marks the cross-section) -> payment as recorded.  CONTENTS.org lists them with the usual prices, and the eight left as recorded.
+PAYMENTS_IN_THOUSANDS = {
+    '2010-11': {'CAN Fertilizer': {'314317140190': 5}, 'Urea Fertilizer': {'314317140190': 5}},
+    '2016-17': {
+        'NPK 23:21:0+4S Fertilizer': {
+            'cs-17-106012220324': 15, 'cs-17-207044260106': 52, 'cs-17-209064730278': 42,
+            'cs-17-209064740196': 29, 'cs-17-313038250122': 32},
+        'Urea Fertilizer': {
+            '1721-001': 12, 'cs-17-303065840277': 26, 'cs-17-306026530031': 11},
+        'Maize': {'cs-17-304066110119': 10}},
+    '2019-20': {
+        'NPK 23:21:0+4S Fertilizer': {
+            '1910-002': 23, 'cs-19-201232560020': 51, 'cs-19-204063210172': 21,
+            'cs-19-208024130010': 55, 'cs-19-208064230016': 69, 'cs-19-309066850016': 23,
+            'cs-19-313017570087': 63},
+        'Urea Fertilizer': {'1961-002': 11, 'cs-19-305065900043': 6},
+        'Maize': {'cs-19-204033130246': 12},
+        'Rice': {'cs-19-302105220151': 12}},
+    '2024-25': {
+        'NPK 23:21:0+4S Fertilizer': {
+            '0531-001': 65, '1253-002': 35, '1374-002': 16,
+            'cs-24-105092170012': 40, 'cs-24-107392480002': 150, 'cs-24-204059040004': 86,
+            'cs-24-206013820009': 40, 'cs-24-208074590003': 8, 'cs-24-209104830014': 255,
+            'cs-24-302045530004': 24, 'cs-24-305016200006': 330, 'cs-24-306026600004': 80,
+            'cs-24-306026600009': 16, 'cs-24-313028180002': 96},
+        'Urea Fertilizer': {
+            '1264-007': 42, '1253-002': 30, 'cs-24-107392480002': 150,
+            'cs-24-204043430014': 36, 'cs-24-210855160009': 30, 'cs-24-302045530004': 24,
+            'cs-24-303065850012': 86, 'cs-24-305066360004': 30, 'cs-24-307066760016': 12,
+            'cs-24-308057040012': 140, 'cs-24-308057060001': 31},
+        'CAN Fertilizer': {'cs-24-303055810009': 223},
+        'Maize': {
+            '0645-002': 20, 'cs-24-204069060011': 21, 'cs-24-206114030009': 13,
+            'cs-24-307056740009': 7, 'cs-24-309027230016': 12, 'cs-24-312068040005': 4},
+        'Cowpea (Khobwe)': {'cs-24-310207630002': 8}},
+}
+
+#: Module F lines that repeat a coupon purchase. An unexpected nonzero count stops the build.
+_COUPON_PURCHASES_REPEATED = {'2010-11': 8, '2016-17': 9, '2019-20': 1, '2024-25': 2}
+
+_PURCHASE_UNIT_KG = {'Gram': 0.001, 'Kilogramme': 1, '2 kg Bag': 2, '3 kg Bag': 3, '5 kg Bag': 5,
+                     '10 kg Bag': 10, '50 kg Bag': 50}
+
+
+def _as_reviewed(hit, rows, reviewed, key):
+    """``hit``, which must be all the reviewed rows of a wave, or none (another file)."""
+    for t, n in pd.Series(hit).groupby(rows['t'].to_numpy()).sum().items():
+        if n not in (0, reviewed.get(t, 0)):
+            raise InputPaymentError(f'{key}: {n} rows of {t}, reviewed {reviewed.get(t, 0)}')
+    return hit
+
+
+def derive_payment_in_thousands(rows):
+    """True on the purchases without a coupon that :data:`PAYMENTS_IN_THOUSANDS` names.
+
+    ``rows`` holds purchases of whole waves with their payments as recorded.  The payment
+    served is the recorded one times 1,000.
+    """
+    named = {(t, i, what, paid) for t, x in PAYMENTS_IN_THOUSANDS.items()
+             for what, y in x.items() for i, paid in y.items()}
+    what = rows['crop'].where(rows['input'].eq('Seed'), rows['input'])
+    hit = np.array([k in named for k in zip(rows['t'], rows['i'], what, rows['Value_purchased'])], dtype=bool)
+    hit &= rows['Carrier_role'].isin([INPUT_PURCHASE_ROLE, SEED_ACQUISITION_ROLE]).to_numpy(dtype=bool)
+    reviewed = {t: sum(map(len, x.values())) for t, x in PAYMENTS_IN_THOUSANDS.items()}
+    return _as_reviewed(hit, rows, reviewed, PAYMENT_IN_THOUSANDS)
+
+
+def _same_purchase(rows):
+    """(wave, household, input, kg, payment) of a purchase, missing unless kg and payment are above 0."""
+    kg, paid = (pd.to_numeric(rows[c], errors='coerce').astype('Float64').astype('float64')
+                for c in ('Quantity_purchased', 'Value_purchased'))
+    kg = (kg * rows['Unit_purchased'].map(_PURCHASE_UNIT_KG).astype('float64')).round(6)
+    key = pd.Series(list(zip(rows['t'], rows['i'], rows['input'], kg, paid)), index=rows.index, dtype=object)
+    return key.where(kg.gt(0) & paid.gt(0))
+
+
+def derive_coupon_purchase_repeated(rows):
+    """True on the Module F lines that repeat a coupon purchase of Module E (#2395).
+
+    Same household, input, kilograms and payment, both above 0.  Module F asks for purchases
+    WITHOUT a coupon, so the coupon row keeps the purchase and this one loses its payment,
+    quantity and unit.
+    """
+    key, role = _same_purchase(rows), rows['Carrier_role']
+    coupon = key[role.eq(COUPON_PURCHASE_ROLE).fillna(False).to_numpy(dtype=bool)].dropna()
+    hit = (role.eq(INPUT_PURCHASE_ROLE).fillna(False) & key.isin(set(coupon))).to_numpy(dtype=bool)
+    return _as_reviewed(hit, rows, _COUPON_PURCHASES_REPEATED, COUPON_PURCHASE_REPEATED)
+
+
+def _correct_input_payments(frame):
+    """Both corrections, each on the payments as recorded, marked in ``Derivation``."""
+    rows = frame.reset_index()
+    small, repeated = derive_payment_in_thousands(rows), derive_coupon_purchase_repeated(rows)
+    out = frame.copy()
+    for name in ('Value_purchased', 'Acquisition_value'):      # one payment, in two columns for seed
+        out[name] = out[name].where(~small, out[name] * 1000)
+    for name in ('Quantity_purchased', 'Unit_purchased', 'Value_purchased'):
+        out[name] = out[name].mask(repeated)
+    out['Derivation'] = out['Derivation'].mask(small, PAYMENT_IN_THOUSANDS).mask(repeated, COUPON_PURCHASE_REPEATED)
+    return out
+
+
+def _recorded_purchases(wave, modules):
+    """Every purchase line of these modules as recorded: the release's own fields, and the
+    columns both corrections read, at the served ``input_obs``."""
+    seed_slots = tuple(zip(*(_H_SLOTS_XS[k] + _H_SLOTS_PANEL[k] for k in 'quv')))
+    read = {'F': (_F_SLOTS, _MWI_F_UNIT_LABELS, INPUT_PURCHASE_ROLE),
+            'E': (_E_SLOTS, _MWI_F_UNIT_LABELS, COUPON_PURCHASE_ROLE),
+            'H': (seed_slots, _MWI_PURCH_UNIT_LABELS, SEED_ACQUISITION_ROLE)}
+    pieces = []
+    for raw, code, module in _purchase_lines(wave, modules):
+        raw = raw.reset_index()
+        if module == 'H':
+            crop, native = _seed_crop_identity(pd.Series(code))
+            label, crop = 'Seed', _crop_2024_seed_labels(crop, native) if wave == '2024-25' else crop
+        else:
+            label, crop = _purchased_input(raw, code, t=wave, coupon=module == 'E')
+        slots, units, role = read[module]
+        for q, u, v in slots:
+            if q in raw:
+                pieces.append(raw.assign(
+                    input_obs=raw['input_obs'] + '/field:' + q, input=label, crop=crop,
+                    Carrier_role=role, Quantity_purchased=_purchase_amount(raw, q),
+                    Unit_purchased=_int_codes(raw[u]).map(units),
+                    Value_purchased=_purchase_amount(raw, v)))
+    return pd.concat(pieces, ignore_index=True)
+
+
+def inputs_payment_in_thousands(wave):
+    """The source lines behind :data:`PAYMENT_IN_THOUSANDS`, under the served ``input_obs``;
+    ``Value_purchased`` is the payment as recorded."""
+    rows = _recorded_purchases(wave, 'FH')
+    return rows[derive_payment_in_thousands(rows)].set_index(['t', 'i', 'input_obs']).dropna(axis=1, how='all')
+
+
+def inputs_coupon_purchase_repeated(wave):
+    """The Module F lines behind :data:`COUPON_PURCHASE_REPEATED` as recorded, under the served
+    ``input_obs``; ``repeats`` is the ``input_obs`` of the coupon purchase."""
+    rows = _recorded_purchases(wave, 'FE')
+    key, coupon = _same_purchase(rows), rows['Carrier_role'].eq(COUPON_PURCHASE_ROLE)
+    kept = dict(zip(key[coupon], rows.loc[coupon, 'input_obs']))
+    rows = rows.assign(repeats=key.map(kept.get))[derive_coupon_purchase_repeated(rows)]
+    return rows.set_index(['t', 'i', 'input_obs']).dropna(axis=1, how='all')
+
+
+def _append_input_purchases(frame, purchases):
+    """Append the Module F and E rows after the seed rows, then correct the reviewed payments
+    (:func:`_correct_input_payments`).  Nothing else of an existing row, and no dtype, moves."""
+    extra = pd.concat(purchases)
+    if not extra.index.is_unique or extra.index.isin(frame.index).any():
+        raise ValueError('Malawi input purchase has colliding source keys')
+    extra.index = extra.index.set_levels([
+        level.astype(frame.index.levels[n].dtype) for n, level in enumerate(extra.index.levels)])
+    typed = pd.DataFrame({
+        name: (extra[name].astype(frame[name].dtype) if name in extra
+               else frame[name].iloc[:0].reindex(extra.index)) for name in frame})
+    out = _correct_input_payments(pd.concat([frame, typed]))
+    out.attrs = dict(frame.attrs)
     return out
 
 
@@ -6536,7 +7130,8 @@ def inputs_community_prices_struck_one_unit(wave):
 # IHPS (the Integrated Household Panel Survey) gives each panel household its
 # CURRENT, displaced location and tracks movers, so a panel EA's households
 # can sit hundreds of km apart.  The households still at their baseline (IHS3
-# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover --
+# 2010) location -- `dist_to_IHS3location` <= 1 km on the panel cover, which in
+# 2019-20 selects its zeros and means under about 5 km (GH #2291) --
 # share EXACTLY ONE coordinate per EA: the EA's displaced fix.  It is the same
 # coordinate in every IHPS round (2013-14, 2016-17, 2019-20, for the 102 EAs
 # of the long-term panel) and equals the EA's 2010-11 coordinate (all 204 IHPS

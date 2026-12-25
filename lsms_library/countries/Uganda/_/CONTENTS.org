@@ -92,12 +92,13 @@ exactly the rows that received a value, and the 72 of 2015-16 carry
 =Uganda::sample::agriculture-cover=, as they did for =v=.
 
 *What the inheritance does NOT rest on: =ea= being unchanged across waves.*  All
-2,872 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
-that cannot come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
+2,914 households linked 2013-14 -> 2015-16 keep =ea=, 316 labels one-to-one, but
+that could hardly come out otherwise.  Characters 2-4 of the household id ARE =ea= (2013-14
 =HHID= 3,119 of 3,119; 2015-16 =hh= and =HHID= 3,305 of 3,305; =DynID= // 100 too),
-and the link is string identity between those ids: =gsec1.hh= with its wave token
-moved back (=-05-= -> =-04-=, the =Waves= table in =uganda.py=; 2015-16 has no
-=HHID_old=).  So that result pins UBOS's encoding and says nothing about whether the
+and the link is by person number, which carries the same family digits.  (Until 2026-12-24
+we linked 2,872 households by matching the numbers in their ids. Counting guests, members
+favoured a different household in 60 cases. Excluding guests, they did so in 59 (GH #2425).
+The final rule also checks returning heads.) So that result pins UBOS's encoding and says nothing about whether the
 label or the tracking key is right.  The encoding is also *not a route*: parsing
 =t0_hhid= would give the 149 households below an answer for 119, and the ruling is
 that no route means NA.
@@ -108,6 +109,7 @@ that no route means NA.
 | check                                                             | result                | shuffled    |
 |-------------------------------------------------------------------+-----------------------+-------------|
 | =ea= vs 2011-12 =comm=, 1,717 households linked by =HHID_old=     | 212 pairs, one-to-one | 1,684 pairs |
+| the same, 1,736 households linked by person number (2026-12-24)   | 212 pairs, one-to-one | not run     |
 | =t0_hhid= child and parent in the same district                   | 2,729 of 2,978        | 30          |
 | =hhidold= child and parent in the same district                   | 2,977 of 2,986        | 50          |
 | persons linked by =pid_unps=: same sex                            | 11,203 of 11,296      | 5,687       |
@@ -180,7 +182,8 @@ both covers hold.  So it fills those 72 directly, and the 49 of 2018-19 and 45 o
 the equality.  *The key stays =GSEC1='s.*  =AGSEC1.t0_hhid= in 2018-19 is a different
 matter and is not followed: it disagrees with =GSEC1.t0_hhid= on 86 of the 3,176
 households both files hold, and on those 86 its value (1-3 or 7 characters) is never
-a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA.
+a 2015-16 =HHID=.  So the 66 households only 2018-19 =AGSEC1= records stay NA for =ea=.
+The 57 household links confirmed from the rosters in issue 2425 do not supply =ea= either.
 
 *Mechanics.*  =origin_ea= is a real =dfs:= sub-df with the 2015-16 =gsec1= and =AGSEC1=
 as its =file:= list, and its country-level hook re-keys that frame to the current wave's =hhid=.
@@ -238,7 +241,9 @@ a reviewed table, =comm_ea= in =categorical_mapping.org=, read by =uganda.comm_e
 
 - A =comm= one of the 212 the survey later numbers takes that number.  The pairs are
   =GSEC1.ea= (2013-14) against =GSEC1.comm= (2011-12), linked by =HHID_old=, 1,717
-  households, one to one.  Stamped =Uganda::sample::ea-comm-link=.
+  households, one to one.  Stamped =Uganda::sample::ea-comm-link=.  =HHID_old= often names
+  the wrong household of the family (issue 2425), but a family has one =ea=, so the pairs
+  stand: by person number they are the same 212, over 1,736 households.
 - The other 110 of the 322 frame EAs rotated out before any household could link them.
   Each takes its own 8-digit =comm=.  Stamped =Uganda::sample::ea-own-comm=.
 - A blank =comm= stays NA, as does a code that is not 8 digits: 2009-10's 541 =@lat,lon=
@@ -278,7 +283,10 @@ per PSU.  (Still 427 after GH #1536: every label it fills is one another wave al
 serves.)  Every household linked across a boundary keeps =ea= on all seven (measured before
 GH #1536, whose filled households keep it by construction): 2,410 of
 2,410, 2,207 of 2,207, 2,510 of 2,510, 1,717 of 1,717, 2,872 of 2,872, 3,022 of 3,022 and
-2,868 of 2,868.  (Only the first three test anything.  The other four cannot come out
+2,868 of 2,868.  (With the links of issue 2425, 2026-12-24, the fourth and fifth are 1,736 of 1,736 and
+2,914 of 2,914, counting only households with =ea= in both waves.  The sixth retains 3,022
+such pairs.  The 57 additional household links have no 2018-19 =ea=.  The first three count
+GH #1536's fills too now, 2,607, 2,647 and 2,510.)  (Only the first three test anything.  The other four cannot come out
 otherwise: the table's construction, UBOS's encoding above, and twice a walked id and an
 inherited =ea= that follow one tracking key.)  A second column would split the one thing
 the column is for.  The column is a label: its form and its numeric order mean nothing,
@@ -309,6 +317,89 @@ that moves.
 
 1. /The 73 + 76 of 2018-19./  A wave 6 household file would settle what those ids
    name.  Until then they stay NA; parsing the id is the alternative already declined.
+
+*** =HHID_old= of 2013-14 is positional: never use it as a link (issue 2425, 2026-12-24)
+
+=GSEC1.HHID_old= of 2013-14 reads like the household's earlier id, and it is not.  A 2013-14 id is
+=H<family>-04-<NN>=.  =HHID_old= is the NN-th entry of that family's text-sorted list of every household
+id it had from 2005-06 to 2011-12, for 2,074 of the 2,076 households that could have one, blanks included.
+It says which family, and nothing about who lives there.  Of its 1,833 links, 215 named a household that
+supplies fewer of the members than another does, 192 of them one that supplies nobody.  *Do not
+use it as a household link.*  It is safe only where the family is all that matters, as for =ea=
+(one per family): the =comm_ea= table and the 2009-10 =ea= fill of GH #1536.
+
+2015-16 records no earlier household. Its number =H<family>-05-<NN>= used to be read as
+2013-14's =H<family>-04-<NN>=. The numbers were given out again. Another household supplied
+more people for 60 of 2,872 recorded links when counting guests, 59 excluding them.
+
+*How to trace the link.* =GSEC2.PID_Old= of 2013-14 is the =PID= of 2005-06 to 2011-12, and
+=gsec2.pid= of 2015-16 is the 2013-14 =PID=. The maintainer approved the rule in =_/panel_ids.py=
+on 2026-12-24. See =_/evidence/household_links.csv= for the earlier household, counts of
+shared people, former head and served id. The derivation registry records the rule as
+=Uganda::panel_ids::links-by-person-number=.
+
+| Decision                                              | into 2013-14 | into 2015-16 |
+|-------------------------------------------------------+--------------+--------------|
+| Recorded link kept                                    |        1,619 |        2,810 |
+| Replaced by the household supplying more people       |          197 |           52 |
+| Dropped, only one shared person other than the head   |           17 |            6 |
+| Dropped, nobody known and the former head elsewhere   |            0 |            4 |
+| Added where no link was recorded                      |           32 |           55 |
+
+At a split into 2013-14 or 2015-16 the household holding the former head gets the plain id,
+then the household with a valid recorded link, then the one with the most shared people.
+Other claimants get suffixes such as =X_1=. A dropped link leaves the household its own
+number. Ten such households in 2015-16 retain the raw form because the =-04-= form
+would link to a different household. For other 2015-16 households without an earlier
+household the existing =-04-= convention stays.
+
+*Exceptions and ambiguous cases.*
+- Where nobody can be looked up, four recorded links into 2013-14 and five into 2015-16
+  remain. In another four cases the former head appears elsewhere. Three earlier ids move
+  to the household holding all the earlier members (=H1290503=, =H2560903= and =H2620603=).
+  =H1950402= loses its link without a replacement.
+- A 2013-14 person number carried by two people identifies neither. This keeps the recorded
+  household for =H3210402=. Guests do not vote on the new link, which matters for =H1960202=.
+- A returning head keeps the recorded link if that household was listed in the preceding
+  round (=H2971002=). =H06104-04-03= is different. Its recorded household was last present
+  in 2010-11. The head was listed under a new number in 2011-12 in the household that
+  supplied the other members. The link follows that household.
+- =H22110-04-01= keeps the recorded link by decision. One member was seen in 2011-12,
+  three in 2009-10. =H13205-04-02= joins two households, five people from each including
+  both heads. The tie keeps the recorded link.
+
+*2018-19 and 2019-20.* The household covers use =t0_hhid= and =hhidold= respectively.
+For splits in these rounds the first claimant in file order still takes the plain id.
+In particular, the 2018-19 claimants holding the former heads of =H3510401= and =H0730701=
+have the suffixes, with seven and four shared members respectively. The plain-id claimants
+share none. Issue 2430 covers this choice.
+
+The 66 households only on the 2018-19 farm cover =AGSEC1= are in both =sample()= and the
+roster. Their =v= starts with =unlocated-= and they have no =ea=, =weight= or =panel_weight=.
+Under =Uganda::panel_ids::farm-cover-links= the named 2015-16 household must exist, no
+other 2018-19 household may name it, and the rosters must support the link.
+- In 43 households the former head still heads the household. All 213 people found by
+  number in 2015-16 were in the household named.
+- In 12 more, all 46 known people agree. Eleven heads differ and one head number has
+  inconsistent sex codes.
+- Two have no person numbers. The eight residents match by sex and each is three or four
+  years older, within the approved range of two to four. Revisit these two and the preceding
+  twelve with issue 2430.
+- Nine keep their own id. Eight name a household absent from 2015-16. The ninth conflicts
+  with a household-cover link that has stronger roster evidence.
+
+*Checks on the original discrepancies.* At the household identified by member numbers, sex
+agrees for 99.9% of 775 people. Parish agrees for 43.5% of households, against 8.4% at the
+household =HHID_old= names. For 2015-16 the corresponding rates are 100%, 64.3% and
+10.7%. The 2013-14 =panel_weight= already followed the people.
+
+*Effect on the panel.* The four later rounds change 252, 290, 314 and 280 served household
+ids respectively (1,136 in all). The first four rounds retain their shared numbering.
+The roster has 1,223 households in all eight rounds, up from 1,186. In =sample()=, 2,592
+of the 2,914 households linked from 2013-14 to 2015-16 keep =v=. From 2015-16 to 2018-19
+there are 3,079 linked sample households, including the 57 linked through the farm cover.
+See =.coder/ledger/2425-uganda-panel-repair.md= and =bench/research/uganda_panel_repair/=
+for the audit and the list of changed ids.
 
 *** =v= across waves: three different defects (GH #942)
 
@@ -1946,7 +2037,7 @@ cluster, so it is no cleaner than the parish:
 | =region=             |           27 |              0 |           35 |              0 |
 
 - Panel households (=rotate= "Covered in wave 2011/12") carry =ea= 1-322.  For
-  the 1,717 linked by =HHID_old= to 2011-12 =GSEC1.HHID=, the 212 2011-12 =comm=
+  the 1,717 linked by =HHID_old= to 2011-12 =GSEC1.HHID= (1,736 by person number, issue 2425), the 212 2011-12 =comm=
   values and the 212 =ea= values pair one-to-one: =ea= renumbers the 2005-06
   frame EA and carries it with movers, exactly like =comm= (cause 1 above).
 - Refresh households ("rotated in 2013/14") carry =ea= 324-430, 105 EAs from
@@ -3122,18 +3213,27 @@ build) -- the panel-dispersal and parish-not-EA causes recorded under
 =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
 ** The planting roster (=plantings=): planted area and crop share by visit (GH #2293)
 
-=plantings= serves every line of the plot-crop roster in 2018-19 and 2019-20:
-=AGSEC4A= for visit A, =AGSEC4B= for visit B.  Question 7 is asked in acres and served
+=plantings= serves the plot-crop roster in every round from 2005-06 to 2019-20 (those
+before 2018-19 since 2026-12-24):
+=AGSEC4A= for visit A, =AGSEC4B= for visit B.  The planted area (Q7; Q8 in 2009-10 and 2010-11) is asked in acres and served
 in hectares (=HECTARES_PER_ACRE=, as =plot_features=; =AreaUnit= is the recorded unit).
-Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
+The stand (Q8; Q7 in 2009-10 and 2010-11) and the share (Q9) are served as recorded.  Guide: =docs/guide/plantings.md=.
 
 *What to know before using it.*
 
+- *Visit A is not one season.*  It is the first season of the year from 2009-10 to
+  2013-14 and the second season of the year before in 2005-06 and from 2015-16 on
+  (=CROP_VISIT_REFERENCE=).  Match rounds by season, not by visit letter.
 - *Q7 is the plot's area, repeated on every crop of the plot.*  The
   questionnaires (2018-19 =agriculture_qx.pdf= and 2019-20
   =unps2019_20_ag_questionnaire.pdf=, pp. 12 and 23) ask "What was the total area
   of [PLOT] planted?" in acres, and add "ANSWER SHOULD NOT VARY ACROSS CROPS ON THE
-  SAME PLOT".  It never does in these two waves.  A sum over crops double counts.
+  SAME PLOT".  So do the 2011-12 form (PDF pp. 11 and 19) and the 2015-16 form (World
+  Bank catalogue 3460, not held here).  It never does in 2018-19 and 2019-20.  In the
+  three rounds before it does on 231 plots.  The forms of 2009-10 and 2010-11 say that
+  "the total plot area should be entered in column 8 for each crop", and there it varies
+  on 717 plots; see /Uneven plots/ below.  A sum over crops
+  double counts.
 - *One crop label can hold two crop codes.*  Coffee is codes 810, 811 and 812, and
   116 plots of 2018-19 visit A list more than one of them.  =planting_obs= holds the code
   (=reported:crop_code:<n>=), so both rows stay.  Join to =crop_production= on
@@ -3144,13 +3244,128 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 - *A missing share is not a pure stand.*  The form skips Q9 on a pure stand
   (the printed skip is ">> 9.1", but ">>9" on p. 23 of the 2019-20 form).  Visit
   B of 2018-19 records 100 on 2,958 of its 3,490 pure-stand lines all the same, and
-  it is served.  The other three visits record no share on a pure stand.
-- *A pure stand can list several crops.*  112 plots do (106 in 2018-19 visit A, 5 in
-  visit B, 1 in 2019-20 visit A), 87 of them under different crop labels.  On 5 plots
-  of 2018-19 the stand itself differs between crops of the plot.  Served as recorded.
+  it is served.  2013-14 visit A records 100 on all 4,761 of its pure-stand lines, and
+  2015-16 visit B a share on 4,211 of 4,239 (100 on all but one).  2009-10 and 2010-11
+  record a share on 90 pure-stand lines, 3 of them 100.  2005-06 does on 9,700 of 9,706, 9,621 of
+  them 100.  The other seven visits record none.
+- *A pure stand can list several crops.*  558 plots do, 132 of them in 2005-06, 146 of them in 2009-10 and
+  2010-11, 133 in 2011-12 and 111 in 2018-19.  On 203 plots the stand itself differs between crops of the
+  plot.  Served as recorded.
 - *Shares are not renormalised.*  See the last two rows below.
 - *Not land held.*  =plot_features= describes parcels, in hectares, and does not
   change.  =plot_id= here is household-parcel-plot, as in =crop_production=.
+
+The rounds of 2009-10 and 2010-11:
+
+| | 2009-10 A | 2009-10 B | 2010-11 A | 2010-11 B |
+|-+-----------+-----------+-----------+-----------|
+| roster lines in the file | 13,987 | 13,422 | 12,191 | 9,878 |
+| left out: no crop and no answer | 1,493 | 2,196 | 0 | 0 |
+| left out: pasture, fallow, bush, natural forest | 319 | 373 | 529 | 457 |
+| lines served | 12,175 | 10,853 | 11,662 | 9,421 |
+| lines with an area | 11,951 | 10,707 | 11,631 | 9,368 |
+| lines on =unknown_plot= | 124 | 234 | 0 | 0 |
+| plots with an area | 7,974 | 7,350 | 7,554 | 6,386 |
+| uneven plots (largest over twice the smallest) | 235 (122) | 216 (116) | 178 (100) | 88 (37) |
+| hectares, one value per even plot, areas under 20 | 2,462 | 2,005 | 2,132 | 1,731 |
+| even plots at 20 hectares or more | 21 | 4 | 6 | 8 |
+| largest area recorded, acres | 200 | 200 | 100 | 260 |
+| mixed-stand lines without a share | 236 | 179 | 83 | 131 |
+| shares above 100 | 1 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,433 | 1,670 | 1,770 | 1,605 |
+| harvested plots with a planted area, percent | 99.2 | 99.2 | 99.1 | 98.7 |
+
+*Land without a crop.*  These two rosters also list pasture (910, 920), fallow (930), bush
+(940) and natural forest trees (950); both forms ask for "fallow land" in the section's
+header.  =plantings= holds land under crops, so the 1,678 lines are left out
+(=Uganda::plantings::land-use-lines-left-out=; =derivation_inputs= returns them).  With one
+area per plot, and plots of 20 hectares or more set aside, they hold 239 and 230 hectares in 2009-10
+and 413 and 311 in 2010-11 (one uneven plot of visit A set aside).  Two codes stay.  960 is "Plantation trees" (139 lines).  990 is "Other
+forest trees" on the code list (2010 manual, Annex 2, PDF p. 31; 48 lines, label =Other
+Forest=).  The list has natural forest trees on their own line, so 990 is read as trees
+the household grows, but the wording does not say that they were planted.
+
+*2009-10 has lines without a plot and codes without a label.*  The 358 lines on
+=unknown_plot= carry a crop code.  They are served even without an area, a stand or a
+share: 253 lines of 2009-10 have a crop and no answer, and =crop_production= has a harvest of
+the same household, crop and visit for 226 of them (218 on the same plot).  Two answered lines
+of visit B hold the codes 20 and 621, which no list has: =unknown_crop= here and in
+=crop_disposition=, but =plot_inputs= serves the code itself as =j=.  Visit B has 219 more
+lines with such codes (42 on most) and no answer; they are left out as empty.
+
+*The share is of the plot.*  Q9 in these two rounds asks "what percentage of intercropped
+area was under this crop?".  The header and the manuals show that it is the share of the plot and adds up to 100
+(2010 manual, PDF p. 19), so it is the same quantity as later.
+
+The rounds of 2011-12, 2013-14 and 2015-16:
+
+| | 2011-12 A | 2011-12 B | 2013-14 A | 2013-14 B | 2015-16 A | 2015-16 B |
+|-+-----------+-----------+-----------+-----------+-----------+-----------|
+| left out: fallow, grass, pasture, grazing land, by text | 5 | 1 | 0 | 0 | 0 | 0 |
+| lines served | 10,933 | 9,059 | 10,550 | 9,144 | 10,823 | 9,691 |
+| lines with an area | 10,933 | 9,031 | 10,550 | 9,133 | 10,823 | 9,678 |
+| plots with an area | 7,149 | 6,221 | 7,247 | 6,586 | 7,508 | 6,628 |
+| uneven plots (largest over twice the smallest) | 11 (6) | 49 (18) | 19 (9) | 67 (28) | 9 (4) | 76 (34) |
+| hectares, one value per even plot, areas under 20 | 2,016 | 1,676 | 2,033 | 1,751 | 1,908 | 1,732 |
+| even plots at 20 hectares or more | 0 | 2 | 4 | 3 | 0 | 1 |
+| largest area recorded, acres | 45 | 80 | 100 | 125 | 25 | 50 |
+| mixed-stand lines without a share | 0 | 1 | 0 | 51 | 0 | 67 |
+| shares above 100 | 0 | 0 | 0 | 2 | 0 | 0 |
+| lines without a row in =crop_production=, by label | 1,602 | 1,208 | 2,886 | 1,618 | 1,888 | 2,227 |
+| harvested plots with a planted area, percent | 99.8 | 99.5 | 99.9 | 99.9 | 100 | 100 |
+
+*Land use written out.*  Some lines name a use of land in the text column and not in the
+code.  Where the code is missing, not in the list, 0 or 890 "Other Crop", and the text is
+"fallow", "under fallow", "grass", "pasture" or "grazing land", the line is left out with
+the coded ones and =derivation_inputs= returns it
+(=_PLANTING_LAND_USE_TEXTS=).  Whole texts are compared, so "lemon grass" would stay.
+
+| round | lines left out by text |
+|-+-----------|
+| 2005-06 A | 5: "FALLOW" 2, "UNDER FALLOW" 2, "GRAZING LAND" 1 |
+| 2005-06 B | 2: "FALLOW" 1, "GRAZING LAND" 1 |
+| 2011-12 A | 5: "fallow" 2, "grass" 1, "pasture" 1, "grazing land" 1 |
+| 2011-12 B | 1: "grass" |
+
+None has a recorded harvest.  In 2005-06, whose harvest has no plot, those households have
+no harvest line without a crop or under 890.  The six lines of 2011-12 do have two signs of
+a crop.  Five have a planting date, always January (2010 on two, 2011 on three; one "fallow"
+line has none), and the five of visit A have a harvest line that says only that the crop is "still immature".
+All six say that no seed was used.  Of the visit A lines without seed that have a date, 52%
+say January, against 4% of those with seed, so the dates look filled in.  The stands, shares and seed answers on them
+are also common on coded fallow lines.  Two lines of 2015-16 visit A read "forest" and stay
+as =Other Crop=.  "Forest" can mean planted trees, which the table keeps (codes 960 and
+990), so the text does not say clearly that nothing was planted.  That is a judgement:
+- H0450901, parcel 2, plot 2, 5 acres: 2,000 units were harvested from it, all sold for 22,000 shillings.
+- H0480401, parcel 3, plot 4, 7 acres: no harvest line.  Its year of planting (2012) is no evidence, given the dates above.
+Both say that no seed was used, like the lines left out; trees planted earlier need none.
+One line of 2005-06 visit A reads "ROCKY LAND" (=unknown_crop=) and one "BUSH" with the
+code of yam; both stay.  2009-10 visit A and 2013-14 have no such text on a line
+without a crop.  2009-10 visit B, 2010-11, 2018-19 and 2019-20 have no column for the crop in writing.
+
+*Uneven plots.*  The file does not say which of a plot's areas is right.  Each crop keeps
+the one recorded for it, and =UnevenPlotAreaWarning= (site =uneven-plot-area= of
+=quantity_audit=) counts the plots on every read.  Taking the largest, as EPAR does,
+would give the 178 plots of 2010-11 visit A 415 hectares, where their smallest answers
+add up to 43.
+
+*Lines that are hard to key.*
+- Without a parcel or plot number: 425 lines (53 in 2005-06, 358 in 2009-10, 5 in 2011-12, 4 in 2013-14,
+  5 in 2015-16), on =unknown_plot= as in =crop_production=.
+- Crop code 0 (one line of 2011-12 visit A; its text column says "Irish potatoes") and no
+  code (one line of 2015-16 visit B): =unknown_crop=.  Code 0 is =unknown_crop= in
+  =plot_inputs= too.
+- A crop listed twice on a plot, or twice by one household without a plot: 240 lines, 142 of them in 2005-06 and 40 in 2009-10.
+  Eight groups of 2011-12 (17 lines) are code 890, Other Crop, with the name in a text column.  Every one of them has its file row in
+  =planting_obs= (=reported:crop_code:890/row:<file>:<row>=).
+- No crop and no answer: 565 lines of 2005-06 (see below), 3,689 of 2009-10 and 2 of 2013-14
+  visit B, left out
+  (=Uganda::plantings::empty-lines-left-out=).
+
+*Crop code 790 is Watermelon.*  The value labels of AGSEC4A and AGSEC4B say so in
+2013-14 and 2015-16, and =harmonize_crop= lacked it.  Eleven roster lines carry it and no
+harvest line does.  =plot_inputs= served those 11 seed rows under =j = '790'= and
+now serves =Watermelon=.
 
 | | 2018-19 A | 2018-19 B | 2019-20 A | 2019-20 B |
 |-+-----------+-----------+-----------+-----------|
@@ -3161,8 +3376,8 @@ Questions 8 and 9 are served as recorded.  Guide: =docs/guide/plantings.md=.
 | hectares, one value per plot, areas under 20 | 1,665 | 1,506 | 1,737 | 1,954 |
 | hectares summed over crops, which is wrong | 2,615 | 2,235 | 2,699 | 3,021 |
 | mixed-stand lines without a share | 7 | 23 | 0 | 3 |
-| mixed plots with every share recorded | 1,875 | 1,560 | | |
-| of these, shares add to 100 | 1,804 | 1,213 | | |
+| plots with every line mixed and every share recorded | 1,731 | 1,556 | 1,904 | 2,224 |
+| of these, shares add to 100 | 1,677 | 1,212 | 1,863 | 2,145 |
 
 *Areas that cannot be right.*  2018-19 holds the acres 2017 (three plots, visit A)
 and 2018 (one plot, visit B), about 816 hectares.  They equal the year of the season each visit asks
@@ -3176,17 +3391,60 @@ hectares).  No other plot entry of those households, at either visit, is above 4
 acres.  They are probably errors too, which is again an inference.
 2019-20 has no area above 14 acres (5.7 hectares).
 
-*Other waves are not served.*  The same questions exist, with problems that need a
-decision first.  Plots whose areas disagree across crops, visit A / visit B:
+*2005-06* was first left out and is served since 2026-12-24 (approved by the maintainer on
+2026-12-24).
 
-| wave | disagree | other obstacles |
-|------+----------+-----------------|
-| 2015-16 | 9 / 76 | no agriculture questionnaire held; visit B records a share of 100 on 4,210 pure-stand lines; crop code 790 has no label; repeated crop lines |
-| 2013-14 | 19 / 67 | shares up to 609; crop code 790; 100 recorded on some pure stands |
-| 2011-12 | 11 / 49 | repeated crop lines |
-| 2010-11 | 180 / 93 | Q9 asks the share of the /intercropped/ area |
-| 2009-10 | 238 / 219 | as 2010-11; shares up to 500 / 850; many blank plot and crop codes |
-| 2005-06 | 78 / 148 | asks the plot's total area, not the planted area; visit B has a GPS and an estimated one |
+| | 2005-06 A | 2005-06 B |
+|-+-----------+-----------|
+| roster lines in the file | 14,468 | 17,727 |
+| left out: no crop, and no area, stand or share | 7 | 558 |
+| left out: pasture, fallow, bush, natural forest, by code | 1,792 | 1,759 |
+| left out: the same, by text | 5 | 2 |
+| lines served | 12,664 | 15,408 |
+| lines with an area | 12,570 | 15,351 |
+| lines on =unknown_plot= | 33 | 20 |
+| lines with =unknown_crop= | 40 | 54 |
+| plots with an area | 7,860 | 9,162 |
+| uneven plots (largest over twice the smallest) | 64 (37) | 129 (64) |
+| hectares, one value per even plot, areas under 20 | 2,177 | 2,373 |
+| even plots at 20 hectares or more | 1 | 2 |
+| largest area recorded, acres | 50 | 150 |
+| mixed-stand lines without a share | 7 | 12 |
+| lines without a row in =crop_production=, by label | 754 | 1,900 |
+| parcels also in =plot_features=, percent | 98.8 | 98.9 |
+
+What differs from the rounds after it:
+- /The question./  "What is the total area of this plot? (in acres)" (Q3, questionnaire pp. 6
+  and 10), against "Total area of plot planted" in 2009-10 and 2010-11.
+- /Two areas at visit B./  The farmer's estimate (=a4bq3b=) is served: the five manuals below
+  ask for the holder's estimate.  The GPS area (=a4bq3a=) is not served.  It is on 12,667 of the 15,408
+  crop lines, 25 of them without an estimate.  On the 7,232 plots with both, GPS over farmer has
+  a median of 0.83 and quartiles of 0.52 and 1.26.
+- /No plot in the harvest./  =crop_production= has the round on =plot_id = 'Farm-level'=, so
+  =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.  Add up each side by
+  household, crop and visit first: 5,564 of the 19,790 keys are on more than one roster line, and
+  a plain merge counts a harvest once for each plot of the crop.
+  11,910 of 12,664 lines find a harvest in visit A and 13,508 of 15,408 in visit B.  With the visits
+  swapped only 9,032 and 10,776 do, so A and B mean the same visit in both tables.
+- /558 lines of visit B have lost their first half./  Crop, area, stand, share, crop manager and seed
+  type are blank, but 534 answer whether manure, fertilizer and pesticide were used.  So
+  something probably grew there.  They cover 465 plots, 332 of them with no other line, and there
+  is nothing to serve.  The 7 lines of visit A are empty (one holds only a crop code, 1).
+
+What does not differ:
+- /The manual./  Every agriculture manual held here says "The Enumerator should record the holder's
+  estimates of the size of the plots one by one in acres": 2005-06 (PDF p. 51), 2009-10
+  (World Bank catalogue 1001, p. 65), 2010 (p. 18), 2011-12 (p. 19) and 2019-20 (p. 23).
+  So the manuals do not separate "size of the plot" from "area planted" in any round.
+- /Fallow./  All five manuals put a fallow plot on a line of its own, and so does the file:
+  codes 910 to 950, of which 1,406 and 1,379 are fallow.  They are left out as in 2009-10
+  and 2010-11.  (This note first said that the 2005-06 area includes fallow.  It does not.)
+- /The size./  The median plot is 0.5 acre at both visits, as in 2009-10 and 2010-11.
+
+Crop codes: 52 served lines have no code, and 42 hold one that the list does not have (=743= on 6, =1=, =30=,
+=180=, =220=, =740= ...).  All are =unknown_crop=, with the code in =planting_obs=.  The crop's name in
+writing (=a4aq5a=, =a4bq5a=) is used only to find land use (above), as =crop_production= does not use it either.
+The round has no =plot_inputs=, =plot_labor= or =crop_disposition=.
 
 The legacy =2018-19/_/plots.py= multiplies the area by the share.  It is not part of
 this table.
@@ -4574,27 +4832,70 @@ equal the counts in GH #2166.
 gives the same counts, as it should: the two 2019-20 registrations are
 one set of files (see "Annual durable flows and non-consumption payments
 are separate, unwired inputs" above).  In =pov2019_20=,
-=nrrexp30= (monthly nominal household expenditure) is missing on 25
-records and zero or negative on 12 more; =hsize= is missing on 25 and
+=nrrexp30= (labelled monthly nominal household expenditure) is missing on 25
+records and zero on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
 
-What a reader of these files must do (none exists; the producer-aggregate
-packet, GH #2212, would add one):
-- drop only rows that are identical on every column, and refuse a key
-  whose rows disagree;
-- check one aggregate row per household before joining, and refuse a
-  many-to-many join;
-- leave the total missing for a cover-only household, and keep an
-  aggregate-only key visible rather than dropping it silently;
-- treat a missing or non-positive =hsize= or =nrrexp30= as unusable for a
-  per-person figure, never as zero.
+The =consumption()= method serves both files (GH #2212, next section).
+- Collapse repeats identical on the fields read. The single repeat in
+  2013-14 agrees on all 26 raw fields. Reject conflicting records.
+- Check for one aggregate row per household before joining and reject a
+  many-to-many join.
+- Leave the total missing when a household appears only on the cover.
+  Keep an aggregate-only key when it has a reported amount. A record with
+  no amount yields no long row. The coverage counts below show the gaps.
+- A missing or non-positive =hsize= or =nrrexp30= cannot supply a
+  per-person figure.
 
 Not established: whether the 2019-20 differences come from a sample
 definition (for example interviews completed after the aggregate was
 built) or a documented crosswalk.  No producer document was read for this
 note.  Counts and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
-* nonfood_expenditures (GSEC14B / GSEC15C) -- long since GH #817
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Two waves ship one; we hold none for 2005-06, 2009-10, 2010-11, 2011-12, 2015-16 and
+2018-19.  Amounts are shillings per MONTH; size is =hsize=.  Each wave's =mapping.py= names
+the series and their evidence; =tests/test_consumption_stage2.py= checks them on the files.
+
+| series     | what                                  | prices                                  |
+|------------+---------------------------------------+-----------------------------------------|
+| =nrrexp30= | household total                       | spatially adjusted (food, by region)    |
+| =cpexp30=  | household total                       | constant: 2005/06 in 2013-14, 2009/10 in 2019-20 |
+| =welfare=  | =cpexp30= per adult equivalent, exact | the same                                |
+
+- The 2013-14 label describes regional adjustment. In 2019-20 the producer
+  labels =nrrexp30= nominal. We infer a spatial adjustment from the eight
+  most common ratios below. Subtract reported nonfood (monthly plus yearly
+  times 30/365, leaving out items 507 and 606) and divide the remainder by
+  seven-day food times 30/7. Group by region and urban or rural residence.
+
+  | region   | rural |  urban |
+  |----------+-------+--------|
+  | Central  | 0.9468 | 0.8580 |
+  | Eastern  | 1.0218 | 0.8922 |
+  | Northern | 1.1082 | 0.9959 |
+  | Western  | 1.0866 | 1.0563 |
+
+  The same eight modes appear among all 3,053 households with positive totals
+  and food amounts and among the 633 reporting no value for own-produced food.
+  In the latter group 362 match within 0.1% and 544 within 5%. None matches
+  one within 0.1%. Across all 3,053, only 1,409 match within 5%. Revaluation
+  of own produce could explain some of the difference. The producer's exact
+  calculation is unknown.
+- On this evidence =consumption(harmonised=True)= omits both waves. The
+  native call keeps the released values, including all twelve reported zeros.
+- One 2013-14 line repeats on all 26 raw columns. The reader compares the
+  selected fields and household key. It drops one line, writes the count
+  into =WaveRepeatsDropped= and reports it under
+  =Uganda::consumption::exact-repeat-dropped= as =dropped_rows= on each read.
+  =rows= counts surviving tagged rows, so remains zero.
+- In 2019-20, 24 aggregate-only records carry ids and geography but no
+  total or household size. One further record matching the cover lacks a
+  total. The melt serves 3,074 households. Another 23 cover households have
+  no aggregate record. Their absence remains unexplained.
+
+* nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 
 Item-level household non-food expenditure: =GSEC14B.dta= in 2005-06,
 =GSEC15C.dta= (case varies by wave) in every later wave.  =Expenditure= sums
@@ -4639,8 +4940,8 @@ shipped =.dta=.
 *What this costs anyone summing the table.*  All three codes carry a Preferred
 Label in =nonfood_items.org= (Aggregate Label =Rent=), so they are served like
 any other item.  Measured on the warm 2019-20 frame, =Imputed Rent of Owned
-House= alone is *177.1 m of the wave's 757.0 m UGX total -- 23.4% of
-=nonfood_expenditures=*, over 2,567 households.  Nothing in the served table
+House= alone is *177.1 m of the 670.1 m UGX of the wave's 30-day list, 26.4%*, over
+2,567 households (3.7% of both lists together).  Nothing in the served table
 marks it as imputed rather than transacted.  So a housing share computed from
 this table is already inside it, and a non-food aggregate meant to exclude
 housing must drop =j in {Rent of Rented House, Imputed Rent of Owned House,
@@ -4725,63 +5026,263 @@ hashes and 28 wave-table hashes in each edited wave (56 total); the other
 168 wave-table hashes remain unchanged. This can cause a one-time rewarm of
 other Uganda tables and is not evidence that those tables were validated.
 
-** WAITING No =RecallWindow=, and the window is ITEM-SPECIFIC -- a real gap
+** =RecallWindow= by section: 30 days in GSEC14B / GSEC15C, 12 months in GSEC14C / GSEC15D
 
-*Do not read the absent column as "Uganda uses one window".*  An earlier draft
-of this section said exactly that and it is *false*.  The evidence is in the
-=.dta='s own variable labels (=pyreadstat.read_dta(..., metadataonly=True)=,
-2013-14 =GSEC15C.dta=, verbatim):
+/Recorded 2026-12-24.  Until then this section said the window varied by item and was
+unknown./  The heading of each section gives one window.  For the 365-day section see "The 365-day
+section" below.  The other one is headed
+"Non-Durable Goods and Frequently Purchased Services (During the last 30 days)".
 
-: h15cq2  In the past [RECALL] did household purchase any [ITEM]?
-: h15cq5  How much came from purchases in the past [RECALL]? VALUE
-: h15cq7  How much came from own-production in the past [RECALL]? VALUE
-: h15cq9  How much came from gifts\in-kind sources in the past [RECALL]? VALUE
+| round   | file      | source (PDF pages)                                                  |
+|---------+-----------+---------------------------------------------------------------------|
+| 2005-06 | =GSEC14B= | household questionnaire pp. 20--21; interviewer manual p. 34        |
+| 2009-10 | =GSEC15c= | no form is held; the catalogue's file description, DDI p. 45 (and p. 15) |
+| 2010-11 | =GSEC15c= | household questionnaire pp. 32--33; manual p. 121                   |
+| 2011-12 | =GSEC15C= | household questionnaire pp. 29--30; manual p. 123                   |
+| 2013-14 | =GSEC15C= | household questionnaire pp. 13--14                                  |
+| 2015-16 | =gsec15c= | household questionnaire pp. 15--16                                  |
+| 2018-19 | =GSEC15C= | household questionnaire pp. 20--22, heading and every question      |
+| 2019-20 | =gsec15c= | household questionnaire pp. 20--22; manual pp. 25--26; basic information document p. 16 |
 
-=[RECALL]= is a *CAPI fill*, exactly like =[ITEM]= beside it: the recall period
-*varies by item* and the label is the un-substituted template.  2011-12 carries
-the identical labels.  So Uganda's non-food module is the same shape as Togo's
-section 9 -- amounts reported over item-specific windows -- and this table sums
-them.
+*The "[RECALL]" in the labels of 2010-11 to 2015-16 is filled by section, not by item.*
+The food file =GSEC15B= has the same words, "How much came from own-production in the past
+[RECALL]?", and its form says 7 days for every food.  The 2010-11 and 2011-12 manuals
+call the two screens "Household Food Consumption in last 7 days" and "FREQUENT NON-FOOD
+EXPENDITURES (1 MONTH)".
 
-The window is *not in the shipped extract*: no wave's file carries a recall
-variable (2013-14 ships =HHID itmcd h15cq2..h15cq10 wgt_X= and nothing else),
-and =nonfood_items.org= has only =Code / Preferred Label / Aggregate Label=.
-2018-19 / 2019-20 dropped the placeholder from the labels entirely (=CEC05.
-Value purchased=), so those waves say even less.
+*Those two manuals contradict themselves on one point.*  Their notes for own production and
+gifts (T6nfQ3, T6nfQ4; pp. 122 and 124) say "during the past 7 days".  The words are the
+food section's, and the general rule one page earlier says 30 days for all three sources.
+The amounts agree with 30 days.  At 7 days, own-produced and free items should fall to about
+a quarter in 2010-11 and 2011-12.  They do not (median UGX among positive amounts):
 
-Recovering it means reading the questionnaire item list per wave and adding a
-recall column to =nonfood_items.org=.  =RecallWindow= is declared
-=optional: true= in =lsms_library/data_info.yml= precisely so that can be done
-later without a migration.  *Out of scope for GH #817, which was about shape.*
-Same gap, same class, as Nigeria's =sect8= / =sect11= pooling.
+|                          | 2009-10 | 2010-11 | 2011-12 | 2013-14 |
+|--------------------------+---------+---------+---------+---------|
+| firewood, own production |   8,000 |  10,000 |  12,000 |  12,000 |
+| firewood, free           |   9,000 |  10,000 |  10,000 |  12,000 |
+| washing soap, free       |   2,000 |   2,600 |   4,000 |   4,000 |
 
-*** The 2019-20 PRINTED form states one window for all of Part C -- evidence, not a verdict (2026-09-12)
+A payment for longer than 30 days, such as a year's rent, was to be divided to a monthly
+value by the interviewer (2005-06 p. 34, 2019-20 p. 26).
 
-The paragraph above rests on the =[RECALL]= CAPI fill in the 2011-12 /
-2013-14 variable labels.  The 2019-20 household questionnaire
-(=2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf=, pp. 20--22) prints a
-*single* window, on the banner of every Part C page and inside every Part C
-prompt:
+** The health total is not an item (2018-19 and 2019-20)
 
-#+begin_quote
-Part C: Non-Durable Goods and Frequently Purchased Services (During the last 30 days)
-#+end_quote
+/Settled 2026-12-24./  In these two rounds =GSEC15C= has seven health codes with amounts, and the
+last is a total of the others.  The value labels do not say so correctly: they call both
+506 and 507 "Total expenditure on health" (2018-19 has no label for 507).  The label of 506 is the
+form's own: both forms (p. 21) print "Total expenditure on health" as 506 and "Transport to and From
+Health facility" as 504_1, and neither prints 507.  So the amounts decide, not the form.  In 2018-19,
+of the 515 households with an amount for 506, 507 equals the items with 506 in 399 and without it in 5.
 
-#+begin_quote
-CECO 4  How many [CECO 3] of [ITEM] did your household purchased during the
-        last 30 days?
-#+end_quote
+| code | what it is                             | 2019-20: equals the illness module's | product class in the file (2018-19) |
+|------+----------------------------------------+--------------------------------------+-------------------------------------|
+|  505 | others                                 | "other" in 287 of 325 households     | outpatient care                     |
+|  506 | transport to and from health facility  | "transport" in 547 of 570            | passenger transport by road         |
+|  507 | total                                  | "total" in 1,739 of 1,796            | inpatient care                      |
 
-with Part D printing "(During the last 365 days)" the same way.
+The illness module, =GSEC5= Q12 of 2019-20, asks the same 30-day amounts of each member.  507
+equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,700 of 1,796 in
+2019-20.  The households where it does not:
 
-*This does not settle the question, and does not retire the entry above.*  Two
-readings survive it: the item-specific fill was replaced by a fixed 30-day
-window by 2019-20, or the printed paper form is the *un-substituted template*
-and CAPI still varied the window per item -- which is exactly what made
-=[RECALL]= a placeholder in the first place.  What would settle it is the
-2019-20 CAPI instrument (the item roster with its per-item recall attribute),
-which is not among the shipped documentation.  Until then the window for this
-table stays *recorded as unknown, with this evidence attached*.
+|                                       | 2018-19 | 2019-20 |
+|---------------------------------------+---------+---------|
+| total above its items                 |     145 |      59 |
+| total and no item at all              |      33 |      14 |
+| total below its items                 |      49 |      23 |
+| items and no total (not in the 1,600) |     185 |      16 |
+
+In 2019-20 the 23 households with a total below their items can be checked against the illness module.
+In 21 it agrees with the total, and exactly one item differs from it: by the whole gap in 18, and twice
+the module's amount in 8.  The items are served as recorded all the same.
+
+In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
+the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
+
+What the table serves:
+- 507 is not served.  What it holds beyond the items is, as =Health Expenditure, Not Itemised=
+  (=Derivation= =Uganda::nonfood_expenditures::health-not-itemised=).  All totals can be read back with
+  =derivation_inputs('Uganda::nonfood_expenditures::health-total-not-served')=.
+- 506 is =Transport to and From Health Facility= in these two rounds.  The code 5041 that the form
+  gives it has no amounts.
+- In 2005-06 the form (p. 21) prints 501 to 504 and 509, not 506.  Only the file's value label names it,
+  "combined (health + medical care)" (51 rows, UGX 1,439,600).  It is not a total: it equals the household's other health items in 2 of 51.  It is served as =Health
+  Expenditure, Not Itemised= too, as recorded.  509 is "others", now =Other Health/Medical Care=.
+
+** The 365-day section (GSEC14C in 2005-06, GSEC15D later)
+
+/Served since 2026-12-24./  Headed "Semi-Durable Goods and Durable Goods and Service (During the last
+365 days)": clothes, furniture, appliances, utensils, education, ceremonies, insurance.  The rows
+have =RecallWindow= =12 months=.  Amounts are as recorded, never divided by twelve.  A sum over all
+rows of a household mixes the two windows.
+
+Form pages: 2005-06 pp. 21--22 (as printed); PDF pages 34--35 (2010-11), 31--32 (2011-12), 15--16 (2013-14),
+17--18 (2015-16), 23--25 (2018-19 and 2019-20).  No form is held for 2009-10.  Its
+file has value labels, and the catalogue's file description (DDI, p. 45) gives the period: "Section 15D:
+Semi-durable goods and durable goods and service (During the last 365 days)".
+
+*Item codes.*  The section uses numbers that mean something else in the 30-day section (505, 601),
+so it has its own label table, =nonfood_items_365.org=.  Three rounds number the items their own way,
+and their wave scripts recode them:
+- 2005-06 has another list (its 401 is furniture, 421 is kettles).
+- 2011-12 has furniture and education under a second set of codes, 3011 for 301 to 6055 for 605.  No
+  household has the same item under both.
+- 2018-19 has bed sheets apart (3031), so its 303 is curtains only.
+The 2018-19 value labels call 2011, 2021 and 2031 "second hand", and the printed form (p. 23) also puts
+second hand first (201_1, 202_1, 203_1).  They are served as new: the file's own item column (=CED01=) says
+so, and the amounts agree.  The median for men's clothing is 45,000 for 2011 and 20,000 for 2012; in
+2019-20 it is 50,000 for new and 22,000 for second hand.  The furniture, utensil and education
+codes of 2019-20 that have no value label (3011, 5501, 6021 and so on) follow the order of the form.
+For 5506 (17 rows, "Other Utensils and Repairs") the amounts do not look like it: the median is 150,000 and the
+largest 10,000,000, against a median of 12,000 for 506 in 2015-16, and the file's product class is repair
+services for the dwelling.
+
+*The education total.*  Code 606 is "Total education expenses" on the forms of 2013-14 and later (no
+amount in 2013-14).  It is treated as the health total is: not served, and what it holds beyond its
+items is =Education Expenses, Not Itemised=.
+
+|                                         |       2015-16 |       2018-19 |       2019-20 |
+|-----------------------------------------+---------------+---------------+---------------|
+| households with a total                 |         2,199 |         2,240 |         2,191 |
+| total equals the items served           |         1,792 |         1,532 |         2,074 |
+| total above them: households            |           245 |           609 |            90 |
+| ... by, UGX                             |   152,494,852 |   813,607,696 |   205,586,032 |
+| total below them: households            |           162 |            99 |            27 |
+| ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
+
+The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
+differs from the module, and by the whole gap, in 29, 49 and 15 of those households.
+
+*Much of what a total holds beyond its items is an error in the total, not spending.*  Counted in money, with the education
+module (=GSEC4=, =h4q15g= summed over the household) as the check:
+
+| total above the items                          |      2015-16 |       2018-19 |       2019-20 |
+|------------------------------------------------+--------------+---------------+---------------|
+| all: households                                |          245 |           609 |            90 |
+| ... UGX                                        |  152,494,852 |   813,607,696 |   205,586,032 |
+| total equals the module: households            |          131 |           500 |            73 |
+| ... UGX                                        |   71,753,233 |   372,146,396 |    47,040,840 |
+| ... share of the money                         |          47% |           46% |           23% |
+| items equal the module: households             |           30 |            35 |             6 |
+| ... UGX                                        |    2,608,500 |   124,512,500 |   132,282,500 |
+| total is 8 to 12 times the module: households  |            3 |            17 |             3 |
+| ... UGX                                        |   15,610,000 |   365,274,300 |   149,742,900 |
+| ... share of the money                         |          10% |           45% |           73% |
+
+The last two groups overlap (0, 6 and 2 households).  A total ten times the module's is one digit too
+many.  Between 5 and 8 times there is one household, and between 11.2 and 13 none.  The ratio to the
+household's own items shows less: in six 2018-19 households the total is 9 to 11 times the items and equals the module.
+
+The largest amounts are such totals.  In 2019-20 three are exactly ten times their items:
+
+| recorded total |      items |     module |      total minus items |
+|----------------+------------+------------+------------------------|
+|    136,660,000 | 13,666,000 | 13,666,000 |            122,994,000 |
+|     19,686,000 |  1,968,600 |  1,950,600 |             17,717,400 |
+|     10,035,000 |  1,003,500 |  1,003,500 |              9,031,500 |
+
+*These households have no "not itemised" row*: those of the last two groups, 33, 46 and 7, with UGX
+18,218,500, 371,217,500 and 149,999,900.  What is served is UGX 134,276,352 (212 households), 442,390,196 (563)
+and 55,586,132 (83).  The maintainer approved leaving
+them out on 2026-12-24.  The rule is =total_contradicted= in =uganda.py=: the module has an amount, and equals the
+items (less than 1 shilling apart), or the total is 8 to 12 times the module's.  In two 2018-19 households (total 63,575,000
+and 60,929,000) the module has 5.4 and 5.1 million more than the items; that is not served either.  Read
+the 86 households back with
+=derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')=.  Health totals are served as
+before: in 2019-20 the illness module contradicts one household of 73 (UGX 31,500), and 2018-19 releases none.
+
+The two limits are the library's choice.  Households near them:
+- About ten times.  The nearest left out are at 8.71 (H05704-05-01, UGX 8,930,000) and 11.11 (4671909a..., 260,000); the
+  nearest still served at 6.73 (10c39a24..., 15,000) and 13.1 (aac4b6d3..., 67,800).
+- Agreement.  In 12, 6 and 1 households the items are within 1% of the module without equalling it, and the total is not the
+  module's either (UGX 2,743,011, 1,614,300 and 1,992).  They are still served.  The largest are H25408-05-01 (1,485,000,
+  items 3,000 below the module) and ee86cbf9... (1,400,500, 10,000 below); H36504-05-01 and H42406-05-01 miss by 1 shilling.
+  Single shillings come from the form: where only a total is known, the interviewer writes 1 in the columns of
+  the parts, and these ones are added up.  So H42406-05-01 (15,001 served) and H30309-05-01 (30,003 served, 3
+  shillings apart) agree with their module in substance.
+- Education received free.  The module asks what the household spent, so it often leaves gifts out, and its
+  agreement with the items says little about them.  4b768c5d5c20471abb7dda957b1fa202 (2018-19) is probably left out
+  wrongly: its total is 534,000 bought and 960,000 received free, and its items and the module both have 534,000.
+  4671909a... is possibly another: its whole total (300,000) is in the free column, its items were all bought.
+- A total that is wrong by another factor is still served: 9a4d875c... has 26,419,000 against 13,167,000 in the
+  module (12,852,000 served; it is one total counted twice, 12,942,000 as bought and 13,477,000 as received free),
+  1bbe3e1e... 5,407,000 against 1,107,000 (4,860,000 served).
+
+122,994,000 would be the second largest amount of the whole 365-day list.  In 2018-19 the five largest (62.6, 59.8,
+57.2, 53.7 and 36.0 million) come from totals 8.8 to 10 times the module's.
+
+*Two households have school fees that are far too high,* served as recorded.  In 2010-11 one has 243,000,000,
+the largest amount of the list and 10% of its round; the module has 10.5 million of fees for its four
+children.  In 2015-16 one has 95,150,000, and 63,200,000 for boarding, under a total of 16,066,499.
+
+*In 2005-06 code 610 is on no form* (73 rows, UGX 56,006,560).  Added to the other education
+items it equals the education module's total in 59 of 72 households, so it is education spending
+not split into items, and is served under that label.
+
+*School fees are also asked in the education module* (=GSEC4=), for each child over the same 12
+months.  It is the same spending.  The household sums agree (606 where a total is recorded, otherwise
+the items added up; 2005-06 without the 73 households that have code 610):
+
+| round   | households with both | equal | within 10% |
+|---------+----------------------+-------+------------|
+| 2005-06 |                1,947 | 1,546 |      1,694 |
+| 2009-10 |                1,918 | 1,295 |      1,554 |
+| 2010-11 |                1,822 | 1,179 |      1,454 |
+| 2011-12 |                2,061 | 1,314 |      1,695 |
+| 2013-14 |                2,240 | 1,513 |      1,910 |
+| 2015-16 (606) |          2,083 | 1,449 |      1,742 |
+| 2018-19 (606) |          2,225 | 2,037 |      2,121 |
+| 2019-20 (606) |          2,181 | 2,062 |      2,117 |
+
+No served table has the =GSEC4= amounts today (=individual_education= is schooling, not money; the
+=education_expenses.py= wave scripts are not declared in =data_scheme.yml=).  If they are ever served,
+the two must not be added together.
+
+*Not served:*
+- Part E of the form, non-consumption spending (taxes, remittances, funerals): =GSEC14D= / =GSEC15E=, and in
+  2011-12 also codes 801 to 809 in =GSEC15D= itself.
+- Codes that no form names.  2011-12: 5011 and 5041 (4 rows, UGX 26,500).  2019-20: 301999, 302999, 303999,
+  304999, 602999, 603999, 604999, 6051999 (80 rows, UGX 6.8 million).  The education ones among them are
+  inside the total, so their amounts are served as not itemised.
+- 2009-10: 417 rows with no item code, all without an amount.
+
+*Missing from the files:* utensils (501 to 506) in 2018-19, plastic and metal utensils (501 to 504) in 2010-11.
+In 2011-12 utensils have 60 rows, against more than 3,000 in the rounds beside it.
+
+=labels='Aggregate'= does not use the Aggregate column of =nonfood_items_365.org= (nor that of
+=nonfood_items.org=): every item passes through unchanged, with a report.
+
+** Item codes that no form names
+
+Rows with a code that =nonfood_items.org= does not list are not served.  Code 482 has 180
+rows in 2013-14 (UGX 560,975) and 358 in 2015-16 (UGX 1,279,322).  It has no label and
+is not on the form.  In 2019-20, codes 4651999 (34 rows, UGX 810,200) and 109999 (2 rows,
+UGX 10,500) have no label and are not on the form either.
+
+** In 2019-20, code 4651 is motorcycle taxi fares
+
+The forms of 2018-19 and 2019-20 print code 465_1 twice: "Maintenance and repair of vehicles,
+motorcycles and bicycles" (p. 21) and "Public transport -- Bodaboda Motorcycle" (p. 22).  The
+file's label for 4651 is the repairs one in both rounds.  In 2019-20 that label is wrong:
+
+|                                        | 2018-19: 4651        | 2019-20: 4624        | 2019-20: 4651               |
+|----------------------------------------+----------------------+----------------------+-----------------------------|
+| rows                                   | 519                  | 493                  | 1,343                       |
+| UGX                                    | 16,355,600           | 15,839,900           | 21,638,500                  |
+| product class in the file              | repair of vehicles   | none                 | passenger transport by road |
+| payers owning a vehicle or bicycle     | 96%                  | 97%                  | 40%                         |
+| ... and all households                 | 40%                  | 39%                  | 39%                         |
+
+So repairs moved to 4624, and 4651 is fares.  Earlier rounds have the fares under 465: 1,183 rows
+and UGX 15,838,000 in 2013-14, 1,226 and 16,638,000 in 2015-16, median 8,000 (10,000 here).
+The wave script serves 4651 as 465, =Public Transport (Bodaboda/Bicycle)=, the name of those
+rounds.  465 itself (bicycle taxis, 47 rows, UGX 814,900) has the same name, as the older rounds do
+not separate the two.  2018-19 keeps 4651 as repairs.
+
+** The 2018-19 file has no public transport, airtime, mobile money, internet or detergent
+
+The 2018-19 form lists them (pp. 20--22: 463, 465, 465_1, 108, 109, 467_1, 467_2, 450_1, 451_1, 452_1).
+=GSEC15C= of that round has no amount for any.  In 2019-20 they are UGX 85 million.  So the round's
+total is too low by comparison with the others.
 
 ** =labels='Aggregate'= silently does nothing on this table
 
@@ -7146,9 +7647,13 @@ another wave, stamped =Uganda::sample::ea-same-household=.  =v= is not involved 
   original-sample EA, which is why a label exists elsewhere for most of them.
 - =HHID= is unchanged 2005-06 .. 2011-12, and no =updated_ids= entry covers those waves, so 2009-10's
   served =i= is the raw =HHID= (2,975 of its 2,979 households are on =GSEC1=; the other 4 only on
-  =AGSEC3B= / =GSEC12=).  2013-14 links back through =HHID_old=, the 2011-12 =HHID=, which is what
-  =updated_ids['2013-14']= walks.  The route therefore reads RAW ids through =format_id=, never the
-  walked =i=, and reaches exactly the households the walked =i= links.
+  =AGSEC3B= / =GSEC12=).  The route reads RAW ids through =format_id=, never the walked =i=: for
+  2013-14, =HHID_old=.
+- /Corrected 2026-12-24 (issue 2425):/ =HHID_old= does not name the same household.  It is positional
+  (see "=HHID_old= of 2013-14 is positional"), so the 2013-14 row this route reads is a household of the same
+  /family/.  The label is right all the same, because a family has one =ea=.  Of the 22 households that take their
+  label only from 2013-14, 13 are linked to a 2013-14 household by person number, and 9 are not; all 22 carry
+  their family's =ea=.  No served =ea= changed.
 - A split-off inherits its parent's EA, as under GH #689: the value is the PSU through which the
   lineage entered the sample.
 
@@ -7163,7 +7668,9 @@ household holds must agree or the build raises =OriginEaError=, as =gsec1= / =AG
 =comm= waves come first because they name the frame EA of the same =HHID= directly and 2005-06 is
 the wave the panel was sampled in; 2013-14 is reached only for 22 households no =comm= wave records.
 Measured on the served base frame by walked =i=: 0 of the 514 holds two different labels in any of
-the seven other waves, so the order decides nothing today.
+the seven other waves, so the order decides nothing today.  (Still 0 with the links of issue 2425.  505 of the 514
+then hold a label elsewhere under one =i=, the 9 above being the rest, and one of the 55 without a label,
+=208100010910=, is linked to a 2013-14 household that has one, 141.  It is not filled.)
 
 *Measured, cold, development =e5fdd2fa8= against the candidate (burst job 41249476).*
 
@@ -8942,8 +9449,8 @@ new =2005-06/_/crop_production.py= reads AGSEC7A / 7B only, never AGSEC4A /
 4B): =plot_id = 'Farm-level'= on every row; =production_obs = reported:<line>=
 (the line number is unique within a household in both files, so the 187 / 186
 lines that repeat a household-crop-unit-condition stay separate records,
-GH #1198); =u=, =condition=, =Quantity=, =KgFactor_raw= (Q3d; it was
-=KgFactor= until the ruling of 2026-12-21, below), =Quantity_sold=,
+GH #1198); =u=, =condition=, =Quantity=, =KgFactor= (Q3d; held in
+=KgFactor_raw= from 2026-12-21 to 2026-12-24, see that entry), =Quantity_sold=,
 =Condition_sold= and =Value_sold= from Q3a-Q5. =Unit_sold= is NA: the form
 asks the sold quantity with no unit of its own, and a sold-unit consumer falls
 back to =u=. =intercropped=, =harvest_month=, =harvest_status= and
@@ -8986,7 +9493,8 @@ hold no NaN at all, including the 960 blank lines -- so a 0 there cannot be
 told from a blank; 7B, whose blanks are NaN (28 served rows), has a similar
 share of zeros (779 against 872).
 
-*Q3d is served raw (ruling 2026-12-21).* The review of PR #2206 (finding 3)
+*Q3d was served raw (ruling 2026-12-21).* SUPERSEDED on 2026-12-24 (GH #2216):
+it is =KgFactor= again, and =KgFactor_raw= is gone; see the entry of that date. The review of PR #2206 (finding 3)
 found that 2005-06's Q3d has the defect the 2026-12-20 ruling kept out of
 =KgFactor= for 2009-10's Q6d. Of the 8,040 positive harvests with both a
 positive Q3d and a unit label that states a mass (=volume_as_mass=False=),
@@ -9100,6 +9608,9 @@ script reads the roster.
 
 * crop_production: KgFactor_raw, 2009-10's harvest factor unread (GH #2129, U8, 2026-12-20)
 
+SUPERSEDED on 2026-12-24: the screen rule asked for below landed (GH #2216), Q6d
+is =KgFactor=, and =KgFactor_raw= is removed.  See the entry of that date.
+
 Ruled by the maintainer on 2026-12-20 (G5 of
 =.coder/ledger/uganda-rulings-20261219.md=), after the 2026-12-19 condition for
 wiring it failed. That condition was that the reported-factor screen reject the
@@ -9144,7 +9655,7 @@ Since the ruling of 2026-12-21 (PR #2206 review), 2005-06's Q3d is served in
 this column too (see the U13 entry); the rule is GH #2216, and both waves are
 to be wired as =KgFactor= when it lands.
 
-=tests/test_gh2129_uganda_kgfactor_raw.py=.
+=tests/test_gh2129_uganda_kgfactor.py=.
 
 * household_characteristics: an unknown age and household size -- not changed (GH #2068, U14, 2026-12-20)
 
@@ -9923,3 +10434,411 @@ Who else it could reach: nobody.  The nearest cases in the raw file, all served 
 - born in 2014 with no stated age, household interviewed in 2014: 9, already 0 by ruling 31(a), with no key;
 - born in 2013 with no stated age: 10, already 0 by the nominal year;
 - no usable birth year (201 twice, 31, 1892): 4, still with no age.
+
+* farm_participation: the link section, the crop gates and the three animal gates (GH #2211, 2026-12-24)
+
+One row per household, wave and question, in all eight waves (=YYYY/_/farm_participation.py= over
+=_/uganda_participation.py=; mapping and rulings: =SkunkWorks/farm_participation.org=; spine:
+=_/farm_participation_spine.json=).  A No to one question is never "does not farm": a No to the cattle
+gate says nothing about goats, and a No for one season nothing about the other.
+
+** The household form's link section (18 in 2005-06, 19 after), =instrument= cover
+
+| wave | Q1, crops | served as | Yes | No | Q2, animals | served as | Yes | No |
+|------+-----------+-----------+-----+----+-------------+-----------+-----+----|
+| 2005-06 | =GSEC18.h18q1= | crops / season_pair, 2004 S2+2005 S1 | 2,297 | 823 | =h18q2= | livestock_or_fishing / 12_months | 1,824 | 1,296 |
+| 2009-10 | =GSEC1.h19q1= | crops / unstated | 2,341 | 615 | =h19q2= | livestock_or_fishing / unstated | 1,974 | 982 |
+| 2010-11 | =GSEC19.AGhh= | agriculture / unstated | 2,208 | 508 | | | | |
+| 2013-14 | =GSEC19.h19q1= | crops / season_pair, 2013 S1+S2 | 2,446 | 673 | =h19q2= | livestock / 12_months | 1,830 | 1,289 |
+| 2015-16 | =gsec19.h19q1= | crops / season_pair, 2014 S2+2015 S1 | 2,613 | 691 | =h19q2= | livestock / 12_months | 1,915 | 1,389 |
+| 2018-19 | =GSEC19.s19q01= | crops / season_pair, 2017 S2+2018 S1 | 2,622 | 553 | =s19q02= | livestock / 12_months | 2,008 | 1,119 |
+| 2019-20 | =gsec19.s19q01= | crops / season_pair, 2018 S2+2019 S1 | 2,508 | 569 | =s19q02= | livestock / 12_months | 1,986 | 1,091 |
+
+- Q1 as printed (2013-14): "During the 2013 first cropping season (1st Season of 2013: Jan. - June 2013)
+  and the second cropping season (2nd Season of 2013 July - Dec. 2013), has any member of your
+  household cultivated crops including perennial crops (e.g. fruits)?"  Q2: "During the last 12
+  months, has any member of your household raised livestock or poultry?"
+- *2005-06 Q2 includes fishing.*  The manual: "Question 2 asks whether any member of the
+  household has raised livestock, poultry, or fishery at any point in time during the last 12
+  months."  A Yes may be fishing alone, so it is =livestock_or_fishing=.
+- *2009-10 Q2's label is cut off* at "has any member of your household raised livestock, poultry, ".  No
+  2009-10 household form or manual is held, so the missing word is not known.  It is served
+  =livestock_or_fishing=, because 2005-06's question, three words the same, goes on "or fishery".
+  Evidence against: 2013-14's label is also "raised livestock,po..." where its form prints
+  "livestock or poultry"; and the 2011-12 form, whose Section 19 still prints the 2009
+  seasons, asks Q2 as "livestock or poultry" and fishery as a separate Q3.
+  Evidence for: the 2005-06 household form prints "raised livestock, poultry, or fishery?"; and the household
+  manuals of 2010-11 (PDF p. 127) and 2011-12 (p. 129) describe Q1 as "Jan-June 2009" and "July - Dec 2009", the
+  2009-10 round's seasons, and Q2 as "livestock, poultry, or fishery", though their own forms print "livestock or poultry".
+  The manual held for 2019-20 repeats 2005-06's text, 2004 seasons included, so a manual's wording can be older than
+  its round.  At most about 31 of the 1,974 Yes said No to all three animal gates.  If it is only
+  "livestock or poultry", the 1,974 Yes are livestock, and the wider name understates what is known;
+  the opposite error would claim livestock for a household that only fishes.  Neither label states a
+  period, so both questions are =unstated=.
+- *2010-11 releases one answer for the two questions*: =AGhh=, "HH Engaged in Crop Farming or Raising
+  Livestock", served =agriculture=.  Its labels "Agriculture hh" / "Non-agriculture hh" are read as Yes / No.
+- *2011-12's Section 19 is printed and not released.*  Its Q3 (fishery) is not released in any wave.
+- Blank: 19 households in 2009-10 on both items, 21 in 2019-20 on both, 48 in 2018-19 on Q2 (=no-answer=).
+  No row (=unobserved=): 3 in 2005-06 (=1021000507=, =2233002603=, =3071000507=), 1 in 2015-16, 8 in 2018-19 that are
+  on the cover.
+- *2005-06 also asks Section 17A Q1a*, crops over the last 12 months (=GSEC17A.h17q1a=): 2,310 Yes / 805 No,
+  1 blank, 7 households without a row.  Served as crops / 12_months / cover, beside Section 18's Q1.
+
+** The crop gates, "Did you grow any crops in ...?", =instrument= agriculture-module
+
+| wave | visit 1 (4A Q1) | season | Yes | No | visit 2 (4B Q1) | season | Yes | No |
+|------+-----------------+--------+-----+----+-----------------+--------+-----+----|
+| 2009-10 | =AGSEC1.a4aq1= | 2009 S1 | 2,293 | 67 | =a4bq1= | 2009 S2 | 2,123 | 179 |
+| 2010-11 | =AGSEC1.a4aq1= | 2010 S1 | 2,109 | 53 | =a4bq1= | 2010 S2 | 1,910 | 130 |
+| 2018-19 | =AGSEC1.hh_crp2= | 2017 S2 | 2,237 | 215 | =hh_crp1= | 2018 S1 | 2,152 | 38 |
+| 2019-20 | =agsec1.hh_crp2= | 2018 S2 | 2,204 | 270 | =hh_crp1= | 2019 S1 | 2,379 | 66 |
+
+- =season_1= and =season_2= are the calendar year's cropping seasons, not the order of the visits: from
+  2015-16 the first visit asks about the second season of the year before
+  (=uganda.crop_visit_reference=).  So =hh_crp1=, named for the season, is visit 2's question.
+- 2018-19's names match the printed gates: 4A "Did you grow any crops in JULY TO DEC of 2017?" and 4B
+  "... in the last season?"; the labels are "HH grew crops in second season" and "... in first season".
+- *2010-11's visit 2 did not take place for 88 households* (=AGSEC1.a1bq7s= = 3, "Not done").  Their
+  =a4bq1= holds 34 No, 5 Yes and 49 blanks; 78 have a first-season plot and 3 a second-season one, against
+  1,850 of the 1,993 visited.  The gate is =unobserved= for all 88 (ruling F1 of PR #2267, 2026-12-22, made
+  for Malawi).  The 3 with plots lose a real Yes by it.  Of the 127 households with no visit-2 status, 80 have second-season
+  plots.  Of these, 79 answered Yes and 1 left the gate blank.  Across all 127 we serve 80 Yes and 16 No.
+  The separate visit-2 rule keeps all 31 blanks =unobserved=, including the one with a plot and answers in 3B, 4B and 5B.
+- Visit 1 "Not done" (=a1bq6= = 3: 9 households in 2010-11, 17 in 2013-14, 16 in 2015-16) is not
+  used, and their gates are served as recorded.  The evidence is mixed: visit 2 is "Not done" too for 9, 4
+  and 4 of them (blank for 0, 10 and 10), yet 4, 5 and 4 have first-season plots, in 2010-11 as many as
+  answered Yes to =a4aq1=, so part of the form was asked.
+- *2018-19: a blank gate is =no-answer= only with a record of its visit* (2026-12-24, issue 2211).  The form has a
+  response code for each visit and the release does not.  A record is a row in a section the form prints for that visit
+  alone (3A, 4A, 5A "FIRST VISIT"; 3B, 4B, 5B "SECOND VISIT"), or an answer to that visit's crop gate; for an animal
+  gate also an answer to either of the other two.
+  Blanks after a Yes to the link question:
+
+  | gate | visit | blank | with a record, =no-answer= | without, =unobserved= | what the release shows |
+  |------+-------+-------+---------------------------+----------------------+------------------------|
+  | =hh_crp1=, 2018 S1 | 2 | 448 | 0 | 448 | 435 have a first-visit row; 412 interviewed in Feb-Mar 2018 |
+  | =hh_crp2=, 2017 S2 | 1 | 212 | 8 | 204 | 210 have a second-visit row; 188 interviewed in Aug-Oct 2018 |
+  | =lvstck= | 1 | 139 | 33 | 106 | 133 have a second-visit row; all interviewed in Aug-Oct 2018 |
+  | =hh_anm= | 1 | 139 | 33 | 106 | the same |
+  | =hh_plty= | 1 | 140 | 34 | 106 | the same |
+
+  The form does not say at which visit the animal sections were asked; the gates are served at visit 1.  The 106 are the same
+  households on each gate: they left all three blank and have no row in Sections 6 or 10.  Of the 1,798 livestock households with
+  a first-visit record, 31 left all three blank; of the 210 without one, 106:
+
+  | record held | livestock households | all three gates blank |
+  |-------------+----------------------+-----------------------|
+  | first visit only | 335 | 0 |
+  | both visits | 1,463 | 31 |
+  | second visit only | 138 | 102 |
+  | neither | 72 | 4 |
+
+  So the gates were mostly asked at the first visit.  Against: 4B Q1, a second-visit question, sends a No on to Section 6, and
+  102 of the 106 have a second-visit record.  Four of the 106 said No to crops, so no crop
+  row could exist for them and its absence says less.  Sections 2, 8, 9 and 11 are not tied to one visit and are no record.
+- *The same test holds in 2019-20 and 2009-10* (maintainer, 2026-12-24), the other two waves with crop gates and no released
+  visit status.  One rule for the three: =with_visits= in =uganda_participation.py=.  Blanks after a Yes to the link question:
+
+  | wave | gate | visit | blank | with a row, an answer or a cover that names the visit, =no-answer= | with none, =unobserved= |
+  |------+------+-------+-------+--------------------------------------------------------------------+-------------------------|
+  | 2019-20 | =hh_crp2=, 2018 S2 | 1 | 34 | 25 | 9 |
+  | 2019-20 | =hh_crp1=, 2019 S1 | 2 | 63 | 29 | 34 |
+  | 2019-20 | =lvstck=, =hh_anm=, =hh_plty=, each | 1 | 28 | 21 | 7 |
+  | 2009-10 | =a4aq1=, 2009 S1 | 1 | 29 | 9 | 20 |
+  | 2009-10 | =a4bq1=, 2009 S2 | 2 | 68 | 22 | 46 |
+  | 2009-10 | =a6aq1=, =a6bq1=, each | 1 | 8 | 3 | 5 |
+  | 2009-10 | =a6cq1= | 1 | 6 | 1 | 5 |
+
+  The evidence is weaker than in 2018-19.  Of the 34 on =hh_crp1=, 33 have a first-visit row and 21 (62%) were interviewed in
+  March-May 2019, against 500 of the 2,445 that answered (20%) and 6 of the 29 with a second-visit row (21%).  But where 412 of
+  the 413 households interviewed in February-March 2018 left the gate blank, here it is 21 of the 527 interviewed in March-May
+  2019 that are blank with no record.  =hh_crp2= shows no such pattern (1 of its 9).
+- *In 2009-10 a row in Sections 3 to 5 is not a record of a visit.*  =AGSEC3A=, =4A=, =5A=, =3B=, =4B= and =5B= all list the
+  same 5,792 parcels, every one of them in Section 2, whatever was answered: 27 of the 67 households that said No at 4A
+  have an A row and 155 of the 179 that said No at 4B a B row.  Many of these rows hold a parcel number and nothing else, as
+  the 3,689 lines with no crop and no answer that =plantings= leaves out as empty.  So:
+  + a row counts only if it holds something beyond the parcel number;
+  + of the 81 =unobserved= rows of 2009-10, 18 have no row at all for the gate's visit and 63
+    have parcel numbers alone.  The latter 63 apply the 2026-12-24 decision to the additional cases by inference;
+  + 25 more have parcel numbers alone and stay =no-answer=, because the cover names the visit: 7 at =a4aq1=, 15 at =a4bq1= and
+    1 on each animal gate.  (88 in all: 24, 58, 2, 2 and 2.)
+- *2009-10's cover says at which visit the household form was completed* (=visit=: 1, 2, or 3, "Interviewed in Oct-Dec 2010 in 1
+  Visit"), and a gate of that visit stays =no-answer= (the rule is in the docstring of =2009-10/_/farm_participation.py=).  It keeps the 25
+  above and 6 gates with no row: 4A of =1021001107= and =4033000608=, 4B of =2073000505=, =2163000310=, =3203002107= and =415300070907=.
+  A named visit shows that a household interview took place.  It does not establish that the agriculture gate was asked.
+  Interviewer codes alone identify staff and give insufficient evidence of a visit.
+  Two of these households have answers on the agriculture form.  =4033000608= said Yes at all three animal gates and has answers
+  in 6A, 6B, 6C and 7; =415300070907= said No at 4A, answered the three animal gates and has answers in 6A and 7,
+  but nothing shows that these are from visit 2.  The other four left every gate blank.  The value 3 names neither visit:
+  4B of =205300090606= is =unobserved=, as are 2 of the 63.  The covers of 2018-19 and 2019-20 have no such variable.
+- *The animal gates' test says less where the household said No to crops*, since it could have no crop row: 3 of the 7 households
+  of 2019-20 and 1 of the 4 of 2009-10 with no row, as 4 of the 106 in 2018-19.
+- *Poultry in 2005-06 and 2011-12 is unchanged.*  Of the 17 blanks in 2005-06, 16 follow a Yes to crops and stay
+  =no-answer=.  The household that said No to both link questions stays =unobserved=.  Of the 16, eight have a 4A or 5A
+  row or an answer at another animal gate.  Of the other eight, seven have 4B or 5B rows and one has neither.
+  =AGSEC1B= also records first-visit start and stop times for one of the seven (questionnaire p. 2, items 7 and 8).
+  Counting these times gives nine with evidence of a first visit and seven without.  In 2011-12 all three blank
+  poultry gates stay =no-answer=.  They answered both other animal gates and have no row in 3A, 4A or 5A.
+- *The rounds that release a visit status* (maintainer, 2026-12-24).  A blank gate asked at visit 1 is =no-answer= only
+  with "Completed" or "Partially done" for that visit (=AGSEC1.a1bq6=), a row in 3A, 4A or 5A, or an answer; no blank rests on a row
+  that is empty.
+  + 2010-11: 103 blanks of 28 households have none of these and are =unobserved=, 28 at 4A and 25 on each animal gate.  The status
+    is blank for 24 households and "Not done" for 4.
+  + 2013-14: 1 of the 2 cattle blanks after a Yes (both visits "Not Done").  The other has 3A rows that name who managed the plots.
+  + The household covers of these two rounds give a result and a date and name no visit.
+  + 2015-16: 1 household, =H1710201=, 3 animal gates, has none either, but its cover has "Response code - 1st visit" (=h1bq6a=) = 1,
+    "Completed all of interview".  By 2009-10's rule the 3 stay =no-answer=.
+- *2010-11's other blank gates* (18 at 4A, 49 at 4B with a visit 2, and 36, 51 and 35 animal gates) are =no-answer=.  The wave
+  releases only =AGhh=, crops or livestock, which sends a household to the form without naming a section.
+  The test for visit 1 here leaves the separate visit-2 rule above in force.
+- *Not served:* 2015-16's =hh_crp1= (2,442 / 4 / 248 blank) and =hh_crp2= (2,208 / 9 / 477).  No 2015-16
+  agriculture form is held and no label says what period or question they answer.  Nor is 2018-19's =culcrp= ("cultivated
+  crops", 2,634 / 608, no blank), which matches no printed question.
+- *Not released:* the 4A and 4B gates of 2011-12 and 2013-14, which their forms print.
+
+** The three animal gates, "Has any member of your household raised or owned ...?"
+
+=cattle_and_pack_animals= (6A Q1; 10A in 2005-06), =small_animals= (6B; 10B: goats, sheep, pigs) and =poultry=
+(6C; 10C).  The poultry question's words change: "poultry, bees or other domesticated birds" (2005-06, 2010-11), "rabbits,
+poultry, or other domestic birds" (from 2011-12).
+
+| wave | cattle: period | Yes / No | small animals: period | Yes / No | poultry: period | Yes / No |
+|------+----------------+----------+-----------------------+----------+-----------------+----------|
+| 2005-06 | 12 months | 768 / 1,562 | 6 months | 1,331 / 993 | 3 months | 1,432 / 899 |
+| 2009-10 | unstated | 907 / 1,510 | unstated | 1,445 / 972 | unstated | 1,559 / 859 |
+| 2010-11 | 12 months | 851 / 1,296 | 6 months | 1,285 / 847 | 3 months | 1,379 / 769 |
+| 2011-12 | 12 months | 825 / 1,452 | 12 months | 1,340 / 937 | 3 months | 1,288 / 986 |
+| 2013-14 | 12 months | 778 / 1,713 | not released | | not released | |
+| 2015-16 | unstated | 795 / 1,894 | unstated | 1,312 / 1,377 | unstated | 1,273 / 1,417 |
+| 2018-19 | 12 months | 810 / 1,086 | 6 months | 1,334 / 561 | 3 months | 1,307 / 587 |
+| 2019-20 | 12 months | 884 / 1,074 | 6 months | 1,397 / 561 | 3 months | 1,300 / 658 |
+
+- *The periods differ between the three gates of one wave*, so their Yes counts are not a ranking.
+- 2011-12's form prints 12 months for small animals and its file label says 6; the form is followed.
+- 2009-10 and 2015-16: no agriculture form is held and the labels state no period.
+- No form says at which visit the animal sections were asked; they are served at =visit= 1.
+- 2013-14 releases the cattle gate alone, once per household, in =AGSEC6A_1=, under the integer
+  =HHID= that =uganda._format_agsec_hhid= decodes.
+
+** Who was not asked
+
+- *The rule.*  The 2005-06 manual: Q1 Yes, the whole agriculture form; "In only the answer to question 2 is
+  'yes', then only section 10 and 11"; both No, the form "should not be administered".  So a
+  household with no row in an agriculture file is =not-asked= where it said No to both link
+  questions (both are in =Routing=; in 2010-11, =AGhh= = 0), and =unobserved= otherwise.
+- That leaves =unobserved= households that said Yes and have no agriculture form: 2 in 2013-14, 42 in 2015-16
+  (40 with Yes to crops), about 40 per gate in 2005-06, and in 2009-10 the 18 whose link answers are blank.
+- *In 2018-19 every household has an =AGSEC1= row*, and after a No to the crop (livestock) question every
+  crop (animal) gate is blank: 553 and 1,119 households.  There, and in 2019-20, a blank gate is
+  =not-asked= after that No, =no-answer= after a Yes (only with a record of the visit, above), =unobserved=
+  where the link answer is itself blank.
+- *A blank gate after a No, where that skip was not followed, is =unobserved=* (built 2026-12-24 after ruling Q1 on Malawi
+  2016-17; put to the maintainer in PR #2428).  By round:
+  + 2009-10, crop gates.  No 2009-10 form is held.  The rule above skips the crop sections after a No to crops, but of the 86
+    such households on the form 48 answered 4A (5 Yes, 43 No) and 28 answered 4B (4 Yes, 24 No).  The other 38 and 58 are =unobserved=.
+  + 2013-14 and 2015-16, animal gates.  The forms print "only the crop farming questionnaire" after a Yes to crops alone;
+    665 of 667 and 731, 732 and 732 of 734 households answered all the same.  The blanks, 2 and 3, 2, 2, are =unobserved=.
+  + 2009-10, animal gates: 3, 3 and 4 blanks after a No to livestock are =no-answer=.  All these households said Yes to crops,
+    and the manuals of 2010-11 and 2011-12, which name the 2009 seasons, then administer the form "in its entirety"; so does the
+    2010-11 form (PDF p. 39).  Against: the 2011-12 household form names the same 2009 seasons and prints "If only the answer to question 1 is
+    yes, then only the crop farming questionnaire should be administered" (Section 19, PDF p. 36, printed 34).  No 2009-10 form is held,
+    so whether these 10 rows (5 households) were to be asked is open.  They follow the rule above and stay =no-answer=.  The three of
+    household =1021001107= have no row and no answer, but its cover names visit 1.
+  + 2005-06, poultry: 9 blanks.  The manual and the form itself (PDF p. 27) give the whole form after a Yes to crops, which 8 of the 9 said: =no-answer=.
+    The ninth said No to both questions and has the form: =unobserved=.
+  One blank first-season gate in 2009-10 and one on each animal gate in 2015-16 belong to households whose link answer is
+  blank or missing; they are =unobserved= too.
+- *2011-12* has no released link answer, so the 630 cover households with no =AGSEC1= row are =unobserved=, not
+  =not-asked=.
+- *Households on the agriculture form and not on the cover* are served and counted (=outside_cover=): 57 in
+  2011-12, 72 in 2015-16 and 66 in 2018-19 (7 of them with a link row).  Their link questions are =unobserved=.  In 2015-16
+  the agriculture form was completed for 70 of the 72 (=a1bq6=) while the household's consumption interview was
+  "Not done" (=interview=), so their gates are answers.
+
+* crop_disposition: the uses on the harvest record (GH #2108, 2026-12-23)
+
+Built by =uganda.crop_disposition_for_wave= from AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to
+2019-20.  Rulings @ligon 2026-12-21 (GH #2108; design =SkunkWorks/crop_disposition.org=).  One row per
+harvest record and use the file ships, for every record that answers a use: 130,180 records, 998,546 rows.
+Visits are not calendar seasons (GH #2151).
+
+| use                  | question                                                            |
+|----------------------+---------------------------------------------------------------------|
+| =sold=               | Q7a, value Q8; the sale's own unit and state                        |
+| =given=              | Q12, gifts and payments in kind                                     |
+| =consumed=           | Q13                                                                 |
+| =processed_for_sale= | Q14a                                                                |
+| =animal_feed=        | Q14b, =a5?q114b= in 2011-12 A and in 2015-16 A and B                |
+| =seed=               | Q15                                                                 |
+| =lost=               | Q16, a percentage of the harvest                                    |
+| =stored=             | Q22 in 2009-10 and 2010-11 (Q21 there is the purpose); Q21 from 2011-12 |
+
+Checked against the printed forms of 2010-11, 2011-12, 2013-14, 2018-19 and 2019-20 and the 2009-10
+data description.  The agriculture forms of 2009-10 and 2015-16 are not held here, so here 2015-16 rests on its
+variable labels.  Both are in the World Bank catalogue (entry 1001, downloads 45967 and, the manual, 45972; entry
+3460, download 46595).  The review of PR #2405 read them, and they confirm every column.
+
+*A record links to =crop_production= by its keys, but not every one does.*
+
+| wave    | records | in =crop_production= | harvest and sale all blank | crop not known |
+|---------+---------+----------------------+----------------------------+----------------|
+| 2009-10 |  20,519 |               20,461 |                         46 |             12 |
+| 2010-11 |  20,541 |               20,356 |                        185 |              0 |
+| 2011-12 |  19,525 |               19,524 |                          1 |              0 |
+| 2013-14 |  17,290 |               17,276 |                          0 |             14 |
+| 2015-16 |  19,649 |               19,639 |                          0 |             10 |
+| 2018-19 |  15,622 |               15,622 |                          0 |              0 |
+| 2019-20 |  17,034 |               17,034 |                          0 |              0 |
+| all     | 130,180 |              129,912 |                        232 |             36 |
+
+- The 268 without a row there are served here: =crop_production= has no row for a record with no harvest
+  and no sale, nor for one whose crop is blank or not in the crop table (=unknown_crop= here).
+- Six visit-B records of 2019-20 (two households, crop codes 811 and 812, both =Coffee=) share a plot, crop
+  and condition slot.  =crop_production= tells them apart by unit and state, which are columns here, so here
+  they take its suffix for a repeated identity, =/row:<file row>=.  Strip it to link them.
+- =sold= is the sale =crop_production= serves (=Quantity_sold=, =Value_sold=, =Unit_sold=,
+  =Condition_sold=).  Never add the two tables.
+
+*The uses have no unit question.*  They take the harvest record's unit and state (=u_source= is
+=harvest-record=).  The manuals speak of the unit under Q12 (gifts) only, and all four name both the harvest's
+and the sale's column there: 2010-11, 2011-12 and the catalogue's 2009-10 "columns 6a and 7a", 2019-20 "6a and
+7c".  So the unit is a ruling, not the manuals' word.  Harvest and sale have two different units in 402 of the
+30,832 gifts of the seven waves (96, 47, 42, 110, 45, 25 and 37 by wave), of 8,897 with both units.  They are
+served in the harvest's unit as ruled.
+Where the harvest has no unit, =u= and =u_source= are NA: all of 2018-19 visit A, whose file ships none.
+
+*Blank is not zero.*  =Response= says =reported= or =blank=.  50 records linked to =crop_production= have a
+positive use and no harvest quantity, and 3 have one beside a harvest of 0.  50 sales have a value and no
+quantity (=blank=, with the =Value=).
+
+*Losses above 100 percent*: 33 records, all in 2009-10 visit B, up to 320, served as recorded.  They look like
+damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 162, 163 or 211.  The other two
+(300 and 320) equal what the other uses leave of the harvest, so they are quantities.
+*Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
+one unit throughout), the loss equals that part, to within 2%, as a quantity only in 186, as a percentage only in 95, either way in
+29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
+
+*99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
+is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
+where there was no harvest and no loss, the visit-A form (p. 11) does not; 26 of the 28 have a blank harvest
+and no other use; the next largest seed answer is 210.  Not to be confused with Q6's 99999 in 2009-10 (GH #861).
+
+*2018-19 visit A ships only Q7, Q8 and Q12.*  Its form asks the other six uses (pp. 14-15), so they were
+asked and not distributed; =_/crop_disposition_uses.yml= records it, and =attrs['crop_disposition_uses']=
+carries it.
+
+*=u_native= and =condition_native= are often a bare code*, =UML=<code>=: the 2009-10 and 2010-11 files ship no
+value labels for units or states (all their rows), and later files leave some unit codes unlabelled: 2013-14 (3,392
+rows in visit A, 84 in B), 2015-16 (28) and 2018-19 visit B (1,265).  States too: 2011-12 (18), 2013-14 (214) and
+2015-16 (3,205, nearly all visit B).  =u= and =condition= are decoded through the country's crop tables in every wave.
+
+*The uses overlap*: Q12 includes gifts still expected (three manuals) and Q15 seed still in store (2010-11 manual,
+p. 20, and 2011-12; the 2019-20 manual says only "saved for seed"),
+so they need not add up to the harvest.  Mostly they do: of 117,248 records with a harvest, a positive use and
+one recorded unit throughout (so without 2018-19 visit A, whose harvests have none), sale plus uses is within a tenth of Q6 in 95%, median 1.00 in
+every wave.  So the answers are on the scale of the harvest's number, as they should be in its unit.  It is no proof of the
+unit: of 1,594 records whose sale names another unit than the harvest (those with no use but the sale included), 80% add up within a tenth too, raw number to
+raw number, so some answers may have been made to add up.  Still, =gross_output_check= does not build Uganda.  =use_timing= is
+=realised-or-planned= on =given= in 2010-11, 2011-12 and 2019-20, whose manuals say it, and NA in the other
+four waves, for which none is held (the catalogue's 2009-10 manual says it too, so that wave could be filled).
+
+*Implausible answers are served as recorded* (2009-10 visit A has a =given= of 80,000).  Site Q names 38
+quantities as too high (every wave has some: 10, 12, 3, 5, 2, 2, 4), 18 as too low (16, 0, 1, 1, 0, 0, 0) and
+4 sale values as too high, so every wave raises under =LSMS_QUANTITY_STRICT=1=.
+
+*Valued only on request*: =crop_disposition(valuation='sale_price')=.  The rulings behind it (GH #2015) were made
+for Mali, Burkina Faso and Ethiopia; Uganda is a choice to confirm.  Of 170,180 positive uses other than sales
+and losses, 132,524 are valued and 37,656 are not.  Weak points:
+- uses are priced in the harvest's unit, which they have only by the ruling above;
+- uses that overlap are each valued, so do not add up the values;
+- kilograms come from units that state a mass or from the price-implied step, not from the record's own =KgFactor=;
+- *a few absurd own-sale prices used to dominate the totals; they price nothing since 2026-12-24*.  One household
+  sold 2 grams of yam for 70,000, so three 50 kg sacks were valued at 5.25 billion.  A sale priced more than 10
+  times above or below the median of at least three other selling households (877 sales: 363 above, 514 below) now
+  leaves the household's own uses blank (631) and prices nobody else's (47 more blank).  The total goes from UGX
+  31.7 billion to 9.06 billion, and the 100 largest uses hold 11% of it (they held 73%).  6,878 uses (4.8% of the
+  value) are priced from fewer than three sellers and 994 (0.6%) from an own sale nobody could be compared with:
+  kept, and named in =valuation_caution=.  5,259 more uses get =price_implied= kilograms, 3,607 of them
+  matoke in bunches of 2013-14, because one absurd sale no longer keeps the prices too far apart for a
+  weight.  One new weight is wrong: cassava in 20-litre tins, 2013-14, 125 kg a tin (34 uses, valued per tin);
+- *an error most sellers share passes the comparison*.  In 2013-14 several households sold maize "dry, with shell
+  and stalk" in half-kilogram tins at 80,000 to 140,000 a kilogram, 160 to 280 times the price of maize per kilogram.
+  They agree with each other, so their own uses in 100 kg sacks are still valued at that price.  Over all waves, 27
+  uses (UGX 114 million, 1.3%) are still priced above 10 times the wave's median price per kilogram of the crop in
+  any state, of the 100,906 that have kilograms and at least five sellers to compare with;
+- *2011-12 is not valued* (2 of 27,054): its sales have no state (no Q7b), its uses do, and a state is never
+  priced from another state's sales.  This is most of the 29,327 uses withheld as =no_sale_in_state=.
+Check: on 22,165 records with a sale and a valued use in the same unit (38,967 uses), the price used over the
+record's own sale price has median 1.00, tenth to ninetieth percentile 0.92 to 1.10.  Most of that is the household's own price.
+With each household's sales withheld in turn (five groups, 38,370 uses) it is 1.00, 0.56 to 1.95, and 86% are
+within a factor of two; medians by wave are 1.00 to 1.04.
+
+Not served: 2005-06 (AGSEC7 records uses by household and crop, not by plot) and the "part harvest" slots
+(GH #647).  Tests: =tests/test_gh2108_uganda_crop_disposition.py=.
+
+* 2026-12-24 -- Reported kilograms per unit: 2009-10 and 2005-06 join the ladder, and a report far from its label is refused (GH #2216, #2129)
+
+*The rule* (=transformations._reported_factor_rules=, every country).  A reported
+=KgFactor= or =KgFactor_sold= is refused, with the reason =off_label=, when it is
+more than 10x above or below the mass its unit's label states ("Sack (100 kgs)",
+"Gram").  A label that states only a volume, or no size, is not judged.  A refused
+row goes on down the ladder unchanged: the wave's median report for the unit, then
+the label.  =KgFactor= itself is served as recorded.
+
+*A report of exactly 1 below the band is kept* (ruling @ligon
+2026-12-24, "Option B").  THE IDIOSYNCRASY: on a
+sized sack, a reported 1 usually means that the COUNT is already in kilograms:
+"540 Sack (100 kgs)" of maize at 1 kg a sack is 540 kg, not 54,000.  Of the 27
+such rows here with a count of 50 or more that also sold, 22 sold in =Kg=, against
+191 of 15,340 rows whose sack report agrees with the label.  Refusing them would
+add 1.0 million kg over the eight waves.  They stay named in
+=attrs['kg_used_off_label']= (109 rows here).  LIMIT: 66 of the exact-1 rows have
+a count under 50, where 1 may well be an error; they stay about 44,000 kg light.
+
+*Wiring.*  2009-10's Q6d (=a5aq6d= / =a5bq6d=) and 2005-06's Q3d (=a7aq3d= /
+=a7bq3d=) are =KgFactor=, as in the other six waves.  =KgFactor_raw=, added on
+2026-12-20 and in no release, is removed.
+
+*Measured cold* (against =6f641566f=): =harvest_kg= in million kg.
+
+| wave    | rows before | rows after | before | wired, no rule | wired, rule, 1 refused | served now |
+|---------+-------------+------------+--------+----------------+------------------------+------------|
+| 2005-06 |       8,945 |     11,689 |  3.895 |          7.126 |                  7.207 |      7.161 |
+| 2009-10 |      11,589 |     14,306 |  4.046 |          7.687 |                  7.979 |      7.683 |
+| 2010-11 |      13,888 |     13,888 |  6.914 |          6.914 |                  6.936 |      6.921 |
+| 2011-12 |      14,132 |     14,132 |  8.187 |          8.187 |                  8.313 |      8.189 |
+| 2013-14 |      12,237 |     12,237 |  5.268 |          5.268 |                  5.342 |      5.292 |
+| 2015-16 |      13,579 |     13,579 |  5.165 |          5.165 |                  5.170 |      5.169 |
+| 2018-19 |      12,329 |     12,329 |  6.155 |          6.155 |                  6.333 |      6.155 |
+| 2019-20 |      11,226 |     11,226 |  6.295 |          6.295 |                  6.644 |      6.319 |
+
+=harvest_kg= leaves out =unknown_plot= rows and reports them (GH #1460); that is
+why its 2009-10 total before this change, 4.046 million, is below the 4.093 of
+GH #2129, which counted them.  =off_label= refuses 121 rows (230 without the
+exception).  =crop_disposition= reads no reported factor and does not move.
+
+*Many refused low reports are probably right, and the label wrong.*  The rule then
+serves too many kilograms.  Two matoke rows, 150 and 134 "Sack (100 kgs)" reported at 7
+and 8 kg, were sold as =Bunch (Medium)=, and are now 15,000 and 13,400 kg instead of
+1,050 and 1,072.  The six refused matoke reports add 38,658 kg together.  One 2005-06 row,
+500 sacks of maize in the cob at 0.5 kg, goes from 250 to 40,000 kg.  Over all waves the
+rule adds 91,349 kg, 0.17%.
+
+Sold weights (=KgFactor_sold=, 2015-16 only): 6 more are refused (11 -> 17 rejected) and take the sold unit's
+label; the wave's sold kilograms go 2,601,647 -> 2,608,216, and =median_price_valuation='s default is unchanged.
+The price screen of GH #1755 now judges 7,169 rows of 2009-10 and names 46 (11 high, 5 of them already refused;
+35 low); it judges none in 2005-06.
+
+*Some of the new weights are plainly wrong and are served* (2009-10): cabbage
+1,000 x 85 kg = 85,000 kg; matoke 260 x 155 = 40,300; tobacco leaf 2,000 x 20 =
+40,000; pawpaw 120 x 120 = 14,400.  Their units state no mass, so the rule cannot
+judge them, and neither Site Q nor the price screen of GH #1755 names them.  They are not
+the only ones: sugarcane in 2009-10, 10,000 pieces x 9.07 = 90,700 kg (later waves' median
+is 2 kg a piece); and in 2005-06 cassava 75 heaps x 150 = 11,250, matoke 40 bunches x 200 =
+8,000, beans 109 half-litre cups x 54.5 = 5,941.  Reports above 5 times the later waves'
+median for the same crop and unit: 107 rows in 2005-06, 65 in 2009-10.  The
+2009-10 mean parcel yield nearly doubles (2,242 -> 4,435 kg/ha; median 890 ->
+1,458): use the median.
+
+=tests/test_gh2216_off_label_factor.py=, =tests/test_gh2129_uganda_kgfactor.py=.
+Ledger: =.coder/ledger/2216-2129-uganda-kgfactor.md=.

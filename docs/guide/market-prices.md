@@ -63,10 +63,9 @@ other units a size, such as `Tas (Petit)`, and this file records none.
 `Country('Mali')['2021-22'].market_prices()`, the single-wave form, names the
 item level `i` instead of `j`. Use `Country('Mali').market_prices()`.
 
-`attrs` carries the household survey's population, sampling and recall records,
-as on every table of the country. They do not describe how these prices were
-collected. The recall record, for example, is about a question on seven days of
-food consumption.
+`attrs` carries the household survey's population and sampling records, as on
+every table of the country. They do not describe how these prices were
+collected.
 
 ## Converting to another currency or price level
 

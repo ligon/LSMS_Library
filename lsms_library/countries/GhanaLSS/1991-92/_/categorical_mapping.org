@@ -335,8 +335,8 @@ GLSS3 and GLSS4 (one form) speak one vocabulary.  Verbatim source wording:
 | Animals Fat                    | Oils, Fats                     |      27 | Animals Fats                                    |         |                                |
 | Oil (coconut)                  | Oils, Fats                     |      28 | Coconut oil                                     |      27 | Coconuts oil                   |
 | Oil (groundnut)                | Oils, Fats                     |      29 | Groundnut oil                                   |         |                                |
-| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |      21 | Palm Oil                       |
-| Oil (red palm)                 | Oils, Fats                     |      31 | Red palm oil                                    |         |                                |
+| Oil (palm kernel)              | Oils, Fats                     |      30 | Palm kernel oil                                 |         |                                |
+| Oil (palm)                     | Oils, Fats                     |      31 | Red palm oil                                    |      21 | Palm Oil                       |
 | Shea Butter                    | Oils, Fats                     |      32 | Shea butter                                     |         |                                |
 | Margarine                      | Oils, Fats                     |      33 | Margarine                                       |         |                                |
 | Other Oils                     | Oils, Fats                     |      34 | Other Vegetable oil & fats                      |         |                                |
@@ -477,7 +477,7 @@ code 5 (Rice imported vs Sorghum, n=50) and codes 47-49, flagged in =Note=.
 | 19   | Groundnuts (shelled)                                            | Groundnut                        | yes  | Kilogram     | 1     | GLSS4 code 20                                                                |
 | 20   | Groundnut oil (1 beer bottle)                                   | Oil (groundnut)                  | yes  | Beer Bottle  | 1     | GLSS4 code 21                                                                |
 | 21   | Palm kernel oil (1 beer bottle)                                 | Oil (palm kernel)                | yes  | Beer Bottle  | 1     | GLSS4 code 22                                                                |
-| 22   | Palm oil (1 beer bottle)                                        | Oil (red palm)                   | yes  | Beer Bottle  | 1     | GLSS4 code 23                                                                |
+| 22   | Palm oil (1 beer bottle)                                        | Oil (palm)                       | yes  | Beer Bottle  | 1     | GLSS4 code 23                                                                |
 | 23   | Margarine (Blue Band)                                           | Margarine                        | yes  | Kilogram     | 1     | GLSS4 code 24                                                                |
 | 24   | Avocado pear                                                    | Avocado                          | yes  | Kilogram     | 1     | GLSS4 code 25                                                                |
 | 25   | Banana                                                          | Banana                           | yes  | Kilogram     | 1     | GLSS4 code 26                                                                |
@@ -494,7 +494,7 @@ code 5 (Rice imported vs Sorghum, n=50) and codes 47-49, flagged in =Note=.
 | 36   | Tomato (paste)                                                  | Tomato Puree                     | yes  | Kilogram     | 1     | GLSS4 code 38                    |
 | 37   | Fresh beef (with bones)                                         | Beef                             | yes  | Kilogram     | 1     | GLSS4 code 39                                                                |
 | 38   | Goat (fresh)                                                    | Goat                             | yes  | Kilogram     | 1     | GLSS4 code 40                                                                |
-| 39   | Fresh mutton                                                    | Goat                             | yes  | Kilogram     | 1     | axis folds Fresh Mutton into Goat; Description keeps it apart; GLSS4 code 41 |
+| 39   | Fresh mutton                                                    | Mutton                           | yes  | Kilogram     | 1     | GLSS4 code 41                                                                |
 | 40   | Pork                                                            | Pork                             | yes  | Kilogram     | 1     | GLSS4 code 42                                                                |
 | 41   | Bushmeat (smoked) - Grass cutter                                | Other Meat                       | yes  | Kilogram     | 1     | axis codes Bushmeat as Other Meat; GLSS4 code 43                             |
 | 42   | Snail (fresh)                                                   | Snail                            | yes  | Kilogram     | 1     | on the 1991-92 axis; GLSS4 code 44                  |
@@ -516,7 +516,7 @@ code 5 (Rice imported vs Sorghum, n=50) and codes 47-49, flagged in =Note=.
 | 58   | Sardine (Titus)                                                 | Fish (canned)                    | yes  | Kilogram     | 1     | GLSS4 code 64                                                                |
 | 59   | Fanta/Coke/Pepsi (standard 300 ml bottle)                       | Soft Drinks                      | yes  | Fanta Bottle | 1     | the standard 300 ml bottle; GLSS4 code 65                                    |
 | 60   | Palm wine (1 beer bottle)                                       | Wine                             | yes  | Beer Bottle  | 1     | axis codes Palm Wine as Wine; GLSS4 code 66                                  |
-| 61   | Pito (1 beer bottle)                                            | Beer                             | yes  | Beer Bottle  | 1     | axis codes Pito as Beer; GLSS4 code 67                                       |
+| 61   | Pito (1 beer bottle)                                            | Pito                             | yes  | Beer Bottle  | 1     | GLSS4 code 67                                                                |
 | 62   | Akpeteshie (1 beer bottle)                                      | Akpeteshie                       | yes  | Beer Bottle  | 1     | GLSS4 code 68                                                                |
 | 63   | Gin (Local) (720 ml)                                            | Gin                              | yes  | Milliliter   | 720   | form basis 720 ml; GLSS4 code 69                                             |
 | 64   | Jam (Specify)                                                   | Jam                              | yes  | Kilogram     | 1     | GLSS4 code 70                                                                |

@@ -955,12 +955,12 @@ class TestTheMeasurementRecord:
         # GH #1264 crosswalk notes, not the superseded Oct23 cover oracle.
         ("GhanaLSS", "1988-89", 712, 712, 79, None),
         ("Ethiopia", "2013-14", 3776, 3776, 333, None),
-        ("Tanzania", "2012-13", 2904, 591, 82, None),
-        ("Tanzania", "2014-15", 521, 108, 35, None),
-        ("Tanzania", "2019-20", 849, 849, None, ["clusters_renumbered"]),
+        ("Tanzania", "2012-13", 3635, 762, 82, None),
+        ("Tanzania", "2014-15", 671, 69, 7, None),
+        ("Tanzania", "2019-20", 848, 848, None, ["clusters_renumbered"]),
         ("Uganda", "2009-10", 2601, 191, None, ["clusters_renumbered"]),
         ("Uganda", "2010-11", 2640, 433, None, ["clusters_renumbered"]),
-        ("Uganda", "2013-14", 1717, 1717, None, ["clusters_renumbered"]),
+        ("Uganda", "2013-14", 1735, 1735, None, ["clusters_renumbered"]),
         ("Uganda", "2018-19", 2973, 2973, None, ["clusters_renumbered"]),
         ("Nigeria", "2018Q3", 1454, 54, 1, None),
         ("Nigeria", "2023Q3", 4736, 267, None, None),
@@ -1149,7 +1149,7 @@ class TestTheFirstLine:
         _, msg = _shipped_message("Uganda", ["2011-12", "2013-14"])
         first = msg.splitlines()[0]
         ok = ("2011-12 -> 2013-14: cluster ids renumbered: not applicable; "
-              "1,717 of 1,717 linked households (100%) change `v` counting "
+              "1,735 of 1,735 linked households (100%) change `v` counting "
               "movers") in first
         assert ok, "line 1 lacks Uganda's not-applicable"
 
@@ -1529,6 +1529,22 @@ class TestTheReproduction:
         assert len(caught) == 1, [str(w.message)[:200] for w in caught]
         assert ("2005-06 -> 2009-10: cluster_id_continuity=mixed"
                 in str(caught[0].message))
+
+    def test_uganda_panel_links_in_the_full_sample(self):
+        """Issue 2425 includes the unlocated households excluded from the historical #1135 measurement."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            sample = self._fresh("Uganda").sample(waves=["2013-14", "2015-16", "2018-19"])
+        a, b, c = (sample.xs(t, level="t") for t in ("2013-14", "2015-16", "2018-19"))
+        ab = a.join(b, how="inner", lsuffix="_before", validate="one_to_one")
+        assert len(ab) == 2914 and (ab.v_before == ab.v).sum() == 2592
+        assert (ab.ea_before == ab.ea).sum() == 2914
+        assert len(ab.dropna(subset=["panel_weight_before", "panel_weight"])) == 1843
+        bc = b.join(c, how="inner", lsuffix="_before", validate="one_to_one")
+        assert len(bc) == 3079 and (bc.v_before != bc.v).sum() == 3079
+        assert (bc.ea_before == bc.ea).sum() == 3022
+        farm = bc[bc.v.str.startswith("unlocated-")]
+        assert len(farm) == 57 and farm[["ea", "weight", "panel_weight"]].isna().all().all()
 
     def test_burkina_warns_across_the_emc_ehcvm_boundary_only(self):
         """GH #1243: 2014 (EMC `zd`) and 2018-19 (EHCVM `grappe`) reuse the

@@ -152,7 +152,8 @@ def test_the_attrs_count():
     assert rec["max"] == KG_FACTOR_MAX
     assert rec["shipped"] == {
         "rows": 2, "rows_with_quantity": 2,
-        "by_reason": {"kg_unit_not_one": 0, "year_like": 0, "above_max": 2},
+        "by_reason": {"kg_unit_not_one": 0, "year_like": 0, "above_max": 2,
+                      "off_label": 0},
         "by_wave": {"2019-20": 2}}
     assert rec["shipped"]["rows"] == counts["shipped_implausible"]
     assert rec["reported"]["rows"] == counts["reported_implausible"] == 0
@@ -202,7 +203,8 @@ def test_each_rule_names_its_refusals():
     assert np.isnan(refused["r5"])
     rec = f.attrs[KG_FACTOR_REFUSED_ATTR]["reported"]
     assert rec["rows"] == 6 and rec["rows_with_quantity"] == 5
-    assert rec["by_reason"] == {"kg_unit_not_one": 2, "year_like": 1, "above_max": 3}
+    assert rec["by_reason"] == {"kg_unit_not_one": 2, "year_like": 1, "above_max": 3,
+                                "off_label": 0}
     assert rec["rows"] == f.attrs["kg_factor_sources"]["reported_implausible"]
     # the refused value is never served: the Sac row's own 100 serves, the rest fall
     src = _by_i(f, "KgFactorSource")
@@ -265,6 +267,7 @@ def malawi_2019():
     return cp, table
 
 
+@pytest.mark.requires_s3    # decided before the fixture builds a whole wave (GH #2467)
 def test_malawi_2019_ox_cart_refusals_reproduce_the_issue(malawi_2019):
     cp, table = malawi_2019
     f = _factors(cp, shipped_factors=table)
@@ -335,7 +338,8 @@ def test_a_refused_sold_factor_is_shown_per_row():
         c["supplied_factor"], c["sold_unit"], c["harvest_fallback"], c["unresolved"])
     rec = f.attrs[KG_SOLD_REFUSED_ATTR]
     assert rec["rows"] == c["supplied_factor_rejected"] == 3
-    assert rec["by_reason"] == {"kg_unit_not_one": 1, "year_like": 1, "above_max": 1}
+    assert rec["by_reason"] == {"kg_unit_not_one": 1, "year_like": 1, "above_max": 1,
+                                "off_label": 0}
     assert rec["rows_with_quantity"] == 3 and rec["max"] == KG_FACTOR_MAX
     # shown, never served: the valuation's frame is the two columns it was
     assert list(out.columns) == ["_unit_price", "Value"]

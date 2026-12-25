@@ -260,8 +260,8 @@ def test_cache_mechanism_is_excluded_but_to_parquet_is_not():
 
 
 @pytest.mark.parametrize("country,table,helper", [
-    # script route, framework helper imported by the country module:
-    ("Malawi", "food_acquired", "conversion_table_matching_global"),
+    # script route, framework helper imported by a wave script (2013-14):
+    ("Malawi", "food_acquired", "get_categorical_mapping"),
     # script route, framework helper reached via a spec_from_file_location LOCAL
     # helper (Nigeria _age_helpers.py -> age_handler) -- round-4 finding:
     ("Nigeria", "household_roster", "age_handler"),
@@ -961,6 +961,11 @@ def test_wave_read_gates_are_not_folded_into_any_build_fingerprint():
         assert qn not in names, f"wave read gate leaked into the build fingerprint: {qn}"
     grab = inspect.getsource(lsms_library.country.Wave.grab_data)
     assert "self._read_l2_wave_cache(" in grab and "self._fresh_script_parquet(" in grab
+    # GH #1748 checks the stamp here, after the eviction lock is shared.
+    # The helper is now reached from this gate, outside the eviction walk.
+    gate = inspect.getsource(lsms_library.country.Wave._fresh_script_parquet)
+    assert "self.country._wave_file_is_current(" in gate
+    assert "lsms_library.country.Country._wave_file_is_current" not in names
     agg = inspect.getsource(lsms_library.country.Country._aggregate_wave_data)
     assert "self._read_assumed_fresh_cache(" in agg
 
@@ -1013,7 +1018,12 @@ _MECHANISM = (
 # Callables the walk reached ONLY through the mechanism above, so excluding it
 # also drops them.  Each is mechanism in its own right; a content callee here
 # would be an under-invalidation, which is what this pin exists to catch.
-_MECHANISM_ONLY_CALLEES = set()   # measured empty: ledger sweep-cache-20261220 §7.1
+# Measured empty at ledger sweep-cache-20261220 §7.1; GH #1748 split the wave
+# eviction and gave it the build lock.
+_MECHANISM_ONLY_CALLEES = {
+    "lsms_library.country.Country._delete_hashless_wave_caches",
+    "lsms_library.country._build_lock",
+}
 
 
 def _closure_names(excluded):
@@ -1190,7 +1200,9 @@ def test_wave_launch_stamp_is_reached_and_excluded():
     reached = set(_WAVE_STAMP_HELPERS) - _WAVE_STAMP_GATE_ONLY
     assert reached <= without, sorted(reached - without)
     assert not set(_WAVE_STAMP_HELPERS) & with_exclusion
-    assert not (without - with_exclusion - set(_WAVE_STAMP_HELPERS))
+    # GH #1748: the launch also takes the build lock, which names one file.
+    assert (without - with_exclusion - set(_WAVE_STAMP_HELPERS)
+            == {"lsms_library.country._build_lock"})
 
 
 def test_editing_the_wave_launch_stamp_moves_no_hash(monkeypatch):

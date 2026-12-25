@@ -17,7 +17,11 @@ on:
       - 'lectures/**'
       - '**.org'
       - '**.md'
+  # A draft PR runs nothing: the two PR jobs below skip.  `ready_for_review`
+  # starts them; the other three are GitHub's defaults, which a `types` list
+  # replaces.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # Compatibility trigger only: this User-owned repository has no merge queue.
   # Required ready-PR validation lives in pr-data-validation.yml (GH #932).
   merge_group:
@@ -46,8 +50,12 @@ on:
 # run it supersedes instead of queueing beside it.  2026-09-07: fourteen
 # development / PR-branch runs were in flight at once, most of them on heads
 # that had already been replaced, and had to be cancelled by hand.
+#
+# A draft's run (all jobs skipped) has a group of its own.  "Push, then mark
+# ready" creates two runs a moment apart, and GitHub does not guarantee their
+# order: in one group, a late draft run would cancel the real one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.pull_request.draft == true && '-draft' || '' }}
   cancel-in-progress: true
 
 # The venv carries no editable install of this project (GH #957): `poetry
@@ -68,7 +76,17 @@ env:
 
 jobs:
   # Fast tests — no data access needed
-  unit-tests:
+  #
+  # Required by the ruleset under the name `unit-tests`.  GitHub counts a
+  # SKIPPED required job as passed, so a draft's skipped job must not carry
+  # that name: the check then stays "Expected" until the ready run reports.
+  # GitHub does not document how it names a skipped job.  In public check runs
+  # read on 2026-12-24 it was the text of the `name` expression, not its value.
+  # Neither is `unit-tests`, and the job id is not either.  A name evaluated
+  # without the event would be, but the `if` beside it does see the event.
+  unit:
+    name: ${{ github.event.pull_request.draft == true && 'unit-tests (draft, not run)' || 'unit-tests' }}
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,6 +157,7 @@ jobs:
   # every data_info.yml). The credentialed conda job below covers script
   # builds. No secrets here: nothing in this job reads microdata.
   windows-smoke:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: windows-latest
     # A hang (first seen: `import lsms_library; Country('Uganda')` sat for an
     # hour) must not run to the 6-hour default.

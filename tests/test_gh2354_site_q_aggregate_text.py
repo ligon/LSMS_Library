@@ -58,8 +58,8 @@ def _spread(column, value, *, u="Kg", ordinary=3.0):
     return pd.DataFrame(rows).set_index(["t", "i", "plot_id", "j", "u"])
 
 
-def _survey_kg():
-    odd = survey_kg._row(HOUSEHOLD, "Tiya", t="2020", q=1.0, kg=HIGH, plot=PLOT)
+def _survey_kg(kg=HIGH):
+    odd = survey_kg._row(HOUSEHOLD, "Tiya", t="2020", q=1.0, kg=kg, plot=PLOT)
     return survey_kg._frame(survey_kg._market("2020") + survey_kg._harvests("2020", extra=[odd]))
 
 
@@ -67,6 +67,13 @@ def _reported_kg():
     odd = reported_kg._row(HOUSEHOLD, "Tiya", t="2020", q=1.0, factor=HIGH, plot=PLOT)
     return reported_kg._frame(
         reported_kg._market("2020") + reported_kg._harvests(t="2020", extra=[odd]))
+
+
+def _uneven():
+    rows = [{"t": "2020", "i": HOUSEHOLD, "plot_id": PLOT, "j": crop, "season": "A",
+             "planting_obs": crop, "PlotAreaPlanted": area}
+            for crop, area in ((CROP, LOW), ("Maize", 1.0))]
+    return pd.DataFrame(rows).set_index(["t", "i", "plot_id", "j", "season", "planting_obs"])
 
 
 def _pair(**amounts):
@@ -84,6 +91,8 @@ CASES = {
               Q.QuantityImplausibleWarning, "Price", "built-table-quantity"),
     "survey kilograms": ("crop_production", _survey_kg, Q.SurveyKgPriceWarning,
                          "kg_survey", Q._SURVEY_KG_PRICE_SITE),
+    "survey kilograms, low": ("crop_production", lambda: _survey_kg(LOW),
+                              Q.SurveyKgPriceWarning, "kg_survey", Q._SURVEY_KG_PRICE_SITE),
     "reported factor": ("crop_production", _reported_kg, Q.ReportedKgFactorPriceWarning,
                         "KgFactor", Q._REPORTED_KG_FACTOR_PRICE_SITE),
     "sale above harvest": ("crop_production",
@@ -94,6 +103,8 @@ CASES = {
     "purchase": ("plot_inputs",
                  lambda: kinds._inputs([kinds._input("h1"), kinds._input(HOUSEHOLD, bought=HIGH)]),
                  Q.PurchaseAboveUseWarning, "Quantity_purchased", kinds.USE),
+    "uneven plot": ("plantings", _uneven, Q.UnevenPlotAreaWarning, "PlotAreaPlanted",
+                    Q._UNEVEN_PLOT_AREA_SITE),
 }
 
 #: The rule each default message states, direction included.
@@ -103,10 +114,12 @@ RULES = {
     "lower tail": "more than 100x below the 10th percentile of comparable rows",
     "price": "more than 100x above the 90th percentile of comparable rows",
     "survey kilograms": _BAND,
+    "survey kilograms, low": _BAND.replace("above", "below", 1),
     "reported factor": _BAND,
     "sale above harvest": "above its row's 'Quantity'",
     "sale value": "above its row's 'Value_harvested'",
     "purchase": "above its row's 'Quantity'",
+    "uneven plot": "that differs between the crops of the plot",
 }
 
 
@@ -135,12 +148,17 @@ def test_a_warning_names_the_field_and_the_count_but_no_row(case, monkeypatch):
     text, = [t for c, t in said if c is category and f"'{column}'" in t]
     report, = [r for r in reports if r.get("site") == site and r["column"] == column]
     assert not _leaks(" ".join(t for _, t in said))
-    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report else ""
-    assert text.split(" NOTHING HAS")[0] == (
-        f"Testland/{table} 2020: 1 of {report['rows']:,} row(s){judged} "
-        f"report a '{column}' {RULES[case]}.")
-    assert all(word in text for word in ("NOTHING HAS BEEN CHANGED", "quantity_reports(",
-                                         DETAIL, STRICT))
+    counted = "counted" in report
+    judged = f" ({report['n_judged']:,} judged)" if "n_judged" in report and not counted else ""
+    of = f"{report['n_judged']:,} plot(s)" if counted else f"{report['rows']:,} row(s)"
+    assert text == (
+        f"Testland/{table} 2020: 1 of {of}{judged} "
+        f"report a '{column}' {RULES[case]}. "
+        "NOTHING HAS BEEN CHANGED -- these rows are returned exactly as they are stored. "
+        "A flag, not a verdict. This message names no row: in this process "
+        f"quantity_reports(country='Testland', table='{table}') returns them, "
+        "and LSMS_QUANTITY_DETAIL=1 adds examples here. "
+        "Set LSMS_QUANTITY_STRICT=1 to make this fatal.")
     offender, = report["offenders"]
     assert offender["i"] == HOUSEHOLD
     for unit in {offender.get("u"), offender.get("unit_part")} - {None}:
@@ -182,6 +200,7 @@ def test_only_an_explicit_yes_shows_rows(value, shows, monkeypatch):
     (Q, "audit_quantities", "crop_production"),
     (Q, "audit_survey_kg_prices", "crop_production"),
     (Q, "audit_reported_kg_factor_prices", "crop_production"),
+    (Q, "audit_uneven_plot_areas", "plantings"),
     (CS, "audit_comparable_sets", "crop_production")])
 def test_a_screen_that_cannot_run_does_not_quote_the_cell(where, name, table, monkeypatch):
     def broken(*_a, **_k):

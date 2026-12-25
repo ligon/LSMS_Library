@@ -197,6 +197,11 @@ column. Niger's 49 curated damaged keys are kept by the ruling, so
 row. At that commit the one conflict on a curated bucket column was
 Nigeria's `Unground Ogbono` (food code 142 `Unground Ogbono`, crop code 3190
 `Ogbono`); `tests/test_food_labels.py` keeps it as a fixture case.
+Mali's `Code` has 71 such labels since 2026-12-24, tea among them: the household
+and market forms of 2014-15 spell `Thé` differently from the later waves. The
+report counts every row of the name, so the 11,631 tea rows of 2018-19 and
+2021-22 in `food_acquired` are in it with the 4,062 of 2014-15, although their
+label has not changed.
 Per-country curation remains open under #787.
 Reaggregation can sum an unmatched label into a target with the same spelling,
 so inspect the warning before using the result.
@@ -223,9 +228,12 @@ Regrouping moves no money: each household-visit's total is the same under every
 grouping. Other countries have no such column, so `Feature` drops them with a
 warning.
 
-Use it on the food tables. `crop_production` keeps its crops in the `crop` level,
-which `labels='Demand'` does not touch, and the crop recorded as "Okro" is
-already served there as `Okra--fresh`. Do not read a form from that label.
+The same grouping also applies to the `crop` level of `crop_production` and
+`plot_inputs` (GH #1964). For instance, `labels='Demand'` groups
+`Groundnuts (unshelled)` and `Groundnuts (shelled)` as `Groundnuts`.
+It changes the label on 25,210 of Nigeria’s 66,120 crop production rows.
+The crop recorded as "Okro" already has the preferred label `Okra--fresh`,
+which Demand keeps. The name alone tells you nothing about the reported form.
 
 Cowpeas need care in every grouping. Households report `Brown beans` and `White beans`
 separately, while the 2011Q1 and 2013Q1 price lists have one item for both, served as
@@ -387,8 +395,9 @@ So a real `Feature` call keeps several countries that pass labels through,
 and the pass-through report, keyed by country, carries all of them:
 `Feature('crop_production')(labels='Aggregate')` kept GhanaLSS and Uganda
 with unmatched labels before this change (at `5b50bfdea`), and keeps Malawi
-and Nigeria beside them since (measured 2026-12-21, under
-`LSMS_GRAIN_STRICT=1`).
+beside them since. Nigeria remains in the result and has no unmatched crop
+labels since GH #2374. A matched label can have the same spelling under both
+groupings.
 
 `Area_ha` is additive only where it is each crop's own area. EthiopiaRHS's is
 each crop's share of its plots: its land roster divides an intercropped
@@ -412,8 +421,11 @@ relabels 25,587 of 66,090 `crop_production` rows (77 crop values become 73;
 Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
 with no null crop on either side). Since GH #2374 named the last raw crop
 codes, Nigeria relabels 25,591 of 66,120 `crop_production` rows (76 crop
-values become 72) and none pass through, so that table has no pass-through
-report for Nigeria (measured 2026-12-24). Benin, Burkina Faso, Cote d'Ivoire,
+values become 72). All 76 match, so that table has no pass-through
+report for Nigeria. With the fertilizer revisions in #2433, Aggregate relabels
+24,214 of 95,601 `plot_inputs` rows (69 values become 65). Only the 36,559
+`(not crop-specific)` rows pass through (measured 2026-12-25).
+Benin, Burkina Faso, Cote d'Ivoire,
 Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
 have no Aggregate column and now raise, where they used to be served their
 Preferred labels.

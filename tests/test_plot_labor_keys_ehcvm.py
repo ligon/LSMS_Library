@@ -469,9 +469,10 @@ def test_member_day_sum_names_the_three_countries():
         assert MDS in D.records_for(country)
 
 
-def test_workers_times_days_is_registered_for_the_three_countries_only():
+def test_workers_times_days_is_registered_for_its_countries_only():
     rec = D.framework_records()[WTD]
-    assert list(rec.countries) == list(COUNTRIES)
+    # Nigeria: 2023-24 only (GH #2005; tests/test_gh2005_nigeria_w5_hired_labor.py).
+    assert list(rec.countries) == [*COUNTRIES, "Nigeria"]
     assert rec.table == "plot_labor" and list(rec.columns) == ["PersonDays"]
     assert rec.function == "lsms_library.labor_days:workers_times_days"
     assert rec.inputs == "lsms_library.labor_days:plot_labor_inputs"

@@ -26,7 +26,7 @@ def test_the_part_follows_the_file(tmp_path):
 
 
 def test_the_declaring_countries_are_known():
-    assert DECLARING == ["GhanaLSS", "Niger", "Uganda"]
+    assert DECLARING == ["GhanaLSS", "Malawi", "Mali", "Niger", "Uganda"]
 
 
 def _hash(name, table, monkeypatch, parts):
@@ -35,10 +35,14 @@ def _hash(name, table, monkeypatch, parts):
     return c._own_table_cache_hash(table, list(c.waves))
 
 
-def test_uganda_nutrition_hash_moves_with_the_declaration(monkeypatch):
-    a = _hash("Uganda", "nutrition", monkeypatch, ["cnokg=a"])
-    b = _hash("Uganda", "nutrition", monkeypatch, ["cnokg=b"])
-    none = _hash("Uganda", "nutrition", monkeypatch, [])
+@pytest.mark.parametrize("country,table", [
+    ("Uganda", "nutrition"),
+    *[(name, "food_acquired") for name in DECLARING],
+])
+def test_country_hash_moves_with_the_declaration(monkeypatch, country, table):
+    a = _hash(country, table, monkeypatch, ["cnokg=a"])
+    b = _hash(country, table, monkeypatch, ["cnokg=b"])
+    none = _hash(country, table, monkeypatch, [])
     assert a is not None and len({a, b, none}) == 3
 
 

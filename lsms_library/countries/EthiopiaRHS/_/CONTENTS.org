@@ -556,11 +556,9 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   per wave; no stable ERHS food code scheme, so each wave's
   data_info maps its own code column via
   =mappings: ['harmonize_food','<wave>','Preferred Label']=).
-  ~94.5% of food rows now resolve to names; =labels='Aggregate'=
-  works.  Residual ~5.5% stay numeric -- codes with NO value label
-  in the source survey itself (cannot be named without external
-  food-code documentation; first-pass reconciliation, refinements a
-  follow-up like Uganda's evolving table).  Sex strays (1989 codes
+  =labels='Aggregate'= works.  The codes with no value label (~5.5%
+  of rows) were named in 2026-12 from each round's own form; 6 rows
+  stay numeric (1994a code 223; GH #2340, below).  Sex strays (1989 codes
   0/6) -> NA via =erhs_sex=.  (=_/bellemare_etal13.yml= is an
   unreferenced provenance stub -- the Bellemare-etal13 (2013) label
   scheme it documents already lives as the =Bellemare-etal13 Label=
@@ -647,8 +645,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   =area_output= to =country.py= =_no_v_join= so they are fully v-free
   (t,i) like assets/livestock/income (currently they carry a
   framework-joined v + the allowed index_levels_match_scheme warn).
-  Refine =harmonize_food= residual (unlabelled source codes) + variant
-  split/merge; 1989 named geography + 1989 metric-unit distinction
+  =harmonize_food= variant split/merge; 1989 named geography + 1989 metric-unit distinction
   (Codeunit1.SPS covers 1989's codes 1-5 and 8 only, and which of the
   1989 instrument's unit lists the data were entered on is open -- see
   GH #1044 for the test to run first);
@@ -1824,6 +1821,92 @@ five cells are =age4= = 83.25, times 12.
   code 999 would match no cell, and one on 83.25 would blank five real
   ages.
 
+* 2026-12-24 — 1994b and 1995 food households that =demo123= lacks (GH #1883)
+=sample= came only from =demo123.dta=, so 3 households of =food2.dta= (1994b)
+and 17 of =food3.dta= (1995) had no =v= and no Woreda: 19 and 111 rows of
+=food_expenditures=, 28 and 150 of =food_acquired=, 4 and 15 of
+=crop_production=.  Three are in both waves, so 17 households.
+
+=sample= now also lists the wave's food file.  Each of these households gets
+one row: =v= is the =q1c= recorded on its food rows, =strata= is =v= as for
+every ERHS row, and =weight= and =panel_weight= are blank, because the uniform
+1.0 of the other rows is this library's and not the survey's.  A weighted
+result still leaves these households out.  No roster row is made.  Each village
+has one =q1b= (woreda) in both food files; villages 17-20 share one.
+
+The hook raises (=FoodVillageError=) if the food file gives no rows or a food
+row has no =q1c=.  Its two other refusals (a household with two villages, a
+village unlike the key) guard the code and not the data: the household key is
+made from the same =q1c=.  A food row without a household number (one, =food3=,
+coffee in village 9) adds no household; a warning counts it.
+
+=sample= needs the food file now.  If =food2.dta= or =food3.dta= cannot be
+found, =sample()= fails with =FileNotFoundError=, and every household table of
+every wave is served without =v= and with a =SampleUnavailableWarning=.  That
+is what happens already when =demo123.dta= is missing; a second file in a
+=file:= list has no softer rule.
+
+*The value labels of =q1c= in =food2= and =food3= swap villages 5 and 6* (code 6
+reads "Yetmen").  The codes are right; do not decode them.
+
+*This corrects two older statements above.*  The first is that the gap is "not
+fixable without a different roster source": the village is on the food rows.
+The second is that there is no such source.  =_dataverse_archive= holds the raw
+modules of rounds 2 and 3, and the household record of the round (=r2p1s1a=,
+=r3p1s1a3=) has all 3 households of 1994b and these 12 of 1995: =6_50=, =6_52=,
+=6_53=, =6_326=, =6_327=, =10_103=, =10_104=, =14_132=, =14_134=, =14_135=,
+=14_136=, =14_137=.  Whether the archive's person files could give them roster
+rows is not examined.
+
+*Five households of =food3.dta= carry a wrong number.*  The round's raw food
+module, =_dataverse_archive/r3p3s6a3.tab=, has the same food rows under other
+numbers:
+
+| number in =food3= | number in the raw module | food rows that match |
+|-------------------+--------------------------+----------------------|
+| =8_62=            | =8_61=                   | 5 of 5               |
+| =10_23=           | =10_24=                  | 11 of 11             |
+| =10_38=           | =10_40=                  | 4 of 4               |
+| =10_86=           | =10_64=                  | 20 of 20             |
+| =10_527=          | =10_528=                 | 4 of 4               |
+
+Item, quantity, unit and value agree on every row, except that three unit codes
+of =10_86= are 15 where the raw module has 56.  No other raw household shares
+more than 4 rows with any of the five.  The raw numbers are in the round's
+household record, =demo123= and the crop file; the =food3= numbers are in none of
+them.  =food3= has no rows of its own under the raw numbers, except one of
+=10_24='s twelve (item 31).  (=8_62= is a number of its own in 1997's
+=demo4.dta=.)  =consumptionaggregates_123456.tab= repeats the slip: it has
+round-3 food for the five and none for four of the raw numbers.
+
+*They are served under the raw module's numbers* (=1995/_/mapping.py=): in
+=food_acquired= and the food tables built from it, and =sample= adds none of them.
+So 1995 =sample= has 1,480 + 12 rows and no household twice.  The 44
+=food_acquired= rows carry
+=EthiopiaRHS::food_acquired::household-number-of-raw-module=, and
+=derivation_inputs= of that key returns the rows with the recorded number.  The
+build stops (=HouseholdNumberError=) if =food3.dta= no longer has exactly the
+reviewed items under these ten numbers.  =crop_production= needs no change: its
+file has the right numbers.
+
+*Every other household of both food files was compared with its raw module, both
+ways* (item, quantities and value; 2026-12-24).  In 1995 no other household
+needs a new number.  One looks like it: =15_20= matches raw =15_77= on all 6 rows and
+its own number on 5.  But the sixth raw row of =15_20= is the same answer with its
+first entry lost (item 5, 21, unit 26, 7 punched as item 21, 26, unit 7), so the
+number is right.  =8_45= and =8_49=, which also have no
+food rows in =food3=, have one blank row in the raw module: they reported none.
+
+*In 1994b it is the raw module that is wrong, and =food2.dta= is right.*
+=r2p3s6a.tab= has rows under =10_4=, =10_5=, =5_35= and =3_11= that =food2= has
+under =10_5=, =10_6=, =5_36= and =3_12= (five of =3_11='s nine).  No other round-2
+module has a =10_4= or a =5_35=, and all have the four numbers of =food2=, except that
+=r2p1s9a.tab= lacks =5_36=.
+Nothing is changed there.
+
+Left as they are: 200 food households of 1989, one crop household of 2004
+(=7_29=), and 215 crop households and one =hhsize= household (=14_50=) of 2009.
+
 * 2026-12-16 — 2004 and 2009 household numbers (GH #1983)
 Keep the long run of nines in =hhid= as part of the association and
 household key. The nine index declarations cover seven Stata files
@@ -1860,3 +1943,271 @@ unchanged. In =household_characteristics=, 1,162 people cross an age bracket
 (315 of them across 4) and 496 become under 1; 861 households' age-and-sex
 counts change, none of them in total size, and no household is added. None
 is removed.
+
+* 2026-12-23 — Food codes with no value label (GH #2340)
+Until this change 46 codes were served as bare numbers on 1,663 positive
+purchases of 1994a-1997.  This file said they could not be named without
+outside documents.  The archived questionnaires name nearly all of them.
+
+- *Rule.* A cell of =harmonize_food= is filled from that round's own form,
+  value labels or =q36_1bw1=, or from the all-rounds list below.  Do not copy a
+  code from another round's column.
+- *The all-rounds list.* =item1234= in =1994a/Data/price1234_rev.tab= is labelled
+  "item code (products and crops) for all rounds" and names 1-98, 100 and more in
+  the numbering of 1994b on.  The file is dated 2004.  It agrees with every name
+  given here, among them 7 millet, 25 sunflower, 47 guaya, 83 spices, 84 karia,
+  85 berbere, 91 cactus, 92 flour, 93 injera and 95 others.  It differs from
+  served names at three codes: 71 "tej" (see 1997 code 71 below), 1 "white teff"
+  (Teff in 1994b and 1995) and 93 "injera" (Injera+Wot in 1994b, from the file).
+- *The forms.* The 1994b form (PDF pp. 77, 79) and the 1995 form (pp. 62, 64)
+  print the same code list beside question 6.  The 1997 list is on pp. 79, 82
+  and 86.  The 1989 form is a scan; weekly food is on pp. 38-40.
+- *=q36_1bw1=* ("code as in round 1") gives the survey team's round-1 code for
+  most rows of 1994b and 1995, always the same one for a given code.  It is
+  support, not proof: it also sends 67 Chicken to 181 COFFEE and 89 Turmeric to
+  166 KARIBO.
+- =Codepridc1item1234.SPS= recodes round-1 codes (written for =q36_15b=, the
+  same 1994a list) to the numbering used from 1994b on.  It is not free of
+  errors: it sends 208 cabbage to 49 and 216 gomen to 59, the reverse of the
+  forms and of =q36_1bw1=.  =q36_1bw1= confirms the names taken from it for 126,
+  151, 222 and 245.
+
+** 1994b and 1995
+Rows are served rows, with positive purchases in parentheses, before the
+change.  A served row is one food of one household, so it can hold two purchases;
+the sections on 83 and 84 count purchases in the released file.
+
+| Code | Label                  | 1994b rows (pos.) | 1995 rows (pos.) | Printed on the form               | Round-1 code in the file |
+|------+------------------------+-------------------+------------------+-----------------------------------+--------------------------|
+| 7    | Millet                 | 122 (93)          | 151 (70)         | ZENGADA; row "Millet (Zengada) 7" | 104 SORGHUM/MILLET       |
+| 8    | Oats                   | 1 (1)             | 2 (0)            | OATS (Aja)                        | none                     |
+| 11   | Groundnut              | -                 | 2 (2)            | GROUNDNUTS (Lewz)                 | none                     |
+| 12   | Sesame                 | 1 (1)             | -                | SESAME (Selit)                    | none                     |
+| 19   | Banana                 | 8 (3)             | 3 (1)            | BANANAS                           | 199 BANANAS              |
+| 20   | Grass                  | -                 | 0 (0)            | GRASS                             | none                     |
+| 21   | Gesho (hops)           | 26 (23)           | 24 (21)          | GESHO                             | none                     |
+| 22   | Eucalyptus             | 1 (0)             | -                | EUCALYPTUS                        | none                     |
+| 23   | Shiferaw (moringa)     | 41 (27)           | 41 (24)          | SHIFERAW/HALEKO                   | 240 SHIFERAW H.          |
+| 24   | Dagusa (finger millet) | 2 (0)             | 1 (0)            | DAGUSSA                           | 110 DAGUSA               |
+| 25   | Sunflower              | 3 (1)             | 1 (1)            | SUNFLOWER                         | 126 SUF                  |
+| 27   | Sugarcane              | 1 (1)             | 1 (1)            | SUGARCANE                         | 252 SUGARCANE            |
+| 28   | Tobacco                | 5 (4)             | -                | TOBACCO                           | none                     |
+| 29   | Pineapple              | 1 (1)             | -                | PINEAPPLE (Ananas)                | none                     |
+| 30   | Avocado                | 1 (1)             | -                | AVOCADO                           | none                     |
+| 37   | Mango                  | 1 (1)             | 1 (1)            | MANGO                             | 217 FRUIT                |
+| 38   | Hamicho                | 6 (0)             | 6 (0)            | HAMICHO                           | 196 KOCHO                |
+| 39   | Kocho                  | 344 (57)          | 279 (35)         | KOCHO                             | 196 KOCHO                |
+| 42   | Orange                 | 3 (2)             | 1 (1)            | ORANGE                            | 217 FRUIT                |
+| 43   | Godere (taro)          | 27 (20)           | 13 (10)          | GODERE                            | none                     |
+| 44   | Adenguare              | 44 (14)           | 13 (8)           | ADENGUARE                         | 127 ADENGWARE            |
+| 45   | Sweet Potato           | 118 (34)          | 162 (69)         | SWEET POTATOES                    | 253 SWEET POTATO         |
+| 46   | Tomato                 | 15 (3)            | 7 (7)            | TOMATO                            | 198 TOMATO               |
+| 47   | Vetch                  | 50 (14)           | 52 (21)          | GUAYA (Vetch)                     | none                     |
+| 48   | Noug                   | -                 | 1 (1)            | NUEG                              | 222 (no label)           |
+| 50   | Rice                   | 5 (5)             | 2 (2)            | PADDY,RICE                        | 128 RICE                 |
+| 51   | Sinnar                 | 3 (3)             | 7 (5)            | SINAR/GERIMA                      | none                     |
+| 52   | Haricot Beans          | 13 (3)            | 6 (2)            | HARICOT BEANS (Boloke)            | 129 H. BEANS             |
+| 60   | Pumpkin                | 33 (4)            | -                | PUMPKIN (Duba)                    | 197 DUBBA                |
+| 63   | Shiro                  | 51 (13)           | 55 (36)          | SHIRO/KOLLO                       | 125 SHIRO/KOLLO/VETCH    |
+| 70   | Tella                  | -                 | 1 (1)            | TELLA                             | 161 TELLA/TEJ            |
+| 84   | Karia (chilli)         | 208 (177)         | 222 (195)        | KARIA                             | 186 SPICES               |
+| 85   | Berbere                | -                 | 284 (264)        | BERBERE                           | 186 SPICES               |
+| 88   | Karibo/Keredo          | -                 | 12 (12)          | KARIBO/KEREDO                     | 166 KARIBO               |
+| 89   | Turmeric               | -                 | 4 (4)            | TURMERIC (Ird)                    | 166 KARIBO               |
+| 90   | Coffee leaf/Tea        | -                 | 354 (218)        | COFFEE LEAF/TEA/ASHARA            | 188 TEA/ASHARA           |
+| 91   | Cactus fruit (Beles)   | -                 | 3 (3)            | CACTUS (beles fruit/leaves)       | 189 BELES                |
+| 92   | Flour                  | -                 | 10 (9)           | not on the form                   | 245 (no label)           |
+| 93   | Injera                 | -                 | 20 (17)          | not on the form                   | 105 INJERA               |
+| 95   | Other                  | 7 (5)             | -                | OTHER (Specify)                   | 151 (no label)           |
+
+92 and 93 are not on the 1995 form.  93 has the round-1 code of INJERA.  92 has
+round-1 code 245, as in 1994b, whose own file labels 92 "Flour".  The all-rounds
+list has both names.
+
+94 Juice (4 rows), 96 Wine (2) and 98 Kiba-Nueg (2) are in the 1995 data but on
+no 1995 form, label or round-1 code.  The all-rounds list names them
+"juice/berze/kenoto", "wine" and "kibaneug", as the 1997 file does.  The
+purchases fit: juice by the glass (birchiko), as in 1997, the others by the
+bottle.
+
+** The other rounds
+- 1989, 31 (4 rows): Cow Peas, on the form's page E3.1.
+- 1994a, 245 (3 rows): Flour.  The form leaves 220-223 blank for write-ins and
+  does not list 245.  The recode sends it to 92, and =q36_1bw1= sends 92 back.
+- 1994a, 222 (1 row): Noug.  The recode sends it to 48 (NUEG), and the 1995
+  file sends 48 back.
+- 1994a, 251 (1 row, 3 pieces for 3 birr): Fish.  The recode sends it to 609,
+  which the all-rounds list names "fish".  Nothing sends 609 back, so this rests
+  on the recode alone.
+- 1994a, 151 (6 rows): Other.  The recode sends it to 95 (OTHER), and the 1994b
+  file sends 95 back.
+- 1997, 36 (6 rows): Fruit, by the file's label and the form.
+- 1997, 49 (129 rows): Kale (Gomen).  The file's label is "cabbage"; the form
+  prints "CABBAGE(Gomen) 49" and "TIKL GOMMEN 59", and head cabbage is 59.
+
+** Unresolved: served as numbers
+| Wave  | Code | Rows | Positive purchases | Birr |
+|-------+------+------+--------------------+------|
+| 1994a |  223 |    6 |                  5 |  7.5 |
+223 is a blank write-in line on the form.  No label, recode or list names it.
+
+** 1995 code 83 is Spices, not Berbere
+The 1995 file labels 83 "Berbere" and leaves 85 unlabelled.  The two full code
+lists on the 1995 form print 83 SPICES and 85 BERBERE, as do the 1994b file and
+form and the all-rounds list.  Two units separate the codes: 83 costs 3.0 birr a
+tassa and 0.5 a medeb, as Spices do in 1994b; 85 costs 1.0 a tassa, as Berbere
+does, and 2.0 a medeb.  By the sini or the kilogram they cost much the same.
+Spices holds some berbere: the printed food row and a third list (pp. 65, 66;
+1994b pp. 80, 81; the row in 1997, p. 84) read "spices/karia/berbere 83".
+Serving both as Berbere would put 24
+household entries on one key: core would sum them, and three identical ones
+would be dropped as double punches.  So 797 rows (2,502 birr) that were served
+as Berbere are now Spices.
+
+** Code 84 probably holds some bread
+The 1994b, 1995 and 1997 forms contradict themselves.  Their printed food rows
+(1994b p. 80, 1995 p. 65, 1997 p. 84) and, in 1994b and 1995,
+a third list (pp. 81, 66) have bread 84 and macaroni 85.  The files follow the first list: 86 and 87 are labelled bread and
+macaroni, and =q36_1bw1= sends 84 and 85 to 186 SPICES.  So 84 is Karia.  But
+some 84 purchases look like bread:
+- 33 of 178 in 1994b (42 of 144 birr) and 69 of 198 in 1995 (139 of 286 birr)
+  are in pieces, at a median 0.20-0.25 birr, as bread (86) is.  So are 38 of 216
+  in 1997, by the piece or by number (179 of 330 birr).  Most others are in
+  medeb.
+- The unit nearly separates them.  None of the 1994b and 1995 households that
+  bought 84 by the piece also bought 86.
+- In village 8, bread by the piece falls from 39 rows in 1994b to none in 1995,
+  while 84 by the piece rises from 4 to 16.
+- Code 85 in village 8 in 1995 is probably macaroni: 11 of its 12 purchases are
+  by the kilogram, at a median 5 birr.  Macaroni costs 4 to 5 there and
+  elsewhere, berbere 12 outside villages 8 and 10.  Ten purchases in village 10,
+  also at 5, are doubtful.
+No code or label marks these rows, so they are not split.  Splitting by unit
+would be a derivation.
+
+** Four labels the forms contradicted (maintainer ruling, 2026-12-23)
+These rows already had a name.  No household had both the old and the new
+label in one round, so no two rows merged.
+- /Zengada/ is served as Millet: 1994b 122 rows, 1995 151, 1997 112.  The forms
+  print "ZENGADA 7" on the code list and "Millet (Zengada) 7" on the food row.
+  1989 and =community_prices= already said Millet.
+- 1997, 47 (46 rows): Vetch, not Guava.  The form prints GUAYA (Vetch), as in
+  1994b and 1995, and the file's own label is "guaya".  "Guava" was a
+  misreading.  The rows move from the Fruit group to Pulses.
+- 1997, 91 (21 rows, one village, all own production): Cactus fruit (Beles),
+  not Fruit.  The form prints CACTUS (beles fruit/leaves); the file's label is
+  cut short, "fruit /".
+- 1994a, 126 "SUF" (11 rows): Sunflower, not noug.  The recode sends 126 to 25
+  (SUNFLOWER) and 222 to 48 (NUEG).
+
+/Noug/ (3 rows, all in village 5) was served as "Noug/Suf" until 2026-12-24.
+That name came from putting 1994a 126 (SUF) and 1997 48 (nueg) in one row; no
+form prints it.  From 1994b on the forms print SUNFLOWER 25 and NUEG 48 as two
+items.  =community_prices= already said Noug.  Ethiopia's ESS serves the same
+crop as Niger Seed.
+
+Millet has no 1994a rows: round 1 has one code for both grains, 104
+"SORGHUM/MILLET", served as Sorghum.
+
+/Dagusa (finger millet)/ stays its own food.  The code lists print DAGUSSA 24
+beside ZENGADA 7, and round 1 has its own code for it, 110.  One thing on the
+forms disagrees: the printed food row 6 reads "Sorghum (Mashila; dagusa)", so
+some dagusa may be recorded under Sorghum.
+
+** Price labels and household labels
+=community_prices= names its items through =harmonize_community_food=, food
+tables through =harmonize_food=.  A price reaches a household's food only when
+both use the same name.  Until 2026-12-24 nine price items had a spelling of
+their own (Onions / Onion, Potatoes / Potato, ...); they now take the name in
+=harmonize_food=.  Prices did not change.  Forms read: the household forms of
+1994a to 2009, the 2004 price form, and the item names typed in =price2009.tab=.
+
+These codes keep two names, or have a question open:
+- 28 is Tobacco for households and Lettuce in the 2009 prices.  Every household
+  form from 1994b on and the all-rounds list have tobacco at 28 and selata
+  (lettuce) at 58, and the 2004 price file uses 58.  But in =price2009.tab= two
+  villages have "Salata" typed beside 28, the only price rows with that code.  So
+  they are lettuce, probably under a wrong code, and the typed item is served.
+- 1 is Teff for households in 1994b and 1995 and Teff (white) in the prices.
+  The food row of those forms prints only "Teff 1"; their code list prints WHITE
+  TEFF 1.  1994a has one code for teff, 100.
+- 71 is Tella for households and Tej in the prices.  See the next section.
+
+The names of two more codes needed care:
+- 62 is Mutton/Goat, in every round and in the prices.  The household forms print
+  "MUTTON (Yebeg)/GOAT MEAT(Yefiyel Siga) 62", the 1997 form over two lines.
+  Until 2026-12-24 the 1997 rows (41) were served as Meat, from the file's
+  cut-off label "meat (ye", and the prices as Goat Meat.  The 2004 price form
+  prints 62 beside Mutton and nothing beside Goat Meat.  =price2009.tab= has a
+  line for each in all 18 villages, both coded 62; =community_prices= serves
+  their mean.
+- 84 is Karia and 86 Bread in the prices.  The 2004 price form prints 84 beside
+  Bread, and no code beside Karia.  Its file does not follow that: 86 costs 0.23
+  birr in 1997, 0.92 in 2004 and 4.00 in 2009, 84 costs 1.00, 3.03 and 10.00
+  (medians), and =price2009.tab= has "Karia" typed beside 84 and "Bread (dabo)"
+  beside 86.
+
+Also in =price2009.tab=: 65 has a Milk line and a Yoghourt line in each village.
+=community_prices= serves their mean as Milk.
+
+** 1997 code 71 is Tella, not Tej
+Three documents say tej: the file's label, the form's code list (TELLA 70, TEJ
+71) and the all-rounds list.  Until 2026-12-24 the 312 rows were served so.  Tella
+is a judgement, from the data and from the food row the interviewer filled in.
+It reads "tella/tej 71" (p. 84), as in 1994b and 1995, where 71 is served
+as Tella and the file's label is "Tella/tej".  The 1997 data continue those:
+- They cost 0.5 birr a tassa and 0.5 a birchiko.  71 cost 0.5 and 0.33 in 1994b
+  and 1995.
+- In the 1997 price survey tej costs 1.16 birr on average, tella 0.60.
+- 202 of the 290 households with 71 in 1997 had it in 1994b or 1995.
+- Only 2 rows have code 70.  No household has both, so no two rows merge.
+- Households paid 0.50 birr a tassa.  The village price of tella is 0.533 a kilogram
+  in 10 of 15 woredas, and tej costs more than tella in 8 of the 9 that have both
+  (median twice as much).  A tassa of milk cost 0.86 of the kilogram price in village 8
+  but 0.23 in village 14.  Over 504 purchases of other foods a tassa holds 0.93 kg at
+  the median, 0.62 to 0.68 in the villages where most of this drink was bought by it.
+  So the price by the tassa is nearer the village price of tella than of tej; in
+  village 14, with 31 of the 68 purchases, it is halfway.
+- By the birchiko it is nearer that of tej: the median of 21 purchases is 0.50 (13 are
+  at 0.50, 4 at 0.25), and a birchiko holds about 0.32 kg.
+- That is a match of levels only.  The tella price hardly varies, so comparing
+  villages with one another shows nothing.
+- 99 of the 312 rows are in 5 villages where the price survey found no tej.  It
+  found tella in all 18.
+- The prices of 1994a, 1994b and 1995 carry one older code for both drinks, 161
+  TELLA/TEJ, which the survey team recoded to 70, tella.  They cannot tell the two
+  apart.  Only the 1997 prices can.
+Some of the 312 may be tej; nothing marks them.  In the price file 70 and 71 are
+two items, so there 71 stays Tej, and it prices no household food from 1994a on.
+70 is served as Tella (72 village prices, 1994a to 1997).  It prices the household
+rows of all four rounds.
+
+** Prices that are not served
+Until 2026-12-24 =harmonize_community_food= lacked every item that the 2009 price
+file does not name, so their rows were dropped.  No decision was on record except
+for codes above 100.  22 items were added under their names in =harmonize_food=:
+145 village prices, 133 of 1997 and 12 of 2004.  Two foods have ten or more
+household purchases by the kilogram in 1997 to compare: macaroni (median 5.25 in
+the survey, 4.50 paid) and honey (13.00 and 16.00).  Still dropped:
+- 83 Spices, 72 rows of 1994a to 1997.  In 58 of 60 readings the price is exactly
+  1.00, and in the other two 2.00.  Households paid 5 to 14 birr a kilogram.  The
+  figure looks like a filler, not a price.  (Tella's 0.533 repeats too, but it is
+  what households paid, and it varies in the earlier rounds.)
+- 77 malt (bikil), 1 row of 1997.  It has no name in =harmonize_food=.
+- 364, 403, 501, 512, 523 and 524, 15 rows of 1997.  No list names them, and
+  codes above 100 were left out when the table was made.
+- =pricenum= in =price1234_rev.tab=, "price per number/piece" (1997 only).  The
+  table serves prices per kilogram.
+In =price2009.tab= 17 rows have a typed name, "Salata" or "Aja", and no code.  The
+6 with a price per kilogram are served as Lettuce and Oats, by the household forms
+(58 SELATA, 8 OATS (Aja)).  23 rows of 2009 have readings but no price per kilogram in
+the file (=price_r7=), and are not served: 9 of Salata, 7 of cabbage, 2 each of fasolia
+and araqi, and one each of gesho, fenugreek and yoghurt.  All are in local units, except
+fasolia in village 10 (7.00, in kilograms, no quantity) and one reading of fenugreek in
+village 9 (8.00 for a kilogram).
+
+Low prices are served as the file has them, for example these two (also honey, 1.67 in
+village 16, and yam, 0.83 in villages 15 and 16).  Shiferaw has one price, 0.06 birr a
+kilogram; it matches no household row.  Adenguare is 0.175 in village 15, against 2.00
+and 2.50 in the two other villages that have a price, and all 70 household rows with an
+adenguare price are in village 15.  Households there paid roughly 0.7 a kilogram.

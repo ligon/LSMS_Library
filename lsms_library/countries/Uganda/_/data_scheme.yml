@@ -174,6 +174,15 @@ Data Scheme:
   enterprise_income:
     materialize: make
     index: (t, i)
+  # GH #2212: the household consumption aggregates released with 2013-14 and
+  # 2019-20, served long (lsms_library/consumption.py).  Monthly amounts.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   assets: !make
   months_food_inadequate:
     # Family C (non-FIES food security): months in the last 12 the HH
@@ -380,27 +389,17 @@ Data Scheme:
     # basis that cell has.  It is also non-circular, unlike the
     # Expenditure/Quantity ratio inference in `_get_kg_factors`.
     #
-    # `optional` because it is wired for 2018-19 ONLY.  The other six waves
-    # ship a 6d column too, but their kilograms already resolve through the
-    # unit label, so wiring them MOVES numbers and needs its own
-    # before/after; until then KgFactor is legitimately all-NaN in those
-    # waves and the all-null sanity check must not fire.
+    # Wired in every wave: 2018-19 first, the rest by GH #849, 2009-10's q6d
+    # and 2005-06's Q3d by GH #2129 once `harvest_kg`'s screen refused a report
+    # more than 10x from the mass its unit's label states (GH #2216).  Served
+    # as reported: the screen acts at read time and never edits this column.
+    # `optional` because many rows report none.
     KgFactor:
       type: float
       optional: true
     # The SOLD unit's reported kg per unit (Q7d), raw, 2015-16 only (GH
     # #2146, ruling 2026-12-19, U12).  Never filled from KgFactor.  0 -> NaN.
     KgFactor_sold:
-      type: float
-      optional: true
-    # 2009-10's harvest q6d (a5aq6d / a5bq6d), served RAW under its own name
-    # so no kg rung reads it (GH #2129, ruling 2026-12-20, U8): 46 of the 138
-    # reports more than 10x from their unit's stated mass pass the
-    # reported-factor screen.  Never copied into KgFactor.  0 -> NaN.
-    # 2005-06's harvest q3d (a7aq3d / a7bq3d) likewise (ruling 2026-12-21,
-    # PR #2206 review; 23 of its 62 such reports pass), until the stated-mass
-    # rule of GH #2216 lands and both waves are wired as KgFactor.
-    KgFactor_raw:
       type: float
       optional: true
     # The crop record's harvest status (GH #2153, ruling 2026-12-19, U10):
@@ -412,14 +411,64 @@ Data Scheme:
       type: str
       optional: true
     materialize: make
+  crop_disposition:
+    # GH #2108 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # AGSEC5A (visit A) and AGSEC5B (visit B), 2009-10 to 2019-20: one row per
+    # harvest record and use the file ships, for every record that answers a use.
+    # The questions by wave: uganda.py CROP_USES; _/crop_disposition_uses.yml.
+    #   production_obs -- crop_production's coordinate for the same record.  268
+    #     records have no row there, and 6 records of 2019-20 carry a suffix here
+    #     that they do not carry there (CONTENTS.org).
+    #   given          -- Q12: gifts, and payments in kind for land, labour, oxen.
+    #   sold           -- crop_production's own Quantity_sold / Value_sold /
+    #     Unit_sold / Condition_sold: the same answers, never add the tables.
+    #   u, condition   -- the uses have no unit question: they take the harvest
+    #     record's (u_source 'harvest-record'), NA where the harvest has none.
+    #   lost           -- Percent of the harvest (Q16), no Quantity; 33 of 2009-10
+    #     visit B are above 100, as recorded.
+    # The uses overlap (expected gifts, seed still in store): do not add them up
+    # to the harvest.  2018-19 visit A ships `given` and `sold` only.
+    index: (t, i, plot_id, j, season, production_obs, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # Not asked of any use (Q6d and Q7d are factors, on crop_production): NA here,
+    # filled only by crop_disposition(valuation=).
+    Quantity_kg:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    Percent:
+      type: float
+      optional: true
+    percent_of:
+      type: str
+      optional: true
+    use_timing:
+      type: str
+      optional: true
+    Response: str
+    source_variable: str
   plantings:
     # GH #2293: the plot-crop roster, AGSEC4A (visit A) / AGSEC4B (visit B),
-    # 2018-19 and 2019-20.  One row per crop listed on a plot at a visit,
-    # harvested or not.  PlotAreaPlanted is the whole PLOT's planted area in
+    # 2005-06 to 2019-20.  One row per crop listed on a plot at a visit,
+    # harvested or not; the fallow, pasture, bush and natural forest lines of
+    # 2005-06, 2009-10 and 2010-11, and six such lines of 2011-12, are left out.  PlotAreaPlanted is the whole PLOT's planted area in
     # HECTARES (asked in acres, AreaUnit), repeated on each of its crops:
-    # never sum it over crops.  planting_obs is `reported:crop_code:<n>`, the
-    # roster's crop code.  Join to crop_production
-    # on (t, i, plot_id, j, season).  See uganda.plantings_for_wave, CONTENTS.org
+    # never sum it over crops.  Before 2018-19 the crops of 1,141 plots
+    # carry different areas; UnevenPlotAreaWarning counts them.
+    # planting_obs is `reported:crop_code:<n>`, the roster's crop code (with the file row on a repeated line).  Join to crop_production
+    # on (t, i, plot_id, j, season); 2005-06 only on (t, i, j, season), because its
+    # harvest has no plot.  See uganda.plantings_for_wave, CONTENTS.org
     # and docs/guide/plantings.md.
     index: (t, i, plot_id, j, season, planting_obs)
     PlotAreaPlanted: float
@@ -692,14 +741,34 @@ Data Scheme:
     # unchanged.  Rows exist only where a household reported the item
     # (sparsity convention); the old `fillna(0)` is gone.
     #
-    # NO RecallWindow, and that is a KNOWN GAP rather than a statement about
-    # the survey.  The .dta's own variable labels carry a CAPI fill: "How much
-    # came from purchases in the past [RECALL]? VALUE" (h15cq5, 2013-14 and
-    # 2011-12), so the recall period VARIES BY ITEM, exactly as in Togo's
-    # section 9 -- and this table sums across it.  No wave ships a recall
-    # variable and nonfood_items.org has no recall column, so populating it
-    # needs the questionnaire read per wave.  See _/CONTENTS.org
-    # "nonfood_expenditures".  Do not read the missing column as "one window".
+    # RecallWindow is '30 days' on the rows of that section and '12 months' on
+    # those of GSEC14C / GSEC15D, headed "(During the last 365 days)", whose `j`
+    # is the `nonfood_items_365.org` Preferred Label.  No label is in both.
+    # Sources by round: _/CONTENTS.org, "RecallWindow by section".
     index: (t, i, j)
     Expenditure: float
+    RecallWindow: str
+    materialize: make
+  farm_participation:
+    # GH #2211: one row per household, wave and participation question: the
+    # household form's link section (18 in 2005-06, 19 after), the crop gates
+    # of the agriculture form (4A / 4B Q1, one season and visit each) and the
+    # gates of its three animal sections.  A No to one is never "does not
+    # farm".  Mapping: _/uganda_participation.py and SkunkWorks/
+    # farm_participation.org; wordings, counts and what is not served:
+    # _/CONTENTS.org.  The reviewed spine counts are
+    # _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
     materialize: make

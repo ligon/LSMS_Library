@@ -100,7 +100,9 @@ lsms_library/countries/*/var/*
 !lsms_library/countries/*/_/central_american_fct*.csv
 !lsms_library/countries/*/*/_/food_label.csv
 !lsms_library/countries/*/*/_/ihs3_conversions.csv
+!lsms_library/countries/*/*/_/kg_factor_items.csv
 !lsms_library/countries/Panama/_/unittable.csv
+!lsms_library/countries/Uganda/_/evidence/household_links.csv
 
 # Other ignored patterns
 .coder-session/

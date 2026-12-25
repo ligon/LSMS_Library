@@ -61,7 +61,7 @@ TOTAL = "Mali::crop_production::harvest-from-dispositions"
 SOLD_KG = "Mali::crop_production::sold-kg-estimate"
 FARM = "Farm-level"
 # Reviewed namespace transport at d47ff849; ledger 1687-mali-namespace-oracle §3.
-UPDATED_IDS_SHA256 = "7c17086a611c44bdd1f99b79305636feb67c8273cd349b3e81a580cdbe6649dd"
+UPDATED_IDS_SHA256 = "9fb34a0a4637749b94d76fa657cc24e9f1ef2e506039abc21422d09c879c3a82"  # the map of GH #2425 (maintainer, 2026-12-24)
 
 #: The ONE unit code book of the EHCVM crop modules, written out here so the
 #: oracle owes nothing to any label or to the `u` table.  s16cq12b, s16cq16b,

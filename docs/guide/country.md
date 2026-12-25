@@ -597,11 +597,16 @@ crops = ll.Country('Nigeria').crop_production()
 rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['offenders']]
 ```
 
+Uganda's `plantings` has one more finding, `UnevenPlotAreaWarning`: plots whose crops are
+recorded with different plot areas, although the area belongs to the whole plot. The guide to
+[plantings](plantings.md#checks) explains it.
+
 The reports end with the process, so a batch job must read them before it exits.
 Some tables are built by a script that `make` runs in a child process. A finding
 made there is printed on standard error, but its rows are not in your session's
 `quantity_reports()`. To see example rows, set `LSMS_QUANTITY_DETAIL=1` before
-the build.
+the build. A later read takes the stored table and does not run the script again,
+so it prints nothing for a finding made there.
 
 | Variable | Effect of `1`, `true` or `yes` |
 |---|---|

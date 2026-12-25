@@ -29,7 +29,9 @@ state is NA:
 A convention may rest on a statement (a variable label, the documentation) or
 on an exact identity in the producer's own file (ruling S5: basis
 ``derived-from-data``); each country records which, per variable, beside its
-spec, and the tests check every identity on the data.
+spec. The Nigeria visit estimates use an annualisation check (S4).
+The 2019-20 Uganda food adjustment is an inference from regional ratios.
+The tests distinguish both checks from exact identities.
 
 Two halves, kept apart on purpose:
 
@@ -74,9 +76,15 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 #: ``Component`` values.  Extended per producer as a series needs one (ruling
-#: S3: education, food away from home, utilities, COICOP groups); stage 1 needs
-#: only these three.
-COMPONENTS = ("total", "food", "nonfood")
+#: S3).  ``total``, ``food`` and ``nonfood`` are stage 1's.  Stage 2 adds the
+#: parts the Ethiopia ESS and the Tanzania NPS ship as series of their own:
+#: ``rent`` is what a dwelling costs or would cost, paid or imputed, and
+#: ``durables`` the yearly use value of durable goods, not their purchase.  The
+#: EHCVM producers name the same two in ``ehcvm_conso`` ("Loyer imputee",
+#: "Valeur usage BD").  What each producer's ``total`` contains differs: see
+#: docs/guide/consumption.md.
+COMPONENTS = ("total", "food", "nonfood",
+              "food away from home", "education", "utilities", "rent", "durables")
 BASES = ("household", "per capita", "per adult equivalent")
 #: The keys of ``recall.PERIOD_DAYS`` (a test keeps the two equal; the build
 #: does not import ``recall``, so a change there moves no build hash).
@@ -188,7 +196,7 @@ def melt_aggregates(df, series, *, household_size=None, carry=None):
             f"(GH #2166 rule 2 refuses them; first keys {keys})")
 
     size = (pd.to_numeric(df[household_size], errors="raise").astype("float64")
-            if household_size else None)
+            if household_size else pd.Series(np.nan, index=df.index, dtype="float64"))
     parts = []
     for var, (component, basis, period, prices, base) in series.items():
         part = pd.DataFrame(
@@ -197,8 +205,7 @@ def melt_aggregates(df, series, *, household_size=None, carry=None):
         part["Period"] = pd.Series(period, index=df.index, dtype="string")
         part["Prices"] = pd.Series(prices, index=df.index, dtype="string")
         part["PriceBase"] = pd.Series(base, index=df.index, dtype="string")
-        if size is not None:
-            part["HouseholdSize"] = size
+        part["HouseholdSize"] = size
         for out_col, src in carry.items():
             part[out_col] = df[src]
         part = part[part["Consumption"].notna()]
@@ -227,9 +234,10 @@ EHCVM_HOUSEHOLD_SIZE = "hhsize"
 #: necessary, not sufficient, and not what S5 admits; it may stand only for a
 #: ``Basis``, which takes a value, never for a convention column, which is NA
 #: where nothing better is known.  ``not-stated`` records a search that found
-#: nothing.  A test requires an entry for every stated convention.
+#: nothing. The two cross-file checks below are limited to the specific
+#: series and fields named in tests/test_consumption.py.
 EVIDENCE_KINDS = ("variable-label", "documentation", "derived-from-data", "inequality",
-                  "not-stated")
+                  "annualisation-check", "regional-price-fit", "not-stated")
 
 #: Where each EHCVM convention comes from.  Documentation only: nothing at
 #: build time reads it (so it is in no hash); the tests check each statement
@@ -321,14 +329,31 @@ def serve(df, country, *, harmonised=False):
     does not hold is served with ``v`` NA, which ``_finalize_result``'s Site I
     reports (``NullIndexKeyWarning``).  The opposite, a ``sample()`` household
     with no aggregate, is reported by no call: it is counted only in the
-    ledger and the CONTENTS entries (0 in every wired wave of stage 1).
+    ledger and the CONTENTS entries (0 in every wave of stage 1, some in stage 2).
     """
     if not isinstance(df, pd.DataFrame):
         return df
     check_join(df, country)
     out = attach_currency(df, country)
+    # Uganda 2013-14 repeats the count on each native series row so it
+    # survives both cache tiers. Read it once, after the wave restriction
+    # and before harmonisation can remove every row of the wave (GH #2166).
+    drops = None
+    if country == "Uganda" and "WaveRepeatsDropped" in out:
+        counts = out.pop("WaveRepeatsDropped").dropna().unique()
+        if len(counts) > 1:
+            raise ConsumptionKeyError("conflicting 2013-14 repeat counts in Uganda consumption")
+        drops = int(counts[0]) if len(counts) else 0
     if harmonised:
         out = harmonise(out, country)
+    if country == "Uganda":
+        key = "Uganda::consumption::exact-repeat-dropped"
+        entry = out.attrs.get("derivations", {}).get(country, {}).get(key)
+        if entry is not None:
+            if drops is not None:
+                entry["dropped_rows"] = drops
+            elif "t" in df.index.names and "2013-14" not in df.index.get_level_values("t"):
+                entry["dropped_rows"] = 0
     return out
 
 

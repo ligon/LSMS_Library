@@ -267,6 +267,19 @@ crop_disposition:
     myvars:
         crop_code: crop_code
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+consumption:
+    file: cons_agg_w3.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        total_cons_ann: total_cons_ann
+        food_cons_ann: food_cons_ann
+        nonfood_cons_ann: nonfood_cons_ann
+        educ_cons_ann: educ_cons_ann
+        hh_size: hh_size
+
 nonfood_expenditures:
     # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
     # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).

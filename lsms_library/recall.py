@@ -109,16 +109,30 @@ __all__ = [
     "period_days", "period_refusal", "unavailable_reason", "to_period",
     "ask_shortfall",
     "merge_period_attrs",
+    "RecallWindowHeterogeneityWarning",
 ]
+
+
+class RecallWindowHeterogeneityWarning(UserWarning):
+    """Amounts asked over different recall windows were added together.
+
+    Advisory only: every row is used as recorded.  Raised where amounts are summed
+    (``lorenz_curve``), for a table that states its window on each row (``RecallWindow``);
+    reading or pooling such a table does not warn.
+    """
 
 #: ``df.attrs`` key holding ``{country: {wave: RecallRecord}}``.
 ATTRS_KEY = "recall"
 
-#: Tables that state their window on every row (``RecallWindow``) where the country's
-#: record describes another question.  The record has no table axis, so they carry none.
-#: Nigeria's describes the purchases in ``food_acquired``; ``food_consumed`` is what was
-#: eaten in 7 days (GH #2352).
-TABLES_WITHOUT_RECORD = frozenset({"food_consumed"})
+#: The tables the record describes: ``food_acquired``, what is derived from it, and the
+#: nutrients counted from those quantities.  Every ``recall.yml`` is about a country's food
+#: questions and nothing else, so any other table gets no record: a new table then says
+#: nothing about its window until someone adds it here, instead of claiming the food one.
+#: A table about other food questions is not listed.  ``food_consumed``, ``food_away`` and
+#: ``food_own_gift_7d`` state their own window on every row.
+TABLES_WITH_RECORD = frozenset({
+    "food_acquired", "food_expenditures", "food_prices", "food_quantities", "nutrition",
+})
 
 # A private, single Feature invocation may finish the unconverted result after
 # a typed availability failure without rebuilding it. Direct Country callers
@@ -568,10 +582,12 @@ def records_for_frame(df, country: str) -> dict[str, RecallRecord]:
     return {w: r for w, r in records.items() if w in waves}
 
 
-def attach(df, country: str, table: str | None = None) -> None:
+def attach(df, country: str, table: str) -> None:
     """Attach ``df.attrs['recall'] = {country: {wave: RecallRecord}}``.
 
-    A *table* in :data:`TABLES_WITHOUT_RECORD` gets none.
+    Only for a *table* in :data:`TABLES_WITH_RECORD`.  From any other the key is removed:
+    a script that builds its table from a served food frame can store that frame's
+    ``attrs`` in the parquet.
 
     Never raises.  A metadata annotation that can break a data call is worse
     than no annotation -- the rule ``population.attach`` already follows, and
@@ -579,9 +595,10 @@ def attach(df, country: str, table: str | None = None) -> None:
     ``interview_date`` (which recurses, and which four food countries do not
     have at all).
     """
-    if table in TABLES_WITHOUT_RECORD:
-        return
     try:
+        if table not in TABLES_WITH_RECORD:
+            df.attrs.pop(ATTRS_KEY, None)
+            return
         records = records_for_frame(df, country)
         if not records:
             return

@@ -252,10 +252,22 @@ def served(uga, sample):
     for wave in DIRECT_WAVES + INHERITED_WAVES:
         walked = dict(uga.updated_ids.get(wave, {}))
         frame = sample.xs(wave, level="t")
-        raw = {walked.get(h, h): h for h in _ids(wave)}
-        # A household only the agriculture cover records has no walk to undo.
+        households = _ids(wave)
+        if wave == "2018-19":
+            # Issue 2425 links households from the farm cover as well.
+            # Use its own raw ids to undo the rename. It never supplies ea.
+            farm = _cover(wave, "AGSEC1.dta")["hhid"].map(format_id)
+            only = farm[~farm.isin(households)]
+            assert len(only) == 66 and only.is_unique
+            assert sum(walked.get(h, h) != h for h in only) == 57
+            households.extend(only)
+        raw = {walked.get(h, h): h for h in households}
+        assert len(raw) == len(households) and frame.index.is_unique
+        if wave == "2018-19":
+            assert set(frame.index) == set(raw)
         out[wave] = frame.assign(raw=[raw.get(i, i) for i in frame.index]) \
             .reset_index(drop=True).set_index("raw")
+        assert out[wave].index.is_unique
     return out
 
 
@@ -271,13 +283,14 @@ def _ids(wave):
 class TestUbosWritesEaIntoItsIds:
     """A pin of the encoding, and NOT evidence for the inheritance.
 
-    Characters 2-4 of the id are ``ea`` and the link is string identity between
-    ids, so linked households share ``ea`` by construction: a wrong label or a
-    wrong tracking key would pass.  ``TestEvidenceOutsideTheId`` is the evidence.
+    Characters 2-4 of the id are ``ea``. The historical comparison below uses
+    string identity between the two household numbers. A wrong tracking key
+    within the same family would pass. The served panel now follows the
+    people (#2425). ``TestEvidenceOutsideTheId`` checks the independent evidence.
     """
 
     def test_every_linked_household_keeps_its_ea(self, covers):
-        """2015-16 ``hh`` is the 2013-14 ``HHID`` with its wave token moved on."""
+        """Retain the 2,872 positional pairs as a control on the survey's encoding."""
         new, old = covers["2015-16"], covers["2013-14"]
         linked = new.assign(link=new["hh"].str.replace("-05-", "-04-", regex=False)) \
             .merge(old[["HHID", "ea"]], left_on="link", right_on="HHID",

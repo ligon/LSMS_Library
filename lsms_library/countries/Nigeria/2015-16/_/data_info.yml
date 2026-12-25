@@ -24,6 +24,20 @@ assets:
         Age: s5q3
         Value: s5q4
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave3_visit1.dta: {t: '2015Q3'}
+        - cons_agg_wave3_visit2.dta: {t: '2016Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
+
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
     # ranked column.  See 2010-11/_/data_info.yml.
@@ -80,12 +94,25 @@ individual_education:
 food_consumed:
     # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
     # gifts and other sources (Q7), each with its own unit; see
-    # ../../_/nigeria_food_consumed.py.  Not Q3, the quantity purchased.  The file has
-    # no kg factor, so the hook reads the release's own table, named under
+    # ../../_/nigeria_food_consumed.py.  Not Q3, the quantity purchased.  Neither
+    # file has a kg factor, so the hook reads the release's own table, named under
     # `conversion` so that it enters this table's cache hash.
     file:
         - sect10b_harvestw3.csv:
             t: '2016Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - sect7b_plantingw3.csv:
+            t: '2015Q3'
+            Q1: s7bq1
+            purchased: s7bq5a
+            purchased_Unit: s7bq5b
+            purchased_Other: s7bq5b_os
+            produced: s7bq6a
+            produced_Unit: s7bq6b
+            produced_Other: s7bq6b_os
+            inkind: s7bq7a
+            inkind_Unit: s7bq7b
+            inkind_Other: s7bq7b_os
     conversion:
         file: food_conv_w3.dta
     idxvars:
