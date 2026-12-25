@@ -5219,8 +5219,15 @@ def _labor_line_keys(df, colmap, block):
     num = lambda col: pd.to_numeric(df[col], errors='coerce').astype('Float64')
     pair = pd.Series(False, index=df.index)
     if block.endswith('_f'):
-        for who, weeks, days in _slots_in(df, colmap[f'{block}_members']):
-            pair |= num(who).ne(0).fillna(True) & num(weeks).notna() & num(days).notna()
+        # _family_block can use the two time columns without a member-id
+        # column. A reported id of zero still excludes the slot.
+        for who, weeks, days in colmap[f'{block}_members']:
+            if weeks not in df or days not in df:
+                continue
+            complete = num(weeks).notna() & num(days).notna()
+            if who and who in df:
+                complete &= num(who).ne(0).fillna(True)
+            pair |= complete
         return line_keys(pair, {WEEKS_TIMES_DAYS: True})
 
     def cells(kind):

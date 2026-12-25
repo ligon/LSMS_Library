@@ -191,6 +191,39 @@ def test_ethiopia_missing_labor_categories_match_blank_cells(block, omitted):
     assert _by_source(sparse) == {("a", source): (6.0, WTD), ("b", source): (0.0, GZ)}
 
 
+@pytest.mark.parametrize("part", ["pp", "ph"])
+@pytest.mark.parametrize("case,expected", [
+    ("absent id", (8.0, WPD)),
+    ("blank id", (8.0, WPD)),
+    ("zero id", (0.0, None)),
+    ("absent weeks", None),
+    ("absent days", None),
+    ("blank weeks", None),
+    ("blank days", None),
+])
+def test_ethiopia_family_keys_follow_available_time_columns(part, case, expected):
+    eth = _module("Ethiopia")
+    c = eth.plot_labor_colmap("2018-19")
+    who, weeks, days = c[f"{part}_f_members"][0]
+    fields = {"id": who, "weeks": weeks, "days": days}
+    row = {"household_id": "a", "holder_id": "h", "parcel_id": 1,
+           "field_id": 1, "s3q03": 1, who: 1, weeks: 2, days: 4}
+    action, field = case.split()
+    if action == "absent":
+        del row[fields[field]]
+    else:
+        row[fields[field]] = 0 if action == "zero" else NAN
+    data = pd.DataFrame([row])
+    pp, ph = (data, None) if part == "pp" else (None, data)
+    out = eth.plot_labor_for_wave("2018-19", pp, ph, c)
+    assert _by_source(out) == ({} if expected is None else {("a", "family"): expected})
+    key = eth._labor_line_keys(data, c, f"{part}_f").iloc[0]
+    if expected is None or expected[1] is None:
+        assert pd.isna(key)
+    else:
+        assert key == expected[1]
+
+
 def test_ethiopia_keys_the_lines_it_sums_and_skips_member_id_0():
     eth = _module("Ethiopia")
     c = eth.plot_labor_colmap("2018-19")

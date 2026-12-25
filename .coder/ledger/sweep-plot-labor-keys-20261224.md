@@ -198,3 +198,10 @@ explains why Nigeria has 47 days in the first set and 29 in the second.
 The country notes and registry now distinguish those populations and
 document GhanaSPS’s first-wave questionnaire and Malawi’s 2016-17
 cross-section.
+
+A separate synthetic Ethiopian family case omitted the member id column
+entirely. Both time columns were present, so the day builder still used the
+pair. The key now follows the builder on both visits. A recorded member id
+of zero excludes the slot, and a missing week or day leaves no pair. The
+current files supply the id columns. This change leaves the input reader,
+its selection of triples, and the day calculation unchanged.
