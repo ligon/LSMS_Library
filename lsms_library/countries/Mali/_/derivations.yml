@@ -6,6 +6,37 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Mali::food_acquired::coded-acquisition:
+  waves: ['2014-15']
+  columns: [Quantity, Expenditure]
+  rows: {s: [purchased, produced, inkind]}
+  rule: >-
+    Keep a section 13 contribution whose only evidence is a recorded missing code.
+    Decode each quantity and payment separately, before summing the two passages.
+    The key marks a contribution that would otherwise fail the stream selection
+    test. A pooled row keeps the key and any observed amount from another passage.
+    A bill without a quantity still stands on Value, apart from a measured unit.
+    Inputs join on (t, i, j, u, s). Passage and native food code distinguish
+    separate contributions to the same served row.
+  function: lsms_library.countries.Mali.2014-15._.mapping:derive_coded_acquisitions
+  inputs: lsms_library.countries.Mali.2014-15._.mapping:inputs_coded_acquisitions
+  raw_variables: [grappe, menage, passage, s13q01, s13q02, s13q03a, s13q03b,
+                  s13q03c, s13q04a, s13q04b, s13q05a, s13q05b]
+  assumptions:
+    - text: >-
+        A recorded missing answer identifies the acquisition stream. It supplies
+        no measured amount. A genuine blank alone carries no such evidence.
+      basis: modelling-choice
+      evidence: >-
+        GH #2482, maintainer decision of 2026-12-24 for Mali 2014-15.
+        The exact code lists and their evidence are in Mali/_/missing_codes.yml.
+    - text: >-
+        Section 13 asks separately about purchases, own production and gifts
+        or barter. The amount paid belongs to purchases alone.
+      basis: variable-label
+      evidence: EACIALI_p1.dta and EACIALI_p2.dta, s13q03a through s13q05b
+  contents: 'Mali/_/CONTENTS.org, "2014-15 food codes and retained lines (GH #2482)"'
+
 Mali::food_acquired::7day-purchase-at-last-purchase-unit-value:
   waves: ['2018-19', '2021-22']
   columns: [Expenditure]

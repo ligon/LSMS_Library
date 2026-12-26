@@ -77,6 +77,113 @@ def _unit_canonicalizer():
             .astype(str).str.strip().to_dict())
 
 
+_FOOD_CODE_KEY = 'Mali::food_acquired::coded-acquisition'
+_FOOD_FIELDS = ['grappe', 'menage', 'passage', 's13q01', 's13q02',
+                's13q03a', 's13q03b', 's13q03c', 's13q04a', 's13q04b',
+                's13q05a', 's13q05b']
+_SOURCES = {'purchased': 's13q03a', 'produced': 's13q04a', 'inkind': 's13q05a'}
+
+
+def _measured(quantity, amount=None, unit=None):
+    """Count positive answers and zero bills on a stated unit (GH #2020)."""
+    keep = quantity.gt(0).fillna(False)
+    if amount is not None:
+        keep |= (amount.gt(0) | (quantity.isna() & amount.eq(0) & unit.notna())).fillna(False)
+    return keep
+
+
+def derive_coded_acquisitions(raw, passage):
+    """Mark only the stream lines that the positive-answer rule would lose.
+
+    Use the same tier B decisions as the ordinary read. A genuine blank
+    and a code look identical after decoding. A unit alone proves neither.
+    """
+    from lsms_library.missing_codes import decode
+
+    clean, mask, _ = decode(raw, 'Mali', f'2014-15/Data/EACIALI_p{passage}.dta')
+    marked = pd.DataFrame(False, index=raw.index, columns=list(_SOURCES))
+    if mask is None:
+        return marked
+    for source, quantity in _SOURCES.items():
+        hit = mask.get(quantity, marked[source])
+        if source == 'purchased':
+            hit = hit | mask.get('s13q03c', False)
+            measured = _measured(clean[quantity], clean['s13q03c'], clean['s13q03b'])
+        else:
+            measured = _measured(clean[quantity])
+        marked[source] = hit & ~measured
+    return marked
+
+
+def _coded_rows(*, labels):
+    """One row per coded source stream, before pooling the two passages."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    frames = []
+    for passage in (1, 2):
+        path = countries_root() / 'Mali' / '2014-15' / 'Data' / f'EACIALI_p{passage}.dta'
+        raw = get_dataframe(path, columns=_FOOD_FIELDS, missing_codes=False,
+                            convert_categoricals=labels)
+        if not labels:
+            # The uncached inputs API returns both original numeric answers
+            # and the food and unit labels needed to find the served row.
+            named = get_dataframe(path, columns=_FOOD_FIELDS, missing_codes=False,
+                                  convert_categoricals=True)
+            keys = ['grappe', 'menage', 'passage', *_SOURCES.values(), 's13q03c']
+            if not raw[keys].equals(named[keys]):
+                raise ValueError('Mali 2014-15: labelled and numeric food records disagree')
+        marks = derive_coded_acquisitions(raw, passage)
+        for source, quantity in _SOURCES.items():
+            hit = marks[source]
+            piece = raw.loc[hit].assign(s=source)
+            if not labels:
+                piece['j'] = named.loc[hit, 's13q01']
+                piece['u'] = named.loc[hit, quantity[:-1] + 'b']
+            frames.append(piece)
+    lines = pd.concat(frames, ignore_index=True)
+    lines['i'] = (lines[['grappe', 'menage']].apply(i, axis=1) if len(lines)
+                  else pd.Series(dtype='string'))
+    return lines
+
+
+def inputs_coded_acquisitions(wave='2014-15'):
+    """Join original answers to the served food, unit and acquisition source."""
+    from lsms_library.local_tools import _get_packaged_categorical_mapping
+    from lsms_library.paths import countries_root
+
+    if wave != '2014-15':
+        raise ValueError(f'{_FOOD_CODE_KEY} covers 2014-15 only')
+    lines = _coded_rows(labels=False)
+    root = countries_root() / 'Mali'
+    foods = _get_packaged_categorical_mapping(
+        tablename='harmonize_food', idxvars='Code',
+        dirs=[f'{root / wave / "_"}/', f'{root / "_"}/'],
+        **{'Preferred Label': 'Preferred Label'})
+    lines['j'] = lines.j.astype('string').str.strip().map(foods).astype('string')
+    if lines.j.isna().any():
+        raise ValueError('Mali 2014-15: unmapped food in a coded acquisition')
+    unit = lines.u.astype('string').str.strip()
+    lines['u'] = unit.replace(_unit_canonicalizer()).fillna('Unknown')
+    return lines.assign(t=wave, visit=lines.passage, item=lines.s13q01).set_index(
+        ['t', 'i', 'j', 'u', 's', 'visit', 'item'])
+
+
+def _code_marks(work):
+    """Rejoin on the raw food before several items can get the same name."""
+    from lsms_library.local_tools import format_id
+
+    lines = _coded_rows(labels=True)
+    lines['visit'] = lines.passage.map(format_id)
+    lines['RawFood'] = lines.s13q01
+    keys = ['visit', 'i', 'RawFood']
+    joined = lines[keys + ['s']].merge(work[keys].reset_index(), on=keys, how='left',
+                                       validate='many_to_one')
+    if joined['index'].isna().any():
+        raise ValueError('Mali 2014-15: a coded food answer has no matching passage and item')
+    return {s: work.index.isin(joined.loc[joined.s.eq(s), 'index']) for s in _SOURCES}
+
+
 def food_acquired(df):
     '''Melt the three EACI 2014-15 acquisition streams into canonical
     long form (GH #380).
@@ -85,10 +192,10 @@ def food_acquired(df):
     ``(t, v, visit, i, j)`` with columns ``QuantityPurchased`` /
     ``UnitPurchased`` / ``ExpenditurePurchased`` /
     ``QuantityProduced`` / ``UnitProduced`` / ``QuantityInkind`` /
-    ``UnitInkind``.
+    ``UnitInkind`` and the native food label ``RawFood``.
 
     Output: index ``(t, v, i, j, u, s)`` with columns
-    ``Quantity`` and ``Expenditure``; ``s`` in
+    ``Quantity``, ``Expenditure`` and ``Derivation``.  ``s`` in
     ``{purchased, produced, inkind}``.  Only the purchased stream carries
     an Expenditure (value); produced / in-kind are quantity-only (NaN
     Expenditure), matching the EHCVM canonical contract.
@@ -99,6 +206,11 @@ def food_acquired(df):
     country reducer to sum contributions on the canonical index.
     '''
     work = df.reset_index()
+    return _food_streams(work, _code_marks(work))
+
+
+def _food_streams(work, coded):
+    """Keep recorded stream lines, including code-only answers (#2482)."""
     if 'visit' in work.columns:
         work = work.drop(columns=['visit'])
 
@@ -122,26 +234,14 @@ def food_acquired(df):
         sub['u'] = sub['u'].astype('string').str.strip()
         if unit_map:
             sub['u'] = sub['u'].replace(unit_map)
-        # Drop empty rows: keep a stream row only if it carries a positive
-        # quantity OR (purchased only) a positive expenditure.
-        # The missing quantity codes (GH #2020: 9999, 9999.9 and its float32
-        # form in s13q03a/04a/05a) and the purchased amount code (GH #1594:
-        # 99,999,999 in s13q03c) are decoded at the read (GH #1983,
-        # Mali/_/missing_codes.yml), so a coded field arrives missing here.
         quantity = pd.to_numeric(sub['Quantity'], errors='coerce')
         sub['Quantity'] = quantity
         amount = pd.to_numeric(sub['Expenditure'], errors='coerce')
-        qpos = quantity.fillna(0) > 0
-        epos = amount.fillna(0) > 0
-        # GH #2020 ruling (@ligon, 2026-12-18): a purchase whose quantity is a
-        # missing code, paid 0, on a recorded unit still says the item was
-        # consumed.  Its code made it eligible before the read-time decode;
-        # keep it (served as before: u='Value', Expenditure 0).  Only the
-        # purchased stream has an amount.  In 2014-15 these are exactly the
-        # 21 coded lines: the 381 other zero-amount lines with a blank
-        # quantity have no unit (ledger 1983, sections 9.4 and 10.3).
-        zero_bill = quantity.isna() & amount.eq(0) & sub['u'].notna()
-        eligible = qpos | epos | zero_bill
+        # A code alone is evidence of the stream, even with both numeric
+        # fields blank. Its key survives pooling with a measured passage.
+        retained = coded[source]
+        sub["Derivation"] = pd.Series(_FOOD_CODE_KEY, index=sub.index, dtype="string").where(retained)
+        eligible = _measured(quantity, amount, sub["u"]) | retained
         if exp_col == 'ExpenditurePurchased':
             # pair: separate-amount.  A bill without a quantity must not
             # inflate another passage's price under the same reported unit.
@@ -156,7 +256,7 @@ def food_acquired(df):
     out = pd.concat([purchased, produced, inkind], ignore_index=True)
     out['Quantity'] = pd.to_numeric(out['Quantity'], errors='coerce')
     out['Expenditure'] = pd.to_numeric(out['Expenditure'], errors='coerce')
-    out = out.set_index(base + ['u', 's'])[['Quantity', 'Expenditure']]
+    out = out.set_index(base + ['u', 's'])[['Quantity', 'Expenditure', 'Derivation']]
     return out
 
 
