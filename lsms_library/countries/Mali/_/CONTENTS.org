@@ -5403,8 +5403,18 @@ can have bought part of it, or more.  Ten payments (89,415 CFA) stand beside a q
 =Value_purchased= over =Quantity= is no price of seed.  =Purchased= and =Quantity_purchased= stay NA:
 not asked.  A 0 says that nothing was spent, not where the seed came from.
 
-Measured cold against the commit before: 9,180 cells of =Value_purchased=, on 2014-15 seed rows, and
-nothing else in any of Mali's 29 tables.
+Isolating the original payment step after decoding missing codes changed only
+9,180 cells of =Value_purchased= on 2014-15 seed rows. Against =cfea9c0ae=
+the two steps together restore 201 rows. One of those restored rows and
+9,179 existing rows carry the seed payments. The other 28 registered base
+tables match exactly.
+
+The separate =crop_expenditures= purchase view adds 3,373 positive payments
+(17,345,167 CFA), all without a purchased quantity. None can set a price.
+The 2014-15 household view adds 2,190 rows of spending without a use in the
+same unit. Decoding the missing quantities removes 79 positive uses from
+this view and changes four other quantities. Where a positive quantity is
+unchanged, its price and value are unchanged too.
 
 
 * 2026-12-23 -- =plot_inputs=: the s16b amount paid is =Value_purchased= (GH #2214)
