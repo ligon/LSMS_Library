@@ -60,8 +60,12 @@ actual panel weights and other waves stay separate.
   The general one-weight fallback is superseded here. The earlier
   tests for Senegal and Niger assumed universal eligibility and now check
   each household against its actual link.
-
-- `ehcvm._private_panel_proxy_map` and `Wave._input_hash` implement §4.
+- `ehcvm._panel_proxy_maps` and `Wave._input_hash` implement §4.
   The first draft's static lookup missed a private override on warm reads.
   Tests now exercise precedence, content edits of the same length, removal
   and malformed entries. Earlier sample waves and the roster keep their keys.
+- `Country._own_table_cache_hash` tracks private renames at country level.
+  A reused Country must also reload a changed pair of maps before a sample
+  build. Otherwise it can save updated weights under yesterday’s IDs.
+  The live test changes both maps, checks the resulting rows with both a
+  reused and a fresh reader, removes the overrides and checks both again.

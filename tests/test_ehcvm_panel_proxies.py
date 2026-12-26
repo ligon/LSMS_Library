@@ -107,6 +107,11 @@ def test_only_the_affected_sample_hashes_follow_private_maps(country, tmp_path, 
     assert shipped[2:] == first[2:] == second[2:]
     path.unlink()
     assert hashes() == shipped
+    path.with_name("updated_ids.json").write_text(
+        json.dumps({NEW: {"a": "renamed"}}), encoding="utf-8")
+    renamed = hashes()
+    assert renamed[0] == shipped[0] and renamed[1] != shipped[1]
+    assert renamed[2:] == shipped[2:]
 
 
 @pytest.mark.requires_s3
@@ -124,3 +129,42 @@ def test_served_proxy_matches_recurrence_even_for_one_wave(country):
     expected = late.weight.where(linked)
     pd.testing.assert_series_equal(late.panel_weight, (expected / expected.mean()).rename("panel_weight"),
                                    check_exact=False, rtol=1e-6, atol=0)
+
+
+@pytest.mark.requires_s3
+def test_reused_country_refreshes_the_id_walk_before_publishing(tmp_path, monkeypatch, request):
+    # Isolate both L2 caches and the two private maps. A removed link gets
+    # its own ID, so a stale in-memory walk is visible even if the *count*
+    # of eligible households is right.
+    monkeypatch.setenv("LSMS_DATA_DIR", str(tmp_path))
+    paths.data_root.cache_clear()
+    request.addfinalizer(paths.data_root.cache_clear)
+    private = paths.data_root("Senegal") / "_"
+    assert private.is_relative_to(tmp_path)
+    private.mkdir(parents=True, exist_ok=True)
+    country = ll.Country("Senegal", preload_panel_ids=True)
+
+    def later(c):
+        return c.sample(waves=[NEW]).xs(NEW, level="t").sort_index()
+
+    initial = later(country)
+    links = country.panel_ids.copy()
+    updates = {k: v.copy() for k, v in country.updated_ids.items()}
+    key = next(k for k in links if k.startswith(f"{NEW},"))
+    prior = links.pop(key).split(",", 1)[1]
+    replacement = "test-unlinked"
+    updates[NEW][key.split(",", 1)[1]] = replacement
+    panel, renames = private / "panel_ids.json", private / "updated_ids.json"
+    panel.write_text(json.dumps(links), encoding="utf-8")
+    renames.write_text(json.dumps(updates), encoding="utf-8")
+
+    revised = later(country)
+    assert prior not in revised.index
+    assert pd.isna(revised.loc[replacement, "panel_weight"])
+    assert revised.loc[replacement, "weight"] == initial.loc[prior, "weight"]
+    pd.testing.assert_frame_equal(revised, later(ll.Country("Senegal")))
+
+    panel.unlink()
+    renames.unlink()
+    pd.testing.assert_frame_equal(initial, later(country))
+    pd.testing.assert_frame_equal(initial, later(ll.Country("Senegal")))

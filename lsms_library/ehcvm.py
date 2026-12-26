@@ -882,15 +882,19 @@ def stamp_region_milieu_stratum(df: pd.DataFrame, country: str) -> pd.DataFrame:
     return out
 
 
-def _private_panel_proxy_map(country: str, wave: str):
-    """Return an override used by the three sample hooks and their cache keys."""
-    from .paths import data_root
+def _panel_proxy_maps(country: str):
+    """Choose both sample maps with load_json_cache's private precedence (#1468)."""
+    if country not in ("Mali", "Niger", "Senegal"):
+        return {}
+    from .paths import countries_root, data_root
 
-    if wave == "2021-22" and country in ("Mali", "Niger", "Senegal"):
-        path = data_root(country) / "_" / "panel_ids.json"
-        if path.exists():
-            return path
-    return None
+    private = data_root(country) / "_"
+    shared = countries_root() / country / "_"
+    maps = {}
+    for name in ("panel_ids", "updated_ids"):
+        path = private / f"{name}.json"
+        maps[name] = path if path.exists() else shared / path.name
+    return maps
 
 
 def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
@@ -903,16 +907,12 @@ def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
     """
     from .country import _read_crosswalk_json
     from .errors import CrosswalkFormatError
-    from .paths import countries_root
 
     out = stamp_region_milieu_stratum(df, country)
     if "panel_weight" not in out:  # unavailable weights file
         return out
 
-    # Use the same JSON precedence as load_json_cache in country.py (GH #1468).
-    path = _private_panel_proxy_map(country, "2021-22")
-    if path is None:
-        path = countries_root() / country / "_" / "panel_ids.json"
+    path = _panel_proxy_maps(country)["panel_ids"]
     links = _read_crosswalk_json(path, "panel_ids")
     linked = set()
     for key, value in links.items():
