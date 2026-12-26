@@ -205,7 +205,8 @@ Index Info:
     crop_expenditures: (t, v, i, input, j, grade, u)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
-    # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
+    # Twelve of the fifteen declaring countries emitted (t, i, plot_id, source)
+    # then (Nigeria has added `stage` since);
     # GhanaLSS adds `stage` + `worker`, GhanaSPS `season` + `stage`, Uganda
     # `season`.  Before registration the MODAL shape won and all three were
     # EXCLUDED from Feature('plot_labor') (265,806 rows); registering without
@@ -422,11 +423,11 @@ Index Info:
   # use, so a household total takes one grain or the other, NEVER their sum,
   # and no household amount is allocated to a parcel.  plot_labor `stage` /
   # `worker: Farm-level` marks a plot's labour as NOT RESOLVED on that axis
-  # (13 of 15 countries for `stage`, 14 for `worker`) -- not as the total over
-  # every stage / worker type.  The two differ: Nigeria's plot_labor is the
-  # post-harvest labour roster alone (Nigeria/_/data_scheme.yml, plot_labor:
-  # "PP-round plot labor (sect11c1_planting{wN}) is NOT folded in"), so its
-  # `stage: Farm-level` rows cover only what that roster asks about.  Read the
+  # (12 of 15 countries for `stage`, 14 for `worker`) -- not as the total over
+  # every stage / worker type.  The two differ: Nigeria writes `Farm-level`
+  # itself for 2018-19 and 2023-24, whose post-harvest form asks about all work
+  # since the last interview; the planting visit's labour is not in the table
+  # (Nigeria/_/data_scheme.yml, plot_labor), so the rows do not cover it.  Read the
   # country's data_scheme.yml for what an unresolved row does cover.
   # community_prices (GH #840):
   #   variety  -- `unknown_variety`, the condition/season spelling: the

@@ -8344,6 +8344,11 @@ def total_labor_days(plot_labor):
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
     served: a value may itself be a member-day sum or a gate zero (its
     ``Derivation`` key, GH #2142 / #2115); this reduction carries no key.
+
+    In Nigeria, 2010-11 and 2012-13 cover harvest work only. For 2015-16
+    select the ``harvesting`` stage to compare with these rounds. That wave
+    also includes work since planting. In 2018-19 a single question covers
+    all work since the last interview.
     """
     s = _labor_days_by_source(plot_labor, source=None)
     _warn_labor_sources(plot_labor)
