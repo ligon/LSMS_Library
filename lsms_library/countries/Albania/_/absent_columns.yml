@@ -17,9 +17,9 @@ absent_columns:
     waves: ['2004']
     columns: [strata, Rural]
     reason: >-
-      No stratum or urban/rural variable in the six 2004 (w3_*) files.  Both could
-      be derived for the 1,714 of 1,797 households that keep a 2002 PSU
-      (m0_q01), from the 2002 round.
+      No stratum or urban/rural variable in the six 2004 (w3_*) files.
+      The original PSU (m0_q01) links to both 2002 fields for 1,714 of
+      1,797 covers and 1,712 of the 1,884 weighted households in sample.
   - table: cluster_features
     waves: ['2003', '2004']
     columns: [Rural]

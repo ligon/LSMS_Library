@@ -62,6 +62,12 @@ table. A `NullReadWarning` identifies it. With `LSMS_READ_STRICT=1` this
 raises `NullReadError`. `Feature` keeps these required columns even if
 every selected value is missing.
 
+The strict check also applies to tables a calculation reads. For
+example, with strict reads enabled, valuing total food acquisition
+at median prices can stop at missing cluster coordinates in Niger
+(2014-15) or Uganda (2019-20). An earlier failure in a related table,
+such as the all-round sample used to supply `v`, can surface first.
+
 For a script to omit a required column, its country must list the affected
 rounds and the reason in `_/absent_columns.yml`. An unlisted omission
 still fails the script schema check. A listed column that gains values

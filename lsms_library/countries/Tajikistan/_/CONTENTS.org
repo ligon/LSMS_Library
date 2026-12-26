@@ -420,6 +420,16 @@ only — physical-structure block dropped), 2003 =module6= (structure;
 labels stripped in the repo =.dta=).  Data present in-repo; =housing= is
 simply not yet wired (full for 1999/2007, partial 2009).  Not an absence.
 
+** 1999 water and lighting (GH #2471)
+
+The preceding entry describes the June 2026 triage. The 1999 =housing=
+table now reads =SSEC2.DTA=. Its =Water= and =Electricity= columns
+remain empty. Alongside the distance and hours questions discussed in
+=1999/_/data_info.yml= are =s2bq16= (“water source”, 1,994 answers)
+and =s2bq25= (“main source of lighting”, 1,999 answers). Check the
+questionnaire and the response codes before interpreting either field.
+The main source of lighting alone cannot establish electricity access.
+
 * household_roster -- relationship codes, and the 2003 shift (GH #800, #797)
 
 Per-wave scheme for =Relationship=.  The decode for every wave is the inline

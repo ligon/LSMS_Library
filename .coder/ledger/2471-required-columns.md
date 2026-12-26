@@ -49,3 +49,38 @@ Preserve required columns in Feature after canonical index alignment.
 No new source mapping is proposed. GhanaLSS money-only food rounds have an
 independent script correction. Any candidate source for an unpopulated field
 needs a separate decision before wiring.
+
+## §7 Validation and boundaries
+
+The #1742 receipt proves a YAML producer omitted an optional column.
+A script cache can lack that information. An assumed-fresh read is
+row-only for optional fields. A two-wave fixture with an optional field
+only in the second round reproduced all three cases. An earlier version
+also tried to inspect the country scheme on every Feature provider. A
+provider exposing just the table can legitimately lack that method.
+The real Country supplies its requirements. Keep method-only providers
+in the pool and preserve their previous treatment of all-null columns.
+
+On development, six standalone Albania reads failed the script guard
+and 27 other reads omitted required fields. I compared the 33 round
+requests in 13 countries on an isolated root, after one build, after
+building all rounds, with assumed-fresh reads and via Feature. Every
+route exposed the 61 missing fields, each empty and named by a warning.
+On matched reads all earlier payloads and normalized keys agreed. The
+2008 Albania plot identifier is categorical cold and text when pooled.
+Its values agree. The synthetic tests also exercise a script that exits
+successfully without writing data, a failing script and a repeat read
+of a cache produced before a schema failure.
+
+Strict reads failed on every one of the 33 requests. Six reached a
+pre-existing sample dependency first. With total food valued at median
+prices, strict Niger 2014-15 and Uganda 2019-20 now fail on the required
+cluster coordinates. Malawi 2004-05 already failed and reaches this
+check first. Normal calls still allow the warning.
+
+The framework fix leaves 599 country hashes, 2,565 wave hashes, 55
+build fingerprints and 38 country framework import fingerprints intact.
+The focused run passed 580 tests. The country notes distinguish coverage
+of Albanian covers from that of the weighted sample, document a possible
+Panama weight and record why additional survey fields in GhanaLSS, Iraq
+and Tajikistan cannot simply be substituted.

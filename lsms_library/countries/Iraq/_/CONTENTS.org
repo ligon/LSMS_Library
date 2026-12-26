@@ -476,3 +476,10 @@ item is served; its wiring is outside this purchases/stock correction.
 at build time.  At READ time (=lsms_library/coping.py=, =_/coping.yml=) "Did not do anything" is a "did
 nothing" answer: alone on 1,779 rows it is =HowCopedSet=; beside a strategy (412 rows) it leaves the
 set and keeps its position (rulings 2026-11-12 / 2026-11-13, GH1562).
+
+* 2006-07 durable goods (GH #2471)
+
+In =2007ihses16_durable_goods.dta=, =q1604= is labelled “Amount paid/value”.
+=assets= puts those 211,771 answers in =Value=. That wording does not
+distinguish a purchase payment from a valuation, so =Purchase Price=
+remains empty for this round.
