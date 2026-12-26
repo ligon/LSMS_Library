@@ -139,7 +139,7 @@ def test_source_older_factors_equal_the_no_nsu_estimate(country, wave):
 @pytest.mark.parametrize('country,wave,dependency', [
     (country, wave, dependency)
     for country in ehcvm.NSU_COUNTRIES
-    for wave in ('2018-19', '2021-22')
+    for wave in ('2018-19', '2021-22') if wave in ehcvm.NSU_TABLES[country]['sources']
     for dependency in (('table', 'labels') if wave == '2018-19' else ('table',))
 ])
 def test_declared_dependency_moves_food_hash_but_not_shocks(monkeypatch, country, wave, dependency):
