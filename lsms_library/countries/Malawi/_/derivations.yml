@@ -1510,3 +1510,35 @@ Malawi::household_residence::baseline-distance-band:
     tests/test_gh2291_malawi_household_residence.py (counts by wave against the covers).
   contents: 'Malawi/_/CONTENTS.org, "2026-12-23 -- Distance from the 2010 location (GH #2291)"'
   since: '2026-12-23'
+
+Malawi::plot_inputs::written-unit:
+  waves: ['2010-11', '2016-17', '2019-20', '2024-25']
+  columns: [u, Acquisition_unit, Unit_purchased, Unit_received_as_gift]
+  rule: >-
+    A written mass beside an other-unit code supplies the unit for the recorded
+    amount. A seed unit named on the harvest list gets its label without an
+    inferred weight. The original count is unchanged. A household acquisition
+    can also describe the unit of the corresponding attached seed amount.
+    Use the original source positions for the few individual exceptions.
+  function: lsms_library.countries.Malawi._.malawi:derive_written_input_unit
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_written_input_unit
+  raw_variables:
+    - ag_mod_d.ag_d36, ag_d37a, ag_d37b and the accompanying unit text
+    - ag_mod_g.ag_g04a, ag_g04b and the accompanying unit text
+    - ag_mod_h.ag_h07, ag_h16, ag_h26, ag_h36 and ag_h38 amounts, units and texts
+    - ag_mod_f.ag_f07, ag_f16, ag_f26 and ag_f36 amounts, units and texts
+  assumptions:
+    - text: >-
+        A single stated mass is the mass of one counted unit. Vehicles, volumes
+        and descriptions containing several amounts do not establish that mass.
+      basis: modelling-choice
+      evidence: >-
+        The comparison with purchase counts, source-line exceptions and area
+        checks is in Malawi CONTENTS, 2026-12-26. The maintainer approved
+        individual exclusions for eleven large applications and three apparent
+        repetitions of the number in the unit.
+  validated_against: >-
+    Replayed the approved readings on 14,765 written answers in the retained
+    survey files and checked the units against the shared mass reader.
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-26 entry'
+  since: '2026-12-26'
