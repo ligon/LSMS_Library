@@ -185,8 +185,9 @@ a spouse coded as the head's sibling.
 - *15 people of code 7 are wives of the head's brother.*  They are served as =Brother/Sister-In-Law= (=Generation= 0, =Distance= 1),
   where the survey puts 139 other siblings' spouses (code 8).  The maintainer approved this reading on 2026-12-24.
   Four husbands are over 20 years younger than the head.  In those cases the husband's code may be wrong.
-- *30 people of code 7 are wives of the head's nephew.*  They are served as recorded: =Generation= -1 is right for them, but
-  =Distance= 0 differs from the nephew's 1.
+- *31 people of code 7 have a spouse recorded as a nephew (code 6).*  One also has a parent link, which takes precedence,
+  leaving 30 classified as =Son/Daughter-In-Law= from the spouse link.  Their =Generation= -1 agrees with the nephew's,
+  but their =Distance= 0 differs from the nephew's 1.
 - *Two 1985-86 code-10 relationships remain uncertain.*  Both =Stepchild= labels depend on mother links in a
   household with inconsistent line references.  One implied age gap is only ten years.  The source does not
   establish another parent.  On 2026-12-26 the maintainer chose to retain the recorded links and both labels.

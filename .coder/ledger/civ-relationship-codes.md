@@ -20,7 +20,7 @@ Serve the grandchildren and stepchildren that the household's own links show in 
 - 381 people of code 7 keep their label and still carry a key: the word on the form is ambiguous, so "in-law" is a reading.
 
 ## §4 Found, not changed
-- 30 people of code 7 are wives of the head's nephew. `Generation` -1 is right for them, `Distance` 0 is not.
+- 31 people of code 7 have a spouse of code 6 across the four waves (17, 9, 0, 5). One has a parent link in 1985-86 that takes precedence. The 30 classified by the spouse keep `Generation` -1 and `Distance` 0, where a nephew has `Distance` 1.
 - 401 likely grandnephews in code 10 are left as recorded (ruled).
 - Stepchildren in codes 3, 5, 6, 8 and 13 (137 people) are left as recorded.
 - Two code-10 stepchild labels in 1985-86 depend on uncertain mother links. One implied age gap is ten years. The maintainer confirmed on 2026-12-26 that both recorded links and both labels should stand.

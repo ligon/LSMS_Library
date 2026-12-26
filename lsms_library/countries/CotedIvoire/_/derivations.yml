@@ -883,7 +883,8 @@ CotedIvoire::household_roster::code-7-in-law-by-spouse:
         (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
         (99.4%) name the head as a parent.
     - text: >-
-        the recorded code is kept for the 30 whose spouse is a nephew.  All are wives.
+        of 31 people of code 7 linked to a spouse of code 6, one has a parent link that
+        takes precedence. The remaining 30 keep the recorded code. All are wives.
         Generation -1 is right for them and Distance 0 is not (a nephew's is 1).
       basis: derived-from-data
       evidence: >-

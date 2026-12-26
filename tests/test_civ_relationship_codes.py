@@ -185,6 +185,11 @@ def test_the_links_say_so_when_read_another_way(built):
         by_child, by_sibling = wed_to([3, 6]), wed_to([5])
         head, wife, child, anyone = having([1]), having([2]), having([3]), having(range(1, 14))
         is7, is10 = person['REL'].eq(7), person['REL'].eq(10)
+        # The 31 raw links include a parent-linked person outside the 30 spouse rulings.
+        with_nephew = is7 & wed_to([6])
+        assert with_nephew.sum() == {'1985-86': 17, '1986-87': 9,
+                                     '1987-88': 0, '1988-89': 5}[wave]
+        assert (with_nephew & anyone).sum() == int(wave == '1985-86')
         found = {'code-10-grandchild': is10 & child & ~head & ~wife,
                  'code-10-stepchild': is10 & wife & ~head,
                  'code-7-stepchild': is7 & wife & ~head,
