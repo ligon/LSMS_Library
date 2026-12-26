@@ -336,6 +336,15 @@ class TestTheRule:
         assert (search.pairs(a, b, 1), search.pairs(a, b, 0)) == (2, 1)
         assert search.pairs(a, [(2, 2000, 0)], 1) == 0
 
+    def test_a_person_cannot_match_two_members_of_the_other_roster(self, search):
+        one = [(1, 2001, 3)]
+        either_side = [(1, 2000, 3), (1, 2002, 3)]
+        for then, now in ((one, either_side), (either_side, one)):
+            assert search.pairs(then, now, 1) == 1
+            assert search.pairs(then, now, 0) == 0
+        assert search.pairs(one * 2, one, 0) == 1
+        assert search.pairs(one * 2, one * 2, 0) == 2
+
 
 def _most(then, now, within):
     """The most people that can be paired, by augmenting paths: not the search's method."""
