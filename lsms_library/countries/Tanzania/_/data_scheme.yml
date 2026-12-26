@@ -484,11 +484,11 @@ Data Scheme:
     # GH #2395: what the household paid for the purchased part, in shillings as
     # recorded in 3A/3B Q45, 51, 58, 63 and 65c and 4A/4B Q12.
     # A blank is missing and 0 is 0.
-    # Eleven payments entered in thousands are served times 1,000 and marked in
-    # Derivation.  Built by _/tanzania_input_payments.py.  Seed and organic fertilizer have
-    # the amount bought beside it.  Inorganic fertilizer, herbicide and pesticide
-    # do not: the survey asks only the amount USED, which is not what was paid for
-    # where part of it was not bought.
+    # Twelve payments inferred to be in thousands are multiplied by 1,000 and
+    # marked in Derivation. Built by _/tanzania_input_payments.py.
+    # The survey asks the amount bought for seed and organic fertilizer.
+    # For inorganic fertilizer, herbicide and pesticide it asks only
+    # the amount used, which can include inputs the household did not buy.
     Value_purchased:
       type: float
       optional: true

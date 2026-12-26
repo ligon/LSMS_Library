@@ -7,8 +7,8 @@ nothing is added across seasons.
 The payment is asked on the same line as the use, so each
 payment is on the row of its plot and input (seed: plot and crop).  A blank payment is
 missing and a recorded 0 is 0.  Two payments are added only where the table already adds
-their amounts: one product named as first and second fertilizer of a plot.  Eleven payments
-entered in thousands are served times 1,000 and say so in ``Derivation``.
+their amounts: one product named as first and second fertilizer of a plot.  Twelve payments
+inferred to have been recorded in thousands are served times 1,000 and say so in ``Derivation``.
 
 ``TestConfig`` and the classes on invented lines read no survey file.  ``TestReleased``
 (``requires_s3``) finds every row and payment in the released files again, without the
@@ -45,24 +45,25 @@ COUNTS = {('2019-20', 'a'): (1786, 820, 819, 29, 32736531.0), ('2020-21', 'a'): 
 # Independently checked against the file ids and amounts before the
 # panel walk. The test fingerprints the physical rows in the census,
 # separately from the survey module's answer checks.
-THOUSANDS = {'2019-20': ('41030216dbd1ed47906b4c3c57b31d76d06a2823c05ee9e0840a7c49f2e0831a',
+THOUSANDS = {('2019-20', 'a'): ('41030216dbd1ed47906b4c3c57b31d76d06a2823c05ee9e0840a7c49f2e0831a',
              '527fd7b69be809a79336aeaac48b719a30b9c5811813ab7bfe876b7b16e66659',
              '7c58af305e21d3b4d4b3546469ba501e98deaddc7e278cd08242eb95c4395ccc',
              '999ada0f421d5d9ede7938d98f23a7e985cf44a3c8df5f5a4c89e1f868c189af',
              'ece91f3cf744f1de93b345ecade77a453f9e842f2bbf366994eed5299efe17ea'),
- '2020-21': ('0b0ac9d3da23f8ee0f8e3895d83d071d08ef3afa4298c8e67930fdb1b7ade5ce',
+ ('2020-21', 'a'): ('0b0ac9d3da23f8ee0f8e3895d83d071d08ef3afa4298c8e67930fdb1b7ade5ce',
              '55b183d8c3085b5511f0e0236ddb4bf3edb52ae6cbcefe31b6e83681df17201d',
              '5ba73f8061badbe226092320886d937cfb7f94c05619d854bc1148dbdc29ec3f',
              '78b906edcaf314026049838db6f96fd271ed366074957696136dfa51f900b1c2',
              '96004d6b351d0863009127e405d6b50156c279feac1bf6f8e02116e6b4b56ba2',
-             'f93e1d2cbcf0091b63ae8d5a697177a3c702f26ac256a40f3d72f4e2a60fb58e')}
-# Five related seed lines and the later short-rains DAP candidate stay as recorded.
+             'f93e1d2cbcf0091b63ae8d5a697177a3c702f26ac256a40f3d72f4e2a60fb58e'),
+ ('2020-21', 'b'): ('f30a13608372b180395b4ba77d5e68f546850ba4c43ed329805aa8affb0d92dd',)}
+# Five related seed lines stay as recorded.
 AS_RECORDED = {'a': ('13b855688ede05c69108a9ecdf06bfcd984466c1561196ae1c5939d5feff700d',
        '835f467b480a1a37afa117361806ab9cb095ad78a93a19c1561d114c161135f4',
        '87102d274d74320ca32412e6f05bea1406eef66f045490aa76b79734a51dbb54',
        'f962cc9160e23116a3db0b40a15187d1497706a2309dfe49c2f82b2fa9573a4b',
        'fa5a7d90693186121d4d6ab347693525e75cfcc625cba97cd13d26b010c2f3d7'),
- 'b': ('f30a13608372b180395b4ba77d5e68f546850ba4c43ed329805aa8affb0d92dd',)}
+ 'b': ()}
 KEY = 'Tanzania::plot_inputs::payment-thousandfold'
 
 
@@ -98,11 +99,12 @@ class TestConfig:
 
     def test_the_registry_names_every_payment_in_thousands(self):
         with _module() as mod:
-            assert set(mod.IN_THOUSANDS) == set(FILES)
-            for t, answers in mod.IN_THOUSANDS.items():
-                assert len(answers) == len(set(answers)) == len(THOUSANDS[t])
+            assert set(mod.IN_THOUSANDS) == {(t, SEASON[letter]) for t, letter in THOUSANDS}
+            for (t, letter), tokens in THOUSANDS.items():
+                answers = mod.IN_THOUSANDS[t, SEASON[letter]]
+                assert len(answers) == len(set(answers)) == len(tokens)
                 assert all(len(household) == len(answer) == 64 for household, answer in answers)
-        assert sum(map(len, THOUSANDS.values())) == 11
+        assert sum(map(len, THOUSANDS.values())) == 12
 
     def test_monetary(self):
         from lsms_library import currency
@@ -273,7 +275,7 @@ class TestThousands:
                 '2020-21', 'H-sample', plot, 'DAP', 'unresolved_observation',
                 'ag3a_58', [1., 1., qty, pay]))
                 for plot, qty, pay in [('8', 18., 29.), ('7', 31., 65.)])
-        return _both(long, short, t, review={'2020-21': listed})
+        return _both(long, short, t, review={('2020-21', 'long rains'): listed})
 
     def test_the_named_payments_are_corrected_and_marked(self):
         other = {**self.DAP, 'plot': 2, 'ag3a_56': 31, 'ag3a_58': 65}
@@ -303,7 +305,7 @@ class TestThousands:
             identity = mod._fingerprint('2020-21', 'H-sample')
             answer = mod._fingerprint('2020-21', 'H-sample', '8', 'DAP', 'unresolved_observation',
                                       'ag3a_58', [1., 1., 18., 29.])
-            mod.IN_THOUSANDS = {'2020-21': ((identity, answer),)}
+            mod.IN_THOUSANDS = {('2020-21', 'long rains'): ((identity, answer),)}
             payments = mod.payment_lines(raw, seeds, COLMAP)
             with pytest.raises(ValueError, match='found 2 matching answers'):
                 mod.derive_payment_thousandfold(payments, '2020-21', raw, seeds, COLMAP)
@@ -319,12 +321,62 @@ class TestThousands:
             record = (mod._fingerprint('2020-21', 'S-sample'), mod._fingerprint(
                 '2020-21', 'S-sample', '9', 'Seed', 'reported:4A:11', 'ag4a_12',
                 [11., 2., 5., 1., 5., 1., 17.]))
-        review = {'2020-21': (record,)}
+        review = {('2020-21', 'long rains'): (record,)}
         out = _both(([UREA], [seed]), ([UREA], []), review=review)
         assert out.loc[out['Derivation'].notna(), 'Value_purchased'].tolist() == [17000]
         for column in ('ag4a_08', 'ag4a_10_1', 'ag4a_10_2', 'ag4a_10c_1', 'ag4a_10c_2'):
             with pytest.raises(ValueError, match='expected exactly one'):
                 _both(([UREA], [{**seed, column: 3}]), ([UREA], []), review=review)
+
+
+class TestShortThousands:
+    """The digest binds the short-rains source question, even on a plot used twice."""
+
+    DAP = {'hh': 'H-short', 'plot': 3, 'ag3a_47': 1, 'ag3a_48': 1, 'ag3a_49': 17, 'ag3a_51': 27}
+
+    @staticmethod
+    def _review():
+        with _module() as mod:
+            record = (mod._fingerprint('2020-21', 'H-short'), mod._fingerprint(
+                '2020-21', 'H-short', '3', 'DAP', 'unresolved_observation',
+                'ag3b_51', [1., 1., 17., 27.]))
+        return {('2020-21', 'short rains'): (record,)}
+
+    def test_the_other_season_plot_and_household_keep_their_payments(self):
+        short = [self.DAP, {**self.DAP, 'plot': 4}, {**self.DAP, 'hh': 'Other'}]
+        out = _both(([self.DAP], []), (short, []), review=self._review())
+        rows = out.reset_index().set_index(['season', 'i', 'plot_id'])
+        assert rows.Value_purchased.to_dict() == {
+            ('long rains', 'H-short', '3'): 27, ('short rains', 'H-short', '3'): 27000,
+            ('short rains', 'H-short', '4'): 27, ('short rains', 'Other', '3'): 27}
+        assert rows.Derivation.dropna().to_dict() == {('short rains', 'H-short', '3'): KEY}
+        assert rows.Quantity.eq(17).all()
+        earlier = _both(([self.DAP], []), (short, []), t='2019-20', review=self._review())
+        assert earlier.Value_purchased.eq(27).all() and earlier.Derivation.isna().all()
+
+    @pytest.mark.parametrize('change', [{'ag3a_51': 28}, {'ag3a_51': 27000}, {'ag3a_51': None},
+                                        {'ag3a_47': 2}, {'ag3a_48': 2}, {'ag3a_49': 18}, {'plot': 4},
+                                        {'ag3a_47': 2, 'ag3a_51': None, 'ag3a_54': 1,
+                                         'ag3a_55': 1, 'ag3a_56': 17, 'ag3a_58': 27}])
+    def test_a_changed_short_answer_is_refused_even_if_the_long_line_matches(self, change):
+        with pytest.raises(ValueError, match='short-rains payment, expected exactly one') as issue:
+            _both(([self.DAP], []), ([{**self.DAP, **change}], []), review=self._review())
+        assert 'H-short' not in str(issue.value)
+
+    def test_a_repeat_or_a_missing_answer_with_a_seed_interview_is_refused(self):
+        with pytest.raises(ValueError, match='found 2 matching answers'):
+            _both(([self.DAP], []), ([self.DAP, self.DAP], []), review=self._review())
+        with pytest.raises(ValueError, match='repeated reviewed payment slot'):
+            _both(([self.DAP], []), ([self.DAP, {**self.DAP, 'ag3a_51': 28}], []), review=self._review())
+        seed = {'hh': 'H-short', 'crop': 42}
+        with pytest.raises(ValueError, match='found 0 matching answers'):
+            _both(([self.DAP], []), ([UREA], [seed]), review=self._review())
+
+    def test_the_second_slot_is_added_only_after_the_first_is_corrected(self):
+        two = {**self.DAP, 'ag3a_54': 1, 'ag3a_55': 1, 'ag3a_56': 4, 'ag3a_58': 5000}
+        out = _both(([UREA], []), ([two], []), review=self._review())
+        row, = out.xs('short rains', level='season').itertuples()
+        assert (row.Quantity, row.Value_purchased, row.Derivation) == (21, 32000, KEY)
 
 
 def _raw(wave, letter):
@@ -388,7 +440,7 @@ class TestReleased:
         lines, moved = _in_the_files(wave, letter), country.updated_ids.get(wave, {})
         paid = lines['paid'].dropna()
         tokens = _row_tokens(wave, letter, lines)
-        expected = THOUSANDS[wave] if letter == 'a' else ()
+        expected = THOUSANDS.get((wave, letter), ())
         named = tokens.isin(expected)
         assert sorted(tokens[named]) == sorted(expected)
         lines['paid'] = lines['paid'].where(~named, lines['paid'] * 1000)
@@ -434,27 +486,46 @@ class TestReleasedThousands:
     def test_the_source_lines_join_to_the_corrected_rows(self, served, country):
         lines = country.derivation_inputs(KEY)
         rows = served[served['Derivation'].eq(KEY).fillna(False).astype(bool)].reset_index().set_index(lines.index.names)
-        assert len(lines) == len(rows) == 11
+        assert len(lines) == len(rows) == 12
         if set(lines.index) != set(rows.index):
             pytest.fail('Payment marks disagree with released keys', pytrace=False)
         # Preserve each answer behind the correction, including seed units.
         fields = ('ag3a_47 ag3a_48 ag3a_49 ag3a_51'.split(),
-                  'ag3a_54 ag3a_55 ag3a_56 ag3a_58'.split(), ['cropid', *SEED_FIELDS])
+                  'ag3a_54 ag3a_55 ag3a_56 ag3a_58'.split(), ['cropid', *SEED_FIELDS],
+                  'ag3b_47 ag3b_48 ag3b_49 ag3b_51'.split())
         for group in fields:
             assert set(group) <= set(lines.columns)
             on = lines[group[-1]].notna()
             assert on.any() and lines.loc[on, group].notna().all().all()
-        recorded = lines[['ag3a_51', 'ag3a_58', 'ag4a_12']].sum(axis=1)
+        payments = lines[[group[-1] for group in fields]]
+        assert payments.notna().sum(axis=1).eq(1).all()
+        recorded = payments.sum(axis=1)
         if not (rows['Value_purchased'].reindex(lines.index).astype(float) == 1000 * recorded).all():
             pytest.fail('Released amounts differ from marked payments', pytrace=False)
-        assert recorded.sum() == 785
+        assert recorded.xs('long rains', level='season').sum() == 785
+        assert recorded.sum() == 817
+
+    def test_short_answer_uses_its_original_fields_and_matches_its_source(self, country):
+        from lsms_library.local_tools import format_id
+        lines = country.derivation_inputs(KEY, wave='2020-21')
+        short = lines.xs('short rains', level='season').reset_index()
+        assert len(short) == 1 and len(lines) == 7
+        assert not short[['ag3a_51', 'ag3a_58', 'ag4a_12']].notna().any().any()
+        raw, _ = _raw('2020-21', 'b')
+        columns = ['ag3b_47', 'ag3b_48', 'ag3b_49', 'ag3b_51']
+        row = short.iloc[0]
+        hit = raw[raw.y5_hhid.eq(row.y5_hhid) & raw.plot_id.map(format_id).eq(row.plot_id)]
+        if len(hit) != 1 or not hit.iloc[0][columns].eq(row[columns]).all():
+            pytest.fail('The short-rains trace differs from the original answer', pytrace=False)
+        earlier = country.derivation_inputs(KEY, wave='2019-20')
+        assert len(earlier) == 5 and set(earlier.index.get_level_values('season')) == {'long rains'}
 
     @pytest.mark.parametrize('letter', ['a', 'b'])
     def test_reviewed_and_retained_payments_follow_the_file_id(self, served, country, letter):
         for wave in FILES:
             raw = _in_the_files(wave, letter)
             tokens = _row_tokens(wave, letter, raw)
-            corrected = THOUSANDS[wave] if letter == 'a' else ()
+            corrected = THOUSANDS.get((wave, letter), ())
             kept = AS_RECORDED[letter] if wave == '2020-21' else ()
             target = tokens.isin(corrected + kept)
             assert sorted(tokens[target]) == sorted(corrected + kept)

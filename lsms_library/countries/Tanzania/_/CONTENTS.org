@@ -2631,8 +2631,8 @@ Served rows are unchanged otherwise: index identical and every other column fram
 
 =plot_inputs= of 2019-20 and 2020-21 now has the short rains (=AG_SEC_3B= per plot, =AG_SEC_4B= seed) beside the
 long rains (=3A=, =4A=).  The key is =(t, i, plot_id, input, crop, u, season, input_obs)=, with =long rains= and
-=short rains= as in =plot_features=.  Existing rows gain =long rains=. Eleven long-rains payments change
-as explained below. The quantities are unchanged. Paired figures give 2019-20 / 2020-21.
+=short rains= as in =plot_features=. Existing rows gain =long rains=. We scale eleven long-rains
+payments and one short-rains payment as explained below. The quantities are unchanged. Paired figures give 2019-20 / 2020-21.
 
 | Season | Rows          | Seed          | Organic fertilizer | Inorganic fertilizer | Herbicide | Pesticide |
 |--------+---------------+---------------+--------------------+----------------------+-----------+-----------|
@@ -2657,10 +2657,14 @@ as explained below. The quantities are unchanged. Paired figures give 2019-20 / 
 - *The year.*  The long rains of 2019-20 and 2020-21 are those of 2018 and 2020.  For the short rains see "Which
   calendar year each season covers": the forms and files contradict each other in 2019-20, whose =3B= labels
   even say "long rainy season 2018", copied from =3A=.  The rows come from the section of the short rains.
-- *The same answer in both seasons.*  211 times a plot has a payment above 0 for the same input in both seasons.  In
-  117 of them (2 / 115; 64 households) the payment is the same, and in 109 of these the amount too.  This may be one
-  purchase told twice, or the same purchase made again.  The survey does not say.  Both are served as recorded.
-  If all 117 were one purchase, 3.9 million of the 21.6 million shillings of the short rains would be counted twice.
+- *The same answer in both seasons.* On 211 occasions a plot has a positive payment
+  for the same input in both seasons. After the eleven long-rains corrections,
+  117 pairs have equal payments and 109 also have equal quantities. Scaling the
+  short-rains DAP payment below raises these counts to 118 and 110. The 118
+  pairs (2 / 116 across 64 households) could reflect repeated reporting or
+  separate purchases. Both seasons stay in the table. If every pair were
+  one purchase, 3,892,100 of the 21,668,156 short-rains shillings would be
+  counted twice.
 
 *** What a rate per hectare means
 
@@ -2694,7 +2698,8 @@ fertilizer_rate(inputs, tza.plot_features())
 ** What households paid: =Value_purchased= (GH #2395, step 1, 2026-12-24)
 
 =Value_purchased= is what the household paid for the purchased part of the input, in shillings as
-recorded (but for eleven payments, below): a blank is missing, a 0 is 0.  Nothing is imputed.
+recorded except for twelve payments inferred to be in thousands of shillings.
+A blank is missing and a recorded 0 stays 0.
 Two numbers with a stroke (12 / 95) are 2019-20 / 2020-21.  Down to "The short rains", everything is about the
 long rains.
 
@@ -2753,7 +2758,7 @@ The shillings in the table are as recorded, before the correction of eleven paym
     against about 0.6, over 172 cases.  Urea alone points the other way (about 1.6 against 0.8, 26 cases).  In about 158 of
     174 cases the amount is repeated too, so if a line is a copy, =Quantity= is counted twice as well.
 
-*Payments that look wrong are served as recorded, but for eleven.*  Against the usual price of the same input, crop
+*Eleven long-rains payments are inferred to be in thousands.*  Against the usual price of the same input, crop
 and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times too high or more and
 19 / 118 are a tenth or less.
 - *20 payments below 1,000 shillings, for an input in kilograms, are less than a hundredth of the usual price*
@@ -2784,7 +2789,8 @@ and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times t
   different case: 352,800 shillings for 0.15 kg of vegetable seed, 600,000 for 10 kg of urea, 1,250,000 for 1 litre of
   pesticide, and 40,000 for pulse seed whose unit is =Unknown=.  In three others the "millilitres" of pesticide are litres.
 
-*The short rains* (=ag3b_45=, =51=, =58=, =63=, =65c=; =ag4b_12=):
+*The short rains* (=ag3b_45=, =51=, =58=, =63=, =65c= and =ag4b_12=).
+The table gives the amounts as recorded, before the one correction below.
 
 | Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings  |
 |---------+----------------------+--------------+--------------+------------------------+------------|
@@ -2806,12 +2812,24 @@ and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times t
   payment twice.  They are added, as in the long rains.  If each is one purchase, 149,500 shillings are counted twice.
 - 1 / 48 times a household has the same payment for an input on two or more plots (6,500 / 1,249,500 shillings beyond
   the first).
-- All short-rains payments stay as recorded. Six deserve further review.
-  One DAP purchase costs a thousandth of the price on the same plot in the long rains
-  for the same amount. The decision about eleven long-rains payments does not cover it.
-  Four other cases involve seed. A sunflower price may be in thousands, one maize payment
+- The library serves one 2020-21 DAP payment of 32 shillings as 32,000
+  (decision of 2026-12-26). This is an inference that the amount was
+  recorded in thousands. The same plot reports the same quantity in the
+  long rains and a payment of 32,000. The inferred payment is 1,280
+  shillings per kilogram used. Among other households, the median in
+  the short rains is 1,450 on 22 DAP lines, and 1,400 on 221 lines
+  across both seasons. The quantity bought was not asked.
+  The correction raises 2020-21 short-rains inorganic fertilizer payments
+  from 6,200,132 to 6,232,100 shillings. The short-rains total for
+  that round becomes 20,246,349 shillings.
+  =Tanzania::plot_inputs::payment-thousandfold= marks the corrected row.
+  Its =derivation_inputs= include the original =ag3b_47=, =ag3b_48=,
+  =ag3b_49= and =ag3b_51= alongside the eleven long-rains responses.
+  The two seasons retain separate rows.
+- Five other short-rains cases stay as recorded. Four involve seed.
+  A sunflower price may be in thousands, one maize payment
   repeats the quantity, a pulse purchase may have the quantity and payment transposed,
-  and a large maize quantity may be in grams. The sixth is a pesticide payment.
+  and a large maize quantity may be in grams. The fifth is a pesticide payment.
 
 *Not served, and asked by the survey:* the four rounds of 2008-15, which =plot_inputs= does not build yet.  Payments
 above 0 in the long rains: 2,683 / 2,858 / 4,025 in the first three (=NPS-R1= to =NPS-R3=), and in 2014-15 3,031 in the
