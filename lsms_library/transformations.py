@@ -8231,6 +8231,72 @@ def _labor_days_by_source(plot_labor, source=None, *,
     return out.groupby(group_by)['_days'].sum()
 
 
+class LaborSourceCoverageWarning(UserWarning):
+    """A round in :func:`total_labor_days` has person-days, none of them family.
+
+    Its total then leaves out what is usually most of the work, and the number
+    does not show it.  Fires once per call and changes no value.  Its own
+    class, like :class:`TLUCoverageWarning`, so it can be filtered or promoted
+    (``warnings.simplefilter('error', LaborSourceCoverageWarning)``).
+
+    A frame cut to one source on purpose warns too: for hired days alone use
+    :func:`total_hired_labor_days`.
+
+    Carries ``rounds``, ``{(country, t): (source, ...)}``: the sources that
+    were summed.  ``country`` is None where the frame does not say.
+    """
+
+    def __init__(self, message, *, rounds=None):
+        super().__init__(message)
+        self.rounds = dict(rounds or {})
+
+
+def _rounds_without_family_days(plot_labor):
+    """``{(country, t): (source, ...)}`` for the rounds with no family days.
+
+    A round is a ``(country, t)`` with at least one non-missing ``PersonDays``;
+    its sources are those of the non-missing cells, 0 included.  A 0 is an
+    answer (nobody of the family worked), and a missing cell enters no total,
+    so a round whose family cells are all missing is listed.  A frame with no
+    ``source`` level does not say, and lists none.
+    """
+    names = list(plot_labor.index.names or [])
+    if 'source' not in names or 't' not in names:
+        return {}
+    keep = pd.to_numeric(plot_labor['PersonDays'], errors='coerce').notna().to_numpy()
+    # Match per_country's precedence, including a country column on a frame
+    # that still has the same (t, i) keys in several countries.
+    index = plot_labor.index[keep]
+    if 'country' in names:
+        origin = index.get_level_values('country')
+    elif 'country' in plot_labor.columns:
+        origin = plot_labor['country'].to_numpy()[keep]
+    else:
+        origin = _one_country(plot_labor)
+    cells = pd.DataFrame({'country': origin, 't': index.get_level_values('t'),
+                          'source': index.get_level_values('source')})
+    found = {}
+    for country, t, source in cells.drop_duplicates().itertuples(index=False):
+        found.setdefault((country, t), set()).add(str(source))
+    return {cell: tuple(sorted(sources))
+            for cell, sources in sorted(found.items(), key=str)
+            if 'family' not in sources}
+
+
+def _warn_labor_sources(plot_labor):
+    """Emit :class:`LaborSourceCoverageWarning` where a round has no family days."""
+    rounds = _rounds_without_family_days(plot_labor)
+    if not rounds:
+        return
+    named = ', '.join(
+        f"{f'{country} ' if country else ''}{t} ({', '.join(sources)} only)"
+        for (country, t), sources in rounds.items())
+    warnings.warn(LaborSourceCoverageWarning(
+        f"total_labor_days found no family days in {named}. These totals omit "
+        "family labour. Compare only sources covered in both rounds.",
+        rounds=rounds), stacklevel=3)
+
+
 def total_labor_days(plot_labor):
     """Total person-days of all labor per household (WB ``total_labor_days``).
 
@@ -8253,13 +8319,16 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: two rounds serve HIRED
-    person-days alone, so their totals are hired-only, are no measure of all
-    labour, and must not be compared with a round that has family days.
-    Uganda 2018-19: neither visit's file carries family-labor cells.  Nigeria
-    2023-24 (``t='2024Q1'``): family time is recorded as days per week, and
+    summed to HH) to align grains. Four rounds lack family person-days.
+    Two report hired days alone. In Uganda 2018-19 neither visit's file
+    carries family-labor cells. In Nigeria 2023-24 (``t='2024Q1'``) family
+    time is recorded as days per week, and
     exchange labour only for plots that also hired (GH #2005).  A household
     with no hired row is absent there, which does not mean it did no work.
+    GhanaLSS 1987-88 and 1988-89 serve exchange days alone. Section 9 records
+    hired labour as a cost and holds no other person-days.
+    A round with no family days raises :class:`LaborSourceCoverageWarning`,
+    which names it and the sources summed. The values do not change.
     Uganda 2019-20 family days come
     from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
     ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
@@ -8267,6 +8336,7 @@ def total_labor_days(plot_labor):
     ``Derivation`` key, GH #2142 / #2115); this reduction carries no key.
     """
     s = _labor_days_by_source(plot_labor, source=None)
+    _warn_labor_sources(plot_labor)
     return s.to_frame('Total_labor_days').sort_index()
 
 

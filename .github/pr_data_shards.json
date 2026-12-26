@@ -386,6 +386,7 @@
   "tests/test_issue1965_burkina_unit_spelling.py": 21,
   "tests/test_issue2163_senegal_paquet.py": 25,
   "tests/test_label_selection.py": 73,
+  "tests/test_labor_sources_warning.py": 430,
   "tests/test_malawi_2010_plot_labor_branches.py": 15,
   "tests/test_malawi_anthropometry_visit2_age.py": 39,
   "tests/test_malawi_food_interview_date.py": 60,
