@@ -373,7 +373,15 @@ def test_the_canonical_schema_declares_the_column_optional():
     info = yaml.safe_load((Path(lsms_library.__file__).parent / 'data_info.yml').read_text())
     decl = info['Columns']['labor']['Derivation']
     assert decl['type'] == 'str' and decl['optional'] is True
-    assert set(info['Columns']['labor']) == {'Derivation'}
+    # Ethiopia (GH #2275) expands the shared schema. None of its extra
+    # fields is required of Uganda, whose own full schema is pinned above.
+    assert set(info['Columns']['labor']) == {
+        'Derivation', 'JobScreen', 'EmploymentStatus', 'EmployerTypeCode',
+        'EmployerType', 'Currency', 'EarningsBasis', 'EarningsResponse',
+        'EarningsUnitCode', 'PaymentMethodCode', 'PaymentMethod', 'OtherPay',
+        'OtherPayResponse', 'OtherPayUnitCode', 'OtherPayUnit', 'MonthsPerYear',
+    }
+    assert all(entry['optional'] for entry in info['Columns']['labor'].values())
 
 
 def test_the_registry_declares_the_keys():

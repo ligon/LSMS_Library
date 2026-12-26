@@ -109,6 +109,76 @@ instrument's land keys and definitions, without making crop occurrence
 entropy or differently recorded harvest conditions comparable across countries.
 Other transforms have their own documented grouping and joining contracts.
 
+### Employee pay by job
+
+`labor` keeps the household, person, interview and job together. In Ethiopia
+the interview covers jobs held in the past twelve months. `Earnings`
+reports the **last wage payment** where known. Its period can be a day
+even for a job held throughout the year.
+`OtherPay` is the usual allowance or gratuity, including the value of any
+goods or services. Check its period separately. In 2018-19 and 2021-22,
+482 of 939 positive allowances have a different period from the wage.
+
+```python
+import lsms_library as ll
+
+jobs = ll.Feature('labor')(['Ethiopia'], waves=['2018-19', '2021-22'])
+paid = jobs.loc[jobs.Earnings.gt(0)]
+paid.groupby(['t', 'job', 'EarningsUnit'], dropna=False, observed=True).size()
+```
+
+The two interviews contain 4,591 positive wage payments with a known period
+and employer type. A further worker answered the employment screen in
+2018-19 and left the payment blank. `EarningsResponse` distinguishes an
+amount, a recorded zero, a blank on a questionnaire skip and other blanks.
+Check `JobScreen` for conflicting answers in the first three interviews,
+which also have a secondary job slot. Six records have work details alone
+and leave both pay and `EmploymentStatus` blank. When the selection covers
+only the later pair of interviews as above, `Feature` warns and drops
+the two empty columns `Occupation` and `Industry`. Use the roster for
+the full set of people, including those with no recorded job.
+
+Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
+GhanaLSS and Uganda leave this column blank in a mixed result. The units
+and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
+includes links from an annual job to the same job in the past week.
+`Feature('labor')` leaves amounts in their original currencies even with
+`numeraire=`. The Country method rejects that keyword. For Ethiopia, pass
+**both** columns to `ll.convert`. Its automatic column selection
+currently converts `Earnings` alone, leaving `OtherPay` in birr. Lowercase
+`currency` labels the conversion target. Uppercase `Currency` continues
+to identify the original currency.
+
+**Choose the date for the exchange rate.** The default lookup uses
+`interview_date` where available. In Ethiopia, 2018-19 dates come from
+household interviews. In 2021-22 the available dates come from the
+post-harvest visit to farm holders. Neither records the day of payment.
+Some dates fall outside fieldwork, and a missing date uses 1 January
+of the first year in the wave label. **Of the 2,030 positive wages in
+2021-22, 1,813 use the 2021 fallback, 213 use the 2022 rate and four use
+the 2014 rate** with the default lookup below.
+
+```python
+money = ['Earnings', 'OtherPay']
+fx = ll.convert(jobs, 'FX', columns=money)
+```
+
+For a comparison at one rate per wave, choose reference dates explicitly.
+This example uses 1 January 2019 and 1 January 2022 to compare the annual
+rates for those years. Substitute dates appropriate to your analysis.
+Supply a date for every household and wave to avoid the fallback.
+
+```python
+import pandas as pd
+
+reference = {'2018-19': pd.Timestamp('2019-01-01'),
+             '2021-22': pd.Timestamp('2022-01-01')}
+keys = jobs.index.to_frame(index=False)
+dates = {(str(i), str(t)): reference[t] for i, t in zip(keys['i'], keys['t'])}
+fx_by_wave = ll.convert(jobs, 'FX', columns=money,
+                        interview_dates={'Ethiopia': dates})
+```
+
 ### Reported crop revenue and harvest valuation
 
 `gross_crop_revenue` sums reported `Value_sold` by default. It does not
@@ -529,6 +599,7 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 | `food_expenditures`          | Derived food spending               |
 | `shocks`                     | Household shocks and coping         |
 | `individual_education`       | Educational attainment              |
+| `labor`                      | Jobs, pay periods and hours         |
 
 !!! note "Country-level-only tables are not `Feature` tables"
 

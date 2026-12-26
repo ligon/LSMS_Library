@@ -4,6 +4,7 @@ Single Index:
   j: expenditure item
   t: wave
   pid: individual id
+  job: job slot and reference period within the person
   # `plot_id` -- plot.  Two sentinels, and they mean different things
   # (GH #1120 D3 / GH #1119, @ligon 2026-10-23):
   #   Farm-level   -- STRUCTURAL: the record is household-grain by design and
@@ -150,6 +151,9 @@ Index Info:
     # declare -- and `plot` is the alias.
     livestock: (t, i, animal)
     people_last7days: (t, v, i, pid)
+    # Preserve the existing GhanaLSS and Uganda Feature order, including
+    # the sample cluster and the annual versus weekly job level (GH #2275).
+    labor: (i, t, v, pid, job)
     # GH #817: `nonfood_expenditures` shipped in two shapes -- Togo long
     # (t, i, j), Uganda/Nigeria a WIDE item-by-household matrix with `m` baked
     # into the index -- and had no entry here, so nothing checked the cross-
@@ -2128,6 +2132,73 @@ Columns:
         `Uganda::earnings::set-rate-estimate` and
         `Uganda::earnings::partial-sum` (GH #2182 stage 2).
   labor:
+    # GH #2275. The annual wage block in Ethiopia adds job details.
+    # Other providers can have a different basis for their pay and hours.
+    # Keep Earnings, EarningsUnit, WeeksPerMonth, HoursPerWeek, Occupation
+    # and Industry in the country schemes. A shared declaration would recast
+    # existing GhanaLSS Earnings from float64 to nullable Float64.
+    JobScreen:
+      type: str
+      optional: true
+      note: Original annual screen for this job (Yes, No or blank).
+    EmploymentStatus:
+      type: str
+      optional: true
+      note: >-
+        In Ethiopia the annual wage block establishes employee status
+        from a positive screen, a recorded employer or positive pay.
+        Job codes or hours alone leave status blank.
+    EmployerTypeCode:
+      type: int
+      optional: true
+      note: Original employer code, including any value without a label.
+    EmployerType:
+      type: str
+      optional: true
+      note: In Ethiopia 5 changes from public works to NGO in 2018-19.
+    Currency:
+      type: str
+      optional: true
+      note: Original ISO 4217 currency of the job payments where supplied.
+    EarningsBasis:
+      type: str
+      optional: true
+      note: Which payment Earnings measures, where supplied.
+    EarningsResponse:
+      type: str
+      optional: true
+      note: >-
+        In Ethiopia amount and zero are recorded answers. For a blank,
+        not-asked denotes the questionnaire skip at a negative gate,
+        no-answer any other absence on a retained job.
+    EarningsUnitCode:
+      type: int
+      optional: true
+      note: Survey code for the wage period.
+    PaymentMethodCode: {type: int, optional: true}
+    PaymentMethod:
+      type: str
+      optional: true
+      note: How the wage payment was made, where asked.
+    OtherPay:
+      type: float
+      optional: true
+      note: >-
+        In Ethiopia, usual allowances and gratuities in birr, including
+        goods and services, outside the reported wage. See OtherPayUnit.
+    OtherPayResponse:
+      type: str
+      optional: true
+      note: Same distinctions as EarningsResponse, for OtherPay alone.
+    OtherPayUnitCode: {type: int, optional: true}
+    OtherPayUnit:
+      type: str
+      optional: true
+      note: Period of OtherPay, recorded separately from EarningsUnit.
+    MonthsPerYear:
+      type: float
+      optional: true
+      note: Months worked in this job in the past twelve.
     Derivation:
       type: str
       optional: true
@@ -4249,6 +4320,9 @@ Feature Vocabulary:
   - housing
   - individual_education
   - interview_date
+  # GH #2275 adds a third country (Ethiopia) to GhanaLSS and Uganda.
+  # Other countries with an as-yet unwired job module grade undeclared.
+  - labor
   - life_satisfaction
   - livestock
   - months_food_inadequate
