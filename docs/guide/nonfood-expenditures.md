@@ -243,6 +243,33 @@ million. To see them, with the recorded total:
 ll.Country('Uganda').derivation_inputs('Uganda::nonfood_expenditures::education-total-contradicted')
 ```
 
+In 78 household-rounds one purchase alone explains the excess of the items over
+the reported total. We use the lower positive sum that members report for that
+item, and `Derivation` identifies the correction. We leave purchases that include
+a gift or own stock unchanged. The rule uses members’ item amounts. In one case
+the sum of their separate totals differs from the household total by UGX 500.
+
+Two further health purchases would put item sums above the reported totals
+by UGX 27,000. All three eligible members explicitly reported zero on the
+items in question. We omit the purchases.
+
+We also omit nine education purchases in 2015-16 and 2018-19 by inference.
+Across the nine households, all 25 current students left the disputed item blank
+and reported other costs that account for their full spending. Those costs also
+account for each household total. Keeping the nine purchases would add
+UGX 1,171,000. For omissions the inputs include all 55 education and nine
+health member lines, including the original blank responses and the questions
+that determined who was asked. For replacements they include member lines
+with spending.
+
+```python
+uga = ll.Country('Uganda')
+uga.derivation_inputs('Uganda::nonfood_expenditures::education-item-from-members')
+uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-from-members')
+uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-not-with-members')
+uga.derivation_inputs('Uganda::nonfood_expenditures::education-item-not-with-members')
+```
+
 Some items have another name here than in the released files, because the amounts contradict the
 file's label:
 
