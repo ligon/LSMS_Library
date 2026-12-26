@@ -39,7 +39,7 @@ def frame(table, folder):
         waves = ROUNDS[1:]  # established declaration; not new C4 evidence
     keys = {'anthropometry': ['pid'], 'individual_education': ['pid'],
             'food_coping': ['Strategy'], 'life_satisfaction': ['Domain'],
-            'shocks': ['Shock'], 'plot_inputs': ['plot_id','input','crop','u'],
+            'shocks': ['Shock'], 'plot_inputs': ['plot_id','input','crop','u','season','input_obs'],
             'plot_features': ['plot_id','season'], 'crop_production': ['plot_id','j','season','production_obs'],
             'plot_labor': ['plot_id','source'], 'livestock': ['animal'],
             'people_last7days': ['pid'], 'community_cluster_xwalk': []}[table]

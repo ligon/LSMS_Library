@@ -704,3 +704,41 @@ Tanzania::household_residence::baseline-distance-band:
     tests/test_gh2290_tanzania_household_residence.py.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
   since: '2026-12-24'
+
+Tanzania::plot_inputs::payment-thousandfold:
+  waves: ['2019-20', '2020-21']
+  columns: [Value_purchased]
+  rule: >-
+    Multiply eleven long-rains payments by 1,000. Five of 2019-20 and six of 2020-21
+    sum to 785 shillings in the files and 785,000 shillings as served.
+    tanzania_input_payments.IN_THOUSANDS records a fingerprint of each reviewed
+    source answer before the household identifiers change. For each listed
+    household present in the file the answer must match exactly once.
+    All other payments retain the reported amount.
+  function: lsms_library.countries.Tanzania._.tanzania_input_payments:derive_payment_thousandfold
+  inputs: lsms_library.countries.Tanzania._.tanzania_input_payments:inputs_payment_thousandfold
+  raw_variables:
+    - AG_SEC_3A.ag3a_47 / ag3a_48 / ag3a_49 / ag3a_51 (first fertilizer use, product, kg, shillings)
+    - AG_SEC_3A.ag3a_54 / ag3a_55 / ag3a_56 / ag3a_58 (second fertilizer use, product, kg, shillings)
+    - AG_SEC_4A.cropid / ag4a_08 / ag4a_10_1 / ag4a_10_2 / ag4a_10c_1 / ag4a_10c_2 / ag4a_12 (crop, seed type, amounts and units used and bought, shillings)
+  assumptions:
+    - text: >-
+        The eleven payments were recorded in thousands of shillings.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision of 2026-12-24 (GH #2395). For five of the eleven,
+        another plot of the same household has the same amount of the same
+        input at exactly 1,000 times the payment. A sixth matches a price in
+        these pairs. For the other five, multiplying by 1,000 gives 0.7 to 1.1
+        times the median price in the wave for that input, crop and seed kind.
+    - text: >-
+        Three less certain seed payments stay as recorded.
+      basis: modelling-choice
+      evidence: >-
+        No matching plot of the same household supports the correction.
+        The proposed new prices are half or twice the median.
+  validated_against: >-
+    tests/test_tanzania_input_payments.py checks the eleven reviewed lines and
+    accounts for every other payment in the four sections in both waves.
+  contents: 'Tanzania/_/CONTENTS.org, "What households paid"'
+  since: '2026-12-24'

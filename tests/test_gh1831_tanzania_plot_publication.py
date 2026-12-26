@@ -135,6 +135,19 @@ def stock(tmp_path, monkeypatch):
             "ag4a_10c_1": [2., float("nan")], "ag4a_10c_2": [3., float("nan")],
             "ag4a_12": [11., float("nan")], "ag4a_08": [1, 2],
         })
+        # The short rains (GH #2097): the same plot, products and crop code again, so
+        # adding the two seasons would show.
+        short = {c.replace("ag3a_", "ag3b_"): v for c, v in a.items()
+                 if not c.startswith(("ag3a_72", "ag3a_73", "ag3a_74"))}
+        short.update({"ag3b_49": [100 + k, 0], "ag3b_54": [2, 2], "ag3b_55": [0, 0],
+                      "ag3b_56": [0, 0], "ag3b_58": [0, 0], "ag3b_51": [401, 0], "ag3b_60": [2, 2],
+                      "ag3b_62_1": [0, 0]})
+        _stata(tz, wave, stem + ("3B.dta" if k == 0 else "3b.dta"), short)
+        _stata(tz, wave, stem + ("4B.dta" if k == 0 else "4b.dta"), {
+            native_i: [raw_i], native_plot: [plot], "cropid": [31],
+            "ag4b_10_1": [21 + k], "ag4b_10_2": [2], "ag4b_10c_1": [4.], "ag4b_10c_2": [3.],
+            "ag4b_12": [12.], "ag4b_08": [2],
+        })
 
     (tz / "_/panel_ids.json").write_text("{}")
     (tz / "_/updated_ids.json").write_text(json.dumps(crosswalk))
@@ -193,15 +206,22 @@ def _answer(frame, table, waves):
         prefix = (f"fixture-panel-{suffix}", wave, f"cluster-{suffix}")
         if table == "plot_inputs":
             columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved",
-                       "Value_purchased"]
-            names_tail = ["input", "crop", "u", "input_obs"]
+                       "Value_purchased", "Derivation"]
+            names_tail = ["input", "crop", "u", "season", "input_obs"]
+            long, short = "long rains", "short rains"
             rows = [
-                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True, 11.)),
-                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False, None)),
-                ((plot, "Urea", "(not crop-specific)", "Kg", "unresolved_observation"),
-                 (7. + 2 * k, True, None, None, None, 51.)),
-                ((other, "Herbicide", "(not crop-specific)", "Millilitre", "unresolved_observation"),
-                 (250. + k, False, None, None, None, 0.)),
+                ((plot, "Seed", "Pulses", "20l Bucket", long, "reported:4A:31"),
+                 (7. + k, True, 2., "Small Cup", True, 11., None)),
+                ((plot, "Seed", "Pulses", "Unknown", long, "reported:4A:32"),
+                 (13. + k, False, None, None, False, None, None)),
+                ((plot, "Urea", "(not crop-specific)", "Kg", long, "unresolved_observation"),
+                 (7. + 2 * k, True, None, None, None, 51., None)),
+                ((other, "Herbicide", "(not crop-specific)", "Millilitre", long, "unresolved_observation"),
+                 (250. + k, False, None, None, None, 0., None)),
+                ((plot, "Seed", "Pulses", "20l Bucket", short, "reported:4B:31"),
+                 (21. + k, True, 4., "Small Cup", False, 12., None)),
+                ((plot, "Urea", "(not crop-specific)", "Kg", short, "unresolved_observation"),
+                 (100. + k, True, None, None, None, 401., None)),
             ]
         else:
             # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
@@ -261,7 +281,7 @@ def _trace(table, target, monkeypatch, checkpoint):
                        "_publish_prepared_country" in kwargs)
             trace["writes"].append(attempt)
             assert frame.index.names == (["t", "i", "plot_id"]
-                                         + (["input", "crop", "u", "input_obs"]
+                                         + (["input", "crop", "u", "season", "input_obs"]
                                             if table == "plot_inputs" else ["source"]))
             assert frame.attrs.get("id_converted") is True
             checkpoint(attempt)
