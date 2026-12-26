@@ -185,6 +185,8 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
+<a id="plot-labour-two-rounds-serve-hired-days-only"></a>
+
 ### Plot labour coverage by round
 
 `plot_labor` distinguishes family, hired and other labour. A plot can
