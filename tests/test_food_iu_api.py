@@ -572,3 +572,67 @@ def test_undeclared_source_and_extra_visit_never_rename_the_household(live):
     assert "s" not in view.index.names and "visit" in view
     assert set(view.index.get_level_values("i")) == set(df.index.get_level_values("i"))
     assert "s" not in quantities(annotate_food(df)).index.names
+
+
+@pytest.mark.filterwarnings("ignore:.*cluster_id_continuity.*")
+def test_scoped_ladder_is_local_and_explicit_ladder_wins(live):
+    from contextvars import Context
+
+    c, df, _ = live
+    history = []
+
+    def fitted(frame):
+        history.append((frame.attrs["country"], set(frame.index.unique("t"))))
+        return pd.Series(3., index=frame.index)
+
+    settings = ll.Metrology.ladder(inference=fitted)
+    standard = ll.Metrology.ladder()
+    off = ll.Metrology.ladder(inference=None)
+
+    def total(**kwargs):
+        return c.food_quantities(units="iu", **kwargs).Quantity.sum()
+
+    def acquisitions(**kwargs):
+        return c.food_acquired(units="iu", **kwargs).Quantity_iu
+
+    baseline = acquisitions()
+    assert total() == 21.5
+    with settings.as_default():
+        assert total() == 13.5
+        assert Context().run(total) == total(metrology=standard) == 21.5
+        assert total(allow_inferred=False) == 1.5
+        with pytest.raises(RuntimeError, match="test reset"):
+            with off.as_default():
+                assert total() == 1.5
+                raise RuntimeError("test reset")
+        assert total() == 13.5
+        view = ll.Feature("food_acquired")
+        full = acquisitions()
+        part = acquisitions(waves=["2018-19"])
+        pd.testing.assert_series_equal(part, full[full.index.get_level_values("t") == "2018-19"])
+        assert view(["Uganda"], units="iu").Quantity_iu.sum() == 13.5
+        assert standard.feature("food_quantities")(["Uganda"], units="iu").Quantity.sum() == 21.5
+        assert total() == 13.5
+    pd.testing.assert_series_equal(baseline, acquisitions())
+    assert total(metrology=settings) == 13.5
+    assert settings.feature("food_quantities")(["Uganda"], units="iu").Quantity.sum() == 13.5
+    assert history and all(h == ("Uganda", {"2018-19", "2019-20"}) for h in history)
+    assert total() == 21.5
+
+
+def test_one_iu_estimator_can_fill_only_the_item_ladder_gaps(live):
+    c, _, _ = live
+    standard = c.food_acquired(units="iu")
+
+    def sparse(frame):
+        return pd.Series(3., index=frame.index).where(frame.index.get_level_values("i") == "h")
+
+    steps = ["item_unit", sparse, "median_price_ratio"]
+    method = ll.Metrology.ladder(inference=steps)
+    steps.clear()
+    mixed = c.food_acquired(units="iu", metrology=method)
+    assert mixed.Quantity_iu.iloc[:2].tolist() == [6., 3.]
+    assert mixed.iu_rung.iloc[0] == "inference/sparse"
+    pd.testing.assert_frame_equal(mixed.iloc[2:], standard.iloc[2:])
+    rollback = ll.Metrology.ladder(inference=["median_price_ratio", sparse])
+    pd.testing.assert_frame_equal(c.food_acquired(units="iu", metrology=rollback), standard)

@@ -13,6 +13,38 @@ HCD can also pool prices within periods and include producer sales.
 To compare saved results, pass the same target DataFrame to each fit
 or call `Metrology.compare`.
 
+## Live food inference
+
+`Metrology.ladder(inference="median_price_ratio")` constructs a live
+provider. See [choosing a back-up estimator](../guide/metrology.md#choose-a-back-up-estimator)
+for the selectors and examples. Its `as_default()` context manager
+supports nesting. Passing a provider explicitly overrides the context.
+A pinned `Metrology` result always serves its own reports.
+
+`ladder.apply(food, *, country=None, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True)`
+annotates an in-memory native frame for one country. It uses the supplied
+waves for estimation and slices by `serve_waves` afterward. Pass any
+country declarations and vetoes with the frame. The Country and Feature
+interfaces supply them automatically. The country name defaults to
+`food.attrs["country"]` when present.
+
+A callable takes one DataFrame. It receives the usable mass reports
+with their original keys, columns for any supplied hierarchy and
+screened amounts. Currency in an index moves to a column. Repeated
+keys get a temporary positional level. A returned Series must keep
+the exact index and order and provide positive finite kg per unit or
+missing values. The reader multiplies the factor by the count.
+A returned fit must attach those same `food_acquired` acquisition rows.
+The reader uses its kg `price_equivalent` and propagates any
+`equivalent_se_log` to the amount. Direct Series predictions have
+unknown uncertainty. Both appear as `price_equivalent` in `iu_source`.
+The next estimator handles missing predictions. Invalid outputs and
+model errors fail the country read.
+
+An all-wave ratio can be available even without a local price. A live
+ladder therefore supplies quantities and provenance and has no saved
+catalogue or fit ID. For prices, use the fitted estimators directly.
+
 ## Spatial prices and validation
 
 The following optional arguments to `Metrology.hierarchical_capeau_dercon`

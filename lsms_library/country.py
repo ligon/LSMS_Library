@@ -12135,6 +12135,8 @@ class Country:
                             self.name, waves=waves, currency=currency,
                             units=units, allow_inferred=allow_inferred,
                         )
+                    from .metrology._food import live_ladder
+                    ladder = live_ladder(metrology)
                 # Validate live requests before valuation's geographic lookup
                 # or any derived fallback can touch data (ledger 1210, §§2/4).
                 if waves is not None:
@@ -12161,8 +12163,8 @@ class Country:
                         if units == 'iu':
                             # A separate read-time view keeps this option out of
                             # the build dependencies of nutrition scripts (#1509).
-                            from ._food_iu import annotate_food
-                            transform_fn = annotate_food
+                            transform_fn = ladder.apply
+                            transform_kwargs['country'] = self.name
                             transform_kwargs['allow_inferred'] = allow_inferred
                         else:
                             if units is not None:
@@ -12510,14 +12512,13 @@ class Country:
                     with _label_selection(name, map_labels):
                         if units == 'iu' and name == 'food_acquired':
                             # Match the derived food table's #1487 evidence scope.
-                            from ._food_iu import annotate_food
                             pool = (waves is not None and set(waves) < set(self.waves)
                                     and not self._proven_absent(name, waves))
                             with (_read_audit_waves(name, waves) if pool else nullcontext()):
                                 reports = self._serve_with_proven_empty_visits(
                                     None if pool else waves, name, currency=currency)
-                            result = annotate_food(
-                                reports, serve_waves=waves if pool else None,
+                            result = ladder.apply(
+                                reports, country=self.name, serve_waves=waves if pool else None,
                                 unit_kg=self._unit_kg_factors(),
                                 no_kg=self._no_kg_factor_cells(),
                                 allow_inferred=allow_inferred)
@@ -12776,9 +12777,9 @@ class Country:
                 )
             if name in {'food_acquired', 'food_quantities'}:
                 doc_parts.append(
-                    "metrology : Metrology, optional\n"
-                    "    With units='iu', use the attached food reports of this fit.\n"
-                    "    By default use the country's food ladder over all waves.\n"
+                    "metrology : Metrology or Metrology.ladder(), optional\n"
+                    "    With units='iu', select a pinned fit or a live food ladder.\n"
+                    "    By default use the current ladder over all waves.\n"
                     "allow_inferred : bool, optional\n"
                     "    Set False with units='iu' to exclude economic equivalents.\n"
                     "    International units always keep litres separate from kg.\n"
