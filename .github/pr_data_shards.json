@@ -404,6 +404,7 @@
   "tests/test_malawi_visit2_ages.py": 41,
   "tests/test_malawi_xs_d50_plot_labor.py": 47,
   "tests/test_mali_1483_header_adapter_20261110.py": 27,
+  "tests/test_mali_2014_missing_responses.py": 22,
   "tests/test_mali_community_prices_builder.py": 16,
   "tests/test_mali_crop_survey_kg.py": 25,
   "tests/test_mali_tea_no_kg.py": 137,

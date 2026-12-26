@@ -21,6 +21,19 @@ def i(value):
     return _eaci14_i(value)
 
 
+def housing(df):
+    """Mark explicit missing material codes before clearing their labels."""
+    out = df.copy()
+    for name in ('Roof', 'Floor'):
+        # Tier A keeps these categorical labels. A blank question has no
+        # observed answer or code, so its indicator also stays missing.
+        answer = df[name].astype('string').str.strip().replace('', pd.NA)
+        coded = answer.eq('Manquant').astype('boolean')
+        out[name + 'MissingCode'] = coded
+        out[name] = df[name].where(coded.eq(False))
+    return out
+
+
 # GH #380 (Phase 3 audit, 2026-06-07): the EACI 2014-15 Section 13
 # consumption module records quantity PER ACQUISITION SOURCE, not as a
 # single total.  Confirmed from the .dta variable labels:
