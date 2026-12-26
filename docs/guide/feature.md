@@ -59,10 +59,11 @@ served totals are unchanged (ruling G11, 2026-12-20). The report is in
 A line the survey says adds nothing is nil, not omitted: `Applied` False,
 a zero quantity, or for nitrogen a zero share (TSP, potash).
 Most nitrogen omissions are organic fertilizer (manure, compost), which is
-refused a nitrogen share by policy (GH #867): in the 14 `plot_inputs`
-countries, 27,879 of 30,274 partial nitrogen plots omit an organic line.
-For 1,099 plots, a missing quantity or unit, a currency unit or a missing
-conversion factor prevents conversion to mass. A plot can be in both groups.
+refused a nitrogen share by policy (GH #867). In the 14-country count
+before adding Malawi 2004–05, 27,879 of 30,274 partial nitrogen plots
+omitted an organic line. For 1,099 plots, a missing quantity or unit, a
+currency unit or a missing conversion factor prevented conversion to mass.
+A plot can be in both groups.
 **A `partial` total is a lower bound only where an omitted line was an
 application.** A seed line with no quantity can be a crop on which no seed
 was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
@@ -97,6 +98,19 @@ callers can explicitly choose `on='plot'`. The documented literal route
 (Ethiopia, Malawi and, since GH #1696, Mali, Niger and Burkina_Faso) also uses
 known country provenance retained on both inputs. The warning
 discloses omissions and does not recover missing rates.
+
+In Malawi 2004–05 each rainy plot or dimba garden has its own identifier.
+The `season` column on `Country.plot_inputs()` becomes the `season` level
+on `Feature('plot_inputs')`. Fertilizer quantities describe applications.
+If two slots give the same type, `Repeated_type` is true on both and both
+count toward nitrogen when their mass and nitrogen share are known. A
+payment covering both appears once on `Fertilizer (all types)?`. The
+question rows also carry use answers, including whether a household
+used purchased seed or seedlings. No quantity bought is recorded. Avoid
+dividing a plot payment by an applied amount to infer a purchase price.
+This round adds 8,514 nitrogen totals, including 20 partial totals. It
+lacks plot area in `plot_features`, so it adds no rates.
+
 The crop reducers `harvest_kg`, `gross_crop_revenue` and `crop_diversity`
 likewise prepend supplied country identity, including singleton and empty
 results. Crop conversion estimates are computed separately within each

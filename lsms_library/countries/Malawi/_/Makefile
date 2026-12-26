@@ -104,15 +104,17 @@ $(VAR_DIR)/crop_production.parquet: crop_production.py $(crop_production_parquet
 	python crop_production.py
 
 # --- plot_inputs / agricultural inputs (GAP 2) ----------------------------
-# Item-level (t, i, plot, input, crop, u) inputs for IHS3+/IHPS waves.
-# Each wave script writes its parquet into data_root; the country
-# script concatenates.  2004-05 is not wired; its sec_o.dta records inputs
-# per plot (#2395).
-input_waves := 2010-11 2013-14 2016-17 2019-20 2024-25
+# IHS2 reports inputs per rainy plot and dimba garden. Later waves cover
+# the rainy season and include household purchases (#2395).
+input_waves := 2004-05 2010-11 2013-14 2016-17 2019-20 2024-25
 plot_inputs_parquet := $(foreach r,$(input_waves),$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/plot_inputs.parquet)
 
 $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/plot_inputs.parquet: ../%/_/plot_inputs.py malawi.py categorical_mapping.org
 	(cd ../$(*)/_/ && python plot_inputs.py)
+
+# The plot files supply observation keys. Filters supplies household screens.
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2004-05/_/plot_inputs.parquet: ../2004-05/Data/sec_o.dta.dvc \
+    ../2004-05/Data/sec_r.dta.dvc ../2004-05/Data/Filters.dta.dvc
 
 # Source identity changes must also invalidate a direct modern Make target.
 inputs_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \

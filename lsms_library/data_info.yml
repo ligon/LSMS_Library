@@ -225,7 +225,7 @@ Index Info:
     # grain (their data_scheme.yml GRAIN NOTEs).  The other seven carry
     # `plot_id`; Ethiopia / GhanaLSS / Uganda spell the crop axis `j`, the rest
     # `crop` (aliased below); six of them carry `u` as a COLUMN (promoted
-    # below); only Uganda carries `season`.  `u` and `season` are canonical
+    # below). Uganda and Malawi (IHS2) carry `season`.  `u` and `season` are canonical
     # because Malawi and the EHCVM seven key rows on `u`, and Uganda on
     # `season` -- dropping either would collapse distinct reported line-items.
     #
@@ -237,10 +237,11 @@ Index Info:
     # in `Applied` (True / False), no `Quantity`, `u = Unknown` (Mali: the
     # EAC-I and 2018-19 s16a plot rows carry `Applied` NA on every type row,
     # while its s16b `Farm-level` rows carry the per-type use answer, GH #1483
-    # / #1696; Ethiopia and Malawi, which serve no
-    # `?` rows, set `Applied` on ordinary input rows as a reported use flag
-    # -- see their data_scheme.yml).  The plot-input transforms skip
-    # these rows (`nitrogen_kg` counts them on its tally as
+    # / #1696). Malawi IHS2 also has group answers and records payments
+    # covering several inputs on the relevant question row. Ethiopia and
+    # later Malawi waves set `Applied` on ordinary input rows as a reported use
+    # flag (see their data_scheme.yml). The plot-input transforms skip
+    # the `?` rows (`nitrogen_kg` counts them on its tally as
     # `use_answer_rows`).  COUNTING TRAP: the rows carry the NO answers too,
     # so counting plots by `input` label counts plots that said "no" --
     # filter `Applied` first.  A country that serves `?` rows declares

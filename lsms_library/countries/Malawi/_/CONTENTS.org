@@ -4,8 +4,8 @@
 * 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
 
 =plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
-Nothing is imputed.  It is on =Farm-level= rows only, and *it covers the rainy season only* (see "The dry
-season is not served" below).
+Nothing is imputed. From 2010-11 these are =Farm-level= rows covering the rainy season.
+For 2004-05 see the separate IHS2 entry below, with payments by plot in both seasons.
 
 Payments are as recorded, but for two corrections (ruling of 2026-12-24), marked in =Derivation=:
 - 55 payments were entered in thousands of kwacha and are served times 1,000 (listed below).
@@ -44,11 +44,10 @@ bought, and not for which plot.  So each recorded purchase is one =Farm-level= r
 - 2010-11 repeats 26 records exactly, 8 of them with a purchase; each is served once.  One 2013-14
   purchase has input code 17, which has no label, and makes no row.  In 2024-25 a household held by both
   files is served from the cross-section, as in the rest of the table.
-- 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
-  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  The maintainer ruled on
-  2026-12-24 that it is to be added, as its own change.
+- In 2004-05 the 8,358 rainy plots with a complete first fertilizer slot and payment are a
+  subset of the 8,381 plots with a fertilizer payment. The earlier count excluded partial records.
 
-*The dry season is not served.*  Modules L (inputs) and N (seed) ask the same purchase questions about the dry
+*From 2010-11 the dry season is not served.* Modules L (inputs) and N (seed) ask the same purchase questions about the dry
 season, "dimba".  They are not in the library, and neither are the amounts used then (Modules K and M).  So
 the payments here are not a household's whole year.  Payments recorded there:
 
@@ -264,6 +263,75 @@ purchase shows the slip.
 | 2024-25 | cs-24-309017200016 |                | Maize seed, code 3 | 12 kg     |       65 |     65 |        2,917 |        1.86 |
 | 2024-25 | cs-24-101041140009 |                | NPK                | 10 kg     |       25 |     25 |        1,600 |        1.56 |
 | 2024-25 | cs-24-105022020007 |                | Urea               | 125 kg    |      107 |    107 |        1,580 |        0.54 |
+
+* 2026-12-26 -- IHS2 input payments and applications by plot (GH #2395)
+
+In 2004-05 the household reports the last completed rainy season and the last
+completed dry season (dimba). These can differ across households (#2211).
+=sec_o= contains 20,856 rainy plots and =sec_r= contains 5,285 dimba gardens.
+Their household and plot keys do not overlap. =season= is a column in
+=Country.plot_inputs= and an index level in =Feature('plot_inputs')=. Later
+Malawi rounds retain their existing plot keys and have no recorded season here.
+The pooled season level is now a nullable string, with =unknown_season= on
+the later rounds. Cluster identifiers change definition at the boundary
+between 2004-05 and 2010-11.
+
+The questionnaire asks for payments including the estimated value paid in
+kind. Each reported payment appears once in =Value_purchased=, in kwacha.
+Missing payments stay missing. A zero is a reported payment of zero.
+
+| Question | Plot payment       | With an amount | Zero | Kwacha     |
+|----------+--------------------+----------------+------+------------|
+| O15      | Rainy fertilizer   |          8,381 | 1622 | 25,703,859 |
+| O19      | Rainy seed         |          6,492 |  148 |  2,435,626 |
+| R16      | Dimba fertilizer   |          2,199 |  142 |  1,085,653 |
+| R20      | Dimba seed         |          2,327 |   14 |    388,502 |
+
+O14 gives two possible fertilizer *applications* per plot. O15 gives one
+payment for all fertilizer used on that plot. The payment goes on the
+application when the plot has a single identified application (2,810
+payments). The =Fertilizer (all types)?= row carries it for 5,568 plots
+with two slots and three with no type. R16 always goes on that question
+row because dimba has no recorded application amount. The survey supplies
+no quantity bought, so dividing payment by =Quantity= is unsafe. For example,
+1,362 plots reporting a Starter Pack or TIP source have a positive O15.
+
+- The two recorded slots keep their original field names in =input_obs=.
+  On 139 plots the types agree. Both applications have =Repeated_type=
+  true even where the amounts differ. On 53 of the 139 the amount, unit
+  and source agree as well. They may be duplicates. Both enter physical
+  totals under the maintainer's ruling of 2026-12-26. Of the 139, 138
+  report a payment. It appears once on the all-types row. =Repeated_type=
+  is false for two different reported types and missing without a pair
+  of identified types or on a question row.
+- The 2,721 zero codes on O14e mean End of list. None has a second
+  quantity, unit or source. Twelve second types stand alone. Two second
+  quantities lack a type and are kept as =Fertilizer (unknown type)=,
+  without a nitrogen share. Six identified applications lack an amount.
+  One reported applied amount is zero. One source alone on O14h has
+  no second amount, unit or type, so it adds no application.
+- =nitrogen_kg= gives 8,514 totals, of which 20 omit a line. Eleven
+  additional plots have no estimate. Use its =nitrogen_partial_plots=
+  record to identify these plots. There is no =plot_features= area in
+  IHS2 for a fertilizer rate.
+- The 14,202 applications are separate from the 77,957 question rows.
+  On the latter =Applied= gives the use answer to O13/R14 (fertilizer),
+  O16/R17 (manure) or O17/R18 (use of purchased seed or seedlings). A
+  seed answer concerns use. It says nothing about when the seed was bought
+  or which crop it was for. Seed payments use =unknown_crop=. =Purchased=
+  and =Quantity_purchased= are missing throughout this round.
+- =Binding_status= marks amounts beside a No (=recorded_after_No_to_use=)
+  or a blank plot gate (=recorded_without_use_answer=). Two rainy seed
+  payments totaling K350 follow No. Two dimba seed payments totaling K150
+  and six rainy fertilizer payments totaling K9,725 follow blanks.
+  Seven fertilizer application amounts also follow blanks. Five of these
+  share the row that holds a payment.
+- =Household_screen= holds the season's separate O01/R02 screen from
+  =Filters=. Blank (=no-answer=) or absent (=unobserved=) household screens
+  occur for 43 rainy and 10 dimba plots with 38 and eight payments,
+  respectively. One O01 code zero has no label (=unlabelled_0=, a
+  no-answer in =farm_participation=). Its two plots have no payments.
+  These screens do not override the plot answers.
 
 * 2026-12-23 -- Distance from the 2010 location (GH #2291)
 

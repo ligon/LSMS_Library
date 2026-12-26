@@ -3846,7 +3846,7 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # recheck. Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = 'cf1089a56bd3cda87c22086722a319c5c830aa78e5fe75dea83de50aee72f402'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
