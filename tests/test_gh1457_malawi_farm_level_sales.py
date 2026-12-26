@@ -187,7 +187,14 @@ class TestOracle:
         # '+'-joined beside the ladder's; it marks the label, so it is set aside here.
         label = "Malawi::crop_production::cowpea-from-crop-text"
         keys = g.Derivation.astype("string").str.split("+")
-        ladder = keys.map(lambda ks: [k for k in ks if k != label] if isinstance(ks, list) else [])
+        # A farm-level sale can carry a #2457 weight alongside its
+        # original key. A harvest weight here would still fail.
+        weights = {'Malawi::crop_production::sold-kg-in-unit-text',
+                   'Malawi::crop_production::sold-kg-factor-of-unit-text'}
+        weighted = keys.map(lambda ks: bool(weights.intersection(ks)) if isinstance(ks, list) else False)
+        assert (weighted.to_numpy() == g.Quantity_sold_kg.notna().to_numpy()).all()
+        ladder = keys.map(lambda ks: [k for k in ks if k != label and k not in weights]
+                          if isinstance(ks, list) else [])
         assert [k for ks in ladder for k in ks] == [key] * refused
         assert int(ladder.map(len).eq(0).sum()) == len(g) - refused
         labelled = keys.map(lambda ks: isinstance(ks, list) and label in ks).to_numpy(dtype=bool)

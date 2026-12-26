@@ -135,7 +135,9 @@ def test_rainy_harvest_and_unallocated_native_sales(modern_crop):
     assert i['Value_harvested'].isna().all()
     # G07 says not complete and G08 says 12345. Only the IHS6 G13 is served.
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'Quantity'] == 3
-    assert g.loc[('cs-24-shared', 'reported:G:50'), 'u'] == 'Other (Specify)'
+    # GH #2457 applies #856 to the two explicit code-13 unit texts
+    # in this fixture. The recorded text on a listed code still loses.
+    assert g.loc[('cs-24-shared', 'reported:G:50'), 'u'] == '90 kg Bag'
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'condition'] == 'unshelled'
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'crop'] == 'Cowpea (Khobwe)'
     assert g[['Quantity_sold', 'Value_sold', 'Unit_sold', 'Condition_sold']].isna().all().all()
@@ -149,7 +151,7 @@ def test_rainy_harvest_and_unallocated_native_sales(modern_crop):
     assert i.loc[('cs-24-xs', 'reported:I:49'), 'Unit_sold'] == '50 kg Bag'
     assert i.loc[('cs-24-xs', 'reported:I:49'), 'crop'] == 'Other (Specify) 2'
     assert pd.isna(i.loc[('cs-24-shared', 'reported:I:50'), 'Quantity_sold'])
-    assert i.loc[('cs-24-shared', 'reported:I:50'), 'Unit_sold'] == 'Other (Specify)'
+    assert i.loc[('cs-24-shared', 'reported:I:50'), 'Unit_sold'] == 'Basket (Dengu)'
     assert i.loc[('cs-24-shared', 'reported:I:50'), 'Value_sold'] == 5
     assert i.loc[('retained', 'reported:I:50'), 'Value_sold'] == 20
     # Both harvest and sale name cowpea from their native code, not from text.

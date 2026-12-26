@@ -16,7 +16,7 @@ sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
-                    assemble_crop_production, p_condition_labels)
+                    assemble_crop_production, attach_sold_kg, p_condition_labels)
 
 
 WAVE = '2024-25'
@@ -46,7 +46,7 @@ def _harvest(frame):
         frame, hhid='hhid', plotkey='plotkey', cropcode='crop_code',
         qty='ag_g13a', unit='ag_g13b', condition='ag_g13c', plant_m='ag_g05a',
         plant_y='ag_g05b', harv_m='ag_g12b', intercrop='ag_g01', t=WAVE,
-        value='ag_g13_1',
+        value='ag_g13_1', unit_text='ag_g13b_oth',
     )
     out = _label_modern_crops(out)
     if len(out) != len(frame) or out['crop'].isna().any():
@@ -65,7 +65,7 @@ def _sales(frame):
     sale = _sale_block(
         frame, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',
         qty_sold='ag_i02a', value_sold='ag_i03', unit_sold='ag_i02b',
-        condition='ag_i02c',
+        condition='ag_i02c', unit_sold_text='ag_i02b_oth',
     )
     # Use the established Farm-level shape and native quantity/value masks.
     # No plot-level attachment was attempted, so discard the old ladder's
@@ -75,7 +75,8 @@ def _sales(frame):
         raise ValueError('Malawi 2024-25 crop_production lost a positive I record')
     farm = _label_modern_crops(farm)
     none = pd.Series(pd.NA, index=farm.index, dtype='string')
-    return farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none)
+    return attach_sold_kg(
+        farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale])
 
 
 def build_crop_production():
