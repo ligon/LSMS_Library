@@ -185,7 +185,7 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
-### Plot labour: two rounds serve hired days only
+### Plot labour coverage by round
 
 `plot_labor` distinguishes family, hired and other labour. A plot can
 have several rows for the same source. Keep the full index to distinguish
@@ -194,16 +194,21 @@ them. For a calculated `PersonDays` value, check `Derivation` for the rule.
 For example, a rule can sum the days reported for each family member or
 multiply the weeks worked by the days per week.
 
-Two rounds serve hired labour alone. Plot and household totals, including
-those from `transformations.total_labor_days`, leave out most of the work
-in these rounds. Compare hired days separately.
+Four rounds omit family days. In these rounds a household total covers only
+hired or exchange work. Compare the same source across rounds.
 
-| round | why there is no family row |
-|---|---|
-| Nigeria 2023-24 (`t = '2024Q1'`) | the form asks days *per week*, and no released file gives the number of weeks |
-| Uganda 2018-19 | the released files hold no family days |
+| Round | Days available | Why family days are missing |
+|---|---|---|
+| Nigeria 2023-24 (`t = '2024Q1'`) | Hired | The form asks for days *per week* and the released files omit the number of weeks. |
+| Uganda 2018-19 | Hired | Neither visit's file contains family days. |
+| GhanaLSS 1987-88 and 1988-89 | Exchange | The farm section gives days for exchange labour only. It records hired labour as a cost. |
 
-Check a frame before you add up its sources:
+`transformations.total_labor_days` issues one `LaborSourceCoverageWarning`
+per call when a round has reported days but no family days. A recorded zero
+counts as a response. The warning's `rounds` attribute lists the sources
+summed for each affected country and round. A frame filtered to hired work
+alone can also trigger it. Use `total_hired_labor_days` for that calculation.
+You can inspect the sources directly with a grouped sum.
 
 ```python
 import lsms_library as ll
