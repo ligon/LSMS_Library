@@ -37,7 +37,7 @@
   "tests/test_malawi_sale_basis.py": ["Malawi/crop_production", "Malawi/food_acquired"],
   "tests/test_nigeria_sold_unit.py": ["Nigeria/crop_production"],
   "tests/test_purchase_gap_valuation.py": ["Malawi/food_acquired"],
-  "tests/test_uganda_invariance.py": ["Uganda/cluster_features", "Uganda/housing", "Uganda/household_roster", "Uganda/household_geovariables", "Uganda/household_rainfall"],
+  "tests/test_uganda_invariance.py": ["Uganda/cluster_features", "Uganda/household_geovariables", "Uganda/household_rainfall", "Uganda/household_roster", "Uganda/housing", "Uganda/interview_date", "Uganda/labor", "Uganda/members_present_last7days", "Uganda/people_last7days"],
   "tests/test_uganda_tables.py": ["Uganda/cluster_features", "Uganda/household_roster"]
  },
  "skips": {
@@ -69,7 +69,6 @@
   "tests/test_sample.py": {"run": 589, "why": "skips where a country has no microdata, weights, Rural or refreshment sample"},
   "tests/test_table_structure.py": {"run": 147, "why": "one case per declared table; only the Uganda prebuild is there to check"},
   "tests/test_uganda_api_vs_replication.py": {"most": 15, "why": "needs the replication directory"},
-  "tests/test_uganda_invariance.py": {"most": 4, "why": "not run before the split either, follow-up: four pinned Uganda tables are not in the prebuild"},
   "tests/test_visualizations.py": {"most": 1, "why": "not run before the split either, follow-up: reads three warm Nigeria tables"}
  },
  "build_seconds": {
@@ -101,7 +100,11 @@
   "Uganda/household_geovariables": 30,
   "Uganda/household_rainfall": 15,
   "Uganda/household_roster": 90,
-  "Uganda/housing": 90
+  "Uganda/housing": 90,
+  "Uganda/interview_date": 41,
+  "Uganda/labor": 17,
+  "Uganda/members_present_last7days": 14,
+  "Uganda/people_last7days": 42
  },
  "seconds": {
   "tests/test_863_transforms.py": 685,

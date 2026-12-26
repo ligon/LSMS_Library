@@ -365,6 +365,19 @@ def test_the_shipped_configuration_is_complete():
         assert (folder / f'{rest}.dvc').exists() if '/' in rest else (folder / '_/data_scheme.yml').exists(), need
 
 
+def test_uganda_invariance_needs_no_incidental_builds_or_skips():
+    """Only eight pinned country tables already exist after make and shocks()."""
+    config = shards.load_config()
+    check = 'tests/test_uganda_invariance.py'
+    baseline = json.loads((ROOT / 'tests/fixtures/uganda_baseline.json').read_text())
+    pinned = {'Uganda/' + Path(key).stem for key in baseline if key.startswith('var/')}
+    prebuilt = {'Uganda/' + name for name in (
+        'earnings', 'enterprise_income', 'fct', 'food_acquired',
+        'income', 'nutrition', 'sample', 'shocks')}
+    assert set(config['builds'][check]) == pinned - prebuilt
+    assert check not in config['skips']
+
+
 def test_built_tables_count_once_per_group():
     config = {'seconds': {}, 'default_seconds': 1, 'together': [['a', 'b']], 'skips': {},
               'builds': {'a': ['X/t'], 'b': ['X/t']}, 'build_seconds': {'X/t': 5}}
