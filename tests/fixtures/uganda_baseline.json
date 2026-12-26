@@ -1803,10 +1803,7 @@
       "Vitamin C",
       "Zinc"
     ],
-    "content_hash": "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2",
-    "content_hash_variants": [
-      "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
-    ],
+    "content_hash": "308092d6c086311deab1c44e1c5e5de856ea8ed286d22949968227e75a342fb1",
     "dtypes": {
       "Calcium": "float64",
       "Carbohydrate": "float64",
@@ -1829,7 +1826,7 @@
       "t"
     ],
     "shape": [
-      23777,
+      23774,
       15
     ]
   },

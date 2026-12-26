@@ -4,7 +4,7 @@
  "together": [
   ["tests/test_feature_canonical_index.py", "tests/test_gh1045_nigeria_crop_months.py", "tests/test_gh1045_nigeria_intercropped.py", "tests/test_gh1518_nigeria_w1_release_kg.py", "tests/test_gh2179_nigeria_percent_planted.py", "tests/test_gh844_nigeria_harvest_value.py", "tests/test_gh866_stale_country_parquet_not_laundered.py", "tests/test_nigeria_sold_unit.py"],
   ["tests/test_863_transforms.py", "tests/test_867_nitrogen_content.py", "tests/test_gh1228_malawi_cowpea_label.py", "tests/test_gh1278_malawi_cs19_namespace.py", "tests/test_malawi_sale_basis.py", "tests/test_purchase_gap_valuation.py"],
-  ["tests/test_coverage_matrix.py", "tests/test_currency_denominated_units.py", "tests/test_gh1008_ghanalss_null_keys.py", "tests/test_gh1042_missing_unit_spellings.py"],
+  ["tests/test_coverage_matrix.py", "tests/test_currency_denominated_units.py", "tests/test_gh1008_ghanalss_null_keys.py", "tests/test_gh1042_missing_unit_spellings.py", "tests/test_gh2457_catch_all_units.py"],
   ["tests/test_uganda_invariance.py", "tests/test_uganda_tables.py"]
  ],
  "builds": {
@@ -26,6 +26,7 @@
   "tests/test_gh1944_niger_ecvma_plot_features.py": ["Niger/plot_features"],
   "tests/test_gh2022_nigeria_ph_zone_aggregate.py": ["Nigeria/sample", "Nigeria/cluster_features"],
   "tests/test_gh2179_nigeria_percent_planted.py": ["Nigeria/crop_production"],
+  "tests/test_gh2457_catch_all_units.py": ["GhanaLSS/food_acquired"],
   "tests/test_gh805_cp1252_reader.py": ["Niger/2018-19/Data/s01_me_ner2018.dta", "Senegal/2018-19/Data/s01_me_sen2018.dta", "Benin/2018-19/Data/s01_me_ben2018.dta", "Togo/2018/Data1/s01_me_tgo2018.dta", "Albania/2004/Data/w3_hh_basic.dta"],
   "tests/test_gh809_hashless_country_parquet.py": ["China/cluster_features"],
   "tests/test_gh844_nigeria_harvest_value.py": ["Nigeria/crop_production", "Malawi/crop_production"],
@@ -350,6 +351,7 @@
   "tests/test_gh2366_civ_relationship.py": 21,
   "tests/test_gh2374_nigeria_other_crop.py": 173,
   "tests/test_gh2395_ethiopia_input_payments.py": 130,
+  "tests/test_gh2457_catch_all_units.py": 1187,
   "tests/test_gh323_benin_togo.py": 25,
   "tests/test_gh449_tanzania_geovariables_serving.py": 94,
   "tests/test_gh637_malawi_first_sites.py": 36,

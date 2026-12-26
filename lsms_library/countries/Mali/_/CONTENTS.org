@@ -7226,3 +7226,55 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Autre= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2014-15 | 11,094 | 684,274 | 633,411 |
+
+Of 11,153 =Autre= lines, 59 were already unweighed under the 2014-15
+tea rule (GH #2466). They count in =rows_matched= only.
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2014-15 | 2,085 (8,337,907) | 218 (1,258,130) |
+
+The 2,085 lines valued at a median used to contribute to 1,748
+food expenditure rows that now drop out and 337 that retain
+another unit’s contribution. Total spending estimated with
+=basis="total", valuation="median_price"= for 2014-15 falls from
+223,627,807 to 215,289,900 FCFA. Purchases stay at 152,532,260 FCFA.
+
+*Harvest.* Rows without a usable weight no longer borrow the
+median of rows with the same catch-all label.
+
+| Wave | Factors lost | Positive quantity | Harvest kg before | Harvest kg after | Plot-crops before | Plot-crops after |
+|------+--------------+-------------------+-------------------+------------------+-------------------+------------------|
+| 2017-18 | 534 | 534 | 32,362,269 | 31,319,546 | 23,256 | 22,722 |
+
+In 2017-18 the 534 refusals all exceed the 250 kg per unit ceiling.
+Of these, 416 report 1,000 kg per unit, 27 report 600 and 23
+report 500. Their own factors would give 69,429,598 kg, including
+382 cotton rows. The 183 accepted reports remain. GH #2457
+supersedes the earlier median treatment of =Autre= (GH #1968).
+Neither the 3 kg median for blank condition nor the pooled 15 kg
+median applies. The ceiling stays in force pending further review.
+=kg_reported_refused= retains the refused factors. No plot areas
+are available for this wave, so =yield_kg= is unchanged.

@@ -351,7 +351,8 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     and the ``kg_factor_*``
     records ``food_quantities(units='kgs')`` / ``food_prices`` write
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
-    ``kg_factor_wave_spread``, ``kg_factor_declared_none``; GH #850 / #1042;
+    ``kg_factor_wave_spread``, ``kg_factor_declared_none``,
+    ``kg_factor_catch_all`` (GH #850, #1042, #2457),
     and ``kg_factor_evidence``, GH #1509), and the valuation records
     (``valuation_sources``, ``valuation_withheld_candidates``,
     ``valuation_prior_donors``; GH #2084), whose counts and amounts were

@@ -282,7 +282,11 @@
     fallback.  A row whose quantity Site Q flags in either tail
     (quantity_audit.implausible_quantities, on the whole served frame) is not
     valued either: it stays without an amount and is counted as
-    purchase_gaps_quantity_implausibly_high or _low (ruling R11).  Donors are
+    purchase_gaps_quantity_implausibly_high or _low (ruling R11).  Units
+    recorded only as "other" (transformations.CATCH_ALL_UNITS) supply and
+    receive no median price. A gap in such a unit counts once, under
+    purchase_gaps_unit_catch_all, even if Site Q flags its quantity
+    (issue 2457, maintainer 2026-12-24). Donors are
     the purchased rows with a positive amount, a positive quantity and an
     identified unit, read before any value is filled, minus the rows whose
     quantity Site Q flags in either tail and the rows whose Derivation key

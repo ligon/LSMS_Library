@@ -54,6 +54,41 @@ In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units
 
 The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
 
+### Units recorded only as “other”
+
+When two households give the unit as `Autre`, one may mean a bucket and
+the other a bunch. That answer alone gives no common size. The same rule
+applies to other catch-all labels such as `Other (Specify)` and `Others specify`.
+Sizes of named units such as `Tas (Autre taille)` and `Sack (unspecified)`
+keep their usual treatment.
+
+- The library keeps a usable weight reported for the row or published for
+  the unit. It does not infer a weight for a catch-all unit from other
+  households or from prices.
+- Without a weight, `food_quantities()` keeps the original unit and
+  `food_prices()` omits the price per kilogram. Prices in the original
+  unit remain available with `food_prices(units='unitvalue')`.
+  `harvest_kg()` and `yield_kg()` omit the unweighed harvest.
+- `food_expenditures(basis='total', valuation='median_price')` and
+  `food_expenditures(valuation='purchase_gap_median')` skip these rows
+  as both donors and recipients. Recorded payments stay in place.
+  `valuation='own_price'` can still use the household’s own eligible
+  purchases with `basis='total'`.
+
+Read the counts by wave and unit in `kg_factor_catch_all`. `rows_matched`
+counts rows in catch-all units and `rows_refused` counts those that would
+otherwise have received an average and now lack a weight.
+
+```python
+q = ll.Country('Mali').food_quantities()
+q.attrs['kg_factor_catch_all']['by_wave']['2014-15']
+```
+
+The `valuation_sources` attribute counts purchases and potential recipients
+skipped by the median rules under `purchases_unit_catch_all`,
+`candidates_unit_catch_all` and `purchase_gaps_unit_catch_all`.
+`lsms_library.transformations.catch_all_units('Mali')` lists the labels for Mali.
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:
@@ -458,7 +493,8 @@ print(bills.attrs["valuation_purchase_gaps"]["donors_excluded_implausible_quanti
 
 In a `Feature()` result, each wave’s `after_valuation` block carries the
 same counts as `withheld_quantity_implausibly_high` and
-`withheld_quantity_implausibly_low`. A quantity just inside Site Q’s
+`withheld_quantity_implausibly_low`, and `withheld_unit_catch_all` counts the gaps in
+a unit recorded only as "other", which the rung skips. A quantity just inside Site Q’s
 thresholds is still priced as reported, so check the largest fills before
 relying on a total:
 
