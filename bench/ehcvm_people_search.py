@@ -82,11 +82,11 @@ def people(country, wave):
     born = year.where(year.between(1900, 2022), (2018 if wave == OLD else 2021) - age.where(age < 120))
     keep = born.notna() & d['s01q01'].notna()
     if wave == NEW:
-        keep &= d['s01q00aa'].ne(GONE) & born.le(2018)
+        keep &= d['s01q00aa'].ne(GONE).fillna(True) & born.le(2018)
     out = defaultdict(list)
     for g, m, sex, b, rel in zip(d['grappe'][keep], d['menage'][keep], d['s01q01'][keep], born[keep],
                                  d['s01q02'][keep]):
-        out[int(g), int(m)].append((int(sex), int(b), int(rel) if rel == rel else 0))
+        out[int(g), int(m)].append((int(sex), int(b), int(rel) if pd.notna(rel) else 0))
     return dict(out)
 
 
@@ -127,7 +127,12 @@ def links(country, after=False):
     committed = json.loads((countries_root() / country / '_' / 'panel_ids.json').read_text(encoding='utf-8'))
     committed = {k.split(',')[1]: v.split(',')[1] for k, v in committed.items() if k.startswith(NEW)}
     key = {w: {_id(country, w, *k): k for k in _households(country, w)} for w in (OLD, NEW)}
-    out = {key[NEW][c]: key[OLD][p][1] for c, p in committed.items()}
+    out = {}
+    for current, prior in committed.items():
+        here, there = key[NEW][current], key[OLD][prior]
+        if here[0] != there[0]:
+            raise ValueError(f"{country}: a cross-grappe link cannot be counted by this search")
+        out[here] = there[1]
     if not after:
         out = {k: v for k, v in out.items() if k not in FOUND[country]} | BEFORE.get(country, {})
     return out

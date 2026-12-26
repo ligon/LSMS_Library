@@ -55,3 +55,14 @@ require separate decisions. No birth date or member record is needed in these no
 - Preserve the corrections to the earlier Mali evidence in `2425-mali-panel-people.md`.
   A tie-aware recount splits the 88 covers into 28, 3, 40 and 17, and finds 18 of the other 160.
   Keep the unrelated downstream documentation and derivations added since that analysis.
+
+### Occupied numbers and missing relationships
+
+Reconstructing both ends of every link from the two cover files found no
+links between different grappes, either before the decisions (19,620 links)
+or after them (19,638). The search agreed with those complete earlier keys
+on occupancy in all 30,452 and 30,236 comparisons, respectively. It now
+stops on a future cross-grappe link because using just its earlier number
+would count it in the wrong grappe. The synthetic roster also checks
+nullable and ordinary numeric columns. An unknown relationship gives
+no evidence for any role, and a blank presence code is not a departure.

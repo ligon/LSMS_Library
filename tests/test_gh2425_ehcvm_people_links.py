@@ -312,6 +312,29 @@ class TestTheRule:
     def row(self, search, now, margin=2, then=None):
         return {**search.compare(then or self.THEN, now), "margin": margin}
 
+    @pytest.mark.parametrize("dtype", ["Int64", "float64"])
+    def test_blank_relationship_and_uncoded_presence(self, search, monkeypatch, dtype):
+        records = pd.DataFrame({
+            "grappe": [1] * 4, "menage": [4] * 4, "s01q01": [1, 2, 1, 2],
+            "s01q03c": [1971, 1981, 1991, 2019], "s01q04a": [50, 40, 30, 2],
+            "s01q00aa": pd.Series([1, None, 2, 1], dtype=dtype),
+            "s01q02": pd.Series([None, 2, 3, 3], dtype=dtype),
+        })
+        monkeypatch.setattr(search, "_file", lambda *a, **kw: records)
+        assert search.people("Senegal", NEW) == {(1, 4): [(1, 1971, 0), (2, 1981, 2)]}
+
+    def test_occupied_number_must_be_in_the_same_grappe(self, search, monkeypatch, tmp_path):
+        monkeypatch.setattr(search, "countries_root", lambda: tmp_path)
+        monkeypatch.setattr(search, "_households", lambda c, w: [(1, 1), (2, 1)])
+        panel = tmp_path / "Senegal" / "_" / "panel_ids.json"
+        panel.parent.mkdir(parents=True)
+        key = f"{NEW},1001"
+        panel.write_text(json.dumps({key: f"{OLD},1001"}), encoding="utf-8")
+        assert search.links("Senegal", after=True) == {(1, 1): 1}
+        panel.write_text(json.dumps({key: f"{OLD},2001"}), encoding="utf-8")
+        with pytest.raises(ValueError, match="cross-grappe"):
+            search.links("Senegal", after=True)
+
     def test_each_condition_is_needed(self, search):
         now = [(1, 1961, 1), (2, 1970, 2), (1, 1995, 3), (2, 2000, 3)]
         ok = self.row(search, now)
