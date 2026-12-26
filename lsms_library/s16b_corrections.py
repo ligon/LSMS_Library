@@ -86,8 +86,9 @@ SOURCES = {
 }
 #: The s16a letter of each inorganic fertilizer code (s16aq29{a,b,c,d}1 amount, ...2 unit).
 S16A_LETTER = {3: "a", 4: "b", 5: "c", 6: "d"}
-#: An s16a unit label that is a sack ("Sac", "3. Sac"; not "Sachet").
-_SACK = re.compile(r"^(\d+\.\s*)?sac(?!het)", re.I)
+PLOT_FIELDS = tuple(f"s16aq29{x}{j}" for x in S16A_LETTER.values() for j in (1, 2))
+# The two released labels for code 3 on the reviewed plots.
+_SACK = re.compile(r"(?:3\.\s*)?sac", re.I)
 _KILOGRAM = re.compile(r"^(\d+\.\s*)?(kg|kilogramme|quilograma)$", re.I)
 _LITRE = re.compile(r"^(\d+\.\s*)?(litre|litro)$", re.I)
 
@@ -225,6 +226,8 @@ def corrections(country: str, wave: str, codes=None) -> pd.DataFrame:
             if op.endswith("as-litre") and not _same(raw[UNIT_OF[target]], 3):
                 raise S16bCorrectionError(f"{where}: expected the Tonne code")
             item = {c: raw[c] for c in (*_ID, *FILED)}
+            if op == "use-from-plot-sacks" and not _same(raw["s16bq05"], 2):
+                raise S16bCorrectionError(f"{where}: recheck gift evidence for plot sacks")
             # All ten accepted replacements have the same number of sacks
             # reported in the purchase. Verify it against the plots below.
             item["plot_sacks"] = raw["s16bq09a"] if op == "use-from-plot-sacks" else np.nan
@@ -286,9 +289,11 @@ def _plot_sacks(s16a: pd.DataFrame, s16a_labels: pd.DataFrame, grappe, menage, c
     (a unit labelled "Sac", any code)."""
     x = S16A_LETTER[int(code)]
     amount = _numbers(s16a, f"s16aq29{x}1")
+    codes = _numbers(s16a, f"s16aq29{x}2")
     unit = s16a_labels[f"s16aq29{x}2"].astype("string").str.strip().to_numpy(dtype=object)
     hit = ((_numbers(s16a, "grappe") == grappe) & (_numbers(s16a, "menage") == menage) & (amount > 0))
-    sacks = [isinstance(u, str) and bool(_SACK.match(u)) for u in unit[hit]]
+    sacks = [c == 3 and isinstance(u, str) and bool(_SACK.fullmatch(u))
+             for c, u in zip(codes[hit], unit[hit])]
     return float(amount[hit].sum()), bool(hit.any() and all(sacks))
 
 
@@ -404,11 +409,37 @@ def stamp_s16b(frame: pd.DataFrame, lines: pd.DataFrame, *, country: str, wave: 
 
 
 # --------------------------------------------------------------------------- registry inputs
+def _plot_inputs(out, lines, path):
+    """Attach the household's aligned, unfiltered 16A answers in source order."""
+    from .local_tools import get_dataframe
+    plots = get_dataframe(str(path), convert_categoricals=False, missing_codes=False)
+    labels = get_dataframe(str(path), convert_categoricals=True)
+    grappe, menage = (_numbers(plots, name) for name in ("grappe", "menage"))
+    extra = {name: [] for name in ("s16a_record", *PLOT_FIELDS, "s16a_amounts")}
+    for row in lines.itertuples(index=False):
+        if row.operation != "use-from-plot-sacks":
+            for column in extra.values():
+                column.append(())
+            continue
+        pos = np.flatnonzero((grappe == row.grappe) & (menage == row.menage))
+        extra["s16a_record"].append(tuple((pos + 1).tolist()))
+        for name in PLOT_FIELDS:
+            extra[name].append(tuple(plots[name].iloc[pos].tolist()))
+        x = S16A_LETTER[int(row.s16bq01)]
+        amounts = extra[f"s16aq29{x}1"][-1]
+        units = labels[f"s16aq29{x}2"].iloc[pos]
+        extra["s16a_amounts"].append(tuple((float(v), str(u)) for v, u in zip(amounts, units)
+                                           if pd.notna(v) and v > 0))
+    for name, values in extra.items():
+        out[name] = values
+
+
 def inputs_for(country: str, wave: str, operation: str | None = None) -> pd.DataFrame:
     """The listed lines of ``operation`` (all, if None), as filed, at the served
-    ``(t, i, input, crop)``.  Columns: the original s16b variables of the line, and, for
-    use-from-plot-sacks, ``s16a_amounts``: the household's s16a amounts of the fertilizer and
-    their unit labels."""
+    ``(t, i, input, crop)``. For use-from-plot-sacks, ``s16a_record`` gives
+    one-based source positions. Each ``s16aq29*`` tuple follows that order and
+    retains every answer including blanks. ``s16a_amounts`` summarizes positive
+    reports of the selected fertilizer with their unit labels."""
     from .local_tools import get_dataframe
     from .paths import countries_root
     if (country, wave) not in SOURCES:
@@ -429,19 +460,8 @@ def inputs_for(country: str, wave: str, operation: str | None = None) -> pd.Data
     out = codes.iloc[positions][keep].reset_index(drop=True)
     out["operation"] = lines["operation"].to_numpy()
     if (lines["operation"] == "use-from-plot-sacks").any():
-        s16a = get_dataframe(str(here / a), convert_categoricals=False)
-        s16a_labels = get_dataframe(str(here / a), convert_categoricals=True)
-        amounts = []
-        for row in lines.itertuples(index=False):
-            x = S16A_LETTER.get(int(row.s16bq01))
-            hit = ((_numbers(s16a, "grappe") == row.grappe) & (_numbers(s16a, "menage") == row.menage))
-            if row.operation != "use-from-plot-sacks" or x is None:
-                amounts.append(())
-                continue
-            n = _numbers(s16a, f"s16aq29{x}1")[hit]
-            u = s16a_labels[f"s16aq29{x}2"].astype("string").to_numpy(dtype=object)[hit]
-            amounts.append(tuple((float(v), str(w)) for v, w in zip(n, u) if v > 0))
-        out["s16a_amounts"] = amounts
+        out["s16bq05"] = codes["s16bq05"].iloc[positions].to_numpy()
+        _plot_inputs(out, lines, here / a)
     out.index = pd.MultiIndex.from_arrays(
         [pd.array([str(wave)] * len(out), dtype="string"), pd.array(lines["i"], dtype="string"),
          pd.array(lines["input"], dtype="string"), pd.array(lines["crop"], dtype="string")],
@@ -460,7 +480,10 @@ def _inputs(operation, country, wave=None):
     frames = [f for f in frames if len(f)]
     if not frames:
         # An explicitly requested earlier round may have no s16b file.
-        return pd.DataFrame(columns=[*_ID, "s16bq02", *FILED, "operation"],
+        columns = [*_ID, "s16bq02", *FILED, "operation"]
+        if operation == "use-from-plot-sacks":
+            columns.extend(["s16bq05", "s16a_record", *PLOT_FIELDS, "s16a_amounts"])
+        return pd.DataFrame(columns=columns,
                             index=pd.MultiIndex.from_arrays([[]] * 4, names=["t", "i", "input", "crop"]))
     return pd.concat(frames)
 

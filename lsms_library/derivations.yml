@@ -208,7 +208,7 @@
     whose purchase is that number at a sack's price.
   function: lsms_library.s16b_corrections:derive_50kg_sacks
   inputs: lsms_library.s16b_corrections:inputs_use_in_50kg_sacks
-  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c, s16aq29a1, s16aq29a2, s16aq29b1, s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
   assumptions:
     - text: >-
         a use that repeats the number of a purchase of sacks counts the same sacks.  For the 19
@@ -230,11 +230,13 @@
     served as 50 kg times the sacks the household's s16a plot reports give for that fertilizer,
     in kilograms; u is the kilogram label of the use list.  On all ten the plot reports give,
     all in "Sac", the number of sacks bought. Check those reports on every build.
+    Each original s16aq29 field is a tuple in file order, aligned to the
+    one-based positions in s16a_record. Blanks and numeric unit codes are retained.
     One NPK use in Senegal 2021-22 could also represent 100 kg sacks. We use 50 kg
     consistently. At 100 kg the implied weight would double.
   function: lsms_library.s16b_corrections:derive_use_from_plot_sacks
   inputs: lsms_library.s16b_corrections:inputs_use_from_plot_sacks
-  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c, s16aq29a1, s16aq29a2, s16aq29b1, s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq05, s16bq08, s16bq09a, s16bq09b, s16bq09c, s16aq29a1, s16aq29a2, s16aq29b1, s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
   assumptions:
     - text: >-
         The plot reports give the number of sacks bought. They disagree with

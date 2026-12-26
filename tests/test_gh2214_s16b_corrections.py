@@ -276,15 +276,23 @@ def test_payment_or_mark(monkeypatch, op, factor):
     assert sc.stamp_s16b(frame, lines, **WHERE).iloc[0].Derivation == sc.correction_key(op)
 
 
-@pytest.mark.parametrize('amount,unit,valid', [(2., 'Sac', True), (3., 'Sac', False),
-                                               (2., 'Sachet', False)])
-def test_plot_sacks_require_agreement(monkeypatch, amount, unit, valid):
+@pytest.mark.parametrize('amount,code,unit,gift,valid', [
+    (2., 3, 'Sac', 2, True), (2., 3, '3. Sac', 2, True),
+    (3., 3, 'Sac', 2, False), (2., 3, 'Sachet', 2, False),
+    (2., 3, 'Sacoche', 2, False), (2., 3, 'Sac de 25 kg', 2, False),
+    (2., 1, 'Sac', 2, False), (2., 3, 'Sac', 1, False),
+])
+def test_plot_sacks_require_agreement(monkeypatch, amount, code, unit, gift, valid):
     from lsms_library import local_tools
-    raw = _codes()
+    raw = _codes(s16bq05=gift)
     _review(monkeypatch, raw, ('use-from-plot-sacks', *BUY[1:]))
     monkeypatch.setitem(sc.SOURCES, ('Xland', '2018-19'), ('b', 'a'))
-    plots = pd.DataFrame({'grappe': [1], 'menage': [2], 's16aq29a1': [amount], 's16aq29a2': [unit]})
-    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **kw: plots)
+    plots = pd.DataFrame({'grappe': [1], 'menage': [2], 's16aq29a1': [amount], 's16aq29a2': [code]})
+
+    def read(path, convert_categoricals):
+        return plots.assign(s16aq29a2=unit) if convert_categoricals else plots
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', read)
     if valid:
         out, _ = sc.correct_s16b(raw, **WHERE)
         assert out.loc[0, 's16bq03a'] == 100
@@ -462,6 +470,7 @@ class TestReleased:
                 warnings.simplefilter('ignore')
                 inputs = c.derivation_inputs(sc.correction_key(op))
             assert list(inputs.index.names) == ['t', 'i', 'input', 'crop']
+            assert set(framework_records()[sc.correction_key(op)]['raw_variables']) <= set(inputs.columns)
             assert len(inputs) == len(lines)
             # the operated answer as filed (inputs are read natively, codes included)
             col = sc.OPERATIONS[op][1] or 's16bq09c'
@@ -470,3 +479,40 @@ class TestReleased:
             want = sorted(zip(lines['grappe'].astype(int), lines['menage'].astype(int), lines['s16bq01'].astype(int),
                               lines[col].astype(float)))
             assert got == want, (country, op)
+
+
+    def test_replay_the_ten_plot_sums_from_all_filed_answers(self):
+        from lsms_library.local_tools import get_dataframe
+
+        key = '::plot_inputs::use-from-plot-sacks'
+        cases = [(c, w) for c, w, op in COUNTS if op == 'use-from-plot-sacks']
+        count, plots, positives = 0, 0, 0
+        for country, wave in cases:
+            c, table = _plot_inputs(country)
+            flat = table.reset_index()
+            if 'plot_id' in flat:
+                flat = flat[flat.plot_id == 'Farm-level']
+            inputs = c.derivation_inputs(key, wave=wave)
+            source = countries_root() / country / wave / sc.SOURCES[country, wave][1]
+            raw = get_dataframe(str(source), convert_categoricals=False, missing_codes=False)
+            for (t, i, name, crop), row in inputs.iterrows():
+                assert t == wave and row.s16bq05 == 2
+                hit = raw.grappe.eq(row.grappe) & raw.menage.eq(row.menage)
+                positions = [k for k, yes in enumerate(hit, 1) if yes]
+                assert tuple(positions) == row.s16a_record
+                for x in 'abcd':
+                    for j in (1, 2):
+                        field = f's16aq29{x}{j}'
+                        want = raw.loc[hit, field].reset_index(drop=True)
+                        pd.testing.assert_series_equal(pd.Series(row[field]), want, check_dtype=False,
+                                                       check_names=False, check_exact=True)
+                x = {3: 'a', 4: 'b', 5: 'c', 6: 'd'}[row.s16bq01]
+                used = [n for n, u in zip(row[f's16aq29{x}1'], row[f's16aq29{x}2'])
+                        if pd.notna(n) and n > 0 and u == 3]
+                assert sum(used) == row.s16bq09a
+                match = flat.t.eq(t) & flat.i.eq(i) & flat.input.eq(name) & flat.crop.eq(crop)
+                assert flat.loc[match, 'Quantity'].tolist() == [50 * sum(used)]
+                count += 1
+                plots += len(positions)
+                positives += len(used)
+        assert (count, plots, positives) == (10, 24, 14)

@@ -82,9 +82,18 @@ general rule to other releases. A new observation requires a new review.
 
 Fresh reads across all seven countries retained every line. The only
 differences in `plot_inputs` were the 474 marked records. Original transport
-fields and counts of quantity warnings agreed. The ten plot totals were
-rechecked, as were the separate purchase and use keys and the 17 older
-Côte d’Ivoire adjustments.
+fields agreed. The same warning categories appeared, covering five fewer
+high values. High uses fell from seven to five in Benin 2021–22, seven to six
+in Côte d’Ivoire 2018–19 and three to two in Mali 2018–19. High purchased
+quantities fell from 13 to 12 in Côte d’Ivoire 2021–22.
+
+For the ten plot totals, the original 16A fields retain all 24 plot records,
+including the 14 positive reports for the relevant fertilizer. Each positive
+report carries code 3, labelled either “Sac” or “3. Sac”. Each 16B gift
+question records No. Check those answers and reject other labels, including
+a conflicting sack size. Direct use multiplications rely on 16B alone.
+The purchase and use keys and the 17 older Côte d’Ivoire adjustments
+were checked separately.
 
 The initial comparison counted only mass units in ten rounds of Benin,
 Burkina Faso, Côte d’Ivoire, Mali and Togo. It reproduces 6,983,218.35 kg N
