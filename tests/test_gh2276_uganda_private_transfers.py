@@ -21,6 +21,11 @@ OBS = ['t', 'i', 'asked', 'transfer_obs']
 
 
 def test_gate_zeros_are_documented_and_replayable():
+    from lsms_library.feature import _load_global_columns
+
+    marker = _load_global_columns()['private_transfers']['Derivation']
+    assert marker['type'] == 'str' and marker.get('optional') is True
+    assert not marker.get('required')
     record = Country('Uganda').derivations('private_transfers')[KEY]
     assert record['columns'] == ['Cash', 'InKind']
     assert 'modelling-choice' in record.bases

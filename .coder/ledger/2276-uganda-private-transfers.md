@@ -80,3 +80,9 @@ Only Uganda currently declares this feature. The corpus vocabulary
 threshold in data_info.yml therefore does not apply yet. The global
 currency registry covers exactly Cash and InKind for this table.
 The printed period and origin fields remain attached to each line.
+
+The transfer reader writes the provenance tag on each derived pair.
+The shared column schema marks `Derivation` optional. The country
+registry gives its meaning and points to the original answers.
+The registry test in `tests/test_derivations.py` checks that no
+derivation key appears in a country data scheme.

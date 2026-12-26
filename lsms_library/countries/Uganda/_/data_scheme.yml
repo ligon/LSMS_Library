@@ -182,9 +182,8 @@ Data Scheme:
     Scope: str
     Question: str
     Repeated: bool
-    Derivation:
-      type: str
-      optional: true
+    # The optional Derivation column is declared in the shared schema.
+    # The key for gate-no rows is registered in Uganda/_/derivations.yml.
     materialize: make
   income:
     materialize: make
