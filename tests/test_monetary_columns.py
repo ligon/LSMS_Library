@@ -33,7 +33,7 @@ EXCEPTIONS = {
     ('consumption', 'FoodPriceIndex'): 'an index, not an amount',
     ('people_last7days', 'wage_hrs'): 'hours',
     ('labor', 'Earnings'): 'money, but not converted: `numeraire=` raises an error from Country, and '
-                           'Feature ignores it without a warning; marking it would add a '
+                           'Feature warns and leaves the amounts unchanged. Marking it would add a '
                            'currency level to the default Feature call',
     ('employment', 'Cash_per_day'): 'as labor.Earnings',
 }
@@ -77,10 +77,12 @@ def test_every_column_that_looks_like_money_is_marked_or_explained():
 
 def test_a_mark_in_a_country_file_is_also_in_the_shared_file():
     """``convert`` does not read country files: such a column is labelled and not converted."""
+    # convert() needs the column in the union and Feature also needs the
+    # declaration on this particular table.
     known = _all_monetary_columns()
-    unseen = {(c, t): sorted(_monetary_columns(t, c) - known)
+    unseen = {(c, t): sorted(missing)
               for c in _country_dirs() for t in _load_country_scheme(c)
-              if _monetary_columns(t, c) - known}
+              if (missing := _monetary_columns(t, c) - (known & _monetary_columns(t)))}
     assert not unseen
 
 
@@ -124,3 +126,67 @@ def test_the_conversion_scales_them_once(table, columns):
     for c in columns:
         assert out[c].iloc[0] == pytest.approx(1000.0 / rate)
     assert out['Quantity'].iloc[0] == 7.0
+
+
+def test_feature_warns_once_when_the_whole_table_is_unmarked(monkeypatch):
+    import warnings
+
+    import pandas as pd
+    import lsms_library as ll
+    from lsms_library.errors import NumeraireUnavailableWarning
+
+    class LocalLabor:
+        def __init__(self, name, **kwargs):
+            self.name = name
+
+        def labor(self):
+            return pd.DataFrame({'Earnings': [100.0]},
+                                index=pd.MultiIndex.from_tuples(
+                                    [('2010-11', 'a')], names=['t', 'i']))
+
+    monkeypatch.setattr(ll, 'Country', LocalLabor)
+    labor = ll.Feature('labor')
+    labor._countries = ['Uganda', 'Malawi']
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', NumeraireUnavailableWarning)
+        local = labor()
+        pd.testing.assert_frame_equal(labor(currency='column'), local)
+        with pytest.raises(ValueError, match='currency'):
+            labor(currency='unknown', numeraire='FX')
+    with pytest.warns(NumeraireUnavailableWarning, match='labor.*FX.*local currency') as got:
+        result = labor(numeraire='FX')
+    assert sum(w.category is NumeraireUnavailableWarning for w in got) == 1
+    pd.testing.assert_frame_equal(result, local)
+    assert result['Earnings'].tolist() == [100.0, 100.0]
+    assert 'currency' not in result.index.names
+
+
+def test_feature_identifies_country_with_no_convertible_columns(monkeypatch):
+    import pandas as pd
+    import lsms_library as ll
+    from lsms_library.conversion import convert
+    from lsms_library.errors import NumeraireUnavailableWarning
+
+    class LocalAssets:
+        def __init__(self, name, **kwargs):
+            self.name = name
+
+        def assets(self, numeraire):
+            local = self.name == 'Uganda'
+            idx = pd.MultiIndex.from_tuples(
+                [('2010-11', 'a', 'hoe', 'UGX' if local else 'MWK')],
+                names=['t', 'i', 'j', 'currency'])
+            data = {'Quantity': [2]} if local else {'Value': [100.0]}
+            return convert(pd.DataFrame(data, index=idx), numeraire,
+                           country=self.name, interview_dates={})
+
+    monkeypatch.setattr(ll, 'Country', LocalAssets)
+    assets = ll.Feature('assets')
+    assets._countries = ['Uganda', 'Malawi']
+    with pytest.warns(NumeraireUnavailableWarning, match='FX.*Uganda') as got:
+        out = assets(numeraire='FX')
+    assert sum(w.category is NumeraireUnavailableWarning for w in got) == 1
+    assert out.loc['Uganda'].index.get_level_values('currency').tolist() == ['UGX']
+    assert out.loc['Malawi'].index.get_level_values('currency').tolist() == ['FX']
+    assert out.loc['Uganda', 'Quantity'].item() == 2
+    assert 0 < out.loc['Malawi', 'Value'].item() < 100
