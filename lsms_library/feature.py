@@ -64,7 +64,7 @@ from ._relabel_sum import ATTRS_KEY as _COLLISIONS_ATTRS_KEY
 from ._relabel_sum import merge_attrs as _collisions_merge_attrs
 # The generated Country method's table-gated / value refusals (GH #1911).  Read
 # from the module, never through `ll.Country`, which tests replace with fakes.
-from .country import _check_table_kwargs, _required_scheme_columns
+from .country import Country as _Country, _check_table_kwargs, _required_scheme_columns
 from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
@@ -1101,13 +1101,14 @@ def _harmonize_country_frame(
     sentinels: dict[str, Any] | None = None,
     alignment_report: dict[str, Any] | None = None,
     preserve_reports: bool = False,
+    required_columns: tuple[str, ...] = (),
 ) -> pd.DataFrame:
     """Coerce a single country's frame toward the canonical shape before concat.
 
     Defensive net for cross-country assembly (GH #325): a stray extra index
     level or an all-NaN leaked column on ONE country otherwise makes
     ``pd.concat`` fall back to an unnamed object index of stringified tuples
-    for the WHOLE feature.  This drops all-NaN columns and removes index
+    for the WHOLE feature.  This drops nonrequired all-NaN columns and removes index
     levels that are not part of the canonical index (only when every
     canonical level is present, so legitimately-reduced frames are left
     alone).
@@ -1145,7 +1146,11 @@ def _harmonize_country_frame(
     # acquisition view's contract. The native columns travel with it.
     # GH #2212 (ruling S1 b): a convention the producer does not state is NA,
     # and that NA must stay visible on a pooled frame too.
-    keep = _CONSUMPTION_CONVENTIONS if table_name == "consumption" else ()
+    # GH #2471: a required field is part of the served schema even when
+    # no other country contributes values. Keep its dtype and position.
+    keep = set(required_columns)
+    if table_name == "consumption":
+        keep.update(_CONSUMPTION_CONVENTIONS)
     all_nan = [] if preserve_reports else [c for c in df.columns
                                            if c not in keep and df[c].isna().all()]
     if all_nan:
@@ -1645,10 +1650,6 @@ class Feature:
         # re-attached after assembly for the KEPT frames only -- so `attrs`
         # describes what the caller actually receives.
         captured_attrs: dict[str, dict[str, Any]] = {}
-        # {country: {column: dtype}}: required columns the country serves empty.
-        # _harmonize_country_frame drops an all-NaN column, so where no other
-        # country has it the pooled frame would lack it (issue 2471).
-        empty_required: dict[str, dict[str, Any]] = {}
         parcel_receipts = {}
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
@@ -1741,10 +1742,10 @@ class Feature:
                 parcel_piece = _parcel_operand.is_pilot(name, self.table_name)
                 parcel_receipt = (_parcel_operand.capture_feature_piece(
                     df, country=name, table=self.table_name) if parcel_piece else None)
-                empty_required[name] = {
-                    col: df[col].dtype
-                    for col in _required_scheme_columns(c._materialization_entry(self.table_name))
-                    if col in df.columns and df[col].isna().all()}
+                # Providers need only expose the requested method. Don't ask
+                # a proxy's __getattr__ to resolve private Country machinery.
+                required = (_required_scheme_columns(c._materialization_entry(self.table_name))
+                            if isinstance(c, _Country) else ())
                 # Coerce toward the canonical shape so one country's stray
                 # column / extra index level can't collapse the whole
                 # concatenated index to object tuples (GH #325).
@@ -1752,6 +1753,7 @@ class Feature:
                     df, canonical_levels, name, self.table_name, fabricate_missing,
                     aliases=aliases, sentinels=sentinels,
                     alignment_report=alignment_report,
+                    required_columns=tuple(required),
                     preserve_reports=(self.table_name == "food_acquired"
                                       and checked["units"] == "iu"),
                 )
@@ -1914,10 +1916,6 @@ class Feature:
 
         result = pd.concat(frames)
         n_kept = result.index.get_level_values("country").nunique()
-        for name in result.index.get_level_values("country").unique():
-            for col, dtype in empty_required.get(name, {}).items():
-                if col not in result.columns and col not in result.index.names:
-                    result[col] = pd.Series(pd.NA, index=result.index, dtype=object).astype(dtype)
         if pairing_report:
             # GH #2032, report only, for the KEPT countries.
             kept_pairing = set(result.index.get_level_values("country").unique())

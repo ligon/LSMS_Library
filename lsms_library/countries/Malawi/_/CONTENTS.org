@@ -532,8 +532,11 @@ Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection 
 
 *No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
 - in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
-- requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
-So the lone-wave frame equals the all-waves slice only on its own three columns.
+- at the time of this comparison, requesting =waves=['2024-25']= or =waves=['2004-05']= alone returned only =Region=, =District= and =Rural=, cold and warm. There was no warning (pool runs =mw24r23-lone-base-1= / =-head-1=).
+
+Since GH #2471, either lone round includes the required =Latitude= and
+=Longitude= columns with missing values. =NullReadWarning= names them.
+The survey sources and the set of clusters are unchanged.
 
 *What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
 - *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).

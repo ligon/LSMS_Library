@@ -6738,40 +6738,48 @@ class Country:
         if not required or not len(df) or 't' not in df.index.names:
             return df
         listed = absent_columns(self.name, method_name)
+        absent = [c for c in required if c not in df.columns and c not in df.index.names]
+        if not absent and not listed:
+            return df
         if listed:
             check_against_scheme(listed, country=self.name, table=method_name,
                                  waves=self.waves, required=required)
             report_arrivals(df, listed, country=self.name, table=method_name)
-        rounds = sorted(set(df.index.get_level_values('t').dropna().astype(str)))
+        rounds = set(map(str, df.index.get_level_values('t').dropna().unique()))
+        if not rounds:
+            return df
         everywhere = listed_for(listed, rounds)
         # A cached table for all rounds carries a listed column empty, at its own
         # place; a cold round lacks it.  Both get it at the end.
         moved = [c for c in required if c in everywhere and c in df.columns
                  and not df[c].notna().any()]
-        absent = [c for c in required if c not in df.columns and c not in df.index.names]
         if absent and not set(absent) <= everywhere:
             backend = scheme_entry.get('materialize')
             backend = backend.lower() if isinstance(backend, str) else None
             known = set(map(str, self.waves))
             scripted = [w for w in (rounds if set(rounds) <= known else self.waves)
                         if self._is_script_path(method_name, backend, [w])]
-            absent = [c for c in absent
-                      if all(c in listed.get(str(w), ()) for w in scripted)]
+            unlisted = [c for c in absent
+                        if any(c not in listed.get(str(w), ()) for w in scripted)]
+            if unlisted and getattr(self, 'assume_cache_fresh', False):
+                # A cold build can publish its pre-finalize parquet before
+                # failing the script check. Trusting the fingerprint on the
+                # next read must not turn that failure into a successful read.
+                self._assert_built_required_columns(
+                    df, method_name, {c: scheme_entry[c] for c in unlisted},
+                    is_script_path=True)
+            absent = [c for c in absent if c not in unlisted]
         added = [c for c in required if c in moved or c in absent]
         if not added:
             return df
-        attrs = dict(df.attrs)
-        empty = pd.DataFrame({c: pd.Series(pd.NA, index=range(len(df)), dtype=object)
-                              for c in added})
-        _enforce_declared_dtypes(empty, scheme_entry, country=self.name, table=method_name)
+        # GH #1218 already handles extended declarations and microsecond
+        # dates. Use only the dtypes, never its zero-row coverage marker.
+        empty = _empty_declared_frame({c: scheme_entry[c] for c in added})
         _enforce_canonical_dtypes(empty, method_name, country=self.name)
-        for c in empty.select_dtypes('datetime').columns:
-            # pandas parses an all-missing column to seconds; tables hold microseconds.
-            empty[c] = empty[c].astype('datetime64[us]')
-        empty.index = df.index
-        df = pd.concat([df.drop(columns=moved), empty], axis=1)
-        df.attrs = attrs
-        return df
+        result = df.drop(columns=moved)
+        for col in added:
+            result[col] = pd.Series(index=df.index, dtype=empty[col].dtype)
+        return result
 
     @cached_property
     def _country_cache_dependencies(self) -> dict[str, tuple[str, ...]]:
@@ -13650,8 +13658,11 @@ def _coerce_datetime_column(s: pd.Series, *, country: str | None = None,
         # served exactly as the parquet stores it -- no re-parse, no
         # resolution change.
         return s
-    if s.empty:
-        # GH #1225: retain metadata and the build parser's microsecond dtype.
+    if s.empty or s.isna().all():
+        # GH #1225, #2471: an empty or entirely null non-date input has
+        # no resolution to preserve. Use the build parser's microseconds.
+        # This includes text from a pooled cache, restricted to a wave
+        # without this column. Already typed dates still pass through above.
         out = pd.Series(index=s.index, name=s.name, dtype='datetime64[us]')
         out.attrs = s.attrs.copy()
         return out

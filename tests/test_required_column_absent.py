@@ -1,6 +1,5 @@
 """A required column that the requested rounds lack is served empty (issue 2471)."""
-import importlib.util
-import pathlib
+import subprocess
 import warnings
 
 import pandas as pd
@@ -9,21 +8,11 @@ import pytest
 import lsms_library as ll
 from lsms_library import absent_columns as A
 from lsms_library import country as C
+from lsms_library.errors import LostWaveError
 from lsms_library.feature import Feature
 from lsms_library.null_read_audit import NullReadError, NullReadWarning
 from lsms_library.paths import countries_root, data_root
 
-
-def _tests_conftest():
-    """``tests/conftest.py``, loaded by path (the root conftest shadows it)."""
-    path = pathlib.Path(__file__).with_name('conftest.py')
-    spec = importlib.util.spec_from_file_location('lsms_tests_conftest', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-requires_s3 = _tests_conftest().requires_s3
 
 NAME = 'Uganda'          # any name the library knows; the configuration is synthetic
 W1, W2 = '2010-11', '2011-12'
@@ -118,6 +107,7 @@ def test_every_route_serves_the_same_typed_empty_columns(make, table, listing):
     assert cold[REQUIRED[1:]].isna().all().all() and cold['Kept'].tolist() == ['x', 'y']
     empty = [str(w.message) for w in seen if issubclass(w.category, NullReadWarning)]
     assert empty and all(c in ' '.join(empty) for c in REQUIRED[1:])
+    assert all('every wave' not in message for message in empty)
     assert not [w for w in seen if issubclass(w.category, A.AbsentColumnArrivedWarning)]
 
     whole, _ = read(new(), table)
@@ -132,9 +122,76 @@ def test_every_route_serves_the_same_typed_empty_columns(make, table, listing):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         pooled = pooled([NAME], waves=[W1]).droplevel('country')
-    pd.testing.assert_frame_equal(warm, cold, check_index_type=False)
-    pd.testing.assert_frame_equal(fresh[REQUIRED], cold[REQUIRED], check_index_type=False)
-    pd.testing.assert_frame_equal(pooled[REQUIRED], cold[REQUIRED], check_index_type=False)
+    # The YAML producer proves W1 omitted Extra (#1742). A pooled script
+    # parquet and the assume_cache_fresh shortcut carry the all-wave schema.
+    # Neither case licenses manufacturing this optional field on a cold W1.
+    with_extra = cold.copy()
+    with_extra.insert(1 if listing else len(cold.columns), 'Extra', part['Extra'])
+    pd.testing.assert_frame_equal(warm, with_extra if listing else cold, check_index_type=False)
+    pd.testing.assert_frame_equal(fresh, with_extra, check_index_type=False)
+    pd.testing.assert_frame_equal(pooled, cold, check_index_type=False)
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_country_and_other_provider_keep_values_and_warnings(make, monkeypatch, reverse):
+    country = make('byyaml')()
+    # Match the country method's served index (i, t). Only the columns differ.
+    peer = pd.DataFrame({'Text': ['published'], 'Detail': [4], 'Unused': [None]},
+                        index=pd.MultiIndex.from_tuples([('b', W1)], names=['i', 't']))
+
+    class Provider:
+        def byyaml(self, waves=None):
+            assert waves == [W1]
+            warnings.warn('provider note')
+            return peer
+
+        def __getattr__(self, key):
+            if key == '_materialization_entry':
+                raise AssertionError('private Country metadata requested from a peer')
+            raise AttributeError(key)
+
+    monkeypatch.setattr(ll, 'Country',
+                        lambda name, **kw: country if name == NAME else Provider())
+    feature = Feature('byyaml')
+    feature._countries = [NAME, 'Peer']
+    order = feature.countries[::-1] if reverse else feature.countries
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter('always')
+        result = feature(order, waves=[W1])
+    assert set(result.index.get_level_values('country')) == {NAME, 'Peer'}
+    assert result.loc[NAME, 'Text'].isna().all()
+    assert result.loc['Peer', 'Text'].tolist() == ['published']
+    assert result.loc['Peer', 'Detail'].tolist() == [4]
+    assert result['Count'].isna().all() and str(result['Count'].dtype) == 'Int64'
+    assert 'Unused' not in result and 'Unused' in peer
+    assert any(issubclass(w.category, NullReadWarning) for w in seen)
+    assert sum(str(w.message) == 'provider note' for w in seen) == 1
+    dropped = [str(w.message) for w in seen if 'dropping all-NaN' in str(w.message)]
+    assert len(dropped) == 1 and "['Unused'] from Peer" in dropped[0]
+
+
+def test_extended_declarations_and_attributes_survive(make):
+    country = make('byyaml')()
+    idx = pd.MultiIndex.from_tuples([(W1, 'x'), (W1, 'x')], names=['t', 'i'])
+    raw = pd.DataFrame({'Kept': ['a', 'b']}, index=idx)
+    raw.attrs['id_converted'] = True
+    entry = {'Kept': 'str', 'Flag': {'type': 'bool'}, 'Day': {'type': 'date'},
+             'Count': {'type': 'int'}, 'Extra': {'optional': True, 'type': 'int'}}
+    out = country._serve_absent_required(raw, entry, 'byyaml')
+    assert out.index.equals(idx) and out.attrs == {'id_converted': True}
+    assert list(raw) == ['Kept'] and list(out) == ['Kept', 'Flag', 'Day', 'Count']
+    assert out['Kept'].tolist() == ['a', 'b'] and out.iloc[:, 1:].isna().all().all()
+    assert out.dtypes.iloc[1:].astype(str).tolist() == ['boolean', 'datetime64[us]', 'Int64']
+
+
+@pytest.mark.parametrize('waves', [[W1], [W1, W2]])
+def test_listed_columns_cannot_excuse_a_failed_wave(make, waves):
+    new = make('byscript', LIST)
+    path = countries_root() / NAME / W1 / '_' / 'byscript.py'
+    path.write_text("raise RuntimeError('synthetic producer failure')\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        new().byscript(waves=waves)
+    assert not (data_root() / NAME / 'var' / 'byscript.parquet').exists()
 
 
 def test_strict_reads_refuse_the_empty_column(make, monkeypatch):
@@ -145,8 +202,19 @@ def test_strict_reads_refuse_the_empty_column(make, monkeypatch):
 
 
 def test_a_script_round_without_an_entry_still_raises(make):
-    with pytest.raises(RuntimeError, match='absent_columns.yml'):
-        make('byscript')().byscript(waves=[W1])
+    new = make('byscript')
+    for options in ({}, {}, {'assume_cache_fresh': True}):
+        with pytest.raises(RuntimeError, match='absent_columns.yml'):
+            new(**options).byscript(waves=[W1])
+
+
+def test_a_script_must_still_produce_the_selected_wave(make):
+    new = make('byscript', LIST)
+    path = countries_root() / NAME / W1 / '_' / 'byscript.py'
+    path.write_text('# Successful process, no output.\n')
+    with pytest.raises(LostWaveError, match=W1):
+        new().byscript(waves=[W1])
+    assert not (data_root() / NAME / 'var' / 'byscript.parquet').exists()
 
 
 def test_an_entry_covers_only_the_columns_it_names(make):
@@ -171,6 +239,9 @@ def test_a_listed_column_that_arrives_is_reported(make):
 @pytest.mark.parametrize('bad,match', [
     (LIST.replace('    reason: invented for this test\n', ''), 'reason'),
     (LIST.replace('invented for this test', "''"), 'reason'),
+    (LIST.replace('invented for this test', "123"), 'reason'),
+    (LIST.replace('table: byscript', "table: ''"), 'table'),
+    ('absent_columns: [', 'cannot read'),
     (LIST.replace(f"'{W1}'", '2010'), 'quote a year'),
     (LIST.replace(W1, '1999-00'), 'no such round'),
     (LIST.replace('Day]', 'Extra]'), 'not a required column'),
@@ -202,7 +273,7 @@ def test_the_shipped_lists_are_valid():
                 required=C._required_scheme_columns(scheme[table]))
 
 
-@requires_s3
+@pytest.mark.requires_s3
 @pytest.mark.parametrize('name,table,wave,columns', [
     ('Albania', 'sample', '2004', ['strata', 'Rural']),
     ('Albania', 'plot_features', '2008', ['Tenure', 'LandTitleDocument', 'Irrigated']),
@@ -210,11 +281,29 @@ def test_the_shipped_lists_are_valid():
     ('Tajikistan', 'housing', '2009', ['Tenure', 'Walls', 'Roof', 'Floor', 'Rooms',
                                        'Toilet', 'Electricity']),
 ])
-def test_real_rounds(name, table, wave, columns):
+def test_real_rounds(name, table, wave, columns, tmp_path, monkeypatch):
+    # A pooled parquet can already have the column because another wave
+    # supplied it. Require a real cold build before checking the warm route.
+    try:
+        with monkeypatch.context() as m:
+            m.setenv('LSMS_DATA_DIR', str(tmp_path / 'cold'))
+            data_root.cache_clear()
+            cold, cold_seen = read(ll.Country(name), table, waves=[wave])
+    finally:
+        data_root.cache_clear()
     whole, _ = read(ll.Country(name), table)
     alone, seen = read(ll.Country(name), table, waves=[wave])
     assert len(alone) and alone[columns].isna().all().all()
-    assert not [w for w in seen if issubclass(w.category, A.AbsentColumnArrivedWarning)]
+    for frame, reports in ((cold, cold_seen), (alone, seen)):
+        assert set(frame.index.unique('t')) == {wave}
+        messages = ' '.join(str(w.message) for w in reports if issubclass(w.category, NullReadWarning))
+        assert all(col in messages for col in columns)
+        assert not [w for w in reports if issubclass(w.category, A.AbsentColumnArrivedWarning)]
     part = whole[whole.index.get_level_values('t') == wave]
     pd.testing.assert_frame_equal(alone[columns], part[columns], check_index_type=False,
                                   check_names=False)
+    # Albania's cold plot_id is categorical. The all-round cache uses text.
+    pd.testing.assert_frame_equal(cold.index.to_frame(index=False).astype('string'),
+                                  part.index.to_frame(index=False).astype('string'))
+    pd.testing.assert_frame_equal(cold[columns].reset_index(drop=True),
+                                  part[columns].reset_index(drop=True))

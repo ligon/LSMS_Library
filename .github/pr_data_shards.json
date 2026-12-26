@@ -425,6 +425,7 @@
   "tests/test_quantity_kg.py": 26,
   "tests/test_recall_period.py": 24,
   "tests/test_recall_record.py": 93,
+  "tests/test_required_column_absent.py": 185,
   "tests/test_sample.py": 684,
   "tests/test_sampling.py": 54,
   "tests/test_senegal_1483_s16b.py": 20,

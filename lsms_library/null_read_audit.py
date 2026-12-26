@@ -379,8 +379,8 @@ def _format_null_read_report(report: dict[str, Any]) -> str:
     where = f"{report.get('country')}/{report.get('table')}"
     if scope == "whole":
         detail = (
-            f"is 100% NULL across all {report['rows']:,} row(s) of the built "
-            f"table -- every wave."
+            f"is 100% NULL across all {report['rows']:,} row(s) returned "
+            f"for this request."
         )
     else:
         waves = ", ".join(report.get("waves") or [])

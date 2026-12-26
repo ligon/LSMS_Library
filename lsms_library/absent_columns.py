@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+import warnings
 
 import pandas as pd
 import yaml
@@ -48,21 +49,27 @@ class AbsentColumnArrivedWarning(UserWarning):
 
 @lru_cache(maxsize=None)
 def _load(path: str, mtime_ns: int) -> dict[str, dict[str, dict[str, str]]]:
-    with open(path, encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = yaml.safe_load(fh)
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise AbsentColumnConfigError(f"{path}: cannot read absent_columns: {exc}") from exc
     entries = doc.get("absent_columns") if isinstance(doc, dict) else None
     if not isinstance(entries, list) or not entries:
         raise AbsentColumnConfigError(f"{path}: needs a list under `absent_columns:`")
     out: dict[str, dict[str, dict[str, str]]] = {}
 
+    def text(value):
+        return isinstance(value, str) and bool(value.strip())
+
     def texts(value):
         return (isinstance(value, list) and value
-                and all(isinstance(x, str) and x.strip() for x in value))
+                and all(text(x) for x in value))
 
     for e in entries:
         if (not isinstance(e, dict) or set(e) != {"table", "waves", "columns", "reason"}
-                or not isinstance(e["table"], str) or not texts(e["waves"])
-                or not texts(e["columns"]) or not str(e["reason"] or "").strip()):
+                or not text(e["table"]) or not texts(e["waves"])
+                or not texts(e["columns"]) or not text(e["reason"])):
             raise AbsentColumnConfigError(
                 f"{path}: every entry needs exactly `table`, `waves` and `columns` (lists of "
                 f"text; quote a year) and a `reason`; got {e!r}")
@@ -71,7 +78,7 @@ def _load(path: str, mtime_ns: int) -> dict[str, dict[str, dict[str, str]]]:
                 cell = out.setdefault(e["table"], {}).setdefault(w, {})
                 if c in cell:
                     raise AbsentColumnConfigError(f"{path}: {e['table']} {w} {c} is listed twice")
-                cell[c] = str(e["reason"]).strip()
+                cell[c] = e["reason"].strip()
     return out
 
 
@@ -102,7 +109,6 @@ def listed_for(listed, rounds) -> set[str]:
 
 def report_arrivals(df: pd.DataFrame, listed, *, country: str, table: str) -> None:
     """Warn where a listed column holds values, so that the list cannot go stale."""
-    import warnings
     t = df.index.get_level_values("t").astype(str)
     for wave, cell in listed.items():
         here = t == wave
