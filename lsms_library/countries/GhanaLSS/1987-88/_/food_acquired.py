@@ -29,7 +29,7 @@ Sources:
 
 Output (canonical, with a country-local degenerate `visit` level -- D1):
   index  : (t, i, j, u, s, visit)        NO v (joined from sample() at API time)
-  columns: [Quantity, Expenditure, Derivation]
+  columns: [Quantity, Expenditure, Derivation, Price]; Price is empty
   i = household id (canonical format via this wave's i() helper)
   j = harmonized food item (Preferred Label)
   u = 'Value' (synthetic LCU unit -- no physical units this wave)
@@ -139,6 +139,10 @@ assert f.index.is_unique, 'non-unique (t, i, j, u, s, visit) after the collapse'
 produced_mask = f.index.get_level_values('s') == 'produced'
 f['Derivation'] = pd.Series(np.where(produced_mask, DERIVATION_12B, None),
                             index=f.index, dtype='string')
+
+# Neither section asks a price.  The column is there, empty, so that this round
+# read on its own has the table's shape (issue 2471).
+f['Price'] = np.nan
 
 # Lcp: the wave vocabulary -> the COUNTRY harmonize_food axis.
 # Pure rename; an unmapped label raises rather than passing through.

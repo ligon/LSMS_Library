@@ -198,6 +198,19 @@ class TestVocabulary:
                     if _collision_key(o) in {_collision_key(c) for c in country}}
         assert not set(items.loc[items['Food'] == 'no', 'Preferred Label']) & country
 
+    @pytest.mark.parametrize('wave,expected', [
+        ('1991-92', {8: 'Kenkey/Banku', 30: 'Eggplant', 34: 'Pepper (dried)',
+                     43: 'Chicken', 45: 'Milk (evaporated)', 49: 'Chocolate'}),
+        ('1998-99', {36: 'Pepper (dried)', 45: 'Chicken', 46: 'Chicken',
+                     48: 'Milk (evaporated)', 53: 'Chocolate', 56: 'Chocolate'}),
+        ('2012-13', {16: 'Chicken', 17: 'Crustacean', 49: 'Pepper', 50: 'Pepper'}),
+    ])
+    def test_price_items_join_the_intended_household_food(self, wave, expected):
+        """Another valid household name or changing 'yes' to 'own' breaks the join."""
+        rows = _served_price_items(wave).loc[list(expected)]
+        assert rows['Food'].eq('yes').all()
+        assert rows['Preferred Label'].to_dict() == expected
+
     def test_price_items_more_specific_than_their_food(self):
         """The cases decided one by one (GH #2393)."""
         def names(wave, *codes):
