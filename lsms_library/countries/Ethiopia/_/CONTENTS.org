@@ -6842,6 +6842,44 @@ twice. Median fallback means =('own_price', 'median_price')=.
   a median price account for 871,537.67, including 812,537.23 in
   2011-12. None had an own price.
 
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Other (Specify)= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2013-14 | 1,253 | 143,769 | 139,608 |
+| 2015-16 | 150 | 162,857 | 162,181 |
+| 2018-19 | 828 | 195,207 | 193,872 |
+| 2021-22 | 369 | 142,989 | 141,253 |
+
+The nutrition table loses 7 household-wave rows with no
+remaining food measured in kg. Energy falls by 2.08% in 2013-14, 0.11% in 2015-16, 0.36% in 2018-19, 0.32% in 2021-22.
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2013-14 | 443 (18,016) | 13 (1,091) |
+| 2015-16 | 9 (158) | — |
+| 2018-19 | 94 (12,399) | — |
+| 2021-22 | 79 (9,635) | — |
+
+No harvest weight changes. The W2 auxiliary code on 2,853 harvests
+still supports the separate =crop_cf_candidates= comparison (GH #2194).
+
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
 This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
@@ -8354,41 +8392,3 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
 - /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
   =pp_s3q27_ca=; the column map names =pp_s3q27_ka=, so the slot is skipped (11 days on
   3 plots).
-
-* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
-
-=Other (Specify)= alone gives no common size across households. Under the
-2026-12-24 decision, the library keeps a usable weight reported for
-the row or published for the unit. It does not borrow a weight from
-other households or infer one from prices. =kg_factor_catch_all= in
-=attrs= gives counts by wave and label. The comparisons below use
-fresh builds against =cfea9c0ae=.
-
-Food quantities without a usable weight stay in the reported unit. They
-have no price per kilogram. Recorded payments and prices in the
-original unit are unchanged.
-
-| Wave | Food rows losing a weight | Food kg before | Food kg after |
-|------+---------------------------+----------------+---------------|
-| 2013-14 | 1,253 | 143,769 | 139,608 |
-| 2015-16 | 150 | 162,857 | 162,181 |
-| 2018-19 | 828 | 195,207 | 193,872 |
-| 2021-22 | 369 | 142,989 | 141,253 |
-
-The nutrition table loses 7 household-wave rows with no
-remaining food measured in kg. Energy falls by 2.08% in 2013-14, 0.11% in 2015-16, 0.36% in 2018-19, 0.32% in 2021-22.
-
-Neither median valuation uses a catch-all unit as a donor or
-recipient. =own_price= can still use an eligible purchase made
-by that household. Numbers in parentheses give the amount formerly
-imputed in local currency on the affected acquisition lines.
-
-| Wave | =median_price= | =purchase_gap_median= |
-|------+----------------+-----------------------|
-| 2013-14 | 443 (18,016) | 13 (1,091) |
-| 2015-16 | 9 (158) | — |
-| 2018-19 | 94 (12,399) | — |
-| 2021-22 | 79 (9,635) | — |
-
-No harvest weight changes. The W2 auxiliary code on 2,853 harvests
-still supports the separate =crop_cf_candidates= comparison (GH #2194).
