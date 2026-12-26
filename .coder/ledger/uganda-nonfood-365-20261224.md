@@ -10,4 +10,22 @@
   all windows, as it already did for Ethiopia, Nigeria and Togo.
 - After review: an education total that the education module contradicts leaves no remainder
   (`total_contradicted`, 86 households; `education-total-contradicted` returns them).
-- Evidence: Uganda/_/CONTENTS.org, "The 365-day section".
+
+## One purchased item above its member sum
+
+- The 365-day education section and the 30-day health section share the existing item
+  reader. Use its household costs and the education and illness lines already used for
+  totals. Keep the windows, item numbers, price basis and gift / stock columns intact.
+- Reuse the derivation registry and return the member reports through
+  `derivation_inputs` for two new `*-item-from-members` keys. See `STANDING.md`
+  and `Uganda/_/CONTENTS.org`, “The 365-day section”.
+- In 78 household-rounds one purchase alone explains the excess over the positive
+  reported total. The member item sum is positive in each. Complete member totals
+  agree with the household total in 77. In the other the difference is UGX 500.
+  This is an item check. It does not require the two reported totals to match.
+- Keep a separate decision for the 11 further purchases where
+  members supply no positive amount. Nine education cases have blanks for that
+  item, two health cases have explicit zeros. The 22 cases involving stock or gifts
+  remain as recorded.
+- Check the four raw pairs and the public table before and after, including
+  untouched waves, return keys, input lines and cache invalidation.
