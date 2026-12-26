@@ -10,7 +10,8 @@ without a pre-loaded roster, get an ``E2_`` id in every 2021-22 table.  95-11, 1
 that takes, gets an ``E2_`` id too, and so does 100-10, whose two people are not those of
 2018-19 though recorded as "still a member".  The other 5,023 are listed in ``panel_ids.json`` under
 their own number, the 460 for which the cover records none included.  So are two unflagged
-households whose cover records their 2018-19 number; they get that id.  No 2021-22 household
+households whose cover records their 2018-19 number; they get that id.  Three more unflagged ones are
+linked by their people (``tests/test_gh2425_ehcvm_people_links.py``).  No 2021-22 household
 outside ``panel_ids.json`` may share an id with a 2018-19 household.
 
 ``TestCommitted`` reads the committed files and invented covers, no microdata.
@@ -44,7 +45,9 @@ DISPLACED = "E_104010"
 OTHER = "E_100010"
 #: Against the flag, under a new number (maintainer, 2026-12-24).
 RENUMBERED = {"E_456024": "E_456008", "E_464023": "E_464007"}
-LINKED = RECORDED + SAME_NUMBER + len(RENUMBERED) + len(PEOPLE)
+#: Marked as new by the survey, linked by their people (maintainer, 2026-12-24).
+FOUND = {"E_221018": "E_221009", "E_221019": "E_221003", "E_221020": "E_221012"}
+LINKED = RECORDED + SAME_NUMBER + len(RENUMBERED) + len(PEOPLE) + len(FOUND)
 OWN = LEFT + BLANK + 2
 KEYS = {"all-preloaded-left-not-linked": LEFT, "no-preloaded-roster-not-linked": BLANK,
         "panel-flag-same-number-linked": SAME_NUMBER,
@@ -111,11 +114,11 @@ class TestCommitted:
         updated, panel, links, own = _committed()
         assert set(updated) == {"2011-12", "2014-15", OLD, NEW}
         assert updated["2011-12"] == {} and updated[OLD] == {}
-        assert (len(links), len(own)) == (LINKED, OWN) == (5028, 29)
+        assert (len(links), len(own)) == (LINKED, OWN) == (5031, 29)
         assert own["E_476008"] == "E2_476008" and own[DISPLACED] == "E2_104010"
         assert own[OTHER] == "E2_100010" and OTHER not in links.values()
-        assert {k: v for k, v in links.items() if k != v} == {**RENUMBERED, **PEOPLE}
-        assert not (set(PEOPLE) | set(RENUMBERED)) & set(links.values())
+        assert {k: v for k, v in links.items() if k != v} == {**RENUMBERED, **PEOPLE, **FOUND}
+        assert not (set(PEOPLE) | set(RENUMBERED) | set(FOUND)) & set(links.values())
         assert all(i.startswith("E_") and i[2:].isdecimal() for kv in links.items() for i in kv)
         assert len(set(links.values())) == LINKED
         assert all(updated[NEW][k] == v for k, v in links.items())
@@ -131,9 +134,9 @@ class TestCommitted:
     def test_id_walk_can_always_tell_a_raw_frame_from_a_walked_one(self):
         updated, _, links, own = _committed()
         raw_only, walked_only, chained = _walk_partition(updated[NEW])
-        assert raw_only == (set(own) | set(RENUMBERED) | set(PEOPLE)) - {DISPLACED}
+        assert raw_only == (set(own) | set(RENUMBERED) | set(PEOPLE) | set(FOUND)) - {DISPLACED}
         assert walked_only == (set(own.values()) | set(RENUMBERED.values())
-                               | set(PEOPLE.values())) - {DISPLACED}
+                               | set(PEOPLE.values()) | set(FOUND.values())) - {DISPLACED}
         assert chained == {DISPLACED}
 
     def test_a_frame_of_104010_alone_is_refused_unless_said_to_be_raw(self):
@@ -183,7 +186,7 @@ class TestCommitted:
         assert own == {"E_2001": "E2_2001", "E_2002": "E2_2002", "E_3001": "E2_3001"}
         assert counts == {"by_people": 0, "recorded": 1, "same_number": 1, "against_flag": 1,
                           "all_preloaded_left": 2, "no_preloaded_roster": 1, "displaced": 0,
-                          "other_people": 0, "not_panel": 1, "linked": 3}
+                          "other_people": 0, "found_by_people": 0, "not_panel": 1, "linked": 3}
         gen.check(links, own, base, cur)
         assert gen.same_number_linked(self.COVER, self.ROSTER) == {(1, 2)}
         assert gen.no_preloaded_roster(self.COVER, self.ROSTER) == {(3, 1)}
@@ -271,7 +274,8 @@ class TestCommitted:
         assert gen.EXPECTED == {"by_people": len(PEOPLE), "recorded": RECORDED,
                                 "same_number": SAME_NUMBER, "against_flag": len(RENUMBERED),
                                 "all_preloaded_left": LEFT, "no_preloaded_roster": BLANK,
-                                "displaced": 1, "other_people": 1, "not_panel": 1565, "linked": LINKED}
+                                "displaced": 1, "other_people": 1, "found_by_people": len(FOUND),
+                                "not_panel": 1562, "linked": LINKED}
 
 
 def _ids(frame):
@@ -306,7 +310,7 @@ class TestAgainstTheFiles:
         assert len(flagged & stays - set(ids[recorded])) == SAME_NUMBER + 1
         _, _, links, own = _committed()
         # A repeat, and a member remains; 104-10 makes way for 104-2, and 100-10 is others.
-        assert set(links) == flagged & stays - {DISPLACED, OTHER} | set(RENUMBERED)
+        assert set(links) == flagged & stays - {DISPLACED, OTHER} | set(RENUMBERED) | set(FOUND)
         assert set(own) == flagged - stays | {DISPLACED, OTHER} and OTHER in stays
 
     def test_the_people_of_the_four(self, files):
@@ -481,12 +485,12 @@ class TestAgainstTheFiles:
         assert len(s[NEW]) == 6622
         assert s[OLD] & s[NEW] == set(links.values())         # the shared ids ARE the crosswalk
         assert set(own.values()) <= s[NEW]
-        assert not (set(own) | set(RENUMBERED) | set(PEOPLE)) - {DISPLACED} & s[NEW]
+        assert not (set(own) | set(RENUMBERED) | set(PEOPLE) | set(FOUND)) - {DISPLACED} & s[NEW]
         assert not s[NEW] & (s["2011-12"] | s["2014-15"])
         for t in ids:
             assert ids[t][NEW] <= s[NEW] and ids[t][OLD] <= s[OLD], t
             assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 29
-        assert set(RENUMBERED.values()) | set(PEOPLE.values()) <= ids["housing"][NEW]
+        assert set(RENUMBERED.values()) | set(PEOPLE.values()) | set(FOUND.values()) <= ids["housing"][NEW]
         flat = tables["sample"].reset_index()
         assert flat.loc[flat["t"] == NEW, "panel_weight"].notna().all()   # no ruling: unchanged
 

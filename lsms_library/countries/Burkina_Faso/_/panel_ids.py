@@ -46,12 +46,17 @@ list, not a finding that another family lives there: 13 of the 14 present heads 
 "forgotten in 2018-19" (``s01q00d`` = 2).  The 8 with no pre-loaded roster stay linked:
 nobody is recorded as gone.
 
-THREE HOUSEHOLDS BY NAME (maintainer, 2026-12-24).  The people of 457-40 are those of
+SIX HOUSEHOLDS BY NAME (maintainer, 2026-12-24).  The people of 457-40 are those of
 2018-19's (457, 96), not of (457, 85), which its cover names: it is linked to 457096.
 Today's 457-42, which the cover links to 457096, has none of its people and gets an id of
 its own.  The people of 166-41 fit 2018-19's (166, 96), not (166, 19), which its cover
-names: it is linked to 166096.
-``Burkina_Faso::panel_ids::linked-by-people-not-number``.  So 3,212 are linked.
+names: it is linked to 166096.  Two hold the people of TWO 2018-19 households, and the id
+follows the head: 575-101 has the head of 2018-19's (575, 31) and not that of (575, 29), which
+its cover names, and 118-111 the head of (118, 49) and not that of (118, 50); they are linked to
+575031 and 118049.  The people of 71-91 are those of (71, 141), and not of (71, 140), which its
+cover names: it is linked to 710141; the least sure of the six with 166-41.
+``Burkina_Faso::panel_ids::linked-by-people-not-number``.  So 3,212 are linked, five of them to
+another number than the one on the cover.
 
 *The 15's own id.*  ``updated_ids['2021-22']`` renames each from its raw id to
 ``E2_`` + that id (``'467019'`` -> ``'E2_467019'``), and ``id_walk`` applies that
@@ -92,11 +97,17 @@ STILL_MEMBER, GONE = 1, 2
 
 #: 2021-22 households whose 2018-19 household is not the one the cover names, by name
 #: (maintainer, 2026-12-24): the household its people are, or None for an id of its own.
-LINKED_BY_PEOPLE = {(166, 41): (166, 96), (457, 40): (457, 96), (457, 42): None}
+LINKED_BY_PEOPLE = {
+    (166, 41): (166, 96), (457, 40): (457, 96), (457, 42): None,
+    # The people of two 2018-19 households live together: the id follows the head.
+    (118, 111): (118, 49), (575, 101): (575, 31),
+    # Judged so by reading the two rosters with the numbers in view.
+    (71, 91): (71, 141),
+}
 
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
 EXPECTED = {'panel': 3227, 'all_preloaded_left': 14, 'no_preloaded_roster': 8,
-            'relinked': 2, 'displaced': 1, 'linked': 3212, 'chained': 80}
+            'relinked': 5, 'displaced': 1, 'linked': 3212, 'chained': 80}
 
 
 def _require(condition, message):
@@ -167,6 +178,8 @@ def crosswalk(cover_18, cover_21, roster_21):
     _require(not left & set(named), 'a household linked by name has lost its whole 2018-19 list')
     to = {**dict(zip(keys, _keys(cover_21, ('grappe_EHCVM1', 'menage_EHCVM1')))), **named,
           **dict.fromkeys(left)}
+    away = sorted(k for k, then in to.items() if then and then[0] != k[0])
+    _require(not away, f'linked to a household of another grappe: {away}')
     links = {c: _id_2018_19(to[k]) for k, c in zip(keys, current) if to[k]}
     own = {c: PREFIX + c for k, c in zip(keys, current) if not to[k]}
     preloaded = set(_keys(roster_21[roster_21['s01q00aa'].notna()]))
@@ -198,6 +211,12 @@ def check(links, own, baseline, current):
     stray = (served - set(links.values())) & base
     _require(not stray, f'{len(stray)} 2021-22 households outside the crosswalk are served '
                         f'under a 2018-19 id: {sorted(stray)[:5]}')
+
+
+def check_names(current):
+    """Raise AssertionError if a household named in this script is not in 2021-22."""
+    absent = {_id_2021_22(k) for k in LINKED_BY_PEOPLE} - set(current)
+    _require(not absent, f'named in this script, but no 2021-22 household: {sorted(absent)}')
 
 
 def _sources():
@@ -234,7 +253,7 @@ def inputs_all_preloaded_left():
 
 
 def inputs_linked_by_people():
-    """Registered inputs: the 2021-22 rosters of 166-41, 457-40 and 457-42, and the 2018-19
+    """Registered inputs: the 2021-22 rosters of the six of ``LINKED_BY_PEOPLE``, and the 2018-19
     rosters of the households their covers name and of those they are linked to."""
     _, cover_21, roster_21 = _sources()
     people = linked_by_people(cover_21)
@@ -259,6 +278,7 @@ def write(links, own):
 if __name__ == '__main__':
     links, own, baseline, current, counts = crosswalk(*_sources())
     check(links, own, baseline, current)
+    check_names(current)
     _require(counts == EXPECTED,
              f'the release no longer gives the counts the crosswalk was ruled on: {counts} '
              f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')

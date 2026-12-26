@@ -3351,7 +3351,7 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,023 entries, 21 of
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,029 entries, 25 of
 them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
@@ -3551,7 +3551,7 @@ both JSON files byte-identical.
   0.192 urban (review).
 - *2018-19 / 2021-22: 1,111 of the 1,120 =PanelHH= =Non= households* spell the id of a 2018-19
   household they are not.  =panel_ids= and =updated_ids= do not link them, but =i= is the same string.
-  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 17 of the 1,120 are linked by name
+  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 23 of the 1,120 are linked by name
   since 2026-12-24, GH #2425.]
 
 *Boundaries, =sampling.yml=* (notes and locators there): 2017-18 =stable= + =independent=; 2018-19
@@ -7074,7 +7074,8 @@ Same good, checked on the labels, the units and the price in the same cluster an
 * 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
 Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
-household of its own number; 44 households are decided by name, by their people.  5,023 are linked
+household of its own number; 44 households are decided by name, by their people [and six more in the next
+entry, which the counts here leave out].  5,023 are linked
 (before: 5,011), 5,002 of them to their own number, and 1,120 are not.  (That the flag has the same two
 totals is chance: 17 linked households are flagged Non, and 17 flagged Oui are not linked.)
 
@@ -7170,14 +7171,19 @@ flagged Non 15% (236).  Two unrelated households of a grappe have 16%.  So witho
 nothing, and another number than the own one is seldom right.
 
 *Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
-number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
-it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number,
-but for 1129-6 and 1129-11 of the 16 (above).  Of the 160
-with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
-271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
-469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
-people and 60% of the 2018-19 household found, or all of it; or at least two and half of the
-list, and no other household as many.)
+number.  In 28 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
+it; 684-1).  40 are unclear and 17 fit neither: these stay linked to their own number,
+but for 1129-6 and 1129-11 of the 17 (above).  Of the 160
+with an id of their own 18 fit the stated household (17 are in the table; the other is 81-7, a man alone) and
+5 their own (144-6, 270-6 and 271-8; 469-11 and 1059-1, which have no list [1059-1 is linked in the next
+entry]).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
+(Clear, by one of two tests.  People: at least three of the 2018-19 household found within one year of birth
+and 60% of it, or all of it, and every other 2018-19 household of the grappe has fewer of its people
+found.  List: at least two of those recorded as still members have the sex and, within two years, the
+birth year of the same member number, and they are half of the list or more, and every other household of
+the grappe has fewer.  A tie fails the test it is in, not the other.  Neither: not clear, and at most one
+person found of the own number and of the stated one.  Recounted 2026-12-24; the first version of this
+entry had 27, 3, 42 and 16, and 17 of the 160, with the ties not stated.)
 
 *Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
 member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
@@ -7188,11 +7194,13 @@ them) although the people match.  Nobody is recorded as still a member in 142 li
 one year of birth.  Compared by member number (=membres__id= with 2018-19's =s01q00a=), those recorded as
 still members, most are the same families with badly recorded ages:
 
-| linked households                  | members | same sex | born within 2 years | same relation to the head |
-|------------------------------------+---------+----------+---------------------+---------------------------|
-| the 388 (375 can be compared)      |   1,179 |      96% |                 12% |                       88% |
-| all others                         |  26,563 |      97% |                 73% |                       90% |
-| a random household of the grappe   |  27,742 |      64% |                 18% |                       71% |
+| linked households                  | still members | of these compared | same sex | born within 2 years | same relation to the head |
+|------------------------------------+---------------+-------------------+----------+---------------------+---------------------------|
+| the 388 (375 can be compared)      |         1,179 |             1,176 |      96% |                 12% |                       88% |
+| all others                         |        26,563 |            26,483 |      97% |                 73% |                       90% |
+| a random household of the grappe   |        27,742 |      about 21,000 |      64% |                 18% |                       71% |
+
+The percentages are of those compared: the others have a member number that the 2018-19 list lacks.
 
 In 340 of the 375 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
 list of persons and puts question 1.01 to all of them, the interviewers' manual (EHCVM2, held in
@@ -7201,7 +7209,8 @@ tablet showed the earlier answer is stated nowhere.
 
 *The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
 today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
-two households linked to one.
+two households linked to one.  It does not notice a wrong target that keeps the counts (25-10 for 25-6): the
+tests do, by name and by the checksum of =updated_ids.json= that four of them pin.
 
 Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
 =own-number-against-flag-linked=, =other-people-not-linked= and =other-people-against-roster-not-linked=;
@@ -7226,3 +7235,75 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
+
+* 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
+
+*What the cover says.*  On all six, "interviewed in the 2018/2019 survey?" is Non (=PanelHH=), "same
+dwelling as then?" is Oui (=s00q07e=), and a 2018-19 number is stated (=s00q07f2=), without a grappe.
+Only for 196-10 is that number the one it is linked to.  =s00q07e= says little by itself: 348 of the 1,120
+covers with a Non before it say Oui.  *The survey marks the six as new.  The link rests on the people, and the
+maintainer decided it knowing this* (2026-12-24).
+
+People: sex and birth year known, now also born by 2018; matched one to one on sex and birth year,
+within one year and exactly.  "Next": exact matches of the best other 2018-19 household of the grappe.
+
+| now | 2018-19 | served id | cover states | people then, now | within 1 year | exact | next |
+|-----+---------+-----------+--------------+------------------+---------------+-------+------|
+| /passes the rule/ | | | | | | | |
+| 144-5 | 144-1 | =144001= | 9 | 14, 12 | 9 | 6 | 2 |
+| 196-10 | 196-10 | =196010= | 10 | 11, 11 | 8 | 7 | 3 |
+| 461-7 | 461-11 | =461011= | 8 | 8, 8 | 5 | 4 | 1 |
+| 781-2 | 781-4 | =781004= | 3 | 5, 5 | 4 | 4 | 1 |
+| /does not; judged the same household with the numbers hidden/ | | | | | | | |
+| 461-2 | 461-7 | =461007= | 6 | 7, 3 | 3 | 3 | 1 |
+| 1059-1 | 1059-1 | =1059001= | 8 | 6, 6 | 4 | 4 | 2 |
+
+- The weakest case has only three comparable present members.  In two cases the
+  reported birth years of spouses disagree by more than one year.
+- The roster marks everybody in 144-5 and ten people in 196-10 as "still a member", yet by member number only 7 of
+  12 and 2 of 10 have the sex and birth year (within two years) of the person who had that number in the
+  household linked to; no other household of the grappe has more than 2 and 3.  In the other four nobody is
+  marked so, and nearly everybody is "forgotten in 2018-19".
+- Nobody in 2021-22 held the six ids they get.  Today's 144-1, 461-11 and 781-4 are other households, linked to
+  nobody, and keep =EHCVM21_144001= and so on.  461-7 and 461-2 form a chain, as in the entry above.
+- *Listed, not linked, with the same covers:* four or five people, and another household comes close.
+
+| now | 2018-19 | cover states | people then, now | within 1 year | exact | next, exact | next, within 1 year |
+|-----+---------+--------------+------------------+---------------+-------+-------------+---------------------|
+| 469-11 | 469-11 | 10 | 8, 7 | 5 | 3 | 3 | 4 |
+| 536-8 | 536-6 | 8 | 7, 9 | 4 | 4 | 1 | 4 |
+| 780-6 | 780-10 | 7 | 8, 7 | 5 | 2 | 2 | 3 |
+
+*The rule* is in =Senegal/_/CONTENTS.org=, "2026-12-24 -- ten households with a new number are linked by
+their people", and in =bench/ehcvm_people_search.py=.  Every 2021-22 household without a link was
+compared with every 2018-19 list of its grappe.  Where another 2021-22 household holds the 2018-19
+number, a pass is an error:
+
+| cover: same dwelling Oui, or a grappe and number of 2018-19 stated | pairs, number held by nobody | pass | pairs, number held | pass (errors) | errors to expect in the first |
+|--------------------------------------------------------------------+------------------------------+------+--------------------+---------------+-------------------------------|
+| yes | 1,877 | 5 | 2,346 | 1 | 0.8 |
+| no | 4,324 | 3 | 4,832 | 0 | 0 |
+
+The one pass in 2,346 is a real relation: 498-4 has 13 people of 2018-19's 498-6 (26 people), which has
+split; 498-6 keeps the link.  *The limits of the rule were chosen on the same households* (18 combinations
+tried), so the true rate may be higher.  For reading with the numbers hidden, with such a cover: "yes" to 6
+of 27 pairs with a number held by nobody (these six), and to 1 of 27 with one that is held (498-4 again).
+With a cover that says nothing, one false "yes" (226-10 for 226-11).  The reader had also made the list.
+
+*Not linked, for the record.*
+- Three further pairs pass the rule but have discrepancies between the two rosters.
+  In one pair the cover reports the same dwelling.  This alone does not establish continuity.
+- Four pairs lack both the dwelling answer and a complete location and number on the cover.
+- Other small groups, competing claims to a household and possible exchanged numbers remain unresolved.
+  The maintainer did not approve any further change.
+
+| 2021-22 households | before | after |
+|--------------------+--------+-------|
+| linked to a 2018-19 household | 5,023 | 5,029 |
+| ... of its own number | 5,002 | 5,004 |
+| not linked | 1,120 | 1,114 |
+
+Registered as =Mali::panel_ids::found-by-people-linked=; =derivation_inputs= returns both rounds' rosters.
+=_/panel_ids.py= refuses a name that is not in the files, that is flagged Oui or does not say "same
+dwelling", two households on one id, and a link into another grappe.  Cost: a Mali re-warm.  Ledger:
+=.coder/ledger/2425-ehcvm-people-links.md=.

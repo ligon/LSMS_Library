@@ -5,6 +5,8 @@ those of their own number, and fourteen flagged "Oui" are linked to nobody, twel
 other people live there.  The guard of GH #536
 (no link to a number in use) gave way to what must hold: no two households linked to one.
 
+Six more, flagged "Non", are linked by their people: ``tests/test_gh2425_ehcvm_people_links.py``.
+
 ``TestCommitted`` reads the committed files and invented frames; ``TestAgainstTheFiles``
 (``requires_s3``) recounts who matches whom in the raw rosters and reads the served tables.
 """
@@ -28,7 +30,7 @@ PEOPLE_KEY = "Mali::panel_ids::linked-by-people-not-number"
 FLAG_KEY = "Mali::panel_ids::own-number-against-flag-linked"
 OTHER_KEY = "Mali::panel_ids::other-people-not-linked"
 STILL_KEY = "Mali::panel_ids::other-people-against-roster-not-linked"
-LINKED = 5023
+LINKED = 5029
 
 # (grappe, number now): (number then, people of 2018-19 found again within one year of birth,
 # in the same year, people then, of today's pre-loaded list how many are that household's, list).
@@ -46,6 +48,8 @@ AGAINST_FLAG = {
     (271, 8): (8, 3, 3, 6, 3, 4), (1225, 4): (4, 4, 4, 4, 4, 4), (1225, 6): (6, 3, 0, 4, 3, 3),
     (1226, 5): (5, 4, 2, 4, 4, 4), (1229, 4): (4, 6, 2, 11, 6, 6), (1229, 6): (6, 7, 2, 15, 6, 7)}
 NOT_LINKED = {(684, 1), (1084, 12)}
+#: now: number then.  Flagged "Non", found by comparing the people.
+FOUND = {(144, 5): 1, (196, 10): 10, (461, 7): 11, (781, 2): 4, (461, 2): 7, (1059, 1): 1}
 # {(grappe, number): (people then, people now, of today's how many are coded forgotten, how many
 # new; matches within one, five and ten years of birth)}.  Nobody is recorded as still a member.
 OTHER = {
@@ -60,7 +64,8 @@ def _id(grappe, number, prefix=""):
     return f"{prefix}{grappe}{number:03d}"
 
 
-MOVED = {_id(*k, RAW): _id(k[0], v[0]) for k, v in PEOPLE.items()}
+MOVED = {_id(*k, RAW): _id(k[0], v[0]) for k, v in PEOPLE.items()} | {
+    _id(*k, RAW): _id(k[0], v) for k, v in FOUND.items() if k[1] != v}
 
 
 def _committed():
@@ -106,7 +111,7 @@ class TestCommitted:
         updated, links = _committed()
         assert updated[NEW] == links and len(links) == LINKED
         assert {k: v for k, v in links.items() if k != RAW + v} == MOVED
-        assert {_id(*k, RAW) for k in AGAINST_FLAG} <= set(links)
+        assert {_id(*k, RAW) for k in set(AGAINST_FLAG) | set(FOUND)} <= set(links)
         assert not {_id(*k, RAW) for k in NOT_LINKED | set(OTHER) | set(STILL) | {(1145, 12), (244, 8), (705, 2), (515, 12)}} & set(links)
         assert all(not updated[w] for w in ("2014-15", "2017-18", OLD))
         assert all(k.startswith(RAW) and not v.startswith(RAW) for k, v in links.items())
@@ -125,7 +130,8 @@ class TestCommitted:
         raw = lambda *ks: [_id(*k, RAW) for k in ks]
         for ids in (raw((740, 9)), raw((740, 10)), raw((740, 9), (740, 10)), raw((105, 9)),
                     raw((105, 9), (105, 12)), raw((112, 1), (112, 9)), raw((309, 8), (309, 9)),
-                    raw((1145, 10), (1145, 12)), raw((1084, 10), (1084, 12)), sorted(MOVED)):
+                    raw((1145, 10), (1145, 12)), raw((1084, 10), (1084, 12)), raw((461, 2), (461, 7)),
+                    raw((461, 7), (461, 11)), sorted(MOVED)):
             want = [MOVED.get(k, k) for k in ids]
             once = id_walk(frame(ids), updated)
             assert got(once) == want
@@ -186,8 +192,8 @@ class TestCommitted:
                                         **dict.fromkeys(NOT_LINKED)}
         assert gen.OWN_AGAINST_FLAG == set(AGAINST_FLAG)
         assert gen.OTHER_PEOPLE == set(OTHER) and gen.OTHER_PEOPLE_STILL_THERE == set(STILL)
-        assert gen.EXPECTED == {"linked": LINKED, "by_people": 21, "against_flag": 9, "other_people": 12,
-                                "not_confirmed": 2}
+        assert gen.EXPECTED == {"linked": LINKED, "by_people": 21, "against_flag": 9, "found_by_people": 6,
+                                "other_people": 12, "not_confirmed": 2}
 
     def test_the_registry(self):
         from lsms_library.derivations import derivation_records
@@ -215,7 +221,8 @@ class TestAgainstTheFiles:
         assert {RAW + k: v for k, v in links.items()} == _committed()[1] and not_confirmed == 2
         flag = covers[1].set_index([covers[1]["grappe"].astype(int), covers[1]["menage"].astype(int)])["PanelHH"]
         assert Counter(flag[k] for k in PEOPLE) == {"Oui": 13, "Non": 8}
-        assert {flag[k] for k in AGAINST_FLAG} == {"Non"} and {flag[k] for k in NOT_LINKED | set(OTHER) | set(STILL)} == {"Oui"}
+        assert {flag[k] for k in AGAINST_FLAG} == {"Non"} == {flag[k] for k in FOUND}
+        assert {flag[k] for k in NOT_LINKED | set(OTHER) | set(STILL)} == {"Oui"}
 
     def test_what_the_cover_states(self, covers):
         """The counts in the generator's header."""
@@ -274,8 +281,8 @@ class TestAgainstTheFiles:
             1: ((1, 1977), (2, 1974)), 6: ((1, 2000), (1, 2006))}
 
     def test_who_is_still_a_member_of_the_linked(self, rosters):
-        """142 linked households have nobody recorded as still a member; in ten of them, and in 388
-        of all linked ones, nobody matches."""
+        """146 linked households have nobody recorded as still a member (142 before the six of FOUND);
+        in ten of them, and in 388 of all linked ones, nobody matches."""
         _, links = _committed()
         old, new = rosters
         bare = {_id(int(g), int(m)): (int(g), int(m)) for f in rosters
@@ -286,7 +293,48 @@ class TestAgainstTheFiles:
         nobody = {k for k, v in links.items() if not _fits(
             _people(then[bare[v]], bare[v], 2018),
             _people(now[bare[k.removeprefix(RAW)]], bare[k.removeprefix(RAW)], 2021))}
-        assert (len(silent), len(nobody), len(silent & nobody)) == (142, 388, 10)
+        assert (len(silent), len(nobody), len(silent & nobody)) == (146, 388, 10)
+
+    def test_the_248_that_state_another_number(self, rosters, covers):
+        """The rule of ``CONTENTS.org`` ("Clear, by one of two tests"), on both numbers of each."""
+        old, new = rosters
+        keys = lambda f: zip(f["grappe"].astype(int), f["menage"].astype(int))
+        then, now = ({k: _people(f, k, year) for k, f in frame.groupby(["grappe", "menage"])}
+                     for frame, year in ((old, 2018), (new, 2021)))
+        born = lambda f, year: pd.to_numeric(f["s01q03c"], errors="coerce").where(
+            lambda b: b.between(1900, 2022), year - f["s01q04a"])
+        was = {(*k, n): v for k, n, *v in zip(keys(old), old["s01q00a"], old["s01q01"], born(old, 2018))}
+        listed = {k: [] for k in now}
+        on = new[new["s01q00aa"].eq(1)]
+        for k, *v in zip(keys(on), on["membres__id"], on["s01q01"], born(on, 2021)):
+            listed[k].append(v)
+
+        def of_the_list(k, target):
+            pairs = [(was.get((*target, n), (0, 0)), (sex, year)) for n, sex, year in listed[k]]
+            return sum(a[0] == b[0] and abs(a[1] - b[1]) <= 2 for a, b in pairs)
+
+        def clear(k, target):
+            if target not in then:
+                return False
+            others = [m for m in then if m[0] == target[0] and m != target]
+            people, on_list = _fits(then[target], now[k]), of_the_list(k, target)
+            return (((people >= 3 and people >= .6 * len(then[target])) or people == len(then[target]))
+                    and all(_fits(then[m], now[k]) < people for m in others)) or (
+                on_list >= 2 and 2 * on_list >= len(listed[k])
+                and all(of_the_list(k, m) < on_list for m in others))
+        c, got = covers[1], {True: Counter(), False: Counter()}
+        for k, flag, grappe, number in zip(keys(c), c["PanelHH"], c["s00q07f1"], c["s00q07f2"]):
+            if number != number or number == k[1]:
+                continue
+            stated = (k[0] if grappe != grappe else int(grappe), int(number))
+            # Linked before GH #2425: flagged, no grappe beside the other number, own number in 2018-19.
+            held = flag == "Oui" and grappe != grappe and k in then
+            found = [name for name, m in (("own", k), ("stated", stated)) if clear(k, m)]
+            most = max(_fits(then.get(m, []), now[k]) for m in (k, stated))
+            got[held][found[0] if found else "unclear" if most > 1 else "neither"] += 1
+            assert len(found) < 2, k
+        assert got == {True: {"own": 28, "stated": 3, "unclear": 40, "neither": 17},
+                       False: {"own": 5, "stated": 18, "unclear": 68, "neither": 69}}
 
     @pytest.mark.parametrize("key, names", [
         (PEOPLE_KEY, set(PEOPLE) | NOT_LINKED), (FLAG_KEY, set(AGAINST_FLAG)), (OTHER_KEY, set(OTHER)),

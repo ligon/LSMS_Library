@@ -49,11 +49,16 @@ where the people decide (maintainer, 2026-12-24):
    another: the people settle it for few of these.  Left out are 244-8 and 705-2, whose cover
    states another number and its grappe, which the people do not confirm; and 515-12, whose
    own number has no 2018-19 household.
+5. ``FOUND_BY_PEOPLE``: six more flagged ``'Non'`` have the people of a 2018-19 household that
+   nobody was linked to, two of them of their own number.  The cover says "not interviewed in
+   2018/2019" of all six, and "same dwelling" (``s00q07e``); the number it states is the one
+   they are linked to for 196-10 only.  The link rests on the people, and the maintainer decided it
+   knowing this (2026-12-24).  They were found by comparing the people of every household
+   without a link (``_/CONTENTS.org`` has the rule, and how often it is wrong).
 
-So 5,023 households are linked, 5,002 of them under their own number, and 1,120 are not.  (The
-flag has the same totals, 5,023 ``'Oui'`` and 1,120 ``'Non'``.  That is chance: 17 linked ones are
-flagged ``'Non'``, and 17 flagged ``'Oui'`` are not linked.)  No two may be linked
-to one 2018-19 household; that is all the script has to check.  (Until 2026-12-24 it also
+So 5,029 households are linked, 5,004 of them under their own number, and 1,114 are not.  (23
+linked ones are flagged ``'Non'``, and 17 flagged ``'Oui'`` are not linked.)  No two may be linked
+to one 2018-19 household, and none to one of another grappe.  (Until 2026-12-24 it also
 left out every link to a number that is in use in 2021-22, GH #536.  Since GH #1494 every
 raw 2021-22 id has a prefix, so such a link cannot collide with the household that has the
 number today.)
@@ -107,9 +112,21 @@ OTHER_PEOPLE = frozenset({(27, 10), (95, 4), (423, 11), (630, 12), (668, 9), (68
 #: The same, although the roster records two of 2018-19 as still members (maintainer, same day).
 OTHER_PEOPLE_STILL_THERE = frozenset({(45, 2)})
 
-#: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
-EXPECTED = {'linked': 5023, 'by_people': 21, 'against_flag': 9, 'other_people': 12,
-            'not_confirmed': 2}
+#: Flagged ``'Non'``, but their people are a 2018-19 household's that nobody was linked to (maintainer,
+#: same day): ``{(grappe, menage) now: (grappe, menage) then}``, the strongest evidence first.
+FOUND_BY_PEOPLE = {
+    # Passes the written rule (bench/ehcvm_people_search.py, _/CONTENTS.org).
+    'passes_rule': {(144, 5): (144, 1), (196, 10): (196, 10), (461, 7): (461, 11),
+                    (781, 2): (781, 4)},
+    # Does not, but judged the same household by a reader to whom the numbers were not shown.
+    'read_unseen': {(461, 2): (461, 7), (1059, 1): (1059, 1)},
+}
+
+#: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).  They do not
+#: see a wrong target that keeps them (25-10 for 25-6): the tests, and the checksum of ``updated_ids.json``
+#: they pin, do.
+EXPECTED = {'linked': 5029, 'by_people': 21, 'against_flag': 9, 'found_by_people': 6,
+            'other_people': 12, 'not_confirmed': 2}
 
 
 def _canonical_i(grappe, menage) -> str | None:
@@ -144,6 +161,18 @@ def own_number_against_flag(cover_21) -> dict[str, str]:
     return {i: i for i in (_canonical_i(*k) for k in sorted(OWN_AGAINST_FLAG)) if i in current}
 
 
+def found_by_people(cover_21) -> dict[str, str]:
+    """``{bare 2021-22 id: 2018-19 id}`` of the households flagged ``'Non'`` that are linked to
+    the household whose people they have.
+
+    Registered function of ``Mali::panel_ids::found-by-people-linked``.
+    """
+    current = _bare_ids(cover_21)
+    named = {_canonical_i(*now): _canonical_i(*then)
+             for group in FOUND_BY_PEOPLE.values() for now, then in group.items()}
+    return {now: then for now, then in named.items() if now in current}
+
+
 def _not_linked(cover_21, names) -> dict[str, None]:
     current = _bare_ids(cover_21)
     return {i: None for i in (_canonical_i(*k) for k in sorted(names)) if i in current}
@@ -170,6 +199,7 @@ def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
     baseline_ids = _bare_ids(cover_18)
     named, against = linked_by_people(cover_21), own_number_against_flag(cover_21)
     others = other_people(cover_21) | other_people_still_there(cover_21)
+    found = found_by_people(cover_21)
     links: dict[str, str] = {}
     not_confirmed = 0
     for _, row in cover_21.iterrows():
@@ -187,6 +217,10 @@ def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
             if panel:
                 raise AssertionError(f'{cur} is named as flagged Non, and is flagged Oui')
             prev = cur
+        elif cur in found:
+            if panel or str(row['s00q07e']).strip() != 'Oui':
+                raise AssertionError(f'{cur} is named as flagged Non in the same dwelling, and is not')
+            prev = found[cur]
         elif not panel:
             continue
         elif (pd.notna(row['s00q07f1']) and pd.notna(row['s00q07f2'])
@@ -200,9 +234,22 @@ def crosswalk(cover_18, cover_21) -> tuple[dict[str, str], int]:
     # What must hold (it replaces the GH #536 guard; see the header).
     if len(set(links.values())) != len(links):
         raise AssertionError('two 2021-22 households are linked to one 2018-19 household')
-    if not {k: v for k, v in (named | against).items() if v}.items() <= links.items():
+    if not {k: v for k, v in (named | against | found).items() if v}.items() <= links.items():
         raise AssertionError('the 2018-19 household of a household linked by name does not exist')
+    away = {now: then for names in (LINKED_BY_PEOPLE, *FOUND_BY_PEOPLE.values())
+            for now, then in names.items() if then and then[0] != now[0]}
+    if away:
+        raise AssertionError(f'a household is linked by its people to one of another grappe: {away}')
     return links, not_confirmed
+
+
+def check_names(cover_21):
+    """Raise AssertionError if a household named in this script is not in 2021-22."""
+    named = {k for names in (LINKED_BY_PEOPLE, OWN_AGAINST_FLAG, OTHER_PEOPLE, OTHER_PEOPLE_STILL_THERE,
+                             *FOUND_BY_PEOPLE.values()) for k in names}
+    absent = {_canonical_i(*k) for k in named} - _bare_ids(cover_21)
+    if absent:
+        raise AssertionError(f'named in this script, but no 2021-22 household: {sorted(absent)}')
 
 
 def _sources():
@@ -247,6 +294,17 @@ def inputs_own_number_against_flag():
     return _inputs(OWN_AGAINST_FLAG, OWN_AGAINST_FLAG)
 
 
+def inputs_found_by_people():
+    """Registered inputs: the six households of ``FOUND_BY_PEOPLE`` in 2021-22, and in 2018-19 those
+    they are linked to.  One computed column: ``evidence``, the group of ``FOUND_BY_PEOPLE``."""
+    pairs = [(now, then, name) for name, group in FOUND_BY_PEOPLE.items() for now, then in group.items()]
+    rows = _inputs([p[0] for p in pairs], [p[1] for p in pairs])
+    group = {OLD: {then: name for _, then, name in pairs}, NEW: {now: name for now, _, name in pairs}}
+    rows['evidence'] = [group[t][int(g), int(m)] for t, g, m in
+                        zip(rows.index.get_level_values('t'), rows['grappe'], rows['menage'])]
+    return rows
+
+
 def inputs_other_people():
     """Registered inputs: the eleven households of ``OTHER_PEOPLE`` in both rounds."""
     return _inputs(OTHER_PEOPLE, OTHER_PEOPLE)
@@ -280,9 +338,11 @@ def write(links):
 if __name__ == '__main__':
     cover_18, cover_21 = _sources()
     links, not_confirmed = crosswalk(cover_18, cover_21)
+    check_names(cover_21)
     counts = {'linked': len(links),
               'by_people': sum(then is not None for then in linked_by_people(cover_21).values()),
               'against_flag': len(own_number_against_flag(cover_21)),
+              'found_by_people': len(found_by_people(cover_21)),
               'other_people': len(other_people(cover_21) | other_people_still_there(cover_21)),
               'not_confirmed': not_confirmed}
     if counts != EXPECTED:
@@ -291,4 +351,5 @@ if __name__ == '__main__':
                              f'before updating EXPECTED')
     write(links)
     print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked ({counts['by_people']} by "
-          f"their people to another number, {counts['against_flag']} against the flag), {counts['other_people']} not linked by name")
+          f"their people to another number, {counts['against_flag'] + counts['found_by_people']} "
+          f"against the flag), {counts['other_people']} not linked by name")

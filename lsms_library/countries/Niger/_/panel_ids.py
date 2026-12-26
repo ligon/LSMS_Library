@@ -91,9 +91,16 @@ repeat AND at least one earlier member remains.
     (maintainer, 2026-12-24): (456, 24) is 2018-19's (456, 8), and (464, 23) is
     (464, 7).  The cover says interviewed in 2018/19 (``s00q07d``), same dwelling
     (``s00q07e``) and names the old number, and every member matches.
-    ``Niger::panel_ids::recorded-number-against-flag-linked``.
+    ``Niger::panel_ids::recorded-number-against-flag-linked``;
+  - three more unflagged ones are linked by their people alone, against everything the
+    cover says of the household but "same dwelling" (``s00q07e``): 221-18 is 2018-19's
+    (221, 9), 221-19 is (221, 3) and 221-20 is (221, 12).  The cover says not panel, not
+    interviewed in 2018/2019, "ménage de remplacement"; the maintainer decided it knowing this
+    (2026-12-24).  They were found by comparing the people of every household without a link
+    (``FOUND_BY_PEOPLE``; ``_/CONTENTS.org`` has the rule, and how often it is wrong).
+    ``Niger::panel_ids::found-by-people-linked``.
 
-So 5,028 households are linked and 29 are not.  The cover records the 2018-19 number exactly where the household says it is in
+So 5,031 households are linked and 29 flagged ones are not.  The cover records the 2018-19 number exactly where the household says it is in
 the same dwelling (``s00q07e`` = Oui): 4,589 of 4,589, and on none of the 466
 others (330 Non, 136 blank).  Where a flagged household records it, it equals the
 current number.  So a missing number says "moved, or not answered", not "no link".
@@ -242,10 +249,20 @@ LINKED_BY_PEOPLE = {(95, 11): (95, 4), (104, 2): (104, 10), (104, 10): None,
 #: (maintainer, 2026-12-24): none of the people is one of the 2018-19 household's.
 OTHER_PEOPLE = ((100, 10),)
 
+#: 2021-22 households without the flag whose people are a 2018-19 household that nobody was
+#: linked to, by name (maintainer, 2026-12-24): ``{2021-22 key: 2018-19 key}``, the strongest
+#: evidence first.
+FOUND_BY_PEOPLE = {
+    # Passes the written rule (bench/ehcvm_people_search.py, _/CONTENTS.org).
+    'passes_rule': {(221, 18): (221, 9)},
+    # Does not, but judged the same household by a reader to whom the numbers were not shown.
+    'read_unseen': {(221, 19): (221, 3), (221, 20): (221, 12)},
+}
+
 #: The counts of the release this crosswalk was ruled on (``__main__`` refuses another).
 EXPECTED = {'by_people': 3, 'recorded': 4563, 'same_number': 460, 'against_flag': 2,
             'all_preloaded_left': 26, 'no_preloaded_roster': 1, 'displaced': 1,
-            'other_people': 1, 'not_panel': 1565, 'linked': 5028}
+            'other_people': 1, 'found_by_people': 3, 'not_panel': 1562, 'linked': 5031}
 
 
 def _keys(frame, columns=('grappe', 'menage')):
@@ -311,6 +328,15 @@ def other_people(cover_21):
     return {k for k in _keys(cover_21) if k in OTHER_PEOPLE}
 
 
+def found_by_people(cover_21):
+    """``{2021-22 key: 2018-19 key}`` of the households without the flag that are linked by name.
+
+    Registered function of ``Niger::panel_ids::found-by-people-linked``.
+    """
+    named = {now: then for group in FOUND_BY_PEOPLE.values() for now, then in group.items()}
+    return {k: named[k] for k in _keys(cover_21) if k in named}
+
+
 def classify(baseline_keys, cover_21, roster_21):
     """``{class: {2021-22 key: its 2018-19 key, or None}}`` for the whole 2021-22 cover."""
     _require(cover_21[['grappe', 'menage']].notna().all(axis=None)
@@ -319,17 +345,18 @@ def classify(baseline_keys, cover_21, roster_21):
     old, left = set(baseline_keys), all_preloaded_left(roster_21)
     blank = no_preloaded_roster(cover_21, roster_21)
     renumbered, named = recorded_against_flag(cover_21), linked_by_people(cover_21)
-    others = other_people(cover_21)
+    others, found = other_people(cover_21), found_by_people(cover_21)
+    dwelling = cover_21['s00q07e'].astype(str).str.strip().eq('Oui')
     recorded = cover_21['s00q07f1'].notna() & cover_21['s00q07f2'].notna()
     flag = cover_21['PanelHH'].astype(str).str.strip().eq(PANEL)
     out = {c: {} for c in ('by_people', 'recorded', 'same_number', 'against_flag', *UNLINKED,
-                           'not_panel')}
-    for key, prev, panel, has in zip(
+                           'found_by_people', 'not_panel')}
+    for key, prev, panel, has, same in zip(
             _keys(cover_21),
             _keys(cover_21.assign(f1=cover_21['s00q07f1'].where(recorded, cover_21['grappe']),
                                   f2=cover_21['s00q07f2'].where(recorded, cover_21['menage'])),
                   ('f1', 'f2')),
-            flag, recorded):
+            flag, recorded, dwelling):
         if key in named:
             _require(panel and key not in left | blank,
                      f'{key}, linked by name, is not flagged panel or has lost its whole 2018-19 list')
@@ -338,6 +365,11 @@ def classify(baseline_keys, cover_21, roster_21):
             _require(panel and key not in left | blank,
                      f'{key}, not linked by name, is not flagged panel or has lost its whole 2018-19 list')
             out['other_people'][key] = None
+        elif key in found:
+            _require(not panel and same and key in blank and key not in old,
+                     f'{key}, linked by name, is flagged panel, has a 2018-19 list or number, or does '
+                     f'not say "same dwelling"')
+            out['found_by_people'][key] = found[key]
         elif key in renumbered:
             _require(prev in old and key not in left | blank,
                      f'{key} records {prev}, which is no 2018-19 household, or keeps no member of it')
@@ -367,7 +399,7 @@ def ehcvm_crosswalk(baseline_keys, cover_21, roster_21):
     """``(links, own, baseline, current, counts)``: ``{raw 2021-22 id: 2018-19 id}``,
     ``{raw id: own id}`` of the 29, the raw ids of each wave, the counts per class."""
     classes = classify(baseline_keys, cover_21, roster_21)
-    to = {k: v for c in ('by_people', 'recorded', 'same_number', 'against_flag')
+    to = {k: v for c in ('by_people', 'recorded', 'same_number', 'against_flag', 'found_by_people')
           for k, v in classes[c].items()}
     links = {_id(k): _id(to[k]) for k in _keys(cover_21) if k in to}
     own = {_id(k): PREFIX + _id(k)[len(RAW_PREFIX):] for k in _keys(cover_21)
@@ -386,9 +418,10 @@ def check(links, own, baseline, current):
              'a raw id is not E_ and digits')
     _require(set(links) | set(own) <= cur and not set(links) & set(own),
              'a crosswalk key is no 2021-22 household, or is both linked and unlinked')
-    named = {_id(k): _id(v) for k, v in LINKED_BY_PEOPLE.items() if v and _id(k) in cur}
+    by_name = [kv for names in (LINKED_BY_PEOPLE, *FOUND_BY_PEOPLE.values()) for kv in names.items()]
+    named = {_id(k): _id(v) for k, v in by_name if v and _id(k) in cur}
     _require(named.items() <= links.items(), 'a household is not linked to the one its people are')
-    _require(all(v is None or k[0] == v[0] for k, v in LINKED_BY_PEOPLE.items()),
+    _require(all(v is None or k[0] == v[0] for k, v in by_name),
              'a household is linked by its people to one of another grappe')
     _require(all(k == v or k in named or v not in cur and k not in base for k, v in links.items()),
              'a link to another number: its target is a 2021-22 raw id, or its own number is a 2018-19 id')
@@ -401,6 +434,13 @@ def check(links, own, baseline, current):
     stray = (served - set(links.values())) & base
     _require(not stray, f'{len(stray)} 2021-22 households outside the crosswalk are served '
                         f'under a 2018-19 id: {sorted(stray)[:5]}')
+
+
+def check_names(current):
+    """Raise AssertionError if a household named in this script is not in 2021-22."""
+    absent = {_id(k) for names in (LINKED_BY_PEOPLE, OTHER_PEOPLE, *FOUND_BY_PEOPLE.values())
+              for k in names} - set(current)
+    _require(not absent, f'named in this script, but no 2021-22 household: {sorted(absent)}')
 
 
 def _sources():
@@ -421,7 +461,7 @@ def _inputs(name):
     rows = roster_21[[k in wanted for k in _keys(roster_21)]].copy()
     cover = cover_21.set_index(pd.Index(_keys(cover_21), tupleize_cols=False))
     keys = _keys(rows)
-    for col in ('PanelHH', 's00q07d', 's00q07e', 's00q07f1', 's00q07f2'):
+    for col in ('PanelHH', 's00q07d', 's00q07e', 's00q07f1', 's00q07f2', 's00q08'):
         rows[col] = cover[col].reindex(pd.Index(keys, tupleize_cols=False)).to_numpy()
     head = rows[rows['s01q02'].eq(1) & rows['s01q00aa'].ne(GONE)]
     head = dict(zip(_keys(head), head['s01q00d']))
@@ -464,6 +504,18 @@ def inputs_other_people():
     return pd.concat([_roster_18(set(OTHER_PEOPLE)), _inputs('other_people')])
 
 
+def inputs_found_by_people():
+    """Registered inputs: the 2021-22 rosters of 221-18, 221-19 and 221-20, and the 2018-19
+    rosters of the households they are linked to.  A second computed column, ``evidence``,
+    is the group of ``FOUND_BY_PEOPLE``."""
+    group = {_id(k): name for name, names in FOUND_BY_PEOPLE.items()
+             for pair in names.items() for k in pair}
+    rows = pd.concat([_roster_18({v for names in FOUND_BY_PEOPLE.values() for v in names.values()}),
+                      _inputs('found_by_people')])
+    rows['evidence'] = [group[i] for i in rows.index.get_level_values('i')]
+    return rows
+
+
 def _roster_18(keys):
     """The 2018-19 ``s01`` rows of the households ``keys``, at ``(t, i)``."""
     then = _read('2018-19/Data/s01_me_ner2018.dta', convert_categoricals=False)
@@ -494,8 +546,7 @@ if __name__ == '__main__':
     ecvma = ecvma_links()
     links, own, baseline, current, counts = ehcvm_crosswalk(*_sources())
     check(links, own, baseline, current)
-    absent = {_id(k) for k in (*LINKED_BY_PEOPLE, *OTHER_PEOPLE)} - set(current)
-    _require(not absent, f'named in this script, but no 2021-22 household: {sorted(absent)}')
+    check_names(current)
     _require(counts == EXPECTED,
              f'the release no longer gives the counts the crosswalk was ruled on: {counts} '
              f'against {EXPECTED}; review the rule (_/CONTENTS.org) before updating EXPECTED')
@@ -503,5 +554,6 @@ if __name__ == '__main__':
     print(f"ECVMA 2014-15 → 2011-12: {len(ecvma)} households linked")
     print(f"EHCVM 2021-22 → 2018-19: {len(links)} households linked "
           f"({counts['same_number']} by their own number alone, {counts['by_people']} by their "
-          f"people, {counts['against_flag']} against the panel flag), {len(own)} not linked and "
+          f"people, {counts['against_flag'] + counts['found_by_people']} against the panel flag), "
+          f"{len(own)} not linked and "
           f"given an id of their own")
