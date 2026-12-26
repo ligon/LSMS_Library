@@ -16,6 +16,8 @@ same too, so is the use (``use-in-both-seasons``).
 And one of GH #2475: a 2011-12 quantity bought that is the code of the line's unit, or 99, is
 missing (``unit-code-as-quantity-bought``).
 
+The 14 verified uses of 99 are missing under ``quantity-used-99-unknown``.
+
 ``TestConfig`` and ``TestSynthetic`` read no survey file.  ``TestReleased`` (``requires_s3``)
 recomputes every served line of both rounds from the released files, read natively and
 without the builder.
@@ -78,6 +80,9 @@ ANOTHER_SEED_ON_THE_SAME_LINE = [
 CODE = 'Niger::plot_inputs::unit-code-as-quantity-bought'
 # section -> quantities bought that are the unit's code, that are 99, and that BOTH withholds already.
 UNIT_CODES = {'2C': (388, 0, 38), '3C': (202, 13, 0)}
+USED = 'Niger::plot_inputs::quantity-used-99-unknown'
+# Used lines reporting 99 in 5a, counted independently in each release.
+SAY_99 = {'2C': 1, '3C': 13}
 # The 2014-15 unit codes as `u` serves them (AS02CQ05B, AS02CQ08B: the same nine labels).
 UNITS = {1: 'Kg', 2: 'Gramme', 3: 'Tiya', 4: 'Tas', 5: 'Litre', 6: 'Sachet',
          7: 'Charrette asine', 8: 'Charrette bovine', 9: 'Sac'}
@@ -111,7 +116,7 @@ class TestConfig:
 
     @pytest.mark.parametrize('key,columns', [
         (BOTH, ['Quantity_purchased', 'Value_purchased']), (USE, ['Quantity']),
-        (CODE, ['Quantity_purchased'])])
+        (CODE, ['Quantity_purchased']), (USED, ['Quantity'])])
     def test_the_withheld_answers_are_registered(self, monkeypatch, key, columns):
         from lsms_library.derivations import derivation_records
         entry = derivation_records('Niger')[key]
@@ -280,6 +285,53 @@ class TestSynthetic:
                            (dict(q08a=99, q03=2), False), (dict(q08a=None, q05b=None), False)]:
             assert derive(self._filed(section, **case), section).to_dict() == {40: want}, case
 
+    @pytest.mark.parametrize('section', ['2C', '3C'])
+    def test_the_review_covers_exactly_the_approved_set_of_answers(self, monkeypatch, section):
+        niger = _niger(monkeypatch)
+        prefix = niger._ECVMA_2011_INPUTS[section][0]
+        make = self._filed
+        approved = pd.concat([make(section, q05a=99), make(section, hid=8, q05a=99, q07=2,
+                                                         q08a=None, q08b=None)], ignore_index=True)
+        derive = niger.derive_quantity_used_99
+        with pytest.raises(AssertionError, match='released lines changed'):
+            derive(approved, section)
+        monkeypatch.setitem(niger._ECVMA_2011_USED_99_SHA256, section, niger._used_99_digest(approved, section))
+        sample = pd.concat([approved, make(section, q05a=98), make(section, q05a=99, q03=2),
+                            make(section, q05a=None)], ignore_index=True)
+        assert derive(sample, section).tolist() == [True, True, False, False, False]
+        assert derive(sample.iloc[::-1].astype('Int64'), section).tolist() == [False, False, False, True, True]
+        # Changing one operand must fail even when the number of candidates stays fixed.
+        for column in approved:
+            altered = approved.copy()
+            altered.loc[0, column] += 1
+            with pytest.raises(AssertionError, match='released lines changed'):
+                derive(altered, section)
+        extra = make(section, hid=9, q05a=99)
+        for drift in [approved.iloc[1:], pd.concat([approved, extra]), pd.concat([approved, approved])]:
+            with pytest.raises(AssertionError, match='released lines changed'):
+                derive(drift, section)
+        zero = approved.copy()
+        zero.loc[1, prefix + '08b'] = 0
+        with pytest.raises(AssertionError, match='released lines changed'):
+            derive(zero, section)
+
+    @pytest.mark.parametrize('section', ['2C', '3C'])
+    def test_the_two_quantities_have_separate_keys_and_keep_the_payment(self, monkeypatch, section):
+        niger = _niger(monkeypatch)
+        other = {'2C': '3C', '3C': '2C'}[section]
+        filed = {section: self._filed(section, q05a=99, q08a=99), other: self._filed(other, q08b=1)}
+        monkeypatch.setitem(niger._ECVMA_2011_USED_99_SHA256, section,
+                            niger._used_99_digest(filed[section], section))
+        got = niger.ecvma_2011_input_rulings(filed['2C'], filed['3C'])[section]
+        assert [k for k, lines in got.items() if lines.any()] == [CODE, USED]
+        served = niger.withhold_ecvma_2011_answers(pd.DataFrame(
+            {'Quantity': [99., 99], 'Quantity_purchased': [99., 5], 'Value_purchased': [300., 300]}),
+            {k: [bool(lines.any()), False] for k, lines in got.items()})
+        assert served['Quantity'].isna().tolist() == [True, False]
+        assert served['Quantity_purchased'].isna().tolist() == [True, False]
+        assert served['Value_purchased'].tolist() == [300, 300]
+        assert served['Derivation'].fillna('').tolist() == [f'{USED}+{CODE}', '']
+
     def test_the_seasons_come_before_the_unit_code(self, monkeypatch):
         niger = _niger(monkeypatch)
         rainy, dry = (self._filed(s, q08a=6) for s in ('2C', '3C'))
@@ -373,11 +425,12 @@ class TestReleased:
                      if r.used == 1 and r.qb > 0 and r.paid > 0 else (None, None) for r in lines.itertuples()]
             lines['moved'] = [there is not None and there[:2] == here[:2] for there, here in pairs]
             lines['twice'] = [there is not None and there == here for there, here in pairs]
-        lines['code'] = lines['n99'] = False
+        lines['code'] = lines['n99'] = lines['u99'] = False
         if wave == '2011-12':
             lines['code'] = (lines['used'].eq(1) & lines['paid'].gt(0) & lines['paid'].ne(code)
                              & lines['q'].gt(0) & lines['qb'].eq(lines['unit']) & lines['qb'].ne(lines['q']))
             lines['n99'] = lines['used'].eq(1) & lines['qb'].eq(99)
+            lines['u99'] = lines['used'].eq(1) & lines['q'].eq(99)
         out = served.reset_index()
         out = out[out['input_obs'].str.contains(f'/{name}@dvc:', regex=False)]
         out = out.assign(slot=out['input_obs'].str.rsplit('=', n=1).str[1].astype(int))
@@ -400,7 +453,7 @@ class TestReleased:
         want = {}
         for r in lines[lines['used'].eq(1)].itertuples():
             coded = r.q in used or (section == '2C' and (r.hh, r.q) == ('15312', 998))
-            value = (None if coded or r.twice else _number(r.q),
+            value = (None if coded or r.twice or r.u99 else _number(r.q),
                      {1: True, 2: False}.get(r.bought),
                      None if r.qb in bought or r.moved or r.code or r.n99 else _number(r.qb),
                      None if r.paid == code or r.moved else _number(r.paid))
@@ -413,8 +466,11 @@ class TestReleased:
         assert set(got) == set(want)
         if section != '2014-15':
             key = {(r.i, r.slot): r.Derivation for r in out.itertuples() if pd.notna(r.Derivation)}
-            assert key == {(r.i, r.slot): f'{BOTH}+{USE}' if r.twice else BOTH if r.moved else CODE
-                           for r in lines[lines['moved'] | lines['code'] | lines['n99']].itertuples()}
+            assert key == {(r.i, r.slot): f'{BOTH}+{USE}' if r.twice else BOTH if r.moved else '+'.join(
+                               [USED] * r.u99 + [CODE] * (r.code or r.n99))
+                           for r in lines[lines[['moved', 'code', 'n99', 'u99']].any(axis=1)].itertuples()}
+            says = lines[lines['used'].eq(1) & lines['q'].eq(99)]
+            assert len(says) == SAY_99[section]
             assert (int(lines['code'].sum()), int(lines['n99'].sum()),
                     int((lines['code'] & lines['moved']).sum())) == UNIT_CODES[section]
             twice = lines[lines['twice']]
@@ -554,7 +610,8 @@ class TestReleased:
         """derivation_inputs gives the filed numbers; with the 38 that BOTH withholds, all 603."""
         import lsms_library as ll
         served = _served('2011-12')[0].reset_index()
-        rows = served[served['Derivation'].eq(CODE).fillna(False)].set_index(['t', 'i', 'input_obs'])
+        rows = served[served['Derivation'].str.contains(CODE, regex=False).fillna(False)].set_index(
+            ['t', 'i', 'input_obs'])
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             filed = ll.Country('Niger').derivation_inputs(CODE)
@@ -562,13 +619,50 @@ class TestReleased:
         assert filed.index.is_unique and filed.index.sort_values().equals(rows.index.sort_values())
         assert (filed['as02cq08a'].count(), filed['as03cq08a'].count()) == (350, 215)
         assert rows['Quantity_purchased'].isna().all() and rows['Value_purchased'].gt(0).all()
-        assert rows['Quantity'].notna().all() and rows['Purchased'].all()
+        assert rows['Purchased'].all()
+        assert rows['Quantity'].isna().equals(rows['Derivation'].str.contains(USED, regex=False).astype(bool))
         for s, dry in (('as02cq', False), ('as03cq', True)):
             x = filed[filed[s + '08a'].notna()]
             assert (x[s + '08a'].eq(x[s + '05b']) | (dry & x[s + '08a'].eq(99))).all()
             assert x[s + '08a'].ne(x[s + '05a']).where(x[s + '08a'].ne(99), True).all()
         both = pairs['as02cq08a'].eq(pairs['as02cq05b']) & pairs['as02cq08a'].ne(pairs['as02cq05a'])
         assert len(filed) + both.sum() == sum(a + b for a, b, _ in UNIT_CODES.values()) == 603
+
+    def test_the_quantities_used_of_99_can_be_read_back(self):
+        import lsms_library as ll
+        served = _served('2011-12')[0].reset_index()
+        rows = served[served['Derivation'].str.contains(USED, regex=False).fillna(False)].set_index(
+            ['t', 'i', 'input_obs'])
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            filed = ll.Country('Niger').derivation_inputs(USED)
+        assert filed.index.is_unique and filed.index.sort_values().equals(rows.index.sort_values())
+        assert rows['Quantity'].isna().all()
+        assert int(served['Quantity'].eq(99).sum()) == sum(SAY_99.values()) - len(rows)
+        got = {s: filed[filed[p + '05a'].notna()] for s, p in (('2C', 'as02cq'), ('3C', 'as03cq')) if p + '05a' in filed}
+        for s, p in (('2C', 'as02cq'), ('3C', 'as03cq')):
+            wave, name, _, used, q, *_ = SECTIONS[s]
+            raw = local_tools.get_dataframe(str(ROOT / wave / 'Data' / _DATA[wave] / name),
+                                            convert_categoricals=False, missing_codes=False)
+            selection = raw[raw[used].eq(1) & raw[q].eq(99)]
+            assert len(selection) == len(got[s]) == SAY_99[s]
+            fields = ['hid', *(p + col for col in ('02', '03', '04', '05a', '05b', '07', '08a', '08b'))]
+
+            def ordered(frame):
+                return frame[fields].sort_values(['hid', p + '02']).reset_index(drop=True).astype('Float64')
+
+            assert ordered(selection).equals(ordered(got[s]))
+        assert len(rows) == sum(SAY_99.values())
+        # The rainy-season 99 could be real. Keep the millet, its native
+        # unit, and the negative purchase answer available for sensitivity checks.
+        rainy = got['2C'].iloc[0]
+        assert rainy[['as02cq03', 'as02cq04', 'as02cq05b', 'as02cq07']].tolist() == [1, 1, 6, 2]
+        assert rainy[['as02cq08a', 'as02cq08b']].isna().all()
+        assert got['3C']['as03cq05b'].eq(99).sum() == 3
+        assert got['3C']['as03cq08a'].eq(99).sum() == 5
+        assert rows['Derivation'].str.contains(CODE, regex=False).sum() == 5
+        paid = rows[rows['Value_purchased'].notna()]            # the payments stay
+        assert (len(paid), paid['Value_purchased'].sum()) == (5, 108500)
 
     def test_2011_has_no_purchase_unit(self):
         assert 'Unit_purchased' not in _served('2011-12')[0]

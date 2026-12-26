@@ -323,6 +323,8 @@ def test_a_corrected_payment_prices_others_only_when_its_key_is_classed(monkeypa
     ("purchase-in-both-seasons", False),
     ("unit-code-as-quantity-bought", False),
     ("use-in-both-seasons", True),
+    ("quantity-used-99-unknown", True),
+    ("quantity-used-99-unknown+Niger::plot_inputs::unit-code-as-quantity-bought", False),
 ])
 def test_a_use_correction_is_distinct_from_an_unusable_purchase(reason, may_price):
     key = f"Niger::plot_inputs::{reason}"
@@ -885,12 +887,12 @@ def test_an_edit_here_rebuilds_no_table():
 
 # --- the served tables ------------------------------------------------------
 
-#: Million CFA, rows with a use, rows with a value. See ledger 2395 §4.10 including PR #2479.
+#: Million CFA, rows with a use, rows with a value. See ledger 2395 §4.10 and Niger Q42.
 SERVED = {
     'Burkina_Faso': {'2018-19': (509.2, 22877, 21801), '2021-22': (293.8, 12218, 11156)},
     'Mali': {'2014-15': (67.1, 9604, 5876), '2017-18': (858.9, 28970, 27432), '2018-19': (560.0, 12504, 10923),
              '2021-22': (543.6, 12401, 11209)},
-    'Niger': {'2011-12': (26.1, 9161, 5565), '2014-15': (79.4, 8111, 7863), '2018-19': (110.2, 13401, 13167),
+    'Niger': {'2011-12': (26.0, 9149, 5563), '2014-15': (79.4, 8111, 7863), '2018-19': (110.2, 13401, 13167),
               '2021-22': (63.1, 12408, 10070)},
 }
 
@@ -932,6 +934,7 @@ def test_served_payments_are_the_recorded_ones(served):
             assert len(purchases) == total and purchases.pair.eq('complete').sum() == complete
             assert purchases.Expenditure.sum() == paid
         early = out.xs('2011-12', level='t')
+        assert round(early.Value.sum()) == 25_962_303
         assert set(early.Price_source.dropna()) == {X.SALES, X.SALES_SIZE}
         _check_niger_seed_prices(out, lines)
     recorded = plots.Value_purchased.astype(float).where(lambda x: x.gt(0)).groupby('t').sum()

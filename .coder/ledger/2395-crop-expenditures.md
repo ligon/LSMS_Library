@@ -348,7 +348,7 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 | Mali 2017-18 | 1,017.1 | **858.9** | 28,970 | 27,432 | 294.3 |
 | Mali 2018-19 | 564.6 | **560.0** | 12,504 | 10,923 | 334.0 |
 | Mali 2021-22 | 557.9 | **543.6** | 12,401 | 11,209 | 315.6 |
-| Niger 2011-12 | 26.6 | **26.1** | 9,161 | 5,565 | 36.1 |
+| Niger 2011-12 | 26.6 | **26.0** | 9,149 | 5,563 | 36.1 |
 | Niger 2014-15 | 17.6 | **79.4** | 8,111 | 7,863 | 28.7 |
 | Niger 2018-19 | 110.4 | **110.2** | 13,401 | 13,167 | 43.2 |
 | Niger 2021-22 | 64.0 | **63.1** | 12,408 | 10,070 | 26.3 |
@@ -371,7 +371,20 @@ The two found per kg: Burkina Faso, `Autre tubercule` seed per kg, 2,000 (25) an
 
 So the rules of §4.10 took 29 wrong rows and no right one off the top. (The other two rows left by a tie with a row of the same value.) Of the 31 that came up, 15 are wrong too. The table's list was read again after the compost rule below: in Mali 2014-15 seven compost rows left it and seven others came up (1 right, 2 wrong, 4 nothing to compare). The one called right has a payment for 1,100 of its 1,200 kg. By round, right / wrong / nothing to compare: Burkina Faso 6 / 4 / 0 and 8 / 2 / 0; Mali 1 / 4 / 5, 0 / 10 / 0, 0 / 8 / 2 and 3 / 7 / 0; Niger 0 / 0 / 10, 0 / 0 / 10, 5 / 2 / 3 and 5 / 1 / 4. Of the 38, 12 carry a note and two carry `plots disagree`. *After question 34* the compost row of 2017-18 (EACI17_259005, wrong, with a note) is gone, and EACI17_851003 came up: 150 sacks of DAP, paid 2,250,000 for the 150, and 375,000 for 25 of urea. By the round's rule of 150 sacks it would count as kilograms, but nobody pays 15,000 for a kilogram; I call it right. So 29 right, 37 wrong, 34 with nothing to compare, and of the 37, 11 carry a note. The table above is the reading before that. One person read these rows, and the limits are a choice.
 
-**Review with Niger payments (#2479).** The raw slots and the two public views were checked independently. In 2011-12 all ten values and their rankings stand. The historical CSV's reasons for ranks 2, 3 and 5 need qualification. These households reported positive payments and rank 6 reported zero. None has a purchase unit, so none can supply a price. All 5,565 values come from seed prices based on crop sales. Among the 7,865 values in 2014-15, only nine come from crop sales, 2,652 use own prices and 5,204 use other households' prices.
+**Review with Niger payments (#2479).** The raw slots and the two public views were checked independently. In 2011-12 all ten values and their rankings stood. The historical CSV's reasons for ranks 2, 3 and 5 need qualification. These households reported positive payments and rank 6 reported zero. None has a purchase unit, so none can supply a price. All 5,565 values then came from seed prices based on crop sales. Among the 7,865 values then in 2014-15, only nine came from crop sales, 2,652 used own prices and 5,204 used other households' prices.
+
+**Subsequent Niger Q42 decision.** Treating 14 uses of 99 as missing
+reduces 9,161 positive uses to 9,149 and 5,565 valued uses to 5,563.
+The value falls by 153,600 CFA. Payments remain at 36,071,855 CFA.
+The new key refers to use alone. The five lines also carrying a suspect
+purchase key retain that restriction.
+
+One dry-season seed estimate of 114,000 CFA leaves the top ten. The
+first nine stay in order. The new tenth is 112,903 CFA, bringing the
+ten to 2,390,452 CFA. The uncertain rainy-season line accounts for
+39,600 CFA. Restoring only that line gives 5,564 estimates worth
+26,001,903 CFA with the same ten highest values. All values on keys
+shared by the two tables stayed identical.
 
 The 2014-15 ranking now accounts for 21,388,500 CFA in ten rows. We checked all ten against the raw use, purchase and gift fields. Ranks 1, 2, 3 and 6 through 10 are wrong or doubtful. Rank 4 passes the payment and price checks (120 litres at 10,000 CFA each), though the quantity is large. Rank 5 lacks a second answer on the 50 sacks of millet. The resulting tally across ten rounds is **30 right, 45 wrong or doubtful, 25 with nothing to compare**. Of the 45, 15 have a price note and two say `plots disagree`. The historical CSV describes the older inputs.
 
