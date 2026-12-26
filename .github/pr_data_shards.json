@@ -141,6 +141,7 @@
   "tests/test_derivations.py": 37,
   "tests/test_ehcvm_7day.py": 1005,
   "tests/test_ehcvm_crop_production_condition.py": 203,
+  "tests/test_ehcvm_panel_proxies.py": 19,
   "tests/test_ehcvm_plot_inputs_identity.py": 51,
   "tests/test_ehcvm_unit_weights.py": 1223,
   "tests/test_ethiopia_crop_codes_1252_wave_meaning.py": 105,
