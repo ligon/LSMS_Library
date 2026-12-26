@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import warnings
 
 import pandas as pd
@@ -25,12 +26,38 @@ O_FIELDS = ['o13', 'o14a', 'o14b', 'o14c', 'o14e', 'o14f', 'o14g', 'o15', 'o16',
 R_FIELDS = ['r14', 'r16', 'r17', 'r18', 'r20']
 
 
-@pytest.fixture(scope='module')
-def reader():
+def _load_reader():
     spec = importlib.util.spec_from_file_location('_ihs2_plot_inputs', PLOT)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # The wave entry point normally runs in a subprocess. Both it and
+    # its local helper add directories to sys.path during import.
+    path = sys.path.copy()
+    missing = object()
+    previous = sys.modules.pop('malawi', missing)
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path[:] = path
+        sys.modules.pop('malawi', None)
+        if previous is not missing:
+            sys.modules['malawi'] = previous
     return mod
+
+
+@pytest.fixture(scope='module')
+def reader():
+    return _load_reader()
+
+
+def test_reader_import_leaves_other_tests_their_original_module_and_path(monkeypatch):
+    path = sys.path.copy()
+    other = object()
+    monkeypatch.setitem(sys.modules, 'malawi', other)
+    _load_reader()
+    assert sys.path == path and sys.modules['malawi'] is other
+    monkeypatch.delitem(sys.modules, 'malawi')
+    _load_reader()
+    assert sys.path == path and 'malawi' not in sys.modules
 
 
 def _plots(*rows, rainy=True):
