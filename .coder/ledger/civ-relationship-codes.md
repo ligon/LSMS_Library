@@ -23,7 +23,7 @@ Serve the grandchildren and stepchildren that the household's own links show in 
 - 30 people of code 7 are wives of the head's nephew. `Generation` -1 is right for them, `Distance` 0 is not.
 - 401 likely grandnephews in code 10 are left as recorded (ruled).
 - Stepchildren in codes 3, 5, 6, 8 and 13 (137 people) are left as recorded.
-- Two code-10 stepchild labels in 1985-86 depend on uncertain mother links. The recorded links and current derivation stand pending a decision.
+- Two code-10 stepchild labels in 1985-86 depend on uncertain mother links. One implied age gap is ten years. The maintainer confirmed on 2026-12-26 that both recorded links and both labels should stand.
 
 ## §5 The brothers' wives, and two dead rules (2026-12-24)
 - Ruled by the maintainer: the 15 people of code 7 whose spouse is the head's sibling are served as `Brother/Sister-In-Law`, under a key of their own (`code-7-sibling-spouse`), so that `derivation_inputs` returns exactly them.

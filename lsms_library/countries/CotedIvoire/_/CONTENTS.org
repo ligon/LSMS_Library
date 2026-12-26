@@ -188,8 +188,8 @@ a spouse coded as the head's sibling.
 - *30 people of code 7 are wives of the head's nephew.*  They are served as recorded: =Generation= -1 is right for them, but
   =Distance= 0 differs from the nephew's 1.
 - *Two 1985-86 code-10 relationships remain uncertain.*  Both =Stepchild= labels depend on mother links in a
-  household with inconsistent line references.  The records do not establish a replacement parent.  We keep the
-  reported links and the resulting labels pending review.
+  household with inconsistent line references.  One implied age gap is only ten years.  The source does not
+  establish another parent.  On 2026-12-26 the maintainer chose to retain the recorded links and both labels.
 - Stepchildren also sit in codes 3 (31), 5 (4), 6 (82), 8 (3) and 13 (17).  Those codes are served as recorded.  For code 6 both can be true,
   if a man married his brother's widow.
 
