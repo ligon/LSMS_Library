@@ -20,6 +20,23 @@ from .paths import countries_root
 from .yaml_utils import load_yaml
 
 
+def _resolves_within(root: Path, name) -> bool:
+    """Does ``root / name`` resolve to a path inside the resolved *root*?
+
+    The containment half of the country predicate, shared by
+    :func:`_is_country_entry` (hence :func:`countries`) and
+    :class:`lsms_library.Country`, which refuses a name failing it as path
+    traversal.  Both sides are resolved, so a relative or symlinked root is
+    fine (GH #915); an ENTRY that is a symlink to a directory outside the root
+    is not, and is neither listed nor accepted (GH #1085, ruling (a),
+    2026-12-21).  A symlinked entry whose target stays inside the root passes.
+    """
+    try:
+        return (Path(root) / name).resolve().is_relative_to(Path(root).resolve())
+    except (OSError, RuntimeError):   # an unreadable or looping link
+        return False
+
+
 def _is_country_entry(root: Path, name, entries=None) -> bool:
     """Is *name* a non-hidden directory entry directly under *root*?
 
@@ -27,7 +44,8 @@ def _is_country_entry(root: Path, name, entries=None) -> bool:
     construction: *name* must be a single path component that appears
     verbatim in ``os.listdir(root)``, so ``'Uganda/2019-20'``, ``'./Uganda'``,
     ``'Uganda/'`` and -- on a case-insensitive filesystem -- ``'uganda'`` are
-    not entries even though a directory resolves for each.  *entries* is
+    not entries even though a directory resolves for each.  It must also
+    resolve inside *root* (:func:`_resolves_within`, GH #1085).  *entries* is
     ``os.listdir(root)`` when the caller already holds it.
     """
     if not isinstance(name, str) or not name or name.startswith("."):
@@ -39,7 +57,7 @@ def _is_country_entry(root: Path, name, entries=None) -> bool:
             entries = os.listdir(root)
         except OSError:
             return False
-    return name in entries and (root / name).is_dir()
+    return name in entries and (root / name).is_dir() and _resolves_within(root, name)
 
 
 def _has_data_scheme(root: Path, name: str) -> bool:
@@ -105,12 +123,13 @@ def _all_features() -> tuple[str, ...]:
     """
     # Lazy imports avoid an import cycle (country/feature import the package).
     from .country import JSON_CACHE_METHODS
+    from .crop_expenditures import TABLE
     from .feature import _DERIVED_SOURCE
 
     tables: set[str] = set()
     for c in _country_dirs():
         tables |= _declared_tables(c)
-    tables |= set(_DERIVED_SOURCE)        # derived features (household_characteristics, food_*)
+    tables |= {*_DERIVED_SOURCE, TABLE}   # derived features (household_characteristics, food_*)
     tables -= set(JSON_CACHE_METHODS)     # panel_ids / updated_ids: not Feature-able
     return tuple(sorted(tables))
 
@@ -198,5 +217,6 @@ def features(country: str | None = None) -> list[str]:
             f"Unknown country {country!r}; choose from {list(valid)}"
         )
     from .country import Country, JSON_CACHE_METHODS
+    from . import crop_expenditures
     scheme = Country(country, preload_panel_ids=False).data_scheme
-    return sorted(set(scheme) - set(JSON_CACHE_METHODS))
+    return sorted({*scheme, *crop_expenditures.listed(country)} - set(JSON_CACHE_METHODS))

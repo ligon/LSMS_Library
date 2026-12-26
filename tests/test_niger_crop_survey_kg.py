@@ -311,9 +311,12 @@ class TestServed:
         assert "Etat du produit" in labels["s16cq16c"]
         expected = _tia_source()
         served = _totals(_wave(built, "2018-19"))
-        keyed = served["Derivation"].eq(TIA).fillna(False)
+        # GH #2203: a partial harvest also carries harvest-to-date, beside TIA or alone.
+        keys = served["Derivation"].map(lambda d: set() if pd.isna(d) else set(d.split(MULTI_SEP)))
+        keyed = keys.map(lambda k: TIA in k).astype(bool)
         assert keyed.sum() == 2549
-        assert served.loc[~keyed, ["Quantity_kg", "Derivation"]].isna().all().all()
+        assert served.loc[~keyed, "Quantity_kg"].isna().all()
+        assert keys.map(lambda k: k <= {TIA, "Niger::crop_production::harvest-to-date"}).all()
         assert served.loc[keyed, "condition_native"].eq("Grain").all()
         assert served.loc[keyed, "u"].eq("Tiya").all()
         got = served[keyed].set_index(expected.index.names).sort_index()
@@ -391,6 +394,10 @@ class TestServed:
     def test_the_registered_inputs_join_to_the_served_rows(self, built):
         country, _ = built
         raw = country.derivation_inputs(ESTIMATE).reset_index()
+        # The inputs are read natively; GH #2161 (maintainer ruling 2026-12-21)
+        # decodes s16cq16c = 999 at the read, so that row serves no kilograms.
+        assert "s16cq16c" in raw
+        raw = raw[~raw["s16cq16c"].eq(999)]
         got = _wave(built, "2021-22")
         got = got[got["Quantity_kg"].notna()]
         on = ["i", "plot_id", "production_obs"]

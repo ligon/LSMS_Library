@@ -15,7 +15,11 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     own served purchased quantity, (s07bq03a - s07bq04 - s07bq05).clip(lower=0)
     -- the 7-day consumption net of own production AND of gifts received, which
     is the survey's own accounting identity -- and s07bq08 / s07bq07a is the
-    unit value of the household's LAST PURCHASE of the item.  NaN where
+    unit value of the household's LAST PURCHASE of the item. For the
+    2021-22 panel only, treat s07bq08 equal to 9999 as missing before
+    applying this formula (#2054). The two corresponding annual purchases
+    are absent. The reason is unknown. The input reader retains both
+    original answers. NaN where
     s07bq07a is missing or not positive, and NaN where the last purchase was
     made in a different unit from the consumption unit (s07bq07b/s07bq07c vs
     s07bq03b/s07bq03c): this construction converts nothing between units, and
@@ -24,7 +28,12 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     Units are compared on
     the EHCVM numeric code where the label carries one, else on the label with
     case, accents, padding and punctuation folded -- the two variables carry
-    DIFFERENT value-label sets inside the same .dta.  Before GH #876 the served
+    DIFFERENT value-label sets inside the same .dta.  In 2021-22 s07bq07b is
+    first passed through the wave's LastPurchaseUnitCode formatter
+    (2021-22/_/mapping.py; issue 1965), which spells 'Sac (25kg)' and
+    'Sac (50kg)' as s07bq03b spells the same codes; the inputs keep the file's
+    spelling, so this function on them gives NA for those 7 served rows.
+    Before GH #876 the served
     Expenditure was s07bq08 itself: the value of one purchase of unrecorded
     size made up to 30 days earlier, beside a 7-day quantity.
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
@@ -80,15 +89,15 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         the same code in a different SIZE.  At that build the panel's own rows,
         frame-equal to the build before the cross-section was read, count
         7,067 of 52,833 (4,862 / 1,708 / 497): the drift from the panel figures
-        above predates the cross-section.  Residual: 6 of the cross-section's
-        purchased rows record the same unit and size CODES in s07bq03b and
-        s07bq07b under labels that differ by a space (5 'Sac (25 Kg)' consumed
-        against 'Sac (25kg)' purchased, 1 'Sac (50 Kg)' against 'Sac (50kg)';
-        66,585 FCFA under C).  ehcvm._unit_key folds punctuation to a space and
-        keeps the space, so they read as different units and are served NA.
-        The panel has 1 such row (8,625 FCFA), at the build before the
-        cross-section was read too, so the gap predates R34 (pool runs
-        rvbf4-labelgap-1, rvbf4-recount3-1).
+        above predates the cross-section.  Since issue 1965 (2026-12-17) 7 of
+        those rows are valued: their s07bq03b and s07bq07b record the same unit
+        and size CODES under labels that differ by a space (5 'Sac (25 Kg)'
+        consumed against 'Sac (25kg)' purchased and 1 'Sac (50 Kg)' against
+        'Sac (50kg)' in the cross-section, 66,585 FCFA under C; 1 in the panel,
+        8,625 FCFA), and the wave's LastPurchaseUnitCode formatter puts s07bq07b
+        on s07bq03b's spelling.  Re-measured cold: the panel serves 7,068 NA of
+        52,833, the cross-section 16,320 of 115,211.  The reason breakdowns
+        above were not re-measured.
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
@@ -102,7 +111,10 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         ehcvm_conso reproduces.  The alternatives, measured, are A = the gross
         7-day consumption s07bq03a (which would put the value of own-produced
         and gifted food into Expenditure) and B = net of own production only.
-        2018-19: A 54,075,976, B 53,497,881, C (served) 52,466,280 FCFA, against a raw s07bq08 total of 65,315,308.  2021-22: A 29,381,603, B 29,220,369, C (served) 27,888,221 FCFA, against a raw s07bq08 total of 39,905,158 (the panel).  2021-22 cross-section (6277, since 2026-12-11): A 60,147,994, B 59,733,504, C (served) 56,921,118 FCFA, against a raw s07bq08 total of 83,572,255.
+        2018-19: A 54,075,976, B 53,497,881, C (served) 52,466,280 FCFA, against a raw s07bq08 total of 65,315,308.
+        2021-22: A 29,381,603, B 29,220,369, C (historical panel) 27,888,221 FCFA, against a raw s07bq08 total of 39,905,158.
+        The panel total under GH #2054 is 27,883,421.84 FCFA, and 27,892,046.84 since issue 1965.
+        2021-22 cross-section (6277, since 2026-12-11): A 60,147,994, B 59,733,504, C (served) 56,921,118 FCFA, against a raw s07bq08 total of 83,572,255; C is 56,987,702.82 since issue 1965.
       basis: modelling-choice
       evidence: SkunkWorks/derived_values.org; GH #876; measured 2026-09-12
     - text: >-
@@ -423,7 +435,7 @@ Burkina_Faso::sample::region-milieu-stratum:
         ehcvm_welfare_2b_bfa2021.dta.
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 3,227 households in both waves 42 (7 clusters)
+        2018-19 label forward.  Of 3,212 households in both waves 42 (7 clusters)
         change stratum: Plateau-Central Urbain to Rural, Nord Urbain to Rural.
       basis: modelling-choice
       evidence: Burkina_Faso/_/CONTENTS.org, GH #812 ruling option W2, 2026-11-04.
@@ -433,6 +445,138 @@ Burkina_Faso::sample::region-milieu-stratum:
     by stratum.
   contents: 'Burkina_Faso/_/CONTENTS.org, "EHCVM strata are region x milieu labels (GH #812)"'
   since: '2026-11-04'
+
+# GH #2425 (maintainer, 2026-12-24): of the 3,227 households of the 2021-22 panel
+# component, 14 have nobody left from the 2018-19 list and get an id of their own; three more
+# are corrected by name, by their people.
+Burkina_Faso::panel_ids::all-preloaded-left-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 panel household is NOT linked to the 2018-19 household its cover names
+    (grappe_EHCVM1, menage_EHCVM1) when Data/Panel/s01_me_bfa2021.dta records its whole
+    pre-loaded 2018-19 roster as gone: at least one s01 row answers s01q00aa, and every such
+    row answers 2 (Non).  It is served as "E2_" + its own 2021-22 number in every 2021-22
+    table.  14 households, against the cover, which calls all 14 panel households.
+  function: lsms_library.countries.Burkina_Faso._.panel_ids:all_preloaded_left
+  inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_all_preloaded_left
+  raw_variables: [hhid_EHCVM1, grappe_EHCVM1, menage_EHCVM1, s00q07d, s00q07e, s00q08, pid, s01q00aa, s01q00b, s01q00b_autre, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        s01q00aa is the survey's own record that a pre-loaded 2018-19 member is no longer
+        a member of the household: code 2 is Non.
+      basis: variable-label
+      evidence: Data/Panel/s01_me_bfa2021.dta, s01q00aa, codes 1 and 2, blank on rows not pre-loaded.
+    - text: >-
+        the list was the 2018-19 household's own, and it is whole: on all 14 the people
+        recorded as gone (pid) are exactly the 2018-19 roster (s01q00a), the head included.
+        Hardly any current member resembles somebody on it: matched one to one on sex and
+        birth year within one year, 9 of the 81 (11.1%), against 16 (19.8%) in the next
+        household of the grappe; on the other panel households it is 60.2% against 16.1%.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_bfa2018.dta and Data/Panel/s01_me_bfa2021.dta, 2026-12-24
+        (.coder/ledger/2425-burkina-panel-unlink.md).
+    - text: >-
+        the files do not show that another family lives there now.  Of a person not on the
+        list the roster asks whether they are new or were forgotten in 2018-19 (s01q00d: 1
+        new, 2 forgotten).  Of the 14 present heads 13 are coded forgotten and 1 new, against
+        57 forgotten heads on the 3,204 linked households that have a list; of the 81
+        current members 75 are coded forgotten, and in 10 households everybody is.  A
+        forgotten person is missing from the list by definition, so the low match above does
+        not speak against them.  In 4 households the notes on 15 of the people recorded as
+        gone say that the list was wrong ("erreur d'enregistrement", "membre autre ménage",
+        "n'est pas connu du ménage"; s01q00b_autre).  head_s01q00d in the inputs, the one
+        computed column, is the present head's code.
+      basis: derived-from-data
+      evidence: >-
+        Data/Panel/s01_me_bfa2021.dta, s01q00d, s01q00b_autre, 2026-12-24; pinned in
+        tests/test_gh2425_burkina_panel_unlink.py.
+    - text: >-
+        a household with nobody left from the 2018-19 list is served as a household of its
+        own, though it was found by the 2018-19 household's number.  This is a choice about
+        the id, made with the codes above known.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): do in Burkina Faso what Benin does
+        (Benin::panel_ids::all-preloaded-left-not-linked, "Unlink the 63").
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release, and that no 2021-22 household outside
+    panel_ids.json is served under a 2018-19 id; tests/test_gh2425_burkina_panel_unlink.py
+    re-derives the 14 from the raw files with its own rule and reads the served ids.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Burkina_Faso::panel_ids::linked-by-people-not-number:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Three named exceptions to the 2018-19 number the 2021-22 cover gives (grappe_EHCVM1,
+    menage_EHCVM1).  Household 457-40 is linked to 2018-19's (457, 96), id 457096, and not
+    to (457, 85); household 166-41 to (166, 96), id 166096, and not to (166, 19): in each case
+    the people are those of the first and not of the second, which the cover names.  Today's
+    457-42, which the cover links to (457, 96), has none of its people and is served as
+    E2_457042.  So 2 households are linked to another number, 1 has an id of its own, and no
+    2021-22 household has the ids 457085 and 166019.
+  function: lsms_library.countries.Burkina_Faso._.panel_ids:linked_by_people
+  inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_linked_by_people
+  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c, s01q14]
+  assumptions:
+    - text: >-
+        457-40 is 2018-19's (457, 96).  All four people of (457, 96) are there, each with the
+        same sex, birth year and relationship: a man born 1990 (head), his wife (1998) and
+        daughters (2016, 2018); a girl born 2022 is added.  Of the six people of (457, 85) one
+        matches on sex and birth year within one year.  The roster keeps only the head of
+        (457, 85) as "still a member", though he was born in 1994 and the present head in
+        1990; it codes the wife and the two daughters "forgotten in 2018-19", and its notes
+        call the others on that list a neighbour's children (s01q00b_autre).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_bfa2018.dta and Data/Panel/s01_me_bfa2021.dta, s01q01, s01q02, s01q03c, 2026-12-24.
+    - text: >-
+        166-41 is 2018-19's (166, 96), which is not in 2021-22 under its own number.  Then: a man
+        born 1990 (head), his wife (1996), sons (2015, 2018), a daughter (2018).  Now: a man born
+        1989 (head), his wife (1994), sons (2014, 2018), a daughter (2012).  The relationships
+        are the same; three of the five match on sex and birth year within one year, the wife
+        within two, the daughter not (six years).  Of (166, 19), a couple born 1936 and 1970,
+        nobody matches.  The roster keeps the head of (166, 19) as "still a member" and codes the
+        four others "forgotten in 2018-19".  Weaker evidence than for 457-40, for two reasons.
+        The religion changed: the man and the three children were recorded as Christian and the
+        wife as Muslim, and now all five are Muslim (s01q14); of the heads found again who were
+        Christian, 27 of 743 are Muslim now.  And such a fit is not rare: 304 of the 3,227
+        households have at least three people, and 60% of the list, of some household other than
+        the one on their cover (sex, birth year within one year, relationship).
+      basis: derived-from-data
+      evidence: the same files and variables, and s01q14, 2026-12-24.
+    - text: >-
+        457-42 is not 2018-19's (457, 96): none of its seven people matches one of the four.
+        Against this, the roster codes the first person of that list, the head, born 1990, as
+        "still a member" (s01q00aa = 1): he is recorded now as a son born 1998.  Two other
+        households are possible, and no 2021-22 household has the id of either.
+        (457, 36), id 457036.  For it: sons born 1998, 2014 and 2015 (now 1998, 2014 and 2016)
+        and a man born 1969 as head (now 1965), 3 of 7 within one year and 4 within four, all with
+        the same relationship.  Against it: the family was Christian and is Muslim now (s01q14);
+        his wife (1979) and the sons born 2007 and 2012 are not there now, and the sons born 1994
+        and 1995 were not listed then.
+        (457, 85), id 457085.  For it: a man born 1994 (head then, a son now) and a woman born
+        2004 (his sister then, "not related" to the head now) match within one year, and two sons
+        (1995, 1998) match his brothers (1991, 2001) within four and three years; five of its six
+        people were Muslim; and its number is on the cover of 457-40, so the two covers may have
+        been exchanged.  Against it: nobody has the same relationship; the present head was not
+        listed then, nor were two sons (2014, 2016); the mother (1970) and a sister (2009) are not
+        there now.
+        Not enough to link it to either by name.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        in these three the people decide, not the number.  By name, not a rule.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_burkina_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
 
 Burkina_Faso::food_acquired::nsu-national-unit-weight:
   waves: ['2018-19', '2021-22']
@@ -598,13 +742,14 @@ Burkina_Faso::crop_production::hh-crop-sale-single-row:
   since: '2026-11-13'
 
 Burkina_Faso::crop_production::harvest-to-date:
-  waves: ['2014', '2021-22']
+  waves: ['2014', '2018-19', '2021-22']
   columns: [Quantity, Quantity_kg]
   rule: >-
     Identity on a row whose harvest is not finished and which records a quantity: 2021-22
-    s16cq11 = Non with s16cq16a, and (GH #824 (a), ruling @ligon 2026-12-01 approving the
-    source-only 2014 table) 2014 EMC Y07 = Non with Y09A.  The value is served as
-    recorded.  The key names its WINDOW: the
+    s16cq11 = Non with s16cq16a, 2018-19 s16cq10 = Non with s16cq12a (GH #2203; the
+    EHCVM variable numbers moved between the two instruments), and (GH #824 (a), ruling
+    @ligon 2026-12-01 approving the source-only 2014 table) 2014 EMC Y07 = Non with Y09A.
+    The value is served as recorded.  The key names its WINDOW: the
     question asks the quantity ALREADY harvested, so the row covers a part of the season
     under a column that otherwise means all of it.  A row with no recorded quantity
     carries no key.  In this wave every recorded quantity is on such a row (179 of the
@@ -618,11 +763,18 @@ Burkina_Faso::crop_production::harvest-to-date:
     = Non with a recorded Y09A (487 positive), and the line's KgFactor (Y09C, mostly kg
     per ONE unit) is unchanged by any window, but Quantity x KgFactor there (485
     positive) is the part harvested so far.  A 2014 line with Y07 = Oui or blank carries
-    no key.  The 2014 inputs are at (t, i, plot_id, crop), the served line's grain.
+    no key.  The 2014 inputs are at (t, i, plot_id, crop), the served line's grain.  In
+    2018-19 the key is on the 103 lines answering s16cq10 = Non with a recorded s16cq12a
+    (all positive) of the 590 Non lines, and on no line answering Oui (14,956, every one
+    with a quantity) or the unlabelled code 3 (41, none with a quantity); the wave records
+    no kilograms, but a Plat yorouba line's Quantity_kg from emc-plate-kg is then the same
+    partial harvest, and the two keys share the row through derivations.MULTI_SEP, in
+    sorted order.  The inputs callable is the 2018-19 one, which serves 2018-19 and hands
+    every other wave to the 2014 callable.
   function: lsms_library.ehcvm:derive_harvest_to_date
-  inputs: lsms_library.countries.Burkina_Faso.2014._.mapping:inputs_harvest_to_date
-  raw_variables: [s16cq11, s16cq12, s16cq16a, s16cq16b, s16cq16c,
-                  Y07, Y08, Y09A, Y09B, Y09C]
+  inputs: lsms_library.countries.Burkina_Faso.2018-19._.mapping:inputs_harvest_to_date
+  raw_variables: [s16cq10, s16cq11, s16cq12, s16cq12a, s16cq12b, s16cq16a, s16cq16b,
+                  s16cq16c, Y07, Y08, Y09A, Y09B, Y09C]
   assumptions:
     - text: >-
         the recorded quantity on an unfinished row is what has been harvested so far, and
@@ -644,13 +796,25 @@ Burkina_Faso::crop_production::harvest-to-date:
         deja recolte pour la presente campagne 2014/15", Y07 "Avez-vous fini la recolte de
         cette culture?", Y08 "Quel pourcentage de la superficie vous reste-t-il a
         recolter?" (sidecar md5 d02097d373403f431ad563d548a0041d, measured 2026-12-02).
+    - text: >-
+        2018-19: s16cq12a on a line answering s16cq10 = Non is what has been harvested so
+        far, and not the campaign.  On the 103 keyed lines s16cq11 says a median 50% of the
+        area is still to harvest (interquartile range 30-75; 0 on 10 lines).
+      basis: variable-label
+      evidence: >-
+        s16c_me_bfa2018.dta s16cq10 "16C.10. Avez vous fini la récolte de cette culture?"
+        (1 Oui, 2 Non; code 3 is unlabelled), s16cq11 "16C.11. Quel pourcentage de la
+        superficie vous reste-t-il à récolter?", s16cq12a "16C.12a.Quantité déjà récoltée
+        pour la présente campagne 2017/18?" (measured 2026-12-21, GH #2203).
   validated_against: >-
     tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c directly;
     2014: tests/test_gh824_burkina_2014_crop_production.py, whose oracle reads the EMC crop
-    file directly.  An identity has nothing to validate but its rows.
+    file directly; 2018-19: tests/test_gh2203_ehcvm_harvest_to_date.py, whose oracle reads
+    s16c directly.  An identity has nothing to validate but its rows.
   contents: >-
     Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d
-    sales"; "2014 (EMC) crop_production: the source-only crop table (GH #824)"
+    sales"; "2014 (EMC) crop_production: the source-only crop table (GH #824)";
+    "2026-12-21 -- 2018-19 crop_production: unfinished harvests carry harvest-to-date (GH #2203)"
   since: '2026-11-13'
 
 Burkina_Faso::crop_production::harvest-from-dispositions:
@@ -664,7 +828,9 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
     single s16c row, or for two or more rows on the crop's one plot_id = 'Farm-level' row,
     created if no sale made it, and is never split among plots.  A crop whose dispositions
     span units, a crop with none, a crop with a recorded quantity, a crop with an
-    unfinished row and a crop with a disposition quantity coded 9999 all stay as recorded.
+    unfinished row, a crop with a disposition quantity coded 9999 and a crop whose stock
+    s16dq12 is answered Oui with no s16dq13a (blank-stock-total-withheld) all stay as
+    recorded.
     It extends Mali's ruled derivation,
     Mali::crop_production::harvest-from-dispositions, to this wave (ruling @ligon
     2026-11-13, "Extend Mali's rule"), through the same shared function as Benin and Cote
@@ -744,11 +910,57 @@ Burkina_Faso::crop_production::harvest-from-dispositions:
         ruling @ligon 2026-12-01 on GH #1722, "Mask 9999 throughout s16d", the treatment of
         Niger's ruled 9999 (Niger/_/CONTENTS.org, 2026-11-12); measured 2026-12-01 on the held
         s16d; Burkina_Faso/_/CONTENTS.org, 2026-12-01.
+    - text: >-
+        a stock answered Oui (s16dq12 = 1) with no amount (s16dq13a blank) is a part the
+        household said it holds and did not size, so the sum of the others is not its
+        harvest, as with a 9999.  That removes 3 more totals, each on a single line, so 3,952
+        are served (blank-stock-total-withheld).
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-21 on GH #2202 ("withhold ... as a 9999 is withheld");
+        Burkina_Faso/_/CONTENTS.org, 2026-12-21.
   validated_against: >-
     tests/test_burkina_faso_2021_crop_production.py, whose oracle reads s16c and s16d
     directly.  Not validated against an external total: no document here reports one.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
   since: '2026-11-13'
+
+Burkina_Faso::crop_production::blank-stock-total-withheld:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rule: >-
+    A household-crop that harvest-from-dispositions would otherwise total (every s16c line
+    finished, none recording s16cq16a, its positive dispositions in one unit) and whose s16d
+    record answers s16dq12 ("stock?") Oui, code 1, with s16dq13a (the amount in stock) blank
+    gets no total: the row where the total would have gone keeps what it had, Quantity NA
+    and its own u, and carries this key.  The row is the crop's single s16c line, or its
+    Farm-level row for two or more lines; all 3 today are on a single line (households
+    227034 Sorgho, 235039 Maïs, 393096 Niébé, which would have summed to 1.0 and 15.0 Plat
+    yorouba and 4.0 Kg).  The other 5 of the 8 records with a blank stock would give no
+    total anyway (one has a 9999 disposition; four have no positive disposition) and carry
+    no key.  The released dispositions are in derivation_inputs.  A withheld total with no
+    row to carry the key is refused in the build.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_blank_stock_total_withheld
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_blank_stock_total_withheld
+  raw_variables: [s16cq04, s16cq11, s16cq16a, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b,
+                  s16dq05a, s16dq05b, s16dq12, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        a stock the household said it holds and did not size is an unknown part of the
+        harvest, so the sum of the others is not the harvest and is withheld, as a 9999 in
+        a disposition is.  The 8 records are blank in the released file (read with and
+        without the missing-code decoding); none holds a code.
+      basis: modelling-choice
+      evidence: >-
+        ruling @ligon 2026-12-21 on GH #2202: "WITHHOLD the 3 Burkina 2021-22 panel derived
+        harvest totals that skip a stock answered Yes with a blank amount.  Serve them NA
+        under a registered withheld key, as a 9999 is withheld (ruling 2026-12-01, #1722)";
+        the 8 records are the crop_disposition note's I5.  Measured 2026-12-21 on the held
+        Panel s16d (Cross_Section's 11 such records are not read by this table).
+  validated_against: >-
+    tests/test_gh2202_burkina_blank_stock.py, whose oracle reads s16d directly.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-21 -- 2021-22 crop_production: a stock answered Oui with no amount withholds the total (GH #2202)"'
+  since: '2026-12-21'
 
 Burkina_Faso::crop_production::crop-code-from-roster-text:
   waves: ['2021-22']
@@ -801,6 +1013,97 @@ Burkina_Faso::crop_production::crop-code-from-roster-text:
     other Burkina wave can check these codes.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_production: the panel s16c and s16d sales"'
   since: '2026-11-13'
+
+# GH #2015 (rulings @ligon 2026-12-21): crop_disposition serves the same s16d records
+# under the same crop labels, so the same construction carries its own key there.
+Burkina_Faso::crop_disposition::crop-code-from-roster-text:
+  waves: ['2021-22']
+  columns: [crop]
+  rule: >-
+    The served crop of codes 55, 58 and 64 is the label the file's own roster text gives
+    them (55 Anacarde, 58 Banane douce, 64 Soja), as under
+    Burkina_Faso::crop_production::crop-code-from-roster-text, whose code table
+    (mapping._crop_tables) crop_disposition reads: s16d leaves the three codes bare.  Every
+    use row of an s16d record of those codes carries this key.  Every other code is served
+    with the label crop_production serves it, a source label, and carries no key.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_crop_code_label
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_crop_code_from_text
+  raw_variables: [s16dq01, s16cq04, s16cq03b, s16cq03_autre]
+  assumptions:
+    - text: >-
+        the s16d codes are those of the 2021-22 EHCVM-2 list that runs to 65, the list
+        s16c's lines use (the crop_production entry's first assumption).
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta and s16d_me_bfa2021.dta; see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+    - text: >-
+        the s16c roster text names the crop of the code (the crop_production entry's
+        second assumption); s16d holds no text of its own.
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta s16cq03b, s16cq03_autre (measured 2026-11-13); see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+  validated_against: >-
+    tests/test_crop_disposition.py.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
+
+# GH #2015, ruling Q1 @ligon 2026-12-21 ("apply crop_production's rules"): crop_disposition
+# serves a sale's kilograms by crop_production's two functions, in its order, under sibling
+# keys (the key grammar ties a key to one table).
+Burkina_Faso::crop_disposition::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Burkina_Faso::crop_production::sold-kg-estimate's rule on the 2021-22 sold row of a
+    panel s16d record: s16dq05c served as recorded as the TOTAL kilograms of the sale, with
+    the module's code 9999 and a 0 on a sale NA, by the same function.  Every sold row with
+    a recorded Quantity_kg carries the key, joined with any other key by sorted '+'.  No
+    other use carries kilograms.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_sold_kg_estimate
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, and 9999 the module's "don't know" code,
+        as under Burkina_Faso::crop_production::sold-kg-estimate, whose evidence this entry
+        shares.
+      basis: variable-label
+      evidence: >-
+        s16d_me_bfa2021.dta s16dq05c; see Burkina_Faso::crop_production::sold-kg-estimate.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every crop_production sale, the sold row's
+    Quantity_kg equals crop_production's Quantity_sold_kg, key for key).
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
+
+Burkina_Faso::crop_disposition::emc-plate-kg:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Burkina_Faso::crop_production::emc-plate-kg's sale role on the 2021-22 sold row of a
+    panel s16d record: where the sale is in plates (s16dq05b code 3, Plat yorouba) and
+    sold-kg-estimate leaves Quantity_kg NA, the positive number of plates times the crop's
+    2014 EMC kilograms per plate (3 kg below 30 reports), by the same function on the
+    served crop label.  A recorded total takes priority.
+  function: lsms_library.countries.Burkina_Faso._.burkina_faso:derive_emc_plate_kg
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_crop_disposition_emc_plate_kg
+  raw_variables: [s16dq01, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        the rates and their basis are Burkina_Faso::crop_production::emc-plate-kg's (the
+        frozen 2014 EMC medians, one rate per crop across roles and states), whose
+        evidence this entry shares.
+      basis: modelling-choice
+      evidence: >-
+        GH #1963 option (b), ruling @ligon 2026-12-13; see
+        Burkina_Faso::crop_production::emc-plate-kg.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every plate sale crop_production fills, the
+    sold row's Quantity_kg is the same estimate under this key).
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2021-22 crop_disposition: the panel s16d uses"'
+  since: '2026-12-21'
 
 # GH #1722, ruling @ligon 2026-12-01 ("serve both kilogram fields"): Mali's and Niger's two
 # estimate keys (GH #1436; GH #1560 "Sold-kg details" (c)) for this wave's s16c and s16d.
@@ -968,3 +1271,52 @@ Burkina_Faso::crop_production::sold-kg-estimate:
     nothing to validate but its rows.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-01 -- 2021-22 crop_production: the survey and sold kilograms (GH #1722)"'
   since: '2026-12-01'
+
+# GH #2209: the same three codes in planned_crop_sales, by the same function.
+Burkina_Faso::planned_crop_sales::crop-code-from-roster-text:
+  waves: ['2021-22']
+  columns: [crop]
+  rule: >-
+    The served crop of codes 55, 58 and 64 is the label the file's own roster text gives
+    them (55 Anacarde, 58 Banane douce, 64 Soja), as under
+    Burkina_Faso::crop_disposition::crop-code-from-roster-text: the planned sale is asked
+    on the same s16d record, whose three codes the file leaves bare.  Every row of an s16d
+    record of those codes carries this key.
+  function: lsms_library.countries.Burkina_Faso.2021-22._.mapping:derive_crop_code_label
+  inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_planned_crop_sales_crop_code_from_text
+  raw_variables: [s16dq01, s16cq04, s16cq03b, s16cq03_autre]
+  assumptions:
+    - text: >-
+        the s16d codes are those of the list s16c's lines use, and the s16c roster text
+        names the crop of the code (the two assumptions of the crop_disposition entry).
+      basis: derived-from-data
+      evidence: >-
+        s16c_me_bfa2021.dta and s16d_me_bfa2021.dta; see
+        Burkina_Faso::crop_production::crop-code-from-roster-text.
+  validated_against: >-
+    tests/test_gh2209_planned_crop_sales.py.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "planned_crop_sales: sales the household expects to make"'
+  since: '2026-12-24'
+
+Burkina_Faso::crop_expenditures::manure-cart-labels-pooled: &carts
+  waves: ['2018-19']
+  columns: [Price, Value]
+  rule: >-
+    crop_expenditures() is calculated from the served plot_inputs (GH #2395).  In this round the
+    unit of use Charrettée and the unit of purchase Charrette price each other, for this input
+    only.  Both labels are served as recorded.
+  function: lsms_library.crop_expenditures:_priced_as
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables: [u and Unit_purchased of the served plot_inputs]
+  assumptions:
+    - text: >-
+        a Charrettée used and a Charrette bought are the same load.  Both are code 5 of section
+        s16b.  Of 131 households that used carts and bought the input, 120 bought it in code 5,
+        73 of them the number they used.  No document says that the two are one load
+      basis: derived-from-data
+      evidence: "GH #1740; Burkina_Faso/_/CONTENTS.org; GH #2395, maintainer ruling 2026-12-24"
+  since: '2026-12-24'
+
+# On its own so that it can be left out alone: its country price rests on 9 purchases by 8
+# households, and its rows are noted `few buyers`.
+Burkina_Faso::crop_expenditures::compost-cart-labels-pooled: *carts

@@ -300,6 +300,21 @@ Benin::crop_production::harvest-from-dispositions:
       basis: modelling-choice
       evidence: ruling @ligon 2026-11-04, option (b) of GH #1437, for Mali and Burkina Faso; variables s16dq02c, s16dq03c, s16dq05d, s16dq13c
     - text: >-
+        a pair with a decoded operand gets no total.  s16dq02a and s16dq05a = 9999 are
+        decoded at the read (_/missing_codes.yml, tier B; GH #2161), on 2 records: 139005
+        pineapple (s16dq02a 9999 Kg, s16dq05a 9999 Tonne) and 503124 maize (s16dq05a).  The
+        sum of the remaining dispositions would leave out a part the household reported, so
+        ehcvm.harvest_totals refuses such a pair and counts it in
+        attrs['harvest_from_dispositions_refused'] (records_with_decoded_operand 2, refused
+        0: the pineapple has no positive disposition left, and the maize is held out by the
+        rule's other conditions).  Derived rows 5,237 before and after (measured cold, base
+        ca9424412 against the branch head).
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); Benin/_/CONTENTS.org, '2026-12-21 --
+        Code-shaped values decoded under GH #2161'
+    - text: >-
         the sum is as good as its lines, and it inherits the file's large values.  It is not
         trimmed and no pair is held out for this, so the total is not a statistic: the top four
         rows hold 75.5% of 2021-22's kg, as four rows hold 54.5% of 2018-19's.  2021-22's four are
@@ -329,6 +344,49 @@ Benin::crop_production::harvest-from-dispositions:
     against an external total: no document here reports one.
   contents: 'Benin/_/CONTENTS.org, "2021-22 wired"'
   since: '2026-11-04'
+
+# A DELETION, not a served value (GH #2161, maintainer ruling 2026-12-22, item D): a
+# harvest-from-dispositions total refused for a decoded operand is never served, so no row
+# carries a key.  This entry is the disclosure: `rows: 0`, the attrs summary of
+# crop_production lists the key at 0, and `derivation_inputs` returns the refused pairs'
+# s16d records as recorded.
+Benin::crop_production::harvest-from-dispositions-refused:
+  waves: ['2021-22']
+  columns: [Quantity, u]
+  rows: 0
+  rule: >-
+    A (household, crop) pair that Benin::crop_production::harvest-from-dispositions would
+    serve a total (every s16c row finished, none records s16cq16a, the positive s16d
+    quantities state one unit) is served none when one of its disposition quantities
+    (s16dq02a, s16dq03a, s16dq05a, s16dq13a) held a missing-value code the read decodes
+    (Benin/_/missing_codes.yml: s16dq02a and s16dq05a = 9999).  Its s16c rows keep what they
+    had: Quantity NA.  ehcvm.harvest_totals applies the rule (the coded_operand column) and
+    counts the refusals in attrs['harvest_from_dispositions_refused'], which reaches the
+    wave parquet and not the Country API.
+  function: lsms_library.ehcvm:harvest_totals
+  inputs: lsms_library.countries.Benin.2021-22._.mapping:inputs_harvest_from_dispositions_refused
+  raw_variables: [s16cq11, s16cq16a, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a,
+                  s16dq05b, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        the sum of the remaining dispositions would leave out a part the household
+        reported, so it is not the harvest; no total is better than a partial one.  In
+        2021-22 2 records hold a decoded operand (139005 pineapple, 503124 maize) and no
+        pair is refused: the pineapple has no positive disposition left once its codes are
+        decoded, and the maize is held out by the rule's other conditions.  The entry
+        discloses the rule; its inputs are empty today.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-21 (ledger sweep-missing-code-decisions-20261221 §6 item 2,
+        "decode them and refuse partial totals"); registration as a deletion, ruling
+        2026-12-22 (item D)
+  validated_against: >-
+    tests/test_gh2161_harvest_refused_deletion.py: derivation_inputs returns 0
+    records, one per refused pair, and the count equals
+    attrs['harvest_from_dispositions_refused']['refused'] on the wave parquet; no served
+    row carries the key.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-21 -- Code-shaped values decoded under GH #2161"'
+  since: '2026-12-22'
 
 Benin::sample::region-milieu-stratum:
   waves: ['2018-19', '2021-22']
@@ -490,3 +548,51 @@ Benin::panel_ids::all-preloaded-left-not-linked:
     re-derives the crosswalk from the raw files with its own rule.
   contents: 'Benin/_/CONTENTS.org, "2026-11-13 -- Benin is a panel country (GH #1705)"'
   since: '2026-11-13'
+
+# GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
+# from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
+# 98 is in derivation_inputs.
+Benin::plot_inputs::organic-total-98-unknown:
+  waves: ['2021-22']
+  columns: [Quantity]
+  rule: >-
+    A household line of s16b_me_ben2021.dta whose input s16bq01 is an organic fertilizer (1
+    "Engrais organiques - déchets d'animaux", 2 "Engrais organiques - Ordures ménagères"),
+    used (s16bq02 = 1), with a total s16bq03a of exactly 98, is served with Quantity NA
+    when at least one of the same household's (grappe, menage) parcel amounts s16aq24a in
+    s16a_me_ben2021.dta is exactly 98 ('Parcage directe/Ne sait pas').  The unit u and
+    every other column are served as recorded.
+    2 rows (2 animal-waste lines).
+  function: lsms_library.ehcvm:derive_unknown_manure_total
+  inputs: lsms_library.countries.Benin.2021-22._.mapping:inputs_unknown_manure_total
+  raw_variables: [grappe, menage, s16aq24a, s16bq01, s16bq02, s16bq03a, s16bq03b]
+  assumptions:
+    - text: >-
+        98 at 16A.24 is the questionnaire's code for a manure quantity the respondent
+        cannot state under direct or indirect corralling, and 16B.03 prints no such code;
+        a household total of exactly 98 beside a coded plot is that code carried up from the
+        plot, not a quantity.  A household 98 with no coded plot is served as recorded.
+      basis: questionnaire
+      evidence: >-
+        the 2021-22 household questionnaire, PDF p. 76, 16A.24 "Quelle quantité de
+        fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour les cas de parcage
+        diect ou indirect où le répondant ne peut déterminer la quantité]"; PDF p.
+        85, 16B.03 "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée
+        durant la campagne 2021/2022 ?", with no code for an unknown quantity.
+    - text: >-
+        the line is kept with Quantity blank rather than dropped or decoded at the read:
+        the code is only identifiable through the household's s16a parcels, so a per-file
+        missing-value decision on s16bq03a would also blank real totals of 98 (Burkina Faso
+        2018-19 grappe 489 menage 81: its plots hold 20, 32 and 46) and the seed, NPK and
+        herbicide quantities of 98 and 99 that the ruling serves as recorded.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-23 on GH #2343 (items 1 and 3),
+        on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
+  validated_against: >-
+    tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
+    every keyed row, every other line equal to the released s16bq03a (each household's served
+    lines compared with its released lines), and derivation_inputs
+    returning the released 98 on rows that join to the served index.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
+  since: '2026-12-23'

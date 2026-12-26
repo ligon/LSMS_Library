@@ -45,6 +45,14 @@ $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/food_acquired.parquet: ../%/_/food_acquired.py 
 # pattern rule above still supplies the recipe (GH #1237 class).
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/food_acquired.parquet: ../2024-25/_/food_borrowing.py ../2024-25/_/borrow_dictionaries.json
 
+# GH #2369: three waves read the IHS3 kilogram factors, kept in 2010-11's
+# folder.  Prerequisite only, as above.
+$(foreach r,2010-11 2013-14 2016-17,$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/food_acquired.parquet): ../2010-11/_/ihs3_conversions.csv
+
+# GH #2398: each of these waves lists in its own folder which published food a
+# household food reads.  Prerequisite only, as above.
+$(foreach r,2010-11 2013-14 2016-17 2019-20,$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/food_acquired.parquet): $(LSMS_DATA_ROOT)/$(COUNTRY)/%/_/food_acquired.parquet: ../%/_/kg_factor_items.csv
+
 # --- non-FIES food security (GH #332) -------------------------------------
 # food_coping and months_food_inadequate are built only for the four IHS3+/
 # IHPS waves carrying Module H (2010-11, 2013-14, 2016-17, 2019-20).  Each
@@ -98,8 +106,8 @@ $(VAR_DIR)/crop_production.parquet: crop_production.py $(crop_production_parquet
 # --- plot_inputs / agricultural inputs (GAP 2) ----------------------------
 # Item-level (t, i, plot, input, crop, u) inputs for IHS3+/IHPS waves.
 # Each wave script writes its parquet into data_root; the country
-# script concatenates.  2004-05 is ABSENT (household-level aggregated ag
-# file, no plot-input roster).
+# script concatenates.  2004-05 is not wired; its sec_o.dta records inputs
+# per plot (#2395).
 input_waves := 2010-11 2013-14 2016-17 2019-20 2024-25
 plot_inputs_parquet := $(foreach r,$(input_waves),$(LSMS_DATA_ROOT)/$(COUNTRY)/$(r)/_/plot_inputs.parquet)
 
@@ -114,7 +122,11 @@ inputs_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
     ../2024-25/Data/Cross_Sectional/ag_mod_g.dta.dvc \
     ../2024-25/Data/Panel/ag_mod_g_24.dta.dvc \
     ../2024-25/Data/Cross_Sectional/ag_mod_h.dta.dvc \
-    ../2024-25/Data/Panel/ag_mod_h_24.dta.dvc
+    ../2024-25/Data/Panel/ag_mod_h_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/ag_mod_f.dta.dvc \
+    ../2024-25/Data/Panel/ag_mod_f_24.dta.dvc \
+    ../2024-25/Data/Cross_Sectional/ag_mod_e2.dta.dvc \
+    ../2024-25/Data/Panel/ag_mod_e2_24.dta.dvc
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/plot_inputs.parquet: $(inputs_2024_sidecars)
 
 $(VAR_DIR)/plot_inputs.parquet: plot_inputs.py $(plot_inputs_parquet)

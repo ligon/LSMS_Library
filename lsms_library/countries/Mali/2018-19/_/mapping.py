@@ -3,6 +3,9 @@ import re
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -129,9 +132,11 @@ def rice_ration_rows(raw):
     ``hhsize`` is deliberately not read.  1.4 x the welfare file's ``hhsize``
     holds for 3,348 of the 3,357; for the other 9 ``s07bq03a`` is still a whole
     multiple of 1.4, of another integer, and 3 of those households are on no
-    cover at all.  On rows WITH a ``vague`` the same 1.4 x ``hhsize`` holds by
-    coincidence for 284 rice-kg answers, so it could not select the block on
-    its own; the missing ``vague`` is what does.
+    cover at all.  Among 2,617 rice-kg rows WITH a ``vague``, 284 match
+    the double-precision target and 1,063 match the target rounded to
+    single precision, including those 284 (GH #1994). Both fields are
+    stored as doubles. Agreement alone cannot establish an edit. Only
+    the missing ``vague`` selects the block.
     """
     def col(name):
         return pd.to_numeric(raw[name], errors='coerce').to_numpy(dtype=float)
@@ -238,14 +243,31 @@ COPING_LABELS = {
 }
 
 
+#: s01q01's code-2 value label exactly as ``s01_me_mli2018.dta`` delivers it
+#: (GH #2168).  The file's label table is ``{1: 'Masculin', 2: 'f',
+#: -999999999: 'missing'}``: ``féminin`` cut at its first non-ASCII
+#: character, the same producer-side truncation as ``_MONTH_MAP``'s ``'f'``
+#: and ``_RELATIONSHIP_FIX`` below (GH #801), and no decoder recovers it.
+#: Matched as spelled, never case-folded or by prefix, so no other text
+#: becomes ``F``.
+_FEMALE_LABEL_AS_DELIVERED = 'f'
+
+
 def Sex(value):
     '''
-    Map numeric sex codes to canonical M/F.
-    Mali s01q01: 1=Masculin, 2=Féminin
+    Map s01q01 to canonical M/F.
+
+    Mali s01q01: 1 = Masculin, 2 = Féminin, read as the file's value labels,
+    ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
+    #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
+    girls in the file was served ``Sex`` NA and dropped out of
+    ``household_characteristics``.  The numeric codes (an unlabelled read)
+    and the full ``Féminin`` label stay accepted.  Any other value is NA,
+    silently, as in every EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
-    if value == 2 or value == 'Féminin':
+    if value == 2 or value == 'Féminin' or value == _FEMALE_LABEL_AS_DELIVERED:
         return 'F'
 
 
@@ -347,7 +369,8 @@ def household_roster(df):
                 interview_date=x["interview_date"],
                 interview_year=2018,
             )
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, y_val, x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')
@@ -432,18 +455,17 @@ _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
 def food_security(df):
     '''Compute FIES_score from the 8 FAO FIES experience items.
 
-    EHCVM §8A items s08aq01..s08aq08 have already been mapped to the 8
-    canonical bool columns by the YAML ``mapping:`` blocks (Oui->True,
-    Non->False, everything else->NaN).  FIES_score is the row-wise count
-    of True across those 8 items.  Per the canonical contract it is NaN
-    only when ALL 8 items are NaN; otherwise NaN items count as 0 (not
-    affirmative).
+    The §8A YAML maps Oui and Non to booleans. The same binary responses
+    used to count yes answers populate the nullable item columns. Other
+    responses are missing, including any residual nonresponse labels.
+    The score is missing only when there are no binary responses.
     '''
     items = df[_FIES_ITEMS].apply(lambda c: c.map({True: 1, False: 0}))
     score = items.sum(axis=1, skipna=True)
     all_na = items.isna().all(axis=1)
     score = score.where(~all_na, np.nan)
     df = df.copy()
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 
@@ -545,3 +567,79 @@ def community_prices_s05(codes, labels):
     # No household identifier or household-ID walk belongs to this source.
     return out.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])[
         ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()
+
+
+class ClusterGpsError(Exception):
+    """A Mali cluster coordinate is not a number (GH #2083).
+
+    Subclasses ``Exception``, as ``IdWalkError``, Burkina's ``EmcSampleError``
+    and Tanzania's ``SplitOffClusterError`` do.  ``Country._market_lookup``
+    catches ``ValueError``, ``KeyError`` and ``FileNotFoundError`` and skips
+    the wave with a warning, so the ``ValueError`` this used to be served a
+    ``market=`` request every row of the wave with ``m`` NA (review of PR
+    #2205, F6).  With parallel build workers a class in a by-path
+    ``mapping.py`` does not pickle, so it reaches the parent as
+    ``errors.WaveWorkerError``, also an ``Exception`` subclass.  The held
+    files give it nothing to refuse.
+    """
+
+
+def cluster_features(df):
+    """Serve the cluster GPS as numbers at the Wave API too (GH #2083).
+
+    The coordinates are read with their value labels, so after the GH #1983
+    decode the column holds floats and NA in an ``object`` column, and
+    ``to_parquet``'s object guard writes every value as text: the first
+    ordinary read and every warm read returned strings, only
+    ``LSMS_NO_CACHE`` floats.  Casting here, before the write, gives the same
+    floats on all three reads.  A value that is not a number (an undecoded
+    label) raises ``ClusterGpsError`` rather than becoming NA.
+    """
+    df = df.copy()
+    for col in ('Latitude', 'Longitude'):
+        if col in df.columns:
+            try:
+                df[col] = pd.to_numeric(df[col], errors='raise').astype('float64')
+            except (ValueError, TypeError) as exc:
+                raise ClusterGpsError(f'Mali cluster_features {col}: not a number ({exc})') from exc
+    return df
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (mali.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+from pathlib import Path as _PlannedPath  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+_MALI_PLANNED = tools.get_formatting_functions(
+    _PlannedPath(__file__).resolve().parents[2] / '_' / 'mali.py',
+    '_mali_planned_crop_sales_namespace')
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    path = str(countries_root() / 'Mali' / '2018-19' / 'Data' / 's16c_me_mli2018.dta')
+    # mali.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_PlannedPath(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Mali 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+        keys = pd.DataFrame({
+            't': '2018-19',
+            'i': _MALI_PLANNED['ehcvm_household_ids'](lab).to_numpy(),
+            'plot_id': _MALI_PLANNED['ehcvm_plot_ids'](lab).to_numpy(),
+            'crop': _MALI_PLANNED['ehcvm_crop_labels'](lab['s16cq04']).to_numpy(),
+        })
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM1,
+            units=lambda f: _MALI_PLANNED['ehcvm_unit_labels'](lab[f]),
+            conditions=lambda f: _MALI_PLANNED['ehcvm_crop_sold_conditions'](num[f]),
+            condition_labels=lambda f: _MALI_PLANNED['ehcvm_crop_condition_labels'](lab[f]))

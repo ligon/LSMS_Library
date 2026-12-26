@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 
 from ._contract import (
-    IDS, KEY, MEASURES, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
+    IDS, KEY, MEASURES, OPTIONAL, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
     definitions, label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
-    unpack, with_anchors,
+    unpack, with_anchors, with_optional,
 )
 from ._frames import _canonical, _numeric, _subset, _table
 
@@ -69,7 +69,8 @@ def _record_claims(view, evidence, training, independent):
 def _catalogues(doc, *, conversions):
     """Validate each requested catalogue once, sharing the anchor prices."""
     def read(name):
-        return reference(unpack(doc[name], catalog=True), name, doc["manifest"])
+        return with_optional(reference(unpack(doc[name], catalog=True), name, doc["manifest"]),
+                             name)
 
     prices = read("prices")
     tables = {"prices": prices}
@@ -319,7 +320,8 @@ class Metrology:
             if extreme.any():
                 ratio.loc[extreme] = v[extreme] / (q[extreme] * k.native_price[extreme])
         out = pd.concat([rows, mapping.rename(columns={"u": "native_unit"}),
-                         p[PRICE].rename(columns={"price": "reference_price"}),
+                         p[PRICE + OPTIONAL["prices"]].rename(
+                             columns={"price": "reference_price"}),
                          k[OUTPUT["conversions"]]], axis=1)
         out = out.assign(
             table=table, role=role, source_id=spec["source_id"],
@@ -342,8 +344,9 @@ class Metrology:
     @staticmethod
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
                       period=None, form="as_reported", stage="retail",
-                      scopes=None, eligible=None, holdout=None, groups=None):
-        """Fit equation (8) to purchases and attach the original food reports.
+                      scopes=None, eligible=None, holdout=None, groups=None,
+                      validate_non_donors=False):
+        """Fit Capéau–Dercon (CD) equation (8) and attach the original food reports.
 
         Pass a native food_acquired frame. By default a local unit takes
         the dimension of eligible metric purchases of that good, form and
@@ -365,11 +368,186 @@ class Metrology:
         out one row excludes its whole dependency group (country and
         household by default, or globally unique names in an aligned groups
         Series). Log standard errors assume independent report errors.
+
+        By default a purchase the #2147 purchase-gap donor rule refuses
+        neither trains the fit nor receives a validation ratio; it stays in
+        the attached reports (GH #2016). The rule has two halves: a
+        ``Derivation`` key of a class in
+        ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES`` (an amount
+        estimated from other households, a suspect lot such as Niger
+        2018-19's computed quantities, a withheld value), and a
+        ``Quantity`` Site Q flags in either tail
+        (``quantity_audit.implausible_quantities``, judged within each
+        country on every report passed, held-out ones included). Without a
+        ``Derivation`` column only the second half can apply. The two sides
+        are separate: a supplied ``eligible`` replaces the rule for training
+        only, and ``validate_non_donors=True`` admits these purchases as
+        validation targets. ``manifest['options']['provenance']`` counts
+        them, by key and by tail, whenever the reports hold any.
         """
         from ._fit_food import fit_food
         return fit_food(food, unit=unit, country=country, currency=currency,
                         market=market, period=period, form=form, stage=stage,
-                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups)
+                        scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors)
+
+    @staticmethod
+    def capeau_dercon_sales(crop, *, unit=None, country=None, currency=None, market=None,
+                            period=None, form=None, stage="farmgate",
+                            scopes=None, eligible=None, holdout=None, groups=None,
+                            validate_non_donors=False):
+        """Fit equation (8) to crop sales and attach the original sale reports.
+
+        Pass a native crop_production frame (GH #2210). Each row recording a
+        sale (a positive Quantity_sold or Value_sold) is one report of the
+        ``('crop_production', 'sale')`` role: its Quantity_sold in its own
+        Unit_sold, its Value_sold, and its Condition_sold as the form
+        (``'unknown_condition'`` where none is recorded). The good is the
+        crop. No harvest field enters a record but one: a sale recording no
+        Unit_sold takes its row's harvest unit ``u`` where that names a unit
+        (Q2210-2, ruling 2026-12-21), flagged per row in the report's
+        ``u_source`` (``'harvest-record'``, else ``'recorded'``; missing
+        where neither names a unit) and counted in ``unit_source``. A row
+        recording no sale (a 0 sold for 0 included) is not a report. A sale on
+        an incomplete native key is left out and counted
+        (``incomplete_keys``). The report keeps the row's native index, so
+        each sale links back to its row.
+
+        By default a sale unit stating no size takes the dimension holding
+        the majority of the eligible sales stating one, of that crop, form and
+        stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
+        tie (counted in ``dimension_ties``), and kg when no such sale states a
+        size. A sale stating a size keeps its own dimension, so a minority
+        volume is never converted to mass. Without a metric anchor the price
+        per kilogram and the unit factors stay ``unanchored`` and the price per
+        reported unit (``native_price``) is still estimated: a monetary price
+        for a crop that cannot be converted to kilograms. A sale with no unit
+        at all is kept in the report and enters no fit (``without_unit``).
+
+        Arguments are those of :meth:`capeau_dercon`, aligned to the frame
+        passed. Holding out one row, a harvest row included, withholds every
+        sale of its dependency group (country and household by default), and
+        a held-out sale casts no vote on its cell's dimension. The purchase
+        donor rule (GH #2016) applies in its ``Derivation`` half: a sale whose
+        key is in a class of ``transformations.PURCHASE_GAP_NON_DONOR_CLASSES``,
+        or, for this fit only, of ``_fit_sales.SALE_DONOR_CLASSES`` (Malawi's
+        sales whose own shelled/unshelled answer other households' prices
+        overrule), by default neither trains the fit nor receives a
+        validation ratio. As for purchases (ruling Q-S2-1, 2026-12-22), a
+        supplied ``eligible`` replaces the rule for training only (the
+        record counts ``admitted_by_eligible``), and
+        ``validate_non_donors=True`` admits the flagged held-out sales as
+        validation targets (``validation_targets``). The rule's Site Q half
+        is not applied to sales (``Quantity_sold`` is not judged here); that
+        question is open. ``manifest['options']`` counts the admitted sales
+        (``observations``), their distinct ``sellers`` and the held-out ones.
+
+        Own evidence may pair different windows, and still trains: the sales
+        keyed ``Mali::crop_production::tree-sale-window`` and
+        ``Niger::crop_production::dry-season-sale-window`` may record a
+        quantity and a value from different periods (review of #2261,
+        finding 1). Pass an ``eligible`` without them to leave them out.
+        """
+        from ._fit_sales import fit_sales
+        return fit_sales(crop, unit=unit, country=country, currency=currency,
+                         market=market, period=period, form=form, stage=stage,
+                         scopes=scopes, eligible=eligible, holdout=holdout, groups=groups,
+                         validate_non_donors=validate_non_donors)
+
+    @staticmethod
+    def hierarchical_capeau_dercon(food, *, penalties, hierarchy=(), folds=5,
+                                   criterion="metric_prices", loss="mae",
+                                   unit=None, country=None, currency=None, market=None,
+                                   period=None, form="as_reported", stage="retail",
+                                   eligible=None, holdout=None, groups=None,
+                                   validate_non_donors=False,
+                                   sales=None, sale_targets=None, sale_gap=None,
+                                   price_penalties=None, price_criterion=None,
+                                   price_loss=None, price_targets=None,
+                                   validation_quantities=None):
+        """Fit Hierarchical Capéau–Dercon (HCD) with optional spatial prices.
+
+        HCD partially pools unit equivalents across places and periods.
+
+        Use the same native reports, market, period and dependency groups as
+        in ``capeau_dercon``. List intermediate index levels or columns from
+        broad to narrow in ``hierarchy``, e.g. ``("region", "district")``.
+        Country and the chosen market are implicit. Use stable market IDs.
+        The same purchase exclusions apply as in CD. An ``eligible`` override
+        controls training. Only ``validate_non_donors=True`` allows flagged
+        reports as targets during tuning or in the final holdout.
+
+        Supply a list of (space, time) ridge penalty pairs. Space applies
+        below country and time at every level. Use a positive number for
+        all levels, a sequence from broad to narrow, or None to omit a
+        deviation. For example, ``penalties=[(1., None), (1., 4.)]``
+        compares stable packages to packages with time deviations.
+
+        A single pair fixes the model. With several, grouped cross-validation
+        selects per block using held-out log prices from stated metric
+        sizes. Use ``criterion="masked_prices"`` to withhold every metric
+        buyer in selected cells and score one log price per cell, or
+        ``criterion="unit_contrasts"`` for relative unit values within cells.
+        Minimize mean absolute log error (mae), mean squared log error
+        (mse), median absolute log error (medae) or median absolute
+        deviation around the median log error (mad).
+        MAD alone ignores systematic bias. The first pair wins ties and
+        is the fallback without scorable observations.
+        For ``criterion="physical_quantities"``, pass independent measured
+        totals in kg or L as ``validation_quantities``, a Series on the
+        exact food index. Only held-out nonstandard purchases with a
+        measurement score unit candidates. Measurements never enter the
+        regression. Leave unavailable totals missing.
+
+        By default each local price is free. To pool prices within each
+        period, supply one ``price_penalties`` vector from below country
+        through market, e.g. ``(8., 32., 128.)``. A positive penalty
+        shrinks deviations, None omits that level. A list of vectors
+        selects by grouped ``price_criterion`` (metric_prices by default
+        or masked_prices) and ``price_loss`` (defaults to loss). Unit
+        tuning uses free prices and repeats inside each price fold.
+        No price terms are shared across periods.
+
+        With pooling, ``price_targets`` can add missing markets to the
+        catalogue. Supply unique price keys (country, t, period, market,
+        good, form, stage, unit, currency, lot=1) plus each intermediate
+        hierarchy column. Use string labels. Omit prices and outcomes.
+        A new path inherits only fitted ancestors in the same period.
+
+        See ``manifest["options"]["selection"]`` for support and scores.
+        Inferred sizes are price equivalents. Fitted standard errors
+        are unavailable. Defined units keep their exact factors.
+
+        Optionally pass a crop_production frame as ``sales`` with
+        Quantity_sold and Value_sold, and a ``sale_targets`` frame with
+        the identical index. As in ``capeau_dercon_sales``, a missing
+        Unit_sold may use the harvest record's unit. The crosswalk's
+        eligible mask overrides the sale donor rule for training only.
+        ``validate_non_donors`` controls validation for both roles.
+        Only purchases contribute to the tuning scores.
+        Explicitly match good, form and u to the food vocabulary.
+        Optional columns are eligible, holdout and period.
+        Include period and unit when the corresponding food argument
+        is a Series, and group for custom food groups. Sales and purchases
+        use the same market and hierarchy fields. Keep the retail food stage.
+
+        With sales, ``sale_gap="separate"`` (default) shares unit effects
+        but fits a separate producer price. Use ``"constant"`` for one
+        producer log price difference per block, or a (space, time)
+        penalty pair to allow deviations from it. An unidentified gap
+        falls back to separate prices. Holdouts span both roles.
+        """
+        from ._fit_food import fit_food
+        pooling = dict(penalties=penalties, folds=folds, criterion=criterion, loss=loss,
+                       price_penalties=price_penalties, price_criterion=price_criterion,
+                       price_loss=price_loss)
+        return fit_food(food, unit=unit, country=country, currency=currency,
+                        market=market, period=period, form=form, stage=stage,
+                        scopes=None, eligible=eligible, holdout=holdout, groups=groups,
+                        validate_non_donors=validate_non_donors,
+                        hierarchy=hierarchy, pooling=pooling, sales=sales,
+                        sale_targets=sale_targets, sale_gap=sale_gap, price_targets=price_targets,
+                        validation_quantities=validation_quantities)
 
     def bind(self, table_name):
         from ._food import FOOD_TABLES, FoodView

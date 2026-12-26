@@ -86,17 +86,30 @@ def test_load_from_waves_takes_the_flag_and_defaults_it_off():
     )
 
 
+def _country_make_fallback(node):
+    """Locate the live country call independently of its result tuple (#1748)."""
+    calls = [call for call in ast.walk(node)
+             if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+             and call.func.id == "run_make_target"
+             and ast.unparse(call) == "run_make_target(method_name, wave=None, _with_output=True)"]
+    assert len(calls) == 1
+    return calls[0]
+
+
 def test_the_eviction_precedes_the_country_fallback():
     """Order is the whole fix.  After the call, make cannot report the target
     up to date and cannot mtime-skip it, because it is not there."""
-    body = SOURCE[SOURCE.index("def load_from_waves("):]
-    body = body[:body.index("\n        def load_json_cache(")]
-    evict = body.index("self._evict_stale_country_cache(method_name)")
-    fallback = body.index("country_fallback = run_make_target(method_name, wave=None)")
-    assert evict < fallback, (
-        "the removal must happen BEFORE run_make_target(wave=None); after it "
-        "the stale file has already been served."
-    )
+    node = _load_from_waves_node()
+    fallback = _country_make_fallback(node)
+    # The owned script has a separate route. The eviction must guard this
+    # Make call on the same path, immediately before the assignment.
+    (guard,) = [prev for branch in node.body if isinstance(branch, ast.If)
+                for prev, stmt in zip(branch.orelse, branch.orelse[1:])
+                if isinstance(stmt, ast.Assign) and stmt.value is fallback]
+    assert isinstance(guard, ast.If) and ast.unparse(guard.test) == "evict_country_cache"
+    assert [ast.unparse(stmt) for stmt in guard.body] == [
+        "self._evict_stale_country_cache(method_name)"]
+    assert not guard.orelse
 
 
 def test_exactly_the_country_tier_call_sites_pass_the_flag():
@@ -134,13 +147,14 @@ def test_exactly_the_country_tier_call_sites_pass_the_flag():
     assert sorted(scope(call)[0] for call in passing) == [
         "load_dataframe_with_dvc", "load_ordinary_waves"]
     assert all("load_dataframe_with_dvc" in scope(call) for call in passing)
-    bridge_calls = calls_to("load_ordinary_waves")
-    assert len(bridge_calls) == 2
-    assert all(scope(call)[0] == "load_dataframe_with_dvc" for call in bridge_calls)
-    bridges = [ancestry[ancestry[call]] for call in bridge_calls]
-    assert all(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
-               and call.func.id == "finish_ordinary_waves" for call in bridges)
-    assert sorted(bool(call.keywords) for call in bridges) == [False, True]
+    # GH #1748 puts a coverage check after publication on both routes.
+    for name in ("load_ordinary_waves", "finish_ordinary_waves"):
+        assert [scope(call)[0] for call in calls_to(name)] == ["serve_ordinary_waves"]
+    bridges = calls_to("serve_ordinary_waves")
+    assert len(bridges) == 2
+    assert all(scope(call)[0] == "load_dataframe_with_dvc" for call in bridges)
+    assert sorted(ast.unparse(call) for call in bridges) == [
+        "serve_ordinary_waves()", "serve_ordinary_waves(manual=True)"]
     json_backend = SOURCE.split(
         "if not use_dvc and method_name in JSON_CACHE_METHODS:", 1)[1].split("else:", 1)[0]
     assert "df = load_json_cache(method_name)" in json_backend
@@ -151,9 +165,11 @@ def test_the_rebuild_failure_is_still_raised_not_swallowed():
     """Loud, not silent.  With the stale file gone, a country whose script is
     missing or broken now fails instead of serving stale data -- that is the
     intended outcome and must not be softened into an empty frame."""
-    body = SOURCE[SOURCE.index("country_fallback = run_make_target(method_name, wave=None)"):]
-    body = body[:body.index("\n        def load_json_cache(")]
-    assert "raise _rebuild_failure_error(self.name, method_name)" in body
+    node = _load_from_waves_node()
+    fallback = _country_make_fallback(node)
+    terminal = node.body[-1]
+    assert terminal.lineno > fallback.lineno
+    assert ast.unparse(terminal) == "raise _rebuild_failure_error(self.name, method_name)"
 
 
 @pytest.fixture

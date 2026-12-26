@@ -278,6 +278,7 @@ _VISIT_LEVEL_COUNTRIES = {
     # its other waves get a constant `visit = 1` from add_visit_level,
     # which the `asks > 1` guard correctly leaves as `declared`.
     "Burkina_Faso",
+    "Niger",  # ECVMA keeps passages 1 and 2, EHCVM one recall (#1997).
 }
 
 

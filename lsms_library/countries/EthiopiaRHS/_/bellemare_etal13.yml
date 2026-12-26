@@ -34,6 +34,7 @@ Eucalyptus: Other
 Fasolia (haricot): Pulses
 Fenugreek (Abish): Condiments
 Field Peas: Pulses
+Fish: Animal Products
 Flour: Cereals
 Fruit: Fruit
 Garlic: Vegetables
@@ -44,7 +45,6 @@ Godere (taro): Roots & Tubers
 Grass: Other
 Green Vegetables: Vegetables
 Groundnut: Oilseeds
-Guava: Fruit
 Hamicho: Roots & Tubers
 Haricot Beans: Pulses
 Honey: Sugar
@@ -71,10 +71,11 @@ Milk: Dairy
 Milk (sour): Dairy
 Millet: Cereals
 Mutton/Goat: Meat
-Noug/Suf: Oilseeds
+Noug: Oilseeds
 Oats: Cereals
 Onion: Vegetables
 Orange: Fruit
+Other: Other
 Pineapple: Fruit
 Potato: Roots & Tubers
 Pumpkin: Vegetables
@@ -102,7 +103,7 @@ Tella: Beverages
 Tobacco: Other
 Tomato: Vegetables
 Turmeric: Condiments
+Vetch: Pulses
 Wheat: Wheat
 Wine: Beverages
 Yam: Roots & Tubers
-Zengada: Cereals

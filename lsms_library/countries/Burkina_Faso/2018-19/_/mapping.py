@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level
 from lsms_library.transformations import (
     food_acquired_to_canonical as _food_acquired_canonical)
@@ -132,6 +135,27 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # -1 in the stated age, or one too large to read, is no answer; age_handler then
+    # uses the birth date.
+    try:
+        if pd.notna(stated) and int(float(stated)) < 0:
+            stated = None
+    except OverflowError:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Recover Age from date-of-birth components when s01q04a (declared age) is null.
@@ -140,18 +164,7 @@ def household_roster(df):
     s01q03a carries 9999 sentinel (masked in Age() above).
     s01q03b is French text months; 'Ne sait pas' maps to None via month_map.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # -1 is a sentinel for missing age; pass None so age_handler falls through to DOB columns
-        try:
-            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
-        except OverflowError:
-            age_val = None
-        result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-                                   interview_date=x["interview_date"], interview_year=2018)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 
@@ -526,3 +539,105 @@ def inputs_community_prices(wave='2018-19'):
     for column in base:
         out[column] = base[column]
     return out.set_index(_PRICE_INDEX[:-1])
+
+
+# GH #2203.  An unfinished 2018-19 harvest: the crop line answers s16cq10
+# ("finished?") Non and records s16cq12a, the quantity harvested so far.  The
+# 2021-22 instrument asks the same at s16cq11 / s16cq16a (the EHCVM variable
+# numbers moved, see CONTENTS.org).  crop_production.py stamps the key; this is
+# the registry's `inputs` for every wave the key spans.
+KEY_HARVEST_TO_DATE = 'Burkina_Faso::crop_production::harvest-to-date'
+_HARVEST_SOURCE = 's16c_me_bfa2018.dta'
+
+
+def inputs_harvest_to_date(wave):
+    """Registry `inputs` of ``Burkina_Faso::crop_production::harvest-to-date``.
+
+    2018-19: the s16c crop lines answering s16cq10 'Non' with a recorded s16cq12a, as
+    recorded, at (t, i, plot_id, crop), the served line's grain, with the share still
+    to harvest (s16cq11) and the unit beside them.  Every other wave: the 2014
+    callable, which serves 2014 and hands 2021-22 to that wave's own."""
+    if wave != '2018-19':
+        from lsms_library.derivations import resolve_callable
+        return resolve_callable(
+            'lsms_library.countries.Burkina_Faso.2014._.mapping:inputs_harvest_to_date')(wave)
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Burkina_Faso'
+    path = root / wave / 'Data' / _HARVEST_SOURCE
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    codes = tools.get_dataframe(path, convert_categoricals=False)
+    ehcvm_i = tools.get_formatting_functions(root / '_' / 'burkina_faso.py',
+                                             'burkina_faso')['ehcvm_i']
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label', dirs=[str(root / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    crop = labels['s16cq04'].astype('string').map(
+        lambda x: crop_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
+    keep = (crop.notna()
+            & pd.to_numeric(codes['s16cq10'], errors='coerce').eq(2)
+            & pd.to_numeric(codes['s16cq12a'], errors='coerce').notna()).to_numpy()
+    out = codes.loc[keep, ['grappe', 'menage', 's16cq02', 's16cq03', 's16cq04', 's16cq10',
+                           's16cq11', 's16cq12a', 's16cq12b']].copy()
+    out['t'] = wave
+    out['i'] = [ehcvm_i(g, m) for g, m in zip(out['grappe'], out['menage'])]
+    out['plot_id'] = (out['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + out['s16cq03'].map(tools.format_id).astype(str))
+    out['crop'] = crop[keep].to_numpy()
+    return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are the tables crop_production.py reads (harmonize_food, u,
+# harmonize_crop_condition_ehcvm1), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels, served_unit_labels
+    from lsms_library.paths import countries_root
+    root = countries_root() / 'Burkina_Faso'
+    ehcvm_i = tools.get_formatting_functions(
+        root / '_' / 'burkina_faso.py', '_burkina_planned_crop_sales_namespace')['ehcvm_i']
+    path = str(root / '2018-19' / 'Data' / 's16c_me_bfa2018.dta')
+    lab = tools.get_dataframe(path, convert_categoricals=True)
+    num = tools.get_dataframe(path, convert_categoricals=False)
+    if not len(lab) == len(num) == len(df):
+        raise _planned_crop_sales.PlannedCropSalesError(
+            f'Burkina_Faso 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+
+    def table(name, key):
+        return tools.get_categorical_mapping(
+            tablename=name, idxvars=key, dirs=[f"{root / '_'}/"],
+            **{'Preferred Label': 'Preferred Label'})
+
+    food, unit = table('harmonize_food', 'Original Label'), table('u', 'Original Label')
+    states = {int(c): s for c, s in table('harmonize_crop_condition_ehcvm1', 'Code').items()}
+    if sorted(states) != [1, 2, 3, 4, 5]:
+        raise _planned_crop_sales.PlannedCropSalesError(
+            f'harmonize_crop_condition_ehcvm1: {states}')
+
+    def units(field):
+        """crop_production's own `u`: the u table, then the read path's spelling."""
+        raw = lab[field].astype('string')
+        served = {x: unit.get(x, x) for x in raw.dropna().unique()}
+        final = dict(zip(served, served_unit_labels('Burkina_Faso', served.values())))
+        return raw.map(final).astype('string')
+
+    keys = pd.DataFrame({
+        't': '2018-19',
+        'i': [ehcvm_i(g, m) for g, m in zip(num['grappe'], num['menage'])],
+        'plot_id': (num['s16cq02'].map(tools.format_id).astype(str) + '_'
+                    + num['s16cq03'].map(tools.format_id).astype(str)).to_numpy(),
+        'crop': lab['s16cq04'].astype('string').map(lambda x: food.get(x, x),
+                                                    na_action='ignore').to_numpy(),
+    })
+    return _planned_crop_sales.planned_sales(
+        keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
+        conditions=lambda f: crop_condition_codes(
+            pd.to_numeric(num[f], errors='coerce'), states),
+        condition_labels=lambda f: crop_condition_labels(lab[f]))

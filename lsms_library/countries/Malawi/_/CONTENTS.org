@@ -1,6 +1,484 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
+
+=plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
+Nothing is imputed.  It is on =Farm-level= rows only, and *it covers the rainy season only* (see "The dry
+season is not served" below).
+
+Payments are as recorded, but for two corrections (ruling of 2026-12-24), marked in =Derivation=:
+- 55 payments were entered in thousands of kwacha and are served times 1,000 (listed below).
+- 20 fertilizer purchases are told in Module F and again as a coupon purchase.  They count once, on
+  the coupon row.
+
+*Fertilizer, manure and chemicals: Module F, 2010-11 to 2024-25, not served before.*
+
+*The idiosyncrasy.*  Modules D and K ask per plot what was used; Module F asks per household what was
+bought, and not for which plot.  So each recorded purchase is one =Farm-level= row (ruling of
+2026-12-24, as Mali's P8), with =Carrier_role= =reported_F_purchase=.
+- It holds =Purchased= (F04), =Quantity_purchased=, =Unit_purchased= and =Value_purchased=.  =Quantity=
+  is missing, because the amount used is Module D's; =u= is =Unknown= for the same reason.
+- One row per purchase, not per household and input: 201 household-inputs have two or three (several
+  sources, or the input listed twice), 38 of them in different units.  =input_obs= names the release row and the
+  quantity question.  The household's total is the sum of its rows; nothing is split or added up.
+- The payment is the value of the input itself (F10; F19 and F29 for the panel's two sources).  The
+  panel's third source has no value question (8 rows).  Transport and up-front payments are separate
+  questions and are not served.
+- Module F asks for purchases without a coupon.  Those with one are the next block.
+
+| Wave    |   Rows | With a payment | Payment of 0 | Kwacha      | "Yes", nothing recorded | After a "No" |
+|---------+--------+----------------+--------------+-------------+-------------------------+--------------|
+| 2010-11 |  6,849 |          6,825 |            0 | 53,328,602  |                       0 |            2 |
+| 2013-14 |  2,488 |          2,481 |           33 | 43,168,695  |                       3 |            4 |
+| 2016-17 |  9,300 |          8,761 |          103 | 207,626,885 |                     524 |        1,558 |
+| 2019-20 | 10,593 |         10,589 |          119 | 269,456,792 |                       1 |            0 |
+| 2024-25 | 10,061 |         10,057 |           78 | 893,686,343 |                       0 |            0 |
+
+- The 20 rows without their repeated purchase are not in the column "Yes, nothing recorded".
+- *A purchase recorded after "No, did not buy"* (F04) follows the rule of the #2006 entry below.
+  =Purchased= stays False, the purchase is beside it, and =Binding_status= is
+  =recorded_after_No_to_purchase=.  In 2016-17 these are 1,286 rows of the panel and 272 of the
+  cross-section.  75 rows follow "all of it came by coupon" (F03 Yes): 24 of them also follow a No and have
+  the mark, and 51 (4, 11 and 36 in the first three waves) have none.
+- 2010-11 repeats 26 records exactly, 8 of them with a purchase; each is served once.  One 2013-14
+  purchase has input code 17, which has no label, and makes no row.  In 2024-25 a household held by both
+  files is served from the cross-section, as in the rest of the table.
+- 2004-05 is not in this table, but its =sec_o.dta= has inputs per plot: 20,856 plots, fertilizer with
+  amount, unit and payment on 8,358, purchased seed with a payment on 6,492.  The maintainer ruled on
+  2026-12-24 that it is to be added, as its own change.
+
+*The dry season is not served.*  Modules L (inputs) and N (seed) ask the same purchase questions about the dry
+season, "dimba".  They are not in the library, and neither are the amounts used then (Modules K and M).  So
+the payments here are not a household's whole year.  Payments recorded there:
+
+| Wave    | Inputs (Module L) | Kwacha     | Seed (Module N) | Kwacha     |
+|---------+-------------------+------------+-----------------+------------|
+| 2010-11 |               823 | 1,593,723  |             943 | 682,117    |
+| 2013-14 |               409 | 1,459,493  |             518 | 593,810    |
+| 2016-17 |             1,055 | 5,378,678  |             914 | 2,321,731  |
+| 2019-20 |             2,306 | 13,692,489 |           1,730 | 5,418,605  |
+| 2024-25 |             3,188 | 59,997,053 |           2,097 | 22,982,615 |
+
+*Bought with a coupon, seed included: Module E, 2010-11 to 2024-25, not served before.*
+
+Ruling of 2026-12-24: serve them on rows of their own, marked, with what the household paid.  The mark is
+=Carrier_role= =reported_E_coupon_purchase=.
+- *The payment is a subsidised price, not a market price.* The middle payment per kilogram of fertilizer,
+  payments of 0 included, is 10, 4, 19, 31 and 19 percent, by wave, of the middle one without a coupon.
+  Leave this =Carrier_role= out before valuing inputs with these payments.
+- No coupon purchase shares a row with one without a coupon.  The columns are those of Module F's rows.
+  Seed has its crop.
+- The payment is E15, "how much did you pay to redeem this coupon".  The coupon's own price (E04), bribes
+  (E15_1) and transport are separate questions and are not served.  The 2024-25 release prints the
+  text of the bribes question as the label of E15.  Its questionnaire does not, and the usual answer,
+  15,000 kwacha a bag, is the programme's contribution.
+
+| Wave    |   Rows | Fertilizer | Chemicals |  Seed | With a payment | Payment of 0 | Kwacha     | After a "No" |
+|---------+--------+------------+-----------+-------+----------------+--------------+------------+--------------|
+| 2010-11 | 11,092 |      8,721 |         8 | 2,363 |         11,088 |          348 | 5,177,990  |            0 |
+| 2013-14 |  3,036 |      2,045 |         0 |   991 |          3,031 |          590 | 1,041,661  |            0 |
+| 2016-17 |  6,215 |      4,280 |         0 | 1,935 |          6,213 |          953 | 11,687,554 |           73 |
+| 2019-20 |  3,143 |      2,075 |         0 | 1,068 |          3,142 |        1,049 | 12,310,065 |            0 |
+| 2024-25 |  3,427 |      3,074 |         0 |   353 |          3,427 |          327 | 47,406,302 |            0 |
+| All     | 26,913 |     20,195 |         8 | 6,710 |         26,901 |        3,267 | 77,623,572 |           73 |
+
+- *Each wave has its own list of input codes*, and they are not Module F's.  Code 20 is rice seed here and
+  manure there.  In 2013-14, 16 lines have input code 10 or 11, which is the number of their coupon type
+  and not a chemical.
+- *Legume seed in 2010-11* has no code.  187 lines coded "Other chemical (specify)" say soya, groundnut,
+  beans or pigeon pea seed.  They are served as that seed, marked in =Derivation=
+  (=Malawi::plot_inputs::coupon-seed-from-text=).
+- *101 coupon lines have no row*, because they do not say what was bought: 34, 27, 1, 0 and 39 by wave.
+  In 2010-11, 23 of the 34 say only "flex voucher", and three have a word that may be Chichewa for
+  groundnut (=mtedza=, =ntedza=) or for cowpea (=nsewula=).  The 39 of 2024-25 are "Any other input".
+  With the Module F line above they are registered as a deletion
+  (=Malawi::plot_inputs::purchase-line-no-input=); =derivation_inputs= returns the 102 lines.
+- *Households in two files.*  Only 2024-25 has them.  The refreshment households are in both files, and
+  they are served from the cross-section, by the same list as every other table of the wave
+  (=ihps24_refreshed=, from the panel's cover page).  The 194 coupon lines of 98 households in
+  the panel file are the same lines, field by field, in the cross-section's.  In 2010-11, 17 exact repeats of a record are dropped.
+- A purchase after "No, did not redeem" (E06, 2016-17) is marked like Module F's.  In 2010-11 the same
+  question asks for a number of coupons, so its 2 is not a No.
+- *Is a coupon purchase also in Module F or H?*  No line of a release feeds two rows.  Modules F and H ask for
+  purchases without a coupon.  1,240 coupon seed lines are of households that also bought the crop's
+  seed without one, as the survey allows.  But 20 fertilizer lines (8, 0, 9, 1 and 2 by wave) and 20 seed
+  lines (4, 2, 6, 5 and 3) have the same kilograms and the same payment in both modules.  They may be one
+  purchase told twice; the release does not say.
+  - *Fertilizer counts once* (ruling of 2026-12-24).  19 of the 20 payments are nearer to the wave's usual coupon price
+    than to the usual price without one, and 13 are exactly the coupon price.  So the coupon row keeps the purchase.
+    The Module F row keeps its answer to "did you buy" and loses payment, quantity and unit
+    (=Malawi::plot_inputs::coupon-purchase-repeated=; 88,400 kwacha).
+  - *Seed is served as recorded* (same ruling).  The 20 coupon lines match 21 purchase slots
+    without a coupon.  In 2010-11 one maize coupon for 5 kg at 100 kwacha matches both H16 and
+    H26 on the same seed line.  Prices alone cannot tell us whether these repeat the same purchase.
+  - One more fertilizer line of 2010-11 is probably of this kind: "50 bags of 50 kg" for 500 kwacha with a
+    coupon, beside 50 kg for 500 without.
+- *Equal purchases inside one module* are separate lines of the release, so each is served.  Same household,
+  input, quantity, unit and payment above 0: 271 repeats with a coupon (484,250 kwacha), 14 in Module F (138,350)
+  and 49 in seed (205,350; 34 are two varieties of a crop that have one name here).  Two coupons in a household are
+  ordinary.  In Module F nine are the first and second source of one line.  Five stand on two lines of 2013-14; two of
+  those five differ in nothing but the line number and may be entered twice.
+- Doubtful payments are as recorded.  Per kilogram, 112 are 10 times the wave's usual coupon price for that
+  input or more, and 418 a tenth or less.  Two lines have a quantity of 0.
+
+*Seed: Module H.*  The seed rows (=reported_H_component=) held the payment already, as
+=Acquisition_value=.  =Value_purchased= now repeats it on the same row, so that one column
+holds payments in every country.  41,131 rows have a payment, 441 of them 0.
+- *It is the same money.  Never add the two columns.*  Free seed has neither.
+- Its quantity is =Acquisition_quantity=.  Where the crop is on one plot, the plot row's
+  =Quantity_purchased= is that same purchase again.
+- *500 purchases have a row since 2026-12-24 that had none.*  The ruling of that day widens the one of
+  2026-11-10 (GH #1190), which gave a row to a first or second purchase only with a crop, a quantity and a
+  payment other than 0.  Now a quantity or a payment is enough, and a payment of 0 is 0.
+
+| New seed rows                     | 2010-11 | 2013-14 | 2016-17 | 2019-20 | 2024-25 | All |
+|-----------------------------------+---------+---------+---------+---------+---------+-----|
+| Payment of 0                      |      28 |      22 |     137 |     141 |     113 | 441 |
+| Quantity, payment missing         |      13 |      23 |       1 |       0 |       2 |  39 |
+| Payment, quantity missing         |      14 |       2 |       1 |       3 |       0 |  20 |
+
+- The ruling spoke of 451 payments of 0.  Ten of them are 2024-25 households held by both files, served once.
+- One payment of 0 (2013-14) has no quantity either, and 11 have a quantity of 0.  Two 2010-11 payments
+  name no crop and are =unknown_crop=.
+- Free seed (H26, H37, H38) and the panel's third source (H36) keep their rules.
+
+*Transforms.*  =nitrogen_kg=, =seed_kg= and =fertilizer_rate= are unchanged, because the new rows have
+no =Quantity=.  The report =attrs['nitrogen_partial_plots']= takes each fertilizer or manure purchase
+for a plot with no quantity: =plots_none= goes from 6,190 to 35,076.  =attrs['seed_partial_plots']= does the same for coupon
+seed: from 2,082 to 7,255.  Leave these rows out before reading them.
+
+*Payments without a coupon that look wrong are served as recorded*, but for the 55 listed below.  As
+recorded, of 34,000 fertilizer purchases with a price per kilogram, 226 cost 10 times the wave's usual price for the input or more, and
+397 a tenth or less.  Three groups have one clear cause:
+- 117 fertilizer lines in grams cost what kilograms cost (50 "grams" for 5,500 kwacha): the unit is
+  wrong, not the payment.  104 of them are in 2010-11 and 2013-14.
+- 103 fertilizer lines in 50 kg bags cost what single kilograms cost, 77 of them 50 "bags": again the unit.
+- 56 fertilizer lines would cost half to twice the usual price if the payment were 1,000 times larger.
+  They are two cases:
+  - On 50 the payment was most likely entered in thousands (10 kg for 16 kwacha, where 16,000 is usual): 2, 0,
+    8, 11 and 29 by wave.  48 are in kilograms and two (2024-25) in 50 kg bags.  45 are corrected.
+  - On six the payment is ordinary and the quantity is impossible (2,500 to 160,000 "kilograms", two in
+    2019-20 and four in 2024-25): grams written as kilograms.
+- On 49 more lines the payment repeats the quantity.
+- *No payment error of 100 or 1,000 times upwards was found*, unlike Ethiopia's 2015-16.  Checked on
+  2026-12-24 by wave, input (seed by crop) and unit, with and without a coupon. Of the 222 fertilizer lines
+  priced at least 30 times the usual price per kilogram, 180 are without a coupon and 42 with one.
+  The units recorded are grams (163), kilograms (58) and a 2 kg bag (1).  The quantity likely explains 221.
+  On 161 the "grams" appear to be kilograms.  On 60 the quantity appears to count 50 kg bags
+  (57 recorded in kilograms, two in grams and one in 2 kg bags).  For example, one "kg" cost
+  23,500 kwacha when a bag cost 22,000.  The one left is 68,400 kwacha for 1 kg of NPK (2016-17).
+- The largest of the 60 are 400 "kg" of NPK and of Urea for 6.6 and 6.2 million (one household, 2016-17)
+  and 100 "kg" of NPK for 2.3 million (2013-14).  The last would also be usual if the payment were 100
+  times too large.
+- Seed bought without a coupon: 157 of the 40,016 lines with a usual price cost 30 times it or more.  137 are
+  in grams, 136 of them 50 "grams" or fewer, and 74 cost what kilograms cost: the quantity is wrong.  Of the
+  other 20, five have a payment that is itself 6 to 100 times the usual one and would cost 0.4 to 1.8 times the
+  usual price after a division by 100: maize 81,500 kwacha for a 3 kg bag and "Other" 5,000 for 1 kg
+  (2010-11); maize 180,000 for 12 kg, Irish potato 48,000 for 5 kg and "Other" 20,000 for 1 kg (2019-20).
+  They are single lines in three crops and two waves, so they stay as recorded (ruling of 2026-12-24).  429 lines have no usual
+  price (fewer than five purchases of the crop in the unit).
+- The largest seed payment is 3,500,000 kwacha for maize with a quantity of 0 and no unit (2024-25).
+- For chemicals a price per litre says nothing: many lines in "litres" are millilitres.
+
+*Payments in thousands of kwacha* (ruling of 2026-12-24).  Some lines have 16 where 16,000 kwacha is
+usual.  No document explains it.  There is no general rule: 63 lines were read one by one, 55 are served
+times 1,000 (=Malawi::plot_inputs::payment-in-thousands=) and 8 as recorded.
+- *The yardstick* is the wave's median payment per kg for the same fertilizer, or for the same crop code of
+  seed.  "Times usual" is the price after multiplying, divided by it.
+- *Corrected*: the price is then 0.67 to 1.5 times the usual one.  One line is at 1.52, but the household paid
+  exactly 1,000 times as much for the same kilograms of another fertilizer.  "Twin" marks the ten lines with
+  such a second purchase (for seed: of the same crop).
+- 45 are fertilizer (2, 8, 9 and 26 by wave) and 10 are seed (0, 1, 2 and 7).  2013-14 has none.
+- For seed both =Value_purchased= and =Acquisition_value= are multiplied; =ag_h10= and =ag_h19= keep the answer.
+- "In the release" is the household's id in the file, where it differs from the one served.
+
+| Wave    | Household          | In the release | Bought                        | Amount    | Recorded | Served  | Usual per kg | Times usual | Twin |
+|---------+--------------------+----------------+-------------------------------+-----------+----------+---------+--------------+-------------+------|
+| 2010-11 | 314317140190       |                | CAN                           | 50 kg     |        5 |   5,000 |          100 |        1.00 |      |
+| 2010-11 | 314317140190       |                | Urea                          | 50 kg     |        5 |   5,000 |           98 |        1.02 |      |
+| 2016-17 | cs-17-304066110119 |                | Maize seed, code 3            | 15 kg     |       10 |  10,000 |          700 |        0.95 |      |
+| 2016-17 | cs-17-106012220324 |                | NPK                           | 35 kg     |       15 |  15,000 |          389 |        1.10 |      |
+| 2016-17 | cs-17-207044260106 |                | NPK                           | 150 kg    |       52 |  52,000 |          389 |        0.89 |      |
+| 2016-17 | cs-17-209064730278 |                | NPK                           | 100 kg    |       42 |  42,000 |          389 |        1.08 |      |
+| 2016-17 | cs-17-209064740196 |                | NPK                           | 75 kg     |       29 |  29,000 |          389 |        0.99 |      |
+| 2016-17 | cs-17-313038250122 |                | NPK                           | 100 kg    |       32 |  32,000 |          389 |        0.82 |      |
+| 2016-17 | 312015160204       | 1721-001       | Urea                          | 25 kg     |       12 |  12,000 |          360 |        1.33 | yes  |
+| 2016-17 | cs-17-303065840277 |                | Urea                          | 100 kg    |       26 |  26,000 |          360 |        0.72 |      |
+| 2016-17 | cs-17-306026530031 |                | Urea                          | 25 kg     |       11 |  11,000 |          360 |        1.22 | yes  |
+| 2019-20 | cs-19-204033130246 |                | Maize seed, code 3            | 10 kg     |       12 |  12,000 |          900 |        1.33 |      |
+| 2019-20 | 307053910228       | 1910-002       | NPK                           | 50 kg     |       23 |  23,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-201232560020 |                | NPK                           | 116 kg    |       51 |  51,000 |          440 |        1.00 |      |
+| 2019-20 | cs-19-204063210172 |                | NPK                           | 50 kg     |       21 |  21,000 |          440 |        0.95 |      |
+| 2019-20 | cs-19-208024130010 |                | NPK                           | 175 kg    |       55 |  55,000 |          440 |        0.71 |      |
+| 2019-20 | cs-19-208064230016 |                | NPK                           | 150 kg    |       69 |  69,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-309066850016 |                | NPK                           | 50 kg     |       23 |  23,000 |          440 |        1.04 |      |
+| 2019-20 | cs-19-313017570087 |                | NPK                           | 150 kg    |       63 |  63,000 |          440 |        0.95 |      |
+| 2019-20 | cs-19-302105220151 |                | Rice seed, code 26            | 50 kg     |       12 |  12,000 |          250 |        0.96 |      |
+| 2019-20 | 307094380119       | 1961-002       | Urea                          | 25 kg     |       11 |  11,000 |          400 |        1.10 |      |
+| 2019-20 | cs-19-305065900043 |                | Urea                          | 12 kg     |        6 |   6,000 |          400 |        1.25 |      |
+| 2024-25 | cs-24-303055810009 |                | CAN                           | 175 kg    |      223 | 223,000 |        1,520 |        0.84 |      |
+| 2024-25 | cs-24-310207630002 |                | Cowpea (Khobwe) seed, code 50 | 4 kg      |        8 |   8,000 |        1,800 |        1.11 |      |
+| 2024-25 | cs-24-307056740009 |                | Maize seed, code 1            | 5 kg      |        7 |   7,000 |        1,000 |        1.40 |      |
+| 2024-25 | 209066050092       | 0645-002       | Maize seed, code 3            | 9 kg      |       20 |  20,000 |        2,917 |        0.76 |      |
+| 2024-25 | cs-24-204069060011 |                | Maize seed, code 3            | 7 kg      |       21 |  21,000 |        2,917 |        1.03 |      |
+| 2024-25 | cs-24-206114030009 |                | Maize seed, code 3            | 5 kg      |       13 |  13,000 |        2,917 |        0.89 |      |
+| 2024-25 | cs-24-309027230016 |                | Maize seed, code 3            | 4 kg      |       12 |  12,000 |        2,917 |        1.03 |      |
+| 2024-25 | cs-24-312068040005 |                | Maize seed, code 4            | 5 kg      |        4 |   4,000 |        1,000 |        0.80 | yes  |
+| 2024-25 | 208031560195       | 0531-001       | NPK                           | 1 x 50 kg |       65 |  65,000 |        1,600 |        0.81 |      |
+| 2024-25 | 308066110222_1_1   | 1253-002       | NPK                           | 23 kg     |       35 |  35,000 |        1,600 |        0.95 |      |
+| 2024-25 | 312010070145       | 1374-002       | NPK                           | 10 kg     |       16 |  16,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-105092170012 |                | NPK                           | 25 kg     |       40 |  40,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-107392480002 |                | NPK                           | 75 kg     |      150 | 150,000 |        1,600 |        1.25 |      |
+| 2024-25 | cs-24-204059040004 |                | NPK                           | 50 kg     |       86 |  86,000 |        1,600 |        1.07 | yes  |
+| 2024-25 | cs-24-206013820009 |                | NPK                           | 25 kg     |       40 |  40,000 |        1,600 |        1.00 | yes  |
+| 2024-25 | cs-24-208074590003 |                | NPK                           | 5 kg      |        8 |   8,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-209104830014 |                | NPK                           | 150 kg    |      255 | 255,000 |        1,600 |        1.06 |      |
+| 2024-25 | cs-24-302045530004 |                | NPK                           | 17 kg     |       24 |  24,000 |        1,600 |        0.88 |      |
+| 2024-25 | cs-24-305016200006 |                | NPK                           | 225 kg    |      330 | 330,000 |        1,600 |        0.92 |      |
+| 2024-25 | cs-24-306026600004 |                | NPK                           | 50 kg     |       80 |  80,000 |        1,600 |        1.00 |      |
+| 2024-25 | cs-24-306026600009 |                | NPK                           | 10 kg     |       16 |  16,000 |        1,600 |        1.00 | yes  |
+| 2024-25 | cs-24-313028180002 |                | NPK                           | 40 kg     |       96 |  96,000 |        1,600 |        1.50 |      |
+| 2024-25 | 308066110198_1_2   | 1264-007       | Urea                          | 20 kg     |       42 |  42,000 |        1,580 |        1.33 |      |
+| 2024-25 | 308066110222_1_1   | 1253-002       | Urea                          | 23 kg     |       30 |  30,000 |        1,580 |        0.83 |      |
+| 2024-25 | cs-24-107392480002 |                | Urea                          | 75 kg     |      150 | 150,000 |        1,580 |        1.27 |      |
+| 2024-25 | cs-24-204043430014 |                | Urea                          | 30 kg     |       36 |  36,000 |        1,580 |        0.76 |      |
+| 2024-25 | cs-24-210855160009 |                | Urea                          | 25 kg     |       30 |  30,000 |        1,580 |        0.76 | yes  |
+| 2024-25 | cs-24-302045530004 |                | Urea                          | 17 kg     |       24 |  24,000 |        1,580 |        0.89 |      |
+| 2024-25 | cs-24-303065850012 |                | Urea                          | 50 kg     |       86 |  86,000 |        1,580 |        1.09 |      |
+| 2024-25 | cs-24-305066360004 |                | Urea                          | 20 kg     |       30 |  30,000 |        1,580 |        0.95 | yes  |
+| 2024-25 | cs-24-307066760016 |                | Urea                          | 5 kg      |       12 |  12,000 |        1,580 |        1.52 | yes  |
+| 2024-25 | cs-24-308057040012 |                | Urea                          | 100 kg    |      140 | 140,000 |        1,580 |        0.89 |      |
+| 2024-25 | cs-24-308057060001 |                | Urea                          | 25 kg     |       31 |  31,000 |        1,580 |        0.79 | yes  |
+
+Left as recorded: times 1,000 these eight would cost 1.56 to 1.86 times the usual price, or 0.54, and no second
+purchase shows the slip.
+
+| Wave    | Household          | In the release | Bought             | Amount    | Recorded | Served | Usual per kg | Times usual |
+|---------+--------------------+----------------+--------------------+-----------+----------+--------+--------------+-------------|
+| 2019-20 | 210487640032_1     | 1211-001       | Maize seed, code 3 | 20 kg     |       30 |     30 |          900 |        1.67 |
+| 2019-20 | cs-19-308016440192 |                | NPK                | 25 kg     |       19 |     19 |          440 |        1.73 |
+| 2019-20 | cs-19-308016440192 |                | Urea               | 25 kg     |       18 |     18 |          400 |        1.80 |
+| 2024-25 | cs-24-101071180012 |                | CAN                | 4 x 50 kg |      480 |    480 |        1,520 |        1.58 |
+| 2024-25 | cs-24-101011040010 |                | Maize seed, code 3 | 5 kg      |       25 |     25 |        2,917 |        1.71 |
+| 2024-25 | cs-24-309017200016 |                | Maize seed, code 3 | 12 kg     |       65 |     65 |        2,917 |        1.86 |
+| 2024-25 | cs-24-101041140009 |                | NPK                | 10 kg     |       25 |     25 |        1,600 |        1.56 |
+| 2024-25 | cs-24-105022020007 |                | Urea               | 125 kg    |      107 |    107 |        1,580 |        0.54 |
+
+* 2026-12-23 -- Distance from the 2010 location (GH #2291)
+
+=household_residence=, =(t, i)=: how far each household lives from its 2010 (IHS3)
+location, as a band.  Code =_/malawi_household_residence.py=; ledger
+=2291-malawi-residence.md=.  The panel covers' =dist_to_IHS3location=, in kilometres, is
+read with =Country('Malawi').derivation_inputs(key, wave=...)=, where =key= is
+=Malawi::household_residence::baseline-distance-band=.
+
+| wave    | at most 1 km | over 1 to 5 km | over 5 km | under 5 km | 5 km or more | unrecorded | not applicable |
+|---------+--------------+----------------+-----------+------------+--------------+------------+----------------|
+| 2013-14 |        2,660 |            511 |       829 |            |              |          0 |              0 |
+| 2016-17 |        1,443 |            366 |       697 |            |              |          2 |         12,447 |
+| 2019-20 |              |                |           |      2,136 |        1,040 |          2 |         11,434 |
+
+*What it is not.*
+- Not a move between two interviews.  A household that moved before 2013 and stayed put is
+  =over 5 km= in every later wave; one that came back can read =at most 1 km=.
+- Not a statement that the household stayed: 453 of the 1,443 within 1 km in 2016-17 are
+  flagged =mover= ("moved in 2013 or 2016").
+- Not a change of farm.  Nothing here says where the household's plots are.
+- Not a cluster attribute.  A mover keeps the =v= of the area it was drawn in, and 203 of
+  204 areas in 2013-14 and all 102 in the later waves hold households on both sides of the
+  nearest line.
+
+*The idiosyncrasy: 2019-20 cannot say "within 1 km".*  In 2013-14 and 2016-17 the field has
+two decimals.  In 2019-20 it is whole kilometres, 0 or at least 5, and its label says
+"baseline EA", not "location".  Take the households whose 2019-20 cover puts them 0 km from
+their 2016 location.  Of the 381 that were over 1 and up to 5 km from baseline in 2016-17,
+362 read 0 in 2019-20.  So a 0 there is served =under 5 km=, and the waves compare at 5 km
+only.  Two warnings:
+- Exactly 5 km falls on opposite sides.  In 2019-20 it is =5 km or more= (29 households), in
+  the earlier waves =over 1 to 5 km= (2 in 2013-14).  Of the 29, 19 were nearer than 5 km in
+  2016-17, 7 of them within 1 km, and two were 27 and 62 km away.
+- 72 households that were over 5 km away in 2016-17 read 0 in 2019-20, although the cover
+  also puts them 0 km from their 2016 location.  That 0 too means less than about 5 km, so
+  a short move or the rounding could explain the 19 that were 5 to 10 km away.  For the
+  other 53 the covers contradict each other.  The band follows the 2019-20 cover.
+
+*Reading the rest.*  Exactly 1 km (4 households in 2013-14, 2 in 2016-17) is =at most 1 km=,
+and exactly 5 km (2 in 2013-14) is =over 1 to 5 km=.  =unrecorded= is a panel household whose
+distance is blank (=y3_hhid= =0457-007=, =0845-001=; =y4_hhid= =0171-001=, =0903-003=); =not applicable= is a
+cross-section household, told by its source file and never by a blank.  =Arm= is
+=sample()='s =SampleComponent= in words shared with other countries.  The 2016 document's own
+table (p. 7) gives 53.9 percent at 0-1 km and its text 51; the file gives 57.5.
+
+The 2024-25 panel cover has the same variable and is not served: it is blank for 815 of
+2,763 households, which nobody has studied.
+
+* 2026-12-23 -- Household rainfall for the IHPS panel (GH #2292)
+
+=household_rainfall=, =(t, i, Period, Window)=: the rainfall the panel geovariables files
+give for each household.  Code =_/malawi_household_rainfall.py=; design
+=SkunkWorks/household_geovariables.org=; ledger =2294-ethiopia-malawi-rainfall.md=.
+
+*The idiosyncrasy.*  The weather year runs July to June, and the year in a field's name is
+the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010-11 file
+(not served) the year in the name is the one it starts.  The labels decide.
+
+| wave    | file (catalogue 3819)               | households | rows   | weather years                        |
+|---------+-------------------------------------+------------+--------+--------------------------------------|
+| 2016-17 | =Panel/HouseholdGeovariablesIHPSY3= |      2,508 | 15,048 | =2014-07/2015-06=, =2015-07/2016-06= |
+| 2019-20 | =Panel/householdgeovariables_y4=    |      3,178 | 19,068 | =2017-07/2018-06=, =2018-07/2019-06= |
+
+- =t= is the survey wave, =Period= the weather year or =average=, the producer's long-run
+  average.  Amounts are millimetres; none is zero.  A household the file leaves blank has
+  its six rows with =Rainfall= missing.
+- Start dekads count from July (labels: "first week of July =1").  The median start is
+  17 in all four years: mid-December, in the rains.  Counted from January it would be
+  mid-June, in the dry season.
+- *By household, not by =v=.*  A mover keeps its baseline area's =v= (2026-12-11 entry
+  below), so rainfall differs between households in every one of the 102 areas, in every
+  year.  It cannot sit on =cluster_features=.
+- *Panel households only.*  The cross-section files (=Cross_Sectional/=), 2010-11 and
+  2013-14 hold the same fields and are not served yet; no cross-section household has a row.
+- =LocationBasis=: the IHPS 2016 guide (p. 29) says "unmodified GPS data".  No guide to the
+  2019 panel file is held, so 2019-20 is =not stated=; the IHS5 guide's "anonymized
+  location data" describes the cross-section's file.  =Product= and =NormalPeriod= are
+  blank: the guides point to a =Geovariables.Description.pdf= we do not hold.
+- *Checked against the cross-section files.*  District medians of the four yearly totals
+  agree with those of the same wave's cross-section file (correlation above 0.9).
+  2014-07/2015-06 is nearly uncorrelated with the average (0.02) because the South had a
+  very wet year and the rest did not; the cross-section file shows the same.
+- The average moves between waves: the same household's average annual total differs by a
+  median 40 mm.  Compare a year with the average of its own wave.
+
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+All six waves ship one.  Each wave's =mapping.py= (2004-05: =2004-05.py=) names the series
+and where each convention comes from; =tests/test_consumption_stage2.py= checks them on the
+files.  Every amount is a household's, per year, in kwacha.
+
+| wave    | file                                           | households | sample without a total | series                                     | prices of the adjusted series |
+|---------+------------------------------------------------+------------+-----------------+--------------------------------------------+-------------------------------|
+| 2004-05 | =ihs2_pov.dta=                                 |     11,280 |               0 | =rexpagg=, =rexpfood=, =rexpnfd=           | national Feb/Mar 2004         |
+| 2010-11 | =Full_Sample/ihs3fc2M_consumption.dta=         |     12,271 |               0 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | national Feb/Mar 2010     |
+| 2013-14 | =Round 2 (2013) Consumption Aggregate.dta=     |      4,000 |               0 | =rexpagg=, =rexp_cat01=                    | national March 2013           |
+| 2016-17 | =Cross_Sectional/ihs4 consumption aggregate.dta= |   12,447 |           2,508 | =expagg=, =rexpagg=, =rexp_cat01=          | April 2016                    |
+| 2019-20 | =Cross_Sectional/ihs5_consumption_aggregate.dta= |   11,434 |           3,178 | =expagg=, =rexpagg=, =rexp_cat01=          | national April 2019           |
+| 2024-25 | =Cross_Sectional/ihs6_consumptionaggregates.dta= |   12,502 |           2,334 | =expagg=, =rexpagg=, =exp_cat01=, =rexp_cat01= | July 2024                 |
+
+- *The label of =rexpagg= in 2016-17 is wrong.*  It says "per capita".  The value is the
+  household's: it equals =rexpaggpc= times =hhsize=, and the file's poverty flag is
+  =rexpaggpc= below the line for every household.
+- Where both totals are present, the adjusted total equals the nominal total
+  divided by the combined spatial and temporal index.  The label of the 2016-17 index still names Feb/Mar 2010; the labels
+  of the amounts say April 2016.
+- *The 2010-11 full-sample file has no household size.*  =HouseholdSize= is missing in that wave and
+  is not filled from the roster.  Every read that includes the wave warns
+  (=NullReadWarning=); a read of other waves does not.
+- =consumption(harmonised=True)= serves the nominal =expagg= of 2010-11, 2016-17, 2019-20
+  and 2024-25.  2004-05 and 2013-14 release adjusted totals only and serve none.
+- *What the total contains.*  Actual rents and the estimated rent of owned dwellings
+  (=cat041=, =cat042=), and the use value of durables (IHS3 report, chapter 7).
+- In 2024-25 the sum of the twelve adjusted expenditure groups differs from the
+  released total by more than 0.01% for 405 households. The largest gap is 11.2%.
+- In 2016-17 and 2019-20, 2,508 and 3,178 IHPS households lack a total. In
+  2024-25, all 815 IHPS refresh interviews have one and appear once under
+  their IHS6 ids. Among 14,836 sample households, 1,948 retained IHPS and 386
+  other cross-sectional households have no total.
+- The 2010 panel file (=Round 1 (2010) Consumption Aggregate.dta=) has sizes
+  and a 2013-price aggregate for 3,246 households in the full sample. We use
+  the full sample for all households and leave size missing in that wave.
+
+* 2026-12-21 -- 2024-25 IHS6 Module X: =case_id= is blank on every "No" (GH #2185)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Malawi table read Module X when this was written (=rg -i hh_mod_x= over
+=lsms_library/= at =5b50bfdea=); its =hh_x02= reference-season note is in
+"GH #1228 later waves" below.  Since 2026-12-22 one does:
+=farm_participation= (PR #2267, GH #2211) reads Module X in every wave but
+2004-05, and applies the rule below (entry "2026-12-21 --
+farm_participation: Module X, every wave but 2004-05").
+
+=2024-25/Data/Cross_Sectional/hh_mod_x.dta= (the IHS6 farm filter) has
+12,888 rows, one per =HHID=.  Reproduced on 2026-12-21 as GH #2185 counts
+it: =case_id= is blank on 3,296 rows and every one of them answers
+=hh_x03= (owned or cultivated a plot in the last completed rainy season)
+=2= NO; all 9,592 rows with a =case_id= answer =1= YES.  So the release
+drops the household key exactly on the negative answers, and a join on
+=case_id= (the IHS6 key, built as =cs-24-= + =format_id(case_id)= by
+=cs_i=, GH #1278) would remove every "No".
+
+The release carries its own repair.  =Cross_Sectional/hh_mod_a_filt.dta=
+(the cover) and =hh_mod_x.dta= hold the same 12,888 distinct =HHID=
+values; the cover has a usable =case_id= on all 12,888 and is unique on
+=HHID=; on the 9,592 rows where Module X has a =case_id= the two agree;
+and the bridge recovers a =case_id= for all 3,296 blank rows, 2,126 of
+which also answer NO to =hh_x05= (dimba plot), =hh_x06= (cassava, tea,
+coffee or other permanent crop) and =hh_x07= (livestock).  The IHPS 2024
+panel's Module X (2,763 rows) keys on =y5_hhid= instead.  It was not
+checked for blank keys when this was written; counted on 2026-12-22, none
+of its 2,763 rows has a blank =y5_hhid= (2,763 distinct values; step
+=agwp-r2=), and the =farm_participation= build refuses a blank id
+(=read_screen=).
+
+Rule for any reader of Module X (the household-participation packet,
+GH #2211, added one in PR #2267, =farm_participation=): map =HHID= to
+=case_id= through the cover BEFORE =cs_i=, check the bridge is
+one-to-one with full support and agrees where both ids exist, and keep
+both answers.  Never drop the blank-=case_id= rows, and never read a
+missing Module X row as NO.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
+* 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
+
+[2026-12-24: =plot_inputs= reads Module F now, by the rule at the end; entry above.]
+Sue (AgW docs owner).  Documentation only; no served value changes.  No
+Malawi table reads Agriculture Module F (other inputs) in any wave: the
+only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
+are DVC sidecars; =plot_inputs= reads Modules D and H.
+
+*The question.*  The printed IHS4 agriculture questionnaire
+(=2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=,
+pp. 21-24) asks, per input row: F03 "did all of this [INPUT] come from
+purchases by using coupons / vouchers?" (Yes >> next row); F04 "did you
+purchase any [INPUT] without coupons/ vouchers or purchase any [INPUT] on
+credit?" (No >> 37; F37, p. 26, is "Did you receive any of the [INPUT] for
+free ...?", the first question of the free-input block, so a No skips every
+purchase question); F05 "IS THIS A CROSS-SECTIONAL
+HOUSEHOLD?" (No >> 15); F06-F10 the cross-section's sources, quantity,
+transport and value; F15-F19 the first source's quantity, transport and
+value (F19); F24 whether there was a second source.  The panel file's
+label for =ag_f04= abbreviates it as "w/t coupons/vouchers" (the
+cross-section's reads "w/out"); the printed form reads "without", which
+settles the cross-section's F04 as the unsubsidised-or-credit purchase gate
+the reporter took it to be.  The module also notes "CONCERNING PANEL
+HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1", and F05 routes a
+non-cross-sectional household to F15-F19, the branch the panel file's
+=ag_f16a= / =ag_f19= fill.  But the panel was fielded under the IHPS 2016
+questionnaire, which is not held, so that the panel's F04 was worded and
+routed as printed is an inference, not a reading; a panel F04 fielded
+differently is one live explanation of the 73% below.
+
+*What the files hold* (counted on 2026-12-21; the panel counts equal
+GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
+1,668 positive =ag_f19= (MWK 40,312,407), 1,222 follow F04 = No
+(MWK 31,108,555), 1,218 of them with a positive =ag_f16a= quantity;
+second-source =ag_f29= has 31 of 37 positives after a No.  Routing at F03
+is not clean either: 818 rows answer F03 Yes and skip F04 as printed, but
+71 answer F03 Yes and then F04 (36 Yes, 35 No); 1,628 of the positive
+=ag_f19= follow F03 No and 40 follow F03 Yes.
+=Cross_Sectional/ag_mod_f.dta=: F03 Yes skips F04 on all 3,819 rows; F03
+No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
+=ag_f10= (F10, the cross-section's value) follow F04 = No.  Why 73% of the
+panel's first-source amounts follow a No that should have ended the row,
+against 3.8% in the cross-section, is not established.
+
+Rule for a paid-input reader (GH #2006 asked for one; =plot_inputs= since 2026-12-24):
+keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
+recorded after F04 = No as contradicting the printed skip rather than
+choosing between them, and never read F04 = No as a known zero or accept
+every amount without the flag.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
 * 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
 
 *Ruling (@ligon, 2026-12-12, "Fix v and stratum").*  In 2019-20 household =312011040112= is served =v= 31201104, its draw EA, and =strata= ='South - Rural'=, as a registered correction.  This supersedes the idiosyncrasy recorded in the entry below, which kept its released =ea_id= (31441389) as a modelling choice, and the GH #1136 notes of 2026-12-09 and 2026-12-11 that it moved "against the baseline-EA rule".
@@ -50,6 +528,8 @@ Recounted through =get_dataframe= (pool run =mw24r23-recount-1=): 12,888 househo
 The Panel cover's 1,948 retained households sit in 51 baseline EAs whose labels disagree within the EA (=region= in 35, =district= in 49, =reside= in 44), because they record where each household lives now.  So by ruling the retained EAs get no row.  No retained EA id equals an IHS6 one.
 Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection to =(t, v)= is lossless, so Site 2 is silent.  For each of the 12,888 IHS6 households, =sample()='s =Region=, =District= and =Rural= agree with its EA's row.
 
+*Sampling area and current location (GH #2085).* A median food price matched on =v= can come from households now living in other districts. On v0.20.0, 1,694 of the 48,067 retained IHPS acquisitions used this price. For 201 of these estimates no contributing purchase household reported the same current district as the recipient. For 46 of the 201, none reported the same current region either. The comparison uses the cover labels in =sample= and cannot establish the market where a purchase took place. The 51 retained EAs remain outside =cluster_features= under R23 a.  [2026-12-20: =food_audit.valuation_support(..., current=...)= now counts this per acquisition; entry "=valuation_support(current=)=: donors by the recipient's current area (GH #2085)" at the end of this file.]
+
 *No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
 - in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
 - requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
@@ -69,7 +549,7 @@ So the lone-wave frame equals the all-waves slice only on its own three columns.
 *An empty 2024-25 answer raises, as an empty 2004-05 answer does* (GH #1742; measured by emptying the wave's =cluster_features= read in pool run =mw24r23-empty-head-3=, never with real data).  The 2024-25 YAML wires no =Latitude= / =Longitude=, so its empty frame lacks two required columns.  =cluster_features(waves=['2024-25'])= then takes =_constructed_wave_empty= cold and warm, and both raise the same =RuntimeError= ("successful empty YAML result is missing required declared column(s) ['Latitude', 'Longitude']").  With a stale digest the receipt is false, and a warm read serves 0 rows with five columns where the cold read raises.  That is measured for 2004-05 at =27ac106da= (=mw24r23-empty-base-2=), a true warm read that reads no source.  Overriding the constant in-process at head also serves 2024-25 as 0 rows with five columns, but that call rebuilt rather than read warm, because the constant is a hash input.  An empty source file never gets that far: with 0 rows, =df_data_grabber= fails on the =cs_i= index mapping (=ValueError: If using all scalar values, you must pass an index=), on every request.
 
 Cache (hash probe, the commit before against this one): every Malawi L2-country hash moves (25 of 25), and the L2-wave hashes of 2024-25 only (25 of Malawi's 150).  No other country moves, and =build_transforms_fingerprint= and =framework_imports_fingerprint= do not move.
-The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.
+The #1742 digest renewal in =country.py=, landed just before this, moves every hash in the corpus.  [2026-12-20: no longer.  Under ruling G9 Q2 =_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST= is in =_build_registry._EXCLUDED_CONSTANTS=: the digest only shapes the served 2024-25 slice, after the write and on every warm read, so a renewal moves no hash (=tests/test_build_transform_hash.py::test_renewing_a_reviewed_make_digest_moves_no_hash=), and "the constant is a hash input" above no longer holds.  The Makefile edit that forces a renewal still moves every Malawi key through =cmake=.  The stale-digest consequence above (0 rows served warm where the cold read raises) is unchanged.  Ledger =.coder/ledger/sweep-cache-20261220.md= section 7.2.]
 
 * 2026-12-11 -- v follows i; the IHPS design stratum (GH #1136, GH #1577)
 
@@ -147,6 +627,17 @@ Searched 2026-12-11 by column name (=/strat/i=) in each panel cover, and for 201
 | 2016-17 | =Panel/hh_mod_a_filt_16.dta=   | none                                                                                                                        | district, unchanged                             |
 | 2019-20 | =Panel/hh_mod_a_filt_19.dta=   | none                                                                                                                        | district, unchanged                             |
 | 2024-25 | =Panel/hh_mod_a_filt_24.dta=   | =strata=: six labels ='North_Urban'= ... ='South_Rural'=, constant within each of its 102 EAs; 51 of 51 retained EAs equal 2013-14's =stratum= | =strata= on the 1,948 retained households (was district) |
+
+[2026-12-18, GH #1962: the held documents have now been searched, and none names a released stratum variable or file for the 2016-17 or 2019-20 panel households.
+Search: =/strat/i= over the extracted text of every page, then each hit read.  Hits such as "registration" and "administration" are substrings of other words.
+- IHPS 2016 BID (=2016-17/Documentation/ihps_2016_bid_updated_final.pdf=, the same file under =Panel/=; md5 =c145fa75165130eab385fc8c5e01e5b5=): design text and Table 1 only (PDF pp. 3, 5).  Its identifier section (p. 26) names region, district, urban/rural and =qx_type=, and its weighting section (p. 33) names =panelweight=.  No stratum.
+- DDI 2939 (=2016-17/Documentation/Panel/ddi-documentation-english_microdata-2939.pdf=; =1c0be6d66b9764ebcdb766db56ffad7a=): design text and =panelweight= (p. 7).
+- IHPS 2010-2019 report (=2019-20/Documentation/the_integrated_household_panel_survey_2010_2019_report.pdf=; =e8fc8c4f83e667f06f7a704991b690a6=): design text (pp. 20-21) and Table A1.1, EAs by region and urban/rural (p. 124, listed p. 11).
+- IHPS 2024 BID (=2024-25/Documentation/ihps_bid.pdf=; =2be2a0b314b01f6c3791b7679bff88df=): the 2024 design and weights (pp. 5, 16-20, 23, 25, 28; Table 3.1).
+- IHPS 2024 report (=2024-25/Documentation/integrated_household_panel_survey_report.pdf=; =4d417553f6c15de9b5ac936e864abc8f=): design text (pp. 18-19).
+No IHPS 2019 BID is held.  =2019-20/Documentation/= has the IHS5 BID and DDI 3818, which describe the IHS5 cross-section's strata, the four cities and the rural districts (DDI 3818 p. 13).
+These documents do not list variables exhaustively: none names the =stratum= that 2013-14's cover ships, or the =strata= that 2024-25's ships.  So this absence is weak evidence, and the carried-forward stratum stays a registered construction.
+Still open under GH #1962: comparing the IHPS release 3819 file list with the 197 members held (99 + 98 of 396), and the =_/sampling.yml= header.  Nothing was acquired.]
 
 Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
 IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
@@ -295,6 +786,264 @@ The longstanding updated-ID coverage warning remains.
 Sorted row and schema fingerprints are unchanged for 260,612 earlier roster rows and the full 71,954-row sample.
 The whole-wave YAML and mapping hashes move all 22 registered Malawi country fingerprints and no earlier-wave fingerprints.
 
+* 2026-12-23 -- anthropometry: Age_months is years times 12 plus months (GH #2355)
+
+=Age_months= was years times 12, copied from the World Bank's code (=cage=), which uses the
+months only where years are blank.  A child of 2 years and 7 months had 24, and every baby 0.
+It is now =hh_b05a= times 12 plus =hh_b05b= (=local_tools.age_in_months=, shared with
+Ethiopia).  This departs from the World Bank's code.
+
+*The months are those beyond the completed years.*  Every household form asks "How old is
+[NAME]?" with a YEARS and a MONTHS box: under 6 years "give years and months", above that
+"years only" (2010-11 p. 6, 2013-14 p. 5, 2016-17 p. 5); in 2019-20 the form's limit is 5 (p. 5).
+The 2019-20 data do not follow that limit: all 1,859 five-year-olds in the two rosters have a
+months answer.  Of the measured people aged 5 or more in that wave, all in the panel, 353 have
+months: 350 aged 5 and 3 aged 6 or 7.  For 319 of them the months are not 0.  No other measured
+person aged 6 or more has a months answer, so their age stays years times 12.  No months answer
+of a measured person is over 11.
+
+| Wave    | People | Changed | Under 5: changed |    of | Mean rise under 5 | 0 before | 0 now |
+|---------+--------+---------+------------------+-------+-------------------+----------+-------|
+| 2010-11 |  7,788 |   7,157 |            7,145 | 7,729 |               5.5 |      748 |     0 |
+| 2013-14 |  2,534 |   2,346 |            2,339 | 2,515 |               5.6 |      393 |     0 |
+| 2016-17 |  8,712 |   7,285 |            7,137 | 7,791 |               5.6 |      865 |     2 |
+| 2019-20 | 12,004 |   7,949 |            7,630 | 8,372 |               5.4 |    1,596 |    67 |
+
+The 0s that are left are 0 years and 0 months.  483 children aged 5 now have more than 60
+months (12, 7, 148 and 316), so tables of the WHO child standards that end at 60 months no
+longer give them a height-for-age, weight-for-age or BMI-for-age score.  Weight-for-height does
+not use the age.
+
+*The age comes from the visit of the measurement* (maintainer's decision, 2026-12-23).  In
+2013-14 and in the 2016-17 panel half the households were measured at Visit 2
+(=interview_status= "Panel B" with two visits).  Their people now get the Visit 2 age,
+=hh_b06_3a= times 12 plus =hh_b06_3b=.  Where that is blank they would keep the Visit 1 age;
+it is blank for nobody.  Everybody else keeps the Visit 1 age.  So do people in households
+with one combined visit, where they have one: 165 of 166 in 2013-14 and 2 of 132 in 2016-17; the
+others get the Visit 2 answer.  The two answers differ for 7 of the 165 and for one of the 2.
+That one's Visit 1 answer is 4 months and Visit 2 answer 9, and the household's only interview
+date is filed under Visit 2, so 9 may be the better age.  =household_roster= still
+serves the Visit 1 age, so the two tables can differ for these people.  This comes on top of
+the table above:
+
+| Measured at Visit 2, with a Visit 1 age   | 2013-14 | 2016-17 |
+|-------------------------------------------+---------+---------|
+| People                                    |   1,135 |     709 |
+| No Visit 2 age: the Visit 1 age is kept   |       0 |       0 |
+| Age changes                               |   1,107 |     322 |
+| - it rises                                |   1,101 |     306 |
+| - it falls                                |       6 |      16 |
+| Mean change, all of them (months)         |     3.1 |     2.2 |
+
+*Idiosyncrasy: in 2016-17 the Visit 2 answer often repeats the Visit 1 answer.*  Among people
+with a months answer it is the same to the month for 318 of 627, against 25 of 1,131 in
+2013-14.  Such an age can still be some months too low.
+
+*Idiosyncrasy: the 2019-20 panel has the same split, and only the Visit 1 age.*  Its roster has
+one age, taken at Visit 1 ("Panel B 2 Visits": =moduleB_start_date= in =hh_meta_19= is the
+Visit 1 date for 1,375 of 1,385 households).  Their measurement was at Visit 2: of the 2,503
+people measured in those households, =moduleV_start_date= is nearer to the Visit 2 date for 2,494
+and to the Visit 1 date for 3; it is blank for 3 and undecided for the rest.  The visits are
+93 days apart at the median.  840 of the 2,503 are under 5.  By their month and year of birth
+(=hh_b06a=, =hh_b06b=) the stated age is right at Visit 1 (median difference 0.2 months) and a
+median 3.1 months too low at Visit 2.  So =Age_months= is about 3 months below the age at the
+measurement for these children.  No stated answer can correct it, and no age is worked out from
+the birth date.
+
+*Check against Module V, 2013-14.*  Of the 1,135, 1,133 have an age in Module V, taken with the
+measurement.  It equals the Visit 2 age for 1,061 of them and the Visit 1 age for 29, and is
+within one month of the Visit 2 age for 1,093.
+
+*Module V asks the age again.*  Its form says "reconfirm exact age - must include both years
+and months".  Only 2010-11 and 2013-14 release those answers (=hh_v04a=, =hh_v04b=).  They
+are used only for the check above.
+
+* 2026-12-23 -- anthropometry: Age_months from Visit 2 where Visit 1 has no age (GH #2023)
+
+167 measured people, 10 in 2013-14 and 157 in 2016-17, had no =Age_months=: Visit 1 has
+neither their years (=hh_b05a=) nor their months (=hh_b05b=).  They now get it from the
+Visit 2 answers, =hh_b06_3a= and =hh_b06_3b= (maintainer's decision, 2026-12-23).  The rows are not marked.  Nobody in the table lacks an
+age any more.
+
+The Visit 2 ages follow the rule of the entry above, like all others.  All 167 have years; 40
+have no months, all aged 6 or more.
+
+*Which visit the measurement was taken at.*  The IHPS 2016 information document
+(=ihps_2016_bid_updated_final.pdf=, p. 8, Table 4 on p. 9, and p. 27) gives Panel A the full
+household questionnaire, Module V included, at Visit 1 and Panel B at Visit 2, and a
+household found only at Visit 2 everything in one sitting.  The 2013-14 data show the same:
+Module V has an age of its own there (=hh_v04a=, =hh_v04b=).  Among measured people in
+two-visit households whose two roster ages differ, it equals the Visit 1 age for 1,071 of 1,205 in
+Panel A and the Visit 2 age for 1,035 of 1,101 in Panel B.
+
+| The 167, by =interview_status=    | 2013-14 | 2016-17 | Measured at    |
+|-----------------------------------+---------+---------+----------------|
+| 2, Panel B with two visits        |       9 |      27 | Visit 2        |
+| 3 and 4, one combined visit       |       1 |     130 | that one visit |
+
+So their age and their measurement come from the same visit.  In 2013-14 Module V's own age
+equals the Visit 2 age, years and months, for all 10.
+
+Panel B people with two visits and a Visit 1 age get the Visit 2 age too: the entry above.
+
+* 2026-12-23 -- 2013-14 and 2016-17 roster: the Visit 2 age where Visit 1 has none (GH #2023)
+
+*Idiosyncrasy: these two panel rounds ask the age twice.*  =hh_b05a= is the age at
+Visit 1 and =hh_b06_3a= the age at Visit 2, by their labels: "How old is [NAME]?
+(years) (Visit 1)" and "(Visit 2)" in =2013-14/Data/HH_MOD_B_13.dta=, "How old is
+[NAME] (year)? Visit1" and "Visit2" in =2016-17/Data/Panel/hh_mod_b_16.dta=.
+
+*What is served* (maintainer's decision, 2026-12-23).  =Age= is the Visit 1 age.  Where
+that is blank, it is the age stated at Visit 2.  A Visit 1 age is never changed.  With
+neither, the age stays missing; it is not worked out from the birth date, even where
+one is recorded.  Both visits' ages are whole years.
+
+|                                                        | 2013-14 | 2016-17 panel |
+|--------------------------------------------------------+---------+---------------|
+| People                                                 |  20,220 |        12,266 |
+| No Visit 1 age                                         |     121 |           934 |
+| ... of them with a Visit 2 age                         |     121 |           934 |
+| New to the household at Visit 2                        |     113 |           188 |
+| In a household with one combined visit, by its cover   |       7 |           649 |
+| Neither                                                |       1 |            97 |
+| Flagged as a household member (=hhmember= 1)           |      74 |           847 |
+| Now counted in =household_characteristics=             |     106 |           920 |
+| Households that enter that table                       |       1 |           165 |
+
+A combined visit is =interview_status= 3 or 4 on the cover page (Module A).  Those households
+have a Visit 2 date and no Visit 1 date in 2016-17.  The roster file has an =interview_status=
+too, by person.  It says "combined" for 9 more people of 2016-17, in 7 households whose cover
+has two visits and two dates and whose other members mostly have a Visit 1 age.  They are
+among the 97.  Of the other 88, 83 are marked "stayed" and 5 "left permanently".  Nothing we
+found explains all of these blanks, but 58 of the 88 are listed after everybody in their
+household who has a Visit 1 age, as 187 of the 188 new people are.  That suggests, and does
+not prove, that many were added at Visit 2.  The printed form
+(=fourth_integrated_household_survey_2016_2017_household_questionnaire.pdf=, p. 5) asks panel
+households the age at both visits.
+
+*These ages refer to a later date than the others.*  For the people with both answers, the
+Visit 2 age is the same for 16,058 of 19,995 and one year more for 3,914 in 2013-14, and
+the same for 9,768 of 11,005 and one year more for 983 in 2016-17.  The other 23 and 254
+differ by something else.
+
+*The rows are not marked* (maintainer's ruling, 2026-12-23).  There is a real case for a mark.
+The repository's rules name "a value served under a name implying a different window" as one
+that fits a =Derivation= key: the function is then the identity, and the registry entry is
+the point.  So "nothing is computed" is no argument against it.  =Derivation= is already an
+optional roster column in the shared =data_info.yml=, and Uganda and Guinea-Bissau use it.
+On the other side, =docs/guide/derivations.md= keeps keys off reported answers, which these
+are, and a key would add the column to Malawi's roster in every round.  To find the rows,
+read the two variables above.
+
+*Who is not counted* in =household_characteristics=: 14 of the 934 were away for all 12
+months, and 15 of the 121 have no answer on months away (=hh_b07=), 8 of them flagged as
+members.  The residence rule is unchanged.  It does not use =hhmember=: 40 of the 47
+non-members of 2013-14 and 77 of the 87 of 2016-17 are counted, as non-members with a
+Visit 1 age are.  Most are "new" at Visit 2.
+
+*=people_last7days.working_age=* tests the same age in 2016-17 ("Answered activities and
+the age threshold", below).  2013-14 has its own marker there (=hh_e02=).
+
+*=anthropometry.Age_months=* fills a blank Visit 1 age in the same way: 167 of the 1,055 were
+measured.  It does not keep every Visit 1 age.  The 1,844 people measured at Visit 2 who have
+both ages get the Visit 2 age there, and for 1,429 of them it is a different one (entry
+"Age_months is years times 12 plus months" above).
+
+*Blank ages in the other waves* (left as they are; no other wave releases a Visit 2 age):
+
+| Wave    | Blank | Note                                                                     |
+|---------+-------+--------------------------------------------------------------------------|
+| 2004-05 |   122 | 88 have an age in months only; 86 have a birth month and year            |
+| 2010-11 |     6 | no birth month or year either                                            |
+| 2016-17 |     1 | the cross-section, which asks the age once; no birth month or year       |
+| 2019-20 |     3 | panel people with a Visit 2 status; the form asks a Visit 2 age, not released |
+| 2024-25 |     2 | see the 2026-11-25 entry                                                 |
+
+* 2026-12-23 -- interview_date: =FoodInterviewDate=, the recorded date of the food module (GH #2234)
+
+=FoodInterviewDate= is the date the release gives for collecting Module G, food
+consumption over the past week, which =food_acquired= reads.  It is one date per
+household, repeated on each recorded visit: a two-visit household has it twice.  The
+visits, their keys and =Int_t= are unchanged.  It is a day; 2024-25 also records a time.
+
+*What the source field is, by wave and sample*
+
+| Wave    | Sample        | Source                                                         |
+|---------+---------------+----------------------------------------------------------------|
+| 2010-11 | all           | the cover date of the visit named by the food file (derived)   |
+| 2013-14 | IHPS          | Module G's start day and month (=HH_META_13.dta=); the year is derived |
+| 2016-17 | cross-section | Module G's start date (=hh_metadata.dta=, =moduleG_start_date=) |
+| 2016-17 | IHPS          | =consumption_date= on the cover, the date of one cover visit   |
+| 2019-20 | cross-section | Module G's start date (=HH_MOD_META.dta=)                      |
+| 2019-20 | IHPS          | =consumption_date=, equal to Module G's start date for all 3,178 |
+| 2024-25 | cross-section | Module G's start date and time (=hh_mod_meta.dta=)             |
+| 2024-25 | retained IHPS | =consumption_date=, equal to Module G's start for all 2,763 cover rows, one of them blank |
+
+- *No document explains =consumption_date=.*  Its label is "Date consumption data
+  collected".  The printed forms have a box for the start date of Module G.
+- *2016-17 IHPS is the one that is not a module start.*  =consumption_date= is the
+  =interviewDate= of the food file (=hh_mod_g1_16.dta=) for all 2,508 households, and the
+  cover date of Visit 1 for Panel A or of Visit 2 for Panel B and combined visits, as the
+  information document says (=ihps_2016_bid_updated_final.pdf=, section 5.20).  Module G's
+  own start date (=hh_meta_16.dta=) exists for 2,345 of them and differs on about 100 of
+  its 2,348 rows, 14 by more than 30 days.  In 11 of those 14 it is the household's other
+  cover visit, so the sources disagree about which visit asked.  The rows need no flag:
+  they are the 2016-17 ids without the =cs-17-= prefix.
+- *2004-05 has none.*  It had one visit, and no field of its cover or food file
+  (=sec_i.dta=) dates the food module.
+- *2010-11: the visit is recorded, and its date is the cover's.*  The food file (=hh_mod_g1.dta=) has
+  =visit=, "Panel Visit", one value for each of the 12,271 households; =hh_mod_g2.dta= and
+  =hh_mod_g3.dta= agree.  The cover dates that visit (=hh_a23_1= or =hh_a23_2=) for all of
+  them.  It is Visit 1 for the 10,656 households of the cross-section and Panel A, and
+  Visit 2 for the 1,615 of Panel B, a median 104 days after Visit 1 and in another
+  calendar month for 1,596 of them.  The date is the registered derivation
+  =Malawi::interview_date::food-date-of-named-visit=, named on every row it dates.  The
+  build stops at a visit other than 1 or 2, and where the three food files disagree.
+- *2010-11, checked against the panel's consumption file:* its month and year of interview
+  are the served date's for 1,631 of 1,631 households with food at Visit 1 and for 1,611
+  of 1,615 at Visit 2.  For the other four the cover dates Visit 2 on 31 May or 1 June 2011
+  and the consumption file says August to October 2010, so the cover's date is probably
+  wrong; it is served as recorded, as =Int_t= is.
+
+*Against the cover's visit dates* (households)
+
+| Wave, sample          | Households | Equals a visit | Equals none | More than 30 days from every visit | No date |
+|-----------------------+------------+----------------+-------------+------------------------------------+---------|
+| 2010-11, all          |     12,271 |         12,271 |           0 |                                  0 |       0 |
+| 2013-14 IHPS          |      4,000 |          3,844 |         153 |                                 26 |       3 |
+| 2016-17 cross-section |     12,447 |         12,045 |         401 |                                  4 |       1 |
+| 2016-17 IHPS          |      2,508 |          2,507 |           0 |                                  0 |       1 |
+| 2019-20 cross-section |     11,434 |         10,620 |         814 |                                  5 |       0 |
+| 2019-20 IHPS          |      3,178 |          2,942 |         236 |                                  6 |       0 |
+| 2024-25 cross-section |     12,888 |         11,660 |       1,223 |                                  3 |       5 |
+| 2024-25 retained IHPS |      1,947 |          1,725 |         221 |                                  1 |       1 |
+
+Most of the dates that equal no visit are the day after one: the questionnaire was begun
+on the cover's date and Module G on the next.  In 2013-14 only 47 of the 153 are, and 33
+equal the cover's second or third attempt at a visit, which =Int_t= does not serve.  Those more than 30 days away are probably
+slips in one of the two dates (18 of the 26 in 2013-14 are exactly 31 days off, as a
+wrong month would be); they are served as recorded.  =docs/guide/recall.md=
+shows how to list them.
+
+- *2013-14: the form has no year box* for the start of Module G (=hh_g_start_day=,
+  =hh_g_start_month=).  The year is the household's own cover year, the registered
+  derivation =Malawi::interview_date::food-date-year-from-cover=, named on every row it
+  dates.  Every cover year is 2013, and so is =intyear=, "Year of interview (for
+  consumption)", for all 4,000 households of the published consumption file; the build
+  stops if the two ever differ.  =hh_g_start= is not used: it is the data-entry clock, a
+  median 10 days later, and some of its dates are in 2014.
+- *2013-14, the three households with no date*: 1333-001 is blank, 1691-001 has month 57,
+  2887-001 has a day and no month.
+- *2013-14, five dates before the first recorded visit*, 13 April 2013: one in February,
+  two in March and two on 3 April.  They are served as recorded.
+- *2024-25, one household not served.*  1,948 households are retained.  =0301-001= has a
+  food date (25 July 2024) and a blank cover date, so it has no visit row, and none is made.
+- *2024-25, a second start date.*  =moduleG2_start_date= is another day for 74
+  cross-section and 18 panel households.  =food_acquired= reads =hh_mod_g1= alone, so
+  =moduleG_start_date= is the one served.
+- *2024-25, the 815 refreshed IHPS households* are served under their IHS6 ids.  Both files
+  carry the same food date for all 815, and the build stops if they ever differ.
+
 * 2026-11-26 -- Parse the five existing civil interview-date waves (GH #1045)
 
 The API serves an interview date per reported visit, not the separate start
@@ -316,7 +1065,8 @@ The 2024-25 cover wiring is separate (GH #1275).
   ISO day strings. The file supplies the Visit-2 scope, not an ID convention.
   Only the 2016-17 panel Visit-2 field carries five =##N/A##= markers.
   Cross-section cases without a Visit-2 question do not count as missing.
-  The separate consumption-date field is not used.
+  The separate consumption-date field is not used for =Int_t=; since GH #2234 it is
+  =FoodInterviewDate= (entry above).
 
 * 2026-11-27 -- Nseula is documented as cowpea; survey routing unchanged (GH #1228)
 
@@ -816,6 +1566,194 @@ serves acquisitions, so it carries none of the 54, and the column is blank on ev
 row.  That is #1190's scope, not a wiring error.  Whether left-over seed should be served
 is outside this issue.
 
+* 2026-12-24 -- farm_participation: IHS2's gates, and the agriculture form's livestock gate (GH #2211)
+
+*The table now spans the 2004-05 to 2010-11 boundary*, where the two waves are separate samples with
+different cluster ids (=_/sampling.yml=).  =Country('Malawi').farm_participation()= therefore gives a
+=ClusterIdentityWarning= and fails under =LSMS_CLUSTER_STRICT=1=, as Malawi's other tables that hold =v= in both
+waves do.  A request that starts at 2010-11 does neither.
+
+*2004-05 is served* (11,280 households, the whole cover =sec_a=).  IHS2 has no Module X: its
+screens head the agriculture modules of the one household questionnaire and are released together
+in =Filters.dta= (11,252 households), =instrument= =agriculture-module=.
+
+| variable | question | served as | Yes | No | no-answer | unobserved |
+|----------+----------+-----------+-----+----+-----------+------------|
+| =o01= | rainfed farming in the last completed rainy season | =crops= / =rainy= | 9,787 | 1,462 | 3 | 28 |
+| =r02= | a dimba garden in the last completed dry season | =crops= / =dimba= | 3,622 | 7,630 | 0 | 28 |
+| =t01= | "harvest any tree crops in the [LAST COMPLETED HARVEST SEASON FOR THE TREE CROP]" | =permanent_crops= / =unstated= | 4,524 | 6,728 | 0 | 28 |
+| =u01= | raised or owned livestock, last 12 months | =livestock= / =12_months= | 7,061 | 4,191 | 0 | 28 |
+
+- The seasons are each household's own answer: =sec_n.n02= for the rainy one (2002/03 or 2003/04;
+  blank on 1,304) and =Filters.r01= for the dry one (2003 or 2004).
+- 28 cover households are not in =Filters=.  Nothing released says why, so they are =unobserved=.
+- One =o01= holds code 0, which has no label: =no-answer=, with its =Code=.
+- *N01 is not served* (=sec_n.n01=, "Do you engage in any agricultural activity or do you own
+  agricultural land?", 10,032 Yes / 1,248 No).  Of the 1,248, 11 then say Yes to O01, 20 to R02, 77 to
+  T01 and 170 to U01, so its No does not mean what it says.
+- =ihs2_ag.dta= holds flags computed from the rosters, not answers; not used.
+
+*The agriculture form's livestock gate* (Module R, =ag_r00=, "Did you or anyone in your household
+own any livestock in the last 12 months?"; repeated on every animal line and constant within a
+household) is served for 2010-11 and 2013-14 as =livestock= / =12_months= / =agriculture-module=.
+| wave | Yes | No | no-answer | not-asked |
+|------+-----+----+-----------+-----------|
+| 2010-11 | 5,710 | 4,689 | 2 | 1,870 |
+| 2013-14 | 1,888 | 1,252 | 79 | 781 |
+- Every household the Module R file does not hold said No to Module X's livestock item, and that
+  item is its =Routing=.  The 2010-11 =Panel= copy repeats the =Full_Sample= one, equal on every
+  household (asserted).
+- The two forms disagree on 407 households in 2010-11 (131 Yes on Module X then No, 276 No then
+  Yes) and 2 in 2013-14, counted in =attrs['farm_participation']=.
+- *Not served from 2016-17 on.*  There Module R was given only to the households that said Yes on
+  Module X, and all but one answer Yes again (5,012 Yes / 1 No and 1,198 / 0 in 2016-17; 5,187 and 1,388
+  in 2019-20; 5,817 and 1,210 in 2024-25, no No).  A column that can only say Yes measures
+  nothing; Module X's livestock item, which is served, carries the answer.
+
+* 2026-12-21 -- farm_participation: Module X, every wave but 2004-05 (GH #2211)
+
+*What is served.*  =farm_participation= (stage 1 of GH #2211; design and the fifteen rulings
+accepted 2026-12-21: =SkunkWorks/farm_participation.org=) has one row per household and
+Module X screen question, index =(t, i, activity, reference, instrument, visit)=, =v= joined
+from =sample()=.  Each wave script (={wave}/_/farm_participation.py=) maps its variables and
+calls =lsms_library/farm_participation.py=; there is no country concatenator.  Served
+households per wave equal =sample()='s: 12,271 / 4,000 / 14,955 / 14,612 / 14,836, all with a
+=v= (cold build, private root, 2026-12-21).  2004-05, deferred to stage 2 by ruling Q8
+(2026-12-22), is served since 2026-12-24 (entry above); its =sec_x.dta= is gifts.
+The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
+=sweep-agw-participation-20261221= (section 6) and =SkunkWorks/farm_participation.org=.
+
+*Idiosyncrasies (none recorded before this entry).*
+- *The panel Module X variable numbers move between waves and are not the printed ones.*
+  Dimba is =hh_x18= in 2013-14 and 2016-17 and =hh_x14= in 2019-20 and 2024-25; permanent
+  crops =hh_x19= then =hh_x15=; fishing =hh_x16= throughout (2019-20's printed X16 is an
+  enumerator item).  2010-11 =hh_x14= is a PLAN to harvest in the next 6 months (not served),
+  and its =hh_x13= asks the past 6 months, not 12 (=reference= =6_months=).
+- *Visits.*  =visit= records the visit that asked the question.  The IHPS form prints a PANEL
+  VISIT 1 and a PANEL VISIT 2 column; visit 2 ends with "should the visit 2 agriculture
+  questionnaire be administered", which names X17-X23 (2013-14, 2016-17) or X13-X16 (2019-20,
+  2024-25).  So in 2013-14, 2016-17 and 2019-20 dimba, permanent crops and 2013-14 / 2016-17's
+  X22 fishing are served =visit= 2, and fishing =hh_x16= in 2019-20 at visit 1 (ruling Q3,
+  2026-12-22).  *2024-25 had one visit*, although its form still prints the PANEL VISIT 2
+  column (X13-X19b): "in 2024, households were each visited once" (=ihps_bid.pdf= p. 35, quoted
+  in =_/recall.yml=), and the review of PR #2267 found one Module X start and end per household
+  in =Panel/hh_meta_24= and =interview_date= serving 2024-25 at visit 1 only.  So every 2024-25
+  question is served at =visit= 1 (ruling G1, 2026-12-22, which replaces Q3 for that wave):
+  X14 (dimba 2024) is its own question beside X05; X15 and X19b join X06 and X09b as the second
+  source of one question each, as rainy, livestock and fishing already are, and since a
+  household answers in its own file only, the merge drops only the other file's =not-asked=
+  half, 29,672 rows, and no answer.  Until G1, X14, X15 and X19b were served =visit= 2.
+- *No visit 2: =interview_status= 5 (ruling F1 on PR #2267, 2026-12-22).*  The IHPS covers code
+  =interview_status= 1 / 2 "Panel A / B - 2 Visits", 3 / 4 "Panel A / B - Combined Visit", 5
+  "Panel A - Only Visit 1", 6 "Panel B - Only Visit 1" and 7 / 8 refusals; no cover holds a 6, 7
+  or 8.  Code 5 is 17 households in 2013-14, 22 in 2016-17 and 22 in 2019-20, all Panel A
+  (=qx_type= 1).  No visit 2 took place for them: the visit-2 date =interviewdate_v2= is blank on
+  all 22 in 2016-17 and in 2019-20 and filled for every other panel household, and 2013-14's
+  visit-2 time =hh_a37a_1= is blank on all 17.  Yet the release fills their visit-2 items: 119
+  No and 25 blank, and not one Yes (on permanent crops 61 of 61 say No, where 26 to 36% of the
+  other panel households say Yes), while their visit-1 answers are mixed in the ordinary way
+  (37 of 61 Yes to the rainy-season question).  The filled answers are not evidence, so they
+  are not served: each of the three wave scripts blanks the visit-2 items of a code-5
+  household (read from the cover's =interview_status=) and routes those items on
+  =interview_status= 1-4, and the 144 rows are served =unobserved= with no =Code= (2013-14: 17
+  X18 (14 No, 3 blank) and 17 X19; 2016-17: 22 each of X18, X19 and X22; 2019-20: 22 X14, all
+  blank, and 22 X15).  Their visit-1 rows are served as released, and 2013-14's 17 X22 rows stay
+  =not-asked= (Panel A is routed past X22).  One contrary sign: 2016-17's =hh_a37= is filled on
+  all 22.  The withholding removes one of 2016-17's 66 fishing disagreements (X16 Yes, X22 No), so
+  =attrs= counts 65.  =attrs['farm_participation']= counts =Response= per question, not per
+  reason, so the 144 are among the =unobserved= there and are named nowhere else in the frame;
+  =tests/test_farm_participation.py= checks every code-5 household (review evidence: the review of
+  PR #2267, =logs/five.txt=; the codes and copies re-read 2026-12-22, step =agwp-f1p=).  A panel
+  Module X household whose cover code is not 1-5 is refused.  The Module X copy of
+  =interview_status= equals the cover's except on 2 households of 2016-17 (=0603-001=, =1525-001=:
+  1 and 3 there, 2 and 4 on the cover, =qx_type= 2), neither of them code 5; the cover's is read.
+  2024-25's panel cover releases no =interview_status= (its only interview variable is
+  =interviewDate=), and the wave needs none: the 2024 IHPS made one visit, so no household had a
+  visit 2 to miss, and its X14, X15 and X19b are served at visit 1 (bullet "Visits.", ruling G1).
+  An earlier version of this bullet said such a household "cannot be told apart" there; that
+  was wrong.
+- *2010-11 releases one answer twice.*  =Full_Sample/Household/hh_mod_x= holds both blocks for
+  all 12,271 households, routed by X01 ("panel household?": 3,246 Yes, 9,021 No, 4 blank):
+  an X01 Yes household answers X10-X16 and leaves X02-X09 blank, an X01 No household the
+  reverse, with no exception.  =Panel/Household/hh_mod_x= repeats the panel block for 3,246 of
+  them, equal on every answer (asserted by the build, ruling 4), and the Full Sample holds one
+  panel household (=311087030214=, X10 No) the Panel file lacks.  The Panel file's cross-section
+  columns X02-X09 are 100% blank, so reading it fires a =NullReadWarning= (8 of 21 columns);
+  the emptiness is the X01 routing, not a misread.  Accepted for now (ruling Q6 (a),
+  2026-12-22).  *Under =LSMS_READ_STRICT=1= the cold build fails*: the read raises
+  =NullReadError= inside the =make= child that runs =2010-11/_/farm_participation.py=, so the
+  caller gets =subprocess.CalledProcessError= (make exit status 2), for
+  =farm_participation(waves=['2010-11'])= and for an all-wave call alike, with no row of any
+  wave served.  A warm read under the lever serves (73,626 rows for 2010-11, 453,074 for all
+  waves before ruling G1, 423,402 after): Site R judges source reads, and a warm read makes none.  Measured 2026-12-22, step
+  =agwp-q6=, private root; the cold failure re-measured after the merge with development
+  =568143654= (step =agwp-final3=), unchanged.  The warning itself is printed by the =make= child, so a caller's
+  =warnings.catch_warnings= does not see it on a cold build.  Of the 4 X01 blanks, 3 answered the
+  cross-section block and 1 the panel block; each is served its answers, and =unobserved= for
+  the other block (no released routing).
+- *IHPS 2013-14 asks fishing at one visit, by =qx_type=*: Panel A (1, 2,033) X16 at visit 1,
+  Panel B (2, 1,967) X22 at visit 2, with no exception, so the other item is =not-asked= with
+  =Routing= =HH_MOD_X_13.qx_type = 2= (or =1=).  *The 2016-17 file answers both against its
+  form*: X16 for 1,198 of 1,204 Panel B households and X22 for all 2,508; both rows are served
+  (ruling 3), and on the 2,502 households that answer both, 66 disagree (38 Yes then No, 28 No
+  then Yes), counted in =attrs['farm_participation']= per =(t, activity, reference)= (ruling 6;
+  ruling Q4, 2026-12-22): 65 as served, since one Yes-then-No household is =interview_status= 5,
+  whose X22 is withheld (ruling F1, above).  The 6 Panel B households with X16 blank are served =unobserved=
+  (ruling Q1 (b), 2026-12-22): 1,198 of the 1,204 answer it, so the file shows the form's
+  routing was not followed and =qx_type= cannot certify =not-asked=.  A blank X16 of a Panel A
+  household would be =no-answer= (none is blank).
+- *Separate forms, separate files (2016-17 on).*  A cross-section household answers
+  =Cross_Sectional/...hh_mod_x= and an IHPS household =Panel/hh_mod_x_YY=; the release has no
+  =hh_x01=.  So a household's rows for the other form's questions are =not-asked=, with
+  =Routing= naming the file it answered (12,447 cross-section and 2,508 panel rows per such
+  question in 2016-17); kept (ruling Q2 (a), 2026-12-22).  Where both forms ask the same
+  question it is one question with two sources, and each household answers it from its own
+  file; in 2024-25 that is every question but dimba (X05 "own or cultivate", X14 "cultivate"),
+  since ruling G1 merged X06 / X15 and X09b / X19b.
+- =Season= read from a question's wording (X10 "2015/16", X14 "2024") and =not-asked= read
+  from =qx_type= or from the file a household answered are not registered derivations: each is
+  visible in its own row, =Question= naming the variable and =Routing= the variable and value
+  or the file (ruling Q9 (a), 2026-12-22).
+- *2019-20: the panel dimba season is the household's own =hh_x04=*, blank on 500 of 3,178,
+  so their dimba rows have no =Season=.  2024-25 panel =hh_x04= is blank on all 2,763 (the
+  build asserts it), and the season is read from X14's wording, 2024.
+- *2024-25 blank keys.*  The 3,296 =hh_mod_x= rows with blank =case_id= (every one X03 = 2) are
+  bridged through the cover's =HHID= exactly as PR #2233 records it for GH #2185 (commit
+  =5616b44a1=, merged with PR #2233 as =32b947f76=; =farm_participation.bridge_ids= refuses an
+  unreached row, a shared id and a disagreement with a keyed row).  They hold 141 / 628 / 741 /
+  117 Yes answers to X05 / X06 / X07 / X09 and every X09b answer, so dropping them would have
+  dropped every past-5-seasons answer.
+- *2024-25: the 815 refreshed households are released twice* (IHS6 and panel files).  The
+  five shared answers (X03/X10, X05/X14, X06/X15, X07/X11, X09/X16) are equal on 815 of 815;
+  the IHS6 copy's X02, X04 and X09b are blank on all 815 and the panel copy carries their X19b
+  (39 Yes, 130 No, 646 blank).  Ruling 4: they are served once, under their IHS6 =i=
+  (=cs-24-=), with the panel copy's questions; the build asserts both facts.  X02 / X04 do
+  not exist for them.
+- *2024-25 X09b / X19b are routed retrospectives* ("own or cultivate in any of the past 5 rainy
+  or dimba seasons", asked if No to X03 and X05 / X10 and X14), served =Retrospective= True at
+  =t= 2024-25 with =reference= =past_5_seasons=, one question with the two as its sources, at
+  visit 1 (ruling G1).  X09b: 307 Yes, 2,603 No, 68 routed and blank
+  (=no-answer=), 0 answered without the routing.  X19b: 95 Yes, 557 No, 26 routed and blank.
+  The note's "245 blank" for X09b is these 68 plus 177 of the 815, served from the panel copy
+  (169 of them answer X19b; 8 are routed there and blank).  X09c / X19c (which of the five seasons; six boxes against five printed options) are
+  withheld (ruling 10).
+- The fishing wording changes: "fishing or fish trading" (IHS3, IHS4), "fishing, fish
+  processing or fish trading" (IHS5), both served =fishing_or_fish_trading= (the note's union
+  token, ruling 12), and IHS6's "fish hunting / capture or fish farming", served =fishing=.
+- Not built, for stage 2: the 2024-25 form prints a Panel B fishing question (X18) the panel
+  file does not hold; the 2024-25 X03 wording excludes permanent-crop plots.
+
+*Counts.*  Every per-question Yes / No / blank count of the design note's section 1.2 table is
+reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=).
+Those are the release's counts: since ruling F1 (2026-12-22) the visit-2 items of 2013-14,
+2016-17 and 2019-20 are served less the 144 rows of the =interview_status= 5 households, which
+are =unobserved= (bullet "No visit 2" above), and since ruling G1 2024-25's X06 / X15 and X09b /
+X19b are counted together, as the two sources of one question each (=Question= names the
+variable that answered).  No household of any cover is out of the spine
+(=_/farm_participation_spine.json=: the covers are the =_filt= files, interviewed households
+only, and IHPS =interview_status= holds only codes 1-5).  So =not_interviewed= is 0 in every wave: it counts released non-interviews only
+(ruling Q5, 2026-12-22).
+
 * 2026-11-12 -- PR #1604 review: what 2024-25 serves, and four disclosures
 
 Measured on private cold builds (development =e5fdd2fa8=, the reviewed head
@@ -945,6 +1883,30 @@ non-derived table is frame-equal on the pre-2024 waves; 2024-25 serves 14,836
 sample households and 331,677 food rows, 169,995 of them with borrowed kilograms.
 /Superseded 2026-11-12: 174,026 once unit code 26 borrows (entry above)./
 No shared rewarm is claimed here.
+
+* 2026-12-16 -- IHS6 and IHPS 2024 generic Module G food responses (GH #2008)
+
+Both =hh_g02= dictionaries use the same text, =Other (specify)=, on ten
+food codes. The 2024–25 column of =harmonize_food= now maps that text to
+=Other= on both the Preferred and Aggregate axes, following =eff9c9a75=.
+Named categories such as =Other Cereals= and =Other Beverages= remain
+distinct. This food name is independent of the missing-unit rules for =u=.
+
+After excluding the 815 duplicate refreshment interviews, the generic
+responses carry 633 positive G05 payments in IHS6 and 63 in the retained
+panel. In 33 households two distinct codes have this text. The resulting
+663 household bills sum to MWK 609,500 under either label. The change
+removes an extra Aggregate item without changing spending or source codes.
+
+The shared kilogram estimator pools by Preferred item. In a six-wave
+comparison holding acquisitions fixed, renaming the 2024–25 generic
+responses changed the fallback for 476 of their 927 source rows from
+=unit= to =item_unit=. These 366 purchased, 45 produced and 65 in-kind
+rows represent 322.86 kg under the former estimate and 107.14 kg under
+the new one. No reported survey kilograms changed. No other item or
+earlier wave changed factor. The generic label combines different foods,
+so an inferred kilogram for this group needs care. GH #2017 tracks this
+sensitivity to the choice of label.
 
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
 
@@ -1757,7 +2719,9 @@ GROUNDNUT / RICE (SPECIFY)") name the crop and are not counted as Other.
   (2016-17 XS / Panel, 2019-20 XS / Panel).  This contradicts "P asks no
   condition question" as written in the #833 and #854 entries and in
   =categorical_mapping.org=; it does not contradict "P never asks S/U".
-  Unread by the build; not part of #856.
+  Not part of #856; read into =condition_native= since GH #2193 (below).
+  The four files counted are IHS4 and IHS5 only: IHS6 (2024-25) asks =ag_p09_1= too,
+  and its answers are served since GH #2193 (counts in that entry).
 - Small: 2016-17 XS P =ag_p09a= holds one =999999= (a sentinel served as a
   quantity); off-scheme unit codes 50 (2010-11 G), 3/18/25 (2013-14 G), 0
   (2013-14 P), one to three rows each.
@@ -2035,6 +2999,102 @@ and 2013-14 do not move.
 country's, and no =build_transforms_fingerprint= (0 of 40) -- =malawi.py= is
 in every Malawi table's input hash.
 
+* 2026-12-21 -- crop_production: Module P's fresh / dry answer in =condition_native= (GH #2193)
+
+*The idiosyncrasy.*  The IHS4 / IHS5 / IHS6 Module P asks =ag_p09_1=, "What was the condition
+of [TREE/PERM CROP]?", coded 1 fresh, 2 dry, 3 NOT APPLICABLE.  It is a dryness question, not
+Module G's shelled / unshelled form (=ag_g13c=, the =condition= level), and the GH #856 entry
+above found it unread.  Two waves did not ask it: 2010-11 and 2013-14 Module P carry no
+=ag_p09_1= (=p_condition_labels= returns =None= for =Full_Sample/Agriculture/ag_mod_p.dta= and
+=AG_MOD_P_13.dta=).  The files do not spell it alike.  The 2016-17 cross-section labels 1
+and 2 =fresh= / =dry=, lower case.  Every other file uses =FRESH= / =DRY=, and 3 is =NOT
+APPLICABLE.= everywhere.  Every answered line has a positive =ag_p09a=:
+
+| wave    | file                        | answered | 1 fresh | 2 dry | 3 n/a | blank |
+|---------+-----------------------------+----------+---------+-------+-------+-------|
+| 2016-17 | =Cross_Sectional/ag_mod_p=  |    3,011 |   2,345 |   350 |   316 | 1,240 |
+| 2016-17 | =Panel/ag_mod_p_16=         |      798 |     651 |    52 |    95 |   266 |
+| 2019-20 | =Cross_Sectional/ag_mod_p=  |    7,050 |   6,218 |   561 |   271 |   843 |
+| 2019-20 | =Panel/ag_mod_p_19=         |    1,410 |   1,177 |   170 |    63 |   191 |
+| 2024-25 | =Cross_Sectional/ag_mod_p=  |    6,730 |   5,669 |   396 |   665 | 1,884 |
+| 2024-25 | =Panel/ag_mod_p_24=         |    1,385 |   1,181 |    86 |   118 |   538 |
+
+The triage's 2016-17 counts (2,989 and 767) are smaller by 22 and 31.  Those are the answered
+blank-code harvests that GH #2195 (below) serves as =unknown_crop=; 51 of its 54 rows answer
+=FRESH= or =DRY= (42 and 9), and 2 more answer not applicable, served NA.
+
+*What changed.*  The answer is served in the =condition_native= column (=optional=, =str=,
+the GH #1436 shape in =lsms_library/data_info.yml=).  Each value is the file's own value label
+for the code, stripped of spaces and upper-cased (=malawi._condition_word=), so every file
+serves =FRESH= / =DRY=.  The not-applicable code is a skip, not a condition, and is NA.  A
+blank answer is NA, and so is every row of 2010-11 and 2013-14, every Module G row and every
+Farm-level sale row.  A code the file does not label is refused, never served as a code.
+The =condition= level is unchanged: Module P rows keep =unknown_condition=.
+
+*Ruled* (@ligon 2026-12-21, after the first cut served every label as the file spelt it):
+code 3 =NOT APPLICABLE.= is served NA, and case is folded so =fresh= and =FRESH= are one
+value.  The case chosen is UPPER: five of the six files, the newest round included, spell it
+so, and it changes only the 2016-17 cross-section's words.  The words themselves do not
+change.  Measured cold against the first cut (=c762f6416=): only =condition_native= moves,
+on 410 rows in 2016-17, 332 in 2019-20 and 718 in 2024-25 (=NOT APPLICABLE.= -> NA), and on
+the 2016-17 cross-section's 2,341 =fresh= -> =FRESH= and 348 =dry= -> =DRY=.  Every other
+column, the index and the 197,008 rows are unchanged.
+
+A served row sums the P lines that share its key (GH #637 A).  It carries the answer only
+where all of those lines record the same one.  Lines that disagree, or an answer beside a
+blank, serve NA, counted in =attrs['condition_native_mixed']= (for 2024-25, inside
+=attrs['perennial_crop_production']=).  There is 1 such group (2 lines) in 2016-17, 2
+(4 lines) in 2019-20 and 1 (2 lines) in 2024-25.  The two in 2019-20 record =FRESH= beside
+=DRY=; the 2016-17 and 2024-25 groups record an answer beside a not-applicable line, which
+since the ruling below is an answer beside a blank (=groups_answer_and_blank= 1, where it was
+=groups_answers_differ= 1).  In 2024-25 the panel file's lines for shared refreshment
+households are not read, because the wave serves their IHS6 interview.  So 840 of the
+panel's 1,267 =FRESH= / =DRY= answers are read (from 1,230 of its 1,923 lines), and 6,905
+answered lines reach the build (6,065 cross-section, 840 panel).
+
+*Measured* cold in private roots (=3503da60c=, then this change with the ruling).
+=crop_production= keeps its 197,008 rows and its index.  Every other column is frame-equal,
+and only =condition_native= is added.  Rows that carry an answer: 3,390 in 2016-17, 8,094 in
+2019-20 and 6,887 in 2024-25.  All are perennial plot rows.  Served answers:
+
+| wave    | FRESH |  DRY | NA on a perennial plot row (blank, not applicable, or disagreeing lines) |
+|---------+-------+------+---------------------------------------------------------------------------|
+| 2016-17 | 2,990 |  400 |                                                                      1,577 |
+| 2019-20 | 7,366 |  728 |                                                                      1,316 |
+| 2024-25 | 6,432 |  455 |                                                                      2,706 |
+
+The groups whose lines disagree (above) were counted before the ruling.  A group holding an
+answer and a not-applicable line now counts under "answer beside a blank"; it was NA before
+and is NA now.
+
+* 2026-12-21 -- crop_production: a positive harvest with no crop code is =unknown_crop= (GH #2195)
+
+*The idiosyncrasy.*  Modules G and P carry harvest lines whose crop-code field is blank.
+Most are empty roster lines (no quantity), but some record a positive harvest: 2016-17
+Module P 23 in =Cross_Sectional/ag_mod_p.dta= (=ag_p0c=; 12 households, 22 with a unit) and
+31 in =Panel/ag_mod_p_16.dta= (=crop_code=; 9 households), plus 2010-11 G 4 and P 2 and
+2013-14 P 1.  All 54 2016-17 lines carry a crop-list text (=ag_p0_crops=), but the issue
+found only six that match a name with a single observed code in the same file, and it asks
+that no identity be inferred from names alone.  =_harvest_block= dropped every line with neither a crop label nor a code, so these harvests
+fell out of =crop_production= with no count.
+
+*What changed.*  A blank-code line with a POSITIVE quantity is served with crop
+=unknown_crop= (the epistemic sentinel of GH #1119; the seed table's missing crop already
+uses it) and the constructed =production_obs= =missing-id:row:<dvc:file:sidecar>:<row>=,
+the zero-based row of the file as read (=crop_source_fingerprint=; the canonical grammar in
+=lsms_library/data_info.yml=).  It is never named from the roster text and never reaches a
+sale (sales are joined on the crop code).  A blank-code line with a
+zero or blank quantity is no harvest and is still not served (*ruled*, @ligon 2026-12-21:
+the zero-quantity lines are not served).  They are 72 lines, all in 2016-17: 47 in
+=Cross_Sectional/ag_mod_p.dta= and 25 in =Panel/ag_mod_p_16.dta=; no other wave's G or P file
+holds a blank-code line recording 0.  The counts ride on
+=attrs['crop_code_missing']= (served / dropped zero / dropped blank).  2010-11, 2013-14 and
+2016-17 pass their source to the block; 2019-20 and 2024-25 hold no positive blank-code line
+and the block refuses one that appears without a source.  The 2016-17 cross-section's
+=ag_p09a= of 999999 (above) is the missing-code lane's (=missing_codes.yml=, branch
+=sweep/missing-code-decisions-20261221=), not this change.
+
+
 * crop_production: the harvest CONDITION, and the two SHIPPED IHS5 conversion tables (GH #854, 2026-09-09)
 
 Two things that read as separate items are one: Malawi's IHS5 v04 release
@@ -2109,8 +3169,8 @@ no shell to speak of), the second is the sentinel =malawi.py= mints for a
 NULL or off-scheme code and for every perennial Module-P row, which asks no
 S/U question.  (*Correction, GH #856, 2026-10-22*: IHS4/IHS5 Module P does
 ask a condition question -- =ag_p09_1= FRESH / DRY / NOT APPLICABLE -- but it
-is a DRYNESS question, not the S/U form, and is unread; 2010-11 and 2013-14 P
-ask neither.  See the GH #856 entry.)  The off-scheme codes are real: 2013-14 has one =5=, and
+is a DRYNESS question, not the S/U form, served in the =condition_native= column since GH
+#2193, never on this level; 2010-11 and 2013-14 P ask neither.  See the GH #856 entry.)  The off-scheme codes are real: 2013-14 has one =5=, and
 the 2016-17 panel has =15=, =10= and a *non-integral* =4.5=.  That 4.5 is why
 =_crop_conditions= maps element-wise instead of going through
 =.astype('Int64')= like every other Malawi code map -- pandas 3.0 raises
@@ -2448,6 +3508,112 @@ outside number: divide each ox-cart factor by the SAME
 crop/condition/region's 50 kg Bag factor and you get *8.4 to 9.4 bags per
 cartload* for maize, 6.5 for the potatoes -- which is what a two-ox cart
 carries.  Only the 682.00 (15.4 bags) falls outside.
+
+*** 2026-12-21: the refused ox-cart weight is now shown, and still refused (GH #2138)
+
+Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries the candidate
+the screen refuses, per row, beside the flag it already had --
+=kg_shipped_refused= (the table's own factor), =kg_shipped_refused_reason=
+(=above_max= for every Malawi row) and =kg_shipped_refused_source= (the
+table's =Source=, which =kg_shipped_source= blanks on a refused row) -- and
+counts them in =attrs['kg_factor_refused']= by reason and by wave.
+*Nothing served moves*: =KG_FACTOR_MAX= stays 250 ("Keep 250 kg for now",
+#1559 Q5), the 682.00 factor stays refused, and every refused row is still
+served =none=.  The per-unit override in item 1 above is still not built.
+
+Measured cold 2026-12-21 (=Country('Malawi')=, =with_region=,
+=crop_conversion_factors()=, base =5b50bfdea=):
+
+| join | refused rows (positive harvest) | 682.00 on positive harvest |
+|---|---|---|
+| unfenced table, every wave | 4,899 (4,893) | 3,688 |
+| 2010-11 / 2013-14 / 2016-17 / 2019-20 / 2024-25 | 2,054 / 839 / 1,046 / 714 / 246 | 1,622 / 595 / 827 / 509 / 135 |
+| =waves=['2019-20']= table on the 2019-20 frame (the issue's join) | 714 (714) | 509 |
+
+The fenced join reproduces the issue's 714 refused positive harvests, 648 of
+them maize, 609 unshelled maize, 509 at the 682.00 factor; all 30 table
+entries above 250 kg are =Ox-Cart=, and every refused row is an =Ox-Cart=
+harvest row.  A sale unit (=Unit_sold=) never joins the shipped table, so a
+harvest in bags sold by the cart inherits nothing.  The 4,899 replaces the
+4,639 above, which predates the 2024-25 wave.  Remember the vintage caveat:
+the unfenced table hands IHS5's factors to every wave.  Pinned by
+=tests/test_gh2138_refused_kg_candidates.py=.
+
+*** 2026-12-21 -- The opt-in price-implied crop kg rung (GH #1559)
+
+Ruling @ligon 2026-12-21 (an override of the recommendation):
+=harvest_kg_factors(price_implied=True)= -- and =harvest_kg= / =yield_kg= with the
+same keyword -- serves a row every other layer left =none= at the kilograms per unit
+implied by the same wave's crop sales.  That is the reference the #1755 screen already
+computes (=quantity_audit._sale_price_reference=): the median sale price per unit over
+the median sale price per kilogram, state-matched first, at least 5 sales on each side,
+spread at most 10.  Layer =price_implied=, per-row =kg_price_*= columns,
+=attrs['kg_price_implied']=.  *Off by default, and nothing served by default moves*:
+the default =crop_production=, =harvest_kg= and =yield_kg= frames are equal to base,
+cold.  An offer above 250 kg is refused and counted (=refused_above_max=), and a row
+whose own factor a rule refused is withheld, not replaced (=withheld_refused=).
+[Superseded in part 2026-12-21 (later), below: on the rung carts and granaries carry no
+250 kg cap (Q1559-1; carts bounded at 682 kg), and a country's catch-all unit is refused
+(Q1559-6).  Noted 2026-12-22, review of #2261 finding 7.]
+
+Measured cold 2026-12-21 (=Country('Malawi').crop_production()=, keyword on): 25,669
+rows served (25,623 positive harvests), +8,983,418 kg (=harvest_kg= 47.34M -> 56.33M);
+16,437 on the state-matched rung, 9,232 on =t,j,u=; by wave 2010-11 4,459, 2013-14
+1,274, 2016-17 4,912, 2019-20 8,723, 2024-25 6,301.  Most are =Pail (Large)= (16,270
+rows at a median 20 kg), =Basket (Dengu)= (2,975 at 35), =Pail (Small)= (1,835 at
+10) and =Bale= (1,638 at 103).  *The Ox-Cart is this country's case*: the cap refuses
+2,435 offers, every one an =Ox-Cart= (2010-11 maize 1,938 at 425 kg), 2.84M kg offered;
+705 =Ox-Cart= rows priced at or under 250 are served.  With the shipped IHS5 table
+(=with_region=, =crop_conversion_factors()=) the rung serves 6,945 rows and
++2,267,036 kg, and withholds 2,746 =Ox-Cart= rows whose own table factor the screen
+refused above (GH #2138; their offers' median is 425 kg, so the cap would refuse them
+as well); 388 more are refused by the cap.
+Not scored against an answer key here.  Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
+
+*** 2026-12-21 (cart bound) -- An Ox-Cart offer above 682 kg is refused on the rung (GH #1559)
+
+Ruling @ligon 2026-12-21: carts stay exempt from the 250 kg cap on the opt-in rung, with an
+upper bound, =transformations.PRICE_IMPLIED_CART_MAX_KG= = 682 kg: the largest =Ox-Cart=
+weight in this country's IHS5 table (Maize / unshelled / Central, which the entry on the
+table above calls "the one factor not to defend"), the only published cart weight in the
+corpus.  An offer above it on a cart is refused (reason =above_cart_max=, counted
+=refused_above_cart_max=); 682 itself is served.  Measured cold (keyword on, private
+roots): the rung serves 27,465 -> 27,440 rows, -41,567 kg.  The 25 refused are 2013-14
+Cassava (17 rows, offered 708 kg) and 2010-11 Citrus (8, offered 1,050 kg), each priced
+from a =t,j,u= reference cell resting on 5 =Ox-Cart= sales.  3,115 =Ox-Cart= rows stay
+served (median 425 kg, max 465).  With the IHS5 table: 6,694 -> 6,670 (24 refused, the
+same two cells; 369 served, median 460).  Off by default, nothing served by default moves,
+0 hashes; the harvest side is unchanged.
+
+*** 2026-12-21 (later) -- Ox-carts uncapped on the rung, catch-alls refused; sales that train (GH #1559, #2210)
+
+Rulings @ligon 2026-12-21 (Q1559-6, Q1559-1): the opt-in rung refuses a country's catch-all
+harvest unit, named per country in =transformations.PRICE_IMPLIED_CATCH_ALL_UNITS= (reason
+=catch_all=, counted =refused_catch_all=), and carts and granaries
+(=PRICE_IMPLIED_UNCAPPED_UNITS=) carry no 250 kg cap on the rung, as the 2026-12-13
+unit-class ruling on #1559 names them.  Every other unit keeps the cap; the harvest-side
+screen and every other layer are unchanged.  Off by default, and nothing served by default
+moves (cold, private roots, 0 hashes). =Ox-Cart= is on the uncapped list as a cart.
+Measured (keyword on): the rung serves 25,669 -> 27,465 rows: 639 =Other (Specify)= rows
+leave, 2,435 =Ox-Cart= rows the cap refused arrive.  The rung now serves 3,140 =Ox-Cart=
+rows at a median of 425 kg (p90 425, max 1,050), +3.25M kg (=Maize= 2,609 rows; 2010-11
+2,172 rows); 25 rows lie above 682 (2013-14 cassava 17 at up to 1,050, 2010-11 citrus 8).
+[Corrected 2026-12-22, review of #2261 finding 7, measured cold at =b2b59c8f1=: the cassava
+are offered 708 kg and the citrus 1,050 kg, as the cart-bound entry above says.]
+425 kg sits inside the 8.4 to 9.4 bags per two-ox cart that the entry above reads off the
+table's own bag factors.  With the shipped table: 6,945 -> 6,694 rows; 388 =Ox-Cart= rows
+above 250 arrive (393 served, median 460 kg), and the 2,746 rows whose table factor the
+screen refuses (the 682.00) stay withheld, as #2138 keeps that factor refused (DECISIONS
+A9). The harvest side still refuses every =Ox-Cart= factor above 250.
+
+The sale fit (Q2210-3, ruling 2026-12-21): the 106 sales whose own shelled/unshelled answer
+other households' prices overrule (=sale-basis-from-price-overrule= 4,
+=contradiction-price-harvest= 102) are classified =suspect-lot= for this fit only
+(=_fit_sales.SALE_DONOR_CLASSES=) and train nothing.  Admitted sales 38,962 -> 38,856; 71 of
+them (=Groundnut= shelled, mostly =50 kg Bag=) lose their price, because nothing else
+supports their cell.  No sale here lacks a unit to borrow (4 have none at all). Ledger:
+=.coder/ledger/sweep-crop-kg-20261221.md=.
 
 ** Found while doing this, NOT fixed: Cassava is missing from 2016-17 and 2019-20 (GH #869)
 
@@ -2856,7 +4022,8 @@ columns =Area= (hectares, float), =AreaUnit= (source unit of =Area=, GH #1967 E)
 offset / redacted in the public release).
 
 Built for the four IHS3+ waves; *2004-05 (IHS2) deferred* -- it has no
-standard plot roster.  Each wave's =Malawi/<wave>/_/plot_features.py=
+standard plot roster.  [2026-12-24: it has one, =sec_o.dta=, with area, soil, tenure and
+inputs per plot; not wired.]  Each wave's =Malawi/<wave>/_/plot_features.py=
 merges Module C (area) with Module D (soil / irrigation / tenure) on
 =(hhid, plotkey)= and calls the shared =malawi.plot_features_for_wave=
 helper; the country-level =Malawi/_/plot_features.py= concatenates them.
@@ -2922,6 +4089,41 @@ Wave-specific notes (validated against the recon refuter pass,
   extract* --- it is NOT established that those households were never asked;
   separating =not-asked= from =asked-not-distributed= needs the IHS4/IHPS4
   questionnaire (C4).  Do not write a closing verdict without it.
+  [2026-12-20: the IHS4 household questionnaire covers both halves (A05
+  "PANEL OR CROSS-SECTIONAL") and prints "T13 - T20 ASKED OF ONLY
+  CROSS-SECTIONAL HOUSEHOLDS" on p. 64.  That is the questionnaire evidence
+  this note asks for; no verdict row is written here.  2019-20 differs: the
+  combined IHS5 / IHPS 2019 form prints no such restriction (p. 73), and
+  =Panel/hh_mod_t_19.dta= carries =hh_t13=-=hh_t20= for 1,755 of its 3,178
+  households (1,423 blank), coded 1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED.
+  =food_security= reads only =Cross_Sectional/HH_MOD_T.dta=, so those answers
+  are not served.  2024-25 holds the battery in both halves
+  (=Cross_Sectional/hh_mod_t.dta= 12,884 of 12,888 rows answered,
+  =Panel/hh_mod_t_24.dta= 2,763 of 2,763; a row counts as answered if it
+  answers any of the eight items, and 2,761 panel rows answer all eight.  The
+  panel figure read 2,762 until 2026-12-20, the count for =hh_t13= or
+  =hh_t19= alone; node step =mwf-codes=) and declares no =food_security=.
+  Node steps =mwe-pt= / =mwe-pt2=, GH #2078.]
+
+* Food security response codes change after IHPS 2013 (GH #2077, 2026-12-16)
+
+Check the value labels on =hh_t13= through =hh_t20= before counting yes
+answers. In the 2013–14 IHPS extract, 1 means YES and 2 means NO. In the
+2016–17 and 2019–20 cross-sectional extracts, 1 means no and 2 means yes
+on all eight items. Both later rounds use 3 for DON'T KNOW and 4 for
+refused. The spelling changes case between rounds. The wave mappings read
+labels. Passing the later raw digits to the scalar helper's string fallback
+would reverse yes and no (GH #2078).  [2026-12-20: no longer; each helper
+decodes a digit by its own codebook (entry "The IHS4 / IHS5 FIES helpers",
+below).]
+
+The later rounds contain 66 and 64 unknown items and eight and fourteen
+refusals respectively. One 2016–17 form and two 2019–20 forms are entirely
+blank. They stay at Wave with a missing score. Country keeps 12,446 and
+11,432 rows respectively, including 68 and 75 partially answered forms.
+The Wave hooks type the mapped responses and score before the parquet
+write. The 2013–14 battery has no missing responses and follows its own
+question order.
 
 * livestock (GAP 4)
 
@@ -3306,8 +4508,9 @@ For items that have such unit conversions already done, they were scaled by the 
 - IHS2 (2004-05) has no conversion information :: The earliest wave
   lacks any unit-to-kg conversion factors entirely.
 - Item name mismatches :: Food item names in the conversion tables do
-  not perfectly align with labels in =food_acquired=. A fuzzy-matching
-  approach (similar to =food_items.org= construction) is needed.
+  not perfectly align with labels in =food_acquired=.  *DONE 2026-12-23
+  (GH #2398)*: each wave lists the published food every household food
+  reads, in =<wave>/_/kg_factor_items.csv=.  Do not match names by spelling.
 - Incomplete quantity coverage :: Only consumption and expenditure
   quantities were converted; production and in-kind receipt quantities
   are not yet handled.
@@ -3332,8 +4535,8 @@ For items that have such unit conversions already done, they were scaled by the 
   1. Build =conversion_to_kgs.json= by reading the wave-specific
      conversion factor =.dta= files and computing median factors per
      unit, similar to the Ethiopia and Tanzania approach.
-  2. Harmonize item names between conversion tables and =food_items.org=
-     using fuzzy matching.
+  2. (Done, GH #2398.)  Item names: the written lists
+     =<wave>/_/kg_factor_items.csv=, not a match on spelling.
   3. For IHS2, consider using IHS3 factors as a proxy, or use FAO
      standard conversion factors.
   4. Extend conversion to cover all quantity columns (production,
@@ -3648,19 +4851,39 @@ household its *current* location, displaced -- the 2013-14 pattern above
 indicator 2013-14's measurement uses, =dist_to_IHS3location= ("Household
 Distance to IHS3 2010 Location" in 2016-17, "Distance in KMs to baseline EA"
 in 2019-20; 2019-20's geo file repeats it as =d_ihs3=, identical on all 3,175
-households with both).  Restrict to households within 1 km and every panel EA
+households with both).  Restrict to households recorded within 1 km and every panel EA
 collapses to EXACTLY ONE coordinate -- the EA's displaced fix:
 
-| wave    | stayers (<= 1 km, with a coordinate) | EAs covered | EAs with >1 stayer coordinate | stayers per EA   |
-|---------+--------------------------------------+-------------+-------------------------------+------------------|
-| 2016-17 | 1,442 of 2,503                       | 102 of 102  | 0                             | min 4, median 14 |
-| 2019-20 | 2,136 of 3,175                       | 102 of 102  | 0                             | min 9, median 20 |
+| wave    | stayers (recorded <= 1 km, with a coordinate) | EAs covered | EAs with >1 stayer coordinate | stayers per EA   |
+|---------+-----------------------------------------------+-------------+-------------------------------+------------------|
+| 2016-17 | 1,442 of 2,503                                | 102 of 102  | 0                             | min 4, median 14 |
+| 2019-20 | 2,136 of 3,175 (recorded as 0)                | 102 of 102  | 0                             | min 9, median 20 |
 
 (It holds at 2 km too; at 5 km one 2016-17 EA and twelve 2019-20 EAs split.
 2019-20's distance is 0 for every stayer and its smallest positive value is
 5.0 km.)  2016-17's own geo variable =distY1Y3= is populated for only 641
 households, and the cover's =mover= flag ("moved in 2013 or 2016") is not a
 stayer flag: 453 of the 1,443 households within 1 km have =mover= = 1.
+
+/Corrected 2026-12-23 (GH #2291):/ *in 2019-20 a stayer is not a household within 1 km.*
+The field is 0 or at least 5 there, and a 0 means under about 5 km.  By the 2016-17 cover,
+the 2,136 stayers of 2019-20 are 1,631 households at most 1 km away and less than about 5 km
+from their 2016 location, 362 over 1 to 5 km, 72 over 5 km, and 71 that moved after 2016 and
+cannot be told.
+- The coordinates stand: the 1,631 alone cover all 102 EAs, at least 4 in each, and give
+  the same fix in every one.
+- =Region= / =District= / =Rural= come from an EA's first stayer.  In 17 EAs that household
+  is not one of the 1,631 (14 farther away, 3 cannot be told).  In four of them the first of
+  the 1,631 would give another value; all four supplying households were farther away.
+
+| EA       | column   | served        | supplier's 2016-17 distance | first of the 1,631 | most common of the 1,631 |
+|----------+----------+---------------+-----------------------------+--------------------+--------------------------|
+| 21066096 | District | Lilongwe City | 2.1 km                      | Lilongwe           | Lilongwe City            |
+| 21066339 | District | Lilongwe      | 2.0 km                      | Lilongwe City      | Lilongwe City            |
+| 31532674 | District | Blantyre      | 41 km                       | Blantyre City      | Blantyre City            |
+| 30620196 | Rural    | Rural         | 1.2 km                      | Urban              | Urban                    |
+
+No served value was changed for this.
 
 *One coordinate per EA, across the IHPS rounds.*  The stayers' fix is the
 same coordinate in every IHPS round -- 2013-14, 2016-17 and 2019-20 agree
@@ -5114,7 +6337,8 @@ under ruling 5).  Measured at this head: 49 =Unknown= rows carry a
 *Decided (@ligon, 2026-11-03, GH #1074): a row served =Unknown= does not keep
 the code-23 factor.*  =2019-20/_/food_acquired.py= masks =cfactor_*= after
 =handling_unusual_units= where =u= is =Unknown= and the raw code is 23 (a
-code-23 text that names a unit keeps its factor).  Private cold builds, base
+code-23 text that names a unit keeps its factor -- /superseded on 2026-12-24 by decision B of GH
+#2457: only if the published file has a figure for that text; see the entry of that date/).  Private cold builds, base
 7c2b5ed01 vs the change: the 49 rows go =survey_kg= -> =none= (Mango 29 /
 7,088.55 kg, Buns-Scones 15 / 34.44, Eggs 12.60, Maize ufa 2 / 4.12, Guinea
 fowl 2.52, Chicken 1.26); =food_quantities(units='kgs')= 2,574,982.10 ->
@@ -6447,6 +7671,73 @@ and filled on every row holding a sale: on a harvest row =Unit_sold= is =u=, by 
 - *No two-line trap.*  A crop on one plot in two rows goes through the ladder; =0= sales in any wave have 2+ rows stating a harvest on ONE plot and reach Farm-level.
   115 records (3.21M MWK) on 2+ plots have one row stating a harvest; Nigeria's ruling A was not extended to them.
 
+* 2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)
+
+The 2026-12-20 ruling on backlog item A5 adds a report-only screen.  It names
+a served =crop_production= row whose =Quantity_sold= exceeds its =Quantity=.
+It runs only on the pairs a country declares comparable in
+=_/comparable_sets.yml=, which is not a build input (=.yml=).  The screen is
+=lsms_library/comparable_sets.py=, and it reports on Site Q's channels:
+=quantity_reports()=, =SaleAboveHarvestWarning=, =LSMS_QUANTITY_STRICT=.  No
+value moves.
+
+*The idiosyncrasy.*  Module I asks the sale in its OWN unit and its OWN
+shelled/unshelled state ("the SALE has its OWN unit", GH #824; "its OWN
+condition too", GH #833).  A household-crop sale reaches a plot's harvest row
+through the sale-basis ladder.  It reaches a =Farm-level= row when no single
+row holds it (GH #1457).  Under R1 it can also sit on a sole row in another
+unit, keeping its own =Unit_sold=.  So equal labels on one row are the only
+like-with-like pairs, and the set is GH #2140's:
+- waves 2010-11 to 2019-20;
+- =u= Kilogramme or 50 kg Bag;
+- a stated S / U / not-applicable condition, equal on both sides
+  (=unknown_condition=, the ladder's wildcard, is never compared);
+- Module G lines (=production_obs= =reported:G:<code>=), not code 48;
+- a positive sale value.
+
+Module G code 48 is the Other (specify) slot, read under several texts (GH
+#1228).  Module P asks no condition and covers 12 months, so it is outside
+the set.  2024-25 is not declared: every positive sale that wave is a
+=Farm-level= row.
+
+Measured cold on the served frame at base =04325397a= (node step =a5-m3=):
+
+| wave    | sale rows | Farm-level | outside set (Module P / code 48) | unit mismatch | unit outside set | condition mismatch | other uncheckable | judged | above | above 2x | GH #2140 |
+|---------+-----------+------------+----------------------------------+---------------+------------------+--------------------+-------------------+--------+-------+----------+----------|
+| 2010-11 |     7,379 |      1,431 |                            1,055 |           724 |            1,126 |                136 |                29 |  2,878 |    70 |       50 | 69 / 2,865 |
+| 2013-14 |     2,598 |        528 |                              437 |           205 |              369 |                 33 |                25 |  1,001 |    15 |       10 | 15 / 995 |
+| 2016-17 |     7,412 |      1,635 |                              722 |         1,055 |              854 |                126 |                31 |  2,989 |    75 |       43 | 75 / 2,989 |
+| 2019-20 |    11,179 |      2,673 |                            1,558 |         1,117 |            1,264 |                268 |                10 |  4,289 |   101 |       70 | 101 / 4,289 |
+
+"Other uncheckable" is the rows with no harvest quantity, no sale quantity, a
+unit unrecorded or a condition unrecorded.  Every raw pair of the issue's rule
+is a served judged pair: the comparison is on household, crop, unit,
+condition and both quantities.  The 19 served pairs the rule lacks are named
+row by row (node steps =a5-d3= / =a5-d4=):
+- 2010-11, 13 pairs.  In 9, the household has two Module G lines of the crop,
+  so the issue's rule drops the repeated key.  In 5 of the 9, the two lines
+  share the sale's unit and condition and are served as one row whose
+  =Quantity= is their sum (20 + 15 = 35 bags).  In the other 4, one of the
+  two lines is in the sale's unit and condition.  In 3, Module I has two
+  records of the crop: 104016040092's 10 and 15 bags are served as 25 against
+  a 17-bag harvest, which is the one extra flag.  In 1, =ag_i01= is blank but a
+  quantity and value are recorded.
+- 2013-14, 6 pairs.  In 5, Module I repeats the crop: 4 of these pair a sale
+  record with an =ag_i01 = 2= record, and 1 has the second sale in another
+  unit.  In 1, =ag_i01 = 2= yet a quantity and value are recorded.
+Above twice comes to 173 over the four waves, as in the issue: 52 in
+kilograms plus 121 in bags.  The extra flag is not above twice.
+
+A flag is not a verdict.  Module I asks about the household's sales of the
+crop, and a single plot's Module G line holds the household's whole harvest
+of it only because the ladder attaches a sale to a single-plot crop.  A sale
+can still come from earlier stock, and either answer can be mis-keyed.
+
+Under =LSMS_QUANTITY_STRICT=1= the screen newly fails 2013-14, which raised on
+no other Site Q report.  2010-11, 2016-17 and 2019-20 already raise on another
+one, and the judged pairs carry no =Derivation= key: each is a rung-0
+attachment (node step =a5-h1=).
+
 * 2026-11-06 -- shocks: food purchases and food stocks are separate answers
 
 Module U asks =hh_u03d= about food stock(s) and =hh_u03e= about food
@@ -6909,6 +8200,7 @@ The IHS4 and IHS5 agriculture questionnaires are held locally as L1 blobs (=1510
 - *Ruling (2026-12-11, option B): split first, =D46= fallback*, the IHS3 =_bind_combined_labor= rule.  A row with no split report (no nonzero =D47= / =D48= day and no =D47= / =D48= wage) is served from its =D46= days and wages, which the drivers =_admit_all_activity_hired= write into the split slots before =_plot_labor_block= sees them.  A recorded zero =D46= day alone serves nothing.  The 2016-17 restricted reader now also requests =ag_d46a1-3= / =ag_d46b1-3=.
 - *Measured cold* (private roots, base =9eccf3c16=): =plot_labor= 88,088 -> 89,313 rows.  +520 hired rows in 2016-17 (wave 24,426 -> 24,946) and +705 in 2019-20 (29,776 -> 30,481), every one a known plot of a =cs-= household.  Cross-section hired goes 2,222 -> 2,742 rows and 55,793 -> 60,829 person-days (2016-17), 2,730 -> 3,435 and 82,338 -> 107,137 (2019-20).  Every base row keeps its values and dtypes.  The added rows reconcile with a native read of =ag_d46a/b=: same keys, days and wages.
 - *One cell carries most of 2019-20's gain*: case 104011740093, 15,000 =D46= days on one plot.  Cells of 1,200 to 25,000 hired days sit in both blocks, so no precedence removes them, and =plot_labor= is not screened by Site Q.
+  [2026-12-18, GH #1960: =plot_labor.PersonDays= is now screened by Site Q, report-only, one cell per wave and labour source (Malawi's hired p90 is 24 days in 2019-20 against 112 family).  Measured cold against base =5f4dfd09b=: this row is named at 625x a reference of 24, with five other hired plot rows, 25,004 / 8,253 / 5,006 / 4,000 days in 2019-20 and 20,030 in 2016-17 (=cs-17-210534940101=).  Every served value is unchanged, and the two waves raise =QuantityImplausibleError= under =LSMS_QUANTITY_STRICT=1=.]
 - *=D50=, the instrument against the labels.*  The questionnaires put cross-section =D50= under "ALL ACTIVITIES": IHS4 p. 16 "for any and all activities, such as land preparation, planting, ridging, weeding and fertilizing, free of charge", IHS5 p. 15 "... weeding and fertilizing, harvesting, free of charge".  Both are routed from =D49= "IS THIS A CROSS-SECTIONAL HOUSEHOLD?".  So the bullet "XS =D50= is labelled non-harvest" above is true of the labels only, and in the instrument the served cross-section =other= days are all-activity exchange days, as the Panel's =D52 + D54= are.  One difference: IHS4's "all activities" example list names no harvesting; IHS5's does.
 - No =Derivation= key is stamped: =plot_labor= declares none, and the IHS3 rule stamps none either.
 - The two drivers' digests under =Independent Wave Leaves= in =_/data_scheme.yml= (GH #1831) are renewed with them; the D50 leaf test checks them.
@@ -7110,7 +8402,8 @@ outside the selected quantity-bearing support.
 
 Four existing drivers append these rows AFTER unchanged G/D assembly. First/second
 purchases keep their exact recorded quantity + own recorded nonzero value gate
-(including negative value and zero/negative quantity). Gift keeps recorded quantity
+(including negative value and zero/negative quantity).  [Widened by the ruling of 2026-12-24, top entry: a
+quantity or a payment, 0 included, is enough.] Gift keeps recorded quantity
 and native crop regardless of H37. Third keeps recorded H36 quantity/native crop
 regardless of H34, where its own block exists; later XS blocks are not invented.
 No G match or unique plot owner is required for these household observations.
@@ -7166,6 +8459,36 @@ it is not an added-row target or a current native acceptance claim. Integration
 owns independent review, final metadata footprint and any separately admitted
 actual validation. Ledger: =.coder/ledger/1190-selected-farm-carrier.md=.
 
+* 2026-12-21 -- plot_inputs: nine native H answers are text, cold and warm (GH #2031)
+
+Ruling 2026-12-21 ("type at the source"), on the /Cache caveat for native
+Module H answers/ above.  =ag_h06a=, =ag_h06b=, =ag_h14a=, =ag_h14b=,
+=ag_h15=, =ag_h23=, =ag_h25=, =ag_h39a= and =ag_h39b= are recorded as TEXT
+in 2010-11 and 2013-14 (codes such as =N03=, and blank text) and as NUMBERS
+in 2016-17 and 2019-20; =ag_h39b= 2019-20 is already text (=.= on 3,527
+rows, and numeric strings).  One column then held strings and floats: a
+fresh build served it =object= and a cached read =string=.  The producer
+(=malawi._seed_acquisition_block=, through =_as_recorded_text=) now writes
+them as text in every wave, in the form the cached read already served: a
+number as its =str()= (='3.0'=), blank text as itself, a missing cell as
+=<NA>=.  Every other native H column holds one type in every wave and is
+untouched (=malawi._H_TEXT_ACROSS_WAVES=).
+
+Measured in private roots, base =4eb1cf2ea= against the change: the change's
+cold =plot_inputs()= equals base's WARM read exactly (frame, dtypes and
+values), and its cold and warm reads are equal: the float cells the caveat
+counts (30,237) are text on both reads now, and no value, key or missing
+cell moved.  A consumer
+comparing these columns with a number must convert them (=pd.to_numeric=);
+the caveat above described that for cached reads, and it now holds for
+every read.  That includes a request for one late wave alone
+(=plot_inputs(waves=['2019-20'])=), whose eight numeric columns base served
+=float64= in a fresh root and =string= in a root already holding the
+all-waves parquet; they are now =string= on both (review of PR #2235,
+finding 5), and =pd.to_numeric= recovers every base number exactly.  Cost: =malawi.py= is in every Malawi hash, so Malawi re-warms
+(26 of 26 tables, 156 of 156 wave tables); no other country moves.
+Tests: =tests/test_gh2031_malawi_h_text.py=.
+
 * shocks: coping fillers and the set (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 and 2026-11-13 "Coping-strategy ... GH1562".  Every held
@@ -7176,9 +8499,14 @@ nothing changes at build time.  At READ time (=lsms_library/coping.py=, labels i
   27,046 rows): served NA in its position and never in =HowCopedSet=.
 - *2004-05 "Dont know"* (185 cells) is a labelled non-response, so a missing code: NA.  An UNLABELLED
   numeric code is not classed (undocumented, Ethiopia W1 and Nigeria W2); a labelled "don't know" is.
-  It leaves 26 shocks with no recorded content ("Dont know", then "No other response given" twice, every
-  Affected column NA); they are kept, not deleted.  A reading of the ruling, flagged in the GH #1562
-  report.
+  The 2004-05 wave keeps all 185 in the first position (=ab07a=).
+  Country and Feature clear that position and retain the 67 later
+  answers on 60 of those shocks in their reported slots (GH #1983).
+  Of the 125 left with an empty =HowCopedSet=, 26 also have every
+  Affected column NA and "No other response given" in both later slots
+  at Wave. These are the 26 empty responses flagged in the GH #1562
+  report. After GH #1917, all 26 have =Experienced=True= and nine
+  also have a =Rank=.
 - *"Did not do anything"* / *"DID NOT DO ANYTHING"*: alone it is the set; beside a strategy (257-530
   rows per wave) it leaves the set and keeps its position.
 - Not wired, as before: the "other, specify" text (=ab07*oth=, =hh_u04*_os=).
@@ -7301,8 +8629,8 @@ G06 and G07 are quantity + unit only, and
 =basis='total'= sums purchases only, in every wave.  "Gifts and other
 sources" is the instrument's own wording: =s='inkind'= is not gifts alone.
 
-Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+The following #828 census used a cold =food_acquired= build at =9eccf3c16=.
+It counts positive quantities with no reported =Expenditure=.
 
 | wave    | produced | inkind | files read                                  |
 |---------+----------+--------+---------------------------------------------|
@@ -7312,6 +8640,24 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2016-17 |   37,529 | 28,755 | cross-section + =Panel/hh_mod_g1_16.dta=    |
 | 2019-20 |   38,901 | 32,294 | cross-section + =Panel/hh_mod_g1_19.dta=    |
 | 2024-25 |   41,055 | 42,436 | cross-section + =Panel/hh_mod_g1_24.dta=    |
+
+*Unit coverage on v0.20.0 (GH #2018).* A household can report a quantity
+without identifying its unit. Of 372,195 own-production and in-kind
+acquisitions, 721 had missing, unspecified or money-only units. The
+optional median rule valued 480 of those on that release.
+
+| Wave    | Unit unidentified | Valued by median |
+|---------+-------------------+------------------|
+| 2004-05 |               235 |              114 |
+| 2010-11 |                68 |               19 |
+| 2013-14 |                35 |               19 |
+| 2016-17 |               300 |              262 |
+| 2019-20 |                28 |               24 |
+| 2024-25 |                55 |               42 |
+
+The #828 disclosure counts unreported monetary values. The #1984 rule
+separately requires an identifiable unit to use a median. Neither census
+includes the four G06 and eight G07 answers recovered later under #1992.
 
 The registry names both files of each two-file wave; 2024-25 is reached
 through =2024-25/_/food_borrowing.py=, which binds the same =hh_g06a= /
@@ -7329,6 +8675,42 @@ labels say "How much came from own-production? QUANTITY", and its only
 money variable is =hh_g05= "How much did you spend? MK").  A cell takes the
 weaker tier of its files.
 
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (MWK) | Amount |
+|-
+| Before the quantity checks | 1,172,889,547.51 |
+| After checking purchases | 1,172,927,034.72 |
+| After both checks | 1,140,554,080.79 |
+
+- Excluding 507 purchases changes 421 median prices across six waves,
+  including 156 in 2024-25, adding 37,487.21 to the total. Two rows
+  worth 180,001 together lose their own price in 2024-25. With median
+  fallback both receive a price, 404 prices change and the total falls
+  by 141,211.79.
+- The recipient rule flags 66 acquisitions (32 high and 34 low, of
+  which 51 were in kind and 15 produced). There are 8 in 2004-05,
+  8 in 2010-11, 12 in 2013-14, 2 in 2016-17, 14 in 2019-20 and 22
+  in 2024-25. The 64 with a median price account for 32,372,953.93,
+  including 29,518,944.76 in 2024-25. Six had an own price, all in
+  2024-25, worth 6,806,850 together. With median fallback the amount
+  removed is 29,754,802.72.
 
 * 2026-12-11 -- 2024-25 plot_features: Module C area by the older-wave rule (GH #1275, R24 a)
 
@@ -7535,18 +8917,390 @@ and an empty string for eligible.  From IHS4 the test is roster
 =hh_b05a >= 5=, with missing age yielding NA.  Both the cross-section
 and the panel must supply the age column.  A missing column fails
 the build, even when the other half supplies it.  Of 935 missing ages in
-2016-17, 934 are in the panel.  Those 934 have answers to =hh_b06a= and
-=hh_b06b=, but the eligibility rule uses only =hh_b05a=.  The 674 with
-hours stay in the table, 338 with positive work and 336 with zeros.
-All three work flags and every hours total are preserved.
+2016-17, 934 are in the panel, and all 934 have a Visit 2 age.  Since
+2026-12-23 the test uses that age where =hh_b05a= is blank, as the
+roster does.  The 674 of them with hours are all 5 or older, 338 with
+positive work and 336 with zeros; their =working_age= was missing and is
+now True.  No work flag or hours total changed.
 
-The old False was the sole value on 261 rows in 2016-17 and three in
+The old False was the sole value on one row in 2016-17 and three in
 2019-20.  With age unknown and all other fields blank, the usual
-all-null filter omits these 264 rows, as it already did for two in
-2024-25.  The result has 271,833 people.  Use the household roster for
+all-null filter omits these four rows, as it already did for two in
+2024-25.  (Until 2026-12-23 it also omitted the other 260 of the 934:
+213 are under 5, and 47 are older and answered none of the questions.)
+The result has 272,093 people.  Use the household roster for
 membership.  Absence from this table cannot establish work status.
 
 Site Q reports two upper-tail values unchanged.  In 2019-20
 =hh_e07b= contributes 86,333 farm hours (positive p90 28).  In 2024-25
 =hh_e10= contributes 7,000 wage hours (p90 48).  The diagnostic uses
 the standard 100 times p90 rule, with no 168-hour cap.
+
+* 2026-12-16 -- IHPS 2013–14 payments with blank unit answers (GH #1992)
+
+In the panel-only =HH_MOD_G1_13.dta=, G05 records 45 positive payments
+for 37 households even though G04b is blank. All 45 pass G01. G04a gives
+a positive purchase quantity on 16, zero on 23 and no answer on six.
+These are blank answers, separate from the 118 coded rows already served
+as =Unknown= under #1042.
+
+The last grouping after food-label harmonization dropped 61 acquisitions
+on a missing unit key. The wave now uses =Unknown= for a blank source
+unit, with no conversion factor. Duplicate keys still sum within source,
+and sums with no observed value stay missing. Of the 49 purchases
+recovered, four have positive quantity and zero cost. The other 45
+restore MWK 51,071, bringing reported spending to MWK 22,172,982.
+
+The remaining four G06 and eight G07 answers have a positive quantity
+without a unit or a monetary value. The #828 census above describes the
+earlier served frame. With these answers, 2013–14 serves 14,187 produced
+and 8,115 in-kind acquisitions. No physical unit can be inferred from
+the mere fact that an amount was reported.
+
+* 2026-12-16 -- Asset amounts and age in Module L and its predecessor (GH #1983)
+
+The 2004-05 =m05a= and 2010-11 =hh_l05= questions ask resale for
+one item. The maximum 999,999 occurs six and 34 times respectively.
+In 2010-11, 31 of those 34 entries are in motor-vehicle categories.
+=hh_l07= asks total spending in the last 12 months. Both of its 999,999
+entries coincide with that resale maximum. Its own maximum of 9,999,999
+occurs three times. No code label establishes nonresponse.
+Upper censoring is a possibility for valuable items.
+
+The age question =hh_l04= contains very large entries unrelated to
+the price pattern. One 2019-20 age exceeds 2024. In 2024-25, 18
+cross-section and six panel ages are at least 1900. Four of the panel
+entries are refresh copies, leaving 20 served under the #1275 ownership
+rule. Only two of the 20 are in the range 1900 through 2024. Treating
+the whole pattern as year of acquisition would be unjustified.
+
+* 2026-12-18 -- Module G =ag_g13_1=: values equal to the count, and the 50 kg maize bags (GH #2034)
+
+=ag_g13_1= is the rainy-season estimated value of a plot-crop's harvest.
+The held forms print G13_1 "What is the estimated value of [CROP] harvested from [PLOT]?" with the unit column "MK" (IHS5 agriculture questionnaire PDF p. 28, md5 =86cc1f419c1320eb969d11a6d24a63e0=; IHS6 PDF p. 24, =f3c38eb7151bc09285a165ce8e7b8512=).
+The release labels are "What is the estimated value of [CROP] harvested?" in both cross-sections and the 2024-25 Panel, and "G13_1. What is the estimated value of %rostertitle% harvested from [PLOT]?" in the 2019-20 Panel.
+The held IHS6 agriculture enumerator manual (=2024-25/Documentation/ihs6_ag_fishery_qx_enumerator_manual.pdf=, =c06c98edc8e847fe00fd57552138d886=) gives no instruction for G13 or G13_1, and has no "estimated value" text at all.
+Its Module G section (PDF pp. 19-21) covers the crop listing, G0B to G0B_2, G01 and G04.
+Its only rule on scale is the general one (§1A, p. 4): "Record monetary amounts in Kwacha with no decimal point. Do NOT include tambala. For any tambala amounts, round to the nearest Kwacha. Do NOT write a K before the value."
+No IHS5 agriculture manual is held.
+
+Measured 2026-12-18 on the raw Module G files, comparing =ag_g13_1= with the count =ag_g13a= before any unit factor.
+2024-25 Panel rows of the 815 refreshment households (2,179 rows) are left out, since their IHS6 rows are in the cross-section.
+Maize is crop codes 1-4 and the bag is unit 2, ='50 KG BAG'=.
+Sidecar md5s: =0a5e3e1313dadd98612887bc410fdffd=, =f4f70121c82d90fc8192932a2edd7e4c=, =2bdfbfb250b1a6ef95cf254459cd1bda=, =5939cab283ee5349114fd106622d0b6d=.
+
+| wave, arm      | count and value > 0 | value = count | maize in 50 kg bags, both > 0 | value = count | value 0, count > 0 | value missing, count > 0 |
+|----------------+---------------------+---------------+-------------------------------+---------------+--------------------+--------------------------|
+| 2019-20 XS     |              30,610 |         1,652 |                         8,890 |           394 |                264 |                        5 |
+| 2019-20 Panel  |               9,053 |           380 |                         2,542 |            71 |                 44 |                        6 |
+| 2024-25 XS     |              28,287 |           144 |                         8,243 |            21 |                 69 |                        0 |
+| 2024-25 Panel  |               4,110 |            17 |                         1,298 |             3 |                  5 |                        0 |
+
+The totals, 2,032 of 39,663 and 465 of 11,432 (2019-20), and 161 of 32,397 and 24 of 9,541 (2024-25), reproduce GH #2034 exactly.
+On the equal maize-bag rows the entered value is small: median 5 MK in three arms and 10 in the 2024-25 Panel (3 rows), maximum 150, 10,000, 25 and 28.
+That is 1 MK per 50 kg bag.
+On the maize-bag rows where the two differ, the median value is 7,500 MK per bag in 2019-20 (p10 1,000, p90 12,500) and 35,000 in 2024-25 (p10 20,000, p90 51,000).
+Below 100 MK per bag there are 981 and 315 such rows, so a value far under the bag's price does not need exact equality.
+GH #2034's farmgate-price check (458 of the 465 priced, every one over 100x the entered value; 24 of 24 in 2024-25) is the issue's and was not repeated here.
+Neither the form nor the manual says the field may be entered in any unit but Kwacha.
+Equality alone does not show a coding error, and the files do not say what the equal rows record.
+No Malawi script reads =ag_g13_1= (=2019-20/_/crop_production.py=, =2024-25/_/crop_production.py=), so nothing is served.
+Serving it (GH #2011) and any flag for these rows await rulings.
+[2026-12-24: served since GH #2011, with a check column; next entry.]
+
+* 2026-12-24 -- =Value_harvested= and =Value_harvested_check= (GH #2011, #2034)
+
+=ag_g13_1= is served as =Value_harvested= on its own Module G line, as entered, for 2019-20 and 2024-25, both files.
+It is the household's estimate, not a receipt: never pool it with =Value_sold=.
+Sale rows on =Farm-level= and tree-crop rows have none.
+Nothing else in the table moves: a cold build at =864f6fc01= and at the change agree on every earlier column, for all waves, each wave alone, =labels==, =currency==, and =Feature= with Nigeria.
+
+*Who asks.*  Only the rainy-season module of the IHS5 form (PDF p. 28) and the IHS6 form (p. 24).
+Modules G, M (dry season) and P (tree crops) of the IHS3, IHPS 2013 and IHS4 forms, and M and P of IHS5 and IHS6, print no value question; Modules I, O and Q ask the value of sales.
+The variable labels of every held =ag_mod_*= file say the same.
+
+*Zero, blank, not asked.*
+
+| wave    | amounts > 0 | recorded 0 | blank beside a positive quantity |
+|---------+-------------+------------+----------------------------------|
+| 2019-20 |      39,663 |        308 |                               11 |
+| 2024-25 |      32,397 |         74 |                                0 |
+
+At no harvest the form says "RECORD ZERO FOR QUANTITY AND >> NEXT", so a line with quantity 0 was not asked; no line with quantity 0 or blank has a value.
+The 382 zeros all stand beside a positive quantity.
+So an empty =Value_harvested= beside a positive quantity on a =reported:G:= row of these two waves is a blank answer, and beside 0 or no quantity it was not asked.
+
+*The check column.*  =malawi.harvest_value_check= compares each amount per unit with the median of the same wave, crop and =u=, both files together (at least 30 lines with both numbers positive).
+Below 1/30 of it a line is =low_per_unit=, or =low_per_unit_equals_count= where the amount is the same number as the count.
+=not_judged= is a line with no usable median: a small cell, a unit =Other (Specify)= or none, or a cell with more than 30% of its lines over 30 times away from its median.
+The rule, the factor and the name are the maintainer's to confirm.
+
+| lines                       | 2019-20 | 2024-25 |
+|-----------------------------+---------+---------|
+| amount and count positive   |  39,663 |  32,397 |
+| =low_per_unit=              |   2,707 |   1,221 |
+| =low_per_unit_equals_count= |   1,981 |     149 |
+| =not_judged=                |     782 |     995 |
+| ... of these, amount equals count | 51 | 12 |
+| households with a marked line | 1,719 of 10,959 | 742 of 10,681 |
+
+- Why 1/30: ordinary and low amounts form two groups with few lines between about 1/60 and 1/18.  At 1/100, the factor of the quantity screens, 4,239 and 1,289 lines would be marked, and 110 lines of 2019-20 whose amount equals the count would not (mostly sorghum and nkhwani at 1 MK per kg).
+- A mark says that amount and count do not fit, not which is wrong, nor why.  The files do not say what a low amount records.
+- Empty means not marked, NOT verified.  An amount equal to its count but not low is not marked (none occurs in a judged cell), nor is a recorded 0.
+- *High amounts are not marked.*  In judged cells 98 and 153 lines lie over 30 times above the median, 12 and 3 of them over 100 times; most are maize or pigeon pea in kilogrammes.  The largest amount, 75,000,000 MK for 5 bales of tobacco (2019-20), is 300 times the median.
+- The median includes the low lines.  It is not one of them: the largest share of low lines in a judged cell is 29% (cotton in 50 kg bags, 2019-20: 34 lines, 35th percentile already 1,387 MK, median 6,650).  Leaving the marked lines out raises no median by more than 1.6 times.  In the 100 of 131 judged cells with at least 10 sales the median is 0.19 to 1.67 times the median sale price.
+- A line's mark depends on the other lines of its wave, and on no other wave: it is computed when the wave is built.  A request for one wave carries the same marks as a request for all (=tests/test_gh2011_malawi_harvest_value.py=).
+
+*Between waves.*  The median amount rises from 8,500 to 50,000 MK, 5.9 times, and that of a 50 kg bag of maize about as prices did (7,500 to 35,000, above).  The coverage matrix's scale check has a tolerance of 5 and so prints a =scale_ratio= note on both waves; it changes no grade.
+
+* 2026-12-20 -- The IHS4 / IHS5 FIES helpers decode an unlabelled code by their own codebook (GH #2078)
+
+=_fies_yesno= in =2016-17/_/mapping.py= and =2019-20/_/mapping.py= used to decide by a value's printed form: one that prints as =1= (the string ='1'=, the integer =1=, a numpy integer) read as yes and one that prints as =2= as no, which is the IHPS 2013 coding, while a float (=1.0=) or the string ='1.0'= read as missing.  [Corrected 2026-12-20 after the review of PR #2199: this sentence first said the integer =1= read as missing.  It read as yes, like the string (node step =mwf-base=, base =04325397a=).]  Under the IHS4 / IHS5 codebook 1 is NO.  Each helper now decodes an unlabelled code by its own wave's codebook: 1 no, 2 yes, 3 (DON'T KNOW) and 4 (refused) missing.  It accepts =1=, =1.0=, ='1'= and ='1.0'= alike.  A number the codebook does not list (0, 5, 99, 1.5, -1) raises =FiesCodeError= (an =Exception= subclass), so it is never read as a missing answer.  That holds for a real number and for text of decimal digits with an optional sign and point; the digits may be any Unicode digits, so full-width ='１'= decodes as no.  Other numeric spellings (='5e0'=, ='.5'=, ='inf'=, ='1,0'=) are text the helper does not parse, and they read as missing like any other text, as does a complex number such as =1+0j= (the review's =fies_diff=) (node step =mwf-edges=; none reaches the helper on the served path, which reads labels).  Labels, nulls, blank text and other text are handled exactly as before, and =2013-14/_/mapping.py= keeps its own 1 YES, 2 NO.
+
+*The codebook, read on the held files and questionnaires* (node step =mwe-fiescb=, base =04325397a=):
+
+| wave    | file (md5)                                                        | value labels on =hh_t13=-=hh_t20=          | questionnaire                                                                |
+|---------+-------------------------------------------------------------------+--------------------------------------------+------------------------------------------------------------------------------|
+| 2013-14 | =HH_MOD_T_13.dta= (=80567809b4d1cd10b1533463899c5ac0=)              | 1 YES, 2 NO                                | IHPS 2013 household questionnaire p. 62: YES 1, NO 2                         |
+| 2016-17 | =Cross_Sectional/hh_mod_t.dta= (=0382d918e9783960580006e9d6cc38b6=) | 1 no, 2 yes, 3 DON'T KNOW, 4 refused       | IHS4 household questionnaire p. 64: NO 1, YES 2, DON'T KNOW 3, REFUSED 4      |
+| 2019-20 | =Cross_Sectional/HH_MOD_T.dta= (=57ae102d45689414646523a389e9331d=) | 1 NO, 2 YES, 3 DON'T KNOW, 4 REFUSED       | IHS5 household questionnaire p. 73: the same codes                           |
+
+On every item the codes and the labels cross-tabulate one to one.  The IHS4 form, which both halves used, says "T13 - T20 ASKED OF ONLY CROSS-SECTIONAL HOUSEHOLDS" (p. 64).  The combined IHS5 / IHPS 2019 form prints no such restriction (p. 73), and the 2019-20 panel file carries the battery for 1,755 households, which no table reads (bracket under "FIES (=food_security=) is cross-sectional-only in 2016-17").
+
+*Nothing served moves.*  The Wave path reads value labels, so the helper receives only text and float =NaN=: 12,447 rows in 2016-17 (one or two =NaN= per item) and 11,434 in 2019-20 (two per item).  No digit reaches it.  Every Malawi table was built cold at base =04325397a= and at the change and compared frame for frame; all are equal (ledger =.coder/ledger/sweep-malawi-ethiopia-20261220.md=).  Cache cost: editing a wave's =mapping.py= moves that wave's input hash for every table it builds, and so every Malawi L2-country hash.  Measured: 26 of 26 Malawi =_table_cache_hash= values, 52 =Wave._input_hash= values (the 26 scheme tables in each of 2016-17 and 2019-20, counted per table name as the GH #1111 entry counts them, not only the tables a wave declares), and no =build_transforms_fingerprint= or =framework_imports_fingerprint=.  No other country moves.
+
+* 2026-12-20 -- =valuation_support(current=)=: donors by the recipient's current area (GH #2085)
+
+=lsms_library.food_audit.valuation_support= (the opt-in #1998 audit) takes an optional =current==: a table indexed by =(t, i)= whose columns give each household's location as that wave's cover reports it.  That is not always where the household lived that wave: Malawi's 2016-17 panel cover records the baseline District and Region, so for 2016-17 =current== measures the baseline area ("What the labels are, by wave", below).  For Malawi the table is =Country('Malawi').sample(waves=w)[['District', 'Region']]=, the cover labels.  =current== never enters the valuation ladder: =v= stays the sampling EA (R23 a, and the GH #323 note under "Cluster (PSU)": re-keying on the current district would fracture real EAs), the =geo= rungs are unchanged, and every valued amount, =by_support= and =sensitivity= is unchanged.  For each imputed acquisition and each area column it adds
+- =donor_households_same_<area>=: households in the selected price cell whose current label equals the recipient's;
+- =donor_households_unknown_<area>=: households in the cell with no usable label;
+- =current_<area>_support=: =same= (at least one donor in the recipient's area), =elsewhere= (every donor located and none there) or =unknown= (the recipient is not located, or no located donor matches and some donors are not located).
+A label that is missing, blank or differs between a household's copies counts as unknown.  A District is compared within its Region when both are supplied (=transformations.PURCHASE_GAP_QUALIFIED_GEO=, GH #2156).  That changes no Malawi count: in every wave of =sample()= and =cluster_features()= no District label occurs under two Regions and none is missing (node step =mwe-dist=).  =by_current_area= totals the imputed acquisitions, households and MWK by selected level, area and support.  The labels describe reported residence, not where a purchase took place.
+
+*Measured on 2024-25* (node step =mwe-a2085=, this change on top of the #2078 commit; the issue's own script run beside it in the same process): the issue's script gives 48,067 retained acquisitions, 9,355 imputed, 1,694 priced at =v= (889 households), 201 of them (123 households, MWK 351,389.87 at the chosen prices, 393,492.71 at national prices) with no donor in the recipient's current District, and 46 (27 households, MWK 98,682.92 and 116,144.50) with none in its Region.  That is the issue's table exactly.  The diagnostic's =v=-level retained rows are the same 1,694 acquisitions, and its =elsewhere= rows are the same 201 and 46, row for row.  No 2024-25 household lacks a cover label, so =unknown= is empty here.  Over every imputed acquisition of the wave (both sample components): at the =Region= step 1,708 of 16,335 have no donor in the recipient's District, which a Region cell allows; at the national step 3,115 of 12,389 have none in its District and 403 none in its Region.  Cost: 12.3 s for a warm one-wave =valuation_support= call, 17.8 s with =current==.  No table and no cache hash moves.
+
+*What the labels are, by wave* (node step =mwe-dist=, =check2085b.json=).  The cover labels are not current everywhere.  In 2016-17 the panel cover records =district= / =region= at baseline ("IHPS-2016 records =district= / =region= at *baseline*", under "Cluster (PSU)" above): =sample()= serves every one of the 2,508 panel households the District and Region of its own =v=, so there =current== measures the baseline area and a =v=-step donor is =same= by construction.  In 2013-14 and 2019-20 the served District differs from its =v='s served =cluster_features= District for 519 of 4,000 and 839 of 3,178 panel households.  Those references are not the ones behind the 588 and 747 quoted above (the district coded in =ea_id=, and the EA's modal district).  In 2024-25 the 1,948 retained households have no =cluster_features= row at all (R23 a).  A city and its district are separate labels (=Lilongwe City= / =Lilongwe=, likewise Blantyre and Zomba; =Mzuzu City= lies in Mzimba district), and stayers already disagree on that split ("mostly city vs. district", above).  Of the 201 =v=-step acquisitions with no donor in the recipient's District, 19 (13 households) have one in the recipient's city or district twin.  The Mzuzu / Mzimba pairing is this entry's, not the survey's, and the audit merges no labels.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served (the asset ages were ruled separately on 2026-12-22, below).  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2004-05/Data/sec_i.dta= | =i07a= | 999 | =food_acquired.Quantity= | 2004-05 | 1 |
+| =2004-05/Data/sec_m1.dta= | =m05a= | 999,999 | =assets.Value= | 2004-05 | 6 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l05= | 999,999 | =assets.Value= | 2010-11 | 34 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 9,999,999 | =assets.Purchase Price= | 2010-11 | 3 |
+| =2010-11/Data/Full_Sample/Household/hh_mod_l.dta= | =hh_l07= | 999,999 | =assets.Purchase Price= | 2010-11 | 2 |
+| =2013-14/Data/HH_MOD_G1_13.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2013-14 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Quantity_received_as_gift= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.ag_h38a= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_h.dta= | =ag_h38a= | -5 | =plot_inputs.Acquisition_quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999,999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2016-17 | 1 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_g1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Panel/hh_mod_g1_16.dta= | =hh_g05= | 9,999 | =food_acquired.Expenditure= | 2016-17 | 5 |
+| =2016-17/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l07= | 9,999 | =assets.Purchase Price= | 2016-17 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 999 | =livestock.HeadCount= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 9,999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 999 | =livestock.HeadCount12MonthsAgo= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_G1.dta= | =hh_g05= | 999 | =food_acquired.Expenditure= | 2019-20 | 1 |
+| =2019-20/Data/Cross_Sectional/HH_MOD_L.dta= | =hh_l05= | 9,999 | =assets.Value= | 2019-20 | 3 |
+| =2019-20/Data/Panel/ag_mod_g_19.dta= | =ag_g04a= | 9,999 | =plot_inputs.Quantity= | 2019-20 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_p.dta= | =ag_p09a= | 999 | =crop_production.Quantity= | 2024-25 | 2 |
+| =2024-25/Data/Cross_Sectional/ag_mod_q.dta= | =ag_q02a= | 999 | =crop_production.Quantity_sold= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r02= | 99,999 | =livestock.HeadCount= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/ag_mod_r1.dta= | =ag_r07= | 99,999 | =livestock.HeadCount12MonthsAgo= | 2024-25 | 1 |
+| =2024-25/Data/Cross_Sectional/hh_mod_l.dta= | =hh_l05= | 999 | =assets.Value= | 2024-25 | 2 |
+
+- These decodes override earlier notes in this file, quoted rather than
+  rewritten: asset maxima "may be upper-censoring"; livestock "no 9999
+  convention"; and the gift quantity -5, "keep exact recorded".
+- NOT decoded: =crop_production.Value_sold= (=ag_i03=, 2010-11 9,999,999 and
+  2016-17 9,999).  =_sale_block= sums lines with blanks read as 0 on a harvest
+  row (=malawi.py=), so a decode would serve 0, not NA.
+- NOT decoded: =Source_row= is a row position the library writes; ages,
+  except the asset age below.
+- =m04a= = 99 (=assets.Age= 2004-05, queue rank 119, 1 cell) is decoded, tier
+  B.  The asset ages of the queue were ruled separately on 2026-12-22 ("check
+  each, decode if code": decode 99 where it is a code, an isolated maximum, a
+  label or questionnaire wording; keep it where it is plausible in a
+  continuum).  The evidence here is
+  the isolated maximum alone: 99 is the only value above 75 in 32,425 cells.
+  The line is a mortar/pestle (=mtondo=, 501; quantity 1, value 50 MK), whose
+  item maximum below 97 is 65; M04 ("What is the age of this [ITEM]? IF MORE
+  THAN ONE ITEM, AVERAGE AGE.", =2004-05/Documentation/IHS-2 HH questionnaire
+  final draft.pdf=) prints no code.  A wooden mortar of 99 years is not
+  impossible, so this is the weakest of the six asset-age decisions.  The row
+  keeps =Quantity= and =Value=.
+
+* 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
+
+The food files (Module G; Module I in 2004-05) hold a line for every food in every household.
+=recorded_food_lines= drops the lines with no quantity acquired (bought, produced or given) and no payment
+before the text is decoded.  The table does not change; the build is shorter.
+
+* 2026-12-22 -- 2013-14 =individual_education= carries the roster's =pid= (GH #2295)
+
+=HH_MOD_B_13= and =HH_MOD_C_13= hold two person numbers: the line number (=hh_b01=, =hh_c01=) and =PID=,
+the longitudinal IHPS person id (=003701=).  The roster, =anthropometry= and =people_last7days= serve the
+line number; =individual_education= declared =PID=, so 0 of its 14,778 rows met a roster member.
+It now reads =hh_c01=.  Linking the two files on =PID= instead gives the same person every time: all
+20,219 education lines carry the =hh_b01= of the roster line with their =PID=.
+Only =pid= moves.  Pinned by =tests/test_gh2295_person_keys.py=.
+
+* 2026-12-23 -- the IHS3 kilogram factors had Central and Southern exchanged (GH #2369)
+
+=2010-11/_/ihs3_conversions.csv= is Appendix D ("Regional mean item unit conversion factors") of
+=2010-11/Documentation/Malawi_IHS3_Food_Item_Conversion_Factors.pdf=, pp. 17-21.  *Three waves read it*:
+2010-11, 2013-14 and 2016-17 (2019-20 and 2024-25 have the IHS5 factors).  It gave each Central factor to
+the South and each Southern factor to the Centre.  Only the labels were exchanged: all 831 cells (277
+item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
+
+- /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
+  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
+  Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
+  factor that was exchanged now has the right region.  (Whether a line has its own food's factor is another
+  matter: see the entry of 2026-12-23, GH #2398.)
+- /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels
+  its own regions and still carries some IHS3 pairs.  Of the pairs whose Central and Southern
+  factors differ by more than 0.02 kg, 24 equal the PDF's to its two decimals and none equals them exchanged.
+  Purchase prices do not decide it: regional unit prices are uncorrelated with either labelling.
+- /2013-14 uses the region a household lives in now/, while =cluster_features.Region= is that of its
+  baseline EA, so 152 rows of 57 households in Northern clusters moved too.  Grouped by =cluster_features.Region=,
+  a factor can therefore be a mix of regions: salt by the satchet in the Centre is served at 0.26 (one
+  row) and at 0.28, the South's (one row, a household now in the South).  Since GH #2398 gave 2013-14 its
+  factors, this holds for 2,526 of the 51,366 rows that have one (177 households).
+- =Quantity_kg= changed on 84,334 / 7,745 / 64,248 rows (median 15-19%); the totals hardly move because
+  the errors offset.  Other waves' =Quantity_kg= is unchanged, but their /inferred/ kilograms move a little,
+  because =food_kg_factors= pools its estimate over waves (2004-05: -1.6%).
+- The three wave tables rebuild through the library when the CSV changes (its literal path is in the wave
+  key).  The Makefile lists it for all three, so a direct =make= rebuilds them too.
+
+Pinned by =tests/test_gh2369_malawi_kg_regions.py=.
+
+* 2026-12-23 -- each food line reads its own food's published kilograms (GH #2398)
+
+Two published tables give =food_acquired.Quantity_kg= its factors by region, food and unit: the IHS3
+document (2010-11, 2013-14, 2016-17) and the IHS5 file (2019-20).  They were joined on the raw unit code and on
+the food name that spelled nearest.  Now unit codes are compared in one form (=malawi._norm_unit_code=), and
+=<wave>/_/kg_factor_items.csv= lists, with item numbers, the published food every household food reads and the
+foods that have none.  A food the list does not name stops the build; add it there, by reading the document.
+
+What is peculiar to this country:
+
+- /2013-14 pads its unit codes/ (='09'=, ='06B'=); no other wave and neither table does.  38,820 of its lines
+  found no factor.  Do not rewrite the raw codes: =_IHPS13_UNPRINTED_CODES= and the =u= table are padded too.
+- /2016-17 and later number the fish by variety/ (5021, 5022, 5023 for dried fish, 502).  The IHS3 document prints a
+  variety beside some units (pp. 13-14).  A line reads a factor where the document prints its form, variety and
+  unit code: dried pieces 9A-9C and heaps 10A-10C of the large variety, fresh pieces 9A-9C of the large, fresh heaps
+  10A-10C of the small (2,904 lines).  Not read: dried heaps of the small variety (6,187 lines) and fresh heaps
+  of the large (259), which the document numbers 10D-10F and the file 10A-10C; the medium variety and all
+  smoked fish, for which the document prints no variety.
+- /2016-17 split groundnuts/ (304) into shelled, unshelled and fresh (311, 312, 313).  The document has one
+  figure for 304, so the three have none.  Flour (305) has its own; until now it had the mean of the two.
+- /The IHS5 file keeps numbers its survey dropped/ (304 GROUND NUT (NUTS), 503 FRESH FISH), which
+  the match gave to shelled groundnuts and to milk.  Its =SUGAR, WHITE= went to =Bean, white=, so sugar had none.
+  Its =OTHER (SPECIFY)= is item 414 only; ten foods share that label.
+  Three entries with the right number are a cut, not the food asked about, and are not used: =BEEF, HAM= (504;
+  60 lines had it), =PORK, FILLET= (506) and =CHICKEN BREAST WITHOUT SKIN= (522).
+- /2024-25 is not part of this/: its approved rule asks for equal names, and so refuses 22,346 lines whose item
+  number and unit the IHS5 file has (okra 6,759, sugar 5,702, buns 3,025, ...).
+
+Lines with a published factor, before and after: 2013-14 12,546 -> 51,366; 2016-17 99,904 -> 102,756; 2019-20
+181,301 -> 192,120; 2010-11 (126,089) and 2024-25 unchanged.  Payments and native quantities are unchanged,
+except that 41 rice lines of 2019-20 in a five-litre bucket are now served in buckets with their published
+kilograms (5.3 to 5.7 kg), and 32 =Other= lines in =90 Gram= and the like as kilograms.  /Inferred/ kilograms move in
+every wave, because =food_kg_factors= pools its estimate (2004-05: -6.9%).
+
+The price per kilogram that 2013-14's published factors imply is 2.2 times 2010-11's for the median food (65 foods),
+as for food bought by the kilogram (2.1), with a spread in logs of 0.29; the inferred kilograms they replace had 0.99.  Beside the
+price of kilogram purchases in the same wave they are dearer, not closer (median ratio 1.6 in 2013-14, 2.0 in 2016-17, 1.4
+in 2019-20 and 2024-25; 1.05 in 2010-11).  Inferred kilograms are computed from that price, so
+being close to it is no evidence for them.  Rice (6.0 times 2010-11) and white beans (4.6) stand out in 2013-14.
+
+Pinned by =tests/test_gh2398_malawi_kg_join.py=.
+
+* 2026-12-24 -- 2019-20 food: "Other (specify)" is weighed by its text (GH #2457)
+
+In =ihs_foodconversion_factor_2020.dta= unit code 23 has one figure for each written text (=Otherunit=), by region and
+food: soya flour by the cup 0.49 kg, by the basin 4.29.  The build took the average over the texts for every line, so 109
+lines of soya flour in grams were 63,957 kg.  A line with code 23 now reads, in this order:
+
+1. the file's figure for its own text, food and region;
+2. for a text that states a metric amount, that amount, through the library's reader;
+3. the figure of the unit with that name (=PIECE=, =BUNCH=, =PAIL (SMALL)=, which is code 4A);
+4. otherwise no published weight (decision B of GH #2457, @ligon, 2026-12-24).  This replaces the part of the
+   GH #1074 ruling that let such a text keep the average.
+
+GH #2457 puts a listed unit (3) before the file's own figure (1).  Here it is the other way round, because the file
+prints that figure for exactly this answer, code 23 with this text, and the other figure for another answer.  38 lines
+have both, 769 kg against 733.  31 are mangoes in a large pail (16.99 kg against 15.6 to 19.0 by region).  The odd one is
+a =BUNCH SMALL= of bananas, 23 kg against 0.48.
+
+Rows read from the text have a =Derivation= key: =kg-factor-of-unit-text= (1 and 3), =kg-in-unit-text= (2) or
+=volume-in-unit-text= (below).  =derivation_inputs= gives the lines.
+
+Texts are compared without case, spaces and brackets.  Eleven texts are read as something else than written; the list is
+=SPECIFY_TEXTS= in =2019-20/_/food_acquired.py=.  One of them, juice in a =350L BOTTLE=, is left without a unit.
+
+| lines with quantity acquired | lines | kg before | kg after |
+|---|---|---|---|
+| own text, or a unit of that name | 1,702 | 15,257 | 5,486 |
+| metric amount | 533 | 90,234 | read from the text |
+| nothing printed | 2,764 | 5,452 | no published weight |
+
+What is peculiar here:
+
+- /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
+  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
+  all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
+  Rule 4 of GH #2457 says no weight from prices; the maintainer approved this exception for named units on 2026-12-24.
+- /A volume of a solid food has no weight/, unless the file prints a figure for that text.  The library reads a litre as
+  a kilogram for any food; 87 such lines, mostly =5L BUCKET=, would be 430 kg.  They are served as =Bucket (Litres: 5)=,
+  =Millilitre (Volume)= and the like, and =_/no_kg_factor.yml= keeps estimates from prices away.  Every form already in
+  use, =5 Litre Bucket(Chigoba)= of code 26 included, is read as 5 kg, so none could be used.  Liquids are listed in
+  =LIQUID_FOODS=; tea, coffee and powdered milk are not among them.
+- The /listed/ codes LITRE and MILLILITRE still count as weights for solid foods, in every wave: the shared reader.
+- /=MILLILITRE= is read as written/, though 123 of its 216 lines have a quantity of 5 or less (46 are soft drinks), so the
+  text was probably picked by mistake.
+- The same average was attached to amounts consumed; those are not served.
+- 2010-11, 2013-14 and 2016-17 are not affected: their document has no code 23.  2024-25 already matches the exact text.
+  Their kilograms worked out from prices do move, because such a weight is one per food and unit for the whole country.
+  In 2004-05 rape goes from 13,007 to 7,863 kg, banana 8,777 to 6,543, onion 2,324 to 1,941, Chinese cabbage 1,230 to
+  912, vendor chips 1,461 to 1,871; no other food by more than 16.  All foods: 562,490 to 554,864.  The cause: only
+  lines without a published weight are evidence, and for a bunch of rape or onion and a piece of banana all of them were
+  in 2019-20.  Those lines now have a published weight, so 8,335 rows of 2004-05 lose the food's own estimate and get
+  one figure for the unit over all foods: a bunch of rape 0.193 to 0.067 kg, of onion 0.328 to 0.067, a piece of banana
+  0.143 to 0.100.  The published figures of 2019-20 are higher (0.28 to 0.42, 0.25 to 0.31, 0.16 to 0.18).
+
+Published kilograms of 2019-20: 402,567 -> 297,110; =food_quantities= in kilograms 584,670 -> 479,755.  Pinned by
+=tests/test_malawi_other_unit_text.py=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  This supersedes "No =Derivation= key is stamped" in the
+2026-12-11 entry (GH #1934).
+
+- /Family/: =::plot_labor::weeks-times-days=.  D42 / 43 / 44 list each member's weeks,
+  days per week and hours per day, so =PersonDays= is weeks x days per week.  The config
+  comments, a docstring and GH #2142's table called it "days x #people"; no head count
+  enters.  The forms of all four waves say "How many weeks did each household member
+  work?" and "... how many days did each household member work per week?".
+- /Hired/ and /other/: =::plot_labor::member-day-sum=, the days of men, women and
+  children.  =derivation_inputs= gives those cells again as =<name>_summed=: blank where
+  the builder used the form's other question (D46 against D47 / 48, D50 against D52 / 54).
+- 73 hired rows are served 0 days beside a wage (11 in 2013-14, 62 in 2016-17).  Each
+  has a recorded 0, so it carries the key; no row in the four waves has a wage and no day.
+- The builder multiplies days per week above 7 by the recorded weeks.  This affects
+  74 cells in 2010-11, 11 in 2013-14, 543 (Cross_Sectional) and 159 (Panel) in
+  2016-17, and 497 (Cross_Sectional) and 131 (Panel) in 2019-20.  All 543 such
+  cells in the 2016-17 cross-section have positive weeks and contribute 38,124
+  person-days.

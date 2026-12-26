@@ -24,6 +24,21 @@ assets:
         Age: s5q3
         Value: s5q4
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One amount per household for the year, built from both visits; it sits on the
+# post-harvest quarter, so the post-planting quarter has no row by design.
+consumption:
+    file:
+        - totcons_final.dta: {t: '2019Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons_pc: totcons_pc
+        totcons_adj: totcons_adj
+        hhsize: hhsize
+
 shocks:
     # GH #1562 (ruling 2026-11-13, "W4 fills the set only").  The W4 question is
     # "How did your household cope with the most recent [SHOCK]? ... SELECT ALL
@@ -73,3 +88,35 @@ individual_education:
         Educational Attainment:
             - s2aq9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+food_consumed:
+    # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
+    # gifts and other sources (Q7), in the unit, size and kg factor of the total (Q2);
+    # see ../../_/nigeria_food_consumed.py.  Not Q9, the last purchase.
+    file:
+        - sect10b_harvestw4.csv:
+            t: '2019Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - sect7b_plantingw4.csv:
+            t: '2018Q3'
+            Q1: s7bq1
+            purchased: s7bq5a
+            produced: s7bq6a
+            inkind: s7bq7a
+            Unit: s7bq2b
+            Other: s7bq2b_os
+            Size: s7bq2c
+            Factor: s7bq2_cvn
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Q1: s10bq1
+        purchased: s10bq5a
+        produced: s10bq6a
+        inkind: s10bq7a
+        Unit: s10bq2b
+        Other: s10bq2b_os
+        Size: s10bq2c
+        Factor: s10bq2_cvn

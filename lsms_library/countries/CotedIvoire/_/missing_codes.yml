@@ -1,0 +1,155 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+decisions:
+  # EHCVM 2018-19 input quantity used, s16bq03a (GH #1235; maintainer ruling
+  # Q6 (b), 2026-12-20, "tier B").  350 is not labelled (the variable's label
+  # set names only .a and .n) and the CAPI form names no default, bound or
+  # code; the evidence that it is not a quantity is the unit and purchase
+  # columns of the same lines.  Only the 2018-19 file is decided.  The
+  # quantity received (s16bq07a) is kept; the quantity bought (s16bq09a) is
+  # decided at 3,600 only, and s16bq03a also at 3,650 (GH #2426, at the end).
+  # 2026-12-21: the purchase counts below are 2,431 and 653, corrected from
+  # 2,432 and 790, which filtered the purchase unit only (review of PR #2205,
+  # F1); the ratios are unchanged.
+  - file: 2018-19/Data/Menage/s16b_me_CIV2018.dta
+    variable: s16bq03a
+    codes: [350]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-20 -- the instrument and the neighbouring columns (GH #1235)' and the ruling after it: 4,442 of the 4,444 in Kilogramme (454 herbicide, 174 pesticide lines); on the 2,431 bought lines with both quantities in kilograms the quantity bought is a median 0.14 of 350, against 1.0 at every decile of the 653 other such lines"
+      - kind: mass-point
+        locator: "4,444 of 11,259 applied lines (39.5%), both vagues, 732 of 858 grappes; Senegal 2018-19 0.5%, Niger 2018-19 0.01%"
+      - kind: questionnaire
+        locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq03a has the validation self>0 only (no default, range or code)"
+      - kind: issue
+        locator: "GH #1235"
+
+  # GH #2161 (maintainer ruling 2026-12-21): code-shaped values of the #1983
+  # tier-B queue, decoded tier B.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2018-19/Data/Menage/s16c_me_CIV2018.dta
+    variable: s16cq12a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 86: crop_production.Quantity 2018-19, 9,999 on 2 of 15,886 served cells (column maximum 1,500,000, next below 9,800, 0.15% of the column-wave total); 2 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2018-19/Data/Menage/s16c_me_CIV2018.dta
+    variable: s16cq17
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 188: crop_production.Value_sold 2018-19, 9,999 on 14 of 9,379 served cells (column maximum 1,500,000,000, next below 9,750, 0.00% of the column-wave total); 14 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/s16c_me_civ2021.dta
+    variable: s16cq16a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 6 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/s16d_me_civ2021.dta
+    variable: s16dq06
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 197: crop_production.Value_sold 2021-22, 9,999 on 6 of 8,467 served cells (column maximum 142,500,000, next below 9,900, 0.00% of the column-wave total); 6 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  # Crop dispositions (s16d): decoded, and the harvest-from-dispositions
+  # derivation refuses a pair with a decoded operand (maintainer ruling
+  # 2026-12-21, GH #2161 ledger §6 item 2).
+  - file: 2021-22/Data/s16d_me_civ2021.dta
+    variable: s16dq02a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 (ledger §6 item 2): decode the dispositions and refuse a harvest-from-dispositions total with a decoded operand"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/s16d_me_civ2021.dta
+    variable: s16dq05a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 (ledger §6 item 2): decode the dispositions and refuse a harvest-from-dispositions total with a decoded operand"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 61: crop_production.Quantity_sold 2021-22, 9,999 on 3 of 8,467 served cells (column maximum 500,000, next below 9,700, 0.43% of the column-wave total); 3 in the source variable; rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 3 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/s16d_me_civ2021.dta
+    variable: s16dq13a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census.  Ruled 2026-12-21 (ledger §6 item 2): decode the dispositions and refuse a harvest-from-dispositions total with a decoded operand"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 48: crop_production.Quantity 2021-22, 9,999 on 8 of 12,527 served cells (column maximum 800,000, next below 9,700, 0.90% of the column-wave total); 6 in the source variable"
+      - kind: documentation
+        locator: "CotedIvoire/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # GH #2426 (maintainer ruling 2026-12-24, "Let's serve as missing now, but file an
+  # issue"; the served change comes with GH #2214): the gram fillers of the 2018-19
+  # file.  The smallest quantity in grams is a single fixed value in each column:
+  # used s16bq03a 3,650 (109 of the 119 gram lines; next value 4,080) and bought
+  # s16bq09a 3,600 (73 of 83; next 4,080), as 350 is in kilograms (decided above).
+  # Neither value occurs in any other unit, in any quantity column of the file, so
+  # the decode reaches gram lines only.  WHY these values were entered is not known:
+  # the maintainer suspects the statistics office had a reason, perhaps a standard
+  # package weight with the unit wrong (GH #2426).  The line, its purchase, units
+  # and payment are served as filed.  CONTENTS.org, 2026-12-24 entry.
+  - file: 2018-19/Data/Menage/s16b_me_CIV2018.dta
+    variable: s16bq03a
+    codes: [3650]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2426 (the fixed amounts 350 kg, 3,650 g and 3,600 g); maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): serve s16bq03a 3,650 and s16bq09a 3,600 of s16b_me_CIV2018.dta as missing, on lines in grams only"
+      - kind: mass-point
+        locator: "s16bq03a == 3,650 on 109 of the 119 applied lines in Gramme (91.6%), no gram value below it, next 4,080; 3,650 in no other unit (Kilogramme, Litre, Tonne, Charrette: 0); no other EHCVM s16b file holds a 3,650 g quantity used (17 other cells, CIV 2021-22 included)"
+      - kind: questionnaire
+        locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq03a has the validation self>0 only (no default, range or code)"
+  - file: 2018-19/Data/Menage/s16b_me_CIV2018.dta
+    variable: s16bq09a
+    codes: [3600]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2426 (the fixed amounts 350 kg, 3,650 g and 3,600 g); maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): serve s16bq03a 3,650 and s16bq09a 3,600 of s16b_me_CIV2018.dta as missing, on lines in grams only"
+      - kind: mass-point
+        locator: "s16bq09a == 3,600 on 73 of the 83 purchase lines in Gramme (88.0%), no gram value below it, next 4,080; 3,600 in no other unit (0); 60 grappes, 72 households, both vagues (30 and 43 lines), 13 input codes; 55 of the 73 beside a quantity used of 3,650 g; their payments do not follow the quantity (45 distinct, 100 to 1,020,000 CFA, median 6,500); no other EHCVM s16b file holds a 3,600 g purchase (17 other cells)"
+      - kind: questionnaire
+        locator: "CotedIvoire/2018-19/Documentation/CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf and -VAGUE2.pdf: s16Bq09a is checked against s16Bq03a (bought below used, in the same unit: 3,600 g under 3,650 g passes); no default, range or code"

@@ -64,8 +64,9 @@ _EXPECTED = {
     # (53 -> 119, 429 -> 594, 32 -> 130).
     # GH #1075 ruling (@ligon 2026-11-03): the 13 suffixed 2010-11 codes on
     # no list (16b 5, 12a 2, 21b 2, 16a 2, 12b 1, 03a 1) -> 119 -> 132.
+    # 2019-20's one '350L BOTTLE' of juice: 130 -> 131 (2026-12-24).
     'Malawi': ('N/A', {'2004-05': 892, '2010-11': 132, '2013-14': 118,
-                       '2016-17': 594, '2019-20': 130}),
+                       '2016-17': 594, '2019-20': 131}),
 }
 
 #: Malawi rows the IHS3 decode serves under their questionnaire labels.  They
@@ -222,6 +223,19 @@ def test_delivered_rows_carry_the_sentinel_and_no_inferred_kg(country):
 
     t = fa.index.get_level_values('t')
     for wave, n in by_wave.items():
+        if (country, wave) == ('Malawi', '2013-14'):
+            # #1992 adds genuinely blank G04b/G06b/G07b, separately from
+            # the 118 coded but unspecified or unprinted units above.
+            coded = {'purchased': 83, 'produced': 25, 'inkind': 10}
+            blank = {'purchased': 49, 'produced': 4, 'inkind': 8}
+            assert sum(coded.values()) == n
+            unknown = fa.loc[(u == U_UNKNOWN) & (t == wave)]
+            counts = unknown.groupby(level='s', observed=True).size().to_dict()
+            assert counts == {s: coded[s] + blank[s] for s in coded}
+            paid = unknown.xs('purchased', level='s').Expenditure
+            assert paid.gt(0).sum() == 83 + 45
+            assert paid.sum() == 79_960 + 51_071
+            n += sum(blank.values())
         assert int(((u == U_UNKNOWN) & (t == wave)).sum()) == n, (country, wave)
 
     sources = food_kg_factors(fa).loc[(u == U_UNKNOWN), 'KgFactorSource']

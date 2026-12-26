@@ -4,7 +4,7 @@ Country: Mali
 # EAC-I has no plot producer, and this does not enroll the compiler.
 Independent Wave Leaves:
   plot_features:
-    make: '7709d73f3ab7c60a97387ff385db8602ad8560fd1e052cf18f61cf743253f2e6'
+    make: 'a5b786e2cc5c5dc52f36c440196c7d07d3dc471585b41066cce389b674c4cd26'
     scripts:
       '2018-19': 'da2a1072f2e1f1acd05b1059469dfe963c552f85439b77f081a964d7ed0677cd'
       '2021-22': 'a4756dd4dafb4e94f741bdea966af6f8c1551811a862f2d0c3e55d7b8fd2c508'
@@ -17,6 +17,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   cluster_features:
     index: (t, v)
     Region: str
@@ -71,8 +83,10 @@ Data Scheme:
     #     gate, NOT a quantity), and the wave mapping.py food_acquired
     #     hook melts them onto s (GH #380 Phase 3 audit).
     #   - EAC-I 2017-18 declares no food_acquired.
-    # `visit` (vague / passage) is dropped: it is a sample split, not a
-    # repeated measure.
+    # EHCVM interviews each household in one vague. EACI 2014-15 returns
+    # to the same households for two seven-day asks. The public food
+    # series combines these passages over 14 days without a visit level
+    # (GH #851, #1999).
     index: (t, v, i, j, u, s)
     Quantity: float
     Expenditure: float
@@ -237,7 +251,9 @@ Data Scheme:
     # the tree-sale-window identity derivation; see CONTENTS.org and
     # https://github.com/ligon/LSMS_Library/pull/1272#issuecomment-6375506358.
     # Original raw answers remain available through derivation_inputs.
-    # Baseline tree999999 mask remains; no999998 or field-value mask added.
+    # Baseline tree 999999 mask remains.  Since GH #2161 (ruling 2026-12-21)
+    # the tree value's 999998 (s3bq14) and the field value's 999999 (s3aq24)
+    # are decoded upstream, tier B (_/missing_codes.yml).
     #
     # 2017-18 UNRECORDED SALES ARE NA (ruling 2026-10-23): 0 only where
     # s7gq20 == 'Non'.  The Leger questionnaire asks 7G.20 (sold?) but not
@@ -326,12 +342,52 @@ Data Scheme:
       optional: true
 
     materialize: make
+  crop_disposition:
+    # GH #2015 (rulings @ligon 2026-12-21; design SkunkWorks/crop_disposition.org).
+    # 2021-22 only: s16d, one record per (household, crop) and no plot, and one row
+    # per record and per use it asks: consumed (s16dq02), given (s16dq03), sold
+    # (s16dq05, gate s16dq04) and stored (s16dq13, gate s16dq12).  `u` and `condition`
+    # are COLUMNS (each use has its own unit and state).  Response says what the file
+    # holds: `reported`, `gate-no` (served as Quantity 0), `gate-yes-blank`, `blank`,
+    # `contradicts-gate`.  The sold rows are crop_production's sales (Quantity_sold,
+    # Unit_sold, Value_sold); never add the two tables.  Feature() puts the rows on
+    # plot_id = 'Farm-level'.  2018-19 (s16c holds the uses) is a later PR (ruled 2026-12-21).
+    index: (t, i, crop, use)
+    Quantity: float
+    u: str
+    u_native: str
+    u_source: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    # The sale's own kilograms, s16dq05c, as recorded (a total, GH #1560).
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_g:
+      type: float
+      optional: true
+    Value:
+      type: float
+      optional: true
+    Percent:
+      type: float
+      optional: true
+    Response: str
+    source_variable: str
+    # Record-level harvest flags from s16c (#2015's filter; ruling Q7 (a), 2026-12-22).
+    harvest_finished: bool
+    harvest_recorded: bool
   plot_inputs:
     # EACI: reported plot applications and separate group-use answer rows.
     # EHCVM (GH #1483): own s16b household input slots, q02=1 only, on
     # plot_id='Farm-level'. No amount gate, parcel allocation or EACI reducer.
     # Quantity/u=q03a/b, Purchased/Quantity_purchased=q08/q09a; gifts and
-    # purchase units have independent optional carriers below. q09c stays raw.
+    # purchase units have independent optional carriers below. q09c is
+    # Value_purchased (GH #2214) and also stays raw.
     # Input_native/input_code_native retain own type identity; the injective
     # source-label projection preserves each known slot on this existing key.
     # DAP catch-all stays literal, never pure DAP; NPK grade is not inferred.
@@ -366,8 +422,21 @@ Data Scheme:
     # Purchased / Quantity_purchased come from the household input-purchase
     # roster (s2d / s7b, HH grain) for fertilizers, and from the seed module's
     # paid-for question (s11cq12) in 2017-18; organic-fertilizer Purchased is
-    # also derivable from the plot-level acquisition mode ('Achat').  Improved
-    # is set on seed rows (s1eq04 / s11cq10).
+    # also derivable from the plot-level acquisition mode ('Achat').  The
+    # roster's Purchased is its PURCHASE question (s2dq08 / s7bq08, "A acheté"),
+    # asked only of a type the household used (s2dq02 / s7bq02, "A utilisé");
+    # it read the use question until GH #2214 (ruling 2026-12-22).  2017-18's
+    # s7b is served once, on its own plot_id='Farm-level' row per (i, input),
+    # never on plot rows (GH #2214, ruling P8 2026-12-21), a recorded "did not
+    # buy" included where some plot records a positive quantity of the input
+    # (rulings 2026-12-21 / 2026-12-22, Purchased False: used, not bought, as
+    # in 2018-19 / 2021-22).  2014-15's s2d is served the same way since ruling
+    # (c), 2026-12-22, its missing-value codes blanked on each line before the
+    # sum (decoded at the read, tier B, _/missing_codes.yml; ruling 2); until
+    # then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
+    # is unanswered on every line but records a positive quantity bought is
+    # served as bought (ruling 2026-12-22).
+    # Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
@@ -401,8 +470,26 @@ Data Scheme:
     # EHCVM s16b Applied is the per-type Oui answer; EACI and the 2018-19 s16a
     # parcel rows keep the group-only interpretation above. Improved is NA in
     # s16b and s16a and remains REQUIRED/loud.
+    # The purchase unit.  EHCVM s16b rows: s16bq09b through Mali's u table, as
+    # are Unit_received_as_gift (s16bq07b) and the applied u, so the card's code
+    # 5 reads Charretée (GH #2299, "Charretée everywhere" 2026-12-23).
+    # 2014-15 Farm-level rows: s2dq09b, the one unit the pair's lines
+    # with an amount agree on (GH #2214, ruling (c) 2026-12-22), through Mali's
+    # u table, in the plot u spellings (Kg, Charretée, ...; ruling 3,
+    # 2026-12-22).  2017-18 Farm-level rows: s7bq09b by the same rule (GH #2299).
     Unit_purchased:
       type: str
+      optional: true
+    # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
+    # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
+    # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
+    # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,998 / 999,999
+    # decoded per line at the read (tier B; rulings (c) and 2, 2026-12-22;
+    # 999,998 since the round-3 review of PR #2260, R1); EHCVM s16b rows
+    # (2018-19, 2021-22), s16bq09c, the amount paid for the quantity bought.
+    # Served as recorded; monetary (`currency._DEFAULT_MONETARY`).
+    Value_purchased:
+      type: float
       optional: true
     Received_as_gift:
       type: bool
@@ -420,6 +507,30 @@ Data Scheme:
       type: int
       optional: true
     materialize: make
+  farm_participation:
+    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household and screen question.  2021-22 only, and only
+    # 16A.00 (crops / campaign / plot-roster), from the s16a parcel roster;
+    # 17.00 is not released (ruling 11) and the wave holds no s18_1.
+    # 2014-15, 2017-18 and 2018-19 are stage 2.  Built on the YAML path
+    # (ruling Q10 (d), 2026-12-22): 2021-22/_/data_info.yml reads the cover
+    # and s16a, and 2021-22/_/mapping.py:farm_participation calls the shared
+    # builder lsms_library/farm_participation.py.  No `materialize: make`, so
+    # the Makefile and its reviewed digest pins are untouched.  Reviewed spine
+    # counts: _/farm_participation_spine.json.  `v` is joined from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
   livestock:
     # Item-level animal roster, GAP 4 (parity loop).  One row per
     # (t, i, animal): the REPORTED counts the survey records, NOT the WB
@@ -465,24 +576,30 @@ Data Scheme:
     # (total_family_labor_days / total_hired_labor_days /
     # total_other_labor_days / total_labor_days) or the median-wage
     # valuation (hired_labor_value) — all of those are transformations.py
-    # rollups over these item rows.  The plot-labor module lives in the EACI
-    # waves only (2014-15 EACIMAINOUVRE_p1 [PP, s2b] + EACIS2F_p2 [PH, s2f];
-    # 2017-18 eaci17_s11ep1 [PP, s11e] + eaci17_s7ep2 [PH, s7e]).  The EHCVM
-    # waves (2018-19, 2021-22) carry no plot-labor roster — deferred (the
-    # same EACI-only wave split as livestock; s16b household inputs are separate).
+    # rollups over these item rows.  EACI rosters: 2014-15 EACIMAINOUVRE_p1
+    # [PP, s2b] + EACIS2F_p2 [PH, s2f]; 2017-18 eaci17_s11ep1 [PP, s11e] +
+    # eaci17_s7ep2 [PH, s7e].  EHCVM (GH #2009): 2018-19 and 2021-22 s16a,
+    # family days per member (16A.33/35/37) and non-family pay per category
+    # (16A.39/41/43); no `other` source.  EHCVM hired PersonDays is workers x
+    # days, against the form's "jours total" (ruling Q1 (a); CONTENTS.org,
+    # 2026-12-20).
     #
     # plot   = "{field}_{parcel}" — the SAME plot id as crop_production /
     #          plot_inputs / plot_features (join on (t, i, plot_id)).
     # source = harmonize_labor_source Preferred Label (family / hired /
     #          other), a FIXED questionnaire block, not a decoded column.
     #
-    # PersonDays = reported person-days of that source on the plot, summed
-    #              over the two passages (post-planting + post-harvest) and
-    #              the man/woman/child demographic splits within a source
+    # PersonDays = reported person-days of that source on the plot.  EACI:
+    #              summed over the two passages (post-planting + post-harvest)
+    #              and the man/woman/child demographic splits within a source
     #              (PersonDays = persons * days-each, the product the WB
-    #              code forms before summing).  Units: person-days.
+    #              code forms before summing).  EHCVM family: the sum of the
+    #              members' days over the three phases; EHCVM hired: the sum
+    #              of workers x days over the categories.  Units: person-days.
     # Wage       = reported cash paid to HIRED labor (FCFA) where recorded;
-    #              NaN for family / other (no cash wage asked).
+    #              NaN for family / other (no cash wage asked).  EHCVM: the
+    #              totals paid to the non-family categories, summed (0 where
+    #              the help was unpaid).
     # Built by per-wave scripts + a country-level concatenator.  v auto-joins
     # from sample() at API time (plot_labor is NOT in _no_v_join).
     index: (t, i, plot_id, source)
@@ -555,7 +672,7 @@ Data Scheme:
     # unit code and no fold (GH #1453). No rows or missing-price slots are dropped.
     # 2017-18 has no community module wired. In the held 2021-22 release,
     # no s05 sidecar exists and ehcvm_prix has region/milieu, not grappe;
-    # no cluster-grain declaration is made for that distinct source.
+    # that distinct source is served as market_prices, below (GH #2297).
     #
     # The following source fields/eligibility apply to EAC-I 2014-15:
     # j       = harmonize_food Preferred Label, decoded from item label s04q01
@@ -600,3 +717,48 @@ Data Scheme:
       type: str
       optional: true
     materialize: make
+  market_prices:
+    # GH #2297.  2021-22 only: ehcvm_prix_mli2021, prices collected weekly at
+    # sales points from December 2021 to September 2022, by region and milieu.
+    # The file names no market and no grappe, so there is no v and nothing here
+    # joins a household except by Region and Rural.  Every one of its 175,352
+    # rows is served; Year/Month/Week/Reading/Variety/PriceSource and the native
+    # codes are columns.  Built by 2021-22/_/mapping.py.  See CONTENTS.org.
+    index: (t, Region, Rural, j, u, price_obs)
+    Price: float
+    Quantity: {type: float, optional: true}
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Week: {type: int, optional: true}
+    Reading: {type: int, optional: true}
+    Variety: {type: str, optional: true}
+    PriceSource: {type: str, optional: true}
+    Description: {type: str, optional: true}
+    SourceProductCode: {type: str, optional: true}
+    SourceUnit: {type: str, optional: true}
+    SourceUnitCode: {type: str, optional: true}
+
+  planned_crop_sales:
+    # GH #2209.  What the household plans to sell LATER from the stock it holds, and the
+    # unit price it expects.  A forecast: never add it to harvest, sales or stocks.
+    # 2018-19 asks it of each plot and crop line (s16c); 2021-22 of each household and
+    # crop (s16d), on plot_id = 'Farm-level'.  Price_expected is nominal FCFA per ONE
+    # `u`, as recorded; some look like totals (_/CONTENTS.org).  Canonical notes and the
+    # Response vocabulary: lsms_library/data_info.yml, Columns: planned_crop_sales.
+    index: (t, i, plot_id, crop)
+    Response: str
+    Quantity_planned: float
+    Quantity_response: str
+    u: str
+    u_native: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    Price_expected: float
+    Price_response: str
+    Stock_purpose: str
+    Reason_not_selling: str
+    source_variable: str

@@ -1,0 +1,13 @@
+977
+663 ('audit', '2012-13', 'linked by A')
+72 ('audit', '2012-13', 'linked by B')
+1 ('audit', '2012-13', 'linked by C')
+3 ('audit', '2012-13', 'linked by change 1')
+212 ('audit', '2014-15', 'linked by A')
+9 ('audit', '2014-15', 'linked by B')
+16 ('audit', '2014-15', 'linked by change 1')
+1 ('audit', '2020-21', 'linked by change 1')
+2 ('not in the audit list', '2012-13', 'linked by C')
+1 ('not in the audit list', '2014-15', 'linked by C')
+2012-13 suffix rule 770 head rule 737 both 731 | only suffix: former head is a member, not head 33 of 39 | only head: not a 001 household 4 the cover names another household 2 | the earlier household is a split-off served under its own number 724
+2014-15 suffix rule 231 head rule 222 both 221 | only suffix: former head is a member, not head 8 of 10 | only head: not a 001 household 1 the cover names another household 1 | the earlier household is a split-off served under its own number 181

@@ -426,6 +426,13 @@
 |    145 | Sacket (50g)                      | ---                                | ---                              | ---                               | ---                               | Sacket (50g)                      | Sacket (50g)                      | Sacket (50g)                      | Sacket (50g)                      |
 |    146 | Sacket (100g)                     | ---                                | ---                              | ---                               | ---                               | Sacket (100g)                     | Sacket (100g)                     | Sacket (100g)                     | Sacket (100g)                     |
 |    147 | Sacket (150g)                     | ---                                | ---                              | ---                               | ---                               | Sacket (150g)                     | Sacket (150g)                     | Sacket (150g)                     | Sacket (150g)                     |
+|    800 | Sachet (25 ml)                    | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | ---                               | Sackets (25ml)                    |
+|    801 | Sachet (50 ml)                    | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | ---                               | Sackets (50ml)                    |
+|    802 | Sachet (100 ml)                   | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | ---                               | Sackets (100ml)                   |
+|    996 | Chicken Whole (Big)               | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | Whole chicken -Big                | Whole chicken -Big                |
+|    997 | Chicken Whole (Medium)            | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | Whole chicken-Medium              | Whole chicken-Medium              |
+|    998 | Chicken Whole (Small)             | ---                                | ---                              | ---                               | ---                               | ---                               | ---                               | Whole chicken -Small              | Whole chicken -Small              |
+|    999 | Unknown                           |                                    |                                  |                                   |                                   |                                   |                                   |                                   |                                   |
 | 104002 | Plastic Basin (5 ltrs)            | ---                                | ---                              | ---                               | Plastic basin(5lts)               | ---                               | ---                               | ---                               | ---                               |
 | 104003 | Sadolin Tin (3ltrs)               | ---                                | ---                              | ---                               | Sadolin tin - 3lts                | ---                               | ---                               | ---                               | ---                               |
 | 104087 | Piece (Big)                       | ---                                | ---                              | ---                               | Piece/Unit -Big                   | ---                               | ---                               | ---                               | ---                               |
@@ -794,6 +801,7 @@
 |  760 | Jackfruit        |
 |  770 | Avocado          |
 |  780 | Passion Fruits   |
+|  790 | Watermelon       |
 |  810 | Coffee           |
 |  811 | Coffee           |
 |  812 | Coffee           |
@@ -1065,7 +1073,9 @@
 # a3bq24a / a3bq28a).  This is a tiny 2-code scheme (1=Kg, 2=Litres) distinct
 # from the UNPS harvest/seed unit scheme (which seed rows reuse via
 # harvest_units).  Organic/inorganic fertilizer quantities are implicitly Kg
-# (no unit column) -> u='Kg'.
+# (no unit column) -> u='Kg', except in 2019-20, whose AGSEC3A s3aq04a /
+# s3aq14a and AGSEC3B s3bq04a / s3bq13a use this same 1 Kg / 2 Lts scheme
+# (GH #2122).
 #+name: harmonize_pesticide_unit
 | Code | Preferred Label |
 |------+-----------------|
@@ -1672,6 +1682,8 @@
 # waves, so one label names a PSU across all eight.  The 212 rows are every pair seen
 # on one household across 2011-12 -> 2013-14: `GSEC1.ea` (2013-14) against
 # `GSEC1.comm` (2011-12), linked by `HHID_old` -> `HHID`, 1,717 households, one to one.
+# (`HHID_old` is positional and no household link, issue 2425; it does name a household of
+# the same family, and `ea` is one per family, so the pairs stand.)
 # `hh linked` counts them.
 #
 # NOT in the table: the other 110 of the 322 frame EAs, rotated out at 2013-14 before

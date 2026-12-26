@@ -250,8 +250,10 @@ def test_actual_caller_binds_shared_functions_and_keeps_other_helpers(country):
     tree = ast.parse((ROOT / home["path"]).read_text())
     imports = [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "lsms_library.ehcvm"]
     assert len(imports) == 1
-    assert [(n.name, n.asname) for n in imports[0].names] == [
-        ("crop_condition_codes", None), ("crop_condition_labels", None)]
+    names = [(n.name, n.asname) for n in imports[0].names]
+    assert names[:2] == [("crop_condition_codes", None), ("crop_condition_labels", None)]
+    # GH #2203: Burkina 2018-19 also binds the shared harvest-to-date stamp, nothing else.
+    assert set(names[2:]) <= {("stamp_harvest_to_date", None)}
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     for name, shared in zip(_names(country)[:2], ("crop_condition_codes", "crop_condition_labels")):
         calls = [n for n in ast.walk(functions[name]) if isinstance(n, ast.Call)

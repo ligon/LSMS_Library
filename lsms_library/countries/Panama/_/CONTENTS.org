@@ -914,16 +914,33 @@ All 17 =.DTA= in =1997/Data/= are pre-Stata-6: *15 at format 104* and *2 at
 format 105*.  In format 105 and earlier Stata's system-missing (=.=) for a
 *=double=* is *2^333* = =1.7498005798264095e+100= (IEEE-754
 =0x54C0000000000000=); Stata 6 (format 108) changed it to 2^1023 =
-=8.98846567431158e+307=, which is the code everyone recognises.  Measured:
-*6,139,756 cells* across *2,127 =double= columns* in *15 files* --
-reader-confirmed; the parser-free byte floor is 7,226,544, the difference
-sitting in a file =pyreadstat= cannot open.  *2003 (all 45 files at format 110)
+=8.98846567431158e+307=.  *2003 (all 45 files at format 110)
 and 2008 (all 33 at 113) are unaffected.*
 
-=pandas.io.stata.StataReader= recodes it, so =get_dataframe()= returns =NaN= and
-the delivered tables are correct (verified: 0 delivered cells).  =pyreadstat=
-does *not*, and *the pandas fix is in pandas 3.0 only* (PR #59325) while
-=pyproject.toml= still says =pandas >=2.2=.
+The #1983 audit (2026-12-16) counted *7,226,527 missing cells* in *2,181
+=double= columns* across 16 files.  Reading the storage types and record
+offsets explains the earlier discrepancy.
+
+| Source                 | Format | Affected columns | Missing cells |
+|------------------------+--------+------------------+---------------|
+| 15 files, prior count  |    104 |            2,127 |     6,139,756 |
+| =PERSONA.DTA=          |    105 |               54 |     1,086,771 |
+| =E97BASE2.DTA=         |    105 |                0 |             0 |
+
+The earlier “parser-free byte floor” of 7,226,544 counts 17 extra byte
+matches in format 104 records.  Each starts away from a =double= field
+boundary.  Count the marker only at a declared =double= position.
+
+The two format 105 files serve different purposes.  =PERSONA.DTA= has
+21,437 person records covering all 4,945 household forms in =INFORM.DTA=,
+the sample source.  =E97BASE2.DTA= has household consumption and poverty
+fields for 4,938 of those forms, one record per form.  The reason for the
+seven missing forms is unknown.  An inner join would drop those households.
+
+=pandas.io.stata.StataReader= recodes the marker, so =get_dataframe()=
+returns =NaN= (the earlier delivery check found zero leaked cells).
+=pyreadstat= leaves it numeric.  The fix requires pandas 3.0 (PR #59325).
+This repository has required =pandas >=3.0= since =f38bcf96c= (2026-08-22).
 
 *=GAST-A.DTA= is the wave that matters*, because =1997/_/food_acquired.py= reads
 eleven affected columns from it:
@@ -1104,6 +1121,25 @@ be silently substituted for one another. The retained =panama.regional_data=
 helper does not register a live Region table.
 The missing lookup is tracked in [[https://github.com/ligon/LSMS_Library/issues/1009][GH #1009]].
 
+* 2026-12-21 -- The code-shaped value of GH #2161, served as recorded
+
+The #1983 tier-B queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=)
+holds one Panama value: =s11a6a= = 999 in =2008/Data/05alimentos.dta=, served as
+=food_acquired.Quantity= 2008 (1 cell), the purchased quantity of household (=hogar=) 6224's
+=Pastas De Tomate= (=producto= 66), in grams (unit code 13), bought for B/.3.13.
+#2161's ruling decoded it at first; the maintainer ruled on 2026-12-21 to serve as
+recorded a 999 that sits inside its peers' range, and this one does.  Panama has
+no =_/missing_codes.yml=.
+
+- Peers: the other 4,185 purchases of the same item in the same unit.  Their
+  quantities run 3.97 to 4,695 g (median 397, 10th to 90th percentile 164 to
+  1,044); 11% of them are 999 g or more.  The price this purchase implies,
+  B/.0.00313 a gram, sits among theirs (median B/.0.00378, 10th to 90th
+  percentile B/.0.0026 to B/.0.0055).
+- =2008/_/food_acquired.py= sets values of 99,999 and above to NA in all three
+  fields, and zeros; 999 is below that rule and stays.
+- The value is an exception in #2161's residual, with this reason.
+
 * Encoding: the 1997 community files are DOS cp850 (GH #805, 2026-10-19)
 
 =1997/Data/COMUN1.DTA= / =COMUN2.DTA= (Stata format 104) store Spanish in the
@@ -1115,3 +1151,38 @@ REFUSES these files -- a cp1252 decode would give =dom‚sticos=, a symbol
 between two letters -- so they are served exactly as before.  Nothing in
 the library reads them today.  A correct decode needs a per-file
 =encoding: cp850= declaration, which does not exist yet.
+
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (balboas) | Amount |
+|-
+| Before the quantity checks | 1,571,730.13 |
+| After checking purchases | 1,571,729.28 |
+| After both checks | 1,532,486.74 |
+
+- Excluding 66 purchases changes 264 median prices, all in 2008,
+  lowering the total by 0.84. One row worth 0.0016 loses its own
+  price. With median fallback that row receives a price, 223 prices
+  change and the total rises by 0.28.
+- The recipient rule flags 20 acquisitions (9 high and 11 low, of
+  which 9 were in kind, 6 produced and 5 labelled =other=). One
+  was in 1997, two in 2003 and 17 in 2008. All had a median price
+  and none had an own price. The reduction with either median option
+  is 39,242.54 (262.50 in 1997, 27,820.80 in 2003 and 11,159.25 in
+  2008, each rounded independently).

@@ -35,13 +35,19 @@ library's existing monetary derivation without additional valuation.
 #+caption: Distinct positive foods per household, summed over visits within each wave. Density is the fraction of positive household-item cells.
 | Wave    | Sample HH | Food labels | Median purchased | Median total | Purchased density | Total density |
 |---------+-----------+-------------+------------------+--------------+-------------------+---------------|
-| 1987-88 |      3147 |          58 |               15 |           21 |             0.278 |         0.367 |
-| 1988-89 |      3194 |          58 |               14 |           21 |             0.266 |         0.365 |
+| 1987-88 |      3149 |          58 |               15 |           21 |             0.278 |         0.368 |
+| 1988-89 |      3196 |          58 |               14 |           21 |             0.266 |         0.364 |
 | 1991-92 |      4523 |         114 |               21 |           21 |             0.199 |         0.199 |
-| 1998-99 |      5998 |         109 |               21 |           26 |             0.205 |         0.239 |
+| 1998-99 |      5998 |         115 |               27 |           30 |             0.240 |         0.269 |
 | 2005-06 |      8687 |         113 |               25 |           28 |             0.235 |         0.259 |
 | 2012-13 |     16772 |         114 |               26 |           29 |             0.241 |         0.261 |
 | 2016-17 |     14009 |         178 |               25 |           28 |             0.150 |         0.164 |
+
+The table and the inventory's files are of 2026-12-24.  They follow GH #2376, which
+corrected the 1998-99 purchased-food labels, and GH #2393, which moved the palm oil
+households produced in 1991-92 and 1998-99 from =Oil (palm kernel)= to =Oil (palm)=.
+Before, 1998-99 had 109 food labels, medians of 21 and 26 and densities of 0.205 and 0.239.
+1987-88 and 1988-89 have two more sample households each, from earlier work on =sample=.
 
 Only the per-wave label counts moved against the pre-#935 inventory
 (2005-06 111 -> 113, 2012-13 112 -> 114, 2016-17 176 -> 178, the early
@@ -126,9 +132,8 @@ waves measure a common consumption period.
 
 Total recorded value includes the API's existing own-production amounts
 (=8h-farmgate= for 1998-99..2016-17, =12b-fortnight= for GLSS1/2; GLSS3
-own-production expenditure is not wired).  Two households with positive
-food amounts lie outside =sample= in each of 1987-88 and 1988-89 and are
-reported separately; there are none in the other five waves.
+own-production expenditure is not wired).  No household with positive food
+amounts lies outside =sample=.
 
 * Reproduction
 

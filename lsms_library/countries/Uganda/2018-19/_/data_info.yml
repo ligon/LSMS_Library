@@ -33,7 +33,7 @@ individual_education:
             - s4q07
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
-people_last7days:
+members_present_last7days:
     file: GSEC15A.dta
     # GH #323.  From 2018-19 the questionnaire went LONG: GSEC15A carries TWO
     # rows per hhid, discriminated by CEA01 ("Household member/visitor") in
@@ -46,7 +46,7 @@ people_last7days:
     # came back carrying VISITOR counts.
     #
     # CEA01 is extracted as the temporary myvar `_category`; the country-level
-    # hook uganda.people_last7days() selects the member rows and drops it, which
+    # hook uganda.members_present_last7days() selects the member rows and drops it, which
     # makes (i, t) genuinely unique so the collapse never fires.  Members-only
     # matches the three earlier waves, whose member/visitor split is in COLUMNS
     # (2005-06 h14q1-4, 2009-10 h15a1-4, 2013-14 T6FQ01a-d) and which likewise
@@ -168,3 +168,15 @@ cluster_features:
     final_index:
         - t
         - v
+
+crop_disposition:
+    # GH #2108: what was done with each harvest record (AGSEC5 Q7-Q8 and Q12-Q22).
+    # Built by uganda.py's crop_disposition hook, which reads both files itself; the
+    # block names them so that the wave hash covers them.
+    file:
+        - ../Data/AGSEC5A.dta
+        - ../Data/AGSEC5B.dta
+    idxvars:
+        i: hhid
+    myvars:
+        _frame: hhid

@@ -130,7 +130,36 @@ def public_owner(tmp_path, monkeypatch):
     data_root.cache_clear()
 
 
-def test_mali_generated_cold_country_and_warm_optional_feature(public_owner):
+#: A real label shared by five products, in an injected label column.  Mali's
+#: own ``2018-19`` column holds presence markers (``x`` / ``---``), which are
+#: missing labels (maintainer ruling 2026-12-23), so it no longer puts these
+#: products on one key; this column does, so #1226's shared-variety keys stay
+#: tested.
+SHARED = 'Céréales et légumes'
+
+
+@pytest.fixture
+def shared_labels(monkeypatch):
+    """Give Mali's food crosswalk a ``Shared`` column, at class level so the
+    ``Country`` that ``Feature`` builds sees it too."""
+    prop = Country.__dict__['categorical_mapping']
+
+    def fget(self):
+        tables = prop.fget(self)
+        if self.name != 'Mali':
+            return tables
+        tables = dict(tables)
+        food = tables['harmonize_food'].copy()
+        food['Shared'] = food['Preferred Label'].map(
+            dict.fromkeys(['Maïs', 'Ail', 'Ananas', 'Aubergine, Courge'], SHARED))
+        tables['harmonize_food'] = food
+        return tables
+
+    monkeypatch.setattr(Country, 'categorical_mapping', property(fget))
+    return 'Shared'
+
+
+def test_mali_generated_cold_country_and_warm_optional_feature(public_owner, shared_labels):
     launches, reads = public_owner
     country = Country('Mali', preload_panel_ids=False)
     options = {'waves': [WAVE], 'currency': None}
@@ -163,16 +192,25 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner):
         warnings.simplefilter('ignore', C.LabelPassThroughWarning)
         preferred = country.community_prices(labels='Preferred Label', **options)
         pd.testing.assert_frame_equal(preferred, frame, check_exact=True)
-        for selector in ('2018-19', '2018-19 Label', {'j': '2018-19'}):
+        for selector in (shared_labels, f'{shared_labels} Label', {'j': shared_labels}):
             opt = country.community_prices(labels=selector, **options)
             feature = Feature(TABLE)(['Mali'], trust_cache=False, labels=selector, **options)
             assert opt.index.is_unique and feature.index.is_unique and len(opt) == len(frame)
             idx = opt.index.to_frame(index=False)
-            assert set(idx.loc[idx.j.eq('x'), 'variety']) == {'5', '6', '101', '102', '103'}
+            assert set(idx.loc[idx.j.eq(SHARED), 'variety']) == {'5', '6', '101', '102', '103'}
             pd.testing.assert_frame_equal(
                 opt.reset_index(drop=True), frame.reset_index(drop=True), check_exact=True)
             pd.testing.assert_frame_equal(
                 feature.xs('Mali', level='country'), opt.drop(columns='Quantity'), check_exact=True)
+        # Mali's own wave column marks presence, so it is the Preferred view.
+        for selector in ('2018-19', '2018-19 Label', {'j': '2018-19'}):
+            opt = country.community_prices(labels=selector, **options)
+            feature = Feature(TABLE)(['Mali'], trust_cache=False, labels=selector, **options)
+            pd.testing.assert_frame_equal(opt, frame, check_exact=True)
+            assert opt.attrs['labels_unmatched']['n_unmatched'] == frame.index.get_level_values('j').nunique()
+            pd.testing.assert_frame_equal(
+                feature.xs('Mali', level='country'), frame.drop(columns='Quantity'),
+                check_exact=True)
     assert cache.read_bytes() == before and len(launches) == 1 and len(reads) == 2
 
 

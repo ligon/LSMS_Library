@@ -27,6 +27,7 @@ import lsms_library as ll
 
 C = sys.modules["lsms_library.country"]
 S = sys.modules["lsms_library.sampling"]
+M = sys.modules["lsms_library.missing_codes"]
 
 COUNTRY = "Niger"
 WAVES = ["2014-15", "2018-19"]
@@ -40,13 +41,39 @@ DERIVATION = f"{COUNTRY}::household_roster::invented"
 NOT_CARRIED = {
     "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
     "labels_ambiguous": "the labels= ambiguity report on a `j` level; this table has no `j`",
+    "labels_collisions": (
+        "the labels= crop-relabel merge record (GH #1964), attached only to "
+        "crop_production and plot_inputs"),
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
+    "recall": "the record describes the food questions (recall.TABLES_WITH_RECORD)",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    "crop_disposition_valuation": (
+        "counts of a crop_disposition(valuation=) call (GH #2015), attached only "
+        "to that table"),
+    "crop_disposition_uses": (
+        "the uses each wave's crop-disposition section asks (GH #2264), attached "
+        "only to crop_disposition"),
+    "consumption_harmonised": (
+        "the report of consumption(harmonised=True) (GH #2212), written only "
+        "on the consumption table; the roster is never harmonised"),
+    "farm_participation": (
+        "screen-question counts, attached only when the table served is "
+        "farm_participation (GH #2211)"),
+    "unknown_age_members": (
+        "members this table leaves out for want of an age (GH #2023), counted "
+        "while it is derived; the roster leaves nobody out"),
+    # GH #2084, ruling Q-2084r-F (2026-12-21): the valuation= records of the
+    # derived food tables.
+    "valuation_sources": "written by food valuation= only; the roster has no valuation",
+    "valuation_withheld_candidates": (
+        "written by food valuation= only; the roster has no valuation"),
+    "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
+    "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
 }
 
 
@@ -98,6 +125,9 @@ def served(monkeypatch):
     def read(self, method_name, waves):
         src = state["src"]
         if self.name == COUNTRY and method_name in src:
+            # GH #1983: what the real gate's stamp replay files for this call.
+            for report in state.get("codes", {}).get(method_name, ()):
+                M.file_report(dict(report), emit=False)
             df = src[method_name].copy()
             if waves is not None:
                 df = df[df.index.get_level_values("t").isin(waves)]
@@ -108,8 +138,17 @@ def served(monkeypatch):
     monkeypatch.setattr(C.Country, "_market_lookup",
                         lambda self, column="Region": state["src"]["_market"].copy())
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
     yield state
     S._clear_sampling_reports()
+    M._clear_missing_code_reports()
+
+
+#: An invented missing-code report (GH #1983) for the roster's source read.
+CODE_REPORT = {"country": COUNTRY, "table": "household_roster", "wave": WAVES[0],
+               "file": f"{WAVES[0]}/Data/invented.dta", "variable": "age",
+               "code": 99, "meanings": ["missing"], "tier": "A", "cells": 3,
+               "site": "decode"}
 
 
 def _call(fn):
@@ -127,6 +166,8 @@ def test_two_waves_carry_what_the_roster_carries(served):
     """Every carried key, and every key the finalized roster carries."""
     from lsms_library.feature import _CARRIED_ATTRS_KEYS
     served["src"] = _sources(derivation=True)
+    # GH #1983: an invented decode, replayed by the roster's read.
+    served["codes"] = {"household_roster": [CODE_REPORT]}
     roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
     # Non-vacuity: the roster really carries a curated sampling record and the
@@ -186,7 +227,7 @@ def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
 def test_a_wave_subset_names_only_its_wave(served):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(
         waves=["2018-19"]))
-    for key in ("population", "sampling", "recall"):
+    for key in ("population", "sampling"):
         assert _waves_named(hc.attrs, key) == ["2018-19"], key
 
 
@@ -254,3 +295,20 @@ def test_the_roster_derivations_summary_is_carried(monkeypatch):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
     assert hc.attrs["derivations"] == summary
     assert _waves_named(hc.attrs, "population") == WAVES
+
+
+def test_a_frame_summarises_its_own_call_not_the_process(served):
+    """GH #1983 (decision 2026-12-18): ``attrs['missing_codes']`` describes
+    the reads of the call that served the frame.  A report filed earlier in
+    the process, by another call, must not reach it -- in either table."""
+    served["src"] = _sources()
+    M.file_report(dict(CODE_REPORT, cells=1000), emit=False)   # an earlier read
+    roster, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(waves=WAVES))
+    assert M.ATTRS_KEY not in roster.attrs and M.ATTRS_KEY not in hc.attrs
+    # The call's own replay counts, once, and a repeat call is the same.
+    served["codes"] = {"household_roster": [CODE_REPORT]}
+    first, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    again, _ = _call(lambda: ll.Country(COUNTRY).household_roster(waves=WAVES))
+    assert first.attrs[M.ATTRS_KEY] == again.attrs[M.ATTRS_KEY]
+    assert first.attrs[M.ATTRS_KEY][COUNTRY]["cells"] == 3

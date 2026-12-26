@@ -1475,3 +1475,210 @@ scheme match no key and pass through unchanged.
 | Voiture privée (hors voiture de fonction)      | Private Car (Excluding Company Cars)         | Car                |
 | Wheelbarrow                                    | Wheelbarrow                                  | Wheelbarrow        |
 | chair                                          | Chair                                        | Furniture          |
+
+* ECVMA household consumption (GH #1997)
+
+# Household modules MS13 (2011-12) and MS12 (2014-15), both passages.
+# These are separate codebooks from EHCVM, CS07 and crop production.
+# Unit codes 5 and 6 are nominal sacks in 2011, Kg and Gramme in 2014.
+# The 2014 P1 release labels units 13-33 too, as printed on the P2 form.
+# Tia is Tiya here as in the country u table. 99 (manquant) is Unknown.
+# In both 2014 passages, 22 and 23 are '1/2 tiya (en cup)' and
+# '1/4 tiya (en cup)'. Keep the fractions after the unit so a label
+# starting with a digit still identifies a possible undecoded code.
+#
+# The 125 product codes and value labels agree across all four files up
+# to case. Use the full 2014 value labels here. The 01l text truncates.
+# Reuse a shared preferred label for equivalent goods (e.g. sugar).
+# Keep broad Riz, Maïs, Pain, Piment and Huile de palme distinct from
+# particular varieties, and Lait caillé separate from Yaourt/solani.
+#+name: ecvma_units_2011
+| Code | Label         |
+|------+---------------|
+| 1    | Botte         |
+| 2    | Tiya          |
+| 3    | Panier        |
+| 4    | Tongolo       |
+| 5    | Sac de 50 kg  |
+| 6    | Sac de 100 kg |
+| 7    | Kg            |
+| 8    | Gramme        |
+| 9    | Unité         |
+| 10   | Litre         |
+| 11   | Centilitre    |
+| 12   | Sachet        |
+| 13   | Tas           |
+| 14   | Autre         |
+| 99   | Unknown       |
+
+#+name: ecvma_units_2014
+| Code | Label                          |
+|------+--------------------------------|
+| 1    | Botte                          |
+| 2    | Tiya                           |
+| 3    | Panier                         |
+| 4    | Tongolo                        |
+| 5    | Kg                             |
+| 6    | Gramme                         |
+| 7    | Unité                          |
+| 8    | Litre                          |
+| 9    | Centilitre                     |
+| 10   | Sachet                         |
+| 11   | Tas                            |
+| 12   | Autre                          |
+| 13   | Grand seau (20 litres)         |
+| 14   | Seau moyen (10 litres)         |
+| 15   | Petit seau (5 litres)          |
+| 16   | Grande boîte de tomate         |
+| 17   | Boîte de tomate moyenne        |
+| 18   | Petite boîte de tomate         |
+| 19   | Grand panier                   |
+| 20   | Panier moyen                   |
+| 21   | Petit panier                   |
+| 22   | Tiya (1/2, en cup)             |
+| 23   | Tiya (1/4, en cup)             |
+| 24   | Waygouizé                      |
+| 25   | Moudou                         |
+| 26   | Grande boîte de lait concentré |
+| 27   | Bouteille de Tarzan            |
+| 28   | Grande louche                  |
+| 29   | Louche moyenne                 |
+| 30   | Petite louche                  |
+| 31   | Grande calebasse               |
+| 32   | Calebasse moyenne              |
+| 33   | Petite calebasse               |
+| 99   | Unknown                        |
+
+# ecvma_food names the 2011-12 and 2014-15 household foods.  Six of them (codes 701,
+# 709, 735, 740, 787, 801) carry the name EHCVM and the market prices use for the same
+# good (maintainer ruling, 2026-12-24).  Pepper (746), palm oil (779) and bread (711)
+# keep the form's wider word; there the prices take the food's name instead
+# (niger._CS07_VARIETY_J).  See CONTENTS.org.
+#+name: ecvma_food
+| Code | Original Label                                                              | Preferred Label                                                             |
+|------+-----------------------------------------------------------------------------+-----------------------------------------------------------------------------|
+| 701  | Maïs                                                                        | Maïs en grain                                                               |
+| 702  | Mil                                                                         | Mil                                                                         |
+| 703  | Riz                                                                         | Riz                                                                         |
+| 704  | Farine de blé                                                               | Farine de blé local ou importé                                              |
+| 705  | Sorgho                                                                      | Sorgho                                                                      |
+| 706  | Fonio                                                                       | Fonio                                                                       |
+| 707  | Autres céréales                                                             | Autres céréales                                                             |
+| 708  | Farine de maïs                                                              | Farine de maïs                                                              |
+| 709  | Farine de manioc (attiéke, gari, tapioca, etc.)                             | Farines de manioc                                                           |
+| 710  | Pâtes alimentaires                                                          | Pâtes alimentaires                                                          |
+| 711  | Pain                                                                        | Pain                                                                        |
+| 712  | Biscuit                                                                     | Biscuits                                                                    |
+| 713  | Beignets de haricot                                                         | Beignets de haricot                                                         |
+| 714  | Beignets de blé                                                             | Beignets de blé                                                             |
+| 715  | Galettes                                                                    | Galettes                                                                    |
+| 716  | Autres pâtisseries (gâteaux, viennoiseries)                                 | Autres pâtisseries (gâteaux, viennoiseries)                                 |
+| 717  | Salade (laitue)                                                             | Salade (laitue)                                                             |
+| 718  | Oignon frais                                                                | Oignon frais                                                                |
+| 719  | Gombo frais                                                                 | Gombo frais                                                                 |
+| 720  | Tomate fraîche                                                              | Tomate fraîche                                                              |
+| 721  | Poivron frais                                                               | Poivron frais                                                               |
+| 722  | Aubergine                                                                   | Aubergine                                                                   |
+| 723  | Carotte                                                                     | Carotte                                                                     |
+| 724  | Haricot vert                                                                | Haricot vert                                                                |
+| 725  | Concombre                                                                   | Concombre                                                                   |
+| 726  | Petit pois                                                                  | Petits pois                                                                 |
+| 727  | Courge, courgette                                                           | Courge/Courgette                                                            |
+| 728  | Autre légumes frais n.d.a.                                                  | Autre légumes frais n.d.a                                                   |
+| 729  | Tomate sechée                                                               | Tomate séchée                                                               |
+| 730  | Gombo sec                                                                   | Gombo sec                                                                   |
+| 731  | Haricots secs                                                               | Niébé/Haricots secs                                                         |
+| 732  | Petit pois secs                                                             | Petit pois secs                                                             |
+| 733  | Voandzou                                                                    | Voandzou                                                                    |
+| 734  | Autres légumes secs n.d.a.                                                  | Autres légumes secs n.d.a                                                   |
+| 735  | Cube maggi                                                                  | Cube alimentaire (Maggi, Jumbo, )                                           |
+| 736  | Concentré de tomate                                                         | Concentré de tomate                                                         |
+| 737  | Arachides en coque                                                          | Arachides en coque                                                          |
+| 738  | Arachides décortiquées                                                      | Arachides décortiquées                                                      |
+| 739  | Tourteaux d'arachides                                                       | Tourteaux d'arachide                                                        |
+| 740  | Soumbala (base d'oseille ou de niéré)                                       | Soumbala (moutarde africaine)                                               |
+| 741  | Feuilles de baobab                                                          | Feuilles de baobab                                                          |
+| 742  | Yodo (Foye youto)                                                           | Yodo (Foye youto)                                                           |
+| 743  | Autres légumes en feuilles                                                  | Autres légumes en feuilles                                                  |
+| 744  | Malahya (Fakkou)                                                            | Malohiya (Fakkou)                                                           |
+| 745  | Sel                                                                         | Sel                                                                         |
+| 746  | Piment                                                                      | Piment                                                                      |
+| 747  | Autres épices et condiments (ail, gingembre, etc.)                          | Autres épices et condiments (ail, gingembre, etc.)                          |
+| 748  | Tubercule de manioc                                                         | Manioc                                                                      |
+| 749  | Tubercule d'igname                                                          | Igname                                                                      |
+| 750  | Pomme de terre                                                              | Pomme de terre                                                              |
+| 751  | Taro et macabo                                                              | Taro, macabo                                                                |
+| 752  | Patate douce                                                                | Patate douce                                                                |
+| 753  | Autres tubercules n.d.a.                                                    | Autres tubercules n.d.a                                                     |
+| 754  | Mangue                                                                      | Mangue                                                                      |
+| 755  | Ananas                                                                      | Ananas                                                                      |
+| 756  | Orange                                                                      | Orange                                                                      |
+| 757  | Autres agrumes (mandarine, citron, pamplemousse)                            | Autres agrumes (mandarine, citron, pamplemousse)                            |
+| 758  | Banane douce                                                                | Banane douce                                                                |
+| 759  | Pastèque                                                                    | Pastèque                                                                    |
+| 760  | Dattes                                                                      | Dattes                                                                      |
+| 761  | Canne à sucre                                                               | Canne à sucre                                                               |
+| 762  | Melon                                                                       | Melon                                                                       |
+| 763  | Rônier/doumier (fruit)                                                      | Rônier/doumier (fruit)                                                      |
+| 764  | Noix de cola                                                                | Noix de cola                                                                |
+| 765  | Autres fruits n.d.a.                                                        | Autres fruits n.d.a.                                                        |
+| 766  | Viande de bœuf                                                              | Viande de bœuf                                                              |
+| 767  | Viande de chameau                                                           | Viande de chameau                                                           |
+| 768  | Viande de mouton                                                            | Viande de mouton                                                            |
+| 769  | Viande de chèvre                                                            | Viande de chèvre                                                            |
+| 770  | Volailles                                                                   | Volailles                                                                   |
+| 771  | Abats                                                                       | Abats                                                                       |
+| 772  | Gibier                                                                      | Gibiers                                                                     |
+| 773  | Autres viandes n.d.a.                                                       | Autres viandes n.d.a                                                        |
+| 774  | Poisson frais                                                               | Poisson frais                                                               |
+| 775  | Poisson fumé                                                                | Poisson fumé                                                                |
+| 776  | Poisson séché                                                               | Poisson séché                                                               |
+| 777  | Conserves de poisson                                                        | Conserves de poisson                                                        |
+| 778  | Conserve d'autres produits de pêche                                         | Conserve d'autres produits de pêche                                         |
+| 779  | Huile de palme                                                              | Huile de palme                                                              |
+| 780  | Huile d'arachide                                                            | Huile d'arachide                                                            |
+| 781  | Huile de coton                                                              | Huile de coton                                                              |
+| 782  | Huile de maïs                                                               | Huile de maïs                                                               |
+| 783  | Autres huiles n.d.a. (soja, karité, etc.)                                   | Autres huiles n.d.a. (soja, karité, etc.)                                   |
+| 784  | Pâte d'arachide                                                             | Pâte d'arachide                                                             |
+| 785  | Œufs                                                                        | Œufs                                                                        |
+| 786  | Lait frais                                                                  | Lait frais                                                                  |
+| 787  | Lait caillé                                                                 | Lait caillé, yaourt                                                         |
+| 788  | Lait en poudre                                                              | Lait en poudre                                                              |
+| 789  | Fromage                                                                     | Fromage                                                                     |
+| 790  | Beurre                                                                      | Beurre                                                                      |
+| 791  | Yaourt/solani                                                               | Yaourt/solani                                                               |
+| 792  | Autres produits laitiers                                                    | Autres produits laitiers                                                    |
+| 793  | Sucre                                                                       | Sucre (poudre ou morceaux)                                                  |
+| 794  | Cacao/chocolat                                                              | Cacao/chocolat                                                              |
+| 795  | Miel                                                                        | Miel                                                                        |
+| 796  | Confiserie                                                                  | Confiserie                                                                  |
+| 797  | Autres produits alimentaires                                                | Autres produits alimentaires                                                |
+| 798  | Tabac (à mâcher, à priser ou à fumer)                                       | Tabac (à mâcher, à priser ou à fumer)                                       |
+| 799  | Cigarette                                                                   | Cigarette                                                                   |
+| 800  | Café en boîte ou en sachet                                                  | Café en boîte ou en sachet                                                  |
+| 801  | Thé en paquet ou en sachet                                                  | Thé                                                                         |
+| 802  | Autres tisanes et infusions n.d.a.                                          | Autres tisanes et infusions n.d.a.                                          |
+| 803  | Jus de fruit                                                                | Jus de fruit                                                                |
+| 804  | Jus en poudre                                                               | Jus en poudre                                                               |
+| 805  | Boissons gazeuses                                                           | Boissons gazeuses                                                           |
+| 806  | Eau minérale, autres boissons non alcoolisées                               | Eau minérale, autres boissons non alcoolisées                               |
+| 807  | Boissons alcooliques (bières, vins et spiritueux)                           | Boissons alcooliques (bières, vins et spiritueux)                           |
+| 808  | Boule de mil avec du lait                                                   | Boule de mil avec du lait                                                   |
+| 809  | Boule de mil sans lait/Bouillie de mil                                      | Boule de mil sans lait/Bouillie de mil                                      |
+| 810  | Préparation à base de mil plus feuilles vertes (sans viande, ni poisson)    | Préparation à base de mil plus feuilles vertes (sans viande, ni poisson)    |
+| 811  | Préparation à base de sorgho plus feuilles vertes (sans viande, ni poisson) | Préparation à base de sorgho plus feuilles vertes (sans viande, ni poisson) |
+| 812  | Préparation à base de maïs plus feuilles vertes (sans viande, ni poisson)   | Préparation à base de maïs plus feuilles vertes (sans viande, ni poisson)   |
+| 813  | Autres préparations à base de mil, sorgho ou maïs                           | Autres préparations à base de mil, sorgho ou maïs                           |
+| 814  | Haricot bouilli                                                             | Haricot bouilli                                                             |
+| 815  | Riz niébé                                                                   | Riz niébé                                                                   |
+| 816  | Riz avec sauce feuilles de baobab                                           | Riz avec sauce feuilles de baobab                                           |
+| 817  | Riz sauce tomate                                                            | Riz sauce tomate                                                            |
+| 818  | Riz au gras poisson/poulet                                                  | Riz au gras poisson/poulet                                                  |
+| 819  | Riz avec sauce pâte d'arachide                                              | Riz avec sauce pâte d'arachide                                              |
+| 820  | Pâtes alimentaires, sans viande, ni poulet, ni poisson                      | Pâtes alimentaires, sans viande, ni poulet, ni poisson                      |
+| 821  | Autre plat acheté ou pris hors domicile                                     | Autre plat acheté ou pris hors domicile                                     |
+| 822  | Café en boisson chaude                                                      | Café en boisson chaude                                                      |
+| 823  | Thé en boisson chaude                                                       | Thé en boisson chaude                                                       |
+| 824  | Boissons non alcooliques pris hors domicile                                 | Boissons non alcooliques pris hors domicile                                 |
+| 825  | Boissons alcooliques pris hors domicile                                     | Boissons alcooliques pris hors domicile                                     |

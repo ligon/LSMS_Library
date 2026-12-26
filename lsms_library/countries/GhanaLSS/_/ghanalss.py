@@ -866,8 +866,9 @@ def unrecorded_unit_to_count(df, wave):
     Runs on the COUNTRY ``j`` axis (after :func:`to_country_food_labels`) and
     on the canonical ``u`` (after ``unit_labels.org``).  Pure relabel of the
     ``u`` level; nothing is summed or dropped, and the index must stay unique
-    (CONTENTS.org Trap 9: a duplicate makes core SUM and re-derive ``Price``
-    table-wide), which is asserted rather than trusted.
+    (CONTENTS.org Trap 9: a duplicate makes core SUM and blank that row's
+    ``Price``; table-wide re-derivation until ruling Q-2104 (c), 2026-12-20),
+    which is asserted rather than trusted.
     """
     from lsms_library.transformations import U_UNKNOWN
 
@@ -894,6 +895,27 @@ def unrecorded_unit_to_count(df, wave):
 _ADDITIVE_MEASURES = ('Expenditure',)
 
 
+def decode_food_codes(codes, labels, where):
+    """Survey food codes -> the wave's food labels; an unlabelled code raises.
+
+    ``labels`` is ``{code: Preferred Label}``.  Same rule as 2005-06's
+    ``_assert_decoded``: a code the table lacks is a gap in the table, so it
+    stops the build and is named, rather than being dropped (GH #2376: 1998-99
+    lost every purchase of meat and vegetables that way).  For a section whose
+    codes are all food; do not use it where non-food codes are to be dropped.
+    """
+    known = {float(k): v for k, v in labels.items()}
+    j = pd.to_numeric(codes, errors='coerce').astype(float).map(known)
+    lost = codes[j.isna()]
+    if len(lost):
+        n = lost.value_counts(dropna=False)
+        raise ValueError(
+            f'GhanaLSS {where}: {len(lost):,} rows carry {len(n)} food code(s) '
+            f'with no label in harmonize_food: {dict(n.head(20))}. Add the '
+            f'code, with its source, to the wave\'s categorical_mapping.org.')
+    return j
+
+
 def reduce_duplicate_food_rows(df, keys, quantity='Quantity', price='Price'):
     """Collapse rows sharing ``keys``: ``quantity`` SUMS, ``price`` becomes the
     QUANTITY-WEIGHTED MEAN.
@@ -904,8 +926,9 @@ def reduce_duplicate_food_rows(df, keys, quantity='Quantity', price='Price'):
 
     * leaving the duplicate for the framework -- ``food_acquired`` is in
       ``_ADDITIVE_MEASURE_COLUMNS``, so core SUMs Quantity/Expenditure and then
-      re-derives ``Price = Expenditure / Quantity`` across the WHOLE frame,
-      destroying every recorded farmgate price (CONTENTS.org Trap 9);
+      blanks the summed row's ``Price`` (ruling Q-2104 (c), 2026-12-20; until
+      then it re-derived ``Price = Expenditure / Quantity`` across the WHOLE
+      frame), so the merged commodity is served no price (CONTENTS.org Trap 9);
     * ``groupby().first()`` -- keeps one price and silently discards the other,
       which is GH #323's hazard.
 
@@ -955,8 +978,8 @@ def reconcile_after_crosswalk(df):
     ours to rewrite: those really are two lines on that questionnaire, and the
     per-wave columns exist precisely so the harmonisation can happen at the
     country level instead.  Doing it later means core does it, and core SUMs
-    the additive measures and then re-derives ``Price`` across the whole frame
-    (CONTENTS.org Trap 9).
+    the additive measures and then blanks the summed row's ``Price`` (ruling
+    Q-2104 (c); table-wide re-derivation before it; CONTENTS.org Trap 9).
 
     No-op where the crosswalk introduced no duplicate, and asserts it left the
     index unique.

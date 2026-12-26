@@ -3,8 +3,9 @@ Wave: 2013-14
 
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on the household id (1:1) and reduced to the (t, v) EA grain
-# by Wave.cluster_features' existing GH #161 collapse -- mean() for
-# Latitude/Longitude (the cluster centroid), first() for Region/District/Rural.
+# by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
 # That is why `i` is in `final_index`: the collapse only fires when `i` is an
 # index level.
 #
@@ -185,6 +186,17 @@ shocks:
         # hook reads it as evidence and drops it (the _fu_ prefix).
         _fu_hh_s8q06: hh_s8q06
 
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    file: sect5d_hh_w2.dta
+    idxvars:
+        i: household_id2
+        j: hh_s5cq0b
+    myvars:
+        Consumed: hh_s5cq06
+        Value: hh_s5cq07
+
 assets:
     file: sect10_hh_w2.dta
     idxvars:
@@ -223,3 +235,49 @@ housing:
                 Plastic tiles: Plastic Tiles
                 Others: Other
                 Parquet of polished wood: Parquet Of Polished Wood
+
+crop_disposition:
+    # GH #2125: the section 11 and 12 uses.  The country hook (_/mapping.py ->
+    # _/ethiopia_crop_disposition.py) reads this file itself; the block names it
+    # so the wave hash covers it.
+    file: sect11_ph_w2.dta
+    # Section 12, tree, fruit and root crops: read by the same hook, named here so
+    # the wave hash covers it too.
+    section_12:
+        file: sect12_ph_w2.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        crop_code: crop_code
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+consumption:
+    file: cons_agg_w2.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        total_cons_ann: total_cons_ann
+        food_cons_ann: food_cons_ann
+        nonfood_cons_ann: nonfood_cons_ann
+        educ_cons_ann: educ_cons_ann
+        hh_size: hh_size
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect6a_hh_w2.dta:
+            j: hh_s6aq00
+            MonthItem: hh_s6aq00
+            Screen: hh_s6aq01
+            Expenditure: hh_s6aq02
+        - sect6b_hh_w2.dta:
+            j: hh_s6bq00
+            YearItem: hh_s6bq00
+            Screen: hh_s6bq03
+            Expenditure: hh_s6bq04
+    idxvars:
+        i: household_id2
+        j: hh_s6aq00
+    myvars: {}

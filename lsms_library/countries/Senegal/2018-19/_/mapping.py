@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.transformations import U_UNKNOWN
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
@@ -20,6 +23,23 @@ from lsms_library.ehcvm import (
 # and stamps the registry key on every purchased row.  See lsms_library/ehcvm.py
 # and Senegal/_/derivations.yml.
 FOOD_ACQUIRED_DERIVATION = _derivation_key('Senegal')
+
+#: Issue 2163 (ruling @ligon 2026-12-18): unit code 129 is one unit, plain `paquet`.
+#: This wave labels it twice, without code prefixes: `paquet` in s07bq03b and
+#: `paquet (250 g)` in s07bq07b.  ehcvm.unit_match compares the folded labels, so a
+#: purchase in the consumption's own paquet was served Expenditure NA.  Each label
+#: belongs to code 129 alone in its variable.  Put on s07bq03b's spelling, as Burkina
+#: Faso (issue 1965), Togo and Guinea-Bissau 2021-22 do; the registry inputs keep the
+#: file's own spelling.  Code 129 only: 113 (`Bouteilles` against `bouteille de moins
+#: de 50 cl`) and 999 (`paquet (1 kg)` against no label) are left as they are.
+_PURCHASE_UNIT_AS_CONSUMPTION_UNIT = {'paquet (250 g)': 'paquet'}
+
+
+def LastPurchaseUnitCode(value):
+    '''s07bq07b, on s07bq03b's spelling of code 129 (issue 2163).'''
+    if isinstance(value, str):
+        return _PURCHASE_UNIT_AS_CONSUMPTION_UNIT.get(value, value)
+    return value
 
 # GH #812.  `strata` is the documented stratum, region x milieu, as a label.  It
 # is a construction, so `sample` carries its registry key: see
@@ -334,15 +354,36 @@ def _food_stock_by_vague(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/senegal_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'senegal_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# coping set (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'senegal_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule (GH #1958):
+    every shock the household reported is a row, with Experienced and Rank
+    (s14q03), including the reported shocks the household did not rank (at most
+    three are ranked), which carry nothing else.  The grid is marked first: a grid answered
+    with nothing chosen has no coping set, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     """
     df = _food_stock_by_vague(df)
-    return _coping_set_from_grid(df, COPING_LABELS, country="Senegal")
+    return _experienced_shocks(
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Senegal"))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -352,14 +393,29 @@ FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
 def food_security(df):
     '''
     Compute FIES_score: count of True across the 8 FAO FIES items.
-    NaN only when ALL eight items are NaN (item not asked / refused).
+    The score is missing only when no item has a yes or no response.
     '''
     items = df[FIES_ITEMS].apply(lambda c: c.map({True: True, False: False}))
     score = items.sum(axis=1, min_count=1)
     all_na = items.isna().all(axis=1)
     score = score.where(~all_na, other=np.nan)
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
 
 
 def household_roster(df):
@@ -377,13 +433,7 @@ def household_roster(df):
     that used to repair ``Frère, S<U+009C>Ur`` here is retired.
     '''
 
-    def _age_from_row(x):
-        return tools.age_handler(
-            age=x["Age"][0], d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-            interview_date=x["interview_date"], interview_year=2018,
-        )
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
 
     return df

@@ -280,10 +280,11 @@ def test_the_ehcvm_waves_ask_once_and_carry_visit_one(delivered):
     # reduces nothing -- is unchanged; only the level the numbers sit at moved.
     assert delivered.xs('2018-19', level='t')['Expenditure'].sum() == \
         pytest.approx(52_466_280.38, rel=1e-6)
-    # 2021-22 re-pinned 2026-12-11 (R34, GH #1276): the panel's 27,888,221.36, unchanged,
-    # plus the cross-section's (catalog 6277) 56,921,117.82.
+    # GH #2054 withholds two panel bills worth 4,799.52 in seven-day terms.
+    # Issue 1965 values 7 purchases whose unit labels differ by a space (+75,210):
+    # the panel contributes 27,892,046.84 and the #1276 cross-section 56,987,702.82.
     assert delivered.xs('2021-22', level='t')['Expenditure'].sum() == \
-        pytest.approx(84_809_339.18, rel=1e-6)
+        pytest.approx(84_879_749.66, rel=1e-6)
 
 
 @_data

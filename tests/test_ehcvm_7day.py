@@ -100,7 +100,9 @@ AFTER = {
     ('Guinea-Bissau', '2021-22'): (60_522_116.51, 14_027),
     # 2026-11-12: 2018-19 -6,000 FCFA (GH #1519: two near-zero quantities served NA);
     # 2021-22 -17.78 FCFA and 5 gift rows (salt-per-capita-withheld).
-    ('Senegal', '2018-19'): (147_339_570.63, 10_802),
+    # Issue 2163 (2026-12-18): 147,339,570.63 until code 129's two spellings were read as
+    # one unit: 5,790 paquet purchases are valued, +4,846,122.38 FCFA.
+    ('Senegal', '2018-19'): (152_185_693.01, 10_802),
     ('Senegal', '2021-22'): (182_628_296.39, 10_912),
     # 16,459 until GH #1513: its food labels now fold, and 46 gift rows sum into others.
     ('Mali', '2018-19'): (89_614_678.64, 16_413),
@@ -113,9 +115,12 @@ AFTER = {
     ('Niger', '2018-19'): (46_636_756.04, 8_141),
     ('Niger', '2021-22'): (67_358_383.42, 7_112),
     ('Burkina_Faso', '2018-19'): (52_466_280.38, 9_386),
-    # R34 (GH #1276, 2026-12-11): the panel's (27,888,221.36, 6,148), unchanged, plus
-    # the cross-section's (56,921,117.82, 13,745).
-    ('Burkina_Faso', '2021-22'): (84_809_339.18, 19_893),
+    # GH #2054 withholds 4,799.52 from two panel bills.  Issue 1965 (2026-12-17)
+    # values 7 purchases whose two unit labels differ by a space: the panel
+    # 27,883,421.84 -> 27,892,046.84 (+8,625), the #1276 cross-section
+    # 56,921,117.82 -> 56,987,702.82 (+66,585); 84,804,539.66 before.
+    # Both groups keep their 6,148 and 13,745 in-kind rows.
+    ('Burkina_Faso', '2021-22'): (84_879_749.66, 19_893),
     ('CotedIvoire', '2018-19'): (105_011_084.65, 35_289),
     # GH #1697 (2026-11-12): 121,393,491.0 before the H rows were withheld.
     ('CotedIvoire', '2021-22'): (118_357_863.94, 29_050),
@@ -150,8 +155,7 @@ SIZES = {
     'Burkina_Faso': {'Petit', 'Moyen', 'Grand'},
     'CotedIvoire': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier', 'Très petit',
                     'Très grand'},
-    # 2021-22 (gnb stream) adds `Inteiro`, which the vocabulary does not yet name: see
-    # tests/test_food_kg_size_pool.py SIZES_NOT_YET_IN_THE_VOCABULARY.
+    # 2021-22 (gnb stream) adds `Inteiro`; in the kg size vocabulary since issue 1726.
     'Guinea-Bissau': {'Pequeno', 'Medio', 'Grande', 'Inteiro'},
     'Mali': {'Petit', 'Moyen', 'Grand'},
     'Niger': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier'},

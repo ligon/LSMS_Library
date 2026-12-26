@@ -146,6 +146,7 @@ def _aws_creds_available() -> bool:
 # 20,562: every location-1 row plus the 3,218 location-2-only rows).
 # W1/W2 are the authenticated1095 report's eligible PRE-first source counts
 # (30,628/31,239), not new measurements from this source-only implementation.
+# 2013Q1 gained the 1,304 salt, ogbono and melon seed rows (GH #2360): 32,543.
 # Full native-key uniqueness must now admit all those eligible source rows.
 # GH #587 (2026-11-12) moved this pin twice, both measured cold: the five
 # post-planting quarters are served (W3's PP C2 also prices two locations,
@@ -160,7 +161,7 @@ def _aws_creds_available() -> bool:
 # rows (Kg N 6-50: 208, non-metric N > 50: 241, g / ml N 2-5: 61 + 3);
 # 2012Q3 serves W2's 72 Semovita rows (code 15); 2023Q3 serves W5's 63
 # Bottle/Can rows with a coded metric size whose c2q2a is not 1.
-EXPECTED = {'2011Q1': {1: 30628}, '2013Q1': {1: 31239},
+EXPECTED = {'2011Q1': {1: 30628}, '2013Q1': {1: 32543},
             # GH #587 (ruling 2026-11-12, "Measure PH, then align"): PH W3's
             # blank-size Kg / l are served since 2026-11-13 -- 17,344 / 5,809
             # before, +2,969 / +464 (2,597 Kg + 836 l), measured cold.
@@ -199,9 +200,55 @@ class TestBuilt:
         both = w3.dropna()
         # the 2,591 cells both locations priced -- 983 at a different price --
         # plus, since GH #587's PH Kg / l alignment (2026-11-13), 204 Kg and 57 l
-        # cells: 2,852, 1,134 at a different price (measured cold).
-        assert len(both) == 2852
+        # cells: 2,852, 1,134 at a different price (measured cold).  GH #2176 pairs
+        # one more: the two locations' numbers now name one container.
+        assert len(both) == 2853
         assert int((both[1] != both[2]).sum()) == 1134
+
+    def test_2016q1_units_follow_the_household_numbering(self, cp, nigeria_module):
+        # GH #2176: the C8 numbers whose household container differs.
+        key = 'Nigeria::community_prices::w3-c8-household-numbering'
+        marked = cp['Derivation'].str.contains(key, regex=False).fillna(False)
+        w3 = cp.index.get_level_values('t') == '2016Q1'
+        assert not marked[~w3].any() and cp.loc[~w3, 'u_native'].isna().all()
+        assert cp.loc[w3, 'u_native'].notna().all()
+        assert marked[w3].groupby(level='obs').sum().to_dict() == {1: 15162, 2: 5285}
+        printed = cp['u_native'].map(nigeria_module._canon_community_unit, na_action='ignore')
+        u = pd.Series(cp.index.get_level_values('u').astype(str), index=cp.index)
+        assert (printed[w3].astype(str).ne(u[w3]) == marked[w3]).all()
+        # The registry's inputs: one row per marked price, which is the recorded one.
+        raw = cp.attrs['derivations']
+        assert key in str(raw)
+        # Through the user's call, whose working directory is not the wave's.
+        from lsms_library.country import Country
+        given = Country('Nigeria').derivation_inputs(key)
+        served = cp.loc[marked]
+        assert len(given) == len(served) and given.index.is_unique
+        pd.testing.assert_series_equal(
+            given['c8q3'].reindex(served.index), served['Price'],
+            check_names=False, check_dtype=False, check_index_type=False)
+
+    def test_household_records_agree_with_the_numbering(self, nigeria_module):
+        from lsms_library.local_tools import get_dataframe
+        path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
+        code = get_dataframe(path, convert_categoricals=False)['s10bq3b']
+        label = get_dataframe(path)['s10bq3b']
+        pairs = pd.DataFrame({'code': code, 'label': label.astype('string')}).dropna().drop_duplicates()
+        assert len(pairs) > 30
+        got = nigeria_module.derive_c8_household_unit(pairs['code'])
+        want = pairs['label'].map(nigeria_module._canon_community_unit).astype('string')
+        assert got.notna().all() and got.eq(want).all()
+
+    def test_household_numbering_is_the_files_whole_label_list(self, nigeria_module):
+        # GH #2176: numbers that no record uses too (62, 43).
+        from lsms_library.data_access import get_data_file
+        path = str(countries_root() / 'Nigeria' / '2015-16' / 'Data' / 'sect10b_harvestw3.dta')
+        with pd.read_stata(get_data_file(path), iterator=True) as reader:
+            listed = reader.value_labels()['s10bq3b']
+        card = nigeria_module.W3_PH_HOUSEHOLD_UNIT_CARD
+        assert set(card) == set(listed)
+        assert {k: v.casefold() for k, v in card.items() if 10 <= k <= 122} == {
+            k: v.split('. ', 1)[1].casefold() for k, v in listed.items() if 10 <= k <= 122}
 
     def test_derivation_inputs_join_the_served_grain(self):
         path = countries_root() / 'Nigeria' / '2015-16' / '_' / 'mapping.py'

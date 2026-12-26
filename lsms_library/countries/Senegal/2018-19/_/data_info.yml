@@ -35,6 +35,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_sen2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
   dfs:
       - df_main
@@ -190,6 +206,14 @@ shocks:
         Cope24: s14q05__24
         Cope25: s14q05__25
         Cope26: s14q05__26
+        # GH #1958 (GH #1917's rule): every shock the household reported is a row.
+        # s14q02 is the occurrence answer, s14q03 the severity rank; effects and coping
+        # follow the ranked shocks only, at most three per household (6,131 of the 7,172
+        # reported).  The rule is ../../_/senegal_shocks.py.  Vague 2's s14q04d (the
+        # cheptel) is not read: the hook refuses a vague-2 row carrying it without
+        # s14q04f, which is served, so it is never a row's only follow-up.
+        Experienced: s14q02
+        Rank: s14q03
 
 food_acquired:
     file: s07b_me_sen2018.dta
@@ -238,6 +262,8 @@ food_acquired:
         ConsumptionUnitCode: s07bq03b
         ConsumptionUnitSize: s07bq03c
         LastPurchaseQuantity: s07bq07a
+        # Read through mapping.LastPurchaseUnitCode (issue 2163): s07bq07b labels code
+        # 129 `paquet (250 g)` and s07bq03b `paquet`, and unit_match reads labels.
         LastPurchaseUnitCode: s07bq07b
         LastPurchaseUnitSize: s07bq07c
         LastPurchaseValue: s07bq08

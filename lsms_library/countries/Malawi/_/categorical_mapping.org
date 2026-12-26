@@ -118,7 +118,7 @@
 | Soyabean Flour                               | Legumes     | Pulses, Mid-β                             | Beans+            | Soyabean flour             | Soyabean flour                                   | Soyabean flour                                   | Soyabean flour                                      | Soyabean flour                                   | Soyabean flour |
 | Other Beverages                              | Other       | Coffee & Cocoa                            | Coffee            | Other beverages            | ---                                              | ---                                              | ---                                                 | ---                                              | --- |
 | Eggs                                         | Dairy       | Eggs                                      | Eggs              | Eggs                       | Eggs                                             | Eggs                                             | Eggs                                                | Eggs                                             | Eggs |
-| Other                                        | Other       | Other                                     | Other             | ---                        | Other (specify)                                  | Other (specify)                                  | Other (specify)                                     | Other (specify)                                  | --- |
+| Other                                        | Other       | Other                                     | Other             | ---                        | Other (specify)                                  | Other (specify)                                  | Other (specify)                                     | Other (specify)                                  | Other (specify) |
 | Fish Soup/Sauce                              | Fish        | Spices & Condiments                       | Spices            | ---                        | Fish Soup/Sauce                                  | Fish Soup/Sauce                                  | Fish Soup/Sauce                                     | Fish soup/sauce                                  | Fish soup/sauce |
 | Thobwa                                       | Alcohol     | Thobwa                                    | Thobwa            | Local sweet beer (thobwa)  | Thobwa                                           | Thobwa                                           | Thobwa                                              | Thobwa                                           | Thobwa |
 | Maheu                                        | Alcohol     | Maheu & Squash                            | Maheu             | ---                        | Maheu                                            | Maheu                                            | Maheu                                               | Maheu                                            | Maheu |
@@ -1036,7 +1036,7 @@
 |   28 | Fansidar                          |
 |   29 | Chitenje Cloth                    |
 |   30 | Trousers (Second-Hand)            |
-|   31 | Soft Drink (Bottle)               |
+|   31 | Soft Drinks (Coca-Cola, Fanta, Sprite, Etc.) |
 |   32 | Bottled/ Canned Beer              |
 |   33 | Cigarettes                        |
 |   34 | Battery (Dry Cell)                |

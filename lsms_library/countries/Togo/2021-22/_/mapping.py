@@ -3,6 +3,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -66,18 +69,29 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Age from the stated years, else from the birth date and the interview date.
 
     s01q04a is filled on 2,719 of 28,815 members and s01q03c on the other 26,096,
     with no sentinel in either in this wave.
     '''
-    def age(row):
-        stated, d, m, y = row['Age']
-        return tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                 interview_date=row['interview_date'], interview_year=2021)
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop('interview_date', axis='columns')
 
 
@@ -113,31 +127,85 @@ COPING_LABELS = {
 _RANK = {'Première stratégie': 0, 'Deuxième strategie': 1, 'Troisième stratégie': 2}
 
 
+# GH #1731: option 25's inferred position is the shared EHCVM rule, registered as
+# Benin's, Guinea-Bissau's, Mali's and Niger's (ruling 2026-11-13, "Keep slot,
+# registered"), not this hook's own first-empty-slot copy.
+from lsms_library.ehcvm import (  # noqa: E402
+    coping_autre_rank_key as _coping_autre_rank_key,
+    derive_coping_autre_rank as _derive_coping_autre_rank,
+    inputs_coping_autre_rank as _inputs_coping_autre_rank,
+)
+
+#: GH #1731: the inferred option-25 position, where it sits beside a ranked strategy.
+CODE25_RANK_DERIVATION = _coping_autre_rank_key('Togo')
+
+
+def inputs_shocks_code25_rank(wave='2021-22'):
+    """Registry `inputs`: the raw s14bq05__1..26 of the rows the shocks hook stamps."""
+    return _inputs_coping_autre_rank('Togo', wave)
+
+
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/togo_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'togo_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'togo_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non,
     where 2018's s14q05__N held an indicator.
 
     Column 25, "Autre strategie", is the exception: 25 of the 26 columns carry the
-    `strategie` label set and this one `nonoui`, so it says Oui with no rank.  It goes
-    in the first empty slot; all 26 of its rows name no other strategy.
+    `strategie` label set and this one `nonoui`, so it says Oui with no rank.  It
+    takes the least rank no ranked strategy holds (`ehcvm.derive_coping_autre_rank`,
+    GH #1731), which is the first empty slot; a fourth strategy has no slot.  Beside
+    a ranked strategy the position is inferred and the row carries
+    `Togo::shocks::code25-rank-inferred`; alone it is the household's only answer
+    and carries no key.  In the release all 26 of its rows name no other strategy,
+    so no row carries the key.  Each ranked strategy keeps its own slot, as before.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     '''
+    df = _mark_coping_grid(df)
     cope = [c for c in df.columns if c.startswith('Cope')]
     how = {0: [], 1: [], 2: []}
+    derivation = []
     for _, row in df[cope].iterrows():
         ranked = [np.nan, np.nan, np.nan]
         for c in cope:
             rank = _RANK.get(row[c])
             if rank is not None:
                 ranked[rank] = COPING_LABELS[int(c.replace('Cope', ''))]
-        if row['Cope25'] == 'Oui':
-            empty = next((k for k in range(3) if pd.isna(ranked[k])), None)
-            if empty is not None:
-                ranked[empty] = COPING_LABELS[25]
+        held = {k + 1 for k in range(3) if not pd.isna(ranked[k])}
+        autre = row['Cope25'] == 'Oui'
+        # GH #1731: beside a ranked strategy the position is inferred, and the
+        # row carries the registered key.  Alone, option 25 is not in doubt.
+        derivation.append(CODE25_RANK_DERIVATION if (autre and held) else pd.NA)
+        if autre:
+            rank = _derive_coping_autre_rank(held)
+            if rank <= 3:
+                ranked[rank - 1] = COPING_LABELS[25]
         for k in range(3):
             how[k].append(ranked[k])
     for k in range(3):
         df[f'HowCoped{k}'] = how[k]
-    return df.drop(columns=cope)
+    # Written only where a row carries the key, as Mali's hook does: a column NA
+    # on every row fails the all-null checks (PR #2172 review).
+    if any(not pd.isna(d) for d in derivation):
+        df['Derivation'] = pd.array(derivation, dtype='string')
+    return _experienced_shocks(df.drop(columns=cope))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -148,6 +216,7 @@ def food_security(df):
     '''FIES_score: the count of True among the 8 items, NA where all 8 are missing.'''
     items = df[FIES_ITEMS]
     score = items.sum(axis=1, skipna=True).where(~items.isna().all(axis=1), other=pd.NA)
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 
@@ -572,3 +641,41 @@ def inputs_harvest_to_date(wave):
     src = src[src['s16cq11'].astype('string').str.strip().eq('Non') & src['s16cq16a'].notna()]
     return src[['t', 'i', 'crop', 's16cq02', 's16cq03', 's16cq11', 's16cq12', 's16cq16a',
                 's16cq16b']].set_index(['t', 'i', 'crop'])
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Togo::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    NamedUnknownTotal as _NamedUnknownTotal,
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: Ruling (2) of 2026-12-23 (GH #2343): this one line is unknown BY NAME.  No other 99 is.
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = (_NamedUnknownTotal(
+    grappe=310, menage=2, input_code=1, recorded=99.0,
+    reason=('named exception, ruling @ligon 2026-12-23 (GH #2343, item 2): an animal-waste '
+            'total of 99 kg beside four plots all coded 98 at 16A.24; 99 is not the printed '
+            'code, so the rule does not reach it')),)
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Togo'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_tgo2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_tgo2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(labels).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)

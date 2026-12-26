@@ -148,18 +148,17 @@ _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
 def food_security(df):
     '''Compute FIES_score from the 8 FAO FIES experience items.
 
-    EHCVM §8A items s08aq01..s08aq08 have already been mapped to the 8
-    canonical bool columns by the YAML ``mapping:`` blocks (Oui->True,
-    Non->False, everything else->NaN).  FIES_score is the row-wise count
-    of True across those 8 items.  Per the canonical contract it is NaN
-    only when ALL 8 items are NaN; otherwise NaN items count as 0 (not
-    affirmative).
+    The §8A YAML maps Oui and Non to booleans. The same binary responses
+    used to count yes answers populate the nullable item columns. Other
+    responses are missing, including any residual nonresponse labels.
+    The score is missing only when there are no binary responses.
     '''
     items = df[_FIES_ITEMS].apply(lambda c: c.map({True: 1, False: 0}))
     score = items.sum(axis=1, skipna=True)
     all_na = items.isna().all(axis=1)
     score = score.where(~all_na, np.nan)
     df = df.copy()
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 
@@ -191,6 +190,23 @@ def Age(value):
     return list(value)
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # -1 in the stated age is no answer; age_handler then uses the birth date.
+    if pd.notna(stated) and int(float(stated)) < 0:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Recover Age from date-of-birth components when s01q04a is null.
@@ -199,15 +215,7 @@ def household_roster(df):
     CotedIvoire s01q03b is an integer month (1-12) — no month_map needed.
     DOB columns use true NaN (no sentinel), so no additional sentinel handling required.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # Pass None for negative sentinel values so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
-        result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-                                   interview_date=x["interview_date"], interview_year=2018)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 
@@ -248,6 +256,21 @@ COPING_LABELS = {
 }
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/cotedivoire_shocks.py``), loaded by path as the
+# other EHCVM countries' wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# coping set (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
@@ -256,5 +279,12 @@ def shocks(df):
     2026-11-12): the set only, ehcvm.coping_set_from_grid, which says which
     cell values count as chosen.  The hook this replaces listed options in code
     order and dropped HowCoped2 when it was all-null.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household
+    reported is a row, with Experienced and Rank (s14q03).  The grid is marked
+    first: a grid answered with nothing chosen has no coping set, yet it is a
+    follow-up (ruling 2026-12-11, item 4).  s14q04d (the cheptel, in both
+    vagues here) is read as _fu_livestock, evidence only.
     """
-    return _coping_set_from_grid(df, COPING_LABELS, country="CotedIvoire")
+    return _experienced_shocks(
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="CotedIvoire"))

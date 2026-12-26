@@ -1,7 +1,9 @@
 # Formatting Functions for Togo 2018
 import pandas as pd
-import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -215,15 +217,37 @@ def _food_effects_by_vague(df):
     return df
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/togo_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'togo_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the coping
+# set (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'togo_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     """The coping SET from the s14q05__N grid; HowCoped0..2 NA (GH #1562).
 
     The grid records which strategies were chosen, not their order (ruling
     2026-11-12), so the set only: ehcvm.coping_set_from_grid, which says which
-    cell values count as chosen.
+    cell values count as chosen.  Then the GH #1917 occurrence rule (GH #1958):
+    every shock the household reported is a row, with Experienced and Rank
+    (s14q03).  The grid is marked first: a grid answered with nothing chosen has
+    no coping set, yet it is a follow-up (ruling 2026-12-11, item 4).  Vague 2's
+    s14q04d (the cheptel) is not served, and needs no mark: a vague-2 row
+    carrying it without s14q04f is refused by _food_effects_by_vague, and
+    s14q04f is served.
     """
     df = _food_effects_by_vague(df)
-    return _coping_set_from_grid(df, COPING_LABELS, country="Togo")
+    return _experienced_shocks(
+        _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="Togo"))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -236,15 +260,33 @@ def food_security(df):
     The 8 experience items (Worried..WholeDay) arrive as booleans
     (Oui->True, Non->False, Ne sait pas / Refus -> NaN) from the YAML
     `mapping:` blocks.  FIES_score is the row-wise count of True items
-    (0-8); it is NaN only when ALL 8 items are NaN (the FIES module was
-    not administered to that household).
+    (0–8). It is missing only when all eight items are missing, including
+    households that refused or answered “Ne sait pas” throughout.
     '''
     items = df[FIES_ITEMS]
     score = items.sum(axis=1, skipna=True)
     all_na = items.isna().all(axis=1)
     score = score.where(~all_na, other=pd.NA)
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # -1 in the stated age is no answer; age_handler then uses the birth date.
+    if pd.notna(stated) and int(float(stated)) < 0:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
 
 
 def household_roster(df):
@@ -260,14 +302,7 @@ def household_roster(df):
     Togo s01q03b is a numeric integer month (1-12), not French text — no month_map needed.
     DOB columns use true NaN (no 9999 sentinel), so no additional sentinel handling required.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # -1 is a sentinel for missing age; pass None so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
-        return tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-                                 interview_date=x["interview_date"], interview_year=2018)
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 

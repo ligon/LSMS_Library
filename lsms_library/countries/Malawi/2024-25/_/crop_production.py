@@ -3,6 +3,7 @@
 Use the IHS6 interview for shared refreshment households and keep the
 distinct retained IHPS interviews. Dry season is not served. Only Q sales
 enter the same-unit wildcard ladder; I sales remain Farm-level.
+Module G's ag_g13_1 is served as Value_harvested, as entered (GH #2011).
 See ledger 1724-malawi-2024-perennial-reconstruction, secs. 2-5.
 """
 import sys
@@ -15,7 +16,7 @@ sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
-                    assemble_crop_production)
+                    assemble_crop_production, p_condition_labels)
 
 
 WAVE = '2024-25'
@@ -45,6 +46,7 @@ def _harvest(frame):
         frame, hhid='hhid', plotkey='plotkey', cropcode='crop_code',
         qty='ag_g13a', unit='ag_g13b', condition='ag_g13c', plant_m='ag_g05a',
         plant_y='ag_g05b', harv_m='ag_g12b', intercrop='ag_g01', t=WAVE,
+        value='ag_g13_1',
     )
     out = _label_modern_crops(out)
     if len(out) != len(frame) or out['crop'].isna().any():
@@ -72,7 +74,8 @@ def _sales(frame):
     if len(farm) != len(frame):
         raise ValueError('Malawi 2024-25 crop_production lost a positive I record')
     farm = _label_modern_crops(farm)
-    return farm.assign(t=WAVE, Derivation=pd.Series(pd.NA, index=farm.index, dtype='string'))
+    none = pd.Series(pd.NA, index=farm.index, dtype='string')
+    return farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none)
 
 
 def build_crop_production():
@@ -105,7 +108,10 @@ def build_crop_production():
     pn_p = get_dataframe('../Data/Panel/ag_mod_p_24.dta', convert_categoricals=False)
     xs_q = get_dataframe('../Data/Cross_Sectional/ag_mod_q.dta', convert_categoricals=False)
     pn_q = get_dataframe('../Data/Panel/ag_mod_q_24.dta', convert_categoricals=False)
-    tree_harvest, tree_sales, _ = _crop_2024_perennial_pieces(xs_p, pn_p, xs_q, pn_q, covers)
+    tree_harvest, tree_sales, _ = _crop_2024_perennial_pieces(
+        xs_p, pn_p, xs_q, pn_q, covers,
+        (p_condition_labels('../Data/Cross_Sectional/ag_mod_p.dta'),
+         p_condition_labels('../Data/Panel/ag_mod_p_24.dta')))
     if any(not piece.empty for piece in [*tree_harvest, *tree_sales]):
         tree = assemble_crop_production(WAVE, tree_harvest, tree_sales,
                                         attach_other_unit_sales=False,

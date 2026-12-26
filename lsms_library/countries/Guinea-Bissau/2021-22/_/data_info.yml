@@ -62,6 +62,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_gnb2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 household_roster:
     # Everyone s01 lists: it lists the 2018-19 roster again and asks of each person
     # whether they are still a member (s01q00aa).  The 341 who are not are SERVED with
@@ -138,10 +154,10 @@ shocks:
     # s14a is the COVID-19 module; s14b is the module 2018-19 called s14.  The
     # consequence labels are 2018-19's Portuguese ones; the coping columns hold the
     # French ranks `Première / Deuxième / Troisième stratégie` or `Non`, where 2018-19's
-    # held indicators, except column 25 (`nonoui`): see mapping.shocks.  The framework
-    # drops the rows with no follow-up: 4,417 of the 10,842 reported shocks are served,
-    # because the instrument asks follow-ups only of some (as Benin, Togo), so a
-    # cross-wave incidence on this table reads as a false fall.
+    # held indicators, except column 25 (`nonoui`): see mapping.shocks.  Every reported
+    # shock is a row (GH #1958, GH #1917's rule): all 10,842, of which 4,417 carry
+    # effects and coping; the others carry Experienced and their month and year only.
+    # Until 2026-12-18 the framework dropped those 6,425.
     file: s14b_me_gnb2021.dta
     idxvars:
         i:
@@ -214,6 +230,18 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1958 (GH #1917's rule): every shock the household reported is a row.
+        # s14bq02 is the occurrence answer, s14bq03a the month and s14bq03b the year of
+        # the shock; effects and coping follow only some.  The rule is
+        # ../../_/guinea_bissau_shocks.py.
+        Experienced: s14bq02
+        Month: s14bq03a
+        Year: s14bq03b
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a followed-up shock and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 
 

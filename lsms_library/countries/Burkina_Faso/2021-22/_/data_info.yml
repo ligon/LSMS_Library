@@ -67,6 +67,30 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    # The panel half and the cross-section, as `sample` reads them: the
+    # cross-section's `i` is CS_-prefixed (burkina_faso.cs_i, GH #1276).
+    file:
+        - Panel/ehcvm_welfare_2b_bfa2021.dta
+        - Cross_Section/ehcvm_welfare_2b_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 household_roster:
     # Everyone s01 lists.  The panel s01 lists the 2018-19 roster again and asks of each
     # person whether they are still a member (s01q00aa): the 4,161 who are not (1,733
@@ -341,6 +365,9 @@ assets:
         j: s12q01
     myvars:
         Quantity: s12q03
+        # GH #2058. Years of possession in both components: 9,999 is decoded
+        # at the read (GH #1983, Burkina_Faso/_/missing_codes.yml).  Keep the
+        # unresolved -1 responses and handle the two amounts independently.
         Age: s12q07
         Value: s12q09
         Purchase Price: s12q08
@@ -403,6 +430,8 @@ food_acquired:
         ConsumptionUnitCode: s07bq03b
         ConsumptionUnitSize: s07bq03c
         LastPurchaseQuantity: s07bq07a
+        # Read through mapping.LastPurchaseUnitCode (issue 1965): the two unit
+        # variables spell codes 136 and 138 differently, and unit_match reads labels.
         LastPurchaseUnitCode: s07bq07b
         LastPurchaseUnitSize: s07bq07c
         LastPurchaseValue: s07bq08
@@ -588,3 +617,36 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of the
+# PANEL's s16d (the cross-section's is not wired, as crop_production's is not).  Built
+# by mapping.py's crop_disposition hook from crop_production's own reads and decoders;
+# the read below declares the file, so its DVC sidecar is in this table's input hash.
+crop_disposition:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook (_raw_crop_frames builds the crop and unit code tables from
+    # both files), not by the grabber; declared so its sidecar is hashed too.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01
+
+# GH #2209: what the household plans to sell from its stock, and the unit price it
+# expects (16D.12 to 16D.18, by household and crop, panel only).  Built by mapping.py's planned_crop_sales hook, which
+# reads the file itself with and without value labels; the read below declares the file,
+# so its DVC sidecar is in this table's input hash, and the hook checks the row count.
+planned_crop_sales:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook too (crop and unit code tables); declared so its sidecar is hashed.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

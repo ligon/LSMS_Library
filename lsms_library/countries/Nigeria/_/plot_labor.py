@@ -9,12 +9,16 @@ is the construct NGA_GHS{1..5}.do reads then collapses to the household
 totals total_labor_days / total_family_labor_days / total_hired_labor_days
 / hired_labor_value.  We keep the PRE-collapse per-(plot, source) rows.
 
-Stores REPORTED item-level fields ONLY:
+Stores reported item-level fields and the keys that explain them:
   PersonDays  reported person-days of that source on the plot
-              (family = Sigma slots #workers*days; hired/other = Sigma
-              man/woman/child #*days; mirrors the WB per-group products
-              BEFORE the rowtotal/total collapse).
-  Wage        cash paid to hired labor = Sigma man/woman/child of
+              (family = Sigma member slots weeks * days per week, W4 the
+              member's days; hired = Sigma man/woman/child #workers*days;
+              other = their days, W4 #workers*days; mirrors the WB per-group
+              products BEFORE the rowtotal/total collapse).
+  Derivation  the registry key of that construction (GH #2142), plus
+              the shorter reporting window where it applies in W5.
+  Wage        pay of hired labor (W5: with the estimated value of
+              pay in kind) = Sigma man/woman/child of
               (reported daily wage * hired days).  NaN for family/other.
 NO total_labor_days / total_family_labor_days / total_hired_labor_days /
 hired_labor_value -- those are SUM / median-wage transformations over
@@ -33,11 +37,15 @@ Per-wave source structure:
   W3 2015-16  secta2_harvestw3   wide sa2q* (same scheme as W1).
   W4 2018-19  secta2a_harvestw4  long family roster (sa2aq1b days);
               secta2b_harvestw4  plot-level hired/other (sa2bq* scheme).
-  W5 2023-24  secta2a_harvestw5  long family roster (sa2aq* differs --
-              sa2aq1/2/3, NOT sa2aq1b); secta2b_harvestw5 (sa2bq*_N
-              indexed).  W5's secta2 variable scheme diverges sharply from
-              W4 and from the W5 .do (which still references W4 names), so
-              W5 plot_labor is left to a follow-up -- documented partial.
+  W5 2023-24  secta2b_harvestw5  plot-level hired block (sa2bq*_N, N = men,
+              women, children), HIRED rows only (GH #2005).  The family
+              file (secta2a_harvestw5) records days per WEEK and no number
+              of weeks, so it gives no total and is never read here.  The
+              exchange block (sa2bq7-sa2bq11) is released only for plots that
+              also hired.  A W5 plot total is therefore hired labour alone.
+              secta1_harvestw5 says from which date each plot's days are
+              counted, and secta_harvestw5 when the planting visit was
+              (nigeria.derive_w5_hired_labor).
 
 PP-round plot labor (sect11c1_planting{wN}, W2-W5) is NOT included: it is
 a second round of the same source on the same plot; folding it onto the
@@ -50,7 +58,8 @@ import pandas as pd
 
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
-from nigeria import (PH_QUARTER, plot_labor_wide, plot_labor_split)
+from nigeria import (PH_QUARTER, derive_w5_hired_labor, plot_labor_wide,
+                     plot_labor_split)
 
 pieces = []
 
@@ -81,13 +90,17 @@ hire = get_dataframe('../2018-19/Data/secta2b_harvestw4.dta',
 pieces.append(plot_labor_split(t, fam, hire))
 
 # ----------------------------- W5 2023-24 -----------------------------
-# secta2a_harvestw5 / secta2b_harvestw5 use a divergent variable scheme
-# (sa2aq1/2/3, sa2bq*_N) that neither the W4 helper nor the W5 .do (which
-# references W4-style names) can read faithfully.  Left as a documented
-# partial; the four earlier waves are wired.
+hire = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Agriculture/secta2b_harvestw5.dta',
+                     convert_categoricals=False)
+roster = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Agriculture/secta1_harvestw5.dta',
+                       convert_categoricals=False)
+cover = get_dataframe('../2023-24/Data/Post Harvest Wave 5/Household/secta_harvestw5.dta',
+                      convert_categoricals=False)
+pieces.append(derive_w5_hired_labor(hire, roster, cover))
 
 # ----------------------------- combine -------------------------------
 df = pd.concat(pieces, axis=0)
 df = df.sort_index()
+df['Derivation'] = df['Derivation'].astype('string')
 
 to_parquet(df, country_script_output('../var/plot_labor.parquet', sys.argv))

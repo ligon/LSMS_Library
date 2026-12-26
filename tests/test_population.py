@@ -137,6 +137,65 @@ class TestConfigRoundTrip:
         assert population_records("NoSuchCountry") == {}
 
 
+class TestPromotionRoundTrip:
+    """A re-run of the promote script reproduces every committed file (issue 1969).
+
+    ``scripts/promote_population_records.py`` rewrites every country's
+    ``population.yml`` from ``slurm_logs/POPULATION_STATEMENTS_2026-07-21.org``.
+    Niger 2021-22's record was reconciled by hand in the config file (GH #1134,
+    ``ea2deddc8``), so the next run of the script for any country would have
+    reverted it, silently.  The revision now lives in the source document, and
+    this test fails the moment a committed file and the document disagree.
+    """
+
+    @staticmethod
+    def _promote():
+        import importlib.util
+        from pathlib import Path
+
+        script = (Path(__file__).resolve().parent.parent
+                  / "scripts" / "promote_population_records.py")
+        if not script.exists():
+            pytest.skip("promote script not shipped (installed package)")
+        spec = importlib.util.spec_from_file_location("_promote_population", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_build_and_render_reproduce_every_committed_population_yml(self):
+        from lsms_library.paths import countries_root
+
+        promote = self._promote()
+        root = countries_root()
+        # A country module that fails to import would resolve its waves from
+        # another rung; say so directly rather than as a text diff.
+        broken = [d.name for d in sorted(root.iterdir())
+                  if (d / "_" / f"{d.name.lower()}.py").exists()
+                  and promote._load_country_module(d) is None]
+        assert not broken, f"country modules failed to import: {broken}"
+
+        per_country, unplaced = promote.build(root)
+        assert unplaced == []
+        committed = sorted(p.parent.parent.name
+                           for p in root.glob("*/_/population.yml"))
+        assert sorted(per_country) == committed
+        differ = [c for c, recs in sorted(per_country.items())
+                  if (root / c / "_" / "population.yml").read_text(encoding="utf-8")
+                  != promote.render(c, recs)]
+        assert not differ, (
+            f"a re-run of scripts/promote_population_records.py would rewrite "
+            f"{differ}; revise slurm_logs/POPULATION_STATEMENTS_2026-07-21.org "
+            f"instead of the config file")
+
+    def test_niger_2021_22_keeps_its_gh_1134_reconciliation(self):
+        """The record that motivated the test, read through the library."""
+        niger = population_records("Niger")["2021-22"]
+        assert "GH #1134" in niger.record_source
+        assert "Bosso (Diffa)" in niger.exclusions
+        assert niger.universe_tag == "national-claimed"
+        assert niger.confidence == "low"
+
+
 # ---------------------------------------------------------------------------
 # 3. the warn-time collapse
 # ---------------------------------------------------------------------------

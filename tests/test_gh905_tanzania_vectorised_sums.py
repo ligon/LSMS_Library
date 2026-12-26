@@ -77,6 +77,11 @@ def source_case(kind, *, wave='2020-21'):
     ]])
     if wave == '2020-21':
         raw['ag3a_72c_1'] = [2, 3, pd.NA, pd.NA, 7]
+        # The three family task gates the Y5 file carries beside its day
+        # slots, unanswered here; a frame with day slots and no gates is
+        # refused (review of PR 2200, F1).
+        for gate in ('ag3a_72a', 'ag3a_72e', 'ag3a_72i'):
+            raw[gate] = float('nan')
     else:
         raw['ag3a_72b_1'] = [100, 200, 300, 400, 500]  # roster IDs, never days
     return (wave, raw, dict(hhid='hhid', plot='plot'))
@@ -158,15 +163,16 @@ def test_livestock_values_all_na_and_owned_filter_survive(helper):
 @pytest.mark.parametrize('wave', ['2019-20', '2020-21'])
 def test_labor_values_and_wave_specific_family_source_survive(helper, wave):
     out = build(helper, 'plot_labor', wave)
-    assert list(out.columns) == helper.PLOT_LABOR_COLUMNS
+    # GH #2115 / #2142: Derivation follows the two reported columns.
+    assert list(out.columns) == helper.PLOT_LABOR_COLUMNS + ['Derivation']
     assert list(out.index.names) == ['t', 'i', 'plot_id', 'source']
-    assert out.dtypes.astype(str).tolist() == ['Float64'] * 2
+    assert out.dtypes.astype(str).tolist() == ['Float64'] * 2 + ['string']
     hired = out.xs('hired', level='source')
     np.testing.assert_array_max_ulp(
         [hired.xs('1', level='i')['PersonDays'].iloc[0]], [0.3], maxulp=4)
     assert hired.xs('1', level='i')['Wage'].tolist() == [30]
     assert hired.xs('2', level='i').isna().all().all()
-    assert hired.xs('3', level='i').iloc[0].tolist() == [0, 0]
+    assert hired.xs('3', level='i').iloc[0].tolist() == [0, 0, '::plot_labor::gate-zero']
     if wave == '2019-20':
         assert set(out.index.get_level_values('source')) == {'hired'}
     else:

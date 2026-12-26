@@ -6,22 +6,24 @@ Waves:
   - 2018-19
   - 2021-22
 
-# GH #1831: positive EHCVM leaves; ECVMA absences apply only in mixed publication.
+# GH #1831: reviewed physical plot leaves.  The ECVMA visits build from
+# Section 1 since GH #2187 (2026-12-21), so no plot_features visit is absent.
 Independent Wave Leaves:
   plot_features:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
+      "2011-12": "e26920cbe3b8f88fca43797c0b0dfae12808db1a0082a3f967a9d58e73996107"
+      "2014-15": "ba5773659c9b0072f20a8580a5e116c68d693cc18f80ac5d433a80cf6dbc1c3c"
       "2018-19": "8056fd228e38b3f0980258c11ad0b3c5184d52474eba941a7508aebb4380daf2"
       "2021-22": "cfb2d41ed96623f17d648364d92294c6549bb21dcf18206935b4aa10745a4fe5"
-    absent_physical_waves: ["2011-12", "2014-15"]
   # GH #1742: exact ordinary physical Wave producers, not the Country compiler.
   plot_inputs:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "9dab1239f19287abbd6e5841beca6c415b8483941c28bf953f49e99bbcf04b5a"
-      "2014-15": "bba21088c411a7ee10c0a9554c763d8b7b6a385d3e060925bb2a2993fa23b98f"
-      "2018-19": "ade0a1899404cbd7b579501924e2efd06169f72093a37542f79329f7f7dfe670"
-      "2021-22": "f2b027e214a047eaff1cb9ad807cd4297ad6affc3b8329d615822888c23c64f3"
+      "2011-12": "6174332b7257aaf19de931669cbc9967815512c5b8c9e426cd48d8fe561aa396"
+      "2014-15": "6269afa11f14b5c8601919f6f68cd4f6e4952734691ad18238a9a81401300a64"
+      "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
+      "2021-22": "0a88843a641e236753e1b393d8550a0dc6dd2c35c0d7ec21302602b98802d2ae"
 
 Data Scheme:
   sample:
@@ -31,6 +33,18 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+
+  # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
+  # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and
+  # consumption(harmonised=True) are documented there.  Not monetary: the
+  # unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
 
   cluster_features:
     index: (t, v)
@@ -56,16 +70,10 @@ Data Scheme:
   panel_ids: !make
 
   food_acquired:
-    # Canonical post-2026-05-05 (GH #169): s axis carries acquisition
-    # source (purchased / produced / inkind / other).  Niger declares
-    # food_acquired in EHCVM 2018-19 and 2021-22 only; older waves
-    # (2011-12, 2014-15) have no food_acquired block in their
-    # data_info.yml so they are silent at runtime.  Each EHCVM wave's
-    # mapping.py imports food_acquired_to_canonical as food_acquired
-    # to reshape the wide-form (Quantity-total, Produced-subset,
-    # Expenditure) into long-form on s.  `visit` (vague) is dropped:
-    # in EHCVM it's a sample split, not a repeated measure.
-    index: (t, v, i, j, u, s)
+    # ECVMA asks all three source blocks twice (GH #1997). EHCVM
+    # asks once, so visit=1 there regardless of sample split (vague).
+    # See CONTENTS.org for missing second passages and period scaling.
+    index: (t, v, i, j, u, s, visit)
     Quantity: float
     Expenditure: float
 
@@ -168,9 +176,12 @@ Data Scheme:
   plot_features:
     # Lasting parcel-level characteristics from the EHCVM agriculture
     # module s16a (GH #167; Niger is an EHCVM sibling of the Mali
-    # reference, PR #284).  EHCVM waves only: 2018-19 and 2021-22.  The
-    # pre-EHCVM ECVMA waves (2011-12, 2014-15) use a different
-    # instrument and are deferred.  plot_id = "{field_no}_{parcel_no}".
+    # reference, PR #284), 2018-19 and 2021-22.  The ECVMA waves (2011-12,
+    # 2014-15) serve Section 1's parcel areas under the same rule (GH #2187,
+    # ruling 2026-12-21; niger.py:plot_features_for_ecvma), and its tenure,
+    # land document, soil and water source through each wave's own code
+    # maps (second ruling, 2026-12-21); SoilFertility is NA there (not asked).
+    # plot_id = "{field_no}_{parcel_no}".
     # NIGER-SPECIFIC: 2021-22 s16aq10 adds code 7 (Co-propriétaire) ->
     # owned.  Latitude / Longitude are NOT emitted — EHCVM s16a has no
     # decimal-degree parcel GPS (s16aq47 is an area, not a coordinate);
@@ -198,6 +209,90 @@ Data Scheme:
     Area: float
     AreaUnit: str
     AreaSelfReported: float
+    # GH #2187 (ruling 2026-12-21): the GPS reading alone, hectares (NA where
+    # the parcel is not flagged measured, the reading is 0 or a decoded code,
+    # or the clamp rejects it), and the "was the parcel measured" flag
+    # (2011-12 as01q13, 2014-15 AS01Q11, code 9 NA; EHCVM s16aq45).  All
+    # four waves; declared for Niger only, optional.
+    MeasuredArea:
+      type: float
+      optional: true
+    GPSMeasured:
+      type: bool
+      optional: true
+    # GH #2364 (ruling 2026-12-23): 2011-12 and 2014-15.  The registry key of the ten
+    # 2011-12 parcels whose Area is the second visit's figure is in derivations.yml.
+    AreaCheck:
+      type: str
+      optional: true
+    # GH #2361, #2362, #2363: Section 1 and 2A answers of the first visit and
+    # the second visit's parcel roster, ECVMA waves (2011-12, 2014-15) only, NA
+    # in the EHCVM waves.  Wording, routing and codes: Niger/_/CONTENTS.org,
+    # 2026-12-23; builder niger.py:ecvma_parcel_answers.  The second visit's
+    # GPS area is mostly a COPY of the first visit's, not a second measurement.
+    CurrentUse:
+      type: str
+      optional: true
+    NonUseReason:
+      type: str
+      optional: true
+    RainySeasonUse:
+      type: str
+      optional: true
+    RainySeasonArea:
+      type: float
+      optional: true
+    RainySeasonAreaStatus:
+      type: str
+      optional: true
+    NotMeasuredReason:
+      type: str
+      optional: true
+    DistanceFromHome:
+      type: float
+      optional: true
+    TransportMode:
+      type: str
+      optional: true
+    TravelMinutes:
+      type: float
+      optional: true
+    ParcelSalePrice:
+      type: float
+      optional: true
+    ParcelSalePriceStatus:
+      type: str
+      optional: true
+    ParcelRentalValue:
+      type: float
+      optional: true
+    ParcelRentalValueStatus:
+      type: str
+      optional: true
+    ParcelRentOrPledge:
+      type: float
+      optional: true
+    ParcelRentOrPledgeStatus:
+      type: str
+      optional: true
+    SecondVisitLink:
+      type: str
+      optional: true
+    SecondVisitGPSArea:
+      type: float
+      optional: true
+    SecondVisitGPSStatus:
+      type: str
+      optional: true
+    SecondVisitGPSComparison:
+      type: str
+      optional: true
+    SecondVisitSurveyedBefore:
+      type: str
+      optional: true
+    SecondVisitRainySeasonUse:
+      type: str
+      optional: true
     Tenure: str
     TenureSystem: str
     PlotCertificate: bool
@@ -399,9 +494,26 @@ Data Scheme:
     # EHCVM waves only (2026-11-13, ruling "Extend to all four now"):
     # Purchased / Quantity_purchased read the purchase s16bq08 / s16bq09a, and
     # the gift s16bq05 / s16bq07a, which they used to serve, rides beside it;
-    # each acquisition quantity has its own unit.  NA on the ECVMA waves.
+    # each acquisition quantity has its own unit.  Since GH #2395 2014-15 serves
+    # the purchase's unit too (AS02CQ08B); its gift is not served.
+    # 2011-12 records no unit for the quantity bought.  Its form asks for it in
+    # the unit of use, but on many lines the number written was the code of the
+    # unit (CONTENTS.org, 2026-12-24).  So NA there means NOT RECORDED: do not
+    # read it as "same unit as `u`", and do not fill it from `u`.
+    # Three keys in Derivation mark the 2011-12 answers served as missing (GH
+    # #2395, #2475; _/derivations.yml): a purchase, and a use, filed with the
+    # same numbers in both seasons stay on the dry-season row, the earlier one
+    # (84 and 80 rainy rows); a unit code is not a quantity bought (565 rows).
     Unit_purchased:
       type: str
+      optional: true
+    # What the household paid for the purchase, CFA (GH #2214, ruling U11
+    # 2026-12-21, Uganda's column): s16bq09c in the EHCVM waves.  Since GH #2395
+    # the ECVMA waves too: as02cq08b and as03cq08b (2011-12), AS02CQ08C
+    # (2014-15; AS02CQ08B there is the unit).  Served as recorded, but for the 84
+    # rows above; monetary (`currency._DEFAULT_MONETARY`).  The ECVMA labels count payments in kind.
+    Value_purchased:
+      type: float
       optional: true
     Received_as_gift:
       type: bool
@@ -558,8 +670,8 @@ Data Scheme:
     #       one categorical); the ranges don't vary across waves, so the map
     #       lives in code.  ECVMA waves only.
     #   working_age -- existing Age >= 6 flag. ECVMA uses ms01q06a/MS01Q06A.
-    #       EHCVM uses its own reported roster age or nominal survey year
-    #       minus birth year. This is not the EHCVM Section 4A filter
+    #       EHCVM uses the age household_roster serves (mapping.roster_age).
+    #       This is not the EHCVM Section 4A filter
     #       (age five and over in the published instruments; GH #1927).
     #
     # WAVE COVERAGE: the two ECVMA waves (2011-12 ecvmaind_p1p2 ms04 module;
@@ -711,3 +823,28 @@ Data Scheme:
       type: bool
       optional: true
     materialize: make
+
+  planned_crop_sales:
+    # GH #2209.  What the household plans to sell LATER from the stock it holds, and the
+    # unit price it expects.  A forecast: never add it to harvest, sales or stocks.
+    # 2018-19 asks it of each plot and crop line (s16c); 2021-22 of each household and
+    # crop (s16d), on plot_id = 'Farm-level'.  Price_expected is nominal FCFA per ONE
+    # `u`, as recorded; some look like totals (_/CONTENTS.org).  Canonical notes and the
+    # Response vocabulary: lsms_library/data_info.yml, Columns: planned_crop_sales.
+    index: (t, i, plot_id, crop)
+    Response: str
+    Quantity_planned: float
+    Quantity_response: str
+    u: str
+    u_native: str
+    condition:
+      type: str
+      optional: true
+    condition_native:
+      type: str
+      optional: true
+    Price_expected: float
+    Price_response: str
+    Stock_purpose: str
+    Reason_not_selling: str
+    source_variable: str

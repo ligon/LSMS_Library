@@ -157,7 +157,7 @@ def test_allrow_exact_inverse_including_extra_column_duplicate_index_and_typed_a
     pd.testing.assert_frame_equal(got[list(raw)], raw, check_exact=True)
     pd.testing.assert_frame_equal(got[list(raw)].isna(), raw.isna())
     for alias, source in [('Quantity', 's16bq03a'), ('Quantity_received_as_gift', 's16bq07a'),
-                          ('Quantity_purchased', 's16bq09a')]:
+                          ('Quantity_purchased', 's16bq09a'), ('Value_purchased', 's16bq09c')]:
         pd.testing.assert_series_equal(got[alias], raw[source], check_names=False, check_exact=True)
     assert type(got.attrs['record']) is AttrRecord and got.attrs == before.attrs
     got.attrs['record']['nested'].append('independent')
@@ -177,6 +177,19 @@ def test_36_own_slots_literal_tail_and_full_catchall(adapter):
     assert module.RAW_FIELDS == FIELDS
     assert module.SOURCE_MD5 == 'cc408db6055a1a78506e30260c73f9c3'
     assert module.HEADER_SHA256 == '883e269e3ee2a47c473ad347efc10ff648fb2599650277d634019e36b48c80f7'
+
+
+def test_the_check_columns_stay_boolean_beside_a_round_that_lacks_them(adapter):
+    """A plain bool became a mixed column, and the cache stores those as text ('False')."""
+    module, _ = adapter
+    rows = module.s16b_rows(all_yes(3))
+    names = [c for c in rows if c.endswith('_unlisted')]
+    assert len(names) == 7
+    earlier = pd.DataFrame({'Quantity': [1.0]})
+    joined = pd.concat([earlier, rows[['Quantity', *names]]], ignore_index=True)
+    for name in names:
+        assert joined[name].dtype == 'boolean', name
+        assert joined[name].isna().tolist() == [True, False, False, False]
 
 
 def test_all_three_unit_namespaces_have_independent_literal_oracles(adapter):
@@ -294,7 +307,7 @@ def test_full36_public_projection_preserves_each_slot_and_all_role_payloads(adap
     pd.testing.assert_frame_equal(got[list(raw)].reset_index(drop=True),
                                   raw.reset_index(drop=True), check_exact=True)
     for alias, source in [('Quantity', 's16bq03a'), ('Quantity_received_as_gift', 's16bq07a'),
-                          ('Quantity_purchased', 's16bq09a')]:
+                          ('Quantity_purchased', 's16bq09a'), ('Value_purchased', 's16bq09c')]:
         pd.testing.assert_series_equal(got[alias].reset_index(drop=True),
             raw[source].reset_index(drop=True), check_names=False, check_exact=True)
     assert got.attrs == raw.attrs and type(got.attrs['record']) is AttrRecord
@@ -326,11 +339,11 @@ def test_hollow_nonapplications_do_not_fail_selected_key_gate(adapter, answer):
 def test_selected_amounts_are_not_an_eligibility_filter(adapter, amount):
     module, kwargs = adapter
     raw = all_yes(1)
-    for name in ('s16bq03a', 's16bq07a', 's16bq09a'):
+    for name in ('s16bq03a', 's16bq07a', 's16bq09a', 's16bq09c'):
         raw[name] = np.array([amount], dtype='float64')
     got = module.s16b_plot_inputs(raw, **kwargs)
     assert len(got) == 1
-    for name in ('Quantity', 'Quantity_received_as_gift', 'Quantity_purchased'):
+    for name in ('Quantity', 'Quantity_received_as_gift', 'Quantity_purchased', 'Value_purchased'):
         assert pd.isna(got[name].iloc[0]) if pd.isna(amount) else got[name].iloc[0] == amount
 
 
@@ -423,6 +436,7 @@ def test_empty_exact_schema_and_raw_column_collision_controls(adapter):
     assert got.index.names == ['t', 'i', 'input', 'crop', 'u']
     for bad, text in [(raw.drop(columns='s16bq09c'), 'missing own source'),
                       (raw.assign(Quantity=1), 'collide with adapter aliases'),
+                      (raw.assign(Value_purchased=1), 'collide with adapter aliases'),
                       (raw.assign(input_code_native=1), 'collide with adapter aliases'),
                       (raw.assign(s16bq05=True), 'numeric native field'),
                       (raw.assign(s16bq02='Oui'), 'numeric native field'),
@@ -443,11 +457,21 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         raw['s16bq01'] = [1, 36]
     elif defect == 'missing_unit':
         raw['s16bq03b'] = pd.array([1, pd.NA], dtype='Int8')
-    reads, writes, maps = [], [], []
+    reads, writes, maps, rule = [], [], [], []
+    parcels = pd.DataFrame({'grappe': [12.0], 'menage': [3.0], 's16aq24a': [98.0]})
     def read(path, *, convert_categoricals):
-        assert path == '../Data/s16b_me_sen2021.dta' and convert_categoricals is False
+        assert path in ('../Data/s16b_me_sen2021.dta', '../Data/s16a_me_sen2021.dta')
+        assert convert_categoricals is False
         reads.append(path)
-        return deepcopy(raw)
+        return deepcopy(raw if path.endswith('s16b_me_sen2021.dta') else parcels)
+    # GH #2343: stand-ins for the shared rule (tested in test_gh2343_manure_total_98.py);
+    # here only that the driver hands it the projected frame and the s16a it read.
+    def derive(frame, s16a):
+        rule.append(('derive', deepcopy(frame), deepcopy(s16a)))
+        return pd.Series(False, index=frame.index)
+    def stamp(frame, blank, country):
+        rule.append(('stamp', country, list(blank)))
+        return frame
     def get_map(*, tablename, idxvars, **values):
         assert idxvars == 'Original Label' and values == {'Preferred Label': 'Preferred Label'}
         maps.append(tablename)
@@ -457,11 +481,16 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         writes.append(deepcopy(frame))
     build = extract(DRIVER, ['build'], {'get_dataframe': read,
         'get_categorical_mapping': get_map, 'to_parquet': write,
-        'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs})['build']
+        'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs,
+        'derive_unknown_manure_total': derive, 'stamp_unknown_manure_total': stamp})['build']
     if defect in ('none', 'tail', 'missing_unit', 'full_menu'):
         build()
         assert len(writes) == 1
         pd.testing.assert_frame_equal(writes[0], module.s16b_plot_inputs(raw, **kwargs), check_exact=True)
+        [(_, projected, s16a), (_, country, blank)] = rule
+        pd.testing.assert_frame_equal(projected, writes[0], check_exact=True)
+        pd.testing.assert_frame_equal(s16a, parcels, check_exact=True)
+        assert country == 'Senegal' and blank == [False] * len(writes[0])
         if defect == 'tail':
             assert writes[0].index.tolist()[-1] == ('2021-22', '12003', 'Seed', 'Autre semences', 'Kg')
             assert writes[0]['input_code_native'].tolist() == [1, 36]
@@ -475,8 +504,9 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
     else:
         with pytest.raises(module.S16b2021Error):
             build()
-        assert writes == []
-    assert reads == ['../Data/s16b_me_sen2021.dta']
+        assert writes == [] and rule == []
+    assert reads == ['../Data/s16b_me_sen2021.dta'] + (
+        ['../Data/s16a_me_sen2021.dta'] if writes else [])
     assert maps == ['harmonize_input', 'harmonize_seed_crop', 'u']
 
 
@@ -545,7 +575,11 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     ns = extract(ROOT / 'lsms_library/local_tools.py', ['_resolve_data_path', 'to_parquet'],
         {'pd': pd, 'Path': Path, 'inspect': inspect, 're': re,
          'countries_root': lambda: COUNTRY.parent,
-         'data_root': lambda country: tmp_path / country})
+         'data_root': lambda country: tmp_path / country,
+         # GH #1983: the write's missing-code stamp; no reads to carry here.
+         '_missing_code_audit_for': lambda fn: None,
+         # GH #2079: the launch stamp; no launch here.
+         '_wave_stamp_for': lambda fn: None})
     paths = []
     def stop_before_serialization(path):
         paths.append(Path(path))
@@ -554,7 +588,10 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
     build = extract(DRIVER, ['build'], {'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
-        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet']})['build']
+        's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],
+        # GH #2343: the organic-total rule has its own tests; here it changes nothing.
+        'derive_unknown_manure_total': lambda got, s16a: None,
+        'stamp_unknown_manure_total': lambda got, blank, country: got})['build']
     with pytest.raises(RuntimeError, match='stopped before serialization'):
         build()
     assert paths == [tmp_path / 'Senegal/2021-22/_/plot_inputs.parquet']
@@ -582,7 +619,8 @@ def test_actual_source_discovery_and_optional_registry_preserve_old_contract():
     scheme = next(value for key, value in tree.value if key.value == 'Data Scheme')
     node = next(value for key, value in scheme.value if key.value == 'plot_inputs')
     got = yaml.safe_load(yaml.serialize(node))
-    additions = {'Unit_purchased': 'str', 'Received_as_gift': 'bool',
+    # GH #2214: Value_purchased (s16bq09c, the CFA paid), optional float.
+    additions = {'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
                  'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
                  'Input_native': 'str', 'input_code_native': 'int'}
     for name, kind in additions.items():
@@ -627,8 +665,11 @@ def test_2018_production_functions_bind_the_purchase_and_keep_the_gift(adapter):
     assert got.index.tolist() == [('2018-19', '1023', 'Seed', 'Arachide', kwargs['unit_map'].get('Gramme', 'Gramme')),
         ('2018-19', '12003', 'Seed', 'Autre tubercule', kwargs['unit_map'].get('Sac', 'Sac'))]
     assert got['Quantity'].tolist() == [0, -7]
+    # GH #2214: the amount paid rides beside the purchase's quantity and unit.
     assert list(got) == ['Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-                         'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']
+                         'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift',
+                         'Unit_received_as_gift']
+    assert got['Value_purchased'].dtype == pd.Float64Dtype() and got['Value_purchased'].isna().all()
     assert got['Quantity'].dtype == pd.Float64Dtype() and got['Purchased'].dtype == pd.BooleanDtype()
     assert got['Received_as_gift'].dtype == pd.BooleanDtype()
     assert got['Quantity_received_as_gift'].dtype == pd.Float64Dtype()
@@ -638,3 +679,4 @@ def test_2018_production_functions_bind_the_purchase_and_keep_the_gift(adapter):
     assert "src['s16bq09b']" in text
     assert "received_as_gift = src['s16bq05']" in text and "srcn['s16bq07a']" in text
     assert "src['s16bq07b']" in text
+    assert "'Value_purchased':    pd.to_numeric(srcn['s16bq09c']" in text

@@ -19,6 +19,8 @@ CS_24, ihps24_refreshed, _melt_interview_dates = _leaf.load_bindings(
 ihs_component, ihps_component = _leaf.load_bindings(
     _COUNTRY_FORMATTERS / 'malawi_sample_component.py',
     callables=('ihs_component', 'ihps_component'))
+with_food_date = _leaf.load_callable(
+    _COUNTRY_FORMATTERS / '_malawi_interview_dates.py', 'with_food_date')
 experienced_shocks = _leaf.load_callable(
     _COUNTRY_FORMATTERS / 'malawi_shocks.py', 'experienced_shocks')
 
@@ -226,8 +228,13 @@ def interview_date(df):
     if not dates.reindex(list(refreshed)).reset_index(drop=True).equals(
             dates.reindex(targets).reset_index(drop=True)):
         raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh dates disagree')
+    if 'food_date' in df:
+        food = pd.Series(df['food_date'].astype('string').fillna('').array, index=ids)
+        if food.reindex(list(refreshed)).tolist() != food.reindex(targets).tolist():
+            raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh food dates disagree')
 
-    return _melt_interview_dates(df[~ids.isin(refreshed)])
+    return with_food_date(df[~ids.isin(refreshed)], _melt_interview_dates, '2024-25',
+                          format='%Y-%m-%dT%H:%M:%S', sentinels=('##N/A##',))
 
 
 def panel_ids(df):
@@ -285,3 +292,55 @@ def household_roster(df):
         raise ValueError('Malawi 2024-25 refresh and IHS6 rosters disagree on '
                          'roster answers within their shared interviews')
     return df.loc[~copy].drop(columns=cover)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expagg': ('total', 'household', 'year', 'nominal', None),
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+        'exp_cat01': ('food', 'household', 'year', 'nominal', None),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expagg': {
+        'Basis, Period, Prices': ('variable-label', 'Total nominal annual consumption per household'),
+    },
+    'rexpagg': {
+        'Basis, Period': ('variable-label', 'Total real annual consumption per household'),
+        'Prices': ('derived-from-data',
+             'rexpagg = expagg / (price_indexL / 100) exactly; the index is '
+             'labelled spatial and temporal'),
+        'PriceBase': ('variable-label',
+             'rexp_cat01: Food/Bev, real(July 2024 price) annual consumption; '
+             'price_indexL: Combined spatial-temporal price index (IHS6 '
+             'weights)'),
+    },
+    'exp_cat01': {
+        'Period, Prices': ('variable-label', 'Food/Bev, nominal annual consumption'),
+        'Basis': ('inequality',
+             'exp_cat01 <= expagg for every household. The twelve groups miss '
+             'the total by more than 0.01% for 405 households (maximum 11.2%)'),
+    },
+    'rexp_cat01': {
+        'Basis': ('inequality', 'rexp_cat01 <= rexpagg for every household'),
+        'Period, PriceBase': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
+        'Prices': ('derived-from-data',
+             'rexp_cat01 = exp_cat01 / (price_indexL / 100) exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

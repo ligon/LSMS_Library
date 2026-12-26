@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 from collections import defaultdict
+from lsms_library.labor_days import WORKERS_TIMES_DAYS, line_keys
 from lsms_library.local_tools import get_dataframe, DVCFS
 
 # Data to link household ids across waves
@@ -901,7 +902,7 @@ def crop_production(df):
 
 _LABOR_INDEX = ('t', 'i', 'plot_id', 'season', 'stage', 'source')
 _LABOR_COLUMNS = ('PersonDays', 'Hours', 'WageRateMen', 'WageRateWomen',
-                  'WageRateChildren', 'WageUnit')
+                  'WageRateChildren', 'WageUnit', 'Derivation')
 
 #: The 2013-14 / 2017-18 recall period, verbatim from Part M: "how much time
 #: you and others spent working on your farms in the last farming season"
@@ -1034,6 +1035,10 @@ def finish_labor_frame(flat, t):
     if 'WageUnit' not in flat.columns:
         flat['WageUnit'] = pd.NA
     flat['WageUnit'] = flat['WageUnit'].astype('string')
+    # GH #2142: every source is a sum of workers x days but `self`, one answer.
+    # Nothing is collapsed after this (the index is asserted unique below).
+    flat['Derivation'] = line_keys(flat['PersonDays'].notna(),
+                                   {WORKERS_TIMES_DAYS: flat['source'].ne('self')})
     out = flat.set_index(list(_LABOR_INDEX))[list(_LABOR_COLUMNS)].sort_index()
     assert len(out) > 0, f'plot_labor produced no rows for {t}'
     assert out.index.is_unique, f'Non-unique plot_labor index for {t}'
@@ -1154,3 +1159,50 @@ def later_wave_labor(stage_df, stage_col, pay_df, pay_per_stage, t,
     flat['i'] = flat['i'].astype(str)
     flat['plot_id'] = flat['plot_id'].map(format_id)
     return flat
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of ``::plot_labor::workers-times-days`` for GhanaSPS (GH #2142).
+
+    One row per plot, season and stage as each file lists them, indexed
+    ``(t, i, plot_id, season, stage)``, the worker and day cells by their
+    original names.  Each comes again as summed, ``<name>_summed``: blank
+    where the cell is a negative code (:func:`drop_labor_sentinels`).  2009-10
+    has one battery per season and stage, so its columns differ by row block.
+    """
+    from lsms_library.paths import countries_root
+    waves = ('2009-10', '2013-14', '2017-18')
+    if wave is not None and str(wave) not in waves:
+        raise KeyError(f'GhanaSPS plot_labor has no wave {wave!r}; waves: {list(waves)}')
+    root = countries_root() / 'GhanaSPS'
+    frames = []
+
+    def add(raw, cells, *index):
+        out = raw[cells].copy()
+        for col in cells:
+            out[f'{col}_summed'] = drop_labor_sentinels(raw[col])
+        out.index = pd.MultiIndex.from_arrays(
+            index, names=['t', 'i', 'plot_id', 'season', 'stage'])
+        frames.append(out)
+
+    if wave in (None, '2009-10'):
+        for stage, major, minor, major_q, minor_q in _W1_STAGE_BLOCKS:
+            for season, n, (lo, hi) in (('major', major, major_q), ('minor', minor, minor_q)):
+                raw = get_dataframe(str(root / f'2009-10/Data/S4AIX{n}.dta'),
+                                    convert_categoricals=False)
+                raw = raw[raw[f's4aix{n}_plotno'].notna()]
+                add(raw, [f's4aix_{q}{x}' for q in range(lo, hi + 1) for x in ('i', 'iii')],
+                    ['2009-10'] * len(raw), raw['hhno'].map(format_id),
+                    raw[f's4aix{n}_plotno'].map(format_id),
+                    [season] * len(raw), [stage] * len(raw))
+    cells = [c for pairs in _LATER_SOURCE_COLUMNS.values() for pair in pairs for c in pair]
+    stages = labor_stage_map()
+    for t, col in (('2013-14', 'stage'), ('2017-18', 'stagename')):
+        if wave in (None, t):
+            raw = get_dataframe(str(root / t / 'Data/04m_aglabourquestions.dta'))
+            name = raw[col].astype(str).str.strip()
+            raw, name = raw[name.ne('')], name[name.ne('')]
+            add(raw, cells, [t] * len(raw), raw['FPrimary'].astype(str),
+                raw['plotid'].map(format_id), [LABOR_SEASON_LATER] * len(raw),
+                name.map(lambda x: stages.get(x, x)))
+    return pd.concat(frames)

@@ -270,6 +270,71 @@ class TestMedianPriceRung:
         assert out['valuation_price'].iloc[-1] == pytest.approx(52.5)
 
 
+@pytest.mark.parametrize('rule', [
+    'own_price', 'median_price', ('own_price', 'median_price'),
+    ('median_price', 'own_price'),
+])
+@pytest.mark.parametrize('unit', [
+    'Unknown', ' MANQUANT ', ' Value ', 'value', '---', '', '  ', None, np.nan, pd.NA,
+])
+def test_no_price_per_missing_unit(rule, unit):
+    """GH #1984. An identical missing label cannot identify the lot size."""
+    rows = [
+        ('w', 'v', 'a', 'grain', unit, 'purchased', 1, 2),
+        ('w', 'v', 'b', 'grain', unit, 'purchased', 1, 4),
+        ('w', 'v', 'a', 'grain', unit, 'produced', 10, None),
+        ('w', 'v', 'a', 'grain', unit, 'produced', 7, 25),  # same index
+        ('w', 'v', 'a', 'grain', unit, 'inkind', None, 3),
+        ('w', 'v', 'a', 'grain', unit, 'inkind', None, None),
+        ('w', 'v', 'a', 'grain', 'basket', 'purchased', 2, 14),
+        ('w', 'v', 'a', 'grain', 'basket', 'produced', 3, None),
+    ]
+    df = _fa(rows)
+    before = df.copy(deep=True)
+    out = food_acquired_valued(df, rule)
+    pd.testing.assert_frame_equal(df, before, check_exact=True)
+    assert out.index.equals(df.index) and not df.index.is_unique
+    first = rule if isinstance(rule, str) else rule[0]
+    assert out.ValuationSource.tolist() == [
+        'reported', 'reported', 'none', 'reported',
+        'reported', 'none', 'reported', first,
+    ]
+    np.testing.assert_allclose(out.Expenditure, [2, 4, np.nan, 25, 3, np.nan, 14, 21])
+    np.testing.assert_allclose(out.valuation_price, [np.nan] * 7 + [7])
+    counts = out.attrs['valuation_sources']
+    assert counts['candidates'] == 3
+    assert counts['candidates_without_unit'] == counts['candidates_without_quantity'] == 1
+    assert counts['purchases_without_unit'] == 2
+    assert sum(counts[s] for s in VALUATION_SOURCES) == len(rows)
+
+
+def test_only_finite_positive_pairs_supply_a_price():
+    df = _fa([
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 2, 8),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 1, -2),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', np.inf, 3),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', None, 5),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', np.inf, None),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', 10, None),
+    ])
+    for rule in ('own_price', 'median_price'):
+        out = food_acquired_valued(df, rule)
+        np.testing.assert_allclose(out.Expenditure, [8, -2, 3, 5, np.nan, 40])
+        assert out.attrs['valuation_sources']['candidates_without_quantity'] == 1
+
+
+def test_unit_eligibility_with_a_column_and_duplicate_labels():
+    df = _fa([
+        ('w', 'v', 'a', 'grain', 'Unknown', 'purchased', 1, 2),
+        ('w', 'v', 'a', 'grain', 'Unknown', 'inkind', 10, None),
+        ('w', 'v', 'a', 'grain', 'kg', 'purchased', 2, 20),
+        ('w', 'v', 'a', 'grain', 'kg', 'inkind', 10, None),
+    ]).reset_index('u')
+    df['u'] = df['u'].astype('category')
+    out = food_acquired_valued(df, ('own_price', 'median_price'))
+    np.testing.assert_allclose(out.Expenditure, [2, np.nan, 20, 100])
+
+
 class TestProvenance:
     def test_sources_partition_the_input(self):
         out = food_acquired_valued(_corpus(), ('own_price', 'median_price'),
@@ -455,6 +520,7 @@ class TestDegradedLadder:
                                  threshold=4)
 
     def test_country_path_survives_no_cluster_features(self):
+        """An absent source degrades the ladder (GH #2157)."""
         from lsms_library.country import Country
 
         class _Stub(Country):
@@ -462,10 +528,111 @@ class TestDegradedLadder:
                 self.name = 'Nowhere'
 
             def cluster_features(self, waves=None):
-                raise RuntimeError('no such table')
+                raise FileNotFoundError('no such table')
 
         with pytest.warns(ValuationLadderWarning, match='unavailable'):
             assert _Stub()._valuation_geo() is None
+
+    @pytest.mark.parametrize('exc', [RuntimeError('a failed build'), KeyError('Region'),
+                                     ValueError('strict')])
+    def test_a_refusal_from_cluster_features_propagates(self, exc):
+        """GH #2157: a failure must not read as a coarser price."""
+        from lsms_library.country import Country
+
+        class _Stub(Country):
+            def __init__(self):
+                self.name = 'Nowhere'
+
+            def cluster_features(self, waves=None):
+                raise exc
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', ValuationLadderWarning)
+            with pytest.raises(type(exc)):
+                _Stub()._valuation_geo()
+
+    def test_an_undeclared_cluster_features_degrades_and_a_declared_one_raises(self):
+        """``__getattr__`` raises AttributeError for a table the country does not
+        declare (GhanaSPS, Panama): that is an absence.  An AttributeError from a
+        country that DOES declare it is a bug in the build, and propagates."""
+        from lsms_library.country import Country
+
+        def stub(declared):
+            class _Stub(Country):
+                def __init__(self):
+                    self.name = 'Nowhere'
+
+                @property
+                def data_scheme(self):
+                    return ['food_acquired'] + (['cluster_features'] if declared else [])
+
+                def cluster_features(self, waves=None):
+                    raise AttributeError('cluster_features')
+            return _Stub()
+
+        with pytest.warns(ValuationLadderWarning, match='unavailable'):
+            assert stub(False)._valuation_geo() is None
+        with pytest.raises(AttributeError):
+            stub(True)._valuation_geo()
+
+    @staticmethod
+    def _stub(fail=False):
+        from lsms_library.country import Country
+
+        class _Stub(Country):
+            def __init__(self):
+                self.name = 'Nowhere'
+
+            def cluster_features(self, waves=None):
+                if fail:
+                    raise FileNotFoundError('no such table')
+                idx = pd.MultiIndex.from_tuples([('20', 'v1')], names=['t', 'v'])
+                return pd.DataFrame({'Region': ['R1']}, index=idx)
+        return _Stub()
+
+    @staticmethod
+    def _message(stub, **kwargs):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            stub._valuation_geo(**kwargs)
+        return [str(w.message) for w in caught
+                if issubclass(w.category, ValuationLadderWarning)]
+
+    @pytest.mark.parametrize('rungs', [None, 'own_price', 'median_price',
+                                       ('own_price', 'median_price')])
+    def test_the_wording_is_unchanged_without_the_gap_rung(self, rungs):
+        """GH #2147 changed the wording for purchase-gap calls only.  GH #2084
+        (ruling Q-2084r) reworded the promise: the donor and Site Q rules
+        leave some rows unvalued whatever the ladder, so the warning says the
+        MISSING RUNGS cost no row its price, not that every row is priced."""
+        assert self._message(self._stub(), rungs=rungs) == [
+            "Nowhere/food_expenditures(valuation=...): geographic price ladder "
+            "degraded.  Rungs available: ['v', 'Region', 'national']; not "
+            "available in cluster_features: ['District'].  The missing rungs "
+            "cost no row its price (the national rung is an unconditional "
+            "fallback), but the imputed price is drawn from a coarser market "
+            "than the full ['v', 'District', 'Region', 'national'] ladder "
+            "would give."]
+        assert self._message(self._stub(fail=True), rungs=rungs) == [
+            "Nowhere/food_expenditures(valuation=...): cluster_features is "
+            "unavailable (FileNotFoundError('no such table')), so the price ladder "
+            "runs on 'v' and the national rung only; ['District', 'Region'] "
+            "are not available."]
+
+    @pytest.mark.parametrize('rungs', ['purchase_gap_median',
+                                       ('own_price', 'purchase_gap_median'),
+                                       ('median_price', 'purchase_gap_median')])
+    def test_a_gap_call_is_not_promised_an_unconditional_fallback(self, rungs):
+        """PR #2154 review, finding 4: purchase_gap_median has none (R2)."""
+        [degraded] = self._message(self._stub(), rungs=rungs)
+        assert "['District']" in degraded
+        assert 'purchase_gap_median has no unconditional fallback' in degraded
+        assert 'stays blank' in degraded
+        assert ('cost no median_price row its price' in degraded) == (
+            'median_price' in rungs)
+        assert 'cost no row its price' not in degraded
+        [unavailable] = self._message(self._stub(fail=True), rungs=rungs)
+        assert 'unavailable' in unavailable and 'national step' in unavailable
 
 
 @pytest.mark.requires_s3
@@ -515,7 +682,9 @@ class TestCountryApi:
         assert 'valuation_sources' in out.attrs
 
     def test_single_country_feature_keeps_the_tallies(self):
-        """One country is a concat of one frame -- nothing to disagree with."""
+        """One country is a concat of one frame -- nothing to disagree with.
+        Since ruling Q-2084r-F (2026-12-21) the carrier re-attaches the
+        record keyed by country, as it does for any number of countries."""
         ll = pytest.importorskip('lsms_library')
         try:
             with warnings.catch_warnings():
@@ -524,7 +693,7 @@ class TestCountryApi:
                     ['Uganda'], basis='total', valuation='own_price')
         except Exception as exc:                      # pragma: no cover
             pytest.skip(f'Feature unavailable: {exc!r}')
-        assert 'valuation_sources' in one.attrs
+        assert set(one.attrs['valuation_sources']) == {'Uganda'}
 
     def test_valuation_rejected_on_another_table(self):
         ll = pytest.importorskip('lsms_library')

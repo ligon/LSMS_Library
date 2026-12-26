@@ -1,0 +1,13 @@
+# feature_check2.py / feature_check3.py: head a641ec2a6 (library code = d2b16b14b) against base c7ea2da23, one warm root
+parity feature_check2:feat shape [1139802, 1] frame_equal True attrs_differ []
+parity feature_check2:feat_fx shape [1139802, 1] frame_equal True attrs_differ []
+parity feature_check2:feat_week shape [663447, 1] frame_equal True attrs_differ []
+parity feature_check2:mali_fx shape [297264, 1] frame_equal True attrs_differ []
+recon feature_check2:feat max_abs 2.27e-13 base_rows_missing 0 entry_rows {Burkina_Faso: 36379, Mali: 36399, Niger: 41360}
+recon feature_check2:feat_week max_abs 2.27e-13 base_rows_missing 0 entry_rows {Mali: 36399, Niger: 41360}
+recon feature_check2:feat_fx max_abs 1.78e-13 base_rows_missing 0 entry_rows {Burkina_Faso: 36379, Mali: 36399, Niger: 41360}
+recon feature_check2:mali_fx max_abs 1.78e-13 base_rows_missing 0 entry_rows {Mali: 36399}
+recon feature_check2:mali_fx_factor {'rows': 332882, 'max_rel_fill_vs_expenditure_factor': 3.077771955424013e-16}
+parity feature_check3:feat_week shape [1281142, 1] frame_equal True attrs_differ []
+recon feature_check3:feat_week_degrade max_abs 0 base_rows_missing 0 entry_rows {Nigeria: 1277, Malawi: 930} max_rel_fill_vs_expenditure_factor 0
+period_unavailable {'EthiopiaRHS': ['1989', '1994a', '1994b', '1995', '1997'], 'GhanaSPS': ['2009-10', '2013-14', '2017-18'], 'Nigeria': ['2018Q3', '2019Q1', '2023Q3', '2024Q1']}; served countries ['Malawi', 'Nigeria']

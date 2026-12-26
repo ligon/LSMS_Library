@@ -4,9 +4,10 @@ Wave: 2018-19
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on household_id (1:1 -- unique and blank-free in BOTH frames:
 # 6,770 cover rows / 6,804 geo rows, 0 keys duplicated in both) and reduced to
-# the (t, v) EA grain by Wave.cluster_features' existing GH #161 collapse --
-# mean() for Latitude/Longitude (the cluster centroid), first() for
-# Region/District/Rural.  That is why `i` is in `final_index`: the collapse
+# the (t, v) EA grain by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
+# That is why `i` is in `final_index`: the collapse
 # only fires when `i` is an index level.  Merging on the CLUSTER key v instead
 # was a latent cartesian (535 EAs shared by ~6.8k households on each side); it
 # never fired only because the geo sub-df never loaded at all -- see below.
@@ -59,6 +60,22 @@ cluster_features:
         - t
         - v
         - i
+
+household_rainfall:
+    # GH #2294.  Starts are read, checked and withheld (_/ethiopia_household_rainfall.py).
+    file: ETH_HouseholdGeovariables_Y4.dta
+    idxvars:
+        i: household_id
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2018_tot: h2018_tot
+        h2018_wetQ: h2018_wetQ
+        h2018_wetQstart: h2018_wetQstart
+        h2019_tot: h2019_tot
+        h2019_wetQ: h2019_wetQ
+        h2019_wetQstart: h2019_wetQstart
 
 household_roster:
     file: sect1_hh_w4.dta
@@ -163,6 +180,17 @@ shocks:
         # and does not count (GH #1917 item 4, confirmed in GH #1957).
         _fu_s9q04_os: s9q04_os
 
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    file: sect6b4_hh_w4.dta
+    idxvars:
+        i: household_id
+        j: meal_id
+    myvars:
+        Consumed: s6bq06
+        Value: s6bq07
+
 assets:
     file: sect11_hh_w4.dta
     idxvars:
@@ -231,3 +259,48 @@ interview_date:
             calendar: gregorian
             sentinels: ['##N/A##']
             window: [2019-05-01, 2019-09-30]
+
+crop_disposition:
+    # GH #2125: the section 11 uses.  The country hook (_/mapping.py ->
+    # _/ethiopia_crop_disposition.py) reads this file itself; the block names it
+    # so the wave hash covers it.
+    file: sect11_ph_w4.dta
+    idxvars:
+        i: household_id
+    myvars:
+        crop_code: s11q01
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+consumption:
+    file: cons_agg_w4.dta
+    idxvars:
+        i: household_id
+    myvars:
+        total_cons_ann: total_cons_ann
+        food_cons_ann: food_cons_ann
+        nonfood_cons_ann: nonfood_cons_ann
+        educ_cons_ann: educ_cons_ann
+        fafh_cons_ann: fafh_cons_ann
+        utilities_cons_ann: utilities_cons_ann
+        spat_totcons_aeq: spat_totcons_aeq
+        hh_size: hh_size
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect7a_hh_w4.dta:
+            j: item_cd_30day
+            MonthItem: item_cd_30day
+            Screen: s7q01
+            Expenditure: s7q02
+        - sect7b_hh_w4_v2.dta:
+            j: item_cd_12months
+            YearItem: item_cd_12months
+            Screen: s7q03
+            Expenditure: s7q04
+    idxvars:
+        i: household_id
+        j: item_cd_30day
+    myvars: {}

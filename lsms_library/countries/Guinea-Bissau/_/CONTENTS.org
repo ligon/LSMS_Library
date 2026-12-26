@@ -373,6 +373,63 @@ tracked file, which carries the full provenance block (=#+CATALOG_ID: 4293=,
 committed in =6bd1f318=.  Nothing else in the record depended on that
 claim.
 
+* 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
+
+=consumption= serves the producer's own household consumption aggregates
+from each EHCVM =ehcvm_welfare= file.  It follows maintainer rulings S1-S6
+of 2026-12-21.  The index is =(t, v, i, Component, Basis, Variable)=, with
+three rows per household:
+
+- =dtot=: =(total, household)=;
+- =dali=: =(food, household)=;
+- =dnal=: =(nonfood, household)=.
+
+=Period= is =year= and =HouseholdSize= is =hhsize=.  =Currency= (XOF) is
+added at read time.  =dtot = dali + dnal= holds to a relative error under
+6e-8 on every row.
+
+| wave | file | households | in =sample()= | not in =sample()= | =sample()= only |
+|------+------+------------+---------------+-------------------+-----------------|
+| 2018-19 | =Data/ehcvm_welfare_gnb2018.dta= | 5,351 | 5,351 | 0 | 0 |
+| 2021-22 | =Data/ehcvm_welfare_gnb2021.dta= | 5,351 | 5,351 | 0 | 0 |
+
+(Cold build at =04bb4dcfb=, node n0228.  The last two columns count households
+in one table and not the other, per wave.  A household in =consumption= and
+not in =sample()= is served with =v= NA and reported (Site I).  A =sample()=
+household with no aggregate is reported by no call: the last column is the
+only count of it.)
+
+- *=Prices= is NA.*  The welfare files do not state whether =dtot= is in
+  current prices or carries the temporal deflator =def_temp= (ruling
+  S1 (d), still open).  =pcexp = dtot / (hhsize x def_spa)= holds exactly,
+  and no variant using =def_temp= does.  The file cannot settle the
+  question, and no held document does: on 2026-12-22 the coordinator read
+  the Burkina Faso /rapport général/ (171 pages) and the Basic Information
+  Document, and neither states the price basis of =dtot=.  The BID says
+  only that the file includes "a spatial deflator, and a temporal
+  deflator".  The Senegal, Mali and Niger catalog pages list no
+  methodology note.
+- *=pcexp= is not served* (ruling S2 a).
+- =consumption(harmonised=True)= serves =dtot= for 10,702 of 10,702
+  households, with =Prices= NA (ruling S1 b).  Every row is keyed
+  =::consumption::harmonised-total=.
+- *The hook is imported by each wired wave's =mapping.py=* (=from
+  lsms_library.consumption import ehcvm_welfare as consumption=), not by the
+  country module (PR #2262, round 2).  A wave's formatting functions are the
+  country's updated with its =mapping.py=, so the hook runs as before; only
+  the waves that wire =consumption= fold =melt_aggregates= into their
+  hashes.  A wave added later wires the table by adding the block to its
+  =data_info.yml= /and/ the import to its =mapping.py=.
+- *Round 1 put the hook in =guinea-bissau.py=, not =guinea_bissau.py=.*
+  The framework loads ={name.lower()}.py=, which is =guinea-bissau.py=, and
+  the helper =guinea_bissau.py= sits beside it.  Wired into the helper
+  first, the hook never ran: the build narrowed the index and the grain
+  collapse warned.  The hook has since moved to the waves' =mapping.py=
+  (above); a hook in a country module must still go in the file the
+  framework loads.
+- =hhid= is float64 up to 2.8e10, exact in float64.  =i= is read from
+  =(grappe, menage)= as =sample= reads it, not from =hhid=.
+
 * Household Presence / MonthsSpent
 
 The EHCVM questionnaire (used in the 2018-19 wave) does NOT ask
@@ -392,6 +449,33 @@ rather than expecting a =MonthsSpent= column in =household_roster()=.
 
 Guinea-Bissau has no pre-EHCVM waves in the library, so no continuous
 months-of-presence variable is available for any wave.
+
+* 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
+
+This country's =data_scheme.yml= declares =household_roster= =Age: int=; the
+canonical schema (=lsms_library/data_info.yml=) declares it =float=. Until
+GH #2057 the country declaration rounded the served =Age= to a whole year
+before the canonical cast. Since the framework sweep of 2026-12-20
+(=Country._enforce_declared_dtypes=; the maintainer confirmed it a
+correction, ruling Q-2057), a declared =int= on a column the canonical
+schema declares =float= for that table is served as =Float64= without
+rounding. No file of this country changed.
+
+The EHCVM roster reads =Age= from the reported age and the birth date
+(=s01q04a=, =s01q03a=-=c=); =age_handler= serves the birth-date age, with
+its fraction of a year, where the two agree within a year, so the wave
+parquets hold fractions.
+
+Measured cold, development =04325397a= against the change, each in its own
+data root: of 84,340 people, 68,304 are served a different =Age= (2018-19
+33,162, 2021-22 35,142), and every one rounds back to the value served
+before; the index, the null pattern and the dtype are unchanged. In
+=household_characteristics=, 4,159 people cross an age bracket (1,068 of
+them across 4) and 881 become under 1; 3,234 households' age-and-sex counts
+change, 12 of them in total size, and 1 household is added (2018-19): its
+only counted member is a zero-month infant (=MonthsSpent= 0), now served
+under 1 and so admitted by the residence rule's =age < 1= exception, where
+its age used to round to 1. None is removed.
 
 * Unit handling for =food_acquired=
 
@@ -1062,8 +1146,10 @@ GhanaAHIES leave them out), so =Departed= is a proposal: one optional bool in th
 answers are mostly blank and stay so.  227 of the 341 leavers are in households =PanelHH= flags =Ménage non-panel=,
 and only 258 non-panel members were asked =s01q00aa= at all (red team, 2026-11-13); why a non-panel
 household carries a prior roster is not established.  *Benin 2021-22 still drops its 6,138 leavers*, so the two
-countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is nullable =Int64= (blank
-on every leaver, below), so a two-wave read serves 2018-19's values unchanged as =Int64=.
+countries' rosters differ until GH #1565 settles the family.  =MonthsSpent= is blank on every leaver
+(below) and is served =Float64=, as in every country: the ruling of 2026-12-21 on GH #2031 ("type at
+the source") declared it =float= in =data_info.yml=, and that closes the =Int64= this passage used to
+record.  A two-wave read serves 2018-19's values unchanged (0 or 12, whole months) as =Float64=.
 *A leaver's =MonthsSpent= is served NA* (ruling 2026-11-13, "Exclude from HH size"), so
 =household_characteristics=, which skips a member whose =MonthsSpent= is NA, counts the household the
 survey counts.  12 of the 341 had an answered =s01q12= (all =Sim=, 12), in 3 households; that answer
@@ -1089,6 +1175,21 @@ declaration in =_/data_scheme.yml= (and its comment calling it a proposal) is le
 it agrees with the canonical entry (both =bool=; the canonical cast runs last), and editing it
 is a whole-country cache event for this country.  No Guinea-Bissau build input changed (0 of
 its hashes moved in the 2,879-hash census); its tables were not rebuilt for this change.
+
+** Two Portuguese labels for an unknown birth month (GH #1983, #2056, 2026-12-16)
+
+The roster field =s01q03b= uses two labels for the same numeric code 9999.
+Each label and the code pick out exactly the same rows within its file.
+
+| EHCVM   | Label      | Unknown months | Roster rows |
+|---------+------------+----------------+-------------|
+| 2018-19 | Não sei    |          9,243 |      42,839 |
+| 2021-22 | Não sabe   |          5,819 |      41,501 |
+
+The month decoders already treat both as unknown. For birth year
+=s01q03c=, all 4,412 answers coded 9999 in 2018-19 and all 1,927 in
+2021-22 have a stated age in =s01q04a=. Blanking only the
+9999 birth components leaves every Wave =Age= unchanged.
 
 ** cluster_features
 
@@ -1117,7 +1218,9 @@ the same answered rows, so =AffectedConsumption= = =f= and =AffectedFoodStock= =
 the rank no other strategy holds (Benin's hook: 34 constructed ranks, one of them filling a missing
 rank 1); 26 is =Aucune stratégie=, served as =HowCoped0= on 961 rows as in Benin, Togo, Cote d'Ivoire
 and Niger.  4,417 of the 10,842 reported shocks carry follow-ups and are served; a cross-wave
-incidence reads as a false fall.  The coping hooks belong to the #1562 stream.
+incidence reads as a false fall.  The coping hooks belong to the #1562 stream.  [2026-12-18:
+superseded by GH #1958.  All 10,842 are served, and 2018-19's 11,622; see "2026-12-18 -- shocks:
+every reported shock (GH #1958)" below.]
 
 ** assets
 
@@ -1220,10 +1323,16 @@ want the user's eye: =Chá= -> =Thé= (916 rows) while =Chá tipo 2= (788) stays
 =Saquinho/carteira= bundle 2018-19's =Lata= / =Caneca= and =Saquinho= / =Carteira=).  =s07bq07b= labels codes
 107 (=Lata=), 122 (=Rede de cebola, alho=) and 126 (=Pedaço (25 F)=) otherwise than =s07bq03b=;
 =mapping.LastPurchaseUnitCode= puts them on =s07bq03b='s spelling, as Togo 2021-22 does.  *Size
-=Inteiro= is not in =transformations._UNIT_SIZE_WORDS=*: adding it re-warms GhanaLSS, Uganda and
-Ethiopia, which the ruling forbids here, so an =X (Inteiro)= label (26 raw rows; =Carcaça (Inteiro)= is the only served label) is read as a unit
-of its own: it neither pools with bare =X= nor is size-pooled.  The test pins name it
-(=SIZES_NOT_YET_IN_THE_VOCABULARY=); a residual is drafted, on the precedent of Benin's =Très grand=.
+=Inteiro=* was at first left out of =transformations._UNIT_SIZE_WORDS=, because adding it re-warms
+GhanaLSS, Uganda and Ethiopia, which the 2026-11-13 ruling forbade; an =X (Inteiro)= label was read
+as a unit of its own.  It joined the vocabulary on 2026-12-21 (issue 1726, on the precedent of Benin's
+=Très grand=), so =X (Inteiro)= is now a sized label: it reads its own cell, and an unsized =X= pools
+it.  Measured cold in private roots, base =b19d9b3f4= against the edit: =food_acquired=,
+=food_quantities(units='kgs')=, =food_prices()= and =food_expenditures()= are frame-equal, =attrs=
+included.  The served =Inteiro= rows are 28, all =Carcaça (Inteiro)= in 2021-22 (12 purchased, 7
+produced, 9 in kind), and they carry the same kilograms before and after.  The cost is the edit's:
+75 of 559 table and 503 of 2,345 wave hashes, all GhanaLSS, Uganda and Ethiopia, and 3 of 38
+framework fingerprints.
 
 *Kilograms.*  No own-country NSU weights (#1598): wiring =ehcvm_nsu_gnb2021.dta= (4,419 rows, region x
 milieu x product x unit x size -> =poids=; the BID: "collected in 2018 and updated in 2021") needs =ehcvm.NSU_COUNTRIES= / =NSU_TABLES=, and that edit,
@@ -1268,7 +1377,8 @@ red team F5).  Measured cold in a private root at the integrated tree =fbed85bba
   coping red team's count.  =derivation_inputs= returns the same 3 =(t, i, Shock)= rows
   (=tests/test_gh1562_coping_build.py::test_option_25_key_sits_on_its_rows_and_joins_its_inputs=).
 - *=HowCopedSet= is on every row* (9,487 in 2018-19 from the grid at build time, 4,417 in 2021-22
-  derived from the positions at read time).  The hook writes no set; the read-time rule fills it per
+  derived from the positions at read time).  [2026-12-18, GH #1958: every row that records coping;
+  the reported shocks added since carry no coping answer and no set.]  The hook writes no set; the read-time rule fills it per
   row where the build wrote none.  Positions are frame-equal to the gnb head; 2018-19 is frame-equal
   to the coping head; the only new column is =Derivation= (NA on 2018-19).
 - *=HowCoped0..2= are required again* (=optional: true= removed).  2018-19's positions are present
@@ -1287,3 +1397,161 @@ red team F5).  Measured cold in a private root at the integrated tree =fbed85bba
   derniers jours", read from the file), promoted into =_/recall.yml= by the generator.
 - *Cache:* =2021-22/_/mapping.py= and =_/data_scheme.yml= are build inputs; the integration's
   census (task h of the batch) records what moved.
+
+* 2026-12-18 -- shocks: every reported shock (GH #1958)
+
+Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3) and 2026-12-11 (item 4), as landed for
+Niger, Burkina Faso and Mali by GH #1946 / #1954: a =shocks= row is a shock the household
+reported (occurrence Yes), or one answered otherwise that carries any follow-up asked only of
+experienced shocks, served or not.  The rule is =_/guinea_bissau_shocks.py=; below its
+vocabulary it is =Niger/_/niger_shocks.py= byte for byte
+(=tests/test_gh1958_ehcvm_shocks_occurrence.py= pins it).  New columns: =Experienced= (the answer
+as recorded, required), =Rank= (2018-19 =s14q03=), =Year= and =Month= (2021-22 =s14bq03b= /
+=s14bq03a=), each optional where the wave does not ask it.
+
+*The vocabulary is mixed, as the rest of this file says of the labels.*  The occurrence answer
+(=Oui= / =Non=) and the 2018-19 rank labels (=Le plus sévère=, =Deuxième=, =Le moins sévère des
+trois=) are French in both waves; the 2021-22 month labels of =s14bq03a= are Portuguese
+(=Janeiro= .. =Dezembro=).  A French month in this wave, or a Portuguese one in Togo's or
+Benin's, is refused, not read as missing.
+
+- *2018-19* (=s14_me_gnb2018.dta=, =s14q02=): 11,622 reported shocks; 9,487 of them are ranked
+  and followed up, as before.  *The other 2,135 are added*: answered =Oui=, with no rank, no
+  effect and no coping answer, so the old build's all-null drop deleted them.  GH #1958's own text
+  names only the 2021-22 rounds; this wave had the same loss.  The added rows carry
+  =Experienced= True and nothing else (=HowCopedSet= NA).  =s14q04d= (the cheptel, in both
+  vagues: there is no per-vague layout here) is read as =_fu_livestock=, evidence only, and a
+  coping grid answered with nothing chosen counts too; neither is any row's only follow-up.
+- *2021-22* (=s14b_me_gnb2021.dta=, =s14bq02=): all 10,842 reported shocks are served, where 4,417
+  were (+6,425).  The added rows carry =Experienced=, =Month= and =Year= only.  Every reported
+  shock has a month; one has no year.  Read as evidence only and dropped: =s14bq04d= (the cheptel)
+  and the "Autre stratégie" write-in =s14bq05_autre= (which holds "nenhum" and the like); in the
+  release neither is any row's only follow-up.
+- *Years* (GH #1957, ruling Q1 (a)): 14 recorded years are outside 1000..2022 and are served NA
+  and counted =out_of_range= in the =ShockDateWarning= report: 0 (4 rows), 2029 (3), and one each
+  of 2024, 2025, 2051, 2091, 2820, 24 and 28.  Their month is kept.  84 are before 2018 and are
+  kept and counted =outside_window=: 2017 (23), 2012 (13), 2000 (9), 2013 (7), 2014 (6), 2010
+  (5), 2011 (4), 2015 (4), 2016 (3), 2001, 2006 and 2008 (2 each), and one each of 2007, 1999,
+  1980 and *1000*.  The year 1000 is inside =shock_events='s limits (1000 .. the wave's last
+  year), so it is served as 1000; it is plainly not a date.  Changing the limit is a change to
+  the shared =lsms_library/shock_events.py=, not made here.
+- *Which reported 2021-22 shocks are followed up, measured* (2026-12-18, read from the files,
+  not from the questionnaire).  Counting months from the shock's recorded month to the month
+  the first visit began (cover =s00q23a=): 4,264 of the 4,273 shocks 0-11 months back carry a follow-up,
+  106 of 303 at exactly 12 months, 0 of 328 at 13 and 0 of 5,884 older; 45 of 45 dated in a later month
+  do; 2 of the 9 with no usable date do.  So effects and coping are recorded for a shock of the last twelve months, at
+  month grain.
+- *No row answered Non carries any follow-up or date* in either release, so every served row
+  is =Experienced= True.
+- *Option 25* is unchanged: the 3 rows beside a ranked strategy keep
+  =Guinea-Bissau::shocks::code25-rank-inferred=.
+- *Not changed here:* the 2021-22 hook still refuses an unknown coping answer with a bare
+  =ValueError= (a builtin a fallback could catch; no fallback reaches =shocks= today); and the
+  prose list "Served under THE RULE today" in =lsms_library/data_info.yml= still names only the
+  countries of GH #1917 (PR #2155 edits that file).
+- *Cost:* =_/guinea_bissau_shocks.py= is a new country module and =_/data_scheme.yml= changes, so
+  every Guinea-Bissau table's =Country._table_cache_hash= and every Guinea-Bissau
+  =Wave._input_hash= move (measured in the PR); no other country's.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2018-19/Data/s16c_me_gnb2018.dta= | =s16cq17= | 9,999 | =crop_production.Value_sold= | 2018-19 | 3 |
+
+- =s16cq17= is read from a frame with value labels; it carries none on 9,999.
+
+* 2026-12-20 -- =shocks=: =Não abrangido= is kept, and nothing generated records it (GH #2159)
+
+Ruling 3 of #1983 (2026-12-17) keeps "not concerned" on the shock-effect questions: it means "not affected", a
+substantive answer, and every =Affected*= mapping of both waves serves it =False= (=Não abrangido: False=).  Ruled
+2026-12-20 (GH #2159, option (a)): in the EHCVM countries the written record of that decision is the generated tier-A
+table, =_/missing_codes_tier_a.yml=, which lists the French =Non-concerné= (code 4) as =skip= with =role: keep=.
+
+*This country is the gap.*  Both waves label the answer in Portuguese, =Não abrangido=, and that phrase is not in
+=missing_codes.TIER_A_PHRASES= (which has =non-concerné= and =não aplicável=), so the generated table has no entry for
+=s14q04a= .. =f= (2018-19) or =s14bq04a= .. =f= (2021-22).  The decision is written only in the two waves' mappings
+and here.  Recording it in the generated table would need the phrase in the generator's list and a regenerated table;
+not done here.  Nothing served changes and no hash moves (=CONTENTS.org= is not a build input).
+
+* 2026-12-21 -- Crop sale prices in Metrology: the 2018-19 sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension. Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 5,101
+sales; 5,094 borrow their row's harvest unit (no sale has a =Unit_sold=), all admitted, so
+the sale fit prices 0 -> 5,094 sales. 7 have no unit to borrow. The file records the sold
+unit =s16cq16b= on all 5,101 sales, and this script does not read it. It differs from the
+harvest unit on 282 of the 5,094 sales that carry both (5.5%), which the fit prices in a
+unit the seller did not use (read at =ec910d112=; the two variables share one code list in
+this file, checked). Reading =s16cq16b= as =Unit_sold= is the follow-up (ledger question
+Q2210-11). A seeded 10% household holdout of the fit puts 50.8% of 374 held-out borrowed
+sales within 1.25x. Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- babies born in the visit year are 0; =working_age= uses the roster's age
+
+A person whose age nothing gives, and whose birth year is the year the household was visited, is
+served age 0 (ruling 31(a), @ligon 2026-12-22; =local_tools.infant_age=).  They had no
+age, because the birth date falls after the visit: 14 people in 2018-19 and 2 in 2021-22.  Nobody
+else's age moves.
+
+2018-19 =people_last7days.working_age= (age 6 and over) tests the age =household_roster= serves
+(=roster_age= in =mapping.py=).  Until this date it used 2018 minus the birth year, and disagreed
+with the roster for 316 people.
+270 people under one now have a 2018-19 row there, with no work answers and =working_age= False.  Their age was
+unknown to the table, and only a known age or an answer earns a row.
+
+* 2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)
+
+Coordinator order of 2026-12-23, on Niger's ruling U11 (PR #2260) and #2371's terms.  =plot_inputs=
+now serves =s16bq09c=, the CFA paid for the quantity bought, as =Value_purchased=, beside
+=Quantity_purchased= (=s16bq09a=) and =Unit_purchased= (=s16bq09b=): as recorded, monetary, never
+masked with a quantity code and never a reason to serve a row.  The question, in both waves'
+forms: 16B.09 "Qual é a quantidade e o valor total de [INSUMO] comprados?", columns
+QUANTIDADE / UNIDADE / MONTANTE; 2018-19 Stata label "16B.09c. Montant (CFA)".  Côte d'Ivoire's 2018-19 CAPI
+flags an amount that is not a multiple of 5 or not above 0 ("Le montant renseigné ne s'apparente
+pas à un montant en FCFA car n'est pas un multiple de 5"); this country's CAPI was not read.  Method, extremes and questions:
+=.coder/ledger/sweep-ehcvm-payments-20261223.md=.
+
+*This country: 2018-19 only.*  2021-22 declares no =plot_inputs= (=2021-22/_/= has no script and
+its =data_info.yml= no entry), so wiring it is a table for a new wave and its own PR (coordinator,
+2026-12-23).  Its s16b is fetchable (=2021-22/Data/s16b_me_gnb2021.dta=): 5,487 applied lines
+from 2,606 households, 1,216 purchases, each with a payment (CFA 14,815,960, largest 300,000).  Its
+labels are Portuguese, as here, and its unit card has five codes; it would key households by the
+wave's =E2_= id (=2021-22/_/mapping.py=).  2018-19, one row per applied line:
+
+| wave | purchase lines (=s16bq08= Oui) | with a payment | a quantity | a unit | all three |
+|-
+| 2018-19 | 1,231 | 1,231 | 1,231 | 1,231 | 1,231 |
+
+No zero, no negative, no code-shaped value, nothing off the five-franc grid, no payment on a line
+that did not buy; CFA 11,321,525.
+
+*Cost, measured* (cold builds and hash census, base =f2ef7361= against the branch head): every
+other table, column and row of the country is unchanged, as are the grain, Site Q and null reports
+and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs of every table of
+their wave, so 23 of 23 =Country._table_cache_hash= and 23 of 46 (2018-19 only) =Wave._input_hash= move; no other
+country, 0 =build_transforms_fingerprint=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved. Family rows: =::plot_labor::member-day-sum=, the members' day
+cells over the three phases (16A.33 / 35 / 37). Hired rows:
+=::plot_labor::workers-times-days=, =s16aq39a= x =b= and 41, 43, by category. The form
+("número total de dias trabalhado por cada categoria") asks =b= as the category's total
+days, so the product conflicts with it, as in Mali, Niger and Burkina Faso; but =b= is
+below the number of workers, impossible for a total, on 7,745 of the 11,296 cells with
+both. No gate answered No has a recorded day, and such a plot gets no row, so there is
+no gate key. =derivation_inputs= returns the 16A cells.

@@ -74,8 +74,9 @@ without a marker (and any `.partial`), names the incomplete ones, and refuses
 aside) unless `--allow-mixed-scope` is passed.
 
 When Site Q runs in strict mode, the scan and coverage matrix retain the
-failure but omit its row-level detail from their reports. Run the Country or
-Feature call locally to inspect the full diagnostic.
+failure but omit its row-level detail from their reports. For row details, run
+the Country or Feature call locally with `LSMS_QUANTITY_DETAIL=1`; without it
+the message gives counts only.
 
 **What it checks**
 
@@ -121,6 +122,47 @@ Feature call locally to inspect the full diagnostic.
   inside one. All 16 canonical tables have an option variant. The market
   cases include both `cluster_features` and `community_prices`.
 
+**Aggregate labels in Phase 2** (GH #1986)
+
+- `labels_unavailable` records the countries in Feature's #550 declaration
+  and the number of baseline rows they account for. It replaces the matching
+  warning once. Unrelated warnings still surface. A declared country still
+  present in the result remains in the comparison.
+- `reaggregate_coverage` compares all named index levels except item `j`.
+  The check also respects explicit currency, unit, period, `recall_days`,
+  `size`, `UnitSize`, visit and survey key columns. Grouping by integer
+  codes retains null keys and large identifiers. Missing and extra keys
+  and rounds are counted separately. A missing baseline, ambiguous axes
+  (including an axis in both index and columns) or no common keys yields
+  a warning. The no-overlap warning is expected if all countries explicitly
+  lack the requested labels. Duplicate key names block comparison. A
+  duplicate amount name blocks only that measure. `ambiguous_baseline`
+  and `ambiguous_result` identify these names. `ignored_duplicate_columns`
+  counts repeated names outside the comparison. Checks using unambiguous
+  columns and other options continue.
+- `reaggregate_conservation` warns when a matched key's sum changes or
+  a reported value is unparseable or nonfinite. The audit checks food acquisition
+  Quantity and Expenditure, their respective derived measures and asset
+  Value. Price tables get coverage and cardinality checks only. Sums use
+  floating point to avoid integer overflow. An all-null sum stays null.
+  The numeric tolerances are `rtol=1e-12` and `atol=1e-7`. Reports give
+  counts without household keys or monetary totals.
+- A country can sum single-precision data before Feature combines it with
+  doubles from another country. `reaggregate_coverage` counts differences
+  consistent with this rounding under `float32_rounding_keys`, by measure.
+  Only a reduction to one row qualifies. Both columns must be floating
+  point, every reported input must be exactly representable in float32,
+  and the result must be the nearest float32 to the wider sum. Inputs and
+  sum must be smaller than `2**24` in magnitude to preserve distinctions
+  between consecutive integer units. A difference outside the ordinary
+  tolerance by even one step away from this nearest value still warns.
+  This evidence cannot establish the country's original dtype.
+- `changed_rowcounts` counts matched keys where the number of rows changed.
+  This triggers `kwarg_changes_rowcount` even when the total row count
+  stays the same. Item consolidation alone raises no monetary warning.
+- Resuming a directory reruns older Phase 2 files with an Aggregate cell
+  once, since their markers predate the rounding and duplicate-name checks.
+
 **Warnings and report ledgers** (GH #1906)
 
 - Every captured warning is a finding.  In Phase 1a it is attributed to the
@@ -132,7 +174,26 @@ Feature call locally to inspect the full diagnostic.
   (it can carry survey row identities): Site Q → `quantity_implausible` /
   `survey_kg_price`; Site I → `null_index_key`; Site C → `cluster_identity`;
   grain → `grain_collapse` (and `grain_conflict` for `reduce_to_agreed`).
-  Everything else → `runtime_warning` with its text.
+  GH #2039: a grain finding is graded by its report's KIND, not its warning
+  class.  A cell blanked by `reduce_to_agreed(on_conflict='na')` warns
+  `GrainConflictWarning` cold and `GrainCollapseWarning` when replayed from a
+  stamp; both are `grain_conflict` C, attributed to the (country, table) of the
+  `cells_blanked` report (cold: the report the build filed; warm: the message
+  prefix), and its drained report is `grain_conflict_report` C.  A destructive
+  collapse stays `grain_collapse` / `grain_report` B.
+  GH #1970 adds: the reported-`KgFactor` screen → `reported_kg_factor_price`
+  (ahead of its parent `survey_kg_price`); a tier-C missing-value code →
+  `suspect_code`; and three disclosures, `food_expenditure_coverage` and
+  `labels_ambiguous` (`expected: true`) and `value_label`.
+  Other than the structured label and units exclusions, everything else →
+  `runtime_warning` with its text.
+- GH #1970: `attrs` reports are drained the same way, counts only.  Phase 1a:
+  `missing_codes` → `missing_codes_report` (`warn` only where tier-C cells were
+  counted, else `pass`).  Phase 2: `food_expenditure_coverage` →
+  `food_expenditure_coverage_report`; `labels_ambiguous` →
+  `labels_ambiguous_report` (its example dict is not copied);
+  `units_unavailable` → `units_unavailable`, which consumes Feature's matching
+  aggregated warning as `labels_unavailable` does.
 - The ledgers are drained into structured records with whitelisted metrics:
   Site B → `null_content`; Site I → `null_index_report`; Site C →
   `cluster_identity_report`; grain → `grain_report`.  Phase 1a drains the cell's
@@ -163,6 +224,8 @@ the mapping below) + the record's `country`, not on the old key string.
 | `runtime_warning` for a Site I / Site C / grain / reduce_to_agreed / valuation-ladder warning | `null_index_key` / `cluster_identity` / `grain_collapse` / `grain_conflict` / `valuation_ladder`, with a fixed detail |
 | `f\|<C>\|\|index_levels_match_scheme` for a `v` joined from `sample()` | `f\|<C>\|\|index_levels_v_joined`, status `pass` |
 | — | new: `quantity_report`, `null_index_report`, `cluster_identity_report`, `grain_report`, `kwarg_all_nan`, `market_index_unique`, `comparability_vocabulary`, `comparability_scale`, `comparability_currency`, and `9-complete` / `9-incomplete` markers under `--out-dir` |
+| `grain_collapse` B for a replayed `cells_blanked` warning, `grain_report` B for its drained report; an unattributed cold `grain_conflict` (GH #2039) | `grain_conflict` C, `grain_conflict_report` C; `f\|<Country>\|kw\|grain_conflict` where the build filed one report |
+| `survey_kg_price` for a reported-`KgFactor` warning; `runtime_warning` for a coverage, ambiguity, suspect-code or value-label warning, and for the `units=` Contract-B warning (GH #1970) | `reported_kg_factor_price`; `food_expenditure_coverage` / `labels_ambiguous` / `suspect_code` / `value_label`; `units_unavailable`; new: `food_expenditure_coverage_report`, `labels_ambiguous_report`, `missing_codes_report` |
 
 `runtime_warning` fingerprints were never one-per-message (every warning of a
 feature shares one key); attributing them makes them one-per-country, not

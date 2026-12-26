@@ -150,6 +150,10 @@ _EXCLUDED_CALLABLES = frozenset({
     # ordinary one, so it determines no byte of content.
     "lsms_library.country._no_cache",
     "lsms_library.country.Wave._fresh_script_parquet",
+    # GH #1748: the shared-folder gate also runs directly from the legacy
+    # fallback in _aggregate_wave_data. It checks a file's eligibility for
+    # reuse. Decoding and assembling the admitted rows stay fingerprinted.
+    "lsms_library.country.Country._wave_file_is_current",
     "lsms_library.country.Country._read_assumed_fresh_cache",
     # GH #1829 (ruling 2026-12-01, option B): the proven-empty visit route.
     # It runs before and around the unchanged orchestrator, never inside it:
@@ -171,6 +175,9 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.country.Country._finish_proven_empty",
     "lsms_library.country._handed_wave_output",
     "lsms_library.country._publish_copy_exclusively",
+    # GH #1944: Niger's ECVMA-only plot_features answer, called from that
+    # route.  Listed for the same reason.
+    "lsms_library.country.Country._niger_ecvma_plot_features_answer",
     # GH #675: the degraded-build record.  Filing a drop, grading a stamped
     # parquet at either read gate, probing whether a dropped source is readable
     # now, and the warning are all MECHANISM -- they decide whether to serve
@@ -203,6 +210,9 @@ _EXCLUDED_CALLABLES = frozenset({
     # tagged orchestrator _aggregate_wave_data; excluding it keeps the build
     # fingerprint from over-invalidating on read-path edits (kinship/spellings).
     "lsms_library.country.Country._finalize_result",
+    # Its derivations pointer (GH #2182): attrs only, and it reads the
+    # dependency through the API, which is graded and built on its own.
+    "lsms_library.country._point_at_upstream_derivations",
     # Two post-build GUARDS reached from _aggregate_wave_data after the parquet
     # is already written: _assert_built_required_columns raises or returns
     # None, _is_script_path is a pure path probe deciding whether the former
@@ -288,6 +298,8 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.quantity_audit.check_quantities",
     "lsms_library.quantity_audit.audit_quantities",
     "lsms_library.quantity_audit.audit_near_zero",
+    # GH #2293: plots whose crops carry different areas.  The same argument.
+    "lsms_library.quantity_audit.audit_uneven_plot_areas",
     # GH #1559: the survey kilogram against the mass its sale prices imply.
     # The same argument: it reads a built frame, names rows and returns
     # nothing that reaches a parquet.  Reached only through `check_quantities`.
@@ -296,6 +308,19 @@ _EXCLUDED_CALLABLES = frozenset({
     # GH #1755: the same screen on a reported KgFactor.  The same argument.
     "lsms_library.quantity_audit.audit_reported_kg_factor_prices",
     "lsms_library.quantity_audit.reported_kg_factor_price_factors",
+    # Ruling A5 (2026-12-20): sold above harvested on declared comparable sets.
+    # The same argument; reached only through `check_quantities`.  Its YAML is
+    # a `.yml` beside population.yml, which no hash reads.
+    "lsms_library.comparable_sets.audit_comparable_sets",
+    "lsms_library.comparable_sets.screen_comparable_sets",
+    "lsms_library.comparable_sets.comparable_set_coverage",
+    "lsms_library.comparable_sets.unmatched_declarations",
+    "lsms_library.comparable_sets.comparable_sets",
+    "lsms_library.comparable_sets.format_report",
+    "lsms_library.comparable_sets._partition",
+    "lsms_library.comparable_sets._registry",
+    "lsms_library.comparable_sets._parse_registry",
+    "lsms_library.comparable_sets._check_shape",
     # The null-index-key audit (null_index_audit, GH #847): the same argument,
     # one of the four guards up.  Counts NaN keys on declared index levels and
     # warns; provably returns its input unchanged.
@@ -319,6 +344,17 @@ _EXCLUDED_CALLABLES = frozenset({
     "lsms_library.coping.position_columns",
     "lsms_library.coping._wave_of_rows",
     "lsms_library.coping._is_missing",
+    # farm_participation's read side (GH #2211): attrs counts only, called from
+    # _finalize_result and feature._ATTRS_CARRIERS.  The BUILD side of the
+    # module (build, read_screen, ...) is not listed: the wave scripts import
+    # it, so its closure is in those countries' framework fingerprints.
+    "lsms_library.farm_participation.attach_attrs",
+    "lsms_library.farm_participation.merge_attrs",
+    "lsms_library.farm_participation.disagreements",
+    "lsms_library.farm_participation.load_spine",
+    "lsms_library.farm_participation._load_spine",
+    "lsms_library.farm_participation.report_not_served",
+    "lsms_library.farm_participation.load_not_served",
     # The cluster-identity warning (sampling, GH #942): the same argument.
     # Reads `sampling.yml` and the frame's `t`/`v`, warns, and returns its
     # input unchanged.  Reached only from the excluded `_finalize_result`
@@ -342,10 +378,48 @@ _EXCLUDED_CALLABLES = frozenset({
     # run_make_target, so without this exclusion re-wording the warning would
     # move every table's fingerprint.
     "lsms_library.country._warn_intree_parquet_artefact",
-    # GH #1069: only formats the bare RuntimeError at exhausted routes.
+    # GH #1069: the bare RuntimeError and the text it shares with the
+    # exhausted LostWaveError diagnostic (GH #1748).
     # Preserve the caller's raise/admission policy in the build fingerprint,
     # not the terminal diagnostic text. This does not exclude any selector.
     "lsms_library.country._rebuild_failure_error",
+    "lsms_library.country._rebuild_failure_message",
+    # GH #1069 (ruling R12 a): the rest of the cache MECHANISM.  Each decides
+    # whether an existing artefact is served, deleted, fetched or reported;
+    # none writes a byte of a build's output, and the content callees they
+    # share (get_dataframe, data_root, to_parquet) stay fingerprinted through
+    # their build-path callers.  Pinned by tests/test_build_transform_hash.py::
+    # test_editing_a_cache_mechanism_callable_moves_no_hash.
+    # Deletes hashless L2-wave parquets so the descent re-runs their producer.
+    "lsms_library.country.Country._evict_hashless_wave_caches",
+    # Deletes var/<table>.parquet before the country fallback (GH #866).
+    "lsms_library.country.Country._evict_stale_country_cache",
+    # Re-files a stamped grain report; the strict raise is a refusal, not content.
+    "lsms_library.country._replay_grain_audit",
+    # Pre-fetches L1 blobs; the bytes are named by the sidecar md5 either way.
+    "lsms_library.local_tools._warm_dvc_cache_for_feature",
+    # Footer reader for the #891 coverage manifest; reads, never writes.
+    "lsms_library.local_tools.read_parquet_cache_waves",
+    # Picks the sidecar whose blob get_dataframe opens.  Excluded only because
+    # tests/test_gh1069_dvc_cache_path_precedence.py pins that, for every
+    # source the corpus declares, each candidate it can select carries the md5
+    # Wave._input_hash hashes (ruling 2026-12-20).
+    "lsms_library.local_tools._dvc_cache_path",
+    # GH #2079 (ruling 2026-12-20): the script-wave launch stamp.  These
+    # compute, hand over, write into the footer, and check the stamp; none
+    # writes a byte of the frame.  The stamp validates itself: an edit that
+    # changes what it says makes old stamps disagree, which refuses and
+    # rebuilds them -- it can never serve stale bytes, so it needs no hash.
+    # Pinned by tests/test_build_transform_hash.py::
+    # test_editing_the_wave_launch_stamp_moves_no_hash.
+    "lsms_library.country._script_wave_key",
+    "lsms_library.country._wave_stamp_json",
+    "lsms_library.country._launch_wave_stamp",
+    "lsms_library.country._stamp_child_env",
+    "lsms_library.country._wave_stamp_refusal",
+    "lsms_library.country._refuse_unbuildable_wave",
+    "lsms_library.country._require_wave_stamp",
+    "lsms_library.local_tools._wave_stamp_for",
     # Wave-parallel dispatch (GH #797): ORCHESTRATION, not transformation.
     # ``prebuild`` moves a wave's DataFrame from a forked worker to the
     # parent and ``relay`` replays the worker's warnings / ledger entries;
@@ -394,6 +468,34 @@ _EXCLUDED_CALLABLES = frozenset({
     # Wave-tier report replay and same-open read admission. They independently
     # verify producer evidence, without making or stamping a new artifact.
     "lsms_library.country._replay_wave_stamp",  # #1045, #1281
+    # GH #1983: missing-code REPORTING -- filing, the pending/claim log, the
+    # stamp reader, replay and summaries.  The decode itself
+    # (``missing_codes.decode`` and the table loaders) stays fingerprinted.
+    "lsms_library.missing_codes.record",
+    "lsms_library.missing_codes.file_report",
+    "lsms_library.missing_codes.audit_for_write",
+    "lsms_library.missing_codes.replay_missing_code_audit",
+    "lsms_library.missing_codes.missing_code_reports",
+    "lsms_library.missing_codes.summary",
+    "lsms_library.missing_codes.merge_attrs",
+    "lsms_library.missing_codes.decode_audit",
+    "lsms_library.missing_codes.encode_audit",
+    "lsms_library.local_tools.read_parquet_missing_code_audit",
+    "lsms_library.local_tools._missing_code_audit_for",
+    "lsms_library.country._replay_missing_code_stamp",
+    "lsms_library.country._replay_prepared_missing_codes",
+    "lsms_library.missing_codes._pick_up_stamp",
+    "lsms_library.missing_codes._in_country_script",
+    "lsms_library.missing_codes.table_scope",
+    "lsms_library.missing_codes.wave_scope",
+    "lsms_library.missing_codes.native",
+    "lsms_library.missing_codes._outside",
+    "lsms_library.missing_codes.wave_folders",
+    "lsms_library.missing_codes.has_reports",
+    "lsms_library.missing_codes._same_read",
+    "lsms_library.missing_codes._wave_of",
+    # Words ValueLabelWarning; returns nothing (PR #2155 review, round 3).
+    "lsms_library.missing_codes._warn_unmatched_label",
     # (c) STRICT REQUEST transport and validation (#1045). These checks
     #     decide whether completed evidence can be served or promoted, not
     #     which values the parser computes. Explicit parser roots still
@@ -416,6 +518,11 @@ _EXCLUDED_CALLABLES = frozenset({
     # ALL-scoped orchestrator. A change can invalidate old flattened evidence
     # on that route without touching Wave or other Country content keys.
     "lsms_library.country._nigeria_prepared_date_reports",
+    # GH #2037: the W5 date shape owner checks the whole Nigeria Makefile's
+    # digest, so through the orchestrator any Nigeria recipe edit moved every
+    # table of every country.  It is hashed for its owner only, beside the
+    # collector above, in Country._table_cache_hash.
+    "lsms_library.country._nigeria_w5_date_shape_owner",
     "lsms_library.country._tanzania_prepared_crop_month_reports",
     "lsms_library.country._niger_prepared_crop_month_reports",
     "lsms_library.country._prepared_crop_month_reports",
@@ -452,7 +559,28 @@ _EXCLUDED_CONSTANTS = frozenset(
      # #1742: these values are identity sentinels. The separately
      # versioned membership set and per-table producer roots describe
      # the guard and its actual build inputs.
-     "_STOCK_EXPLICIT_YAML_WRAPPERS"})
+     "_STOCK_EXPLICIT_YAML_WRAPPERS",
+     # GH #1983: the missing-code log, pending reads and call scope.
+     "_MISSING_CODE_LEDGER", "_PENDING", "_SCOPE", "_WAVE", "_NATIVE",
+     # G9 Q2 (2026-12-20): reviewed Make digests.  Each only admits a route
+     # against the live Makefile / scripts, whose bytes every owner key
+     # already hashes (cmake=, script:), so a renewal moved 559 of 559
+     # tables while deciding no cached byte.  Mali / Ethiopia admit the
+     # strict prepared crop Make route (refused -> DatetimeParseError);
+     # Malawi shapes a served cluster_features AFTER the write, cold and
+     # warm; Niger relays a cold month error (and is in no closure today).
+     # Pinned by tests/test_build_transform_hash.py::
+     # test_renewing_a_reviewed_make_digest_moves_no_hash.
+     "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
+     "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
+     "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
+     # GH #2079: a random per-process token; folded, no key would survive
+     # the process that computed it.  The record of files this process
+     # accepted after its own launch (PR #2225, F1) is per-process too.
+     "_WAVE_STAMP_SESSION", "_WAVE_STAMP_BUILT",
+     # PR #2225 round-2 review, N1: the read gate's record of why it forced a build,
+     # read only by the failure note of the excluded wave-script runner.
+     "_WAVE_GATE_REFUSAL"})
 
 
 def _is_build_callable(obj) -> bool:

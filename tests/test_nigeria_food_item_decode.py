@@ -126,7 +126,11 @@ def test_neutral_item_is_unchanged(nigeria, quarter):
 
 @pytest.mark.parametrize('quarter', ['2023Q3', '2024Q1', 'not-a-quarter',
                                     'Code', 'Preferred Label', '2010-11'])
-def test_missing_quarter_never_uses_another_codebook(nigeria, quarter):
+def test_missing_quarter_never_uses_another_codebook(nigeria, quarter, monkeypatch):
+    if quarter in ('2023Q3', '2024Q1'):
+        # GH #2000 adds the W5 columns. Keep exercising the historical
+        # missing-column case with a card that has only an earlier visit.
+        _mock_food_table(monkeypatch, [(77, 'Dry Pepper', 'Leaves')])
     with pytest.raises(KeyError, match=quarter):
         nigeria.harmonized_food_labels(quarter)
 

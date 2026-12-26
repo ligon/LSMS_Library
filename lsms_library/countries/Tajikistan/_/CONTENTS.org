@@ -568,3 +568,61 @@ validation checksum, not a nationally weighted land estimate.
 Module 12 A1 Q9 records documentary evidence, including certificates, sealed acts and sales receipts.
 These responses appear in =LandTitleDocument=.
 An explicit no-document response is distinct from the missing values on plots for which the question was unasked or unanswered.
+
+* Which 2007 sources include the 216 re-collected Sughd households (GH #1983)
+
+The 2026-12-16 input audit checked household keys using =format_id=.
+The fieldwork account above distinguishes the full Sughd re-collection
+from the shorter second-round visit.  The released files agree with that
+distinction.  Within each row of this table the household sets match.
+
+| Files in =2007/Data/=        | Households | Coverage                                  |
+|------------------------------+------------+-------------------------------------------|
+| =weights= and =Pov_final=    |      4,860 | All weights positive                      |
+| =r1m0=, =r1m1=, =r1m9=      |      4,644 | Regular first-round sources               |
+| =sm0=, =sm1=, =sm9=         |        216 | All in Sughd, disjoint from =r1m1=        |
+| =r2m9=                      |      4,490 | All in =r1m9=, none in =sm9=              |
+
+The union of the regular first-round and re-collected households equals
+the sample in both =weights= and =Pov_final=.  The roster in
+=2007/_/data_info.yml= uses =r1m1= alone (28,957 person rows).
+=sm1= contains another 1,366 person rows.  Both =life_satisfaction.py=
+and =food_security_hfias.py= use =r1m9= alone.
+
+The comment in =2007/_/life_satisfaction.py= says “folding sm9 in under
+the same t would duplicate (t, i, Domain) for panel households
+re-interviewed in the supplement.”  The observed overlap is zero.  Both
+satisfaction items and all 18 HFIAS inputs have matching variable and
+response labels in =sm9= and =r1m9= after normalizing case and whitespace.
+The existing filters retain 216 additional responses in each satisfaction
+domain.  In =r2m9= the same two field names have different meanings.
+
+Check correspondence module by module.  For example, =sm12c2.dta=
+contains 3,180 crop records for 159 of the =sm1= households.  The audit
+reads all eight numeric columns with its legacy Stata reader (format 113).
+Only two column names match those of =r1m12c2.dta= even after folding case.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2007/Data/r1m7a.dta= | =m7aq9= | 99 | =housing.Rooms= | 2007 | 2 |
+| =2007/Data/r1m7a.dta= | =m7aq9= | -8 | =housing.Rooms= | 2007 | 1 |
+
+- =housing= reads the regular first-round =r1m7a.dta= only (4,644
+  households, see "Which 2007 sources include the 216 re-collected Sughd
+  households" above), so the decision is keyed on that file and does not
+  reach =sm7a.dta=.
+- -8 has support beyond the ruling: other variables of =r1m7a.dta= label
+  -8 "unknown" and -9 "refusal" (the generated tier-A entries for
+  =m7aq14=, =m7aq16=, =m7aq17=).  99 rests on the ruling and the census
+  alone (next value below is 40).
+- The two 2007 and 2009 ages of 97 and 99 in the queue are ages and are
+  not decided; they are served as recorded.
+- The section "housing -- implementable, not yet wired (2026-06-07)" is
+  out of date: =housing= is wired.

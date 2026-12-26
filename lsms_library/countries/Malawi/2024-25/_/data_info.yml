@@ -32,6 +32,22 @@ individual_education:
             _education_ihs6_key: case_id
 
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# IHS cross-section only: no aggregate is released for the IHPS households.
+consumption:
+    file: Cross_Sectional/ihs6_consumptionaggregates.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        exp_cat01: exp_cat01
+        rexp_cat01: rexp_cat01
+        hhsize: hhsize
+
 housing:
     # The cover defines which Panel rows are copies of the IHS6 interviews.
     # Declare it here so a cover change invalidates the housing parquet.
@@ -227,22 +243,43 @@ cluster_features:
 
 
 interview_date:
-    # Each cover records one ISO interview date. IHPS consumption_date is
-    # a different question, not a second interview visit.
-    file:
-        - Cross_Sectional/hh_mod_a_filt.dta
-        - Panel/hh_mod_a_filt_24.dta:
-            i: y5_hhid
-    idxvars:
-        i:
-            - case_id
-            - mapping: cs_i
-    myvars:
-        int_t:
-            datetime: interviewDate
-            calendar: gregorian
-            format: '%Y-%m-%d'
-            resolution: day
+    # Each cover records one ISO interview date.
+    # food_date (GH #2234) is the date the release gives for collecting the
+    # food module: Module G's start date and time, which the IHPS cover repeats
+    # as consumption_date. It is not a second interview visit.
+    dfs: [cover, food_module]
+    merge_on: [i]
+    merge_how: left
+    output_inputs:
+        FoodInterviewDate: [food_date]
+    final_index: [t, i]
+    cover:
+        file:
+            - Cross_Sectional/hh_mod_a_filt.dta
+            - Panel/hh_mod_a_filt_24.dta:
+                i: y5_hhid
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            int_t:
+                datetime: interviewDate
+                calendar: gregorian
+                format: '%Y-%m-%d'
+                resolution: day
+    food_module:
+        file:
+            - Cross_Sectional/hh_mod_meta.dta
+            - Panel/hh_mod_a_filt_24.dta:
+                i: y5_hhid
+                food_date: consumption_date
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            food_date: moduleG_start_date
 
 
 panel_ids:

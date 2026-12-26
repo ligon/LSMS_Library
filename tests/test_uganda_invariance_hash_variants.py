@@ -8,13 +8,13 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
-# #1509; maintainer approval 2026-11-12 ("Approve the new baseline", #967
-# precedent).  The approved SkylakeX primary and its exact Haswell OpenBLAS
-# counterpart, both measured on the integrated tree (burst job 41255032,
-# private roots).  The same job's base control reproduced the previous pair,
-# 12d25f6e... and f3d3c34d..., exactly.  See Uganda/_/CONTENTS.org.
-PRIMARY = "e9fb4c67b2463694a2ec7b46ee5e6df1ef424db19753a74c2b82ad6a48a6a600"
-HASWELL = "324429c1e855440cbd87465c3853087fd7a044f9e4473438297a94960acbd07e"
+# Issue 2425 changes 252 / 290 / 314 / 280 household ids. First appearance
+# of foods in the sorted quantities changes the column order of both sides
+# of the matrix product. With that order held fixed every value agrees.
+# Cold single-thread OpenBLAS builds differ from one another in two cells
+# by one ULP. See .coder/ledger/2425-uganda-panel-repair.md, section 15.
+PRIMARY = "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2"
+HASWELL = "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
 UNMEASURED = "0" * 64
 
 

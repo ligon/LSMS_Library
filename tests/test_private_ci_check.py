@@ -437,9 +437,11 @@ def test_windows_smoke_executes_private_wrapper_tests():
 
 
 _PRIVATE_FLAG = "--private-uganda-windows-pins"
-_PRIVATE_ENV = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
-_PRIVATE_TEST_REFERENCE = "301fedcab789"  # Invented and unrelated to any data.
+_PRIVATE_ENV = "LSMS_UGANDA_WINDOWS_V3"
+_PRIVATE_TEST_ASSETS = "301fedcab789"  # Invented and unrelated to any data.
 _PRIVATE_TEST_OTHER = "702fedcab789"
+_PRIVATE_TEST_SHOCKS = "b06bbcfe1044"
+_PRIVATE_TEST_REFERENCE = f"2425:{_PRIVATE_TEST_SHOCKS}:{_PRIVATE_TEST_ASSETS}"
 _PRIVATE_SHOCK_LINE = "PRIVATE_RESULT Uganda:shocks rows=14557 digest_match=true\n"
 _PRIVATE_ASSET_LINE = "PRIVATE_RESULT Uganda:assets rows=116808 digest_match=true\n"
 
@@ -453,6 +455,8 @@ def _invoke_private_windows(tmp_path, *, mode="wrapper", child_text=None,
                PYTHONPATH="", PYTHONNOUSERSITE="1", EXPECT=PIN_EXPECT,
                INVENTED_EXIT=str(code), INVENTED_PAYLOAD=SECRET)
     env.pop(_PRIVATE_ENV, None)
+    # A stale checkout's prior variable cannot supply either private value.
+    env["LSMS_UGANDA_ASSETS_WINDOWS_V2"] = _PRIVATE_TEST_OTHER
     if reference is not None:
         env[_PRIVATE_ENV] = reference
     if env_add:
@@ -467,7 +471,7 @@ def _invoke_private_windows(tmp_path, *, mode="wrapper", child_text=None,
             """import os, pathlib, sys
 assert sys.argv[1:] == ["--private-uganda-windows-pins", "Uganda:shocks", "Uganda:assets"]
 assert "EXPECT" not in os.environ
-assert os.environ["LSMS_UGANDA_ASSETS_WINDOWS_V2"] not in " ".join(sys.argv)
+assert os.environ["LSMS_UGANDA_WINDOWS_V3"] not in " ".join(sys.argv)
 pathlib.Path("child-launched").touch()
 print(os.environ["INVENTED_PAYLOAD"], file=sys.stderr, flush=True)
 # The fixture already specifies LF or CRLF. Do not translate it again on Windows.
@@ -482,9 +486,11 @@ sys.exit(int(os.environ["INVENTED_EXIT"]))
                 "Uganda:shocks", "Uganda:assets", *extra]
     result = subprocess.run([sys.executable, *args], cwd=tmp_path, env=env,
                             capture_output=True, text=True, timeout=60)
-    assert all(token not in str(args) for token in (_PRIVATE_TEST_REFERENCE, _PRIVATE_TEST_OTHER, SECRET))
+    private = (_PRIVATE_TEST_REFERENCE, _PRIVATE_TEST_SHOCKS, _PRIVATE_TEST_ASSETS,
+               _PRIVATE_TEST_OTHER, SECRET)
+    assert all(token not in str(args) for token in private)
     assert all(token not in result.stdout and token not in result.stderr
-               for token in (_PRIVATE_TEST_REFERENCE, _PRIVATE_TEST_OTHER, SECRET))
+               for token in private)
     assert not list(temporary.iterdir()), "private Windows mode retained a temp file"
     return result
 
@@ -499,6 +505,20 @@ def test_private_windows_reference_refuses_before_child(tmp_path, reference):
     assert result.stdout.splitlines() == [
         "private-ci-check stage=windows-script-build exit=125", "private pin unavailable"]
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("reference", [
+    _PRIVATE_TEST_ASSETS, "2425:" + _PRIVATE_TEST_ASSETS,
+    _PRIVATE_TEST_REFERENCE.replace("2425:", "2424:"),
+    _PRIVATE_TEST_REFERENCE + ":extra",
+    f"2425:{_PRIVATE_TEST_SHOCKS}:{_PRIVATE_TEST_SHOCKS}",
+    f"2425:{_PRIVATE_TEST_ASSETS}:bad",
+    f"2425:bad:{_PRIVATE_TEST_SHOCKS}",
+], ids=["single", "partial", "old-panel", "trailing", "repeated", "bad-assets", "bad-shocks"])
+def test_private_windows_requires_a_complete_panel_pair(tmp_path, reference):
+    result = _invoke_private_windows(tmp_path, child_text="", reference=reference)
+    assert result.returncode == 125
+    assert not (tmp_path / "child-launched").exists()
 
 
 def test_private_windows_flag_owns_its_child(tmp_path):
@@ -560,7 +580,8 @@ def _private_worker_stub(tmp_path):
 from pathlib import Path
 
 Path("library-imported").touch()
-assert "LSMS_UGANDA_ASSETS_WINDOWS_V2" not in os.environ and "EXPECT" not in os.environ
+assert "LSMS_UGANDA_WINDOWS_V3" not in os.environ and "EXPECT" not in os.environ
+assert "LSMS_UGANDA_ASSETS_WINDOWS_V2" not in os.environ
 
 class Frame:
     columns = ["invented"]
@@ -623,8 +644,8 @@ class util:
 """, encoding="ascii")
     return dict(PYTHONPATH=str(stubs), PATH="", REQUIRE_CONDA_TOOLS="0", REQUIRE_INSTALLED_LIBRARY="0",
                 INVENTED_SHOCKS_ROWS="14557", INVENTED_ASSETS_ROWS="116808",
-                INVENTED_SHOCKS_DIGEST="7daa8b5f99c6",
-                INVENTED_ASSETS_DIGEST=_PRIVATE_TEST_REFERENCE)
+                INVENTED_SHOCKS_DIGEST=_PRIVATE_TEST_SHOCKS,
+                INVENTED_ASSETS_DIGEST=_PRIVATE_TEST_ASSETS)
 
 
 @pytest.mark.parametrize("changed,status", [
@@ -663,14 +684,25 @@ def test_real_windows_child_also_preflights_before_library_import(tmp_path, refe
     assert not (tmp_path / "library-imported").exists()
 
 
-def test_private_windows_keeps_public_shocks_reference_and_fixed_counts():
+def test_private_windows_compares_both_private_references_with_fixed_counts():
     wrapper = _wrapper_module()
     new = wrapper._private_windows_expect({_PRIVATE_ENV: _PRIVATE_TEST_REFERENCE, "EXPECT": "bad"})
-    # The public shocks comparator (GH #1917 table) and fixed row counts apply.
     assert new == {
-        "Uganda:shocks": (14557, "7daa8b5f99c6"),
-        "Uganda:assets": (116808, _PRIVATE_TEST_REFERENCE),
+        "Uganda:shocks": (14557, _PRIVATE_TEST_SHOCKS),
+        "Uganda:assets": (116808, _PRIVATE_TEST_ASSETS),
     }
+    old_shocks = f"2425:{wrapper._OLD_SHOCKS_REFERENCE}:{_PRIVATE_TEST_ASSETS}"
+    old_assets = f"2425:{_PRIVATE_TEST_SHOCKS}:{wrapper._OLD_ASSETS_REFERENCE}"
+    for stale in (old_shocks, old_assets):
+        assert wrapper._private_windows_expect({_PRIVATE_ENV: stale}) is None
+
+
+def test_private_windows_order_is_shocks_then_assets(tmp_path):
+    swapped = f"2425:{_PRIVATE_TEST_ASSETS}:{_PRIVATE_TEST_SHOCKS}"
+    result = _invoke_private_windows(tmp_path, reference=swapped,
+                                     env_add=_private_worker_stub(tmp_path))
+    assert result.returncode == 1
+    assert result.stdout.count("rows_match=true digest_match=false") == 2
 
 
 def test_private_windows_stream_limit_discards_records_and_drains(monkeypatch):

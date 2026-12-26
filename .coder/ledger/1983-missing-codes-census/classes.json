@@ -1,0 +1,755 @@
+{
+ "classes": {
+  "7-repdigit": {
+   "cells": 5185803,
+   "columns": 12983,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "8-repdigit": {
+   "cells": 6099531,
+   "columns": 14510,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9+7": {
+   "cells": 1248287,
+   "columns": 10187,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9+8": {
+   "cells": 2412482,
+   "columns": 14670,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9-repdigit": {
+   "cells": 6003800,
+   "columns": 23762,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "decimal": {
+   "cells": 267553,
+   "columns": 2720,
+   "countries": 36,
+   "other_collections": 10
+  },
+  "float32-promoted": {
+   "cells": 13243,
+   "columns": 533,
+   "countries": 26,
+   "other_collections": 8
+  },
+  "negative": {
+   "cells": 1971106,
+   "columns": 1639,
+   "countries": 21,
+   "other_collections": 3
+  },
+  "shared-single-precision": {
+   "cells": 118249,
+   "columns": 1155,
+   "countries": 25,
+   "other_collections": 6
+  },
+  "small-negative": {
+   "cells": 1059244,
+   "columns": 1538,
+   "countries": 24,
+   "other_collections": 9
+  },
+  "width:1": {
+   "cells": 1059244,
+   "columns": 1538,
+   "countries": 24,
+   "other_collections": 9
+  },
+  "width:2": {
+   "cells": 16923488,
+   "columns": 27967,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "width:3": {
+   "cells": 1326059,
+   "columns": 6781,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "width:4": {
+   "cells": 1596395,
+   "columns": 3761,
+   "countries": 34,
+   "other_collections": 9
+  },
+  "width:5": {
+   "cells": 549663,
+   "columns": 1084,
+   "countries": 26,
+   "other_collections": 8
+  },
+  "width:6+": {
+   "cells": 554298,
+   "columns": 2929,
+   "countries": 26,
+   "other_collections": 10
+  }
+ },
+ "crosstab_cells": {
+  "7-repdigit": {
+   "labelled|unread": 47919,
+   "labelled|yaml-file-only": 1,
+   "unlabelled|member": 24569,
+   "unlabelled|script-file": 122128,
+   "unlabelled|script-variable": 110882,
+   "unlabelled|unread": 4665698,
+   "unlabelled|yaml": 164529,
+   "unlabelled|yaml-file-only": 50077
+  },
+  "8-repdigit": {
+   "labelled|script-file": 2001,
+   "labelled|unread": 20481,
+   "labelled|yaml-file-only": 205,
+   "unlabelled|member": 18491,
+   "unlabelled|script-file": 1790741,
+   "unlabelled|script-variable": 106820,
+   "unlabelled|unread": 2770808,
+   "unlabelled|yaml": 141724,
+   "unlabelled|yaml-file-only": 1248260
+  },
+  "9+7": {
+   "labelled|script-file": 1,
+   "labelled|unread": 8047,
+   "labelled|yaml-file-only": 232,
+   "unlabelled|member": 14114,
+   "unlabelled|script-file": 333474,
+   "unlabelled|script-variable": 64829,
+   "unlabelled|unread": 608550,
+   "unlabelled|yaml": 123678,
+   "unlabelled|yaml-file-only": 95362
+  },
+  "9+8": {
+   "labelled|member": 1729,
+   "labelled|script-file": 316431,
+   "labelled|script-variable": 3878,
+   "labelled|unread": 75664,
+   "labelled|yaml": 12028,
+   "labelled|yaml-file-only": 23861,
+   "unlabelled|member": 8018,
+   "unlabelled|script-file": 432206,
+   "unlabelled|script-variable": 74525,
+   "unlabelled|unread": 1065553,
+   "unlabelled|yaml": 147760,
+   "unlabelled|yaml-file-only": 250829
+  },
+  "9-repdigit": {
+   "labelled|member": 551,
+   "labelled|script-file": 92211,
+   "labelled|script-variable": 77877,
+   "labelled|unread": 206690,
+   "labelled|yaml": 163745,
+   "labelled|yaml-file-only": 80065,
+   "unlabelled|member": 39157,
+   "unlabelled|script-file": 1161806,
+   "unlabelled|script-variable": 179995,
+   "unlabelled|unread": 2523480,
+   "unlabelled|yaml": 381203,
+   "unlabelled|yaml-file-only": 1097020
+  },
+  "decimal": {
+   "unlabelled|member": 4441,
+   "unlabelled|script-file": 21765,
+   "unlabelled|script-variable": 32309,
+   "unlabelled|unread": 171762,
+   "unlabelled|yaml": 953,
+   "unlabelled|yaml-file-only": 36323
+  },
+  "float32-promoted": {
+   "unlabelled|script-file": 2731,
+   "unlabelled|script-variable": 1130,
+   "unlabelled|unread": 8453,
+   "unlabelled|yaml": 883,
+   "unlabelled|yaml-file-only": 46
+  },
+  "negative": {
+   "labelled|script-file": 1962,
+   "labelled|script-variable": 508,
+   "labelled|unread": 12201,
+   "labelled|yaml": 54,
+   "labelled|yaml-file-only": 33864,
+   "unlabelled|member": 24,
+   "unlabelled|script-file": 667576,
+   "unlabelled|script-variable": 2,
+   "unlabelled|unread": 623601,
+   "unlabelled|yaml": 3,
+   "unlabelled|yaml-file-only": 631311
+  },
+  "shared-single-precision": {
+   "unlabelled|member": 99259,
+   "unlabelled|script-file": 1223,
+   "unlabelled|script-variable": 22,
+   "unlabelled|unread": 13778,
+   "unlabelled|yaml": 171,
+   "unlabelled|yaml-file-only": 3796
+  },
+  "small-negative": {
+   "labelled|script-file": 964,
+   "labelled|unread": 9039,
+   "labelled|yaml-file-only": 7780,
+   "unlabelled|member": 30769,
+   "unlabelled|script-file": 67517,
+   "unlabelled|script-variable": 105,
+   "unlabelled|unread": 611733,
+   "unlabelled|yaml": 938,
+   "unlabelled|yaml-file-only": 330399
+  },
+  "width:1": {
+   "labelled|script-file": 964,
+   "labelled|unread": 9039,
+   "labelled|yaml-file-only": 7780,
+   "unlabelled|member": 30769,
+   "unlabelled|script-file": 67517,
+   "unlabelled|script-variable": 105,
+   "unlabelled|unread": 611733,
+   "unlabelled|yaml": 938,
+   "unlabelled|yaml-file-only": 330399
+  },
+  "width:2": {
+   "labelled|member": 6153,
+   "labelled|script-file": 700245,
+   "labelled|script-variable": 99413,
+   "labelled|unread": 2013628,
+   "labelled|yaml": 38023,
+   "labelled|yaml-file-only": 53929,
+   "unlabelled|member": 94866,
+   "unlabelled|script-file": 3179827,
+   "unlabelled|script-variable": 473915,
+   "unlabelled|unread": 6930711,
+   "unlabelled|yaml": 735990,
+   "unlabelled|yaml-file-only": 2596788
+  },
+  "width:3": {
+   "labelled|member": 75,
+   "labelled|script-file": 13372,
+   "labelled|script-variable": 506,
+   "labelled|unread": 381668,
+   "labelled|yaml": 474,
+   "labelled|yaml-file-only": 7301,
+   "unlabelled|member": 3270,
+   "unlabelled|script-file": 104375,
+   "unlabelled|script-variable": 24576,
+   "unlabelled|unread": 664048,
+   "unlabelled|yaml": 73075,
+   "unlabelled|yaml-file-only": 53319
+  },
+  "width:4": {
+   "labelled|script-file": 102200,
+   "labelled|script-variable": 93,
+   "labelled|unread": 534202,
+   "labelled|yaml": 137009,
+   "labelled|yaml-file-only": 8187,
+   "unlabelled|member": 850,
+   "unlabelled|script-file": 83154,
+   "unlabelled|script-variable": 1857,
+   "unlabelled|unread": 564471,
+   "unlabelled|yaml": 148106,
+   "unlabelled|yaml-file-only": 16266
+  },
+  "width:5": {
+   "labelled|script-file": 392,
+   "labelled|unread": 367579,
+   "labelled|yaml": 310,
+   "labelled|yaml-file-only": 54,
+   "unlabelled|member": 638,
+   "unlabelled|script-file": 30885,
+   "unlabelled|script-variable": 7084,
+   "unlabelled|unread": 141422,
+   "unlabelled|yaml": 659,
+   "unlabelled|yaml-file-only": 640
+  },
+  "width:6+": {
+   "labelled|script-file": 4525,
+   "labelled|unread": 95817,
+   "labelled|yaml": 54,
+   "labelled|yaml-file-only": 35025,
+   "unlabelled|member": 777,
+   "unlabelled|script-file": 32024,
+   "unlabelled|script-variable": 11362,
+   "unlabelled|unread": 299344,
+   "unlabelled|yaml": 967,
+   "unlabelled|yaml-file-only": 74403
+  }
+ },
+ "crosstab_columns": {
+  "7-repdigit": {
+   "convert|codes": 601,
+   "convert|codes+labels": 177,
+   "convert|codes+unknown": 12,
+   "convert|labels": 683,
+   "convert|labels+unknown": 33,
+   "convert|unknown": 338,
+   "labelled|unread": 18,
+   "labelled|yaml-file-only": 1,
+   "unlabelled|member": 520,
+   "unlabelled|script-file": 885,
+   "unlabelled|script-variable": 432,
+   "unlabelled|unread": 9922,
+   "unlabelled|yaml": 527,
+   "unlabelled|yaml-file-only": 678
+  },
+  "8-repdigit": {
+   "convert|codes": 664,
+   "convert|codes+labels": 213,
+   "convert|codes+labels+unknown": 8,
+   "convert|codes+unknown": 16,
+   "convert|labels": 668,
+   "convert|labels+unknown": 41,
+   "convert|unknown": 354,
+   "labelled|script-file": 2,
+   "labelled|unread": 438,
+   "labelled|yaml-file-only": 2,
+   "unlabelled|member": 546,
+   "unlabelled|script-file": 1035,
+   "unlabelled|script-variable": 432,
+   "unlabelled|unread": 10781,
+   "unlabelled|yaml": 495,
+   "unlabelled|yaml-file-only": 779
+  },
+  "9+7": {
+   "convert|codes": 489,
+   "convert|codes+labels": 162,
+   "convert|codes+labels+unknown": 4,
+   "convert|codes+unknown": 7,
+   "convert|labels": 593,
+   "convert|labels+unknown": 15,
+   "convert|unknown": 226,
+   "labelled|script-file": 1,
+   "labelled|unread": 90,
+   "labelled|yaml-file-only": 17,
+   "unlabelled|member": 355,
+   "unlabelled|script-file": 731,
+   "unlabelled|script-variable": 305,
+   "unlabelled|unread": 7633,
+   "unlabelled|yaml": 459,
+   "unlabelled|yaml-file-only": 596
+  },
+  "9+8": {
+   "convert|codes": 831,
+   "convert|codes+labels": 211,
+   "convert|codes+labels+unknown": 11,
+   "convert|codes+unknown": 19,
+   "convert|labels": 860,
+   "convert|labels+unknown": 62,
+   "convert|unknown": 444,
+   "labelled|member": 2,
+   "labelled|script-file": 82,
+   "labelled|script-variable": 14,
+   "labelled|unread": 318,
+   "labelled|yaml": 119,
+   "labelled|yaml-file-only": 60,
+   "unlabelled|member": 482,
+   "unlabelled|script-file": 1187,
+   "unlabelled|script-variable": 503,
+   "unlabelled|unread": 10591,
+   "unlabelled|yaml": 533,
+   "unlabelled|yaml-file-only": 779
+  },
+  "9-repdigit": {
+   "convert|codes": 1148,
+   "convert|codes+labels": 309,
+   "convert|codes+labels+unknown": 20,
+   "convert|codes+unknown": 21,
+   "convert|labels": 1379,
+   "convert|labels+unknown": 101,
+   "convert|unknown": 552,
+   "labelled|member": 66,
+   "labelled|script-file": 335,
+   "labelled|script-variable": 42,
+   "labelled|unread": 1924,
+   "labelled|yaml": 164,
+   "labelled|yaml-file-only": 106,
+   "unlabelled|member": 858,
+   "unlabelled|script-file": 1830,
+   "unlabelled|script-variable": 569,
+   "unlabelled|unread": 15615,
+   "unlabelled|yaml": 590,
+   "unlabelled|yaml-file-only": 1663
+  },
+  "decimal": {
+   "convert|codes": 139,
+   "convert|codes+labels": 20,
+   "convert|codes+unknown": 1,
+   "convert|labels": 95,
+   "convert|labels+unknown": 4,
+   "convert|unknown": 83,
+   "unlabelled|member": 218,
+   "unlabelled|script-file": 168,
+   "unlabelled|script-variable": 141,
+   "unlabelled|unread": 1920,
+   "unlabelled|yaml": 33,
+   "unlabelled|yaml-file-only": 240
+  },
+  "float32-promoted": {
+   "convert|codes": 21,
+   "convert|codes+labels": 3,
+   "convert|labels": 34,
+   "convert|labels+unknown": 1,
+   "convert|unknown": 12,
+   "unlabelled|script-file": 34,
+   "unlabelled|script-variable": 28,
+   "unlabelled|unread": 455,
+   "unlabelled|yaml": 9,
+   "unlabelled|yaml-file-only": 7
+  },
+  "negative": {
+   "convert|codes": 53,
+   "convert|codes+labels": 12,
+   "convert|codes+labels+unknown": 3,
+   "convert|codes+unknown": 2,
+   "convert|labels": 197,
+   "convert|labels+unknown": 1,
+   "convert|unknown": 19,
+   "labelled|script-file": 16,
+   "labelled|script-variable": 2,
+   "labelled|unread": 129,
+   "labelled|yaml": 4,
+   "labelled|yaml-file-only": 14,
+   "unlabelled|member": 17,
+   "unlabelled|script-file": 263,
+   "unlabelled|script-variable": 1,
+   "unlabelled|unread": 681,
+   "unlabelled|yaml": 1,
+   "unlabelled|yaml-file-only": 511
+  },
+  "shared-single-precision": {
+   "convert|codes": 9,
+   "convert|codes+labels": 6,
+   "convert|labels": 37,
+   "convert|unknown": 5,
+   "unlabelled|member": 152,
+   "unlabelled|script-file": 43,
+   "unlabelled|script-variable": 7,
+   "unlabelled|unread": 778,
+   "unlabelled|yaml": 7,
+   "unlabelled|yaml-file-only": 168
+  },
+  "small-negative": {
+   "convert|codes": 9,
+   "convert|codes+labels": 4,
+   "convert|labels": 54,
+   "convert|labels+unknown": 5,
+   "convert|unknown": 17,
+   "labelled|script-file": 7,
+   "labelled|unread": 214,
+   "labelled|yaml-file-only": 19,
+   "unlabelled|member": 59,
+   "unlabelled|script-file": 57,
+   "unlabelled|script-variable": 8,
+   "unlabelled|unread": 969,
+   "unlabelled|yaml": 17,
+   "unlabelled|yaml-file-only": 188
+  },
+  "width:1": {
+   "convert|codes": 9,
+   "convert|codes+labels": 4,
+   "convert|labels": 54,
+   "convert|labels+unknown": 5,
+   "convert|unknown": 17,
+   "labelled|script-file": 7,
+   "labelled|unread": 214,
+   "labelled|yaml-file-only": 19,
+   "unlabelled|member": 59,
+   "unlabelled|script-file": 57,
+   "unlabelled|script-variable": 8,
+   "unlabelled|unread": 969,
+   "unlabelled|yaml": 17,
+   "unlabelled|yaml-file-only": 188
+  },
+  "width:2": {
+   "convert|codes": 1375,
+   "convert|codes+labels": 379,
+   "convert|codes+labels+unknown": 28,
+   "convert|codes+unknown": 31,
+   "convert|labels": 1431,
+   "convert|labels+unknown": 118,
+   "convert|unknown": 710,
+   "labelled|member": 56,
+   "labelled|script-file": 266,
+   "labelled|script-variable": 50,
+   "labelled|unread": 1904,
+   "labelled|yaml": 146,
+   "labelled|yaml-file-only": 88,
+   "unlabelled|member": 1152,
+   "unlabelled|script-file": 2174,
+   "unlabelled|script-variable": 762,
+   "unlabelled|unread": 18881,
+   "unlabelled|yaml": 674,
+   "unlabelled|yaml-file-only": 1814
+  },
+  "width:3": {
+   "convert|codes": 266,
+   "convert|codes+labels": 55,
+   "convert|codes+labels+unknown": 1,
+   "convert|codes+unknown": 6,
+   "convert|labels": 319,
+   "convert|labels+unknown": 27,
+   "convert|unknown": 225,
+   "labelled|member": 12,
+   "labelled|script-file": 37,
+   "labelled|script-variable": 2,
+   "labelled|unread": 144,
+   "labelled|yaml": 1,
+   "labelled|yaml-file-only": 20,
+   "unlabelled|member": 117,
+   "unlabelled|script-file": 460,
+   "unlabelled|script-variable": 235,
+   "unlabelled|unread": 5093,
+   "unlabelled|yaml": 164,
+   "unlabelled|yaml-file-only": 496
+  },
+  "width:4": {
+   "convert|codes": 215,
+   "convert|codes+labels": 60,
+   "convert|codes+labels+unknown": 3,
+   "convert|codes+unknown": 6,
+   "convert|labels": 133,
+   "convert|labels+unknown": 14,
+   "convert|unknown": 84,
+   "labelled|script-file": 55,
+   "labelled|script-variable": 3,
+   "labelled|unread": 177,
+   "labelled|yaml": 13,
+   "labelled|yaml-file-only": 13,
+   "unlabelled|member": 72,
+   "unlabelled|script-file": 313,
+   "unlabelled|script-variable": 70,
+   "unlabelled|unread": 2763,
+   "unlabelled|yaml": 61,
+   "unlabelled|yaml-file-only": 221
+  },
+  "width:5": {
+   "convert|codes": 23,
+   "convert|codes+labels": 9,
+   "convert|codes+unknown": 1,
+   "convert|labels": 30,
+   "convert|unknown": 26,
+   "labelled|script-file": 1,
+   "labelled|unread": 86,
+   "labelled|yaml": 4,
+   "labelled|yaml-file-only": 1,
+   "unlabelled|member": 50,
+   "unlabelled|script-file": 59,
+   "unlabelled|script-variable": 21,
+   "unlabelled|unread": 799,
+   "unlabelled|yaml": 4,
+   "unlabelled|yaml-file-only": 59
+  },
+  "width:6+": {
+   "convert|codes": 145,
+   "convert|codes+labels": 33,
+   "convert|labels": 72,
+   "convert|labels+unknown": 1,
+   "convert|unknown": 77,
+   "labelled|script-file": 26,
+   "labelled|unread": 58,
+   "labelled|yaml": 4,
+   "labelled|yaml-file-only": 29,
+   "unlabelled|member": 25,
+   "unlabelled|script-file": 235,
+   "unlabelled|script-variable": 43,
+   "unlabelled|unread": 2359,
+   "unlabelled|yaml": 20,
+   "unlabelled|yaml-file-only": 130
+  }
+ },
+ "series_by_width": {
+  "7-repdigit|decimal": {
+   "cells": 18013,
+   "columns": 957,
+   "countries": 33,
+   "other_collections": 9
+  },
+  "7-repdigit|w2": {
+   "cells": 3193353,
+   "columns": 11032,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "7-repdigit|w3": {
+   "cells": 696462,
+   "columns": 2150,
+   "countries": 33,
+   "other_collections": 9
+  },
+  "7-repdigit|w4": {
+   "cells": 654401,
+   "columns": 675,
+   "countries": 18,
+   "other_collections": 6
+  },
+  "7-repdigit|w5": {
+   "cells": 358318,
+   "columns": 156,
+   "countries": 3,
+   "other_collections": 3
+  },
+  "7-repdigit|w6": {
+   "cells": 265256,
+   "columns": 134,
+   "countries": 2,
+   "other_collections": 2
+  },
+  "8-repdigit|decimal": {
+   "cells": 10085,
+   "columns": 1199,
+   "countries": 29,
+   "other_collections": 10
+  },
+  "8-repdigit|w2": {
+   "cells": 5921578,
+   "columns": 12492,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "8-repdigit|w3": {
+   "cells": 112231,
+   "columns": 2237,
+   "countries": 32,
+   "other_collections": 10
+  },
+  "8-repdigit|w4": {
+   "cells": 30291,
+   "columns": 547,
+   "countries": 18,
+   "other_collections": 7
+  },
+  "8-repdigit|w5": {
+   "cells": 8035,
+   "columns": 144,
+   "countries": 2,
+   "other_collections": 5
+  },
+  "8-repdigit|w6": {
+   "cells": 17311,
+   "columns": 139,
+   "countries": 2,
+   "other_collections": 3
+  },
+  "9+7|decimal": {
+   "cells": 6186,
+   "columns": 733,
+   "countries": 27,
+   "other_collections": 9
+  },
+  "9+7|w2": {
+   "cells": 1127657,
+   "columns": 8734,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9+7|w3": {
+   "cells": 64406,
+   "columns": 1593,
+   "countries": 31,
+   "other_collections": 9
+  },
+  "9+7|w4": {
+   "cells": 34379,
+   "columns": 160,
+   "countries": 17,
+   "other_collections": 5
+  },
+  "9+7|w5": {
+   "cells": 4460,
+   "columns": 75,
+   "countries": 2,
+   "other_collections": 3
+  },
+  "9+7|w6": {
+   "cells": 11199,
+   "columns": 362,
+   "countries": 2,
+   "other_collections": 2
+  },
+  "9+8|decimal": {
+   "cells": 15445,
+   "columns": 1030,
+   "countries": 28,
+   "other_collections": 10
+  },
+  "9+8|w2": {
+   "cells": 2149067,
+   "columns": 11859,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9+8|w3": {
+   "cells": 100293,
+   "columns": 2596,
+   "countries": 31,
+   "other_collections": 10
+  },
+  "9+8|w4": {
+   "cells": 116390,
+   "columns": 334,
+   "countries": 23,
+   "other_collections": 6
+  },
+  "9+8|w5": {
+   "cells": 898,
+   "columns": 102,
+   "countries": 6,
+   "other_collections": 4
+  },
+  "9+8|w6": {
+   "cells": 30389,
+   "columns": 584,
+   "countries": 10,
+   "other_collections": 3
+  },
+  "9-repdigit|decimal": {
+   "cells": 217824,
+   "columns": 1589,
+   "countries": 34,
+   "other_collections": 10
+  },
+  "9-repdigit|w2": {
+   "cells": 4485996,
+   "columns": 16608,
+   "countries": 37,
+   "other_collections": 11
+  },
+  "9-repdigit|w3": {
+   "cells": 261245,
+   "columns": 3638,
+   "countries": 35,
+   "other_collections": 10
+  },
+  "9-repdigit|w4": {
+   "cells": 759292,
+   "columns": 2849,
+   "countries": 33,
+   "other_collections": 8
+  },
+  "9-repdigit|w5": {
+   "cells": 79987,
+   "columns": 543,
+   "countries": 22,
+   "other_collections": 8
+  },
+  "9-repdigit|w6": {
+   "cells": 199456,
+   "columns": 1843,
+   "countries": 23,
+   "other_collections": 9
+  },
+  "small-negative|w1": {
+   "cells": 1059244,
+   "columns": 1538,
+   "countries": 24,
+   "other_collections": 9
+  }
+ }
+}

@@ -354,9 +354,124 @@ cluster where it would actually be needed — so applying it there would be a
 guess.  Honestly missing beats silently wrong.  ~sample~ likewise carries
 =Rural = NaN= for the 204 households with no REGIONS.DTA row.
 
+** The build is guarded, not only right (2026-12-21, issue 740)
+
+There is no =Pakistan/_/Makefile=, so =materialize: make= is served by
+=run_make_target='s =try_script= fallback, which runs =1991/_/cluster_features.py=
+and writes the wave parquet.  The test that checks that parquet's grain
+(=tests/test_pakistan_cluster_features.py::test_extraction_is_cluster_grain=)
+carried an =xfail(strict=False)= and XPASSed silently; it is now a plain test.
+Two checks were added.  A fresh read files no grain report: since GH #323
+site 2 the cluster-grain collapse in ~Wave.cluster_features()~ is audited
+(=GrainCollapseWarning=, stamped and replayed warm), so the check holds cold and
+warm.  And the one YAML path that reads REGIONS.DTA, ~sample~ (F00A.DTA merged
+with REGIONS.DTA on the household id), reduced to clusters gives the same 300
+clusters with region data, with the same =Rural= and the same province per
+cluster (its =strata= is the =province= code).  Measured in a private root: 10
+of 10 tests pass cold and warm.  A script mutant that duplicates one cluster with
+a conflicting =Rural= fails the no-collapse check rebuilt, warm and cold; a
+mutant that swaps two province labels fails only the =sample= cross-check.
+
 ** religion / langint
 
 These remain in F00A.DTA and are legitimate *household* attributes.  They are not
 surfaced anywhere today.  If wanted, they belong in a household-level =(t, i)=
 table, where all 4,957 rows survive intact — never in ~cluster_features~, where a
 modal reducer would invent a cluster attribute the survey never measured.
+
+
+* PIHS income archive and community tractor rental rates (GH #1983, 2026-12-16)
+
+The 1991 distribution includes a nested archive of 24 SAS =.SD2= files.
+Its Word description identifies one as tractor rental rates from the
+community questionnaire. Among the 23 distinct supplied SAS programs,
+one names it in a =MERGE= and none names it as an output. The other
+23 table names occur as outputs. The final income program refers
+to all 22 intermediate tables.
+
+These roles come from the supplied instructions, read without running the
+programs. The input audit could not read the 24 SAS tables. An archived
+Stata table with the final income table's name contains 4,787 rows and
+the six fields listed in the program's =KEEP= statement in a different
+order. Equivalence to the SAS result remains unverified. Count the
+tractor rate table separately as an unresolved source. Two household
+fields describe monetary amounts per tractor hour. Neither label
+identifies a community rate and neither field name appears in the
+program that merges the community table.
+
+The same bundle has a comma-delimited =.DAT= file without a =.DCT=.
+A program specifies its delimiter and 12 input positions. The same-name
+Stata and =.VAR= files agree on all 12 field names. One name differs
+between SAS and Stata by an abbreviation. After excluding the standalone
+DOS end marker, all 1,210 records agree in order with the Stata release.
+The 14,518 integers match exactly and the two dots occupy the same
+positions as Stata missing values. Count that table once when assessing
+distinct input coverage.
+
+Check the =.VAR= lists against the actual Stata headers before using
+them to assign fields by position. Of 185 same-name pairs in the flat
+release, 161 match in order after case folding. Another 21 contain the
+same names in a different order. The remaining three Stata tables have
+five additional fields in all. The 12-column comparison above is one
+of the 161 ordered matches.
+
+* PIHS raising factors and native records (GH #1983, #2052, #2053, 2026-12-16)
+
+** Cluster weights and the DOS end marker
+
+The 1991 =Data/WEIGHTS.DAT= has a comma-separated header and 300 complete
+pairs of cluster and weight. Each cluster occurs once. All 300 weights are
+positive integers and all pairs match the nested =WEIGHTS.DTA= in
+=Data/EXPENDTA.ZIP= (member ordinals 2, 1, 8). The repeated-digit screen
+finds *88* in both copies. Keep it. It is the raising factor for one
+cluster and 16 households in the roster, verified against the expenditure
+release.
+
+There is no =.DCT=. The last numeric record is followed by a blank line
+and a single DOS end marker (byte =0x1a=) on its own line. The native
+=sources.read= and =get_dataframe= paths both read that byte as an
+extra row with a missing weight. Omitting just the terminal byte on a
+private copy retains all 300 pairs in order (GH #2053).
+
+** Who receives a weight
+
+The expenditure guide =PIHSEXPN.ASC= in =EXPENDTA.ZIP= explains the
+household link (lines 111–117 and 393–402, counting LF line breaks).
+It names a cluster-level SAS export, keeps one cluster per household
+from =F01A= and attaches the raising factor by cluster. The shipped
+=F01A.DTA= has exactly one cluster per household. Of its 302 distinct
+clusters, 300 have a weight. This gives 4,792 positive factors for
+4,794 roster households. All 4,792 agree with =PIHSEXPN.DTA=. Its
+seven missing weights consist of the two unmatched roster households
+and five extra rows outside the roster. The guide's narrower expenditure
+analysis subset contains 4,745 households.
+
+The current =sample= table joins the cover sheet and regional lookup.
+It has 4,967 households, 4,792 of them on the roster. Of those shared
+households, 4,791 have verified factors, including ten without =v= in
+=sample=. Two roster households are outside =sample=, one with a verified
+factor. Simply joining on the current =v= would miss those ten rows and
+assign factors to all 175 sample households outside the roster.
+GH #2052 tracks the eligibility and delivery decision.
+
+** Supporting text files in the input audit
+
+Three files reported as =unknown_delimiter= provide documentation.
+=REGIONS.TXT= gives the geographic codes used above. The expenditure
+guide also includes programs, summary tables and case-specific instructions.
+Keep the guide private.
+
+The =COMMDTA.ZIP= README lists 28 Stata tables and 29 record layouts.
+One three-field layout repeats. Removing the earlier occurrence reproduces
+the 28 column counts in order. Read the record counts with care. Line 490
+appears to join the 226 records of the 22nd Stata table to the next section
+number.
+
+The layout at lines 143–165 places tractor rent and its unit in positions
+15 and 16. The fifth Stata member has two tractor-related names at those
+positions. Its 150 distinct keys all match rural clusters in the archived
+weight table. There are 143 complete pairs, one amount without a unit and
+six pairs with neither answer. Two unit codes occur. Neither field name
+appears in the supplied income programs. The community questionnaire was
+unavailable for this check. GH #2041 tracks the unit definitions and
+whether these data correspond to the separate SAS input.

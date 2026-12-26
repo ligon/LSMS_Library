@@ -188,7 +188,7 @@ def _refuse_source_links(root, path):
             raise ValueError(f'Refusing a workspace symlink for {parent.name!r}')
 
 
-def _sidecar_record(sidecar, authority):
+def _sidecar_record(sidecar, authority, *, directory=False):
     """Validate the bytes and the single declared output, before transport."""
     content = sidecar.read_bytes()
     origin, expected = authority
@@ -211,7 +211,10 @@ def _sidecar_record(sidecar, authority):
         raise ValueError(f'No DVC file checksum in {sidecar.name!r}') from exc
     if output.get('path') != sidecar.stem:
         raise ValueError(f'DVC output does not match source name for {sidecar.name!r}')
-    if not isinstance(checksum, str) or not re.fullmatch('[0-9a-f]{32}', checksum):
+    # Wave files and directory manifests have different checksum syntax.
+    # Only the offline field inventory requests a directory manifest.
+    pattern = r'[0-9a-f]{32}\.dir' if directory else '[0-9a-f]{32}'
+    if not isinstance(checksum, str) or not re.fullmatch(pattern, checksum):
         raise ValueError(f'Invalid DVC file checksum in {sidecar.name!r}')
     convention = output.get('hash', 'md5-dos2unix')
     if convention not in ('md5', 'md5-dos2unix'):
@@ -237,7 +240,7 @@ def _read_pinned(path, checksum):
                 copy.write(chunk)
         if digest.hexdigest() != checksum:
             raise ValueError(f'Byte checksum mismatch for {path.name!r}')
-        return lt.get_dataframe(snapshot, convert_categoricals=False)
+        return lt.get_dataframe(snapshot, convert_categoricals=False, missing_codes=False)
 
 
 def _read_dat(path, record, companions):
@@ -252,7 +255,7 @@ def _read_dat(path, record, companions):
             with target.open('rb') as stream:
                 if fobj_md5(stream, name=convention) != checksum:
                     raise ValueError(f'DVC checksum mismatch for {source.name!r}')
-        return lt.get_dataframe(Path(directory) / path.name, convert_categoricals=False)
+        return lt.get_dataframe(Path(directory) / path.name, convert_categoricals=False, missing_codes=False)
 
 
 class WaveSources:
@@ -386,7 +389,7 @@ class WaveSources:
                 companions = self._dat_companions(data_dir, manifest, path)
                 frame = _read_dat(path, (expected, convention), companions)
             else:
-                frame = lt.get_dataframe(path, convert_categoricals=False)
+                frame = lt.get_dataframe(path, convert_categoricals=False, missing_codes=False)
         else:
             if path.suffix.lower() not in _PINNED_SUFFIXES:
                 raise ValueError('Checksum-verified reads support .dta and .csv only')

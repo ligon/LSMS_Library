@@ -352,3 +352,15 @@ is an ISA/EHCVM-specific module.  Azerbaijan Survey of Living Conditions (SLC) 1
 this round by full variable-label inspection of the source =.dta= files:
 the nine household sections (roster, dwelling, education, health, employment, migration/displacement, consumption, durables, agriculture) hold no adverse-events roster; the only shock-adjacent content is the war-displacement aid block =A06B=.  Not implementable from current data; revisit only if a coping roster
 is later identified.  Tracked in GitHub issue #352.
+
+* 1995 file inventory under Data (GH #1983, 2026-12-16)
+
+=1995/Data/filenames.txt= is a list of 31 distinct lowercase Stata
+filenames. All 31 match the tracked Stata sidecars after folding case.
+None matches literally because the tracked stems are uppercase. Use
+the sidecar spelling on case-sensitive filesystems.
+
+The list supplies no additional survey fields. The generic text reader
+reports =unknown_delimiter= for its single column. This check establishes
+file membership only. The disputed interpretation of the three survey
+weights above still needs the data check described there.

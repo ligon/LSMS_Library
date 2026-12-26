@@ -1,0 +1,106 @@
+def plot_labor_for_wave(t, sec3a, colmap):
+    """Build canonical ``plot_labor`` for one Tanzania NPS wave from AG_SEC_3A.
+
+    Item-level plot labor at grain (t, i, plot_id, source), source in
+    {family, hired}:
+
+      HIRED -- gated by ag3a_73 (did you hire labor? 1=yes/2=no).  PersonDays =
+        Sum over the three farm tasks (Land Prep / Weeding / Harvest, blocks
+        1/2/3) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c} (woman / man /
+        child).  Wage = Sum over tasks of the cash paid ag3a_74_{1,2,3}d [TSH].
+        When ag3a_73==2 (no hired labor) PersonDays and Wage are 0.
+
+      FAMILY -- the household members' own reported days on the plot.  In
+        2020-21 (Y5) the questionnaire records per-member DAYS for each of the
+        three tasks (ag3a_72c_* prep / ag3a_72g_* weeding / ag3a_72k_*
+        harvest); PersonDays = the rowtotal over all member slots and tasks.
+        In 2019-20 (NPS-SDD) the family block records only the WORKER ROSTER IDs
+        per task (ag3a_72b/f/j_*) and NO day columns, so family person-days are
+        NOT reported that wave -- we emit NO family rows for 2019-20 rather than
+        fabricate a count (the WB NPS5.do rowtotals the ID columns as "days",
+        which we deliberately do NOT reproduce).  Wage is NaN for family rows.
+
+    Parameters
+    ----------
+    t : str            wave id ('2019-20' or '2020-21').
+    sec3a : pd.DataFrame   raw AG_SEC_3A (convert_categoricals=False).
+    colmap : dict with keys hhid, plot (the id columns: sdd_hhid/plotnum for
+        2019-20, y5_hhid/plot_id for 2020-21).
+
+    Returns
+    -------
+    pd.DataFrame indexed by (t, i, plot_id, source) with columns
+    PLOT_LABOR_COLUMNS (PersonDays, Wage).
+    """
+    c = colmap
+    hh = sec3a[c['hhid']].apply(format_id)
+    plot = sec3a[c['plot']].apply(format_id)
+
+    rows = []
+
+    # --- HIRED labor (ag3a_73 / ag3a_74_*) ------------------------------
+    hire_yn = pd.to_numeric(sec3a['ag3a_73'], errors='coerce')
+    day_cols = [f'ag3a_74_{task}{g}'
+                for task in (1, 2, 3) for g in ('a', 'b', 'c')]
+    wage_cols = [f'ag3a_74_{task}d' for task in (1, 2, 3)]
+    hired_days = pd.concat([_clamp_days(sec3a[col]) for col in day_cols],
+                           axis=1).sum(axis=1, min_count=1)
+    hired_wage = pd.concat(
+        [pd.to_numeric(sec3a[col], errors='coerce').astype('Float64')
+         for col in wage_cols],
+        axis=1).sum(axis=1, min_count=1)
+    # ag3a_73==2 -> the household hired no labor: 0 days, 0 wage.
+    hired_days = hired_days.where(hire_yn != 2, 0)
+    hired_wage = hired_wage.where(hire_yn != 2, 0)
+    hired = pd.DataFrame({
+        'i': hh.values, 'plot_id': plot.values, 'source': 'hired',
+        'PersonDays': hired_days.values, 'Wage': hired_wage.values,
+    })
+    # Keep a hired row only where the hire question was answered.
+    hired = hired[hire_yn.notna().values]
+    rows.append(hired)
+
+    # --- FAMILY labor -- DAYS only where the wave records them -----------
+    # 2020-21: ag3a_72c_* (prep) + ag3a_72g_* (weeding) + ag3a_72k_* (harvest).
+    fam_day_prefixes = ['ag3a_72c_', 'ag3a_72g_', 'ag3a_72k_']
+    fam_day_cols = [col for col in sec3a.columns
+                    if any(col.startswith(p) and col[len(p):].isdigit()
+                           for p in fam_day_prefixes)]
+    if fam_day_cols:
+        fam_days = pd.concat([_clamp_days(sec3a[col]) for col in fam_day_cols],
+                             axis=1).sum(axis=1, min_count=1)
+        family = pd.DataFrame({
+            'i': hh.values, 'plot_id': plot.values, 'source': 'family',
+            'PersonDays': fam_days.values,
+            'Wage': pd.array([pd.NA] * len(sec3a), dtype='Float64'),
+        })
+        # Keep a family row only where a day total is reported (>=0).
+        family = family[fam_days.notna().values]
+        rows.append(family)
+    # else (2019-20): family block is worker-IDs only, no days -> no family
+    # rows for this wave.
+
+    df = pd.concat([r for r in rows if r is not None and len(r)],
+                   ignore_index=True)
+    df['t'] = t
+    df = df.set_index(['t', 'i', 'plot_id', 'source'])
+    # Collapse the rare duplicate (t,i,plot_id,source): sum reported days,
+    # sum reported wage (min_count=1 keeps an all-NA group NA).
+    if not df.index.is_unique:
+        def _sum1(s):
+            return s.sum(min_count=1)
+        # Ledger 905-tanzania-labor-singletons-20261109 §5: only singleton
+        # keys may use grouped numeric sums. Restore EVERY multirow group's
+        # original scalar sequence, including all-NA and signed wage groups.
+        # A full substitution can exceed #905's unchanged four-ULP bound.
+        grouped = df.groupby(level=['t', 'i', 'plot_id', 'source'])
+        numeric = grouped[PLOT_LABOR_COLUMNS].sum(min_count=1)
+        duplicate_rows = df.index.duplicated(keep=False)
+        duplicate_sums = df.loc[duplicate_rows].groupby(
+            level=['t', 'i', 'plot_id', 'source']).agg({
+            'PersonDays': _sum1, 'Wage': _sum1,
+        })
+        numeric.loc[duplicate_sums.index, PLOT_LABOR_COLUMNS] = duplicate_sums
+        df = numeric
+    df = df[PLOT_LABOR_COLUMNS]
+    return df

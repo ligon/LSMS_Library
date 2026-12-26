@@ -24,10 +24,11 @@ the next fix that lands without it.
 
 An optional ``content_hash_variants`` list permits only measured exact raw
 fingerprints in addition to the primary hash.  Uganda nutrition's Haswell
-OpenBLAS result differs from its approved SkylakeX result by at most two
-float64 ULPs in eight cells (ledger ``uganda-nutrition-cpu-hash.md`` sections
-3-4).  This finite allowance does not round values, relax structural checks,
-or accept an unmeasured exact fingerprint.  A null primary remains unpinned.
+and SkylakeX OpenBLAS results differed by at most two float64 ULPs in
+eight cells for #967 (ledger ``uganda-nutrition-cpu-hash.md`` sections 3-4)
+and five cells for #1990 (Uganda/_/CONTENTS.org).  This finite allowance does
+not round values, relax structural checks, or accept an unmeasured exact
+fingerprint.  A null primary remains unpinned.
 
 Coverage is reported explicitly at session end (GH1480). For a read-only
 complete check, use ``scripts/check_uganda_invariance.py --data-root PRIVATE

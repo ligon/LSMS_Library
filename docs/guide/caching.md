@@ -110,10 +110,16 @@ script, the build-time `*.org` inputs in `_/` (`food_items.org`,
 sidecar md5** of each declared source file (the `.dta` itself is never
 hashed or downloaded). When the library can compute the expected hash,
 a match passes the freshness check and a mismatch triggers a rebuild.
-For a parquet with no embedded hash, the outcome depends on the reader.
+The country cache also tracks `_/no_kg_factor.yml` when present.
+Changing the list of items or units excluded from kilogram conversion
+can affect a table built from food quantities, such as Uganda's
+`nutrition`. Adding, editing or removing the file invalidates every
+country table in that survey, including tables that do not use weights.
+Tables in other surveys keep their existing fingerprints.
 
-When the expected hash can be computed, the outcome depends on the reader
-and, at Country level, the publication path:
+For a parquet without an embedded hash, the reader and the publication
+path determine whether the cached rows can be used. This table assumes
+the expected hash can be computed.
 
 | Hashless parquet | Rows returned on the first read | Hash after the read |
 | --- | --- | --- |
@@ -135,10 +141,29 @@ and, at Country level, the publication path:
       rebuilt rows.
     - **L2-wave, YAML producer.** A valid hit is trusted once and stamped with
       the expected hash, so the next read can compare it.
-    - **L2-wave, script producer.** The gate can reuse a readable hashless
-      parquet but does not stamp it. Before a default country rebuild descends
-      into wave loading, it evicts existing hashless wave parquets for that
-      table (GH #479). Stamped wave parquets retain their own freshness checks.
+    - **L2-wave, script producer.** Since GH #2079 the gate serves a script
+      output only when its `lsms_wave_stamp` names the visit's current
+      inputs. The producer's `to_parquet` writes that stamp from the key its
+      launching parent computed. A parquet without one (written before the
+      upgrade, or by a run outside the library) or with another is refused,
+      never stamped on read, and rebuilt with `make -B`. In a country with no
+      `_/Makefile` a direct `Wave` read raises `_UnbuildableScriptWave`,
+      naming the remedy: `lsms-library cache clear --country C --method T`,
+      then the `Country(...)` call (a warm `Country` call serves `var/` and
+      does not touch the wave file). Before a default
+      country rebuild descends into wave loading, it still evicts existing
+      hashless wave parquets for that table (GH #479). While another process
+      rebuilds the same table on the same data root, both processes leave
+      wave files in place. A rebuild rejects an unusable file at read time
+      and runs its own producer. It can reuse a peer's result when the
+      launch stamp matches and the table allows that reuse. If an exclusive
+      eviction holds `var/{table}.build.lock` for more than two seconds,
+      a waiting caller raises `TimeoutError` and can retry (GH #1748).
+      A separate `var/{table}.build.{folder}.lock` keeps recovery of an
+      unreadable wave from deleting a replacement during a script launch.
+      This wait has the same limit. Concurrent producers can share both locks.
+      A producer that writes
+      its own `lsms_cache_hash` (Uganda crop) is checked against it as well.
 - **No computable expected hash.** The gate treats freshness as unverifiable,
   not as a hash mismatch. Other eligibility and read checks still apply.
 
@@ -147,6 +172,27 @@ country module, or a source `.dta` (via its sidecar) now invalidates the
 cache automatically — no manual step required. The recompute is cheap
 (~1–4 ms; small config/sidecar reads only, no `.dta` hashing, no S3, no
 directory walk), preserving the v0.7.0 fast-path win.
+
+A wave can legitimately have no observations. That differs from a build
+that leaves no usable output for a requested wave. In the latter case the
+Country loader raises `lsms_library.errors.LostWaveError` with `country`,
+`table` and `waves` attributes (#1748). It checks the requested waves that
+declare the table, including when the cache also needs other waves rebuilt.
+A successful zero-row result with evidence from the producer counts as a
+completed wave.
+
+If another process publishes a country cache during a fallback, the
+loader checks the input fingerprint and wave coverage before using it.
+A failed metadata read disqualifies that file, even if the rows are
+readable. The final country fallback can serve a verified cache without
+rewriting it. A wave fallback can take just one wave from the same file.
+The loader may then cache the assembled result with fewer waves. A later
+request for a wave outside that coverage triggers a rebuild.
+
+If you get `LostWaveError`, check the named wave’s inputs and build logs,
+then retry the request. Other completed waves may still be cached. A conversion that
+needs interview dates propagates this error so that a lost wave cannot
+silently switch the calculation to nominal dates.
 
 A country compiler that reads other harmonized country tables can declare
 them in the top-level `Cache Dependencies` mapping in `data_scheme.yml`.
@@ -163,7 +209,14 @@ the `_/{table}.py`) are covered only by hashing the script text, not the
 source content — an out-of-band edit to such a source still needs a
 manual `cache clear`. (2) `assume_cache_fresh=True` deliberately skips
 the country hash check on an eligible cached read ("I promise the cache is current").
-(3) `LSMS_NO_CACHE=1` does not affect L1 or the script-path wave read gate.
+(3) `LSMS_NO_CACHE=1` does not affect L1. At the script-path wave read
+gate it serves a file only once this process has run its build under the
+lever (GH #2079); one build of a folder covers every visit it holds
+(Tanzania 2008-15, Nigeria's rounds). After that build it accepts any file whose stamp names
+the current inputs, since another process on the same data root may have
+published the same wave meanwhile. In a country with no `_/Makefile` it
+serves a file whose stamp names the current inputs, because the Wave
+route cannot rebuild there.
 
 You can still invalidate manually:
 

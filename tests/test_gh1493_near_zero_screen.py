@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 import lsms_library.country as C
+from lsms_library import quantity_audit
 from lsms_library.local_tools import to_parquet
 from lsms_library.paths import data_root
 from lsms_library.quantity_audit import (
@@ -110,6 +111,7 @@ class TestCheckQuantities:
         got = quantity_reports('T', table)
         assert [r['direction'] for r in got] == ['low']
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_a_small_plot_is_retained_and_compared_within_its_wave(self):
         # GH #1518. In hectares, the first plot is tiny by w1 standards.
         # The same area is ordinary in w2. Zero never sets the reference.
@@ -173,6 +175,7 @@ class TestCheckQuantities:
             check_quantities(_frame([4e-19] + _typical()), country='T',
                              table='food_acquired')
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_the_low_tail_message_does_not_blame_one_cause(self):
         """The cause of Senegal's three historical flags remains unknown."""
         with pytest.warns(QuantityImplausibleWarning) as caught:
@@ -183,6 +186,7 @@ class TestCheckQuantities:
         assert 'may be real' in message
         assert 'have each been the answer' not in message
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_the_upper_tail_message_keeps_its_causes(self):
         with pytest.warns(QuantityImplausibleWarning) as caught:
             check_quantities(_frame([1e6] + _typical()), country='T', table='food_acquired')
@@ -213,7 +217,6 @@ class TestFoodPrices:
             check_quantities(df, country='T', table='food_prices')
 
 
-@pytest.mark.requires_s3
 def _food_frame(y, *, tiny=False, dear=False):
     """A wave of ordinary rice, with one quantity near zero or one huge outlay."""
     rows = [(y, f'{y}h{k}', 'Rice', 'Kg', 'purchased', 2.0, 100.0) for k in range(40)]
@@ -274,6 +277,22 @@ class TestTheFoodDispatch:
         with pytest.raises(QuantityImplausibleError, match='food_prices'):
             C.Country('Malawi', preload_panel_ids=False).food_prices()
 
+    def test_a_price_report_names_the_units_of_its_call(self, country):
+        c, defects = country
+        defects['dear'] = True
+        quantity_audit._clear_quantity_reports()
+        with pytest.warns(QuantityImplausibleWarning, match='food_prices'):
+            c.food_prices()
+            c.food_prices(units='unitvalue')
+        try:
+            prices = quantity_reports('Malawi', 'food_prices')
+            waves = set(c.waves)
+            assert sorted((r['units'], r['wave']) for r in prices) == sorted(
+                (u, w) for u in ('kgvalue', 'unitvalue') for w in waves)
+            assert all('units' not in r for r in quantity_reports('Malawi', 'food_acquired'))
+        finally:
+            quantity_audit._clear_quantity_reports()
+
     def test_it_still_warns_and_serves_without_the_lever(self, country):
         c, defects = country
         defects['tiny'] = True
@@ -302,6 +321,7 @@ class TestTheFoodDispatch:
         assert 'food_prices' in seen
 
 
+@pytest.mark.requires_s3
 def test_senegal_serves_its_residues_na_since_gh1519():
     """Re-pinned for GH #1519 (ruling @ligon 2026-11-12, "Exact-value NA rule").
 

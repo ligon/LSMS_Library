@@ -1,6 +1,387 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* Original agriculture alongside the UPD (GH #2097, 2026-12-16)
+:PROPERTIES:
+:CUSTOM_ID: nps-agriculture-2097
+:END:
+
+The four original releases contribute 104 additional files in
+=2008-15/Data/NPS-R1/= through =NPS-R4/= (29 / 27 / 26 / 22).
+The eight earlier geography members and 42 UPD files are unchanged.
+These partial holdings supersede the earlier inventory in the #449
+notes. Catalog 3814 remains the primary release of the shared folder.
+The survey round, directory, release and checksum jointly identify the
+member. The original household cover is available in each round.
+See the [[file:../../../../examples/tanzania_nps/README.md][worked examples]] and [[file:../../../../examples/tanzania_nps/fields.md][question map]].
+
+** Interview keys and GPS area (GH #449)
+
+Use exact =(round, r_hhid)= membership in the UPD household cover.
+A join to the uncollapsed tracking lines would add 4,956 / 7,161 /
+7,959 rows to the matched, complete W1–W3 Section 3A plots. Preserve
+the original keys, each occurrence and the original row position.
+In W3, =y3_hhid= and =occ= together repeat twice above unique count
+in each of 6B and 7B. Both repeated pairs in each file involve distinct
+crop codes. Keep the annual recall separate from rain seasons.
+
+In W1 the 5,128 long-rain 2A and 86 additional short-rain 2B plot
+keys are disjoint. All 5,214 have reported acreage, including two
+zeros. Of 868 with GPS area, 853 appear in =Plot.Geovariables_Y1_revised2=,
+including the one GPS zero. Fifteen positive GPS plots are absent.
+The 862 revised2 keys include four with blank GPS area and five outside
+both rosters. This distinguishes measured area entries from the export.
+The assigned and visited plot universe remains unresolved.
+
+W3 original =HH_SEC_A= and the UPD cover each contain 5,010 distinct
+interview households. They share 5,008 exact keys. The two original-only
+keys are precisely the two unmatched household geovariables keys and the
+old sides of both corrections in the
+[[https://microdata.worldbank.org/catalog/3814/download/48979#page=14][UPD guide, PDF p. 14]].
+Both new sides are precisely the UPD-only pair, absent from the native
+cover and the 4,988 geovariable keys. They have four UPHI lines in all.
+The comparison changes no keys, leaves the 47 unkeyed plot records
+separate and does not identify the complete UPD input manifest.
+
+In W4 all 22 checked files from WB2862 have the same 3,352 household
+keys as UPD Refresh before requiring extra plot or crop keys. Their
+22 WB3455 counterparts each cover the 989 Extended households. The
+sets are disjoint. Refresh has 4,275 complete 2A plots and the same
+complete 3A keys. The additional 16 in 2B bring the 3B union to 4,291.
+Extended has 1,359 and 1,365 complete 3A and 3B keys respectively.
+Its 3A plots would gain 1,023 spurious rows in an uncollapsed UPD join.
+Rosters may contain a household line with no plot key. Count those
+blanks separately from observed plot records and zero answers.
+
+The W4 archive and the [[https://microdata.worldbank.org/catalog/2862/data-dictionary/F75?file_name=npsy4.ea.offset][catalog]] show an offset file with 419 enumeration
+areas and no interview or plot key. Contrary to Table 5 in the guide,
+that file cannot supply the household or plot geovariables (#2121).
+It is outside the selection. GPS acreage is a separate measurement.
+
+** Field interpretation in sections 1–5
+Use original household identities within each release. Split-offs in the
+UPD can replicate one historical household (#114). W4 has separate samples,
+Refresh (2862) and Extended (3455).
+
+- R1 Q61 prints six worker slots per task. The files have twelve. The second
+  six carry 153 long and 40 short positive answers across tasks. Only the ID
+  slots explicitly code 99 as missing. A day report of exactly 99 is frequent
+  and unresolved. Preserve the raw value. R1 Q63 wages are suffixes 3, 6, 9.
+  Retain hired day suffixes while English and Kiswahili sex labels disagree
+  (#2106). R2 Q72 ridging reverses the usual order, 61 men and 62 women.
+- R3/R4 Q23 is consecutive fallow years, Q24 hypothetical plot value.
+  Q22 codes 0 and 98 skip Q23. Keep answers independently, including R3
+  and R4 durations with missing year. Section 4 whole-plot and partial
+  questions are Q3/4 then Q1/2. Preserve missing, off-list and contradictory
+  fractions. Harvest area is in acres in all four questionnaires.
+- R4 3B Q60/62/63 retain older pesticide/herbicide labels while both
+  questionnaires p.12 ask about herbicide there and pesticide at Q65a/b/c.
+  The two gates can both be yes. R4 Q10c seed purchase quantity has a
+  separate unit, differing from total seed on 20 long and 5 short reports.
+  One positive long-rain purchase has no unit. As in #1188, retain its own
+  unit and leave the missing one unresolved.
+
+- Short rains use the preceding 2A roster plus 2B additions. The two R4
+  releases both give obsolete 2011 and 2012 labels at 3B Q76 where the
+  instrument asks about 2013 and 2014. Comparing 3A and 3B answers with
+  the household year filter leaves 33 Refresh and 11 Extended conflicts
+  (#2107). Preserve the short season and each source of year information.
+- Keep the hire gate, days and wages separate (#2115). R1 3A has
+  1,302 hire-yes plots. 1,301 have a day answer, 1,292 positive.
+  The selected replication sample has its own denominator.
+- Keep original R2 Q42 organic fertilizer purchases in the reported
+  field. The dictionary and form disagree about its unit (#2111).
+  Inspect input use and purchase quantities separately in every round.
+- Original files can already have off-roster households, e.g. 25 W1
+  short-season sales records whose 12 households are absent from both
+  covers (#2113). Keep the rows when attaching household covariates.
+- Agriculture Section 1 also has off-roster people (#2113, 2026-12-18).
+  Exact person keys leave 10 of 12,922 complete keys unmatched in W1
+  (=SEC_1_ALL= =hhid=, =rosterid= against =sbmemno= in
+  =SEC_B_C_D_E1_F_G1_U=).  They leave 2 of 15,666 in W2 and 7 of 18,653
+  in W3 (=indidy2= / =indidy3= against =HH_SEC_B=).  Re-checked on the
+  held members (counts only).  Every unmatched row has further answers,
+  its person code lies between 3 and 12, and its household is on the
+  roster; only the person is missing.  Keep these rows, and leave roster
+  characteristics missing rather than dropping the person.
+
+** Season wording varies within a release (GH #2097)
+Section B fields in the English Stata dictionaries can reuse the long-season
+wording even beyond the pesticide and short-year examples above. R1 =s5bq1=
+mentions LongRainy08. R2 =ag3b_38= and =ag4b_08= mention the long rains of
+2010. R3 and both R4 samples use long-season text at =ag3b_40=, =ag3b_73=
+and =ag4b_19=. In both R4 samples the label on =ag5b_01= even says
+"long rainy season 2012". R3 =ag3a_60= and =ag3b_60= both mention
+"long rainy season 2010". Read the section, questionnaire and season
+selectors together. Do not infer the season or year from label text alone.
+
+In R3, six of 4,845 households in =FILTERS= appear in neither the
+same-release household cover nor the same-round UPD cover. Two further
+unmatched UPD keys occur in the original household cover (#449).
+Keep these discrepancies separate when attaching a short-rain year.
+
+** Which calendar year each season covers (GH #2284, 2026-12-22)
+The long rains have one year per round, printed on the form (a few
+leftover headings and questions disagree; see "Unresolved" below).  The
+short rains do not: each household answers "What year was the last completed
+short rainy season?", and B sections (3B, 4B, 5B) refer to that answer.
+Rounds 1-4 were read on the public English forms (R1 XLS; R2, R3 and R4
+PDF; links in =examples/tanzania_nps/fields.md=), the Extended, 2019-20 and
+2020-21 samples on the forms in their =Documentation/=.
+
+| round, sample (WB)      | long rains (A) | source         | short rains (B), code 1 / 2 | source, form 2 / 3A / 3B        | households, code 1 / 2 |
+|-------------------------+----------------+----------------+-----------------------------+---------------------------------+------------------------|
+| 2008-09 (76)            | 2008           | 2A Q1, 3A list | 2007 / 2008                 | Q5 / Q64 / Q65                  | 1,214 / 1,078          |
+| 2010-11 (1050)          | 2010           | 2A Q1, 3A list | 2009 / 2010                 | Q11 / Q73 / Q74                 | 2,384 / 384            |
+| 2012-13 (2252)          | 2012           | 2A Q1, 3A list | 2011 / 2012                 | Q11 / Q75 / Q76                 | 2,094 / 1,237          |
+| 2014-15 Refresh (2862)  | 2014           | 2A Q1, 3A list | 2013 / 2014                 | Q11 / Q75 / Q76                 | 1,452 / 645            |
+| 2014-15 Extended (3455) | 2014           | 2A Q1, 3A list | 2013 / 2014                 | Q11 / Q75 / Q76                 | 473 / 154              |
+| 2019-20 (3885)          | 2018           | 3A list, Q3    | 2017 / 2018 (see below)     | Q11 / Q75 (not released) / none | 8 / 1,067              |
+| 2020-21 (5639)          | 2020           | 3A list, Q3    | 2019 / 2020                 | Q11 / Q75 / Q76 (not released)  | 971 / 1,856            |
+
+Household counts use the filter member's =ag2a_11= in rounds 2-4, 2019-20
+and, where it is filled, 2020-21; elsewhere 3A (=s3aq64=, =ag3a_75=), then
+3B.  Round 1 released no filter member: its screening questions are in
+=SEC_A_T=, without the household's year; =st2q4= and the form say 2008 for
+every household.  The 2020-21 filter member holds 230
+households.  In round 3, 89 of the households counted have a code only in 3A or
+3B (9 / 80).  Every household with a 4B crop record has a single code,
+except 4 of 724 in round 1 whose 3A plots give both (these take one answer
+per household in that order; comparing all of them blanks a few more, see the
+next entry).  "Not released" means
+the form prints the question and the file has no variable for it.  The
+2019-20 form prints no year question in 3B.
+
+*The survey round does not give the short-rains year, and neither does the
+interview month.*  The question is relative to the interview, so the year
+does depend on when the household was visited, but not mechanically: of the
+households interviewed from May of the second survey year on, 211 of 1,041
+(round 1), 849 of 1,175 (round 2), 146 of 1,257 (round 3), 281 of 879
+(Refresh), 91 of 227 (Extended) and 286 of 1,716 (2020-21) still report the
+EARLIER year.  Use the recorded code, not a date rule.  Round 2 stands out:
+72 per cent of those households report 2009, where 12 to 40 per cent do so
+in the other samples.  No document held explains the share, but two sets of
+the households' own answers support the recorded 2009:
+- Sales (5B, first customer).  These households dated 179 sales.  155 are
+  before October 2010, so they cannot be sales of a crop of the 2010 rains;
+  154 of the 155 fall from October 2009 on.  Of the 131 households that
+  sold, 110 have only such sales.
+- Harvest months (4B).  A harvest of the 2010 rains should be over by the
+  interview.  Of 233 of these households with a last harvest month in January
+  to August, 25 give a month later in the year than their interview month, so
+  that harvest was in 2010 or before.  Of households naming the later year,
+  in the four other samples with over 100 of them interviewed from May on, 0
+  to 5 per cent do.  Interviews from August on cannot show it.
+124 of the 267 with a 4B crop record have one or the other.  For the rest
+2009 is recorded, not verified; sale dates and harvest months are recorded
+answers too.
+
+*Which season crosses a calendar year.*  Only the HARVEST of the short
+rains does.  The rain of the short season named Y falls in Y, so rainfall for
+it belongs to September to December of Y.  The 3A label
+sets name code years "OCT-DEC" of the year (R2 =ag3a_73=, R3, R4 and
+2020-21 =ag3a_75=, 2019-20 =ag2a_11=), and the round 4 interviewer manual
+(Q11, printed pp. 100-101) says the season "takes place from September to
+December" and is completed "when the majority of crops from the season
+have been harvested".  Its Swahili version adds that this holds in places
+with two rainy seasons a year.  Harvest months are recorded without a year.
+Of the 4B harvests with an end month, 84 to 93 per cent by sample end in
+January to August, so if the season is the one named they fall in the year
+AFTER the one that names it.  That is an inference from the months.  The manual is
+round 4's; no other NPS round's manual is held.  No document held gives the
+months of the long rains.  4A harvests end mostly in April to August (81 to
+90 per cent).
+
+*Unresolved.*
+- *2019-20 short rains.*  The sources contradict each other.  Q11 of the
+  form prints its codes as 2019 and 2020; the 3B heading of the same form
+  prints 2017 and 2018; 3A Q76-85 ask about 2017 and 2018; and the released
+  =ag2a_11= labels codes 1 and 2 "OCT-DEC 2017" and "OCT-DEC 2018".  The
+  table takes 2017 / 2018.  Q11's printed codes cannot hold: the last
+  household with a code was interviewed in January 2020, before any 2020
+  season, and the 8 code-1 households were interviewed between February and
+  October 2019, before the 2019 season could be complete.  But the 5B sales
+  do not support 2018 for code 2 (next item), so the year of the 1,067 code-2
+  households is recorded, not verified.
+- *Sales dated before the season.*  First-customer sales in 5B whose month
+  and year fall before October of the year the household's code names:
+
+  | sample             | code 1   | code 2    | code 2, per cent |
+  |--------------------+----------+-----------+------------------|
+  | 2010-11            | 7 of 431 | 3 of 13   |               23 |
+  | 2012-13            | 4 of 395 | 11 of 99  |               11 |
+  | 2014-15 Refresh    | 5 of 190 | 8 of 106  |                8 |
+  | 2014-15 Extended   | 0 of 42  | 5 of 23   |               22 |
+  | 2019-20            | 0 of 1   | 22 of 40  |               55 |
+  | 2020-21            | 5 of 130 | 35 of 129 |               27 |
+
+  Round 1 asks for no sale month or year.  Two readings of 2019-20, and
+  nothing held decides between them.  Either the code is a year late: these
+  households sold a crop of the 2017 rains, or named the season by its
+  harvest year.  Or the sale year is wrong: the =ag5b_07_2= label set stops
+  at 2018, all 19 sales of households interviewed from February to July 2019
+  are recorded as 2018, and 20 of the 22 early sales would not postdate the
+  interview if they were 2019 sales.  Harvest months are too few to settle
+  it: 5 of the 48 code-2 households interviewed by July 2019 with a harvest
+  ending in January to August give a last month later in the year than the
+  interview, so for those five the code is a year late if the months are
+  right.
+  In 2020-21, 28 of the 35 early sales would not postdate the interview a
+  year later, but that label set runs to 2021, so no missing label explains
+  them.  There the harvest months do point to a late code for the first
+  interviews: 12 of the 20 code-2 households interviewed in January to March
+  2021 give a last harvest month still to come, against 2 of 61 interviewed
+  in April to July.
+- *Leftover years on the forms.*  2020-21: the Section 5 flap (PDF page 24)
+  is headed "5A. LONG RAINY SEASON 2021" and lists crops of "the long rainy
+  season 2021", and two harvest questions of 4A (PDF page 17) say 2014; 3A,
+  the 4A and 5A headings and the released labels say 2020.  Round 2: the
+  Section 5 flap (PDF page 24) is headed "5A. LONG RAINY SEASON 2008" above
+  text that says 2010, and the 5A sale question (page 21) says 2008; 2A, 3A,
+  4A and the 5A heading say 2010.  The table takes the majority year.  Round
+  1: the short-rains screening question (household form, sheet T, Q4; =st2q4=)
+  says 2008 for every household, also for those whose own code is 2007.
+- *Households whose own answers differ* between the filter and 3A: 23 of
+  2,627 (round 2), 26 of 3,209 (round 3), 13 of 2,089 (Refresh), 4 of 622
+  (Extended), 0 of 164 (2020-21).  A further 2 households in round 2 and 2 in
+  round 3 give both codes within 3A and are not in those denominators.  The
+  filter against 3B differs in 1 of 28 (round 2) and 1 of 14 (Refresh).  In
+  round 1, 3A against 3B differs in 2 of 50, and 4 households give both codes
+  within 3A.  #2107 counts the same conflicts by plot.
+- *Harvests outside the season.*  4B records ending in April to August (18
+  to 47 per cent by sample) and 4A records ending in October to February (4
+  to 8 per cent) may be late harvests, or crops of the other season.
+- *Single-rain areas.*  No form or manual held says how a household in an
+  area with one rainy season should assign it to A or B.  The round 4 Swahili
+  manual only limits the September to December definition to two-season areas.
+- *2020-21.*  The 32 households interviewed in January 2022 could answer
+  only 2019 or 2020; a 2021 season already completed would have no code.
+
+*Agreement with the other entries.*  The years agree with the round table in
+=examples/tanzania_nps/fields.md= and with #2107: the 2011 / 2012 labels at
+=ag3b_76= in both round 4 samples are wrong, the forms print 2013 / 2014.
+The previous entry stands: long-season wording on B-section labels, as at
+=s5bq1= in round 1 and =ag5b_01= in round 4, does not change the season or
+the year.  2019-20 adds a case: =ag5a_01= and =ag5b_01= both say "long rainy
+season 2014", a leftover from round 4, not the 2018 and 2017 / 2018 above.
+The perennial sections (6A, 6B, 7A, 7B; #2119) ask about the last 12 months
+or a dated production period, not a rainy season, and are outside this table.
+
+** The short-rains year is served as =season_year= (GH #2284, 2026-12-23)
+Ruling of 2026-12-23: =crop_production= and =plot_features= carry an optional
+integer =season_year= on their short-rains rows.  It is the year the household
+said its last completed short rains fell in, *as recorded, not verified*: the
+doubts in the entry above (sale dates, harvest months) are not resolved by it.
+It names the season; no Tanzania round records a harvest year.
+
+- Rounds 1-4 only: 2008-09, 2010-11, 2012-13 and both 2014-15 samples, each
+  from its own release.  2019-20 and 2020-21 are blank by ruling; what their
+  answers contradict is under "Unresolved" above.
+- Long-rains and =annual= rows are blank.  The long rains have one year per
+  round, printed on the form, which is not a household's answer.
+- One household, one year.  The answers in the filter member (none released in
+  round 1), 3A and 3B are compared, every plot line included; where they do not
+  all agree the household is blank in both tables.  No answer is preferred.
+- A Farm-level sale row of section 5B is a short-rains row and has the year too.
+
+| sample            | table           | short rows (households) | filled        | earlier / later year | blank, answers conflict |
+|-------------------+-----------------+-------------------------+---------------+----------------------+-------------------------|
+| 2008-09           | crop_production | 2,078 (724)             | 2,068 (719)   | 698 / 1,370          | 10 (5)                  |
+| 2010-11           | crop_production | 1,920 (681)             | 1,914 (677)   | 1,845 / 69           | 6 (4)                   |
+| 2012-13           | crop_production | 2,368 (785)             | 2,351 (777)   | 1,810 / 541          | 17 (8)                  |
+| 2014-15 Refresh   | crop_production | 1,384 (504)             | 1,373 (498)   | 869 / 504            | 11 (6)                  |
+| 2014-15 Extended  | crop_production | 348 (138)               | 348 (138)     | 243 / 105            | 0                       |
+| 2008-09           | plot_features   | 1,407 (797)             | 1,402 (793)   | 501 / 901            | 5 (4)                   |
+| 2010-11           | plot_features   | 1,408 (770)             | 1,403 (766)   | 1,340 / 63           | 5 (4)                   |
+| 2012-13           | plot_features   | 1,692 (957)             | 1,682 (949)   | 1,183 / 499          | 10 (8)                  |
+| 2014-15 Refresh   | plot_features   | 1,608 (960)             | 1,597 (953)   | 1,088 / 509          | 11 (7)                  |
+| 2014-15 Extended  | plot_features   | 466 (274)               | 464 (273)     | 350 / 114            | 2 (1)                   |
+
+No short-rains row is blank because its household gave no answer.  The blanks
+are registered as =season-year-conflict-withheld=, one entry per table, and
+=Country('Tanzania').derivation_inputs(key)= returns the answers that differ:
+77 households, 23 of them blank in =crop_production= and 24 in =plot_features=;
+the others have no short-rains row there.
+
+Round 3 records the year in one more place, which is not read: =ag09_8b= of
+=FILTERS.dta=, beside the outgrower question, "last completed short rainy
+season (2011 / 2012)".  Only 30 households have it, 25 for 2011 and 5 for 2012,
+and all 30 give the same year in =ag2a_11= of the same file, which is read, and
+in 3A.  It would add no household and change no year.
+
+** Section 3B describes only new plots, R1-R4 (GH #2097, 2026-12-21)
+In rounds 1-4 and the Extended release, 3B lists the 2A plots again
+(R1 misses 33 roster plots, #2113) and then the 2B additions.  For a plot already in 3A (=s3bq1b=,
+=ag3b_1b=, =ag3b_01b= = 1) it records no use status, soil, irrigation,
+erosion protection, ownership or title: 0 answers in every round.  It
+asks only whether the household cultivated the plot in the short rains
+(=s3bq36=, =ag3b_38=, =ag3b_40=; yes / no: R1 1,318 / 3,777, R2
+1,369 / 4,656, R3 1,664 / 5,777, Refresh 1,592 / 2,683, Extended 460 /
+899) and the short-season input and labour questions.  R1 and R3 also
+carry a short-season acquisition question, answered almost only for new
+plots (R1 =s3bq67= 77 new, 2 continuing; R3 =ag3b_78= 18 and 1).  The
+lasting questions are answered only for the new plots (R1 85, R2 31, R3
+26, Refresh 16, Extended 6 use answers).  Which plots are new has two
+witnesses that disagree on a few plots: the roster (2B) and the 3B
+"listed in 3A" answer (R1 2 2B plots answer "listed" and 2 2A plots "not
+listed"; R2 3 and 3, plus 19 blank; R3 5 blank; R4 none).  Area is measured once per plot,
+in 2A or, for a new plot, in 2B.  The modern 3B differs: 2019-20 and
+2020-21 re-ask every lasting question for each short-season plot (215
+and 845), and the answers differ from 3A (use status on 89 and 347
+plots).  In 2019-20 the roster gate =ag2a_05a= (389 yes) and the 3B
+answers (215) disagree both ways.  Counts are native reads of the held
+members; the design that uses them is in
+=.coder/ledger/sweep-tanzania-nps-plots-20261221.md=.
+
+** R4 measurement status and acreage (GH #2117)
+Among 4,275 complete Refresh 2A keys, all have reported acres, including
+six zeros. Q7 has 2,920 affirmative, 1,352 negative and three missing
+responses. GPS acreage at Q9 is present for 2,919 affirmative responses.
+Two negative responses lack a Q8 reason. All 16 additional 2B plots have
+reported acres. Four have GPS measurements and 12 have negative gates
+with a reason. Extended 2A likewise has one affirmative gate without GPS
+acreage (894 affirmative, 893 with acreage). Preserve each response.
+
+** Perennial dates (GH #2119, #1983)
+
+In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B ask for planting year at Q3 and two year/month pairs at Q7. The year columns =ag6a_03=, =ag6a_07_1=, =ag6a_07_3= and their =ag6b_= counterparts contain 10,579 entries coded =9999=. These are unusable as years. The exact reason is undocumented in the year dictionaries. Year and month availability differ. Six unusable years have a calendar month and 188 months coded =99= have a year in the plausible range. Preserve the native responses and check each component separately before deriving any age, duration or date. Other modules require their own evidence for =9999=.
+
+The source metadata for 6B in several releases repeats 6A's fruit wording. The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=27][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=27][R4]] English forms both distinguish 6A fruit and 6B permanent crops. Use the section for context.
+
+* 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
+
+Amounts are shillings per year for the whole household; size is =hhsize=.  2008-09, 2010-11
+and 2012-13 have no released aggregate in the files we hold.
+
+| wave    | sample   | file                                            | households | rent and durables | clothing |
+|---------+----------+-------------------------------------------------+------------+-------------------+----------|
+| 2014-15 | Refresh  | =2020-21/Data/consumption_real_y4.dta=          |      3,352 | in =expm=         | in       |
+| 2014-15 | Extended | =2014-15-EXT/.../consumptionnps4_extended_panel= |       988 | not in =expm=     | not in   |
+| 2019-20 |          | =consumptionsdd.dta=                            |      1,184 | not in =expm=     | not in   |
+| 2020-21 |          | =consumption_real_y5.dta=                       |      4,709 | in =expm=         | in       |
+
+- *=expm= has two definitions, and both occur in 2014-15.*  The wave 5 report (Appendix A)
+  says the Refresh and wave 5 totals were rebuilt "to include rent and durables" and are the
+  ones to compare.  No such file was released for the Extended sample.  Both files are
+  served; no household is in both.  One round-4 household, =0612-001=, is in neither.
+- *How to tell the samples apart.* Each of the 3,352 Refresh households has both
+  a =rent= and a =durables= row in the native result, including zero amounts.
+  None of the 988 Extended households has either. The harmonised total alone
+  cannot identify the sample. Subtracting =rent_exp=, =dur_exp= and =nf_clothing=
+  gives a user-defined subtotal. Clothing is available only in the raw file.
+- The =clothing= column of the Extended and 2019-20 files is not part of their =expm=: the
+  other ten columns add up to it exactly.
+- =food= is food at home (=foodIN=); food away from home is its own component.
+- The adjusted series (=expmR=, =foodINR=, =foodOUTR=) are the nominal ones divided by the
+  file's Fisher index, exactly.  The files of the Refresh sample and of 2020-21 give
+  adjusted amounts per 28 days and per adult equivalent only; those are not served.
+- =consumption(harmonised=True)= serves =expm= for all three waves, so in 2014-15 it mixes
+  the two definitions.
+- 2014-15 is built by =2008-15/_/consumption.py=, which needs no Make rule.
+- Of 59 households without a cluster in =sample()= in 2014-15, 58 have an
+  aggregate and appear with =v= missing. All 58 are Extended interviews.
+  Reads including this wave can fail under =LSMS_READ_STRICT=1=.
+
 * Section J reported food-price / own-consumption-value capability (GH #846)
 :PROPERTIES:
 :CUSTOM_ID: food-price-capability-846
@@ -453,6 +834,44 @@ contradicted either.)
 The pooled sample's served =strata= comes from the UPD cover's numeric =strataid=, not the separately labelled =strataid2= (#1577).
 At household-round grain, all 3,352 records the loader identifies as Refresh (=ha_07_1= is =NO=) have no =strataid=, and all 989 other records have a code.
 The library preserves those blanks. This describes the served field, not the absence of a Refresh sampling design.
+
+**** Extended weights: the UPD and the Extended release differ (2026-12-18, GH #2105)
+
+The served 2014-15 =weight= comes from the UPD cover (=upd4_hh_a.dta=,
+round 4; =2008-15/_/sample.py=).  For the 989 Extended households it can
+be checked against the held Extended release (WB3455, =2014-15-EXT/=):
+the cover's =y4_weights= and =hhweight= in
+=consumptionnps4_extended_panel.dta=.  In round 4 the UPD has 1,609 rows on
+those 989 keys, because 488 keys repeat on several =UPHI= lines.  The
+repeats never disagree on =weight=, so one value per household is
+compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
+
+| comparison                                   | paired | agree | differ |
+|----------------------------------------------+--------+-------+--------|
+| UPD =weight= vs Extended =y4_weights=        |    987 |   945 |     42 |
+| UPD =weight= vs consumption =hhweight=       |    986 |   944 |     42 |
+| Extended =y4_weights= vs consumption =hhweight= |    988 |   988 |      0 |
+
+- All 989 Extended cover weights are positive.  The UPD has no weight for
+  two of these households.  Both have a positive Extended cover and
+  consumption weight, and at least one row with a plot number in the
+  Extended 2A roster.  These two are exactly the households served with
+  =weight= NaN in 2014-15 =sample()=, 2 of 4,341 (cold build at
+  =ad452faa9=, after the ID walk; the same at base =af21638a8=).
+- The 42 differences take two constant ratios, UPD over Extended: 1.0412
+  on 31 households and 1.1342 on 11.  Neither follows stratum or cluster.
+  The 31 sit in 5 strata and 9 clusters that also hold 109 agreeing
+  households; the 11 sit in 2 strata and 2 clusters that hold 13.
+- Control: for all 3,352 Refresh households the UPD =weight= equals
+  =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
+
+The two Extended releases agree with each other.  The UPD departs from
+both on 44 households.  Nothing here says what each release intends: a
+UPD-specific adjustment, a revision, or an error.  So the library makes
+no substitution.  The served value stays the UPD's, NaN included, and
+=weight= stays distinct from =panel_weight=.  A rule that fills or
+replaces these values needs a ruling, and must be tested against the
+3,352 Refresh controls.
 
 *** 2019-20: the Extended Panel sub-cohort only
 
@@ -1215,8 +1634,8 @@ Climate, crop windows, other soil and land-cover measures, EA and coordinates ar
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
 - W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
-  The original same-release WB2252 =HH_SEC_A= cover is not held in the registered W3 files.
-  An exact original cover comparison or producer evidence is still needed.
+  The [[#nps-agriculture-2097][same-release WB2252 cover check]] now identifies both documented corrections (#2097).
+  The original UPD input manifest is still unverified.
   This is separate from the 47 blank-key W3 plot records without measurements.
   Every valid W3 plot household matched.
 - W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
@@ -1232,6 +1651,24 @@ The equal counts alone do not give that link.
 Seek the input member and release manifest or other attributable construction record before an aggregate-only comparison.
 The World Bank and Tanzanian catalogue copies of the W2 guide are byte-identical, not independent witnesses to the alternate pair's revision relationship.
 Keep the accepted grain, W2 member and coordinate exclusion unchanged.
+
+[2026-12-18, GH #449: two sentences above are superseded, namely that
+the guide does not "show that either correction caused one of our two
+unmatched W3 geovariable keys" and that "the equal counts alone do not
+give that link".  The guide still names no archive or Section A member,
+but the link no longer rests on counts.  The same-release WB2252 cover
+check in "Interview keys and GPS area" at the top of this file (#2097)
+compares keys.  The two keys in the original W3 =HH_SEC_A= and not in the
+UPD round-3 cover are exactly the two household geovariables keys with no
+UPD match, and that check identifies them as the old sides of both p. 14
+corrections.  The two UPD-only keys are the new sides, and they appear in
+neither the original cover nor the geovariables.  Re-checked on the held
+members (counts only): the covers hold 5,010 households each, 5,008 of
+them shared.  The original-only pair equals the unmatched geovariables
+pair (2 of 4,988), and neither key recurs in another UPD round.  The
+UPD-only pair has four =UPHI= lines.  The UPD input and release manifest
+is still unverified (residuals above), so #449 stays open for
+provenance.]
 
 *** W1 public plot margins and the revised2 release (2026-12-08)
 
@@ -1251,6 +1688,35 @@ The next check needs the exact English-label members or the producer's release m
 Within separately approved access, compare distinct =(hhid, plotnum)= across both rosters and revised2, and distinguish reported area, missing GPS area, zero GPS area and positive GPS area.
 Report aggregate overlaps and unmatched counts only.
 This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
+
+*** W2 geovariables: one rainfall series under two dates (2026-12-18, GH #2098)
+
+The two held R2 household geovariables members give different years to
+the same measurements.  The served member, =HH.Geovariables_Y2.dta=
+(sidecar md5 =272ee4ce45e77c5e4786da59307af0b2=, WB1050 F189), labels
+=crops04=--=crops06= as starting July 2011.  The unserved
+=TZY2.HH.Geovariables.dta= (=fcfd800d9ebdc661988355d2813020b9=) labels
+=hh_clim04= and =hh_clim06= as starting July 2009.  The year in the
+=hh_clim05= label is cut off at "200".  Both files label 07--09 as
+starting July 2010, though =hh_clim08='s year is cut off at "201".
+
+Re-checked on the held members (counts only).  =y2_hhid= is unique in
+both, with 3,917 and 3,924 households.  On the 3,917 shared households
+all nine pairs =crops0N= / =hh_clim0N= are exactly equal.  The seven extra
+=TZY2= households have no value in any of the nine.  So one series
+carries two dates for its first block, July 2011 or July 2009.  The WB1050
+agricultural questionnaire (pp. 4 and 6) asks about the 2010 long rains.
+They fall in the July 2009 to June 2010 window, which is the =TZY2=
+reading; under the WB1050 labels, block 04--06 (2011) would postdate
+block 07--09 (2010).  That is an observation, not a verification of the
+intended period.
+
+Neither table serves these fields (=household_geovariables= serves
+distances, elevation and slope; see above), so no served value depends
+on the answer.  Before assigning a survey year to =crops04=--=crops09= or
+serving a dated weather feature, verify the reference period from the
+producer's construction notes.  Keep both labels, and do not extend the
+sample to the seven extra keys on this evidence.
 
 *** Historical catalogue inventory (2026-06-14)
 
@@ -1433,7 +1899,8 @@ through all four rounds:
 2. For round 2, match to the previous round’s =r_hhid= by checking
    whether the current =r_hhid=’s UPHI appears in the UPHI list of
    any previous =r_hhid=.  Append the last 2 digits of the current
-   16-digit =r_hhid= (where =01= = primary, =02=+ = split-off):
+   16-digit =r_hhid= (written here as =01= = primary, =02=+ = split-off;
+   that is not what the suffix means, see [[#panel-links-2425][GH #2425]]):
 
    =id = previous_hhid-0[r_hhid[-2:]]=
 
@@ -1954,10 +2421,11 @@ CLOSED: [2023-03-23 Thu 15:59]
 
 * plot_features (GH #167)
 
-Lasting plot characteristics, index =(t, i, plot_id)=, columns Area
-(hectares, float), AreaUnit, Tenure, TenureSystem, SoilType, Irrigated.
-Built via =materialize: make= as a cross-file merge of two NPS
-agriculture modules per wave:
+Lasting plot characteristics, first built for the 2019-20 and 2020-21
+long rains, index =(t, i, plot_id)=, columns Area (hectares, float),
+AreaUnit, Tenure, TenureSystem, SoilType, Irrigated.  Built via
+=materialize: make= as a cross-file merge of two NPS agriculture modules
+per wave:
 
 - =AG_SEC_02= :: plot area --- farmer estimate =ag2a_04= (acres) and
   GPS-measured =ag2a_09= (acres).  GPS is preferred where present,
@@ -1973,7 +2441,15 @@ agriculture modules per wave:
 The merge is on (hhid, plot) and is a clean 1:1 in both waves (2305/2305
 and 6560/6560 rows; zero unmatched).
 
-** Buildable waves (2 of 6)
+[2026-12-22, GH #2097 stage-1 review F4: this section describes the first
+build.  Since the entry of 2026-12-21 ("plot_features: both seasons, NPS
+rounds 1-4") all six waves are built, both seasons, at index
+=(t, i, plot_id, season)=, with further columns (=SelfReportedArea=,
+=Owned=, =Certificate=, =ErosionProtection=, =Fallow=, =SourceMember=,
+=Derivation=).  This section used to say two of six waves were buildable
+and the rounds 1-4 mapping remained deferred.]
+
+** Modern waves (2019-20, 2020-21)
 
 - 2019-20 (NPS-SDD, Extended Panel) :: key =(sdd_hhid, plotnum)=; 2305 plots.
 - 2020-21 (NPS Y5, Refresh Panel)   :: key =(y5_hhid, plot_id)=; 6560 plots.
@@ -1983,11 +2459,13 @@ and 6560/6560 rows; zero unmatched).
 These two waves track disjoint sub-panels by design (see the panel
 design note above), so they share no household IDs.
 
-** Deferred
+** Rounds 1-4
 
-- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: NO
-  agriculture source file on disk (only =upd4_hh_*= consumption files
-  are DVC-tracked).  Deferred until the UPD ag file is DVC-added.
+- 2008-15 (rounds 2008-09 / 2010-11 / 2012-13 / 2014-15) :: The original
+  survey agriculture files are now held alongside the UPD ([[#nps-agriculture-2097][#2097]]).
+  Built from them since 2026-12-21, both seasons (see the entry of that
+  date).  The native questionnaires differ in sample, season, manager slots
+  and skip patterns.
 
 ** Harmonization
 
@@ -2148,6 +2626,88 @@ On those rows =Quantity_purchased= and =Quantity= are in different units; no con
 Where the 6-level collapse sums two lumped codes' purchased quantities, it requires their purchase units to agree and raises otherwise.  No group in either wave disagrees (0 of 11 / 86 lumped Seed groups).
 Served rows are unchanged otherwise: index identical and every other column frame-equal to =5239daecd=.
 
+** What households paid: =Value_purchased= (GH #2395, step 1, 2026-12-24)
+
+=Value_purchased= is what the household paid for the purchased part of the input, in shillings as
+recorded: a blank is missing, a 0 is 0.  Nothing is imputed, and no row or other column changes.
+Two numbers with a stroke (12 / 95) are 2019-20 / 2020-21.
+
+*The idiosyncrasy: the payment is asked per plot.*  Malawi, and Ethiopia for seed, ask it per household, so there it
+needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51=, =58=, =63=, =65c= per plot;
+=ag4a_12= per plot and crop), so it goes on the row that is already served.
+=_/tanzania_input_payments.py= does it.  It refuses a negative payment, a payment above 0 that has no row or is on an
+input marked as not used, and any payment that has two rows.  The files hold none of these.
+
+| Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings   |
+|---------+----------------------+--------------+--------------+------------------------+-------------|
+| 2019-20 | Seed                 |          494 |           29 |                    494 | 12,647,301  |
+| 2019-20 | Organic fertilizer   |           14 |            0 |                     14 | 1,046,000   |
+| 2019-20 | Inorganic fertilizer |          159 |            0 |              not asked | 10,920,930  |
+| 2019-20 | Herbicide            |           33 |            0 |              not asked | 1,602,500   |
+| 2019-20 | Pesticide            |          119 |            0 |              not asked | 6,519,800   |
+| 2020-21 | Seed                 |        2,141 |           30 |                  2,141 | 62,477,249  |
+| 2020-21 | Organic fertilizer   |           96 |            0 |                     96 | 5,200,000   |
+| 2020-21 | Inorganic fertilizer |          901 |            9 |              not asked | 60,255,829  |
+| 2020-21 | Herbicide            |          286 |            1 |              not asked | 8,818,600   |
+| 2020-21 | Pesticide            |          605 |            6 |              not asked | 13,831,900  |
+
+- Every purchase has a payment.  The survey asks the payment of everyone who used a chemical or an
+  inorganic fertilizer.  16 of these rows, all of 2020-21, have a 0, and the survey does not say why nothing was
+  paid.  =Purchased= is False on them, because the table sets it from a payment above 0.
+- A 0 for seed (59 rows) is a purchase of a recorded amount for nothing.  52 of the 59 came from a relative, a
+  neighbour or a friend.
+- *Vouchers and credit.*  These two rounds do not ask whether a voucher was used, so a subsidised price cannot be told
+  from a full one.  Inputs taken on credit are asked apart (=ag3a_66= to =ag3a_70=): 14 / 53 plots had some, and
+  9 / 41 of these also have a payment for fertilizer, herbicide or pesticide here.
+- Of the seed purchases, 12 / 95 have =Unknown= as their unit.
+- *The amount bought is asked for seed and organic fertilizer only.*  For the others the row's =Quantity= is
+  the amount used on the plot.  Payment divided by it is a price only if all of it was bought.
+- On the 7 plots with one product in both fertilizer slots the two payments are added, as the two amounts
+  are (ruling of 2026-10-23 above).  Four of the seven pairs, all of 2020-21, have the same amount and the same
+  payment.  If each is one purchase entered twice, 154,100 shillings are counted twice.
+- *The same payment on several plots is served on each, as recorded* (settled 2026-12-24).  33 / 221 times a
+  household has the same payment for an input (seed by crop) on two or more plots.  If every case were one
+  purchase, 1.7 / 7.1 million shillings (5 percent of both waves' money) would be counted more than once.
+  - *Fertilizer* (79 of the 254 cases, 4.2 million): the amounts per hectare support a payment for each plot.
+    In the 52 cases with the same kilograms on each plot and known areas, the household used 1.3 times the usual
+    amount of one-plot households if every plot got its kilograms, and 0.6 times if it was one purchase.  Other
+    households with several plots used 1.1 times.  Most cases are one 50 or 25 kg bag on each plot.
+  - The price does not decide it.  In 73 of the 79 the kilograms are the same too, so one line written twice
+    would cost the usual price as well.
+  - Three cases have different kilograms and fit one payment for both plots better (served as 3149-001, 4332-001
+    and 6016-001, in the files 3149-001-01, 4332-001-01 and 6016-001-02, all of 2020-21; 237,500 shillings).  They
+    stay as recorded too.
+  - *Seed* stays open: the same comparison gives 1.3 and 0.7, against 1.0.
+  - The review of #2477 counted all inputs together, by another method: about 1.2 times the usual amount per hectare
+    against about 0.6, over 172 cases.  Urea alone points the other way (about 1.6 against 0.8, 26 cases).  In about 158 of
+    174 cases the amount is repeated too, so if a line is a copy, =Quantity= is counted twice as well.
+
+*Payments that look wrong are served as recorded.*  Against the usual price of the same input, crop
+and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times too high or more and
+19 / 118 are a tenth or less.
+- *20 payments below 1,000 shillings, for an input in kilograms, are less than a hundredth of the usual price*
+  (6 / 14).  Malawi has the same pattern.
+  - On 14 the payment was probably entered in thousands (5 / 9): 50 kg of DAP for 70 shillings, where 70,000 is
+    usual.  Times 1,000 they cost half to twice the usual price, 11 of them 0.7 to 1.3 times.  Usual is the middle
+    price in the wave, for seed of the same crop and kind (improved or not).  Eight are seed and six
+    are fertilizer, where the quantity is the amount used.  On five, another plot of the household has the same
+    amount of the same input for exactly 1,000 times the payment.
+  - One is probably in grams: household 9055-001-99 of 2020-21, 250 "kg" of pulse seed for 350 shillings on a plot of
+    0.03 hectares, beside 250 "kg" of maize seed for 250.  As 250 grams it costs 0.7 of the usual price.
+  - On the other five the payment repeats the quantity (3 kg, 3 shillings; the maize seed just named is one).
+- Many of the others are herbicide and pesticide whose unit looks wrong (500 "litres" for 13,000 shillings, 10
+  "millilitres" for 5,000), and seed whose unit is =Unknown=.
+- *No group of payments 100 or 1,000 times too high was found*, unlike Ethiopia's 2015-16.  20 payments, all
+  of 2020-21, are 30 times the usual price or more.  Four would be ordinary if divided by 100, each a
+  different case: 352,800 shillings for 0.15 kg of vegetable seed, 600,000 for 10 kg of urea, 1,250,000 for 1 litre of
+  pesticide, and 40,000 for pulse seed whose unit is =Unknown=.  In three others the "millilitres" of pesticide are litres.
+
+*Not served, and asked by the survey:*
+- The short rains (=AG_SEC_3B= / =4B=): 122 / 676 payments, 1.4 / 20.2 million shillings.  =plot_inputs= holds
+  the long rains only.  So a household's total here is not its total for the year.
+- The four rounds of 2008-15 (=NPS-R1= to =NPS-R4=), which =plot_inputs= does not build.  Payments above 0 in the
+  long rains: 2,683 / 2,858 / 4,025 / 3,031; in the short rains 906 / 799 / 1,056 / 671.
+
 ** Crop markers (GH #1119, source implementation 2026-10-30)
 
 The preceding statement, "non-seed inputs deliberately have no crop value",
@@ -2230,6 +2790,13 @@ The source is unique on =(hhid, plot, cropid)= within each module and no key is 
 The collapse is gone: a repeated native record or a quantity without a crop code now raises instead of being reduced.
 Like Uganda's, the coordinate is not a panel entity: a code's token is stable across waves only because the crop-code list is.
 
+[2026-12-22, GH #2097 (finding): the uniqueness above is true of the 2019-20 and 2020-21 releases this entry built.
+The original NPS releases of rounds 1-4, which no table read then, repeat =(household, plot, crop code)= within one harvest module:
+553 rows in 240 groups (R1 6B 6 rows; R2 6B 357; R3 4A 11, 6A 24, 6B 105; Refresh 4A 12, 4B 2, 6A 10, 6B 20; Extended 6A 2, 6B 4), mostly codes 304 Timber and 303 Firewood/Fodder.
+No group is a byte-identical duplicate: the crop-name text differs in 151 of R2's 152 groups (several tree species under one code), and Refresh 4A's six groups (three of them maize, code 11) all differ in quantity.
+Sales repeat on =(household, crop code)= in the originals too.
+Counts and the build's handling: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= (I3).]
+
 *Reported end-month codes (GH #1045).*  The two modern producers audit the numeric month in =ag4a_24_2=, =ag6a_07_4=, and =ag6b_07_4= separately.
 Only 4A defines 0 as an unfinished harvest, so it remains a missing end month even in strict mode.
 It is not a parse error, and it is distinct from a reported quantity of zero.
@@ -2241,11 +2808,16 @@ Sales follow the module.  =5A= asks about =4A='s crops, =7A= about =6A='s and =7
 Without this, a sale would be stamped on both rows of a code recorded in two modules.
 In the held sources every sale has a harvest row in its own module (0 orphans).
 
+[2026-12-22, GH #2097 (finding): true of 2019-20 and 2020-21, the sources this entry measured.
+The original releases of rounds 1-4 hold 11 sale records whose crop code has no harvest row in their own module: R1 5A 1, R2 5A 4 and 7A 1, R3 5A 1, Refresh 5A 1, Extended 5A 3.
+Count: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= (I10).]
+
 Measured, cold builds of development =9a0ed5f3c=, the PR head before the rulings =5239daecd= and the new head, private =LSMS_DATA_DIR=s (=slurm_logs/isa_backlog_2026-10-21/637-tanzania-unit-grain/round3/=):
 | wave    | rows before | rows after | added | split =(t,i,plot_id,j)= keys | sales recovered                 |
 |---------+-------------+------------+-------+------------------------------+---------------------------------|
 | 2019-20 |       3,001 |      3,393 |  +392 |                          260 | 14 keys, 1,813 kg, 2,136,000 TSh  |
 | 2020-21 |      11,125 |     12,676 | +1,551 |                         958 | 52 keys, 10,062 kg, 10,762,200 TSh |
+[2026-12-22, S2-Q8: with code 212 read as vanilla the =(t, i, plot_id, j)= keys are 3,002 and 11,133; the rows do not change.]
 - Of the 1,551 rows added in 2020-21, 1,548 are lumped codes and 3 are module pairs; 2019-20 has no module pair.
   The three pairs are all =4A= + =6B=: =Pulses= 860 + 860 kg and 60 + 60 kg, and =Other Crop= 20 kg in =4A= with a recorded "not harvested" 0 kg in =6B=.
   The first version of the PR counted 2, because the =Other Crop= pair shares its =(t, i, plot_id, j)= group with other lumped codes.
@@ -2278,13 +2850,16 @@ the rest go to =10207004=, which already exists in round 2), no renumbered
 round-2 id occurs in round 3 and no new round-3 id occurs in round 2; through
 the API, which sees linked households only, both counts are 0.  The affected
 clusters are in region codes 17--21 and 51--55 (Zanzibar).  Through the API
-(=Country('Tanzania').sample()=, which reads =clusterid= verbatim): 591 of the
-2,904 households linked across 2010-11 -> 2012-13 change =v=, in 82 one-to-one
+(=Country('Tanzania').sample()=, which reads =clusterid= verbatim): 762 of the
+3,635 households linked across 2010-11 -> 2012-13 change =v=, in 82 one-to-one
 pairs.  At round 4 (2014-15) the change is partly undone: 12 of the 82 return
-to their round-2 id (58 households).  6 of the 82 round-3 ids still occur in
-2014-15, but no linked household keeps one; the other non-reverting
-households (10, in 8 clusters) carry new-format IDs (11 or 12 characters,
-the 2014-15 refresh layout).  (Corrected 2026-10-19 after red team r1 R3; this
+to their round-2 id (69 households).  6 of the 82 round-3 ids still occur in
+2014-15, and 9 linked households keep one of five of them, 8 of which are
+split-offs of 2012-13.  Of the 671 linked households with =v= in both rounds,
+those 69 are the only ones whose =v= changes.
+(Re-measured 2026-12-24 after [[#panel-links-2425][GH #2425]].  Before, it was 591 of 2,904, and 10
+households in 8 clusters seemed to take new-format ids in 2014-15: those links
+joined different households.)  (Corrected 2026-10-19 after red team r1 R3; this
 paragraph used to say "6 keep the round-3 id", and that no renumbered id
 occurred on the other side at all.)
 
@@ -2307,6 +2882,7 @@ For R3 to R4, 556 served keys match; 521 carry =v= at both endpoints.
 Among the latter, all 35 apparent matches to R4 Refresh use identical native household-ID text across rounds but share no UPD4 tracking line.
 The independent R4 frame field classifies these endpoints as Refresh, not Extended.
 The 486 complete-v Extended matches have 73 changed IDs, with 55 changes and 398 unchanged IDs supported by a common UPHI line.
+*After [[#panel-links-2425][GH #2425]] (2026-12-24)* the same check gives: R2 to R3, 3,635 matched keys, 762 with changed =v= (655 same location, 78 local tracking, 29 distance tracking) and 2,873 unchanged (512 local or distance tracking), still 82 pairs of which 81 differ in the last digit; R3 to R4, 725 matched keys, 671 with =v= at both ends (602 unchanged, 69 changed), none to R4 Refresh, and every one of the 671 with a common UPHI line.  The 35 Refresh matches, and the 33 Extended ones without a common line, were links between different households.  The figures above are those of December 7.
 This is a check of source support, not a new panel-link acceptance rule: the remaining Extended matches need the appropriate fielded linkage evidence, and a shared UPHI does not verify physical EA continuity.
 The current typed measurements, served data, household mapping and warning rules are unchanged.
 
@@ -2557,7 +3133,7 @@ before =_finalize_result= re-keys =i= through =updated_ids=.  In =sample()=,
 #1497 only relabels 16 households in 2019-20: the 8 moved canonical ids now
 name the ORIGINAL households, and the 8 split-offs keep their own =sdd_hhid=.
 Each household row keeps its own =v=, =Rural=, strata and weight, so per
-canonical id =04060190020673-s02= now reads =Urban= (was =Rural=).  The
+canonical id =04060190020673-s02= (=0456-003= since GH #2425) now reads =Urban= (was =Rural=).  The
 household-grain counts are unchanged.  Clusters whose =sample().Rural= is
 mixed: 0 / 177 / 247 / 47 / 88 / 76 of 409 / 409 / 409 / 494 / 179 / 515
 (2008-09 to 2020-21).  These include movers and split-offs, which
@@ -3050,6 +3626,11 @@ geography and weights. This first checkpoint covered positive modern
 ordinary publication only, not native validation or a new Country Make or
 configured-stage contract.
 
+[2026-12-18, GH #2003: SDD's roster IDs are still never summed as days,
+but SDD does record family days, in the companion =AG_SEC_3A_time.dta=.
+The 2019-20 wave script now merges them; see the entry of that date at
+the end of this file.]
+
 The later mixed ordinary checks cover =plot_inputs=, =plot_labor= and
 =plot_features=. They retain the wider current file after a narrower mixed
 call if the completed build includes a reviewed modern producer and the
@@ -3057,6 +3638,13 @@ shared UPD directory demonstrably has no producer for that table.
 The UPD Sample cover and distinct =plot_geovariables= path remain available
 for their own declared roles. No UPD plot, panel or household key is
 inferred, and old-only or explicit Make routes are unchanged.
+
+[2026-12-22, GH #2097 stage-1 review F4: no longer true of =plot_features=.
+Since 2026-12-21 the shared directory =2008-15/= produces =plot_features=
+for rounds 1-4, so this check does not apply to it; the table is protected
+instead as three owned leaves in =Independent Wave Leaves= ("Publication"
+in the entry "plot_features: both seasons, NPS rounds 1-4").  It still
+describes =plot_inputs= and =plot_labor=, which =2008-15/= does not build.]
 
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
@@ -3257,7 +3845,7 @@ and its table stands as the measurement.
 1050 and 2252, taken from each entry's own Stata zip and published with
 =push_to_cache_batch=, as GH #1260 did for Malawi.  =add_wave(subdir=)= is refused here
 because 42 UPD sidecars sit loose in =Data/=.  =#+CATALOG_COVERS:= is unchanged: these
-three rounds stay covered, not held, apart from these 8 files.  There are no
+three rounds were then held only through these 8 files. See [[#nps-agriculture-2097][#2097]] for the later additions.  There are no
 =#+CATALOG_SUBDIR:= lines, so re-acquiring 3814 is not refused.
 
 The zips ship more than the #449 table lists, as the section above measures.  =Plot.Geovariables_Y1_revised2=,
@@ -3279,7 +3867,10 @@ the subtitle, "Wave 4 - Extended Panel".
 It is 989 households, and all 989 =y4_hhid= are =r_hhid= in =upd4_hh_a= round 4 (see the
 Extended / Refresh split in =.claude/skills/tanzania-panel-design.md=).  So it adds no
 households to the UPD.  Its one named addition is =consumptionnps4_extended_panel= (988 rows).
-What else differs from the UPD's round 4 is not measured.
+What else differs from the UPD's round 4 is not measured.  Its labour section, =hh_sec_e.DTA=
+(4,742 members of the 989 households, with 7-day activity and hours items), is the only held
+original-round labour file for round 4: =2008-15/Data/NPS-R4/= holds household Sections A and B
+only (2026-12-19; the items are listed in =_/people_last7days.py=).
 
 Not in =Country.waves=: =tanzania.py= fixes the list and is byte-pinned by
 =tests/test_gh905_tanzania_signed_sums.py=, and registering it would count these households
@@ -3321,9 +3912,81 @@ keyed =hh-crop-sale-single-row=, or else ONE =plot_id = 'Farm-level'= row with n
 - *One plot stating a harvest is not attached.*  =ag4a_19 == 2= serves a recorded 0, and a plot of that kind still counts as a row, so 30 + 91 sales
   with one harvesting plot sit on Farm-level (61.5M TSh).  Nigeria's ruling A was not extended.  Largest in this lane; see the report.
 - *Two lines of one crop on one plot cannot happen here.*  A module has one row per (household, plot, crop code), a repeat raises.
+  [2026-12-22, GH #2097 (finding): true of 2019-20 and 2020-21.  The original releases of rounds 1-4 do hold two or more lines of one
+  crop code on one plot in one module (553 rows in 240 groups; see the finding under "Native records: =production_obs=" above), so a build of
+  those rounds needs a coordinate for the repeat rather than a refusal.]
 - *Four rounds in one folder.*  =2008-15/= builds no =crop_production=, so sales cannot cross a round here.  Each wave reads only its own sale modules.
+  [2026-12-22, GH #2097: =2008-15/= now builds =crop_production= from the original releases, and the modern waves add 4B / 5B.  Neither
+  reaches this script: =tanzania_nps_crops.py= attaches their sales record by record, under the same key, within one round.  The modern
+  totals above gain 5B: 2019-20 851 sales, 330,031,400 TSh; 2020-21 3,324 sales, 1,469,180,570 TSh.  See the entry of that date.]
 
 Key on the 617 + 2,345 rows that already held a sale: =Derivation= and =Unit_sold= are new columns, and nothing else on those rows moves.
+
+* 2026-12-21 -- Round 1 short-rains sales (5B): kilograms that look 100 times too large (GH #2201)
+
+Sue (AgW docs owner).  Documentation only; no served value changes.  The
+original Round 1 agriculture files are held under =2008-15/Data/NPS-R1/=
+and read by no table: =2008-15/= builds no =crop_production= (see
+=_hh_crop_sales.py= and "multi-plot sales (GH #1457)" above).  So nothing
+served is affected today; the note is for the reader GH #2097 would add.
+[2026-12-22, GH #2097: =2008-15/= now builds =crop_production=, and the
+rule at the end of this entry is reversed for 76 sales by maintainer
+ruling S2-Q7 (a).  See the note there.]
+
+=SEC_5B.dta= (1,029 rows) records short-rains crop sales per household and
+crop: =s5bq2= "Quantity sold: KGs", =s5bq3= the total value, and the
+quantities and values sold to the two main customers (=s5bq5= / =s5bq6=,
+=s5bq7= / =s5bq8=).  =SEC_4B.dta= (2,028 rows) holds the short-rains
+harvest (=s4bq15= quantity, =s4bq16= estimated value).  The long-rains pair
+=SEC_5A= / =SEC_4A= is the control.  The sidecar MD5s of =SEC_4B= and
+=SEC_5B= equal those GH #2201 cites.  One label oddity: =s5bq1= reads
+"Did you sell any of the [CROP] produced in LongRainy08?", the same words as
+=s5aq1=, although 5B is the short-rains module (=s4bq1= says "last
+ShortRainy").
+
+GH #2201's counts (219 eligible short-rains sales, 78 above the whole
+harvest, 74 above ten times it, buyer kilograms exactly 100 times the sold
+total on 36 of 141 sales within the harvest, none of 1,462 in the long
+rains) use its own eligibility rules and are reported there, not
+re-measured.  A cruder count on 2026-12-21 points the same way: taking
+every sale answered Yes with positive kilograms and value, and the
+household-crop harvest summed over all its plots,
+
+|                                     | short rains (5B) | long rains (5A) |
+|-------------------------------------+------------------+-----------------|
+| sales                               |              238 |           1,529 |
+| buyer kg = 100 x sold kg            |               42 |               0 |
+| buyer kg = sold kg                  |              191 |           1,490 |
+| median TZS per sold kg              |              200 |             320 |
+| matched to a harvest                |              236 |           1,528 |
+| sold kg above the harvest           |               86 |              32 |
+| sold kg above 10 x the harvest      |               81 |               6 |
+
+Which quantity is wrong is not established, and a uniform rescaling would
+damage the many short-rains sales that fit their harvest.  Rule for a
+future reader: serve the sold and buyer kilograms as recorded, flag a sale
+above its harvest (and buyer kilograms at 100 times the total) in a
+report-only check, and never divide by 100 without a documented edit or
+producer correction.  Counts and method:
+=.coder/ledger/sweep-agw-docs-20261221.md=.
+
+[2026-12-22, GH #2097, maintainer ruling S2-Q7 (a): the "never divide by
+100" rule above is reversed for 76 sales.  A record-level rule, rather
+than the uniform rescaling this entry warned against, settles which
+quantity is wrong: the sold kilograms exceed the household's harvest of the
+crop, divided by 100 they do not, and the price at that scale is within
+0.5-2 times the household's own harvest value per kilogram.  It names 76 of
+round 1's 234 short-rains sales with a harvest and at most 2 in any other
+round-season; with 10 or 1,000 in place of 100 it names 1 and 0.  After
+the division the 76 price as the long rains and the harvest do, crop by
+crop (paddy 333 TSh/kg against 400 in the long rains, cotton 445 against
+450), and the harvest values themselves are not scaled.  =crop_production=
+serves their =Quantity_sold= divided by 100, keyed
+=Tanzania::crop_production::r1-short-sale-kg-hundredfold=, with
+=derivation_inputs= returning the recorded kilograms.  The short-rains
+sales the rule does not reach, including those above their harvest, are
+served as recorded; buyer kilograms are not served.  See "crop_production:
+both seasons, NPS rounds 1-4 (GH #2097)".]
 
 * 2026-11-08 -- GH #1497: household continuation is distinct from parent-cluster inheritance
 
@@ -3364,8 +4027,9 @@ The existing =v= ruling remains separate from which household inherits canonical
 ** All 238 split-off/frame pairs, not 238 distinct families
 
 The exact native parent-cluster derivation identifies 238 pairs across 175 previous
-households. Full-cover/roster replay reproduces all 907 committed SDD links; the
-UPD R4 chain reproduces all 636 committed entries. Independent person keys confirm
+households. Full-cover/roster replay reproduces all 907 committed SDD links (906 since
+GH #2425, one of them set by name); the UPD R4 chain reproduces all 636 committed
+entries (735 since GH #2425). Independent person keys confirm
 previous-head locations: frame210, this split7, another sibling4, not observed17.
 The pair-specific continuation counts are frame218, split13, other sibling7.
 All 221 occurrences with an observed previous head select that person's household.
@@ -3527,6 +4191,12 @@ In particular, the source-documented 2019 worker-roster-ID block is not a day
 measure and still yields no family rows; the candidate makes no new instrument
 or fielding claim. Empty/wholly gated-out sources still reach =pd.concat([])=
 and refuse; no healthy-empty behavior is introduced.
+
+[2026-12-18, GH #2003: "still yields no family rows" no longer holds.
+The roster-ID block is still not a day measure and is still not summed,
+but the 2019-20 wave script now merges the day slots from the companion
+=AG_SEC_3A_time.dta=, so 2019-20 serves family rows.  See the entry of
+that date at the end of this file.]
 
 =tests/test_tanzania_labor_singletons_20261109.py= is prepared but UNRUN under
 the dispatch's source-only restriction. It binds the exact dispatch-base module
@@ -3828,7 +4498,10 @@ absent, or present but no longer head, the canonical =i= goes to the ORIGINAL
 =_map_with_head_tracking= (=tanzania.py= unchanged, #905 digest). The committed
 =updated_ids.json= and =panel_ids.json= follow. 2020-21 is unchanged: its
 fallback (native label =head=, lowercase) is the separate follow-up recorded on
-the issue on 2026-11-25.
+the issue on 2026-11-25.  (Since [[#panel-links-2425][GH #2425]] the label is read whatever its case, which
+moved one 2020-21 family; which household takes the fallback there is still not
+ruled on.  The three canonical ids marked * below were changed by GH #2425 too;
+the households are the same.)
 
 - ORIGINAL means =hh_a10= =ORIGINAL HOUSEHOLD=: 858 households, exactly the frame
   (nonblank =sdd_cluster=). A fallback family is one in which no household's
@@ -3849,14 +4522,14 @@ the issue on 2026-11-25.
     cover row keeps it. The former head is the roster person whose OWN previous
     household is the family's =y4_hhid= and whose =hh_b06= is 1. The individual
     panel key places the same three people in the same households.
-    | family   | canonical id       | holder       | why                                         |
-    |----------+--------------------+--------------+---------------------------------------------|
-    | 0627-001 | 17040230010020-s02 | 0627-001-001 | former head there (SPOUSE)                  |
-    | 0684-005 | 0684-005           | 0684-005-001 | former head there (SON/DAUGHTER)            |
-    | 0687-006 | 0687-006           | 0687-006-001 | former head there (SPOUSE)                  |
-    | 0129-004 | 0129-004           | 0129-004-003 | no former head observed; first cover row    |
-    | 0448-002 | 0448-002           | 0448-002-002 | no former head observed; first cover row    |
-    | 0684-001 | 18060110010040     | 0684-001-002 | no former head observed; first cover row    |
+    | family   | canonical id        | holder       | why                                         |
+    |----------+---------------------+--------------+---------------------------------------------|
+    | 0627-001 | 1704023001002008*   | 0627-001-001 | former head there (SPOUSE)                  |
+    | 0684-005 | 0684-005            | 0684-005-001 | former head there (SON/DAUGHTER)            |
+    | 0687-006 | 0687-006            | 0687-006-001 | former head there (SPOUSE)                  |
+    | 0129-004 | 0129-004            | 0129-004-003 | no former head observed; first cover row    |
+    | 0448-002 | 0448-002            | 0448-002-002 | no former head observed; first cover row    |
+    | 0684-001 | 18060110010040      | 0684-001-002 | no former head observed; first cover row    |
     In all three observed cases the former head is in household -001, which is
     also the first cover row, so the second ruling moves no key. The rule is
     recorded in =original_household_fallback= so that a later release where the
@@ -3871,7 +4544,8 @@ the issue on 2026-11-25.
   place with their values unchanged. =panel_ids.json= changes the same 8 keys.
   The 2008-15 and 2020-21 sections of both files are byte-identical. The map is
   injective, has no chained id, and has no target held by a household that keeps
-  its own id. One =id_walk= renames 907 households and a second changes none.
+  its own id. One =id_walk= renames 907 households and a second changes none.  (Since GH #2425
+  it is 906: [[#panel-links-2425-moved-head][one head is followed]].)
 - For longitudinal use of 2014-15 to 2019-20, 8 ORIGINAL households now carry
   their 2014-15 household's canonical id. The 8 split-offs that carried it start
   as new households under their own =sdd_hhid=. The moved links, listed as family
@@ -3880,10 +4554,10 @@ the issue on 2026-11-25.
   | family   | canonical id       | was (split-off) | now (ORIGINAL) |
   |----------+--------------------+-----------------+----------------|
   | 0067-001 | 03020073010086     | 0067-001-001    | 0067-001-002   |
-  | 0106-001 | 04060190020673-s02 | 0106-001-002    | 0106-001-003   |
+  | 0106-001 | 0456-003*          | 0106-001-002    | 0106-001-003   |
   | 0175-008 | 0175-008           | 0175-008-002    | 0175-008-003   |
   | 0218-001 | 07010163570091     | 0218-001-001    | 0218-001-003   |
-  | 0228-001 | 07010211740071     | 0228-001-003    | 0228-001-005   |
+  | 0228-001 | 0936-001*          | 0228-001-003    | 0228-001-005   |
   | 0467-001 | 11060023310075     | 0467-001-002    | 0467-001-003   |
   | 0610-103 | 0610-103           | 0610-103-002    | 0610-103-007   |
   | 0850-001 | 55020180210034     | 0850-001-002    | 0850-001-003   |
@@ -4061,8 +4735,8 @@ sums purchases only.  The four 2008-15 waves are one released file
 for each of the four =t=.  The counts are of SERVED rows, after the
 =r_hhid= / =UPHI= handling of #114 above.
 
-Census of the served =food_acquired= (cold, base =9eccf3c16=; every one of
-these rows has a positive quantity, a physical unit and no =Expenditure=):
+The following #828 census used a cold =food_acquired= build at =9eccf3c16=.
+It counts positive quantities with no reported =Expenditure=.
 
 | wave    | produced | inkind |
 |---------+----------+--------|
@@ -4072,6 +4746,14 @@ these rows has a positive quantity, a physical unit and no =Expenditure=):
 | 2014-15 |    8,712 |  3,708 |
 | 2019-20 |    1,969 |  1,385 |
 | 2020-21 |      819 |    384 |
+
+*Unit coverage on v0.20.0 (GH #2018).* After the J1A extension described
+below, 2020-21 has 9,234 own-production and 4,388 in-kind acquisitions.
+Of those 13,622 quantities, 100 have missing, unspecified or money-only
+units. The optional median rule valued 93 of the 100 on that release.
+The same unit screen found none in the other five rounds. The #828
+disclosure counts unreported monetary values. The #1984 rule separately
+requires an identifiable unit to use a median.
 
 *Evidence tier, per role* (the record's =value_question=): own production is
 =not_asked= in every wave, on the C4 review recorded at the top of this file
@@ -4447,3 +5129,1705 @@ all-waves slice for all six calls below, at both):
   0 of 38 =framework_imports_fingerprint=.  =Feature('food_expenditures')=
   over Tanzania and Uganda: Uganda equal to base, Tanzania's other waves
   equal, and =attrs['derivations']= names the key (9,240 rows).
+
+* 2026-12-16 -- Section J totals can disagree with their sources (GH #1993)
+
+The description in =tanzania.food_acquired_to_canonical= says that the
+total fields are redundant because "they are the sum of the per-source
+quants".  That is the intended relationship.  The released answers can
+disagree even with a single source.  Earlier #113 and #118 notes refer to
+missing quantity columns in the recent waves.  As the #112 LOGBOOK records,
+the columns are present in the current files.  Individual answers may
+still be missing.
+
+** Check the released fields
+
+From the repository root with the test environment and authorised data,
+run the following command to print both aggregate tables.  It reads the
+source questions before the totals are discarded.  It leaves the reported
+answers, #1972 unit decoding and valuation rules intact.
+
+#+begin_src sh
+python -m tests.test_gh1993_tanzania_food_totals
+#+end_src
+
+The first table counts household-item records with a positive source
+quantity.  It separates one source from several and J1 from J1A.  For
+=2008-15/Data/upd4_hh_j1.dta=, count agreeing descendant copies once per
+=(round, r_hhid, hj_00)= under #114.  Q3 is purchased quantity and Q4 is
+purchase spending.  The own-production and gift fields are Q6/Q7 in UPD
+and Q5/Q6 in =2019-20/Data/HH_SEC_J1.dta= and the two 2020-21 files
+=hh_sec_j1.dta= and =hh_sec_ja1.dta=.
+
+Compare with Q2.  Use Q2b only for a J1A Q2 code outside the metric list
+(codes 5–20).  This assigns no physical unit to code 20.  A positive total and metric units for the total and all positive sources
+are required.  A spend without a purchase quantity also prevents the
+comparison.  Sum the sources in kg for mass and litres for volume, checking
+agreement within a relative tolerance of 1e-6.  Treat mixed dimensions
+separately.  Of 1,717 multiple-source records testable this way, 1,487
+agree.  Another one mixes dimensions and 50 lack a usable comparison.
+Do not attribute a difference in a sum to any one of its terms.
+
+Among 302,491 single-source records with a metric reference, including
+mixed dimensions, 65 repeat the same positive number on the kg or litre
+source and the gram or millilitre total (=conflict=).  The library's
+scale factors differ by 1,000.  Another 140 show the opposite pattern
+(=reverse=).  Of those, 44 and 116 respectively are purchases with
+positive spend (=paid_up= and =paid_down=).  Their recorded outlays remain
+available.  The quantity discrepancy can affect their unit values.
+
+** Optional valuation exposure
+
+The second table restricts the comparison to produced or in-kind rows
+served under =Kg= and valued by =food_expenditures(basis='total',
+valuation='median_price')=.  On =ade1c0a45=, 62,418 of 64,349 such rows
+have a single positive source, no positive spend and a usable metric
+reference.  Of these, 2,358 use Q2b.  The forward pattern appears on 21
+rows (19 kg versus g, two mixing mass and volume).  The reverse pattern
+appears on 24 other rows.  No density or physical equivalence is assumed.
+
+| Wave    | Form | Forward | Also Site Q high | Share of optional wave total |
+|---------+------+---------+------------------+------------------------------|
+| 2008-09 | J1   |      10 |                6 |                       10.81% |
+| 2014-15 | J1   |       6 |                5 |                       12.93% |
+| 2020-21 | J1A  |       5 |                2 |                        8.20% |
+
+Shares use only the imputed values on the forward rows divided by all
+reported plus imputed seven-day TZS in the wave, unweighted.  Both forms
+share the 2020-21 denominator.  The default purchase series excludes
+these imputations.  Site Q's high-quantity check covers 13 of the 21.
+The other eight illustrate why a scale comparison adds information.
+These amounts measure exposure.  The release does not establish which
+answer to correct.  No source value is replaced with a total.
+
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (TZS) | Amount |
+|-
+| Before the quantity checks | 1,063,581,516.37 |
+| After checking purchases | 1,063,317,172.96 |
+| After both checks | 900,454,261.16 |
+
+- Excluding 181 purchases changes 798 median prices, including 423
+  in 2020-21 and 235 in 2014-15. This lowers the total by 264,343.40.
+  Two rows worth 1,800,001 together lose their own price (2012-13 and
+  2019-20). With median fallback both receive a price, 792 prices change
+  and the total falls by 2,060,478.18.
+- The recipient rule flags 82 acquisitions (30 high and 52 low, of
+  which 57 were produced and 25 received in kind). All had a median
+  price. Removing those valuations cuts the total by 162,862,911.81
+  (15.3%). By wave, 21 in 2008-09 account for 19,962,533.97, 4 in
+  2010-11 for 7,700,007.04, 2 in 2012-13 for 53,833,338.15, 17 in
+  2014-15 for 42,772,579.40 and 38 in 2020-21 for 38,594,453.24.
+  Four had an own price worth 987,448.33 together, almost entirely
+  in 2008-09. With median fallback the amount removed is 162,571,407.47.
+- The #1993 exposure table (the 2026-12-16 entry above, measured there on
+  =ade1c0a45=) moves: 78 of its Kg rows are withheld by the recipient rule,
+  among them the 13 forward rows Site Q flags high and 14 reverse rows.
+  Forward rows 21 -> 8 (2008-09 10 -> 4, 2014-15 6 -> 1, 2020-21 J1A 5 -> 3;
+  kg against g 19 -> 8, mixed dimensions 2 -> 0), reverse 24 -> 10, priced
+  Kg rows 64,349 -> 64,271, and the forward rows' share of the optional wave
+  total 10.81% / 12.93% / 8.22% -> 0.52% / 0.01% / 0.20% (TZS 64.1 million
+  -> 0.95 million; against =ef6d7bbe4=, whose shares differ from the table's
+  in the last digit). =tests/test_gh1993_tanzania_food_totals.py= pins the
+  new counts, and that no Site Q-high forward row is priced.
+
+* 2026-12-18 -- cluster_features District: 2020-21 =Mbozi= under two Region labels (GH #2147)
+
+The PR #2154 review counted Tanzania's =(t, District)= labels in
+=cluster_features=: 796, of which one, 2020-21 =Mbozi=, occurs under two
+Regions (Ethiopia has 95 of 119; Malawi and Nigeria none).
+=food_expenditures(valuation='purchase_gap_median')= keys its District
+step on =(Region, District)= because of Ethiopia, whose =District= is a
+bare code (=transformations.PURCHASE_GAP_QUALIFIED_GEO=); =median_price=
+still keys on the bare label.
+
+Here the pair is most likely ONE district under two Region labels, not two
+places: Songwe Region was split from Mbeya in 2016 (=tanzania.py=, the
+note on region codes), and =Mbozi= is under Mbeya alone until 2014-15.
+So the qualified key splits it into two 2020-21 cells.
+
+Measured at =69648c7b0= (counts only): =Mbozi= clusters number 3, 3, 3
+and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
+2020-21.  No purchase gap is filled in any of them, so the split moves no
+Tanzania fill today (131 fills either way).  The Region labels' own source
+(cluster code prefix or a reported region) was not checked.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2008-15/Data/upd4_hh_v.dta= | =hv_10= | 77 | =anthropometry.MUAC= | 2014-15 | 1 |
+| =2008-15/Data/upd4_hh_j1.dta= | =hj_04= | 999 | =food_acquired.Expenditure= | 2014-15 | 1 |
+
+- =hv_10= 77 is a mid-upper-arm circumference in centimetres; the next value
+  below is 21.
+- NOT decoded, by the maintainer's ruling of 2026-12-21 (an exception in GH
+  #2161's residual): =HH.Geovariables_Y2= =soil01= 999
+  (=household_geovariables.HouseholdElevation=, 2010-11, rank 127), a raster
+  value, not a survey answer; 999 m is a plausible elevation.
+
+* 2026-12-18 -- 2019-20 plot_labor: family days from =AG_SEC_3A_time.dta= (GH #2003)
+
+The NPS-SDD release splits the long-rains family-labor block over two
+files.  =AG_SEC_3A= holds the three task gates (=ag3a_72a/e/i=) and the
+worker roster IDs per task (=ag3a_72b/f/j_1..10=).  The companion
+=AG_SEC_3A_time.dta= repeats those columns and adds, for each listed
+member, the days (=ag3a_72c/g/k_N=, labelled "How many days did [NAME]
+spend on ...") and the hours per day (=ag3a_72d/h/l_N=).  The 2019-20
+wave script read =AG_SEC_3A= alone, so 2019-20 served hired rows only.
+The statements above that SDD roster IDs are not family days, and that
+the 2019 block "still yields no family rows", were true of =AG_SEC_3A=
+alone; the conclusion in the wave script and in =plot_labor_for_wave='s
+docstring, that family days are not reported this wave, was wrong.
+
+Checked on the held blobs (counts only):
+- Both files have 2,305 rows, each unique on =(sdd_hhid, plotnum)=, with
+  the same 2,305 keys once both keys pass through =format_id= (=plotnum=
+  is float64 in =AG_SEC_3A= and int8 in the time file).
+- Every column the two files share (interview key, plot name, 2014/15
+  plot number, the three gates and the 30 roster-ID slots) agrees on all
+  2,305 rows.
+- 7,118 day slots are observed.  Each has a roster ID in the same slot,
+  and every one of those IDs is a member of =HH_SEC_B= on
+  =(sdd_hhid, sdd_indid)=; no roster ID lacks its days.  Days appear only
+  on plots whose task gate is Yes, and every Yes has days.
+- The days are integers from 0 to 70 (13 zeros); none reaches the 730
+  clamp and no 98/99/999 code appears.  Hours per day run 0 to 21.
+
+The wave script now merges only the 30 day slots onto =AG_SEC_3A=,
+one-to-one on the formatted keys.  It refuses the build if a plot key is
+null, the key sets differ, a plot repeats, any of the 36 non-key columns
+the files share disagrees (the three gates, the 30 roster-ID slots, the
+interview key, the plot name and the 2014/15 plot number; the last tells
+apart most plots of one household whose gates and IDs match, but it is
+blank on 331 of the 1,031 plots with a gate or ID recorded, and 59 plots
+in 27 households match another plot of theirs on all 36 columns, so a
+swap among those in one file cannot be seen: a limit of the data), either
+file lacks the three gates and 30 roster-ID slots, there are not exactly
+30 day slots or one is already in =AG_SEC_3A=, a listed worker has no
+days in that slot, or no family row results.  On review of PR #2173 (2026-12-19) the
+comparison was widened from the gates and IDs to every shared column, and
+the gate-and-ID requirement and the listed-worker refusal were added; none
+fires on the held files.  Family =PersonDays= is the sum
+over members and tasks of the reported days, the rule 2020-21 already
+uses; hours are read in neither wave.  Served 2019-20 =plot_labor=:
+
+| source | rows before | rows after | households after | PersonDays after |
+|--------+-------------+------------+------------------+------------------|
+| hired  |       1,031 |      1,031 |              608 |            8,517 |
+| family |           0 |      1,017 |              605 |           61,246 |
+
+The hired rows are unchanged (frame-equal, 46,491,540 TSH in wages).
+Households with any positive labor go from 219 to 608.  Every family row
+is positive.  The counts are the same before and after the 2019-20
+=id_walk=.  Fourteen plots answer No to all three family gates and get no
+family row, where a hired No gets a zero row; that is the existing
+helper's rule for both waves (a family row needs a reported day).
+[2026-12-20, GH #2115 ruling Q5: those fourteen plots now get a family row
+of 0 keyed =::plot_labor::gate-zero= (1,031 family rows, 608 households;
+the 1,017 positive rows are unchanged), and 2020-21's 80 likewise.  The
+wave script's last refusal above ("no family row results") now reads "no
+family row of reported days": a gate zero does not show that the merge
+brought any days.  See the 2026-12-20 plot_labor entry below.]
+
+Not done here:
+- =AG_SEC_3B_time.dta= (short rains) is not read: 20 of its observed day
+  slots have no roster ID, and 2020-21 serves long rains only.  That needs
+  its own decision.
+- =plot_labor_for_wave='s docstring and its closing comment still say
+  2019-20 records no days.  =tanzania.py= is digest-pinned by the #905
+  tests (=tests/tanzania_crop_marker_oracle.py=), so the correction is
+  left for a change that already re-pins it.
+- The country =crop_production.py= docstring still says 2008-15 has no
+  agriculture source on disk.  The agriculture sections of all four rounds
+  are held under =2008-15/Data/NPS-R1..R4/= and no script reads them.  The
+  file is digest-pinned in =data_scheme.yml= (=old_answer_compiler=), so
+  that correction is left for a change that already re-pins it too.
+  [2026-12-22, GH #2097: corrected; =2008-15/_/crop_production.py= reads
+  those sections now, and the =old_answer_compiler= pin is gone.]
+- The family-day sum is the same unregistered reducer that 2020-21 and the
+  hired rows use; registering it is a separate decision.
+
+Cost: a full Tanzania re-warm.  The build inputs that changed are
+=data_scheme.yml= (the two re-pinned =plot_labor= leaf digests and
+corrected comments), the 2019-20 and 2020-21 =plot_labor.py= wave scripts,
+and the docstrings of five country scripts under =_/= (=plot_labor.py=,
+=plot_inputs.py=, =plot_features.py=, =_hh_crop_sales.py= and
+=people_last7days.py=).  A country =_/*.py= is an input to every Tanzania
+wave hash.  The measured hashes are in
+=.coder/ledger/sweep-tanzania-20261218.md=.
+
+* 2026-12-20 -- plot_labor: the hire gate no longer overrides reported days, and the day sums are keyed (GH #2115, #2142)
+
+Rulings A1 / U17 (option (c)) and U3, maintainer, 2026-12-19. Ledger:
+=.coder/ledger/labor-gate-20261220.md=. The two gate keys were first named
+=hire-gate-zero= / =hire-gate-overruled=; the maintainer made them
+gate-neutral on 2026-12-20, before any release, so that Uganda's family gates
+carry the same keys (the =source= index level says which gate).
+
+*The hire gate.* =plot_labor_for_wave= served hired =PersonDays= and =Wage=
+through =.where(ag3a_73 != 2, 0)=, so a "No" zeroed both even beside day
+cells. Now (=labor_days.gate_days=):
+- Reported days win.
+- A "No" fills 0 only where every hired day cell (=ag3a_74_{1,2,3}{a,b,c}=)
+  is blank, judged on the raw cells before the 0..730 clamp. That 0 carries
+  =::plot_labor::gate-zero=, and a blank =Wage= on such a row is served 0,
+  as before. A recorded =Wage= on a "No" row is now served as recorded; before,
+  every "No" row's =Wage= was zeroed. No served row has one (every =Wage= is
+  unchanged).
+- A "No" beside positive days would be served those days, keyed
+  =::plot_labor::gate-overruled+::plot_labor::member-day-sum=, with its
+  =Wage= as recorded.
+
+Counted first, on the raw files of every held round: no SERVED wave holds a
+contradiction or a "No" with recorded zeros, and no "No" sits beside a day
+cell over the clamp (2019-20 has 760 "No" rows and 2020-21 2,499, every one
+with all day cells blank). [Corrected 2026-12-20, review of PR #2200: this
+sentence used to say no served wave holds a day cell over the clamp at all.
+It does, after a "Yes": 10 hired cells on 9 plots of 2020-21; see the
+review entry below.] The three contradictions #2115 reported are in unserved rounds (round 1
+short rains, round 4 long and short rains). The hire question is not =ag3a_73=
+in every round: round 1 asks it as Q62 (=s3aq62=) and round 2 as Q71
+(=ag3a_71=); round 2's =ag3a_73= is another question.
+
+So the hire gate moves no served value. Cold, base =04325397a= against
+=af56fae1a= and again against =1002b7a5c= (after the rename), in private
+data roots: =plot_labor= keeps 9,644 rows, and =PersonDays= and =Wage= are
+equal, dtype-strict; the other 25 Tanzania tables are frame-equal, with
+equal =attrs= and warnings; =total_labor_days=, =total_family_labor_days= and
+=total_hired_labor_days= are unchanged (332,520 / 306,702 / 25,818 days).
+The family task gates (ruling Q5, below) later add 94 rows.
+
+*The day sum (U3).* Every served =PersonDays= is a sum of more than one cell
+and carries =::plot_labor::member-day-sum=, except the gate-implied zeros.
+Hired days sum nine cells (three tasks, each split woman, man, child); family
+days sum the =ag3a_72{c,g,k}_1..10= slots over members and tasks (in 2019-20
+from =AG_SEC_3A_time=, #2003). The #905 duplicate-plot reducer unions the
+group's keys.
+
+| wave    | source | member-day-sum | gate-zero |
+|---------+--------+----------------+-----------|
+| 2019-20 | family |          1,017 |        14 |
+| 2019-20 | hired  |            271 |       760 |
+| 2020-21 | family |          3,758 |        80 |
+| 2020-21 | hired  |          1,339 |     2,499 |
+
+(The family =gate-zero= rows are ruling Q5's, below.)
+
+=gate-overruled= is listed in =attrs['derivations']= at 0 rows.
+
+*The family task gates (2026-12-20).* Ruling Q1 (b) applied rule (c) to
+Uganda's family gates and asked whether a Tanzania family gate is applied
+too. Until ruling Q5 it was not: =plot_labor_for_wave= read no family gate,
+built a family row from the day slots alone, and gave a plot whose slots are
+all blank no family row. =AG_SEC_3A= asks three task gates, each over that task's ten member day
+slots: =ag3a_72a= (land preparation, =ag3a_72c_*=), =ag3a_72e= (weeding,
+=ag3a_72g_*=) and =ag3a_72i= (harvest, =ag3a_72k_*=); 1 Yes, 2 No. Counted on
+the raw files (2019-20 merged with =AG_SEC_3A_time=, as the wave script does):
+
+| wave    | gate     | Yes   | No  | missing | No over blank slots | No beside days | No beside zeros |
+|---------+----------+-------+-----+---------+---------------------+----------------+-----------------|
+| 2019-20 | ag3a_72a |   933 |  98 |   1,274 |                  98 |              0 |               0 |
+| 2019-20 | ag3a_72e |   980 |  51 |   1,274 |                  51 |              0 |               0 |
+| 2019-20 | ag3a_72i |   961 |  70 |   1,274 |                  70 |              0 |               0 |
+| 2020-21 | ag3a_72a | 3,606 | 232 |   2,722 |                 232 |              0 |               0 |
+| 2020-21 | ag3a_72e | 3,466 | 372 |   2,722 |                 372 |              0 |               0 |
+| 2020-21 | ag3a_72i | 3,550 | 288 |   2,722 |                 288 |              0 |               0 |
+
+Every "Yes" has days, and no positive day slot sits under a missing gate. So rule
+(c) keys no existing row: no "No" meets a day count or a recorded zero.
+Its one effect is NEW rows: a plot whose three gates all say "No" (14 in
+2019-20, 80 in 2020-21, every slot blank) had no family row.
+
+*Ruling Q5 (maintainer, 2026-12-20; =.coder/ledger/labor-gate-20261220.md=
+section 6), done.* Such a plot is now served a family =PersonDays= of 0,
+=Wage= blank, keyed =::plot_labor::gate-zero=. The gate is the three
+answered "No" together; a missing answer is not "No", so a plot with two
+"No" and one missing or "Yes" is not gated. All three "No" beside a
+positive slot would be served the days, keyed
+=gate-overruled+member-day-sum= (none held). A frame carrying some but not
+all three gate columns is refused (=KeyError=); since the review of PR #2200
+(below), so is one carrying none of them. The 2019-20 wave script's
+last guard (=2019-20/_/plot_labor.py=) now asks for a family row of
+REPORTED days, because a gate zero does not show that the time-file merge
+brought any; its pin under =Independent Wave Leaves= in =data_scheme.yml=
+moved with it.
+
+Measured cold, base =04325397a= against =04281c48d=, private data roots:
+=plot_labor= 9,644 -> 9,738 rows. The 94 new rows are all =family= (14 in
+2019-20, 80 in 2020-21), all =PersonDays= 0 with =Wage= blank, all keyed
+=gate-zero=, across 10 and 67 households (7 and 27 of them already had a
+family row on another plot). The 9,644 base rows keep =PersonDays= and
+=Wage=, dtype-strict. Every family plot still has a hired row (1,031 and
+3,838 plots in each source). =total_family_labor_days= gains 43 household
+rows at 0 (2,822 -> 2,865; sum 306,702 unchanged); =total_labor_days= and
+=total_hired_labor_days= are unchanged; the other 25 tables are frame-equal,
+with equal =attrs= and warnings. Keys: =member-day-sum= 6,385, =gate-zero=
+3,259 -> 3,353, =gate-overruled= 0.
+
+=Country('Tanzania').derivation_inputs(key)= returns the hire gate, the hired
+day and wage cells, the three family task gates and the family day slots
+(8,865 plot rows, 46 columns; 2019-20 joins =AG_SEC_3A= to
+=AG_SEC_3A_time=); every keyed served row joins. [Since the review of PR
+#2200 it also returns each day cell as summed: 85 columns, below.] The =attrs=
+counts are the same cold, warm, in a fresh process, for each one-wave request
+and through =Feature('plot_labor')(['Tanzania'])=.
+
+*Done from the #2003 entry's list:* =plot_labor_for_wave='s docstring and
+closing comment no longer say 2019-20 records no family days. =tanzania.py= is
+digest-pinned, so the tests restore the base text first through a reviewed
+exact-text inverse (=restore_pre_labor_gate= in
+=tests/tanzania_crop_marker_oracle.py=, with the base function frozen in
+=tests/fixtures/tanzania_plot_labor_pre_2115.txt=); the existing pins are
+unchanged. Ruling Q5 re-pinned, after review, the two digests of this
+change's own text in that oracle (=LABOR_GATE_SHA256= for
+=plot_labor_for_wave=, =LABOR_INPUTS_SHA256= for =plot_labor_inputs=), and
+the 2019-20 wave script's pin in =data_scheme.yml=.
+
+*Cost.* =tanzania.py= now imports =lsms_library.labor_days= and
+=lsms_library.derivations=, so all 27 Tanzania tables and 162 wave tables
+re-warm cold, as do Uganda's; no other country's hash moves. A later edit to
+=labor_days.py= re-warms both countries.
+
+*Review of PR #2200 (2026-12-20).* Three changes, none to a served value.
+- *A frame without the family task gates is refused.* With none of the three
+  gate columns, =plot_labor_for_wave= used to apply no family gate, so ruling
+  Q5's gate zeros (80 in 2020-21) vanished without a word if the gates were
+  dropped or renamed. It now refuses any frame that has family day slots and
+  lacks a gate (=KeyError=). It also refuses a gate answer that does not read
+  as a code (=ValueError=), for the three family gates and the hire gate
+  =ag3a_73=: a file read with its value labels (='yes'= / ='no'=) used to
+  coerce to blank, read as unanswered, and lose the rows the gate decides.
+  Every held answer to the four gates, both waves, is 1, 2 or blank. On the
+  held 2020-21 file: as held, 7,676 rows; gates dropped, renamed or one
+  dropped, =KeyError=; gates as labels, or the file read with
+  =convert_categoricals=True=, =ValueError=; gates all blank, 7,596 rows (no
+  family gate zero, which is right for unanswered gates).
+- *The 2020-21 wave script checks what 2019-20's checks.*
+  =2020-21/_/plot_labor.py= refuses a file without the 3 gates and 30
+  worker-ID slots, anything but 30 day slots, a listed worker without days in
+  that slot (27,690 listed, none without days; no day sits in a slot without a
+  listed worker either), and a result with no family row of reported days. Its
+  pin under =Independent Wave Leaves= in =data_scheme.yml= moved with it.
+- *The 730-day clamp is part of the registered day sum.* =_clamp_days= blanks a
+  day cell below 0 or above 730 before the sum. The held files hold 10 such
+  cells, all hired cells of 2020-21 after a "Yes", on 9 plots: =ag3a_74_1b=
+  5,000 and 8,000, =ag3a_74_1c= 450,000, =ag3a_74_2a= 20,000, =ag3a_74_2b=
+  60,000 and 20,000, =ag3a_74_2c= 80,000, =ag3a_74_3a= 6,000 and 15,000,
+  =ag3a_74_3b= 25,000. None is negative, none is a family slot, none is in
+  2019-20. Seven of the plots are served the sum of their other cells (3 to
+  480 days) and two are served 0, their other cells being recorded zeros;
+  each is keyed =member-day-sum=. The registry's =member-day-sum= entry now
+  states the clamp, with an assumption, and =derivation_inputs= returns each
+  day cell a second time as summed, =<name>_clamped=, so
+  =labor_days.member_day_sum= (and =gate_days=, with the as-read cells as
+  =raw=) of the inputs reproduces every served value. The function itself
+  does not clamp: it is shared with Uganda, which does not clamp and holds
+  day cells above 730 that a shared clamp would change.
+- Tested by =tests/test_plot_labor_derivation_inputs.py= (every keyed
+  Tanzania row, and every keyed Uganda row on a known plot, reproduced from
+  =Country(C).derivation_inputs=; Uganda's 77 keyed =unknown_plot= rows are
+  not, see the ledger) and
+  =tests/test_tanzania_2020_21_plot_labor_script.py= (the script's refusals).
+
+Measured cold at =8f6e325a0= against the round-3 build (=04281c48d=), private
+data roots: all 26 Tanzania tables frame-equal, =plot_labor= 9,738 rows with
+the same keys. Hash: the 27 Tanzania tables and 162 wave tables move again
+(=tanzania.py=, the 2020-21 script and =data_scheme.yml=), riding the same
+re-warm; no Uganda hash moves.
+
+* 2026-12-20 -- What 2008-15 and 2014-15-EXT hold for livestock and the community questionnaire (#2175 review)
+
+The review of PR #2175 found four comments that said the =2008-15/= folder
+holds no livestock or community source, or that each round holds a livestock
+"Section 10". Read on the held files (row counts and variable labels only,
+=8e2b15a3b=):
+
+| file | rows | what it is |
+|------+------+------------|
+| =2008-15/Data/NPS-R1/SEC_10A.dta= | 28,641 | round 1 livestock roster (36 of 39 labels about animals) |
+| =2008-15/Data/NPS-R1/SEC_10B.dta= | 16,209 | round 1 livestock by-products |
+| =2008-15/Data/NPS-R2/AG_SEC10A.dta= | 30,944 | round 2 livestock roster (42 of 56) |
+| =2008-15/Data/NPS-R3/AG_SEC_10.dta= | 7,316 | crop by-products ("What is the by-product produced from this crop?"); none of 22 labels about animals |
+| =2008-15/Data/NPS-R4/ag_sec_10.dta= | 4,823 | crop by-products, the same 22 labels |
+| =2014-15-EXT/.../lf_sec_02.DTA= | 6,629 | round 4 livestock roster, Extended Panel only (34 of 43) |
+| =2014-15-EXT/.../com_sec_cf.DTA= | 2,184 | round 4 community prices, Extended Panel: 1,041 village prices and 626 district-capital prices, 42 clusters |
+
+So rounds 1 and 2 hold a livestock roster in =2008-15/=, rounds 3 and 4 do
+not, and the folder holds no community questionnaire. Round 4's livestock
+roster and its community questionnaire (eight =com_sec_*= files) are held only
+in =2014-15-EXT/=, which is not in =Country.waves= because its 989
+households are already in the UPD's round 4. Nothing is wired; =livestock=
+and =community_prices= are still built for 2019-20 and 2020-21 only.
+
+Corrected: the =livestock= and =community_prices= comments in
+=data_scheme.yml=, the docstring of the country =livestock.py=, and the
+comment above the livestock table in =categorical_mapping.org= (which said
+the =SEC_10A= and =AG_SEC10A= files were "not present"). The same review's
+finding 5 adds tests to =tests/test_gh2003_tanzania_sdd_family_days.py=
+that disturb each of the 36 columns the two 2019-20 files share and each of
+the 30 day slots in turn; no build code changed.
+
+Still stale: the country =crop_production.py= docstring ("2008-15 has no
+agriculture source on disk"), digest-pinned as =old_answer_compiler=.
+[2026-12-22, GH #2097: corrected.]
+
+Cost: none beyond the re-warm the 2026-12-20 =plot_labor= change already
+causes. =data_scheme.yml=, =livestock.py= and =categorical_mapping.org= are
+build inputs of every Tanzania table.
+
+* 2026-12-21 -- plot_features: both seasons, NPS rounds 1-4 (GH #2097)
+
+*Ruling.* Maintainer A2 and Q1-Q7, 2026-12-21: serve both seasons, from the
+original NPS agriculture releases for rounds 1-4.  Four further rulings the
+same day settled the stage-1 review questions: the short-rains union in
+2019-20 and 2020-21, the fourteen new plots kept, acquisition code 11 NA in
+every round, and #1831's protection for this table.  Design, counts and the
+questions behind each ruling: =.coder/ledger/sweep-tanzania-nps-plots-20261221.md=.
+
+*Shape.* =plot_features= is indexed =(t, i, plot_id, season)= in every wave,
+with =season= =long rains= or =short rains= (Q7).  The canonical index
+registers the level with the sentinel =unknown_season= for other countries
+(Q1; measured: no other country's =Country= frame or hash moves).  A new column,
+=SourceMember=, names the WB catalogue number and member a row was read from
+(=2862/ag_sec_2a.dta=, =3455/ag_sec_2a.DTA=), so the round-4 Refresh and
+Extended samples stay distinguishable under one =t=.
+
+*Sources.* =2008-15/_/plot_features.py= reads twenty members of WB 76, 1050,
+2252, 2862 and 3455 (2A, 2B, 3A and 3B of each), each pinned by its md5, and
+the UPD round cover =upd4_hh_a.dta=; =tanzania_nps_plots.py= builds them.  A
+household is served only where its round key is in that round's UPD cover;
+the framework then walks it once with =updated_ids.json=.  Extended (3455) is
+read through the =2014-15-EXT= source view, not a registered wave.
+
+| t | season | WB | rows | households |
+|---+--------+----+------+------------|
+| 2008-09 | long rains | 76 | 5,128 | 2,284 |
+| 2008-09 | short rains | 76 | 1,407 | 797 |
+| 2010-11 | long rains | 1050 | 6,038 | 2,630 |
+| 2010-11 | short rains | 1050 | 1,408 | 770 |
+| 2012-13 | long rains | 2252 | 7,447 | 3,300 |
+| 2012-13 | short rains | 2252 | 1,692 | 957 |
+| 2014-15 | long rains | 2862 | 4,275 | 2,090 |
+| 2014-15 | short rains | 2862 | 1,608 | 960 |
+| 2014-15 | long rains | 3455 | 1,359 | 622 |
+| 2014-15 | short rains | 3455 | 466 | 274 |
+| 2019-20 | long rains | 3885 | 2,305 | 1,087 |
+| 2019-20 | short rains | 3885 | 412 | 277 |
+| 2020-21 | long rains | 5639 | 6,560 | 2,929 |
+| 2020-21 | short rains | 5639 | 1,573 | 1,014 |
+Cold build at =9779cb440=, 41,678 rows; =(t, i, plot_id, season)= is unique.
+[2026-12-22, ruling S2-Q9: the 2019-20 and 2020-21 short-rains cells are now
+215 rows (156 households) and 845 (581); 40,753 rows in all.  See the entry
+"section 3B decides a modern short-rains row" of that date.]
+
+*Which plots have a short-rains row (Q2).*  Rounds 1-4: every plot 3B
+records as cultivated in the short rains, and every new plot (on the 2B
+roster, or "not listed in 3A" in 3B).  Short rows: R1 1,318 continuing plus 89
+new (86 on 2B, 3 only in 3B), R2 1,367 plus 41, R3 1,665 plus 27, Refresh
+1,592 plus 16, Extended 460 plus 6.  Fourteen new plots answer "not
+cultivated" in 3B (R1 3, R2 6, R3 5).  All fourteen are on the 2B roster,
+which measured them, so they keep their short row: the ruled R1 count of
+1,407 includes them, and their area can sit nowhere else (Q3).  The ruling
+of 2026-12-21 keeps them: "cultivated plus new plots" includes a new plot
+answered "not cultivated".  Eleven say "not listed in 3A", three (R1 2, R2
+1) say "listed".
+
+2019-20 and 2020-21 (ruling of 2026-12-21): a plot gets a short-rains row
+when EITHER instrument says it was cultivated in the short rains.  The
+roster asks =ag2a_05a= in both waves ("Has any household member cultivated
+this field also in the short rainy season?").  2020-21's 3B asks =ag3b_00=
+("Was plot cultivated in short rainy season 2019 or 2020?").  2019-20's 3B
+has no such question, so a 3B row with any answer counts as the module's
+yes; in 2020-21 that reading and =ag3b_00= pick the same 845 plots.
+=SourceMember= on a short row names the instrument that said yes, or both
+joined by =+= (=3885/AG_SEC_02.dta+3885/AG_SEC_3B.dta=).
+
+| t | roster yes | module yes | both | roster only | module only | served |
+|---+------------+------------+------+-------------+-------------+--------|
+| 2019-20 | 389 | 215 | 192 | 197 | 23 | 412 |
+| 2020-21 | 1,491 | 845 | 763 | 728 | 82 | 1,573 |
+
+The instruments disagree on 220 plots in 2019-20 and 810 in 2020-21.  The
+roster says no for every module-only plot.  3B's use question (=ag3b_03=)
+says cultivated for all 23 in 2019-20 (its label there reads "during the
+long rainy season 2018", in a short-rains module) and for 78 of 82 in
+2020-21.  In 2019-20 the 197 roster-only plots have a 3B row with no
+answer; in 2020-21 the 728 answer =ag3b_00= 2 (no) and none of the
+questions this table reads (use, soil, irrigation, erosion, acquisition,
+title).
+
+[2026-12-22, ruling S2-Q9: the union is replaced.  Section 3B decides a
+short-rains plot in every wave, so the 925 roster-only plots (197 + 728) no
+longer get a short-rains row; the roster's =ag2a_05a= only names itself in
+=SourceMember= where 3B also says yes.]
+
+*What a short-rains row carries (Q3).*  Area once per plot, on the row of
+the roster that measured it: 2A (rounds 1-4) or =AG_SEC_02= (2019-20,
+2020-21) for the long rains, 2B for a new short-rains plot.  A continuing
+plot's short row has no Area.  Rounds 1-4 never ask the lasting questions of
+a continuing plot in 3B (see "Section 3B describes only new plots" above), so
+those attributes are NA, not copied from 3A.  In 2019-20 and 2020-21 3B asks
+them again; a selected plot whose 3B row answers none of them is NA too,
+where =plot_features_for_wave='s coding would have served =Certificate=
+False.  2019-20: all 215 plots 3B answers for are served with their
+answers; the 197 roster-only plots have none.  2020-21: the 845 module-yes
+plots answer; the 728 roster-only plots answer none of those questions,
+so those attributes are NA.  [2026-12-22: those 925 rows are no longer
+served (S2-Q9).]
+
+*Area (Q4).*  Unchanged: GPS acres in (0, 2500], else the farmer's estimate in
+that range, in hectares.  Rows whose Area is the estimate carry
+=Tanzania::plot_features::area-farmer-estimate=; the 2019-20 and 2020-21
+wave scripts assert that the registered function reproduces the served Area.
+Rows carrying the key: 4,345, 1,334, 2,082, 1,859, 750 and
+1,873 in 2008-09 to 2020-21 (one also carries the Q6 key).
+=derivation_inputs= returns the raw answers of every keyed row.  The
+2019-20 and 2020-21 long rows equal the previous build in every column
+except =Owned= and =Certificate= on the 136 acquisition code-11 rows (85 in
+2019-20, 51 in 2020-21; "Ownership (Q5)" below); =Derivation= and
+=SourceMember= are new.  [Corrected 2026-12-22, stage-1 review F4: this
+said "in every column".]
+
+*Ownership (Q5).*  The World Bank's harmonised code per round
+(=TZA_NPS*.do=, plot block).  Rounds 1-3 ask ownership STATUS (=s3aq22=,
+=ag3a_24=, =ag3a_25=), coded by the new =harmonize_tenure_status= table:
+owned is status 1 or 5.  Round 3's certificate is any title type but 9, 10
+or 11 (11 = no title).  Round 4 asks how the plot was acquired: owned is
+1, 2, 5 or 9, NA for 11 ("other", WB =(11=.)= in =TZA_NPS4.do:804= and
+=TZA_NPS4_refresh.do:922=).  A certificate needs ownership: False where
+Owned is False, as answered where Owned is NA.
+
+Code 11 is NA in every round (ruling of 2026-12-21).  For round 4 that is the
+WB code.  For 2019-20 and 2020-21 it is not: =TZA_NPS5.do:740= and
+=TZA_NPS5_refresh.do:744= recode =ag3a_25= =(1 2 5 9 = 1) (.=.) (else = 0)=,
+so the WB code serves 11 as not owned there.  The library keeps 11 NA in
+those waves by the ruling, not by the WB code.  [Corrected 2026-12-22,
+stage-1 review: this said "following the WB code" for every round.]
+=plot_features_for_wave=, which builds 2019-20 and 2020-21, used to serve it
+as not owned; now Owned is NA there too, and Certificate keeps the title
+answers.  Long-rains rows moved from Owned False to NA: 85 in 2019-20 and 51
+in 2020-21.  Their Certificate: 2019-20 9 True and 76 NA, 2020-21 2 True and
+49 NA, all False before.  Short-rains rows with code 11: 2 in 2019-20 and 6
+in 2020-21, Owned NA (Certificate NA, except 1 True in 2020-21).  The
+round-4 members now match =plot_features_for_wave= in Owned and Certificate
+on every long row.  The round-4 code-11 plots (10 Refresh, 2 Extended) skip
+both title questions, so their Certificate is NA.  Kept from before: in
+2019-20 and 2020-21 a plot with no acquisition answer (275 and 961 long
+rows; both title questions blank) is served Certificate False; the WB code
+leaves it missing.  [2026-12-24: NA on the 951 of 2020-21 that were given up,
+GH #2427, and later that day on the remaining 275 and 10.]
+
+*Round 3's corrected keys (Q6).*  The UPD Basic Information Document (p. 14)
+corrects two round-3 keys: 1875-105 to 1877-001 and 2431-105 to 2432-006.
+The original release holds one round-3 plot under 1875-105, now a
+long-rains row of 1877-001; 2431-105 has no plot.  Without the correction
+that household is outside the UPD cover and its plot would be withheld.
+Registered as =Tanzania::plot_features::y3-hhid-upd-correction=.
+
+*Rows withheld, counted.*  Lines with no plot number, rounds 3 and 4 only
+(#2113): R3 2A 1,710, 2B 4,986, 3B 1,699; Refresh 2A 1,262, 2B 3,337, 3B
+1,260; Extended 2A 367, 2B 984, 3B 366 (3A as 2A).  No row is withheld for
+a household outside the cover.
+
+*Joins.*  Every served household is in =sample()= for its =t=.
+134 rows (95 long, 39 short) of 50 Extended households in 2014-15 have =v=
+NA.  They are =sample()='s households with two panel lines in different
+origin EAs ("Region 2014-15 (59)" above), and Site I warns on them.  In
+2019-20, 81 rows (67 long as before, 14 short) carry a =v= that is not in
+=cluster_features=: the split-off households of the same entry.  Five round-1
+=plot_geovariables= keys name a plot the 2A roster lacks (#2113).  Site Q
+names one round-1 area above its wave's scale (household 06010120011568,
+plot M2, 600 acres) and three below it (0.001 and 0.0025 acres).
+
+*Publication (#1831; ruling of 2026-12-21).* =plot_features= is in
+=Independent Wave Leaves= with all three physical folders as owned leaves:
+=2008-15= (one script, four NPS rounds, the shape of Nigeria's two-visit
+=2023-24= leaf), =2019-20= and =2020-21=, each pinned by the sha256 of its
+wave script, with the Makefile digest and no =absent_alias_groups=.  The
+mechanism is #1831's cooperative publication:
+=_country_publication.publish=, reached from =finish_ordinary_waves= only
+for owned or YAML provenance, admits a write only when it widens the country
+file's wave coverage in the same build generation, or heals a degraded file;
+otherwise the file on disk is kept.  Before this, stage 1 had left the
+registry, because the earlier enrolment (=_owned_tanzania_upd_absences=)
+requires =2008-15= to produce nothing; every build then went through =make=
+and replaced the country file without that check.  Measured on real data
+with the shipped entry (=53494d065=, cold roots): a =['2008-09']= request
+held at its write while an all-waves request publishes leaves the six-wave
+file (41,678 rows) in place, and so does a =['2020-21']= request.  The same
+races without the entry, at =261386124=, narrow the file to their own wave.
+Cold builds take the owned route, one leaf run per folder and no =make=.
+This protects Tanzania =plot_features= only, not script-path tables in
+general: a framework-wide change in =finish_ordinary_waves= moves every
+table hash in the corpus (no-op probe: 559 of 559).  And it holds only under
+#1831's own admission conditions (Linux, GNU Make, no =MAKEFLAGS=-style
+variables in the environment); elsewhere the table takes the =make= route,
+silently, without the protection.
+
+*Editing a plot_features wave script or the Makefile now needs its digest
+updated in =data_scheme.yml=.* A stale digest does not fail a build: the
+leaf is no longer owned, so the table quietly falls back to =make= and loses
+the protection.  =test_shipped_leaves_pin_every_plot_features_script= fails
+instead.
+
+*Editing =plot_features_for_wave= in =tanzania.py= needs a reviewed inverse.*
+The #905 / #1119 source oracles hash the whole of =tanzania.py= (see the
+#2003 entry), so this entry's code-11 edit failed them (CI run 50979352075
+reported 65 errors; on the compute node 14 failures and 64 errors of 131 tests
+in the five files that use the oracle) until =restore_pre_plot_features_2097= (=tests/tanzania_crop_marker_oracle.py=,
+PR #2245) undid it exactly: the current function is pinned
+(=PLOT_FEATURES_2097_SHA256=), its three hunks are reversed, and the result
+must equal the pre-#2097 function (=PLOT_FEATURES_PRE_2097_SHA256=).  The
+historical module digests are unchanged.  A later edit to the function fails
+those tests until that pin and its hunks are renewed; an edit anywhere else in
+=tanzania.py= needs its own inverse, as #1045 and #2115 had.
+
+*Cost.* Base =4342a8ebd= against head =9779cb440=, cold: every Tanzania hash
+moves (27 of 559 tables, 162 of 2,345 wave hashes) and nothing outside
+Tanzania; no =build_transforms_fingerprint= (0 of 45) or
+=framework_imports_fingerprint= (0 of 38).  The #1831 entry alone moves the
+27 Tanzania table hashes and no wave hash.  Against development =d84f5ee6d=,
+the merged head =53494d065= moves the same 27 and 162, Tanzania only, and
+so does =f15384dbf= against development =568143654= (after #2225's wave
+launch stamps, under which the #1831 races were re-measured and still keep
+the six-wave file).
+Positive control, a no-op in =df_data_grabber=: 559, 2,315, 45 and 11.  The
+other 25 Tanzania tables are frame-equal.  The 2019-20 and 2020-21 long rows
+equal base in every base column except Owned and Certificate on the 136
+code-11 rows.  =farm_size=, =yield_kg= and =fertilizer_rate= are equal on
+2019-20 and 2020-21; =nb_plots= counts plot-seasons, 412 and 1,573 more in
+277 and 1,014 households.  [2026-12-22: after S2-Q9 the short rows are 215
+and 845; =nb_plots= is changed by ruling S2-Q10 the same day.]  =Feature('plot_features')=: the other countries'
+570,590 rows are equal once =season= (all =unknown_season=) is dropped.
+Single-wave requests, cold, and sequences of single-wave and all-wave
+requests in either order each equal the all-waves frame's slice.
+
+* 2026-12-22 -- plot_features: "used free of charge" and "shared - own" read as in rounds 1-3 (GH #2097)
+
+*Ruling (maintainer, 2026-12-22).*  Round 4, 2019-20 and 2020-21 ask how a
+plot was acquired (=ag3a_25= / =ag3b_25=); rounds 1-3 ask its ownership
+status.  The same two answers now get the same =Tenure= in every round: 6
+"USED FREE OF CHARGE" is =use_right= (status 2 in rounds 1-3) and 9 "SHARED -
+OWN" is =part_owned= (status 5).  They were =other_tenure= and
+=sharecropped_out=.  The eleven acquisition codes and their labels are the
+same in the four releases that ask it (Refresh, Extended, 2019-20, 2020-21;
+3A and 3B), read from the Stata value labels.  Code 3 "BORROWING FROM
+FAMILY MEMBER" stays =other_tenure=; the ruling did not cover it.
+
+*Where.*  =harmonize_tenure= in =categorical_mapping.org=, the one table both
+builders read: =tanzania_nps_plots.plot_codes= for round 4 and
+=tanzania.plot_features_for_wave= for 2019-20 and 2020-21.  =tanzania.py=
+did not change, so the #905 / #1119 oracles keep their pins.
+
+*Served Tenure, cold, base =dd74fe21f= against the edit* (=dd74fe21f= differs from
+=dfcf0b048= only in the ledger; private =LSMS_DATA_DIR=s):
+
+| t       | other_tenure before | after | use_right before | after | sharecropped_out before | part_owned after |
+|---------+---------------------+-------+------------------+-------+-------------------------+------------------|
+| 2014-15 |                 754 |    96 |                0 |   658 |                      22 |               22 |
+| 2019-20 |                 375 |   173 |                0 |   202 |                       4 |                4 |
+| 2020-21 |                 792 |   314 |                0 |   478 |                       4 |                4 |
+
+1,368 rows change =Tenure= (1,338 =other_tenure= to =use_right=, 30
+=sharecropped_out= to =part_owned=), and nothing else: same index, and every
+other column equal, =Owned= included.  =Owned= is computed from the code
+(1, 2, 5, 9 owned), so the 30 =part_owned= rows stay owned and the 1,338
+=use_right= rows stay not owned.  Rounds 1-3 do not move.  =rented_out= does
+not move either: the use-status override is applied after the table.
+
+*Stage-1 review F2.*  =tests/test_gh2097_tanzania_nps_plot_features.py=
+now pins, per =(t, season, catalogue)=, the served counts of =Irrigated=,
+=ErosionProtection= and =Fallow= (True, False, NA) and of =rented_out=, and
+the served =Tenure= by wave.  Three mutants of =tanzania_nps_plots.py=
+passed every test before (round 2's 3B erosion and irrigation columns
+swapped; GIVEN OUT not overriding to =rented_out=; FOREST read as fallow).
+Kill table: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md= §7.
+
+*Stage-1 review F4 and the code-11 reason.*  Corrected in place, each
+marked with this date: the "plot_features (GH #167)" section, the #1831
+line about the UPD directory having no producer, "Area (Q4)" (the 136
+code-11 rows), and "Ownership (Q5)" (the WB code keeps 11 missing in round 4
+only; =TZA_NPS5.do:740= and =TZA_NPS5_refresh.do:744= code it not owned).
+Two statements about =crop_production= hold for 2019-20 and 2020-21 but not
+for the original releases of rounds 1-4: one row per (household, plot,
+crop code) within a module, and every sale having a harvest row in its own
+module.  Both now carry a dated finding beside them.
+
+*Cost.*  Base =dd74fe21f= against the edit, corpus hash probe: 27 of 559
+table hashes and 162 of 2,345 wave hashes move, all Tanzania (=categorical_mapping.org=
+is in every Tanzania hash); 0 of 45 =build_transforms_fingerprint=, 0 of 38
+=framework_imports_fingerprint=.
+
+* 2026-12-22 -- plot_features: section 3B decides a modern short-rains row (GH #2097, S2-Q9)
+
+*Ruling (maintainer, 2026-12-22, S2-Q9).*  Section 3B decides a
+short-rains plot in every wave.  In 2019-20 and 2020-21 the roster's
+=ag2a_05a= ("Has any household member cultivated this field also in the
+short rainy season?") no longer adds a row: 2020-21 reads =ag3b_00 == 1=,
+2019-20 (no gate question) reads a 3B row that answers any lasting question.
+This replaces the union of 2026-12-21.
+
+*Measured, cold* (served =plot_features=, the edit against =793012dfc='s
+content, private =LSMS_DATA_DIR=s): 41,678 -> 40,753 rows.  925 rows go,
+all short-rains rows of plots only the roster selected: 197 in 2019-20 and
+728 in 2020-21, every attribute NA on all of them.  Every other row is
+equal in every column, =SourceMember= included: a kept plot the roster also
+selected still reads =3885/AG_SEC_02.dta+3885/AG_SEC_3B.dta= (192 in
+2019-20, 763 in 2020-21), so the roster's yes stays visible.
+
+| t       | short rows before | after | households before | after |
+|---------+-------------------+-------+-------------------+-------|
+| 2019-20 |               412 |   215 |               277 |   156 |
+| 2020-21 |             1,573 |   845 |             1,014 |   581 |
+
+=Irrigated= / =ErosionProtection= NA on those cells 200 -> 3 and 743 -> 15,
+=Fallow= NA 197 -> 0 and 728 -> 0, =Tenure= NA (whole wave) 472 -> 275 and
+1,688 -> 960; no True, False or Tenure label count moves.  =farm_size= does
+not move (a continuing plot's short row has no Area).
+
+*Crop records still link.*  Every 2019-20 and 2020-21 4B record has a
+short-rains plot row after the change: 290 records on 186 plots and 1,129
+on 784, none without.
+
+*Digests.*  The two modern wave scripts' comments changed, so their sha256
+pins in =data_scheme.yml= (=Independent Wave Leaves=) were renewed with them.
+
+* 2026-12-22 -- nb_plots counts a plot once per household and wave (GH #2097, S2-Q10)
+
+*Ruling (maintainer, 2026-12-22, S2-Q10).*  =transformations.nb_plots=
+counts the distinct =plot_id= per household and wave.  It counted
+=plot_features= rows, so since the =season= level (stage 1) a plot described
+in both seasons counted twice.  The docstring says so now.  A row whose plot
+key is missing still counts once per row, as before: that is this change's
+own choice, made so that no other country moves (EthiopiaRHS serves 18 such
+rows).  Without a plot level the count is of rows.
+
+*Measured, cold* (served =plot_features= at =bb1862bbb=, the old count
+against the new on the same frame, private =LSMS_DATA_DIR=s).  Of 23
+countries with =plot_features=, only Tanzania moves: 4,428 of its 14,974
+household-waves, and the sum goes 40,753 -> 33,286.  The other 22 are equal
+household by household (index and values).
+
+| t       | rows (plot-seasons) | plots | household-waves moved |
+|---------+---------------------+-------+-----------------------|
+| 2008-09 |               6,535 | 5,215 |                   771 |
+| 2010-11 |               7,446 | 6,076 |                   753 |
+| 2012-13 |               9,139 | 7,474 |                   939 |
+| 2014-15 |               7,708 | 5,656 |                 1,228 |
+| 2019-20 |               2,520 | 2,305 |                   156 |
+| 2020-21 |               7,405 | 6,560 |                   581 |
+
+[2026-12-24: 5,609 in 2020-21, without the plots given up (GH #2427).]
+
+In 2019-20 and 2020-21 the plot count equals the long-rains rows (2,305 and
+6,560): after S2-Q9 every modern short-rains plot is also a long-rains plot.
+No =Country= table calls =nb_plots=; it is a transform for the user.
+
+*Cache.*  0 of 559 table, 0 of 2,345 wave, 0 of 45 =btf= and 0 of 38
+=framework_imports_fingerprint= hashes move (=nb_plots= reaches no
+fingerprint).  Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=
+(a synthetic frame, and the served sums above).
+
+* 2026-12-22 -- crop code 212 is vanilla (GH #2097, S2-Q8)
+
+*Ruling (maintainer, 2026-12-22, S2-Q8).*  Code 212 is crop "Vanilla", group
+=Spices (crop)=, in every wave.  =harmonize_crop= read =212 | Other Fruits |
+Other Fruit=.  Every release that labels the code calls it vanilla:
+"Vanilla" in rounds 1 and 2, "VANILLA" in round 3 and the Extended panel,
+"vanilla" in round 4 and 2020-21 (2019-20 labels its codes by list
+position).  The table's other spices (black pepper, ginger, cardamom,
+cinnamon, nutmeg, clove) were already =Spices (crop)=.
+
+*Measured, cold* (served tables at =bb1862bbb= against the same commit with
+the row changed, private =LSMS_DATA_DIR=s).  =crop_production= (16,978
+rows): 13 rows change =j= from =Other Fruits= to =Spices (crop)=, all
+permanent-crop harvest records (=production_obs= =reported:6A:212=): 1 in
+2019-20, 12 in 2020-21.  Two of them carry a sale (2020-21, 3 kg and 2 kg).
+Every other row and column is equal.  The =(t, i, plot_id, j)= keys go
+3,001 -> 3,002 and 11,125 -> 11,133: 12 of the 13 vanilla rows shared a key
+with another row under =Other Fruits=, and under =Spices (crop)= 3 share one
+with another spice of the same plot (the GH #637 pin in
+=tests/test_gh637_tanzania_unit_grain.py= moves with them).  =plot_inputs=
+(9,815 rows) and =community_prices= (17,699) are unchanged.  The original rounds hold three
+vanilla harvest and three sale records (rounds 1, 2 and 4, one each); they
+are served from stage 2's =crop_production= with the same reading.
+
+*Cache.*  The edit is to the country's =categorical_mapping.org=, so every
+Tanzania hash moves: 27 of 559 table and 162 of 2,345 wave hashes, all
+Tanzania; 0 of 45 =btf= and 0 of 38 =framework_imports_fingerprint=.  Pinned:
+=tests/test_gh2097_tanzania_nps_crop_production.py=.
+
+* 2026-12-22 -- crop_production: both seasons, NPS rounds 1-4 (GH #2097)
+
+*Rulings.*  Maintainer A2 (2026-12-21) and S2-Q1 to S2-Q7 (2026-12-22):
+serve =crop_production= for both seasons in every wave, building rounds 1-4
+from the original NPS agriculture releases, as =plot_features= is (entry of
+2026-12-21).  S2-Q1: the tree-crop records (6A, 6B and their sales 7A, 7B)
+carry =season= =annual=, a value registered in =lsms_library/data_info.yml=.
+S2-Q2: in 2019-20 and 2020-21 sections 4B and 5B become =short rains= rows;
+the rows served before keep their values and gain the level.  S2-Q3:
+short-rains crop records on plots with no short-rains =plot_features= row
+are served and counted.  S2-Q4: end-month codes are masked before the
+parser sees them.  S2-Q5: neither area harvested nor planted share is
+served.  S2-Q6: round 1's short-rains sales of households outside the round
+covers are withheld and counted.  S2-Q7 (a): round 1's short-rains sold
+kilograms are divided by 100 on 76 records.  Design, counts and the question
+behind each ruling: =.coder/ledger/sweep-tanzania-nps-crop-20261222.md=.
+
+*Shape.*  Index =(t, i, plot_id, j, season, production_obs)= in every wave.
+=season= is =long rains= (4A, 5A), =short rains= (4B, 5B) or =annual= (6A,
+6B, 7A, 7B), from the section and never from label text: round 1's =s5bq1=,
+round 2's =ag4b_06=, rounds 3-4's =ag4b_19= and =ag4b_21=, and 2019-20's 4B
+gate all name the long rainy season (#2107).  A new optional column,
+=SourceMember=, names the WB catalogue and member of the harvest record,
+with the sale's member after =+= where a sale is served on the row
+(=76/NPS-R1/SEC_4B.dta+76/NPS-R1/SEC_5B.dta=); a Farm-level row names its
+sale member.  =v= is NA on 363 rows, those of the 50 Extended households
+with two origin EAs, as in =plot_features=.
+
+*Strict levers refuse the all-waves table* (#2270 review F2).  Under
+=LSMS_READ_STRICT=1= an all-waves =crop_production()= raises
+=NullIndexKeyError= (=v= NA on those 363 rows of 2014-15); under
+=LSMS_CLUSTER_STRICT=1= it raises =ClusterIdentityError= (=v= is renumbered
+at the 2010-11 -> 2012-13, 2012-13 -> 2014-15 and 2014-15 -> 2019-20
+boundaries, =sampling.yml=).  Before this entry the table held 2019-20 and
+2020-21 only and was served under both (16,978 rows); =plot_features=
+already raised the same way.  A =['2020-21']= request passes both (14,594
+rows).  =Feature('crop_production')= drops Tanzania, with a warning, under
+either lever.  Both refusals are what the levers are for, and nothing is
+changed to avoid them.
+
+*Sources.*  =2008-15/_/crop_production.py= reads sections 4A, 4B, 5A, 5B,
+6A, 6B, 7A and 7B of WB 76, 1050, 2252, 2862 and 3455 (40 members, each
+pinned by its md5) and the UPD round cover; =_/tanzania_nps_crops.py= builds
+them, with =plot_features='s cover rule, round-3 key pairing and Extended
+source view.  The question numbers move between rounds (harvest gate / end
+month / kilograms): round 1 =s4aq1= / =s4aq11_2= / =s4aq15=, round 2
+=ag4a_06= / =ag4a_11_2= / =ag4a_15=, rounds 3-4 =ag4a_19= / =ag4a_24_2= /
+=ag4a_28=; tree-crop kilograms are Q8 in rounds 1-2 and Q9 in rounds 3-4.
+The modern column map is not reused: it reads quantity from =ag4a_27=,
+which in rounds 3 and 4 is "What fraction of the crop remains to be
+harvested".
+
+| t       | season      |   WB |  rows | households |
+|---------+-------------+------+-------+------------|
+| 2008-09 | long rains  |   76 | 6,047 |      1,961 |
+| 2008-09 | short rains |   76 | 2,078 |        724 |
+| 2008-09 | annual      |   76 | 5,993 |      1,581 |
+| 2010-11 | long rains  | 1050 | 6,458 |      2,173 |
+| 2010-11 | short rains | 1050 | 1,920 |        681 |
+| 2010-11 | annual      | 1050 | 9,150 |      1,973 |
+| 2012-13 | long rains  | 2252 | 8,492 |      2,761 |
+| 2012-13 | short rains | 2252 | 2,368 |        785 |
+| 2012-13 | annual      | 2252 |10,833 |      2,396 |
+| 2014-15 | long rains  | 2862 | 6,027 |      1,812 |
+| 2014-15 | short rains | 2862 | 1,384 |        504 |
+| 2014-15 | annual      | 2862 | 6,026 |      1,404 |
+| 2014-15 | long rains  | 3455 | 1,684 |        537 |
+| 2014-15 | short rains | 3455 |   348 |        138 |
+| 2014-15 | annual      | 3455 | 1,891 |        437 |
+| 2019-20 | long rains  | 3885 | 1,463 |        586 |
+| 2019-20 | short rains | 3885 |   302 |        138 |
+| 2019-20 | annual      | 3885 | 2,119 |        528 |
+| 2020-21 | long rains  | 5639 | 6,043 |      2,215 |
+| 2020-21 | short rains | 5639 | 1,198 |        543 |
+| 2020-21 | annual      | 5639 | 7,353 |      1,822 |
+Cold build of the stage-2 change on =6b61afcb8=, 89,177 rows (16,978
+before, 2019-20 and 2020-21 only); the index is unique.  The counts include
+the Farm-level sale rows (below).
+
+*The modern waves (S2-Q2).*  Every row served before is served unchanged
+with its =season=: measured, the base frame with the level added equals the
+head's 4A, 5A, 6A, 6B, 7A and 7B rows in every column.  New are the short
+rains: 302 rows in 2019-20 and 1,198 in 2020-21 (4B records and 5B
+Farm-level rows).  A 4B end month 0 is masked as the 4A rule does (3 and 24
+rows; every one says the harvest was not finished).  Sales gain 5B:
+2019-20 806 -> 851 sales and 325,444,900 -> 330,031,400 TSh; 2020-21 3,065
+-> 3,324 and 1,355,000,320 -> 1,469,180,570 TSh.
+
+*Harvest records.*  Every harvest record with a crop code is a row, and a
+record answered "not harvested" serves 0 kg with =u= =kg= (#637).  The
+original forms have no "harvested?" gate for tree crops and record 0 kg
+directly; served as recorded.
+
+| round (WB)        |    4A |    4B |    6A |    6B | dropped: no crop code | Farm-level rows |
+|-------------------+-------+-------+-------+-------+-----------------------+-----------------|
+| 1 (76)            | 5,703 | 2,026 | 3,273 | 2,435 |                     3 |             681 |
+| 2 (1050)          | 6,001 | 1,791 | 4,796 | 3,990 |                 7,156 |             950 |
+| 3 (2252)          | 7,934 | 2,225 | 5,669 | 4,675 |                12,651 |           1,190 |
+| 4 Refresh (2862)  | 5,585 | 1,287 | 3,301 | 2,487 |                 8,868 |             777 |
+| 4 Extended (3455) | 1,562 |   326 | 1,015 |   796 |                 2,606 |             224 |
+
+The dropped rows are padding in the harvest sections: they carry a plot and
+no crop code.  Two answer anything this table reads: round 3's 6A has one
+with kilograms (=ag6a_09=), and Refresh 4A one that answers only the
+harvest gate.  Both are dropped and counted in the build report: with no
+crop code there is nothing to put in =production_obs= and no sale to attach.
+The canonical alternative, =j= =unknown_crop=, was not used.
+
+*Repeated records.*  The original releases repeat a =(household, plot,
+section, crop code)=; the modern ones never do.  Every record is kept, and
+every occurrence of a repeated key carries =/row:<n>= after its
+=production_obs= (=n= the zero-based release order).  Rows so suffixed:
+2008-09 6, 2010-11 357, 2012-13 147 (7 of them sale rows), 2014-15 56 (6
+sale rows).  Nothing is summed.
+
+*Harvest month (S2-Q4).*  =harvest_month= is the end month of the harvest.
+Code 0 in 4A and 4B means the harvest was not finished: labelled "HARVEST
+NOT YET COMP" in rounds 3-4, unlabelled in rounds 1-2, where the
+finished-harvest answer settles it.  The tree crops code the end month of
+the last production period 0 in rounds 1-2 and 99 in rounds 3-4 and
+Extended (#2119; most mark trees with no harvest, not all).  All are masked
+before parsing, so they reach no date report and =LSMS_DATE_STRICT=1= reads
+pass.  Rows masked (4A / 4B / 6A / 6B): round 1 84 / 87 / 1,159 / 1,232;
+round 2 34 / 6 / 1,643 / 2,236; round 3 32 / 15 / 1,563 / 2,226; Refresh 23
+/ 29 / 851 / 1,218; Extended 11 / 6 / 238 / 342.  The months are parsed by
+=tanzania._months_to_int=, the one Tanzania crop-month call the GH #1045
+scope test admits; it takes no folder, so a round's date report names its
+logical wave (=2010-11=) as its folder.  Cold, all waves, under
+=LSMS_DATE_STRICT=1=: 28 date reports, none warns.
+
+*Sales.*  A sale record attaches to a harvest record only where its crop
+code has exactly one record in its harvest section and the household
+records the code once in the sale section; it is keyed
+=Tanzania::crop_production::hh-crop-sale-single-row=.  Every other sale
+goes on a Farm-level row, as in #1457.  The 11 sales with no harvest record
+in their own section (round 1 1, round 2 5, round 3 1, Refresh 1, Extended
+3) are among them.
+
+| t       | keyed | Farm-level | TSh keyed   | TSh Farm-level | kg keyed   | kg Farm-level |
+|---------+-------+------------+-------------+----------------+------------+---------------|
+| 2008-09 | 2,368 |        681 | 285,368,382 |    109,720,506 |  1,169,982 |       705,172 |
+| 2010-11 | 2,807 |        950 | 467,125,674 |    279,059,896 |  2,009,375 |       796,908 |
+| 2012-13 | 3,426 |      1,190 | 869,713,908 |    573,517,582 |  2,413,558 |     1,556,759 |
+| 2014-15 | 2,878 |      1,001 | 714,441,717 |    440,350,510 |  1,378,454 |       777,364 |
+| 2019-20 |   650 |        201 | 195,542,750 |    134,488,650 |  1,426,609 |       228,282 |
+| 2020-21 | 2,535 |        789 | 943,830,350 |    525,350,220 | 12,184,724 |     1,211,797 |
+Round 1's kilograms are after the S2-Q7 division.  Buyer quantities are not
+served.
+
+*Round 1's short-rains sold kilograms (S2-Q7 (a)).*  On 76 round-1 5B sale
+records, =Quantity_sold= is the recorded kilograms divided by 100 (2,276,800
+-> 22,768 kg), keyed
+=Tanzania::crop_production::r1-short-sale-kg-hundredfold= on each row;
+=derivation_inputs= returns the recorded kilograms.  The rule names a sale
+whose kilograms exceed the household's harvest of the crop that season,
+whose kilograms divided by 100 do not, and whose price at that scale is
+within 0.5-2 times the household's own harvest value per kilogram.  It
+names 76 of round 1's 234 short-rains sales with a harvest, and at most 2 in
+any other round-season (round 1's long rains 2 of 1,526; rounds 2-4 and
+Extended 0 to 2 each, 7,690 sales).  The same rule with 10 names 1 round-1
+short-rains sale and with 1,000 none.  By crop, the price after the division
+matches the long rains and the harvest value (TSh per kg as recorded ->
+divided, against round 1's long rains: maize 2.4 -> 236 against 222, paddy
+3.3 -> 333 against 400, cotton 4.5 -> 445 against 450).  61 of the 76
+are on the crop's 4B row and 15 on Farm-level rows.  The build stops unless
+the rule names exactly these 76 (61 + 15), as Uganda's #829 guard does, so
+a re-release at the right scale cannot be divided again.  This reverses
+the "never divide by 100" note of the #2201 entry above.  The 76 sales train
+the crop sale-price fit (=metrology/_fit_sales.py=; ruling, maintainer,
+2026-12-22): the key is listed in =REVIEWED_OWN_SALE_KEYS=
+(=tests/test_gh2210_metrology_sales.py=) as an own-record correction, using
+only the household's own sale, harvest and sale value.
+
+Eleven served round-1 short-rains sales sit above or outside their harvest
+and the rule does not reach them; they are served as recorded and named
+in the build report (=s2q7=):
+
+| household      | crop | sold kg | TSh     | harvest kg | row                      |
+|----------------+------+---------+---------+------------+--------------------------|
+| 03010060030193 |   71 |   1,200 | 300,000 |      1,120 | =M1=                     |
+| 04030090030399 |   21 |   4,000 |   6,000 |        500 | =M2=                     |
+| 05040070020025 |   43 |     160 |  80,000 |        140 | =M2=                     |
+| 08040010030300 |   87 | 150,000 | 450,000 |      1,100 | Farm-level               |
+| 19020260050317 |   50 |  29,550 | 130,000 |        295 | =V1=                     |
+| 20020010030155 |   12 |  21,000 |  98,000 |      1,425 | =M1=                     |
+| 20040200010427 |   11 |   3,000 |  20,000 |        154 | =M1=                     |
+| 51020160120036 |   71 |   5,000 |  70,000 |         42 | =M1=                     |
+| 51020220120072 |   21 |  28,000 |   9,500 |        300 | =M2=                     |
+| 51020160120044 |   22 |  75,000 |  70,000 |       none | Farm-level               |
+| 51020160120059 |   87 |     200 |  10,000 |          0 | =M3=                     |
+The first nine exceed their harvest; 29,550 kg on a 295 kg harvest misses
+the rule by 0.17% (295.5 kg after division).  The last two have no positive
+harvest.
+
+*Withheld (S2-Q6).*  25 round-1 5B records of 12 households that are in
+neither the round's panel cover nor its household cover (#2113) are
+withheld and counted (=not_in_cover=), as =plot_features= withholds such
+households.  Two of the records are sales (sold, with kilograms and value);
+neither household has a harvest record.
+
+*Records with no matching plot row (S2-Q3).*  60 short-rains crop records
+name a plot that =plot_features= has no short-rains row for (2008-09 55,
+2010-11 4, 2014-15 1).  They are served as recorded; =plot_features= is
+unchanged.  13 records name a plot =plot_features= has in no season
+(2008-09 10 tree-crop and 2 short-rains records, 2014-15 1 tree-crop
+record): served under their native plot key and counted.
+
+*Round-3 keys.*  The round-3 key correction of =plot_features= reaches one
+crop row (a 4A record with its 5A sale), registered as
+=Tanzania::crop_production::y3-hhid-upd-correction=, same function as the
+=plot_features= entry and its own inputs callable (the =plot_features= one
+returns plot rows, which do not join to crop rows).
+
+*Crop codes.*  =harmonize_crop= gains 213 "Soursop" (=Other Fruits=, 88
+round-2 rows) and 995 / 996 / 997 (=Other Crop=, as 998).  Code 102 (1 row,
+no label in the release) stays unmapped and is served =crop_102=.  212 is
+vanilla (S2-Q8, entry above).
+
+*Not served (S2-Q5).*  Area harvested and planted share (#2117: round 1's
+coded share holds two literal 0.25; area harvested exceeds 10x the plot
+area on 11 to 60 4A rows per release), the planting year and the production
+period's years (#2119), harvest value, losses, storage and buyer
+quantities.
+
+*Values as recorded.*  Round 2's 6,000,000 kg 4A harvest and the two 9999
+quantities (one 6B harvest and one 7B sale in round 2) are served; Site Q
+names what it names.
+
+*The annual and season windows overlap.*  A tree-crop record covers 12
+months, so a plot-crop can carry both an =annual= and a season's record:
+135 in 2008-09, 50 in 2010-11, 31 in 2012-13, 17 in 2014-15, 2 in 2019-20
+and 19 in 2020-21.  =transformations.harvest_kg= sums over =season= within
+a plot-crop, so it may count one harvest twice there.  Its total by wave:
+2019-20 1,917,600 -> 1,963,030 kg and 2020-21 24,679,822 -> 25,116,605 kg
+(the short rains added); new 2008-09 5,494,106, 2010-11 16,414,920 (with
+round 2's 6,000,000 kg record), 2012-13 6,659,378, 2014-15 5,626,395.
+=yield_kg= (non-missing rows / median kg per hectare): 2019-20 1,161 / 847
+-> 1,195 / 875, 2020-21 4,528 / 1,059 -> 4,714 / 1,112; new 2008-09 4,410 /
+791, 2010-11 5,204 / 842, 2012-13 6,334 / 804, 2014-15 5,053 / 1,036.
+
+*Publication (#1831).*  The =Independent Wave Leaves= entry for
+=crop_production= now pins the Makefile digest and the sha256 of
+=2008-15=, =2019-20= and =2020-21='s scripts, and drops
+=absent_alias_groups= and =old_answer_compiler=: each folder builds as an
+owned leaf and no =make= target runs.  Measured cold on real data, a
+one-wave request (=2008-09=, then =2020-21=) held at its write while an
+all-waves request published: with the entry the all-waves file (89,177
+rows, six waves) is kept; with the entry removed the late one-wave write
+replaced it, leaving one wave's coverage.
+
+*Cache.*  Against =6b61afcb8=: 27 of 559 table and 162 of 2,345 wave
+hashes move, all Tanzania; 0 of 45 =build_transforms_fingerprint=; 1 of 38
+=framework_imports_fingerprint= (Tanzania).  The other 25 Tanzania tables are
+frame-equal, base against head, each built cold in its own root;
+=farm_size=, =nb_plots= and =fertilizer_rate= are equal.
+
+*Parser token for rounds 1-4: deferred (ruling, maintainer, 2026-12-22).*
+The modern 4A, 6A and 6B month columns are registered in
+=datetime_parse._INTERNAL_MONTH_OPERANDS=, which folds a parser-version
+token into their waves' hashes and makes a strict build require a receipt.
+Rounds 1-4's month columns and the modern =ag4b_24_2= are not.  The exposure
+is narrow (measured by the #2270 review): after an edit to the parser,
+=Country('Tanzania').crop_production()=, for all waves or for
+=waves=['2008-09']=, still rebuilds the rounds' file, because the country
+hash folds every wave and 2019-20 and 2020-21 carry the token.  Only a
+direct Wave read, =Country('Tanzania')['2008-09'].crop_production()=, serves
+the file the old parser built.  A strict build demands no receipt for the
+rounds' months, but a warning-worthy report still fails a strict read.
+Registering them was built and measured on the PR branch (=61959df87= to
+=b72b86153=, reverted in =59afe1198=): 87 of 563 table and 394 of 2,365 wave
+hashes in 29 countries, no served value moved.  It is deferred to the next
+corpus-wide re-warm; the stage-2 ledger
+(=.coder/ledger/sweep-tanzania-nps-crop-20261222.md=) names what to
+cherry-pick.
+
+*Residuals.*  The =tanzania.py= comment on acquisition code 11 is still
+wrong (see the entry "used free of charge" above); =tanzania.py= is
+digest-pinned and was not edited.  =country.py='s #1831 old-answer and
+alias routes are dead code for this table and were not removed.  2019-20's
+4B gate label is copied from the long rains (#2107).
+
+Pinned: =tests/test_gh2097_tanzania_nps_crop_production.py=; the three
+#1831 crop test files, reworked as stage 1 reworked the =plot_features=
+one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle).
+
+* 2026-12-23 -- farm_participation: the filter questions (GH #2211)
+
+*What is served.*  One row per household and filter question, 95,743 rows in
+five waves.  Every household form ends with a page of filter questions
+(section T-2 in round 1, V-2 in round 2, U-2 from Year 4), but each release
+holds something different:
+
+| wave | household form's page | gates of the other forms |
+|------+-----------------------+--------------------------|
+| 2008-09 | =SEC_A_T= Q1-Q6, all 3,265 households | |
+| 2010-11 | printed, not released | =AG_FILTERS=: =ag2a_01= (long-rains plots), =ag10a_01= (animals) |
+| 2012-13 | not released; form not held | =FILTERS=: =ag2a_01=, =lf08_09= (fishing) |
+| 2014-15 Refresh | printed, not released | =ag_filters=: =ag2a_01= |
+| 2014-15 Extended | =hh_sec_u2= Q1-Q4, Q6-Q8, all 989 | =ag_filters=: =ag2a_01= |
+| 2019-20 | printed (Q1-Q4, Q6), not released | none that asks about participation |
+| 2020-21 | =hh_sec_u2= Q1-Q4, Q6, all 4,709; Q7 and Q8 printed, not released | |
+
+A No is about its own activity only: 134 households of 2010-11 with no
+long-rains plot own animals.  =unobserved=, =not-asked= and an absent row are
+not a No.
+
+*2019-20 has no rows.*  Ruling 14 asks for its agriculture-form answers; there
+is none to serve.  =ag_filters= =hh_b1b14= (822 yes / 362 no) asks about
+parcels "in addition to any listed above".  A request that names 2019-20 gets
+0 rows and a =WaveNotServedWarning= with the reason, which is also in
+=attrs['farm_participation']['Tanzania']['2019-20']['not_served']=.  The
+reason is kept in =farm_participation_spine.json=.
+
+*=ag2a_12= is not a short-rains screen, in any round.*  From round 3 its label
+begins "In addition to the plots above".  Round 2's label does not, and the
+design note first read it as "own or cultivate in the short rains".  The data
+say otherwise: its 33 Yes are exactly the 33 households of roster
+=AG_SEC2B= (the additional short-rains plots), and 655 of its 2,735 No record
+short-rains crops in =AG_SEC4B=.  In the Extended sample, whose household form
+asks the short-rains question itself, 1 of 422 No does.  Round 2's
+agriculture form is not held, so this rests on the data.  =ag2b_22= ("...in
+the long or short") is an enumerator's check and is not served.
+
+*Round 3 fishing.*  =lf08_09= (127 / 1,986 / 2,732 blank) opens "REFER TO PAGE
+2 Q23": the enumerator's copy of the household form's fishing and fish-trading
+answers, which are not released for this round.  The label is cut off before
+any period and the form is not held, so the reference is =unstated=.  The Year
+4 livestock and fishery form prints the same item with "in the last 12 months".
+In the Extended sample almost only livestock owners reach it: 375 of the 376
+answers.  All 353 No agree with the household form there, 22 of the 23 Yes do,
+and 23 households that fish or trade fish, and own no livestock, are blank.
+So a blank is =unobserved=, and round 3's Yes miss fishing households that
+keep no animals.
+
+Not served: =lf12_01= (caught fish, 117 / 130; no value labels) and =lf13_01=
+(fish trading, 139 / 109) come from inside round 3's fishery section.  Of the
+households that answered them, 121 have =lf08_09= blank, and all 121 said Yes
+to one of the two.  They are =unobserved= beside the 127 served as Yes, so
+round 3's count of fishing households is too low.  In Extended,
+=lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
+
+*Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
+those with Q5 "PROCEED TO AGRICULTURE MODULE" = No: =not-asked=.  Three of them
+(=0491-004=, =0789-001=, =0840-001=) said Yes to "currently cultivate" and were
+still sent past the form, so =not-asked= does not mean "no farm".  Rounds 2, 3
+and Refresh release no such routing (1,156, 1,604 and 1,256 blanks, and 171
+round-3 cover households with no row): =unobserved=.  The 3,352 Refresh
+households are =unobserved= on the seven U-2 questions (23,464 rows): the wave
+asks them and releases only the Extended answers (ruling 2).
+
+*Codes.*  Round 1's =SEC_A_T= has no value labels.  1 = Yes and 2 = No come
+from the Year 1 household form (=NPS-R1/NPS Household Qx - English (Year
+1).xls=, sheet "T CONTACT DETAILS").  Five answers of four households hold
+another code (4, 3, 7, 3, 5) and are =no-answer= with that =Code=.
+
+*Seasons.*  The Year 5 form prints "long rainy season 2014" at Q3, copied from
+Year 4, so 2020-21's long-rains rows have no =Season=.  Its short-rains
+=Season= is the household's =ag2a_11= (971 "OCT-DEC 2019", 1,856 "OCT-DEC
+2020", 1,882 blank).  Extended's Q4 names no year and has none.
+
+*Households.*  The four rounds' covers are the distinct =(round, r_hhid)= of
+=upd4_hh_a=, and each round is built on its own because rounds 3 and 4 share
+1,857 id strings.  Two round-3 households are served under the UPD's corrected
+key (=1875-105= is =1877-001=, =2431-105= is =2432-006=;
+=Tanzania::farm_participation::y3-hhid-upd-correction=, the correction of
+=plot_features= and =crop_production=).  Six =FILTERS= households are in no
+cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
+=3765-004=): served, counted as =outside_cover=, with no =v=.
+
+*Answers and the plot and crop files.*  The answers are served as given; some
+disagree with the rosters.  2008-09: 88 of the 1,000 long-rains No have a plot
+in the roster.  2020-21: 379 of the 2,133 long-rains No and 167 of the 1,943
+"cultivate" No have a plot in =ag_sec_02=, which is not a long-rains list; 51
+and 23 of them have crops.  2012-13: of the 171 cover households with no
+=FILTERS= row, 89 have long-rains plots.  Counted in the review of PR #2408.
+
+*Two answers that differ.*  Extended asks about long-rains plots on both forms;
+2 households said Yes on one and No on the other.  Both rows are kept (ruling
+6).
+
+Pinned: =tests/test_farm_participation.py=.
+
+* 2026-12-24 -- household links from 2012-13 on: wrong ones cut, missing ones added (GH #2425)
+:PROPERTIES:
+:CUSTOM_ID: panel-links-2425
+:END:
+
+Approved by the maintainer (@ligon, 2026-12-24): *the household id follows the head*
+(GH #2430).  There were two changes on that day.
+1. *Wrong links are cut.*  87 links between a household and the next one with its id joined
+   two households with no person in common.
+2. *Missing links are added.*  960 households had another id than the household their head
+   headed in the round before.  Eight more were linked although the head's sex or age does
+   not fit ([[#panel-links-2425-eight][below]]).
+
+Together 1,335 served ids changed (2012-13: 763, 2014-15: 301, 2019-20: 269, 2020-21: 2);
+the first change moved 128, the second 1,312, and 105 of these a second time.  2008-09 and
+2010-11 are as before.  In every table the rows of those households carry the new id and
+nothing else moved.  The rules are in =panel_ids.py= (=repair_2008_15=, then
+=follow_head=); =tanzania.py= is unchanged, because its digest is pinned.
+
+| link                 | before (nobody in common) | after the first change | now (nobody in common) |
+|----------------------+---------------------------+------------------------+------------------------|
+| 2008-09 to 2010-11   | 3,077 (0)                 |                  3,077 | 3,077 (0)              |
+| 2010-11 to 2012-13   | 2,904 (15)                |                  2,893 | 3,635 (0)              |
+| 2012-13 to 2014-15   | 556 (70)                  |                    502 | 725 (0)                |
+| over a missed round  | 91 (1)                    |                     90 | 8 (0)                  |
+| 2014-15 to 2019-20   | 907 (0)                   |                    907 | 906 (0)                |
+| 2014-15 to 2020-21   | 3,042 (1)                 |                  3,042 | 3,042 (0)              |
+
+** What was wrong
+
+- *Reused numbers, 50 links.*  Rounds 3 and 4 number households in the same format
+  and share 1,857 numbers.  A 2012-13 household with no earlier link is served under
+  its own number, and so was the unrelated 2014-15 household with that number (35
+  Refresh, 15 Extended).
+- *Ranks that slip, 36 links.*  =map_08_15= ranks the 001 households that descend from
+  one 2008-09 household by lowest =UPHI=, afresh in every round.  When the first one is
+  not in a round, the next moves up and takes its id.
+- *2020-21, 1 link.*  The 2020-21 roster spells the head's label =head=.
+  =_map_with_head_tracking= compares it with =HEAD=, found nobody, and gave every split
+  family to its first cover row.  With the label read, one family changes: the id
+  2450-001 goes from 2446-001-03 (nobody in common) to 2450-001-01 (six people).
+- *Missing links, 960.*  =map_08_15= serves a split-off of 2010-11 or 2012-13 under its
+  own number.  When it was interviewed again, it got a new rank (=...-s02=) or its new
+  number.  For example 5502018021006807 of 2010-11 is 3923-001 of 2012-13, with the same
+  three people, and was served there as =55020180210068-s02=.
+
+** What the suffix 01 / 001 means
+
+*It almost always means that the household holds member 1 of the household it came from.
+It does not mean "the original household".*  A split-off that takes member 1 with it has
+it, and an original household that lost its member 1 usually does not.  16 of the 5,010
+households of 2012-13 are exceptions: 11 have 001 without member 1 (e.g. 0802-001,
+1149-001), and 5 hold member 1 without 001 (e.g. 3354-002); in 2014-15 there is none.
+Which household a number came from is on its cover (=hh_a09=), and whether it is the
+original is =hh_a10=.
+
+The docstrings of =_is_primary_hhid= ("represents a primary (non-split-off) household")
+and =map_08_15= ("the continuation household (lowest UPHI) keeps the bare R1 r_hhid") in
+=tanzania.py= say otherwise.  They cannot be corrected there, because the file's digest is
+pinned (=tests/test_tanzania_labor_singletons_20261109.py=).
+
+=follow_head= does not use the suffix.  =map_08_15= does, and so do the links that stay
+with it when the head changed.  The 16 exceptions, one by one:
+- six take the id of the household their head headed, which the suffix would not have
+  given them: 0951-007, 1226-001, 1877-001, 2725-002, 2760-002, 3895-003;
+- nine keep the id of the household on their cover, although its head has left: 0197-001,
+  0802-001, 1149-001, 1337-001, 1417-001, 1781-001, 2183-001, 2489-001, 3438-001.  They
+  share 1 to 9 people with it.  Eight of the nine former heads are in no later household;
+  that of 0802-001 has moved to 0803-001, where he is not the head;
+- 3354-002 has no link.  The former head is still there, as the spouse of a new head.
+
+** The rule
+
+From 2012-13 on:
+1. *A household whose head headed a household of the round before has that household's id.*
+   The same head means the same person number (=UPI=), with no other sex and a birth year
+   within ten years.  If the number is the same but sex or age is not, this rule applies
+   only if the cover names the household before and somebody else is in both and fits.
+2. Any other household keeps the id =map_08_15= gave it only if it shares a person with
+   the household that last held the id.  Otherwise the last holder's own 01 / 001
+   household takes the id, if there is one, and the household that gave it up takes the id
+   of its own previous household, or its own number.
+3. A 2012-13 number that an unrelated 2014-15 household also uses is served with a
+   prefix, e.g. =Y3-0072-003= (15 households).  These are in =updated_ids.json= only:
+   they are renamed, not linked, and so not in =panel_ids.json=.
+2019-20 and 2020-21 follow their 2014-15 household, as before, but for
+[[#panel-links-2425-moved-head][one head of 2019-20]].  =follow_head= only passes
+ids on; it ranks nothing, and the build stops if two households of a round share an id.
+
+*The head comes before an older link.*  81 households had the id of an older household
+than the one their head headed.  0104031001017402 is a split-off of 2010-11 of
+01040310010174 (2008-09).  In 2012-13 it is 0059-001, with the same head, and was served as
+01040310010174; now it is 0104031001017402 in both rounds.  The price is the link from 2008-09
+to 2012-13, although four people are in both households.
+
+*Links given up.*  175 pairs of households share a person and had one id, and have it no
+longer: 136 within 2008-15 (121 from 2008-09, 14 from 2010-11, 1 from 2012-13) and 39 to
+2019-20.  The first change cut 39 of them (30 and 9), the second 136 (106 and 30).  They are
+listed with their ids, the persons and the reason in
+=bench/research/tanzania_missing_links/results/links_given_up.csv=.
+
+*One id, nobody in common.*  Between a household and the next one with its id this no
+longer happens.  Over a round in between there are 42 such pairs (106 before, 24 after the
+first change): every step shares somebody, but no person is there at both ends.  20 of the
+42 came with the second change.  An example is 09020160030115.  In 2010-11 its head of
+2008-09 lived in the household of one of her children, as member 6, and that household has
+the id since.  In 2012-13 she had left it.
+
+*0771-001 (2012-13) is 0701008005002403.*  The first change kept its older id
+07010080050024 as an exception, on the ground that her three grandchildren seemed to be
+the children of the 2010-11 household with that id.  That rested on a wrong description:
+she was not a member of that household in 2010-11.  She lived alone, as head of
+0701008005002403, and her 2012-13 cover names it as the previous household.
+
+*1604-001 and 1605-001 (2012-13) changed places*, each with its own head; and
+0414-001 (2014-15) follows its head to 1832-005 instead of the former head who has
+joined it.
+
+** Eight households whose head has another sex or age
+:PROPERTIES:
+:CUSTOM_ID: panel-links-2425-eight
+:END:
+
+*They are linked by decision of the maintainer (@ligon, 2026-12-24).  The links are likely,
+not certain.*  The head has the person number of the head before, but another sex or an age
+more than ten years off.  The cover names the household before, no
+other household has its id, and other people are in both households:
+
+| round   | before           | household | head before | head after | others in both | of others before, after |
+|---------+------------------+-----------+-------------+------------+----------------+-------------------------|
+| 2012-13 | 1401010022000903 |  2304-001 | M 68        | M 53       |              8 | 10, 10                  |
+| 2012-13 | 1707012001001603 |  2821-001 | M 42        | M 58       |              8 | 9, 8                    |
+| 2012-13 | 0605012004003902 |  0658-001 | M 52        | M 71       |              3 | 4, 5                    |
+| 2012-13 | 1403016002032906 |  2380-001 | M 30        | M 44       |              1 | 3, 3                    |
+| 2012-13 | 1805007004040306 |  2998-001 | F 40        | F 53       |              1 | 4, 2                    |
+| 2012-13 | 5301013012008408 |  3531-001 | M 67        | F 69       |              1 | 1, 1                    |
+| 2014-15 | 2428-006         |  0546-001 | M 59        | M 31       |              3 | 3, 4                    |
+| 2014-15 | 2879-006         |  0643-001 | M 65        | M 55       |              6 | 6, 8                    |
+
+- In 2304-001, 2821-001, 0546-001 and 0643-001 nearly everybody else is there again and
+  fits.  These are probably errors in the head's age.
+- In 0658-001 the wife goes from 27 to 38, which is within the ten years but not a good fit.
+  The two children fit.
+- *Three links rest on one other person*: the wife (26, then 28) in 2380-001, a daughter
+  (12, then 14) in 2998-001, and a girl (8, then 10) in 3531-001.
+- *3531-001 may have another head*: a man of 67, then a woman of 69.
+- In four cases a split-off names the same household on its cover and holds people from it:
+  0658-005 (1 person), 2304-004 (2), 2821-003 (1) and 2998-002 (2).  Each has its own id.  It
+  matters most for 2998-001: the daughter is there, a son of 20 (then 22 and head) and
+  another relative are in 2998-002.
+- Three households of later rounds go with them: 0531-001 (2014-15) and 0531-001-001
+  (2019-20) after 2380-001, and 0643-001-001 (2019-20) after 0643-001.  So 11 ids changed.
+  2998-001 no longer needs its prefix.
+
+14 other households have the same contradiction and had the id already, through
+=map_08_15=: 13 of 2012-13, and 0358-001 of 2014-15.  (One of the 13 is the 0643-001 of
+2012-13, another household than the 0643-001 of 2014-15 in the table.)  Nine of them meet
+the rule for the eight.  In five there is nobody else who fits, so they rest on the
+head's number alone.  In 0358-001, 0962-001, 3406-001 and 3837-001 the head lived alone in the
+earlier round.  In 1345-001 a couple of 73 and 76 is 61 and 64 two years later.  These five
+are as before.
+
+** One head of 2019-20 is followed to another household
+:PROPERTIES:
+:CUSTOM_ID: panel-links-2425-moved-head
+:END:
+
+2019-20 and 2020-21 follow the 2014-15 household on their cover; where several name the same
+one, the one with its head has the id.  That way a head who moves to a household that names
+another one is not followed.  There was one: 812 of the 813 heads of 2019-20 who headed a
+household in 2014-15 had its id, and all 2,692 in 2020-21.
+
+Person 7962 (=UPI= of =upd4_hh_b.dta=) headed 0502-001 in 2014-15, and before that every
+household with the id 13010020030145 since 2008-09.  In 2019-20 he is the head of
+0503-001-001, together with the two people of 0503-001, one of them its former head.  Their
+cover names 0503-001, and the household was served as 1301002003014503.  His old id was on
+0502-001-002, where the two people he lived with are, with a new head and six others.
+
+*By decision of the maintainer (@ligon, 2026-12-24) the id follows him.*
+
+| household of 2019-20 | id before        | id now         |
+|----------------------+------------------+----------------|
+| 0503-001-001         | 1301002003014503 | 13010020030145 |
+| 0502-001-002         | 13010020030145   | 0502-001-002   |
+
+0502-001-002 has given up its id and is served under its own number, without a link.
+1301002003014503 ends in 2014-15: no other household of 2019-20 or 2020-21 names 0503-001 on
+its cover or has one of its people, and in 2020-21 neither id occurs.  Two links with two
+people in common are gone (0502-001 to 0502-001-002, 0503-001 to 0503-001-001), and one with
+one person has come.
+
+The case is named in =panel_ids.py= (=MOVED_HEAD=); =follow_moved_head= applies it and stops
+if the person who headed the household in 2014-15 is not the head in 2019-20.  It is not a
+rule for other households.  A test counts the heads of both rounds, 813 and 2,692, so
+another case would be seen.
+
+** Not linked, on purpose
+
+- *Heads who come back after a missed round, 8*: 1556-101, 3055-101, 3172-002, 3189-005
+  and 3311-101 in 2012-13, and 0061-001, 0526-001 and 0736-001 in 2014-15.
+- *A former head who is still a member but no longer head.*  47 households of 2012-13 and
+  14 of 2014-15 have another id than the household that person headed.  34 and 13 of them
+  are the original household on their cover.
+- *A new head in an original household.*  142 households of 2012-13 and 36 of 2014-15 are
+  original on their cover, but their head did not head a household in the round before,
+  and they have no link.  In 3 and 2 of them nobody was seen in the round before; 24 and 7
+  of the households above are among the others.  On the other hand, 64 and 7 households have a link of =map_08_15= although their head changed.
+  Neither is changed here.
+
+So a household served under a number of its own in 2012-13 or 2014-15 is not always a
+new household.
+
+The person numbers used are =UPI= of =upd4_hh_b.dta=.  *The two individual panel keys have
+other numbers*: =UPI= of the 2019-20 key agrees up to 27884, the last person first seen in
+2012-13, and not for people first seen in 2014-15; =upi= of the 2020-21 key never agrees.  Look
+a person of 2019-20 or 2020-21 up in the 2008-15 roster by household and member number
+(=y4_hhid=, =indidy4= in the key; =r_hhid=, =r_id= in the roster).  Compared by the key's
+own numbers, 46 good links into 2019-20 look empty.  The scripts and lists are in
+=bench/research/tanzania_panel_repair/= (first change) and
+=bench/research/tanzania_missing_links/= (second), with every changed id in
+=results/changed_ids.csv= of each; the measurements are in
+=.coder/ledger/2425-tanzania-panel-repair.md= and =2425-tanzania-missing-links.md=, the
+tests in =tests/test_gh2425_tanzania_panel_links.py=.
+
+* 2026-12-24 -- plot_features: plots given up, and how a plot was used (GH #2427)
+
+=plot_features= serves three recorded answers on =long rains= rows.  No row is
+removed and no area is filled in.
+
+- =StillHeld= (=ag01_04= of =ag_sec_01=, labelled "Does the household still
+  control this [PLOT]?"), 2020-21 only: 2,834 yes, 951 no,
+  2,775 blank.  2,774 of the blanks are plots new in the round, which are not
+  asked; one is a plot listed before with no answer (=3018-001-02=, plot 1).
+- =NoLongerHeldReason= (=ag01_11=), asked of the 951: taken 303, given away
+  208, stopped renting 185 (value label "STOPPED RENTING/SHARECROPPING"), sold 170, abandoned 71,
+  redistributed by village 11, blank 3.
+- =SeasonUse= (=ag3a_03=), 2019-20 and 2020-21.  It is not called =LandUse=:
+  Cambodia's =LandUse= is the kind of land.
+
+*The 2020-21 roster is not a list of current plots.*  =ag_sec_01= starts from
+the plots of an earlier interview and the household may answer that it no
+longer holds one.  That plot keeps its line in =ag_sec_01=, =ag_sec_02= and
+=ag_sec_3a=, blank in the last two.  The three files are 1:1 on (=y5_hhid=,
+=plot_id=), 6,560 plots, and agree on the earlier number (=ag01_01=,
+=ag2a_05=, =prevplot_id=).  =plot_id= is this round's number and differs from
+the earlier one.  =tanzania_nps_plots.plot_control= refuses the build if any
+of this stops being true.
+
+The printed 2020-21 form we hold has no plot history, so the wording of these
+questions rests on the labels.  The answer is as of the interview (December
+2020 to January 2022), not of the season of the row.
+
+The 951 have no row in 2020-21's =crop_production=, =plot_labor= or
+=plot_inputs=, because the interview did not ask about them; it does not
+follow that nothing was grown before they were given up.  They are in 694 households, 100 of which list no other plot.
+=transformations.nb_plots= leaves them out, and their =Certificate= is NA
+(next entry).
+
+*2019-20 has no such question.*  270 plots from the earlier roster have
+neither an area nor a use.  It is the same pattern as the 951, so giving them
+up is likely, but it is NOT recorded, and nothing is derived for them.  Two
+sets have 275 plots: no use (the 270, 4 new plots, and 1 earlier plot that has
+an area) and no area (the 270, the same 4, and 1 new plot that has a use).
+"Other" is 719 of the 2,305 answers, 652 of them on new plots.  Neither round's
+=ag_sec_3a= has a specify field for it.  It does not mean land outside the
+farm: in 2020-21 the history form gives agricultural as the current use of
+432 of the 617.
+
+*Not served.*  =ag01_10= and =ag01_22= ask the use of the plot again on the
+history form (4,400 and 4,173 blank); they were not compared with =ag3a_03=.
+=ag3b_03= asks the use in the short rains: 845 answers in 2020-21, exactly the
+plots with =ag3b_00= yes, and 215 in 2019-20, whose 3B has no gate and labels
+the question "long rainy season" by mistake.  Rounds 1-4 ask =s3aq3= / =ag3a_03= with the same six codes.
+
+Pinned: =tests/test_gh2097_tanzania_nps_plot_features.py=.
+
+* 2026-12-24 -- plots given up: not counted, and Certificate NA (GH #2427)
+
+Both follow the maintainer's approval of 2026-12-24.  They concern the 951
+plots of 2020-21 with =StillHeld= False.  The 270 plots of 2019-20 are not
+touched: that they were given up is only likely.
+
+*nb_plots.*  A plot with =StillHeld= False is not counted.  2020-21 goes from
+6,560 plots to 5,609 and changes for 694 households.  In 100 of them every
+listed plot was given up.  They get no row, not a 0: the table has never
+served a 0, because a household that lists no plot has no =plot_features= row.
+=attrs['given_up_excluded']= gives both numbers.  =farm_size=, =yield_kg= and
+=fertilizer_rate= use only rows with a positive area, so these plots never
+entered them.
+
+*Certificate.*  NA on the 951 long-rains rows, False before.
+=plot_features_for_wave= sets False wherever the acquisition question
+(=ag3a_25=) is blank, and a plot given up was asked nothing in 3A.
+
+*Other rows with False from a blank question* (long rains / short rains):
+
+| t       | not owned, question not asked | acquisition blank too |
+|---------+-------------------------------+-----------------------|
+| 2008-09 | 827 / 64                      | 0                     |
+| 2010-11 | 902 / 25                      | 0                     |
+| 2012-13 | 1,132 / 21                    | 0                     |
+| 2014-15 | 1,509 / 18                    | 0                     |
+| 2019-20 | 534 / 52                      | 275 / 0               |
+| 2020-21 | 1,538 / 200                   | 10 / 0                |
+
+The first column follows the World Bank's rule that a certificate needs
+ownership.  In the released answers the certificate question is filled in on
+owned plots only: in rounds 1-4 (two exceptions in 2008-09; the forms were
+not read), and in 2019-20 and 2020-21, where =ag3a_28a= is answered for
+acquisition codes 1, 2, 5 and 9.  The other-documents question (=ag3a_28d=) is
+answered for every acquisition code, owned or not.  The printed forms of those two rounds send codes 3, 6, 7, 8
+and 10 past =28a=.  Code 4, land allocated by the village council, skips it
+on the 2019-20 form but is sent TO it on the 2020-21 form, where the release
+has no answer to =28a= on any such plot (187 / 33 rows).  Types 1 to 5 of
+=28d= make Certificate True unless the plot is coded as not owned: 23 / 3 not-owned plots of
+2019-20 and 84 / 11 of 2020-21 name one and are False by the ownership rule.  Twelve plots
+acquired in some "other" way (code 11), whose =Owned= is blank, are True by it: 9 in the long
+rains of 2019-20, 2 / 1 in 2020-21.
+
+The second column is not supported by any routing: how the plot was acquired is
+not known, so neither is whether the question applied.  The World Bank's code
+leaves them missing.  The 275 are the plots of 2019-20 with no use; the 10 are
+9 new plots and =3018-001-02= plot 1.
+
+The table is the state before the next entry, which makes those 285 rows and
+the 187 / 33 NA.
+
+* 2026-12-24 -- Certificate NA where the release does not say (GH #2427)
+
+Both groups were False before; the maintainer approved NA.  They share no row
+with each other or with the 951 plots given up.  A recorded "no certificate"
+(=28a= code 3) stays False, and so does every other not-owned plot.
+
+- *Acquisition blank too*, 285 long-rains rows: 275 in 2019-20, 10 in 2020-21.
+  =ag3a_25=, =ag3a_28a= and =ag3a_28d= are all blank, so nothing supports a
+  False.  2019-20's 275 are the 270 earlier plots with neither area nor use,
+  which were probably given up (not recorded), 4 new plots and 1 earlier plot
+  that has an area.
+- *Land allocated by the village council*, 2020-21: 187 long-rains and 33
+  short-rains rows (acquisition code 4).  The form sends them to the
+  certificate question (=28a=); the release has no answer to it on any of them.
+  =28d=, "What OTHER types of ownership or legal documents", is answered on all
+  220: 48 (40 / 8) name a document of types 1 to 5, mostly a letter of
+  allocation from the village government, 171 (146 / 25) say no documentation
+  and 1 names official correspondence.  None of that settles =28a=: in the
+  long rains 122 of the 354 owned plots with a granted right of occupancy also
+  say no documentation to =28d=.  The 48 are not True because code 4 is not
+  coded as owned.  =Owned= stays False on all 220.
+
+*Not changed.*  2019-20 has the same land on 30 / 4 rows, but its form skips
+=28a= for them; they stay False.  Round 4 has 86 such long-rains plots with
+=28a= and =28d= both blank, also False: its Extended form skips =28a= too.
+Rounds 1-3 do not ask how a plot was
+acquired.  In rounds 1-4 a plot with no ownership or acquisition answer is
+already NA unless its title question was answered.
+
+| long rains | True, of those with a value, before | after          |
+|------------+-------------------------------------+----------------|
+| 2019-20    | 14.1% of 2,228                      | 16.1% of 1,953 |
+| 2020-21    | 20.2% of 5,560                      | 20.9% of 5,363 |
+
+"Before" already leaves out the 951.  Short rains 2020-21: 16.5% of 840, then
+17.2% of 807.  No True changes.
+
+Pinned: =test_served_certificate= and
+=test_village_council_land_has_no_certificate_answer_in_2020_21=.
+
+* 2026-12-24 -- household_residence (GH #2290)
+
+One row per interviewed household in 2010-11, 2012-13, 2014-15, 2019-20 and 2020-21
+(19,168): is it recorded where it was in the previous round of its sample, and which
+region and district does it live in now?  Code: =_/tanzania_residence.py=, whose
+=ANSWERS= lists every combination of recorded answers.  Evidence and the choices put to
+the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
+
+| wave, sample | same location | new location | unknown | not applicable |
+|---+---+---+---+---|
+| 2010-11 | 2,699 | 402 | 23 | 800 |
+| 2012-13 | 3,111 | 532 | 16 | 1,351 |
+| 2014-15 Extended | 614 | 120 | 10 | 245 |
+| 2014-15 Refresh | | | | 3,352 |
+| 2019-20 | 611 | 148 | 99 | 326 |
+| 2020-21 | 1,754 | 504 | 768 | 1,683 |
+
+*Idiosyncrasies.*
+- =v= is the sampling cluster in every round.  Movers and split-offs keep it.
+- The question changes.  Round 2 asks one question with three answers.  Rounds 3 and 4 ask
+  two; round 4's form says "in same DWELLING" where round 3's label says "in same
+  location". Both the 2019-20 and 2020-21 forms still print question 11 (same dwelling,
+  local tracking, distance tracking). The released files lack that answer. The table
+  combines =hh_a10=, =hh_tracking_status=, =loc_info= and (2020-21) =tracking_class=.
+- "Local tracking" is defined three ways: "less than an hour away within the same EA"
+  (round 4 interviewer manual, p. 19), "within one hour driving distance from the original
+  cluster" (2019-20 BID, p. 9), "within or near" the EA (the 2020-21 status codes).  So
+  =new location= can be close by.
+- =loc_info=: the 2019-20 BID (p. 14) says it "distinguishes whether or not a household was
+  in the same physical location as the previous round".  Its label is "Was location
+  information verified?", it disagrees with =hh_tracking_status= for 99 of the 858 original
+  households of 2019-20, and in 2020-21 it is "yes" on most split-offs.  It is never read
+  alone.
+- 2019-20 enters an address only where the old one was not verified.  Verified households
+  found at the original location take =t0_region= / =t0_district= (registered).  The 31
+  found at a new location with the old address verified have no region or district.
+- In 2020-21, =loc_info= is "yes" for 3,628 households. None has a ward code, EA code
+  or location description entered, so a verified address can still be the old one.
+  Of the original households found at a new location with that answer, all 55 in
+  =tracking_class= 1 and all 3 tracked locally appear in their 2014-15 district.
+  Among the 491 in class 1 at a new location with a re-entered address, 125 appear in
+  another district. Pairs of place names seen among verified stayers count as the
+  same place. Both columns are blank for the 55 and the 3. All 4 tracked at a distance
+  appear in another district and keep the place recorded on the cover.
+- The key =old-address-withheld= marks both blanks on those 58 rows and on the 31
+  in 2019-20. Status is a separate decision. The 31 and the 55 are =unknown=. The
+  7 tracked households (3 local and 4 distance) are =new location= because both
+  tracking class and location found indicate a move, despite the verified address.
+- 2010-11 has a district code only.  It is named with =upd_district_code=, by the
+  household's own region and code (registered).  13 households in cells the table does not
+  name are blank, and so are the 16 of clusters 4115002 and 10506001, whose reported code
+  =cluster_features= sets aside (#1441).
+- The status compares the household the FORM calls original with the previous id written on
+  the form.  =panel_ids.py= gives the library's id to the household of the former head.
+  So a =same location= household can have another =i= in the previous round of its sample
+  (measured on the ids of #2464; =derivation_inputs= returns the form's id):
+
+  | wave | same location | =i= finds the form's household | finds another | finds none |
+  |---+---+---+---+---|
+  | 2010-11 | 2,699 | 2,616 | 0 | 83 |
+  | 2012-13 | 3,111 | 3,000 | 0 | 111 |
+  | 2014-15 | 614 | 591 | 1 | 22 |
+  | 2019-20 | 611 | 605 | 1 | 5 |
+  | 2020-21 | 1,754 | 1,723 | 0 | 31 |
+
+  In all 31 of 2020-21 a split-off has the id of the household the form names.  The two that
+  find another have released ids 0069-002 (2014-15) and 0503-001-001 (2019-20, the
+  head who moved, above). Both lie in the cluster of the form's household. Released
+  id 0419-001 (2014-15) is counted as found because its form still has 1875-105,
+  which round 3's corrected key made 1877-001.
+- =dist_Y1Y2= (2010-11, producer's geovariables) is 0 or more than 5 km, never between, and
+  is 0 for 334 households recorded at a new location.  =BaselineDistance= serves it as
+  =under 5 km= (3,497), =5 km or more= (420) and =unrecorded= (7).
+- =dist_Y1Y3= (2012-13) is measured from 2008-09, not from round 2, and is not served.
+- The Uniform Panel's round 3 cover already has the two corrected keys, so no correction
+  is applied here.
+
+=ResidenceRegion= and =ResidenceDistrict= are the household's current place.  They have
+their own names because =cluster_features='s =Region= and =District= describe the sampled
+cluster.  They take their words from the same label tables, applied in the build, because
+the read path finds a label table by column name.  They differ from
+the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,015 / 301 /
+305 / 655 on district, by wave, counting only pairs with both values available.
+The 57 spellings added to the =District= table include names reported by 52 households
+recorded at the same location as in their previous interview. No sampled cluster is
+served one of the 57 names. =MPIMBWE= joins the existing =Mpimbwe= spelling.
+Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
+=cluster_features= serves a third such form in that wave.
+
+The =Region= table now maps =MJINI/MAGHARIBI UNGUJA= to =Mjini/Magharibi Unguja=,
+the spelling already used in 2019-20 and 2020-21. This changes 118 =cluster_features=
+rows from 2008-09 through 2014-15, including the region label =m= for
+=market='Region'=, and 771 =ResidenceRegion= values from 2010-11 through 2014-15.
+
+*No coordinate or ward is served.* See #449 of 2026-12-01 and ruling 16, adopted
+on 2026-12-23 with "all as recommended" ("16. ward codes: not now.").
+Weather therefore cannot be matched below the district through the library.  The ledger
+says which released points would support it, and for which households none does.
+
+Pinned: =tests/test_gh2290_tanzania_household_residence.py=.

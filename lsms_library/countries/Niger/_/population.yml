@@ -79,10 +79,7 @@ Population:
     survey: 'Enquête Harmonisée sur le Conditions de Vie des Ménages (EHCVM) 2021-2022 (WB catalog 6276; NER_2021_EHCVM-2_v01_M)'
     language: 'en'
     source_file: 'lsms_library/countries/Niger/2021-22/Documentation/SOURCE.org (historical v01 catalog pointer); the coverage claim comes from the WB6276 study description'
-    locator: >-
-      World Bank catalog 6276, study description, Geographic Coverage, Series Information and Abstract.
-      Separate field evidence: Niger INS, Profil de pauvreté 2021/2022 (September 2023), §1.3.3, PDF pp. 14–15,
-      https://stat-niger.org/wp-content/uploads/rapport_enquete/EHCVM/rapport_profil_pauvrete.pdf#page=14.
+    locator: 'World Bank catalog 6276, study description, Geographic Coverage, Series Information and Abstract. Separate field evidence: Niger INS, Profil de pauvreté 2021/2022 (September 2023), §1.3.3, PDF pp. 14–15, https://stat-niger.org/wp-content/uploads/rapport_enquete/EHCVM/rapport_profil_pauvrete.pdf#page=14.'
     population_statement: |-
       No formal household universe or institutional target population was identified in the sources reviewed.
       WB6276 claims national coverage and representativeness. Coverage of all regions does not mean coverage of every department.

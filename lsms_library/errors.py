@@ -197,5 +197,19 @@ class WaveWorkerError(Exception):
         self.original_type = original_type
 
 
+class LostWaveError(Exception):
+    """A rebuild left a requested, declared wave without a result (GH #1748).
+
+    A successful empty wave counts as a result. A missing file does not.
+    Keep this distinct from the exceptions used for optional build fallbacks.
+    """
+
+    def __init__(self, message, country=None, table=None, waves=()):
+        super().__init__(message)
+        self.country = country
+        self.table = table
+        self.waves = tuple(waves)
+
+
 class FoodExpenditureCoverageWarning(UserWarning):
     """Explicit total-basis expenditures still lack values for observed acquisitions."""

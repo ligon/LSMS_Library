@@ -711,13 +711,13 @@ cluster/region pairs) -- kept native, told apart by =obs=.
 | 55   | PORK - RIBS                    | Pork (rib)                              | yes  |      |       |                                                                                 |
 | 56   | PORK , FILLET                  | Pork (fillet)                           | yes  |      |       |                                                                                 |
 | 57   | PORK FEET                      | Pork (feet)                             | yes  |      |       |                                                                                 |
-| 58   | MUTTON CHOP                    | Goat                                    | yes  |      |       | axis folds mutton into Goat                                                     |
-| 59   | MUTTON MIXED CUT               | Goat                                    | yes  |      |       | axis folds mutton into Goat                                                     |
-| 60   | SHEEP - LIVE                   | Goat                                    | yes  |      |       | live sheep; axis has no sheep label                                             |
+| 58   | MUTTON CHOP                    | Mutton                                  | yes  |      |       |                                                                                 |
+| 59   | MUTTON MIXED CUT               | Mutton                                  | yes  |      |       |                                                                                 |
+| 60   | SHEEP - LIVE                   | Mutton                                  | yes  |      |       | live sheep, as live goat is Goat                                                |
 | 61   | GOAT - LIVE                    | Goat                                    | yes  |      |       | live goat                                                                       |
 | 62   | GOAT MEAT                      | Goat                                    | yes  |      |       |                                                                                 |
 | 63   | LIVE CHICKEN (LOCAL)           | Chicken (live)                          | yes  |      |       |                                                                                 |
-| 64   | LIVE CHICKEN (BROILER)         | Chicken (broiler)                       | yes  |      |       |                                                                                 |
+| 64   | LIVE CHICKEN (BROILER)         | Chicken (live)                          | yes  |      |       | alive; the food "whole chicken broiler" is not                                  |
 | 65   | LIVE CHICKEN (LAYERS)          | Chicken (live)                          | yes  |      |       |                                                                                 |
 | 66   | CHICKEN PARTS(TIGHS) - FROZEN  | Chicken (thigh)                         | yes  |      |       |                                                                                 |
 | 67   | CHICKEN PARTS(WINGS)           | Chicken (wing)                          | yes  |      |       |                                                                                 |
@@ -897,7 +897,7 @@ cluster/region pairs) -- kept native, told apart by =obs=.
 | 291  | NATIONAL BEER (STAR/CLUB)      | Beer                                    | yes  |      |       |                                                                                 |
 | 292  | DARK BEER (EG GUILDER, GUINNES | Beer                                    | yes  |      |       |                                                                                 |
 | 293  | BEER (IMPORTED)                | Beer                                    | yes  |      |       |                                                                                 |
-| 294  | TRADITINAL BEER (PITO/BRUKUTU) | Beer                                    | yes  |      |       | axis codes pito as Beer                                                         |
+| 294  | TRADITINAL BEER (PITO/BRUKUTU) | Pito                                    | yes  |      |       |                                                                                 |
 | 295  | CIGARETTE (555)                | Cigarette                               | yes  |      |       |                                                                                 |
 | 296  | TOBACCO (PROCESSED)            | Tobacco                                 | yes  |      |       |                                                                                 |
 | 297  | KOLA NUTS                      | Kola Nut                                | yes  |      |       |                                                                                 |

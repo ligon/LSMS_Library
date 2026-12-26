@@ -1,17 +1,21 @@
-from lsms_library.local_tools import to_parquet, get_dataframe
 #!/usr/bin/env python3
+"""Household labour earnings for Uganda 2010-11 (GH #2182).
 
-import pandas as pd
+A reported amount is summed as before; a household whose amounts are all blank
+is served 0 only through the paid-employment screen (members below Section 8's
+age floor with a blank screen are not judged), and is otherwise dropped.
+The rule, the screen and the routing are uganda.EARNINGS_SOURCES /
+uganda.earnings_household_rule.
+"""
+import sys
+sys.path.append('../../_/')
+from lsms_library.local_tools import get_dataframe, to_parquet
+from uganda import earnings_for_wave
 
-# NB: Earnings here are for last seven days.
 fn = '../Data/GSEC8.dta'
-earnings1 = ['h8q31a','h8q31b']  # Earnings from first job (cash, inkind)
-earnings2 = ['h8q45a','h8q45b']  # Earnings from second job (cash, inkind)
+df = get_dataframe(fn, convert_categoricals=False)
+native = get_dataframe(fn, convert_categoricals=False, missing_codes=False)
+# The GSEC2 ages: a member below Section 8's floor with a blank screen is not judged.
+roster = get_dataframe('../Data/GSEC2.dta', convert_categoricals=False)
 
-df = get_dataframe(fn)
-
-earnings = df.groupby('HHID')[earnings1+earnings2].sum().sum(axis=1)
-
-earnings.index.name = 'i'  # household id
-
-to_parquet(pd.DataFrame({"Earnings":earnings}), 'earnings.parquet')
+to_parquet(earnings_for_wave(df, '2010-11', native, roster), 'earnings.parquet')

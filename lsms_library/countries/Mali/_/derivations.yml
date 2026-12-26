@@ -206,12 +206,17 @@ Mali::crop_production::tree-sale-window:
         total versus monthly-label contradiction.
     - text: >-
         retain quantity codes 99 / 9999 / 9999.9 and the baseline tree-only
-        value code 999999. Do not infer a 999998 mask or a field-value mask;
-        recorded 999998 and field values retain their existing treatment.
+        value code 999999. Do not infer a field-value mask here. The recorded
+        tree sale value 999998 (2014-15 s3bq14, 1 cell) is decoded upstream,
+        at the read, by a tier-B decision (Mali/_/missing_codes.yml,
+        2014-15/Data/EACIS3B_p2.dta s3bq14 [999998], GH #2161), so it reaches
+        this function as NA; this function masks nothing more.
       basis: modelling-choice
       evidence: >-
         baseline public d65/57d255585 mask and the scoped recovery ruling;
-        ordinary raw oracle verifies the retained 999998 tree value.
+        GH #2161 maintainer ruling 2026-12-21 (census rank 40) for the
+        upstream 999998 decode, which replaced "Do not infer a 999998 mask";
+        derivation_inputs reads natively and still returns the stored 999998.
   validated_against: >-
     independent pre-fold numeric/membership checks and the existing native
     duplicate fold on cached sources; 627 final tree rows, unchanged field
@@ -497,6 +502,36 @@ Mali::crop_production::sold-kg-estimate:
     to validate but its rows.
   contents: 'Mali/_/CONTENTS.org, "2026-11-12 -- crop_production: the sold kilograms are served (GH #1560)"'
   since: '2026-11-12'
+
+# GH #2015, ruling Q1 @ligon 2026-12-21 ("apply crop_production's rules"): crop_disposition
+# serves a sale's kilograms by sold-kg-estimate's function, under this sibling key (the key
+# grammar ties a key to one table).
+Mali::crop_disposition::sold-kg-estimate:
+  waves: ['2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Mali::crop_production::sold-kg-estimate's rule on the 2021-22 sold row of an s16d record:
+    s16dq05c served as recorded as the TOTAL kilograms of the sale, with a 0 beside a
+    positive s16dq05a NA (4 rows), by the same function.  Every sold row with a Quantity_kg
+    carries the key, joined with any other key by sorted '+'.  No other use carries
+    kilograms.
+  function: lsms_library.countries.Mali._.mali:ehcvm_sold_kilograms
+  inputs: lsms_library.countries.Mali._.mali:inputs_sold_kg_estimate
+  raw_variables: [s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c, s16dq06]
+  assumptions:
+    - text: >-
+        s16dq05c is the sale's total in kilograms, as estimated, and not a factor per unit,
+        as under Mali::crop_production::sold-kg-estimate, whose evidence this entry shares.
+      basis: variable-label
+      evidence: >-
+        s16d_me_mli2021.dta s16dq05c "16D.05c. Estimation Quantite totale UML en kg"; see
+        Mali::crop_production::sold-kg-estimate.
+  validated_against: >-
+    tests/test_crop_disposition.py (I3: on every crop_production sale, the sold row's
+    Quantity_kg equals crop_production's Quantity_sold_kg, and the keyed rows are those
+    sales).
+  contents: 'Mali/_/CONTENTS.org, "2021-22 =crop_disposition=: the =s16d= uses"'
+  since: '2026-12-21'
 
 Mali::community_prices::gram-centilitre-poids:
   waves: ['2014-15']
@@ -918,3 +953,262 @@ Mali::plot_inputs::tonne-code-withheld:
     mlt-tonne-3/tonne_rows_tiers.csv (Mali/_/CONTENTS.org).
   contents: 'Mali/_/CONTENTS.org, "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)"'
   since: '2026-12-11'
+
+# GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
+# from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
+# 98 is in derivation_inputs.
+Mali::plot_inputs::organic-total-98-unknown:
+  waves: ['2021-22']
+  columns: [Quantity]
+  rule: >-
+    A household line of s16b_me_mli2021.dta whose input s16bq01 is an organic fertilizer (1
+    "Engrais organiques - déchets d'animaux", 2 "Engrais organiques - Ordures ménagères"),
+    used (s16bq02 = 1), with a total s16bq03a of exactly 98, is served with Quantity NA
+    when at least one of the same household's (grappe, menage) parcel amounts s16aq24a in
+    s16a_me_mli2021.dta is exactly 98 ('Parcage directe/Ne sait pas').  The unit u and
+    every other column are served as recorded.
+    3 rows (3 animal-waste lines).
+  function: lsms_library.ehcvm:derive_unknown_manure_total
+  inputs: lsms_library.countries.Mali.2021-22._.mapping:inputs_unknown_manure_total
+  raw_variables: [grappe, menage, s16aq24a, s16bq01, s16bq02, s16bq03a, s16bq03b]
+  assumptions:
+    - text: >-
+        98 at 16A.24 is the questionnaire's code for a manure quantity the respondent
+        cannot state under direct or indirect corralling, and 16B.03 prints no such code;
+        a household total of exactly 98 beside a coded plot is that code carried up from the
+        plot, not a quantity.  A household 98 with no coded plot is served as recorded.
+      basis: questionnaire
+      evidence: >-
+        the 2021-22 household questionnaire, PDF p. 76, 16A.24 "Quelle quantité de
+        fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour les cas de parcage
+        diect ou indirect où le répondant ne peut déterminer la quantité]"; PDF p.
+        85, 16B.03 "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée
+        durant la campagne 2021/2022 ?", with no code for an unknown quantity.
+    - text: >-
+        the line is kept with Quantity blank rather than dropped or decoded at the read:
+        the code is only identifiable through the household's s16a parcels, so a per-file
+        missing-value decision on s16bq03a would also blank real totals of 98 (Burkina Faso
+        2018-19 grappe 489 menage 81: its plots hold 20, 32 and 46) and the seed, NPK and
+        herbicide quantities of 98 and 99 that the ruling serves as recorded.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-23 on GH #2343 (items 1 and 3),
+        on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
+  validated_against: >-
+    tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
+    every keyed row, every other line equal to the released s16bq03a (each household's served
+    lines compared with its released lines), and derivation_inputs
+    returning the released 98 on rows that join to the served index.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
+  since: '2026-12-23'
+
+# GH #2425 (maintainer, 2026-12-24): 32 households of 2021-22 whose 2018-19 household is
+# decided by name.  Every other link is by number and panel flag, as before.
+Mali::panel_ids::linked-by-people-not-number:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    21 households of 2021-22 are linked to the 2018-19 household whose people they have, not to the
+    one of their own number: 25-6 to 25-8, 39-5 to 39-6, 105-9 to 105-12, 105-12 to 105-11, 112-1
+    to 112-9, 112-9 to 112-10, 150-10 to 150-12, 164-8 to 164-12, 244-9 to 244-10, 249-5 to
+    249-12, 309-8 to 309-9, 309-9 to 309-10, 488-3 to 488-4, 505-8 to 505-10, 660-7 to 660-8,
+    705-5 to 705-7, 740-9 to 740-10 and 740-10 to 740-9, 910-5 to 910-6, 1084-10 to 1084-12,
+    1145-10 to 1145-12.  They are served under that household's id (105-9 is 105012).  Two flagged
+    PanelHH = "Oui" are linked to nobody and keep their own id: 684-1 (EHCVM21_684001) and 1084-12
+    (EHCVM21_1084012).
+  function: lsms_library.countries.Mali._.panel_ids:linked_by_people
+  inputs: lsms_library.countries.Mali._.panel_ids:inputs_linked_by_people
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        two readings of the rosters.  People: those of 2018-19 matched one to one with today's on
+        sex and birth year within one year (age where no birth year was recorded).  List: the people
+        pre-loaded from 2018-19 (s01q00aa = 1) who have the sex and, within two years, the birth
+        year of the person with that number (membres__id) in the named 2018-19 household.  For all 21
+        more of the list belongs to the household named here than to any other of the grappe.  The
+        figures per household are in CONTENTS.org.  The weakest: 705-5 (2 of 5 people, 3 of 4 on
+        the list), 25-6 (2 of 6, 3 of 6) and 1084-10 (2 of 4, 2 of 2).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        the cover states that number as the household's 2018-19 number (s00q07f2) in 19 of the 21, not
+        in 740-9 and 740-10.  Eight of the 21 are flagged PanelHH = "Non".
+      basis: derived-from-data
+      evidence: s00_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        684-1 has none of the 12 people of 2018-19's 684-1.  Its cover states 684-3, and 4 of its 7
+        listed people are 684-3's, the head among them; but today's 684-3 has three of that household's
+        people too, its own head among them.  Perhaps the household split.  Only one can have
+        the id, and it stays with 684-3; a household-lineage table can show both.  1084-12 is one
+        person who matches nobody of 2018-19's 1084-12, whose people are in today's 1084-10.
+      basis: derived-from-data
+      evidence: s00_me_mli2021.dta, s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        by name, not a rule.  248 covers state another 2018-19 number than the household's own, and for
+        most the people do not settle which is right; those keep the link they had, or none.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release and that no two 2021-22 households are
+    linked to one 2018-19 household; tests/test_gh2425_mali_panel_people.py recounts the matches
+    from the raw rosters and reads the served ids.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
+  since: '2026-12-24'
+
+Mali::panel_ids::own-number-against-flag-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Nine households of 2021-22 flagged PanelHH = "Non" are linked to the 2018-19 household of their
+    own number, because they have its people: 99-2, 144-6, 270-6, 271-8, 1225-4, 1225-6, 1226-5,
+    1229-4 and 1229-6.
+  function: lsms_library.countries.Mali._.panel_ids:own_number_against_flag
+  inputs: lsms_library.countries.Mali._.panel_ids:inputs_own_number_against_flag
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        the flag "Non" is wrong for these nine.  Each has a list pre-loaded from 2018-19, and more of
+        it belongs to the household of the own number than to any other of the grappe (2 of 4 to
+        6 of 6, matched as in linked-by-people-not-number).  Of the people of that household 3 of 6
+        to 4 of 4 are found again.  Three covers state another number (144-6 says 7, 270-6 says 12,
+        271-8 says 9), five none, 99-2 its own.  Other "Non" households are not linked, also where
+        their cover states the own number.
+      basis: derived-from-data
+      evidence: >-
+        s00_me_mli2021.dta, s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24; maintainer,
+        2026-12-24 (GH #2425).
+  validated_against: >-
+    tests/test_gh2425_mali_panel_people.py recounts the matches from the raw rosters.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
+  since: '2026-12-24'
+
+Mali::panel_ids::other-people-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Eleven households of 2021-22 flagged PanelHH = "Oui" are NOT linked to the 2018-19 household of
+    their number, because other people live there: 27-10, 95-4, 423-11, 630-12, 668-9, 688-5, 810-6,
+    810-9, 932-2, 1129-6 and 1129-11.  They keep their own id (EHCVM21_27010) in every table.
+  function: lsms_library.countries.Mali._.panel_ids:other_people
+  inputs: lsms_library.countries.Mali._.panel_ids:inputs_other_people
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s00q08, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        the people are others.  In all eleven the roster records nobody as still a member
+        (s01q00aa).  Nobody has the sex and, within one year, the birth year of anybody in the
+        2018-19 household of that number; within five years at most 2 of 8 do (630-12), and the
+        heads and spouses never.  The people of both rounds are in CONTENTS.org.
+      basis: derived-from-data
+      evidence: s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        the rest of the questionnaire is divided.  All eleven are flagged "Oui", and six say they are in
+        the same dwelling (s00q07e; 932-2 says no, four were not asked).  The cover (s00q08) calls
+        423-11, 630-12 and 688-5 a "ménage de remplacement".  In 27-10, 810-9, 1129-6 and 1129-11
+        everybody is coded "forgotten in 2018-19" (s01q00d = 2), in 95-4, 810-6 and 932-2 some are and
+        the others are new.  Whole families forgotten in 2018-19, their heads included, are taken to
+        be other families.
+      basis: modelling-choice
+      evidence: >-
+        s00_me_mli2021.dta and s01_me_mli2021.dta, 2026-12-24; maintainer, 2026-12-24 (GH #2425).
+        GH #2430 will set one policy for every country.
+    - text: >-
+        by name, not a rule.  142 linked households have nobody recorded as still a member; in 132 of
+        them somebody matches, and the other ten were read by hand and are unclear.
+      basis: modelling-choice
+      evidence: maintainer, 2026-12-24 (GH #2425).
+  validated_against: >-
+    tests/test_gh2425_mali_panel_people.py recounts the matches and the codes from the raw rosters.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
+  since: '2026-12-24'
+
+Mali::panel_ids::other-people-against-roster-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Household 45-2 of 2021-22, flagged PanelHH = "Oui", is NOT linked to the 2018-19 household of its
+    number, although its roster records two people as still members.  It keeps its own id
+    (EHCVM21_45002) in every table.
+  function: lsms_library.countries.Mali._.panel_ids:other_people_still_there
+  inputs: lsms_library.countries.Mali._.panel_ids:inputs_other_people_still_there
+  raw_variables: [PanelHH, s00q07e, s00q07f1, s00q07f2, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        sexes and ages contradict the roster.  The two recorded as still members (s01q00aa = 1) are
+        number 1 and number 6.  Number 1 was a man born 1977, the head, and is now a woman born 1974,
+        the head.  Number 6 was a man born 2000 and is now a boy born 2006, a grandchild.  The third
+        person, a boy born 2006, is coded "forgotten in 2018-19".  Nobody else of 2018-19 matches
+        either: a woman born 1989 (spouse), a girl born 2014, a boy born 2016 and a woman born 1983.
+        Nobody of the six has a match within five years of birth.
+      basis: derived-from-data
+      evidence: s01_me_mli2018.dta and s01_me_mli2021.dta, 2026-12-24.
+    - text: >-
+        the cover (panel household, same dwelling, its own number and grappe) and the two codes "still
+        a member" are taken to be wrong here.
+      basis: modelling-choice
+      evidence: maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_mali_panel_people.py compares the two members by number in the raw rosters.
+  contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)"'
+  since: '2026-12-24'
+
+Mali::crop_expenditures::seed-payment-for-use:
+  waves: ['2017-18']
+  columns: [Price, Value]
+  rule: >-
+    crop_expenditures() is calculated from the served plot_inputs (GH #2395).  In this round the
+    payment on a seed line prices the seed used on that line, for that household only: Value is
+    the payment, and Price the payment over the quantity.  Seed the household used on lines
+    without a payment is priced by the next step, and the row says so where none serves it.  The
+    payment never prices another household.
+  function: lsms_library.crop_expenditures:_payments_for_use
+  inputs: lsms_library.crop_expenditures:use_inputs
+  raw_variables: [Quantity, u and Value_purchased of the served plot_inputs seed rows]
+  assumptions:
+    - text: >-
+        the payment is for the quantity used: the question asks what was paid for "ces semences"
+        and no quantity bought is asked
+      basis: questionnaire
+      evidence: "EAC-I 2017-18, s11cq12; Mali/_/CONTENTS.org; ledger 2395 §4.2"
+    - text: >-
+        a low payment may be a subsidised one, which is why it prices nobody else.  1,119 seed
+        lines supplied by an institution and 83 gifts (eaci17_s11dp1, a file plot_inputs does not
+        serve) keep the payment recorded for them
+      basis: modelling-choice
+      evidence: "GH #2395, settled 2026-12-24; bench/research/crop_expenditures/mali_seed.py"
+  since: '2026-12-24'
+
+Mali::crop_expenditures::compost-priced-as-fertilizer:
+  waves: ['2014-15', '2017-18']
+  columns: [Price, Value]
+  rule: >-
+    Compost used in kilograms, or in a unit that states them, and in 2017-18 also in Sac, has no
+    price and no value from other households' purchases, at any place level, through a stated size or from a fit.  Price_note says
+    "price as high as fertilizer".  A household that bought compost itself keeps its own price,
+    noted "own price not checked", since the others' price is no yardstick for it.
+  function: lsms_library.crop_expenditures:_priced_as_fertilizer
+  inputs: lsms_library.crop_expenditures:purchase_inputs
+  raw_variables:
+    - Value_purchased, Quantity_purchased and u of the served plot_inputs Farm-level rows of compost
+    - the same of urea, DAP and NPK, to compare
+  assumptions:
+    - text: >-
+        some of these purchases are probably fertilizer on the compost line, so they do not say what
+        compost is worth.  Bought in Kg, compost costs 220 CFA (median of 26 purchases), as urea
+        (230, 625), DAP (230, 301) and NPK (238, 94) do, while a whole cart of compost costs 500
+        (16).  Seven of the 26 are whole 50 kg amounts in the price range of urea, such as 100 kg
+        for 22,000 and 150 kg for 33,000; two more pay 12,500 for one "Kg", about the price of a 50
+        kg sack.  No document says what these households bought
+      basis: derived-from-data
+      evidence: "GH #2395, maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+    - text: >-
+        2017-18 is the same: compost costs 240 CFA per Kg (median of 5 purchases), as urea (163),
+        DAP (92) and NPK (25) do, and 11,833 per Sac (30), where they cost 11,500 (1,354, 622 and
+        278).  A cart costs 500 (7).  Of the 30, 19 pay 11,000 to 16,250 for a sack, 16 of them in
+        clusters 773 and 774.  "Other organic" costs 11,000 per Sac (34) and keeps its value: the
+        release calls it "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)"
+        (s7bq01), a product sold in sacks
+      basis: derived-from-data
+      evidence: "GH #2395, second maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
+  since: '2026-12-24'

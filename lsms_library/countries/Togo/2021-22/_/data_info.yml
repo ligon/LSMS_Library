@@ -50,6 +50,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_tgo2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     # One file: the cover carries the GPS 2018 kept in grappe_gps_tgo2018.dta, and
     # one point per grappe.  Projected to (t, v) by mapping.cluster_features.
@@ -158,9 +174,10 @@ assets:
 shocks:
     # s14a is the COVID-19 module; s14b is the module 2018 called s14.  The coping
     # columns hold ranks here, not 2018's indicators, except Cope25: see mapping.shocks.
-    # The framework drops the rows with no follow-up: 2,666 of 7,229 reported shocks are
-    # served, because the instrument asks follow-ups only of the last 12 months.  2018
-    # serves all 7,230, so a cross-wave incidence on this table reads as a false fall.
+    # Every reported shock is a row (GH #1958, GH #1917's rule): all 7,229, of which
+    # 2,666 carry effects and coping; the others carry Experienced and their month and
+    # year only.  Until 2026-12-18 the framework dropped those 4,563, and a cross-wave
+    # incidence on this table read as a false fall against 2018's 7,230.
     file: s14b_me_tgo2021.dta
     idxvars:
         i:
@@ -233,6 +250,18 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1958 (GH #1917's rule): every shock the household reported is a row.
+        # s14bq02 is the occurrence answer, s14bq03a the month and s14bq03b the year of
+        # the shock; effects and coping follow only some.  The rule is
+        # ../../_/togo_shocks.py.
+        Experienced: s14bq02
+        Month: s14bq03a
+        Year: s14bq03b
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a followed-up shock and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 housing:
     # The section shifted by one: roof and floor are s11q19 and s11q20 here,

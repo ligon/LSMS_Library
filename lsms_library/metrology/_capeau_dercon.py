@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .._food_iu import explicit_unit
-from ._contract import BASE, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
+from ._contract import BASE, OPTIONAL, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
 from ._frames import EXACT, _numeric
 
 _BLOCK = ["country", "good", "form", "stage", "unit", "currency"]
@@ -86,6 +86,9 @@ class _Solution:
     beta: np.ndarray
     covariance: np.ndarray
     extent: tuple
+    # Admitted reports in a stated size of the standard unit (issue 2136).
+    # These alone tie the component's log prices to kg or L.
+    anchors: int = 0
 
     def contrast(self, *nodes):
         ix = [self.pos[node] for node in nodes]
@@ -98,10 +101,18 @@ class _Solution:
     def cov(self, p, k):
         return self.covariance[self.pos[p], self.pos[k]]
 
+    def equivalent(self, p, k):
+        # A scope picks a single coefficient. The hierarchical supplier
+        # instead evaluates a sum of coefficients at the target place/time.
+        return self.contrast(k)
+
 
 def _solve(edges):
     pos = {}
     anchored = any(k is None for p, k, reports in edges)
+    # Count reports, not grouped rows: one market's twelve kg purchases are
+    # a single row of the grouped design.
+    anchors = sum(reports.n for p, k, reports in edges if k is None)
     for p, k, reports in edges:
         pos.setdefault(p, len(pos))
         if k is not None:
@@ -143,7 +154,7 @@ def _solve(edges):
         cov.fill(math.nan)
     places = tuple(sorted({p[3] for p, k, reports in edges}))
     periods = tuple(sorted({p[2] for p, k, reports in edges}))
-    return _Solution(pos, anchored, beta, cov, (places, periods))
+    return _Solution(pos, anchored, beta, cov, (places, periods), anchors)
 
 
 def _support(prefix, n, extent):
@@ -154,10 +165,11 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
     a, b = fits.get(p), fits.get(k)
     factor = factor_se = equivalent = equivalent_se = native = native_se = cov = math.nan
     status = "unsupported"
-    factor_n = 0
+    factor_n = anchor_n = 0
     factor_extent = native_extent = _EMPTY
     if k is None:
         factor, factor_se, status, factor_n = explicit_unit(u)[1], 0., "exact", None
+        anchor_n = None
         if a and a.anchored:
             native, native_se = price * factor, price_se
             native_extent = a.extent
@@ -166,8 +178,10 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
             status, factor_n, factor_extent = "unanchored", counts[k], b.extent
         elif a and a.anchored:
             # The v1 ratio requires both a local anchor and a native price.
-            equivalent, equivalent_se = b.contrast(k)
+            # The equivalent is identified within the package's component b.
+            equivalent, equivalent_se = b.equivalent(p, k)
             status, factor_n, factor_extent = "price_equivalent_only", counts[k], b.extent
+            anchor_n = b.anchors
         if a is b:
             native, native_se = a.contrast(p, k)
             native_extent = a.extent
@@ -185,35 +199,73 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
         u=u, factor=factor, factor_status=status, factor_se_log=factor_se,
         price_equivalent=equivalent, equivalent_se_log=equivalent_se,
         price_equivalent_cov_log=cov, **_support("factor", factor_n, factor_extent),
+        factor_anchor_n=anchor_n,
         native_price=native, native_status="unsupported" if math.isnan(native) else "estimated",
         native_price_se_log=native_se, **_support("native", pairs[p, u], native_extent),
     )
 
 
-def _estimate_block(rows, scopes, prices, conversions):
+def _price_node(row):
+    # Keep sale and purchase counts distinct even when the unit coefficients
+    # are shared. In the original suppliers stage is constant within a block.
+    return ("p", row.t, row.period, row.market, row.stage)
+
+
+def _observation(row, scopes):
+    """A fixed size enters the log unit value as an offset in every fold."""
+    k = _factor_node(row, row.u, scopes)
+    offset = math.log(explicit_unit(row.u)[1]) if k is None else 0.
+    return k, row.log_value - offset
+
+
+def _collect(rows, scopes):
+    """Collect equation (8) sufficient statistics, including metric offsets."""
     cells = {}
     labels = defaultdict(dict)
     edges = defaultdict(_Reports)
     counts, pairs = Counter(), Counter()
     for row in rows.itertuples(index=False):
-        p = ("p", row.t, row.period, row.market)
+        p = _price_node(row)
         cells.setdefault(p, row)
         if pd.notna(row.u):
             labels[p][row.u] = None
         if math.isnan(row.log_value):
             continue
-        k = _factor_node(row, row.u, scopes)
-        offset = math.log(explicit_unit(row.u)[1]) if k is None else 0.
-        edges[p, k].add(row.log_value - offset)
+        k, value = _observation(row, scopes)
+        edges[p, k].add(value)
         counts[p] += 1
         if k is not None:
             counts[k] += 1
         pairs[p, row.u] += 1
+    return cells, labels, edges, counts, pairs
 
+
+def _fit_components(edges, solve):
     fits = {}
     for component in _components(edges):
-        solution = _solve(component)
+        solution = solve(component)
         fits.update(dict.fromkeys(solution.pos, solution))
+    return fits
+
+
+def _estimate_block(rows, scopes, prices, conversions, hierarchy):
+    # The unpenalized root of each package defines connectivity in the
+    # hierarchical fit (metrology-hierarchy ledger §§4–5).
+    if hierarchy is not None:
+        scopes = {u: "country" for u in rows.u.dropna().unique() if not explicit_unit(u)}
+    cells, labels, edges, counts, pairs = _collect(rows, scopes)
+    if hierarchy is None:
+        fits = _fit_components(edges, _solve)
+    else:
+        fits = hierarchy.fit(rows, edges, scopes, cells)
+        if hierarchy.joint:
+            # A fitted gap can predict the other stage in a one-sided cell.
+            # A separate fit never supplies the missing stage.
+            for p, row in list(cells.items()):
+                other = "producer" if row.stage == "retail" else "retail"
+                target = (*p[:-1], other)
+                if target in fits and target not in cells:
+                    cells[target] = row._replace(stage=other)
 
     for p, row in cells.items():
         key = {name: getattr(row, name) for name in BASE}
@@ -228,6 +280,7 @@ def _estimate_block(rows, scopes, prices, conversions):
         prices.append(dict(
             **key, lot=1., price=price, price_status=status, price_se_log=price_se,
             **_support("price", counts[p], a.extent if a else _EMPTY),
+            price_anchor_n=a.anchors if a else 0,
         ))
 
         # Include defined and shared units even when no one in the local
@@ -243,7 +296,7 @@ def _estimate_block(rows, scopes, prices, conversions):
             conversions.append(dict(**key, **values))
 
 
-def estimate(records, *, scopes=None):
+def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
     """Return v1 prices, conversions and the actual admission mask on the report index.
 
     Use complete normalized target labels, matched counts and bills, and a
@@ -254,7 +307,11 @@ def estimate(records, *, scopes=None):
     By default each native unit has a separate effect per market and period.
     A scope of "market" shares it over time, "wave" over space within a
     period and "country" over both. Countries, goods, forms, stages,
-    currencies and standard units always have separate fits.
+    currencies and standard units have separate fits. A joint hierarchy
+    explicitly links the retail and producer stages within each block.
+
+    An optional hierarchy replaces these scopes and supplies its own
+    penalized fit, without classical standard errors.
 
     Classical log standard errors assume independent homoskedastic errors
     within a connected component. They are missing without residual degrees
@@ -268,10 +325,9 @@ def estimate(records, *, scopes=None):
     # Apply the v1 label and dimension checks on a positional copy.
     rows = records[UNIT_KEY].reset_index(drop=True)
     targets(rows, UNIT_KEY)
-    periods = rows[["country", "t", "period"]].dropna().drop_duplicates()
-    if periods.duplicated(["country", "period"]).any():
-        raise ValueError("Include the survey round in period IDs reused across t within a country")
 
+    if hierarchy is not None and scopes is not None:
+        raise ValueError("Choose either scopes or a hierarchy")
     if scopes is None:
         scopes = {}
     if not isinstance(scopes, Mapping):
@@ -288,14 +344,32 @@ def estimate(records, *, scopes=None):
     v = _numeric(records.Expenditure, "Expenditure")
     if np.isinf(q).any() or np.isinf(v).any():
         raise ValueError("Quantity and Expenditure must be finite when supplied")
-    complete = records[UNIT_KEY].notna().all(axis=1)
-    admitted = records.eligible.astype(bool) & q.gt(0) & v.gt(0) & complete
-    log_value = np.log(v[admitted]) - np.log(q[admitted])
+    eligible = records.eligible.astype(bool) & q.gt(0) & v.gt(0)
+    admitted = eligible & records[UNIT_KEY].notna().all(axis=1)
+    candidates = admitted
+    if hierarchy is not None and hierarchy.dimension_keys is not None:
+        # A mixed kg / L vote can resolve inside a training fold. Keep
+        # the potential bills through voting. The final block keys below
+        # still require a resolved unit, as does the admission mask.
+        keys = [k for k in UNIT_KEY if k != "unit"]
+        candidates = eligible & records[keys].notna().all(axis=1)
+    log_value = np.log(v[candidates]) - np.log(q[candidates])
     rows["log_value"] = math.nan
-    rows.loc[admitted.to_numpy(), "log_value"] = log_value.to_numpy()
+    rows.loc[candidates.to_numpy(), "log_value"] = log_value.to_numpy()
+    if hierarchy is not None and hierarchy.dimension_keys is not None:
+        hierarchy.index_candidates(rows.dropna(subset=["log_value"]))
+    # Requested cells have no unit, outcome or report ID. Keep training
+    # row positions unchanged for groups and external checks (ledger §4).
+    if price_targets is not None:
+        rows = pd.concat([rows, price_targets[BASE]], ignore_index=True)
+    periods = rows[["country", "t", "period"]].dropna().drop_duplicates()
+    if periods.duplicated(["country", "period"]).any():
+        raise ValueError("Include the survey round in period IDs reused across t within a country")
 
     prices, conversions = [], []
-    for _, group in rows.dropna(subset=BASE).groupby(_BLOCK, observed=True, sort=True):
-        _estimate_block(group, scopes, prices, conversions)
-    return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE),
-            pd.DataFrame(conversions, columns=UNIT_KEY + UNIT), admitted)
+    block = _BLOCK if hierarchy is None else hierarchy.block
+    for _, group in rows.dropna(subset=BASE).groupby(block, observed=True, sort=True):
+        _estimate_block(group, scopes, prices, conversions, hierarchy)
+    return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE + OPTIONAL["prices"]),
+            pd.DataFrame(conversions, columns=UNIT_KEY + UNIT + OPTIONAL["conversions"]),
+            admitted)

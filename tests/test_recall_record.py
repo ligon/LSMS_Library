@@ -15,6 +15,7 @@ Two tiers, following ``test_ghanalss_food_label_canonical``:
   built table; skipped when the cache is cold.
 """
 import csv
+import re
 import warnings
 from pathlib import Path
 
@@ -22,7 +23,8 @@ import pandas as pd
 import pytest
 
 from lsms_library.recall import (
-    ASK_COUNT_BASES, BASIS_LADDER, VARIATION_AXES, RecallRecord,
+    ASK_COUNT_BASES, BASIS_LADDER, PERIOD_TABLES, TABLES_WITH_RECORD, VARIATION_AXES,
+    RecallRecord,
     recall_records, records_for_frame, attach, merge_attrs,
 )
 from lsms_library.paths import countries_root
@@ -345,7 +347,24 @@ class TestAttach:
     def test_attach_is_never_fatal(self):
         import pandas as pd
         df = pd.DataFrame({"x": [1]})
-        attach(df, "NoSuchCountry")            # must not raise
+        attach(df, "NoSuchCountry", "food_acquired")            # must not raise
+        assert "recall" not in df.attrs
+
+    def test_attach_swallows_a_failure(self, monkeypatch):
+        from importlib import import_module
+
+        # The package also exports a function named recall.
+        module = import_module("lsms_library.recall")
+        calls = []
+
+        def broken(frame, country):
+            calls.append(country)
+            raise RuntimeError("unavailable recall record")
+
+        monkeypatch.setattr(module, "records_for_frame", broken)
+        df = pd.DataFrame({"x": [1]})
+        module.attach(df, "Ethiopia", "food_acquired")
+        assert calls == ["Ethiopia"]
         assert "recall" not in df.attrs
 
     def test_records_for_frame_filters_on_t(self):
@@ -364,9 +383,102 @@ class TestAttach:
     def test_merge_attrs_unions_countries(self):
         import pandas as pd
         a, b = pd.DataFrame({"x": [1]}), pd.DataFrame({"x": [2]})
-        attach(a, "Ethiopia"); attach(b, "GhanaLSS")
+        attach(a, "Ethiopia", "food_acquired"); attach(b, "GhanaLSS", "food_acquired")
         merged = merge_attrs([a, b])
         assert {"Ethiopia", "GhanaLSS"} <= set(merged)
+
+
+#: Tables whose name says food, but whose numbers do not come from the questions the
+#: record quotes.  Say why, and what the table states about its own window.
+ABOUT_OTHER_FOOD_QUESTIONS = {
+    "consumption": "the producer's yearly aggregate; Period states it where it is known",
+    "food_away": "meals away from home; RecallWindow",
+    "food_consumed": "eaten in 7 days from each source; RecallWindow",
+    "food_coping": "days a coping strategy was used",
+    "food_own_gift_7d": "own production and gifts; RecallDays",
+    "food_security": "the experience scale",
+    "food_security_hfias": "the HFIAS scale",
+    "months_food_inadequate": "months in a year",
+}
+
+
+def _every_table():
+    """Every table name a scheme declares, the canonical file lists or the library derives."""
+    import lsms_library
+    from lsms_library.country import Country
+    from lsms_library.yaml_utils import load_yaml
+    names = {*Country._FOOD_DERIVED, *Country._ROSTER_DERIVED}
+    schemes = list(Path(countries_root()).glob("*/_/data_scheme.yml"))
+    assert len(schemes) > 30
+    for path in schemes:
+        names |= set(load_yaml(path)["Data Scheme"])
+    return names | set(load_yaml(Path(lsms_library.__file__).with_name("data_info.yml"))["Columns"])
+
+
+class TestWhichTablesCarryTheRecord:
+
+    def test_the_classes_do_not_overlap(self):
+        assert not TABLES_WITH_RECORD & set(ABOUT_OTHER_FOOD_QUESTIONS)
+
+    def test_no_name_is_stale(self):
+        named = TABLES_WITH_RECORD | set(ABOUT_OTHER_FOOD_QUESTIONS)
+        assert named <= _every_table()
+
+    def test_a_table_that_sounds_like_food_is_in_one_class(self):
+        """Tables whose name says food.  A table with another name gets no record unless
+        it is added to the list."""
+        food = {t for t in _every_table()
+                if re.search("(?<!non)food|nutri|consum|diet|meal|calor", t)}
+        left = food - TABLES_WITH_RECORD - set(ABOUT_OTHER_FOOD_QUESTIONS)
+        assert not left, (
+            f"{sorted(left)}: does attrs['recall'] describe these numbers? If they come "
+            "from the food questions recall.yml quotes, add the table to "
+            "recall.TABLES_WITH_RECORD; if not, to ABOUT_OTHER_FOOD_QUESTIONS here")
+
+    def test_whatever_is_derived_from_food_acquired_carries_it(self):
+        from lsms_library.country import Country
+        assert set(Country._FOOD_DERIVED) <= TABLES_WITH_RECORD
+        assert set(PERIOD_TABLES) <= TABLES_WITH_RECORD
+
+    @pytest.mark.parametrize("table", sorted(ABOUT_OTHER_FOOD_QUESTIONS) + [
+        "nonfood_expenditures", "housing", "a_table_added_tomorrow"])
+    def test_other_tables_get_none_and_lose_a_stored_one(self, table):
+        df, _ = _frame_with_record()
+        df.attrs["population"] = {"GhanaLSS": {}}
+        attach(df, "GhanaLSS", table)
+        assert "recall" not in df.attrs and "population" in df.attrs
+
+    def test_the_table_must_be_named(self):
+        """A caller that forgot it would be guessing which questions a frame is about."""
+        with pytest.raises(TypeError):
+            attach(_frame_with_record()[0], "GhanaLSS")
+
+    @pytest.mark.parametrize("table, carried", [
+        ("food_acquired", True), ("nonfood_expenditures", False)])
+    def test_through_the_feature_concat(self, table, carried, monkeypatch):
+        """Two countries, no data: the real attach, then the real concat."""
+        import lsms_library as ll
+        import lsms_library.feature as F
+
+        def fake(name, **kw):
+            def call(**kwargs):
+                df = pd.DataFrame(
+                    {"t": [sorted(recall_records(name))[0]], "i": ["1"], "j": ["Rice"],
+                     "u": ["kg"], "s": ["purchased"], "Expenditure": [1.0]}
+                ).set_index(["t", "i", "j", "u", "s"][:5 if carried else 3])
+                attach(df, name, table)
+                return df
+            return type("Fake", (), {table: staticmethod(call), "name": name})()
+
+        monkeypatch.setattr(ll, "Country", fake)
+        feature = F.Feature(table)
+        object.__setattr__(feature, "_countries", ["Ethiopia", "GhanaLSS"])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            out = feature(["Ethiopia", "GhanaLSS"], currency=None)
+        assert set(out.index.get_level_values("country")) == {"Ethiopia", "GhanaLSS"}
+        assert set(out.attrs.get("recall", {})) == (
+            {"Ethiopia", "GhanaLSS"} if carried else set())
 
 
 def _frame_with_record(country="GhanaLSS"):
@@ -378,7 +490,7 @@ def _frame_with_record(country="GhanaLSS"):
     df = pd.DataFrame({"x": [1, 2]},
                       index=pd.MultiIndex.from_tuples([(wave, "1"), (wave, "2")],
                                                       names=["t", "i"]))
-    attach(df, country)
+    attach(df, country, "food_acquired")
     return df, wave
 
 
@@ -507,6 +619,15 @@ class TestDelivered:
         assert set(df.attrs["recall"]["Ethiopia"]) <= waves, (
             "the record advertises waves the frame does not contain")
 
+    def test_another_table_of_the_country_has_none(self):
+        try:
+            import lsms_library as ll
+            df = ll.Country("Ethiopia").nonfood_expenditures()
+        except Exception as e:                # pragma: no cover - no microdata
+            pytest.skip(f"Ethiopia nonfood_expenditures not buildable here: {e}")
+        assert "recall" not in df.attrs and "Ethiopia" in df.attrs["population"]
+        assert df["RecallWindow"].notna().all(), "the table states its own window"
+
     def test_population_record_still_attaches(self):
         """The new attach must not have displaced the old one."""
         try:
@@ -561,9 +682,10 @@ class TestFromConfigByColumn:
                 assert type(after) is type(before) is RecallRecord
                 for column in ("Quantity", "Expenditure"):
                     assert after.exposure_days(column) == before.exposure_days(column), key
-        # 72 since the Guinea-Bissau 2021-22 record (GH #1697, food wired; promoted at
-        # the 2026-11-13 ISA integration from its food_recall.csv row).
-        assert len(seen) == 72
+        # 72 through Guinea-Bissau 2021-22 (#1697), two ECVMA waves and W5.
+        assert {("Niger", "2011-12"), ("Niger", "2014-15")} <= seen
+        assert {("Nigeria", "2023Q3"), ("Nigeria", "2024Q1")} <= seen
+        assert len(seen) == 76
 
 
 # Exact pre-correction configuration method, function name only changed.

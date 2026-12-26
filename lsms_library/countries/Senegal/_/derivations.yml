@@ -24,7 +24,15 @@ Senegal::food_acquired::7day-purchase-at-last-purchase-unit-value:
     Units are compared on
     the EHCVM numeric code where the label carries one, else on the label with
     case, accents, padding and punctuation folded -- the two variables carry
-    DIFFERENT value-label sets inside the same .dta.  Before GH #876 the served
+    DIFFERENT value-label sets inside the same .dta.  In 2018-19 s07bq07b is
+    first passed through the wave's LastPurchaseUnitCode formatter
+    (2018-19/_/mapping.py; issue 2163, 2026-12-18), which spells code 129's
+    'paquet (250 g)' as s07bq03b spells the same code, 'paquet'; the inputs
+    keep the file's spelling, so this function on them gives NA for those
+    5,790 served rows.  Apply the formatter to the inputs' s07bq07b and it
+    reproduces every served 2018-19 value (measured 2026-12-18: 0 served values
+    NA, 0 mismatches; the 2 rows it values that are served NA are the
+    near-zero-quantity-withheld entry's).  Before GH #876 the served
     Expenditure was s07bq08 itself: the value of one purchase of unrecorded
     size made up to 30 days earlier, beside a 7-day quantity.
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
@@ -65,7 +73,10 @@ Senegal::food_acquired::7day-purchase-at-last-purchase-unit-value:
         unit.  Since 2026-11-12 (measured as a change against the build before
         it, not re-counted from scratch): 2021-22 serves 95 fewer purchased
         rows, 93 of them NA here (salt-per-capita-withheld), and 2018-19 2 more
-        NA (near-zero-quantity-withheld, whose quantity is now NA).
+        NA (near-zero-quantity-withheld, whose quantity is now NA).  [2026-12-18, issue
+        2163: 5,790 of the 2018-19 NA rows, purchases in code 129 labelled `paquet (250 g)`
+        against the consumption's `paquet`, are valued since the two labels are read as one
+        unit; see CONTENTS.org.]
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
@@ -79,7 +90,7 @@ Senegal::food_acquired::7day-purchase-at-last-purchase-unit-value:
         ehcvm_conso reproduces.  The alternatives, measured, are A = the gross
         7-day consumption s07bq03a (which would put the value of own-produced
         and gifted food into Expenditure) and B = net of own production only.
-        2018-19: A 149,258,003, B 148,492,769, C (served) 147,345,571 FCFA, against a raw s07bq08 total of 171,946,368.  2021-22: A 185,164,741, B 184,227,372, C (served) 182,628,314 FCFA, against a raw s07bq08 total of 185,854,825.
+        2018-19: A 149,258,003, B 148,492,769, C (served) 147,345,571 FCFA, against a raw s07bq08 total of 171,946,368; C is 147,339,570.63 since GH #1519 (2026-11-12) and 152,185,693.01 since issue 2163 (2026-12-18), with code 129's purchases valued (A and B not re-measured).  2021-22: A 185,164,741, B 184,227,372, C (served) 182,628,314 FCFA, against a raw s07bq08 total of 185,854,825.
       basis: modelling-choice
       evidence: SkunkWorks/derived_values.org; GH #876; measured 2026-09-12
     - text: >-
@@ -182,7 +193,7 @@ Senegal::sample::region-milieu-stratum:
         2018-19 document states it.
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  In Senegal the choice moves nothing: 0 of the 6,432
+        2018-19 label forward.  In Senegal the choice moves nothing: 0 of the 6,357
         households in both waves change stratum.
       basis: modelling-choice
       evidence: Senegal/_/CONTENTS.org, GH #812 ruling option W2, 2026-11-04.
@@ -257,7 +268,8 @@ Senegal::food_acquired::nsu-national-unit-weight:
         13.3% on 5,691 last-purchase rows.  On the 1,650 rows with a stratum Kg price, 75.2% /
         38.8%.  Disclosed, not patched: Pates / Paquet / Grand reads 5 kg (Petit 250 g, Moyen
         500 g), which households' prices put near 0.5 kg; its 99 rows carry 978 of the unit's
-        3,181 kg.
+        3,181 kg.  [2026-12-18, issue 2163: code 129 is now served `Paquet (<size>)`, as in
+        2018-19, and its derivation inputs carry stated_kg NaN; the table reads it as before.]
       basis: modelling-choice
       evidence: >-
         s07b_me_sen2021.dta, ehcvm_nsu_sen2021_nat.dta, ehcvm_prix_sen2021.dta.  The other
@@ -402,3 +414,320 @@ Senegal::food_acquired::near-zero-quantity-withheld:
     no served price above 1e10 (Senegal/_/CONTENTS.org).
   contents: 'Senegal/_/CONTENTS.org, "the three near-zero 2018-19 quantities are served NA (GH #1519)"'
   since: '2026-11-12'
+
+Senegal::shocks::code25-rank-inferred:
+  waves: ['2021-22']
+  columns: [HowCoped0, HowCoped1, HowCoped2]
+  rule: >-
+    s14bq05__25 ("Autre stratégie") carries the Oui/Non label set (`nonoui`)
+    where the other 25 options carry a rank (Première / Deuxième / Troisième
+    stratégie), so the file does not say where option 25 stands.  Where it
+    is Oui beside at least one ranked strategy it is served at the least
+    rank in 1 .. k+1 that no ranked strategy holds (k = the number of ranked
+    strategies), and the positions are filled in rank order (three
+    positions, HowCoped0 .. HowCoped2, so a fourth strategy has no
+    position); the row carries this key.  Alone, option 25 is the household's only answer and is served
+    first without the key: its position is not in doubt.  65 rows choose
+    option 25 here, none of them beside another strategy, so no served row
+    carries the key today; the entry is the registered rule a release with
+    such a row would be served under (GH #1731, as Benin's, Guinea-Bissau's,
+    Mali's, Niger's and Togo's).
+  function: lsms_library.ehcvm:derive_coping_autre_rank
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_shocks_code25_rank
+  raw_variables: [s14bq05__1, s14bq05__2, s14bq05__3, s14bq05__4, s14bq05__5,
+                  s14bq05__6, s14bq05__7, s14bq05__8, s14bq05__9, s14bq05__10,
+                  s14bq05__11, s14bq05__12, s14bq05__13, s14bq05__14,
+                  s14bq05__15, s14bq05__16, s14bq05__17, s14bq05__18,
+                  s14bq05__19, s14bq05__20, s14bq05__21, s14bq05__22,
+                  s14bq05__23, s14bq05__24, s14bq05__25, s14bq05__26]
+  assumptions:
+    - text: >-
+        option 25 was recorded yes/no, with no rank: its label set is
+        {Oui, Non} (`nonoui`) where every other option's is the three ranks
+        and Non.
+      basis: variable-label
+      evidence: >-
+        value labels of s14b_me_sen2021.dta;
+        tests/test_gh1556_ehcvm_shocks_2021.py::test_only_code_25_has_the_oui_non_label_set
+        (Niger, Mali and Senegal); Senegal/_/CONTENTS.org, "2026-11-04 -- =shocks=
+        2021-22: =s14bq04d= is the livestock (GH #1556)".
+    - text: >-
+        an "other" strategy takes the next rank no other strategy holds: the
+        ranks are otherwise gapless, and Burkina Faso 2021-22, whose file keeps
+        option 25's raw rank, shows it filling the next one.
+      basis: derived-from-data
+      evidence: >-
+        Niger/_/CONTENTS.org and Burkina_Faso/_/CONTENTS.org, 2026-11-04
+        (GH #1556); the slot test in tests/test_gh1556_ehcvm_shocks_2021.py.
+    - text: >-
+        the inferred position is kept in HowCoped<n>, rather than option 25
+        being served in HowCopedSet only.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-11-13, "Coping-strategy implementation, GH1562": "Keep
+        slot, registered"; GH #1731 extends it to Senegal.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)"'
+  since: '2026-12-18'
+
+# GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
+# from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
+# 98 is in derivation_inputs.
+Senegal::plot_inputs::organic-total-98-unknown:
+  waves: ['2021-22']
+  columns: [Quantity]
+  rule: >-
+    A household line of s16b_me_sen2021.dta whose input s16bq01 is an organic fertilizer (1
+    "Engrais organiques - déchets d'animaux", 2 "Engrais organiques - Ordures ménagères"),
+    used (s16bq02 = 1), with a total s16bq03a of exactly 98, is served with Quantity NA
+    when at least one of the same household's (grappe, menage) parcel amounts s16aq24a in
+    s16a_me_sen2021.dta is exactly 98 ('Parcage directe/Ne sait pas').  The unit u and
+    every other column are served as recorded.
+    28 rows (28 animal-waste lines).
+  function: lsms_library.ehcvm:derive_unknown_manure_total
+  inputs: lsms_library.countries.Senegal.2021-22._.mapping:inputs_unknown_manure_total
+  raw_variables: [grappe, menage, s16aq24a, s16bq01, s16bq02, s16bq03a, s16bq03b]
+  assumptions:
+    - text: >-
+        98 at 16A.24 is the questionnaire's code for a manure quantity the respondent
+        cannot state under direct or indirect corralling, and 16B.03 prints no such code;
+        a household total of exactly 98 beside a coded plot is that code carried up from the
+        plot, not a quantity.  A household 98 with no coded plot is served as recorded.
+      basis: questionnaire
+      evidence: >-
+        the 2021-22 household questionnaire, PDF p. 74, 16A.24 "Quelle quantité de
+        fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour les cas de parcage
+        diect ou indirect où le répondant ne peut déterminer la quantité]"; PDF p.
+        83-84, 16B.03 "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée
+        durant la campagne 2021/2022 ?", with no code for an unknown quantity.
+    - text: >-
+        the line is kept with Quantity blank rather than dropped or decoded at the read:
+        the code is only identifiable through the household's s16a parcels, so a per-file
+        missing-value decision on s16bq03a would also blank real totals of 98 (Burkina Faso
+        2018-19 grappe 489 menage 81: its plots hold 20, 32 and 46) and the seed, NPK and
+        herbicide quantities of 98 and 99 that the ruling serves as recorded.
+      basis: modelling-choice
+      evidence: >-
+        maintainer ruling 2026-12-23 on GH #2343 (items 1 and 3),
+        on the evidence summarised in .coder/ledger/2343-manure-total-98.md.
+  validated_against: >-
+    tests/test_gh2343_manure_total_98.py: the served count, Quantity NA with the unit kept on
+    every keyed row, every other line equal to the released s16bq03a (each household's served
+    lines compared with its released lines), and derivation_inputs
+    returning the released 98 on rows that join to the served index.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
+  since: '2026-12-23'
+
+# GH #2425 (maintainer, 2026-12-24): the 305 2021-22 households flagged "Nouveau Ménage"
+# that sit on a 2018-19 (grappe, menage).  75 get an id of their own, 229 stay linked, on
+# four different grounds, so four entries; a fifth names three households (one of the 305)
+# that are linked to another number, by their people.
+Senegal::panel_ids::all-preloaded-left-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household whose (grappe, menage) is a 2018-19 household is NOT linked to it
+    when s01_me_sen2021.dta records its whole pre-loaded 2018-19 roster as gone: at least
+    one s01 row answers s01q00aa, and every such row answers 2 (Non).  It is served as
+    "E2_" + the shared id in every 2021-22 table.  69 households, all flagged
+    PanelHH = "Nouveau Ménage"; no "Menage Panel" household meets the condition.  A 70th,
+    585003, is linked by its people (Senegal::panel_ids::linked-by-people-not-number).
+  function: lsms_library.countries.Senegal._.panel_ids:all_preloaded_left
+  inputs: lsms_library.countries.Senegal._.panel_ids:inputs_all_preloaded_left
+  raw_variables: [PanelHH, s00q07d, s00q07e, membres__id, s01q00aa, s01q00b, s01q00b_autre, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        s01q00aa is the survey's own record that a pre-loaded 2018-19 member is no longer
+        a member of the household: code 2 is Non.
+      basis: variable-label
+      evidence: >-
+        s01_me_sen2021.dta, s01q00aa, codes 1 (47,045 rows), 2 (15,202), blank on the
+        16,485 rows that were not pre-loaded.
+    - text: >-
+        hardly any current member resembles somebody on the 2018-19 list.  Matched one to
+        one on sex and birth year within one year, 31 of the 345 current members are in the
+        same key's 2018-19 roster (9.0%), against 74 (21.4%) in the next household of the
+        grappe; on the 6,127 flagged panel it is 65.7% against 20.7%.  On 67 of the 69 the
+        people recorded as gone (membres__id) are the whole 2018-19 roster (s01q00a), the
+        head included.  Two lists were pre-loaded in part, without the head: 421006 (1 of 8
+        people) and 41001 (2 of 4).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_sen2018.dta and s01_me_sen2021.dta, 2026-12-24
+        (.coder/ledger/2425-senegal-panel-unlink.md); the roster score of GH #2425's audit
+        agrees on all 69.
+    - text: >-
+        the files do not show that another family lives there now.  Where the cover says the
+        household was interviewed in 2018-19 (s00q07d Oui, 30 of the 69), the roster asks of
+        a person not on the list whether they are new or were forgotten in 2018-19 (s01q00d:
+        1 new, 2 forgotten): of these 30 present heads 14 are coded forgotten and 16 new; the
+        other 39 were not asked.  A forgotten person is missing from the list by definition,
+        so the low match above does not speak against them.  On the 6,357 linked households 169
+        heads are not on the list and were asked, and 93 of them (55%) are coded forgotten, much
+        as here (with the 6 without a list, 17 of 34): the code does not set the unlinked apart.  head_s01q00d in the inputs, the one computed column, is
+        the present head's code.
+      basis: derived-from-data
+      evidence: >-
+        s00_me_sen2021.dta and s01_me_sen2021.dta, 2026-12-24; pinned in
+        tests/test_gh2425_senegal_panel_unlink.py.
+    - text: >-
+        a household with nobody left from the 2018-19 list is served as a household of its
+        own, though the number and often the dwelling are the same.  This is a choice about
+        the id, made with the codes above known.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): do in Senegal what Benin does
+        (Benin::panel_ids::all-preloaded-left-not-linked, "Unlink the 63"); confirmed the
+        same day, with the "forgotten" codes known.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release, and that no 2021-22 household outside
+    panel_ids.json is served under a 2018-19 id; tests/test_gh2425_senegal_panel_unlink.py
+    re-derives the classes from the raw files with its own rule and reads the served ids.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Senegal::panel_ids::no-preloaded-roster-not-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Nouveau Ménage" whose (grappe, menage) is a
+    2018-19 household is NOT linked to it when no row of its 2021-22 roster was pre-loaded
+    (s01q00aa blank on every row).  It is served as "E2_" + the shared id in every 2021-22
+    table.  6 households; four others are linked by name
+    (Senegal::panel_ids::no-preloaded-roster-linked-by-name).
+  function: lsms_library.countries.Senegal._.panel_ids:no_preloaded_roster
+  inputs: lsms_library.countries.Senegal._.panel_ids:inputs_no_preloaded_roster
+  raw_variables: [PanelHH, s00q07d, s00q07e, membres__id, s01q00aa, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        with the cover saying "new household" and no pre-loaded member to say otherwise,
+        nothing the survey recorded links the household to 2018-19.  In 41008, 116011 and
+        533006 nobody matches.  In three households of one person (29003, 539010, 400012)
+        sex and birth year match, but that could be chance, 29003 and 400012 no less than
+        539010.  Of the 6 present heads 3 are coded "forgotten in 2018-19" (s01q00d = 2), 1
+        new, and 2 were not asked.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425); the matches per household are in
+        .coder/ledger/2425-senegal-panel-unlink.md.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release;
+    tests/test_gh2425_senegal_panel_unlink.py re-derives them from the raw files.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Senegal::panel_ids::no-preloaded-roster-linked-by-name:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    2021-22 households 368003, 368006, 495005 and 539008 ARE linked to the 2018-19 household
+    of the same number, although the cover flags them PanelHH = "Nouveau Ménage" and no row
+    of their rosters was pre-loaded (s01q00aa blank).  Named exceptions to
+    Senegal::panel_ids::no-preloaded-roster-not-linked, not a rule.  4 households.
+  function: lsms_library.countries.Senegal._.panel_ids:linked_by_name
+  inputs: lsms_library.countries.Senegal._.panel_ids:inputs_linked_by_name
+  raw_variables: [PanelHH, s00q07d, s00q07e, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, membres__id]
+  assumptions:
+    - text: >-
+        495005: its people are the 2018-19 household's.  The head is a man born in 1971 in both
+        rounds.  Matched one to one on sex and birth year within one year (the age where no
+        birth year is recorded), 11 of the 18 current members are in the 2018-19 roster,
+        against 7 for the best other households of the grappe (495-4 and 495-10).  Matched on relationship to the head as
+        well, it is 9 against 3 (495-6): the head, a brother born 1978, two sons and all
+        five daughters (born 1997, 2002, 2006, 2012 and 2017, then 1998, 2002, 2006, 2013
+        and 2017).  The cover says the same dwelling (s00q07e).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_sen2018.dta and s01_me_sen2021.dta, s01q01, s01q02, s01q03c, 2026-12-24
+        (.coder/ledger/2425-senegal-panel-unlink.md).
+    - text: >-
+        368003, 368006 and 539008: matched on sex, relationship to the head and birth year
+        within five years.  368003 (head a woman born 1952, then 1957): 7 of the 9 people of
+        2018-19, against 3 for the best other household of the grappe.  368006 (head a man born
+        1949, then 1952; a son born 1992 in both): 2 of 3, against 3 in 368-11, whose own
+        people are still in it in 2021-22.  539008: both of 2018-19, a man born 1966, then 1968,
+        and his wife, born 1999 in both; three other households of the grappe also reach 2.
+        The covers of all three say the household was interviewed in 2018-19 (s00q07d), and all
+        three heads are coded "forgotten in 2018-19" (s01q00d = 2).  Weaker than 495005.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        that resemblance decides these four households; the other six stay unlinked.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425), on the ten: first 495005, then 368003, 368006 and
+        539008; the others stay unlinked.
+  validated_against: >-
+    tests/test_gh2425_senegal_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Senegal::panel_ids::linked-by-people-not-number:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Three 2021-22 households are linked to the 2018-19 household whose people they have, and
+    not to the one of the same number: 585-3 to 2018-19's (585, 10), 585-10 to (585, 3), and
+    404-3 to (404, 12).  So 585003 and 585010 have changed places, 404-3 is served as 404012,
+    and no 2021-22 household has the id 404003.  3 households.
+  function: lsms_library.countries.Senegal._.panel_ids:linked_by_people
+  inputs: lsms_library.countries.Senegal._.panel_ids:inputs_linked_by_people
+  raw_variables: [PanelHH, s01q00a, membres__id, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c]
+  assumptions:
+    - text: >-
+        585-3 and 585-10 were interchanged in the field.  Matched on sex and birth year within
+        one year, 585-3 has 4 of the 5 people of 2018-19's (585, 10), all exact (the head's
+        mother born 1950, then the head; men born 1984, now the head, 2007 and 2010), and none
+        of the 7 of (585, 3).  585-10 has 6 of the 7 of (585, 3), all exact (the head, a woman
+        born 1956, and people born 1993, 1996, 1998, 2010 and 2012), and 1 of the 5 of
+        (585, 10).  The roster of 585-3 calls each of its seven pre-loaded people "confusion"
+        (s01q00b_autre).
+      basis: derived-from-data
+      evidence: >-
+        s01_me_sen2018.dta and s01_me_sen2021.dta, s01q01, s01q02, s01q03c, 2026-12-24.
+    - text: >-
+        404-3 is 2018-19's (404, 12), which is not in 2021-22 under its own number.  All seven
+        of its people are among the 12 of (404, 12), each with the same sex, birth year and
+        relationship: a man born 1953 (head), his wife (1982) and children (2003, 2008, 2010,
+        2010, 2013).  Of the two people of (404, 3), a man born 1974 and a son born 2008, none is
+        there; the roster records one as "was a visitor", keeps the head as "still a member",
+        and codes the six others "forgotten in 2018-19".
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        in these three the people decide, not the number.  By name, not a rule.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
+  validated_against: >-
+    tests/test_gh2425_senegal_panel_unlink.py recounts the matches from the raw rosters.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Senegal::panel_ids::nouveau-menage-members-remain-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A 2021-22 household flagged PanelHH = "Nouveau Ménage" whose (grappe, menage) is a
+    2018-19 household IS linked to it when at least one pre-loaded 2018-19 member is still
+    a member (s01q00aa = 1).  Against the cover's flag, and stated in panel_ids.json; until
+    2026-12-24 these households met their 2018-19 id only because the string is the same.
+    225 households.
+  function: lsms_library.countries.Senegal._.panel_ids:members_remain
+  inputs: lsms_library.countries.Senegal._.panel_ids:inputs_members_remain
+  raw_variables: [PanelHH, s00q07d, s00q07e, membres__id, s01q00aa, s01q00d, s01q02]
+  assumptions:
+    - text: >-
+        a household that keeps some 2018-19 members under a new head is the same household.
+        The flag follows the head; the members mostly stayed: 978 of 1,652 current members
+        (59.2%) match the same key's 2018-19 roster on sex and birth year, against 20.9%
+        for the next household of the grappe, and 206 of the 225 say they are in the same
+        dwelling (s00q07e).
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-24 (GH #2425): they stay linked for now; GH #2430 will set one
+        policy for every country.
+  validated_against: >-
+    _/panel_ids.py asserts the counts on the release;
+    tests/test_gh2425_senegal_panel_unlink.py re-derives them from the raw files.
+  contents: 'Senegal/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'

@@ -1,3 +1,349 @@
+Uganda::earnings::gate-zero:
+  waves: ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    A household whose GSEC8 payment amounts are all blank is served Earnings 0
+    when every member GSEC8 holds answered the paid-employment screen (Q4) with
+    an explicit No and no member was routed to an earnings question: main-job
+    status Q22 is not 1 ("Working for someone else for pay"), and second-job
+    status Q41 is not 1 (2011-12 on) or is blank (2009-10 and 2010-11, which ask
+    the payment of every second job).  Only members at or above Section 8's age
+    floor are judged: a member whose screen is blank and whose GSEC2 stated age
+    is below the floor (5 to 2011-12, 10 from 2013-14) was never asked and does
+    not count; any other blank screen keeps the household out of the gate, and
+    the household needs at least one explicit No.  A reported amount, including a reported 0, is served as the sum it always
+    was.  2005-06 has no screen in GSEC8 and is not in scope.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_gate_zero
+  raw_variables: [h8q04, h8q4, s8q04, h8q22, s8q22, h8q41, s8q41,
+                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80, h2q8, h2q9c]
+  assumptions:
+    - text: >-
+        Q4 is the paid-employment screen: "In the last week, did [NAME] work for
+        a wage, salary, commission or any payment in kind, from work in
+        agriculture or non agriculture, and including doing paid domestic work,
+        even if it was for only one hour?", 1 Yes, 2 No (h8q04 in 2009-10, h8q4
+        to 2015-16, s8q04 in 2018-19 and 2019-20).
+      basis: questionnaire
+      evidence: >-
+        2010-11 household questionnaire, Section 8, Q4; the same wording on the
+        2011-12, 2013-14, 2015-16, 2018-19 and 2019-20 forms and in the
+        GSEC8 variable labels of all seven waves.
+    - text: >-
+        Main-job earnings (Q31 / Q78) are asked only when Q22 is 1; second-job
+        earnings (Q45 / Q80) only when Q41 is 1 from 2011-12, but of every
+        second job in 2009-10 and 2010-11.
+      basis: questionnaire
+      evidence: >-
+        2010-11 form, Q22 "2=An employer? (>>32) 3=An own-account worker? (>>32)
+        ..." and Q45 "IF NO CASH OR IN-KIND PAYMENT WAS RECEIVED, RECORD '0' IN
+        COL 45A & 45B"; 2018-19 and 2019-20 forms "EARNINGS - MAIN JOB (IF
+        22=1)", "EARNINGS - SECOND JOB (IF 41=1)".  In the files a main-job
+        amount is recorded for 94-100% of each wave's Q22 = 1 members (2019-20:
+        278 of 1,399) and for 20 other members in 2009-10 and at most 3 a wave
+        elsewhere; a second-job
+        amount for 86-100% of every Q41 code in 2009-10 and 2010-11, and from
+        2011-12 for Q41 = 1 only (plus 6 other 2011-12 members).
+    - text: >-
+        Section 8 is asked of members 5 years and above in 2009-10 to 2011-12
+        and 10 years and above from 2013-14, so a member below that floor with
+        a blank screen was not asked.  The age is GSEC2's stated age (h2q8;
+        2011-12 an age of 99 with no birth year h2q9c is unknown and judged).
+      basis: questionnaire
+      evidence: >-
+        Section 8 headers, 2009-10 DDI, 2013-14 form l.1930, 2015-16 l.1809,
+        2018-19 l.5425, 2019-20 l.5387.
+    - text: >-
+        Only 2013-14's GSEC8_1 holds members below its floor: 2,872 aged 5-9,
+        2,866 of them with a blank screen.
+      basis: derived-from-data
+      evidence: GSEC8_1 joined to GSEC2 on (HHID, PID); ledger sweep-agw-uganda-20261221.
+    - text: >-
+        The screen and the amounts have different reference periods. Q4 asks
+        about the last week. In 2018-19 and 2019-20 the amounts ask "In the last
+        month, how much did you earn?" (s8q78, s8q80). In 2009-10 to 2015-16 the
+        cash amount is the last cash payment (h8q31a, h8q45a), which covers its
+        own period (Q31C / Q45C, "What period of time did this payment cover?").
+        So a gate-zero 0 says that no member worked for pay in the screen's week,
+        not that the household earned nothing over the amounts' period. That
+        covers 3,717 gate-zero rows in 2018-19 and 2019-20 (1,953 and 1,764). In
+        2009-10 to 2015-16, 933 of the 8,024 gate-zero households have a member
+        who answered Yes to Q5, "Did [NAME] do this type of work in the last 12
+        months?" (184 / 204 / 213 / 147 / 185).
+      basis: questionnaire
+      evidence: >-
+        2018-19 and 2019-20 forms, Section 8: Q4 "In the last 7 days did [NAME]
+        work for a wage, salary, commission or any payment in kind ..." and
+        Q78 / Q80 "In the last month, how much did you earn?" (the s8q04 label
+        names no period; the s8q78 / s8q80 labels match the form). 2009-10 to
+        2015-16 GSEC8 labels: h8q04 / h8q4 "In the last week, did ...", h8q31a
+        "last cash payment", h8q31c "What period of time did this payment
+        cover?" (2009-10: "Time"), h8q05 / h8q5. Counts on held GSEC8, step
+        agwu-b0c, 2026-12-22.
+    - text: >-
+        A household whose members all said No and none of whom was asked an
+        earnings question earned no wage in the reference week: 0, not unknown.
+        The 0 stands for every gate-zero row, including those whose amounts
+        would have covered a month or the last payment's period.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-21 on GH #2182 (P3); kept after the review of PR
+        #2243 named the period mismatch (2026-12-22).
+    - text: >-
+        A member below Section 8's floor with a blank screen is not judged: the
+        blank is not a non-answer.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-21 on GH #2182, section 6 Q1.
+  contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
+  since: '2026-12-21'
+
+Uganda::earnings::unrecorded-dropped:
+  waves: all
+  rows: 0
+  rule: >-
+    A household whose GSEC8 payment amounts are all blank (or hold only a code
+    the missing-code layer decodes) and that the paid-employment screen does
+    not settle (Uganda::earnings::gate-zero) has unknown earnings.  Its row,
+    which would be NA, is dropped; until GH #2182 it was served 0.  In 2005-06
+    GSEC8 is a roster of wage jobs reached from Section 7B col 12, so every
+    all-blank household there is dropped.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_unrecorded
+  raw_variables: [h8q8a, h8q8b, h8q04, h8q4, s8q04, h8q22, s8q22, h8q41, s8q41,
+                  h8q31a, h8q31b, h8q45a, h8q45b, s8q78, s8q80]
+  assumptions:
+    - text: >-
+        A blank payment amount is not a 0: the 2010-11 form asks for an explicit
+        '0' where no payment was received (Q45), and a member who said Yes to
+        the screen, or was routed to an earnings question, and left the amount
+        blank has earnings the survey did not record.
+      basis: questionnaire
+      evidence: 2010-11 household questionnaire, Section 8, Q45 instruction.
+    - text: >-
+        An unknown household total is not served; the rows are dropped rather
+        than kept as NA (Country._finalize_result would drop an all-NA row).
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-21 on GH #2182 (P3).
+    - text: >-
+        In 2019-20 Q78 "In the last month, how much did you earn?" (s8q78) is
+        asked only of employees paid other than at a set rate (Q77 = 3
+        commission, 4 in kind, 96 other). An employee paid a set rate (Q77 = 1,
+        or 2 set rate plus commission) gives the rate (Q31A, s8q31a) and its
+        period (Q31C, s8q31c) instead. The second job is routed the same way
+        (Q79, Q45B, Q45C, Q80).
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual (Documentation/unps_wave_viii_interviewers_
+        manual_training.pdf), Section 8, "Questions 31A - 31C: Amount paid and
+        periodicity" and "Question 78: Earnings in the last month".
+    - text: >-
+        So the 2019-20 drop was systematic. Of the 1,399 members with Q22 = 1,
+        the 1,120 paid a set rate have no s8q78 and all 1,120 have a rate
+        s8q31a. The 279 others have 278 amounts. 168 set-rate second jobs have
+        no s8q80, and 163 of them have a rate s8q45b. Before the set-rate
+        estimate (Uganda::earnings::set-rate-estimate, 2026-12-22) 999
+        households were dropped: 838 with a set-rate worker with a recorded
+        rate, 106 whose only routed worker is a set-rate second job, and 55 with
+        no routed member. The estimate serves 814 of the 838. The 185 still
+        dropped are the 106 (second jobs are not estimated), the 55, and 24
+        whose set-rate workers' pay the estimate leaves unvalued (period Other
+        9, Hour 7, a Day rate with no hours last week 8). 2018-19, on the same
+        form, asked Q78 of the set-rate group as well: 1,057 of 1,065 have
+        s8q78.
+      basis: derived-from-data
+      evidence: >-
+        Held GSEC8 (HH/gsec8.dta 2019-20, GSEC8.dta 2018-19), read as stored
+        (missing_codes=False), step agwu-b0c, 2026-12-22; ledger
+        sweep-agw-uganda-followup-20261222.
+  contents: 'Uganda/_/CONTENTS.org, "earnings: a blank is not a zero"'
+  since: '2026-12-21'
+
+Uganda::earnings::set-rate-estimate:
+  waves: ['2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    An employee paid a set rate (main-job status Q22 = 1, Q77 = 1 a set rate
+    or 2 a set rate plus commission) was not asked last month's earnings (Q78),
+    so that pay is estimated from the rate (Q31A) and its period (Q31C): a
+    Month rate as recorded; a Week rate times the weeks worked per month
+    (Q30B, as recorded); a Day rate times the days with hours in the last 7
+    days (Q36A-G above 0) times Q30B.  Unvalued: a rate not above 0, Hour,
+    Other, a Day rate with no hours last week, and a Week or Day rate with
+    Q30B blank or 0; an estimate is never 0.  A recorded Q78 wins over the
+    estimate.  Second jobs are not estimated.  A household's Earnings is the
+    sum of its recorded amounts and its members' estimates, and the row
+    carries this key when any part of it is estimated (with
+    Uganda::earnings::partial-sum where a set-rate job is still unvalued).
+  function: lsms_library.countries.Uganda._.uganda:derive_set_rate_earnings
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_set_rate
+  raw_variables: [s8q22, s8q77, s8q31a, s8q31c, s8q30b, s8q36a, s8q36b, s8q36c,
+                  s8q36d, s8q36e, s8q36f, s8q36g, s8q78, s8q80]
+  assumptions:
+    - text: >-
+        In 2019-20 Q78 is asked only of employees paid other than at a set rate
+        (Q77 = 3, 4, 96); a set-rate employee gives the rate (Q31A, "What is the
+        set rate you are paid? ... before taxes or other deductions") and its
+        periodicity (Q31C: 1 Hour, 2 Day, 3 Week, 4 Month, 96 Other) instead.
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual (Documentation/unps_wave_viii_interviewers_
+        manual_training.pdf), Section 8, "Questions 31A - 31C" and "Question
+        78"; 2019-20 household questionnaire, Section 8, Q77, Q31A, Q31C, Q78.
+        In the file all 1,120 set-rate members have s8q31a and s8q31c and none
+        has s8q78; 278 of the 279 others have s8q78.
+    - text: >-
+        Q30B is the weeks per month the member worked in this job over the last
+        12 months (1-4 in the file, median 4) and Q36A-G the hours worked on each
+        of the last 7 days in the main job.  Q30B is in the release but not on
+        the paper form's column list.
+      basis: variable-label
+      evidence: >-
+        GSEC8 labels (2019-20): s8q30b "30b. During the last 12 months, for how
+        many weeks per month did [NAME] work?"; s8q36a-g "Hours worked by
+        [NAME] on: Monday ... Sunday. MAIN JOB".  Q30 / Q30B are recorded for
+        every Q22 = 1 member (1,399) and no one else.
+    - text: >-
+        The weeks per month are Q30B as recorded, not 52/12, and the last 7
+        days' days with hours stand for a week of the month.  On the 2018-19
+        Day and Week rows Q30B gives median ratios 0.933 / 1.000 to the
+        recorded Q78, against 1.083 / 1.387 for 52/12.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B1 "both", B2 "Q30B as
+        recorded"); ledger sweep-agw-uganda-followup-20261222 section 5.
+    - text: >-
+        Large and tiny rates are valued as recorded (2019-20: 3 Day rates of
+        100,000 UGX or more and 8 of 50,000 or more are valued; a Day rate of
+        1, a Day rate of 500 and a Week rate of 7 are valued).  Hour rates (11
+        members), Other (14), the monthly rate of 0 (1) and Day rates with no
+        hours last week (13) are left unvalued.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B3, B4, B6).
+    - text: >-
+        Second jobs are not estimated: there is no weeks-per-month question for
+        them, Q43A-G pools every job but the main one, and 2018-19 offers no
+        validation sample (its Q45B is the older in-kind value).  Their rate
+        and period are served as recorded in `labor`.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B7).
+    - text: >-
+        Q77 = 2 ("both a set rate and on the commission basis of sales") is
+        valued at its set rate only.  The release records no commission
+        amount for it (Q78 is not asked), so the commission is left out and
+        those members' estimates understate their pay.  2019-20: 59 of the
+        1,081 valued members are Q77 = 2, in 57 households, with estimates of
+        34,953,656 UGX; 55 of the households carry no
+        Uganda::earnings::partial-sum key, and 52 of the 55 are newly served.
+        On 2018-19 the 65 valued Q77 = 2 members have a median ratio to Q78
+        of 0.960 (89.2% within x2), against 1.000 (91.5%) for the 940 with
+        Q77 = 1.
+      basis: modelling-choice
+      evidence: >-
+        s8q77 value label 2 (2018-19 and 2019-20 GSEC8); review of PR #2283,
+        finding F1 (dispatch 6b231549).  Valuing Q77 = 2 at the rate is as
+        ruled (@ligon 2026-12-22, B1; the 1,058 + 62 split was shown).  Counts:
+        held GSEC8, step agwu-ip1, 2026-12-22, pinned in
+        tests/test_gh2182_uganda_earnings_set_rate.py.
+    - text: >-
+        2018-19 asked Q78 of the set-rate group as well, so it validates the
+        construction.  Of the 1,040 set-rate members with a positive rate and
+        a positive Q78, 1,005 are valued: median ratio to Q78 1.000, within
+        x1.25 78.0%, within x2 91.3%, aggregate 1.41.  On the Day and Week
+        rows (368): median 0.933, within x1.25 47.6%, within x2 79.3%.  563
+        of the 637 Month rows record Q78 equal to the rate, so Month validates
+        no time construction.  The aggregate's excess comes from 14 valued
+        Day and Week rows whose Q78 repeats the rate; without them the
+        aggregate is 0.988 (Day and Week only: 0.964).  Households (as if
+        2018-19 were routed like 2019-20): 860 affected, 835 valued, median
+        ratio 1.000, within x1.25 79.3%, within x2 92.5%.
+      basis: derived-from-data
+      evidence: >-
+        Held 2018-19 GSEC8, step agwu-er2, 2026-12-22; pinned in
+        tests/test_gh2182_uganda_earnings_set_rate.py.
+  validated_against: >-
+    2018-19 GSEC8, whose set-rate members answered both Q31A / Q31C and Q78
+    (tests/test_gh2182_uganda_earnings_set_rate.py, held tier).
+  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  since: '2026-12-22'
+
+Uganda::earnings::partial-sum:
+  waves: ['2019-20']
+  columns: [Earnings]
+  rows: {}
+  rule: >-
+    A served 2019-20 household whose Earnings still omits the pay of a
+    set-rate job: a main job paid a set rate (Q77 = 1 or 2) with neither a Q78
+    nor a set-rate estimate (period Hour or Other, a rate of 0, a Day rate with
+    no hours last week), or a second job paid a set rate (Q41 = 1, Q79 = 1 or
+    2), which has no Q80 and is not estimated.  The sum is served; it is a
+    lower bound.  An ordinary blank (Q77 = 3, 4 or 96 with Q78 left blank) is
+    not this key: it is item nonresponse, not the routing.  Nor is the
+    commission of a Q77 = 2 member (a set rate plus commission on sales): the
+    job is valued at its set rate, so it is not unvalued, and the omitted
+    commission is stated under Uganda::earnings::set-rate-estimate.
+  function: lsms_library.countries.Uganda._.uganda:earnings_household_rule
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_earnings_partial
+  raw_variables: [s8q22, s8q77, s8q31a, s8q31c, s8q30b, s8q36a, s8q36b, s8q36c,
+                  s8q36d, s8q36e, s8q36f, s8q36g, s8q78, s8q41, s8q79, s8q80]
+  assumptions:
+    - text: >-
+        A set-rate job routed past Q78 / Q80 and left unvalued is missing from
+        the household's sum by the survey's routing, so the sum is partial.
+      basis: questionnaire
+      evidence: >-
+        2019-20 interviewer manual, "Questions 31A - 31C", "Question 78"; the
+        form's "EARNINGS - SECOND JOB (IF 41=1)" block (Q79, Q45B, Q45C, Q80).
+    - text: >-
+        A sum that is still partial is served under this key rather than
+        dropped or left unmarked.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B5).
+    - text: >-
+        48 served households carry it: 42 that also carry the set-rate estimate
+        (38 newly served, 4 of the 48 raised) and 6 reported ones (3 of the 51
+        reported households with a set-rate main job that the estimate does not
+        reach, and 3 whose set-rate job is a second job).  Counting every
+        routed job left blank, ordinary nonresponse included, would add 1.
+      basis: derived-from-data
+      evidence: Held 2019-20 GSEC8, step agwu-er2, 2026-12-22.
+  contents: 'Uganda/_/CONTENTS.org, "earnings stage 2: the 2019-20 set-rate employees"'
+  since: '2026-12-22'
+
+Uganda::labor::last-week-hours:
+  waves: ['2018-19', '2019-20']
+  columns: [HoursLastWeek, DaysLastWeek]
+  rows: {}
+  rule: >-
+    HoursLastWeek is the sum of the main job's seven daily hour cells (Q36A-G,
+    "During the last 7 days, how many hours did [NAME] work on each day?") and
+    DaysLastWeek the number of those cells above 0.  A recorded 0 counts; a row
+    with every cell blank is NA in both.  Keyed on every row that carries them,
+    complete or partial (2018-19 has 2 rows with fewer than 7 cells recorded;
+    2019-20 none).
+  function: lsms_library.countries.Uganda._.uganda:derive_last_week_hours
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_labor_hours
+  raw_variables: [s8q36a, s8q36b, s8q36c, s8q36d, s8q36e, s8q36f, s8q36g]
+  assumptions:
+    - text: >-
+        The seven cells are the hours worked on each of the last 7 days in the
+        main job, so their sum is the week's hours and the cells above 0 are
+        the days worked.
+      basis: questionnaire
+      evidence: >-
+        2018-19 and 2019-20 forms, Section 8, Q36A-G ("ACTUAL NUMBER OF HOURS
+        WORKED STARTING FROM THE PREVIOUS DAY AND GOING BACKWARDS ON MAIN JOB");
+        labels "36a. Sunday" ... (2018-19), "Hours worked by [NAME] on: Monday.
+        MAIN JOB" ... (2019-20).
+    - text: >-
+        The last-week hours are served as pay terms in `labor` beside the rate
+        (ruling B1).  They describe the reference week, not a usual week.
+      basis: modelling-choice
+      evidence: Ruling @ligon 2026-12-22 on GH #2182 stage 2 (B1).
+  contents: 'Uganda/_/CONTENTS.org, "labor: the recorded pay terms and last-week hours, per job"'
+  since: '2026-12-22'
+
 Uganda::sample::agriculture-cover: &agriculture_cover
   waves: ['2015-16']
   columns: [v, ea]
@@ -51,6 +397,40 @@ Uganda::sample::unlocated-identity: &unlocated_identity
   since: '2026-10-30'
 Uganda::cluster_features::unlocated-identity: *unlocated_identity
 
+Uganda::cluster_features::point-from-2009-10:
+  waves: ['2005-06']
+  columns: [Latitude, Longitude]
+  rule: >-
+    Latitude, Longitude = the point the 2009-10 geovariables release gives the
+    cluster's households, where they all have the same one: 251 of the 322
+    clusters of 2005-06.  2005-06 collected no GPS; the geovariables file in its
+    release is a copy of 2009-10's.  No key, and no point, on the other 71, whose
+    households' points differ or are missing.  The values are carried as
+    released (displaced).
+  function: lsms_library.countries.Uganda._.uganda:derive_borrowed_cluster_point
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_borrowed_cluster_point
+  raw_variables: [HHID, comm, year, source, hh_status, lat_mod, lon_mod]
+  assumptions:
+    - text: >-
+        The file describes 2009-10, not 2005-06.
+      basis: derived-from-data
+      evidence: >-
+        2005-06/Data/2009_UNPS_Geovars_0910.dta: `year` is 2009 on all 2,975 rows,
+        its label is "Panel survey year 2009", and hh_status is "Non-Mover Original /
+        Mover Original / Split-Off ... Tracked in 2009/10".  Its points equal those
+        of 2009-10/Data/UNPS_Geovars_0910.dta on all 2,951 households that have one.
+    - text: >-
+        A 2005-06 enumeration area is where its households' shared 2009-10 point
+        says it is.  Agreement of the 2005-06 and 2009-10 points is therefore no
+        evidence that anyone stayed put.
+      basis: modelling-choice
+      evidence: >-
+        GH #161; the row key is ruling 26 of 2026-12-23 (GH #2236).  Every
+        household on a served point has source "EA": the producer displaced the
+        area's own location, not the household's.
+  contents: 'Uganda/_/CONTENTS.org, "Household rainfall and the released points (GH #2242, #2240, #2236)"'
+  since: '2026-12-23'
+
 Uganda::sample::ea-tracking-key:
   waves: ['2018-19', '2019-20']
   columns: [ea]
@@ -79,10 +459,12 @@ Uganda::sample::ea-tracking-key:
       basis: modelling-choice
       evidence: >-
         No document states it, and ea being unchanged 2013-14 -> 2015-16 is not
-        evidence: characters 2-4 of the household id are ea and the link is string
-        identity between ids, so that result pins UBOS's encoding. Independent of
+        evidence: characters 2-4 of the household id are ea, and a 2015-16 household
+        is only ever linked within its family, whose households all share those
+        characters, so that result pins UBOS's encoding. Independent of
         the id's digits: ea pairs one-to-one with 2011-12 comm (212 pairs over 1,717
-        households linked by HHID_old); t0_hhid child and parent share a district
+        households linked by HHID_old, and the same 212 over 1,736 linked by person
+        number, issue 2425); t0_hhid child and parent share a district
         for 2,729 of 2,978 and hhidold for 2,977 of 2,986; for persons linked by
         pid_unps, sex agrees for 11,203 of 11,296 and the age gap is 1-5 years for
         99.8%, and the person's 2015-16 household is the one t0_hhid names for 13,166
@@ -112,7 +494,9 @@ Uganda::sample::ea-comm-link:
       evidence: >-
         Ruling @ligon, 2026-11-04 (GH #1459).  No document states it.  On the 1,717
         households linked 2011-12 -> 2013-14 by HHID_old, 212 comm and 212 ea pair
-        one-to-one (shuffled, 1,684 pairs).  ea is also the rank of comm among the 322
+        one-to-one (shuffled, 1,684 pairs).  HHID_old is positional and often names another
+        household of the family (issue 2425), but a family has one ea; by person number the
+        pairs are the same 212, over 1,736 households.  ea is also the rank of comm among the 322
         frame EAs of 2005-06, sorted, on all 212, which does not read a household.
   validated_against: >-
     tests/test_gh1459_uganda_early_ea.py re-derives the table from the raw covers
@@ -150,8 +534,9 @@ Uganda::sample::ea-same-household:
     A 2009-10 cover household whose own comm gives no ea (blank: movers, split-offs
     and five originals) takes the same household's ea in another wave: its comm in
     2005-06, 2010-11 or 2011-12 by HHID, which the survey keeps unchanged across
-    those waves, through the comm_ea table; else its 2013-14 GSEC1.ea, by HHID_old
-    (the 2011-12 HHID).  The labels a household holds must agree, or the build
+    those waves, through the comm_ea table; else the 2013-14 GSEC1.ea of the household
+    HHID_old names, which is one of the same family and not always the same household
+    (issue 2425); a family has one ea.  The labels a household holds must agree, or the build
     raises OriginEaError.  Raw source ids through format_id, never the walked
     household id.  A household with no label in those waves stays NA, and no ea
     that is already served changes.  v is not involved and does not change.
@@ -172,7 +557,9 @@ Uganda::sample::ea-same-household:
         2005-06 197, 2010-11 440, 2011-12 420, 2013-14 246, 2015-16 229, 2018-19 207,
         2019-20 197 (measured on the served sample by walked household id, 2026-11-12).
         The comm waves and 2013-14 reach all 514 by raw id: 492 through comm, 22 only
-        through HHID_old.
+        through HHID_old.  With the links of issue 2425 (2026-12-24) the four later waves hold
+        237, 220, 203 and 197, still with no conflict; 9 of the 22 have no 2013-14 household
+        of their own and take their family's ea.
     - text: >-
         when several waves hold a label, the comm waves' is used, and 2013-14's only
         for a household they do not record: the comm waves name the frame EA of the
@@ -188,6 +575,93 @@ Uganda::sample::ea-same-household:
     household (Uganda/_/CONTENTS.org).
   contents: 'Uganda/_/CONTENTS.org, "2009-10 ea from the same household in another wave (GH #1536)"'
   since: '2026-11-12'
+
+# Issue 2425.  The crosswalk itself: which earlier household a 2013-14 or 2015-16 household
+# is linked to.  A link is an id, not a column, so no served row carries this key (`rows: 0`).
+Uganda::panel_ids::links-by-person-number:
+  waves: ['2013-14', '2015-16']
+  rows: 0
+  rule: >-
+    A household is linked to the earlier household its members were last listed in, by the
+    survey's person numbers (PID_Old of 2013-14 is the PID of 2005-06 to 2011-12; pid of
+    2015-16 is the PID of 2013-14). The recorded link (HHID_old; the household number of
+    2015-16 with its round token moved back) stays unless one other household is the home of
+    strictly more of the members; guests do not count. It also stays where the former head of
+    the recorded household heads this one, whoever joined, if that household was listed in the
+    round just before. It is dropped where nobody is known and the former head is in another
+    household (0 and 4). A replacement resting on one person who was not the head is not made:
+    the household has no earlier id (17 and 6). A household with no link gets one where nobody
+    else claims the earlier household and it holds the former head, or, where the head is in no
+    later household, half or more of the people (32 and 55). Where two households descend from
+    one, the one holding the former head takes the plain id. H22110-04-01 keeps its recorded
+    link. Replaced: 197 and 52.
+  function: lsms_library.countries.Uganda._.panel_ids:link
+  inputs: lsms_library.countries.Uganda._.panel_ids:inputs_links_by_person_number
+  raw_variables: [HHID, HHID_old, hh, PID, PID_Old, pid, h2q4, h2q5, h2q7]
+  assumptions:
+    - text: HHID_old is positional and names no household by its people.
+      basis: derived-from-data
+      evidence: >-
+        For 2,074 of 2,076 households of 2013-14 it is the NN-th entry of the family's
+        text-sorted list of every household id of 2005-06 to 2011-12, NN being the last
+        part of the 2013-14 number, blanks included. 192 of its 1,833 links name a
+        household that supplies nobody.
+    - text: a person number names the same person in both rounds.
+      basis: derived-from-data
+      evidence: >-
+        Where the people contradict the recorded link (215 households of 2013-14, 60 of 2015-16
+        with guests counted), the people
+        found at the household of their numbers agree on sex for 99.9% and are of the expected
+        age for 95.8%; into 2015-16 sex agrees for 100%. The parish, which the lookup does not
+        read, agrees for 43.5% of those households against 8.4% under the recorded link; into
+        2015-16, 64.3% against 10.7% (.coder/ledger/2425-uganda-panel-repair.md).
+    - text: >-
+        a household's identity follows its members, and, where they split, its former head: the
+        head in the last round it was listed with someone present, now present.
+      basis: modelling-choice
+      evidence: >-
+        Decision of the maintainer on issue 2425, 2026-12-24. No document defines when a UNPS
+        household is the same household.
+  validated_against: >-
+    _/panel_ids.py refuses any release whose counts differ and any id given twice;
+    tests/test_gh2425_uganda_panel_links.py re-derives the links from the raw files with its own
+    rule. _/evidence/household_links.csv lists the evidence per household.
+  contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
+  since: '2026-12-24'
+
+Uganda::panel_ids::farm-cover-links:
+  waves: ['2018-19']
+  rows: 0
+  rule: >-
+    Of 66 households on the farm cover (AGSEC1) alone, 57 link to the 2015-16 household
+    named by t0_hhid. The earlier household must exist, and no other household on either
+    cover can name it. In 55 cases, all known people come from it. The former head still
+    heads 43 of those households, 11 have a different head and one has inconsistent sex
+    codes for the same head number. The last two links have no person numbers. Both
+    rosters must have residents, whose counts and sexes match, with each age two to four
+    years higher in 2018-19. The other nine households retain their own ids.
+  function: lsms_library.countries.Uganda._.panel_ids:farm_cover_links
+  inputs: lsms_library.countries.Uganda._.panel_ids:inputs_farm_cover_links
+  raw_variables: [hhid, t0_hhid, pid_unps, hh, HHID, pid, h2q3, h2q4, h2q7, h2q8]
+  assumptions:
+    - text: A farm cover link needs independent roster evidence.
+      basis: derived-from-data
+      evidence: >-
+        All 259 people found by number in 2015-16 were in the household the cover names.
+        The two households without numbers have eight residents between them. On the 3,176
+        households of both covers, AGSEC1.t0_hhid differs from GSEC1.t0_hhid on 86, always
+        a short number and never a 2015-16 id. Only the household cover is followed for ea
+        (ruling of 2026-11-04).
+    - text: Accept the 43 links with a confirmed head and the 14 with other roster evidence.
+      basis: modelling-choice
+      evidence: >-
+        Decision of the maintainer on issue 2425, 2026-12-24. Revisit the 14 with issue
+        2430. The household link supplies no location or weight.
+  validated_against: >-
+    tests/test_gh2425_uganda_panel_links.py checks all 66 from the raw files.
+    _/evidence/household_links.csv lists the 57 links.
+  contents: 'Uganda/_/CONTENTS.org, "HHID_old of 2013-14 is positional (issue 2425)"'
+  since: '2026-12-24'
 
 Uganda::shocks::year-inferred:
   waves: ['2009-10', '2010-11', '2011-12']
@@ -239,3 +713,516 @@ Uganda::shocks::year-inferred:
     every row it served (measured cold, 2026-12-10).
   contents: 'Uganda/_/CONTENTS.org, "2026-12-10 -- =shocks=: one rule, =Month=, and the estimated year registered (GH #1917)"'
   since: '2026-12-10'
+
+# GH #1988, ruling 2026-12-19 (U4): one planting reported in both visits is
+# counted once; its visit-B copy leaves plot_inputs.
+Uganda::plot_inputs::seed-visit-b-repeat:
+  waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Quantity, u, Purchased, Quantity_purchased, Value_purchased, Improved]
+  rows: 0
+  rule: >-
+    A DELETION.  AGSEC4B, the visit-B plot-crop roster, re-lists some crops that
+    were already in the ground and listed in AGSEC4A.  A visit-B seed row is
+    dropped when its plot and crop were listed once in each visit's roster, both
+    report the same positive seed quantity in the same unit, and both record
+    the same full planting month and year.  A "Don't know" month (99, 2013-14
+    and 2015-16) or year (9998, unlabelled, 2018-19 and 2019-20) is not a full
+    date, so the three pairs that match only on such a code are kept.  The
+    visit-A row is served unchanged.  The dropped rows have nowhere to carry a
+    key; derivation_inputs returns them.  2009-10 and 2010-11 record no seed
+    quantity, so nothing there is dropped.
+  function: lsms_library.countries.Uganda._.uganda:derive_seed_visit_b_repeat
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_seed_visit_b_repeat
+  raw_variables:
+    - AGSEC4A / AGSEC4B plot and crop keys (HHID or hhid, parcelID, plotID or pltid, cropID)
+    - seed quantity and unit (a4aq11a / a4aq11b, a4bq11a or abaq11a / a4bq11b; s4aq11a / s4aq11b, s4bq11a / s4bq11b)
+    - planting month and year (Crop_Planted_Month / Crop_Planted_Year and their 2 twins in 2011-12; a4aq9_1 / a4aq9_2, a4bq9_1 / a4bq9_2; s4aq09_1 / s4aq09_2, s4bq09_1 / s4bq09_2)
+    - the seed payment the dropped row carries since GH #2123 (a4bq15; s4bq15), not part of the rule
+  assumptions:
+    - text: >-
+        a crop listed in both visits' rosters with the same seed quantity, unit and
+        planting month and year is one planting reported twice, not two plantings.
+      basis: derived-from-data
+      evidence: >-
+        The same planting date appears in 271 of 345 identical cassava pairs and 7
+        of 8 sugarcane pairs, against 3 of 539 for beans and 19 of 546 for maize:
+        crops already in the ground at the first visit are re-listed in the second
+        (Uganda/_/CONTENTS.org, "plot_inputs -- Visit-B seed from AGSEC4B").
+    - text: >-
+        the visit-B copy is the one dropped, so the seed is counted in the visit
+        whose roster first listed the planting.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-19 (U4), "Drop the visit-B copy, as a registered
+        derivation"; follow-up the same day: the copy leaves plot_inputs itself.
+  validated_against: >-
+    An independent pairing of the served base plot_inputs (04325397a) with the raw
+    planting dates, read through their value labels, finds the same 467 pairs
+    (27 / 111 / 83 / 61 / 185 over 2011-12 ... 2019-20), 184 of which convert to
+    68,357 kg under seed_kg; its 3 "Don't know" matches are not among them.
+    Since GH #2123 (U11) the dropped rows would carry Value_purchased: 48 of the
+    467 record a payment (8 / 21 / 4 / 5 / 10), 43 equal to the visit-A row's, 4
+    different from it and 1 (2019-20) recorded in visit B only; the payment is not
+    part of the rule, and derivation_inputs returns it.
+  contents: 'Uganda/_/CONTENTS.org, "plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)"'
+  since: '2026-12-20'
+
+# GH #2166 rule 1, on the one wired file it applies to (GH #2212).
+Uganda::consumption::exact-repeat-dropped:
+  waves: ['2013-14']
+  columns: [Consumption]
+  rows: 0
+  rule: >-
+    A DELETION.  One household is on two lines of the released 2013-14
+    consumption aggregate file, identical in the household size and in every
+    served amount.  One line is served; the other is dropped.  The build warns
+    (ConsumptionRepeatWarning). The wave stores WaveRepeatsDropped. Country
+    and Feature reads report the source count as dropped_rows in this entry
+    alongside rows = 0 surviving tagged rows. derivation_inputs returns the
+    dropped line. Two lines that differ would
+    stop the build (ConsumptionKeyError).
+  function: lsms_library.consumption:melt_aggregates
+  inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_consumption_exact_repeat
+  raw_variables: [HHID, nrrexp30, cpexp30, welfare, hsize]
+  assumptions:
+    - text: the two identical lines are one record written twice, not two households.
+      basis: derived-from-data
+      evidence: >-
+        They carry the same HHID, which the household cover (GSEC1) holds once.
+  contents: 'Uganda/_/CONTENTS.org, "2026-12-21 -- The producer''s consumption aggregates: keys and coverage (GH #2166)"'
+  since: '2026-12-24'
+
+# BABIES WHO JOINED AFTER THE RECORDED INTERVIEW (ruled 2026-12-23): the 0 is inferred
+# from the end of fieldwork, not worked out from a birth date and a known visit.
+Uganda::household_roster::age-joined-after-interview:
+  waves: ['2013-14']
+  columns: [Age]
+  rule: >-
+    A person with no age by any other route (no stated age h2q8, none from the birth date,
+    none from local_tools.infant_age), born in 2014 (h2q9c), in a household whose recorded
+    interview (GSEC1 year) is in 2013, is served with Age 0, and the row carries this key.
+    30 people, in households interviewed from October to December 2013.  They were
+    born after that and joined the roster at a later visit, which is not recorded.
+  function: lsms_library.countries.Uganda.2013-14._.mapping:joined_after_interview
+  inputs: lsms_library.countries.Uganda.2013-14._.mapping:inputs_joined_after_interview
+  raw_variables: [h2q8, h2q9a, h2q9b, h2q9c, h2q6, GSEC1.year, GSEC1.month]
+  assumptions:
+    - text: >-
+        The person was under one when added to the roster.  The date of that visit is not
+        recorded.  The last interview in GSEC1 is in October 2014, so somebody born in
+        2014 was at most nine months old at any visit.
+      basis: derived-from-data
+      evidence: >-
+        29 of the 30 are "New born" in h2q6 (the other is blank).  AGSEC1 records a second
+        agricultural visit in 2014 for 21 of the 30 (year_v2); for the other 9 it records
+        none.  Ruling @ligon 2026-12-23: serve 0.
+  validated_against: >-
+    The key is on exactly the 30 rows whose Age it sets; the inputs join them at
+    (t, i, pid); nobody with a stated age matches the other two conditions
+    (tests/test_infant_ages.py).
+  contents: 'Uganda/_/CONTENTS.org, "household_roster: babies born in the year of the visit are 0 in 2013-14 and 2011-12 (2026-12-23)"'
+  since: '2026-12-23'
+
+# An UNKNOWN AGE (ruling U14, 2026-12-19, GH #2068): a decode conditional on another
+# column, so a registered derivation in the roster build, not a missing-code entry.
+Uganda::household_roster::age-99-unknown:
+  waves: ['2011-12']
+  columns: [Age]
+  rule: >-
+    A person whose stated age (h2q8) is 99 and whose birth year (h2q9c) is blank or 9999
+    is served with Age NA, and the row carries this key.  108 of GSEC2's 21,487 people
+    (41 with no year, 67 with 9999).  The year is read as _age_helpers.clean_year reads
+    it (blank, 9999, non-numeric or outside 1900-2100 is no year); no age of 99 in this
+    wave has a year of the last two kinds, so the set is the ruling's.  The 8 other ages of 99 have a recorded birth year
+    and are served as before (99, the stated age, which age_handler keeps when the two
+    disagree).  Other waves' ages of 99 (2-4 a wave) are not touched.
+  function: lsms_library.countries.Uganda.2011-12._.mapping:withhold_unknown_age
+  inputs: lsms_library.countries.Uganda.2011-12._.mapping:inputs_age_99_unknown
+  raw_variables: [h2q8, h2q9a, h2q9b, h2q9c]
+  assumptions:
+    - text: >-
+        In this wave 99 in h2q8 is the interviewers' unknown age where no birth year was
+        recorded either.  GSEC2.dta labels neither h2q8 nor h2q9c, and no document names
+        99 as an unknown age (the questionnaire says "IF LESS THAN ONE YEAR, WRITE 0"; the
+        manual, T2Q5, says to estimate an age, never to leave it blank).  The evidence is
+        the distribution: 116 ages of 99 against 0-3 at each of 94-98 and 3 at 100; 67 of
+        the 116 also code the day and month of birth 99; every other wave has 0-4 ages of
+        99.  9999 is the birth-year code _age_helpers.py already drops.
+      basis: derived-from-data
+      evidence: >-
+        Ruling @ligon 2026-12-19, U14 (.coder/ledger/uganda-rulings-20261219.md):
+        "OVERRIDE. Blank (serve NA) the 108 Age-99 rows whose birth year is blank or 9999;
+        keep the 8 with a recorded birth year."  Counts: step ugr-u14cnt (2026-12-20),
+        .coder/ledger/1983-missing-codes-census/tierb_age_candidates.json.
+  validated_against: >-
+    The key is on exactly the 108 rows with Age NA that it adds; the inputs join them at
+    (t, i, pid); the 8 recorded-year rows stay 99 (tests/test_gh2068_uganda_age_99.py).
+  contents: 'Uganda/_/CONTENTS.org, "household_roster: 2011-12 ages of 99"'
+  since: '2026-12-20'
+
+# A HOUSEHOLD-level carry-forward of 2015-16 parcel area (GH #2126, U15; maintainer
+# rulings 2026-12-20, G5 and G11 option (a')).
+Uganda::plot_features::unchanged-household-carry:
+  waves: ['2018-19']
+  columns: [Area]
+  rows: {plot_id: Farm-level}
+  rule: >-
+    A 2018-19 household with a parcel whose size "remained the same" since the last
+    visit (AGSEC2A s2aq3_1a / AGSEC2B s2aq03_1 = 2) carries the total served Area of
+    its 2015-16 household's parcels, on one plot_id='Farm-level' row with every other
+    column NA and AreaUnit 'acres', when (1) GSEC1.t0_hhid names a 2015-16 household
+    with an AGSEC2A or AGSEC2B parcel, (2) no other 2018-19 household names the same
+    one, (3) every size answer given is "remained the same", (4) no parcel has a blank
+    size answer with nothing to show that it is new (no area above 0 and up to 2,500
+    acres, and no location, tenure, soil or topography in a code of the form), (5) the
+    number of parcels answered equals the 2015-16 household's parcel count, (6) every
+    2015-16 parcel has a positive served Area (GPS reading, else the farmer's estimate,
+    over 2,500 acres screened, in hectares), and (7) no unchanged 2018-19 parcel is
+    served an area of its own.  The unchanged parcels keep their own rows with Area NA,
+    so the total is counted once.  A household failing a condition carries nothing; its
+    unchanged parcels are keyed Uganda::plot_features::unchanged-parcel-area-not-carried, and the
+    build counts it under the first condition it fails (attrs['unchanged_household_carry']
+    of the wave parquet, and an UnchangedCarryWarning).  846 of the 1,921 households with an unchanged
+    parcel carry, 1,235.02 ha over 1,565 parcels of 2015-16.  No parcel-ID link is made.
+  function: lsms_library.countries.Uganda._.uganda:derive_unchanged_household_carry
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_household_carry
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, s2aq6, s2aq7,
+                  s2aq06, s2aq07, s2aq16, s2aq19, t0_hhid, HHID, a2aq4, a2aq5, a2bq4, a2bq5]
+  assumptions:
+    - text: >-
+        A parcel answered "remained the same" has the size it had at the last visit, and
+        the release does not carry that size: the questionnaire preloads it.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)"; location, tenure, acquisition and
+        year "ONLY FOR NEW PARCELS".  The area questions are blank on all 3,662 unchanged
+        parcels (2,923 AGSEC2A, 739 AGSEC2B).
+    - text: >-
+        A parcel with a blank size answer was not held in 2015-16 if it has an area or an
+        answer the form preloads for a parcel held before (location, tenure, soil,
+        topography).  If it has neither, it may have been held, so its
+        household carries nothing.  Which it was is inferred, not recorded: the question
+        before ("still own this parcel? / new parcel") is not in the release.
+      basis: derived-from-data
+      evidence: >-
+        Of 1,740 blank answers, 1,366 have an area or such an answer and 374 have neither.
+        On every one of the 165 of the 374 in AGSEC2A the acquisition year is 999, as on
+        every parcel with a size answer, against 32% of the other blanks.  Counting them as
+        held would match the 2015-16 count in 100 more households.  Against: only 200 of
+        the 350 whose household has 2015-16 parcels share a roster and ID with one.
+        Against reading the rest as new: 38 of those in carrying households give a year of
+        acquisition, and for 25 (10.96 ha) it is before 2015, so an area may be counted
+        twice; and the release also holds a location on 179 parcels that grew or shrank,
+        though no parcel is read as new on location alone.
+        Condition (4) refuses 191 households, 46 of which met every other condition.
+    - text: t0_hhid names the 2015-16 household this household descends from.
+      basis: variable-label
+      evidence: >-
+        2018-19 GSEC1.t0_hhid, "Full wave5 UNPS household ID or wave6 split-off Parent
+        Household ID"; the same key as Uganda::sample::ea-tracking-key.
+    - text: >-
+        When every parcel the household held at the last visit is unchanged and their
+        number equals the 2015-16 household's parcel count, the 2015-16 parcels are those
+        parcels, so their total area is the household's area on them.  Equal counts do not
+        prove it: in 149 of the 846 households (180.8 ha) the split between owned and
+        use-rights parcels differs between the two waves.  The total is not
+        allocated to any parcel, because a parcel-ID link failed its checks (owned against
+        use rights disagrees on 16% of linked parcels, 52% of use-rights ones).
+      basis: modelling-choice
+      evidence: >-
+        Maintainer rulings 2026-12-20: G5 ("a HOUSEHOLD-level carry-forward instead of a
+        parcel link", .coder/ledger/uganda-rulings-20261219.md) and G11 option (a'), "Farm-level
+        row, consumers adjusted".  Checked against the household's 2019-20 farm size: within
+        2x for 67% of the 762 households with a complete total in both waves (Spearman
+        0.70), against 59% (0.60) for a 2015-16 total of households observed in 2018-19, 76%
+        (0.83) of 347 for an observation one year apart, and 39% (-0.03) at random.  A ratio
+        of exactly 2 counts as outside; counted as inside, 72% and 82%.  Without condition
+        (5) the total is 35% too high or 33% too low (.coder/ledger/sweep-uganda-rulings-20261220.md, round 2, U15).
+  validated_against: >-
+    derive(inputs) equals the served Farm-level Area on every carried household, and the
+    inputs join the served rows at (t, i) (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-20'
+
+# NOT a constructed value: the key marks a MISSING one, as
+# Nigeria::plot_features::gps-floor-withheld does for a plot kept with Area NA.
+# Ruling G11 asks that the parcels the carry does not reach be counted in attrs; the
+# key name was chosen by the coordinator (2026-12-22), not ruled.
+Uganda::plot_features::unchanged-parcel-area-not-carried:
+  waves: ['2018-19']
+  columns: [Area]
+  rule: >-
+    These rows hold no constructed value: Area is NA and stays NA.  The key marks a 2018-19
+    parcel whose size "remained the same" since the last visit, that is served no area, and
+    whose household gets no carried total.  The questionnaire carried the 2015-16 size
+    forward, the release omits it, and the household could not be linked safely to its
+    2015-16 parcels: it fails a condition of
+    Uganda::plot_features::unchanged-household-carry.  So the parcel has an area, and the
+    library does not know it.  2,097 of the 3,662 unchanged parcels, in 1,075 households.
+    The key is on 2,095 of them.  The other two, both of one household, have no answer in
+    any served column; the library drops such an empty row, and a key would bring it back.
+    The inputs give each parcel's reason, the first condition its household failed:
+    no_gsec1_link (the household is not in GSEC1, the file the link is read from), parent_has_no_parcels (no AGSEC2A or AGSEC2B
+    parcel in 2015-16), parent_shared (another 2018-19 household names the same one),
+    some_parcel_changed (a parcel held before grew or shrank), size_change_unanswered
+    (another parcel of the household has a blank size answer and nothing to show that it is
+    new), count_differs (parcels held before are not as many as the 2015-16 household's), parent_parcel_without_area (a
+    2015-16 parcel has no area) or unchanged_parcel_has_area (another unchanged parcel of
+    the household has one in 2018-19).
+  function: lsms_library.countries.Uganda._.uganda:unchanged_parcels_not_carried
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_unchanged_parcel_not_carried
+  raw_variables: [hhid, parcelID, s2aq3_1a, s2aq03_1, s2aq4, s2aq5, s2aq04, s2aq05, s2aq6, s2aq7,
+                  s2aq06, s2aq07, s2aq16, s2aq19, t0_hhid]
+  assumptions:
+    - text: >-
+        The area is missing from the release, not from the interview: an unchanged parcel's
+        size was preloaded from the last visit and the size questions were skipped.
+      basis: questionnaire
+      evidence: >-
+        2018-19/Documentation/agriculture_qx.pdf, p. 3: "PRELOAD INFORMATION FOR COL 4 TO 9
+        IF YES col 16, 19"; "2=Remained the same (>> 10)".
+    - text: >-
+        A household that fails a condition is left without an area rather than given the
+        2015-16 total or a parcel-by-parcel link.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-20, G11: unlinked parcels stay NA and are counted in a
+        warning and attrs (.coder/ledger/sweep-uganda-u15-20261220.md).
+  validated_against: >-
+    The key is on exactly the inputs' parcels that are served, none with an Area; the
+    reasons partition the inputs (tests/test_gh2126_uganda_unchanged_carry.py).
+  contents: 'Uganda/_/CONTENTS.org, "plot_features: 2018-19 unchanged parcels, the household carry built (GH #2126, U15, 2026-12-20)"'
+  since: '2026-12-22'
+
+Uganda::plantings::empty-lines-left-out:
+  waves: ['2005-06', '2009-10', '2013-14']
+  rows: 0
+  rule: >-
+    A deletion.  A line of the plot-crop roster (AGSEC4A, AGSEC4B) with no crop, no
+    planted area, no crop stand and no crop share says nothing about a planting, and
+    plantings does not serve it: 7 lines of 2005-06 visit A, 558 of 2005-06 visit B, 1,493
+    of 2009-10 visit A, 2,196 of 2009-10 visit B and 2 of 2013-14 visit B.  In 2009-10 visit B, 219 of them hold a code that the crop list does
+    not have (42 on most), which names no crop.  A line that names a crop stays, with
+    its missing answers NA.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
+  raw_variables: [HHID, parcelID, plotID, cropID, a4aq2, a4aq4, a4aq6, a4aq7, a4aq8, a4aq9,
+                  a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9, a4aq1, a4aq3, a4aq5b, a4bq1,
+                  a4bq3b, a4bq5b]
+  assumptions:
+    - text: >-
+        The line is an unused line of the form and not a planting whose answers were lost.
+        The two of 2013-14 hold only a household, a parcel and a line number.  This does
+        not hold for 2005-06 visit B: 534 of its 558 lines answer whether manure, fertilizer
+        and pesticide were used, so a planting was probably there.  Its crop, area, stand and share
+        are lost, and 332 plots have no other line.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A and AGSEC4B of 2005-06 and 2009-10 and AGSEC4B of 2013-14.
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
+Uganda::plantings::land-use-lines-left-out:
+  waves: ['2005-06', '2009-10', '2010-11', '2011-12']
+  rows: 0
+  rule: >-
+    A deletion.  The rosters of 2005-06, 2009-10 and 2010-11 also list land without a crop: natural pasture
+    (910), improved pasture (920), fallow (930), bush (940) and natural forest trees (950).
+    plantings holds land under crops and leaves these lines out: 1,792 and 1,759 in 2005-06,
+    visits A and B, 319 and 373 in 2009-10, and 529 and 457 in 2010-11.  Fallow is 4,287 of
+    these 5,229.  Plantation
+    trees (960) and other forest trees (990) stay.  13 more lines are left out by the crop as
+    written, 5 and 2 in 2005-06 and 5 and 1 in 2011-12: their code is missing, not in the
+    list or 890 "Other Crop", and the text is exactly "fallow", "under fallow", "grass",
+    "pasture" or "grazing land".  5,242 lines in all.
+  function: lsms_library.countries.Uganda._.uganda:planting_lines_left_out
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_land_use
+  raw_variables: [HHID, a4aq5a, a4aq5b, a4bq5a, a4bq5b, a4aq6, a4bq6, cropID, Crop_Other1,
+                  Crop_Other2, cropID_other]
+  assumptions:
+    - text: >-
+        The planted area is land under a crop, so fallow, pasture, bush and natural forest
+        are not part of it.  No later round has codes for them, and served here they would make the
+        planted area of three rounds a different quantity.
+      basis: modelling-choice
+      evidence: >-
+        The forms of 2009-10 and 2010-11 ask in the header of Section 4 about "all crops, including perennial
+        crops (e.g. fruits) and fallow land"; the 2010 manual gives a fallow plot
+        its own line (example, PDF p. 19), and so does the 2005-06 manual (PDF p. 52).
+    - text: >-
+        A line that names no crop by code and a use of land in writing is that use of land.
+        None of the 13 has a recorded harvest.  Two "forest" lines of 2015-16 are served:
+        "forest" can mean planted trees, which the table keeps (960, 990), so the text does
+        not say clearly that nothing was planted.  One of the two also has a harvest that was
+        sold.  Five of the six lines of 2011-12 have a planting date, always January, and five a
+        harvest line that says only "still immature".  All six say that no seed was used, so the
+        dates look filled in.  Keeping the one group and leaving out the other is a judgement.
+      basis: modelling-choice
+      evidence: Read in the released AGSEC4A, AGSEC4B, AGSEC5A, AGSEC5B and AGSEC7 files of these rounds.
+    - text: >-
+        Codes 960 "Plantation trees" and 990 "Other forest trees" are planted trees.  The code list
+        names natural forest trees apart (950), so 990 is read as other trees that a
+        household grows.  Its wording does not say "planted".  53 lines; of the 47 of
+        2009-10 and 2010-11 with an area, 45 are of an acre or less.
+      basis: modelling-choice
+      evidence: >-
+        Crop codes, 2010 agriculture manual, Annex 2 (PDF p. 31), and the same list in the
+        2009-10 manual (World Bank catalogue 1001).
+  contents: 'Uganda/_/CONTENTS.org, "The planting roster (plantings): planted area and crop share by visit (GH #2293)"'
+  since: '2026-12-24'
+
+# A recorded total is not an item.  What it holds beyond its items is served; the total is not.
+Uganda::nonfood_expenditures::health-not-itemised:
+  waves: ['2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    `Health Expenditure, Not Itemised` is the recorded total of the household's 30-day health
+    spending (code 507) minus the sum of its health items (501 to 506 and 5041), where that is
+    positive.  Amounts are purchases, own production and gifts added up.  Where the total
+    equals the items or is below them there is no such row, and the items are served as
+    recorded.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_not_itemised
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.  The 2019-20 value label says "Total expenditure on health".
+      basis: derived-from-data
+      evidence: >-
+        In 2019-20 the illness module (GSEC5, h5q12a to h5q12g) asks the same 30-day amounts for
+        each member.  Summed over the household, its total equals code 507 in 1,739 of 1,796
+        households, its transport equals 506 in 547 of 570, and its "other" equals 505 in 287
+        of 325.  507 equals the sum of 501 to 506 in 1,700 of 1,796 households, and in 1,373 of
+        1,600 in 2018-19.
+    - text: The excess of the total over the items is health spending the household could not split.
+      basis: derived-from-data
+      evidence: >-
+        GSEC5 2019-20 has "expenditures that cannot be broken down" (h5q12f_1), and GSEC15C has
+        no item for it.  It equals the excess exactly in 67 of the 73 households that have one.
+        2018-19 releases no such variable, so there the reading rests on 2019-20.
+    - text: Where the total is below its items (49 and 23 households) the items are right.
+      basis: modelling-choice
+      evidence: >-
+        In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
+        of these items are probably too high.  It asks the same items, and in 20 of those 21
+        exactly one differs: by the whole gap in 18, and twice the module's amount in 8.  So in 2019-20
+        the files do name the item; 2018-19 releases no such variables.  The amounts are served
+        as recorded in both rounds.  The items exceed the total by UGX 2,708,700 (2018-19) and
+        386,882 (2019-20).
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::health-total-not-served:
+  waves: ['2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  Code 507, the recorded total of the health items, is not served as an item:
+    beside its own parts it would count health spending twice.  What it holds beyond them is
+    served (Uganda::nonfood_expenditures::health-not-itemised).  derivation_inputs returns
+    every recorded total.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_total
+  raw_variables: [CEC02, CEC05, CEC07, CEC09]
+  assumptions:
+    - text: 507 is the total of 501 to 506.
+      basis: derived-from-data
+      evidence: See Uganda::nonfood_expenditures::health-not-itemised.
+  contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-not-itemised:
+  waves: ['2015-16', '2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    `Education Expenses, Not Itemised` is the recorded total of the household's education
+    spending over 365 days (code 606) minus the sum of its education items (601 to 605 and
+    607, and their sub-codes), where that is positive.  Amounts are purchases, own production
+    and gifts added up.  Where the total equals the items or is below them there is no such
+    row, and the items are served as recorded.  Nor is there one where the education module
+    contradicts the total (Uganda::nonfood_expenditures::education-total-contradicted).
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_not_itemised
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q15g]
+  assumptions:
+    - text: 606 is the total of the education items.
+      basis: questionnaire
+      evidence: >-
+        Uganda household questionnaires 2015-16 p. 18, 2018-19 p. 25 and 2019-20 p. 25, "Total
+        education expenses 606".
+    - text: >-
+        The excess of the total over the items is education spending.  This holds for most
+        households.  The row is not served where the module equals the items, or the total is 8
+        to 12 times the module's.  Other doubtful totals stay: in 142 served households (UGX
+        127.5 million) the total does not equal the module either.
+      basis: modelling-choice
+      evidence: >-
+        The education module (GSEC4) asks the same spending for each child, with a total.  Among
+        the households with an excess, served or not, 606 equals that total in 131 of 236
+        (2015-16), 500 of 606 (2018-19) and 73 of 90 (2019-20).  These hold 47%, 46% and 23% of the excess.
+        Much of the rest is totals with a digit too many: in 3, 17 and 3 households 606 is 8 to 12
+        times the module's total, and they hold 10%, 45% and 73% of the excess (UGX 15.6, 365.3
+        and 149.7 million; one household of 2019-20 has 122,994,000).  The items equal the module in 30,
+        35 and 6 households (UGX 2.6, 124.5 and 132.3 million), so there only the total differs.
+        Both groups are left out.
+    - text: Where the total is below its items (162, 99 and 27 households) the items are right.
+      basis: modelling-choice
+      evidence: >-
+        GSEC4 agrees with the total more often than with the items (47 against 31 of 157, 83
+        against 0 of 99, 23 against 0 of 27), so some of these items are probably too high.
+        GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 29 of
+        162, 49 of 99 and 15 of 27 households; in the others it does not single one out.  The
+        amounts are served as recorded.
+  contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-total-contradicted:
+  waves: ['2015-16', '2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  `Education Expenses, Not Itemised` is not served for a household whose
+    education module (GSEC4, h4q15g added up over its members) has an amount, and either equals
+    the household's education items (less than 1 shilling apart), or is 8 to 12 times smaller than the
+    recorded total (code 606).  The items are served as recorded.  derivation_inputs returns
+    the education rows of these 86 households, their recorded total included.
+  function: lsms_library.countries.Uganda._.uganda:total_contradicted
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_contradicted
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q15g]
+  assumptions:
+    - text: >-
+        The total is wrong, and the items are all the education spending there is, gifts
+        included.
+      basis: modelling-choice
+      evidence: >-
+        33, 46 and 7 households, UGX 18,218,500, 371,217,500 and 149,999,900.  The items equal
+        the module in 30, 35 and 6 of them.  The total is 8 to 12 times the module's in 3, 17
+        and 3 (in 0, 6 and 2 the items equal the module as well).  No household lies between 6.8
+        and 8.7 times, nor between 11.2 and 13.  In two of 2018-19 the module's total is
+        about 5 million more than the items; that part is lost too.  The module asks what the
+        household spent, so it often leaves out education received free.  One household of
+        2018-19 (4b768c5d5c20471abb7dda957b1fa202, UGX 960,000, all of it received free) is
+        therefore probably left out wrongly, and 4671909a... (260,000) possibly.  Leaving these households
+        out was approved by the maintainer on 2026-12-24; the limits (1 shilling, 8 to 12) are
+        the library's choice, and CONTENTS.org lists the households near them.
+  contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-total-not-served:
+  waves: ['2015-16', '2018-19', '2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION.  Code 606, the recorded total of the education items, is not served as an item:
+    beside its own parts it would count education spending twice.  What it holds beyond them is
+    served (Uganda::nonfood_expenditures::education-not-itemised), unless the education module
+    contradicts it (Uganda::nonfood_expenditures::education-total-contradicted).
+    derivation_inputs returns every recorded total.
+  function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_total
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05]
+  assumptions:
+    - text: 606 is the total of the education items.
+      basis: questionnaire
+      evidence: See Uganda::nonfood_expenditures::education-not-itemised.
+  contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'

@@ -1,0 +1,42 @@
+changed ids {'2013-14': 252, '2015-16': 290, '2018-19': 314, '2019-20': 280} 1136
+round    class
+2013-14  missing link added                                                    32
+         right link kept, gives the plain id to another: suffix                 6
+         wrong link dropped, one person who was not the head                   17
+         wrong link replaced                                                  197
+2015-16  follows its parent                                                   177
+         missing link added                                                    55
+         recorded link dropped, nobody known and the former head elsewhere      4
+         right link kept, gives the plain id to another: suffix                11
+         wrong link dropped, one person who was not the head                    6
+         wrong link replaced                                                   37
+2018-19  follows its parent                                                   257
+         link of the farm cover added                                          43
+         link of the farm cover added, by sex and age                           2
+         link of the farm cover added, head not confirmed                      12
+2019-20  follows its parent                                                   280
+
+difference to the first list {'2015-16': 9, '2018-19': 64, '2019-20': 43} 116
+round    why
+2015-16  gets the link: everyone of the earlier household who can be found is here, the former head too                      3
+         loses the link: nobody here is known, the former head is in another household                                       4
+         recorded link restored after excluding guests                                                                       1
+         recorded link restored because the former head remains head                                                         1
+2018-19  farm cover: all known people agree and the former head still heads it                                              43
+         farm cover: all known people agree, the former head is unconfirmed                                                 12
+         farm cover: no person numbers, resident counts, sexes and age differences agree                                     2
+         follows 2015-16: gets the link: everyone of the earlier household who can be found is here, the former head too     2
+         follows 2015-16: loses the link: nobody here is known, the former head is in another household                      4
+         follows 2015-16: recorded link restored because the former head remains head                                        1
+2019-20  follows 2018-19: farm cover: all known people agree and the former head still heads it                             28
+         follows 2018-19: farm cover: all known people agree, the former head is unconfirmed                                10
+         follows 2018-19: follows 2015-16: loses the link: nobody here is known, the former head is in another household     4
+         follows 2018-19: follows 2015-16: recorded link restored because the former head remains head                       1
+
+links to the last earlier round, before {'another household supplies more': 256, 'nobody known': 431, 'right': 17947}
+  after {'another household supplies more': 3, 'nobody known': 411, 'right': 18320} [('2010-11', '105300330702', '2011-12', '105300330702'), ('2013-14', 'H19602-04-02', '2015-16', 'H1960202'), ('2013-14', 'H29710-04-02', '2015-16', 'H2971002')]
+  that share nobody although the people are known elsewhere: before 242 after 0
+all pairs of rounds: right links gained 2531 lost 226 | of the lost, between neighbouring rounds 8 | the earlier household is now linked to another 191 | rest on one person 182
+before: ids held by a household that does not descend from the last holder 276, from the first 806; households in the roster of all eight rounds 1186
+after: ids held by a household that does not descend from the last holder 0, from the first 0; households in the roster of all eight rounds 1223
+audit pairs with one served id 259 of 260 remaining [('2011-12', '2053001705', '2013-14', 'H13205-04-02')]

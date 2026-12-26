@@ -29,6 +29,14 @@ OLD = "2018-19"
 NEW = "2021-22"
 
 
+
+def _valuation_sources(got, args):
+    """``attrs['valuation_sources']`` for Niger: flat on a ``Country`` result,
+    keyed by country on a ``Feature`` result (ruling Q-2084r-F, 2026-12-21:
+    the carrier re-attaches it keyed, as it does ``labels_unmatched``)."""
+    record = got.attrs["valuation_sources"]
+    return record["Niger"] if args else record
+
 def _row(wave, role, qty, value, *, item="fixture-grain", unit="Kg", hh="fixture-hh"):
     return (wave, "fixture-cluster", hh, item, unit, role, qty, value)
 
@@ -96,12 +104,15 @@ def _assert_old_contract(method, *args, **opts):
     module = importlib.import_module("lsms_library._food_expenditure_coverage")
     got, caught = _invoke(method, *args, **opts)
     counts = got.attrs.pop(KEY, None)
-    with patch.object(module, "_reviewed_sources", return_value={}):
+    purchases = got.attrs.pop(PURCHASE_KEY, None)
+    with patch.object(module, "_observe_expenditure", return_value={}):
         expected, old_warnings = _invoke(method, *args, **opts)
     pd.testing.assert_frame_equal(got, expected, check_exact=True)
     assert got.attrs == expected.attrs
     assert [(w.category, str(w.message)) for w in caught if w not in _coverage_warnings(caught)] == [
         (w.category, str(w.message)) for w in old_warnings]
+    if purchases is not None:
+        got.attrs[PURCHASE_KEY] = purchases
     if counts is not None:
         got.attrs[KEY] = counts
     return got, caught
@@ -109,6 +120,136 @@ def _assert_old_contract(method, *args, **opts):
 
 def _cell(df, country="Niger", wave=NEW):
     return df.attrs[KEY][country][wave]
+
+
+@pytest.mark.parametrize("rule", ["own_price", "median_price", ("own_price", "median_price")])
+def test_unknown_units_stay_in_remaining_coverage(reads, rule):
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(
+        _row(NEW, "purchased", 1, 20, unit="Unknown"),
+        _row(NEW, "produced", 50, None, unit="Unknown"),
+        _row(NEW, "purchased", 1, 7),
+        _row(NEW, "produced", 2, None),
+    )
+    for method, args in [(C("Niger").food_expenditures, ()),
+                         (F("food_expenditures"), (["Niger"],))]:
+        purchases, _ = _invoke(method, *args)
+        assert purchases.Expenditure.sum() == 27
+        got, caught = _invoke(method, *args, basis="total", valuation=rule)
+        assert got.Expenditure.sum() == 41
+        assert len(_coverage_warnings(caught)) == 1
+        counts = _cell(got)["roles"]["produced"]
+        assert counts["observed_missing_input"] == 2
+        assert counts["imputed"] == counts["remaining_unvalued"] == 1
+        assert _valuation_sources(got, args)["candidates_without_unit"] == 1
+
+
+PURCHASE_KEY = "food_purchase_coverage"
+
+
+@pytest.mark.parametrize("options", [
+    {}, {"basis": "purchased"}, {"basis": "total"},
+    {"basis": "total", "valuation": "median_price"},
+    {"basis": "total", "valuation": ("own_price", "median_price")},
+])
+def test_purchase_coverage_precedes_aggregation_and_valuation(reads, options):
+    frames, calls, _ = reads
+    # Exactly one positive purchase, a blank and a zero for A's one item.
+    # B has a gap and no bill. C paid cash without a quantity. D has only
+    # a gift. E has a value-only amount copied into both columns.
+    frames["Niger"] = _acquired(
+        _row(NEW, "purchased", 1, 20, hh="A"),
+        _row(NEW, "purchased", 2, None, hh="A", unit="Unknown"),
+        _row(NEW, "purchased", 2, 0, hh="A"),
+        _row(NEW, "purchased", 3, None, hh="B"),
+        _row(NEW, "purchased", None, 17, hh="C"),
+        _row(NEW, "inkind", 2, None, hh="D"),
+        _row(NEW, "purchased", 11, 11, hh="E", unit="Value"),
+        _row(NEW, "purchased", 5, None, hh="E", unit="VALUE"),
+        _row(NEW, "purchased", 0, None, hh="F"),
+    )
+    frames["Niger"]["Derivation"] = [
+        None, "Niger::food_acquired::rule-a+Niger::food_acquired::rule-b",
+        None, "Niger::food_acquired::rule-b", None, None, None, None, None,
+    ]
+    for method, args in [(C("Niger").food_expenditures, ()),
+                         (F("food_expenditures"), (["Niger"],))]:
+        before = calls["Niger", "food_acquired"]
+        result, caught = _invoke(method, *args, **options)
+        assert calls["Niger", "food_acquired"] == before + 1
+        assert result.xs("purchased", level="s").Expenditure.sum() == 48
+        cell = result.attrs[PURCHASE_KEY]["Niger"][NEW]
+        assert cell["result"] == "served"
+        assert cell["roles"]["purchased"] == {
+            "acquisition_rows": 8,
+            "input_blank": 4, "input_zero": 1, "positive_payments": 3,
+            "value_only": 2, "positive_quantity": 4,
+            "positive_quantity_blank": 2, "positive_quantity_zero": 1,
+            "paid_without_positive_quantity": 1,
+            "households_with_purchases": 5,
+            "households_with_purchases_and_no_payment": 2,
+            "households_with_payment": 3, "households_without_purchase_rows": 1,
+            "households_with_payment_and_gap": 1,
+            "households_with_gap_and_no_payment": 1,
+            "unidentified_household_rows": 0,
+            "gap_derivations": {"Niger::food_acquired::rule-a": 1,
+                                "Niger::food_acquired::rule-b": 2},
+        }
+        json.dumps(cell, allow_nan=False)
+        if options.get("basis") != "total":
+            assert KEY not in result.attrs
+            assert not _coverage_warnings(caught)
+        elif not options.get("valuation"):
+            assert set(_cell(result)["roles"]) == {"produced", "inkind"}
+
+
+def test_purchase_counts_no_bill_no_purchases_and_no_read(reads):
+    frames, _, _ = reads
+    frames["Niger"] = _acquired(
+        _row(OLD, "purchased", 2, None),
+        _row(NEW, "produced", 1, None),
+    )
+    frames["Mali"] = _acquired(_row(NEW, "purchased", 1, 7))
+    subset, _ = _invoke(C("Niger").food_expenditures, waves=[OLD])
+    assert subset.empty
+    assert set(subset.attrs[PURCHASE_KEY]["Niger"]) == {OLD}
+    for names in [["Niger"], ["Mali", "Niger"], ["Niger", "Mali"]]:
+        got, _ = _invoke(F("food_expenditures"), names)
+        coverage = got.attrs[PURCHASE_KEY]
+        assert set(coverage) == set(names)
+        assert coverage["Niger"][OLD]["result"] == "no_expenditure_rows"
+        old = coverage["Niger"][OLD]["roles"]["purchased"]
+        assert old["households_with_gap_and_no_payment"] == old["positive_quantity_blank"] == 1
+        new = coverage["Niger"][NEW]["roles"]["purchased"]
+        assert new["acquisition_rows"] == 0
+        assert new["households_without_purchase_rows"] == 1
+        assert KEY not in got.attrs
+
+
+def test_unknown_households_are_not_a_household_and_no_source_is_not_a_purchase():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+
+    data = _acquired(_row(NEW, "purchased", 1, None, hh=None),
+                     _row(NEW, "purchased", 1, 9, hh=None))
+    result = _purchase_counts(data)[NEW]
+    assert result["unidentified_household_rows"] == 2
+    assert result["households_with_purchases"] == 0
+    assert result["positive_quantity_blank"] == 1
+    assert _purchase_counts(data.droplevel("s")) == {}
+
+
+def test_unitless_and_currency_only_purchases_are_distinct():
+    data = _acquired(
+        _row(NEW, "purchased", 1, None, unit=None),
+        _row(NEW, "purchased", 1, None, unit=" value "),
+        _row(NEW, "purchased", 0, 15, unit="Value"),
+    )
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+    counts = _purchase_counts(data)[NEW]
+    assert counts["value_only"] == 2
+    assert counts["positive_quantity_blank"] == counts["positive_payments"] == 1
+    assert counts["paid_without_positive_quantity"] == 0
+    assert _purchase_counts(data.droplevel("u"))[NEW]["positive_quantity_blank"] == 2
 
 
 def test_country_counts_acquisitions_not_aggregate_keys(reads):
@@ -166,6 +307,8 @@ def test_default_and_explicit_purchased_do_not_disclose(reads, kwargs):
                   _row(NEW, "produced", float("inf"), None),
                   _row(NEW, "inkind", 2, None, unit="Value")], id="nonphysical"),
     pytest.param([_row(NEW, "inkind", None, 19, unit="Value")], id="money-only"),
+    pytest.param([_row(NEW, "inkind", 2, None, unit="value"),
+                  _row(NEW, "produced", 1, None, unit=" VALUE ")], id="money-spellings"),
     pytest.param([_row(NEW, "purchased", 3, None, hh="fixture-missing-purchased")],
                  id="missing-purchase"),
 ])
@@ -352,7 +495,7 @@ def test_all_missing_origin_rows_priced_after_opt_in(reads, endpoint):
         method, *args, basis="total", valuation=("own_price", "median_price"))
     assert KEY not in got.attrs and not _coverage_warnings(caught)
     assert any(isinstance(w.message, T.ValuationLadderWarning) for w in caught)
-    assert got.attrs["valuation_sources"]["own_price"] == 2
+    assert _valuation_sources(got, args)["own_price"] == 2
     assert sorted(got["Expenditure"].tolist()) == [10, 30, 40, 60, 120]
 
 
@@ -370,7 +513,7 @@ def test_input_zero_is_not_a_gap_after_opt_in(reads, endpoint, item, rung, outla
         F("food_expenditures"), (["Niger"],))
     got, caught = _assert_old_contract(method, *args, basis="total", valuation="own_price")
     assert KEY not in got.attrs
-    assert got.attrs["valuation_sources"][rung] == 1
+    assert _valuation_sources(got, args)[rung] == 1
     assert sorted(got["Expenditure"].tolist()) == outlays
     assert not _coverage_warnings(caught)
 
@@ -428,6 +571,7 @@ def test_feature_only_discloses_kept_or_valid_empty_scopes(reads, monkeypatch, r
         assert "Niger" not in str(warning.message)
     else:
         assert KEY not in out.attrs and not _coverage_warnings(w)
+    assert set(out.attrs[PURCHASE_KEY]) == {"Mali", "Burkina_Faso"}
     assert "Niger" not in out.index.get_level_values("country")
     assert any("Niger" in str(x.message) for x in w)
     if rejection == "label":
@@ -462,6 +606,9 @@ def test_period_continuation_prunes_only_rejected_waves(reads, monkeypatch, mode
     assert out["Expenditure"].tolist() == [10]
     assert out.attrs["period_unavailable"] == {"Burkina_Faso": [rejected]}
     assert set(out.attrs["period"]["Burkina_Faso"]["waves"]) == {good}
+    purchase = out.attrs[PURCHASE_KEY]["Burkina_Faso"]
+    assert rejected not in purchase
+    assert purchase[good]["roles"]["purchased"]["positive_payments"] == 1
     if mode == "rejected_gap":
         assert KEY not in out.attrs and not _coverage_warnings(w)
         return
@@ -493,6 +640,7 @@ def test_no_period_survivor_does_not_publish_unfinished_coverage(reads, monkeypa
     got, caught = _invoke(F("food_expenditures"), ["Niger"], basis="total", period="day")
     assert calls["Niger", "food_acquired"] == 1
     assert got.empty and got.attrs["period_unavailable"] == {"Niger": [NEW]}
+    assert PURCHASE_KEY not in got.attrs
     assert KEY not in got.attrs and not _coverage_warnings(caught)
 
 
@@ -674,7 +822,8 @@ def test_nigeria_cells_match_the_wave_scripts():
     root = Path(M.__file__).resolve().parent / "countries" / "Nigeria"
     cells = M._REVIEWED_SOURCES["Nigeria"]
     assert list(cells) == ["2010Q3", "2011Q1", "2012Q3", "2013Q1",
-                           "2015Q3", "2016Q1", "2018Q3", "2019Q1"]
+                           "2015Q3", "2016Q1", "2018Q3", "2019Q1",
+                           "2023Q3", "2024Q1"]
     for t, roles in cells.items():
         file = roles["produced"]["file"]
         folder, name = file.split("/Data/", 1)
@@ -688,7 +837,8 @@ def test_nigeria_cells_match_the_wave_scripts():
             assert re.search(rf"'{role}':\s*\{{'quantity': '{source['quantity_field']}'",
                              call.group(1)), (t, role)
             assert source["value_question"] == (
-                "not_asked" if folder in ("2015-16", "2018-19") else "no_released_value_field")
+                "not_asked" if folder in ("2015-16", "2018-19", "2023-24")
+                else "no_released_value_field")
 
 def test_tanzania_cells_match_the_wave_scripts():
     """Files and fields are the ones each Tanzania wave script reads."""
@@ -723,3 +873,44 @@ def test_tanzania_cells_match_the_wave_scripts():
     assert cells["2020-21"]["produced"]["file"] == [
         "2020-21/Data/hh_sec_j1.dta", "2020-21/Data/hh_sec_ja1.dta"]
     assert cells["2020-21"]["inkind"]["quantity_field"] == ["hh_j06_2", "hh_ja06_2"]
+
+
+def test_purchase_disclosure_does_not_merge_large_or_blank_ids():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+
+    def count(ids):
+        rows = pd.DataFrame(dict(i=ids, t='1', j='grain', s='purchased', u='Kg',
+                                 Quantity=1., Expenditure=[1., None, None]))
+        return _purchase_counts(rows.set_index(['i', 't', 'j', 's', 'u']))['1']
+
+    # get_level_values on a plain integer level with a missing code can
+    # lose the low bit. The two input IDs refer to different households.
+    ids = pd.Series([2**53, 2**53 + 1, None], dtype=object)
+    for case in [ids, ids.astype('Int64'), ['a', 'b', '   ']]:
+        p = count(case)
+        assert p['households_with_purchases'] == 2
+        assert p['households_with_payment_and_gap'] == 0
+        assert p['households_with_gap_and_no_payment'] == 1
+        assert p['unidentified_household_rows'] == 1
+        assert p['positive_quantity_blank'] == 2
+
+def test_inherited_coverage_cannot_replace_unavailable_evidence(reads):
+    frames, _, _ = reads
+    src = _acquired(_row(NEW, "purchased", 1, 10)).droplevel("s")
+    src.attrs.update({KEY: {"stale": True}, PURCHASE_KEY: {"stale": True}})
+    frames["Niger"] = src
+    country, _ = _invoke(C("Niger").food_expenditures)
+    feature, _ = _invoke(F("food_expenditures"), ["Niger"])
+    for result in (country, feature):
+        assert KEY not in result.attrs and PURCHASE_KEY not in result.attrs
+        assert result.Expenditure.sum() == 10
+    assert src.attrs[PURCHASE_KEY] == {"stale": True}
+
+
+def test_nonfinite_payment_does_not_cover_a_purchase():
+    from lsms_library._food_expenditure_coverage import _purchase_counts
+    data = _acquired(_row(NEW, "purchased", 1, float("inf")))
+    counts = _purchase_counts(data)[NEW]
+    assert counts["positive_payments"] == counts["households_with_payment"] == 0
+    assert counts["households_with_purchases_and_no_payment"] == 1
+    assert data.Expenditure.item() == float("inf")

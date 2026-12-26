@@ -6,11 +6,12 @@ has s16bq02 = Oui.
   s16bq03a/b                 the quantity used, and its unit: `u`
   s16bq05, s16bq07a/b        a gift or donation, its quantity and unit
   s16bq08, s16bq09a/b        a purchase, its quantity and unit
+  s16bq09c                   the CFA paid for it: Value_purchased (GH #2214), as recorded
 
 THE PURCHASE IS s16bq08 (the Stata labels of both waves; Burkina Faso's GH #1188).
-Togo 2018's script serves s16bq05 and s16bq07a under Purchased and Quantity_purchased,
-which is the gift question.  This wave reads the purchase.  So those two columns do not
-mean the same thing across Togo's waves until 2018 is corrected: see _/CONTENTS.org.
+Both waves read it: Togo 2018's script read s16bq05 and s16bq07a, the gift question, under
+Purchased and Quantity_purchased until 2026-11-13 (GH #1118), and now reads s16bq08 as
+this wave does.  See _/CONTENTS.org.
 
 The seed's crop sits in the input label, through harmonize_seed_crop.  Grain
 (t, i, input, crop, u), and the same uniqueness guard as 2018.
@@ -21,9 +22,10 @@ sys.path.append('../../_/')
 import pandas as pd
 
 import lsms_library.local_tools as tools
-from lsms_library.ehcvm import served_unit_labels
+from lsms_library.ehcvm import (derive_unknown_manure_total, served_unit_labels,
+                                stamp_unknown_manure_total)
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mapping import household_ids
+from mapping import UNKNOWN_MANURE_TOTAL_EXCEPTIONS, household_ids
 
 CROP_NA = '(not crop-specific)'
 UNIT_NA = 'Unknown'
@@ -44,9 +46,15 @@ def _units(series):
 
 src = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=False)
+s16a = get_dataframe('../Data/s16a_me_tgo2021.dta', convert_categoricals=False)
 
 applied = (codes['s16bq02'] == 1).values
 src, codes = src[applied], codes[applied]
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 is unknown where
+# one of the household's own 16A.24 amounts is the printed code 98 for corralling.  The
+# line and its unit stay; Quantity is NA and the row carries the registry key.
+blank = derive_unknown_manure_total(codes, s16a, exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
 
 label = src['s16bq01'].astype('string').str.strip()
 input_map = _table('harmonize_input')
@@ -65,10 +73,13 @@ df = pd.DataFrame({
     'Purchased': src['s16bq08'].astype('string').str.strip().map(yes_no).astype('boolean').values,
     'Quantity_purchased': pd.to_numeric(codes['s16bq09a'], errors='coerce').astype('Float64').values,
     'Unit_purchased': _units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased': pd.to_numeric(codes['s16bq09c'], errors='coerce').astype('Float64').values,
     'Received_as_gift': src['s16bq05'].astype('string').str.strip().map(yes_no).astype('boolean').values,
     'Quantity_received_as_gift': pd.to_numeric(codes['s16bq07a'], errors='coerce').astype('Float64').values,
     'Unit_received_as_gift': _units(src['s16bq07b']).values,
 }).set_index(['t', 'i', 'input', 'crop', 'u'])
+df = stamp_unknown_manure_total(df, blank, 'Togo')
 
 assert len(df) > 0, 'plot_inputs 2021-22 produced no rows'
 duplicated = df.index[df.index.duplicated()]

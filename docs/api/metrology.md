@@ -1,10 +1,105 @@
 # Metrology
 
 The [guide to prices and international units](../guide/metrology.md)
-introduces the live ladder, the Capéau–Dercon estimator and the two food
-views. To compare two saved results, use the same target DataFrame with
-each fit, or call `Metrology.compare`. The method-specific estimates stay
-separate.
+covers the live ladder, the two food views and two price estimators.
+Both default to a separate price in each observed market and period.
+HCD can also pool prices within periods and include producer sales.
+
+| Specification | `Metrology` method and saved `method` identifier | Unit equivalents |
+| --- | --- | --- |
+| Capéau–Dercon (CD) | `capeau_dercon` | Local by default, with optional fixed sharing scopes |
+| Hierarchical Capéau–Dercon (HCD) | `hierarchical_capeau_dercon` | Partial pooling across nested places and periods |
+
+To compare saved results, pass the same target DataFrame to each fit
+or call `Metrology.compare`.
+
+## Spatial prices and validation
+
+The following optional arguments to `Metrology.hierarchical_capeau_dercon`
+are illustrated in the [guide](../guide/metrology.md#pooling-prices-within-periods).
+
+| Argument | Meaning |
+| --- | --- |
+| `price_penalties` | `None` keeps prices free. Supply a positive scalar or one vector below country through market for a fixed schedule. In a vector, `None` omits that increment. Nest vectors to tune. |
+| `price_criterion` | Default `"metric_prices"` for one log error per held-out metric purchase. Choose `"masked_prices"` for one per masked cell. |
+| `price_loss` | Same choices as `loss`, which it inherits by default. |
+| `price_targets` | Optional additional cells when pooling. Supply a DataFrame of unique complete `PRICE_KEY` columns plus the intermediate `hierarchy` columns. Use `lot=1` and string labels for every other field. Use `period=t` with the default period. The same market must have one stable path in a country. |
+| `validation_quantities` | Required with `criterion="physical_quantities"`. Use an aligned Series of independent kg or L totals per purchase to tune unit penalties. Missing measurements and defined metric sizes are skipped. |
+
+For pooled prices, each block in `manifest["options"]["selection"]` has
+the unit decision and a nested `price_selection`. Each is zero-based.
+For a grid of price schedules, `price_selection["unit_choices"]` records
+the unit candidate chosen on each price fold's training groups. Read
+`price_n` as the number of local reports at this stage and `price_anchor_n`
+as the number of metric reports supporting the component. Requests add
+no evidence. They affect the catalogue, leaving the source reports intact.
+
+## Adding producer sales
+
+`Metrology.hierarchical_capeau_dercon` accepts an optional `sales` frame
+and `sale_targets` crosswalk. See the [worked example](../guide/metrology.md#using-producer-sales-with-hcd).
+Use a unique, named crop index including `t`, `i`, the crop (`j` or
+`crop`) and the chosen market. Include each transaction once.
+Both frames need the same geography definitions. Use the retail food
+stage. Sales have stage `producer`.
+
+For a sales-only CD fit use `Metrology.capeau_dercon_sales`. Joint HCD
+uses the same rule for attaching the sale role. Supply `Quantity_sold`
+and `Value_sold`. A positive answer to either records a sale. The fit
+counts and skips sales with incomplete keys. Both amounts must be
+positive to train. A missing `Unit_sold` can take the harvest row's
+`u` when it names a usable unit. The report preserves `Unit_sold` as
+recorded and marks the source in `u_source`. The crosswalk still has
+to identify the package. Harvest quantities and survey kilogram totals
+stay out of the fit.
+
+Pass a common country and currency as for purchases, or supply them in
+each source. If food uses a currency Series, include `currency` in the
+sale data.
+
+Index `sale_targets` identically to `sales`, including row order.
+
+| Field | Use |
+| --- | --- |
+| `good`, `form`, `u` | Required. Assign the food item label, comparable form and native package explicitly. A missing match excludes the row. The mapping cannot change a stated size or assign a metric definition to an unknown package. |
+| `period` | Required if the food period is a Series. Otherwise defaults to the supplied common period or the wave. |
+| `unit` | Required only when the food unit is a Series. With scalar `unit` both use that dimension. With `unit=None` infer the dimension of local packages from unambiguous eligible stated sizes across both roles within country, good, form and currency. |
+| `eligible`, `holdout` | Optional nonmissing booleans. The first replaces the crop donor screen for training only. A holdout on either side, even on an unsold harvest, excludes the whole dependency group before tuning. |
+| `group` | Required only with custom food `groups`. Use the same global labels. The default groups by country and household across waves. |
+
+Inspect `manifest["options"]["sale_reports"]` for sale counts, unit
+sources, incomplete keys and sale provenance when available. The argument
+`eligible` controls purchase training, independently of `sale_targets.eligible`.
+The flag `validate_non_donors=True` admits flagged reports from either
+role for holdout checks. Only purchases contribute to tuning.
+Joint fits match whole numeric identifiers across integer and floating
+columns. Text labels retain their spelling. With default groups, a numeric
+household ID and a text ID that would become the same label in one country
+raise an error, even on a flagged unsold harvest. Use consistent types in
+both sources or give explicit dependency groups.
+
+If `good` or `form` is missing, the sale has no matched package. An
+unmatched litre sale can stay in the crop table for a kilogram fit.
+Its report retains `Unit_sold` and `u_source`, and its holdout flag
+still applies. A matched litre package requires a litre target.
+
+`sale_gap` defaults to `"separate"` with sales. Use `"constant"` or one
+`(space, time)` penalty pair to estimate a gap. The grid in `penalties`
+tunes unit effects on **purchase** targets. The validation groups'
+sales are excluded from the fold too. Each entry of
+`manifest["options"]["selection"]` records the training counts
+`purchases` and `sales` and a `gap` dictionary. Its `status` is
+`separate`, `estimated` or `unidentified` (separate-price fallback).
+`mixed_cells` counts training cells with both stages. `log_gap` gives
+the common producer-minus-retail log coefficient when estimated.
+For a varying gap, subtract fitted log retail from log producer prices
+to recover the local gap where both are available.
+
+`price_n` and `native_n` count direct reports at that stage. Shared
+package counts and component anchors can include both stages.
+`measurements("crop_production", role="sale")` returns the sale fields
+and annotations at the original grain. The bound food views include acquisitions only.
+A saved fit contains both sets of reports.
 
 ## Supplying results from another method
 
@@ -68,8 +163,27 @@ Supply the covariance of log reference price and log equivalent in
 `price_equivalent_cov_log` when known. A missing covariance is distinct
 from zero.
 
+Two support counts are optional: `price_anchor_n` on prices and
+`factor_anchor_n` on conversions. Each counts the reports in a stated
+metric size that tie the estimate's connected component to the standard
+unit. Supply them only when your method has such components. An
+`estimated` price or a `price_equivalent_only` row then needs at least
+one, an `unanchored` or `unsupported` row has zero and an `exact` row
+leaves the count missing. A supplied column with a missing count on any
+of the other four statuses is refused: omit the whole column instead.
+A `quoted` price or a `weighed` factor accepts any anchor count
+(`price_anchor_n`, `factor_anchor_n`), or none.
+Omitted counts are stored as absent and read as missing, so a result
+without counts serves both columns all missing. To pass its served
+tables back to `Metrology.from_tables`, drop the two anchor-count
+columns too: an all-missing column counts as supplied, and is refused
+wherever a row holds one of those four statuses. The served tables also
+carry columns `from_tables` does not take (`fit_id`, `method`, `version`,
+and on conversions `anchor_price` and `anchor_price_se_log`); drop
+those as well.
+
 Counts are nonnegative integers. A quoted price or weighing requires at
-least one observation. A shared estimate can have zero observations in
+least one observation in its own count (`price_n`, `factor_n`). A shared estimate can have zero observations in
 the requested cell. Give distinct place and period labels as tuples or
 lists. Use empty tuples for definitions and absent evidence.
 
@@ -113,6 +227,8 @@ survey data. Keep the file and its copies in appropriate private storage.
       members:
         - ladder
         - capeau_dercon
+        - capeau_dercon_sales
+        - hierarchical_capeau_dercon
         - from_tables
         - save
         - open

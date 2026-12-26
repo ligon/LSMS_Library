@@ -28,6 +28,7 @@ the change.
 """
 import re
 
+import pandas as pd
 import pytest
 import yaml
 
@@ -68,9 +69,11 @@ EXPECTED_TOTALS = {
     ('Uganda', '2011-12'): 439852688.7,
     ('Uganda', '2013-14'): 537600540.0,
     ('Uganda', '2015-16'): 579731192.0,
-    ('Uganda', '2018-19'): 740118640.0,
-    ('Uganda', '2019-20'): 757048418.0,
-    ('Nigeria', '2010Q3'): 124489779.1,
+    # Without the health total (code 507), which counted its own items twice; it was
+    # 740,118,640 and 757,038,419.
+    ('Uganda', '2018-19'): 662481985.0,
+    ('Uganda', '2019-20'): 670112800.0,
+    ('Nigeria', '2010Q3'): 124489779.1,  # GH #2161: s8q4 999 served as recorded (2026-12-22)
     ('Nigeria', '2011Q1'): 264207232.0,
     ('Nigeria', '2012Q3'): 308827687.0,
     ('Nigeria', '2013Q1'): 144483313.0,
@@ -78,9 +81,25 @@ EXPECTED_TOTALS = {
     ('Nigeria', '2016Q1'): 133478140.0,
     ('Nigeria', '2018Q3'): 208182611.0,
     ('Nigeria', '2019Q1'): 248757023.0,
-    ('Togo', '2018'): 716006884.0,
+    ('Nigeria', '2023Q3'): 417956695.0,  # GH #2346: summed on the six released files
+    ('Nigeria', '2024Q1'): 502996856.0,
+    ('Togo', '2018'): 715996885.0,  # GH #2161: s09cq03 9,999 decoded (was 716,006,884)
     ('Togo', '2021-22'): 966590553.3,  # GH #1697: the sum of s09b..s09f, by oracle
+    ('Ethiopia', '2011-12'): 9090589.0,  # GH #2327: summed on the ten released files
+    ('Ethiopia', '2013-14'): 27413041.0,
+    ('Ethiopia', '2015-16'): 22820638.73,
+    ('Ethiopia', '2018-19'): 39282363.55,
+    ('Ethiopia', '2021-22'): 55903214.0,
 }
+
+#: (country, wave) -> rows whose recorded amount is 0.  Every other cell must have
+#: none.  Ethiopia (GH #2327): the released files hold these zeros, 24 beside a Yes
+#: and 7 beside an undocumented answer code.  They were not filled in by a reshape,
+#: so the exact count is pinned: one more is a fabricated zero, one fewer a lost row.
+#: Nigeria (GH #2346): each is beside a Yes, as in Ethiopia.
+RECORDED_ZEROS = {('Ethiopia', '2011-12'): 8, ('Ethiopia', '2013-14'): 23,
+                  ('Nigeria', '2010Q3'): 22, ('Nigeria', '2011Q1'): 34,
+                  ('Nigeria', '2012Q3'): 12, ('Nigeria', '2013Q1'): 10}
 
 
 # ---------------------------------------------------------------------------
@@ -103,10 +122,15 @@ def test_canonical_schema_exists():
     assert cols['Expenditure'].get('monetary') is True
     assert cols['Expenditure'].get('type') == 'float'
     # RecallWindow is optional: a survey with one window has nothing to
-    # disambiguate.  It must NOT become required -- that would break Uganda
-    # and Nigeria, whose modules do not record it.
+    # disambiguate.
     assert cols['RecallWindow'].get('optional') is True
     assert not cols['RecallWindow'].get('required')
+
+
+@pytest.mark.parametrize('country', sorted(DECLARERS))
+def test_declarer_states_its_window(country):
+    """An amount without its window cannot be compared with another country's."""
+    assert DECLARERS[country].get('RecallWindow') == 'str', country
 
 
 def test_registered_in_index_info():
@@ -157,22 +181,52 @@ def test_no_market_level_declared(country):
 # Data tier -- skips when a country cannot be built
 # ---------------------------------------------------------------------------
 
+class _ByCountry(dict):
+    """``make(country)``, run when a test first asks for that country and kept.
+
+    A cold build counts against the time limit of the test that asks for it.
+    One fixture that builds every country puts them all in the first test's.
+    """
+
+    def __init__(self, make):
+        super().__init__()
+        self._make = make
+
+    def __missing__(self, country):
+        self[country] = made = self._make(country)
+        return made
+
+
 @pytest.fixture(scope='module')
 def built():
+    """``built(country)``: its table, or the error its build raised; built once."""
     from lsms_library.country import Country
-    out = {}
-    for country in sorted(DECLARERS):
+
+    def make(country):
         try:
-            out[country] = Country(country).nonfood_expenditures()
+            return Country(country).nonfood_expenditures()
         except Exception as exc:                               # pragma: no cover
-            out[country] = exc
-    return out
+            return exc
+    return _ByCountry(make).__getitem__
+
+
+#: Uganda's 365-day section, without the education total (code 606) that repeats its items.
+UGANDA_12_MONTHS = {
+    '2005-06': 1585791105.0,
+    '2009-10': 2209121934.0,
+    '2010-11': 2350988995.0,
+    '2011-12': 2526830650.0,
+    '2013-14': 3354672075.0,
+    '2015-16': 3921320102.0,
+    '2018-19': 4180628668.0,
+    '2019-20': 4093583730.0,
+}
 
 
 def _frame(built, country):
-    got = built.get(country)
+    got = built(country)
     if got is None or isinstance(got, Exception):               # pragma: no cover
-        pytest.skip(f'{country}/{TABLE} could not be built: {got!r}')
+        pytest.skip(f'{country}/{TABLE} could not be built: {type(got).__name__}')
     return got
 
 
@@ -180,19 +234,21 @@ def _frame(built, country):
 @pytest.mark.requires_s3
 def test_delivered_shape_is_long(built, country):
     df = _frame(built, country)
-    assert 'j' in (df.index.names or []), (
-        f'{country}/{TABLE} has no `j` level: {df.index.names}.  A wide '
+    levels = list(df.index.names or [])
+    columns = sorted(df.columns)
+    assert 'j' in levels, (
+        f'{country}/{TABLE} has no `j` level: {levels}.  A wide '
         f'item-by-household matrix cannot take labels=, cannot be currency-'
         f'converted per item, and cannot be stacked with the other '
         f'declarers (GH #817).')
-    assert 'm' not in (df.index.names or []), (
+    assert 'm' not in levels, (
         f'{country}/{TABLE} bakes `m` into the index; it is added on demand '
         f'by `market=`.')
-    assert 'Expenditure' in df.columns, sorted(df.columns)
-    extra = set(df.columns) - {'Expenditure', 'RecallWindow'}
+    assert 'Expenditure' in columns
+    extra = set(columns) - {'Expenditure', 'RecallWindow', 'Answer', 'Derivation'}
     assert not extra, (
         f'{country}/{TABLE} carries {len(extra)} column(s) beyond the '
-        f'canonical two: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
+        f'canonical ones: {sorted(extra)[:8]}.  Item names as COLUMNS is the '
         f'wide shape coming back.')
 
 
@@ -212,18 +268,26 @@ def test_no_fabricated_zeros(built, country):
     row of s09b..s09f passes the gate `q02 == 1`, and
     `tests/test_togo_nonfood_expenditures.py` pins that all 108,445 of them
     reach the API.  Collapsing those to 0 would be the same mistake in the
-    other direction.
+    other direction.  In Ethiopia and Nigeria a NaN row can also be an unanswered item
+    (their `_/data_scheme.yml`), which is no more a 0 than Togo's is.
+
+    A zero the survey itself recorded is allowed where `RECORDED_ZEROS` counts it.
     """
     df = _frame(built, country)
     e = df['Expenditure']
-    assert e.notna().any(), (
+    any_amount = bool(e.notna().any())
+    assert any_amount, (
         f'{country}/{TABLE}: Expenditure is 100% NaN.')
-    assert not (e == 0).any(), (
-        f'{country}/{TABLE}: {int((e == 0).sum())} rows have an Expenditure '
-        f'of exactly 0.  Those are the zeros the pivot used to fabricate for '
-        f'every (household, item) pair the survey never recorded.')
-    assert not (e < 0).any(), (
-        f'{country}/{TABLE}: {int((e < 0).sum())} rows have a negative '
+    zeros = e[(e == 0).fillna(False)].groupby(level='t').size().to_dict()
+    recorded = {w: n for (c, w), n in RECORDED_ZEROS.items() if c == country}
+    assert zeros == recorded, (
+        f'{country}/{TABLE}: rows with an Expenditure of exactly 0, by wave: '
+        f'{zeros}; the survey recorded {recorded}.  Any other zero is what the '
+        f'pivot used to fabricate for every (household, item) pair the survey '
+        f'never recorded.')
+    negative = int((e < 0).sum())
+    assert negative == 0, (
+        f'{country}/{TABLE}: {negative} rows have a negative '
         f'Expenditure.')
 
 
@@ -232,6 +296,8 @@ def test_no_fabricated_zeros(built, country):
 def test_reshaping_moved_no_money(built, country):
     """Per-wave totals, measured identical before and after the #817 reshape."""
     df = _frame(built, country)
+    if country == 'Uganda':   # the 365-day section came later; see test_uganda_windows
+        df = df[df['RecallWindow'] == '30 days']
     expected = {w: v for (c, w), v in EXPECTED_TOTALS.items() if c == country}
     if not expected:                                            # pragma: no cover
         pytest.skip(f'no pinned totals for {country}')
@@ -246,20 +312,179 @@ def test_reshaping_moved_no_money(built, country):
 
 
 @pytest.mark.requires_s3
+def test_uganda_windows(built):
+    """The two sections, each with the window its heading states, and no item in both."""
+    df = _frame(built, 'Uganda')
+    got = df.groupby(['RecallWindow', 't'])['Expenditure'].sum()
+    want = {('30 days', w): v for (c, w), v in EXPECTED_TOTALS.items() if c == 'Uganda'}
+    want.update({('12 months', w): v for w, v in UGANDA_12_MONTHS.items()})
+    assert set(got.index) == set(want)
+    for key, value in want.items():
+        assert abs(float(got[key]) - value) < 0.5, (key, float(got[key]), value)
+    items = df.reset_index()
+    windows = items.groupby(items['j'].astype(str))['RecallWindow'].nunique()
+    assert windows.max() == 1, windows[windows > 1]
+
+
+def test_what_a_total_holds_beyond_its_items():
+    from lsms_library.countries.Uganda._.uganda import derive_not_itemised
+    rows = pd.DataFrame(
+        [('equal', 1, 30.), ('equal', 2, 12.), ('equal', 9, 42.),
+         ('above', 1, 30.), ('above', 9, 50.),
+         ('no-items', 9, 7.),
+         ('below', 1, 30.), ('below', 9, 10.),
+         ('no-total', 1, 30.), ('no-total', 9, None),
+         ('other-item', 5, 99.), ('other-item', 9, 4.)],
+        columns=['h', 'item', 'amount'])
+    got = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1, 2))
+    assert got.to_dict() == {'above': 20., 'no-items': 7., 'other-item': 4.}
+
+
+def test_a_total_the_member_questions_contradict_leaves_nothing():
+    from lsms_library.countries.Uganda._.uganda import derive_not_itemised
+    # household: (items, recorded total, total of the member questions)
+    said = {'agrees-with-total': (100., 1000., 1000.), 'no-module': (100., 1000., None),
+            'module-zero': (100., 1000., 0.), 'neither': (100., 700., 300.),
+            'below-8': (100., 799., 102.), 'above-12': (100., 1300., 104.),
+            'items-agree': (100., 130., 100.), 'ten-times': (90., 1000., 105.)}
+    rows = pd.DataFrame([(h, c, v) for h, (items, total, _) in said.items()
+                         for c, v in ((1, items), (9, total))], columns=['h', 'item', 'amount'])
+    module = pd.Series({h: m for h, (_, _, m) in said.items()}, dtype='float64')
+    served = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1,), module)
+    left = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1,), module, contradicted=True)
+    assert left.to_dict() == {'items-agree': 30., 'ten-times': 910.}
+    assert set(served.index) == set(said) - set(left.index)
+
+
+#: Households whose education total is contradicted, and what it holds beyond the items.
+UGANDA_CONTRADICTED = {'2015-16': (33, 18_218_500), '2018-19': (46, 371_217_500),
+                       '2019-20': (7, 149_999_900)}
+
+
+#: The items a recorded total adds up, by group: (code of the total, labels, rounds).
+UGANDA_TOTALS = {
+    'health': (507, {'Consultation Fees', 'Medicines', 'Hospital/Clinic Charges',
+                     'Traditional Doctors Fees/Medicines', 'Other Health/Medical Care',
+                     'Transport to and From Health Facility'}, ('2018-19', '2019-20')),
+    'education': (606, {'School Fees Including PTA', 'School Fees', 'Registration Fees',
+                        'Exam Fees', 'Boarding and Lodging', 'School Uniform',
+                        'Books and School Supplies', 'Other Educational Expenses', 'Day Care',
+                        'Travel to and From School'}, ('2015-16', '2018-19', '2019-20')),
+}
+REST = {'health': 'Health Expenditure, Not Itemised',
+        'education': 'Education Expenses, Not Itemised'}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('group, wave', [
+    (g, w) for g, (_, _, waves) in UGANDA_TOTALS.items() for w in waves])
+def test_uganda_totals_are_counted_once(built, group, wave):
+    """A household's items add up to its recorded total, or to more, never to less."""
+    import lsms_library as ll
+    code, items, _ = UGANDA_TOTALS[group]
+    df = _frame(built, 'Uganda')
+    df = df[df.index.get_level_values('t') == wave]
+    uga = ll.Country('Uganda')
+    recorded = uga.derivation_inputs(
+        f'Uganda::nonfood_expenditures::{group}-total-not-served', wave=wave)
+    values = [c for c in recorded if c in ('CEC05', 'CEC07', 'CEC09', 'CED03', 'CED04',
+                                           'CED05', 'h15dq3', 'h15dq4', 'h15dq5')]
+    item = [c for c in recorded if c in ('CEC02', 'CED02', 'itmcd')]
+    assert (recorded[item[0]] == code).all()
+    total = (recorded[values].sum(axis=1).groupby(level='i').sum().loc[lambda s: s > 0])
+
+    j = df.index.get_level_values('j')
+    served = df[j.isin(items | {REST[group]})].groupby(level='i')['Expenditure'].sum()
+    assert not set(total.index) - set(served.index), 'a household lost its spending'
+    short = (total - served.reindex(total.index)).loc[lambda s: s > 0.5]
+    if group == 'education':   # the member questions contradict these totals
+        left = uga.derivation_inputs(
+            'Uganda::nonfood_expenditures::education-total-contradicted', wave=wave)
+        assert set(short.index) == set(left.index.get_level_values('i'))
+        assert (len(short), short.sum()) == UGANDA_CONTRADICTED[wave]
+    else:
+        assert short.empty
+
+    rest = df[j == REST[group]]
+    key = f'Uganda::nonfood_expenditures::{group}-not-itemised'
+    assert len(rest) and rest['Derivation'].eq(key).fillna(False).all()
+    assert df.loc[~j.isin(REST.values()), 'Derivation'].isna().all()
+    households = rest.index.get_level_values('i')
+    assert (served[households] - total[households]).abs().max() < 0.5
+    inputs = uga.derivation_inputs(key, wave=wave)
+    assert set(inputs.index.get_level_values('i')) == set(households)
+
+
+@pytest.mark.requires_s3
+def test_uganda_2005_health_codes_keep_their_names(built):
+    """506 is "combined (health + medical care)" and 509 is "others" in the 2005-06 file."""
+    df = _frame(built, 'Uganda').reset_index()
+    df = df[df['t'] == '2005-06'].astype({'j': str})
+    got = df.groupby('j')['Expenditure'].agg(['size', 'sum'])
+    assert got.loc['Health Expenditure, Not Itemised'].tolist() == [51, 1_439_600]
+    assert got.loc['Other Health/Medical Care'].tolist() == [485, 4_031_400]
+
+
+#: Rows and UGX of single items, from the released files.  A round total does not notice two
+#: items that have exchanged their names.
+UGANDA_365_ITEMS = {
+    ('2005-06', 'Mattresses'): (519, 21_400_900),                       # 404
+    ('2005-06', 'Blankets'): (639, 11_497_200),                         # 405
+    ('2005-06', 'Education Expenses, Not Itemised'): (73, 56_006_560),  # 610
+    ('2011-12', 'Boarding and Lodging'): (152, 125_141_100),            # 602 and 6022
+    ('2011-12', 'School Uniform'): (1567, 68_473_359),                  # 603 and 6033
+    ('2018-19', "Men's Clothing, New"): (1160, 84_925_000),             # 2011
+    ('2018-19', "Men's Clothing, Second Hand"): (1096, 31_727_300),     # 2012
+    ('2018-19', "Women's Clothing, New"): (1309, 96_648_909),           # 2021
+    ('2018-19', "Women's Clothing, Second Hand"): (1310, 37_969_000),   # 2022
+    ('2018-19', "Children's Clothing, New"): (1169, 70_347_800),        # 2031
+    ('2018-19', "Children's Clothing, Second Hand"): (1537, 46_739_700),  # 2032
+    ('2018-19', 'Bed Sheets'): (1270, 29_704_400),                      # 3031
+    ('2018-19', 'Curtains, etc'): (328, 8_146_200),                     # 303
+    ('2019-20', 'Boarding and Lodging'): (168, 127_656_000),            # 6021
+    ('2019-20', 'School Uniform'): (1428, 84_316_200),                  # 6031
+}
+
+
+@pytest.mark.requires_s3
+def test_uganda_365_day_items_keep_their_names(built):
+    df = _frame(built, 'Uganda').reset_index()
+    got = df.astype({'j': str}).groupby(['t', 'j'])['Expenditure'].agg(['size', 'sum'])
+    assert {k: tuple(got.loc[k]) for k in UGANDA_365_ITEMS} == UGANDA_365_ITEMS
+
+
+@pytest.mark.requires_s3
+def test_uganda_motorcycle_taxi_fares_are_not_repairs(built):
+    """Code 4651 is fares in 2019-20 (repairs are 4624 there) and repairs in 2018-19."""
+    df = _frame(built, 'Uganda').reset_index()
+    got = df.astype({'j': str}).groupby(['t', 'j'])['Expenditure'].agg(['size', 'sum'])
+    fares = 'Public Transport (Bodaboda/Bicycle)'
+    repairs = 'Maintenance/Repair (Vehicles, Motorcycles, Bicycles)'
+    # 4651 (1,343 households) and 465 (47), 9 of them with both.
+    assert got.loc[('2019-20', fares)].tolist() == [1381, 21_638_500 + 814_900]
+    assert got.loc[('2019-20', repairs)].tolist() == [493, 15_839_900]
+    assert got.loc[('2018-19', repairs)].tolist() == [519, 16_355_600]
+    assert ('2018-19', fares) not in got.index
+
+
+@pytest.mark.requires_s3
 def test_feature_assembles_across_declarers():
     """The point of the whole exercise: one table, three countries, one column."""
     import lsms_library as ll
     try:
         f = ll.Feature(TABLE)(sorted(DECLARERS))
     except Exception as exc:                                    # pragma: no cover
-        pytest.skip(f'Feature({TABLE!r}) could not be built: {exc!r}')
-    assert 'country' in (f.index.names or []), f.index.names
-    for level in ('t', 'i', 'j'):
-        assert level in f.index.names, (level, f.index.names)
-    assert 'Expenditure' in f.columns
+        pytest.skip(f'Feature({TABLE!r}) could not be built: {type(exc).__name__}')
+    levels, columns = list(f.index.names or []), list(f.columns)
+    for level in ('country', 't', 'i', 'j'):
+        assert level in levels, (level, levels)
+    assert 'Expenditure' in columns
     got = set(f.index.get_level_values('country'))
     assert got == set(DECLARERS), sorted(got)
     # Every country contributes real numbers -- the pre-#817 union-of-columns
     # assembly gave Expenditure entirely NaN for the two wide countries.
     per_country = f.groupby('country')['Expenditure'].count()
-    assert (per_country > 0).all(), per_country.to_dict()
+    counts = per_country.to_dict()
+    assert all(n > 0 for n in counts.values()), counts
+    unstated = int(f['RecallWindow'].isna().sum())
+    assert unstated == 0, f'{unstated} rows do not say over what window'

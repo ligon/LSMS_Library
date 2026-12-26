@@ -100,7 +100,9 @@ lsms_library/countries/*/var/*
 !lsms_library/countries/*/_/central_american_fct*.csv
 !lsms_library/countries/*/*/_/food_label.csv
 !lsms_library/countries/*/*/_/ihs3_conversions.csv
+!lsms_library/countries/*/*/_/kg_factor_items.csv
 !lsms_library/countries/Panama/_/unittable.csv
+!lsms_library/countries/Uganda/_/evidence/household_links.csv
 
 # Other ignored patterns
 .coder-session/
@@ -117,3 +119,8 @@ bench/results/
 # global *.csv ignore above; .coder/ itself is not ignored so this works).
 !.coder/coverage/latest.csv
 !.coder/coverage/blessed.csv
+# The PACKAGE copy of the journal is generated and never committed (GH #2093):
+# `make package-snapshot` stages it before a build, and pyproject's explicit
+# `include` packages it although it is ignored.  (*.csv above already ignores
+# it; it is listed so that nobody negates it into a second tracked copy.)
+lsms_library/coverage_snapshot.csv

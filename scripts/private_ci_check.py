@@ -6,7 +6,12 @@ from other processes running as the same user (ledger #1294, sections 3-4).
 
 Public output is a fixed stage label and exit status, plus three opt-in
 classes: numeric JUnit counts (--junit), checked-in test file/function
-locators (--public-test-failures), and, for the Windows script build only,
+locators (--public-test-failures; GH #2145 adds, per failing case, the line
+in that checked-in file where it failed and the exception's class name, each
+published only when validated against the checked-in source: a line number
+within the blob, a builtin exception or a class the revision's Python
+sources define; and the ten slowest tests, by the same file/function
+locators, in whole seconds), and, for the Windows script build only,
 pin results (--public-pins, GH #1716; ledger 1294 addendum). A pin line
 repeats an entry of the workflow's own EXPECT variable, which is checked in
 and already public, and adds two things about the child's RESULT line for
@@ -22,6 +27,14 @@ Linux in any case, never copied from the Windows log.
 Only a decimal row count and a 12-digit hex digest are read from the child,
 and only from a line that matches windows_build_check.py's RESULT format in
 full, exactly once per pinned table.
+
+--public-shard-receipt (ledger ci-split-validation) publishes one more thing:
+which checked-in test files this shard of the PR suite ran, and how many tests
+that was out of the whole collection, and which files skipped themselves at
+collection and so ran nowhere, and how many tests each file skipped.  File names are published only when the
+tested commit holds them; everything else is an integer or a SHA.  It also
+goes to the step output ``receipt_K`` for the gate job.  A child that
+succeeds without a valid receipt is a failure, and a fixed phrase says why.
 
 The separate --private-uganda-windows-pins mode never accepts caller-owned
 child argv or the public EXPECT value. It runs only the reviewed Windows
@@ -47,9 +60,15 @@ _STAGES = ("data-prebuild", "data-tests", "windows-script-build")
 _MAX_XML_BYTES = 16 * 1024 * 1024
 _MAX_SOURCE_BYTES = 1024 * 1024
 _MAX_PUBLIC_LOCATIONS = 32
-_PUBLIC_TEST_PATH = re.compile(r"tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py")
+_PUBLIC_TEST_PATH = re.compile(r"tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_-]+\.py")
 _PUBLIC_NAME = re.compile(r"test[A-Za-z0-9_]*")
 _CLASSNAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+# GH #2145: an exception's (possibly module-qualified) class name as pytest
+# prints it, read from the private JUnit text only to be validated.
+_EXCEPTION_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}(?:\.[A-Za-z_][A-Za-z0-9_]{0,127}){0,15}")
+_MAX_EXCEPTION_LOOKUPS = 8
+_JUNIT_SECONDS = re.compile(r"[0-9]{1,6}(?:\.[0-9]{1,9})?")
+_SLOWEST_TESTS = 10
 # GH #1716 pins: EXPECT="Country:table=rows:digest,..." and the child's line
 # f"RESULT {spec} rows=... cols=... waves=... digest={digest:012x} ({secs:.0f}s)".
 _PIN_STAGE = "windows-script-build"
@@ -59,18 +78,25 @@ _PIN_DIGEST = re.compile(r"[0-9a-f]{12}")
 _PIN_RESULT = re.compile(r"RESULT (?P<spec>\S{1,129}) rows=(?P<rows>[0-9]{1,9}) cols=[0-9]{1,6} "
                          r"waves=[0-9]{1,4} digest=(?P<digest>[0-9a-f]{12}) \([0-9]{1,7}s\)")
 _MAX_PINS = 16
+# Shard receipt written by scripts/pr_data_shards.py.
+_MAX_RECEIPT_BYTES = 256 * 1024
+# A diagnostic may give up on a slow runner; a call that decides the shard may not.
+_RECEIPT_GIT_SECONDS = 60
+_SHARD_CONFIG = ".github/pr_data_shards.json"
+_RECEIPT_COUNTS = ("shard", "shards", "tests", "executed", "marked_skips", "all_files", "all_tests")
+_RUNNER_FILES = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
 _MAX_PIN_LINE = 4096
 _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
-# Later Uganda default-label generation. Existing workflow EXPECT stays
-# public and is only used by the historical --public-pins mode.
+# Both complete Uganda comparisons include the panel identifiers (#2425).
+# Only the historical --public-pins mode accepts an EXPECT value.
 _PRIVATE_WINDOWS_FLAG = "--private-uganda-windows-pins"
-_PRIVATE_ASSET_REFERENCE = "LSMS_UGANDA_ASSETS_WINDOWS_V2"
+_PRIVATE_WINDOWS_REFERENCE = "LSMS_UGANDA_WINDOWS_V3"
 _PRIVATE_WINDOWS_ROWS = {"Uganda:shocks": 14557, "Uganda:assets": 116808}
-# Public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
+# Superseded public shocks comparator: GH #1917 moved it from 14459:e5ccef565a6d to
 # 14547:0be66a3b9f14 (every reported shock, with Experienced), then to
 # 14557:7daa8b5f99c6 (one membership rule, Month, Derivation); the
 # measurements are in ci.yml.
-_SHOCKS_REFERENCE = "7daa8b5f99c6"
+_OLD_SHOCKS_REFERENCE = "7daa8b5f99c6"
 _OLD_ASSETS_REFERENCE = "9202ed542a14"
 _PRIVATE_RESULT = re.compile(
     rb"PRIVATE_RESULT (?P<spec>Uganda:(?:shocks|assets)) rows=(?P<rows>[0-9]{1,9}) "
@@ -122,20 +148,43 @@ def _junit_counts(path: Path) -> dict[str, int] | None:
         return None
 
 
-def _git(root: Path, *args: str) -> bytes | None:
+def _junit_collection_skips(path: Path) -> list[str] | None:
+    """Dotted names of the files JUnit records as skipped at collection.
+
+    pytest writes one test case for such a file although it holds no test.  The
+    case has an empty class name; a real test's is never empty.
+    """
+    root = _junit_root(path)
+    if root is None:
+        return None
+    return [case.get("name", "") for case in root.iter("testcase")
+            if not case.get("classname")
+            and any(skip.get("message") == "collection skipped" for skip in case.findall("skipped"))]
+
+
+def _junit_skips(path: Path) -> int | None:
+    """Cases JUnit records as skipped, without the expected failures (xfail)."""
+    root = _junit_root(path)
+    if root is None:
+        return None
+    return sum(any(skip.get("type") != "pytest.xfail" for skip in case.findall("skipped"))
+               for case in root.iter("testcase"))
+
+
+def _git(root: Path, *args: str, timeout: int = 2) -> bytes | None:
     """Read local Git metadata without hooks, output forwarding or network."""
     try:
         result = subprocess.run(
             ["git", "--no-optional-locks", "-c", "core.fsmonitor=false",
              "-C", str(root), *args], stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2, check=False)
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=False)
         return result.stdout if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         return None
 
 
 def _source_head(root: Path) -> str | None:
-    raw = _git(root, "rev-parse", "--verify", "HEAD^{commit}")
+    raw = _git(root, "rev-parse", "--verify", "HEAD^{commit}", timeout=_RECEIPT_GIT_SECONDS)
     if raw is None:
         return None
     value = raw.decode("ascii", errors="replace").strip()
@@ -144,6 +193,12 @@ def _source_head(root: Path) -> str | None:
 
 def _checked_in_tests(root: Path, revision: str, path: str):
     """Only regular committed test blobs supply printable names, never imports."""
+    source = _checked_in_source(root, revision, path)
+    return None if source is None else source[0]
+
+
+def _checked_in_source(root: Path, revision: str, path: str):
+    """``(declared test names, line count)`` of a regular committed test blob."""
     if not _PUBLIC_TEST_PATH.fullmatch(path) or len(path) > 240:
         return None
     entry = _git(root, "ls-tree", "-z", revision, "--", path)
@@ -180,7 +235,123 @@ def _checked_in_tests(root: Path, revision: str, path: str):
             elif isinstance(item, ast.ClassDef):
                 collect(item.body, (*classes, item.name))
     collect(module.body)
-    return declared
+    return declared, content.count(b"\n") + (0 if content.endswith(b"\n") else 1)
+
+
+#: pytest's own outcome for ``pytest.fail`` / ``pytest.raises`` / pytest-timeout.
+_PYTEST_FAILURES = frozenset({"Failed"})
+
+
+def _known_exception(name: str) -> bool:
+    """A builtin exception, pytest's ``Failed``, or ``module.Name`` of the
+    standard library (imported here, never from the checkout)."""
+    import builtins
+    import importlib
+    module, _, bare = name.rpartition(".")
+    if bare in _PYTEST_FAILURES and module.split(".")[0] in ("", "_pytest", "pytest"):
+        return True
+    if not module:
+        value = getattr(builtins, bare, None)
+    elif module.split(".")[0] in getattr(sys, "stdlib_module_names", ()):
+        try:
+            value = getattr(importlib.import_module(module), bare, None)
+        except Exception:                               # noqa: BLE001
+            return False
+    else:
+        return False
+    return isinstance(value, type) and issubclass(value, BaseException)
+
+
+def _defined_class(root: Path, revision: str, name: str) -> bool:
+    """Whether the revision's checked-in Python sources define class *name*."""
+    pattern = rf"^[[:space:]]*class[[:space:]]+{name}[[:space:]]*[(:]"
+    return _git(root, "grep", "-q", "-E", pattern, revision, "--", "*.py") is not None
+
+
+def _failure_line(text: str, path: str, n_lines: int) -> int | None:
+    """The deepest frame of the checked-in test file in a private trace: a
+    line number, checked against the blob's length, and nothing else."""
+    found = re.findall(r"(?:^|[/\\])" + re.escape(path) + r":([0-9]{1,7}):", text, re.M)
+    line = int(found[-1]) if found else None
+    return line if line is not None and 1 <= line <= n_lines else None
+
+
+def _failure_exception_name(node) -> str | None:
+    """The failing exception's (dotted) class name as pytest printed it, unvalidated.
+
+    Long tracebacks end with ``path:line: Name``; ``--tb=short`` traces give it
+    at the head of the last ``E`` block; otherwise the JUnit ``message`` leads
+    with ``Name:``.  Only a bare identifier survives (validated by the caller).
+    """
+    text = node.text or ""
+    candidates = re.findall(r"^\S+:[0-9]{1,7}: ([^\s:]+)$", text, re.M)
+    if not candidates:
+        blocks = re.split(r"^\S+:[0-9]{1,7}: in \S+$", text, flags=re.M)
+        head = re.search(r"^E +([^\s:]+)(?::|$)", blocks[-1], re.M)
+        candidates = [head.group(1)] if head else []
+    if not candidates:
+        head = re.match(r"([^\s:]+)(?::|$)", node.get("message", ""))
+        candidates = [head.group(1)] if head else []
+    name = candidates[-1] if candidates else None
+    if name is None or len(name) > 512 or not _EXCEPTION_NAME.fullmatch(name):
+        return None
+    return name
+
+
+def _checked_in_place(case, root: Path, revision: str | None, cache: dict) -> tuple[str, str] | None:
+    """``(file, function)`` of a JUnit case, only as the revision declares them.
+
+    The parameter ID is cut off first.  ``cache`` holds the sources already
+    read, at most ``_MAX_PUBLIC_LOCATIONS`` of them.
+    """
+    name = case.get("name", "").partition("[")[0]
+    classname = case.get("classname", "")
+    file = case.get("file")
+    if not (revision is not None and re.fullmatch(r"[0-9a-f]{40}", revision)
+            and len(name) <= 128 and _PUBLIC_NAME.fullmatch(name)
+            and len(classname) <= 512
+            and (not classname or _CLASSNAME.fullmatch(classname))
+            and (file is None or (len(file) <= 240 and _PUBLIC_TEST_PATH.fullmatch(file)))):
+        return None
+    components = classname.split(".") if classname else []
+    candidates = ([file] if file is not None else [
+        "/".join(components[:i]) + ".py" for i in range(1, min(len(components), 16) + 1)
+        if components[i - 1].startswith("test_")])
+    for candidate in candidates:
+        if not _PUBLIC_TEST_PATH.fullmatch(candidate):
+            continue
+        module = candidate[:-3].split("/")
+        if components and components[:len(module)] != module:
+            continue
+        classes = tuple(components[len(module):]) if components else ()
+        if candidate not in cache and len(cache) < _MAX_PUBLIC_LOCATIONS:
+            cache[candidate] = _checked_in_source(root, revision, candidate)
+        if (classes, name) in (cache.get(candidate) or ((), 0))[0]:
+            return candidate, name
+    return None
+
+
+def _junit_slowest(path: Path, root: Path, revision: str | None) -> list[tuple[int, str]]:
+    """``(whole seconds, file::function)`` of the slowest tests, slowest first.
+
+    A test's time is that of its slowest case, set-up included, because
+    ``--timeout`` limits each case.  Tests under one second are left out.  The
+    name passes the check a failure's name passes; all tests that do not pass it
+    share one ``(unnamed)`` line, so a slow one is still seen.
+    """
+    document = _junit_root(path)
+    if document is None:
+        return []
+    timed = [(float(case.get("time")), number, case)
+             for number, case in enumerate(document.iter("testcase"))
+             if _JUNIT_SECONDS.fullmatch(case.get("time", ""))]
+    cache, slowest = {}, {}
+    for seconds, _, case in sorted(timed, key=lambda item: (-item[0], item[1])):
+        if seconds < 1 or len(slowest) == _SLOWEST_TESTS:
+            break
+        place = _checked_in_place(case, root, revision, cache)
+        slowest.setdefault("(unnamed)" if place is None else "::".join(place), int(seconds))
+    return [(seconds, name) for name, seconds in slowest.items()]
 
 
 def _junit_failure_locations(path: Path, root: Path, revision: str | None):
@@ -189,46 +360,149 @@ def _junit_failure_locations(path: Path, root: Path, revision: str | None):
     Parameter IDs, classnames and all XML text are lookup inputs only. Missing,
     ambiguous, dynamic, oversized or uncommitted identities are count-only.
     """
+    report = _junit_failure_report(path, root, revision)
+    return None if report is None else report[:2]
+
+
+def _junit_failure_report(path: Path, root: Path, revision: str | None):
+    """``(locations, unmapped, details)``: :func:`_junit_failure_locations` plus,
+    per mapped failing case, ``(outcome, file, function, line, exception)``
+    counts (GH #2145).  ``line`` is a number within the checked-in blob,
+    ``exception`` a builtin exception or a class the revision's Python sources
+    define, ``None`` otherwise; the trace and message are lookup inputs only.
+    """
     document = _junit_root(path)
     if document is None:
         return None
-    cache, locations = {}, {}
+    cache, locations, details, exceptions = {}, {}, {}, {}
     unmapped = {"failures": 0, "errors": 0}
     for case in document.iter("testcase"):
         outcome = "errors" if case.find("error") is not None else (
             "failures" if case.find("failure") is not None else None)
         if outcome is None:
             continue
-        matched = None
-        name = case.get("name", "").partition("[")[0]
-        classname = case.get("classname", "")
-        file = case.get("file")
-        if (revision is not None and re.fullmatch(r"[0-9a-f]{40}", revision)
-                and len(name) <= 128 and _PUBLIC_NAME.fullmatch(name)
-                and len(classname) <= 512
-                and (not classname or _CLASSNAME.fullmatch(classname))
-                and (file is None or (len(file) <= 240 and _PUBLIC_TEST_PATH.fullmatch(file)))):
-            components = classname.split(".") if classname else []
-            candidates = ([file] if file is not None else [
-                "/".join(components[:i]) + ".py" for i in range(1, min(len(components), 16) + 1)
-                if components[i - 1].startswith("test_")])
-            for candidate in candidates:
-                if not _PUBLIC_TEST_PATH.fullmatch(candidate):
-                    continue
-                module = candidate[:-3].split("/")
-                if components and components[:len(module)] != module:
-                    continue
-                classes = tuple(components[len(module):]) if components else ()
-                if candidate not in cache and len(cache) < _MAX_PUBLIC_LOCATIONS:
-                    cache[candidate] = _checked_in_tests(root, revision, candidate)
-                if (classes, name) in (cache.get(candidate) or ()):
-                    matched = (outcome, candidate, name)
-                    break
+        place = _checked_in_place(case, root, revision, cache)
+        matched = None if place is None else (outcome, *place)
         if matched is None or (matched not in locations and len(locations) >= _MAX_PUBLIC_LOCATIONS):
             unmapped[outcome] += 1
         else:
             locations[matched] = locations.get(matched, 0) + 1
-    return locations, unmapped
+            node = case.find("error" if outcome == "errors" else "failure")
+            line = _failure_line(node.text or "", matched[1], cache[matched[1]][1])
+            exception = _failure_exception_name(node)
+            if exception is not None and not _known_exception(exception):
+                bare = exception.rpartition(".")[2]
+                if bare not in exceptions and len(exceptions) < _MAX_EXCEPTION_LOOKUPS:
+                    exceptions[bare] = _defined_class(root, revision, bare)
+                exception = exception if exceptions.get(bare) else None
+            if exception is not None:
+                exception = exception.rpartition(".")[2]
+            key = (*matched, line, exception)
+            if key in details or len(details) < _MAX_PUBLIC_LOCATIONS:
+                details[key] = details.get(key, 0) + 1
+    return locations, unmapped, details
+
+
+def _shard_config(root: Path, revision: str) -> dict:
+    return json.loads(_git(root, "show", f"{revision}:{_SHARD_CONFIG}", timeout=_RECEIPT_GIT_SECONDS) or b"{}")
+
+
+def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
+                   skipped_cases, skips_seen) -> dict | str:
+    """The child's receipt, rebuilt from validated values only.
+
+    A refusal is a fixed phrase: it is printed, so it never quotes the receipt.
+    A failed build is named only as the tested commit's configuration spells it.
+
+    ``executed`` must equal the wrapper's own count of JUnit test cases, so a
+    receipt cannot claim tests the JUnit file does not show.  The one kind of
+    case that is no test, a file skipped at collection (``skipped_cases``), is
+    counted apart, and must name exactly the files the receipt names.  The
+    receipt's skips per file must add up to JUnit's (``skips_seen``).
+    """
+    try:
+        if revision is None:
+            return "tested commit unknown"
+        if counts is None or skipped_cases is None or skips_seen is None:
+            return "no JUnit counts"
+        if path.is_symlink() or not path.is_file():
+            return "none written"       # e.g. the workers collected different suites
+        if path.stat().st_size > _MAX_RECEIPT_BYTES:
+            return "malformed"
+        record = json.loads(path.read_text(encoding="ascii"))
+        if set(record) != {*_RECEIPT_COUNTS, "files", "collection_skips", "skips", "all_names",
+                           "failed_builds"}:
+            return "malformed"
+        if any(type(record[key]) is not int or not 0 <= record[key] < 10**7
+               for key in _RECEIPT_COUNTS):
+            return "malformed"
+        files, skips = record["files"], record["collection_skips"]
+        for names in (files, skips):
+            if (type(names) is not list or any(type(name) is not str for name in names)
+                    or names != sorted(set(names))):
+                return "malformed"
+        if (set(files) & set(skips) or type(record["all_names"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", record["all_names"])):
+            return "malformed"
+        per_file = record["skips"]
+        if type(per_file) is not dict or not set(per_file) <= set(files) or any(
+                type(pair) is not list or [type(n) for n in pair] != [int, int]
+                or not 0 < pair[0] <= pair[1] < 10**7 for pair in per_file.values()):
+            return "malformed"
+        if failed := record["failed_builds"]:
+            declared = {need for needs in _shard_config(root, revision)["builds"].values() for need in needs}
+            if type(failed) is not list or failed != sorted(set(failed)) or not set(failed) <= declared:
+                return "malformed"
+            return "build failed: " + ", ".join(failed)
+        tree = _git(root, "ls-tree", "-r", "-z", "--name-only", revision, "--", "tests",
+                    timeout=_RECEIPT_GIT_SECONDS)
+        committed = set((tree or b"").decode("utf-8", errors="replace").split("\0"))
+        if any(len(name) > 240 or not _PUBLIC_TEST_PATH.fullmatch(name) or name not in committed
+               for name in files + skips):
+            return "a file name is not publishable"
+        if sorted(skipped_cases) != sorted(name[:-3].replace("/", ".") for name in skips):
+            return "files skipped at collection differ from JUnit"
+        if counts["tests"] - len(skipped_cases) != record["executed"]:
+            return "executed tests differ from JUnit"
+        if (sum(pair[0] for pair in per_file.values()) + record["marked_skips"]
+                != skips_seen - len(skipped_cases)):
+            return "skipped tests differ from JUnit"
+    except (OSError, LookupError, ValueError, TypeError, AttributeError, RecursionError):
+        return "malformed"
+    return {"merge": revision, **{key: record[key] for key in _RECEIPT_COUNTS},
+            "all_names": record["all_names"], "collection_skips": skips,
+            "skips": dict(sorted(per_file.items())), "files": files}
+
+
+def _undeclared_skips(receipt: dict, root: Path) -> list[str]:
+    """Files that skipped more than the tested commit's configuration allows."""
+    rules = _shard_config(root, receipt["merge"]).get("skips", {})
+    over = []
+    for name, (skipped, total) in receipt["skips"].items():
+        rule = rules.get(name, {})
+        allowed = total - rule["run"] if "run" in rule else rule.get("most", 0)
+        if skipped > allowed:
+            line = {"run": total - skipped} if "run" in rule else {"most": skipped}
+            over.append(f"shard file {name} skipped {skipped} of {total} tests while running, "
+                        f"{max(allowed, 0)} allowed. If it needs a table, add that to \"builds\" in "
+                        f"{_SHARD_CONFIG}; if the skip is intended, put this under \"skips\" there: "
+                        f"{json.dumps(name)}: {json.dumps({**line, 'why': 'the reason'})}")
+    return over
+
+
+def _publish_receipt(receipt: dict) -> list[str]:
+    """Hand the receipt to the gate job and describe it in the public log."""
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="ascii") as stream:
+            stream.write(f"receipt_{receipt['shard']}={json.dumps(receipt, separators=(',', ':'))}\n")
+    return [f"shard {receipt['shard']}/{receipt['shards']} files={len(receipt['files'])} "
+            f"tests={receipt['tests']} executed={receipt['executed']} of the full collection "
+            f"files={receipt['all_files']} tests={receipt['all_tests']}",
+            f"shard skips by a skip or skipif mark: {receipt['marked_skips']}",
+            *(f"shard file {name} skipped {skipped} of {total} tests, as declared"
+              for name, (skipped, total) in receipt["skips"].items()),
+            *(f"shard file skipped at collection, not run: {name}" for name in receipt["collection_skips"]),
+            *(f"shard file {name}" for name in receipt["files"])]
 
 
 def _expected_pins(text: str) -> dict[str, tuple[int, str]] | None:
@@ -291,13 +565,18 @@ def _pin_results(log: Path, expect: str):
 
 
 def _private_windows_expect(env):
-    """The later asset reference is mandatory, exact-format and not legacy."""
-    asset = env.get(_PRIVATE_ASSET_REFERENCE, "")
-    if not _PIN_DIGEST.fullmatch(asset) or asset == _OLD_ASSETS_REFERENCE:
+    """Require the paired post-#2425 shock and asset references before a build."""
+    pair = env.get(_PRIVATE_WINDOWS_REFERENCE, "").split(":")
+    if len(pair) != 3 or pair[0] != "2425":
+        return None
+    _, shocks, assets = pair
+    if (not _PIN_DIGEST.fullmatch(shocks) or not _PIN_DIGEST.fullmatch(assets)
+            or shocks == assets or shocks == _OLD_SHOCKS_REFERENCE
+            or assets == _OLD_ASSETS_REFERENCE):
         return None
     return {
-        spec: (rows, asset if spec == "Uganda:assets" else _SHOCKS_REFERENCE)
-        for spec, rows in _PRIVATE_WINDOWS_ROWS.items()
+        "Uganda:shocks": (_PRIVATE_WINDOWS_ROWS["Uganda:shocks"], shocks),
+        "Uganda:assets": (_PRIVATE_WINDOWS_ROWS["Uganda:assets"], assets),
     }
 
 
@@ -375,6 +654,10 @@ def main(argv: list[str] | None = None) -> int:
     wants_junit = False
     wants_locations = False
     diagnostics = None
+    slowest = []
+    wants_receipt = False
+    receipt = "wrapper stopped early"
+    undeclared = []
     wants_pins = False
     pins = None
     wants_private_windows = False
@@ -385,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument("--stage", required=True, choices=_STAGES)
         parser.add_argument("--junit", metavar="FILENAME")
         parser.add_argument("--public-test-failures", action="store_true")
+        parser.add_argument("--public-shard-receipt", action="store_true")
         pin_mode = parser.add_mutually_exclusive_group()
         pin_mode.add_argument("--public-pins", action="store_true")
         pin_mode.add_argument(_PRIVATE_WINDOWS_FLAG, action="store_true")
@@ -396,7 +680,8 @@ def main(argv: list[str] | None = None) -> int:
             command = command[1:]
         wants_private_windows = args.private_uganda_windows_pins
         if wants_private_windows:
-            if stage != _PIN_STAGE or command or args.junit is not None or args.public_test_failures:
+            if stage != _PIN_STAGE or command or args.junit is not None or args.public_test_failures \
+                    or args.public_shard_receipt:
                 raise ValueError("private Windows mode owns a fixed command and report")
             status, private_windows = _run_private_windows()
             return _report_private_windows(stage, status, private_windows)
@@ -409,6 +694,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.public_pins and stage != _PIN_STAGE:
             raise ValueError("public pins belong to the Windows script build")
         wants_pins = args.public_pins
+        if args.public_shard_receipt and (stage != "data-tests" or not wants_junit):
+            raise ValueError("a shard receipt belongs to the data tests and requires JUnit")
+        wants_receipt = args.public_shard_receipt
+        if any("{receipt}" in arg for arg in command) != wants_receipt:
+            raise ValueError("receipt placeholder and --public-shard-receipt go together")
         if wants_junit and (Path(args.junit).name != args.junit
                             or args.junit in ("", ".", "..")
                             or "/" in args.junit or "\\" in args.junit):
@@ -416,7 +706,7 @@ def main(argv: list[str] | None = None) -> int:
         if not wants_junit and any("{junit}" in arg for arg in command):
             raise ValueError("JUnit placeholder requires --junit")
         source_root = Path(__file__).resolve().parents[1]
-        source_head = _source_head(source_root) if wants_locations else None
+        source_head = _source_head(source_root) if wants_locations or wants_receipt else None
         # One private directory contains both streams and optional XML. Never
         # forward child output, even on startup/parse/cleanup failures (§4).
         with tempfile.TemporaryDirectory(prefix="lsms-private-ci-") as private:
@@ -426,11 +716,17 @@ def main(argv: list[str] | None = None) -> int:
             junit = private_dir / args.junit if wants_junit else None
             if junit is not None:
                 command = [arg.replace("{junit}", str(junit)) for arg in command]
+            child_env = None
+            if wants_receipt:
+                command = [arg.replace("{receipt}", str(private_dir / "receipt.json")) for arg in command]
+                # This job has step outputs that the gate publishes. Test code
+                # must not reach them, so the child gets no runner files.
+                child_env = {k: v for k, v in os.environ.items() if k not in _RUNNER_FILES}
             with (private_dir / "output.log").open("xb") as output:
                 if os.name == "posix":
                     os.fchmod(output.fileno(), 0o600)
                 result = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT,
-                                        stdin=subprocess.DEVNULL, check=False)
+                                        stdin=subprocess.DEVNULL, check=False, env=child_env)
             status = _exit_status(result.returncode)
             if wants_pins:
                 pins = _pin_results(private_dir / "output.log", os.environ.get("EXPECT", ""))
@@ -439,7 +735,14 @@ def main(argv: list[str] | None = None) -> int:
                     junit.chmod(0o600)
                 counts = _junit_counts(junit)
                 if wants_locations:
-                    diagnostics = _junit_failure_locations(junit, source_root, source_head)
+                    diagnostics = _junit_failure_report(junit, source_root, source_head)
+            if wants_receipt:
+                receipt = _shard_receipt(private_dir / "receipt.json", source_root, source_head, counts,
+                                         _junit_collection_skips(junit), _junit_skips(junit))
+                if isinstance(receipt, dict):
+                    undeclared = _undeclared_skips(receipt, source_root)
+            if wants_locations:         # last: it decides nothing
+                slowest = _junit_slowest(junit, source_root, source_head)
     except KeyboardInterrupt:
         status = 130
     except Exception:
@@ -454,11 +757,34 @@ def main(argv: list[str] | None = None) -> int:
     elif wants_junit:
         summary.append("junit unavailable")
     if diagnostics is not None:
-        locations, unmapped = diagnostics
+        locations, unmapped, details = diagnostics
         for (outcome, path, function), count in sorted(locations.items()):
             summary.append(f"junit {outcome} {path}::{function} count={count}")
+        # GH #2145: where in the checked-in file, and which exception class.
+        for (outcome, path, function, line, exception), count in sorted(
+                details.items(), key=lambda item: tuple(map(str, item[0]))):
+            if line is not None or exception is not None:
+                summary.append(f"junit {outcome} {path}::{function} line={line or '?'} "
+                               f"exception={exception or '?'} count={count}")
         summary.append("junit unmapped " + " ".join(f"{key}={value}" for key, value in unmapped.items()))
-    print("\n".join(summary))
+    shard_lines = []
+    if wants_receipt:
+        try:
+            if undeclared:
+                receipt = f"undeclared skips, see {_SHARD_CONFIG}"
+            if isinstance(receipt, dict):
+                shard_lines = _publish_receipt(receipt)
+        except OSError:
+            receipt = "step output not writable"
+        if isinstance(receipt, str):
+            if status == 0:
+                status = 1
+                summary[0] = f"private-ci-check stage={stage} exit={status}"
+            # In the summary, so that the public annotation below carries it.
+            summary += [f"shard receipt unavailable: {receipt}", *undeclared]
+    # Not in the summary: the public annotation below is about failures.
+    slow_lines = [f"junit slowest {seconds}s {name}" for seconds, name in slowest]
+    print("\n".join(summary + slow_lines + shard_lines))
     if (wants_locations and stage == "data-tests" and status != 0
             and os.environ.get("GITHUB_ACTIONS") == "true"):
         # The check metadata gets exactly the existing public lines, not child

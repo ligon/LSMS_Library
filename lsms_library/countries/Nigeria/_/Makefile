@@ -49,6 +49,9 @@ $(VAR_DIR)/food_acquired.parquet: food_acquired.py $(food_acquired_parquet)
 ../2018-19/_/food_acquired.parquet: ../2018-19/_/food_acquired.py
 	(cd ../2018-19/_; python food_acquired.py)
 
+../2023-24/_/food_acquired.parquet: ../2023-24/_/food_acquired.py
+	(cd ../2023-24/_; python food_acquired.py)
+
 # GH #1840: the opt-in source view has one physical W4 producer for both
 # logical visits. Wave still requests the legacy in-tree target spelling.
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2018-19/_/food_own_gift_7d.parquet: ../2018-19/_/food_own_gift_7d.py
@@ -92,6 +95,9 @@ $(VAR_DIR)/nonfood_expenditures.parquet: nonfood_expenditures.py $(nonfood_expen
 
 ../2018-19/_/nonfood_expenditures.parquet: ../2018-19/_/nonfood_expenditures.py
 	(cd ../2018-19/_; python nonfood_expenditures.py)
+
+../2023-24/_/nonfood_expenditures.parquet: ../2023-24/_/nonfood_expenditures.py
+	(cd ../2023-24/_; python nonfood_expenditures.py)
 
 
 household_roster = $(shell find $(rounds) -name household_roster.py)

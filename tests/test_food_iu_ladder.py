@@ -39,6 +39,89 @@ def test_definition_and_standard_error(label, unit, scale):
     assert result["iu_rung"] == "metric"
 
 
+# Issue 2035: Burkina Faso EMC 2014's codebook spellings, the labels it serves
+# for them, and Malawi's bare English other-specify answers.
+NAMED_FRACTIONS = [
+    ("demi kg", "kg", .5), ("Demi-Kg", "kg", .5),
+    ("quart de kg", "kg", .25), ("Quart-Kg", "kg", .25),
+    ("demi litre", "L", .5), ("Demi-Litre", "L", .5),
+    ("quart de litre", "L", .25), ("Quart-Litre", "L", .25),
+    ("Half Kg", "kg", .5), ("Quarter Kg", "kg", .25), ("Half Liter", "L", .5),
+]
+
+
+@pytest.mark.parametrize("label,unit,scale", NAMED_FRACTIONS)
+def test_a_named_fraction_of_a_metric_unit_is_an_exact_size(label, unit, scale):
+    assert explicit_unit(label) == (unit, scale)
+    assert explicit_unit(f"  {label.upper()} ") == (unit, scale)
+    # Repeated inner spaces collapse too (PR 2171 review: no test held this).
+    assert explicit_unit(label.replace(" ", "   ")) == (unit, scale)
+    result = annotate_food(food([label, label], [4, 0])).reset_index()
+    np.testing.assert_allclose(result["Quantity_iu"], [4 * scale, 0])
+    assert result["iu"].tolist() == [unit] * 2
+    assert result["Quantity_iu_se"].tolist() == [0, 0]
+    assert result["iu_source"].tolist() == ["exact"] * 2
+    assert result["iu_rung"].tolist() == ["metric"] * 2
+
+
+def test_named_fractions_keep_the_reports_and_stay_out_of_the_kg_modes():
+    # EMC 2014: three passage-1 blocks with a unit, a later passage without.
+    index = pd.MultiIndex.from_tuples([
+        ("2014", "h1", "Riz", "Demi-Kg", "purchased", 1),
+        ("2014", "h1", "Riz", "Demi-Kg", "purchased", 2),
+        ("2014", "h1", "Huile", "Quart-Litre", "produced", 1),
+        ("2014", "h2", "Sucre", "Quart-Kg", "inkind", 1),
+        ("2014", "h2", "Lait", "Demi-Litre", "purchased", 1),
+        ("2014", "h2", "Riz", "Unknown", "purchased", 3),
+    ], names=["t", "i", "j", "u", "s", "visit"])
+    native = pd.DataFrame({"Quantity": [3., 0., 2., 1., 4., np.nan],
+                           "Expenditure": [450., np.nan, np.nan, np.nan, 800., 300.]},
+                          index=index)
+    result = annotate_food(native)
+    assert result.index.equals(native.index)
+    pd.testing.assert_frame_equal(result[native.columns], native)
+    np.testing.assert_allclose(result["Quantity_iu"], [1.5, 0, .5, .25, 2, np.nan])
+    assert result["iu"].tolist()[:5] == ["kg", "kg", "L", "kg", "L"]
+    assert result["iu_source"].tolist() == ["exact"] * 5 + ["unsupported"]
+    # The shared kg vocabulary is untouched (KNOWN_METRIC and its parser).
+    for label, _, _ in NAMED_FRACTIONS:
+        assert label.lower() not in T.KNOWN_METRIC
+        assert T._parse_explicit_metric(label) is None
+
+
+def test_senegal_quarter_and_half_litre_read_as_stated_litres():
+    # The lookup has no country scope. Senegal's EHCVM codes 565 and 566 serve
+    # these spellings, size-free (2026-12-18: +4,650 reports under units='iu').
+    from lsms_library.local_tools import df_from_orgfile
+    from lsms_library.paths import countries_root
+
+    u = df_from_orgfile(countries_root() / "Senegal" / "_" / "categorical_mapping.org",
+                        name="u").set_index("Original Label")["Preferred Label"]
+    assert u["565. Quart de litre"] == "Quart de litre"
+    assert u["566. Démi litre"] == "Demi-litre"
+    assert explicit_unit("Quart de litre") == ("L", .25)
+    assert explicit_unit("Demi-litre") == ("L", .5)
+    # A sized container (GH #1224's "<unit> (<Size>)") is not a stated size.
+    for sized in ("Quart de litre (Petit)", "Demi-litre (Grand)"):
+        assert explicit_unit(sized) is None
+
+
+def test_a_named_fraction_anchors_a_capeau_dercon_fit():
+    from lsms_library.metrology import Metrology
+
+    data = pd.DataFrame(dict(
+        t="2014", i=range(6), j="Riz", s="purchased", v="A", Quantity=1.,
+        u=["Demi-Kg"] * 3 + ["Sachet"] * 3, Expenditure=[250.] * 3 + [100.] * 3,
+    )).set_index(["t", "i", "j", "u", "s", "v"])
+    fit = Metrology.capeau_dercon(data, country="Burkina_Faso", currency="XOF")
+    price = fit.prices().iloc[0]
+    assert (price.unit, price.price_status) == ("kg", "estimated")
+    assert price.price == pytest.approx(500)
+    k = fit.conversions().set_index("u")
+    assert (k.loc["Demi-Kg", "factor_status"], k.loc["Demi-Kg", "factor"]) == ("exact", .5)
+    assert k.loc["Sachet", "price_equivalent"] == pytest.approx(.2)
+
+
 @pytest.mark.parametrize("label", [
     "Packet (1/4 L or 1/4 kg)", "above 1 kg", "Jar (1 - 2 L)", "1/0 kg",
     "2x500g", "500 g x 2", "100. Kg", "1 kg or 2 kg", "0 ml", "basket",
@@ -56,6 +139,12 @@ def test_definition_and_standard_error(label, unit, scale):
     "two500ml", "deux500g", "upto2L", "atleast5kg", "morethan5kg",
     "plusde1kg", "moinsde2kg", "around500g", "min2 kg", "up to5 kg",
     "-2 kg", "1 kg/L", "kg or 1 L", "less than 1 litre", "ton", None, pd.NA,
+    # Issue 2035: a partial container or a sized local measure is not a
+    # named fraction of a metric unit, whatever word it shares with one.
+    "Demi-Yorouba", "Quart-Yorouba", "demi yoruba", "demi baguette", "half bottle",
+    "quarter bag", "Half Loaf", "Litre (Quart)", "Kg (Demi)", "demi sac de 50 kg",
+    "half kg or more", "2 half kg", "demi-kg x 2", "quart de litre ou plus",
+    "half of 1 kg", "Half Kg packet of 2", "quarter-kg bag (2 kg)",
 ])
 def test_an_ambiguous_or_absent_size_is_not_an_exact_conversion(label):
     assert explicit_unit(label) is None

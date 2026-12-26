@@ -65,6 +65,9 @@ dropped = df.attrs.get('labels_unavailable')   # None, or list of countries
 - *missing curation* (no food-label table, or column absent) → `LabelUnavailableError` → degradable by Feature.
 - *malformed table* (present but no `'Preferred Label'` key column) → **plain `KeyError`**: a genuine defect, must surface loudly.
 - *misuse* (table has no `j` level to relabel) → **plain `KeyError`**.
+  A table whose `j` is spelled by a declared `level_aliases` entry (`crop` on
+  `crop_production` / `plot_inputs`) is not misuse: it is relabelled on that
+  level under this same contract (GH #1964, ruling 2026-12-21).
 
 Do **not** convert the malformed-table or no-`j` cases to
 `LabelUnavailableError` to make a cross-country call "go green" — that would

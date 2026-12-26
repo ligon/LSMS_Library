@@ -29,16 +29,20 @@ Use the dictionary form to target other mapped columns or index levels.
 | `waves=` | all | subset of waves; defaults to all available |
 | `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
-| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
+| `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
+| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'`; `crop_expenditures` | choose the live ladder or the reports in a [saved fit](metrology.md); on `crop_expenditures`, prices or unit sizes from a fit |
 | `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` (with `basis='total'`) | value produced / in-kind rows: `'own_price'`, `'median_price'`, or a tuple applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices, leaving out a sale priced more than 10x away from other sellers' unless its neighbours' prices support it ([how](feature.md#crop-uses-are-valued-at-sale-prices-that-have-been-compared)) |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
+| `holdout=` | `crop_disposition` with `valuation=`, `crop_expenditures` | households whose sales (or purchases) price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+| `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |
 
 `market=` depends on the table's unit. On a **household** table (one with an
 `i` level) `m` replaces `v`, inserted after `t`, and its label comes from
@@ -133,7 +137,8 @@ units : {'kgvalue', 'kgprice', 'unitvalue', 'unitprice'}, optional
     dropped and counted in
     ``attrs['price_rows_dropped']`` as ``currency`` and
     ``unknown``, GH #1129 / #1068),
-    ``'kgprice'`` (reported Price × kg_factor),
+    ``'kgprice'`` (reported ``Price / kg_per_unit``, where
+    ``kg_per_unit`` is kilograms per native unit),
     ``'unitprice'`` (reported Price as-is).
     ``food_acquired.Price`` is whatever the source
     recorded; in some countries (Uganda, measured:
@@ -288,14 +293,13 @@ period : {'day', 'week', 'month', 'year'}, optional
     convert (pass them as ``waves=``); ``Feature`` drops
     only the unknown waves, with one warning and
     ``attrs['period_unavailable']``.  The conversion is
-    recorded on ``attrs['period']``, which also discloses,
-    per wave, how many households the served
-    ``food_acquired`` ``visit`` level shows asked FEWER
-    times than declared and the understatement that
-    implies (``shortfall``; the exposure is still one
-    constant per wave, option A, @ligon 2026-10-20) --
-    an upper bound, since a food-row count understates
-    the asks: a visit with no purchases has no rows.
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
     GH #851; see ``docs/guide/recall.md``.
     ``food_prices`` refuses it: a price is not a flow.
 ```
@@ -376,14 +380,13 @@ period : {'day', 'week', 'month', 'year'}, optional
     convert (pass them as ``waves=``); ``Feature`` drops
     only the unknown waves, with one warning and
     ``attrs['period_unavailable']``.  The conversion is
-    recorded on ``attrs['period']``, which also discloses,
-    per wave, how many households the served
-    ``food_acquired`` ``visit`` level shows asked FEWER
-    times than declared and the understatement that
-    implies (``shortfall``; the exposure is still one
-    constant per wave, option A, @ligon 2026-10-20) --
-    an upper bound, since a food-row count understates
-    the asks: a visit with no purchases has no rows.
+    recorded on ``attrs['period']``. Where ``food_acquired``
+    retains visits, ``shortfall`` counts households with
+    fewer visits carrying a finite, nonzero value than
+    declared. It uses all acquisition sources, even for
+    purchases alone. A visit with only a gift value counts
+    for expenditure. A visit with no qualifying value can
+    look missed. The proxy never changes the exposure.
     GH #851; see ``docs/guide/recall.md``.
     ``food_prices`` refuses it: a price is not a flow.
 currency : {'index', 'column'}, optional
@@ -404,22 +407,127 @@ numeraire : str, optional
     blank cell, yields ``NA`` with a warning.  See
     :func:`lsms_library.conversion.convert`.
 
+Purchase coverage (GH #1985)
+----------------------------
+For every basis, count purchase evidence on the input
+acquisitions before filtering or grouping. Inspect a
+Country or Feature result with
+``p = df.attrs['food_purchase_coverage'][country][wave]``
+and ``r = p['roles']['purchased']``. For example, divide
+``r['households_with_payment_and_gap']`` by
+``r['households_with_payment']`` when the latter is positive
+to find the share of paying households with partial bills.
+These counts describe the amounts in food_acquired. They
+can include earlier estimates. Check Derivation where
+available before using a payment as independent evidence.
+
+``input_blank`` and ``input_zero`` count all such purchase
+amounts. A gap requires a positive finite quantity with
+one of those amounts, counted by ``positive_quantity_blank``
+or ``positive_quantity_zero``. A missing unit can still
+have a quantity. Money-only ``Value`` rows count separately
+under ``value_only``. A positive payment counts even if
+the quantity is missing. ``gap_derivations`` tallies each
+producer rule recorded on a gap, so counts can overlap.
+
+``households_with_gap_and_no_payment`` counts households
+with a gap and no positive purchase payment. See also
+``households_with_purchases_and_no_payment`` and
+``households_without_purchase_rows``. Household counts use
+known IDs in the wave's acquisitions. They exclude anyone
+absent from those inputs. An accepted wave can have
+``p['result'] == 'no_expenditure_rows'`` even with evidence
+of purchases. This report changes no payments.
+
+Purchase-gap valuation (GH #2147)
+---------------------------------
+``valuation='purchase_gap_median'`` is opt-in and works under
+either basis. It values a purchased acquisition with a
+positive finite quantity, an identified unit and a blank or
+zero amount at the median unit price that at least three
+other households paid for the same food, unit and wave. It
+tries the cluster ``v``, then ``District`` (keyed with its
+``Region``) and ``Region`` where ``cluster_features``
+carries them, then the country. Above the cluster a cell
+pools the survey's passes and components. The rung runs
+on ``v`` and the national step, with a warning, only
+where the country declares no ``cluster_features`` or a
+source file it needs is not held (``FileNotFoundError``).
+Any other failure to build ``cluster_features`` raises
+(GH #2157), including a source that cannot be fetched
+(offline, for instance) and a failing script behind a
+table built by one (its ``make`` subprocess raises
+``CalledProcessError``).
+Every step needs the three households, the national one
+included; a gap that no step serves stays unvalued. A gap
+whose quantity Site Q flags as implausibly high or low is
+also left unvalued, and counted per tail in
+``attrs['valuation_sources']``
+(``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+A purchase whose quantity Site Q flags, amounts estimated
+from other households, flagged quantities, withheld values
+and filled amounts never serve as prices.  Since 2026-12-20
+the non-purchase rungs ``median_price`` and ``own_price``
+use the same donor rule (GH #2084), and
+``attrs['valuation_prior_donors']`` counts what they
+withheld.  Since 2026-12-21 they also leave a produced or
+gifted acquisition unvalued when Site Q flags its own
+quantity, and count it per tail in
+``attrs['valuation_sources']``
+(``candidates_quantity_implausibly_high`` and ``_low``)
+and ``attrs['valuation_withheld_candidates']``.
+Accuracy is measured on EHCVM rounds only (Burkina Faso,
+Mali, Niger), through this rung with a fifth of households
+held out: about 76% of cluster prices, 64% of district, 58%
+of region and 45% of national ones fall within x1.25 of the
+held-out purchase's own price.
+
+Such a result carries ``Filled_v``, ``Filled_District``,
+``Filled_Region`` and ``Filled_national``: the part of each
+row's ``Expenditure`` filled at that step, 0 elsewhere.
+``Expenditure - Filled_national`` drops the national fills.
+Subtracting every ``Filled_`` column gives the amount the
+call returns without this rung (0, up to float rounding of
+about 1e-10 under ``period='year'``, for a row that exists
+only because of a fill). The columns follow ``period=``,
+``labels=`` and ``numeraire=``. Without the rung no such
+column appears. ``attrs['valuation_purchase_gaps']`` gives
+rows and amounts per step, and each wave's purchase
+coverage gains an ``after_valuation`` block counting fills,
+the gaps left blank for their quantity, and the households
+whose gaps are all filled.
+``attrs['derivations']`` lists
+``::food_expenditures::purchase-gap-median`` on these calls
+only; ``derivation_inputs`` of that key returns the rows
+filled in this process, or in one wave with ``wave=``.
+
 Total-basis coverage (GH #828)
 ------------------------------
 Explicit ``basis='total'`` keeps all available values. In a
 reviewed wave (the registry in
 ``lsms_library/_food_expenditure_coverage.py``), a gap is a
-positive physical quantity of own
-production or gifts whose input value was missing and is
-still missing after any requested valuation. If any such
+positive finite quantity of own production or gifts,
+excluding value-only rows, whose input value was missing
+and remains so after any requested valuation. A quantity
+can be positive even when its unit is unknown. If any such
 gap remains in the accepted scopes of a ``Country`` or
 ``Feature`` call, it emits one
 ``lsms_library.errors.FoodExpenditureCoverageWarning`` and adds
 ``attrs['food_expenditure_coverage'][country][wave]``. The
 report includes the accepted, reviewed observations from
 that call, even those with no gap. Without a remaining gap
-the call adds neither the attr nor the warning. Totals and
-pricing are unchanged.
+the call adds neither the attr nor the warning.
+
+Both price rules require a positive finite quantity and
+an identified unit for the purchase and the recipient.
+A blank or missing unit, ``Unknown``, ``Manquant``, ``---``
+and ``Value`` cannot establish a match. Reported payments
+remain available. In a valued Country result,
+``attrs['valuation_sources']`` counts unvalued inputs
+without a usable quantity (``candidates_without_quantity``).
+Among rows with a usable quantity, it counts exclusions
+for unit alone in ``candidates_without_unit`` and
+``purchases_without_unit``.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
 reviewed source and counts of acquisition rows,
@@ -521,6 +629,14 @@ age_cuts : tuple of positive numbers, optional
     compact labels ``00-03``, ``04-08``, …, ``51+``.
     Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are
     allowed and trigger explicit ``[lo, hi)`` labels.
+
+A member whose age is unknown is in no bucket and not in
+``log HSize``.  ``attrs['unknown_age_members']`` counts them by
+country and wave, an ``UnknownAgeWarning`` says so, and
+:func:`lsms_library.unknown_age_audit.unknown_age_reports` lists
+the households (fatal under ``LSMS_AGE_STRICT=1``).  A member
+with an age and no sex is left out too, and is not counted
+there.  GH #2023.
 ```
 
 ## `household_roster()`

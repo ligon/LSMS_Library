@@ -79,6 +79,7 @@ def stock(tmp_path, monkeypatch):
         a = {
             native_i: [raw_i, raw_i], native_plot: [plot, plot + 10],
             "ag3a_41": [2, 2], "ag3a_42": [0, 0], "ag3a_43": [2, 2], "ag3a_44": [0, 0],
+            "ag3a_45": [0, 0],
             "ag3a_47": [1, 2], "ag3a_48": [2, 0], "ag3a_49": [2 + k, 0], "ag3a_51": [0, 0],
             "ag3a_54": [1, 2], "ag3a_55": [2, 0], "ag3a_56": [5 + k, 0], "ag3a_58": [51, 0],
             "ag3a_60": [2, 1], "ag3a_62_1": [0, 250 + k], "ag3a_62_2": [1, 3],
@@ -93,13 +94,41 @@ def stock(tmp_path, monkeypatch):
                   "ag3a_74_2b": [900, 33],  # clamped, not added to the days
                   "ag3a_74_1d": [101 + k, 34], "ag3a_74_3d": [13, 35]})
         if k == 0:
+            # The SDD family block as released: 3 task gates and 30 worker
+            # roster-ID slots, repeated in the time file below.
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfj":
+                for slot in range(2, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72b_1": [51, 52], "ag3a_72f_1": [53, 54],
                       "ag3a_72j_1": [55, 56]})
         else:
+            # The Y5 family block as released: 3 task gates, 30 worker-ID
+            # slots and 30 day slots in the one file (the 2020-21 script
+            # refuses anything else, review of PR 2200, F1).
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfjcgk":
+                for slot in range(1, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72c_1": [4., float("nan")],
                       "ag3a_72g_2": [2., float("nan")],
                       "ag3a_72k_1": [3., float("nan")]})
         _stata(tz, wave, stem + ("3A.dta" if k == 0 else "3a.dta"), a)
+        if k == 0:
+            # GH #2003: SDD's family DAYS are in the companion time file, in
+            # another row order and plot-key dtype, beside hours-per-day slots
+            # that are never summed. Plot 17's listed members report zero
+            # days, which is served (a listed member without days is refused).
+            t = {native_i: [raw_i, raw_i], native_plot: [plot + 10.0, float(plot)],
+                 "ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1],
+                 "ag3a_72b_1": [52, 51], "ag3a_72f_1": [54, 53], "ag3a_72j_1": [56, 55]}
+            for task in "bfjcgkdhl":
+                for slot in range(2 if task in "bfj" else 1, 11):
+                    t[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
+            t.update({"ag3a_72c_1": [0., 5.], "ag3a_72g_1": [0., 2.],
+                      "ag3a_72k_1": [0., 4.], "ag3a_72d_1": [float("nan"), 600.],
+                      "ag3a_72h_1": [float("nan"), 600.], "ag3a_72l_1": [float("nan"), 600.]})
+            _stata(tz, wave, "AG_SEC_3A_time.dta", t)
         _stata(tz, wave, stem + ("4A.dta" if k == 0 else "4a.dta"), {
             native_i: [raw_i, raw_i], native_plot: [plot, plot], "cropid": [31, 32],
             "ag4a_10_1": [7 + k, 13 + k], "ag4a_10_2": [2, 5],
@@ -163,23 +192,34 @@ def _answer(frame, table, waves):
         other = str(17 + k)
         prefix = (f"fixture-panel-{suffix}", wave, f"cluster-{suffix}")
         if table == "plot_inputs":
-            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved"]
+            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved",
+                       "Value_purchased"]
             names_tail = ["input", "crop", "u", "input_obs"]
             rows = [
-                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True)),
-                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False)),
+                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True, 11.)),
+                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False, None)),
                 ((plot, "Urea", "(not crop-specific)", "Kg", "unresolved_observation"),
-                 (7. + 2 * k, True, None, None, None)),
+                 (7. + 2 * k, True, None, None, None, 51.)),
                 ((other, "Herbicide", "(not crop-specific)", "Millilitre", "unresolved_observation"),
-                 (250. + k, False, None, None, None)),
+                 (250. + k, False, None, None, None, 0.)),
             ]
         else:
-            columns = ["PersonDays", "Wage"]
+            # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
+            # answers the hire question No beside 31 + 32 + 33 recorded days
+            # and 34 + 35 TSH.  Reported days win, so it serves 96 days and
+            # 69 TSH (it served 0 and 0 while the gate won), and Derivation
+            # names the contradiction (GH #2115 / #2142 added the column).
+            columns = ["PersonDays", "Wage", "Derivation"]
             names_tail = ["source"]
-            rows = [((plot, "hired"), (5. + k, 114. + k)),
-                    ((other, "hired"), (0., 0.))]
-            if k:
-                rows.append(((plot, "family"), (9., None)))
+            # Every served day count is a member-day sum (GH #2142, U3).
+            mds = "::plot_labor::member-day-sum"
+            rows = [((plot, "hired"), (5. + k, 114. + k, mds)),
+                    ((other, "hired"), (96., 69., "::plot_labor::gate-overruled+" + mds))]
+            # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
+            rows.append(((plot, "family"), ((11., 9.)[k], None, mds)))
+            if k == 0:
+                # Plot 17's listed members recorded zero days: served as 0.
+                rows.append(((other, "family"), (0., None, mds)))
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns

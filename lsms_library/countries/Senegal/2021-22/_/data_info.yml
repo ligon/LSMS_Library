@@ -37,6 +37,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_sen2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
   file: s00_me_sen2021.dta
   idxvars:
@@ -166,6 +182,20 @@ shocks:
         Cope24: s14bq05__24
         Cope25: s14bq05__25
         Cope26: s14bq05__26
+        # GH #1958 (GH #1917's rule): every shock the household reported is a row, all
+        # 8,717, of which 4,182 carry effects and coping (the instrument asks those only
+        # of a shock of the last 12 months); the others carry Experienced and their month
+        # and year only.  Until 2026-12-18 the framework dropped those 4,535.
+        # s14bq02 is the occurrence answer, s14bq03a the month and s14bq03b the year of
+        # the shock.  The rule is ../../_/senegal_shocks.py.
+        Experienced: s14bq02
+        Month: s14bq03a
+        Year: s14bq03b
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14B.04d, the cheptel, and the "Autre stratégie" write-in of 14B.05 are
+        # asked only of a followed-up shock and not served.
+        _fu_livestock: s14bq04d
+        _fu_coping_other: s14bq05_autre
 
 food_acquired:
     file: s07b_me_sen2021.dta

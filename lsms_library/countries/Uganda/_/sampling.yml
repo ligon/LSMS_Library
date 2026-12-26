@@ -406,30 +406,32 @@ Sampling:
         is not an EA, so `v` has no crosswalk across this boundary, but the EA is not
         lost: `sample()`'s `ea` serves the design PSU from this wave (GH #689), and
         `GSEC1.ea` pairs one-to-one with 2011-12 `comm` on all 212 linked EAs.
-        Measured: 0 of 1,717 linked households keep `v`.
+        Measured: 0 of 1,735 linked households keep `v`.
       source_type: derived-from-data
       confidence: high
       source_file: null
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Uganda rows); re-measured 2026-10-19 through Country("Uganda").sample()'
       cluster_id_measurement:
-        linked_households: 1717
-        households_changed: 1717
+        linked_households: 1735
+        households_changed: 1735
         not_applicable: [clusters_renumbered]
         note: |-
-          Historical measurement recorded 2026-10-19; not remeasured here.
-          None of the 1,717 then-linked households kept `v`, because it
-          changed kind (EA code -> parish code): every household changed,
-          mover or not, so a renumbered-cluster count does not apply.
-          The reviewed record also reports 65 of the 212 earlier EA ids
-          mapping one-to-one to a parish id (measured 2026-10-23); a parish
-          is not an EA, so those pairs are not a renumbering count.
+          Measured 2026-12-24 with the household links of issue 2425, over
+          the households the 2026-10-19 count had in scope (1,717 then, by
+          the positional HHID_old).  None of the 1,735 linked households
+          keeps `v`, because it changed kind (EA code -> parish code): every
+          household changed, mover or not, so a renumbered-cluster count does
+          not apply.  66 of the 212 earlier EA ids map one-to-one to a parish
+          id (65 with the earlier links); a parish is not an EA, so those
+          pairs are not a renumbering count.
           No movement classification was applied; the net count is unknown.
           This concerns served `v`, not the separately recorded design PSU
-          `sample.ea` (GH #689). The counts are historical, not a claim
-          about the current sample.
+          `sample.ea` (GH #689).  `sample()` links 1,758 in all: it also serves
+          22 households that are not in both rosters, and 2107100010610, whose 2013-14
+          cover gives no location; this count leaves those 23 out.
         source_type: derived-from-data
         confidence: high
-        locator: '79f5979cf8022e64928c5150950dfb00456994da:lsms_library/countries/Uganda/_/sampling.yml, Sampling.2013-14.panel.cluster_id_note (historical measurement 2026-10-19); lsms_library/countries/Uganda/_/CONTENTS.org, "v across waves: three different defects (GH #942)"; reviewed GH #1135 source f1cf7d06f30367cd1e34a4b3db4012f951b2e497, supplied COUNTRY-INPUT.json rows[2].measurement_text; historical one-to-one pairs measured 2026-10-23: slurm_logs/isa_backlog_2026-10-21/1135-measurement-record/oracle.json (locator retained from reviewed record, not rerun)'
+        locator: 'tests/test_sampling.py, test_the_curated_size_matches_the_served_sample (2026-12-24); before issue 2425: 79f5979cf8022e64928c5150950dfb00456994da:lsms_library/countries/Uganda/_/sampling.yml, Sampling.2013-14.panel.cluster_id_note (historical measurement 2026-10-19); lsms_library/countries/Uganda/_/CONTENTS.org, "v across waves: three different defects (GH #942)"; reviewed GH #1135 source f1cf7d06f30367cd1e34a4b3db4012f951b2e497, supplied COUNTRY-INPUT.json rows[2].measurement_text; historical one-to-one pairs measured 2026-10-23: slurm_logs/isa_backlog_2026-10-21/1135-measurement-record/oracle.json (locator retained from reviewed record, not rerun)'
     oversamples:
       - what: 'rural portions of ten districts oversampled by the UNHS 2005/06'
         status: attested-not-identifiable
@@ -490,9 +492,12 @@ Sampling:
       cluster_id_continuity: stable
       cluster_id_note: |-
         Parish code both sides (`h1aq4a` 2013-14, `parish_code` 2015-16).  Measured:
-        2,537 of 2,872 linked households (88.3%) keep `v`; the 334 that change are
-        spread over 286 cluster pairs of one or two households each -- household-level
-        moves or recodes, not a renumbering of clusters.
+        2,592 of 2,914 linked households (88.9%) keep `v` (2026-12-24, with the links of
+        issue 2425; 2,537 of 2,872 before); the 322 that change are
+        spread over 269 cluster pairs, 259 of them of one or two households and the
+        largest of eight -- household-level moves or recodes, not a renumbering of
+        clusters. One of the 322 has no located parish in 2013-14.
+        Both waves supply a panel_weight for 1,843 of the 2,914 links.
       source_type: derived-from-data
       confidence: medium
       source_file: null
@@ -555,8 +560,11 @@ Sampling:
         `v` changes KIND again: the numeric parish code through 2015-16, the
         `DISTRICT/PARISH` name composite from 2018-19 (the 2018-19 `parish_code`
         carries only 19 distinct values; CONTENTS.org, "Why 2018-19 / 2019-20 v is a
-        DISTRICT/PARISH composite").  Measured: 0 of 2,973 linked households keep
-        `v`.
+        DISTRICT/PARISH composite"). The historical measure below excludes
+        singletons and agriculture-cover additions. In the full sample after
+        issue 2425 none of 3,079 linked households keep `v`. Of these, 3,022 have
+        matching `ea` on both sides and the 57 additional farm-cover links have
+        unlocated identities and no `ea` or weights in 2018-19.
       source_type: derived-from-data
       confidence: high
       source_file: null

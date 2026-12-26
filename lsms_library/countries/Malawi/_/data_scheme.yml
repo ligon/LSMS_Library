@@ -11,16 +11,16 @@ Panel IDs:
 Independent Wave Leaves:
   plot_inputs:
     completed_absences: [2004-05]
-    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
+    make: 99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e
     scripts:
-      2010-11: 9637766dc7f2217891e1f2215e02f2575dbe9c999c7678fb39ac6822af05ef12
-      2013-14: b460131d0b50f52b19a19341bace8dd291f5d07227ec4dcd772b86209b027aff
-      2016-17: 684e90270961ebbf8d497db804019f4cb05d43b9296e844ab84e5410e889c658
-      2019-20: a48c3bf93a3448a525a4b05d2571e6b07fa3f9f416faacda1d82867775b93ec2
-      2024-25: ffa8b46c34fce46e85fe80c4ff7dd067b7996dff36fdabbeff4cc1338d1525c9
+      2010-11: adb8a68045962c63e7d9a744ebe01c1f92b0b15d231fc3159ee7bac28b80c9a1
+      2013-14: 470b2d84db9fd0ff4d59512dfe88d32b169aee50efe67c0066e6ade7490d1f73
+      2016-17: 8197bfae472fb953648b530ce20c96b2829f6b8d0d0ceb99dc483f20f9e7eb14
+      2019-20: 56c4afea5b2d0da0a93901349936502f534a7b3f67204e85a8cb66515530c144
+      2024-25: 3e81ad71ffa37146a09556a699b19f85979a1e62364a4441d6cfd39aec27980d
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0
+    make: 99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "80e27241c0c89985cd9aa7c941b00e4db18fcd7fe3dc7293477dc941b0d3c0d0"
+    make: "99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -82,6 +82,8 @@ Data Scheme:
     Latitude: float
     Longitude: float
   household_roster:
+    # Age is the age stated at Visit 1.  1,055 people of the 2013-14 and 2016-17
+    # panels have only a Visit 2 age, and get that.  CONTENTS.org, 2026-12-23.
     index: (t, i, pid)
     Sex: str
     Age: int
@@ -90,6 +92,8 @@ Data Scheme:
     Distance: int
     Affinity: str
   individual_education:
+    # pid: household_roster's key in every wave; in 2013-14 that is the line
+    # number (hh_c01 = hh_b01), not the longitudinal PID (GH #2295).
     index: (t, i, pid)
     Educational Attainment: str
   subjective_well_being:
@@ -118,6 +122,16 @@ Data Scheme:
   panel_ids:
     index: (t, i)
     previous_i: str
+  # GH #2212: the household consumption aggregates released with each wave,
+  # served long (lsms_library/consumption.py; each wave's mapping.py names its
+  # series).  The unit is the read-time Currency column.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float  # NA in 2010-11, whose file has none
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
   housing:
     index: (t, i)
     Roof: str
@@ -151,6 +165,14 @@ Data Scheme:
     # returned grain is (t, v, i, visit).
     index: (t, i, visit)
     Int_t: datetime
+    # GH #2234: the date the release gives for collecting the food module, one
+    # per household and repeated on its visits.  None in 2004-05.  In
+    # 2010-11 it is the cover date of the visit the food file names, and in
+    # 2013-14 the year is the cover's: both are registered derivations.  In a
+    # wave with two visits it can lie months after Int_t of the first.
+    FoodInterviewDate:
+      type: datetime
+      optional: true
     # Forward-looking grain-aggregation policy (nothing reads this yet -- it
     # documents the intended reduction).  Collapsing the `visit` level takes
     # the FIRST (Visit-1) date, reproducing the legacy single-date table:
@@ -337,8 +359,8 @@ Data Scheme:
     # categorical_mapping.org: `shelled` / `unshelled` /
     # `shell_not_applicable` (the survey's own answer 3 -- this crop has no
     # shell), plus `unknown_condition` for a NULL or off-scheme code and for
-    # every perennial Module P row, which asks no such question.  Malawi's
-    # instrument asks ONLY the shelling FORM and never the dryness, so these
+    # every perennial Module P row, which asks no such question.  Module G
+    # asks ONLY the shelling FORM and never the dryness, so these
     # are bare form tokens and NOT Uganda's `dried_grain` /
     # `dried_with_shell` -- see lsms_library/data_info.yml
     # (Columns > crop_production > condition).
@@ -370,6 +392,31 @@ Data Scheme:
     # served rows; keying on this resolves all 31 and agrees with the
     # collapsed key on every one of the 66,768 rows both can serve.
     crop_variety: str
+    # condition_native (GH #2193, the GH #1436 shape): IHS4-IHS6 Module P's own
+    # FRESH / DRY answer, ag_p09_1, as the file labels it, upper-cased.  A COLUMN;
+    # the `condition` level stays unknown_condition on every P row.  NA on a
+    # Module G row, a blank answer, the not-applicable code (a skip; ruling
+    # 2026-12-21), a summed line group whose lines differ, and in 2010-11 and
+    # 2013-14, whose P files do not ask.
+    condition_native:
+      type: str
+      optional: true
+    # GH #2011: the household's estimate, in kwacha, of what the row's harvest is
+    # worth -- Module G ag_g13_1, "What is the estimated value of [CROP] harvested
+    # from [PLOT]?" (IHS5 form p. 28, IHS6 p. 24).  Not a receipt: never pool it
+    # with Value_sold.  2019-20 and 2024-25 only: no other wave, dry-season (M) or
+    # tree-crop (P) module asks.  As entered: 0 is a recorded zero.  NA beside a
+    # Quantity of 0 or NA was not asked (the form skips it at no harvest); NA beside
+    # a positive Quantity on a Module G row is a blank (11 rows, all 2019-20).
+    Value_harvested:
+      type: float
+      optional: true
+    # GH #2034: marks an amount that does not fit its Quantity, against the median
+    # value per unit of the same wave, crop and u.  malawi.harvest_value_check has the
+    # rule, CONTENTS.org the counts.  NA is not verified.
+    Value_harvested_check:
+      type: str
+      optional: true
     Quantity_sold: float
     Value_sold: float
     # The sale's own unit and shelled/unshelled answer (ag_i02b / ag_q02b, ag_i02c /
@@ -391,7 +438,8 @@ Data Scheme:
     # Module D remains unresolved_observation with its existing reducer.
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
     # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
-    # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows.
+    # GAP 2. G/D applied-input rows plus H acquisition-only Farm-level rows, and
+    # purchases (#2395), Farm-level too: Module F without a coupon, Module E with one.
     # Module D (ag_mod_d) -- inorganic fertilizer in two slots (type +
     # applied quantity + unit), organic-fertilizer use/quantity/unit
     # (ag_d36/ag_d37a/ag_d37b),
@@ -424,8 +472,8 @@ Data Scheme:
     # amount keeps Quantity NA, never 0.
     # Aggregates (seed_kg, nitrogen_kg,
     # household inorganic/organic/pesticide any-flags) are transformations, NOT
-    # stored columns.  2004-05 (IHS2) deferred: household-level aggregated
-    # ag file, no plot-input roster.  See _/malawi.py:assemble_plot_inputs.
+    # stored columns.  2004-05 (IHS2) is not wired; its sec_o.dta does record
+    # inputs per plot (#2395).  See _/malawi.py:assemble_plot_inputs.
     index: (t, i, plot_id, input, crop, u, input_obs)
     Quantity: float
     Purchased: bool
@@ -438,6 +486,23 @@ Data Scheme:
     # summed: Purchased True, with Quantity_purchased and Unit_purchased NA.
     Unit_purchased:
       type: str
+      optional: true
+    # #2395: what the household paid, in kwacha: blank is missing, 0 is 0.  As recorded, but
+    # for 55 payments entered in thousands (served times 1,000) and 20 fertilizer purchases
+    # that repeat a coupon purchase (told on the coupon row only); both are in Derivation.
+    # RAINY SEASON ONLY: the dry season's purchases (Modules L and N) are not served.
+    # On Farm-level rows, one per recorded purchase, with Quantity missing.
+    #  - Carrier_role reported_F_purchase: fertilizer, manure and chemicals bought
+    #    WITHOUT A COUPON (Module F).
+    #  - reported_E_coupon_purchase: the same and seed, bought WITH A COUPON (Module E; in
+    #    2024-25 through the Affordable Inputs Programme).  The payment is a SUBSIDISED
+    #    price, NOT A MARKET PRICE: leave these rows out before valuing inputs.
+    #  - reported_H_component: seed without a coupon, the same money as Acquisition_value.
+    #    NEVER add the two.  Its quantity is Acquisition_quantity.
+    # Binding_status recorded_after_No_to_purchase marks a Module F or E purchase whose
+    # answer to "did you buy" / "did you redeem" is No (Purchased False).
+    Value_purchased:
+      type: float
       optional: true
     Improved: bool
     Applied:
@@ -574,6 +639,31 @@ Data Scheme:
       type: bool
       optional: true
     materialize: make
+  farm_participation:
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
+    # one row per household, wave and screen question: Module X ("Filter
+    # questions for agriculture and fishery questionnaires") from 2010-11 to
+    # 2024-25, the agriculture form's livestock gate (Module R, ag_r00) in
+    # 2010-11 and 2013-14, and IHS2's gates (Filters.dta) in 2004-05.  Each wave script maps the wave's own variables, from their
+    # labels; the shared builder is lsms_library/farm_participation.py, the
+    # reviewed spine counts _/farm_participation_spine.json.  `v` is joined from sample() at read time.
+    # `visit` is the visit that asked.  The 2024 IHPS made one visit, so every
+    # 2024-25 question is visit 1, although its form prints a PANEL VISIT 2
+    # column (ruling G1, 2026-12-22).
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
   anthropometry:
     # Item-level (t, i, pid) body-measurement feature for the four IHS3+/
     # IHPS waves (2010-11, 2013-14, 2016-17, 2019-20); GAP 5.  One reported
@@ -584,9 +674,13 @@ Data Scheme:
     # haz06/waz06/whz06/bmiz06).  We keep the PRE-zscore RAW measures:
     #   Weight      (hh_v08, kg),
     #   Height      (hh_v09, cm),
-    #   Age_months  (the .do `cage`: roster years hh_b05a x 12, falling back
-    #                to infant months-of-age hh_b05b -- self-describing for
-    #                the z-score transform),
+    #   Age_months  (roster years hh_b05a x 12 + the months beyond them,
+    #                hh_b05b; the .do `cage` leaves the months out, GH #2355.
+    #                The data hold months under age 6, in 2019-20 too, where
+    #                the form says under 5; without months, as for nearly
+    #                everyone older, it is years x 12.  In 2013-14 and the
+    #                2016-17 panel, people measured at Visit 2 have the Visit 2
+    #                age, hh_b06_3a / hh_b06_3b, as do those without a Visit 1 age),
     #   Sex         (roster hh_b03, normalised to F/M).
     # NO MUAC column: Module V records no mid-upper-arm circumference in any
     # IHS/IHPS wave (we carry only the columns the source actually records;
@@ -615,9 +709,9 @@ Data Scheme:
     # hired_labor_value.  We keep the PRE-collapse reported person-days per
     # source:
     #   PersonDays -- reported person-days of that source on the plot.  For
-    #                 family labor the survey records (days x #people) per
-    #                 person-slot/week block, so PersonDays sums those
-    #                 day*count products; for hired/other it sums the reported
+    #                 family labor the survey records each member's weeks
+    #                 and days per week, by activity, so PersonDays sums
+    #                 weeks*days (`Derivation`, GH #2142); for hired/other it sums the reported
     #                 man/woman/child day counts across the two visit columns.
     #   Wage       -- reported cash daily wage paid to HIRED labor (mean of
     #                 the reported man/woman/child daily wages recorded for
@@ -634,8 +728,8 @@ Data Scheme:
     # hired + ag_d4{2,3,4}{b}{n}*{c}{n} family.  The IHS4/IHS5
     # Cross_Sectional halves drop the "other" (ag_d52*/ag_d54*) columns, so
     # those halves carry no `other` rows (reported, not faked).  2004-05
-    # (IHS2) is DEFERRED (household-level aggregated ag file, no plot-labor
-    # roster).  See _/malawi.py:_plot_labor_block / assemble_plot_labor.
+    # (IHS2) is DEFERRED (its sec_o.dta has hired days and pay per plot,
+    # #2395).  See _/malawi.py:_plot_labor_block / assemble_plot_labor.
     # Known plots retain their sum/first reducer. Source-missing plots carry
     # unknown_plot plus sidecar-qualified original-row labor_obs; never join
     # those observations as one physical plot. Current eligibility is unchanged.
@@ -668,7 +762,8 @@ Data Scheme:
     #                 is then a trivial transformation).
     #   working_age -- the WB working_age flag (hh_e02 != "X" in IHS3/
     #                 IHPS-2013; roster age hh_b05a >= 5 from IHS4 on,
-    #                 unknown age gives NA).
+    #                 the Visit 2 age in the 2016-17 panel where hh_b05a is
+    #                 blank; unknown age gives NA).
     # GH #1967 F. Derivation identifies sums over the answered activities
     # (wage in every wave, farm and business from IHS4). None answered
     # leaves a blank total. Site Q reports extreme hours unchanged.
@@ -751,3 +846,29 @@ Data Scheme:
     NumberOfUnits: float
     Available: bool
     materialize: make
+
+  # GH #2292: the producer's rainfall for each IHPS panel household, 2016-17 and
+  # 2019-20.  `t` is the survey wave, `Period` the July-June weather year or
+  # `average`.  Product and NormalPeriod are blank: no guide we hold names the
+  # product or the years averaged.  See _/CONTENTS.org.
+  household_rainfall:
+    index: (t, i, Period, Window)
+    Rainfall: float
+    StartDekad: {type: float, optional: true}
+    ClockStart: str
+    SearchWindow: str
+    LocationBasis: str
+    Product: {type: str, optional: true}
+    NormalPeriod: {type: str, optional: true}
+    SourceMember: str
+    SourceField: str
+
+  # GH #2291: how far each IHPS panel household lives from its 2010 location, as a
+  # band, in 2013-14, 2016-17 and 2019-20.  Relative to 2010: not a move between two
+  # interviews, nor a change of farm.  Cross-section households are `not applicable`.
+  # 2019-20 has its own labels, because its file has nothing between 0 and 5 km.
+  household_residence:
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}
+    BaselineDistance: str

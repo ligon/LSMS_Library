@@ -69,6 +69,11 @@ print(pd.read_parquet('../var/food_expenditures.parquet').describe())
 #+end_src
 
 ** TODO Food Conversion Table
+The 2013-14 file =Documentation/Food Consumption Unit Codes.xlsx= is
+empty (GH #1983).  The pinned workbook declares a single worksheet and
+its XML contains zero rows and zero cells.  It supplies neither unit
+labels nor conversion factors.
+
 West Africa Food Conversion Table (Inputs into Ghana Food Expenditure Data):
 See  https://docs.google.com/spreadsheets/d/1Ar88nD6jQl4u8iCIsAIkLxOjHpfvi6ZBVJlwf91HOOQ/
 
@@ -1713,13 +1718,57 @@ the test pins the per-wave group counts.
   which [Name] sold one [unit] of [crop type] to ...").  =Value_sold= =
   sum of quantity x price over channels (money adds whatever the units;
   54.3% of rows); =Quantity_sold= = the summed quantity ONLY where every
-  selling channel used one unit equal to the row's harvest =u= (3,062 rows,
-  46.9%); 432 rows sold in a different unit, 7 in two units and the
-  =Other=-unit sales give NaN, as do 12 rows with a channel quantity and no
-  price.  1,237 sale records belong to plot-crops with no harvest row and
-  are not delivered.  One sale computes to *42.8M GHS* (a keying error in
-  quantity x unit price); it is delivered as reported -- core does not edit
-  data -- and flagged here for anyone summing wave-3 sales.
+  selling channel used one known unit equal to the row's harvest =u=.
+  Rechecked for GH #1983 on 2026-12-16, 3,012 rows (46.9%) have a
+  sold quantity. This corrects the earlier 3,062 count also quoted in
+  the wave YAML and hook comments. Of the remaining sales with a
+  quantity, 421 use one different named unit, 7 use two units and 61
+  have an unspecified unit. The delivered =Quantity_sold= is missing
+  for all 489. Another 1,237 records with a sale quantity have no
+  matching delivered harvest.
+
+  Twelve source rows have a channel quantity without a price. Eleven
+  match delivered harvests. All eleven have missing =Value_sold=, and
+  ten retain =Quantity_sold=. One sale computes to *42.8M GHS* and
+  warrants checking against other answers (GH #2071).
+
+*** Single precision and large crop sales in 2017-18 (GH #1983, #2071, 2026-12-16)
+
+In a Stata =float=, the screening candidate 9999.9999 rounds to
+exactly 10,000. All 20 matches in the six declared fields below are
+stored as that round number. None carries a value label identifying
+it as missing. The files also contain distinct Stata missing tags.
+
+- =currentvalue= has 14 reports of 10,000 in the main livestock
+  file, all with multiple animals. The amount covers the herd. All 14
+  remain in =HerdValue=. Of 40 entries tagged =.d=, nine rows have
+  no positive livestock measure and drop under the keep rule. The
+  other 31 have missing =HerdValue=.
+- =harvestquantity= has two reports of 10,000, both with a unit.
+  All 219 entries tagged =.d= have missing =Quantity= in the table.
+- =orgssoldprice=, =othercommsoldquantity=, =traderssoldprice= and
+  =traderssoldquantity= each have one 10,000. The first three enter
+  three distinct =Value_sold= rows and together account for 13.23%
+  of the wave's unweighted sales value. The last has no matching
+  delivered harvest.
+
+The four largest =Value_sold= records account for 70.03% of the
+GHS 157.33 million across 3,490 positive sales. Only one of the four
+has the 10,000 pattern. Each uses one buyer channel and reports
+more sold than harvested in the same unit. Exclude those four from
+the references and take medians across positive quantity-price
+pairs within crop, sold unit and buyer channel. All four have at
+least 30 comparators. Three quantities and one price exceed
+1,000 times their respective medians. The result holds when
+pooling buyer channels or comparing within channel. In each case,
+using all Section 4O sales or restricting the comparison to sales
+matched to a delivered harvest gives the same finding.
+
+These comparisons flag reports for review. They do not establish
+a missing code or a replacement value. The public crop table drops
+the channel units after combining sales. The usual sold-quantity
+and price diagnostics require an explicit =Unit_sold=, so use the
+source channels to check this pattern.
 
 *** Units: the food_acquired vocabulary, and the residual codes
 
@@ -2038,6 +2087,12 @@ column name; EL ruled the same way on 2026-09-02.
   table name -- does NOT read country schemes, so it would not scale these
   columns.  Closing it means editing =lsms_library/currency.py= or the
   canonical =data_info.yml=, both outside a country-config task.
+  *Closed 2026-12-24*: the three rates are now marked in the canonical
+  =data_info.yml= too, so =convert= sees them.  GhanaSPS has no rows in
+  =conversion_factors.org=, so =plot_labor(numeraire=...)= serves them NA, with
+  a warning; it used to return them unconverted, labelled =GHS=.  The comment in
+  =data_scheme.yml= still describes the gap: an edit there would rebuild every
+  GhanaSPS table.
 
 *** Nine stages and seven sources, folded nowhere
 
@@ -2110,6 +2165,25 @@ M200 labels are a copy-paste of the communal ones); =hiredhowpay= (Cash 1,733
 person-days); 2009-10's A289 / A326 season months (=crop_production= already
 delivers the ending month as =harvest_month=).
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =purchasedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =producedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+
+- 2017-18 =purchasedquant= 999 (Plantain, unit Bundles; its value is Stata =.d=)
+  and =producedquant= 999 (other vegetables, valued at 10 cedis).  The wave's own
+  convention is negative (-999 "Don't know", -888, -777, -666); the ruling
+  decides the positive 999 regardless.
+
 * household_roster -- Relationship vocabulary shared with GhanaLSS (GH #797, 2026-09-07)
 
 GSPS's three waves ship the same relationship categories under three
@@ -2166,3 +2240,60 @@ identity is unavailable, infer Region from =strata= without source review, or
 fabricate a national market to hide the dependency failure. GH #110 was closed
 as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
 whose plan already includes =cluster_features=.
+
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (cedis) | Amount |
+|-
+| Before the quantity checks | 4,968,501.27 |
+| After checking purchases | 4,968,512.02 |
+| After both checks | 4,968,512.02 |
+
+- Excluding 18 purchases changes six median prices, all in 2013-14,
+  adding 10.75 to the total. Own prices stay the same. With median
+  fallback four prices change, adding 2.75 to the total.
+- No recipient quantity is flagged.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 10,344
+sales; 10,239 borrow their row's harvest unit (no sale has a =Unit_sold=; see "The usual
+sold-quantity and price diagnostics require an explicit =Unit_sold=" above). 2009-10's 6,739
+have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 admitted
+sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
+household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
+(2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  The =::plot_labor::workers-times-days= key covers two
+ways of asking about person-days.  In 2009-10, =S4AIX1= through =S4AIX8= ask for the
+number of days and the average number of workers for casual, permanent and family
+labour (Part A, p. 133, A290).  The builder multiplies these two answers.  In
+2013-14 and 2017-18 it multiplies each category's worker count by the average days
+per worker.  =self= is the respondent's own reported days and carries no key.
+=derivation_inputs= returns the worker and day cells, and again as =<name>_summed= with
+the negative codes blanked.

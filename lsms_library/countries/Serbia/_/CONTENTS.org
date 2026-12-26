@@ -599,3 +599,32 @@ project free text, 26 cells): =Musaèa= (Musača), =Roæeviæi= (Roćevići),
 both sides (the #805 fix report and its r1 red team) was identical before
 and after #805.  Completing it needs a per-file =encoding: cp1250= declaration
 (residual #805-a, shared with =Serbia and Montenegro=, which is cp1250 too).
+
+* 2026-12-22 -- Asset age 99 decoded (GH #2161)
+
+Maintainer ruling, 2026-12-22, on the asset ages of the #1983 tier-B queue
+(=.coder/ledger/1983-missing-codes-census/tierb_queue.json=): check each,
+decode 99 where it is a code, keep it where it is plausible in a continuum.
+This country's first curated file, =_/missing_codes.yml=, decodes =s28= = 99
+in =2007/Data/m2_durables.dta= (served as =assets.Age=), tier B, 5 cells:
+
+- 99 is the column maximum, and no value lies between 61 and 98 (the next
+  below is 60, then 53 and 50); queue rank 104.
+- Every one of the five lines carries =s30= = 99,999, which the file labels
+  "don't know" (tier A, decoded; the entry below).
+- The items: two video recorders (item maximum below 97: 31), a satellite dish
+  (30), a combined refrigerator-freezer (43) and a stove (50).  S28 asks the
+  age of the piece most recently acquired.
+- The questionnaire (=2007/Documentation/srb07hhqe.pdf=, module 2) asks "How
+  old is the item (years)?" and prints no code.
+
+The rows stay: each carries =Quantity= (=s27= = 1).  The new file is a build
+input of every Serbia wave, so every Serbia table re-warms once.
+
+* 2026-12-16 -- Assets on the 2007 YAML path (GH #1983)
+
+The overview lists the three wave scripts present in
+April 2026. The separate =assets= YAML mapping was added on June 4
+(=3a4d2c8ab=). In =m2_durables.dta=, =s30= directly labels 99,999 as
+“don't know”. The label decoder and =to_float= mapping yield missing
+=Value= on those 116 of 48,060 lines. This is a field-specific code.

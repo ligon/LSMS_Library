@@ -1,0 +1,16 @@
+# GH #2264: the uses each wave's crop_disposition asks, and whether the
+# released file carries them.  A use the instrument does not ask has no row;
+# this record is how a user tells "not asked" from "nobody answered".  Served as
+# attrs['crop_disposition_uses'] (lsms_library/crop_disposition_uses.py).
+# source: the questionnaire held in the wave's Documentation/ and the section
+# its variable prefix names (s16d -> 16D, s11 -> 11); pages not recorded.
+# question / gate: the file's own variable stems (crop_disposition.source_variable).
+# Only 2021-22 serves crop_disposition (EHCVM 2018-19, s16c, is a later PR).
+'2021-22':
+  instrument: EHCVM-2 section 16D (s16d), one record per household and crop, no plot
+  source: Documentation/mli_ehcvm2_qnr_men_excel_vague1.pdf and _vague2.pdf, section 16D
+  uses:
+    consumed: {question: s16dq02, shipped: true}
+    given: {question: s16dq03, shipped: true}
+    sold: {question: s16dq05, gate: s16dq04, shipped: true}
+    stored: {question: s16dq13, gate: s16dq12, shipped: true}

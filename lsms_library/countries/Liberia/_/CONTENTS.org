@@ -321,6 +321,14 @@ propagated; no action taken.
 
 * Known data issues
 
+** NHFS 2018-19 roster age (GH #1983, 2026-12-16)
+
+=S2_5= labels 999 as =don't know=. The labelled read and wave =Age=
+formatter leave those 474 ages missing and retain all 12,263 people.
+The 155 zeros and one age of 100 survive unchanged. Matched by person
+through Wave, Country and Feature. A numeric read alone still contains
+the original code.
+
 ** housing — not available (2026-06-06)
 The NHFS questionnaire's 21-section table of contents has **no dwelling/housing
 module**. The two plausibly-named sections are not dwelling characteristics:

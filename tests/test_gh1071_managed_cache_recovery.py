@@ -439,7 +439,13 @@ def _native_script_case(survey, tmp_path, monkeypatch, outcome):
         + "with counter.open('a') as stream: stream.write('run\\n')\n"
         + f'mode={outcome!r}\n'
         + "if mode=='exit7': sys.exit(7)\n"
-        + f"if mode=='healthy': shutil.copy2({str(seed)!r},out)\n"
+        # GH #2079: what to_parquet does in a launched child -- write the
+        # stamp the parent handed over (the only map entry is this target).
+        + "import json,os,pyarrow.parquet as pq\n"
+        + f"if mode=='healthy': t=pq.read_table({str(seed)!r}); "
+        + "(e,)=json.loads(os.environ['_LSMS_WAVE_STAMP']).values(); "
+        + "pq.write_table(t.replace_schema_metadata({**(t.schema.metadata or {}), "
+        + "b'lsms_wave_stamp': json.dumps(e, sort_keys=True).encode()}), out)\n"
         + "if mode=='bad-output': out.write_bytes(b'fresh invalid output')\n")
     makefile = survey.country_path / '_/Makefile'
     makefile.write_text(f'../{BAD}/_/facts.parquet: native_recipe.py\n'
@@ -517,7 +523,7 @@ def test_actual_make_no_output_country_refuses_without_false_coverage(
     path.write_bytes(damaged)
     assert L.read_parquet_cache_hash(path) == digest
     with pytest.warns(UserWarning) as caught:
-        with pytest.raises(RuntimeError, match='Could not materialize'):
+        with pytest.raises(C.LostWaveError, match='Could not materialize'):
             survey.load(country=c)
     assert not path.exists() and not survey.cache.exists()
     assert L.read_parquet_cache_waves(survey.cache) is None

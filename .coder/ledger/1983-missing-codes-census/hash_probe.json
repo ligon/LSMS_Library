@@ -1,0 +1,53 @@
+{
+ "by_name_no_file_vs_base": {
+  "tables": {
+   "hashed": 456,
+   "moved": 0,
+   "moved_by_country": {}
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 0,
+   "moved_by_country": {}
+  }
+ },
+ "by_name_with_Albania_file_vs_scratch_base": {
+  "tables": {
+   "hashed": 456,
+   "moved": 10,
+   "moved_by_country": {
+    "Albania": 10
+   }
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 60,
+   "moved_by_country": {
+    "Albania": 60
+   }
+  }
+ },
+ "note": "Country._table_cache_hash over every data_scheme table and Wave._input_hash over every (wave, table); fresh process per arm; commit 7b6161401 tree. See bench/sentinel_audit/hash_probe.py.",
+ "scratch_copy_vs_base_control": {
+  "tables": {
+   "hashed": 456,
+   "moved": 0,
+   "moved_by_country": {}
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 0,
+   "moved_by_country": {}
+  }
+ },
+ "yml_suffix_vs_base": {
+  "tables": {
+   "hashed": 456,
+   "moved": 456
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 1909
+  }
+ }
+}

@@ -16,14 +16,21 @@ from lsms_library import local_tools
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
-    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
-    r16_ogbono_cell)
+    curation as frozen_curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
+    gh2360_price_items, gh2374_other_crop, r16_ogbono_cell)
 from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
 
 
 ORG = countries_root() / 'Nigeria/_/categorical_mapping.org'
 QUARTERS = ('2010Q3', '2011Q1', '2012Q3', '2013Q1',
             '2015Q3', '2016Q1', '2018Q3', '2019Q1')
+W5 = ('2023Q3', '2024Q1')
+
+
+@pytest.fixture
+def curation(frozen_curation):
+    """The frozen table with GH #2360's four price-list items and GH #2374's crop codes."""
+    return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 
 def test_actual_parsers_only_add_two_label_rows(curation):
@@ -38,13 +45,19 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     # -- then #1537's Pepper row (ruling 2026-11-12, "Check codes, then
     # Fresh": every served Pepper row is code 76, Preferred Fresh Pepper).
     assert len(one) == len(curation) + 4
-    assert list(one.columns) == list(curation.columns)
+    # GH #2000 appends two codebooks. The four label-only rows still
+    # carry no item assignments in either new visit.
+    # GH #2325 adds the opt-in Demand Label, checked in its own test.
+    demand = one.pop('Demand Label')
+    assert demand.astype('string').str.strip().fillna('').ne('').all()
+    assert list(one.columns) == [*curation.columns, *W5]
+    assert one.iloc[-4:][list(W5)].isna().all().all()
     # Empty numeric cells promote Code to float; every old numeric code is
     # exactly representable, and format_id restores its original spelling.
     # GH #787 R16 (ruling 2026-12-11) changes one more cell, crop 3190's
     # Aggregate Label (Ogbono -> Unground Ogbono); nothing else moves.
     pd.testing.assert_frame_equal(
-        one.iloc[:-4].drop(columns='Code'),
+        one.iloc[:-4].drop(columns=['Code', *W5]),
         r16_ogbono_cell(gh587_semovita_cell(curation)).drop(columns='Code'))
     np.testing.assert_array_equal(one['Code'].iloc[:-4], curation['Code'])
     assert one['Code'].iloc[:-4].map(local_tools.format_id).tolist() == (
@@ -107,7 +120,20 @@ def test_actual_quarter_maps_warnings_and_missing_codes_equal_baseline(curation,
             (w.category, str(w.message)) for w in prior_warnings]
         raw = pd.Series([21, 43, 76, 99999, None, np.nan, pd.NA, '', '43.0'], dtype=object)
         pd.testing.assert_series_equal(raw.replace(actual), raw.replace(expected))
-    for quarter in ('2023Q3', '2024Q1', 'not-a-quarter'):
+    for quarter in W5:
+        # The current file supplies both W5 maps. Check the old fixture
+        # still declines those visits, and keep the unknown-quarter guard.
+        mapping = nigeria.harmonized_food_labels(quarter)
+        assert {k for k in mapping if isinstance(k, int)} == {
+            int(code) for code, label in zip(candidate.Code, candidate[quarter])
+            if pd.notna(code) and pd.notna(label) and str(label).strip() not in ('', '---')
+        }
+        assert mapping[96] == 'Other meat (excl. poultry)'
+        with monkeypatch.context() as scoped:
+            scoped.setattr(local_tools, 'df_from_orgfile', lambda *a, **k: baseline_587.copy())
+            with pytest.raises(KeyError, match='no quarter codebook'):
+                nigeria.harmonized_food_labels(quarter)
+    for quarter in ('2023Q1', '2024Q3', 'not-a-quarter'):
         with pytest.raises(KeyError, match='no quarter codebook'):
             nigeria.harmonized_food_labels(quarter)
 

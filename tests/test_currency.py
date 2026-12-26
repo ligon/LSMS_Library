@@ -90,7 +90,10 @@ def test_xof_shared_across_ehcvm_countries():
 
 def test_monetary_columns_detection():
     assert _monetary_columns("food_acquired") >= {"Expenditure", "Price"}
-    assert _monetary_columns("food_expenditures") == {"Expenditure"}
+    # GH #2147: the per-rung filled amounts of the opt-in purchase-gap
+    # valuation are parts of Expenditure and convert with it.
+    assert _monetary_columns("food_expenditures") == {
+        "Expenditure", "Filled_v", "Filled_District", "Filled_Region", "Filled_national"}
     assert _monetary_columns("food_prices") == {"Price"}
     assert _monetary_columns("household_roster") == frozenset()
     assert is_monetary_table("food_expenditures")

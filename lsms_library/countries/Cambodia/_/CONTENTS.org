@@ -14,11 +14,9 @@ program.  The survey includes 33 data files (=hh_sec_1.dta= through
 demographics, food consumption, agriculture, health, education,
 employment, assets, and more.
 
-Three country-level features are implemented (=other_features=,
-=household_characteristics=, =food_acquired=).  The build uses the
-legacy Makefile/script path exclusively---there is no =data_scheme.yml=
-and no =data_info.yml= at the country level, so Cambodia is not yet
-accessible via the =Country()= API.
+The country registry =_/data_scheme.yml= supports =ll.Country('Cambodia')=.
+Education and parcel features use =2019-20/_/data_info.yml=. Food
+acquisition uses a wave script. See the registry entry below.
 
 * Sampling universe, exclusions and sub-samples
 
@@ -431,13 +429,15 @@ labels come from the categorical version of
 * Available source data (not yet used)
 The 2019-20 wave has many =.dta= files that could support additional
 features:
-- =hh_sec_3.dta= :: Education
-- =hh_sec_4.dta= :: Health
+- =hh_sec_3.dta= :: Children of the head or spouse, aged 15 and over, who live elsewhere (not education)
+- =hh_sec_4.dta= :: Dwelling (used by =housing=)
 - =hh_sec_6.dta= :: Labor, possibly relevant for income
-- =hh_sec_7a.dta= through =hh_sec_7d.dta= :: Agriculture/livestock
-- =hh_sec_8.dta= :: Non-food expenditures
-- =hh_sec_9.dta= :: Housing
-- =hh_sec_10.dta= through =hh_sec_12.dta= :: Assets, savings, credit
+- =hh_sec_7a.dta= :: Non-farm businesses (=7b= to =7d= not checked)
+- =hh_sec_8.dta= :: Parcel roster (used by =plot_features=)
+- =hh_sec_9.dta= :: Livestock owned
+- =hh_sec_10.dta= :: Consumer durables owned
+- =hh_sec_11.dta= :: Education of household members (used by =individual_education=)
+- =hh_sec_12.dta= :: Health (see the shocks entry below)
 - =hh_sec_13a.dta=, =hh_sec_13b.dta= :: Shocks  *(MISLABEL — see Known data issues; these are migration modules)*
 - =hh_sec_14.dta= through =hh_sec_20b.dta= :: Various additional modules
 - =individual_cover.dta= :: Individual-level cover page
@@ -447,9 +447,9 @@ features:
 ** shocks — not available (2026-06-06)
 Cambodia 2019-20 LSMS+ has **no shocks-and-coping roster**. A full scan of
 every household section (5–20b) via variable labels found none. Note the
-section list above is mislabeled: =hh_sec_13a/13b= are **migration** modules
+section list above mislabels =hh_sec_13a/13b=: they are **migration** modules
 (internal + international labor migration: destination, ISCO occupation,
-earnings), NOT shocks; =hh_sec_11/12= are education/health, not assets/credit.
+earnings), NOT shocks.  (Its entries for sections 3, 4, 7a and 8 to 12 were wrong too; corrected 2026-12-22.)
 The only shock-adjacent content is per-member illness/injury in the health
 module (not a household shock-type × coping roster). `shocks` is therefore not
 implementable. Tracked in GitHub issue #352.
@@ -467,8 +467,8 @@ anywhere -- the only "pump" hits are latrine-emptying questions in
 =hh_sec_4=.  The column is therefore removed from both =2019-20/_/data_info.yml=
 and =_/data_scheme.yml=: the survey does not ask it, at country grain.
 
-Note, in the same vein as the shocks entry above: the "Available source data"
-list calls =hh_sec_8.dta= "Non-food expenditures"; it is the *parcel roster*.
+Note, in the same vein as the shocks entry above: until 2026-12-22 the "Available
+source data" list called =hh_sec_8.dta= "Non-food expenditures"; it is the *parcel roster*.
 Verify a module by its variable labels, not by that list.
 
 - Makefile :: FIXED (2026-06-08).  The generic =%.parquet= rule
@@ -478,8 +478,8 @@ Verify a module by its variable labels, not by that list.
   Makefile never named it in a rule.)
 - =cambodia.py= :: Uses deprecated =from ligonlibrary.dataframes import from_dta=
   and =dvc.api.open()= anti-patterns instead of =get_dataframe()=.
-- No =data_scheme.yml= :: Cambodia cannot be loaded via
-  =ll.Country('Cambodia')= because there is no data scheme definition.
+- STALE, was "No =data_scheme.yml=" :: See the registry entry above
+  and the 2019-20 education and parcel checks below (GH #1983).
 - STALE, was "No =categorical_mapping.org=" :: *This bullet was already
   false when GH #783 read it; quoted rather than deleted so the correction
   is on the record.*  =_/categorical_mapping.org= exists
@@ -496,3 +496,58 @@ Section 8 Q4 of the public questionnaire records the tenure system, with separat
 Q5 records how the parcel was acquired, comes through as =LandAcquisition=, and does not by itself establish ownership.
 The released Q5 labels include =BORROWED FOR FREE= (code 9, 93 parcels), which is absent from the published questionnaire's answer list.
 =Tenure= is populated for explicit rented-in or free-borrowing responses.
+
+** =individual_education= reads the members' section (2026-12-22)
+
+*The trap.*  =hh_sec_3.dta= has a schooling question (=s03q04=) and looks like an education module.
+It is the list of the head's and spouse's children aged 15 and over who live OUTSIDE the household.
+=children_out_of_H__id= numbers them from 1 again, so its keys meet unrelated members.  Until
+2026-12-22 the table was built from it (found under GH #2295): 1,973 rows, none of them a household
+member, 1,450 with the key of one.  Of those 1,450, 6 agreed with the member on sex and on age
+within a year, and 673 were read as the head.
+
+*Now.*  =hh_sec_11.dta=, "Education and literacy": 6,351 lines, one per roster member, keyed by the
+roster's =HHID= and =PID=.  It carries no sex or age, so the link was checked in two other ways.  The age
+screen below holds person by person, and of 4,898 people with years of schooling 2 have more years than their age.
+And =s11q01b= names who answered for each of 2,008 people: none is named as their own proxy, against
+about 415 when =PID= is shuffled within households (100 shuffles, review of PR #2306).
+
+| members | asked and answered              | served as                               |
+|---------+---------------------------------+-----------------------------------------|
+|   4,898 | =s11q06= highest level completed | through =harmonize_education=           |
+|   1,068 | =s11q04= never attended         | =No education= (ruling, 2026-12-22)     |
+|     385 | nothing                         | not served: 370 are under 3, 15 are 3   |
+
+- The section is for members aged 3 and over, and a "No" to =s11q04= skips =s11q06=.  No one who was
+  asked failed to answer either question.  One two-year-old was asked, and never attended.
+- The 385 with nothing recorded are 109 under one year, 134 aged 1, 127 aged 2 and 15 aged 3.  In the
+  file every =s11q= question is blank for them.  They did not say they never attended, so they are not
+  =No education=.  They are the age screen: each of the 6,050 members with a full birth date was asked if and only
+  if they had turned 3 by the interview.  The 15 recorded as 3 were 1 to 67 days short of it.
+- "Never attended" includes children who have not started yet: 278 of the 1,068 are aged 3 to 5.
+  Restrict by age before reading =No education= as an outcome.
+- Two children aged 3 to 5 are recorded at class eight and nine.  They are served as recorded.
+- 23 of the 1,068 have attended a non-formal class (=s11q12=).  They are =No education= too.
+- =s11q06= is the level COMPLETED.  Someone now in class five usually reports class four, and
+  105 of the 168 =Pre-primary= people are now in class one.  =s11q08= (level now attended) is not used.
+
+** =household_roster=: the 109 members under one year (fixed 2026-12-22)
+
+=s02q05a= is a number except at 0, which carries the label "Less than one year of age".  The read returns
+the label.  Until 2026-12-22 it became a missing age, so =household_characteristics= left these infants
+out of its =00-03= counts (397 children instead of 506).  It is now served as 0.
+
+** Codes 88, 21 and 9999 in education; 9999 in parcel use (GH #1983, #2069)
+
+=s11q06= (members) and =s03q04= (children living elsewhere, not served) carry the same 24 codes with
+the same texts.  In =s11q06=:
+- 88 =No class completed=, 140 people, is served as =No education=.  They did attend: 75 are still in
+  school, in pre-school or class one.
+- 21 =Other (Specify)=, 6 people, is served as =Unknown=.
+- 9999, 5 people, is served as =Unknown=.  Its exact Stata label is =DonÂ´t know=; keep this spelling
+  in =harmonize_education=.  The questionnaire prints 98 for this answer.
+
+In the parcel roster, =s08q06= records primary current use. Its eight
+9999 responses carry the label =DON'T KNOW=. All eight survive as that
+label in =plot_features.LandUse= among 2,951 delivered parcels. Numeric
+searches on a delivered table miss these answers in both modules.

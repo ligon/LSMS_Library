@@ -31,6 +31,115 @@ def _folder(wave):
     return wave if wave in Waves else wave_folder_map[wave]
 
 
+# The two visits share a physical producer. See the W4 decision in GH #881.
+W5_LAST_PURCHASE_KEY = 'Nigeria::food_acquired::w5-last-purchase-30d'
+W5_FOOD = {
+    '2023Q3': ('../Data/Post Planting Wave 5/Household/sect6b_plantingw5.dta', 's6bq'),
+    '2024Q1': ('../Data/Post Harvest Wave 5/Household/sect5b_harvestw5.dta', 's5bq'),
+}
+_W5_RAW = ('6', '7a', '7b', '7b_os', '7c', '7_cvn', '8',
+           '3', '4', '5', '2a', '2b', '2b_os', '2c', '2_cvn')
+
+
+def derive_w5_metric_quantity(quantity, unit, factor):
+    """The survey equivalent, withheld for conflicting direct metrics."""
+    from nigeria import w5_metric_check
+
+    _, held = w5_metric_check(quantity, unit, factor)
+    return (quantity * factor).mask(held)
+
+
+def derive_w5_last_purchase_30d(quantity, expenditure, quantity_kg):
+    """Identity. The derivation records the event window without prorating."""
+    return pd.DataFrame({'Quantity': quantity, 'Expenditure': expenditure,
+                         'Quantity_kg': quantity_kg})
+
+
+def stamp_w5_last_purchase_window(frame):
+    """Identify the purchase event after collapsing duplicate acquisition keys."""
+    from nigeria import W5_METRIC_CONFLICT_KEY
+    from lsms_library.derivations import union_keys
+
+    out = frame.copy()
+    t = out.index.get_level_values('t')
+    s = out.index.get_level_values('s')
+    stamp = out.get('Derivation', pd.Series(pd.NA, index=out.index)).astype('string')
+    conflict = stamp.eq(W5_METRIC_CONFLICT_KEY).fillna(False)
+    if (stamp.notna() & ~conflict).any():
+        raise ValueError('W5 food_acquired already carries another Derivation')
+    purchased = t.isin(W5_FOOD) & (s == 'purchased')
+    stamp.loc[purchased] = W5_LAST_PURCHASE_KEY
+    stamp.loc[purchased & conflict] = union_keys([W5_LAST_PURCHASE_KEY, W5_METRIC_CONFLICT_KEY])
+    out['Derivation'] = stamp
+    return out
+
+
+def _w5_sources():
+    from lsms_library.local_tools import get_dataframe
+
+    for t, (path, p) in W5_FOOD.items():
+        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+        yield t, p, get_dataframe(source, convert_categoricals=False)
+
+
+def w5_metric_conflicts():
+    """Count explicit metric conflicts on all positive Q2 and Q7 answers.
+
+    Read the native files even with a warm table. Q2 may describe only
+    consumption from stock and never contribute an acquisition (GH #2019).
+    """
+    from nigeria import w5_metric_check
+
+    reports = []
+    for t, p, df in _w5_sources():
+        for block in ('2', '7'):
+            prefix = p + block
+            checked, held = w5_metric_check(df[prefix + 'a'], df[prefix + 'b'],
+                                             df[prefix + '_cvn'])
+            reports.append((t, prefix, int(checked.sum()), int(held.sum())))
+    return pd.DataFrame(reports, columns=['t', 'question', 'checked', 'conflicts'])
+
+
+def _w5_inputs(wave, *, conflicts_only):
+    if _folder(wave) != '2023-24':
+        raise ValueError('W5 food derivations require a 2023-24 visit')
+    import nigeria
+    from lsms_library.transformations import U_UNKNOWN
+
+    pieces = []
+    roles = [('purchased', '7a', '7')]
+    if conflicts_only:
+        roles.extend([('produced', '4', '2'), ('inkind', '5', '2')])
+    for t, p, df in _w5_sources():
+        cols = ['hhid', 'item_cd'] + [p + k for k in _W5_RAW]
+        items, units = nigeria.harmonized_food_labels(t), nigeria.food_unit_labels(t)
+        for role, quantity, block in roles:
+            prefix = p + block
+            _, held = nigeria.w5_metric_check(df[p + quantity], df[prefix + 'b'],
+                                              df[prefix + '_cvn'])
+            active = held if conflicts_only else (df[p + '7a'].gt(0) | df[p + '8'].gt(0))
+            raw = df.loc[active, cols].copy()
+            unit = nigeria.w5_food_unit(raw[prefix + 'b'], raw[prefix + 'c'],
+                                        raw[prefix + 'b_os'], units)
+            unit = unit.mask(held.loc[active], U_UNKNOWN)
+            raw.index = pd.MultiIndex.from_arrays(
+                [[t] * len(raw), raw.hhid.astype(int).astype(str),
+                 raw.item_cd.replace(items).values, unit,
+                 [role] * len(raw)], names=['t', 'i', 'j', 'u', 's'])
+            pieces.append(raw)
+    return pd.concat(pieces).sort_index()
+
+
+def inputs_food_acquired_w5_last_purchase(wave='2023-24'):
+    """Original purchase and consumption answers on each W5 purchase key."""
+    return _w5_inputs(wave, conflicts_only=False)
+
+
+def inputs_food_acquired_w5_metric_conflict(wave='2023-24'):
+    """Recover the reported unit and factor on withheld W5 measurements."""
+    return _w5_inputs(wave, conflicts_only=True)
+
+
 def derive_c8_metric_package_unit_price(price, size_quantity):
     """Per-unit price of a C8 row whose recorded price is of a PACKAGE.
 
@@ -113,3 +222,45 @@ def shocks(df):
             out[col] = pd.array([decode(v, SCREEN, col, '2023-24')
                                  for v in out[col].astype(object)], dtype='boolean')
     return experienced_shocks(out, '2023-24')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons_adj': ('total', 'per capita', 'year', 'spatially and temporally adjusted', '2023'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons_adj': {
+        'Basis, Period, PriceBase': ('variable-label',
+             'Total cons exp, annual, pc, 2023 prices, spatio-temporal '
+             'adjustment within surve[y; cut at 80 characters]'),
+        'Prices': ('variable-label',
+             'the same label; reg_def_mean is the "Spatial price deflator, '
+             'average of two visits"'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

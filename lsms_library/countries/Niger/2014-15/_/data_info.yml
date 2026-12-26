@@ -54,6 +54,31 @@ sample:
 # Niger/_/panel_ids.py (declared as !make in data_scheme.yml).
 # Do not reintroduce a wave-level block here.
 
+food_acquired:
+    # GH #1997. Both seven-day passages. Read numeric codes including
+    # passage (labelled with an empty string in 2011 P2). niger.py
+    # decodes the unit within wave and keeps each Q/U/V source separate.
+    file:
+        - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta
+        - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P2.dta
+    converted_categoricals: false
+    idxvars:
+        v: GRAPPE
+        i: [GRAPPE, MENAGE, EXTENSION]
+    myvars:
+        visit: PASSAGE
+        Product: MS12Q01
+        Consumed: MS12Q02
+        Q03: MS12Q03A
+        U03: MS12Q03B
+        V03: MS12Q03C
+        Q04: MS12Q04A
+        U04: MS12Q04B
+        V04: MS12Q04C
+        Q05: MS12Q05A
+        U05: MS12Q05B
+        V05: MS12Q05C
+
 household_roster:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS01P1.dta
     idxvars:
@@ -65,7 +90,16 @@ household_roster:
         pid: MS01Q00
     myvars:
         Sex: MS01Q01
-        Age: MS01Q06A
+        # MS01Q06A reports 95 or older. Keep the lower bound and leave
+        # NSP (98) and Manquant (99) missing on both reader paths (#2073).
+        Age:
+            - MS01Q06A
+            - mapping:
+                "95 ans & plus": 95.0
+                NSP: null
+                Manquant: null
+                98: null
+                99: null
         Relationship: MS01Q02
         MonthsSpent: MS01Q19
 
@@ -108,6 +142,7 @@ cluster_features:
 
 shocks:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS10P1.dta
+    # Manquant is missing, not "unchanged": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -122,7 +157,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedAssets:
             - MS10Q04B
             - mapping:
@@ -130,7 +165,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedProduction:
             - MS10Q04C
             - mapping:
@@ -138,7 +173,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedFoodStock:
             - MS10Q04D
             - mapping:
@@ -146,7 +181,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedConsumption:
             - MS10Q04E
             - mapping:
@@ -154,7 +189,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         HowCoped0: MS10Q05A
         HowCoped1: MS10Q05B
         HowCoped2: MS10Q05C
@@ -246,6 +281,7 @@ assets:
 
 housing:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS06P1.dta
+    # Manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -263,7 +299,7 @@ housing:
                 Terre: Earth
                 Paille: Thatch
                 Autre: Other
-                Manquant: Other
+                Manquant: null
         Floor:
             - MS06Q12
             - mapping:
@@ -272,4 +308,4 @@ housing:
                 'Carreaux/Marbre': Tiles
                 'Moquette/ Parquet ciré': Parquet
                 Autre: Other
-                Manquant: Other
+                Manquant: null

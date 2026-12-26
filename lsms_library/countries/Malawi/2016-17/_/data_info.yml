@@ -51,22 +51,44 @@ sample:
         District: district
 
 interview_date:
-    file:
-        - Cross_Sectional/hh_mod_a_filt.dta
-        - Panel/hh_mod_a_filt_16.dta:
-            i: y3_hhid
-            int_t: interviewdate_v1
-            int_t_v2: interviewdate_v2
-            date_panel_role:
-                - y3_hhid
-                - mapping: panel_date_source
-    idxvars:
-        i:
-            - case_id
-            - mapping: cs_i
-    myvars:
-        # The Panel override supplies both date fields and the Visit-2 scope.
-        int_t: interviewDate
+    # food_date (GH #2234) is the date the release gives for collecting the
+    # food module: Module G's start date on the cross-section, consumption_date
+    # on the panel cover, which is one visit's cover date and not a module stamp.
+    dfs: [cover, food_module]
+    merge_on: [i]
+    merge_how: left
+    output_inputs:
+        FoodInterviewDate: [food_date]
+    final_index: [t, i]
+    cover:
+        file:
+            - Cross_Sectional/hh_mod_a_filt.dta
+            - Panel/hh_mod_a_filt_16.dta:
+                i: y3_hhid
+                int_t: interviewdate_v1
+                int_t_v2: interviewdate_v2
+                date_panel_role:
+                    - y3_hhid
+                    - mapping: panel_date_source
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            # The Panel override supplies both date fields and the Visit-2 scope.
+            int_t: interviewDate
+    food_module:
+        file:
+            - Cross_Sectional/hh_metadata.dta
+            - Panel/hh_mod_a_filt_16.dta:
+                i: y3_hhid
+                food_date: consumption_date
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            food_date: moduleG_start_date
 
 cluster_features:
     dfs:
@@ -248,11 +270,16 @@ food_security:
             - mapping: fies_score
 
 household_roster:
+    # The panel asks the age at each of its two visits.  `Age` is the Visit 1
+    # answer.  Where it is blank, the `household_roster` hook (mapping.py) serves
+    # the Visit 2 answer; it drops `_age_visit2`.  CONTENTS.org, 2026-12-23.
     file:
         - Cross_Sectional/hh_mod_b.dta
         - Panel/hh_mod_b_16.dta:
             i: y3_hhid
             pid: id_code
+            # Panel only: the cross-section asks the age once.
+            _age_visit2: hh_b06_3a
     idxvars:
         i:
             - case_id
@@ -279,6 +306,21 @@ individual_education:
         Educational Attainment:
             - hh_c09
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# IHS cross-section only: no aggregate is released for the IHPS households.
+consumption:
+    file: Cross_Sectional/ihs4 consumption aggregate.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        rexp_cat01: rexp_cat01
+        hhsize: hhsize
 
 housing:
     file:
@@ -396,3 +438,37 @@ assets:
         Value: hh_l05
         Purchased Recently: hh_l06
         Purchase Price: hh_l07
+
+household_rainfall:
+    # GH #2292: the PANEL file alone, by the panel household's id.  A field's year is the
+    # year its July-June period ENDS (_/malawi_household_rainfall.py).
+    file: Panel/HouseholdGeovariablesIHPSY3.dta
+    idxvars:
+        i: y3_hhid
+    myvars:
+        anntot_avg: anntot_avg
+        wetQ_avg: wetQ_avg
+        wetQ_avgstart: wetQ_avgstart
+        h2015_tot: h2015_tot
+        h2015_wetQ: h2015_wetQ
+        h2015_wetQstart: h2015_wetQstart
+        h2016_tot: h2016_tot
+        h2016_wetQ: h2016_wetQ
+        h2016_wetQstart: h2016_wetQstart
+
+household_residence:
+    # GH #2291: km from the 2010 location, banded by the hook
+    # (_/malawi_household_residence.py).  Only the Panel cover has the distance; the
+    # component tells a cross-section household from a panel household with a blank.
+    file:
+        - Cross_Sectional/hh_mod_a_filt.dta
+        - Panel/hh_mod_a_filt_16.dta:
+            i: y3_hhid
+            _component: [y3_hhid, {mapping: ihps_component}]
+            _dist_to_IHS3location: dist_to_IHS3location
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        _component: [case_id, {mapping: ihs_component}]

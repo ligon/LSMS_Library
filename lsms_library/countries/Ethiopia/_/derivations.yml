@@ -230,16 +230,16 @@ Ethiopia::crop_production::permanent-crop-12-month-window:
     (holder, parcel, field, crop) key) and that serves a Quantity,
     Quantity_sold or Value_sold.  Those numbers are served exactly as on
     every other row (section-9 Q5; section-11 Q11 / Q12 by the section-11
-    sale rule).  What is derived is the WINDOW: ESS4 asks a permanent crop's
-    harvest and sales over a fixed twelve months (March 10, 2018 - March 9,
-    2019), while the season rows beside it -- and the same columns in
-    W1-W3 -- describe this agricultural season.  A section-9 row with no
+    sale rule).  What is derived is the WINDOW: ESS4 and ESPS-5 ask a permanent
+    crop's harvest and sales over a fixed twelve months (March 10, 2018 - March
+    9, 2019 in 2018-19; March 10, 2021 - March 9, 2022 in 2021-22), while the
+    season rows beside it -- and the same columns in W1-W3 -- describe this agricultural season.  A section-9 row with no
     section-4 line, or whose section-4 lines disagree, is not stamped.
   function: lsms_library.countries.Ethiopia._.ethiopia:derive_permanent_crop_window
   inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_permanent_crop_window
   raw_variables:
     - sect9_ph_w{4,5}.holder_id / parcel_id / field_id / s9q00b (crop code)
-    - sect9_ph_w{4,5}.s9q04 (Q4 harvested any? -- "for permanent crop harvested between March 10, 2018 to March 9, 2019")
+    - sect9_ph_w{4,5}.s9q04 (Q4 harvested any? -- "for permanent crop harvested between March 10, 2018 to March 9, 2019"; W5's form says March 10, 2021 to March 9, 2022)
     - sect9_ph_w{4,5}.s9q05a / s9q05b (Q5 quantity harvested, unit) / s9q08a / s9q08b (Q8 harvest months)
     - sect4_pp_w{4,5}.s4q01b / s4q15 (Q15 permanent / tree crop flag)
     - sect11_ph_w4.s11q01 / sect11_ph_w5.s11q01b (crop code)
@@ -265,23 +265,26 @@ Ethiopia::crop_production::permanent-crop-12-month-window:
         the survey's own post-planting flag, section-4 Q15 (W4 "IS THIS CROP
         A FRUIT TREE CROP?", answered Yes for 95-99% of coffee / enset / chat
         / gesho / banana / mango rows, so it is a permanent/tree flag in
-        practice; W5 variable label "IS THIS CROP A Permanent/TREE CROP?").
+        practice; W5 "IS THIS [CROP] A PERMANENT/ TREE CROP?").
         The WB perennial code list disagrees on whole codes the flag rejects
         (red kidney beans, berbere, garlic, ginger: 0-1.3% Yes), so it is not
         used
       basis: variable-label
       evidence: >-
-        sect4_pp_w4 / sect4_pp_w5 s4q15 variable labels; W4 post-planting
-        questionnaire section 4; cross-tabulation in
+        sect4_pp_w4 / sect4_pp_w5 s4q15 variable labels; W4 and W5 post-planting
+        questionnaires section 4; cross-tabulation in
         slurm_logs/isa_backlog_2026-10-21/ethiopia-bundle/
     - text: >-
-        W5 (ESPS-5) follows the W4 design: no W5 questionnaire is held; its
-        section-11 carries the same permanent-crop block (s11q02 "completed
-        production period", s11q03a1 "harvested in last 12 months", s11q04
-        trees) and its section-4 the same flag.  W5's window dates are not
-        known
-      basis: variable-label
-      evidence: sect11_ph_w5 / sect4_pp_w5 variable labels
+        W5 (ESPS-5) asks the same, one cycle later: its section-9 harvest
+        question carries "(for permanent crop harvested between March 10, 2021
+        to March 9, 2022)", its section-11 list and heading the same dates, and
+        its section-4 the same flag ("IS THIS [CROP] A PERMANENT/ TREE CROP?")
+      basis: questionnaire
+      evidence: >-
+        2021-22/Documentation/esps_w5_post_harvest_questionnaire_english_final.xls,
+        sections 9 and 11;
+        esps_w5_post_planting_crop_cut_livestock_questionnaire_english_final.xlsx,
+        section 4; read 2026-12-23
     - text: >-
         the window values are SERVED as recorded and labelled -- not
         rescaled to a season, not dropped.  A user who wants season numbers
@@ -311,7 +314,9 @@ Ethiopia::crop_production::hh-crop-sale-single-row:
     positive quantity or value.  Where the (holder, crop) is on exactly one SERVED section-9
     line (a line with no unit and no quantity does not count where another does, because
     the empty-row filter removes it) its sale is served on that row, as recorded, and the row carries this key: Value_sold
-    always, Quantity_sold only where the sale's unit is the row's u.  What is derived is the
+    always, Quantity_sold where the sale's unit is the row's u, and, since GH #1959, a quantity
+    in one other unit served in that unit (Unit_sold says it) under sale-quantity-in-sale-unit
+    where the row holds the value and no quantity in u.  What is derived is the
     ATTACHMENT, not the numbers.  Any other sale is served on ONE row with plot_id =
     'Farm-level', u = 'Unknown', production_obs = 'reported:s11:<holder>:<crop code>', no
     Quantity, and no key for the attachment, because its index discloses it.  It carries its
@@ -322,7 +327,7 @@ Ethiopia::crop_production::hh-crop-sale-single-row:
   function: lsms_library.countries.Ethiopia._.ethiopia:derive_hh_crop_sale_attachment
   inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_hh_crop_sale_single_row
   raw_variables: [holder_id, crop_code, s11q01, s11q01b, ph_s11q01, s11q07, ph_s11q03_a, ph_s11q03_b,
-                  s11q11a, s11q11b, ph_s11q04, ph_s11q04_a, s11q12]
+                  s11q11a, s11q11b, ph_s11q04, ph_s11q04_a, ph_s11q04_b, s11q12]
   assumptions:
     - text: >-
         section 11 asks the sale once per holder and crop, with no parcel or field.  Where
@@ -392,6 +397,147 @@ Ethiopia::crop_production::hh-crop-sale-two-units:
   validated_against: tests/test_gh1457_ethiopia_multi_plot_sales.py.
   contents: 'Ethiopia/_/CONTENTS.org, "2026-11-04 -- sales no §9 line holds: Farm-level (GH #1457)"'
   since: '2026-11-04'
+
+# GH #1959 (ruling A3, 2026-12-21, "unit facts only"): four constructions of
+# W1-W5 harvest and sale cells, split from GH #1570 part D.
+Ethiopia::crop_production::kilos-plus-grams:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity, Quantity_sold]
+  rule: >-
+    W1 records the section-9 harvest of a field, and W1 and W2 the section-11 quantity sold,
+    in two boxes, KILOS and GRAMS.  Where GRAMS is positive the served kilograms are KILOS +
+    GRAMS / 1000, a blank KILOS read as 0 (W1 section 9 12 lines, W2 section 11 3, 3.385 kg);
+    elsewhere KILOS as recorded, so both boxes blank stays blank.
+    Applied to every line before anything else reads it, so a section-11 line with 0 kilos
+    and some grams is a sale with a quantity.  The key is on every row whose served
+    Quantity or Quantity_sold read a GRAMS answer (a section-11 sale's row through its
+    attachment, a Farm-level row included).  W3's ph_s11q03_b is a UNIT, not grams.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_kilos_plus_grams
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_kilos_plus_grams
+  raw_variables:
+    - sect9_ph_w1.ph_s9q12_a / ph_s9q12_b (harvest from this field, KILOS / GRAMS)
+    - sect11_ph_w1.ph_s11q03_a / ph_s11q03_b (sold, Kilo / Grams)
+    - sect11_ph_w2.ph_s11q03_a / ph_s11q03_b (sold, Kilo / Grams)
+  assumptions:
+    - text: >-
+        the second box is grams of the same answer, so it adds GRAMS / 1000 kilograms
+      basis: variable-label
+      evidence: >-
+        sect9_ph_w1 ph_s9q12_b "How much crop harvested from this field during the last
+        season GRAMS"; sect11_ph_w1 and sect11_ph_w2 ph_s11q03_b "How much of the harvest
+        [Crop] was sold in total? (Grams)".  The released values are whole numbers below
+        1,000 (max 970 / 970 / 990).
+    - text: >-
+        a blank KILOS beside a positive GRAMS is 0 kilos: the answer is a sub-kilo quantity
+        (until 2026-12-21 such a line was served blank)
+      basis: modelling-choice
+      evidence: >-
+        ruling on stop-question Q2 of the GH #1959 lane, 2026-12-21 ("A positive GRAMS box
+        beside a blank KILOS box is a sub-kilo quantity ... blank kilos = 0, but only when
+        grams > 0.  Both boxes blank stays blank").
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py re-derives the added kilograms from the raw files
+    (the issue's 250.4 kg W1 section-9 harvest, 109.8 kg W1 and 79.6 kg W2 section-11 sales).
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::birr-plus-decimal:
+  waves: ['2011-12']
+  columns: [Value_sold]
+  rule: >-
+    W1 records the section-11 sale value in two boxes, BIRR and BIRR Decimal.  Where BIRR is
+    recorded and the decimal positive the served value is BIRR + DECIMAL / 100; elsewhere BIRR
+    as recorded.  A blank BIRR stays blank (3 lines carry a decimal beside one).  The key is on
+    every row whose served Value_sold read a decimal (through the sale's attachment).
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_birr_plus_decimal
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_birr_plus_decimal
+  raw_variables:
+    - sect11_ph_w1.ph_s11q04_a / ph_s11q04_b (value of all sales, BIRR / BIRR Decimal)
+  assumptions:
+    - text: >-
+        the decimal box is the fraction of a Birr in hundredths (santim)
+      basis: variable-label
+      evidence: sect11_ph_w1 ph_s11q04_b "What was the total value of all [Crop] sales? (BIRR Decimal)".
+    - text: >-
+        hundredths, not a decimal digit or a tenth: the released answers are whole numbers 1-94,
+        184 of the 242 positive ones are 1 (0.01 Birr), and the general manual's whole-Birr
+        guidance is in tension with any decimal at all.  The range does not settle the
+        denominator; the ruling did
+      basis: modelling-choice
+      evidence: GH #1959 item 2; ruling A3, 2026-12-21 ("BIRR decimal as hundredths").
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py re-derives the added Birr from the raw file.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::sale-quantity-in-sale-unit:
+  waves: ['2013-14', '2015-16', '2018-19', '2021-22']
+  columns: [Quantity_sold, Unit_sold]
+  rule: >-
+    A section-9 row that holds its (holder, crop)'s section-11 sale, or W2 / W3 section-12
+    sale, carries the Value_sold always; its Quantity_sold used to be served only where the
+    sale's unit was the row's harvest u, so a sale recorded in another unit left the row with
+    a value and no quantity, or with nothing where the value was blank.  Where the sale's
+    positive quantities are in ONE recorded unit, the row now serves their sum as
+    Quantity_sold, in that unit, and Unit_sold says the unit -- as a Farm-level row's
+    Unit_sold already does.  Its Value_sold is as recorded: a blank value stays NA beside the
+    quantity.  Nothing is converted.  A sale in two units, a sale with no recorded unit, and a
+    0 quantity (a "No" line) fill nothing.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_sale_quantity_in_sale_unit
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_sale_quantity_in_sale_unit
+  raw_variables:
+    - sect11_ph_w2.ph_s11q03_a (kilos; the sale unit is Kg) / ph_s11q04
+    - sect11_ph_w3.ph_s11q03_a / ph_s11q03_b (quantity / unit) / ph_s11q04
+    - sect11_ph_w4.s11q11a / s11q11b / s11q12; sect11_ph_w5.s11q11a / s11q11b / s11q12
+    - sect12_ph_w2.ph_s12q07 (KG) / ph_s12q08; sect12_ph_w3.ph_s12q07 / ph_s12q0b / ph_s12q08
+    - the section-9 harvest unit of the row (ph_s9q04_b, s9q05b)
+  assumptions:
+    - text: >-
+        the quantity sold and its unit are the survey's answers and are served as answered;
+        only the row they sit on and the column that names the unit are constructions.  The
+        canonical Unit_sold is the sale's own unit, never the harvest's
+      basis: modelling-choice
+      evidence: >-
+        ruling A3, 2026-12-21 ("OVERRIDE (unit facts only) ... fill section-9 value-only
+        rows"); ruling on stop-question Q3 of the GH #1959 lane, 2026-12-21 ("serve these
+        sale quantities in their own unit, with Value NA"); lsms_library/data_info.yml
+        crop_production Unit_sold; GH #824 (Site Q and the sold-kg factors read Unit_sold,
+        never u).
+  validated_against: >-
+    tests/test_gh1959_ethiopia_unit_facts.py: every filled row's Unit_sold differs from its u
+    and its Quantity_sold is the sale's; the filled rows are the section-9 value-only rows the
+    issue counted whose sale has one unit, plus the rows whose sale records a quantity in
+    another unit and no value.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_production::sect12-q7-zero-sold:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity_sold, Unit_sold]
+  rule: >-
+    A section-12 line whose Q7 (total quantity sold, KG) is a recorded 0 beside a positive Q8
+    (value sold) is a sale by its value, and its quantity is served as 0 in Kg: Quantity_sold
+    0, Unit_sold 'Kg', wherever its sale is served (its section-9 row, its Farm-level row, or
+    the W1 field row a Farm-level sale moves to).  Before, a Farm-level row served it as NA
+    and a section-9 row as 0 with no unit.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_sect12_q7_zero_sold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_sect12_q7_zero_sold
+  raw_variables:
+    - sect12_ph_w1 / sect12_ph_w2 ph_s12q06 / ph_s12q07 / ph_s12q08
+  assumptions:
+    - text: >-
+        a recorded 0 is the answer, not a skip: the quantity question was asked (Q6 = Yes on
+        every such line) and 0 was written, in the column's unit (KG)
+      basis: variable-label
+      evidence: sect12_ph_w1 / sect12_ph_w2 ph_s12q07 "What was the total quantity sold? (KG)".
+    - text: >-
+        served as 0 kg rather than withheld, although a positive value beside no quantity
+        cannot both be right
+      basis: modelling-choice
+      evidence: GH #1959 item 4; ruling A3, 2026-12-21 ("serve Q7=0 as 0 kg").
+  validated_against: tests/test_gh1959_ethiopia_unit_facts.py.
+  contents: 'Ethiopia/_/CONTENTS.org, "Unit facts: grams, Birr decimals, sale units, Q7 = 0 (GH #1959)"'
+  since: '2026-12-21'
 
 # GH #1741: the construction predates this entry; the served values are unchanged.
 Ethiopia::sample::region-rural-stratum:
@@ -469,3 +615,316 @@ Ethiopia::sample::region-rural-stratum:
     gives an allocation by these cells.
   contents: 'Ethiopia/_/CONTENTS.org, "2026-11-25 -- sample.strata is a registered construction (GH #1741)"'
   since: '2026-11-25'
+
+# GH #2125, ruling Q3 (b) @ligon 2026-12-21 ("both tables at once"): crop_disposition reads
+# the kilo + gram and Birr + decimal boxes by crop_production's own functions, under these
+# sibling keys (the key grammar ties a key to one table; ledger Q13).
+Ethiopia::crop_disposition::kilos-plus-grams:
+  waves: ['2011-12', '2013-14']
+  columns: [Quantity]
+  rule: >-
+    Ethiopia::crop_production::kilos-plus-grams's rule on every section-11 use asked in KILOS
+    and GRAMS: W1 the sale, gift, input repayment, feed, processing, seed, loss and stock;
+    W2 the sale and the stock.  Where GRAMS is positive Quantity is KILOS + GRAMS / 1000, a
+    blank KILOS read as 0; elsewhere KILOS as recorded, both blank stay blank.  Quantity_g
+    keeps the recorded GRAMS, already inside Quantity.  The key is on every row whose
+    Quantity read a positive GRAMS answer, joined with any other key by sorted '+'.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_kilos_plus_grams
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_kilos_plus_grams
+  raw_variables:
+    - sect11_ph_w1 ph_s11q03, q10, q11, q12, q13, q14, q15, q19 _a / _b (KILOS / GRAMS)
+    - sect11_ph_w2 ph_s11q03, ph_s11q19 _a / _b (KILOS / GRAMS)
+  assumptions:
+    - text: >-
+        the second box is grams of the same answer, and a blank KILOS beside positive GRAMS
+        is a sub-kilo quantity, as under Ethiopia::crop_production::kilos-plus-grams, whose
+        evidence and ruling this entry shares
+      basis: variable-label
+      evidence: >-
+        sect11_ph_w1 ph_s11q12_b "How much of the harvest [Crop] was used for animal feed?
+        (Grams)", ph_s11q14_b "How much of the harvested [Crop] was saved for seed?
+        (Grams)", ph_s11q19_b "How much of the harvested [Crop] is being stored by your
+        HH? (Grams)" (the other W1 _b labels end alike); sect11_ph_w2 ph_s11q19_b "Amt. of
+        harvest [CROP] being stored by your household- grams".  Released values whole
+        numbers below 1,000 (W1 max 600-980, W2 990).  Ruling Q3 (b) of the
+        crop_disposition lane, 2026-12-21.
+  validated_against: >-
+    tests/test_crop_disposition.py (the sale's kilograms equal crop_production's on every
+    section-11 sale; the keyed rows are those with positive grams).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_disposition::birr-plus-decimal:
+  waves: ['2011-12']
+  columns: [Value]
+  rule: >-
+    Ethiopia::crop_production::birr-plus-decimal's rule on the W1 sold row: where BIRR is
+    recorded and the decimal positive, Value is BIRR + DECIMAL / 100; elsewhere BIRR as
+    recorded, a blank BIRR blank.  The key is on every sold row whose Value read a decimal.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_birr_plus_decimal
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_birr_plus_decimal
+  raw_variables:
+    - sect11_ph_w1.ph_s11q04_a / ph_s11q04_b (value of all sales, BIRR / BIRR Decimal)
+  assumptions:
+    - text: >-
+        the decimal box is hundredths of a Birr, as under
+        Ethiopia::crop_production::birr-plus-decimal, whose evidence and ruling this entry
+        shares
+      basis: modelling-choice
+      evidence: GH #1959 ruling A3, 2026-12-21 ("BIRR decimal as hundredths"); ruling Q3 (b).
+  validated_against: >-
+    tests/test_crop_disposition.py (the Birr of every section-11 sale equals
+    crop_production's at its (holder, crop) grain).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'
+
+Ethiopia::crop_disposition::sect12-period:
+  waves: ['2011-12', '2013-14', '2015-16']
+  columns: [Quantity, Value, Percent]
+  rule: >-
+    A section 12 answer (sale, loss, stock and the shares of production) is served as
+    recorded beside section 11's: THE IDENTITY, except that a sale, a loss or a stock
+    answered No with no amount is 0, as everywhere in this table.  What is derived is the
+    PERIOD, not the number.  The key is on every section 12 row holding an answer, but not
+    on `consumed` (Q10a names the current season).
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_sect12_period
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_sect12_period
+  raw_variables:
+    - sect12_ph_w{1,2,3}.ph_s12q02_a / _b / _c / _d (Q2 production period, EC year and month, begin and end)
+    - sect12_ph_w{1,2,3}.ph_s12q06, ph_s12q07, ph_s12q08 (sold any, quantity, Birr); sect12_ph_w3.ph_s12q0b (Q7 unit)
+    - sect12_ph_w{1,2,3}.ph_s12q10, ph_s12q12 (lost any, share lost)
+    - sect12_ph_w{1,2,3}.ph_s12q14 (in storage now); sect12_ph_w{1,2}.ph_s12q15; sect12_ph_w3.ph_s12q15a / ph_s12q15b (how much)
+    - sect12_ph_w{1,2,3}.ph_s12q19_* (shares of production)
+  assumptions:
+    - text: >-
+        section 12's questions refer to the crop of the "last completed production period",
+        or of the last 12 months where a crop has no particular period, and section 11's to
+        this season's harvest, as under Ethiopia::crop_production::sect12-sale-period, whose
+        evidence this entry shares; so the two sections' rows are not one period's
+      basis: questionnaire
+      evidence: >-
+        ph_s12q02_a "What was the last completed production period for the [Fruit/Root
+        Crop]?"; the measured spans are in that entry.
+  validated_against: >-
+    tests/test_gh2125_ethiopia_shares.py (the served amounts are the file's; the keyed rows
+    are the section 12 rows with an answer; the sales are counted beside crop_production's,
+    which serves fewer in 2013-14 and 2015-16).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the timing of a use (GH #2125)"'
+  since: '2026-12-23'
+
+Ethiopia::crop_disposition::sect12-loss-tenths:
+  waves: ['2011-12']
+  columns: [Percent]
+  rule: >-
+    Percent = 10 x ph_s12q12, the units lost out of 10 of a W1 section 12 crop.
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_loss_tenths
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_loss_tenths
+  raw_variables:
+    - sect12_ph_w1.ph_s12q10 (lost any?)
+    - sect12_ph_w1.ph_s12q12 (Out of 10 units of [Fruit/Root Crop] how many were lost?)
+  assumptions:
+    - text: >-
+        the answer is in tenths, not percent, although the printed English form says "Out of
+        100 %"
+      basis: variable-label
+      evidence: >-
+        ph_s12q12 "Out of 10 units of [Fruit/Root Crop] how many were lost?"; the W1
+        enumerator manual, "In Q12, record the amount of loss in number 0 - 10 units"; the
+        510 answers run from 0 to 10 with a median of 3, where W2's and W3's, asked "Out of
+        100 %", have medians of 20 and 30 and reach 100 and 95.
+  validated_against: >-
+    tests/test_gh2125_ethiopia_shares.py (every W1 section 12 share lost is ten times the source's,
+    none above 100).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- =crop_disposition=: the shares, section 12 and the timing of a use (GH #2125)"'
+  since: '2026-12-23'
+
+Ethiopia::crop_disposition::kgs-zero-withheld:
+  waves: ['2013-14']
+  columns: [Quantity_kg]
+  rule: >-
+    W2 asks each section-11 use other than the sale and the stock, and section 12's
+    consumption, as a quantity, a unit and the enumerator's "Kgs.".  A "Kgs." of 0 beside a positive quantity, or beside no
+    quantity, is served NA; beside a recorded 0 quantity it is served 0.  A positive "Kgs."
+    is served as recorded, on a blank row too.  The key is on every row whose Quantity_kg
+    was withheld.
+  function: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:derive_kgs_zero_withheld
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_crop_disposition:inputs_kgs_zero_withheld
+  raw_variables:
+    - sect11_ph_w2 ph_s11q10a, q10, q11, q12, q14, q15 _1 / _2 / _3 (quantity / unit / Kgs.)
+    - sect12_ph_w2 ph_s12q10a_1 / _2 / _3 (quantity / unit / Kgs.)
+  assumptions:
+    - text: >-
+        a 0 kilograms beside a positive or a blank quantity is not a weight, as crop_production
+        reads a 0 beside a sale (#1711, Quantity_sold_kg)
+      basis: modelling-choice
+      evidence: >-
+        the coordinator's reading of ruling Q1 (2026-12-21, "apply crop_production's
+        rules"), extended to these columns for consistency in round 2 of PR #2237; the
+        canonical data_info.yml note on Quantity_sold_kg.
+  validated_against: >-
+    tests/test_crop_disposition.py (the withheld rows are exactly the keyed rows; counts by
+    use).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-21 -- =crop_disposition=: section 11, every wave (GH #2125)"'
+  since: '2026-12-21'
+
+Ethiopia::household_rainfall::start-dekad-withheld:
+  waves: ['2011-12', '2018-19']
+  columns: [StartDekad]
+  rule: >-
+    WITHHELD.  The release dates the start of each wettest quarter; StartDekad is served
+    blank on every row that had one, the average's included.  Rainfall is served as
+    released.
+  function: lsms_library.countries.Ethiopia._.ethiopia_household_rainfall:derive_start_withheld
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_household_rainfall:inputs_start_withheld
+  raw_variables: [h2011_wetQstart, h2018_wetQstart, h2019_wetQstart, wetQ_avgstart]
+  assumptions:
+    - text: >-
+        2011-12: the released start is not the start of the released amount.
+      basis: derived-from-data
+      evidence: >-
+        h2011_wetQstart is 18 for all 3,917 households, while the average start runs from
+        7 to 20 in the same file.
+    - text: >-
+        2018-19: the released start is not a starting dekad counted from January.
+      basis: derived-from-data
+      evidence: >-
+        A nine-dekad quarter inside January-December starts by dekad 28; a quarter of the
+        households have a 2019 start above 28, and no start is below 12.  The pattern fits
+        the quarter's last dekad, which nothing we hold says, so no start is computed from it.
+    - text: >-
+        The average start is withheld with the year's.
+      basis: modelling-choice
+      evidence: >-
+        Ruling 23 of 2026-12-23 ("without start dates").  In 2018-19 it is typically 7 to 8
+        dekads later than 2021-22's for the same households.  In 2011-12 no defect was found
+        in it.
+  validated_against: >-
+    tests/test_gh2294_ethiopia_malawi_household_rainfall.py (the keyed rows are exactly the
+    released starts, and every amount is unchanged).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- Household rainfall (GH #2294)"'
+  since: '2026-12-23'
+
+Ethiopia::household_rainfall::2013-14-not-served:
+  waves: ['2013-14']
+  columns: [Rainfall, StartDekad]
+  rows: 0
+  rule: >-
+    WITHHELD.  No 2013-14 row is served.  derivation_inputs returns the file's rainfall
+    fields as released.
+  function: lsms_library.countries.Ethiopia._.ethiopia_household_rainfall:rows_2013_not_served
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_household_rainfall:inputs_2013_not_served
+  raw_variables: [anntot_avg, wetQ_avg, wetQ_avgstart, h2013_tot, h2013_wetQ, h2013_wetQstart]
+  assumptions:
+    - text: >-
+        The 2013 amounts are not the households' rainfall.
+      basis: derived-from-data
+      evidence: >-
+        h2013_tot is above anntot_avg for every household (median 1.86 times), and one
+        value of h2013_wetQ, 704 mm, covers 70 percent of them.
+    - text: >-
+        The file's averages are left out with them until the producer explains the 2013
+        fields.
+      basis: modelling-choice
+      evidence: Ruling 23 of 2026-12-23.
+  validated_against: >-
+    tests/test_gh2294_ethiopia_malawi_household_rainfall.py (the two regularities).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-23 -- Household rainfall (GH #2294)"'
+  since: '2026-12-23'
+
+Ethiopia::plot_inputs::payment-hundredfold:
+  waves: ['2013-14', '2015-16', '2018-19']
+  columns: [Value_purchased]
+  rule: >-
+    A fertilizer payment 100 times too large is divided by 100.  The usual price is the wave's
+    median of Birr per kg bought for that input.  A payment is divided where its price is at
+    least 30 times the usual one, and the price after dividing is half to twice the usual one or
+    within 5 percent of a price another holder of the same EA recorded for the input.  It is left
+    alone where the kg bought are 1/100 of the kg used, because there the slip is in the quantity, and
+    where the recorded price is within 15 percent of the median price the other holders of the EA
+    recorded, because then it is what the village paid.
+    The lines are 2015-16 NPS 56, Urea 19 and DAP 1; 2013-14 Urea 7 and DAP 1; 2018-19 DAP 4.  Any
+    other count stops the build.  The rule also names one line each of 2018-19 NPS, 2021-22 NPS and
+    2015-16 other inorganic fertilizer.  They were read and are served as recorded, and a new line in
+    any wave or fertilizer stops the build too.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_payment_hundredfold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_payment_hundredfold
+  raw_variables:
+    - sect3_pp_w2.pp_s3q16_a / pp_s3q16c / pp_s3q16d (Urea kg used, kg bought, Birr); pp_s3q19_a / pp_s3q19c / pp_s3q19d (DAP)
+    - sect3_pp_w3.pp_s3q16 / pp_s3q16c / pp_s3q16d (Urea); pp_s3q19 / pp_s3q19c / pp_s3q19d (DAP); pp_s3q20a_2 / pp_s3q20a_4 / pp_s3q20a_5 (NPS)
+    - sect3_pp_w4.s3q22a / s3q22c / s3q22d (DAP)
+  assumptions:
+    - text: >-
+        the payment lost its decimal point, so 14,725 is 147.25 Birr.  No document says so
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24, for the three waves (GH #2395).  Measured: the 56 NPS
+        lines cost 14.5 Birr per kg at the median after dividing (usual 14.6) and lie in 6 EAs that
+        also hold 135 ordinary lines.
+        On 84 of the 88 lines another holder of the EA recorded the divided price within 5 percent.
+    - text: >-
+        three Urea payments of 2015-16 (26,250, 26,250 and 2,625 Birr, one holder) are divided on
+        the EA's price alone: 5.25 Birr per kg after dividing, 0.44 of the usual price
+      basis: derived-from-data
+      evidence: >-
+        Two other holders of the EA recorded 5.20 to 5.30 Birr per kg on 8 lines, and this
+        holder's fourth line is 5.25.  The EA test admits no other line.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py (the keyed rows are these lines, each 1/100 of
+    the released payment; the rule run on every wave and input).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
+  since: '2026-12-24'
+
+Ethiopia::plot_inputs::seed-payment-hundredfold:
+  waves: ['2015-16']
+  columns: [Value_purchased]
+  rule: >-
+    A seed payment 100 times too large is divided by 100, by the rule of payment-hundredfold run for
+    each crop with at least five lines that have a price.  The usual price is the median Birr per kg
+    bought for the crop.  A payment is divided where its price is at least 30 times the usual one, and
+    the price after dividing is half to twice the usual one or within 5 percent of a price another
+    holder of the same EA recorded for the crop.  It is left alone where the recorded price is within
+    15 percent of the median price the other holders of the EA recorded.  21 lines, 310,242 Birr as
+    recorded; any other count stops the build.  Each line is divided before the household's lines for
+    the crop are added up, so a marked row can hold ordinary lines too.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_seed_payment_hundredfold
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_seed_payment_hundredfold
+  raw_variables:
+    - sect5_pp_w3.pp_s5q05_a / pp_s5q05_b / pp_s5q08 (kg bought, grams, Birr); crop_code; ea_id; holder_id
+  assumptions:
+    - text: >-
+        the payment lost its decimal point, so 19,200 Birr for 9.6 kg of teff is 192.  No document
+        says so
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24 (GH #2395).  One holder has teff, millet and nueg on two
+        lines each, with equal kg and payments exactly 100 times apart.  15 of the 21 lines are in
+        EAs where fertilizer payments of the same wave are divided.
+    - text: >-
+        three lines pass the rule narrowly and are divided all the same: wheat, 18.91 kg for 10,800
+        Birr, 0.52 of the usual price after dividing (holder 0103010020403201); godere, 8.5 kg for
+        1,200, 0.56 (0404100070114901); berbere, 40 g for 350, 1.58, in an EA whose other prices run
+        from 5 to 333 Birr per kg (0401160010303001)
+      basis: modelling-choice
+      evidence: >-
+        Shown to the maintainer with the ruling of 2026-12-24.
+    - text: >-
+        one line is divided by the EA test alone: maize, 12.012 kg for 66,302 Birr (holder
+        0404100070102302), the largest payment of the 21.  After dividing it is 2.63 times the usual
+        price, outside half to twice
+      basis: modelling-choice
+      evidence: >-
+        One other holder of the EA paid 54.95 Birr per kg, against 55.20 here.  The EA's five ordinary
+        prices run from 3.57 to 54.95, median 21.15; the usual price of the wave is 21.0.  Found by
+        the second review of PR #2446, checked in sect5_pp_w3.
+    - text: >-
+        a price the village paid is a real one: onion at 1,700 Birr per kg (holder 0509040030200401)
+        is left as recorded
+      basis: derived-from-data
+      evidence: >-
+        The other four onion lines of the EA are at 1,500.  Of the other 21 lines, and of the 88
+        fertilizer lines, none is near the median of its EA: the closest is 0.49 of the recorded price.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py (the 21 lines are listed there by holder, crop and
+    payment, and every household's total is recomputed from section 5).
+  contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
+  since: '2026-12-24'

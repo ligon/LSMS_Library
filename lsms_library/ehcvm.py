@@ -157,14 +157,18 @@ Stratum weights would give 1.6-7.3% more kilograms on the rows both rules serve.
 not a density (oils at exactly 1000 g, Niger's ``Lait caille`` at 4371 g).
 Those rows are the check on the join instead: the national table weight of a
 ``Kg`` row is 1000 g at the median in all four countries.  A container that
-states a size (``Sac (25 Kg)``, ``Paquet (250 g)``) does read the table, because
-the table is what such a container held.  It agrees with the label on every
-stated size but one, Senegal's ``Paquet (250 g)``, where it reads a median 25 g.
-The label is the defect: the market file weighs "paquet de 25g" tea at 25 g on 477
+states a size (``Sac (25 Kg)``) does read the table, because
+the table is what such a container held.  It agrees with the label on every stated
+size at the median.  Until issue 2163 (2026-12-18) there was one exception, Senegal
+2021-22's code 129, served ``Paquet (250 g)``, where the table reads a median 25 g.
+The label was the defect: the market file weighs "paquet de 25g" tea at 25 g on 477
 observations, which owes nothing to household prices, and the same unit is sized
 Petit / Moyen / Grand.  Row by row, households put the table within 2x on 75-85% of
-those rows and the label on 12-13% (methods in ``Senegal/_/CONTENTS.org``).
-:class:`StatedLabelOverruledWarning` reports such a disagreement when the wave builds.
+those rows and the label on 12-13% (methods in ``Senegal/_/CONTENTS.org``).  The
+maintainer ruled code 129 one unit, plain ``paquet``, in both waves, and Senegal's
+``u`` table now serves it as ``Paquet`` (``Paquet (<Size>)`` once sized).
+:class:`StatedLabelOverruledWarning` reports such a disagreement when the wave builds;
+since issue 2163, Senegal's build reports none.
 
 *2018-19 reads the same table, by label (ruling @ligon 2026-11-04).*  The factors were
 mostly collected in that round, and one label should not carry two weights across the
@@ -193,6 +197,7 @@ most 0.54% of a country's table kilograms.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 import unicodedata
 import warnings
@@ -1000,8 +1005,9 @@ class StatedLabelOverruledWarning(UserWarning):
 
 
 #: How far a table weight may sit from a label's stated mass before the build says
-#: so.  Senegal's ``Paquet (250 g)`` sits at 10x; every other stated size in the
-#: four tables sits within 2x at the median.
+#: so.  Senegal's ``Paquet (250 g)`` sat at 10x until issue 2163 (2026-12-18) served
+#: it as plain ``Paquet``; every other stated size in the four tables sits within 2x
+#: at the median.
 STATED_LABEL_TOLERANCE = 2.0
 
 #: The stated masses and volumes in the four countries' unit labels.  A copy of the
@@ -1549,6 +1555,11 @@ def stamp_harvest_to_date(frame: pd.DataFrame, key: str) -> pd.DataFrame:
 #: What s16d records of a crop, each with its own quantity <var>a and unit <var>b:
 #: consumed, given away, sold, in stock.
 DISPOSITIONS = ("s16dq02", "s16dq03", "s16dq05", "s16dq13")
+#: Optional boolean column of ``dispositions``: True where one of the record's <var>a
+#: held a missing-value code that the read decoded (GH #2161).  Its pair gets no total.
+CODED_OPERAND = "coded_operand"
+#: ``attrs`` key of the counts of pairs refused for a decoded operand (GH #2161).
+HARVEST_REFUSED_ATTR = "harvest_from_dispositions_refused"
 
 
 def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFrame:
@@ -1565,10 +1576,16 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
       what is harvested so far, and an unanswered row has not said so;
     - no row of it records a quantity: a recorded harvest is never overridden, and a total
       beside it on a Farm-level row would count it twice;
-    - its positive dispositions all state one unit: no factor between units exists.
+    - its positive dispositions all state one unit: no factor between units exists;
+    - none of its dispositions was decoded from a missing-value code (column
+      :data:`CODED_OPERAND`, when ``dispositions`` has it): the sum of the others would
+      leave out a part the household reported (maintainer ruling 2026-12-21, GH #2161).
 
     Returns ``Quantity``, ``u`` (the dispositions' own unit label) and ``lines`` (how many
-    s16c rows the pair has), indexed by (i, crop).
+    s16c rows the pair has), indexed by (i, crop).  With :data:`CODED_OPERAND` given,
+    ``attrs[HARVEST_REFUSED_ATTR]`` counts the records with a decoded operand and, of
+    them, the pairs refused that every other rule admits (each would have served a
+    partial total on its one s16c row or on a Farm-level row).
     """
     if dispositions.duplicated(_SALE_KEYS).any():
         raise ValueError("crop_production: more than one s16d record for a (i, crop)")
@@ -1589,7 +1606,19 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
                                           recorded=("recorded", "any"))
     pairs = stated.join(facts, how="inner")
     keep = pairs["units"].eq(1) & ~pairs["unitless"] & ~pairs["open"] & ~pairs["recorded"]
-    return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    if CODED_OPERAND not in dispositions.columns:
+        return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    coded = dispositions[CODED_OPERAND].astype("boolean").fillna(False).to_numpy(dtype=bool)
+    coded = pd.MultiIndex.from_frame(dispositions.loc[coded, _SALE_KEYS])
+    refused = keep & pairs.index.isin(coded)
+    out = pairs.loc[keep & ~refused, ["Quantity", "u", "lines"]]
+    out.attrs[HARVEST_REFUSED_ATTR] = {
+        "records_with_decoded_operand": int(len(coded)),
+        "refused": int(refused.sum()),
+        "refused_single_line": int((refused & pairs["lines"].eq(1)).sum()),
+        "refused_farm_level": int((refused & pairs["lines"].gt(1)).sum()),
+    }
+    return out
 
 
 def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFrame,
@@ -1601,7 +1630,9 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     given, sold and in stock, and ``u`` their unit.  It goes where the sale of that pair
     goes: on the single s16c row, or, for two or more rows, on the pair's one Farm-level
     row, created if no sale already made it.  That row carries ``key``.  It is never split
-    among plots, and every other row keeps what it had.
+    among plots, and every other row keeps what it had.  A pair refused for a decoded
+    operand keeps what it had, and the counts ride on the result's ``attrs``
+    (:data:`HARVEST_REFUSED_ATTR`).
     """
     plots = served["plot_id"].ne(FARM_LEVEL).fillna(True).astype(bool)
     totals = harvest_totals(served[plots], dispositions)
@@ -1623,7 +1654,10 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     new = several[~several.index.isin(pair[~plots])].reset_index()[_SALE_KEYS + ["Quantity", "u"]]
     new["plot_id"] = FARM_LEVEL
     new[DERIVATION_COLUMN] = key
-    return pd.concat([out, new], ignore_index=True)
+    result = pd.concat([out, new], ignore_index=True)
+    if HARVEST_REFUSED_ATTR in totals.attrs:
+        result.attrs[HARVEST_REFUSED_ATTR] = dict(totals.attrs[HARVEST_REFUSED_ATTR])
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1799,3 +1833,173 @@ def inputs_coping_autre_rank(country: str, wave: str) -> pd.DataFrame:
     raw["t"] = wave
     raw = raw.set_index(["t", "i", "Shock"])[names]
     return _normalise_index_as_served(raw, wave_obj)
+
+
+# ---------------------------------------------------------------------------
+# plot_inputs: a household organic total of 98 under corralling (GH #2343)
+# ---------------------------------------------------------------------------
+#
+# Every EHCVM-2 (2021-22) household form prints, at the parcel question 16A.24,
+# "Quelle quantité de fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour
+# les cas de parcage diect ou indirect où le répondant ne peut déterminer la
+# quantité]", and prints nothing of the kind at the household question 16B.03,
+# "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée durant la campagne
+# 2021/2022 ?".  Ruling @ligon 2026-12-23 (GH #2343): an organic-fertilizer total of
+# exactly 98 is unknown where at least one of the household's own 16A.24 amounts is
+# 98, because the code was carried up from the plot.  The line stays, with its unit;
+# only ``Quantity`` is blank.  A household 98 with no coded plot is a total (Burkina
+# Faso 2018-19, grappe 489 menage 81: plots 20, 32 and 46).  Used by Benin, Mali,
+# Niger, Senegal and Togo 2021-22, one registry record per country.
+
+#: Name slot of the registry key: one record per country, one shared function.
+UNKNOWN_MANURE_DERIVATION_NAME = "organic-total-98-unknown"
+
+#: The value 16A.24 prints for a manure quantity the respondent cannot state.
+UNKNOWN_MANURE_CODE = 98
+
+#: The 16B.01 card's organic fertilizers in the EHCVM-2 household forms: 1 animal
+#: waste, 2 household refuse.  ``tests/test_gh2343_manure_total_98.py`` reads each
+#: wave's own value labels for the two codes.
+ORGANIC_INPUT_CODES = (1, 2)
+
+
+class UnknownManureTotalError(Exception):
+    """The rule cannot be applied as written: a source read as labels rather than
+    codes, or a named exception that does not name one released line with the
+    value its reason was written for.
+
+    Subclasses ``Exception``, not ``ValueError``: a failure must not read as an
+    absent table (GH #1546).
+    """
+
+
+@dataclass(frozen=True)
+class NamedUnknownTotal:
+    """One household line served unknown BY NAME, outside the rule.
+
+    ``recorded`` is the released ``s16bq03a`` the ruling was written for.  A release
+    that records anything else for that line, or no such line, or two, refuses.
+    """
+    grappe: int
+    menage: int
+    input_code: int
+    recorded: float
+    reason: str
+
+
+def unknown_manure_key(country: str) -> str:
+    """``<country>::plot_inputs::organic-total-98-unknown``."""
+    return f"{country}::plot_inputs::{UNKNOWN_MANURE_DERIVATION_NAME}"
+
+
+def _manure_numbers(frame: pd.DataFrame, name: str, source: str) -> pd.Series:
+    if name not in frame.columns:
+        raise UnknownManureTotalError(f"{source} lacks {name}")
+    values = frame[name]
+    if pd.api.types.is_bool_dtype(values.dtype) or (
+            not pd.api.types.is_numeric_dtype(values.dtype)
+            and pd.api.types.infer_dtype(values, skipna=True) not in (
+                "integer", "floating", "mixed-integer-float", "empty")):
+        raise UnknownManureTotalError(f"{source} {name} must be read with numeric codes")
+    return values.astype("float64")
+
+
+def coded_manure_households(s16a: pd.DataFrame) -> pd.MultiIndex:
+    """(grappe, menage) of every household with at least one 16A.24 amount of exactly 98."""
+    coded = _manure_numbers(s16a, "s16aq24a", "s16a").eq(UNKNOWN_MANURE_CODE).to_numpy()
+    keys = [_manure_numbers(s16a, name, "s16a")[coded] for name in ("grappe", "menage")]
+    return pd.MultiIndex.from_arrays(keys).unique()
+
+
+def derive_unknown_manure_total(s16b: pd.DataFrame, s16a: pd.DataFrame, *,
+                                exceptions=()) -> pd.Series:
+    """True on each s16b line whose 16B.03 total is served unknown (GH #2343).
+
+    ``s16b`` and ``s16a`` are the wave's files, or any selection of their rows, read
+    with numeric codes (``convert_categoricals=False``).  A line qualifies when its
+    input ``s16bq01`` is in :data:`ORGANIC_INPUT_CODES`, its ``s16bq03a`` is exactly
+    :data:`UNKNOWN_MANURE_CODE`, and at least one of its household's ``s16aq24a`` is
+    exactly that code.  Each :class:`NamedUnknownTotal` in ``exceptions`` adds its one
+    line.  Returns a boolean Series aligned to ``s16b``.
+    """
+    grappe, menage, code, total = (_manure_numbers(s16b, name, "s16b")
+                                   for name in ("grappe", "menage", "s16bq01", "s16bq03a"))
+    household = pd.MultiIndex.from_arrays([grappe, menage])
+    rule = ((code.isin(ORGANIC_INPUT_CODES) & total.eq(UNKNOWN_MANURE_CODE)).to_numpy()
+            & household.isin(coded_manure_households(s16a)))
+    out = pd.Series(rule, index=s16b.index, dtype=bool)
+    for named in exceptions:
+        hit = (grappe.eq(named.grappe) & menage.eq(named.menage)
+               & code.eq(named.input_code)).to_numpy()
+        if hit.sum() != 1:
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} input {named.input_code} "
+                f"names {int(hit.sum())} lines, not one")
+        if not total[hit].eq(named.recorded).all():
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} was written for "
+                f"{named.recorded}; the release records {total[hit].tolist()}")
+        if out[hit].any():
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} is already served unknown by the rule")
+        out[hit] = True
+    return out
+
+
+def stamp_unknown_manure_total(frame: pd.DataFrame, blank, country: str) -> pd.DataFrame:
+    """``frame`` with ``Quantity`` NA and the country's key on the ``blank`` rows.
+
+    ``blank`` is positional: one boolean per row of ``frame``, in order.  Every other
+    column, the unit included, and every other row are returned as given.
+    """
+    mask = np.asarray(blank, dtype=bool)
+    if mask.shape != (len(frame),):
+        raise UnknownManureTotalError("blank must hold one value per row of the frame")
+    out = frame.copy()
+    out["Quantity"] = out["Quantity"].mask(mask)
+    if DERIVATION_COLUMN in out.columns:
+        derivation = out[DERIVATION_COLUMN].astype("string").copy()
+    else:
+        derivation = pd.Series(pd.NA, index=out.index, dtype="string")
+    key = unknown_manure_key(country)
+    if mask.any():
+        derivation.iloc[mask] = [union_keys((value, key)) for value in derivation.iloc[mask]]
+    out[DERIVATION_COLUMN] = derivation.array
+    return out
+
+
+def unknown_manure_total_inputs(s16b: pd.DataFrame, s16a: pd.DataFrame, wave: str, *,
+                                exceptions=()) -> pd.DataFrame:
+    """Registry ``inputs``: each total served unknown, as released, at ``(t, i, input)``.
+
+    ``s16b`` holds the wave's applied lines with numeric codes and two more columns,
+    the served ``i`` and ``input``.  Columns are the original variable names:
+    ``grappe``, ``menage``, ``s16bq01``, ``s16bq03a`` (the released total) and, where
+    the file has them, ``s16bq02`` and ``s16bq03b``; ``s16aq24a`` holds the household's
+    answered 16A.24 amounts, in file order; ``basis`` says why the line is blank.
+    """
+    for name in ("i", "input"):
+        if name not in s16b.columns:
+            raise UnknownManureTotalError(f"inputs need the served {name} beside the s16b codes")
+    blank = derive_unknown_manure_total(s16b, s16a, exceptions=exceptions).to_numpy()
+    rows = s16b.loc[blank].copy()
+    plots = s16a.assign(_g=_manure_numbers(s16a, "grappe", "s16a"),
+                        _m=_manure_numbers(s16a, "menage", "s16a"),
+                        _a=_manure_numbers(s16a, "s16aq24a", "s16a"))
+    amounts = plots[plots["_a"].notna()].groupby(["_g", "_m"], sort=False)["_a"].agg(tuple)
+    named = {(float(e.grappe), float(e.menage), float(e.input_code)): e.reason for e in exceptions}
+    keys = list(zip(rows["grappe"].astype("float64"), rows["menage"].astype("float64")))
+    columns = [c for c in ("grappe", "menage", "s16bq01", "s16bq02", "s16bq03a", "s16bq03b")
+               if c in rows.columns]
+    out = rows[columns].copy()
+    out["s16aq24a"] = [amounts.get(k, ()) for k in keys]
+    out["basis"] = [
+        named.get((g, m, float(c)),
+                  f"16A.24 is {UNKNOWN_MANURE_CODE} on "
+                  f"{sum(a == UNKNOWN_MANURE_CODE for a in amounts.get((g, m), ()))} of the "
+                  f"household's {len(amounts.get((g, m), ()))} answered plots")
+        for (g, m), c in zip(keys, rows["s16bq01"])]
+    out.index = pd.MultiIndex.from_arrays(
+        [pd.array([wave] * len(rows), dtype="string"), rows["i"].astype("string").array,
+         rows["input"].astype("string").array], names=["t", "i", "input"])
+    return out

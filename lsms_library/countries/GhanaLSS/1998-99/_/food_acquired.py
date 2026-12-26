@@ -43,7 +43,8 @@ import pandas as pd
 # `../Data/...` read in this file already assumes.
 sys.path.append('../../_')
 from ghanalss import (reduce_duplicate_food_rows, derive_produced_farmgate_value,
-                      to_country_food_labels, reconcile_after_crosswalk)
+                      to_country_food_labels, reconcile_after_crosswalk,
+                      decode_food_codes)
 
 t = '1998-99'
 
@@ -79,11 +80,12 @@ def _hhid(df):
 # ---------------------------------------------------------------------------
 pur = get_dataframe('../Data/SEC9B.DTA', convert_categoricals=True)
 pur['i'] = _hhid(pur)
-pur['j'] = pur['fdexpcd'].replace(food_9b)
-# Keep only rows that decoded to a harmonized food label (drop the
-# non-food expenditure codes recorded in section 9B, and any unmapped
-# codes), so no '' / NA `j` leaks into the canonical output.
-pur = pur[pur['j'].isin(set(food_9b.values()))]
+# `Code_9b` is the FILE's numbering, one above the printed form's from 070 on
+# (GH #2376; CONTENTS.org "GLSS4 Section 9B").  Every code in SEC9B is food,
+# drink or tobacco, so a code without a label stops the build.  Until #2376
+# such rows were dropped here without a word: codes 108-125, every purchase of
+# meat and vegetables, 14.7% of the money in the section.
+pur['j'] = decode_food_codes(pur['fdexpcd'], food_9b, '1998-99 Code_9b')
 
 # Source question numbers are NOT visit numbers.  This wave's own Stata
 # variable labels give the mapping:
@@ -109,8 +111,7 @@ pur_long['Price'] = np.nan
 prod = get_dataframe('../Data/SEC8H.DTA', convert_categoricals=True)
 prod = prod[prod['s8hq1'] == 1]  # only HHs that consumed own produce in past 12mo
 prod['i'] = _hhid(prod)
-prod['j'] = prod['homagrcd'].replace(food_8h)
-prod = prod[prod['j'].isin(set(food_8h.values()))]
+prod['j'] = decode_food_codes(prod['homagrcd'], food_8h, '1998-99 Code_8h')
 prod['u'] = prod['s8hq9'].replace(unitsd)
 prod['Price'] = prod['s8hq10'].replace({'': np.nan, 0: np.nan})
 
@@ -188,8 +189,10 @@ fa = fa.set_index(['t', 'i', 'j', 'u', 's', 'visit']).sort_index()
 #     path, so LSMS_COUNTRIES_ROOT is honoured (Trap 6 / GH #753);
 #   * ASSERT the index stays unique.  `food_acquired` is in
 #     `_ADDITIVE_MEASURE_COLUMNS`, so a duplicate makes core SUM
-#     Quantity/Expenditure and re-derive `Price = Expenditure/Quantity` on the
-#     WHOLE frame -- destroying every recorded farmgate price (Trap 9).
+#     Quantity/Expenditure and blank the summed row's `Price` (ruling
+#     Q-2104 (c), 2026-12-20; before it, core re-derived `Price =
+#     Expenditure/Quantity` on the WHOLE frame) -- losing that row's
+#     recorded farmgate prices (Trap 9).
 #     Measured before this landed: 0 rows in duplicate groups on the delivered
 #     5,259,320-row table under this exact map.
 _ul = df_from_orgfile(countries_root() / 'GhanaLSS' / '_' / 'unit_labels.org',
@@ -209,8 +212,8 @@ assert not fa.index.duplicated().any(), (
 # GhanaLSS::food_acquired::8h-farmgate; ledger .coder/ledger/ghanalss-produced-qp.md.
 #
 # Stamped AFTER the uniqueness assert (CLAUDE.md "Derived Values", step 3: core
-# SUMs the additive measures and re-derives Price, so a string must not reach
-# the .sum()), and ONLY where BOTH factors exist -- a produced row missing
+# SUMs the additive measures and blanks a summed row's Price, so a string must
+# not reach the .sum()), and ONLY where BOTH factors exist -- a produced row missing
 # either keeps Expenditure NaN and carries NO key, so the labelled rows are
 # exactly the computed ones.
 DERIVATION_8H = 'GhanaLSS::food_acquired::8h-farmgate'

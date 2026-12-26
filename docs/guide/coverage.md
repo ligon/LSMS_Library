@@ -8,8 +8,15 @@ questions at a glance:
 - **Where is work still needed?** (the red, amber and magenta cells)
 - **Which cells are safe to feed into downstream analysis?** (the greens: `sane` / `blessed`)
 
-Both views below are rendered from the committed snapshot
-(`.coder/coverage/latest.csv`); they reflect the last time the matrix was built.
+Both views use the committed snapshot (`.coder/coverage/latest.csv`).
+For v0.21.0 we rebuilt the tables from source on 25 December 2026.
+The auto-refresh banner tracks the separate scheduled job.
+
+To interpret a `dropped` cell, check how the survey combines visits.
+For example, Nigeria’s [annual consumption estimates](consumption.md)
+for 2018–19 and 2023–24 cover both visits. They appear in `2019Q1` and
+`2024Q1` respectively. The earlier visits, `2018Q3` and `2023Q3`, have
+no separate consumption rows.
 
 ## Survey timeline
 
@@ -186,7 +193,7 @@ directory holding microdata but no `_/data_scheme.yml` is surfaced as
 not started is not a denominator.*
 
 So every country is now graded against the **`Feature Vocabulary`** pinned in
-`lsms_library/data_info.yml` (22 features; see the rationale in that file). A
+`lsms_library/data_info.yml` (25 features; see the rationale in that file). A
 feature in the vocabulary that a country does not declare emits one row with a
 **blank wave** — blank because there is no per-wave information to report:
 nobody has looked yet.
@@ -434,6 +441,48 @@ self-contained HTML readout under `bench/results/<date>/matrix.html`.
     (`lsms-library cache clear --country <C>` first). The committed snapshot is
     produced this way.
 
+### Checking counts after a coverage change
+
+When adding a wave, an instrument or a sample, compare the new build with
+the published counts. Include the features derived from the changed inputs.
+A wave can keep its `sane` grade even when the number of households changes
+substantially. For example, Tanzania’s second food instrument increased
+2020–21 expenditure rows from 4,694 to 60,010.
+
+Run this comparison from the root of a checkout containing the published
+snapshot. Use the library from that checkout, unset `LSMS_COVERAGE_SNAPSHOT`
+and make sure you have access to the survey data for the readiness build.
+The CSV can mix counts stored as text with blank cells. Compare counts
+as nullable integers to keep a missing count distinct from zero.
+
+```python
+import lsms_library as ll
+
+countries = ["Tanzania", "Burkina_Faso"]
+foods = ["food_acquired", "food_expenditures", "food_prices", "food_quantities"]
+keys = ["country", "feature", "wave"]
+cols = ["n_rows", "tier", "detail"]
+
+def cells(frame):
+    scope = frame.country.isin(countries) & frame.feature.isin(foods)
+    out = frame.loc[scope].set_index(keys, verify_integrity=True)[cols].sort_index()
+    out["n_rows"] = out["n_rows"].replace("", None).astype("Int64")
+    return out
+
+published = cells(ll.coverage())
+built = cells(ll.coverage(refresh="readiness", countries=countries, features=foods))
+old, new = published.align(built)
+print(old.compare(new, result_names=("published", "built")))
+```
+
+Review added and missing cells and any changes to counts or warnings.
+Reconcile unexpected differences with the source, including the recall
+period and the unit of observation. Merge only verified cells with
+`save_snapshot(verified_cells, merge=True)` from
+`lsms_library.coverage_matrix`, passing the original columns including
+the three keys. Keep manual verdicts and blessings subject to their own
+review. Check the journal diff for unrelated changes before committing.
+
 ### Publishing a refreshed snapshot
 
 The page on this site is rendered from the committed `latest.csv` at docs-build
@@ -490,6 +539,30 @@ that escalates as the date nears. Stop it anytime with
 `COV_EXPIRES`. Check the schedule with `squeue -u $USER` (a pending future job).
 
 ## Reading it from Python
+
+**If you installed a wheel**, `ll.coverage()` reads the snapshot the wheel
+carries: the `.coder/coverage/latest.csv` of the commit it was built from,
+shipped as `lsms_library/coverage_snapshot.csv` (GH #2093). That file is a
+git-ignored copy which `make package-snapshot` (and the publish workflow)
+stages immediately before a build, and `scripts/check_wheel_snapshot.py`
+refuses a wheel or sdist whose copy differs from the journal; the journal
+stays the only tracked copy. Releases
+before the one carrying #2093 ship no snapshot; for those, download the raw
+`.coder/coverage/latest.csv` at the release tag and pass it as
+`ll.coverage(snapshot="latest.csv")`, or set `LSMS_COVERAGE_SNAPSHOT` to its
+absolute path.
+
+The order is: an explicit `snapshot=` path, then `LSMS_COVERAGE_SNAPSHOT`,
+then `.coder/coverage/latest.csv` in the working directory, then in the
+parent of the imported package directory (a checkout), and last the copy in
+the package. A path you name is used as given, so a missing one raises
+`FileNotFoundError` rather than falling back. A different checkout in the
+working directory can supply counts from another revision.
+
+Both refresh modes bypass the CSV. Use `refresh="coverage"` to see what
+the configuration declares without accessing survey data. Use
+`refresh="readiness"` to build the tables and check their row counts and
+readiness grades.
 
 ```python
 import lsms_library as ll

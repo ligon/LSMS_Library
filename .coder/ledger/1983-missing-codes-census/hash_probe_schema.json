@@ -1,0 +1,29 @@
+{
+ "canon": {
+  "tables": {
+   "hashed": 456,
+   "moved": 0,
+   "moved_by_country": {}
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 0,
+   "moved_by_country": {}
+  }
+ },
+ "note": "Stash-probe, fresh process per arm, worktree restored after each. scheme: Albania/_/data_scheme.yml household_roster Age float->int. canon: lsms_library/data_info.yml Columns.household_roster.Age type float->int. Commit df88641e6 tree (role_probe edit uncommitted, not a hash input). bench/sentinel_audit/hash_probe.py base arm.",
+ "scheme": {
+  "tables": {
+   "hashed": 456,
+   "moved": 10,
+   "moved_by_country": {
+    "Albania": 10
+   }
+  },
+  "waves": {
+   "hashed": 1909,
+   "moved": 0,
+   "moved_by_country": {}
+  }
+ }
+}

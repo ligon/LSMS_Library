@@ -1,0 +1,166 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+decisions:
+  # EACI 2014-15 food quantities, both passages (GH #2020, maintainer ruling
+  # 2026-12-16).  9999.900390625 is 9999.9 promoted from single precision.
+  # A bill whose quantity is decoded is carried on u='Value' by the wave hook
+  # (pair: separate-amount, missing_codes.separate_amount).
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q03a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    pair: {variable: s13q03c, policy: separate-amount}
+    evidence: &qty
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2014-15 food quantity codes in both passages (GH #1983, 2026-12-16)': maintainer confirmed 9999 and 9999.9 as missing in s13q03a/04a/05a"
+      - kind: issue
+        locator: "GH #2020"
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q03a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    pair: {variable: s13q03c, policy: separate-amount}
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q04a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q04a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q05a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q05a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *qty
+  # EACI 2014-15 purchased amount, both passages (GH #1594).
+  - file: 2014-15/Data/EACIALI_p1.dta
+    variable: s13q03c
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: &amount
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2014-15 purchased-food amount code: GH #1594 (2026-11-08)': maintainer interpretation of exact 99,999,999 in s13q03c"
+      - kind: issue
+        locator: "GH #1594; .coder/ledger/1594-mali-s13-raw-sentinel.md"
+  - file: 2014-15/Data/EACIALI_p2.dta
+    variable: s13q03c
+    codes: [99999999]
+    meaning: missing
+    tier: B
+    evidence: *amount
+
+  # GH #2161 (maintainer ruling 2026-12-21): code-shaped values of the #1983
+  # tier-B queue, decoded tier B.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2014-15/Data/EACIS3A_p2.dta
+    variable: s3aq24
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 18: crop_production.Value_sold 2014-15, 999,999 on 12 of 10,185 served cells (column maximum 999,999, next below 999,998, 15.51% of the column-wave total); 12 in the source variable"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014-15/Data/EACIS3B_p2.dta
+    variable: s3bq14
+    codes: [999998]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 40: crop_production.Value_sold 2014-15, 999,998 on 1 of 10,185 served cells (column maximum 999,999, next below 950,000, 1.29% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014-15/Data/EACIS04_p1.dta
+    variable: s04q05
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 57: community_prices.Price 2014-15, 999,999 on 3 of 155,931 served cells (column maximum 999,999, next below 999,990, 0.57% of the column-wave total); 13 in the source variable"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014-15/Data/EACIS04_p1.dta
+    variable: s04q08
+    codes: [999999, 99999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 57: community_prices.Price 2014-15, 999,999 on 3 of 155,931 served cells (column maximum 999,999, next below 999,990, 0.57% of the column-wave total); 12 in the source variable"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 141: community_prices.Price 2014-15, 99,999 on 1 of 155,931 served cells (column maximum 999,999, next below 90,000, 0.02% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2014-15/Data/EACIS04_p1.dta
+    variable: s04q11
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 57: community_prices.Price 2014-15, 999,999 on 3 of 155,931 served cells (column maximum 999,999, next below 999,990, 0.57% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # EAC-I 2014-15 household input purchases, s2d (GH #2214, ruling (c) and ruling 2,
+  # maintainer 2026-12-22): blanked on each line before plot_inputs sums a
+  # (household, input) pair's lines; until ruling 2 the masks were in the
+  # 2014-15 plot_inputs script.  CONTENTS.org, the 2014-15 plot_inputs entry.
+  # These are GH #2214 decisions; the 999,998 locator cites GH #2161's ruling
+  # inside its text.  tests/test_gh2161_census_code_values.py counts a decision
+  # as #2161's only when an `issue` locator begins "GH #2161".
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq09a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2214, maintainer rulings 2026-12-22: option (c) blanks s2d's missing-value codes per line before the sum; ruling 2 moves them here (the quantity code by the coordinator's extension of ruling 2)"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-22 -- 2014-15 plot_inputs: the s2d purchase on its own Farm-level row': 9,999 on 93 lines of the file: 71 on the fertilizer lines plot_inputs reads (34 with s2dq08 'Manquant', 37 'Oui'), 22 on phytosanitary lines no table serves; 99, 999 and 99,999 occur on none; masked per pair, two 9,999 lines summed to 19,998"
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq09c
+    codes: [99999, 999998, 999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2214, maintainer rulings 2026-12-22: option (c) blanks s2d's missing-value codes per line before the sum; ruling 2 moves the value codes here"
+      - kind: mass-point
+        locator: "The exact value 999,999 recurs on 66 lines of the file, and 99,999 on 2.  Of the 52 on the fertilizer lines plot_inputs reads (999,999 on 50; 99,999 on EACI14_336009's two 'Manquant' lines), each is on a line whose s2dq08 is 'Manquant', beside a 9,999 quantity, or beside a recorded quantity.  On those last lines the recurrence marks the code; the implied price does not always: some are far out of range (999,999 FCFA for 10 kg of manure is 100,000 FCFA/kg, for 150 kg of urea 6,667), others are prices that uncoded lines exceed (1,429 FCFA/kg for 700 kg of NPK, 909 for 1,100 kg of other organic; review of PR #2260, note 3).  The other 16 999,999 are on phytosanitary lines no table serves, each beside a 9,999 quantity and a 'Manquant' unit"
+      - kind: issue
+        locator: "999,998 on 1 line (EACI14_127009, manure, 10 carts, bought), read as missing as the EACIS3B_p2.dta s3bq14 decision above reads 999,998 in this survey (maintainer ruling 2026-12-21, GH #2161); found by the round-3 review of PR #2260 (finding R1), decoded on the coordinator's direction of 2026-12-22.  The matching line of EACI14_150009 (10 carts of manure) records 999,999"
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2026-12-22 -- 2014-15 plot_inputs: the s2d purchase on its own Farm-level row'"

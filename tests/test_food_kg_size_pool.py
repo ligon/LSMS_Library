@@ -26,13 +26,10 @@ from lsms_library.transformations import (
 
 from tests.test_ehcvm_7day import SIZES
 
-#: Sizes a delivered cell serves that `transformations._UNIT_SIZE_WORDS` does not yet name.
-#: Guinea-Bissau 2021-22 serves `Inteiro` (whole; 26 consumed rows, e.g. `Corda (Inteiro)`).
-#: Adding it is a `transformations.py` edit that re-warms GhanaLSS, Uganda and Ethiopia, which
-#: the 2026-11-13 ruling for this stream forbids; until it lands, an `X (Inteiro)` label is read
-#: as a unit of its own, so it neither pools with bare `X` nor is size-pooled (residual drafted
-#: in the gnb stream report).
-SIZES_NOT_YET_IN_THE_VOCABULARY = frozenset({"Inteiro"})
+#: Sizes a delivered cell serves that `transformations._UNIT_SIZE_WORDS` does not yet name,
+#: each with its reason.  Empty: Guinea-Bissau 2021-22's `Inteiro` (whole), the one entry
+#: this held, joined the vocabulary in issue 1726.
+SIZES_NOT_YET_IN_THE_VOCABULARY = frozenset()
 
 IDX = ['t', 'i', 'j', 'u']
 READ_BACK = ['kg_per_unit', 'KgFactorSource', 'kg_item_unit', 'kg_unit',

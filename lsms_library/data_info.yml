@@ -52,6 +52,12 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  planting_obs: native planting-roster line or unresolved coordinate
+  # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
+  # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
+  # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
+  price_obs: source-release-qualified original price observation
   # `visit` -- recall occasion.  An INTEGER ordinal of the enumerator call the
   # observation was collected at, for the surveys that revisit a household
   # several times within one wave (GhanaLSS food_acquired; EHCVM
@@ -100,17 +106,29 @@ Index Info:
     cluster_features: (t, v)
     household_roster: (t, v, i, pid)
     household_characteristics: (t, v, i, m)
-    plot_features: (t, v, i, plot_id)
+    plot_features: (t, v, i, plot_id, season)
     # Native seasonal roster/expense operands, not lasting parcels or totals.
     cultivation_records: (t, i, cultivation_obs)
     farm_cost_operands: (t, i, cost_obs)
     food_acquired: (t, v, i, j, u, s)
     interview_date: (t, v, i, visit)
     shocks: (t, i, Shock)
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org): one row
+    # per household, wave and screen question asking whether it farmed, kept
+    # livestock or fished.  `v` is here so _join_v_from_sample joins it from
+    # sample() (the countries declare (t, i, ...)); the levels' vocabularies
+    # are under `Columns: farm_participation`.
+    farm_participation: (t, v, i, activity, reference, instrument, visit)
     # GH #449: GPS-derived covariates keep their interviewed geovar grain.
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
     plot_geovariables: (t, i, plot_id)
+    # GH #2242: producers' household rainfall.  `Period` is the weather year or
+    # `average`, never the survey wave.  No `v`, as for household_geovariables.
+    household_rainfall: (t, i, Period, Window)
+    # GH #2291, #2290: where the household lives relative to a baseline wave.
+    # No `v`: `v` is the sampling cluster, which a mover keeps.
+    household_residence: (t, i)
     panel_ids: (t, i)
     assets: (t, i, j)
     individual_education: (t, v, i, pid)
@@ -118,8 +136,11 @@ Index Info:
     food_quantities: (t, v, i, j, u, s)
     # GH #496: register so Feature() assembles a named MultiIndex instead of
     # collapsing to a single object-tuple Index.  livestock is homogeneous
-    # across countries; people_last7days is (t,v,i,pid) for all but Uganda
-    # (reduced to (t,v,i) -- handled as a reduced-index country).  The other
+    # across countries; people_last7days is (t,v,i,pid) everywhere (Uganda
+    # since GH #2183; its household counts are `members_present_last7days`,
+    # a one-country table).  Its `working_age` means eligible for THIS
+    # country's module (an age floor or the instrument's own skip), not one
+    # age across countries (ruling 2026-12-21).  The other
     # plot-level ag features (crop_production, plot_labor, plot_inputs) are
     # registered at the end of this block; their per-country NAME divergence
     # (plot vs plot_id, crop vs j) is handled DECLARATIVELY by `level_aliases`
@@ -136,6 +157,13 @@ Index Info:
     # `_join_v_from_sample` (the table is household-grain and must NOT emit v
     # itself); no `skip_extra` entry is therefore needed below.
     nonfood_expenditures: (t, v, i, j)
+    # GH #2323: meals and drinks away from home, by household and item group.
+    food_away: (t, v, i, j)
+    # Issue 2352: food eaten, in food_acquired's layout; `s` is where it came from.
+    food_consumed: (t, v, i, j, u, s)
+    # GH #2212: producers' household consumption aggregates, one row per
+    # household and producer series (`Variable`); see `Columns: consumption`.
+    consumption: (t, v, i, Component, Basis, Variable)
     # GH #569/#775.  The canonical crop grain is the one the `KgFactor` note
     # under `Columns:` already states -- "(t, i, plot_id, j, u, condition,
     # season) and are never summed across `u` or `condition`" -- plus `v`, which
@@ -158,6 +186,23 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
+    # GH #2293: one row per crop on the planting roster of a plot and visit,
+    # harvested or not.  `planting_obs` separates varieties that share `j`.
+    # `v` is kept for crop_production's reason.
+    plantings: (t, v, i, plot_id, j, season, planting_obs)
+    # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
+    # one row per source record and per USE asked of it.  `u` and `condition` are
+    # columns, not levels: each use carries its own unit and state.  `use` is a closed
+    # vocabulary (Columns: crop_disposition below).  `production_obs` names the source
+    # record where a country can repeat (holder, crop) (Ethiopia section 11); EHCVM-2's
+    # household x crop record takes the sentinels below, `plot_id: Farm-level`
+    # included.  `v` is kept for crop_production's reason.
+    crop_disposition: (t, v, i, plot_id, j, season, production_obs, use)
+    # GH #2395: calculated from plot_inputs and never declared by a country
+    # (lsms_library/crop_expenditures.py).  `u` describes every quantity in the
+    # row, so a purchase in another unit than the use is a row of its own.
+    # view='purchases' adds `purchase_obs`, the number of the purchase line.
+    crop_expenditures: (t, v, i, input, j, grade, u)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
     # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
@@ -238,6 +283,19 @@ Index Info:
     # that never dropped a row -- into `Feature('community_prices')`: under
     # the modal rule its `obs` level made it the excluded minority.
     community_prices: (t, v, j, u, variety, visit, obs)
+    # market_prices (GH #2297, ruling @ligon: a table of its own) --
+    # prices collected at sales points, independently of the household and
+    # community questionnaires, at the geography the release identifies.  There
+    # is NO `v`: the file names no cluster, and none may be attached.  The
+    # collection date, reading, variety and native codes are columns: together
+    # they still do not identify a price (Mali 2021-22 repeats 422 such keys, 383
+    # of them at different prices), so `price_obs` does.  See `Columns >
+    # market_prices` and docs/guide/market-prices.md.
+    market_prices: (t, Region, Rural, j, u, price_obs)
+    # GH #2209: one row per crop record that answered the stock question.  `u` and
+    # `condition` are columns: the forecast has its own.  A household x crop record
+    # (EHCVM-2) sits on plot_id = 'Farm-level'.
+    planned_crop_sales: (t, v, i, plot_id, j)
 
   # Provider requirements are distinct from the preferred canonical shape.
   # GH1588: household characteristics/food expenditure requirements remain
@@ -309,7 +367,12 @@ Index Info:
     crop_production:
       plot: plot_id
       crop: j
+    crop_disposition:
+      plot: plot_id
+      crop: j
     plot_inputs:
+      crop: j
+    planned_crop_sales:
       crop: j
 
   # Per-feature SENTINEL for a canonical index level a country does not carry.
@@ -382,11 +445,22 @@ Index Info:
   #               wired Mali gains a native `obs` and that reading becomes
   #               `obs = 3` -- a served value that will move.
   missing_level_sentinels:
+    planned_crop_sales:
+      plot_id: Farm-level
+    plot_features:
+      season: unknown_season
     crop_production:
       production_obs: unresolved_observation
       u: Unknown
       condition: unknown_condition
       season: unknown_season
+    crop_disposition:
+      plot_id: Farm-level
+      season: unknown_season
+      production_obs: unresolved_observation
+    plantings:
+      season: unknown_season
+      planting_obs: unresolved_observation
     plot_labor:
       labor_obs: unresolved_observation
       stage: Farm-level
@@ -473,6 +547,209 @@ Columns:
     HouseholdSlope:
       type: float
       note: Source slope in percent, not degrees.
+    OffsetBasis:
+      type: str
+      optional: true
+      note: |
+        What the producer displaced to make the household's released point: its
+        own location, or its enumeration area's (GH #2240).  Blank where there
+        is no point.  Not a residence status: Uganda gives a household that
+        moved a short way its original area's point.
+      spellings:
+        household: []
+        enumeration area: []
+    PointStatus:
+      type: str
+      optional: true
+      note: Whether the release holds a point for the household.
+      spellings:
+        released: []
+        no GPS fix: []
+  household_rainfall:
+    # GH #2242; SkunkWorks/household_geovariables.org.  One row per household,
+    # weather period and window.  A blank in the file is a row with Rainfall
+    # missing; a season the household's regime does not have is no row; a
+    # household not in the file is no row.  Vocabularies:
+    # lsms_library/household_rainfall.py.  Index levels: `Period` is
+    # YYYY-MM/YYYY-MM or `average`; `Window` is `year`, `wettest quarter` or
+    # `second-season wettest quarter`.
+    Rainfall:
+      type: float
+      required: true
+      note: Millimetres over the Window, as the producer computed them.
+    StartDekad:
+      type: float
+      optional: true
+      note: |
+        The ten-day period, 1-36 counted from ClockStart, in which the quarter
+        starts.  Blank for `year`.  An average start can be fractional, and is
+        served as released.
+    ClockStart:
+      type: str
+      required: true
+      note: The month in which dekad 1 falls.
+      spellings:
+        January: []
+        July: []
+    SearchWindow:
+      type: str
+      required: true
+      note: |
+        The months the quarter was searched in, or the year summed.  Blank
+        where it depends on a rainfall regime the file leaves blank.
+      spellings:
+        Jan-Dec: []
+        Jul-Jun: []
+        Jan-Jun: []
+        Jul-Dec: []
+    RainfallRegime:
+      type: str
+      optional: true
+      note: |
+        bimodal or unimodal, the producer's assignment by DISTRICT, not a
+        property of the household's own rainfall (Uganda).
+    LocationBasis:
+      type: str
+      required: true
+      note: |
+        Where the producer's guide says the rainfall was read, never the
+        library's inference.  `not stated` where no guide held says.
+      spellings:
+        unmodified household location: []
+        anonymised location: []
+        not stated: []
+    Product:
+      type: str
+      optional: true
+      note: The rainfall product the guide names; blank where no guide held says.
+    NormalPeriod:
+      type: str
+      optional: true
+      note: |
+        The years the `average` covers, as the guide states them.  On average
+        rows only.
+    SourceMember:
+      type: str
+      required: true
+      note: Original catalogue number and member name.
+    SourceField:
+      type: str
+      required: true
+      note: The producer's own name for Rainfall in that file.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of a withheld
+        field on this row (its `columns` entry names which one).  First
+        instance: Ethiopia 2011-12 and 2018-19, StartDekad withheld.
+  household_residence:
+    # GH #2291 (Malawi), GH #2290 (Tanzania).  SkunkWorks/household_geovariables.org.
+    # Every fact is relative to the wave named in BaselineWave: the panel's first wave
+    # in Malawi, the previous round of the household's sample in Tanzania.  So Malawi's
+    # distance is not a move between two consecutive interviews, and Tanzania's status
+    # is.  None says where the household farms.  A blank column means that this country
+    # or wave does not say; `unknown` means that the recorded answers do not decide it.
+    Arm:
+      type: str
+      required: true
+      note: |
+        The part of the sample the household belongs to.  Tanzania drew a new sample
+        in 2014-15 (`refresh`), kept part of the old one (`extended`) and added
+        households in 2020-21 (`booster`).
+      spellings:
+        panel: []
+        cross-section: []
+        refresh: []
+        extended: []
+        booster: []
+    BaselineWave:
+      type: str
+      optional: true
+      note: |
+        The wave the household's location is compared with: always 2010-11 in
+        Malawi, the previous round of the household's own sample in Tanzania.  Blank
+        where there is none, as for a cross-section or newly sampled household.
+    HouseholdStatus:
+      type: str
+      optional: true
+      note: |
+        What the cover calls the household: `original` (the household interviewed in
+        BaselineWave), `split-off` (formed by members who left one), `new sample`
+        (first interviewed in this wave) or `unclear` (the answers disagree, or there
+        is none).
+      spellings:
+        original: []
+        split-off: []
+        new sample: []
+        unclear: []
+    ResidenceStatus:
+      type: str
+      optional: true
+      note: |
+        Whether an original household is recorded where it was in BaselineWave.
+        `same location` means the same place at both interviews; it does not prove
+        that the household never left in between.  `new location` can be close by,
+        even in the same enumeration area.  `unknown`: the recorded answers do not
+        decide it.  `not applicable`: a split-off or a new sample.  Blank: this
+        country does not say.  The status is the FORM's: it compares the household
+        the form calls the original with the previous id written on the form.  The
+        library's panel id `i` follows the former household head instead, so a few
+        `same location` households have another `i` in BaselineWave (31 of 1,754 in
+        Tanzania 2020-21); `derivation_inputs` returns the form's previous id.
+      spellings:
+        same location: []
+        new location: []
+        unknown: []
+        not applicable: []
+    ResidenceBasis:
+      type: str
+      optional: true
+      note: The recorded answers behind ResidenceStatus, in the form's own words.
+    ResidenceRegion:
+      type: str
+      optional: true
+      note: |
+        Where the HOUSEHOLD lives at this interview.  `cluster_features.Region`
+        describes the cluster the household was sampled in: a household that
+        moved, or split off, keeps its cluster.  Blank where unrecorded or where
+        only an old address appears to be available. Tanzania withholds both
+        places in the latter case (31 households in 2019-20 and 58 in 2020-21).
+    ResidenceDistrict:
+      type: str
+      optional: true
+      note: |
+        As ResidenceRegion, one level down; `cluster_features.District` is the
+        sampled cluster's.  One name can occur in two regions, so use the pair.
+        Blank also where the district name is missing or its code is unreliable.
+    BaselineDistance:
+      type: str
+      optional: true
+      note: |
+        How far the household lives from where it, or the household it split
+        from, lived in BaselineWave: the producer's distance, in bands.  A
+        limit belongs to the nearer band: exactly 1 km is `at most 1 km`
+        (but exactly 5 km in Malawi 2019-20 is `5 km or more`).
+        `unrecorded` is a panel household with no distance; `not applicable`
+        has no baseline.  The bands are not one scale across waves.  Malawi
+        2019-20 and Tanzania 2010-11 use `under 5 km` and `5 km or more`, because
+        their files have nothing between 0 and 5 km; compare them with other waves
+        at 5 km.  Blank in Tanzania's other waves.
+      spellings:
+        at most 1 km: []
+        over 1 to 5 km: []
+        over 5 km: []
+        under 5 km: []
+        5 km or more: []
+        unrecorded: []
+        not applicable: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the band, and in
+        Tanzania of a status that rests on several answers and of an address or
+        district name that is constructed.  Several keys are joined with `+`.
   plot_geovariables:
     SourceMember:
       type: str
@@ -547,6 +824,20 @@ Columns:
         unrelated: []
         guest: []
         servant: []
+    MonthsSpent:
+      type: float
+      optional: true
+      note: |
+        Months (0-12) the person lived in the household over the survey's
+        reference year; the residence filter of household_characteristics
+        reads it (AGENTS.md, "MonthsSpent / MonthsAway / WeeksAway").  A
+        country without it may serve MonthsAway or WeeksAway instead.
+        Declared Float64 by ruling (GH #2031, 2026-12-21: type at the
+        source).  Until then it was undeclared and each country served its
+        own dtype (int8, int64, Int64, float32, float64), and Mali an object
+        column that a cached read served as text.  A census of the 14
+        countries serving it at 5b50bfdea found no value pd.to_numeric would
+        blank.
     Departed:
       type: bool
       optional: true
@@ -565,6 +856,23 @@ Columns:
         2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
         departure reason does so in its own optional column (Burkina:
         `DepartureReason`).
+    ResidenceMissingCode:
+      type: bool
+      optional: true
+      note: |
+        True for a person whose residence answer (the source of MonthsSpent,
+        MonthsAway or WeeksAway) was a missing-value code decoded to NA (a
+        refusal, a "don't know"; GH #1983).  The person was asked, so counts
+        as PRESENT in household_characteristics; an NA residence without this
+        mark is a question not put (a leaver) and is not counted (ruling
+        @ligon 2026-12-18: a refusal is not a move-out).  A code that means
+        only "not applicable" is a question not put too, and is left
+        unmarked; one that also means a refusal or "don't know" is marked.
+        Written by the read
+        (`df_data_grabber`) only for a frame that holds such a cell: False for
+        that frame's other people, NA (or the column absent) everywhere else.
+        Test it with `.eq(True)`.  Served by Serbia and Montenegro 2002 (99
+        people, `mesecpri`).
     Derivation:
       type: str
       optional: true
@@ -677,12 +985,16 @@ Columns:
         `Uganda::cluster_features::agriculture-cover` and
         `Uganda::cluster_features::unlocated-identity` already served the column
         undeclared, and this declaration covers them too.
+        `Uganda::cluster_features::point-from-2009-10` marks the 2005-06 rows
+        whose point was collected in 2009-10 (GH #2236).
   plot_features:
     # Lasting plot/parcel characteristics (GH #167).  Per-season detail
     # (which crop, who farmed it this season, season-specific inputs,
     # crop-share %) belongs in a future plot_cultivation table.  See
     # slurm_logs/DESIGN_erhs_plot_features_2026-05-20.org for the design
-    # rationale; Uganda is the Phase-1 pilot.
+    # rationale; Uganda is the Phase-1 pilot.  The `season` index level
+    # (GH #2097) separates a plot's row per season where a survey describes
+    # the plot once per season; elsewhere it is `unknown_season`.
     PlotSlope:
       type: float
       optional: true
@@ -711,6 +1023,88 @@ Columns:
     AreaUnit:
       type: str
       note: original survey unit before conversion to hectares
+    MeasuredArea:
+      type: float
+      optional: true
+      note: >-
+        Plot area in hectares as measured by GPS, with no fallback to the
+        farmer's estimate: NA where no reading was recorded or the country's
+        area screen rejects it, and a recorded zero stays zero (except in Niger,
+        whose screen rejects a 0; in ECVMA 2011-12 and 2014-15 a GPS 0 on a parcel
+        flagged measured is no reading, and `Area` takes the estimate; GH #2187). `Area` may fill
+        a missing measurement from an estimate; this column never does, so a
+        reported-versus-measured comparison can tell a missing reading from two
+        that agree (GH #2101; Uganda first).
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member the row was read from, e.g.
+        `3455/ag_sec_2a.DTA`. Tanzania 2014-15 holds the Refresh (2862) and
+        Extended (3455) samples of NPS round 4 under one `t` (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        As `crop_production.season_year`: the calendar year of the season this
+        row describes, as the survey records it.  Tanzania `short rains` rows of
+        2008-09 to 2014-15 only, as the household answered, not verified
+        (GH #2284).
+    # GH #2427.  First declared for Tanzania, 2019-20 and 2020-21.
+    SeasonUse:
+      type: str
+      optional: true
+      note: >-
+        How the plot was used in the season the row describes, as the household
+        answered: one of six answers, where Niger's `RainySeasonUse` is yes or
+        no. Not the kind of land (Cambodia's `LandUse`). `given_out` is held by
+        the household but used by others and recorded apart from `rented_out`;
+        the form does not say on what terms. Tanzania's `Tenure` reads both
+        as `rented_out`. NA is no answer or not asked. Tanzania `long rains` rows
+        of 2019-20 and 2020-21 only.
+      spellings:
+        cultivated: []
+        rented_out: []
+        given_out: []
+        fallow: []
+        forest: []
+        other: []
+    StillHeld:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household still holds a plot it listed in an earlier
+        interview, as of the day of this interview and not for the season of
+        the row. False rows describe a plot given up: they have no area and
+        are not part of the current farm, and the interview did not ask about
+        their crops, labour or inputs. NA is a plot not listed before, no
+        answer, or a round that does not ask, so NA does not mean held.
+        Tanzania 2020-21 `long rains` rows only.
+    NoLongerHeldReason:
+      type: str
+      optional: true
+      note: >-
+        Why the household no longer holds the plot; asked where `StillHeld` is
+        False. `stopped_renting` is "STOPPED RENTING/SHARECROPPING". The
+        survey does not say who took a plot that was `taken`.
+      spellings:
+        sold: []
+        abandoned: []
+        taken: []
+        redistributed_by_village: []
+        given_away: []
+        stopped_renting: []
+    Certificate:
+      type: bool
+      optional: true
+      note: >-
+        Whether the household has a certificate or other title document for the
+        plot. False is a recorded "no", or a plot coded as not owned; NA is not
+        known, never "no". In Tanzania NA includes plots with no answer on how
+        they were acquired (`long rains`, 275 in 2019-20 and 961 in 2020-21, of
+        which 951 were given up) and land allocated by the village council in
+        2020-21 (187 `long rains` and 33 `short rains` rows), where the form
+        asks for the certificate and the release has no answer to that question.
     Derivation:
       type: str
       optional: true
@@ -720,7 +1114,257 @@ Columns:
         (GH #1967), even where GPS supplies Area. Nigeria treats direct
         GPS readings below 10 m² as missing in both planting and harvest
         visits (GH #1518). Its keys distinguish an estimate substituted
-        for that reading from a plot retained with Area missing.
+        for that reading from a plot retained with Area missing. Niger
+        2011-12 marks ten parcels whose Area is the second visit's GPS figure
+        (GH #2364).
+    AreaCheck:
+      type: str
+      optional: true
+      note: >-
+        Set only on parcels read one by one whose areas look wrong; the
+        values are as recorded. `gps_suspect`: `MeasuredArea`, and so `Area`,
+        looks wrong. `report_suspect`: `AreaSelfReported` looks wrong, which
+        says nothing for the GPS figure. `unclear`: the two cannot both be
+        right and the record does not say which is wrong. NA means not
+        flagged, NOT verified. First declared for Niger 2011-12 and 2014-15
+        (GH #2364), 14 parcels.
+      spellings:
+        gps_suspect: []
+        report_suspect: []
+        unclear: []
+    # GH #2361, #2362, #2363.  First declared for Niger's ECVMA waves (2011-12,
+    # 2014-15).  Each `*Status` column says why its value is or is not there.
+    CurrentUse:
+      type: str
+      optional: true
+      note: >-
+        Whether the household itself uses the parcel at present, over the period
+        the survey's question names. Niger 2011-12 asks about this rainy season
+        or the dry season just past, 2014-15 about this rainy season only, so the
+        rounds are not comparable. A parcel lent or rented out is `no`.
+        `missing_code` is the survey's own missing-value code; NA is no answer.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+    NonUseReason:
+      type: str
+      optional: true
+      note: >-
+        Why the household does not use the parcel; asked where `CurrentUse` is
+        `no`.
+      spellings:
+        fallow: []
+        lent_out: []
+        pledged_out: []
+        rented_out: []
+        other: []
+        missing_code: []
+    RainySeasonUse:
+      type: str
+      optional: true
+      note: >-
+        Whether the household itself uses the parcel in the rainy season of the
+        interview. Not a harvest: a parcel planted and lost is `yes`. `blank` is
+        a record with no answer, `no_record` a parcel with no row in the
+        survey's input section.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+        blank: []
+        no_record: []
+    RainySeasonArea:
+      type: float
+      optional: true
+      note: >-
+        Area in hectares the respondent says was used in that rainy season.
+        Reported, not measured, and served as recorded: it can exceed `Area` and
+        `AreaSelfReported`. A recorded 0 stays 0.
+    RainySeasonAreaStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `RainySeasonArea` is or is not served. `code_like` is a figure that
+        looks like a mistyped missing-value code and is served NA; `not_asked`
+        is a parcel not used in the rains.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+        no_record: []
+    NotMeasuredReason:
+      type: str
+      optional: true
+      note: >-
+        Why the parcel was not measured by GPS at the first visit; asked where
+        `GPSMeasured` is False.
+      spellings:
+        in_locality_too_far: []
+        outside_locality: []
+        household_unavailable: []
+        other: []
+        missing_code: []
+    DistanceFromHome:
+      type: float
+      optional: true
+      note: >-
+        Distance in kilometres from the dwelling, as the respondent reports it.
+        `PlotDistanceToHousehold` is the geospatial one.
+    TransportMode:
+      type: str
+      optional: true
+      note: >-
+        Usual means of transport to the parcel.
+      spellings:
+        on_foot: []
+        bicycle: []
+        motorcycle: []
+        car: []
+        cart: []
+        donkey: []
+        other: []
+        missing_code: []
+    TravelMinutes:
+      type: float
+      optional: true
+      note: >-
+        Minutes from the dwelling to the parcel by `TransportMode`, as reported.
+    ParcelSalePrice:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        What the parcel would sell for today, in local currency, in the opinion
+        of the respondent. Hypothetical, asked of owners only, for the whole
+        parcel. Not a transaction and not additive with the two amounts below.
+    ParcelSalePriceStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelSalePrice` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    ParcelRentalValue:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        What the parcel would rent for over one farming campaign (12 months), in
+        local currency, if the owner rented it to another household.
+        Hypothetical, asked of owners only.
+    ParcelRentalValueStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelRentalValue` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    ParcelRentOrPledge:
+      type: float
+      optional: true
+      monetary: true
+      note: >-
+        Amount in local currency of the actual rent or pledge, asked of
+        households that hold the parcel in rent or in pledge (`Tenure`
+        rented_in, or pledged under other_tenure). A rent and a pledge are
+        different things: read it with the tenure.
+    ParcelRentOrPledgeStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `ParcelRentOrPledge` is or is not served.
+      spellings:
+        recorded: []
+        zero: []
+        dont_know: []
+        missing_code: []
+        code_like: []
+        blank: []
+        not_asked: []
+    SecondVisitLink:
+      type: str
+      optional: true
+      note: >-
+        Whether the parcel's household, field and parcel numbers are found on
+        the parcel list of the second (post-harvest) visit: once, on more than
+        one row, not at all, or the household has no row there. The other
+        `SecondVisit*` columns are served only where it is `unique`.
+      spellings:
+        unique: []
+        ambiguous: []
+        no_parcel: []
+        no_household: []
+    SecondVisitGPSArea:
+      type: float
+      optional: true
+      note: >-
+        GPS area in hectares as written on the second visit's parcel list. In
+        Niger's ECVMA the form tells the interviewer to COPY the first visit's
+        figure and to fill it in only where it was blank, so an equal value
+        confirms nothing. The first visit's `GPSMeasured` does not describe it.
+    SecondVisitGPSStatus:
+      type: str
+      optional: true
+      note: >-
+        Why `SecondVisitGPSArea` is or is not served. `filler_7` and `filler_1`
+        are areas of 7 and 1 square metres on parcels with no first reading: a
+        filler, served NA.
+      spellings:
+        recorded: []
+        zero: []
+        missing_code: []
+        filler_7: []
+        filler_1: []
+        blank: []
+    SecondVisitGPSComparison:
+      type: str
+      optional: true
+      note: >-
+        The two visits' stored GPS figures side by side, positive readings only
+        and whatever `GPSMeasured` says: `same`, `different`, `first_only`,
+        `second_only` or `neither`. `same` is what copying produces.
+      spellings:
+        same: []
+        different: []
+        first_only: []
+        second_only: []
+        neither: []
+    SecondVisitSurveyedBefore:
+      type: str
+      optional: true
+      note: >-
+        The second visit's own answer to whether the parcel was surveyed at the
+        first visit (Niger 2014-15; not asked in 2011-12).
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
+    SecondVisitRainySeasonUse:
+      type: str
+      optional: true
+      note: >-
+        As `RainySeasonUse`, answered at the second visit.
+      spellings:
+        'yes': []
+        'no': []
+        missing_code: []
     Tenure:
       type: str
       note: |
@@ -814,6 +1458,154 @@ Columns:
     Longitude:
       type: float
       note: As `cluster_features.Longitude` (GH #1943).
+  farm_participation:
+    # GH #2211.  Design, mapping per question and the rulings: SkunkWorks/
+    # farm_participation.org.  Builder: lsms_library/farm_participation.py.
+    # The index levels `activity`, `reference` and `instrument` are declared
+    # here for their vocabularies (closed lists; the sanity check fails a
+    # value outside them).  `visit` is the visit that asked, 1 or 2; 1 where the
+    # survey made one visit, whatever columns its form prints (Malawi 2024-25,
+    # ruling G1 on PR #2267).
+    Response:
+      type: str
+      required: true
+      note: |
+        The household's answer to the screen question, read only through the
+        file's own value labels.  yes / no: the code the label calls Yes / No
+        (Oui, Sim; Non, Nao).  not-asked: blank, and the household's released
+        routing shows it was not asked (`Routing` names the routing answer, or
+        the file of the form the household answered where a wave releases its
+        forms as separate files).  no-answer: asked (the form asks every
+        household, or its routing sends it there), and blank, or a code the
+        label does not call Yes or No (`Code` keeps it).  conflict: one
+        household, one question, released rows that disagree.  unobserved: no
+        released answer and nothing released says whether it was asked.
+        Interviewed cover households, and screen households outside the
+        cover, all have rows; households not interviewed have none and are
+        counted in attrs['farm_participation'] (ruling 2).  Two instruments
+        or visits answering one activity for one period are both served and
+        their Yes/No disagreements counted there (ruling 6).
+      spellings:
+        'yes': []
+        'no': []
+        not-asked: []
+        no-answer: []
+        conflict: []
+        unobserved: []
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` that answered (or, unanswered, that asks it).
+    Retrospective:
+      type: bool
+      required: true
+      note: |
+        True for a recall question about earlier seasons (Malawi 2024-25 X09b /
+        X19b; Nigeria 2023-24, the past 5 seasons), served at the interview
+        `t`, never moved to the recalled wave.
+    Code:
+      type: str
+      optional: true
+      note: The stored code as a string ("1", "2", ...); NA where blank.
+    Season:
+      type: str
+      optional: true
+      note: |
+        The resolved period: the household's recorded season (Malawi X02 / X04
+        labels) or the one the question names; NA where the reference is a
+        window (12_months) or nothing records it.
+    Routing:
+      type: str
+      optional: true
+      note: On a not-asked row, what certifies the skip ("file.variable = code", or a form's file).
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of a construction
+        on this row.  First instance: Tanzania 2012-13, two households whose
+        round-3 key the panel release later corrected.
+    activity:
+      type: str
+      note: |
+        The question's subject.  Union tokens where an instrument asks a union
+        (crops_or_land "own or cultivate"; fishing_or_fish_trading); splitting
+        one would invent answers it did not ask.
+        crops: grew crops or cultivated land.  land_not_cultivated: OWNS land
+        that was not cultivated (Tanzania; Nigeria 2010-11 to 2015-16).
+        land_not_cultivated_own_or_use: owns OR USES such land, with dwelling
+        plots, pasture, forest and business plots named as examples (Nigeria
+        2018-19 and 2023-24): a wider question, with a higher share of Yes.
+        livestock: raises, keeps or owns any livestock (each country's own
+        wording is in its CONTENTS.org).  livestock_not_kept: owns livestock
+        that members of the household do not keep (Nigeria).
+        livestock_or_fishing: one question about livestock, poultry or fishery
+        (Uganda 2005-06 and 2009-10), whose Yes may be fishing alone.
+        cattle_and_pack_animals, small_animals (goats, sheep, pigs) and
+        poultry (with bees or rabbits, as the form says): the gates of
+        Uganda's three animal sections.  A No to one is not a No to livestock.
+        They name what the question asks about, not a species of the
+        `livestock` table's `animal`.
+        agriculture: one question about any farm activity: crops or livestock
+        (Uganda 2010-11), and fish farming too (Nigeria 2012-13 and 2015-16).
+        A Yes does not say which.
+      spellings:
+        crops: []
+        crops_or_land: []
+        land_not_cultivated: []
+        land_not_cultivated_own_or_use: []
+        permanent_crops: []
+        livestock: []
+        livestock_not_kept: []
+        livestock_or_fishing: []
+        cattle_and_pack_animals: []
+        small_animals: []
+        poultry: []
+        fishing: []
+        fish_trading: []
+        fishing_or_fish_trading: []
+        agriculture: []
+    reference:
+      type: str
+      note: |
+        The question's period, as a role; the resolved period is in `Season`.
+        season_1 / season_2 are the calendar year's first / second cropping
+        season (Uganda), not the first / second one asked.
+        since_last_interview: since the previous visit of the same round
+        (Nigeria post-harvest: since the post-planting visit).
+      spellings:
+        current: []
+        unstated: []
+        since_year_start: []
+        current_season: []
+        season_pair: []
+        season_1: []
+        season_2: []
+        rainy: []
+        dimba: []
+        long_rainy: []
+        short_rainy: []
+        campaign: []
+        12_months: []
+        6_months: []
+        3_months: []
+        since_last_interview: []
+        past_5_seasons: []
+        retro_1: []
+        retro_2: []
+        retro_3: []
+        retro_4: []
+        retro_5: []
+    instrument:
+      type: str
+      note: |
+        cover: a household-questionnaire screen.  agriculture-module: a gate
+        inside the agriculture, livestock or fishery form.  plot-roster: the
+        gate heading a plot roster (EHCVM 16A.00, Tanzania ag2a_01, Nigeria 11A).
+      spellings:
+        cover: []
+        agriculture-module: []
+        plot-roster: []
   shocks:
     AffectedIncome:
       type: bool
@@ -985,8 +1777,10 @@ Columns:
         in Niger, Burkina Faso and Mali no row answered No, or left
         unanswered, carries any follow-up, served or not, and in Uganda none
         rests on an unserved follow-up alone.
-        Served under THE RULE today (GH1917): Uganda, Nigeria, Ethiopia, Niger,
-        Burkina Faso, Mali, Tanzania and Malawi, each with its rule in
+        Served under THE RULE today (GH1917, GH1958): Uganda, Nigeria,
+        Ethiopia, Niger, Burkina Faso, Mali, Tanzania, Malawi, Togo, Benin,
+        Guinea-Bissau, Senegal and Cote d'Ivoire (2021-22 on its followed-up
+        rows only), each with its rule in
         countries/<C>/_/<country>_shocks.py (e.g. burkina_faso_shocks.py).
         Per-wave counts are in each country's CONTENTS.org (GH1917).
         Uganda: occurrence question 2005-06 h16q3, 2009-10 to 2015-16 h16q01,
@@ -1212,7 +2006,14 @@ Columns:
         that carry this level warm (Albania, Benin, Burkina_Faso,
         CotedIvoire, Guinea-Bissau, Malawi, Niger, Senegal, Togo, and
         GhanaLSS on `food_acquired`) already ship it as int64, so the
-        declaration is a statement of what is already true.  Note
+        declaration is a statement of what is already true.  A COLD
+        build served it as nullable Int64 in all ten (GH #2031, measured
+        at 5b50bfdea), so the dtype depended on the cache.  Since the
+        ruling of 2026-12-21 `_finalize_result` casts it LOSSLESSLY:
+        `_cast_declared_int_levels` turns an Int64 level holding no NA
+        into int64 and touches nothing else (a string, object or float
+        level, or one holding NA, is served as built).  That is not the
+        coercion the `food_acquired` entry forbids.  Note
         `interview_date` is in `fabricate_missing_levels` above: a
         single-visit country's rows get `visit = NaN` during Feature()
         assembly, so anything that ever does enforce this must use the
@@ -1230,6 +2031,19 @@ Columns:
       type: datetime
     Interview end:
       type: datetime
+    FoodInterviewDate:
+      type: datetime
+      optional: true
+      note: |
+        The date the source gives for collecting the food consumption module
+        that `food_acquired` reads (GH #2234).  ONE date per household,
+        repeated on each of its `visit` rows: keep one row per (t, i) before
+        counting households by it.  It need not equal any visit's date.  A
+        day: a clock time in the source is not served.  Serve it only where
+        the source says which date is the food module's, never a cover date
+        whose module is not stated.  Malawi alone serves it; what the source
+        field is differs by wave and sample (docs/guide/recall.md
+        and Malawi's CONTENTS.org).
     InterviewResult:
       type: str
       optional: true
@@ -1240,6 +2054,29 @@ Columns:
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
   people_last7days:
+    # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
+    # flags are Boolean in every country that serves them.  Nigeria's build
+    # writes them float 0/1 (its data_scheme.yml says float); this canonical
+    # cast wins over that and serves them Boolean, so a Feature() stack holds
+    # one dtype and survives a parquet write.  A value other than 0/1 or a
+    # Boolean spelling would fail the cast, which _enforce_canonical_dtypes
+    # swallows; tests/test_gh2184_work_flag_dtype.py asserts the served dtype.
+    farm_work:
+      type: bool
+      optional: true
+      note: did farm work in the last 7 days, as the country defines it (its data_scheme.yml)
+    SOB_work:
+      type: bool
+      optional: true
+      note: worked in a household non-farm business in the last 7 days, as the country defines it
+    wage_work:
+      type: bool
+      optional: true
+      note: did wage work in the last 7 days, as the country defines it (Malawi counts ganyu)
+    working_age:
+      type: bool
+      optional: true
+      note: eligible for this country's module (an age cutoff or the instrument's own skip)
     Derivation:
       type: str
       optional: true
@@ -1279,6 +2116,25 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  earnings:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. Uganda serves a household whose GSEC8 payment amounts are all
+        blank 0 only through the paid-employment screen, under
+        `Uganda::earnings::gate-zero` (GH #2182).  Uganda 2019-20 also keys
+        `Uganda::earnings::set-rate-estimate` and
+        `Uganda::earnings::partial-sum` (GH #2182 stage 2).
+  labor:
+    Derivation:
+      type: str
+      optional: true
+      note: >-
+        As under `food_acquired.Derivation`, the registry key for a constructed
+        value. GhanaLSS constructs HoursPerWeek from days and hours a day;
+        Uganda sums the last 7 days' daily hours (GH #2182 stage 2).
   panel_ids:
     previous_i:
       type: str
@@ -1583,20 +2439,52 @@ Columns:
 
         DELIBERATELY NO `spellings:` BLOCK.  The per-country vocabularies are
         not yet harmonized -- Uganda reports the UNPS `A` / `B` seasons,
-        GhanaSPS reports `major` / `minor` / `annual` -- and
+        GhanaSPS reports `major` / `minor` / `annual`, Tanzania `long rains` /
+        `short rains` / `annual` -- and
         `diagnostics._check_declared_spellings` reads a `spellings` block as a
         CLOSED vocabulary, so declaring one now would grade `fail` on every
         real season value.  Same reasoning, verbatim, as the `u:` comment at
-        the top of this file.  Harmonizing the two vocabularies is a follow-up
+        the top of this file.  Harmonizing the vocabularies is a follow-up
         to GH #569; the LEVEL assembles across countries today, the VALUES do
         not yet compare.
 
+        `annual` is one value across countries: a record whose recall is the
+        past 12 months rather than one cropping season (GhanaSPS's tree crops;
+        Tanzania's tree-crop sections 6A / 6B and their sales 7A / 7B, ruling
+        S2-Q1, GH #2097).  Its window overlaps a season's, so a sum over
+        `season` (which `harvest_kg` takes for each plot-crop) may count one
+        harvest twice where a crop and plot carry both an `annual` and a
+        season's record (Tanzania: 2 to 135 plot-crops per wave).
+
         `unknown_season` is the sentinel for a country whose harvest module
-        records no season at all (every crop_production country except Uganda
-        and GhanaSPS).  It is a real value, never NA, for exactly the reason
+        records no season at all (every crop_production country except Uganda,
+        GhanaSPS and Tanzania).  It is a real value, never NA, for exactly the reason
         `condition` above gives: a null index key is silently dropped by the
         first groupby that touches it.  Applied at cross-country assembly by
         `Index Info > missing_level_sentinels`, not baked into any parquet.
+    SourceMember:
+      type: str
+      optional: true
+      note: >-
+        Catalogue number and member of the harvest record, joined by `+` to
+        the sale record's where a sale is served on the row, e.g.
+        `2862/ag_sec_4a.dta+2862/ag_sec_5a.dta`.  Tanzania keeps the 2014-15
+        Refresh (2862) and Extended (3455) samples of NPS round 4 apart under
+        one `t` with it (GH #2097).
+    season_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year of the season this row describes, as the survey
+        records it: a year printed on the form or a household's answer; the
+        country's `CONTENTS.org` says which (GH #2284).  Tanzania, `short rains`
+        rows of 2008-09 to 2014-15 only, as the household answered, not verified
+        against dates or months: the answer to
+        "What year was the last completed short rainy season?".  It names the
+        season; `harvest_year` is another question.  NA where the household's
+        answers differ or it gave none, on every other season's rows (the long
+        rains have one year per round, set by the form), and in 2019-20 and
+        2020-21, where the answers are not served (Tanzania `CONTENTS.org`).
     Derivation:
       type: str
       optional: true
@@ -1666,9 +2554,83 @@ Columns:
         reading it as a harvest is a category error; the only sanctioned
         use is `Quantity * KgFactor` on the SAME row, which is what
         `harvest_kg` does.
+    # GH #1964 (ruling 2026-12-21): `additive: true` marks a column that
+    # `labels=` may SUM where a relabel gives two source crops one key
+    # (lsms_library/_relabel_sum.py).  Every column without it must agree
+    # inside such a group or the group is left as it is.  The entries below
+    # exist only to carry that flag: no `type`, which would recast the
+    # served column (`_load_canonical_dtypes`), and no `monetary`, except on
+    # `Value_harvested`, which `numeraire=` would otherwise leave unconverted
+    # (GH #2011).
+    Quantity:
+      optional: true
+      additive: true
+      note: The harvest quantity of the line, in its unit `u`.
+    Quantity_sold:
+      optional: true
+      additive: true
+      note: The quantity sold, in `Unit_sold`.
+    Value_sold:
+      optional: true
+      additive: true
+      note: What the sale brought in, in local currency.
+    Value_harvested:
+      optional: true
+      additive: true
+      monetary: true
+      note: The household's own valuation of the line's harvest (Nigeria, Malawi).
+    Value_harvested_check:
+      type: str
+      optional: true
+      note: >-
+        Marks a line whose `Value_harvested` does not fit its `Quantity`; the
+        values are as recorded. The value per unit is compared with the median
+        for the same wave, crop and unit. `low_per_unit`: far below it.
+        `low_per_unit_equals_count`: far below it, and the value is the same
+        number as the quantity. `not_judged`: no usable median (few lines, or a
+        unit that names none). A mark does not say which of the two is wrong.
+        NA means not marked, NOT verified: a value that equals the quantity
+        without being low is NA, as is a zero or a very high value. The mark
+        depends on the other lines of the wave, never on another wave. The country's
+        data_scheme.yml or CONTENTS.org gives its factor and minimum number of
+        lines. First filled for Malawi 2019-20 and 2024-25 (GH #2034).
+      spellings:
+        low_per_unit: []
+        low_per_unit_equals_count: []
+        not_judged: []
+    Value_seed:
+      optional: true
+      additive: true
+      monetary: true
+      note: Value of the harvest kept for seed (GhanaLSS).
+    Value_given:
+      optional: true
+      additive: true
+      monetary: true
+      note: Value of the harvest given away (GhanaLSS).
+    Value_lost:
+      optional: true
+      additive: true
+      monetary: true
+      note: Value of the harvest lost (GhanaLSS).
+    Area_ha:
+      optional: true
+      additive: true
+      note: |
+        The line's area in hectares.  Additive under `labels=` (GH #1964,
+        ruling 2026-12-22): EthiopiaRHS's is each crop's share of its plots,
+        so two crops' areas add.  GhanaLSS 1987-88 and 1988-89 (Q2, acres
+        harvested) overlap where a household intercrops: its crop areas sum
+        to a median 2.0 times its farmed acres (Y09A ACRFRM) where any line
+        is intercropped, 1.0 where none is; they are seldom the farm area
+        repeated (all equal in 596 of 4,569 multi-crop households).  It has
+        no relabel group under any label column (measured 2026-12-22), so
+        nothing of it sums; a crosswalk that gave two of its crops one label
+        would.
     Quantity_kg:
       type: float
       optional: true
+      additive: true
       note: |
         Harvest kilograms for this line. A recorded total takes precedence,
         e.g. Niger 2011-12 `as02eq07c` "quantite en kgs recoltee", or 2021-22
@@ -1732,6 +2694,56 @@ Columns:
         across `condition` mixes states exactly as it does for `Quantity`.  It
         covers what `Quantity` covers, so a registered window or product on
         `Quantity` applies here too.
+    Quantity_kg_estimate:
+      type: float
+      optional: true
+      note: |
+        A field team's estimate of this line's harvest in kilograms, asked
+        beside the harvest in its native unit, served as recorded (a 0 too).
+        NOT `Quantity_kg`: no kilogram rung reads it, and nothing substitutes
+        it for `Quantity` or `Quantity_kg`. First instance: Ethiopia ESS
+        2013-14 to 2021-22, section 9 `ph_s9q05` (W2/W3) and `s9q06` (W4/W5)
+        (GH #2124); it disagrees by more than 2x with a harvest recorded in
+        kilograms on 272 of 9,147 W2 lines. `ethiopia.kg_estimate_receipt`
+        sets it beside the factor `harvest_kg` applies. Site Q screens it in
+        both tails (ruling 2026-12-21), naming rows and changing none.
+    Quantity_kg_estimate_source:
+      type: str
+      optional: true
+      note: |
+        Where `Quantity_kg_estimate` came from, as `<file>:<variable>`
+        (Ethiopia: `sect9_ph_w2.dta:ph_s9q05` ... `sect9_ph_w5.dta:s9q06`).
+        NA wherever the estimate is.
+    Unit_cf_code:
+      type: int
+      optional: true
+      note: |
+        An auxiliary unit code the survey records for merging the harvest with
+        its own shipped conversion table, served as recorded beside the
+        reported unit `u`, which it does not replace. First instance:
+        Ethiopia 2013-14 `ph_s9q04_b_cf`, "Conversion factor unit code (for
+        merging with Crop_CF_Wave2)" (GH #2194). The factor it names is never
+        stored: `ethiopia.crop_cf_candidates` offers it at read time.
+    Unit_cf:
+      type: str
+      optional: true
+      note: |
+        The value label of `Unit_cf_code`, as recorded; NA where the code has
+        no label.
+    crop_code:
+      type: int
+      optional: true
+      note: |
+        The survey's own crop code that `j` decodes, served as recorded beside
+        the folded label, on every row a country serves it. WAVE-SCOPED: it
+        names a crop only with `t` (Ethiopia codes 9, 19 and 86 change meaning
+        between waves, GH #1252). A shipped kg-factor table may key on it
+        (`transformations.SHIPPED_FACTOR_JOIN_LEVELS`). First instance:
+        Ethiopia, every wave (GH #2133, ruling A3): `harmonize_crop` folds
+        KALE 56, SPINACH 69 and CABBAGE 52 onto Leafy Greens, and
+        `ethiopia.crop_conversion_factors()` keys on the code so kale and
+        spinach keep their own Esir factors. Not a crop label: filter or group
+        crops on `j`.
     KgFactor_sold:
       type: float
       optional: true
@@ -1748,6 +2760,7 @@ Columns:
     Quantity_sold_kg:
       type: float
       optional: true
+      additive: true
       note: |
         The sale in kilograms, the sold-side twin of `Quantity_kg`. A recorded
         total takes precedence. For Burkina Faso 2018-19 and 2021-22 Panel,
@@ -1930,6 +2943,21 @@ Columns:
         ambiguous one or one whose partner records no month, a tree-crop line
         (asked only a planting year) and Nigeria 2010-11 to 2015-16 (whose
         post-planting rosters ask it, not wired) are NA.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot the household reported planting to this crop,
+        in percent (1-100), as reported.  Never renormalised: on an
+        intercropped plot the crops' answers may sum past 100.  The answers
+        are not an exclusive division of the plot's area, so `Area` times
+        this is not the crop's area.  NA where the instrument does not ask
+        it.  Nigeria 2019Q1
+        and 2024Q1 (GH #2179, ruling @ligon 2026-12-21): the post-planting
+        roster's "Approximately what percent of [PLOT] is planted with
+        [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the post-harvest
+        annual line with the same (hhid, plotid, cropcode); tree lines,
+        Farm-level rows and a roster crop with no harvest line are not served.
     harvest_month:
       type: str
       optional: true
@@ -1972,6 +3000,18 @@ Columns:
         as `harvest_month` until ruling R6 (@ligon 2026-12-11). Not every
         held start is served (see `harvest_month`). Native builders and
         cached pre-finalize values retain their original representations.
+    harvest_year:
+      type: int
+      optional: true
+      note: |
+        The calendar year the harvest ENDED, as the instrument records it on
+        the same row as `harvest_month` (GH #2230): Uganda 2013-14 and 2015-16
+        a5aq6f_1 / a5bq6f_1 ("In what year did the harvest end?"), 2018-19 and
+        2019-20 s5aq06f_1_<slot> / s5bq06f_1_<slot>, one per condition slot.
+        Served as recorded, implausible values included; NA where the wave or
+        the slot records none (Uganda 2005-06 to 2011-12). A START year is
+        never served here. In Uganda 2015-16 `harvest_month` is a running
+        index masked to 1-12, so read this year on its own there.
     condition_sold_native:
       type: str
       optional: true
@@ -1998,7 +3038,524 @@ Columns:
         records no such area.  No `spellings` block, and no Site Q screen.
         First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
         rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+  crop_expenditures:
+    # GH #2395.  Calculated when asked for from the served plot_inputs and, for seed,
+    # crop_production: lsms_library/crop_expenditures.py, docs/guide/crop-expenditures.md.
+    grade:
+      type: str
+      note: |
+        INDEX level.  `improved` or `not improved` where plot_inputs serves
+        `Improved` (Mali 2014-15 and 2017-18, seed), else `as_reported`.
+      spellings:
+        improved: []
+        not improved: []
+        as_reported: []
+    Expenditure:
+      type: float
+      monetary: true
+      note: |
+        What the household paid for the input in this unit, as plot_inputs
+        serves it: the sum of `Value_purchased` over its lines.  NA where no
+        payment was recorded.  Never an imputed value.
+    Quantity_purchased:
+      type: float
+      note: How much was bought, in the row's `u`.
+    Quantity:
+      type: float
+      note: |
+        How much was used, bought or not, in the row's `u`.  The household
+        total where the survey asks one; the sum over plots in Mali 2014-15
+        and 2017-18, which ask per plot.  Never the two added.  NA where the
+        household bought in this unit and used none in it.
+    Price:
+      type: float
+      monetary: true
+      note: |
+        Price of one `u`, from the step `Price_source` names.  NA where no
+        step gives a price that can be trusted; `Price_note` says why.
+    Value:
+      type: float
+      monetary: true
+      note: |
+        What the input used was worth: `Quantity` x `Price`, and for a
+        `payment_for_use` the payment itself.  NA where there is no use, no
+        price, or a quantity or unit that cannot be right.  A few rows with
+        wrong units or digits still carry much of the totals: see the guide.
+    Price_source:
+      type: str
+      note: |
+        Where `Price` comes from: `own`, `own_stated_size`, `payment_for_use`,
+        `local_median`, `local_median_stated_size`, `crop_sales`,
+        `crop_sales_stated_size` (seed only), or `fitted` with metrology=;
+        `_fitted_size` in place of `_stated_size` where a fit may have given a
+        size.  This column speaks for `Price` and `Value`.  `Derivation`,
+        where present, speaks for `Expenditure` and the quantities.  So the
+        two never describe the same number.
+    Price_level:
+      type: str
+      note: |
+        Place of the households behind a local or crop-sale price, or of the
+        fit: `v`, `District` (with its Region), `Region`, `country`.  NA for
+        the household's own price.
+    Price_households:
+      type: int
+      note: |
+        Number of OTHER households behind a local or crop-sale price, three
+        or more.  NA for an own price and for a fit, which counts reports.
+    Price_note:
+      type: str
+      note: |
+        Why the row has no value, or what to know about it; several are
+        joined by `; `.  The closed list is `crop_expenditures.NOTES`, and
+        `attrs['crop_expenditures']` counts each per round.
+    pair:
+      type: str
+      note: |
+        view='purchases' only: whether payment and quantity can be divided.
+        `complete`, `no_quantity`, `no_payment`, `zero_payment`, `no_unit`,
+        `neither`.  Only `complete` lines price anything.
+      spellings:
+        complete: []
+        no_quantity: []
+        no_payment: []
+        zero_payment: []
+        no_unit: []
+        neither: []
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        The registry key of a correction plot_inputs made to the payment or a
+        quantity of this row (issue #2395; `a+b` where several).  It never
+        speaks for `Price` or `Value`: `Price_source` does.
+  crop_disposition:
+    # GH #2015 / #2125 / #2108 (rulings @ligon 2026-12-21).  Design and invariants:
+    # SkunkWorks/crop_disposition.org.  Builder: lsms_library/crop_disposition.py.
+    use:
+      type: str
+      note: |
+        INDEX level, so not `required` (a column contract), as `condition` is
+        not on crop_production; never NA.  What the household did, or will do, with the crop: one
+        row per source record and per use the instrument asks of it.  A use
+        the wave does not ask is NOT a row ("not asked" is not 0 and not NA;
+        the country's data_scheme.yml and CONTENTS.org say which uses each
+        wave asks).  A record that answers no use gets no row.  The vocabulary
+        is closed and takes a new token by one edit here, when an instrument
+        asks a use that does not fold into these:
+          consumed, given, sold, stored, seed, lost, animal_feed,
+          processed_for_sale -- the design note's eight;
+          input_repayment, paid_in_kind, other -- uses an instrument groups
+          its own way (Ethiopia section 11, GH #2125), served as asked, never
+          re-cut;
+          share_consumed, share_sold, share_seed, share_paid_in_kind,
+          share_animal_feed, share_other -- "what proportion of your crop
+          product have you used for ..." (GH #2125, rulings 2026-12-21 and
+          2026-12-23).  These rows hold `Percent`, with `percent_of` naming what it
+          is a share of, and no amount: never add one to anything but its own
+          line's shares.  Ethiopia.
+        `given` is one token (ruling 2026-12-21): where an instrument puts
+        in-kind payments in the same question as gifts, they are in `given`,
+        and the country's data_scheme.yml says so.
+        `sold` rows hold the SAME answers crop_production serves as
+        `Quantity_sold` / `Unit_sold` / `Value_sold`: never add the tables.
+      spellings:
+        consumed: []
+        given: []
+        sold: []
+        stored: []
+        seed: []
+        lost: []
+        animal_feed: []
+        processed_for_sale: []
+        input_repayment: []
+        paid_in_kind: []
+        other: []
+        share_consumed: []
+        share_sold: []
+        share_seed: []
+        share_paid_in_kind: []
+        share_animal_feed: []
+        share_other: []
+    Quantity:
+      type: float
+      required: true
+      note: |
+        The amount of the crop put to this use, as recorded, in the unit `u`.
+        0 where the use's own gate question was answered No (ruling
+        2026-12-21: "No" is 0), and `Response` says so.  NA where the answer
+        is blank, coded unknown, or a gate answered Yes left the amount blank.
+        Also NA on a `reported` row whose answer is not a quantity: Ethiopia
+        has 633, a loss recorded only as a share (`Percent`, 539), a GRAMS box
+        of 0 beside a blank KILOS box (86; blank KILOS is 0 only beside
+        positive GRAMS, #1959) and both (8).  Where an instrument asks kilos
+        plus grams (Ethiopia W1, and W2's sale and stock) `Quantity` is KILOS
+        + GRAMS / 1000, crop_production's rule by its own function (ruling Q3
+        (b), 2026-12-21), keyed `Ethiopia::crop_disposition::kilos-plus-grams`.
+        Not commensurable across `u` or `condition`.
+    u:
+      type: str
+      required: true
+      note: |
+        The unit of `Quantity`, on the country's harmonised `u` vocabulary
+        (the same decoder as its crop_production `u`).  A COLUMN: each use has
+        its own unit question.  NA on a `gate-no` row (the unit question was
+        skipped) and where no unit is recorded.  Open vocabulary, as `u` is
+        everywhere.
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the file records it: its value label, with an "Autre"
+        text appended after ': ', and `UML=<code>` for a code the file does
+        not label.  No `spellings` block: the labels are the survey's.
+    u_source:
+      type: str
+      optional: true
+      note: |
+        Where `u` comes from: `recorded` (the use's own unit question),
+        `instrument` (the question fixes the unit: Ethiopia's kilo + gram
+        questions), or `harvest-record` (a use with no unit question of its own
+        takes the harvest record's: Uganda's uses other than the sale, ruling
+        Q2).  NA where the row has no unit.
+    condition:
+      type: str
+      optional: true
+      note: |
+        The state of the crop put to this use, folded as crop_production's
+        `condition` level folds it, but a COLUMN, and NA-bearing: NA where no
+        state was recorded or asked (Ethiopia asks none).
+      spellings: *crop_condition_vocabulary
+    condition_native:
+      type: str
+      optional: true
+      note: |
+        The state as recorded, in the survey's words; as
+        `crop_production.condition_native`, with no `spellings` block.
+    Quantity_kg:
+      type: float
+      optional: true
+      note: |
+        Kilograms the instrument itself records for this use, a TOTAL
+        (EHCVM-2: the sale's `s16dq05c`; Ethiopia 2013-14: the "Kgs." column
+        of each quantity-and-unit use).  Never a conversion the library
+        infers.  A 0 is a weight only beside a recorded 0: beside a positive
+        amount, a coded one or none it is NA, as `crop_production.
+        Quantity_sold_kg` reads the same column (#1711).  On a sale that is
+        crop_production's rule by its own functions (ruling Q1, 2026-12-21):
+        Mali and Burkina Faso 2021-22 serve a 0 beside a sale as NA (Burkina's
+        2 coded sales included), and Burkina fills a plate sale with no
+        kilograms from the 2014 EMC; every such value carries its country's
+        `::crop_disposition::sold-kg-estimate` / `::emc-plate-kg` key, the
+        siblings of crop_production's, so `Quantity_kg` on a sale equals
+        `Quantity_sold_kg`.  On Ethiopia W2's other uses the same reading is
+        the coordinator's reading of ruling Q1, extended for consistency (PR
+        #2237 round 2): a "Kgs." 0 beside a positive quantity (55) or on a
+        `blank` row (13) is NA, keyed `Ethiopia::crop_disposition::
+        kgs-zero-withheld`; a positive "Kgs." is served as recorded, on 3
+        `blank` rows and 14 `reported` rows with a quantity of 0 too.
+    Quantity_g:
+      type: float
+      optional: true
+      note: |
+        The GRAM box of an amount an instrument records as kilograms plus
+        grams, as recorded.  `Quantity` already includes it (KILOS + GRAMS /
+        1000; ruling Q3 (b), 2026-12-21): never add the two.
+    Value:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        What the use earned, in local currency, as recorded: the value of a
+        sale, on `sold` rows only.  0 on a sold `gate-no` row, beside its
+        `Quantity` 0 (the coordinator's reading of ruling Q1, 2026-12-21: a
+        "No" is a sale of nothing), where crop_production serves no
+        `Value_sold` at all (EHCVM-2) or only where one row can carry it
+        (Ethiopia); NA on every other use.  A positive value behind a "No"
+        is not a sale of nothing: that row is `contradicts-gate`, served as
+        recorded.  Ethiopia W1 records BIRR and a
+        BIRR decimal: `Value` is BIRR + DECIMAL / 100, crop_production's rule
+        by its own function, keyed `Ethiopia::crop_disposition::
+        birr-plus-decimal`.
+    Percent:
+      type: float
+      optional: true
+      note: |
+        A share the instrument records for the use instead of, or beside, a
+        quantity, in percent; `percent_of` says of what.  On a `share_*` row it is
+        the whole answer.  As recorded, a few above 100; a line's shares need
+        not add up to 100.  A W1 section 12 loss is recorded in tenths and
+        served times ten, keyed `Ethiopia::crop_disposition::
+        sect12-loss-tenths`.
+    percent_of:
+      type: str
+      optional: true
+      note: |
+        What `Percent` is a share of: `production` (the crop harvested or
+        produced) or `stock` (what is in storage at the interview).  Set
+        wherever `Percent` is, and on every `share_*` row; NA on a row with no
+        `Percent`.  A `Percent` with NA here is one whose denominator the
+        country has not recorded: none is served today (Mali and Burkina Faso
+        declare `Percent` and serve it empty).  Never compare a share of one
+        with a share of the other.  Ethiopia; ruling 2026-12-21.
+      spellings:
+        production: []
+        stock: []
+    use_timing:
+      type: str
+      optional: true
+      note: |
+        Whether the use has happened, not a time span: `realised` (what was done, or is so at the
+        interview), `realised-or-planned` (one answer to "was (or will be)":
+        the two cannot be told apart) or `planned` (what the household will
+        do).  From the wording of the wave's form, the same on every row of a
+        use in a wave and section.  Ethiopia; NA where a country has not
+        recorded it.
+      spellings:
+        realised: []
+        realised-or-planned: []
+        planned: []
+    Response:
+      type: str
+      required: true
+      note: |
+        What the source holds for this use of this record (ruling 2026-12-21):
+          reported        -- an amount was recorded, 0 included;
+          gate-no         -- the use's gate was answered No and no amount was
+                             recorded; Quantity is 0, and so is Value on a
+                             sold row (a sale of nothing);
+          gate-yes-blank  -- the gate was answered Yes and the amount is blank;
+                             Quantity is NA;
+          coded           -- the amount holds an unknown-amount code; Quantity
+                             is NA, never 0;
+          blank           -- no gate, or an unanswered one, and no amount;
+                             Quantity is NA;
+          contradicts-gate-- a gate No with a positive amount or a positive
+                             value, or a gate Yes with an amount of 0; served
+                             as recorded.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-yes-blank: []
+        coded: []
+        blank: []
+        contradicts-gate: []
+    source_variable:
+      type: str
+      required: true
+      note: |
+        The questionnaire variable (stem) the row's amount comes from, in the
+        file's own spelling, e.g. `s16dq05` (EHCVM-2 sold) or `ph_s11q10`.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Keys:
+        `Burkina_Faso::crop_disposition::crop-code-from-roster-text` (every
+        use of the record), and a sale's kilograms (ruling Q1, `sold` rows
+        only): `Mali::` and `Burkina_Faso::crop_disposition::sold-kg-estimate`,
+        `Burkina_Faso::crop_disposition::emc-plate-kg`.  Ethiopia (ruling Q3
+        (b) and round 2 of PR #2237): `::kilos-plus-grams` (`Quantity`),
+        `::birr-plus-decimal` (`Value`), `::kgs-zero-withheld`
+        (`Quantity_kg`); on its section 12 rows `::sect12-period` (an answer
+        about another period than the season's) and `::sect12-loss-tenths`
+        (`Percent`).  Two keys on one row are joined by '+'.
+    harvest_finished:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        the household's harvest of this crop is finished, by its harvest lines
+        (EHCVM-2 `s16c`, `s16cq11`).  True where every line answers "Oui",
+        False where any line answers otherwise, NA where some line is blank
+        and none answers otherwise, or the record has no harvest line.  With
+        `harvest_recorded` False it is #2015's filter population, which the
+        gross-output check reads (ruling Q7 (a), @ligon 2026-12-22).  Mali
+        and Burkina Faso 2021-22.  Ethiopia asks no household-crop question:
+        section 9 records an unfinished harvest per field, where less was
+        harvested than planted (W2-W5), so it serves no flag; its check is
+        not yet built (ruling Q8-5, reopened 2026-12-22).
+    harvest_recorded:
+      type: bool
+      optional: true
+      note: |
+        A RECORD-level flag, repeated on each use row of the record: whether
+        any harvest line of this household and crop records a harvested
+        quantity or its kilograms (EHCVM-2 `s16cq16a` / `s16cq16c`).  NA
+        where the record has no harvest line.  Ruling Q7 (a), @ligon
+        2026-12-22; Mali and Burkina Faso 2021-22.
+    # GH #2015 stage 2 (rulings Q1 (a), Q2 (a), Q4 (a), Q6, Q8, @ligon
+    # 2026-12-22): served ONLY by crop_disposition(valuation='sale_price'),
+    # which also fills `Quantity_kg` and `Value` on the rows it serves.  The
+    # default call carries none of the four.  lsms_library/crop_valuation.py.
+    KgSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Quantity_kg` comes from:
+        `survey_kg` (the instrument's own kilograms, as on the default
+        call), `shipped` (`Quantity` times the factor of a table the caller
+        passed as `shipped_factors=`, never by default; filled, keyed
+        `::crop_disposition::kg-shipped-factor`, ruling Q8-1), `metric`
+        (`Quantity` times the mass its unit's label states, or the country's
+        declared `u_kg`; filled, keyed `::crop_disposition::kg-stated-mass`),
+        `price_implied` (a use, not a sale, in a unit stating no mass:
+        `Quantity` times the kilograms per unit the wave's sales of the crop
+        imply in its state, #2261's rung with its guards; filled, keyed
+        `::crop_disposition::kg-price-implied`, ruling Q2 (a)), `zero` (a
+        zero quantity), or `none` (no kilograms).
+    ValuationSource:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Where the row's `Value` comes from: `reported`
+        (a sale's own amount), `zero` (a zero quantity), `own_sale_unit` /
+        `own_sale_kg` (the household's own sales of the crop, same state and
+        unit, or per kilogram), `median_sale_unit` / `median_sale_kg` (the
+        median of other sales of the crop in the same state, at the finest
+        of v, District, Region, national holding 10 sales), the
+        `_thin` siblings (a national median of fewer than 10 sales), or
+        `none` (`valuation_withheld` says why).  Each derived source is a
+        framework derivation `::crop_disposition::value-*`.
+    valuation_level:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  The geography of the price that valued the row:
+        `own`, `v`, `District`, `Region` or `national`.  NA otherwise.
+    valuation_withheld:
+      type: str
+      optional: true
+      note: |
+        Valued calls only.  Why a row has no `Value`, the first that
+        applies: `share_not_amount` (a `share_*` row: a proportion, never
+        valued), `contradicts_gate` (the amount contradicts its gate; no
+        ruling says which to believe, so it neither is valued nor donates),
+        `not_reported` (coded, gate-yes-blank or blank: no amount),
+        `quantity_zero_kg_positive` (a 0 beside positive instrument
+        kilograms), `no_quantity`, `sale_value_missing`,
+        `quantity_implausibly_high` / `quantity_implausibly_low` (Site Q
+        flags its Quantity or Quantity_kg, ruling Q6 (a)),
+        `own_sale_price_implausible` (the household's own sale that would
+        have priced it is more than 10x above or below the median price of
+        at least three other households, and not within 3x of that of at
+        least three others in its cluster; rulings of 2026-12-24),
+        `only_implausible_sale_prices` (only such sales, of other
+        households, could price it),
+        `no_sale_of_crop` (no priced sale of the crop in the wave),
+        `no_sale_in_state` (none in its state; no state conversion is
+        ruled, Q3), `kg_no_kg_sale_in_state`, `unit_catch_all_no_kg`,
+        `unit_unusable_no_kg`, `sale_in_state_other_unit_no_kg`.  NA on
+        every valued row.
+    valuation_caution:
+      type: str
+      optional: true
+      note: |
+        Valued calls only; ruling of 2026-12-24.  On a `sold` row, what
+        comparing its price with the median of at least three other
+        households found: `sale_price_implausibly_high` /
+        `sale_price_implausibly_low` (more than 10x away: the sale is served
+        as recorded and prices nothing; a sale within 3x of the median of
+        at least three other households of its cluster is kept, and has NA
+        here), or `sale_price_not_compared` (too
+        few other sellers: it keeps its price).  On a use that has a value,
+        a weakness of the price: `priced_from_fewer_than_three_sellers` (a
+        median over one or two households) or `own_sale_price_not_compared`
+        (priced only by own sales that could not be compared).  NA otherwise.
+  plantings:
+    # GH #2293; guide: docs/guide/plantings.md.
+    PlotAreaPlanted:
+      type: float
+      required: true
+      note: |
+        The planted area of the whole PLOT at this visit, in HECTARES, as
+        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
+        crops: take one value per plot and visit.  Where the crops of a plot carry
+        different areas each is served and `UnevenPlotAreaWarning` counts the
+        plots.  An implausible value is served; the quantity screen flags only
+        the largest.  NA where not recorded.
+    AreaUnit:
+      type: str
+      required: true
+      note: |
+        The original survey unit before conversion to hectares, as on
+        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
+    intercropped:
+      type: bool
+      optional: true
+      note: |
+        The plot's crop stand at this visit: True mixed, False pure, NA not
+        recorded.
+    percent_planted:
+      type: float
+      optional: true
+      note: |
+        The percent of the plot's area under this crop, as recorded and
+        never renormalised: a plot's answers need not sum to 100.  NA is no
+        answer.  On a pure stand the question is skipped, so `intercropped`
+        tells a missing share from a pure stand; five visits of Uganda record
+        100 on most pure stands.
+  assets:
+    # Household totals (EthiopiaRHS 1989).  `Value` and `Purchase Price`, the
+    # item-level amounts, are in `currency._DEFAULT_MONETARY`.
+    FarmValue:
+      optional: true
+      monetary: true
+      note: Value of the household's farm assets, in local currency.
+    NonFarmValue:
+      optional: true
+      monetary: true
+      note: Value of the household's other assets, in local currency.
+    TotalValue:
+      optional: true
+      monetary: true
+      note: Value of all the household's assets, in local currency.
+  plot_labor:
+    WageRateMen:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (men) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
+    WageRateWomen:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (women) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
+    WageRateChildren:
+      optional: true
+      monetary: true
+      note: Pay of one hired worker (children) per `WageUnit`, in local currency (GhanaSPS). A rate, never summed.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: the registry key of the
+        construction behind a served value, NA on a reported row.  Five
+        framework entries (`lsms_library/derivations.yml`), each stamped only
+        in the countries its `countries` list names:
+        `::plot_labor::member-day-sum` (`PersonDays` summed over the
+        per-member or per-category day cells of one question; GH #2142 ruling
+        U3), `::plot_labor::gate-zero` (a `PersonDays` of 0 that a gate
+        question's No implies, every day cell it gates being blank: the
+        "did you hire labour?" question, Uganda's family gates,
+        the hired and exchange worker counts of Nigeria and Ethiopia, and
+        Tanzania's three family task gates all answered No; GH #2115 rulings
+        A1, Q1, Q2, Q5 and Q6), `::plot_labor::gate-overruled` (a No
+        followed by reported days, which are served),
+        `::plot_labor::workers-times-days` (`PersonDays` summed over worker
+        categories of a worker count times days per worker, which in EHCVM
+        and Mali's EAC-I is against a printed form that asks the category's
+        total days (ruling G9 Q1, 2026-12-20).  Nigeria 2023-24 asks for
+        one typical worker's days) and
+        `::plot_labor::weeks-times-days` (summed over household members, of
+        weeks worked times days per week; GH #2142).  The `source` index
+        level says which gate.  A row may carry two, joined with `+`.
   plot_inputs:
+    Acquisition_value:
+      optional: true
+      monetary: true
+      note: |
+        What was paid for the seed of an acquisition row, in local currency
+        (Malawi, Module H).  `numeraire=` converts it.  The raw answers
+        beside it (`ag_h10`, `ag_h19` and others) stay in kwacha.
     Derivation:
       type: str
       optional: true
@@ -2007,6 +3564,30 @@ Columns:
         construction behind a served value, NA on a reported row.  First
         instance here: `Malawi::plot_inputs::cowpea-from-crop-text` (GH #1228),
         a seed row whose `crop` label a crop specify text set.
+    Value_purchased:
+      type: float
+      optional: true
+      monetary: true
+      additive: true
+      note: |
+        What the household paid for the purchased part of the input on this
+        row, in local currency, as recorded on the same source record as the
+        row's quantities, except where a registered derivation marks the row or
+        a missing-value decision decodes a code: NA where the survey records no
+        payment, 0 where it
+        records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
+        by nothing the survey pairs it with) only where both refer to one
+        purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
+    # GH #1964: as under crop_production above, flag-only entries for the
+    # relabel sum; no `type`.
+    Quantity:
+      optional: true
+      additive: true
+      note: The quantity of the input used on the row, in its unit `u`.
+    Quantity_purchased:
+      optional: true
+      additive: true
+      note: The part of the input that was purchased.
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,
@@ -2040,7 +3621,11 @@ Columns:
         visit-2 rows, no exception, no warning.
 
         NOTHING COULD SEE IT.  `_enforce_canonical_dtypes` iterates
-        `df.columns` only, so no index level is dtype-policed anywhere;
+        `df.columns` only, so no index level was dtype-policed anywhere
+        (since GH #2031, 2026-12-21, `_cast_declared_int_levels` casts a
+        declared-`int` level, LOSSLESSLY: an Int64 level holding no NA
+        becomes int64, and anything else, 1988-89's sentence included,
+        is served as built; see `Columns > interview_date > visit`);
         and a scan of the warm caches is structurally blind, because
         pyarrow launders a mixed object level to `str` on write (measured
         2026-09-09: 193 warm L2-country parquets, 543 index levels, zero
@@ -2072,14 +3657,35 @@ Columns:
         imputed value
     Price:
       type: float
-      api_derived: true
+      optional: true
       monetary: true
       note: |
-        Value per unit at the relevant point of acquisition.  Market
-        price for s=purchased (Expenditure / Quantity, back-calculated
-        in _finalize_result if not stored).  Farmgate price for
-        s=produced (survey-reported where available).  Imputed value
-        for s=inkind where available.  NaN otherwise.
+        A price per unit u that the survey RECORDED for the acquisition,
+        where its instrument asked for one: the market price for
+        s=purchased, a farmgate price for s=produced, an imputed value for
+        s=inkind.  Optional, and nothing fills it (GH #2104: this entry
+        used to be `api_derived` and to say a missing purchase price was
+        back-calculated in `_finalize_result`; no such fill exists).
+        - Absent: a country whose source records only a value and a
+          quantity serves no Price column (Malawi), and
+          `food_prices(units='kgprice' | 'unitprice')` raises
+          `UnitsUnavailableError` there.
+        - Blank: a price nobody recorded is served NaN (Uganda serves
+          5,630 purchases with a positive amount and quantity and no
+          price); the `*price` modes serve NaN for it, with no fallback.
+        - A unit value is not a price: `food_prices(units='unitvalue' |
+          'kgvalue')` divide Expenditure by Quantity and never read this
+          column.  Do not count a Price as a second observation beside its
+          own Expenditure and Quantity unless the country's CONTENTS.org
+          says its instrument asked for the price separately.
+        - A summed row is blank: where a frame holds a duplicate key and
+          the additive collapse sums it (`Country.
+          _normalize_dataframe_index`, per wave; `Feature`'s
+          `_collapse_duplicate_index`), the summed row's Price is NaN, since
+          a sum of quotes is no quote, and every other row keeps its
+          recorded Price or its blank (ruling Q-2104 (c), 2026-12-20).
+          Until then Price was re-derived as Expenditure / Quantity on
+          EVERY row of such a frame.
     Derivation:
       type: str
       optional: true
@@ -2100,6 +3706,125 @@ Columns:
         `u = 'Value'`, or a per-row source column of its own such as
         `KgFactorSource` -- is exempt; the key is for the invisible ones.
         Design: SkunkWorks/derived_values.org.
+  food_away:
+    # GH #2323.  What households say they ate and drank away from home, one
+    # amount per household and item group.  Separate from food_acquired: no
+    # quantity or unit is recorded, and the amount can include meals nobody paid
+    # for.  Nothing adds it to food_expenditures.  Contract: docs/guide/food-away.md.
+    Consumed:
+      type: bool
+      required: true
+      note: The screen; False for a recorded No, NA where the released answer is blank.
+    Value:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The household's amount for the group over `RecallWindow`, in nominal local
+        currency, as recorded; read `Valuation` for what it covers.  NA, never 0, on
+        a No; a 0 is a recorded 0.  Stated once per household and group, never per
+        consumer.
+    Valuation:
+      type: str
+      required: true
+      note: |
+        What `Value` covers, from the question's wording; NA where `Value` is NA.
+        paid-or-estimated: what was paid, or for free meals the respondent's
+        estimate of what they would have cost, in one amount that cannot be split.
+        Add a token with the first instrument that needs it.
+      spellings:
+        paid-or-estimated: []
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `nonfood_expenditures`.
+    Question:
+      type: str
+      required: true
+      note: The released `file.variable` of the amount.
+    Code:
+      type: str
+      optional: true
+      note: The item id as the wave stores it.
+  food_consumed:
+    # Issue 2352.  Food the household ATE over `RecallWindow`, in food_acquired's
+    # layout: one row per source `s` with a positive amount.  The sum over `s` is the
+    # total eaten.
+    #   s='purchased' is what was EATEN FROM PURCHASES.  In food_acquired the same
+    #   label can be what was BOUGHT, over another window (Nigeria from 2018-19: the
+    #   last purchase in 30 days).  `produced` and `inkind` mean the same in both, so
+    #   the two tables overlap and must never be added.
+    # A country belongs here once its instrument asks for the amount eaten by source.
+    # Contract: docs/guide/food-consumed.md.
+    Quantity:
+      type: float
+      required: true
+      note: The amount eaten that came from source `s`, in unit `u`, as recorded.
+    KgFactor:
+      type: float
+      optional: true
+      note: |
+        The survey producer's kilograms (litres, for a volume) per one `u`.  Never a
+        library estimate, and never the factor of a purchase.  NA where none is
+        released.
+    KgFactorSource:
+      type: str
+      optional: true
+      spellings:
+        food-file: []         # released on the same line as the amount
+        conversion-table: []  # the release's own table, by item, unit and place
+        conversion-table-rescaled: []  # that table, read at another scale than its flag says
+        metric-unit: []       # the unit's own scale; a litre counts as 1 kg
+    Quantity_kg:
+      type: float
+      optional: true
+      note: |
+        `Quantity` times `KgFactor`: kilograms, or litres where the factor is per
+        litre.  NA without a factor, and where a metric unit's factor contradicts it.
+    RecallWindow:
+      type: str
+      required: true
+      note: The question's window, spelled as in `food_away`.
+  food_expenditures:
+    # DERIVED at read time from food_acquired (Country._FOOD_DERIVED); not a
+    # table any country declares, and `Expenditure` is registered as monetary
+    # in currency._DEFAULT_MONETARY.  Declared here only for the per-rung
+    # filled amounts of the opt-in purchase-gap valuation (GH #2147, R9
+    # amendment 2026-12-17), so that `conversion.convert` scales them with
+    # `Expenditure`.  None is ever present without
+    # valuation='purchase_gap_median'.
+    Filled_v:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        The part of the row's `Expenditure` that the purchase-gap rung
+        filled at the cluster (`v`) rung: purchased acquisitions that
+        recorded a quantity but no amount, valued at the median unit price
+        at least three other households in the cluster paid for the same
+        item in the same unit in the same wave.  0 where that rung filled
+        nothing in the row.  `Expenditure` minus every `Filled_*` column is
+        the amount nothing filled.
+    Filled_District:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the District rung.
+    Filled_Region:
+      type: float
+      optional: true
+      monetary: true
+      note: As `Filled_v`, for the Region rung.
+    Filled_national:
+      type: float
+      optional: true
+      monetary: true
+      note: |
+        As `Filled_v`, for the national rung (still at least three other
+        households, same item, unit and wave).  The least accurate rung:
+        about 45% of held-out EHCVM purchase prices fall within x1.25 of
+        it (GH #2147 ledger, section 5.6).  To drop national fills, use
+        `Expenditure - Filled_national`.
   community_prices:
     # Item-level REPORTED community prices at (t, v, j, u) -- one surveyed
     # price per cluster/item/unit, no household i.  Country-specific unit
@@ -2130,6 +3855,203 @@ Columns:
         registered as the deletion entry
         `Nigeria::community_prices::c8-unrecorded-size-drop` (rows: 0;
         `derivation_inputs` returns the dropped source rows).
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the price file labels it, size included, as
+        `crop_disposition.u_native` is.  Filled where `u` follows another
+        numbering of the units than the file's own: Nigeria 2016Q1, whose
+        household form gives most unit numbers to other containers
+        (`Nigeria::community_prices::w3-c8-household-numbering`, GH #2176).
+        NA elsewhere: `u` is there the file's own label, harmonized.
+        Do not join its size word to `u`: the size is the price form's.
+        Number 21 (520 rows) is "Mudu Medium" here and "Congo Large" on the
+        household form; number 31 (703 rows) "Derica Medium" and "Mudu
+        Large".  The household size is `household_label` in
+        `derivation_inputs`.
+  market_prices:
+    # GH #2297.  One row per price observation in the release: nothing averaged,
+    # de-duplicated or selected.  Not `community_prices`: that table is a
+    # community questionnaire's answers in a sampled cluster and joins households
+    # on `v`; this one is a price collection at sales points, known by region and
+    # milieu only.  Food, non-food goods, services and rent are all here.
+    Price:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The recorded price, in nominal local currency, of `Quantity` units `u`
+        of item `j`.  Read `Quantity` first: it is not always 1.  Not deflated.
+    Quantity:
+      type: float
+      optional: true
+      note: |
+        The quantity the price is for, as recorded, in `u`; NA where the file
+        records none beside a price.  A measured weight in a different unit is
+        not this column.  Mali 2021-22 records 1 for goods in `Gramme` whose
+        price is that of about a kilogram (Mali CONTENTS.org, GH #2297), so do
+        not divide by it unread.
+    Year: {type: int, optional: true, note: Calendar year of collection.}
+    Month: {type: int, optional: true, note: Calendar month of collection (1-12).}
+    Week: {type: int, optional: true, note: Week of the month as the file numbers it.}
+    Reading: {type: int, optional: true, note: "The collector's reading number within the week (French: releve)."}
+    Variety:
+      type: str
+      optional: true
+      note: |
+        The file's own variety code, as text.  It has a meaning only within one
+        `SourceProductCode`, not within `j`, which can fold several products.
+    PriceSource:
+      type: str
+      optional: true
+      note: |
+        The collection the price comes from, where the file says: `IHPC` (taken
+        from the national consumer price index) or `EHCVM` (the survey's own).
+        NA where the file leaves it blank.
+    Description: {type: str, optional: true, note: "The file's own product label; `j` is the harmonised one."}
+    SourceProductCode: {type: str, optional: true, note: "The file's own product code."}
+    SourceUnit: {type: str, optional: true, note: "The file's own unit label; `u` can fold several."}
+    SourceUnitCode: {type: str, optional: true, note: "The file's own unit code."}
+  planned_crop_sales:
+    # GH #2209; docs/guide/planned-crop-sales.md.  Builder:
+    # lsms_library/planned_crop_sales.py.  What a household expects to sell LATER from
+    # the crop it holds in stock.  A FORECAST: `Quantity_planned` is part of the stock,
+    # so it is never added to a harvest (`crop_production`), to sales or to stocks
+    # (`crop_disposition`), and `Price_expected` is neither a price received nor a market
+    # price.  The horizon is only "plus tard" (later): the form names no date.  2018-19
+    # asks per plot and crop, 2021-22 per household and crop (`Farm-level`), so a 2021-22
+    # forecast can cover several harvest lines and is never split over them.
+    Response:
+      type: str
+      required: true
+      note: |
+        What the record says about a planned sale.  THIS TABLE'S OWN LIST:
+        `Response` in `crop_disposition` and `farm_participation` is another
+        list (`no` is also a value of `farm_participation`, with another
+        meaning), so never compare or merge them by name.
+          planned  -- the household plans to sell part of the stock: the
+                      yes/no is Yes, or it is blank and a forecast is given;
+          no       -- it does not plan to; no quantity, never 0;
+          no-stock -- it holds no stock of the crop, so it was not asked;
+          sale-purpose-no-forecast -- the stock is kept for sale
+                      (`Stock_purpose`), and the yes/no, quantity, unit, state
+                      and price are all blank.  Not a No.  In 2018-19 these
+                      are every stock kept to sell "for other needs" in
+                      Burkina Faso's and Mali's vague 2 and in Niger, 412
+                      records, so `planned` is probably undercounted there and
+                      shares planning to sell are not comparable between
+                      vagues, or between 2018-19 and 2021-22.  That the
+                      interview program passed over them is an inference.
+        A record whose stock question is blank has no row.
+      spellings:
+        planned: []
+        'no': []
+        no-stock: []
+        sale-purpose-no-forecast: []
+    Quantity_planned:
+      type: float
+      required: true
+      note: |
+        How much of the stock the household plans to sell, as recorded, in
+        `u`.  NA unless `Quantity_response` is `reported`.  Never add it to
+        harvest, sales or stocks: it is part of a stock still held.
+    Quantity_response:
+      type: str
+      required: true
+      note: |
+        On a `planned` row, what the quantity question holds: `reported`,
+        `blank`, or `coded` (an unknown-amount code; the quantity is NA).  NA
+        on every other row.
+      spellings: &planned_amount_response
+        reported: []
+        blank: []
+        coded: []
+    u:
+      type: str
+      required: true
+      note: |
+        The unit of `Quantity_planned`, and the unit `Price_expected` is for,
+        on the country's harmonised `u` vocabulary (crop_production's
+        decoder).  The forecast's OWN unit question: it can differ from the
+        unit of the sale or the stock of the same crop.
+    u_native:
+      type: str
+      optional: true
+      note: |
+        The unit as the file records it, as `crop_disposition.u_native`: its
+        value label, an "Autre" text after ': ', and `UML=<code>` for a code
+        the file does not label.
+    condition:
+      type: str
+      optional: true
+      note: |
+        The state of the crop the household plans to sell, folded as
+        crop_production's `condition` level folds it; NA where none is
+        recorded.
+      spellings: *crop_condition_vocabulary
+    condition_native:
+      type: str
+      optional: true
+      note: The state as recorded, in the survey's words.
+    Price_expected:
+      type: float
+      required: true
+      monetary: true
+      note: |
+        The unit price the household EXPECTS, in nominal local currency (FCFA
+        in every EHCVM country built) per ONE `u`, as recorded.  A unit price:
+        never sum it.  Not deflated, and for a sale at an unnamed later date.
+        Some answers look like the total for the whole planned quantity; they
+        are served as recorded and never divided (counts and a check:
+        docs/guide/planned-crop-sales.md).  NA unless `Price_response` is
+        `reported`.
+    Price_response:
+      type: str
+      required: true
+      note: |
+        On a `planned` row, what the price question holds, as
+        `Quantity_response`.  Burkina Faso 2021-22: an expected price of 9999
+        (16 records) is `coded`.  No form prints a code for this question; the
+        reading rests on the manual's use of 9999 for "does not know"
+        elsewhere and on 13 of the 16 having no quantity.
+      spellings: *planned_amount_response
+    Stock_purpose:
+      type: str
+      optional: true
+      note: |
+        The main purpose of the stock, as the household gives it; NA without a
+        stock.  Most stocks kept for sale (1,698 of 2,118) also have an answer
+        to the yes/no question.  For the others see `Response`.
+      spellings:
+        own-consumption: []
+        sale-at-higher-price: []
+        sale-for-other-needs: []
+        seed: []
+        other: []
+    Reason_not_selling:
+      type: str
+      optional: true
+      note: Why the household does not plan to sell; on `no` rows.
+      spellings:
+        not-enough-for-household: []
+        low-prices: []
+        seed: []
+        no-buyers: []
+        no-road-or-market: []
+        other: []
+    source_variable:
+      type: str
+      required: true
+      note: |
+        The questionnaire variable (stem) of the forecast: `s16cq26` (2018-19)
+        or `s16dq17` (2021-22).
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`: NA on a reported row.  One key:
+        `Burkina_Faso::planned_crop_sales::crop-code-from-roster-text`.
   nonfood_expenditures:
     # GH #817.  The canonical shape is Togo's (PR #773): item-level, long, one
     # row per (wave, household, item) actually reported.  It is
@@ -2157,17 +4079,86 @@ Columns:
       note: |
         Amount spent on item j by household i in wave t, over that item's
         recall window, in nominal local currency.  Reported, not annualised.
-        Rows exist only where the household reported the item.
+        Rows exist only where the household reported the item.  In Ethiopia
+        and Nigeria an item left unanswered is a row too, with NA (GH #2327,
+        #2346).
     RecallWindow:
       type: str
       optional: true
       note: |
-        The recall window `Expenditure` was reported over, verbatim from the
-        instrument (Togo: '7 days', '30 days', '3 months', '6 months',
-        '12 months').  Optional because a survey whose non-food module uses a
+        The recall window `Expenditure` was reported over, from the instrument
+        (Togo: '7 days', '30 days', '3 months', '6 months', '12 months').  A
+        window of one month is spelled '30 days': Ethiopia's forms before
+        2021-22 say "one month".  Optional because a survey whose non-food module uses a
         single window has nothing to disambiguate -- but a country whose
         modules mix windows and does NOT carry this column is pooling
         incommensurable numbers.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`.  First instance here:
+        `Uganda::nonfood_expenditures::health-not-itemised`, the part of a
+        recorded total that no item accounts for.
+    Answer:
+      type: str
+      optional: true
+      note: |
+        The recorded answer to the item's Yes/No question, on the rows served:
+        'yes', 'no', 'blank' or 'undocumented' (a code no document explains).
+        A plain No with no amount has no row.  Ethiopia (GH #2327) and Nigeria
+        (GH #2346).
+  consumption:
+    # GH #2212 / #2166 (maintainer rulings S1-S6, 2026-12-21).  The survey
+    # producer's OWN household consumption aggregate, served natively and long:
+    # one row per household and producer series, indexed (t, v, i, Component,
+    # Basis, Variable), `Variable` the producer's variable name.  A convention
+    # the producer does not state is NA.  Vocabularies and the read-time
+    # `consumption(harmonised=True)` total: lsms_library/consumption.py.
+    # Not monetary: a long frame mixes nominal and deflated rows, so
+    # `numeraire=` must not scale it; `Currency` states the unit instead.
+    Consumption:
+      type: float
+      required: true
+      note: The producer's amount for the row's Component, Basis and Period, as shipped.
+    HouseholdSize:
+      type: float
+      required: true
+      note: The producer's household size, from the same file.
+    # Period, Prices and PriceBase are optional, as every country scheme
+    # declares them: an unstated convention is NA by ruling (S1 (b)), and a
+    # required column wholly NA in a wave would be reported by Site B as a
+    # null read.  `Feature` keeps them even when a country's are all NA
+    # (consumption.CONVENTION_COLUMNS).
+    Period:
+      type: str
+      optional: true
+      note: |
+        The period the amount covers: day, week, month or year (the keys of
+        recall.PERIOD_DAYS).  NA where the producer does not state it.
+    Prices:
+      type: str
+      optional: true
+      note: |
+        nominal, spatially adjusted, temporally adjusted, spatially and
+        temporally adjusted, or real (a stated constant-price base, named in
+        PriceBase).  NA where the producer does not state it.
+    PriceBase:
+      type: str
+      optional: true
+      note: The base period the producer names, as written; NA where none is stated.
+    Currency:
+      type: str
+      optional: true
+      note: ISO 4217, added at read time from the `Currency` section below.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        Only under consumption(harmonised=True): `::consumption::harmonised-total`
+        on every row, plus `::consumption::annualised` and
+        `::consumption::per-capita-to-household` where they applied
+        (lsms_library/derivations.yml).
 
 # Spellings that must never appear in column names.  Key is the rejected
 # spelling; value is the canonical replacement.
@@ -2225,15 +4216,35 @@ Columns:
 # "undeclared food_expenditures" is just "undeclared food_acquired" restated.
 # Country-level-only features (`panel_ids`, `updated_ids`) are absent too --
 # they are graded by their own path.
+#
+# `crop_disposition` (GH #2015/#2125, 2026-12-21) joined with its first three
+# declarers (Mali, Burkina Faso, Ethiopia), which the >= 3 ratchet requires.
+# It is cross-country by design (rulings @ligon 2026-12-21: every LSMS-ISA
+# disposition module).  Every other country's cell is therefore `undeclared`,
+# which docs/guide/coverage.md defines as "nobody has looked yet" (an open,
+# un-triaged gap).  Uganda (#2108) is the next to be built.
 Feature Vocabulary:
   - anthropometry
   - assets
   - cluster_features
+  # `consumption` (GH #2212): the survey producers' own household consumption
+  # aggregates.  Nine countries declare it at stage 1 (the eight EHCVM
+  # countries and EthiopiaRHS), and stage 2 adds the ISA panels.  Each other
+  # country grades `undeclared`, about 29 cells, which is the intended reading:
+  # most producers ship an aggregate, and it is unwired, not inapplicable.
+  - consumption
   - community_prices
+  - crop_disposition
   - crop_production
+  - farm_participation
   - food_acquired
   - food_coping
   - food_security
+  # `household_rainfall` (GH #2242, #2294, #2292): rainfall the survey producer
+  # computed for each household.  Uganda, Ethiopia and Malawi declare it.  Other
+  # releases hold such fields unwired (Tanzania, Nigeria, Mali, Niger); a country
+  # whose files hold none grades `undeclared` too.
+  - household_rainfall
   - household_roster
   - housing
   - individual_education
@@ -2247,6 +4258,11 @@ Feature Vocabulary:
   - plot_features
   - plot_inputs
   - plot_labor
+  # `planned_crop_sales` (GH #2209): a question of the EHCVM form.  Burkina Faso,
+  # Mali and Niger declare it.  Benin, Togo, Senegal, Cote d'Ivoire and
+  # Guinea-Bissau hold the same questions unwired; most other countries' forms are
+  # unread for it, which is what `undeclared` says.
+  - planned_crop_sales
   - sample
   - shocks
   - subjective_well_being

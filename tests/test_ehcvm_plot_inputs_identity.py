@@ -102,6 +102,8 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
         's16bq03a': [1.25] * n, 's16bq03b': [2] * n,
         's16bq05': [2] * n, 's16bq07a': [np.nan] * n, 's16bq07b': [np.nan] * n,
         's16bq08': [2] * n, 's16bq09a': [np.nan] * n, 's16bq09b': [np.nan] * n,
+        # Niger's EHCVM scripts read the amount paid too (GH #2214, ruling U11).
+        's16bq09c': [np.nan] * n,
     })
     labelled = numeric.copy()
     labelled['s16bq01'] = labelled['s16bq01'].map(case['labels'])
@@ -140,6 +142,13 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     monkeypatch.chdir(root / wave / '_')
     monkeypatch.syspath_prepend(str(root / '_'))
     monkeypatch.delitem(sys.modules, country.lower(), raising=False)
+    if country == 'CotedIvoire':
+        # GH #2214: the country module pins seventeen lines of the released files, and a pin
+        # its file does not hold raises; these source-shaped lines hold none of them.
+        import importlib
+        module = importlib.import_module('cotedivoire')
+        monkeypatch.setattr(module, 'HERBICIDE_PURCHASES', {})
+        monkeypatch.setattr(module, 'SACK_PRICE_PAYMENTS', {})
     try:
         runpy.run_path(str(root / wave / '_' / 'plot_inputs.py'),
                        run_name='__gh1123_regression__')
@@ -244,18 +253,47 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     qty = pd.to_numeric(raw['s16bq03a'], errors='coerce')
     if (country, wave) == ('Niger', '2021-22'):
         qty = qty.mask(qty == 9999)          # GH #865 sentinel, as the script does
+        # GH #2343 (ruling 2026-12-23): an organic total of 98 beside a plot of the same
+        # household coded 98 at 16A.24 is unknown; stated here from the two raw files.
+        s16a = local_tools.get_dataframe(path.with_name('s16a_me_ner2021.dta'),
+                                         convert_categoricals=False)
+        coded = set(zip(s16a.loc[s16a['s16aq24a'] == 98, 'grappe'],
+                        s16a.loc[s16a['s16aq24a'] == 98, 'menage']))
+        unknown = (raw['s16bq01'].isin([1, 2]) & qty.eq(98)
+                   & pd.Series([k in coded for k in zip(raw['grappe'], raw['menage'])],
+                               index=raw.index))
+        assert int(unknown.sum()) == 23
+    else:
+        unknown = pd.Series(False, index=raw.index)
     purchased = raw['s16bq08'].map({1: True, 2: False})
     qpur = pd.to_numeric(raw['s16bq09a'], errors='coerce')
+    if (country, wave) == ('CotedIvoire', '2018-19'):
+        # GH #2214 (maintainer, 2026-12-24): 761/3's herbicide purchase is served at a
+        # thousandth, a registered derivation pinned in the country module.
+        from lsms_library.derivations import resolve_callable
+        names = resolve_callable('lsms_library.countries.CotedIvoire._.cotedivoire:'
+                                 'derive_herbicide_purchase_thousandfold').__globals__
+        mask = names['_pinned_lines'](raw, names['HERBICIDE_PURCHASES'][wave], wave, 'test')
+        assert int(mask.sum()) == 1
+        qpur = qpur.mask(mask, qpur / 1000)
     gift = raw['s16bq05'].map({1: True, 2: False})
     qgift = pd.to_numeric(raw['s16bq07a'], errors='coerce')
     keep = ~(qty.isna() & purchased.isna() & qpur.isna() & gift.isna() & qgift.isna()
              & raw['s16bq09b'].isna() & raw['s16bq07b'].isna())
     assert int((~keep).sum()) == HOLLOW.get((country, wave), 0)
+    qty = qty.mask(unknown)    # after the hollow test: a blanked line is still served
     ic = [_expected_input_crop(country, wave, c) for c in raw['s16bq01']]
+    # The API serves ids after the panel crosswalk (GH #2425: 34 of Niger's 2021-22 households
+    # are not served under their own grappe and menage), so the expected ids go through it too.
+    served = (Country(country).updated_ids or {}).get(wave, {})
+    ids = [_HHID[country](g, m) for g, m in zip(raw['grappe'], raw['menage'])]
+    ids = [served.get(i, i) for i in ids]
+    if (country, wave) == ('Niger', '2021-22'):
+        assert 'E2_109003' in ids and 'E_109003' not in ids
     expected = collections.Counter(
-        (_HHID[country](g, m), inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))
-        for g, m, (inp, crop), q, p, qp, gf, qg, k in zip(
-            raw['grappe'], raw['menage'], ic, qty, purchased, qpur, gift, qgift, keep) if k)
+        (i, inp, crop, _f(q), _b(p), _f(qp), _b(gf), _f(qg))
+        for i, (inp, crop), q, p, qp, gf, qg, k in zip(
+            ids, ic, qty, purchased, qpur, gift, qgift, keep) if k)
 
     api = built(country)
     if country == 'Niger':

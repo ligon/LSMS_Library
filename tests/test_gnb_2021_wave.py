@@ -226,11 +226,15 @@ class TestServed:
 
     # --- shocks -----------------------------------------------------------------------
 
-    def test_a_shock_row_is_a_shock_with_follow_ups(self):
-        s14 = _raw("s14b_me_gnb2021.dta")
+    def test_a_shock_row_is_a_reported_shock(self):
+        # GH #1958 (GH #1917's rule): every reported shock is a row, followed up or not.
+        s14 = _raw("s14b_me_gnb2021.dta", labels=True)
         followed = s14[s14["s14bq04a"].notna()]
+        reported = s14[s14["s14bq02"].astype(str) == "Oui"]
         sh = _served("shocks")
-        assert len(sh) == len(followed) == 4417
+        assert len(sh) == len(reported) == 10842
+        assert sh["AffectedIncome"].notna().sum() == len(followed) == 4417
+        assert sh["Experienced"].eq(True).all()
         assert sh.index.is_unique
 
     def test_the_food_effects_are_purchases_and_stock_not_the_herd(self):
@@ -278,6 +282,7 @@ class TestCopingHook:
         m = _mapping_module()
         row = {f"Cope{n}": "Non" for n in (1, 2, 3, 25, 26)}
         row.update({k.replace("c", "Cope"): v for k, v in cope.items()})
+        row["Experienced"] = "Oui"  # GH #1958: the occurrence rule reads it
         out = m.shocks(pd.DataFrame([row]))
         assert not [c for c in out.columns if c.startswith("Cope")]
         return [out[f"HowCoped{k}"].iloc[0] for k in range(3)], m.COPING_LABELS
@@ -297,13 +302,15 @@ class TestCopingHook:
 
 @pytest.mark.requires_s3
 def test_a_two_wave_roster_keeps_2018s_whole_months():
-    """The served 2021-22 leavers carry MonthsSpent NA, so the column is nullable whole
-    numbers (Int64), never float; 2018-19's values are unchanged, and only 2021-22 has
-    Departed."""
+    """The served 2021-22 leavers carry MonthsSpent NA, and the column is served Float64,
+    the canonical type of every country's MonthsSpent (GH #2031, ruling 2026-12-21: type
+    at the source; it was nullable Int64 here before).  Its values are still whole
+    months, 2018-19's are unchanged, and only 2021-22 has Departed."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         r = ll.Country(COUNTRY).household_roster(waves=[OLD, WAVE])
-    assert str(r["MonthsSpent"].dtype) == "Int64"
+    assert str(r["MonthsSpent"].dtype) == "Float64"
+    assert (r["MonthsSpent"].dropna() % 1 == 0).all()
     old = r.xs(OLD, level="t")
     assert old["MonthsSpent"].notna().all() and set(old["MonthsSpent"].unique()) <= {0, 12}
     assert old["Departed"].isna().all()

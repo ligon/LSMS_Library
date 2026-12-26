@@ -2,6 +2,10 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
+from lsms_library.build_transforms import add_visit_level as _add_visit_level
 
 # The country module holds the shared `u` sentinel (GH #842).  Wave modules
 # are imported by the framework with the country `_/` on sys.path, so this is
@@ -45,6 +49,17 @@ from lsms_library.ehcvm import (  # noqa: E402
 def sample(df):
     return _stamp_region_milieu_stratum(df, 'Niger')
 
+
+def subjective_well_being(df):
+    """Drop the rows without an answer here, before the ids are linked (no table serves them).
+
+    s20a has a blank row for each of 347 household numbers that are not on the cover.  Two of
+    them, 95-4 and 479-6, are the 2018-19 numbers of today's 95-11 and 479-11 (GH #2425), so
+    their rows would share an id with those households; ``id_walk`` refuses that.
+    """
+    return df.dropna(subset=['Own Step'])
+
+
 # GH #1452: `Quantity_kg` from the survey's own unit-weight table, national median;
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
 
@@ -86,7 +101,8 @@ def food_acquired(df):
     """
     df = _food_acquired_with_unit_weights(
         df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
-    return _fill_missing_u(df)
+    # One food recall. The sample split vague is not a second visit (#1997).
+    return _add_visit_level(_fill_missing_u(df))
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -287,43 +303,120 @@ def shocks(df):
     return _experienced_shocks(df)
 
 
+_MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 6,
+          'Juillet': 7, 'Août': 8, 'Septembre': 9, 'Octobre': 10, 'Novembre': 11,
+          'Décembre': 12}
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (niger.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per (household, crop) of s16d (no plot: ``Farm-level``); *df* (the YAML
+    read of the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    from niger import (_crop_condition_labels, _crop_labels, _crop_maps,
+                       _crop_sold_conditions, _unit_labels, i as niger_i)
+    path = str(countries_root() / 'Niger' / '2021-22' / 'Data' / 's16d_me_ner2021.dta')
+    # niger.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Niger 2021-22: s16d read {len(lab)} rows, YAML {len(df)}')
+        # The file repeats a crop's record once per harvest line: 3,329 exact copies, and
+        # 212 that differ only in the amount consumed (s16dq02a).  All 212 say no stock;
+        # the build stops if one ever holds a plan or a forecast.
+        keep = _planned_crop_sales.one_record_per_crop(
+            num, _planned_crop_sales.EHCVM2, 's16dq01')
+        lab, num = lab[keep], num[keep]
+        crop_map, unit_map = _crop_maps()
+        keys = pd.DataFrame({
+            't': '2021-22',
+            'i': [niger_i(pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(num['grappe'], num['menage'])],
+            'plot_id': _planned_crop_sales.FARM_LEVEL,
+            'crop': _crop_labels(num['s16dq01'], lab['s16dq01'], crop_map).to_numpy(),
+        })
+
+        def units(field):
+            u = _unit_labels(lab[field], unit_map)
+            return u.where(u.ne('Unknown'), pd.NA)
+
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM2, units=units,
+            conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm2'),
+            condition_labels=lambda f: _crop_condition_labels(lab[f]))
+
+
+def _birth_month(value):
+    '''s01q03b as a number, from its label or its code.  Anything else raises.'''
+    if pd.isna(value) or value in ('.', 'Ne sait pas'):
+        return np.nan
+    try:
+        month = float(_MONTH.get(value, value))
+    except ValueError:
+        month = np.nan
+    if month not in range(1, 13):
+        raise ValueError(f'Niger 2021-22 s01q03b: expected a month of birth, got {value!r}')
+    return month
+
+
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so
+    the two cannot disagree.  Arguments are s01q04a, s01q03a, s01q03b, s01q03c ("."
+    is missing) and s00q23a as a date.  The month may be its label or its code.
+    Until 2026-12-22 the label was lost, so each age was 2021 minus the birth year.
+    '''
+    stated, day, year = (pd.to_numeric(x, errors='coerce') for x in (stated, day, year))
+    age = tools.age_handler(
+        age=None if pd.isna(stated) else stated,
+        d=day, m=_birth_month(month), y=year,
+        interview_date=visit, interview_year=2021)
+    # A baby born in the year of the visit is 0 (ruling 31(a)).
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
-    '''
-    Compute Age from birth-date components and interview_date.
-
-    Niger 2021-22 uses s01_me_ner2021.dta where:
-      - Age[0] = s01q04a  (stated age in years; object dtype, all valid or NaN)
-      - Age[1] = s01q03a  (birth day;  string with "." as missing sentinel)
-      - Age[2] = s01q03b  (birth month; numeric strings, no "." sentinel)
-      - Age[3] = s01q03c  (birth year; string with "." as missing sentinel)
-
-    "." sentinels are coerced to NaN via pd.to_numeric(errors='coerce')
-    before passing to the canonical tools.age_handler.
-    '''
-
-    def _age_from_row(x):
-        age_list = x["Age"]
-        # age_list is [stated_age, birth_day, birth_month, birth_year]
-        # Coerce string "." sentinels to NaN for day and year columns
-        age_raw  = pd.to_numeric(age_list[0], errors='coerce')
-        birth_d  = pd.to_numeric(age_list[1], errors='coerce')
-        birth_m  = pd.to_numeric(age_list[2], errors='coerce')
-        birth_y  = pd.to_numeric(age_list[3], errors='coerce')
-
-        # Pass None for age if it is NaN so age_handler falls through to dob columns
-        age_val = None if pd.isna(age_raw) else age_raw
-
-        result = tools.age_handler(
-            age=age_val,
-            d=birth_d,
-            m=birth_m,
-            y=birth_y,
-            interview_date=x["interview_date"],
-            interview_year=2021,
-        )
-        # Null out any negative result (dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    '''Serve ``roster_age``.  ``Age`` arrives as [s01q04a, s01q03a, s01q03b, s01q03c].'''
+    df["Age"] = df.apply(lambda x: roster_age(*x["Age"], x["interview_date"]), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Niger::plot_inputs::organic-total-98-unknown).
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).
+
+    `i` and `input` as plot_inputs.py builds them (niger.i, harmonize_input).'''
+    from lsms_library.ehcvm import unknown_manure_total_inputs
+    from lsms_library.paths import countries_root
+    here = _Path(countries_root()) / 'Niger'
+    country = tools.get_formatting_functions(here / '_' / 'niger.py', 'niger')
+    input_map = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    data = here / wave / 'Data'
+    labels = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=True)
+    codes = tools.get_dataframe(str(data / 's16b_me_ner2021.dta'), convert_categoricals=False)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ner2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    codes['i'] = [country['i'](pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(labels['grappe'], labels['menage'])]
+    codes['input'] = country['_input_labels'](labels['s16bq01'], input_map).to_numpy()
+    return unknown_manure_total_inputs(codes, s16a, wave)

@@ -92,6 +92,7 @@ REFUSALS = [
     ("food_acquired", {"basis": "purchased"}, TypeError),
     ("shocks", {"valuation": "own_price"}, TypeError),
     ("food_quantities", {"valuation": "own_price"}, TypeError),
+    ("food_prices", {"valuation": "purchase_gap_median"}, TypeError),  # GH #2147
     ("food_acquired", {"volume_as_mass": False}, TypeError),
     ("household_characteristics", {"volume_as_mass": False}, TypeError),
     ("food_prices", {"period": "day"}, TypeError),
@@ -105,6 +106,10 @@ REFUSALS = [
     ("food_expenditures", {"basis": "bogus"}, ValueError),
     ("food_expenditures", {"basis": "total", "valuation": "market"}, ValueError),
     ("food_expenditures", {"valuation": "own_price"}, ValueError),  # needs basis='total'
+    # GH #2147: a mixed tuple under basis='purchased' names the non-purchase rung.
+    ("food_expenditures", {"valuation": ("purchase_gap_median", "median_price")}, ValueError),
+    ("food_expenditures", {"basis": "purchased",
+                           "valuation": ("own_price", "purchase_gap_median")}, ValueError),
     ("food_expenditures", {"basis": "total", "valuation": ()}, ValueError),
     ("food_expenditures", {"period": "annual"}, ValueError),
     ("shocks", {"labels": 5}, TypeError),
@@ -237,7 +242,7 @@ def test_country_passes_the_materialized_valuation_downstream(country, monkeypat
     monkeypatch.setattr(C.Country, "_aggregate_wave_data",
                         lambda self, waves, table, *a, **k:
                         pd.DataFrame({"Expenditure": [1.0]}))
-    monkeypatch.setattr(C.Country, "_valuation_geo", lambda self, waves=None: None)
+    monkeypatch.setattr(C.Country, "_valuation_geo", lambda self, waves=None, rungs=None: None)
     with pytest.raises(Stop):
         country.food_expenditures(basis="total",
                                   valuation=(r for r in ["own_price"]))

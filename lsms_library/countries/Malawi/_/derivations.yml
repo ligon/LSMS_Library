@@ -46,6 +46,70 @@
 # summed to 0 by `_sale_block`) is served as 0.0 as before and carries NO
 # key: it is the survey's "did not sell", not a sale.
 
+Malawi::interview_date::food-date-year-from-cover:
+  waves: ['2013-14']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2013-14's form records the day and month Module G (food consumption) was
+    started and has no box for the year.  The year is the household's own
+    cover year, Visit 1's or, where that is blank, Visit 2's.  The build stops
+    if the two visits' years differ, or if the published consumption file's
+    year of interview differs.  A date whose day or month is blank or
+    impossible is missing, not padded.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_date_year
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_date_year
+  raw_variables: [hh_g_start_day, hh_g_start_month, hh_a23a_3, hh_a37a_3, intyear]
+  assumptions:
+    - text: The food module was started in the year the household was visited.
+      basis: derived-from-data
+      evidence: >-
+        Every recorded cover year is 2013, at both visits.  The published
+        consumption file (Round 2 (2013) Consumption Aggregate.dta) has
+        intyear, "Year of interview (for consumption)", 2013 for all 4,000
+        households, and its intmonth equals the Module G month for 3,958.
+    - text: Take the year from the cover and state it, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-23. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    3,844 of the 3,997 dates equal one of the household's two recorded visit
+    dates (79 more are one day from one).
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-23'
+
+Malawi::interview_date::food-date-of-named-visit:
+  waves: ['2010-11']
+  columns: [FoodInterviewDate]
+  rule: >-
+    2010-11's food file (Module G) names the visit that collected food and has
+    no date.  The date served is the cover's date of that visit: hh_a23_1 for
+    Visit 1, hh_a23_2 for Visit 2.  The build stops at a visit other than 1 or
+    2, or if a household's food files name two visits.  A visit whose cover
+    date is blank gives no date.
+  function: lsms_library.countries.Malawi._._malawi_interview_dates:derive_food_visit_date
+  inputs: lsms_library.countries.Malawi._._malawi_interview_dates:inputs_food_visit_date
+  raw_variables: [visit, hh_a23_1, hh_a23_2]
+  assumptions:
+    - text: The food module was asked on the cover's date of the visit it names.
+      basis: derived-from-data
+      evidence: >-
+        visit is labelled "Panel Visit" and has one value per household in
+        hh_mod_g1, hh_mod_g2 and hh_mod_g3, 1 for the cross-section and Panel A
+        and 2 for Panel B.  The information document of 2016 says that half the
+        panel had the full household questionnaire at Visit 1 and the rest at Visit 2.
+    - text: Serve the date and state how it is made, rather than leave the wave out.
+      basis: modelling-choice
+      evidence: >-
+        GH #2234, 2026-12-24. No maintainer ruling yet; the choice is listed in its PR.
+  validated_against: >-
+    The month and year of interview in the panel's published consumption file
+    (Round 1 (2010) Consumption Aggregate.dta) equal the date's for 1,631 of
+    1,631 households with food at Visit 1 and 1,611 of 1,615 at Visit 2.  The
+    cover dates the other four on 31 May or 1 June 2011, against August to
+    October 2010 in the consumption file; they are served as recorded.
+  contents: 'Malawi/_/CONTENTS.org, GH #2234'
+  since: '2026-12-24'
+
 Malawi::plot_features::blank-area-unit-acres:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [AreaSelfReported, Area, AreaUnit]
@@ -100,6 +164,80 @@ Malawi::people_last7days::partial-sum-hours:
     a complete sum and an unanswered activity group in tests/test_gh1967_malawi.py.
   contents: 'Malawi/_/CONTENTS.org, GH #1967 F'
   since: '2026-12-13'
+
+Malawi::food_acquired::kg-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), and its text states a metric amount ("GRAMS", "500G PACKET"),
+    so the kilograms come from the text. A text that starts with an amount is served as `kg`, with
+    the quantity in kilograms; the others keep their text as `u`, which the library reads. A litre
+    counts as a kilogram, for liquids only. The published file has no figure for this text.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: the answered quantity counts units of the stated size.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2, approved by the maintainer 2026-12-24.
+    - text: eleven unclear spellings are read as listed in SPECIFY_TEXTS ("HALF LITR" as 0.5 litre).
+      basis: modelling-choice
+      evidence: read one by one with food, quantity and price; GH #2457.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::kg-factor-of-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity_kg]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY). Quantity times the published kilograms for the text, by
+    region and food: the file's figure for exactly this text, or that of the listed unit with this
+    name ("PIECE", "PAIL (SMALL)"). A row that sums several lines has the key if one of them was read.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_kg_factor_of_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+    - ihs_foodconversion_factor_2020.region, item_name, unit_code, unit_name, Otherunit, factor
+  assumptions:
+    - text: a text that equals the name of a listed unit means that unit.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2. A name printed with two codes for one food and region is not used.
+    - text: where both exist, the figure printed for the text comes before that of the listed unit (38 lines).
+      basis: modelling-choice
+      evidence: The file prints it for this answer, code 23 with this text. Malawi/_/CONTENTS.org, 2026-12-24.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
+
+Malawi::food_acquired::volume-in-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity]
+  rule: >-
+    The unit is 23, OTHER (SPECIFY), its text states a volume, and the food is a solid. The
+    quantity is as answered; `u` states the volume in a form that is not read as a weight
+    ("5L BUCKET" is served as "Bucket (Litres: 5)"), and the row has no kilograms.
+  function: lsms_library.countries.Malawi.2019-20._.food_acquired:derive_unit_text
+  inputs: lsms_library.countries.Malawi.2019-20._.food_acquired:inputs_volume_in_unit_text
+  raw_variables:
+    - case_id / y4_hhid, hh_g02
+    - hh_g04a, hh_g04b, hh_g04b_label, hh_g04b_oth
+    - hh_g06a, hh_g06b, hh_g06b_label, hh_g06b_oth
+    - hh_g07a, hh_g07b, hh_g07b_label, hh_g07b_oth
+  assumptions:
+    - text: milk, sour milk, yoghurt, oil, two sauces, honey and drinks are liquids; every other food is a solid.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2 (a volume counts only for liquids); the list is LIQUID_FOODS.
+  validated_against: tests/test_malawi_other_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24'
+  since: '2026-12-24'
 
 Malawi::food_acquired::borrow-ihs5-factor:
   waves: ['2024-25']
@@ -819,6 +957,146 @@ Malawi::plot_inputs::seed-line-no-payload:
   contents: 'Malawi/_/CONTENTS.org, "The seed half, counted"'
   since: '2026-11-05'
 
+# GH #2395 (2026-12-24): purchases of inputs, Modules F and E.
+Malawi::plot_inputs::purchase-line-no-input:
+  waves: ['2010-11', '2013-14', '2016-17', '2024-25']
+  columns: [Purchased, Quantity_purchased, Unit_purchased, Value_purchased]
+  rows: 0
+  rule: >-
+    A DELETION.  A line of Module F (purchases without a coupon) or Module E (purchases
+    with one) that records a quantity or a payment but names no input makes no row: the
+    code is blank, is not on the wave's own list, is "Any other input" (2024-25, 24), or is
+    "Other chemical (specify)" (2010-11, 14) with a text that names no input.  No input is
+    guessed.  derivation_inputs returns the lines.
+  function: lsms_library.countries.Malawi._.malawi:derive_purchase_line_no_input
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_purchase_line_no_input
+  raw_variables:
+    - ag_mod_e.ag_e07, ag_e07_os (2010-11); ag_mod_e2.ag_e07 (2013-14 to 2019-20), input_id (2024-25) (the input)
+    - ag_mod_e.ag_e08a, ag_e08b, ag_e15 (quantity, unit and payment; the same in ag_mod_e2)
+    - ag_mod_f.ag_f0d (2013-14), ag_f0c (other waves) (the input)
+    - ag_mod_f.ag_f07a, ag_f10; ag_f16a, ag_f19; ag_f26a, ag_f29; ag_f36a (quantities and payments)
+  assumptions:
+    - text: >-
+        a purchase whose input is not known is left out rather than served under a label
+        that says so: plot_inputs has no such label, and the ruling asked for no row.
+      basis: config-comment
+      evidence: >-
+        Ruling of 2026-12-24 on #2395; Malawi/_/CONTENTS.org, 2026-12-24 entry.
+    - text: >-
+        16 lines of 2013-14 have the input code 10 or 11, which that wave's list does not
+        have.  Each repeats the number of the line's coupon type (10 maize seed, 11 flexi
+        voucher), so it is not read as the fumigant and pesticide of 2010-11.
+      basis: questionnaire
+      evidence: >-
+        IHPS 2013 agriculture questionnaire, Module E, "Codes for input type" and "Codes for
+        coupon types"; the value labels of ag_e07 and ag_e01_1 in AG_MOD_E2_13.dta.
+  validated_against: >-
+    An independent read of the purchase files in tests/test_malawi_input_payments.py finds
+    the same 102 lines: 101 of Module E (34 / 27 / 1 / 0 / 39 by wave) and one of Module F (2013-14, code 17).
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry'
+  since: '2026-12-24'
+
+Malawi::plot_inputs::coupon-seed-from-text:
+  waves: ['2010-11']
+  columns: [input, crop]
+  rule: >-
+    The 2010-11 list of coupon inputs has maize and cotton seed but no legume seed.  Lines
+    coded 14, "Other chemical (specify)", with one of four texts (SOY BEANS SEED, GROUNDNUTS
+    SEED, BEANS SEED, PIGEON PEAS SEED) are served as input = Seed with that crop.  Any other
+    text makes no row (Malawi::plot_inputs::purchase-line-no-input).
+  function: lsms_library.countries.Malawi._.malawi:derive_coupon_seed_from_text
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_coupon_seed_from_text
+  raw_variables:
+    - ag_mod_e.ag_e07 (14, "Other chemical (specify)")
+    - ag_mod_e.ag_e07_os (the text)
+    - ag_mod_e.ag_e0d (the coupon type, 11 "Flexi voucher" on every one of these lines)
+  assumptions:
+    - text: >-
+        the text names what was bought, and the code's printed name, a chemical, does not.
+      basis: modelling-choice
+      evidence: >-
+        The text is the answer to "specify"; 187 lines, all on flexi vouchers.
+        Malawi/_/CONTENTS.org, 2026-12-24 entry.
+  validated_against: >-
+    187 lines in the released file: soya 73, groundnut 63, beans 40, pigeon peas 11.
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry'
+  since: '2026-12-24'
+
+Malawi::plot_inputs::payment-in-thousands:
+  waves: ['2010-11', '2016-17', '2019-20', '2024-25']
+  columns: [Value_purchased, Acquisition_value]
+  rule: >-
+    A payment entered in thousands of kwacha is served times 1,000 (10 kg of fertilizer for 16
+    kwacha, where 16,000 is usual).  45 fertilizer purchases (2, 8, 9 and 26 by wave) and 10 seed
+    purchases (0, 1, 2 and 7), all without a coupon.  The lines are named one by one in
+    malawi.PAYMENTS_IN_THOUSANDS, by household, input or crop, and recorded payment; there is no
+    general rule.  A wave where only some of them are found stops the build.  Seed has its payment
+    in both columns; the answer as recorded stays in ag_h10 or ag_h19 on the row.
+  function: lsms_library.countries.Malawi._.malawi:derive_payment_in_thousands
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_payment_in_thousands
+  raw_variables:
+    - ag_mod_f.ag_f0c, ag_f07a, ag_f07b, ag_f10; ag_f16a, ag_f16b, ag_f19 (input, quantity, unit, payment)
+    - ag_mod_h.crop_code, ag_h07a, ag_h07b, ag_h10; ag_h16a, ag_h16b, ag_h19 (the same for seed)
+  assumptions:
+    - text: >-
+        the payment was entered in thousands.  No document says so.
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24 (GH #2395).  Each line was held against the usual
+        price: the wave's median payment per kg for the fertilizer, or for the crop code of the
+        seed.  As recorded they cost about a thousandth of it.  Times 1,000 they cost 0.71 to 1.52
+        times the usual price (fertilizer) and 0.76 to 1.40 times (seed).
+    - text: >-
+        in ten of the households a second purchase of the same kilograms has a payment exactly
+        1,000 times as large, which shows the slip.
+      basis: derived-from-data
+      evidence: >-
+        Nine fertilizer lines beside another fertilizer, and one maize line of 2024-25 beside
+        another maize line (5 kg for 4 and 5 kg for 4,000 kwacha).
+    - text: >-
+        five more fertilizer lines and three more seed lines look alike and are served as recorded.
+        Times 1,000 they cost 0.54, or 1.56 to 1.86, times the usual price.
+      basis: modelling-choice
+      evidence: 'The same ruling.  Malawi/_/CONTENTS.org names the 55 lines and the 8.'
+  validated_against: >-
+    tests/test_malawi_input_payments.py finds the 55 lines in the released files and checks each
+    served payment, its price against the usual one, and that no other payment differs from the release.
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry, "Payments in thousands of kwacha"'
+  since: '2026-12-24'
+
+Malawi::plot_inputs::coupon-purchase-repeated:
+  waves: ['2010-11', '2016-17', '2019-20', '2024-25']
+  columns: [Value_purchased, Quantity_purchased, Unit_purchased]
+  rule: >-
+    A fertilizer purchase of Module F (without a coupon) that repeats one of Module E (with a
+    coupon) counts once.  Same household, fertilizer, kilograms and payment, all above 0.  The
+    coupon row keeps the purchase.  The Module F row stays, with its answer to "did you buy", and
+    loses payment, quantity bought and unit.  20 lines (8, 9, 1 and 2 by wave).  An unexpected nonzero
+    count stops the build.  A source may be absent, so zero matches are allowed.  The data tests
+    check the released counts.
+  function: lsms_library.countries.Malawi._.malawi:derive_coupon_purchase_repeated
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_coupon_purchase_repeated
+  raw_variables:
+    - ag_mod_f.ag_f0c, ag_f07a, ag_f07b, ag_f10; ag_f16a, ag_f16b, ag_f19; ag_f26a, ag_f26b, ag_f29
+    - ag_mod_e.ag_e07, ag_e08a, ag_e08b, ag_e15 (2010-11; ag_mod_e2 later, input_id in 2024-25)
+  assumptions:
+    - text: >-
+        the two lines are one purchase, told once in each module.  The release does not say so.
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-24 (GH #2395).  Module F asks for purchases without a
+        coupon, but 19 of the 20 payments are nearer to the wave's usual coupon price than to the
+        usual price without one, and 13 are exactly the coupon price.
+    - text: >-
+        20 seed purchases also have a twin in both modules.  They are served twice, as recorded,
+        because their prices do not say which of the two is meant.
+      basis: modelling-choice
+      evidence: 'The same ruling.'
+  validated_against: >-
+    tests/test_malawi_input_payments.py finds the 20 pairs in the released files without the builder.
+  contents: 'Malawi/_/CONTENTS.org, 2026-12-24 entry, "Is a coupon purchase also in Module F or H?"'
+  since: '2026-12-24'
+
 # Issue 1174: the nonseed residual of the same existing all-payload-NA gate.
 Malawi::plot_inputs::nonseed-group-no-payload:
   waves: ['2010-11']
@@ -1185,3 +1463,50 @@ Malawi::sample::ihps-v-draw-ea:
     2019-20 EA.
   contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)"'
   since: '2026-12-12'
+
+Malawi::household_residence::baseline-distance-band:
+  waves: ['2013-14', '2016-17', '2019-20']
+  columns: [BaselineDistance]
+  rule: >-
+    The panel cover's distance from the household's 2010 location, in kilometres, served
+    as a band.  2013-14 and 2016-17: at most 1 km, over 1 to 5 km, over 5 km, a limit
+    belonging to the nearer band.  2019-20: a 0 is `under 5 km` and anything else, always
+    5 or more, is `5 km or more`, so exactly 5 km is on the near side in the earlier waves
+    and on the far side in 2019-20.  A panel household with no distance is `unrecorded` and
+    a cross-section household `not applicable`; neither carries this key.
+  function: lsms_library.countries.Malawi._.malawi_household_residence:derive_distance_band
+  inputs: lsms_library.countries.Malawi._.malawi_household_residence:inputs_distance_band
+  raw_variables:
+    - HH_MOD_A_FILT_13.dta (2013-14) y2_hhid, dist_to_IHS3location
+    - Panel/hh_mod_a_filt_16.dta (2016-17) y3_hhid, dist_to_IHS3location
+    - Panel/hh_mod_a_filt_19.dta (2019-20) y4_hhid, dist_to_IHS3location
+  assumptions:
+    - text: >-
+        The distance runs from the household's 2010 location to where it lives now.
+      basis: questionnaire
+      evidence: >-
+        ihps_2016_bid_updated_final.pdf p. 29: a Euclidean distance from the confidential
+        household GPS, "from the original 2010 location to the current location".  A Basic
+        Information Document, not the instrument.  The 2019-20 label says "baseline EA"
+        instead of location.
+    - text: >-
+        A 2019-20 distance of 0 means less than about 5 km, not that the household is
+        where it was.
+      basis: derived-from-data
+      evidence: >-
+        The field is whole kilometres and has nothing between 0 and 5.  Of the 381
+        households the 2016-17 cover puts over 1 and up to 5 km away, and whose 2019-20
+        distance to their 2016 location is recorded as 0, 362 are recorded as 0 km from
+        baseline in 2019-20, 10 as 5 and 9 as more.  Another 72 such households were over
+        5 km away in 2016-17 and are recorded as 0 in 2019-20.  A short move or the
+        rounding could explain 19 of them (5 to 10 km); for 53 the covers contradict each
+        other.  They are served as recorded, `under 5 km`.  tests/test_gh2291_malawi_household_residence.py.
+    - text: Three bands, cut at 1 and 5 km, are served instead of the distance.
+      basis: modelling-choice
+      evidence: >-
+        Ruling 24 of 2026-12-23.  1 km is the line cluster_features uses (GH #1260); above
+        5 km the producer gives a household its own offset point (2016 document, p. 29).
+  validated_against: >-
+    tests/test_gh2291_malawi_household_residence.py (counts by wave against the covers).
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-23 -- Distance from the 2010 location (GH #2291)"'
+  since: '2026-12-23'

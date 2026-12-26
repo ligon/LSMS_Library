@@ -3,6 +3,8 @@ import os
 import re
 import pandas as pd
 import numpy as np
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS,
+                                     line_keys, nobody_worked)
 
 if __name__ == '__main__':
     import sys
@@ -626,8 +628,9 @@ PH_QUARTER = {
 # fields only -- Quantity (native harvest qty) + u (native unit),
 # Quantity_sold + Value_sold (reported), planting_month, harvest_start_month
 # and harvest_month (item dates, as 'YYYY-MM' text; GH #1045), intercropped +
-# perennial flags.  No yield, no main_crop,
-# no shares -- those are transformations.  The one kg construction is W3's
+# perennial flags, and W4/W5's reported percent of the plot planted to a field
+# crop (percent_planted, GH #2179; as reported, never renormalised).  No yield,
+# no main_crop, no computed shares -- those are transformations.  The one kg construction is W3's
 # Quantity_kg from the shipped ag_conv_w3 table (GH #1518,
 # `crop_conversion_table`).
 #
@@ -988,6 +991,10 @@ _COMMUNITY_UNIT_LABELS = {
     # Preferred Labels (codes 251 and 4).
     'bag of 20 sachets': 'Bag of 20 Sachets',
     'centlitres (cl)': 'cl',
+    # GH #2176 (ruling @ligon 2026-12-24): a tin is not a derica.  `tin` is
+    # food_acquired's label for the same number 14 (2015Q3, 2016Q1, 2018Q3).
+    # W4 PH's joint '40. DERICA/TIN' stays Derica.
+    'tin': 'tin',
 }
 
 
@@ -1144,6 +1151,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              sa3iiiq18a/b
             harv_m, harv_y                   harvest-end month/yr (optional)
             intercropped                     bool Series aligned to df (opt)
+            percent_planted                  float Series aligned to df (opt):
+                                             the post-planting roster's
+                                             reported percent of the plot
+                                             planted to the field crop, W4
+                                             s11fq1 / W5 s11fq3 (GH #2179)
             perennial                        bool flag for the whole frame
             sold_on                          'plot' where the frame carries
                                              the sale on the plot-crop row
@@ -1307,6 +1319,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
 
         if fr.get('intercropped') is not None:
             piece['intercropped'] = fr['intercropped'].reindex(df.index).values
+        if fr.get('percent_planted') is not None:
+            piece['percent_planted'] = fr['percent_planted'].reindex(df.index).values
         piece['perennial'] = bool(fr.get('perennial', False))
 
         pieces.append(piece)
@@ -1338,6 +1352,12 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         out['Value_harvested'] = np.nan
     out['Value_harvested'] = pd.to_numeric(
         out['Value_harvested'], errors='coerce').astype('float64')
+    # Reported percent of the plot planted to the crop (GH #2179): only the
+    # W4/W5 annual frames carry it; float NaN elsewhere, never renormalised.
+    if 'percent_planted' not in out.columns:
+        out['percent_planted'] = np.nan
+    out['percent_planted'] = pd.to_numeric(
+        out['percent_planted'], errors='coerce').astype('float64')
     # Reported kg per ONE sold unit (GH #843).  Only W4/W5's hh_sales carry it;
     # W1-W3 ship no such factor, so the column is float NaN there.
     out['KgFactor_sold'] = pd.Series(np.nan, index=out.index, dtype='float64')
@@ -1362,7 +1382,7 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
                'planting_month', 'harvest_start_month', 'harvest_month',
-               'intercropped', 'perennial',
+               'intercropped', 'percent_planted', 'perennial',
                'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
@@ -1530,7 +1550,7 @@ def _hh_crop_sale_frame(raw, dec, spec, crop_labels, *, unit_override=None):
     quantity (W3, 14 records) is the survey's answer and stays 0.
 
     A crop code `harmonize_food` does not map keeps its own label, as an
-    unmapped crop does elsewhere in the corpus (W4 codes 9001-9012).  Unlike a
+    unmapped crop does elsewhere in the corpus (none is left since GH #2374).  Unlike a
     harvest row, a sale with such a code is not dropped: the ruling drops
     nothing, and no table extends the crop vocabulary to serve it.
     """
@@ -1726,7 +1746,8 @@ def _attach_hh_crop_sales(t, out, records):
     for col in out.columns.difference(sale_cols):
         farm[col] = pd.Series(pd.NA, index=farm.index, dtype='object')
     farm['u'] = U_UNKNOWN
-    for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg'):
+    for col in ('Quantity', 'KgFactor', 'Value_harvested', 'Quantity_kg',
+                'percent_planted'):
         farm[col] = pd.Series(np.nan, index=farm.index, dtype='float64')
     for col in ('planting_month', 'harvest_start_month', 'harvest_month'):
         farm[col] = farm[col].astype('string')
@@ -1804,16 +1825,23 @@ def inputs_hh_crop_sale_two_units(wave):
 # plot_inputs (GAP 2) -- item-level reported agricultural inputs
 # ---------------------------------------------------------------------
 #
-# Natural grain (t, i, plot, input[, crop]): one row per input applied to
-# a plot in the post-planting / post-harvest input modules.  `input` is a
+# Natural grain (t, i, plot_id, input, crop, input_obs): one row per seed line
+# of the planting roster, and one per other input applied to a plot, in the
+# post-planting / post-harvest input modules.  `input` is a
 # harmonized input-type label (Seed / NPK / Urea / Organic Fertilizer /
 # Other Inorganic Fertilizer / Pesticide / Herbicide / Animal Traction /
 # Tractor-Machinery) carried on the harmonize_input categorical table.
 # A `crop` index level (harmonize_food labels) disambiguates the multiple
 # seed rows a plot can carry (one per crop); non-seed inputs are not
 # crop-specific and carry crop = '(not crop-specific)' (GH #1119).
-# A private legacy key is retained until the existing dedup finishes so the index
-# stays unique and free of null index levels.
+# `input_obs` (GH #2351) names the seed line, because harmonize_food folds several
+# codes onto one label (the yams, 1120-1124) and the W1-W3 roster can repeat one
+# code on a plot.  Same tokens, same helper as crop_production's `production_obs`
+# (`_crop_line_observations`): `reported:crop_id:<cropid>` in W1-W3, where no
+# `cropid` is blank or repeats within a plot, and `reported:crop_code:<code>` in
+# W4/W5, where the code is unique within a plot.  Every other input has one row
+# per plot, reduced over its channels, and carries CROP_OBS_NA.
+# A private legacy crop key keeps the index free of nulls until assembly relabels.
 #
 # Stores REPORTED item-level fields ONLY:
 #   input               harmonized input-type label (index)
@@ -1827,7 +1855,7 @@ def inputs_hh_crop_sale_two_units(wave):
 #
 # The Nigeria GHS input modules organise each input by ACQUISITION CHANNEL
 # (left-over / free / commercial-1 / commercial-2), each channel its own
-# quantity+unit triplet.  We keep ONE row per (plot[,crop], input) and sum
+# quantity+unit triplet.  We keep ONE row per source line and input and sum
 # the reported native-unit quantities across channels ONLY when they share
 # a unit; otherwise we keep the channel with the largest reported quantity
 # and carry its unit (mixed-unit channels can't be summed without a kg
@@ -1912,8 +1940,48 @@ def _pick_channel(channels):
     return qty_out, u_out
 
 
+#: The crop list's "OTHER (SPECIFY)" in 2010-11.
+OTHER_CROP_CODE = 9999
+SEED_NAMED_CROP_KEY = 'Nigeria::plot_inputs::seed-named-crop-blank-code'
+
+
+def derive_seed_named_crop(label, code, name, seed_used, other):
+    """(crop label, mask) with ``other`` where a used seed line names its crop but has no code.
+
+    A blank code whose name (``s11eq1``) is filled in and whose seed-use answer
+    (``s11eq3``) is yes is read as "other (specify)" left uncoded (GH #2374).
+    A blank code without a name, or on a line that used no seed, stays unlabelled.
+    """
+    named = name.astype('string').str.strip().fillna('').ne('')
+    used = pd.to_numeric(seed_used, errors='coerce').eq(1).fillna(False)
+    take = (code.isna() & named & used).astype(bool)
+    return label.mask(take, other), take
+
+
+def inputs_seed_named_crop(wave='2010-11'):
+    """The 2010-11 seed lines ``SEED_NAMED_CROP_KEY`` serves, as recorded, on their served key."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2010-11', '2010Q3'):
+        raise ValueError(f'{SEED_NAMED_CROP_KEY} applies only to 2010-11, not {wave!r}')
+    raw = get_dataframe(_data_path('2010-11', 'Post Planting Wave 1/Agriculture/'
+                                   'sect11e_plantingw1.dta'), convert_categoricals=False)
+    labels = _crop_labels_from_anywhere()
+    code = pd.to_numeric(raw['s11eq2'], errors='coerce').astype('Int64')
+    crop, take = derive_seed_named_crop(code.map(labels).astype('string'), code, raw['s11eq1'],
+                                        raw['s11eq3'], labels[OTHER_CROP_CODE])
+    out = raw.loc[take, ['hhid', 'plotid', 'cropid', 's11eq1', 's11eq2', 's11eq3', 's11eq6a',
+                         's11eq6b', 's11eq10a', 's11eq10b', 's11eq14']].copy()
+    out.index = pd.MultiIndex.from_arrays(
+        [[PP_QUARTER['2010-11']] * len(out), out['hhid'].map(format_id),
+         out['plotid'].map(format_id), [INPUT_SEED] * len(out), crop[take],
+         _crop_line_observations(raw, 's11eq2', line='cropid')[take]],
+        names=['t', 'i', 'plot_id', 'input', 'crop', 'input_obs'])
+    return out
+
+
 def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
-                       purchased_idx=None, improved=None):
+                       purchased_idx=None, improved=None, purchase_screen=None,
+                       seed_used=None, line=None, crop_name=None):
     """Build item-level seed rows (input='Seed') for one wave.
 
     Parameters
@@ -1929,15 +1997,42 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         their summed quantity is Quantity_purchased and Purchased=True when
         positive.  None -> infer from channel['purchased'].
     improved : Series aligned to df (nullable boolean) | None.
+    purchase_screen : Series aligned to df | None
+        The plot's purchase question (W1-W3 ``s11eq14``, 1 yes / 2 no).
+        Purchased is True on yes or a positive purchased quantity, False on
+        an explicit no, NA on a blank (GH #2273, ruled 2026-12-22, the
+        #1183 rule).  None (W4/W5, no purchase question at this grain):
+        True on a positive purchased quantity, False on a recorded zero, NA
+        where none is recorded.
+    seed_used : Series aligned to df | None
+        The line's seed-use question (W1-W3 ``s11eq3``, 1 yes / 2 no).  A
+        line answered yes is kept by ``assemble_plot_inputs`` even when it
+        records nothing else: "seed used, amount unknown" (maintainer ruling
+        2026-12-23, after the GH #2273 review).  It rides in the private
+        ``_seed_used`` column and is never served.  None (W4/W5): no such
+        question at this grain.
+    line : str | None
+        The roster's own line id (W1-W3 ``cropid``), which names the row in
+        ``input_obs`` (GH #2351).  None (W4/W5): the file ships none, and the
+        crop code names the line.  See ``_crop_line_observations``.
+    crop_name : str | None
+        The column that holds the crop's name (2010-11 ``s11eq1``).  A used
+        line with a name and no code is served as "other (specify)" and carries
+        ``SEED_NAMED_CROP_KEY``.  See ``derive_seed_named_crop``.
 
     Returns a DataFrame with columns
-        [i, plot, input, crop, Quantity, u, Purchased, Quantity_purchased,
-         Improved].
+        [i, plot, input, crop, input_obs, Quantity, u, Purchased,
+         Quantity_purchased, Improved], plus the private ``_crop_label`` (and
+         ``_seed_used``).
     """
     i = df[hhid].apply(format_id)
     plot_id = df[plot].apply(format_id)
     crop_code = pd.to_numeric(df[crop], errors='coerce').astype('Int64')
     crop_lab = crop_code.map(crop_labels).astype('string')
+    named = None
+    if crop_name is not None:
+        crop_lab, named = derive_seed_named_crop(
+            crop_lab, crop_code, df[crop_name], seed_used, crop_labels[OTHER_CROP_CODE])
 
     chan_pairs = []
     purch_qtys = []
@@ -1963,15 +2058,24 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         pq = pd.Series(pq.values, index=df.index, dtype='Float64')
     else:
         pq = pd.Series(pd.NA, index=df.index, dtype='Float64')
+    # GH #2273: a missing purchased quantity is not an observed "no".  The
+    # old where-chain read an NA condition as False and served False there.
     purchased = pd.Series(pd.NA, index=df.index, dtype='boolean')
-    purchased = purchased.where(~(pq > 0), True)
-    purchased = purchased.where(~(pq == 0), False)
+    if purchase_screen is None:
+        purchased = purchased.mask((pq == 0).fillna(False).astype(bool), False)
+    else:
+        screen = pd.to_numeric(pd.Series(purchase_screen).reindex(df.index),
+                               errors='coerce')
+        purchased = purchased.mask(screen.eq(2).fillna(False).astype(bool), False)
+        purchased = purchased.mask(screen.eq(1).fillna(False).astype(bool), True)
+    purchased = purchased.mask((pq > 0).fillna(False).astype(bool), True)
 
     out = pd.DataFrame({
         'i': i.values,
         'plot_id': plot_id.values,
         'input': INPUT_SEED,
         'crop': crop_lab.values,
+        'input_obs': _crop_line_observations(df, crop, line=line).values,
         'Quantity': pd.Series(qty.values, dtype='Float64'),
         'u': pd.Series(u.values, dtype='string'),
         'Purchased': pd.Series(purchased.values, dtype='boolean'),
@@ -1982,6 +2086,12 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
                                     dtype='boolean')
     else:
         out['Improved'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
+    if seed_used is not None:
+        used = pd.to_numeric(pd.Series(seed_used).reindex(df.index), errors='coerce')
+        out['_seed_used'] = used.eq(1).fillna(False).astype(bool).values
+    if named is not None:
+        out['Derivation'] = (pd.Series(pd.NA, index=out.index, dtype='string')
+                             .mask(named.to_numpy(), SEED_NAMED_CROP_KEY))
     # Keep only rows with a household, a plot, and a resolved crop.
     out = out[out['i'].notna() & out['plot_id'].notna() & out['crop'].notna()]
     # Crop-specific provenance is attached only AFTER the old eligibility gate.
@@ -1990,18 +2100,151 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
     return out
 
 
-def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
+class FertilizerChannelError(Exception):
+    """A W1-W3 fertilizer channel whose columns are not, by the file's own
+    labels, a fertilizer type and a quantity (GH #2373).  An `Exception`, not a
+    `ValueError`: the build stops; it must never read as a failed build."""
+
+
+class FertilizerChannelWarning(UserWarning):
+    """Positive fertilizer amounts with no type answer: not served, counted."""
+
+
+def _name_lines(frame, mask, cols, limit=5):
+    """'household 1; plot 2; crop X | ...' for the first `limit` rows under
+    `mask`, so a refusal or a count names the source lines it is about."""
+    cols = {c: label for c, label in cols.items() if c in frame.columns}
+    rows = frame.loc[mask, list(cols)].head(limit)
+    names = ['; '.join(f'{label} {value}' for label, value in zip(cols.values(), r)
+                       if not pd.isna(value)) for r in rows.itertuples(index=False)]
+    more = int(mask.sum()) - len(names)
+    return ' | '.join(names) + (f' | and {more} more' if more > 0 else '')
+
+
+def _fert_type_label(value):
+    """A type value label as `fert_rows_long_typed` matches it: the code prefix
+    dropped, case folded, spaces collapsed (W1 'npk', W2 'NPK', W3 '1. NPK')."""
+    if pd.isna(value):
+        return pd.NA
+    text = re.sub(r'^\s*\d+\s*\.\s*', '', str(value))
+    return re.sub(r'\s+', ' ', text).strip().casefold()
+
+
+#: How a refusal names a plot_inputs line (GH #2351 review, note 2).
+_LINE_NAMES = {'i': 'household', 'plot_id': 'plot', 'input': 'input',
+               'crop': 'crop', 'input_obs': 'line'}
+
+
+#: Fertilizer TYPE label -> harmonized input (W1-W3, one type per channel).
+#: The type columns' own value labels, matched by label, never by code (GH
+#: #2373): W1 {1 npk, 2 urea, 3 composite manure, 4 other (specify)}, W2 the
+#: same capitalised, W3 with the code prefixed ('1. NPK').  Composite manure is
+#: an organic fertilizer; harmonize_input names "other (specify)" Other
+#: Inorganic Fertilizer.  A type answer whose label is not here stops the build.
+FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
+                    'composite manure': INPUT_ORGANIC,
+                    'other (specify)': INPUT_FERT_OTHER}
+
+#: The 2012-13 free fertilizer amount, read as hundredths of a kilogram
+#: (ruling 2026-12-23, GH #2373); the registry entry is in _/derivations.yml.
+W2_FREE_FERT_KEY = 'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'
+#: Positive amounts with no type answer: not served (rows: 0).
+FERT_UNTYPED_KEY = 'Nigeria::plot_inputs::fertilizer-untyped-not-served'
+
+#: W1-W3 fertilizer, one type answer and one amount per acquisition channel
+#: (left over, free, first and second purchase): {folder: (file under Data/,
+#: channels)}.  _/plot_inputs.py builds from these, and the derivation inputs
+#: below read them, so the two cannot read different columns.  W2 asks who paid
+#: before each purchase (Q13, Q25), so its purchase questions sit later than
+#: W1's: type/kg Q15/Q16 from the first source, Q27/Q28 from the second
+#: (questionnaire pp. 20 and 22; GH #2373).  A channel's `derivation` names the
+#: registered rule its amount passes through (_CHANNEL_DERIVATIONS).
+FERT_LONG_SOURCES = {
+    '2010-11': ('Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta', [
+        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
+        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
+        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
+        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
+    ]),
+    '2012-13': ('Post Planting Wave 2/Agriculture/sect11d_plantingw2.dta', [
+        dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
+        dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False,
+             derivation=W2_FREE_FERT_KEY),
+        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
+        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
+    ]),
+    '2015-16': ('secta11d_harvestw3.dta', [
+        dict(type='s11dq3', qty='s11dq4a', unit='s11dq4b', purchased=False),
+        dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
+        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
+        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
+    ]),
+}
+
+
+def derive_w2_free_fertilizer_kg(s11dq8):
+    """Kilograms of free fertilizer from 2012-13's `s11dq8`: the answer / 100.
+
+    The form asks for kilograms, but every one of the 52 positive answers is a
+    multiple of 100, 20 of them 5,000, and per hectare they come to 100 times
+    what W1, W3 and W2's own purchases report; divided by 100 the median is one
+    50 kg bag.  No document says so: the factor is a modelling choice (ruling
+    2026-12-23, GH #2373; evidence in Nigeria/_/CONTENTS.org).  A positive
+    answer that is not a multiple of 100 stops the build, because then the file
+    is not the one this rule was measured on.
+    """
+    q = pd.to_numeric(s11dq8, errors='coerce').astype('Float64')
+    off = (q.fillna(0) > 0) & (q.fillna(0) % 100 != 0)
+    if off.any():
+        raise FertilizerChannelError(
+            f"plot_inputs fertilizer s11dq8: {int(off.sum())} positive free amounts are "
+            f"not multiples of 100 ({sorted(q[off].astype(float).tolist())[:8]}), so "
+            f"{W2_FREE_FERT_KEY} no longer describes this file")
+    return q / 100
+
+
+#: The rule behind each channel `derivation` key.
+_CHANNEL_DERIVATIONS = {W2_FREE_FERT_KEY: derive_w2_free_fertilizer_kg}
+
+
+def _fert_answered(raw_type):
+    """A type column holds an answer: not missing, not blank."""
+    return raw_type.notna() & raw_type.astype('string').str.strip().ne('').fillna(False)
+
+
+def _fert_untyped(df, ch):
+    """A positive amount on this channel with no type answer: the lines
+    `fert_rows_long_typed` does not serve and `inputs_fertilizer_untyped`
+    returns."""
+    q = pd.to_numeric(df[ch['qty']], errors='coerce')
+    return (q.fillna(0) > 0) & ~_fert_answered(df[ch['type']])
+
+
+def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     """Build fertilizer rows for waves where each acquisition channel
     records a fertilizer TYPE code + a single quantity/unit (W1/W2/W3).
 
-    For each channel (left-over/free/commercial), the row's type comes
-    from the channel's 'type' column mapped through `type_map`
-    ({code:label}); rows are grouped to ONE row per (plot, type),
-    summing same-unit quantities across the channels that resolved to
-    that type.
+    For each channel (left-over/free/commercial), the row's type is the
+    VALUE LABEL its 'type' column carries in this file, matched through
+    `type_labels` ({label: input}, labels as `_fert_type_label` spells
+    them), never the bare code (GH #2373); rows are grouped to ONE row per
+    (plot, type), summing same-unit quantities across the channels that
+    resolved to that type.
+
+    A channel the file does not label as a type and a quantity stops the
+    build (`FertilizerChannelError`): a missing column, a type answer whose
+    label names no fertilizer type, or a quantity column that is not an
+    unlabelled number.  So a channel read one question early cannot pass.
+    A plot that appears on two rows of the file stops the build too: rows are
+    grouped by (plot, type) below, which would sum the two silently.  A
+    positive amount with no type answer is not served and is counted, with
+    its lines named, in a `FertilizerChannelWarning`
+    (`Nigeria::plot_inputs::fertilizer-untyped-not-served`).  A channel with a
+    `derivation` key passes its amount through that registered rule, and every
+    row whose Quantity takes such an amount carries the key in `Derivation`.
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
-    dec : decoded frame (convert_categoricals=True; unit LABELS).
+    dec : decoded frame (convert_categoricals=True; type and unit LABELS).
     channels : list of dicts {qty, unit, type, purchased}.
     Returns DataFrame [i, plot, input, crop, Quantity, u, Purchased,
     Quantity_purchased, Improved].
@@ -2010,15 +2253,50 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
     plot_id = df[plot].apply(format_id)
     base = pd.DataFrame({'i': i.values, 'plot_id': plot_id.values},
                         index=df.index)
+    keyed = base.notna().all(axis=1)
+    repeated = keyed & base.duplicated(keep=False)
+    if repeated.any():
+        raise FertilizerChannelError(
+            f"plot_inputs fertilizer: {int((keyed & base.duplicated()).sum())} plots appear on "
+            "more than one row of the file, and would be summed: "
+            + _name_lines(base, repeated, {'i': 'household', 'plot_id': 'plot'}))
 
     # Build a per-channel long frame, then split by resolved type label.
     chan_frames = []
     for ch in channels:
-        if ch['qty'] not in df.columns or ch['type'] not in df.columns:
-            continue
-        typ = (pd.to_numeric(df[ch['type']], errors='coerce').astype('Int64')
-               .map(type_map).astype('string'))
+        where = f"plot_inputs fertilizer {ch['type']}/{ch['qty']}"
+        missing = [c for c in (ch['type'], ch['qty']) if c not in df.columns]
+        if missing:
+            raise FertilizerChannelError(f"{where}: no column {missing} in the file")
+        if not (pd.api.types.is_numeric_dtype(df[ch['qty']])
+                and pd.api.types.is_numeric_dtype(dec[ch['qty']])):
+            raise FertilizerChannelError(
+                f"{where}: {ch['qty']} is not an unlabelled number (raw "
+                f"{df[ch['qty']].dtype}, decoded {dec[ch['qty']].dtype}), so it "
+                "is not a quantity")
+        answered = _fert_answered(df[ch['type']])
+        typ = dec[ch['type']].map(_fert_type_label).map(type_labels).astype('string')
+        unmatched = answered & typ.isna()
+        if unmatched.any():
+            seen = dec.loc[unmatched, ch['type']].astype('string').value_counts()
+            raise FertilizerChannelError(
+                f"{where}: {int(unmatched.sum())} type answers name no fertilizer "
+                f"type in {sorted(type_labels)}: {dict(seen.head(8))}")
         q = pd.to_numeric(df[ch['qty']], errors='coerce').astype('Float64')
+        untyped = _fert_untyped(df, ch)
+        if untyped.any():
+            import warnings
+            named = base.assign(amount=q)
+            warnings.warn(FertilizerChannelWarning(
+                f"{where}: {int(untyped.sum())} positive amounts have no type answer "
+                "and are not served: " + _name_lines(
+                    named, untyped, {'i': 'household', 'plot_id': 'plot',
+                                     'amount': 'amount'}, limit=10)), stacklevel=2)
+        key = ch.get('derivation')
+        if key is not None:
+            if key not in _CHANNEL_DERIVATIONS:
+                raise FertilizerChannelError(f"{where}: no rule registered for {key}")
+            q = _CHANNEL_DERIVATIONS[key](q)
         u = (_canon_units(dec[ch['unit']], canon=_canon_input_unit,
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
@@ -2027,6 +2305,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
             'i': base['i'].values, 'plot_id': base['plot_id'].values,
             'type': typ.values, 'qty': q.values, 'u': u.values,
             'purchased': bool(ch.get('purchased', False)),
+            'derivation': pd.Series(key, index=df.index, dtype='string').values,
         }, index=df.index))
     if not chan_frames:
         return pd.DataFrame(columns=['i', 'plot_id', 'input', 'crop', 'Quantity',
@@ -2036,10 +2315,14 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
     long = long[long['type'].notna() & long['i'].notna() & long['plot_id'].notna()]
 
     # One row per (i, plot, type): sum same-unit quantities, purchased = any
-    # positive purchased-channel quantity.
+    # positive purchased-channel quantity.  A row whose Quantity takes an amount
+    # a channel rule produced carries that rule's key (summed with a purchase
+    # or not); the column exists only where a channel has a rule.
+    stamps = any(ch.get('derivation') for ch in channels)
     recs = []
     for (i_, p_, typ), g in long.groupby(['i', 'plot_id', 'type']):
         gg = g[g['qty'].notna() & (g['qty'] > 0)]
+        used = gg
         if len(gg):
             units = gg['u'].dropna().unique()
             if len(units) == 1:
@@ -2047,6 +2330,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
             else:
                 row = gg.loc[gg['qty'].astype(float).idxmax()]
                 qty = row['qty']; uu = row['u']
+                used = gg.loc[[row.name]]
         else:
             qty = pd.NA
             uu = g['u'].dropna().iloc[0] if g['u'].notna().any() else pd.NA
@@ -2054,18 +2338,83 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_map):
         pqsum = pq.sum() if len(pq) else pd.NA
         purchased = (pd.NA if (pqsum is pd.NA or pd.isna(pqsum))
                      else (True if pqsum > 0 else False))
-        recs.append({'i': i_, 'plot_id': p_, 'input': typ,
-                     'crop': _LEGACY_NO_CROP, '_crop_label': NO_CROP,
-                     'Quantity': qty, 'u': uu, 'Purchased': purchased,
-                     'Quantity_purchased': pqsum, 'Improved': pd.NA})
+        rec = {'i': i_, 'plot_id': p_, 'input': typ,
+               'crop': _LEGACY_NO_CROP, '_crop_label': NO_CROP,
+               'Quantity': qty, 'u': uu, 'Purchased': purchased,
+               'Quantity_purchased': pqsum, 'Improved': pd.NA}
+        if stamps:
+            from lsms_library.derivations import MULTI_SEP
+            keys = sorted(set(used['derivation'].dropna()))
+            rec['Derivation'] = MULTI_SEP.join(keys) if keys else pd.NA
+        recs.append(rec)
     out = pd.DataFrame.from_records(recs)
     if len(out):
+        if stamps:
+            out['Derivation'] = out['Derivation'].astype('string')
         out['Quantity'] = out['Quantity'].astype('Float64')
         out['Quantity_purchased'] = out['Quantity_purchased'].astype('Float64')
         out['u'] = out['u'].astype('string')
         out['Purchased'] = out['Purchased'].astype('boolean')
         out['Improved'] = out['Improved'].astype('boolean')
     return out
+
+
+def _fert_long_lines(wave):
+    """The W1-W3 fertilizer file of `wave` (a folder), raw and decoded, with its
+    channels, as `_/plot_inputs.py` reads them."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in FERT_LONG_SOURCES:
+        raise ValueError(f'no W1-W3 fertilizer file for {wave!r}')
+    file, channels = FERT_LONG_SOURCES[wave]
+    raw = get_dataframe(_data_path(wave, file), convert_categoricals=False)
+    dec = get_dataframe(_data_path(wave, file), convert_categoricals=True)
+    return raw, dec, channels
+
+
+def _fert_line_index(raw, wave, extra=None):
+    arrays = [[PP_QUARTER[wave]] * len(raw), raw['hhid'].map(format_id).tolist(),
+              raw['plotid'].map(format_id).tolist()]
+    names = ['t', 'i', 'plot_id']
+    if extra is not None:
+        arrays.append(list(extra)); names.append(extra.name)
+    return pd.MultiIndex.from_arrays(arrays, names=names)
+
+
+def inputs_w2_free_fertilizer_hundredths(wave):
+    """Every 2012-13 line whose free fertilizer amount `s11dq8` the rule divided,
+    with the answer as recorded, its type (`s11dq7`, code and label) and the
+    line's other three channels, so the served Quantity can be rebuilt: the
+    channels whose type matches the row's input, summed, the free one / 100.
+    Indexed (t, i, plot_id, input) as the served rows are."""
+    raw, dec, channels = _fert_long_lines(wave)
+    free = [ch for ch in channels if ch.get('derivation') == W2_FREE_FERT_KEY]
+    if len(free) != 1:
+        raise ValueError(f'{W2_FREE_FERT_KEY}: {wave!r} has no free channel under the rule')
+    free = free[0]
+    q = pd.to_numeric(raw[free['qty']], errors='coerce')
+    take = (q.fillna(0) > 0) & _fert_answered(raw[free['type']])
+    cols = ['hhid', 'plotid'] + [c for ch in channels for c in (ch['type'], ch['qty'])]
+    trace = raw.loc[take, cols].copy()
+    trace[free['type'] + '_label'] = dec.loc[take, free['type']].astype('string')
+    trace['free_kg'] = derive_w2_free_fertilizer_kg(trace[free['qty']])
+    served = dec.loc[take, free['type']].map(_fert_type_label).map(FERT_TYPE_LABELS)
+    trace.index = _fert_line_index(raw.loc[take], wave,
+                                   pd.Series(served.values, name='input'))
+    return trace.sort_index()
+
+
+def inputs_fertilizer_untyped_not_served(wave):
+    """The W1-W3 fertilizer lines with a positive amount and no type answer,
+    which `fert_rows_long_typed` does not serve: the whole source line, under
+    its own variable names, once per such channel (`channel` names the amount's
+    variable).  The predicate is the build's own (`_fert_untyped`)."""
+    raw, _, channels = _fert_long_lines(wave)
+    parts = []
+    for ch in channels:
+        hit = raw.loc[_fert_untyped(raw, ch)].copy()
+        hit.index = _fert_line_index(hit, wave, pd.Series([ch['qty']] * len(hit), name='channel'))
+        parts.append(hit)
+    return pd.concat(parts).sort_index()
 
 
 def fert_rows_wide_typed(df, dec, hhid, plot, specs):
@@ -2168,8 +2517,12 @@ def chem_rows(df, dec, hhid, plot, specs):
 
 
 def assemble_plot_inputs(t, parts):
-    """Concatenate the per-module row frames for one wave, attach `t`,
-    drop empties, set the (t, i, plot, input, crop) index and dedup.
+    """Concatenate the per-module row frames for one wave, attach `t`, and set
+    the (t, i, plot_id, input, crop, input_obs) index.  A repeated key raises.
+
+    `input_obs` names each seed line (GH #2351).  A part with no such column
+    (every input but seed: one row per plot) is given CROP_OBS_NA; a seed line
+    whose token is missing is refused.
 
     Constructors carry `_crop_label` separately from their legacy crop key.
     Explicit nonnull labels from direct callers remain supported; an untagged
@@ -2177,10 +2530,10 @@ def assemble_plot_inputs(t, parts):
     """
     parts = [p for p in parts if p is not None and len(p)]
     payload = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
-    cols = ['i', 'plot_id', 'input', 'crop'] + payload
+    grain = ['i', 'plot_id', 'input', 'crop', 'input_obs']
+    cols = grain + payload
     if not parts:
-        return pd.DataFrame(columns=cols).set_index(
-            ['i', 'plot_id', 'input', 'crop'])
+        return pd.DataFrame(columns=cols).set_index(grain)
     classified = []
     for part in parts:
         part = part.copy()
@@ -2196,6 +2549,12 @@ def assemble_plot_inputs(t, parts):
             raise ValueError(
                 f'Nigeria plot_inputs {t}: _crop_label must identify the '
                 'source crop or an explicit crop marker (GH #1119)')
+        if 'input_obs' not in part:
+            part['input_obs'] = CROP_OBS_NA
+        elif part['input_obs'].isna().any():
+            raise ValueError(
+                f'Nigeria plot_inputs {t}: a source line has no line id (GH #2351): '
+                + _name_lines(part, part['input_obs'].isna(), _LINE_NAMES))
         classified.append(part)
     out = pd.concat(classified, ignore_index=True)
     for c in cols:
@@ -2205,10 +2564,21 @@ def assemble_plot_inputs(t, parts):
     out['crop'] = out['crop'].fillna(_LEGACY_NO_CROP).astype('string')
     out['_crop_label'] = out['_crop_label'].astype('string')
     out['input'] = out['input'].astype('string')
+    out['input_obs'] = out['input_obs'].astype('string')
+    if 'Derivation' in out:
+        out['Derivation'] = out['Derivation'].astype('string')
     # Preserve the existing finalizer's all-payload-NA boundary: a sentinel
     # must not make an otherwise hollow record eligible (ledger #1118 §8).
     # False/zero and recorded unit strings remain observed payloads.
     retained_payload = out[payload].notna().any(axis=1)
+    # The one exception, by ruling (maintainer, 2026-12-23): a W1-W3 seed line
+    # whose seed-use question (s11eq3) says yes is kept even when it records
+    # nothing else -- "seed used, amount unknown".  Only seed_rows_for_wave's
+    # private _seed_used marker does this; no other column rescues a hollow
+    # record.  A line with nothing else is served u = Unknown, all else NA.
+    if '_seed_used' in out:
+        seed_used = out.pop('_seed_used').astype('boolean').fillna(False).astype(bool)
+        retained_payload = retained_payload | seed_used
     # Every RETAINED missing unit is U_UNKNOWN (#1041/#1118), including
     # no-channel/tree-crop rows. This does not decide their eligibility.
     # Fill only after channel collapse: a per-channel sentinel would change
@@ -2219,19 +2589,23 @@ def assemble_plot_inputs(t, parts):
     missing_u = (out['u'].isna() | out['u'].str.strip().eq('')
                  | out['u'].isin(['nan', '<NA>']))  # map_index's string markers
     out['u'] = out['u'].mask(missing_u & retained_payload, U_UNKNOWN)
-    # Dedup on the index grain (defensive: a handful of duplicate
-    # (i, plot, input, crop) rows can survive the per-module collapse).
-    keys = ['t', 'i', 'plot_id', 'input', 'crop']
+    # input_obs names every line, so a repeat is a defect: raise, never select
+    # one (GH #2351, the #1433 rule).  This used to be a keep-first dedup at
+    # (t, i, plot_id, input, crop), which threw away 788 answered seed lines.
+    keys = ['t'] + grain
     identities = out.groupby(keys, dropna=False, sort=False)['_crop_label']
     if identities.nunique(dropna=False).gt(1).any():
         raise ValueError(
-            f'Nigeria plot_inputs {t}: legacy crop dedup conflates distinct '
+            f'Nigeria plot_inputs {t}: legacy crop key conflates distinct '
             'source crop identities; cannot relabel losslessly (GH #1119/#1120)')
-    out = out.sort_values(['i', 'plot_id', 'input', 'crop'])
-    out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'input', 'crop'],
-                              keep='first')
-    out = out.set_index(['t', 'i', 'plot_id', 'input', 'crop']).sort_index()
-    # Relabel only AFTER the original ordering and keep-first winner settle.
+    repeated = out.duplicated(keys)
+    if repeated.any():
+        raise ValueError(
+            f'Nigeria plot_inputs {t}: input_obs does not identify every source '
+            f'line ({int(repeated.sum())} repeated, GH #2351): '
+            + _name_lines(out, out.duplicated(keys, keep=False), _LINE_NAMES))
+    out = out.set_index(keys).sort_index()
+    # Relabel only AFTER the original ordering settles.
     # Replace only crop's dictionary/codes; preserve every other full axis.
     labels = out.pop('_crop_label')
     position = out.index.names.index('crop')
@@ -2246,7 +2620,9 @@ def assemble_plot_inputs(t, parts):
         raise ValueError(
             f'Nigeria plot_inputs {t}: crop relabel creates duplicate source '
             'identities; cannot merge them (GH #1119/#1120)')
-    return out[payload]
+    # A constructor's registry keys ride beside the payload; they never make a
+    # hollow record eligible (retained_payload above reads the payload only).
+    return out[payload + (['Derivation'] if 'Derivation' in out else [])]
 
 
 # ---------------------------------------------------------------------
@@ -3006,14 +3382,16 @@ def anthropometry_for_wave(t, anthro, roster, weight_cols, height_cols,
 # days / total_hired_labor_days / hired_labor_value.  We keep the
 # PRE-collapse per-(plot, source) rows:
 #   PersonDays  reported person-days of that source on the plot.
-#               family = Sigma over worker slots of (#workers * days each)
-#                        (or days alone where #workers is missing -- mirrors
-#                        the WB `replace hh_labordays = days if persons==.`).
+#               family = sum of weeks x days per week per member (W1-W3,
+#                        days alone where weeks are missing), or the sum
+#                        of members' days (W4).
 #               hired  = Sigma over man/woman/child of (#hired * days each).
-#               other  = Sigma over man/woman/child of reported free/exchange
-#                        person-days.
+#               other  = sum of free/exchange days by category (W1-W3),
+#                        or the products of worker counts and days (W4).
 #   Wage        cash paid to hired labor on the plot = Sigma over
 #               man/woman/child of (reported daily wage * hired days).
+#               Except W5: its daily rate includes the estimated value of
+#               pay in kind, without food.
 #               NaN for family / other (no cash wage reported).
 # NO total_labor_days / total_family_labor_days / total_hired_labor_days /
 # hired_labor_value -- those are HH / cross-source SUM / median-wage
@@ -3029,7 +3407,7 @@ def anthropometry_for_wave(t, anthro, roster, weight_cols, height_cols,
 # a SECOND round of the same source on the same plot, and folding it onto
 # the same (plot, source) row would require a PP+PH SUM (the forbidden
 # total) while a separate round level is outside the GAP-3 grain.  Documented
-# partial -- the PH roster is present and consistent for all five waves.
+# partial.  W5: hired rows only, derive_w5_hired_labor below (GH #2005).
 
 LABOR_FAMILY = 'family'
 LABOR_HIRED = 'hired'
@@ -3045,9 +3423,11 @@ def _num(df, col):
 
 def _family_days_wide(df, slots=('a', 'b', 'c', 'd'),
                       id_t='sa2q1{let}1', n_t='sa2q1{let}2', d_t='sa2q1{let}3'):
-    """Family person-days from the wide W1-W3 secta2 roster: Sigma over worker
-    slots a-d of (#workers * days), using days alone where #workers is
-    missing (mirrors NGA_GHS1.do:642-643).  NaN where no slot is filled."""
+    """Family person-days from the wide W1-W3 secta2 roster: Sigma over member
+    slots a-d of (weeks * days per week), using days per week alone where the
+    weeks are missing (mirrors NGA_GHS1.do:642-643).  Each slot is one member
+    ({let}1 is the member's id), so no head count enters.  NaN where no slot
+    names a member; 0 where one does and no slot has its days."""
     total = pd.Series(0.0, index=df.index)
     any_slot = pd.Series(False, index=df.index)
     for let in slots:
@@ -3085,9 +3465,33 @@ def _mwc_days_direct(df, d_cols):
     return total.where(any_grp, np.nan)
 
 
+def _family_wide_keys(df, slots=('a', 'b', 'c', 'd')):
+    """Registry key of each :func:`_family_days_wide` row (GH #2142): a slot
+    with a member and days makes it a weeks x days sum.  A 0 served where no
+    slot has days is neither a sum nor an answer, and carries no key."""
+    recorded = pd.Series(False, index=df.index)
+    for let in slots:
+        recorded |= _num(df, f'sa2q1{let}1').notna() & _num(df, f'sa2q1{let}3').notna()
+    return line_keys(recorded, {WEEKS_TIMES_DAYS: True})
+
+
+def _mwc_keys(df, n_cols, d_cols):
+    """Registry key of each :func:`_mwc_days` row (GH #2142): a workers x days
+    sum where some category has both cells; a gate zero where every recorded
+    worker count is 0 and no days are.  A 0 served beside a positive count with
+    no days carries no key."""
+    product = pd.Series(False, index=df.index)
+    for nc, dc in zip(n_cols, d_cols):
+        product |= _num(df, nc).notna() & _num(df, dc).notna()
+    # Match _num above when a roster omits a whole category.
+    nobody = nobody_worked(df.reindex(columns=n_cols), df.reindex(columns=d_cols))
+    return line_keys(product | nobody, {WORKERS_TIMES_DAYS: True}, gate_zero=nobody)
+
+
 def _hired_cash(df, n_cols, d_cols, w_cols):
-    """Cash paid to hired labor = Sigma over (man, woman, child) of
-    (daily wage * hired person-days).  hired person-days for a group =
+    """Pay of hired labor = Sigma over (man, woman, child) of
+    (daily wage * hired person-days).  In 2023-24 the wage includes the
+    estimated value of pay in kind (manual, A2b Q5).  hired person-days for a group =
     #hired * days.  NaN where no group reports both a wage and days."""
     total = pd.Series(0.0, index=df.index)
     any_pay = pd.Series(False, index=df.index)
@@ -3102,12 +3506,14 @@ def _hired_cash(df, n_cols, d_cols, w_cols):
     return total.where(any_pay, np.nan)
 
 
-def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
+def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage, keys):
     """Build the (t, i, plot, source) frame from per-plot day/cash Series.
 
     family / hired / other : person-days Series aligned to the plot rows.
     wage : hired-labor cash Series (NaN for family/other rows).
-    Returns DataFrame indexed by (t, i, plot, source) with PersonDays, Wage.
+    keys : {source: Derivation Series} aligned to the plot rows.
+    Returns DataFrame indexed by (t, i, plot, source) with PersonDays, Wage,
+    Derivation.
     """
     i = hhid.apply(format_id)
     p = plot.apply(format_id)
@@ -3120,6 +3526,7 @@ def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
             'plot_id': p.values,
             'source': source,
             'PersonDays': pd.to_numeric(days, errors='coerce').values,
+            'Derivation': keys[source].to_numpy(),
         })
         if source == LABOR_HIRED:
             piece['Wage'] = pd.to_numeric(wage, errors='coerce').values
@@ -3134,7 +3541,8 @@ def _plot_labor_assemble(t, hhid, plot, family, hired, other, wage):
     out = out.sort_values(['i', 'plot_id', 'source'])
     out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'source'], keep='first')
     out = out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
-    return out[['PersonDays', 'Wage']]
+    out['Derivation'] = out['Derivation'].astype('string')
+    return out[['PersonDays', 'Wage', 'Derivation']]
 
 
 def plot_labor_wide(t, df):
@@ -3147,8 +3555,12 @@ def plot_labor_wide(t, df):
     wage = _hired_cash(df, ('sa2q2', 'sa2q5', 'sa2q8'),
                        ('sa2q3', 'sa2q6', 'sa2q9'),
                        ('sa2q4', 'sa2q7', 'sa2q10'))
+    keys = {LABOR_FAMILY: _family_wide_keys(df),
+            LABOR_HIRED: _mwc_keys(df, ('sa2q2', 'sa2q5', 'sa2q8'),
+                                   ('sa2q3', 'sa2q6', 'sa2q9')),
+            LABOR_OTHER: line_keys(other.notna(), {MEMBER_DAY_SUM: True})}
     return _plot_labor_assemble(t, df['hhid'], df['plotid'],
-                                family, hired, other, wage)
+                                family, hired, other, wage, keys)
 
 
 def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
@@ -3174,7 +3586,9 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     h['hired'] = _mwc_days(h, n_cols, d_cols).values
     h['other'] = _mwc_days(h, other_n, other_d).values
     h['wage'] = _hired_cash(h, n_cols, d_cols, w_cols).values
-    h_plot = h[['_i', '_plot', 'hired', 'other', 'wage']].drop_duplicates(
+    h['hired_key'] = _mwc_keys(h, n_cols, d_cols)
+    h['other_key'] = _mwc_keys(h, other_n, other_d)
+    h_plot = h[['_i', '_plot', 'hired', 'other', 'wage', 'hired_key', 'other_key']].drop_duplicates(
         ['_i', '_plot'])
 
     merged = fam_plot.merge(h_plot, on=['_i', '_plot'], how='outer')
@@ -3186,6 +3600,9 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     hired = merged.get('hired')
     other = merged.get('other')
     wage = merged.get('wage')
+    # GH #2142: a family row sums its members' day cells (one row per member)
+    keys = {LABOR_FAMILY: line_keys(family.notna(), {MEMBER_DAY_SUM: True}),
+            LABOR_HIRED: merged['hired_key'], LABOR_OTHER: merged['other_key']}
     rows = []
     for source, days in ((LABOR_FAMILY, family),
                          (LABOR_HIRED, hired),
@@ -3196,6 +3613,7 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
             'source': source,
             'PersonDays': pd.to_numeric(days, errors='coerce').values
             if days is not None else np.nan,
+            'Derivation': keys[source].to_numpy(),
         })
         piece['Wage'] = (pd.to_numeric(wage, errors='coerce').values
                          if source == LABOR_HIRED and wage is not None else np.nan)
@@ -3206,7 +3624,206 @@ def plot_labor_split(t, fam_df, hired_df, fam_days_col='sa2aq1b',
     out = out.sort_values(['i', 'plot_id', 'source'])
     out = out.drop_duplicates(subset=['t', 'i', 'plot_id', 'source'], keep='first')
     out = out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
-    return out[['PersonDays', 'Wage']]
+    out['Derivation'] = out['Derivation'].astype('string')
+    return out[['PersonDays', 'Wage', 'Derivation']]
+
+
+#: plot_labor's files, W1-W4: {wave: (family file, hired / other file)}; the
+#: W1-W3 roster holds both.  The country script reads the same ones.
+_PLOT_LABOR_FILES = {
+    '2010-11': ('Data/Post Harvest Wave 1/Agriculture/secta2_harvestw1.dta',),
+    '2012-13': ('Data/Post Harvest Wave 2/Agriculture/secta2_harvestw2.dta',),
+    '2015-16': ('Data/secta2_harvestw3.dta',),
+    '2018-19': ('Data/secta2a_harvestw4.dta', 'Data/secta2b_harvestw4.dta'),
+}
+
+
+def plot_labor_inputs(wave=None):
+    """``inputs`` of the ``::plot_labor::`` entries for Nigeria (GH #2142).
+
+    One row per file row, with the original cell names.  W1-W3 have one row
+    per plot.  W4 has a row per member and a hired/other row per plot.  W5
+    has one hired row per plot including the dates of the last interview
+    and the planting visit (GH #2005).  The combined index is ``(t, i, plot_id)``.
+    Asking for W5 alone retains its ``source`` level (always ``hired``).
+    W1-W3 carry each family slot's weeks again as the builder uses them,
+    ``sa2q1{a-d}2_summed``: 1 where the weeks are blank beside recorded days
+    per week, blank where the slot names no member.
+    """
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    waves = [*_PLOT_LABOR_FILES, '2023-24']
+    rounds = {k: w for w in waves for k in (w, PH_QUARTER[w])}
+    selected = rounds.get(str(wave))
+    if wave is not None and selected is None:
+        raise KeyError(f'Nigeria plot_labor_inputs has no wave {wave!r}. Waves: {waves}')
+    wide = [f'sa2q1{let}{n}' for let in 'abcd' for n in (1, 2, 3)]
+    wide += [f'sa2q{n}' for n in range(2, 11)] + [f'sa2q12{g}' for g in 'abc']
+    split = ['indiv', 'sa2aq1b'] + [f'sa2bq{n}' for n in range(2, 11)]
+    split += [f'sa2bq{n}{g}' for n in (14, 15) for g in 'abc']
+    frames = []
+    for w, files in _PLOT_LABOR_FILES.items():
+        if selected is not None and selected != w:
+            continue
+        for fn in files:
+            raw = get_dataframe(str(countries_root() / 'Nigeria' / w / fn),
+                                convert_categoricals=False)
+            out = raw[[c for c in wide + split if c in raw.columns]].copy()
+            for let in 'abcd' if 'sa2q1a1' in out else ():
+                weeks, days = _num(out, f'sa2q1{let}2'), _num(out, f'sa2q1{let}3')
+                used = weeks.where(weeks.notna() | days.isna(), 1.0)
+                out[f'sa2q1{let}2_summed'] = used.where(_num(out, f'sa2q1{let}1').notna())
+            out.index = pd.MultiIndex.from_arrays(
+                [[PH_QUARTER[w]] * len(raw), raw['hhid'].apply(format_id),
+                 raw['plotid'].apply(format_id)], names=['t', 'i', 'plot_id'])
+            frames.append(out)
+    if selected in (None, '2023-24'):
+        hired = _w5_hired_answers('2023-24').drop(columns='since_call')
+        if selected == '2023-24':
+            return hired
+        frames.append(hired.droplevel('source'))
+    return pd.concat(frames)
+
+
+# W5 (2023-24) post-harvest labour, GH #2005.  Only the HIRED block is served.
+# A person type is 1 men, 2 women, 3 children under 15.
+W5_HIRED_WINDOW_KEY = 'Nigeria::plot_labor::w5-hired-since-last-phone-call'
+WORKERS_TIMES_DAYS_KEY = WORKERS_TIMES_DAYS
+_W5_PH = 'Post Harvest Wave 5/'
+_W5_HIRED = [f'sa2bq{q}_{k}' for q in (1, 2, 3, 5) for k in (1, 2, 3)]
+_W5_WINDOW = ['mm_plot', 'last_interview_plot', 'ppVisitDate', 'ppVisitDate2']
+_W5_RELEASE = 'NGA_2023_GHSP-W5_v02_M'
+
+
+def _w5_date(col):
+    """'August 21, 2023', 'December 12 2023' and '2023-08-21' as dates."""
+    text = col.astype('string').str.replace(',', '')
+    named = pd.to_datetime(text, format='%B %d %Y', errors='coerce')
+    return named.fillna(pd.to_datetime(text, format='%Y-%m-%d', errors='coerce'))
+
+
+def _w5_with_window(hired_df, roster_df, cover_df):
+    """The hired answers, with the facts that say what their days count from.
+
+    ``since_call`` is True where that is a phone interview: a plot of the
+    phone study (``mm_plot`` = 1) whose date (``last_interview_plot``) is not
+    the household's planting visit (``ppVisitDate`` / ``ppVisitDate2`` of
+    secta_harvestw5).  Household 189131 is in the study and its two plots show
+    the planting visit.
+
+    Refused: a plot of the study with no ``last_interview_plot`` or no planting
+    visit, and a plot whose ``mm_plot`` is neither 1 nor 2.  ``mm_plot`` = 2 is
+    read as "since the planting visit" and its dates are not checked here (all
+    2,722 such plots in the release agree).
+    """
+    for name, frame, wanted in (('Agriculture/secta1_harvestw5', roster_df, _W5_WINDOW[:2]),
+                                ('Household/secta_harvestw5', cover_df, _W5_WINDOW[2:])):
+        lacking = [c for c in wanted if c not in frame]
+        if lacking:
+            raise KeyError(f'Nigeria plot_labor 2023-24: {name} has no {", ".join(lacking)}. '
+                           f'The build needs release {_W5_RELEASE}; v03 lacks them')
+    repeated = int(cover_df['hhid'].duplicated().sum())
+    if repeated:
+        raise ValueError(f'Nigeria plot_labor 2023-24: Household/secta_harvestw5 (release '
+                         f'{_W5_RELEASE}) repeats a household on {repeated} rows')
+    plots = ['hhid', 'plotid']
+    raw = hired_df.merge(roster_df[plots + _W5_WINDOW[:2]], on=plots, how='left',
+                         validate='one_to_one')
+    raw = raw.merge(cover_df[['hhid'] + _W5_WINDOW[2:]], on='hhid', how='left',
+                    validate='many_to_one')
+    start, *visits = (_w5_date(raw[c]) for c in _W5_WINDOW[1:])
+    study = raw['mm_plot'] == 1
+    undated = start.isna() | (visits[0].isna() & visits[1].isna())
+    unknown = ~raw['mm_plot'].isin([1, 2]) | (study & undated)
+    if unknown.any():
+        raise ValueError(f'Nigeria plot_labor 2023-24: {int(unknown.sum())} hired plots '
+                         'have no start date for their days (secta1_harvestw5 mm_plot, '
+                         'last_interview_plot; secta_harvestw5 ppVisitDate)')
+    return raw.assign(since_call=study & (start != visits[0]) & (start != visits[1]))
+
+
+def derive_w5_hired_labor(hired_df, roster_df, cover_df):
+    """W5's hired days and pay per plot, and the key of the short windows.
+
+    The post-harvest form asks, since the date shown on the screen, how many
+    [person type] were hired on the plot (sa2bq2), how many days ONE typical
+    person worked (sa2bq3) and the pay per person per day (sa2bq5; the manual
+    has the interviewer add the value of pay in kind, without food).  So
+    PersonDays = sum of workers x days, and Wage = sum of workers x days x
+    rate, as in W4.
+
+    The date shown is the planting visit, or, for most plots of the mixed-mode
+    phone study, the last phone call (:func:`_w5_with_window`).  The numbers
+    are served as recorded either way.  Every row carries :data:`WORKERS_TIMES_DAYS_KEY`; a
+    row counted from the last call carries :data:`W5_HIRED_WINDOW_KEY` too.
+    Its earlier hired days are in no held file.
+
+    Returns PersonDays, Wage and Derivation at (t, i, plot_id, source).
+    Refuses a phone-study plot whose window is unknown, and a plot not marked
+    in or out of the study (:func:`_w5_with_window`).  The files are release v02:
+    v03 has neither ``last_interview_plot`` nor ``ppVisitDate``, so the build
+    stops there.
+    """
+    from lsms_library.derivations import union_keys
+    t = PH_QUARTER['2023-24']
+    raw = _w5_with_window(hired_df, roster_df, cover_df)
+    n, d, w = ([f'sa2bq{q}_{k}' for k in (1, 2, 3)] for q in (2, 3, 5))
+    out = pd.DataFrame({
+        't': t,
+        'i': raw['hhid'].apply(format_id),
+        'plot_id': raw['plotid'].apply(format_id),
+        'source': LABOR_HIRED,
+        'PersonDays': _mwc_days(raw, n, d),
+        'Wage': _hired_cash(raw, n, d, w),
+        'Derivation': pd.Series(WORKERS_TIMES_DAYS_KEY, index=raw.index, dtype='string'),
+    })
+    out.loc[raw['since_call'], 'Derivation'] = union_keys(
+        [WORKERS_TIMES_DAYS_KEY, W5_HIRED_WINDOW_KEY])
+    out = out[out['PersonDays'].notna()]
+    return out.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
+
+
+def _w5_labor_source(wave, stem):
+    """One W5 post-harvest file (``stem`` with its folder), codes as numbers."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2023-24', PH_QUARTER['2023-24']):
+        raise KeyError(f'Nigeria plot_labor: no W5 labour answers for {wave!r}')
+    return get_dataframe(_data_path('2023-24', _W5_PH + stem + '.dta'),
+                         convert_categoricals=False)
+
+
+def _w5_labor_index(raw, source):
+    return pd.MultiIndex.from_arrays(
+        [[PH_QUARTER['2023-24']] * len(raw), raw['hhid'].map(format_id),
+         raw['plotid'].map(format_id), [source] * len(raw)],
+        names=['t', 'i', 'plot_id', 'source'])
+
+
+def _w5_hired_answers(wave):
+    raw = _w5_with_window(*(_w5_labor_source(wave, stem) for stem in (
+        'Agriculture/secta2b_harvestw5', 'Agriculture/secta1_harvestw5',
+        'Household/secta_harvestw5')))
+    out = raw[['hhid', 'plotid', *_W5_HIRED, *_W5_WINDOW, 'since_call']]
+    return out.set_index(_w5_labor_index(raw, LABOR_HIRED)).sort_index()
+
+
+def inputs_w5_hired_since_last_phone_call(wave='2023-24'):
+    """The hired answers of the plots whose window starts at the last call."""
+    out = _w5_hired_answers(wave)
+    return out[out['since_call']].drop(columns='since_call')
+
+
+def inputs_w5_family_days_per_week(wave='2023-24'):
+    """The W5 family answers that ``plot_labor`` leaves out.
+
+    One row per member and plot with a Yes (sa2aq1 = 1).  sa2aq2 is days PER
+    WEEK and sa2aq3 hours per day; no file gives the number of weeks, so
+    neither is a total and their product is not one either.
+    """
+    raw = _w5_labor_source(wave, 'Agriculture/secta2a_harvestw5')
+    raw = raw[raw['sa2aq1'] == 1]
+    out = raw[['hhid', 'plotid', 'indiv', 'sa2aq1', 'sa2aq2', 'sa2aq3']]
+    return out.set_index(_w5_labor_index(raw, LABOR_FAMILY)).sort_index()
 
 
 # ---------------------------------------------------------------------
@@ -3341,28 +3958,66 @@ def people_last7days_from_s3q(t, df, hhid='hhid', indiv='indiv',
     out = out[out['i'].notna() & out['pid'].notna()]
     out = out.drop_duplicates(subset=['t', 'i', 'pid'], keep='first')
     out = out.set_index(['t', 'i', 'pid']).sort_index()
-    return out[['farm_work', 'SOB_work', 'wage_work',
-                'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry', 'working_age']]
+    return _work_flags_boolean(out[['farm_work', 'SOB_work', 'wage_work',
+                                    'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry',
+                                    'working_age']])
+
+
+def _either01(a, b, yes=1, no=2):
+    """Two yes/no items, either of which reports the activity: 1.0 where
+    either answer is Yes, 0.0 where BOTH answers are No, NaN otherwise
+    (GH #2188, ruling @ligon 2026-12-21: "Any Yes is Yes. A No needs both
+    answers No. Anything else is NA")."""
+    a = pd.to_numeric(a, errors='coerce')
+    b = pd.to_numeric(b, errors='coerce')
+    out = pd.Series(np.nan, index=a.index, dtype='float64')
+    out = out.where(~((a == no) & (b == no)), 0.0)
+    out = out.where(~((a == yes) | (b == yes)), 1.0)
+    return out
+
+
+# The four 0/1 work flags, served nullable Boolean in every wave (GH #2184,
+# the #2031 ruling "type at the source"; GH #2188).  Built as float 1.0 /
+# 0.0 / NaN and cast last: True / False / NA, values unchanged.
+PEOPLE_LAST7DAYS_FLAGS = ('farm_work', 'SOB_work', 'wage_work', 'working_age')
+
+
+def _work_flags_boolean(out):
+    out = out.copy()
+    for col in PEOPLE_LAST7DAYS_FLAGS:
+        out[col] = pd.to_numeric(out[col], errors='coerce').astype('boolean')
+    return out
 
 
 def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
     """Build people_last7days for the W5 post-harvest labor module
-    (sect4a_harvestw5, s4aq* scheme), mirroring NGA_GHS5.do:1299-1337."""
-    # farm_work = farmed for hh (s4aq10) OR worked on hh farm (s4aq11)
-    fw1 = _dummy01(df['s4aq10']) if 's4aq10' in df.columns else pd.Series(np.nan, index=df.index)
-    fw2 = _dummy01(df['s4aq11']) if 's4aq11' in df.columns else pd.Series(np.nan, index=df.index)
-    farm_work = pd.Series(np.nan, index=df.index, dtype='float64')
-    farm_work = farm_work.where(~((fw1 == 1) | (fw2 == 1)), 1.0)
-    farm_work = farm_work.where(~(fw1 == 0), 0.0)
-    sob_work = _dummy01(df['s4aq6']) if 's4aq6' in df.columns else pd.Series(np.nan, index=df.index)
-    # wage_work: a non-zero occupation code (s4aq40_code), zeroed where no
-    # wage work (s4aq32==2).
-    occ = pd.to_numeric(df.get('s4aq40_code'), errors='coerce')
-    wage_work = pd.Series(np.nan, index=df.index, dtype='float64')
-    wage_work = wage_work.where(~(occ == 0), 0.0)
-    wage_work = wage_work.where(~(occ > 0), 1.0)
-    if 's4aq32' in df.columns:
-        wage_work = wage_work.where(~(pd.to_numeric(df['s4aq32'], errors='coerce') == 2), 0.0)
+    (sect4a_harvestw5, s4aq* scheme).
+
+    The three work flags read the direct seven-day questions, as W1-W4 do
+    (GH #2188, ruling @ligon 2026-12-21):
+
+      wage_work  s4aq4   "Did [NAME] do any work for someone else who is not
+                         a member of this HH?"
+      farm_work  s4aq10 OR s4aq11  (work on / help on HH farming)
+      SOB_work   s4aq6 OR s4aq8    (operate / help in a non-farm business)
+
+    Any Yes is Yes, a No needs both answers No, anything else is NA
+    (`_either01`).  Until that ruling W5 mirrored NGA_GHS5.do:1299-1337:
+    wage_work was a main-occupation code (s4aq40_code > 0, zeroed where
+    s4aq32 == 2), farm_work let a No in s4aq10 overwrite a Yes in s4aq11, and
+    SOB_work read s4aq6 alone.  The do-file indicator is no longer served.
+    The hours are s4aq12 / s4aq7 / s4aq5, zeroed where s4aq11 / s4aq6 / s4aq4
+    is No, except that a business helper (s4aq8 Yes, s4aq6 No) is served the
+    hours of the help, s4aq9 (GH #2188, ruling @ligon 2026-12-21: "read
+    s4aq9").  A member who answers Yes to both s4aq6 and s4aq8 keeps s4aq7:
+    the two hours are not summed.  Industry is served only where wage_work
+    is True, so its coverage moves with wage_work."""
+    def col(name):
+        return df[name] if name in df.columns else pd.Series(np.nan, index=df.index)
+
+    wage_work = _dummy01(col('s4aq4'))
+    farm_work = _either01(col('s4aq10'), col('s4aq11'))
+    sob_work = _either01(col('s4aq6'), col('s4aq8'))
     working_age = (pd.to_numeric(df['s4aq1'], errors='coerce') == 1).astype('float64') \
         if 's4aq1' in df.columns else pd.Series(np.nan, index=df.index)
 
@@ -3373,6 +4028,12 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
         farm_hrs = farm_hrs.where(~(pd.to_numeric(df['s4aq11'], errors='coerce') == 2), 0.0)
     if 's4aq6' in df.columns:
         sb_hrs = sb_hrs.where(~(pd.to_numeric(df['s4aq6'], errors='coerce') == 2), 0.0)
+        if 's4aq8' in df.columns:
+            # A business helper's own hours (GH #2188): s4aq9, never summed
+            # with s4aq7 (a helper has no s4aq7).
+            helper = ((pd.to_numeric(df['s4aq6'], errors='coerce') == 2)
+                      & (pd.to_numeric(df['s4aq8'], errors='coerce') == 1))
+            sb_hrs = sb_hrs.where(~helper, _num(df, 's4aq9'))
     if 's4aq4' in df.columns:
         wage_hrs = wage_hrs.where(~(pd.to_numeric(df['s4aq4'], errors='coerce') == 2), 0.0)
 
@@ -3400,8 +4061,9 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
     out = out[out['i'].notna() & out['pid'].notna()]
     out = out.drop_duplicates(subset=['t', 'i', 'pid'], keep='first')
     out = out.set_index(['t', 'i', 'pid']).sort_index()
-    return out[['farm_work', 'SOB_work', 'wage_work',
-                'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry', 'working_age']]
+    return _work_flags_boolean(out[['farm_work', 'SOB_work', 'wage_work',
+                                    'farm_hrs', 'SB_hrs', 'wage_hrs', 'Industry',
+                                    'working_age']])
 
 
 # ---------------------------------------------------------------------
@@ -3439,8 +4101,8 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 #   u  -> the SHARED `u` table base Preferred Label via _canon_unit.  W3-W5
 #         record the unit per row (sc8q2/c8q2/c8aq2); W1/W2 do NOT carry a
 #         unit column -- the questionnaire fixes one unit per item, so the
-#         per-item unit is supplied from _W1W2_PRICE_UNIT (Section C8's
-#         column heads: KG / PIECE / BUNCH / LITRE / TIN / BOTTLE / ...).
+#         unit printed beside the item in that round is supplied from
+#         _W1W2_PRICE_UNIT / _W2_PRICE_UNIT (GH #2367).
 #
 # t = PH_QUARTER[wave] for the post-harvest C8 rows built here.  The
 # post-planting round prices food too (Section C2, not C8; GH #587): its rows
@@ -3452,6 +4114,11 @@ def people_last7days_from_s4aq(t, df, hhid='hhid', indiv='indiv'):
 # harmonize_food Preferred Label.  The 4-digit data codes encode a size
 # variant as `base*10 + size` (e.g. 1511 = item 151 size 1), so the build
 # resolves a data code by trying the code itself, then `code // 10`.
+# On W2's list the last digit of eight codes is NOT a size but another good:
+# 611 / 612 (61 / 61b on the form), 1061 / 1062, 1921 / 1922 (ground, unground
+# ogbono) and 1931 / 1932 (shelled, unshelled melon).  Each has an entry of its
+# own; never enter 192 or 193 (GH #2360).  Salt (1911 wrap, 1912 container) is
+# one good, entered code by code because no base code 191 is printed.
 _W1W2_PRICE_ITEM = {
     1: 'Guinea corn/sorghum', 2: 'Millet', 3: 'Maize', 4: 'Maize',
     5: 'Rice--local', 6: 'Rice--local', 7: 'Rice--imported', 8: 'Bread',
@@ -3460,10 +4127,10 @@ _W1W2_PRICE_ITEM = {
     23: 'Cassava flour', 24: 'Plantain flour', 30: 'Cassava--roots',
     31: 'Yam--roots', 32: 'Gari--white', 33: 'Gari--yellow', 34: 'Cocoyam',
     35: 'Plantains', 36: 'Sweet potatoes', 37: 'Potatoes',
-    38: 'Fufu/Cassava dough (akpu)', 50: 'Brown beans', 51: 'Soya beans',
+    38: 'Fufu/Cassava dough (akpu)', 50: 'Cowpeas (brown or white)', 51: 'Soya beans',
     52: 'Moi moi', 53: 'Akara (bean cake)', 54: 'Kulikuli (groundnut cake)',
-    55: 'Locust bean', 60: 'Bambara nut', 61: 'Groundnuts (shelled)',
-    62: 'Kola nut', 63: 'Palm kernel', 64: 'Cashew nut', 65: 'Coconut',
+    55: 'Locust bean', 60: 'Bambara nut', 61: 'Groundnuts',
+    62: 'Kola nut', 63: 'Palm nuts', 64: 'Cashew nut', 65: 'Coconut',
     70: 'Palm oil', 71: 'Coconut oil', 72: 'Sheabutter',
     73: 'Butter/Margarine', 74: 'Cheese (wara)', 75: 'Animal fat',
     76: 'Groundnut oil', 78: 'Butter/Margarine', 80: 'Bananas',
@@ -3471,7 +4138,7 @@ _W1W2_PRICE_ITEM = {
     85: 'Avocado pear', 86: 'Pineapples', 87: 'Pineapple juice',
     88: 'Orange juice', 90: 'Fruit canned', 91: 'Fruit juice canned/Pack',
     101: 'Tomatoes', 102: 'Onions', 103: 'Garden eggs/egg plant',
-    104: 'Okra--fresh', 105: 'Okra--dried', 106: 'Fresh Pepper',
+    104: 'Okra--fresh', 105: 'Okra--dried', 106: 'Pepper',
     107: 'Cabbage', 108: 'Cucumber',
     109: 'Leaves (Cocoyam, Spinach, etc.)', 111: 'Tomato puree (canned)',
     120: 'Chicken', 121: 'Duck', 122: 'Other domestic poultry',
@@ -3479,10 +4146,10 @@ _W1W2_PRICE_ITEM = {
     130: 'Beef', 131: 'Mutton', 132: 'Pork', 133: 'Goat',
     134: 'Wild game meat', 136: 'Canned beef/corned beef',
     140: 'Fish--fresh', 141: 'Fish--frozen', 142: 'Fish--smoked',
-    143: 'Fish--dried', 144: 'Fish--fresh', 145: 'Snails',
+    143: 'Fish--dried', 144: 'Fish--fried', 145: 'Snails',
     146: 'Seafood (lobster, crab, prawns, etc)', 147: 'Canned fish/seafood',
     150: 'Fresh milk', 151: 'Milk powder', 152: 'Baby milk powder',
-    153: 'Milk tinned (unsweetened)', 154: 'Fresh milk',
+    153: 'Milk tinned (unsweetened)', 154: 'Soya milk',
     155: 'Other milk products', 160: 'Coffee',
     161: 'Chocolate drinks (including Milo)', 162: 'Tea',
     170: 'Cooked rice and stew', 171: 'Fufu and soup', 172: 'Tuo and soup',
@@ -3492,16 +4159,24 @@ _W1W2_PRICE_ITEM = {
     190: 'Condiments (salt, spices, pepper, etc)', 200: 'Bottled water',
     201: 'Sachet water', 202: 'Malt drinks',
     203: 'Soft drinks (Coca Cola, spirit, etc)', 204: 'Kunu',
-    611: 'Other vegetables (fresh or canned)',
-    612: 'Other vegetables (fresh or canned)',
+    611: 'Groundnuts (shelled)', 612: 'Groundnuts (unshelled)',
+    1061: 'Fresh Pepper', 1062: 'Dry Pepper',
+    1911: 'Salt', 1912: 'Salt', 1921: 'Ground Ogbono', 1922: 'Unground Ogbono',
+    1931: 'Melon (shelled)', 1932: 'Melon (unshelled)',
     900: 'Beer (local and imported)', 901: 'Beer (local and imported)',
     903: 'Palm wine', 904: 'Pito', 905: 'Other alcoholic beverages',
     906: 'Gin',
 }
 
-# W1/W2 Section C8 per-item fixed unit (the column head on the printed
-# questionnaire -- W1/W2 record no unit column, so the unit is the item's
-# canonical sale unit).  Normalized to the shared `u` table base label.
+# W1/W2 Section C8 unit, as printed beside each item (GH #2367).  The released
+# files carry no unit or size column, so the form is the main source; some value
+# labels also state a size or container and agree, except W2's sachet water
+# ("CL" there, "50 CL" on the form, which is served).  A code
+# whose last digit changes the unit (1602 coffee TIN, 2033 soft drink CAN) has
+# its own entry; other sized codes take the entry of `code // 10`.  Labels are
+# the `u` table's: BOTTLE and CAN are its Bottle/Can, SATCHET its Sachet.
+# TRAY is headed "1 SMALL TRAY".  'Small tray', 'Container', 'Plate' and the
+# stated volumes are codes 1023-1029 there and carry no weight.
 _W1W2_PRICE_UNIT = {
     1: 'Kg', 2: 'Kg', 3: 'Kg', 4: 'Kg', 5: 'Kg', 6: 'Kg', 7: 'Kg',
     8: 'Piece', 9: 'Piece', 10: 'Piece', 11: 'Kg', 20: 'Kg', 21: 'Kg',
@@ -3509,41 +4184,93 @@ _W1W2_PRICE_UNIT = {
     33: 'Kg', 34: 'Piece', 35: 'Piece', 36: 'Piece', 37: 'Piece', 38: 'Kg',
     50: 'Kg', 51: 'Kg', 52: 'Piece', 53: 'Piece', 54: 'Kg', 55: 'Kg',
     60: 'Kg', 61: 'Kg', 62: 'Kg', 63: 'Kg', 64: 'Kg', 65: 'Piece',
-    70: 'l', 71: 'l', 72: 'Kg', 73: 'Kg', 74: 'Kg', 75: 'Kg', 76: 'l',
-    78: 'Kg', 80: 'Bunch', 81: 'Piece', 82: 'Piece', 83: 'Piece',
-    84: 'Piece', 85: 'Piece', 86: 'Piece', 87: 'Piece', 88: 'Piece',
-    90: 'Piece', 91: 'Piece', 101: 'Kg', 102: 'Kg', 103: 'Kg', 104: 'Kg',
-    105: 'Kg', 106: 'Kg', 107: 'Piece', 108: 'Piece', 109: 'Bunch',
-    111: 'Piece', 120: 'Kg', 121: 'Kg', 122: 'Kg', 123: 'Kg',
-    125: 'Crate', 126: 'Piece', 130: 'Kg', 131: 'Kg', 132: 'Kg',
+    70: 'l', 71: 'l', 72: 'Container', 73: 'Container', 74: 'Container',
+    75: 'Container', 76: 'l', 78: 'Container', 80: 'Bunch', 81: 'Piece',
+    82: 'Piece', 83: 'Piece', 84: 'Piece', 85: 'Piece', 86: 'Piece',
+    87: 'Piece', 88: 'l', 90: 'Bottle/Can', 91: 'Bottle/Can',
+    101: 'Small tray', 102: 'Piece', 103: 'Piece', 104: 'Small tray',
+    105: 'Small tray', 106: 'Small tray', 107: 'Bundle', 108: 'Piece',
+    109: 'Bundle', 111: 'Bottle/Can', 120: 'Kg', 121: 'Kg', 122: 'Kg',
+    123: 'Kg', 125: 'Crate', 126: 'Piece', 130: 'Kg', 131: 'Kg', 132: 'Kg',
     133: 'Kg', 134: 'Kg', 136: 'Bottle/Can', 140: 'Kg', 141: 'Kg',
     142: 'Kg', 143: 'Kg', 144: 'Kg', 145: 'Kg', 146: 'Kg',
-    147: 'Bottle/Can', 150: 'l', 151: 'tin', 152: 'tin', 153: 'tin',
-    154: 'Bottle/Can', 155: 'Bottle/Can', 160: 'Sachet', 161: 'tin',
-    162: 'Piece', 170: 'Piece', 171: 'Piece', 172: 'Piece', 173: 'Piece',
-    174: 'Piece', 175: 'Piece', 180: 'Wrap', 181: 'Bottle/Can',
-    182: 'Bottle/Can', 183: 'Bowl', 184: 'l', 190: 'Wrap',
-    200: 'Bottle/Can', 201: 'cl', 202: 'cl', 203: 'cl', 204: 'cl',
-    611: 'Kg', 612: 'Kg', 900: 'Bottle/Can', 901: 'Bottle/Can',
-    903: 'Bottle/Can', 904: 'Bottle/Can', 905: 'Bottle/Can',
-    906: 'Bottle/Can',
+    147: 'Bottle/Can', 150: 'Container', 151: 'tin', 152: 'tin', 153: 'tin',
+    154: 'Bottle/Can', 155: 'Bottle/Can', 1601: 'Sachet', 1602: 'tin',
+    161: 'tin', 1621: 'Piece', 1622: 'Packet', 170: 'Plate', 171: 'Plate',
+    172: 'Plate', 173: 'Plate', 174: 'Plate', 175: 'Plate', 1801: 'Wrap',
+    1802: 'Packet', 181: 'Bottle/Can', 182: 'Bottle/Can', 183: 'Bowl',
+    184: 'l', 1901: 'Wrap', 1902: 'Container', 200: 'Bottle/Can',
+    # W1 prints a bare "CL" for sachet water: no volume, so not a price per cl.
+    201: 'cl (size not printed)', 202: '75 cl', 2031: '35 cl', 2032: '50 cl',
+    2033: 'Bottle/Can', 204: 'Bottle/Can',
+    611: 'Kg', 612: 'Kg', 1061: 'Small tray', 1062: 'Small tray',
+    1911: 'Wrap', 1912: 'Container', 1921: 'Wrap', 1922: 'Milk cup',
+    1931: 'Milk cup', 1932: 'Milk cup',
+    900: 'Bottle/Can', 901: 'Bottle/Can', 903: 'Bottle/Can',
+    904: 'Bottle/Can', 905: 'Bottle/Can', 906: 'Bottle/Can',
 }
 
+# The seven items whose printed unit differs in W2.
+_W2_PRICE_UNIT = {34: 'Kg', 35: 'Kg', 36: 'Kg', 37: 'Kg', 64: 'Bottle/Can',
+                  87: 'l', 201: '50 cl'}
 
-def _resolve_w1w2_price_item(code):
-    """W1/W2 community item code -> (Preferred Label, base unit).  Tries the
-    code itself, then ``code // 10`` (4-digit codes are ``base*10+size``).
+
+def _resolve_w1w2_price_item(code, t='2011Q1'):
+    """W1/W2 community item code -> (Preferred Label, unit printed in round t).
+    Item and unit are each looked up by the code itself, then by ``code // 10``
+    (most 4-digit codes are ``base*10+size``).  Eight 2013Q1 codes are different
+    goods instead (611 / 612, 1061 / 1062, 1921 / 1922, 1931 / 1932) and are
+    found by the code itself; see the comment above ``_W1W2_PRICE_ITEM``.
     Returns (None, None) for unmapped / non-food codes."""
     code = int(code)
-    for c in (code, code // 10):
-        if c in _W1W2_PRICE_ITEM:
-            return _W1W2_PRICE_ITEM[c], _W1W2_PRICE_UNIT.get(c)
-    return None, None
+    units = {**_W1W2_PRICE_UNIT, **(_W2_PRICE_UNIT if t == '2013Q1' else {})}
+    item, unit = (next((table[c] for c in (code, code // 10) if c in table), None)
+                  for table in (_W1W2_PRICE_ITEM, units))
+    return (item, unit) if item is not None else (None, None)
 
 
 # W3-W5 have no finer variety than their priced item; preserve the canonical
 # sentinel already supplied by Feature (Niger S05_VARIETY precedent).
 C8_NO_VARIETY = 'unknown_variety'
+
+
+#: The HOUSEHOLD unit numbers of the W3 post-harvest round: the printed card
+#: (PH_W3_Household_Quest.pdf, PDF p.53) and the value labels of sect10b_harvestw3's
+#: s10bq3b, which add 15, 22, 32 and 33.  C8 of the same round prints its own card,
+#: which gives most of the numbers 11-112 to other containers; C8's `u` is read off
+#: this numbering (GH #2176).
+W3_PH_HOUSEHOLD_UNIT_CARD = {
+    1: 'Kilogram (kg)', 2: 'Gram (g)', 3: 'Litre (l)', 4: 'Centilitre (cl)',
+    10: 'Bin/basket', 11: 'Paint Rubber', 12: 'Milk cup', 13: 'Cigarette cup', 14: 'Tin',
+    15: 'Tin', 20: 'Congo Small', 21: 'Congo Large', 22: 'Mudu Large',
+    30: 'Mudu Small', 31: 'Mudu Large', 32: 'Derica Large', 33: 'Derica Very Large',
+    40: 'Derica Small', 41: 'Derica Medium', 42: 'Derica Large', 43: 'Derica Very Large',
+    50: 'Tiya Small', 51: 'Tiya Medium', 52: 'Tiya Large',
+    60: 'Kobiowu Small', 61: 'Kobiowu Medium', 62: 'Kobiowu Large',
+    70: 'Bowl Small', 71: 'Bowl Medium', 72: 'Bowl Large',
+    80: 'Piece Small', 81: 'Piece Medium', 82: 'Piece Large',
+    90: 'Heap Small', 91: 'Heap Medium', 92: 'Heap Large',
+    100: 'Bunch Small', 101: 'Bunch Medium', 102: 'Bunch Large',
+    110: 'Stalk Small', 111: 'Stalk Medium', 112: 'Stalk Large',
+    120: 'Packet/Sachet Small', 121: 'Packet/Sachet Medium', 122: 'Packet/Sachet Large',
+    900: 'Other (specify)',
+}
+
+
+C8_HOUSEHOLD_NUMBERING_KEY = 'Nigeria::community_prices::w3-c8-household-numbering'
+
+
+def derive_c8_household_unit(code, card=None):
+    """The container that the household numbering gives a recorded C8 unit number
+    (GH #2176; ruling @ligon 2026-12-24).
+
+    ``card`` is ``{number: label}``, by default :data:`W3_PH_HOUSEHOLD_UNIT_CARD`.
+    Decoded as every C8 unit is, without its size.  NA where ``card`` has no such
+    number.
+    """
+    card = W3_PH_HOUSEHOLD_UNIT_CARD if card is None else card
+    units = {k: _canon_community_unit(v) for k, v in card.items()}
+    return pd.to_numeric(code, errors='coerce').map(units).astype('string')
 
 
 def community_prices_for_wave(t, frames, mode, crop_labels=None):
@@ -3563,6 +4290,11 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
             item   item_cd column name
             price  reported-price column name
             unit   unit column name (W3-W5; None for W1/W2)
+            household_card  the same round's household unit numbers, {code: label},
+                   where the two cards number the containers differently (W3).
+                   `u` is then the household container, `u_native` the label the
+                   price file gives the number, and a row whose `u` the change moved
+                   carries C8_HOUSEHOLD_NUMBERING_KEY (GH #2176)
             size   coded size column (W4 c8q2c, W5 c8aq2_c; None otherwise)
             size_text  free-text size column (W3 c8q2b; None otherwise)
             obs    the form's reading slot this frame records (default 1).
@@ -3682,7 +4414,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
                     labs.append(pd.NA)
                     units.append(pd.NA)
                     continue
-                lab, un = _resolve_w1w2_price_item(c)
+                lab, un = _resolve_w1w2_price_item(c, t)
                 labs.append(lab if lab is not None else pd.NA)
                 units.append(un if un is not None else pd.NA)
             j = pd.Series(labs, index=df.index, dtype='string')
@@ -3703,6 +4435,14 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
             'Derivation': pd.Series(pd.NA, index=df.index,
                                     dtype='string').values,
         }, index=df.index)
+
+        if fr.get('household_card'):
+            household = derive_c8_household_unit(df[fr['unit']], fr['household_card'])
+            moved = (piece['u'].notna() & household.notna()
+                     & household.ne(piece['u'])).fillna(False)
+            piece['u_native'] = unit_labels.astype('string').str.strip()
+            piece.loc[moved, 'u'] = household[moved]
+            piece.loc[moved, 'Derivation'] = C8_HOUSEHOLD_NUMBERING_KEY
 
         # GH #834 -- the C8 SIZE field.  A coded size carrying a metric
         # quantity means the row's Price is of that PACKAGE, not of one
@@ -3834,8 +4574,9 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
         "(GH #840 / #637)")
     # All groups are singletons after the source-key assertion. Retain the
     # existing grouping's dtype and ordering behavior, with no row selection.
+    native = [c for c in ('u_native',) if c in out]
     out = (out.groupby(key, as_index=False)
-              .agg({'Price': 'first', 'Derivation': 'first'}))
+              .agg({c: 'first' for c in ['Price', 'Derivation', *native]}))
     if out['Derivation'].isna().all():
         out = out.drop(columns='Derivation')
 
@@ -3856,7 +4597,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
     out['obs'] = out['obs'].astype('int64')
     out['i'] = out['v']
     out = out.set_index(['t', 'v', 'i', 'j', 'u', 'variety', 'obs']).sort_index()
-    value_cols = ['Price'] + (['Derivation'] if 'Derivation' in out else [])
+    value_cols = ['Price'] + (['Derivation'] if 'Derivation' in out else []) + native
     return out[value_cols]
 
 
@@ -3880,6 +4621,9 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 #                  | q5a from purchases | q6a own production | q7a gift
 #                  | q9a QUANTITY PURCHASED (+q9b unit, +q9_cvn kg factor)
 #                  | q10 spend on that purchase
+#   W5 (2023-24)   q2a total consumed | q3 from purchases | q4 own | q5 gift
+#                  | q7a QUANTITY PURCHASED (+q7b unit, q7c size, q7_cvn)
+#                  | q8 spend on that purchase
 #
 # So: `Produced` is q5a in W1 but q6a in W2-W4, and the survey's own
 # purchase QUANTITY (the denominator the spend actually paid for) is q3a
@@ -3892,7 +4636,7 @@ def community_prices_for_wave(t, frames, mode, crop_labels=None):
 # inheriting the consumption unit q2b, which differs from the W4 purchase
 # unit q9b in ~13% of rows.
 #
-# Reference-period caveat (W4 only): q9a/q10 describe the household's MOST
+# Reference-period caveat (W4, also W5 q7a/q8): q9a/q10 describe the household's MOST
 # RECENT purchase within the last 30 days, while q6a/q7a are 7-day
 # consumption.  Pairing q10 with q9a is what makes the unit value a real
 # price (validated against the independent community_prices survey: median
@@ -3918,8 +4662,8 @@ def food_unit_labels(t):
     """``{raw code: label}`` for the food-module unit codes of round ``t``.
 
     Read from the ``u`` table in ``categorical_mapping.org``: the column named
-    ``t`` where the rounds of a wave have their own (W4, whose value labels
-    differ on 14, 40, 120, 250, 300 and 340, GH #1033), otherwise the column named
+    ``t`` where the rounds of a wave have their own (W4 and W5). W4's labels
+    differ on 14, 40, 120, 250, 300 and 340 (GH #1033). Otherwise use the column named
     by :func:`round_wave`.  NOT from its Preferred Label column, which records
     only the W3 meaning of a colliding code (GH #607).  Keys are registered as
     int, int-string and float-string (``4``, ``'4'``, ``'4.0'``) because the
@@ -3974,6 +4718,69 @@ def sized_food_unit(unit, size, unit_codes):
     out = base.copy()
     out[take] = prefix[take].astype(str) + ' ' + base[take].astype(str)
     return out
+
+
+# GH #2000. Both W5 visits have the same Q2c and Q7c dictionary. On
+# seasoning packs keep the cube count. Codes 50 and 52 say 100 and 200 g,
+# but the survey kg factors are 0.12 and 0.22. Never replace those factors
+# with a weight parsed from a unit name.
+_W5_PACKAGES = {
+    4: '10 l', 5: '20 l', 6: '25 l', 7: '50 l',
+    10: '25 kg', 11: '50 kg', 12: '100 kg', 13: '75 kg', 14: '125 kg',
+    20: '33 cl', 21: '35 cl', 22: '50 cl', 23: '60 cl', 24: '75 cl',
+    25: '1 l', 26: '1.5 l', 27: '25 cl',
+    30: '20 g', 31: '60 g', 32: '70 g', 33: '200 g', 34: '250 g',
+    35: '400 g', 36: '500 g', 37: '800 g', 38: '1 kg',
+    50: '25 cubes', 51: '45 cubes', 52: '50 cubes', 53: '60 cubes',
+    54: '90 cubes', 55: '100 cubes', 56: '180 cubes',
+}
+
+
+W5_METRIC_CONFLICT_KEY = 'Nigeria::food_acquired::w5-metric-conflict'
+
+
+def w5_metric_check(quantity, unit, factor):
+    """Return checked and conflicting W5 metric answers (GH #2019).
+
+    Both direct metric cards use 1 kg, 2 g, 3 L and 4 cl. Test the
+    released multiplier against its own dimension, before unit decoding.
+    A container's size code is a different question (GH #2021).
+    """
+    from lsms_library.transformations import KNOWN_METRIC
+
+    scale = unit.map({k: KNOWN_METRIC[name]
+                      for k, name in enumerate(('kg', 'g', 'l', 'cl'), 1)})
+    checked = (quantity.gt(0) & factor.gt(0) & scale.notna()).fillna(False)
+    agrees = np.isclose(factor, scale, rtol=1e-5, atol=1e-8)
+    return checked, checked & ~agrees
+
+
+def w5_food_unit(unit, size, other, unit_codes):
+    """Decode W5 package sizes without changing the W4 size policy.
+
+    0 means small and 99 means one size only. A metric unit (1–4)
+    already gives the scale of the quantity. Code 900 carries no unit
+    unless the write-in itself names one on the card.
+    """
+    from lsms_library.transformations import U_UNKNOWN
+
+    code = pd.to_numeric(unit)
+    size = pd.to_numeric(size)
+    base = code.map(unit_codes).astype('string')
+    known = {v.casefold(): v for k, v in unit_codes.items()
+             if isinstance(k, int) and k != 900}
+    specify = code.eq(900)
+    written = other[specify].astype('string').str.strip().str.casefold()
+    base.loc[specify] = written.map(known).fillna(U_UNKNOWN)
+    base = base.mask(code.isna() | code.eq(0), U_UNKNOWN)
+    package = code.gt(4) & base.notna() & base.ne(U_UNKNOWN)
+    ordinal = size.map(_FOOD_UNIT_SIZES)
+    capacity = size.map(_W5_PACKAGES)
+    base = base.mask(package & ordinal.notna(), ordinal + ' ' + base)
+    base = base.mask(package & capacity.notna(), base + ' (' + capacity + ')')
+    if base.isna().any():
+        base = base.where(base.notna(), unit.map(format_id))
+    return base
 
 
 # ---------------------------------------------------------------------
@@ -4764,20 +5571,21 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     Parameters
     ----------
     fn : str
-        Path to the round's food module (``../Data/sect10b_harvestwN.csv``
-        or ``../Data/sect7b_plantingwN.csv``), read via ``get_dataframe``.
+        Path to the round's food module (CSV in W1–4 or Stata in W5),
+        read via ``get_dataframe``.
     t : str
         The round's period label (e.g. ``'2013Q1'``).
     sources : dict
         ``{s: {'quantity': var, 'unit': var, 'kg_factor': var|None}}`` for
         each acquisition source ``s`` in ``purchased`` / ``produced`` /
         ``inkind``.  ``kg_factor`` (optional) names a per-row survey-supplied
-        Kg/L conversion factor (W4's ``*_cvn``); when given, the row's exact
+        Kg/L conversion factor (W4 and W5's ``*_cvn``); when given, the row's exact
         ``Quantity_kg`` is carried (GH #378).  ``size`` (optional) names the
         column recording the unit's size (W4's ``*c``), read by
         :func:`sized_food_unit` (GH #1033).  ``other`` (optional) names the
         source's own Other-unit text (W3's ``*b_os``), read only to key a
-        code-900 row in a ``conversion`` table.
+        code-900 row in a ``conversion`` table. W5 decodes ``size`` and
+        ``other`` together via :func:`w5_food_unit`.
     expenditure : str
         The variable holding the cash outlay.  Attached to the
         ``s='purchased'`` row ONLY -- produced / in-kind rows carry no cash
@@ -4807,7 +5615,11 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     from lsms_library.transformations import (
         U_UNKNOWN, _finalize_canonical_food_acquired)
 
-    df = get_dataframe(fn)
+    # W1–4 build from numeric CSVs. W5 uses the two native Stata files.
+    # Retain codes so size 0, unit 900 and the quarter-specific item labels
+    # are interpreted by the same codebook in the build and its inputs.
+    w5 = t in ('2023Q3', '2024Q1')
+    df = get_dataframe(fn, convert_categoricals=False) if w5 else get_dataframe(fn)
     table = None
     if conversion is not None:
         if any(spec.get('kg_factor') for spec in sources.values()):
@@ -4826,6 +5638,7 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     j = df[item].replace(food_labels)
 
     pieces = []
+    held_keys = []
     for s, spec in sources.items():
         q = pd.to_numeric(df[spec['quantity']], errors='coerce')
         # `u` is DECODED HERE, per round, from the `u` table's column for
@@ -4841,9 +5654,18 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         # code is read through `format_id`: the CSV columns are float, so
         # an unlisted 65 would otherwise be served as '65.0' (GH #1047).
         size = spec.get('size')
-        u = (df[spec['unit']].map(unit_codes) if size is None
-             else sized_food_unit(df[spec['unit']], df[size], unit_codes))
-        u = u.where(u.notna(), df[spec['unit']].map(format_id))
+        if w5:
+            u = w5_food_unit(df[spec['unit']], df[size], df[spec['other']],
+                             unit_codes)
+            # A missing Quantity_kg alone would allow the label itself
+            # to price and convert a disputed measurement. Keep its count
+            # and payment. The registry supplies the original operands.
+            _, held = w5_metric_check(q, df[spec['unit']], df[spec['kg_factor']])
+            u = u.mask(held, U_UNKNOWN)
+        else:
+            u = (df[spec['unit']].map(unit_codes) if size is None
+                 else sized_food_unit(df[spec['unit']], df[size], unit_codes))
+            u = u.where(u.notna(), df[spec['unit']].map(format_id))
         piece = pd.DataFrame({
             't': t,
             'i': i.values,
@@ -4858,6 +5680,9 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         if kg_factor is not None:
             piece['Quantity_kg'] = (
                 q.values * pd.to_numeric(df[kg_factor], errors='coerce').values)
+            if w5 and held.any():
+                keys = ['t', 'i', 'j', 'u', 's']
+                held_keys.append(piece.loc[held.to_numpy(), keys])
         if table is not None:
             # GH #1502: the round's own table, on the row's native key.
             match = food_conversion_match(
@@ -4887,7 +5712,15 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
     out['u'] = out['u'].fillna(U_UNKNOWN)
 
     if table is None:
-        return _finalize_canonical_food_acquired(out)
+        res = _finalize_canonical_food_acquired(out)
+        if held_keys:
+            # Refuse the whole served key even if it also had an
+            # unflagged contributor. A partial sum is not a conversion.
+            held = res.index.isin(pd.MultiIndex.from_frame(pd.concat(held_keys)))
+            res.loc[held, 'Quantity_kg'] = np.nan
+            res['Derivation'] = pd.Series(pd.NA, index=res.index, dtype='string')
+            res.loc[held, 'Derivation'] = W5_METRIC_CONFLICT_KEY
+        return res
 
     # GH #1502: a served key every active contributor of which is tabled
     # carries the summed Quantity_kg; a key some contributor is not tabled

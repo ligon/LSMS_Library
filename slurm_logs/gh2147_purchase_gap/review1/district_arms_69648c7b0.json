@@ -1,0 +1,1093 @@
+{
+ "Ethiopia": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 879,
+   "filled": 794,
+   "levels": {
+    "v": 416,
+    "District": 211,
+    "Region": 122,
+    "national": 45
+   },
+   "amount": 45322.22952859877,
+   "by_wave": {
+    "2011-12": {
+     "filled": 302,
+     "amount": 13053.559833889994,
+     "levels": {
+      "v": 164,
+      "District": 79,
+      "Region": 45,
+      "national": 14
+     }
+    },
+    "2013-14": {
+     "filled": 270,
+     "amount": 17167.5414903399,
+     "levels": {
+      "v": 145,
+      "District": 79,
+      "Region": 31,
+      "national": 15
+     }
+    },
+    "2015-16": {
+     "filled": 143,
+     "amount": 3770.6472519879235,
+     "levels": {
+      "v": 69,
+      "District": 36,
+      "Region": 29,
+      "national": 9
+     }
+    },
+    "2018-19": {
+     "filled": 48,
+     "amount": 3607.3452380952376,
+     "levels": {
+      "v": 23,
+      "Region": 10,
+      "District": 8,
+      "national": 7
+     }
+    },
+    "2021-22": {
+     "filled": 31,
+     "amount": 7723.135714285714,
+     "levels": {
+      "v": 15,
+      "District": 9,
+      "Region": 7
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 879,
+   "filled": 794,
+   "levels": {
+    "v": 416,
+    "District": 308,
+    "Region": 48,
+    "national": 22
+   },
+   "amount": 50446.63799331767,
+   "by_wave": {
+    "2011-12": {
+     "filled": 302,
+     "amount": 13454.566109706037,
+     "levels": {
+      "v": 164,
+      "District": 119,
+      "Region": 16,
+      "national": 3
+     }
+    },
+    "2013-14": {
+     "filled": 270,
+     "amount": 21937.607363355775,
+     "levels": {
+      "v": 145,
+      "District": 110,
+      "national": 8,
+      "Region": 7
+     }
+    },
+    "2015-16": {
+     "filled": 143,
+     "amount": 3770.578805970149,
+     "levels": {
+      "v": 69,
+      "District": 50,
+      "Region": 19,
+      "national": 5
+     }
+    },
+    "2018-19": {
+     "filled": 48,
+     "amount": 3435.75,
+     "levels": {
+      "v": 23,
+      "District": 18,
+      "national": 6,
+      "Region": 1
+     }
+    },
+    "2021-22": {
+     "filled": 31,
+     "amount": 7848.135714285714,
+     "levels": {
+      "v": 15,
+      "District": 11,
+      "Region": 5
+     }
+    }
+   }
+  },
+  "rows_differ": 235,
+  "by_cause": {
+   "label_multi_region": {
+    "rows": 235,
+    "filled_Q": 235,
+    "filled_B": 235,
+    "amount_Q": 15504.392752424375,
+    "amount_B": 20628.80121714327,
+    "level_moves": {
+     "District->District": 138,
+     "District->Region": 74,
+     "District->national": 23
+    }
+   }
+  },
+  "labels": 119,
+  "labels_multi_region": 95,
+  "clusters_district_no_region": 0
+ },
+ "Tanzania": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 134,
+   "filled": 131,
+   "levels": {
+    "v": 65,
+    "District": 30,
+    "Region": 24,
+    "national": 12
+   },
+   "amount": 395881.3391850617,
+   "by_wave": {
+    "2008-09": {
+     "filled": 79,
+     "amount": 255631.3114966132,
+     "levels": {
+      "v": 48,
+      "District": 18,
+      "Region": 10,
+      "national": 3
+     }
+    },
+    "2010-11": {
+     "filled": 3,
+     "amount": 3255.0,
+     "levels": {
+      "Region": 1,
+      "v": 1,
+      "District": 1
+     }
+    },
+    "2012-13": {
+     "filled": 8,
+     "amount": 24770.178312735858,
+     "levels": {
+      "District": 3,
+      "v": 3,
+      "Region": 2
+     }
+    },
+    "2014-15": {
+     "filled": 10,
+     "amount": 23544.444444444445,
+     "levels": {
+      "v": 4,
+      "District": 3,
+      "Region": 2,
+      "national": 1
+     }
+    },
+    "2019-20": {
+     "filled": 17,
+     "amount": 55504.7619047619,
+     "levels": {
+      "Region": 6,
+      "v": 6,
+      "national": 4,
+      "District": 1
+     }
+    },
+    "2020-21": {
+     "filled": 14,
+     "amount": 33175.64302650626,
+     "levels": {
+      "national": 4,
+      "District": 4,
+      "v": 3,
+      "Region": 3
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 134,
+   "filled": 131,
+   "levels": {
+    "v": 65,
+    "District": 30,
+    "Region": 24,
+    "national": 12
+   },
+   "amount": 395881.3391850617,
+   "by_wave": {
+    "2008-09": {
+     "filled": 79,
+     "amount": 255631.3114966132,
+     "levels": {
+      "v": 48,
+      "District": 18,
+      "Region": 10,
+      "national": 3
+     }
+    },
+    "2010-11": {
+     "filled": 3,
+     "amount": 3255.0,
+     "levels": {
+      "Region": 1,
+      "v": 1,
+      "District": 1
+     }
+    },
+    "2012-13": {
+     "filled": 8,
+     "amount": 24770.178312735858,
+     "levels": {
+      "District": 3,
+      "v": 3,
+      "Region": 2
+     }
+    },
+    "2014-15": {
+     "filled": 10,
+     "amount": 23544.444444444445,
+     "levels": {
+      "v": 4,
+      "District": 3,
+      "Region": 2,
+      "national": 1
+     }
+    },
+    "2019-20": {
+     "filled": 17,
+     "amount": 55504.7619047619,
+     "levels": {
+      "Region": 6,
+      "v": 6,
+      "national": 4,
+      "District": 1
+     }
+    },
+    "2020-21": {
+     "filled": 14,
+     "amount": 33175.64302650626,
+     "levels": {
+      "national": 4,
+      "District": 4,
+      "v": 3,
+      "Region": 3
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 796,
+  "labels_multi_region": 1,
+  "clusters_district_no_region": 0
+ },
+ "Malawi": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 993,
+   "filled": 923,
+   "levels": {
+    "v": 391,
+    "District": 417,
+    "Region": 90,
+    "national": 25
+   },
+   "amount": 862567.9719444413,
+   "by_wave": {
+    "2004-05": {
+     "filled": 183,
+     "amount": 16709.635690943043,
+     "levels": {
+      "v": 108,
+      "District": 62,
+      "Region": 11,
+      "national": 2
+     }
+    },
+    "2010-11": {
+     "filled": 234,
+     "amount": 37200.42857411078,
+     "levels": {
+      "District": 117,
+      "v": 82,
+      "Region": 32,
+      "national": 3
+     }
+    },
+    "2013-14": {
+     "filled": 121,
+     "amount": 79082.13386986358,
+     "levels": {
+      "District": 57,
+      "v": 42,
+      "Region": 20,
+      "national": 2
+     }
+    },
+    "2016-17": {
+     "filled": 115,
+     "amount": 84648.33333333333,
+     "levels": {
+      "District": 65,
+      "v": 44,
+      "Region": 6
+     }
+    },
+    "2019-20": {
+     "filled": 108,
+     "amount": 128435.41666666664,
+     "levels": {
+      "v": 52,
+      "District": 49,
+      "national": 5,
+      "Region": 2
+     }
+    },
+    "2024-25": {
+     "filled": 162,
+     "amount": 516492.0238095238,
+     "levels": {
+      "District": 67,
+      "v": 63,
+      "Region": 19,
+      "national": 13
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 993,
+   "filled": 923,
+   "levels": {
+    "v": 391,
+    "District": 417,
+    "Region": 90,
+    "national": 25
+   },
+   "amount": 862567.9719444413,
+   "by_wave": {
+    "2004-05": {
+     "filled": 183,
+     "amount": 16709.635690943043,
+     "levels": {
+      "v": 108,
+      "District": 62,
+      "Region": 11,
+      "national": 2
+     }
+    },
+    "2010-11": {
+     "filled": 234,
+     "amount": 37200.42857411078,
+     "levels": {
+      "District": 117,
+      "v": 82,
+      "Region": 32,
+      "national": 3
+     }
+    },
+    "2013-14": {
+     "filled": 121,
+     "amount": 79082.13386986358,
+     "levels": {
+      "District": 57,
+      "v": 42,
+      "Region": 20,
+      "national": 2
+     }
+    },
+    "2016-17": {
+     "filled": 115,
+     "amount": 84648.33333333333,
+     "levels": {
+      "District": 65,
+      "v": 44,
+      "Region": 6
+     }
+    },
+    "2019-20": {
+     "filled": 108,
+     "amount": 128435.41666666664,
+     "levels": {
+      "v": 52,
+      "District": 49,
+      "national": 5,
+      "Region": 2
+     }
+    },
+    "2024-25": {
+     "filled": 162,
+     "amount": 516492.0238095238,
+     "levels": {
+      "District": 67,
+      "v": 63,
+      "Region": 19,
+      "national": 13
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 184,
+  "labels_multi_region": 0,
+  "clusters_district_no_region": 0
+ },
+ "Nigeria": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 1334,
+   "filled": 1265,
+   "levels": {
+    "v": 441,
+    "District": 661,
+    "Region": 108,
+    "national": 55
+   },
+   "amount": 698188.9398773941,
+   "by_wave": {
+    "2010Q3": {
+     "filled": 688,
+     "amount": 317063.53951196396,
+     "levels": {
+      "District": 330,
+      "v": 265,
+      "Region": 55,
+      "national": 38
+     }
+    },
+    "2011Q1": {
+     "filled": 282,
+     "amount": 206075.97896414893,
+     "levels": {
+      "District": 143,
+      "v": 95,
+      "Region": 35,
+      "national": 9
+     }
+    },
+    "2012Q3": {
+     "filled": 114,
+     "amount": 87781.7709081818,
+     "levels": {
+      "District": 58,
+      "v": 47,
+      "Region": 7,
+      "national": 2
+     }
+    },
+    "2013Q1": {
+     "filled": 70,
+     "amount": 35469.512832732136,
+     "levels": {
+      "District": 54,
+      "v": 12,
+      "national": 2,
+      "Region": 2
+     }
+    },
+    "2015Q3": {
+     "filled": 67,
+     "amount": 32645.975755605352,
+     "levels": {
+      "District": 43,
+      "v": 13,
+      "Region": 7,
+      "national": 4
+     }
+    },
+    "2016Q1": {
+     "filled": 44,
+     "amount": 19152.161904761902,
+     "levels": {
+      "District": 33,
+      "v": 9,
+      "Region": 2
+     }
+    },
+    "2018Q3": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2019Q1": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2023Q3": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2024Q1": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    }
+   }
+  },
+  "B": {
+   "gaps": 1334,
+   "filled": 1265,
+   "levels": {
+    "v": 441,
+    "District": 661,
+    "Region": 108,
+    "national": 55
+   },
+   "amount": 698188.9398773941,
+   "by_wave": {
+    "2010Q3": {
+     "filled": 688,
+     "amount": 317063.53951196396,
+     "levels": {
+      "District": 330,
+      "v": 265,
+      "Region": 55,
+      "national": 38
+     }
+    },
+    "2011Q1": {
+     "filled": 282,
+     "amount": 206075.97896414893,
+     "levels": {
+      "District": 143,
+      "v": 95,
+      "Region": 35,
+      "national": 9
+     }
+    },
+    "2012Q3": {
+     "filled": 114,
+     "amount": 87781.7709081818,
+     "levels": {
+      "District": 58,
+      "v": 47,
+      "Region": 7,
+      "national": 2
+     }
+    },
+    "2013Q1": {
+     "filled": 70,
+     "amount": 35469.512832732136,
+     "levels": {
+      "District": 54,
+      "v": 12,
+      "national": 2,
+      "Region": 2
+     }
+    },
+    "2015Q3": {
+     "filled": 67,
+     "amount": 32645.975755605352,
+     "levels": {
+      "District": 43,
+      "v": 13,
+      "Region": 7,
+      "national": 4
+     }
+    },
+    "2016Q1": {
+     "filled": 44,
+     "amount": 19152.161904761902,
+     "levels": {
+      "District": 33,
+      "v": 9,
+      "Region": 2
+     }
+    },
+    "2018Q3": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2019Q1": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2023Q3": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2024Q1": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 370,
+  "labels_multi_region": 0,
+  "clusters_district_no_region": 0
+ },
+ "Uganda": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 17,
+   "filled": 11,
+   "levels": {
+    "v": 4,
+    "District": 4,
+    "Region": 2,
+    "national": 1
+   },
+   "amount": 87325.0,
+   "by_wave": {
+    "2005-06": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2009-10": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2010-11": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2011-12": {
+     "filled": 1,
+     "amount": 34000.0,
+     "levels": {
+      "District": 1
+     }
+    },
+    "2013-14": {
+     "filled": 6,
+     "amount": 38900.0,
+     "levels": {
+      "v": 3,
+      "Region": 2,
+      "District": 1
+     }
+    },
+    "2015-16": {
+     "filled": 3,
+     "amount": 6925.0,
+     "levels": {
+      "v": 1,
+      "District": 1,
+      "national": 1
+     }
+    },
+    "2018-19": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2019-20": {
+     "filled": 1,
+     "amount": 7500.0,
+     "levels": {
+      "District": 1
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 17,
+   "filled": 11,
+   "levels": {
+    "v": 4,
+    "District": 4,
+    "Region": 2,
+    "national": 1
+   },
+   "amount": 87325.0,
+   "by_wave": {
+    "2005-06": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2009-10": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2010-11": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2011-12": {
+     "filled": 1,
+     "amount": 34000.0,
+     "levels": {
+      "District": 1
+     }
+    },
+    "2013-14": {
+     "filled": 6,
+     "amount": 38900.0,
+     "levels": {
+      "v": 3,
+      "Region": 2,
+      "District": 1
+     }
+    },
+    "2015-16": {
+     "filled": 3,
+     "amount": 6925.0,
+     "levels": {
+      "v": 1,
+      "District": 1,
+      "national": 1
+     }
+    },
+    "2018-19": {
+     "filled": 0,
+     "amount": 0.0,
+     "levels": {}
+    },
+    "2019-20": {
+     "filled": 1,
+     "amount": 7500.0,
+     "levels": {
+      "District": 1
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 785,
+  "labels_multi_region": 0,
+  "clusters_district_no_region": 4
+ },
+ "Niger": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 44430,
+   "filled": 41360,
+   "levels": {
+    "v": 8592,
+    "District": 19134,
+    "Region": 7008,
+    "national": 6626
+   },
+   "amount": 45751615.744894415,
+   "by_wave": {
+    "2011-12": {
+     "filled": 80,
+     "amount": 623561.5058090751,
+     "levels": {
+      "v": 63,
+      "District": 11,
+      "national": 4,
+      "Region": 2
+     }
+    },
+    "2014-15": {
+     "filled": 50,
+     "amount": 118960.52308802308,
+     "levels": {
+      "v": 37,
+      "District": 8,
+      "national": 3,
+      "Region": 2
+     }
+    },
+    "2018-19": {
+     "filled": 23039,
+     "amount": 24678121.781597234,
+     "levels": {
+      "District": 9764,
+      "national": 5436,
+      "Region": 4527,
+      "v": 3312
+     }
+    },
+    "2021-22": {
+     "filled": 18191,
+     "amount": 20330971.93440008,
+     "levels": {
+      "District": 9351,
+      "v": 5180,
+      "Region": 2477,
+      "national": 1183
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 44430,
+   "filled": 41360,
+   "levels": {
+    "v": 8592,
+    "District": 19134,
+    "Region": 7008,
+    "national": 6626
+   },
+   "amount": 45751615.744894415,
+   "by_wave": {
+    "2011-12": {
+     "filled": 80,
+     "amount": 623561.5058090751,
+     "levels": {
+      "v": 63,
+      "District": 11,
+      "national": 4,
+      "Region": 2
+     }
+    },
+    "2014-15": {
+     "filled": 50,
+     "amount": 118960.52308802308,
+     "levels": {
+      "v": 37,
+      "District": 8,
+      "national": 3,
+      "Region": 2
+     }
+    },
+    "2018-19": {
+     "filled": 23039,
+     "amount": 24678121.781597234,
+     "levels": {
+      "District": 9764,
+      "national": 5436,
+      "Region": 4527,
+      "v": 3312
+     }
+    },
+    "2021-22": {
+     "filled": 18191,
+     "amount": 20330971.93440008,
+     "levels": {
+      "District": 9351,
+      "v": 5180,
+      "Region": 2477,
+      "national": 1183
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 183,
+  "labels_multi_region": 0,
+  "clusters_district_no_region": 0
+ },
+ "Burkina_Faso": {
+  "geo_columns": [
+   "District",
+   "Region"
+  ],
+  "Q": {
+   "gaps": 37522,
+   "filled": 36390,
+   "levels": {
+    "v": 8631,
+    "District": 19258,
+    "Region": 3398,
+    "national": 5103
+   },
+   "amount": 29894599.277789358,
+   "by_wave": {
+    "2014": {
+     "filled": 240,
+     "amount": 253870.38690476192,
+     "levels": {
+      "v": 108,
+      "District": 100,
+      "Region": 18,
+      "national": 14
+     }
+    },
+    "2018-19": {
+     "filled": 13595,
+     "amount": 8936722.849582221,
+     "levels": {
+      "District": 6368,
+      "v": 4326,
+      "national": 1681,
+      "Region": 1220
+     }
+    },
+    "2021-22": {
+     "filled": 22555,
+     "amount": 20704006.04130237,
+     "levels": {
+      "District": 12790,
+      "v": 4197,
+      "national": 3408,
+      "Region": 2160
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 37522,
+   "filled": 36390,
+   "levels": {
+    "v": 8631,
+    "District": 19258,
+    "Region": 3398,
+    "national": 5103
+   },
+   "amount": 29894599.277789358,
+   "by_wave": {
+    "2014": {
+     "filled": 240,
+     "amount": 253870.38690476192,
+     "levels": {
+      "v": 108,
+      "District": 100,
+      "Region": 18,
+      "national": 14
+     }
+    },
+    "2018-19": {
+     "filled": 13595,
+     "amount": 8936722.849582221,
+     "levels": {
+      "District": 6368,
+      "v": 4326,
+      "national": 1681,
+      "Region": 1220
+     }
+    },
+    "2021-22": {
+     "filled": 22555,
+     "amount": 20704006.04130237,
+     "levels": {
+      "District": 12790,
+      "v": 4197,
+      "national": 3408,
+      "Region": 2160
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {},
+  "labels": 134,
+  "labels_multi_region": 0,
+  "clusters_district_no_region": 0
+ },
+ "Mali": {
+  "geo_columns": [
+   "Region"
+  ],
+  "Q": {
+   "gaps": 37044,
+   "filled": 36391,
+   "levels": {
+    "v": 9511,
+    "Region": 23563,
+    "national": 3317
+   },
+   "amount": 44261825.641678974,
+   "by_wave": {
+    "2014-15": {
+     "filled": 1510,
+     "amount": 7433433.211984142,
+     "levels": {
+      "Region": 1302,
+      "national": 115,
+      "v": 93
+     }
+    },
+    "2018-19": {
+     "filled": 21862,
+     "amount": 22467251.49913928,
+     "levels": {
+      "Region": 14788,
+      "v": 5245,
+      "national": 1829
+     }
+    },
+    "2021-22": {
+     "filled": 13019,
+     "amount": 14361140.930555556,
+     "levels": {
+      "Region": 7473,
+      "v": 4173,
+      "national": 1373
+     }
+    }
+   }
+  },
+  "B": {
+   "gaps": 37044,
+   "filled": 36391,
+   "levels": {
+    "v": 9511,
+    "Region": 23563,
+    "national": 3317
+   },
+   "amount": 44261825.641678974,
+   "by_wave": {
+    "2014-15": {
+     "filled": 1510,
+     "amount": 7433433.211984142,
+     "levels": {
+      "Region": 1302,
+      "national": 115,
+      "v": 93
+     }
+    },
+    "2018-19": {
+     "filled": 21862,
+     "amount": 22467251.49913928,
+     "levels": {
+      "Region": 14788,
+      "v": 5245,
+      "national": 1829
+     }
+    },
+    "2021-22": {
+     "filled": 13019,
+     "amount": 14361140.930555556,
+     "levels": {
+      "Region": 7473,
+      "v": 4173,
+      "national": 1373
+     }
+    }
+   }
+  },
+  "rows_differ": 0,
+  "by_cause": {}
+ }
+}

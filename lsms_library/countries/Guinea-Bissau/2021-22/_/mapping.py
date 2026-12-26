@@ -5,6 +5,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 # GH #1575's construction, extended to this wave as the 2026-11-12 ruling extends it
 # to Togo / Benin / Cote d'Ivoire ("Same rule as #1575"): `strata` is the cover's
@@ -76,7 +79,7 @@ def household_roster(df):
     MonthsSpent is NA (ruling 2026-11-13, "Exclude from HH size"), so
     household_characteristics counts the survey's household; the 12 rows whose s01q12 is
     withheld carry KEY_DEPARTED_MONTHS_WITHHELD in `Derivation`.  Ages as 2018-19's hook:
-    9999 is no answer, and a birth date after the interview gives NA.
+    9999 is no answer, and a baby born in the year of the visit is 0.
     '''
     still = df['StillMember'].astype('string').str.strip().str.lower()
     unknown = sorted(set(still.dropna()) - set(_STILL))
@@ -102,7 +105,8 @@ def household_roster(df):
         stated, d, m, y = row['Age']
         result = tools.age_handler(age=_known(stated), d=_known(d), m=m, y=_known(y),
                                    interview_date=row['interview_date'], interview_year=2021)
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, _known(y), row['interview_date'])
 
     df['Age'] = df.apply(age, axis=1)
     return df.drop(columns=['interview_date', 'StillMember'])
@@ -214,6 +218,21 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Guinea-Bissau', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/guinea_bissau_shocks.py``), loaded by path as
+# Niger's, Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'guinea_bissau_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'guinea_bissau_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non.
 
@@ -225,7 +244,13 @@ def shocks(df):
     household's only answer and carries no key.  A label outside the two sets is
     refused.  `HowCopedSet` is not written here: it is derived from the positions at
     read time (`lsms_library/coping.py`), as for every ranked wave.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     '''
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
     seen = {str(v) for c in cope_cols for v in df[c].dropna().unique()}
     unknown = sorted(seen - set(_STRATEGY_RANK) - {'Oui', 'Non'})
@@ -267,7 +292,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
-    return df.drop(columns=cope_cols)
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 # --- food_acquired: served as released, the rounding registered (GH #1697) ------------

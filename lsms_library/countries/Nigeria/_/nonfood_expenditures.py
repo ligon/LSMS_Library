@@ -3,8 +3,8 @@
 
 Wave-level scripts (each ``Nigeria/<wave>/_/nonfood_expenditures.py``) read the
 post-planting (``sect8*``) and post-harvest (``sect11*``) non-food modules and
-produce canonical long parquets with index ``[t, i, j]`` and a single column
-``Expenditure``.  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
+produce canonical long parquets with index ``[t, i, j]`` and the columns
+``Expenditure``, ``RecallWindow`` (GH #2326) and ``Answer`` (GH #2346).  ``t`` is per ROUND (``2010Q3``, ``2011Q1``, ...) -- Nigeria is
 post-planting / post-harvest and the two rounds in each wave directory are
 never pooled (``.claude/skills/add-feature/pp-ph/SKILL.md``).  This script only
 concatenates them.
@@ -25,29 +25,22 @@ FOOD map (``Eggs``, ``Apples``, ``Avocado pear``, ...), used by
 ``food_quantities.py`` and ``unitvalues.py``.  It was never going to aggregate
 non-food items, and aggregating ``j`` is the ``labels=`` kwarg's job anyway.
 """
-import numpy as np
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 
-# Country's ordinary structural-absence route reads this literal, which the
-# actual concat below consumes. Update or remove the declaration if the
-# compiler or its Make target gains an input outside these physical folders.
-CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19')
+CONCAT_PHYSICAL_FOLDERS = ('2010-11', '2012-13', '2015-16', '2018-19', '2023-24')
 
 X = []
 for t in CONCAT_PHYSICAL_FOLDERS:
-    # Wave parquet already has canonical index [t, i, j] and the single
-    # column [Expenditure]; t is the ROUND label, not the wave directory.
+    # Wave parquet already has canonical index [t, i, j] and the columns
+    # [Expenditure, RecallWindow, Answer]; t is the ROUND label, not the wave directory.
     X.append(get_dataframe('../%s/_/nonfood_expenditures.parquet' % t))
 
 x = pd.concat(X, axis=0)
 
-# Eliminate infinities.  Kept from the pre-#817 script: the wave-level
-# positivity filter passes +inf (inf > 0), so this is still the only place it
-# would be caught.  Measured 0 occurrences across all eight rounds.
-x = x.replace([np.inf, -np.inf], np.nan)
-x = x.dropna(subset=['Expenditure'])
+# An NA Expenditure is an amount or a question left blank, and stays a row
+# (nigeria_nonfood.py).
 
 assert x.index.is_unique, (
     f'{int(x.index.duplicated().sum())} duplicate (t, i, j) rows across waves '

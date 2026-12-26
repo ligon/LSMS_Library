@@ -2342,6 +2342,12 @@ leave =nutrition= stale with no signal.  GH #1042 residual (drafted in the
 r3-fix report: route =_quantities= through =no_kg= and hash the =.yml= for
 that table).
 
+*Update, 2026-12-25 (GH #2089).* The library now includes the bytes of
+=_/no_kg_factor.yml= in every GhanaLSS country table hash. This addresses
+the cache risk described above. The =_quantities= call in =nutrition.py=
+still omits =no_kg=, so the exclusion for eggs in =food_quantities()=
+still does not apply to the GhanaLSS nutrition table.
+
 *Why goat and other domestic poultry are NOT relabelled* (ruling 3): both
 pass the price test in 2012-13 (Goat 15 @ 50 vs 178 @ 60; Other Domestic
 Poultry 41 @ 15 vs 444 @ 14; all in band) *and in 2005-06*, there on one or
@@ -3788,7 +3794,7 @@ overlap with =food_acquired().j= /"was checked against the =harmonize_food=
 tables, not a built =food_acquired="/.  That is exactly the gap: the config was
 right and the built table did not match it.
 
-** Trap 9: a duplicate index in =food_acquired= silently REWRITES =Price= table-wide (2026-09-05, GH #782/#323)
+** Trap 9: a duplicate index in =food_acquired= silently REWRITES =Price= table-wide (2026-09-05, GH #782/#323; the rewrite REMOVED 2026-12-20, ruling Q-2104 (c): last subsection)
 
 *This one is armed and waiting at the CORE collapse.*  It did not fire there in
 the shipped data, but only because =2005-06/_/food_acquired.py= now keeps its
@@ -3863,15 +3869,15 @@ them as =currency=, so GLSS1-3 serve no =unitvalue= rows; this trap is about
 | 1987-88 |           50,830 |                    50,830 |
 | 1988-89 |           49,312 |                    49,312 |
 | 1991-92 |          394,835 |                   394,835 |
-| 1998-99 |          443,755 |                   443,755 |
+| 1998-99 |          561,732 |                   561,732 |
 | 2005-06 |          966,597 |                   966,597 |
 | 2012-13 |        1,511,750 |                 1,511,750 |
 | 2016-17 |           90,791 |                    90,791 |
-| total   |        3,507,870 |               *3,507,870* |
+| total   |        3,625,847 |               *3,625,847* |
 
 (The "~4.33M" this trap used to quote is the old table's 4,375,274 - 44,112,
-i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Today
-all 4,390,405 purchased rows lack a Price and 3,507,870 of them carry
+i.e. every *purchased* row lacking a Price, not the =u='Value'= rows.  Since
+GH #2376 all 4,508,382 purchased rows lack a Price and 3,625,847 of them carry
 =u='Value'=; the rest have a physical unit and so do not collapse to 1.0.)
 
 Either way it happens silently, and with the audit correctly reporting
@@ -3930,6 +3936,60 @@ pattern from GH #842 -- and it belongs in its own issue.
 =groupby().first()= discarding one price.  That was measured to be wrong: the
 mechanism is the additive re-derivation above, and it is considerably worse than
 =.first()= would have been.
+
+*** 2026-12-20 -- the rewrite is gone: a summed row's =Price= is blank (GH #2104, ruling Q-2104 (c))
+
+The two reductions in =country._normalize_dataframe_index= and
+=feature._collapse_duplicate_index= now keep a single report's recorded
+=Price=, including a missing quote. When several reports contribute to a
+sum, the result has no single quote. The library leaves =Price= blank
+even if every report quoted the same price. The grain audit treats this
+as a deliberate reduction (ruling Q-2104 (c), 2026-12-20).
+
+*Rechecked for v0.21.0 on 2026-12-25.* Comparing =0cd8a9241= with
+=1ef6f468c= from empty data directories includes the 1998-99 correction
+in GH #2376 on both sides. That correction added 117,977 purchase rows
+before pooling and 31,623 after pooling. It explains the change in the
+counts below since the December 20 measurement.
+
+- =Country('GhanaLSS').food_acquired()= keeps =visit=. Its 5,446,545 rows
+  have unique keys and 893,800 recorded prices. Both builds return
+  identical data. The four =food_prices()= calls also agree. The row counts
+  are 560,023 for =kgvalue=, 568,130 for =unitvalue=, 190,575 for
+  =unitprice= and 187,096 for =kgprice=.
+- =Feature('food_acquired')(['GhanaLSS'])= drops =visit= (GH #1008).
+  The 1,737,905 output rows retain the same keys, quantities, spending
+  and derivations. Of these rows, 1,669,936 change =Price=. The count of
+  nonmissing prices falls from 1,708,137 to 40,017.
+- The 4,815,440 reports that share a key form 1,106,800 sums (956,195
+  purchased and 150,605 produced). Of those sums 1,077,996 lose a
+  calculated unit value and 28,804 already lacked one. There was at
+  least one recorded price in 150,558 groups. All contributors agreed
+  on a price in 130,973 groups.
+- Each of the other 631,105 rows keeps its source quote or blank.
+  This removes 591,012 calculated values, replaces 40 values with the
+  recorded price and restores 888 quotes to rows that had a blank.
+- Of the 1,669,008 values that disappear, 1,139,087 were exactly 1
+  because expenditure divided by itself on =u='Value'= rows. Of these,
+  1,094,978 were purchases and 44,109 were own production. The remaining
+  529,921 losses occur in other units.
+
+The last column is a subset of the previous two columns combined.
+
+| Round   | Produced prices removed | Purchased prices removed | Of which currency ratios |
+|---------+-------------------------+--------------------------+--------------------------|
+| 1987-88 |                  20,772 |                   50,830 |                   71,602 |
+| 1988-89 |                  23,337 |                   49,312 |                   72,649 |
+| 1991-92 |                       0 |                  103,821 |                  103,821 |
+| 1998-99 |                  21,199 |                  166,352 |                  166,352 |
+| 2005-06 |                  26,322 |                  231,182 |                  231,182 |
+| 2012-13 |                  42,380 |                  462,186 |                  462,186 |
+| 2016-17 |                  31,900 |                  439,415 |                   31,295 |
+
+The 1991-92 farmgate quotes remain absent from =Feature=. The 28,809
+produced rows there lack =Expenditure=, so the earlier ratio was also
+missing. Every recorded quote in that round belongs to a group of
+several reports. Use the country view to see the original visits.
 
 ** One food vocabulary, not seven: the cross-wave drift (2026-09-05, GH #782)
 
@@ -4010,7 +4070,7 @@ decision is made, not inherited:
 | =Sugar (cubed/granulated)= | Sugar (cubed), Sugar (granulated)                    | 0.96          | merges only in 2016-17 |
 | =Malt Drinks=              | Malt Drinks (bottle), Malt Drinks (canned)           | 0.80          | merges only in 2016-17 |
 | =Macaroni/Spaghetti=       | Macaroni/Spaghetti, Macaroni, Spaghetti              | 0.27 (full wave) | merges only in 2016-17 |
-| =Millet/Sorghum=           | Millet/Sorghum, Millet, Guinea Corn/Sorghum          | 0.62          | 0.12 / 0.96 / 0.12     |
+| =Millet/Sorghum=           | Millet/Sorghum, Millet, Guinea Corn/Sorghum          | 0.62          | 0.12 / 0.96 / 0.20     |
 
 Generic =Sugar= (1987-88..2012-13) is deliberately outside the sugar group
 (its GLSS1 source label is "Sugar, candy, honey and sugarcane"), so the
@@ -4028,7 +4088,7 @@ difference #935 noted), =Cocoa Powder= with the malted drinks (2.5),
 =Bread=/=Sugar Bread= (3.5) all fail: the fine labels #935 created carry
 different loadings and stay distinct on the Aggregate axis too.
 =Goat=/=Mutton= passes every 2016-17 run but fails 2012-13 (1.08), and
-=Beer=/=Pito= fails 2012-13, 2005-06 and 1998-99 -- both stay split, which
+=Beer=/=Pito= fails 2012-13 and 2005-06 -- both stay split, which
 is also what @ligon ruled on the fine axis.  PR #937's =Fish
 (kapla/tilapia)= fails the primary (1.17) and is dropped.  =Margarine= /
 =Margarine/Butter= never co-occur (no =Butter= label exists to test
@@ -4637,6 +4697,21 @@ about 14--15 consumer items, item-grain, not household-experience-grain, and it
 maps to none of the 8 FIES items.  GLSS7 reused the 9C slot for FIES; nothing
 else in the series did.
 
+** GLSS7 Section 9C refusals and empty forms (GH #2077, 2026-12-16)
+
+All eight =s9cq1= through =s9cq8= fields in =g7sec9c.dta= use 1 for Yes,
+2 for No, 8 for Don't Know and 9 for Refused. The 14,009 forms include
+58 unknown responses, six refusals and 986 blank items. Keep the complete
+=hid= key (GH #323). The 110 trailing forms without =clust= or =nh= and
+seven other forms have no yes or no answer. Of those 117 forms, 116 are
+entirely blank. An empty score alone cannot establish that the section was
+skipped.
+
+The direct Wave keeps those forms with a missing score. Country retains
+13,892 households, including 63 with a partial score. Of those, 22 have a
+score of zero. The Wave hook gives the already mapped items and score
+nullable types before the parquet write.
+
 ** GLSS1/GLSS2 Section 9 Part A "LAND" is household-grain by design
 
 =Y09A.DAT= is strictly one row per household (1987-88: 2,644 rows / 2,644
@@ -4694,8 +4769,9 @@ files*.
 - *=pyreadstat= does not.*  Any script that reaches for =pyreadstat.read_dta=
   directly on a GLSS3/GLSS4 file gets =1.7498e100= where the answer is
   "missing", and it will pass every =notna()= / =isna()= check you write.
-- *The pandas fix is in pandas 3.0 only* (PR #59325).  =pyproject.toml= still
-  says =pandas >=2.2=.  On pandas 2.2.x, =food_acquired.Price= for 1991-92
+- *The pandas fix is in pandas 3.0 only* (PR #59325).  At the time of
+  the audit, =pyproject.toml= allowed =pandas >=2.2=.  Since commit
+  =f38bcf96c= it requires =pandas >=3.0=.  On pandas 2.2.x, =food_acquired.Price= for 1991-92
   (=S8H.DTA:s8hq14=, 9.8 % sentinel) has a mean of *1.71e99* instead of *342.6*,
   and =household_roster.MonthsAway= (=S1.DTA:s1q22=) is sentinel for *50.6 %* of
   the 20,403 roster rows.
@@ -4912,15 +4988,15 @@ Preferred Label | Food | Unit | Basis | Note=) appended to each wave's
 =categorical_mapping.org=, onto that wave's =harmonize_food= Preferred Label
 where the axis names the item (=Food=yes=), the later waves' spelling where a
 food is not on the wave's axis (=Food=own=: 1987-88 has no Bread / Pepper /
-Juice / Guinea corn / specific-oil labels; 1998-99 no Cocoyam leaves / Tomato
-paste / Snail), and an own label for non-foods -- made unique per code (=Orange [ln 771]= is
+Juice / Guinea corn / specific-oil / smoked or dried fish / evaporated milk labels; 1998-99 had no Cocoyam leaves /
+Tomato paste / Snail until GH #2376), and an own label for non-foods -- made unique per code (=Orange [ln 771]= is
 a toilet roll, =Apple [ln 812]= a wrist watch, =Sony [ln 640]= a corded
 phone, =Sony [ln 669]= a radio) wherever a non-food name is also a food
 label, recurs across blocks, or is an "OTHER (SPECIFY)" line: 80 such codes
 in 2016-17, none elsewhere.  Where the axis folds two
-price items together (Goat (fresh) + Fresh mutton -> =Goat=; Onion +
-Shallots -> =Onion=; palm wine -> =Wine=, pito -> =Beer=) both are kept and
-=Description= tells them apart.  (Three 2016-17 price-item labels -- codes
+price items together (Onion + Shallots -> =Onion=; palm wine -> =Wine=) both
+are kept and =Description= tells them apart.  Mutton and pito are foods of
+their own on the axis and in the price table (GH #2393).  (Three 2016-17 price-item labels -- codes
 309 / 326 / 348 -- carried cp1252-as-latin-1 C1 controls until 2026-10-14;
 see "=g7sec9a.dta= is a format-118 file whose strings MIX cp1252 bytes with
 ASCII" under =nonfood_expenditures=, GH #926.)  The overlap with =food_acquired().j= was
@@ -5000,6 +5076,8 @@ public-toilet fees) which =harmonize_food= must never gain, plus 17
 =Food: own= labels which by definition are not on the wave's axis.  What
 actually limits the item axis is what households PRODUCE: priced-and-produced
 =j= per wave is 19, 19, 28, 30, 39, 44.
+(Counts of September 2026.  Since GH #2376 1998-99 has no =Food: own= label: its
+Cocoyam leaves, Tomato paste and Snail are on the food axis.)
 
 ** 2005-06: asked, not distributed
 
@@ -5345,12 +5423,16 @@ labour -- more than every =plot_inputs= category combined -- and 17,309 /
 15,952 exchange man-days.  Three quarters of the spend is one cell,
 =clearing_and_land_preparation= x =male= (8,362,690 in 1987-88).
 
-*** The sentinels on Q46 are sentinels, not measurements
+*** Q46 is marked =Farm-level= on =stage= and =worker=, not imputed
 
 Q46 has neither a stage nor a worker type, but both are DECLARED INDEX LEVELS,
 and a NaN on one is deleted by the first =groupby= (Site I).  Those rows
-therefore carry =stage='unspecified'= and =worker='all'= -- the landed Niger
-='Unknown'= pattern (GH #842).  The survey did not ask; nothing is imputed.
+therefore carry =stage='Farm-level'= and =worker='Farm-level'=: exchange labour
+arrives at the household, not at a stage or a worker type.  This is the
+=Farm-level= convention below, STRUCTURAL rather than epistemic, so it is not
+Niger's =u='Unknown'= (GH #842).  Nothing is imputed.  (Corrected 2026-12-21,
+issue 1122 review: this entry used to say ='unspecified'= and ='all'=, which
+the scripts have not written since the convention landed, =ca35289b5=.)
 
 *** =source='exchange'= is not asserted to equal GhanaSPS's ='communal'=
 
@@ -5456,6 +5538,41 @@ six =input= values with =j='Farm-level'=: *322 rows / 2,477,260 cedis in
 FIXED six-row list, so a zero means the household spent nothing on that
 category) but NOT in the per-crop blocks above, where a crop is listed only
 when it had an expense.
+
+** =Area_ha= overlaps where a household intercrops (GH #1964, 2026-12-22)
+
+=crop_production.Area_ha= (1987-88, 1988-89) is CROPH Q2, "acres harvested",
+times 0.404686, per household-crop line; =intercropped= is CROPD Q13.
+Measured 2026-12-22 (cold, private root), a household's crop
+areas against =Y09A.ACRFRM= (acres farmed; 31,776 of 37,280 rows matched;
+3,106 households with a positive crop area and a positive farm): they sum to
+a median 2.00 times the farm where any line is intercropped (2,370 of 2,960
+households above it), 1.00 where none is (18 of 146).  So the areas on
+intercropped lines overlap, as they would if each crop of a mixed field
+reported the field's area: Q2 is not a crop's share.  They are seldom the
+farm area repeated, though: all of a household's areas are equal in 596 of
+4,569 households with two or more crop lines, and 860 of 37,132 such lines
+equal the farm.  The mechanism is an inference; the overlap is measured.
+The 1.00 median where nothing is intercropped is the check that =ACRFRM= is
+a fair denominator.  Sum =Area_ha= over a household's crops only with this
+in mind.
+
+The maintainer's ruling of 2026-12-22 declared =Area_ha= additive in the
+canonical =data_info.yml=, so a =labels== call sums it where a relabel puts
+two crops on one key (=lsms_library/_relabel_sum.py=).  That fits
+EthiopiaRHS, whose area is each crop's share of its plots (one 1994a
+household's sum exceeds its land, served as summed by a further ruling of
+that day; EthiopiaRHS's =CONTENTS.org=), and
+would double-count here.  It cannot happen today: no label column of
+=harmonize_food= (=Aggregate Label=, the seven wave columns, =FCT Code=)
+gives two of the 32 =agric_crop= labels one label, measured on the data (0
+groups) and pinned on the config
+(=tests/test_gh1964_relabel_sum.py::test_ghanalss_crops_map_one_to_one_under_every_label_column=).
+A crosswalk edit that buckets two GhanaLSS crops would sum their areas;
+that test fails first.  Re-checked 2026-12-22 on PR B merged with
+development =48660b937= (cold, private root): 0 groups under
+each of the 9 columns, and the same household figures (3,106 households;
+2,388 over the farm, median 1.93).
 
 ** Feature assembly drops null-key food rows separately from visit summation (2026-10-14)
 
@@ -5894,3 +6011,231 @@ Carbohydrate -17.58%, Fiber -11.63% against base (Energy -18.67% under the
 order before "Item self-valued first").  =test_ghanalss_nutrition.py= passes
 either way; =tests/test_gh1509_data_pins.py= pins the totals.  A movement,
 not a correction: no external unit weight was scored.
+
+* GLSS3 Section 4F has a schema and no observations (GH #1983, 2026-12-16)
+
+In =1991-92/Data/S4F.DTA= the Stata release 105 header declares 21
+fields and zero observations. The data offset is at EOF (1,430 bytes).
+There are no variable labels or values to examine for missing codes.
+
+=S4D.DTA=, =S4E.DTA= and =S4F.DTA= have matching storage types and
+field layouts after allowing for the section prefix. They contain 96,
+4 and 0 observations respectively. All four persons in 4E also occur
+in 4D. This is consistent with successive follow-ups, though the
+eligibility rule and reason for an empty 4F remain unconfirmed. No
+current wave source declaration uses =S4F.DTA=.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1987-88/Data/Y05B1.DAT= | =EARN= | 7,777 | =labor.Earnings= | 1987-88 | 1 |
+| =1998-99/Data/SEC8B.DTA= | =s8bq4a= | 999 | =plot_features.Area= | 1998-99 | 1 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq2= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 99,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 4 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 9,999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+| =2016-17/Data/g7sec9a.dta= | =s9aq4= | 999 | =nonfood_expenditures.Expenditure= | 2016-17 | 2 |
+
+- The =cells= column is the census row's served cells, repeated beside each
+  variable that feeds that row; it is not a per-variable count.
+- Each code is one source variable read as recorded.  None of these variables
+  carries a value label (the GLSS1-4 files carry none at all), so tier A cannot
+  reach them.  The =cells= column above is the census row's served cells, shared
+  by the variables that feed it.
+- These decodes override earlier records, quoted rather than rewritten:
+  - 2016-17 non-food: the sentinels were "measured per wave and written
+    literally" (999,999 and longer only), and "The remaining tail is SERVED, not
+    clipped ... screen them in analysis".  The 4- and 5-digit all-nine amounts of
+    =s9aq2= (spent) and =s9aq4= (own produce or gift) are now decoded.  The script
+    sums the two with =min_count=1=; in each queued cell the other term is blank,
+    so the decode serves NA.  One cell the census did not queue, =s9aq4= = 9,999
+    beside =s9aq2= = 17 (household 70969/15, item 144), is served as 17 instead of
+    10,016: the gift part becomes unknown, as for any blank component.
+  - 1987-88 =EARN= 7,777 (monthly) sits among dense neighbours (7,750, 7,800).
+    Kept decoded: the maintainer confirmed it on 2026-12-21 (ledger §6 item 10).
+- NOT decoded, served as recorded: 2016-17 =community_prices= 999 in =g7price.dta=
+  =pricea= (5 cells), =pricec= (2), =quantityb= (1) and =quantityc= (1), census
+  ranks 128 and 187.  #2161 queued them; the maintainer ruled on 2026-12-21 to serve
+  as recorded a 999 that sits inside its peers' range (GH #826: "preserve reported
+  fields").  Peers are the other readings of the same item line (=ln=) in the same
+  unit code, every reading of 999 left out; each 999 sits inside their range:
+
+  | variable | cluster | item line (=ln=) | unit | peers | min | median | max |
+  |-
+  | =pricea= | 70415, 70416, 70491 | 463 =WASHING MACHINE (TOP LOADER)= | 30 Single | 63 | 650 | 1,140 | 2,350 |
+  | =pricea= | 70416 | 673 =SUMSUNG= | 30 Single | 40 | 960 | 1,200 | 1,800 |
+  | =pricea= | 70261 | 675 =OTHER (SPECIFY)=, brand =AKAI= | 24 Piece | 4 | 600 | 2,200 | 3,500 |
+  | =pricec= | 70418, 70456 | 674 =HISENSE= | 30 Single | 26 | 750 | 1,125 | 1,700 |
+  | =quantityb= | 70600 | 53 =COW LEG IMPORTED= | 74 Gram | 48 | 269 | 1,000 | 2,168 |
+  | =quantityc= | 70943 | 81 =HERRINGS -SMOKED= | 74 Gram | 852 | 2.5 | 217 | 10,003 |
+
+  The =AKAI= reading's peers are four readings of an "other (specify)" line,
+  which may name different goods; the range is weak evidence there.  The two
+  gram weights are 999 g at GH¢ 20 and GH¢ 30.  =_/missing_codes.yml= has no
+  record for "not decoded", so the reason is in a comment there and in #2161's
+  residual.
+  - 1998-99 =s8bq4a= 999 is one farm's area in hectares (the next hectare value is
+    110).
+- NOT decoded: =labor.Occupation= 99 (1987-88, 1988-89; 467 and 547 cells).
+  Occupation is served as a raw classification code ("RAW CODES ... no standard
+  is asserted"), and 99 reads as a category of an ISCO-68-like list
+  ("labourers n.e.c."), not a value.  The maintainer confirmed it as an
+  exception on 2026-12-21 (GH #2161's residual).
+- NOT decoded: =nutrition= values and the 1998-99 8H farmgate value (1.8 kg x
+  555 = 999, rank 226) are computed, with no source cell.
+
+* GLSS7 Section 8B has an unlabelled 9,999-acre report (GH #1983, #2070, 2026-12-16)
+
+For 2016-17, =s8bq4a= reports farm size and =s8bq4b= supplies the
+unit. Among 11,207 reported sizes, 99, 999 and 9,999 each occur once
+with unit =Acres=. The last is the sole size at or above 9,000 and
+has zero for the hypothetical sale value in =s8bq7=. The seven longer
+repeated-nine amounts in that value field, noted above, occur on
+different records. No value label establishes that 9,999 means missing
+in the size field.
+
+The Ghana conversion of 0.404694 hectares per acre (#879) carries
+9,999 through to 4,046.54 hectares on Wave, Country and Feature. That
+is 9.80% of the unweighted 41,305.57 hectares delivered for the wave.
+The area diagnostic flags 15 rows. The 9,999-acre entry is 999.9
+times the 90th percentile of 4.04694 hectares. The 999-acre entry is
+99.9 times it, just below the 100-fold warning threshold. Neither
+the warning nor its absence settles how to interpret the response.
+
+* 2026-12-21 -- Crop sale prices in Metrology: the majority dimension (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): no sale
+lacks a =Unit_sold= with a harvest unit to borrow (22 have neither). The majority rule names
+kg for =Beans and Peas= =unknown_condition=, whose sized sales stated both a mass and a
+volume: 530 sales, so priced sales go 13,053 -> 13,576 and admitted 12,910 -> 13,426.
+Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-23 -- GLSS4 Section 9B: the file's food codes are not the form's (GH #2376)
+
+=1998-99/Data/SEC9B.DTA= (food purchases) does not use the numbers printed on the
+household questionnaire.  The two agree up to 069.  Then:
+
+| =fdexpcd= in the file | item                                                          |
+|-----------------------+---------------------------------------------------------------|
+| 070                   | sweetened tinned milk, which the questionnaire does not print |
+| 071-108               | the questionnaire's 070-107, one higher (smoked fish is 072)  |
+| 109-125               | the 17 meat and vegetable items the questionnaire leaves out  |
+
+109 beef, 110 goat, 111 mutton, 112 pork, 113 bushmeat, 114 snail, 115 corned beef,
+116 other meat, 117 cocoyam leaves, 118 garden eggs, 119 okro, 120 onions and
+shallots, 121 green pepper, 122 tomato, 123 other vegetables, 124 tomato puree,
+125 other canned vegetables.  The printed form skips 043-059, where GLSS3 has these
+items, and GLSS4 does not keep GLSS3's order.
+
+*Sources.*  The Data User Guide's =FDEXPCD= list (p. 159) has 070 "Milk tinned
+(Sweetened)" to 081 Salt, and stops there.  For the rest it is Table A9.14 of the
+GLSS4 Report (pp. 160-162), which prints six figures of average yearly cash spending
+per named item (household and per person; urban, rural, Ghana).  GSS's own yearly
+file =EXP10.DTA=, weighted with =POV_GH.DTA=, gives all six for every code it holds
+(1-42, 60-105, 109-125), one code to one name.  Tobacco, 106-108, is in =EXP9.DTA=
+and matches the same way.  One printed figure of 648 disagrees: avocado, urban
+household, 4,961 against 4,693.  *Do not use the table's printed code column*: it
+follows the questionnaire and prints 079 twice.
+=tests/test_ghanalss_1998_food_codes.py= repeats the household comparison for every code from 070 to 125.
+
+*What was wrong.*  =Code_9b= followed the questionnaire, so every label from 070 to
+107 was one item off, and the script dropped 108-125 without a word: 14.7% of the
+money in the section.  A code without a label now stops the build
+(=ghanalss.decode_food_codes=), as 2005-06 already did.  No code lacks one today.
+
+*Choices.*  Bushmeat is =Other Meat=, as in 1991-92.  Tinned milk is two foods (@ligon,
+2026-12-23), as in 2005-06 and later.  Unsweetened, code 069 in 1991-92 and 1998-99, is
+=Milk (evaporated)=, and so is the price survey's "Evaporated milk (Ideal)" of those years.
+Sweetened, 070 in 1998-99, is =Milk (tinned, condensed/unsweetened)=, the name of 2005-06's
+"tinned milk (condensed)".  Despite its name, that food is now condensed or sweetened milk:
+070 in 1998-99, 48 in 2005-06 and 2012-13, 401 and 402 in 2016-17 (402 is "other tinned
+milk").  1987-88 and 1988-89 have one code for all milk; their price survey's "Evaporated
+milk IDEAL" is served as =Milk=.
+
+*Not affected.*  Section 8H (own production) has its own code list, =Code_8h=, which
+agrees with the questionnaire and the guide.  The price survey has its own list too.
+Section 9C (=SEC9C.DTA=, not served) uses the file's numbering: sugar is 079.
+
+*Checked against other years.*  With these labels the share of households buying each
+item is close to 1991-92's: smoked fish 85% and 91%, crustaceans 10% and 8%, tomato
+83% and 81%, onions 91% and 85%, beef 45% and 47%.  Section 9B has no quantities or
+prices, so prices cannot be compared.
+
+=labels='1991-92'= has no name for condensed milk, so those rows keep their usual name in
+every year: 602 in 1998-99, 411 in 2005-06, 864 in 2012-13 and 67 in 2016-17.  Before the
+split those of 2005-06 and later read "Milk (tinned, unsweetened)".
+
+*Palm oil.*  =Code_8h= 21 "Palm Oil" was palm kernel oil here and in 1991-92.  Corrected
+under GH #2393, below.
+
+*Typing slips.*  Some amounts among codes 108-125 look like typing errors: 7 of 116,099, each
+at least 300 times the item's median, add up to 16.4 of the 152.4 million cedis gained.
+They are served as recorded, like the 19 in the older codes.  The quantity warning only
+counts such rows; =quantity_reports()= lists them, all seven included.
+
+*Aggregate groups.*  =ghana_gate.py= was run again on 1998-99 purchases (2026-12-23); its
+older results had soft drinks as Beer and palm wine as Pito.  Beer/Pito goes from 1.51 to
+0.20 and passes this year, Goat/Mutton can now be tested and passes (0.46),
+Millet/Sorghum still passes (0.20) and palm oil/shea butter still fails (4.14).  The two
+tinned milks fail (1.04), as in 2005-06 and 2012-13.  No group changes, because Beer/Pito
+and Goat/Mutton fail other years.
+
+* 2026-12-24 -- One name for palm oil, mutton and pito (GH #2393)
+
+*Own-produced palm oil.*  Section 8H of GLSS3 (=G3QPartB.pdf=, p. 10) and GLSS4 (household
+questionnaire, p. 70) prints "Palm oil", 021, and no palm kernel oil.  Both waves served it
+as =Oil (palm kernel)=.  It is now =Oil (palm)=: 4,718 rows in 1991-92, and 1,654 rows worth
+2.36 million old cedis in 1998-99.  The forms do not say "red".  Later waves ask about both
+oils, and there 93% to 97% of the own-production rows are palm oil.  Prices do not help: the
+market price of a beer bottle was the same for both oils.
+
+No total moves in =food_acquired= or =food_expenditures=.  One estimate for the weight of a
+unit of palm oil now also uses these rows, so own-produced palm oil in kilograms changes a
+little in four waves: 483 to 564 kg in 1991-92, 765 to 855 in 1998-99, 1,766 to 1,733 in
+2005-06 and 2,187 to 1,971 in 2012-13.  No other food's factor moves.
+
+*Nutrition.*  In 1991-92 and 1998-99 these rows now use the food table's red palm oil, which
+is rich in vitamin A, and not palm kernel oil, which has none.  The waves' vitamin A rises
+by 65% and 61%, and vitamin E by 6% and 7%.  Iron falls by 1.3%; energy moves by at most
+0.15%.  In 2005-06 and 2012-13 only the kilograms move: vitamin A falls by 0.9% and 4.5%.
+
+*Market prices.*  The price tables put mutton under =Goat= and pito under =Beer= (=Wine= in
+2012-13).  Both have their own name now, as in =food_acquired=, and so does red palm oil,
+=Oil (palm)=.  The 1991-92 item numbers of goat (38), mutton (39) and pito (61) are inferred
+from the 1998-99 form, as for the whole of that list; goat and mutton have the same median
+price there, so prices cannot confirm which is which.  =obs= is renumbered for goat, mutton,
+beer, pito and wine; the 1,380 palm oil prices keep theirs.
+
+*Every other price item* now takes the name its food has in =food_acquired=, through
+=ghanalss.to_country_food_labels= (=_/glss_prices.py=).  The org tables still name an item in
+the wave's own words.  39,658 of 660,168 prices change name, no price is lost, and =obs= is
+renumbered where two items now share a name.  173,899 more household purchases find a price
+of their food in their own cluster and round: 1,822,179, from 1,648,280 of 4,508,382.  In
+2005-06 none can, as no prices were released.
+
+Cases decided one by one:
+- 1987-88 and 1988-89 price smoked herring, dried tilapia and a tin of evaporated milk.  The
+  household list has one item for all fish and one for "milk or milk powder".  The prices are
+  =Fish (smoked)=, =Fish (dried)= and =Milk (evaporated)=, and join no food of those waves.
+- 2016-17 "LIVE CHICKEN (BROILER)" is =Chicken (live)=, with the other live birds.  The food
+  =Chicken= of that wave is a whole dressed broiler.
+- 1998-99 "Guinea corn" and "Sorghum" are both =Guinea Corn/Sorghum=, as in the household
+  data.  In 2012-13 and 2016-17 baby milk stays with =Milk (powder)=, for the same reason.
+- 1991-92 and 1998-99 =Chocolate= is chocolate drink (Milo, Bournvita), in both tables.  In
+  2012-13 it is a chocolate bar.
+=Description= holds the form's own item name.

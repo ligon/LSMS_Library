@@ -3,6 +3,9 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 from lsms_library.ehcvm import (
     coping_autre_rank_key as _coping_autre_rank_key,
@@ -84,6 +87,22 @@ def Age(value):
     return result
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    if pd.isna(stated):
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2021)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''Members only, with Age from the stated years, else the birth date.
 
@@ -101,13 +120,7 @@ def household_roster(df):
     # 2018-19's, so the concat does not widen that wave's column.
     df['MonthsSpent'] = df['MonthsSpent'].astype('int64')
 
-    def age(row):
-        stated, d, m, y = row['Age']
-        result = tools.age_handler(age=None if pd.isna(stated) else stated, d=d, m=m, y=y,
-                                   interview_date=row['interview_date'], interview_year=2021)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df['Age'] = df.apply(age, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     return df.drop(columns=['interview_date', 'StillMember'])
 
 
@@ -171,6 +184,21 @@ def inputs_shocks_code25_rank(wave='2021-22'):
     return _inputs_coping_autre_rank('Benin', wave)
 
 
+from pathlib import Path as _ShockPath  # noqa: E402
+# GH #1958 (GH #1917's rule): one row per experienced shock.  The occurrence rule
+# is the country's (``../../_/benin_shocks.py``), loaded by path as Niger's,
+# Burkina Faso's and Mali's wave hooks load theirs.
+import lsms_library._formatting_leaf as _formatting_leaf  # noqa: E402
+_experienced_shocks = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'experienced_shocks')
+# Marks a row whose coping grid was answered, before the grid becomes the
+# positions (NA on a row that chose nothing): membership evidence only.
+_mark_coping_grid = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'benin_shocks.py',
+    'mark_coping_grid')
+
+
 def shocks(df):
     '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non.
 
@@ -178,7 +206,13 @@ def shocks(df):
     the file.  It takes the rank no other strategy holds, as Niger's hook after GH #1556:
     ranks are otherwise gapless, and Burkina, which keeps the raw rank, shows 25 always
     filling the next one.  34 rows choose it here, 13 of them beside another strategy.
+
+    Then the GH #1917 occurrence rule (GH #1958): every shock the household reported
+    is a row, with Experienced, Month and Year.  The grid is marked first: a grid
+    answered with nothing chosen has no position, yet it is a follow-up (ruling
+    2026-12-11, item 4).
     '''
+    df = _mark_coping_grid(df)
     cope_cols = [c for c in df.columns if c.startswith('Cope')]
 
     how_coped = {0: [], 1: [], 2: []}
@@ -217,7 +251,7 @@ def shocks(df):
     df['HowCoped1'] = how_coped[1]
     df['HowCoped2'] = how_coped[2]
     df['Derivation'] = pd.array(derivation, dtype='string')
-    return df.drop(columns=cope_cols)
+    return _experienced_shocks(df.drop(columns=cope_cols))
 
 
 FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',
@@ -229,6 +263,7 @@ def food_security(df):
     items = df[FIES_ITEMS].apply(lambda c: c.map({True: 1, False: 0}))
     score = items.sum(axis=1, skipna=True).where(~items.isna().all(axis=1), other=np.nan)
     df = df.copy()
+    df[items.columns] = items.astype('boolean')
     df['FIES_score'] = score.astype('Int64')
     return df
 
@@ -288,6 +323,40 @@ def plot_ids(frame, field, parcel):
     '''`{field}_{parcel}`: the spelling of plot_features' plot_id.'''
     return (frame[field].apply(tools.format_id).astype('string') + '_'
             + frame[parcel].apply(tools.format_id).astype('string'))
+
+
+
+# GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
+# whose own 16A.24 amounts include the code 98 is served unknown (the shared rule,
+# lsms_library.ehcvm.derive_unknown_manure_total; Benin::plot_inputs::organic-total-98-unknown).
+from lsms_library.ehcvm import (  # noqa: E402
+    unknown_manure_total_inputs as _unknown_manure_total_inputs,
+)
+
+#: No line of this wave is unknown by name (GH #2343).
+UNKNOWN_MANURE_TOTAL_EXCEPTIONS = ()
+
+
+def inputs_unknown_manure_total(wave='2021-22'):
+    '''Registry `inputs`: each organic total served unknown, as released, at (t, i, input).'''
+    from pathlib import Path
+
+    from lsms_library.paths import countries_root
+    here = Path(countries_root()) / 'Benin'
+    data = here / wave / 'Data'
+    codes = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=False)
+    labels = tools.get_dataframe(str(data / 's16b_me_ben2021.dta'), convert_categoricals=True)
+    s16a = tools.get_dataframe(str(data / 's16a_me_ben2021.dta'), convert_categoricals=False)
+    applied = (codes['s16bq02'] == 1).to_numpy()
+    codes, labels = codes[applied].copy(), labels[applied]
+    table = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(here / wave / '_'), str(here / '_')], **{'Preferred Label': 'Preferred Label'})
+    codes['i'] = household_ids(codes).astype('string').to_numpy()
+    codes['input'] = (labels['s16bq01'].astype('string').str.strip().map(table)
+                      .astype('string').to_numpy())
+    return _unknown_manure_total_inputs(codes, s16a, wave,
+                                        exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
 
 
 def members(frame):
@@ -362,7 +431,7 @@ def sale_records(wave):
     once per harvest line (627 exact repeats, compared on the codes).'''
     from pathlib import Path
 
-    from lsms_library.ehcvm import hh_crop_records
+    from lsms_library.ehcvm import CODED_OPERAND, hh_crop_records
     from lsms_library.paths import countries_root
     path = str(Path(countries_root()) / 'Benin' / wave / 'Data' / 's16d_me_ben2021.dta')
     codes = tools.get_dataframe(path, convert_categoricals=False)
@@ -373,7 +442,27 @@ def sale_records(wave):
     out['t'] = wave
     out['i'] = household_ids(codes.loc[kept]).astype('string').values
     out['crop'] = crop_labels(codes.loc[kept, 's16dq01']).values
+    out[CODED_OPERAND] = coded_operands(path).reindex(kept, fill_value=False).to_numpy(dtype=bool)
     return out
+
+
+def coded_operands(path):
+    '''True on an s16d record one of whose disposition quantities (<var>a) holds a
+    missing-value code that the read decodes (Benin/_/missing_codes.yml: s16dq02a and
+    s16dq05a = 9999).  Its (i, crop) gets no harvest-from-dispositions total
+    (maintainer ruling 2026-12-21, GH #2161).  Judged on the stored values, so the
+    served build and a native read (derivation_inputs) mark the same records.'''
+    from lsms_library import missing_codes
+    from lsms_library.ehcvm import DISPOSITIONS
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    coded = pd.Series(False, index=native.index)
+    where = missing_codes.locate(path)
+    mask = missing_codes.decode(native, *where)[1] if where else None
+    if mask is not None:
+        operands = [f'{var}a' for var in DISPOSITIONS if f'{var}a' in mask.columns]
+        if operands:
+            coded = mask[operands].any(axis=1).reindex(native.index, fill_value=False)
+    return coded
 
 
 def unit_labels(series):
@@ -387,11 +476,13 @@ def unit_labels(series):
 
 def dispositions(records):
     '''s16d, one row per (i, crop), with its dispositions on the served unit labels.'''
-    from lsms_library.ehcvm import DISPOSITIONS
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS
     out = pd.DataFrame({'i': records['i'].values, 'crop': records['crop'].values})
     for var in DISPOSITIONS:
         out[f'{var}a'] = pd.to_numeric(records[f'{var}a'], errors='coerce').values
         out[f'{var}b'] = unit_labels(records[f'{var}b']).values
+    if CODED_OPERAND in records.columns:
+        out[CODED_OPERAND] = records[CODED_OPERAND].to_numpy(dtype=bool)
     return out
 
 
@@ -429,4 +520,59 @@ def inputs_harvest_from_dispositions(wave):
     totals = harvest_totals(lines, dispositions(records))
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     out = records[records.set_index(['i', 'crop']).index.isin(totals.index)]
+    return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])
+
+
+def _decoded(frame, path, columns):
+    '''``frame`` with each of ``columns`` NA where the read decodes a missing-value code, as
+    the build reads the file (_/missing_codes.yml), also inside ``derivation_inputs``, whose
+    reads are native (``missing_codes.native``).  ``frame`` is indexed by the file's row
+    labels.  On a frame the read already decoded it changes nothing.'''
+    from lsms_library import missing_codes
+    where = missing_codes.locate(path)
+    if where is None:
+        return frame
+    native = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    mask = missing_codes.decode(native, *where)[1]
+    if mask is None:
+        return frame
+    out = frame.copy()
+    for col in columns:
+        if col in mask.columns:
+            hit = mask[col].reindex(out.index, fill_value=False).to_numpy(dtype=bool)
+            out[col] = out[col].mask(hit)
+    return out
+
+
+def refused_harvest_pairs(wave):
+    '''The (i, crop) pairs whose harvest-from-dispositions total ``ehcvm.harvest_totals``
+    refuses for a decoded operand (maintainer ruling 2026-12-21, GH #2161): every other
+    rule keeps them, so they are in its result without the ``coded_operand`` column and
+    not with it.  On the values the build reads, decoded: read natively, a 9999 would be
+    a positive disposition, and a pair whose only one it was would count as refused.'''
+    from pathlib import Path
+
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS, harvest_totals
+    from lsms_library.paths import countries_root
+    data = Path(countries_root()) / 'Benin' / wave / 'Data'
+    harvest = _decoded(_raw_crop_file(wave, 's16c_me_ben2021.dta', 's16cq04'),
+                       str(data / 's16c_me_ben2021.dta'), ['s16cq16a'])
+    records = _decoded(sale_records(wave), str(data / 's16d_me_ben2021.dta'),
+                       [f'{var}a' for var in DISPOSITIONS])
+    lines = harvest.assign(Quantity=pd.to_numeric(harvest['s16cq16a'], errors='coerce'),
+                           finished=harvest['s16cq11'])
+    flagged = dispositions(records)
+    kept = harvest_totals(lines, flagged.drop(columns=CODED_OPERAND)).index
+    return kept.difference(harvest_totals(lines, flagged).index)
+
+
+def inputs_harvest_from_dispositions_refused(wave):
+    '''Registry `inputs` of the deletion entry: the s16d records of the refused pairs as
+    recorded (the decoded operand reads as its stored code), at (t, i, crop).  Empty when
+    no pair is refused, as in 2021-22 (2 records with a decoded operand, 0 refused).'''
+    from lsms_library.ehcvm import DISPOSITIONS
+    refused = refused_harvest_pairs(wave)
+    records = sale_records(wave)
+    raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    out = records[records.set_index(['i', 'crop']).index.isin(refused)]
     return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])

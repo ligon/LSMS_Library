@@ -47,7 +47,8 @@ consistent. Heterogeneity blocks it (and naive registration can make it worse):
   **The plot axis is `plot_id`** (@ligon, 2026-09-10) — the spelling used by
   `plot_features` — and `plot` is the alias, not the target. Read the current
   full shapes from `index_info`: crop, labor and input registrations also keep
-  `production_obs`, `labor_obs` and `input_obs`, respectively. Labor keeps
+  `production_obs`, `labor_obs` and `input_obs`, respectively (and `plantings`
+  keeps `planting_obs`). Labor keeps
   `stage` and `worker`; inputs keep `u` and `season`, so registration preserves
   those distinctions. Every `transformations.py` plot-grain transform (`harvest_kg`,
   `nitrogen_kg`, `seed_kg`, `yield_kg`, `fertilizer_rate`) EMITS `plot_id`
@@ -95,8 +96,10 @@ collapses via `first()`. Before trusting it:
   `g.groupby(keys)[measures].nunique().max(axis=1) > 1`.
 - For ADDITIVE measures it must SUM, not `first()`: GhanaLSS `food_acquired` has ~12
   per-visit recall rows (summed per CONTENTS.org); `first()` kept only 48% of Quantity.
-  Fix sums Quantity/Expenditure and recomputes `Price = Expenditure/Quantity` (price is
-  per-unit, NOT additive). See `_ADDITIVE_MEASURE_COLUMNS` / `_collapse_duplicate_index`.
+  Fix sums Quantity/Expenditure. Price is per-unit, NOT additive: a summed row's `Price`
+  is blank and a row that stood alone keeps its recorded `Price` (ruling Q-2104 (c),
+  2026-12-20; it used to be recomputed as `Expenditure/Quantity` on every row). See
+  `_ADDITIVE_MEASURE_COLUMNS` / `_collapse_duplicate_index`.
 - Dates / non-additive columns have no right sum — decide and document (interview_date
   keeps one household date; per-visit detail stays on `Country(...)`).
 

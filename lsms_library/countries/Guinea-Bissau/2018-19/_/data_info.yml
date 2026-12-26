@@ -39,6 +39,22 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_gnb2018.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
 cluster_features:
     dfs:
         - df_main
@@ -267,6 +283,15 @@ shocks:
         Cope23: s14q05__23
         Cope24: s14q05__24
         Cope25: s14q05__25
+        # GH #1958 (GH #1917's rule): every shock the household reported is a row.
+        # s14q02 is the occurrence answer, s14q03 the severity rank; effects and coping
+        # follow the ranked shocks only.  The rule is ../../_/guinea_bissau_shocks.py.
+        Experienced: s14q02
+        Rank: s14q03
+        # Read only as membership evidence (GH #1917, ruling 2026-12-11 item 4):
+        # 14.04d, the cheptel in both vagues despite its stale variable label (GH #1561),
+        # is asked only of the three ranked shocks and not served.
+        _fu_livestock: s14q04d
 
 assets:
     file: s12_me_gnb2018.dta
