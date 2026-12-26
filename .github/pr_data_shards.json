@@ -297,6 +297,7 @@
   "tests/test_gh1917_uganda_shocks_occurrence.py": 13,
   "tests/test_gh1935_rebuild_destination_scope.py": 22,
   "tests/test_gh1957_malawi_tanzania_shocks.py": 20,
+  "tests/test_gh1958_civ_shock_keys_settled.py": 120,
   "tests/test_gh1958_civ_shocks_occurrence.py": 36,
   "tests/test_gh1958_ehcvm_shocks_occurrence.py": 301,
   "tests/test_gh1959_ethiopia_unit_facts.py": 75,

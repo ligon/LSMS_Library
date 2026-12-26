@@ -959,3 +959,102 @@ CotedIvoire::household_roster::code-7-undecided:
     42, 4, 8 and 5 people by wave (tests/test_civ_relationship_codes.py).
   contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
   since: '2026-12-24'
+
+# 2021-22 shocks: this file's damaged keys, settled as ruled on 2026-12-20 (ledger
+# sweep-ehcvm-b-20261220.md §6 Q1 option (b); DECISIONS.org G11, Q1b option (i)).
+# Three DELETIONS (rows: 0): each drops survey rows and constructs no value, so no
+# served row carries the key. Inputs include the zero-based s14b source row.
+# Cover_vague is s00_me_civ2021.vague for the matching household. The
+# third is a deletion and not a derivation because the row it keeps is an unaltered
+# survey row: stamping it would mark survey answers as constructed, and core's own
+# collapse, whose selector it uses, stamps nothing on the row it selects.
+CotedIvoire::shocks::keyless-row-dropped:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    A row of s14b_me_civ2021.dta with no household (grappe or menage blank, so
+    no `i`) or no shock (s14bq01 blank) is dropped before the GH #1917 rule
+    runs.  The file's s14b has 1,408 rows with no menage; the rule would refuse
+    the unfollowed reported shocks among them (no complete (i, Shock) key), and
+    core's collapse deleted the followed-up ones as NaN keys.
+  function: lsms_library.countries.CotedIvoire.2021-22._.mapping:settle_shock_keys
+  inputs: lsms_library.countries.CotedIvoire.2021-22._.mapping:inputs_shock_keyless
+  raw_variables: [grappe, menage, s14bq01, s14bq02, s14bq03, s14bq04a, s14bq04b,
+                  s14bq04c, s14bq04d, s14bq04e, s14bq04f, s14bq05_autre, vague]
+  assumptions:
+    - text: >-
+        a row with no household cannot be served: the shocks table is keyed on
+        the household, and nothing else in the row names it.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-12-20 (ledger sweep-ehcvm-b-20261220.md §6 Q1, option (b):
+        "drop the key-less rows, counted").
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks 2021-22: the damaged keys settled as ruled (GH #1958)"'
+  since: '2026-12-20'
+
+CotedIvoire::shocks::repeated-block-off-cover-vague-dropped:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    168 households carry their 22-row shock block more than once.  In such a
+    household, a row whose `vague` is not the household's vague on the cover
+    (s00_me_civ2021.dta) is dropped where a row of the same household that
+    carries the cover's vague holds its (household, shock) key.  Where every
+    row carries the cover's vague, none does, or the household has no cover
+    row, the tie-break cannot decide and drops nothing; the third step
+    (repeated-key-less-complete-row-dropped) settles what is left.  A row off
+    the cover's vague whose key no agreeing row holds is kept.
+  function: lsms_library.countries.CotedIvoire.2021-22._.mapping:settle_shock_keys
+  inputs: lsms_library.countries.CotedIvoire.2021-22._.mapping:inputs_shock_off_cover
+  raw_variables: [grappe, menage, vague, Cover_vague, s14bq01, s14bq02, s14bq03, s14bq04a,
+                  s14bq04b, s14bq04c, s14bq04d, s14bq04e, s14bq04f, s14bq05_autre]
+  assumptions:
+    - text: >-
+        of a household's repeated blocks, the one filed under the vague of the
+        household's interview (the cover) is the household's own.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-12-20 (ledger sweep-ehcvm-b-20261220.md §6 Q1, option (b):
+        "where a household's block repeats, keep the block whose vague agrees
+        with the household's cover").  The cover is clean: 13,693 households,
+        one vague each, 1 or 2 (probe ehb-probe-civ-hh, 2026-12-20).
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks 2021-22: the damaged keys settled as ruled (GH #1958)"'
+  since: '2026-12-20'
+
+CotedIvoire::shocks::repeated-key-less-complete-row-dropped:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    After the two steps above, the hook places the coping positions and runs
+    the GH #1917 rule with each row kept apart.  A (household, shock) key the
+    rule serves on more than one row keeps its most complete served row:
+    country.most_complete_row over the served columns (the Affected* effects,
+    HowCoped0..2, Experienced, Rank, Year, Month; Derivation
+    excluded), a tie going to the first row in file order -- the selection
+    core's own collapse makes.  The other served rows of the key are dropped.
+    A row the rule does not serve (every column NA) on a key another row holds
+    is dropped too: it carries no served value.
+  function: lsms_library.countries.CotedIvoire.2021-22._.mapping:settle_shock_keys
+  inputs: lsms_library.countries.CotedIvoire.2021-22._.mapping:inputs_shock_less_complete
+  raw_variables: [grappe, menage, s14bq01, s14bq02, s14bq03, s14bq04a, s14bq04b,
+                  s14bq04c, s14bq04e, s14bq04f, s14bq05__1, s14bq05__2,
+                  s14bq05__3, s14bq05__4, s14bq05__5, s14bq05__6, s14bq05__7,
+                  s14bq05__8, s14bq05__9, s14bq05__10, s14bq05__11, s14bq05__12,
+                  s14bq05__13, s14bq05__14, s14bq05__15, s14bq05__16,
+                  s14bq05__17, s14bq05__18, s14bq05__19, s14bq05__20,
+                  s14bq05__21, s14bq05__22, s14bq05__23, s14bq05__24,
+                  s14bq05__25, s14bq05__26]
+  assumptions:
+    - text: >-
+        of a key's rows, the one recording the most answers is the household's
+        own; nothing in the file says which it is, and the rows differ in the
+        shock's date and in the effect and coping answers.
+      basis: modelling-choice
+      evidence: >-
+        ruling 2026-12-20 (DECISIONS.org G11, EHCVM-B Q1b option (i): "most
+        complete row for the keys the vague tie-break leaves undecided;
+        registered and counted").  The same selector serves every collapsed
+        key in core (GH #871); the 23 followed-up keys this file repeated were
+        already served that way before the ruling.
+  contents: 'CotedIvoire/_/CONTENTS.org, "2026-12-20 -- shocks 2021-22: the damaged keys settled as ruled (GH #1958)"'
+  since: '2026-12-20'

@@ -214,12 +214,16 @@ assets:
 shocks:
     # s14a is the COVID-19 module; s14b is the module 2018-19 called s14.  The coping
     # columns hold ranks here, not 2018-19's indicators, except Cope25: see mapping.shocks.
-    # The hook serves the rows with a follow-up only: the instrument asks follow-ups only
-    # of the last 12 months, so 7,588 of 15,473 reported shocks have one.  2018-19 serves
-    # all 15,762 of its reported shocks (GH #1958), so a cross-wave incidence reads as a
-    # false fall.  This file's keys are damaged, and the GH #1917 rule refuses the rows it
-    # would add: _/CONTENTS.org, "2021-22 wired" and the GH #1958 entry.
+    # This file's keys are damaged (_/CONTENTS.org, "2021-22 wired" and the GH #1958
+    # entry).  The hook settles them as ruled on 2026-12-20 (mapping.settle_shock_keys:
+    # key-less rows dropped, a repeated block keeps the rows whose `vague` agrees with the
+    # cover s00_me_civ2021.dta, a key still repeated keeps its most complete row), then
+    # serves every reported shock under the GH #1917 rule, as 2018-19 does.
     file: s14b_me_civ2021.dta
+    # The hook uses this file to resolve repeated blocks. Track its
+    # sidecar even though the survey answers come from section 14b.
+    shock_cover:
+        file: s00_me_civ2021.dta
     idxvars:
         i:
             - grappe
@@ -295,7 +299,6 @@ shocks:
         # GH #1958 (GH #1917's rule): s14bq02 is the occurrence answer, an UNLABELLED 0/1,
         # and s14bq03 (one YYYY-MM-DD string) the date of the shock; effects and coping
         # follow only shocks of the last 12 months.  The rule is ../../_/cotedivoire_shocks.py.
-        # It runs on the followed-up rows only, until the key question is ruled (mapping.shocks).
         Experienced:
             - s14bq02
             # Unlabelled in the release: 1 on all 7,588 followed-up rows (yes), 0 otherwise.
@@ -308,6 +311,9 @@ shocks:
         # asked only of a shock of the last 12 months and not served.
         _fu_livestock: s14bq04d
         _fu_coping_other: s14bq05_autre
+        # The row's own `vague`, read only to settle a repeated block (mapping.shocks drops
+        # it): 21 followed-up rows hold 3, 4, 7, 8, 107 or 343.
+        _vague: vague
 
 housing:
     # The section shifted by one: roof and floor are s11q19 and s11q20 here,

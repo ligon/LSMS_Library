@@ -11,6 +11,7 @@ import lsms_library.local_tools as tools
 from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 
 from lsms_library.ehcvm import (
+    _normalise_index_as_served,
     derivation_key as _derivation_key,
     derive_region_milieu_stratum as _derive_region_milieu_stratum,
     food_acquired_ehcvm as _food_acquired_ehcvm,
@@ -157,8 +158,6 @@ COPING_LABELS = {
     26: "Aucune stratégie",
 }
 
-AFFECTED = ['AffectedIncome', 'AffectedAssets', 'AffectedProduction', 'AffectedConsumption']
-
 _RANK = {'Première stratégie': 0, 'Deuxième strategie': 1, 'Troisième stratégie': 2}
 
 
@@ -190,62 +189,402 @@ _experienced_shocks = _formatting_leaf.load_callable(
 _mark_coping_grid = _formatting_leaf.load_callable(
     _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
     'mark_coping_grid')
+from lsms_library.shock_events import ShockMembershipError  # noqa: E402
 
 
-def shocks(df):
-    '''HowCoped0..2 by the survey's own rank: s14bq05__N holds a rank label or Non,
-    where 2018-19's s14q05__N held an indicator.
+# --- shocks: settling this file's damaged keys (GH #1958; ruled 2026-12-20) ----------------
+#
+# The rulings (maintainer, 2026-12-20; ledger sweep-ehcvm-b-20261220.md §6 Q1 option (b),
+# then DECISIONS.org G11, Q1b option (i)): drop the rows with no key, counted; where a
+# household's 22-row block repeats, keep the block whose `vague` agrees with the household's
+# cover; where a served (household, shock) key is still on several rows, keep its most
+# complete row (`country.most_complete_row`, scored over the served columns, as core's own
+# collapse would score it).  Then serve the GH #1917 rule.  Each step deletes survey rows and
+# constructs no value, so each is a registered DELETION (`rows: 0`, no served row carries the
+# key) in ../../_/derivations.yml, whose `inputs` return the deleted rows as filed.
 
-    Column 25, "Autre strategie", is the exception: 25 of the 26 columns carry the
-    `strategie` label set and this one `nonoui`, so it says Oui with no rank.  It
-    takes the least rank no ranked strategy holds (`ehcvm.derive_coping_autre_rank`,
-    GH #1731), which is the first empty slot; a fourth strategy has no slot.  Beside
-    a ranked strategy the position is inferred and the row carries
-    `CotedIvoire::shocks::code25-rank-inferred`; alone it is the household's only
-    answer and carries no key.  In the release all 15 of its rows name no other
-    strategy, so no row carries the key.  Each ranked strategy keeps its own slot,
-    as before.
+#: Registry keys of the three deletions.
+KEY_SHOCK_KEYLESS = 'CotedIvoire::shocks::keyless-row-dropped'
+KEY_SHOCK_OFF_COVER = 'CotedIvoire::shocks::repeated-block-off-cover-vague-dropped'
+KEY_SHOCK_LESS_COMPLETE = 'CotedIvoire::shocks::repeated-key-less-complete-row-dropped'
 
-    Then the GH #1917 occurrence rule (GH #1958), on the followed-up rows ONLY: they
-    gain Experienced, Month and Year, and no row is added.  The rows this file
-    reports with no follow-up (7,885) stay unserved, because its keys are damaged and
-    the rule refuses them (31 with no complete (i, Shock) key, 66 sharing a key with
-    another reported shock): _/CONTENTS.org, GH #1958 entry.  The grid is marked
-    first: a grid answered with nothing chosen has no position, yet it is a follow-up
-    (ruling 2026-12-11, item 4).
-    '''
-    # Only a row with follow-ups is served: the framework would drop the rest anyway, and
-    # with them gone the grain audit counts this file's real collisions, not empty rows.
-    # Kept under GH #1958 until the key question is ruled (see the docstring).
-    df = df[df[AFFECTED].notna().any(axis=1)].copy()
+#: The household cover, whose `vague` the repeated-block tie-break reads (read only when a
+#: household's block repeats).
+SHOCK_COVER_FILE = 's00_me_civ2021.dta'
+#: The cover's two vagues: anything else on the cover is refused.
+COVER_VAGUES = (1.0, 2.0)
+#: The row's own `vague`, read only for the tie-break and dropped by the hook.
+SHOCK_VAGUE = '_vague'
+
+#: Every column the shocks block reads, as the hook receives it -> its raw variable.  The
+#: `inputs` callables return the deleted rows under the raw names.
+SHOCK_SOURCES = {
+    'AffectedIncome': 's14bq04a', 'AffectedAssets': 's14bq04b',
+    'AffectedProduction': 's14bq04c', 'AffectedFoodStock': 's14bq04e',
+    'AffectedConsumption': 's14bq04f',
+    **{f'Cope{n}': f's14bq05__{n}' for n in range(1, 27)},
+    'Experienced': 's14bq02', 'ShockDate': 's14bq03',
+    '_fu_livestock': 's14bq04d', '_fu_coping_other': 's14bq05_autre',
+    SHOCK_VAGUE: 'vague',
+}
+#: The answers asked only of a followed-up shock: a row recording one is "followed up" in
+#: the counts (the counts only; the rule decides what is served).
+_SHOCK_FOLLOW_UPS = tuple(c for c in SHOCK_SOURCES if c.startswith(('Affected', 'Cope', '_fu_')))
+
+#: Kinds of household the tie-break leaves undecided, and of key the third step settles.
+HH_NO_COVER = 'no cover row'
+HH_ALL_CARRY = 'every row carries the cover vague'
+HH_NONE_CARRY = 'no row carries the cover vague'
+HH_SEVERAL_CARRY = 'more than one block carries the cover vague'
+KEY_IDENTICAL = 'identical rows'
+KEY_DIFFERING = 'differing rows'
+
+
+def _blank(values):
+    values = pd.Series(values, dtype=object)
+    return (values.isna() | values.map(lambda v: isinstance(v, str) and not v.strip())).to_numpy()
+
+
+def _vague_numbers(values, what):
+    """A `vague` column as floats: NA or blank is NaN, any other non-number is refused, so a
+    labelled read cannot quietly settle nothing."""
+    out = np.full(len(values), np.nan)
+    for k, v in enumerate(pd.Series(values, dtype=object)):
+        if v is None or (isinstance(v, str) and not v.strip()) or (
+                not isinstance(v, str) and pd.isna(v)):
+            continue
+        try:
+            out[k] = float(v)
+        except (TypeError, ValueError):
+            raise ShockMembershipError(
+                f'CotedIvoire 2021-22 shocks: {what} holds {v!r}, not a number; the '
+                'repeated-block tie-break compares it with the cover (ruling 2026-12-20)') from None
+    return out
+
+
+def _shock_followed(frame):
+    """Rows recording any answer of :data:`_SHOCK_FOLLOW_UPS` (a blank string is none)."""
+    recorded = np.zeros(len(frame), dtype=bool)
+    for c in _SHOCK_FOLLOW_UPS:
+        if c not in frame.columns:
+            continue
+        col = frame[c]
+        mask = col.notna().to_numpy(dtype=bool)
+        if not pd.api.types.is_numeric_dtype(col) and not pd.api.types.is_bool_dtype(col):
+            blank = col.astype('string').str.strip().eq('').fillna(False).to_numpy(dtype=bool)
+            mask = mask & ~blank
+        recorded |= mask
+    return recorded
+
+
+def shock_cover_vague(path=None):
+    """{served `i`: the cover's `vague`} from ``s00_me_civ2021.dta``.  Refuses a blank or
+    repeated household key and a `vague` other than 1 or 2."""
+    path = path or (_ShockPath(__file__).absolute().parents[1] / 'Data' / SHOCK_COVER_FILE)
+    cover = tools.get_dataframe(str(path))
+    ids = [i(pd.Series([g, m])) for g, m in zip(cover['grappe'], cover['menage'])]
+    vague = _vague_numbers(cover['vague'], f'{SHOCK_COVER_FILE} vague')
+    out = pd.Series(vague, index=pd.Index(ids, dtype=object))
+    problems = {'blank household keys': int(out.index.isna().sum()),
+                'repeated household keys': int(out.index.duplicated().sum()),
+                'vague not 1 or 2': int((~np.isin(vague, COVER_VAGUES)).sum())}
+    problems = {k: v for k, v in problems.items() if v}
+    if problems:
+        raise ShockMembershipError(
+            f'CotedIvoire 2021-22 {SHOCK_COVER_FILE}: '
+            + ', '.join(f'{v} {k}' for k, v in problems.items())
+            + '; the repeated-block tie-break needs one vague, 1 or 2, per household')
+    return out
+
+
+def _coping_positions(df):
+    """HowCoped0..2 by the survey's own rank, and option 25 (GH #1731); see :func:`shocks`."""
     df = _mark_coping_grid(df)
     cope = [c for c in df.columns if c.startswith('Cope')]
-    how = {0: [], 1: [], 2: []}
-    derivation = []
-    for _, row in df[cope].iterrows():
+    how = {k: [np.nan] * len(df) for k in range(3)}
+    derivation = [pd.NA] * len(df)
+    grid = df[cope]
+    # Only a row with a coping cell can hold a position or option 25.
+    for pos in np.flatnonzero(grid.notna().any(axis=1).to_numpy()):
+        row = grid.iloc[pos]
         ranked = [np.nan, np.nan, np.nan]
         for c in cope:
             rank = _RANK.get(row[c])
             if rank is not None:
                 ranked[rank] = COPING_LABELS[int(c.replace('Cope', ''))]
         held = {k + 1 for k in range(3) if not pd.isna(ranked[k])}
-        autre = row['Cope25'] == 'Oui'
+        autre = pd.notna(row['Cope25']) and row['Cope25'] == 'Oui'
         # GH #1731: beside a ranked strategy the position is inferred, and the
         # row carries the registered key.  Alone, option 25 is not in doubt.
-        derivation.append(CODE25_RANK_DERIVATION if (autre and held) else pd.NA)
+        if autre and held:
+            derivation[pos] = CODE25_RANK_DERIVATION
         if autre:
             rank = _derive_coping_autre_rank(held)
             if rank <= 3:
                 ranked[rank - 1] = COPING_LABELS[25]
         for k in range(3):
-            how[k].append(ranked[k])
+            how[k][pos] = ranked[k]
     for k in range(3):
         df[f'HowCoped{k}'] = how[k]
     # Written only where a row carries the key, as Mali's and Togo's hooks do: a
     # column NA on every row fails the all-null checks (PR #2172 review).
     if any(not pd.isna(d) for d in derivation):
         df['Derivation'] = pd.array(derivation, dtype='string')
-    return _experienced_shocks(df.drop(columns=cope))
+    return df.drop(columns=cope)
+
+
+_shock_date_parts = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    '_date_parts')
+
+
+def _score_shock_rows(work):
+    """Project the two date fields for scoring without filing a date report.
+
+    Each answered component counts once in the comparison. The ordinary
+    occurrence rule recognises the original date as follow-up evidence.
+    The survey date is a fixed-width numeric YYYY-MM-DD. Only a year
+    1000 through the last interview year or a month 1 through 12 survives
+    the calendar checks. Compare this projection with the actual parser
+    on the retained records below.
+    """
+    from lsms_library.shock_events import _last_year
+
+    if 'ShockDate' not in work:
+        return _experienced_shocks(work)
+    scoring = work.rename(columns={'ShockDate': '_fu_recorded_date'})
+    parts = [_shock_date_parts(v) for v in scoring['_fu_recorded_date']]
+    for pos, column, low, high in [(0, 'Year', 1000, _last_year('2021-22')),
+                                   (1, 'Month', 1, 12)]:
+        values = pd.array([pair[pos] for pair in parts], dtype='Int64')
+        values[(values < low) | (values > high)] = pd.NA
+        scoring['_score_' + column] = values
+    result = _experienced_shocks(scoring)
+    for column in ('Year', 'Month'):
+        result[column] = result.pop('_score_' + column)
+    return result
+
+
+def settle_shock_keys(df, cover_vague):
+    """The 2021-22 shocks hook, step by step, with the rows each step drops.
+
+    ``df`` is the hook's input: indexed by ``i`` and ``Shock`` (and ``t``), with the columns
+    of :data:`SHOCK_SOURCES`.  ``cover_vague`` is a zero-argument callable returning
+    :func:`shock_cover_vague`'s Series; it is called only if a household's block repeats.
+    Returns a dict: ``served``, the frame the hook returns; ``keyless``, ``off_cover``,
+    ``less_complete`` and ``unserved_repeat``, disjoint boolean arrays over ``df``'s rows,
+    the rows each step drops; ``report``, the counts.
+
+    1. A row with no household or no shock has no key: dropped (``keyless``).
+    2. A household whose (household, shock) keys repeat carries its block more than once.
+       A row of it whose `vague` is not the cover's is dropped where a row of the same
+       household that carries the cover's `vague` holds its key (``off_cover``).  Where
+       every row carries it, none does, or the household has no cover row, nothing is
+       dropped here.
+    3. The coping positions are placed and the GH #1917 rule run, with each row still apart.
+       A served key on several rows keeps its most complete served row
+       (``country.most_complete_row`` over the served columns but ``Derivation``; a tie
+       goes to the first in file order); the others are ``less_complete``.  A row the rule
+       does not serve, on a key held by another row, is ``unserved_repeat``: it holds no
+       served value (every column NA) and is dropped so that the keys are unique.
+    """
+    from lsms_library.country import most_complete_row
+
+    n = len(df)
+    keys = df.index.to_frame(index=False)
+    hh = keys['i'].astype(object)
+    shock = keys['Shock'].astype(object)
+    reported = df['Experienced'].astype(object).eq('Oui').to_numpy()
+    followed = _shock_followed(df)
+
+    keyless = _blank(hh) | _blank(shock)
+    live = ~keyless
+    pair = pd.MultiIndex.from_arrays([hh, shock])
+    dup = np.zeros(n, dtype=bool)
+    dup[live] = pair[live].duplicated(keep=False)
+    repeated = live & hh.isin(set(hh[dup])).to_numpy()
+
+    off_cover = np.zeros(n, dtype=bool)
+    agree = np.zeros(n, dtype=bool)
+    has_cover = np.zeros(n, dtype=bool)
+    if repeated.any():
+        cover = cover_vague()
+        cv = hh.map(cover).to_numpy(dtype=float)
+        has_cover = ~np.isnan(cv)
+        rv = _vague_numbers(df[SHOCK_VAGUE], 'vague')
+        agree = repeated & (rv == cv)
+        held = set(pair[agree])
+        other = np.flatnonzero(repeated & ~agree)
+        off_cover[other[[p in held for p in pair[other]]]] = True
+
+    left = live & ~off_cover
+    rows = np.flatnonzero(left)
+    work = df[left].drop(columns=[SHOCK_VAGUE])
+    work = _coping_positions(work)
+    work = work.set_index(pd.Index(rows, name='_row'), append=True)
+    out = _score_shock_rows(work)
+    served = out.notna().any(axis=1).to_numpy()
+    okeys = out.index.droplevel([lvl for lvl in out.index.names if lvl not in ('i', 'Shock')])
+    okeys = okeys.reorder_levels(['i', 'Shock'])
+    repeat_any = okeys.duplicated(keep=False)
+    served_dup = np.zeros(len(out), dtype=bool)
+    served_dup[served] = okeys[served].duplicated(keep=False)
+    unserved_local = ~served & repeat_any
+    less_local = np.zeros(len(out), dtype=bool)
+    kinds = {}
+    if served_dup.any():
+        positions = np.flatnonzero(served_dup)
+        sub = out[served_dup].copy()
+        sub['_pos'] = positions
+        kept = most_complete_row(sub, ['i', 'Shock'], exclude=('Derivation', '_pos'))
+        less_local[positions] = True
+        less_local[kept['_pos'].to_numpy()] = False
+        cells = out[served_dup].astype(object)
+        cells = list(cells.where(cells.notna(), None).itertuples(index=False, name=None))
+        groups = pd.DataFrame(index=okeys[served_dup]).groupby(level=['i', 'Shock'],
+                                                               sort=False).indices
+        for key, members in groups.items():
+            kind = KEY_IDENTICAL if len({cells[m] for m in members}) == 1 else KEY_DIFFERING
+            kinds.setdefault(kind, []).append((key, len(members)))
+    less_complete = np.zeros(n, dtype=bool)
+    less_complete[rows[less_local]] = True
+    unserved_repeat = np.zeros(n, dtype=bool)
+    unserved_repeat[rows[unserved_local]] = True
+    keep = ~(less_local | unserved_local)
+    # Only this pass files the date counts. Never include a displaced
+    # record in a warning about a date that is being kept.
+    final = _experienced_shocks(work[keep])
+    for name in ('Year', 'Month'):
+        if not final[name].equals(out.loc[keep, name]):
+            raise ShockMembershipError('CotedIvoire shocks: date score differs from served date')
+    final = final.droplevel('_row')
+    if not final.index.is_unique:
+        raise ShockMembershipError('CotedIvoire 2021-22 shocks: a key is still repeated after '
+                                   'the ruled settlement (2026-12-20)')
+
+    def tally(mask):
+        return {'rows': int(mask.sum()), 'reported': int((mask & reported).sum()),
+                'followed': int((mask & followed).sum()),
+                'households': int(hh[mask].nunique())}
+
+    hh_values = hh.to_numpy()
+    undecided = set(hh_values[rows[repeat_any]])
+    per_hh = pd.DataFrame({'hh': hh_values[repeated], 'agree': agree[repeated],
+                           'cover': has_cover[repeated]}).groupby('hh', sort=True).agg(
+        n_agree=('agree', 'sum'), n_rows=('agree', 'size'), cover=('cover', 'any'))
+    kind = np.select([~per_hh['cover'], per_hh['n_agree'].eq(per_hh['n_rows']),
+                      per_hh['n_agree'].eq(0)],
+                     [HH_NO_COVER, HH_ALL_CARRY, HH_NONE_CARRY], HH_SEVERAL_CARRY)
+    kind = pd.Series(kind, index=per_hh.index)[per_hh.index.isin(undecided)]
+    some_agree = set(per_hh.index[per_hh['n_agree'] > 0])
+    unheld = repeated & ~agree & ~off_cover & hh.isin(some_agree).to_numpy()
+    report = {
+        'rows': n,
+        'keyless': tally(keyless),
+        'repeated_households': int(hh[repeated].nunique()),
+        'settled_households': int(hh[repeated].nunique()) - len(undecided),
+        'undecided_households': len(undecided),
+        'undecided_households_by_kind': {k: int(v) for k, v in
+                                         sorted(kind.value_counts().items())},
+        'off_cover': tally(off_cover),
+        'off_cover_households': int(hh[off_cover].nunique()),
+        # A row off the cover's vague in a household where some row carries it, kept
+        # because no such row holds its key.
+        'off_cover_kept_unheld': tally(unheld),
+        'repeated_served_keys': {k: {'keys': len(v), 'rows': sum(m for _, m in v),
+                                     'households': len({key[0] for key, _ in v})}
+                                 for k, v in sorted(kinds.items())},
+        'less_complete': tally(less_complete),
+        'unserved_repeat': tally(unserved_repeat),
+        'served_rows': int(final.notna().any(axis=1).sum()),
+    }
+    return {'served': final, 'keyless': keyless, 'off_cover': off_cover,
+            'less_complete': less_complete, 'unserved_repeat': unserved_repeat,
+            'report': report}
+
+
+def _shock_reads(wave='2021-22'):
+    """The shocks hook's input as the build hands it over, and the same rows under the raw
+    variable names, both read through the wave's own column mapping (`i` as served)."""
+    from lsms_library.country import Country
+    from lsms_library.local_tools import df_data_grabber
+
+    wave_obj = Country('CotedIvoire')[wave]
+    info = dict(wave_obj.resources['shocks'])
+    # Read both views together. A key can occur up to nine times and
+    # index equality would allow the order within a key to change.
+    native = {field: field for field in (*SHOCK_SOURCES.values(), 'grappe', 'menage', 's14bq01')}
+    mapped = info['myvars']
+    mapping = wave_obj.column_mapping('shocks', {**info, 'myvars': {**mapped, **native}})
+    mapping.pop('df_edit', None)
+    mapping.pop('datetime_specs', None)
+    (filename, cols), = mapping.items()
+    extra = {k: cols[k] for k in ('stata_missing_map',) if k in cols}
+    frame = df_data_grabber(str(wave_obj.file_path / 'Data' / filename),
+                            cols['idxvars'], **cols['myvars'], **extra)
+    frame = frame.set_index(pd.Index([wave] * len(frame), name='t'), append=True)
+    frame = frame.reorder_levels(['t', 'i', 'Shock'])
+    hook = frame[list(mapped)]
+    raw = frame[list(native)].copy()
+    return wave_obj, hook, raw
+
+
+def shock_key_settlement(wave='2021-22'):
+    """(raw frame at ``(t, i, Shock)``, :func:`settle_shock_keys`'s result) for the release."""
+    wave_obj, hook, raw = _shock_reads(wave)
+    cover = None
+
+    def read_cover():
+        nonlocal cover
+        cover = shock_cover_vague(wave_obj.file_path / 'Data' / SHOCK_COVER_FILE)
+        return cover
+
+    result = settle_shock_keys(hook, read_cover)
+    raw['Source_row'] = np.arange(len(raw))
+    if cover is not None:
+        raw['Cover_vague'] = raw.index.get_level_values('i').map(cover)
+    return _normalise_index_as_served(raw, wave_obj), result
+
+
+def _deleted(wave, step):
+    raw, result = shock_key_settlement(wave)
+    rows = raw[result[step]]
+    if step != 'off_cover':
+        rows = rows.drop(columns='Cover_vague', errors='ignore')
+    return rows
+
+
+def inputs_shock_keyless(wave='2021-22'):
+    """`inputs` of KEY_SHOCK_KEYLESS: the rows with no household or no shock, as filed."""
+    return _deleted(wave, 'keyless')
+
+
+def inputs_shock_off_cover(wave='2021-22'):
+    """`inputs` of KEY_SHOCK_OFF_COVER: the dropped rows of a repeated block, as filed."""
+    return _deleted(wave, 'off_cover')
+
+
+def inputs_shock_less_complete(wave='2021-22'):
+    """`inputs` of KEY_SHOCK_LESS_COMPLETE: the less complete rows of a key, as filed."""
+    return _deleted(wave, 'less_complete')
+
+
+def shocks(df):
+    '''Every reported shock under the GH #1917 rule (GH #1958), after the file's damaged
+    keys are settled as ruled on 2026-12-20 (:func:`settle_shock_keys`).
+
+    HowCoped0..2 are by the survey's own rank: s14bq05__N holds a rank label or Non,
+    where 2018-19's s14q05__N held an indicator.  Column 25, "Autre strategie", is the
+    exception: 25 of the 26 columns carry the `strategie` label set and this one
+    `nonoui`, so it says Oui with no rank.  It takes the least rank no ranked strategy
+    holds (`ehcvm.derive_coping_autre_rank`, GH #1731), which is the first empty slot; a
+    fourth strategy has no slot.  Beside a ranked strategy the position is inferred and
+    the row carries `CotedIvoire::shocks::code25-rank-inferred`; alone it is the
+    household's only answer and carries no key.  Each ranked strategy keeps its own slot.
+    The grid is marked first: a grid answered with nothing chosen has no position, yet it
+    is a follow-up (ruling 2026-12-11, item 4).
+    '''
+    return settle_shock_keys(df, shock_cover_vague)['served']
 
 
 _HEAD = 'Chef de ménage'
