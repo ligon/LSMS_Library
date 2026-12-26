@@ -2829,6 +2829,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         ``rows_matched`` (rows on a declared cell) and ``rows_refused`` (of
         those, rows an inferred rung WOULD have served and that are now
         ``none``), per cell in ``cells``.
+        ``attrs['kg_factor_catch_all']`` reports the rows on a catch-all unit
+        (:data:`CATCH_ALL_UNITS`, issue 2457) the same way: ``rows_matched``,
+        ``rows_refused``, and both per wave and label in ``by_wave``.
         ``attrs['kg_factor_size_pool']`` reports the rows ``kg_size_pooled``
         marks: an unsized label served by an inferred rung whose estimate pooled
         the sizes of its base (GH #1450).  ``rows_served ==
@@ -2856,7 +2859,8 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         equal to the partition's ``unit_nonpurchase``, ``rows_served_by_s``,
         ``cells_served`` and ``labels_served``) and ``none_by_reason``, which
         partitions the ``none`` rows into ``currency_unit``,
-        ``missing_unit``, ``declared_no_kg``, ``cell_has_purchase`` (a
+        ``missing_unit``, ``declared_no_kg``, ``catch_all_unit``,
+        ``cell_has_purchase`` (a
         gated-out purchase cell: never a fallback) and ``no_estimate`` (no
         purchase evidence, and neither non-purchase estimate gives the row a
         factor).  ``attrs['kg_factor_size_pool']`` counts each fallback row
@@ -3242,6 +3246,28 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         np_refused = np_refused & ~declared
         kg_unp = np.where(declared, np.nan, kg_unp)
 
+    # Issue 2457 (maintainer, 2026-12-24, decisions A and B): a catch-all unit
+    # ("other, specify") takes no average.  Treated as a declared cell is: it
+    # keeps ``survey_kg`` and ``metric`` and loses every INFERRED candidate.
+    # Every inferred rung groups on ``u``, so it gives other units none either;
+    # its own ``Quantity_kg`` stays evidence about the ITEM's price per kilogram.
+    catch_all = _unit_catch_all_mask(df)
+    would_average = catch_all & (~np.isnan(kg_item) | ~np.isnan(kg_unit)
+                                 | ~np.isnan(kg_np) | ~np.isnan(kg_unp))
+    if catch_all.any():
+        kg_item = np.where(catch_all, np.nan, kg_item)
+        kg_unit = np.where(catch_all, np.nan, kg_unit)
+        kg_tight = kg_tight & ~catch_all
+        kg_waves = np.where(catch_all, np.nan, kg_waves)
+        kg_wave_spread = np.where(catch_all, np.nan, kg_wave_spread)
+        refused = refused & ~catch_all
+        kg_np = np.where(catch_all, np.nan, kg_np)
+        np_tight = np_tight & ~catch_all
+        np_waves = np.where(catch_all, np.nan, np_waves)
+        np_spread = np.where(catch_all, np.nan, np_spread)
+        np_refused = np_refused & ~catch_all
+        kg_unp = np.where(catch_all, np.nan, kg_unp)
+
     kg_survey = np.full(len(df), np.nan)
     from_survey = np.zeros(len(df), dtype=bool)
     if 'Quantity_kg' in df.columns:
@@ -3340,6 +3366,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                 'rows_refused': int((m & declared_refused).sum())}
             for (item, unit), m in declared_cells.items()},
     }
+    # Issue 2457: the same diagnostic for the catch-all units, by wave.
+    out.attrs[KG_CATCH_ALL_ATTR] = _catch_all_record(
+        df, catch_all, would_average & (source == 'none'))
     # GH #1450.  A diagnostic beside the partition, like the gate's ledger: the
     # rows are counted in ``item_unit`` / ``item_unit_tight`` / ``unit`` above.
     # A row a higher rung serves, or that no rung serves, read no pooled cell
@@ -3398,7 +3427,10 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     reason_currency = is_none & currency
     reason_missing = is_none & ~reason_currency & _sentinel
     reason_declared = is_none & ~reason_currency & ~reason_missing & declared
-    rest = is_none & ~reason_currency & ~reason_missing & ~reason_declared
+    reason_catch_all = (is_none & ~reason_currency & ~reason_missing
+                        & ~reason_declared & catch_all)
+    rest = (is_none & ~reason_currency & ~reason_missing & ~reason_declared
+            & ~reason_catch_all)
     evidence_ledger = dict(evidence_ledger)
     evidence_ledger['fallback'] = {
         'layer': FOOD_KG_NONPURCHASE_LAYER,
@@ -3432,6 +3464,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
             'currency_unit': int(reason_currency.sum()),
             'missing_unit': int(reason_missing.sum()),
             'declared_no_kg': int(reason_declared.sum()),
+            'catch_all_unit': int(reason_catch_all.sum()),
             'cell_has_purchase': int((rest & cell_purchased).sum()),
             'no_estimate': int((rest & ~cell_purchased).sum()),
         },
@@ -3563,6 +3596,16 @@ PURCHASE_GAP_MIN_HOUSEHOLDS = 3
 #: flag too.
 PURCHASE_GAP_WITHHELD = {'high': 'quantity_implausibly_high',
                          'low': 'quantity_implausibly_low'}
+
+#: Issue 2457 (maintainer, 2026-12-24): ``median_price`` and
+#: ``purchase_gap_median`` neither price a row in a catch-all unit
+#: (:data:`CATCH_ALL_UNITS`) nor take a price from one. The label alone does
+#: not establish a common size. ``own_price`` can still use eligible purchases
+#: within the household. A gap carries this reason in ``valuation_withheld``.
+#: ``candidates_``, ``purchases_`` and ``purchase_gaps_``
+#: plus the reason are row counts in ``attrs['valuation_sources']``, and
+#: ``'withheld_' + reason`` the per-wave count in ``after_valuation``.
+VALUATION_CATCH_ALL = 'unit_catch_all'
 
 #: How a ``food_acquired`` ``Derivation`` key bears on whether a PURCHASED
 #: row's amount may price another household's gap (GH #2147, ruling R7).  The
@@ -3754,6 +3797,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     a unit price. Purchases must also carry a finite positive payment to
     supply a price. Measurability never changes an existing payment.
 
+    ``median_price`` and ``purchase_gap_median`` also skip a unit recorded only
+    as "other" (:data:`CATCH_ALL_UNITS`), as donor and as recipient. The
+    label alone does not establish a common size across households (GH #2457).
+    ``own_price`` can still use the household's own eligible purchases.
+
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
@@ -3885,8 +3933,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``'quantity_implausibly_high'`` or ``'quantity_implausibly_low'``
             on a row left blank because Site Q's upper or lower rule names its
             quantity (:func:`lsms_library.quantity_audit.implausible_quantities`,
-            :data:`PURCHASE_GAP_WITHHELD`): a gap (ruling R11), or a
-            non-purchase candidate (ruling Q-2084r); NA on every other row.
+            :data:`PURCHASE_GAP_WITHHELD`). This covers purchase gaps (R11)
+            and non-purchase candidates (Q-2084r). A gap in a catch-all unit
+            has ``'unit_catch_all'`` (GH #2457). Other rows have NA.
 
         Two records ride on ``.attrs``, plus one with a purchase-gap rung and
         two with ``own_price`` or ``median_price``:
@@ -3907,6 +3956,13 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             a positive quantity and an identified unit whose quantity Site Q
             names in that tail (ruling Q-2084r; never priced, disjoint from
             the two counts before them).
+            When ``median_price`` ran, ``candidates_unit_catch_all`` counts the
+            candidates with a positive quantity in a catch-all unit, which
+            that rung skips (``own_price``, if it also ran, may have valued
+            some). This count includes candidates whose quantity Site Q
+            also flags. When either median rung ran, ``purchases_unit_catch_all``
+            counts paid purchases with a positive quantity in such a unit.
+            They set no median.
             With a purchase-gap rung the five :data:`ALL_VALUATION_SOURCES`
             partition the frame, and ``purchase_gaps`` counts the purchased
             rows with a positive quantity and no amount, of which
@@ -3914,8 +3970,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``purchase_gaps_quantity_implausibly_high`` and
             ``purchase_gaps_quantity_implausibly_low`` have one but a
             quantity Site Q names in that tail (ruling R11; never filled,
-            disjoint from the unit count), and ``purchase_gaps_from_zero``
-            recorded a zero.
+            disjoint from the unit count), ``purchase_gaps_unit_catch_all``
+            are in a catch-all unit (never filled, disjoint from those
+            three), and ``purchase_gaps_from_zero`` recorded a zero.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
@@ -3951,7 +4008,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``provenance`` (``'Derivation'``, or ``'unknown'`` for a frame
             without that column, where the Derivation half withholds
             nothing); ``donor_rows`` (the purchases that donate);
-            ``withheld_rows`` (every purchase withheld); ``withheld_by_key``
+            ``withheld_rows`` (purchases withheld under GH #2084). A
+            catch-all unit alone is counted in ``valuation_sources`` and
+            does not add to ``withheld_rows``. ``withheld_by_key``
             (pool rows whose ``Derivation`` is in a non-donor class of
             :data:`PURCHASE_GAP_DONOR_CLASSES`, e.g. Niger 2018-19's GH #1708
             local median; ``None`` when the provenance is unknown);
@@ -4071,8 +4130,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     paid = purchased & np.isfinite(value) & (value > 0)
     pool = paid & measurable
     eligible = candidate & measurable
+    # GH #2457. "Other" identifies no common size across households.
+    # `own_price` stays within a household and retains the GH #2084 screens.
+    catch_all = measurable & _unit_catch_all_mask(df)
     if _support is not None:
-        _support.prepare(candidate, has_quantity, has_unit)
+        _support.prepare(candidate, has_quantity, has_unit, catch_all)
 
     # GH #2147.  Everything about purchase gaps is computed only when a
     # purchase-gap rung is named, so a call that names none takes the code
@@ -4101,7 +4163,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         implausible = np.logical_or.reduce(list(flags.values()))
     if run_gap:
         gap = purchased & (~reported)
-        gap_measurable = gap & measurable
+        gap_measurable = gap & measurable & ~catch_all
         withheld_by = {}
         claimed = np.zeros(n, dtype=bool)
         for tail, flagged in flags.items():   # the tails are disjoint anyway
@@ -4109,7 +4171,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             claimed |= withheld_by[tail]
         gap_withheld = gap_measurable & implausible
         gap_eligible = gap_measurable & ~implausible
-        donor, donor_detail = _purchase_gap_donors(df, pool)
+        donor, donor_detail = _purchase_gap_donors(df, pool & ~catch_all)
         donor_detail['donors_excluded_implausible_quantity'] = int((donor & implausible).sum())
         donor = donor & ~implausible
         donor_detail['donors'] = int(donor.sum())
@@ -4196,8 +4258,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                 offered = _own_price_rung(t, df, j, u, value, qty, rung_pool)
                 rung_prior = _own_price_cells(t, df, j, u, prior)
             else:
+                # A cell is keyed on `u`, so without its donors no "other"
+                # row is offered a price either.
                 offered, geo_levels_used, rung_prior = _median_price_rung(
-                    df, t, j, u, value, qty, rung_pool, geo=geo,
+                    df, t, j, u, value, qty, rung_pool & ~catch_all, geo=geo,
                     threshold=threshold, support=_support, prior=prior)
             # Q-2084r: the first rung in the caller's order that offers a
             # withheld candidate a price states what it would have filled.
@@ -4235,8 +4299,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             if run_prior:
                 held_by[t_] = held_by[t_] | cand_withheld_by[t_]
         columns['valuation_withheld'] = pd.array(
-            np.select([held_by[t_] for t_ in PURCHASE_GAP_WITHHELD],
-                      list(PURCHASE_GAP_WITHHELD.values()), None),
+            np.select([held_by[t_] for t_ in PURCHASE_GAP_WITHHELD]
+                      + [gap & catch_all if run_gap else np.zeros(n, dtype=bool)],
+                      [*PURCHASE_GAP_WITHHELD.values(), VALUATION_CATCH_ALL], None),
             dtype='string')
     out = pd.DataFrame(columns, index=df.index)
     sources = ALL_VALUATION_SOURCES if run_gap else VALUATION_SOURCES
@@ -4253,6 +4318,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         # quantity, per tail; disjoint from the two counts above.
         for tail, reason in PURCHASE_GAP_WITHHELD.items():
             counts['candidates_' + reason] = int(cand_withheld_by[tail].sum())
+    # Issue 2457.  Only where a median rung ran: `own_price` skips nothing.
+    if 'median_price' in rungs:
+        counts['candidates_' + VALUATION_CATCH_ALL] = int((candidate & catch_all).sum())
+    if run_gap or 'median_price' in rungs:
+        counts['purchases_' + VALUATION_CATCH_ALL] = int((paid & catch_all).sum())
     if run_gap:
         # Recipients: purchased rows with a positive quantity and no amount
         # (blank, or zero, which this function reads as unreported).  Not
@@ -4261,6 +4331,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         counts['purchase_gaps'] = int(gaps.sum())
         counts['purchase_gaps_without_unit'] = int((gaps & ~has_unit).sum())
         counts['purchase_gaps_from_zero'] = int((gaps & zero_in).sum())
+        counts['purchase_gaps_' + VALUATION_CATCH_ALL] = int((gap & catch_all).sum())
         # R11: disjoint from purchase_gaps_without_unit (the unit rule is
         # applied first), and never filled.
         for tail, reason in PURCHASE_GAP_WITHHELD.items():
@@ -4297,7 +4368,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         }
     if run_prior:
         out.attrs['valuation_prior_donors'] = _prior_donor_record(
-            rungs, source, valued, cell_prior, rung_pool, prior, prior_detail)
+            rungs, source, valued, cell_prior,
+            # `donor_rows`: the purchases that donate to a rung of this call.
+            rung_pool if 'own_price' in rungs else rung_pool & ~catch_all,
+            prior, prior_detail)
         cand_amount = cand_offer * qty
 
         def _candidate_detail(tail):
@@ -5200,6 +5274,7 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
         kgf.attrs['kg_factor_baseline_gate'])
     out.attrs['kg_factor_declared_none'] = dict(
         kgf.attrs['kg_factor_declared_none'])
+    out.attrs[KG_CATCH_ALL_ATTR] = dict(kgf.attrs[KG_CATCH_ALL_ATTR])
     out.attrs['kg_factor_size_pool'] = dict(kgf.attrs['kg_factor_size_pool'])
     out.attrs['kg_factor_evidence'] = dict(kgf.attrs['kg_factor_evidence'])
     return out
@@ -5424,6 +5499,7 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
             kgf.attrs['kg_factor_baseline_gate'])
         v.attrs['kg_factor_declared_none'] = dict(
             kgf.attrs['kg_factor_declared_none'])
+        v.attrs[KG_CATCH_ALL_ATTR] = dict(kgf.attrs[KG_CATCH_ALL_ATTR])
         v.attrs['kg_factor_size_pool'] = dict(kgf.attrs['kg_factor_size_pool'])
         v.attrs['kg_factor_evidence'] = dict(kgf.attrs['kg_factor_evidence'])
     return v
@@ -5900,6 +5976,114 @@ def _unit_sentinel_mask(df):
     missing = col.isna().to_numpy()
     text = col.astype(str).str.strip().str.lower().to_numpy()
     return missing | np.isin(text, sorted(_U_SENTINELS))
+
+
+#: The catch-all unit's one name (issue 2457, decision C, 2026-12-24).  Listed
+#: for EVERY country, so renaming a country's own label to it cannot reopen
+#: the averages :data:`CATCH_ALL_UNITS` closes.
+U_CATCH_ALL = 'Other (Specify)'
+
+#: Units that say only "other, specify", per country, as the tables serve them
+#: (read 2026-12-24 off every served food, crop, input and price frame).  THE
+#: one list: the kilogram ladders, the price-implied rung
+#: (:data:`PRICE_IMPLIED_CATCH_ALL_UNITS`) and ``crop_valuation`` all read it.
+#:
+#: Rule (issue 2457, decisions A and B, maintainer 2026-12-24): such a unit
+#: gets no averaged and no price-implied weight, in any country.  One
+#: household's "other" may be a bucket and the next one's a bunch. The reports
+#: of other households under the same label say nothing about this one's.  The
+#: row keeps every weight that is ITS OWN: ``survey_kg``, ``reported``, a
+#: ``metric`` label, and a ``shipped`` table's weight for "other".
+#:
+#: NOT the missing-unit sentinel.  "Other" is an answer, so these rows are never
+#: dropped as having no unit (:func:`_unit_sentinel_mask` drops).
+#:
+#: Matched whole, after stripping and case-folding, never by a pattern.  Left
+#: out on purpose: a size of a NAMED unit (``Tas (Autre taille)``, ``Heap
+#: (unspecified)``, ``Pail (Unspecified)``) and Malawi's ``Otherbucket``.
+#: It is code and not configuration because a country's ``nutrition`` is built
+#: through this module: a change here must move that country's cache.
+CATCH_ALL_UNITS = {
+    'Benin': ('Autres',),
+    'Burkina_Faso': ('Autre', 'Autres (à préciser)', 'Autre (à préciser)',
+                     'Autre (à spécifier)'),
+    'CotedIvoire': ('Autres',),
+    'Ethiopia': (U_CATCH_ALL,),
+    'GhanaLSS': ('Other Unit',),
+    'GhanaSPS': ('Other',),
+    'Guinea-Bissau': ('Outra', 'Outras'),
+    'Malawi': (U_CATCH_ALL,),
+    'Mali': ('Autre',),
+    'Niger': ('Autre',),
+    'Nigeria': ('other specify', 'other'),
+    'Senegal': ('Autres', 'Autre (à spécifier)'),
+    'Togo': ('Autre à préciser', 'Autres'),
+    'Uganda': ('Others specify',),
+}
+
+#: ``attrs`` key of the count of rows on a catch-all unit (issue 2457).
+KG_CATCH_ALL_ATTR = 'kg_factor_catch_all'
+
+
+def catch_all_units(country):
+    """The catch-all unit labels of *country*, :data:`U_CATCH_ALL` included."""
+    return tuple(dict.fromkeys((*CATCH_ALL_UNITS.get(country, ()), U_CATCH_ALL)))
+
+
+def _unit_catch_all_mask(df):
+    """Rows whose ``u`` is a catch-all unit (:data:`CATCH_ALL_UNITS`).
+
+    A row's country is its ``country`` level or column, else
+    ``df.attrs['country']``; a frame naming none is judged by every country's
+    list, so a refusal stays a refusal.
+    """
+    u = _level_or_column(df, 'u')
+    if u is None or not len(df):
+        return np.zeros(len(df), dtype=bool)
+    codes, labels = pd.factorize(pd.Series(u).astype(object))
+    want = U_CATCH_ALL.casefold()
+    common = np.array([str(x).strip().casefold() == want for x in labels] + [False],
+                      dtype=bool)[codes]
+    return common | _country_unit_mask(df, CATCH_ALL_UNITS, 'any')
+
+
+def _without_catch_all_average(df, factors, *, volume_as_mass=True):
+    """*factors*, keeping on a catch-all unit only what its label states."""
+    catch_all = _unit_catch_all_mask(df)
+    if not catch_all.any():
+        return factors
+    units = pd.Series(_level_or_column(df, 'u')).astype(str).str.lower()
+    stated = _valid_factor(units.map(
+        _seeded_kg_factors(df, volume_as_mass=volume_as_mass)))
+    return np.where(catch_all, stated, factors)
+
+
+def _catch_all_record(df, matched, refused, *, nest=False):
+    """Plain counts behind :data:`KG_CATCH_ALL_ATTR`, per wave and label.
+
+    ``rows_matched``: rows on a catch-all unit.  ``rows_refused``: of those,
+    the rows an average WOULD have weighed and that now have no weight.
+    *nest* puts ``by_wave`` under each country of a frame that has one.
+    """
+    by_wave = {}
+    if matched.any():
+        cols = {'u': _level_or_column(df, 'u'), 't': _level_or_column(df, 't')}
+        country = _level_or_column(df, 'country') if nest else None
+        if country is not None:
+            cols['country'] = country
+        part = pd.DataFrame({k: pd.Series(v[matched]).astype(str)
+                             for k, v in cols.items() if v is not None})
+        part['refused'] = refused[matched]
+        keys = [k for k in ('country', 't', 'u') if k in part]
+        for key, got in part.groupby(keys, sort=True)['refused'].agg(['size', 'sum']).iterrows():
+            node = by_wave
+            key = key if isinstance(key, tuple) else (key,)
+            for k in key[:-1]:
+                node = node.setdefault(k, {})
+            node[key[-1]] = {'rows_matched': int(got['size']),
+                             'rows_refused': int(got['sum'])}
+    return {'rows_matched': int(matched.sum()), 'rows_refused': int(refused.sum()),
+            'by_wave': by_wave}
 
 
 #: Minimum number of REPORTED ``KgFactor`` values a group must carry before
@@ -6470,12 +6654,16 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
     from ``_kg_factor_series`` because ``harvest_kg_factors`` needs that
     unmodified fallback to construct its own reported/shipped/audit layers.
     ``None`` reads attrs; an explicit empty mapping suppresses that record.
-    A declaration never supplies a unit to a missing-unit sentinel.
+    A declaration never supplies a unit to a missing-unit sentinel, and a
+    catch-all unit takes no inferred factor (issue 2457).  The sale side reads
+    this on ``Unit_sold``.
     """
-    fallback = _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass)
+    fallback = _without_catch_all_average(
+        df, _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass).to_numpy(),
+        volume_as_mass=volume_as_mass)
     declared, _ = _declared_kg_factors(df, unit_kg)
     declared = np.where(_unit_sentinel_mask(df), np.nan, declared)
-    return pd.Series(np.where(np.isnan(declared), fallback.to_numpy(), declared),
+    return pd.Series(np.where(np.isnan(declared), fallback, declared),
                      index=df.index, dtype='float64')
 
 
@@ -6487,7 +6675,7 @@ SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
 KG_USED_OFF_LABEL_ATTR = 'kg_used_off_label'
 #: ``kg_price_implied`` (GH #1559) is present only under ``price_implied=True``.
 _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR,
-                        KG_USED_OFF_LABEL_ATTR, 'kg_price_implied')
+                        KG_USED_OFF_LABEL_ATTR, KG_CATCH_ALL_ATTR, 'kg_price_implied')
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
 #: falls outside this multiple of what the unit's own label says it weighs is NAMED, in
@@ -6655,27 +6843,9 @@ PRICE_IMPLIED_REFUSAL_REASONS = ('catch_all', 'refused_evidence', 'above_max',
 #: Catch-all harvest units the ``price_implied`` rung refuses, per country
 #: (Q1559-6, ruling @ligon 2026-12-21: "refuse catch-all units (Autre (a
 #: preciser), Other (Specify), ...) in the price-implied rung, by a per-country
-#: list").  An "other, specify" answer names no container, so the sales of
-#: other households in the same label say nothing about this one's.  Labels as
-#: ``Country(...).crop_production()`` serves them, matched exactly after
-#: stripping and case-folding, never by a regex (the 2026-12-13 ruling's rule
-#: for these lists).  Read 2026-12-21 off every crop country's served frame.
-#: The rung only: no other layer reads it.
-PRICE_IMPLIED_CATCH_ALL_UNITS = {
-    'Benin': ('Autres',),
-    'Burkina_Faso': ('Autre', 'Autres (à préciser)'),
-    'CotedIvoire': ('Autres',),
-    'Ethiopia': ('Other (Specify)',),
-    'GhanaSPS': ('Other',),
-    'Guinea-Bissau': ('Outra',),
-    'Malawi': ('Other (Specify)',),
-    'Mali': ('Autre',),
-    'Niger': ('Autre',),
-    'Nigeria': ('other specify',),
-    'Senegal': ('Autres',),
-    'Togo': ('Autre à préciser', 'Autres'),
-    'Uganda': ('Others specify',),
-}
+#: list").  The shared list itself (issue 2457), under the name the rung's
+#: ruling gave it: never a second list.
+PRICE_IMPLIED_CATCH_ALL_UNITS = CATCH_ALL_UNITS
 
 #: Carts, per country: exempt from :data:`KG_FACTOR_MAX` on the
 #: ``price_implied`` rung and bounded instead by
@@ -6920,7 +7090,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         report one.  Thin groups and ``unknown_condition`` use the median
         for ``u`` across all conditions, including reports with missing state.
         Both groups distinguish seasonal and perennial harvests in Mali
-        2017-18 (GH #1754).
+        2017-18 (GH #1754).  A catch-all unit ("other, specify",
+        :data:`CATCH_ALL_UNITS`) neither gives this layer a report nor takes
+        one from it, and no other average weighs it (issue 2457); its own
+        ``Quantity_kg`` or ``KgFactor``, and a shipped table's weight, still do.
         See :func:`_survey_median_factors`.
     ``metric``
         A factor that is READ, never estimated: the country's DECLARED unit
@@ -7189,6 +7362,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             each record ``{'rows', 'rows_with_quantity', 'by_reason',
             'by_wave'}`` (:func:`_refused_record`).  ``rows`` equals
             ``reported_implausible`` / ``shipped_implausible``.
+        ``kg_factor_catch_all``
+            ``{'rows_matched', 'rows_refused', 'by_wave'}`` (issue 2457): the
+            rows on a catch-all unit, and those a median or an inference would
+            have weighed and that are now ``none``; ``by_wave`` gives both per
+            wave and label.  Without a catch-all unit: zeros.
         ``kg_price_implied``
             only under ``price_implied=True`` (GH #1559):
             ``{'rows', 'rows_with_quantity', 'by_rung', 'by_wave', 'offered',
@@ -7244,6 +7422,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     df = crop_production
     inferred = _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass)
     inferred_arr = inferred.to_numpy(dtype='float64', na_value=np.nan)
+    # Issue 2457: a catch-all unit takes no average.  Its own variable and NOT
+    # part of ``sentinel`` below, which also blanks the declared and shipped
+    # layers: those are published weights and stay.
+    catch_all_rows = _unit_catch_all_mask(df)
+    unguarded = inferred_arr
+    inferred_arr = _without_catch_all_average(df, inferred_arr,
+                                              volume_as_mass=volume_as_mass)
 
     # The READ half of `inferred`, separated out (GH #929).  `_kg_factor_series`
     # returns one number per unit whether the unit NAMED its own metric content
@@ -7335,9 +7520,19 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         # free of any pandas operation that could perturb the result.
         survey_median = np.full(len(df), np.nan)
     else:
+        # A catch-all unit may cover different containers across households.
+        # A row whose own report the screen refused (Mali 2017-18
+        # and Burkina Faso 2014 ``Autre``, above KG_FACTOR_MAX) therefore ends
+        # on ``none``: ruled "no weight for now" (maintainer, 2026-12-24, issue
+        # 2457).  ``reported_refused`` holds the weights a later ruling on the
+        # limit would serve; the counts are in both countries' CONTENTS.org.
         survey_median = _survey_median_factors(df, reported,
                                                min_reports=min_reports,
-                                               sentinel=sentinel)
+                                               sentinel=sentinel | catch_all_rows)
+        if catch_all_rows.any():        # what the guard withholds, to count it
+            pooled = _survey_median_factors(df, reported, min_reports=min_reports,
+                                            sentinel=sentinel)
+            unguarded = np.where(np.isnan(pooled), unguarded, pooled)
 
     rep_ok = ~np.isnan(reported)
     shp_ok = ~np.isnan(shipped)
@@ -7398,7 +7593,7 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         open_rows = source == 'none'
         refused_evidence = rejected | shipped_rejected
         has_offer = ~np.isnan(offered)
-        catch_all_unit = _country_unit_mask(df, PRICE_IMPLIED_CATCH_ALL_UNITS, 'any')
+        catch_all_unit = catch_all_rows
         uncapped = _country_unit_mask(df, PRICE_IMPLIED_UNCAPPED_UNITS, 'none')
         cart = _country_unit_mask(df, PRICE_IMPLIED_CART_UNITS, 'none')
         too_heavy = (has_offer & (np.nan_to_num(offered) > KG_FACTOR_MAX)
@@ -7501,6 +7696,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     out.attrs[SURVEY_KG_BY_WAVE_ATTR] = _survey_kg_rows_by_wave(df, from_survey)
     out.attrs[SURVEY_KG_OFF_LABEL_ATTR] = off_label_record
     out.attrs[KG_USED_OFF_LABEL_ATTR] = used_off_record
+    out.attrs[KG_CATCH_ALL_ATTR] = _catch_all_record(
+        df, catch_all_rows,
+        catch_all_rows & (source == 'none') & ~np.isnan(unguarded), nest=True)
     # Kept OUT of the counts so every value there stays an int.  It is what
     # tells "this country declares nothing for these units" ('attrs', with
     # `declared` 0) apart from "no declaration reached this call" (None) --
@@ -7770,6 +7968,7 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     res.attrs[SURVEY_KG_BY_WAVE_ATTR] = factors.attrs[SURVEY_KG_BY_WAVE_ATTR]
     res.attrs[SURVEY_KG_OFF_LABEL_ATTR] = factors.attrs[SURVEY_KG_OFF_LABEL_ATTR]
     res.attrs[KG_USED_OFF_LABEL_ATTR] = factors.attrs[KG_USED_OFF_LABEL_ATTR]
+    res.attrs[KG_CATCH_ALL_ATTR] = factors.attrs[KG_CATCH_ALL_ATTR]
     if KG_PRICE_IMPLIED_ATTR in factors.attrs:
         res.attrs[KG_PRICE_IMPLIED_ATTR] = factors.attrs[KG_PRICE_IMPLIED_ATTR]
     if 'derivations' in crop_production.attrs:

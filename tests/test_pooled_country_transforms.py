@@ -328,6 +328,7 @@ REFUSES = {
 
 #: name -> why no pooled call is made here.
 OTHER = {
+    'catch_all_units': 'takes a country name, not a frame',
     # tested on several countries elsewhere: 'tests/<file>::<test>'
     'convert': 'tests/test_gh1045_conversion_date_scope.py::'
                'test_valid_mixed_countries_lookup_uses_each_own_waves',

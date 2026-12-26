@@ -7171,3 +7171,30 @@ For cowpea, 29 uses take the buyer's own price and 41 take a price per
 kilogram converted to grams. These 41 values total only 372.30 CFA.
 The reported quantities may themselves be wrong. See
 =docs/guide/crop-expenditures.md= for the sensitivity check.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Autre= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2011-12 | 3,122 | 661,983 | 654,164 |
+| 2014-15 | 74 | 311,591 | 311,426 |
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2011-12 | 5 (41,150) | 5 (26,825) |

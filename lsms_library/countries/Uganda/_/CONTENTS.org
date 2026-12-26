@@ -10862,3 +10862,63 @@ median for the same crop and unit: 107 rows in 2005-06, 65 in 2009-10.  The
 
 =tests/test_gh2216_off_label_factor.py=, =tests/test_gh2129_uganda_kgfactor.py=.
 Ledger: =.coder/ledger/2216-2129-uganda-kgfactor.md=.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Others specify= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2005-06 | 227 | 106,885 | 106,677 |
+| 2009-10 | 100 | 90,440 | 90,283 |
+| 2010-11 | 159 | 86,441 | 86,274 |
+| 2011-12 | 155 | 575,312 | 575,212 |
+| 2013-14 | 29 | 89,500 | 89,457 |
+| 2015-16 | 18 | 93,098 | 93,086 |
+
+The nutrition table loses 3 household-wave rows with no
+remaining food measured in kg. Energy falls by 0.24% in 2005-06, 0.28% in 2009-10, 0.18% in 2010-11, 0.03% in 2011-12.
+
+Of 356,836 food acquisitions, only the 688 =Others specify= rows
+lose a weight. Two households in 2005-06 and one in 2010-11
+previously had kilograms solely from those estimates (3.95 kg and
+1,446.51 kcal in all). Their quantities remain in the original unit.
+Among the 23,774 household-wave rows kept in =nutrition=, 321
+lose nutrients from these estimates. Total energy across all waves
+falls by 1,535,077.20 kcal, including the three rows just described.
+
+The food composition table keeps its 113 columns in the same order.
+Rebuilding the quantity matrix without just those 688 weights gives
+the new nutrition table exactly. On single-thread OpenBLAS, Haswell
+and SkylakeX now give the same fingerprint (=308092d6…=). The two
+older fingerprints from GH #2425 no longer describe this table.
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. In the present data no priced row loses an amount.
+
+*Harvest.* Rows without a usable weight no longer borrow the
+median of rows with the same catch-all label.
+
+| Wave | Factors lost | Positive quantity | Harvest kg before | Harvest kg after | Plot-crops before | Plot-crops after |
+|------+--------------+-------------------+-------------------+------------------+-------------------+------------------|
+| 2005-06 | 8 | 4 | 7,161,448 | 7,160,744 | 11,689 | 11,688 |
+| 2009-10 | 3 | 3 | 7,682,865 | 7,682,617 | 14,306 | 14,303 |
+| 2010-11 | 716 | 20 | 6,920,585 | 6,899,233 | 13,888 | 13,876 |
+| 2011-12 | 7 | 7 | 8,188,847 | 8,185,307 | 14,132 | 14,125 |
+| 2013-14 | 2 | 2 | 5,291,652 | 5,291,472 | 12,237 | 12,235 |
+| 2018-19 | 5 | 5 | 6,155,425 | 6,152,490 | 12,329 | 12,324 |
+
+This supersedes the 2010-11 treatment of unit 99 (GH #1968).
+The 705 rows with unrecorded or invalid state no longer take
+the 20 kg median. Of these, 696 have a zero quantity. Across
+waves, 741 rows lose a weight and the 373 reported weights stay.
+=yield_kg= loses four parcels and reports lower yields on 26 others.

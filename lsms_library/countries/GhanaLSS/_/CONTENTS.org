@@ -6239,3 +6239,35 @@ Cases decided one by one:
 - 1991-92 and 1998-99 =Chocolate= is chocolate drink (Milo, Bournvita), in both tables.  In
   2012-13 it is a chocolate bar.
 =Description= holds the form's own item name.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Other Unit= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2016-17 | 20,161 | 7,938,864 | 7,927,440 |
+
+The nutrition table loses 2 household-wave rows with no
+remaining food measured in kg. Energy falls by 0.39% in 2016-17.
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2016-17 | 1 (0.50) | — |
+
+=community_prices= keeps =Other Unit= pending review of the free
+text in =Description=.

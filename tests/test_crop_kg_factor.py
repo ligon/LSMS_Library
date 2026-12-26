@@ -678,7 +678,10 @@ def test_uganda_harvest_kg_baseline():
     assert (cp.index.get_level_values("plot_id") != "unknown_plot").sum() == 155_948
     # GH #1460, ruled @ligon 2026-11-04: `harvest_kg` excludes `unknown_plot` and
     # reports it, per the consumer rule in lsms_library/data_info.yml.
-    assert len(res) == 103_386
+    # Issue 2457 (maintainer, 2026-12-24): `Others specify` takes no averaged weight.
+    # 741 rows leave survey_median for none (41 with a quantity, 28,957.75 kg), so 30
+    # harvests leave (was 103,386).  No other row moves.
+    assert len(res) == 103_356
     # GH #1968, cold against 41b106c9f. Only 2010-11 gains kilograms.
     # Of 705 gaps, 696 carry zero quantity and nine contribute 251 units.
     unit = ((cp.index.get_level_values("t") == "2010-11")
@@ -689,16 +692,19 @@ def test_uganda_harvest_kg_baseline():
     coarse = f.loc[unit, "kg_reported"].dropna()
     assert (len(fine), fine.median()) == (8, 8)
     assert (len(coarse), coarse.median()) == (59, 20)
-    served = cell & f.KgFactorSource.eq("survey_median")
+    # Issue 2457: these 705 rows were served that 20 kg median; now they have no weight.
+    assert not (unit & f.KgFactorSource.eq("survey_median")).any()
+    served = cell & f.KgFactorSource.eq("none")
     quantity = cp.loc[served, "Quantity"]
     assert (len(quantity), quantity.eq(0).sum(), quantity.sum()) == (705, 696, 251)
-    assert f.loc[served, "kg_per_unit"].eq(20).all()
+    assert f.loc[served, "kg_per_unit"].isna().all()
     # 42,026,694.99297963 + 251 * (20 - 8), + 3,894,610.460127214 for 2005-06
     # (#2152; 7,126,356.675454274 while Q3d was `KgFactor`, ruling 2026-12-21):
     # 45,924,317.45310685 until GH #2216 / #2129.
-    assert res["Harvest_kg"].sum() == pytest.approx(52_888_867.01843408, rel=1e-9)
+    # 52,888,867.01843408 until issue 2457.
+    assert res["Harvest_kg"].sum() == pytest.approx(52_859_909.26843324, rel=1e-9)
     farm = res.index.get_level_values("plot_id") == "Farm-level"
-    assert (farm.sum(), (res.index.get_level_values("t")[farm] == "2005-06").all()) == (11_689, True)
+    assert (farm.sum(), (res.index.get_level_values("t")[farm] == "2005-06").all()) == (11_688, True)
     assert res.attrs["unknown_plot_excluded"] == {
         "rows": 403, "rows_with_kg": 379, "kg": pytest.approx(118_788.8999866858)}
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: Uganda has no `Quantity_kg`.
@@ -710,9 +716,10 @@ def test_uganda_harvest_kg_baseline():
     # 10,321 / 522 with Q3d as `KgFactor`).
     # GH #2216 / #2129: both waves' reports on the ladder, 121 refused as
     # `off_label` (was 96,777 / 4,841 / 37,945 / 16,788 / 439).
+    # Issue 2457: survey_median 6,245 -> 5,504 and none 5,132 -> 5,873.
     assert res.attrs["kg_factor_sources"] == {
-        "survey_kg": 0, "reported": 136_511, "shipped": 0, "survey_median": 6_245,
-        "metric": 8_463, "inferred": 0, "price_implied": 0, "none": 5_132,
+        "survey_kg": 0, "reported": 136_511, "shipped": 0, "survey_median": 5_504,
+        "metric": 8_463, "inferred": 0, "price_implied": 0, "none": 5_873,
         "reported_implausible": 784, "shipped_implausible": 0,
         "shipped_matched": 0, "declared": 0, "survey_kg_zero": 0}
     # GH #931 (2026-10-19): `declared` joins the dict and NO NUMBER MOVES.

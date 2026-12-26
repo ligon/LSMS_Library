@@ -7513,6 +7513,45 @@ twice. Median fallback means =('own_price', 'median_price')=.
   1,564,337.32 together, nearly all in 2011Q1. With median fallback
   the amount removed is 2,194,247.05.
 
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=other= or =other specify= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2010Q3 | 14,549 | 192,258 | 156,916 |
+| 2015Q3 | 55 | 206,718 | 206,674 |
+| 2016Q1 | 68 | 189,111 | 189,047 |
+| 2018Q3 | 64 | 251,467 | 251,346 |
+| 2019Q1 | 26 | 214,127 | 214,085 |
+
+The 18% fall in kilograms in 2010Q3 reflects lost weight estimates.
+Compare quantities in their original units or exclude these rows
+consistently before comparing consumption across rounds. The 272
+survey weights in 2015Q3 and 375 in 2016Q1 remain available.
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2010Q3 | 1,831 (725,648) | 166 (67,238) |
+| 2015Q3 | 140 (17,070) | — |
+| 2016Q1 | 145 (27,568) | — |
+| 2018Q3 | 8 (2,998) | — |
+| 2019Q1 | 1 (100) | — |
+
 * Wave 5 household food (GH #2000)
 
 Use =food_acquired= or =food_expenditures= with =waves=['2023Q3', '2024Q1']=.

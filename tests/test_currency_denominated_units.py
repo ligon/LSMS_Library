@@ -513,7 +513,9 @@ def test_drop_unpriceable_unitvalue_drops_currency_by_label():
 #: its e5fdd2fa8 count again; kgprice 182,675 -> 187,096 (1991-92 28,754).
 #: Measured cold in private roots, three arms (e5fdd2fa8 / 5b2496a12 /
 #: ee9d6cd23).
-GHANALSS_FOOD_PRICES_ROWS = 560_023
+#: 560,023 until issue 2457 (2026-12-24): the 2016-17 rows in ``Other Unit`` have no
+#: weight, so no price per kilogram.  10,277 rows leave, all of 2016-17.
+GHANALSS_FOOD_PRICES_ROWS = 549_746
 GHANALSS_FOOD_PRICES_WAVES = ['1998-99', '2005-06', '2012-13', '2016-17']
 PANAMA_KGPRICE_ROWS = 483_661
 
