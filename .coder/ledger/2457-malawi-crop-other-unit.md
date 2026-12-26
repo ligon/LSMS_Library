@@ -18,8 +18,8 @@ The country functions below are in `lsms_library/countries/Malawi/_/malawi.py`.
 |Function or definition|Use in this change|Regression coverage|
 |---|---|---|
 |`_normalise_unit_text`, `_recover_unit_code` (1530, 1779)|Reuse the GH #856 listed units first, including 2024–25 G and I|GH #1724, #2457|
-|`_harvest_block`, `_sale_block`, `_consolidate_harvest` (2013, 2213, 2898)|Extend the native lines and keep the original grouping|GH #1190, #1457 and `test_malawi_sale_basis.py`|
-|`crop_conversion_factors`, `with_region` (4254, 4475)|Reuse the crop and state dictionaries. The public factor view discards some file codes and `with_region` uses the country API after the build|GH #2457 exact cells and current-cover cases|
+|`_harvest_block`, `_sale_block`, `_consolidate_harvest` (2035, 2235, 2920)|Extend the native lines and keep the original grouping|GH #1190, #1457 and `test_malawi_sale_basis.py`|
+|`crop_conversion_factors`, `with_region` (4297, 4518)|Reuse the crop and state dictionaries. The public factor view discards some file codes and `with_region` uses the country API after the build|GH #2457 exact cells and current-cover cases|
 |`union_derivation_key` and the sale basis input readers|Keep prior keys and reuse source selection|GH #2457 inputs and output correspondence|
 |`transformations.py` functions `harvest_kg`, `yield_kg`, `sold_kg_factors`|Existing callers of the total and per-unit fields|Paired builds in §5|
 
@@ -93,12 +93,20 @@ evidence. Farm input units and food units are separate tasks.
 - OK (§§3–4) — `_unit_text_weights`, `derive_kg_in_unit_text`,
   `derive_kg_of_named_unit`, `_sum_text_kg`, `attach_sold_kg` and
   the wave scripts. Direct checks include overlaps, refused partial
-  totals and duplicated sales. All 55 tests in the new file executed
-  on a cold cache. Their measured 99.507 seconds round to 100 in the
-  shard plan.
-- OK (§§2–4) — The four input readers reproduce their registered rows.
-  Seventeen isolated deliberate faults failed their tests. Unchanged
-  and comment-only controls passed.
+  totals and duplicated sales. The first 55 tests took 99.507 measured
+  seconds, rounded to 100 in the shard plan. The expanded 64-case file
+  passed on a cold cache in 87.276 measured seconds.
+- OK (§§2–4) — The first input readers lost unlabelled cover and factor
+  codes. They also removed blank sale fields and failed on an explicit
+  2013–14 request. Eight new checks failed on that draft. All pass
+  after preserving the numeric cover, file-qualified raw factor cells
+  and blank columns. Explicit requests outside the registered waves
+  now raise KeyError before any file read. The released-input replay
+  checks each of the 26 harvest and nine sale matches against its
+  source cell and the corresponding served total. A ninth new test
+  checks numeric and labelled synthetic cells. Twenty-one isolated
+  deliberate faults failed their tests. Unchanged and comment-only
+  controls passed.
 - OK (§4) — The executable Make digest changes from `99aeb0df90dc`
   to `9f84dec41495`. With the new prerequisites and old digests the
   protections refuse enrollment. There is still no cluster builder.
