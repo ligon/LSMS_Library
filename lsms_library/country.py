@@ -2491,6 +2491,15 @@ class Wave:
             parts.append("parent_cmap=" + (cached_file_hash(fallback) or "none"))
             parts += _categorical_dir_hash_parts("parent_cmap", parent)
 
+        # Three EHCVM sample hooks read panel_ids before caching. The
+        # committed map is in binp below. A private JSON takes precedence
+        # (GH #1468) and must invalidate both tiers on change or removal.
+        if table == "sample" and self.year == "2021-22":
+            from .ehcvm import _private_panel_proxy_map
+            override = _private_panel_proxy_map(self.country.name, self.year)
+            if override is not None:
+                parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
+
         data_info = _parse_data_info_cached(wave_dir / "data_info.yml", di_hash)
         block = data_info.get(table) if isinstance(data_info, dict) else None
         if block:

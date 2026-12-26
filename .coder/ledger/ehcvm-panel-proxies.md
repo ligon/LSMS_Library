@@ -14,7 +14,7 @@ reviewed household link reaches 2018–19. Preserve `weight` on every row.
 |---|---|---|
 | `Benin/2021-22/_/mapping.py:sample`, #1705 | Precedent for masking before normalisation | `test_benin_2021_wave.py` |
 | `_/panel_ids.py` and `_/panel_ids.json` in each country, #2425 | The reviewed pairs of original household keys | Three country tests for #2425 |
-| `country.py:_read_crosswalk_json` | Read the committed map and reject duplicate keys | Crosswalk format tests |
+| `country.py:_read_crosswalk_json` | Read the selected map and reject duplicate keys | Crosswalk format tests |
 | `ehcvm.stamp_region_milieu_stratum` | Existing copy, strata and derivation | `test_gh812_ehcvm_strata.py` |
 | `country._normalise_sample_weights` | Each column divided by its own nonmissing wave mean on the public read | `test_weight_normalisation.py` |
 
@@ -33,7 +33,9 @@ fresh identifier, so membership in that file would admit some unlinked
 households. The cover flag can disagree in either direction. Niger’s other
 wave pair is out of scope. Burkina Faso supplies `hhweight_panel` and has
 a different rule. The committed JSON and the wave module both participate
-in `Wave._input_hash`.
+in `Wave._input_hash`. The private JSON has precedence per
+`test_gh1468_committed_json_make_backend.py`. Its bytes are a build
+input when selected, even when the caller requests only 2021–22.
 
 ## §5 Reuse decision
 
@@ -58,3 +60,8 @@ actual panel weights and other waves stay separate.
   The general one-weight fallback is superseded here. The earlier
   tests for Senegal and Niger assumed universal eligibility and now check
   each household against its actual link.
+
+- `ehcvm._private_panel_proxy_map` and `Wave._input_hash` implement §4.
+  The first draft's static lookup missed a private override on warm reads.
+  Tests now exercise precedence, content edits of the same length, removal
+  and malformed entries. Earlier sample waves and the roster keep their keys.

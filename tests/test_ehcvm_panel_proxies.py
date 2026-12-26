@@ -22,6 +22,7 @@ def crosswalk(tmp_path, monkeypatch):
         path.parent.mkdir(parents=True)
         path.write_text(text, encoding="utf-8")
         monkeypatch.setattr(paths, "countries_root", lambda: tmp_path)
+        monkeypatch.setattr(paths, "data_root", lambda c: tmp_path / "data" / c)
         return hook
     return prepare
 
@@ -60,6 +61,8 @@ def test_no_weight_is_imputed_when_the_source_is_missing(crosswalk):
 
 @pytest.mark.parametrize("text", [
     '{}', '{"2014-15,a":"2011-12,b"}', '{"2021-22,a":"2018-19,"}',
+    '{"2021-22,a":"2018-19, "}', '{"2021-22,a":"2018-19,,"}',
+    '{"2021-22, ":"2018-19,b"}', '{"2021-22, a":"2018-19,b"}',
     '{"2021-22,a":"2014-15,b"}', '{"2021-22,a":null}',
     '{"2021-22,a":"2018-19,b","2021-22,a":"2018-19,c"}',
 ])
@@ -67,6 +70,43 @@ def test_unusable_crosswalk_fails_loudly(text, crosswalk):
     sample = crosswalk("Niger", text)
     with pytest.raises(CrosswalkFormatError, match="panel_ids.json"):
         sample(pd.DataFrame({"i": ["a"], "strata": ["A"], "panel_weight": [3.]}))
+
+
+def test_private_map_precedes_the_config_and_rejects_corruption(crosswalk, tmp_path):
+    sample = crosswalk("Mali", json.dumps({f"{NEW},a": f"{OLD},a"}))
+    frame = pd.DataFrame({"i": ["a", "b"], "strata": ["A", "A"], "panel_weight": [2., 3.]})
+    private = tmp_path / "data/Mali/_/panel_ids.json"
+    private.parent.mkdir(parents=True)
+    assert sample(frame).panel_weight.notna().tolist() == [True, False]
+    private.write_text(json.dumps({f"{NEW},b": f"{OLD},a"}), encoding="utf-8")
+    assert sample(frame).panel_weight.notna().tolist() == [False, True]
+    private.write_text("{}", encoding="utf-8")
+    with pytest.raises(CrosswalkFormatError, match="panel_ids.json"):
+        sample(frame)
+
+
+@pytest.mark.parametrize("country", COUNTRIES)
+def test_only_the_affected_sample_hashes_follow_private_maps(country, tmp_path, monkeypatch):
+    c = ll.Country(country)
+    monkeypatch.setattr(paths, "data_root", lambda name="": tmp_path / name)
+    path = tmp_path / country / "_" / "panel_ids.json"
+    path.parent.mkdir(parents=True)
+
+    def hashes():
+        return (c[NEW]._input_hash("sample"), c._table_cache_hash("sample", c.waves),
+                c[OLD]._input_hash("sample"), c[NEW]._input_hash("household_roster"))
+
+    shipped = hashes()
+    assert all(shipped)
+    path.write_text(json.dumps({f"{NEW},a": f"{OLD},z"}), encoding="utf-8")
+    first = hashes()
+    path.write_text(json.dumps({f"{NEW},b": f"{OLD},z"}), encoding="utf-8")
+    second = hashes()
+    for a, b, d in zip(shipped[:2], first[:2], second[:2]):
+        assert len({a, b, d}) == 3
+    assert shipped[2:] == first[2:] == second[2:]
+    path.unlink()
+    assert hashes() == shipped
 
 
 @pytest.mark.requires_s3

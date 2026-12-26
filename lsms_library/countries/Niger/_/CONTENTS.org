@@ -6853,6 +6853,9 @@ By the maintainer’s decision, it also supplies =panel_weight= only when
 =_/panel_ids.json= links the original 2021-22 household to 2018-19.
 Other households keep their rows and have missing =panel_weight=. A new
 identifier in =updated_ids.json= alone does not establish a link.
+A private =panel_ids.json= takes precedence under the usual crosswalk rule
+(GH #1468). Keep any private override paired with its =updated_ids.json=.
+Changing or removing that override refreshes the sample on a normal read.
 
 The reviewed list includes some households classed as new on the cover and
 excludes some marked as continuing. The separate 2011-12 and 2014-15 panel

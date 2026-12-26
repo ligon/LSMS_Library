@@ -882,6 +882,17 @@ def stamp_region_milieu_stratum(df: pd.DataFrame, country: str) -> pd.DataFrame:
     return out
 
 
+def _private_panel_proxy_map(country: str, wave: str):
+    """Return an override used by the three sample hooks and their cache keys."""
+    from .paths import data_root
+
+    if wave == "2021-22" and country in ("Mali", "Niger", "Senegal"):
+        path = data_root(country) / "_" / "panel_ids.json"
+        if path.exists():
+            return path
+    return None
+
+
 def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
     """Stamp strata and restrict the 2021–22 proxy to links to 2018–19.
 
@@ -898,17 +909,19 @@ def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
     if "panel_weight" not in out:  # unavailable weights file
         return out
 
-    path = countries_root() / country / "_" / "panel_ids.json"
+    # Use the same JSON precedence as load_json_cache in country.py (GH #1468).
+    path = _private_panel_proxy_map(country, "2021-22")
+    if path is None:
+        path = countries_root() / country / "_" / "panel_ids.json"
     links = _read_crosswalk_json(path, "panel_ids")
     linked = set()
     for key, value in links.items():
-        wave, _, source = key.partition(",")
-        if wave != "2021-22":  # Niger also has 2014–15 links to 2011–12
+        if key.partition(",")[0].strip() != "2021-22":  # Niger also has 2014–15 links
             continue
-        if (not source or not isinstance(value, str)
-                or not value.startswith("2018-19,") or not value.partition(",")[2]):
+        source = re.fullmatch(r"2021-22,([^\s,]+)", key)
+        if not (source and isinstance(value, str) and re.fullmatch(r"2018-19,[^\s,]+", value)):
             raise CrosswalkFormatError(f"{country}/panel_ids.json: invalid 2021-22 link")
-        linked.add(source)
+        linked.add(source.group(1))
     if not linked:
         raise CrosswalkFormatError(f"{country}/panel_ids.json: no 2021-22 links")
 
