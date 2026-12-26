@@ -54,6 +54,31 @@ In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units
 
 The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
 
+A survey round can lack a column its country table **requires**. When a
+successful read returns rows, that column is served with its declared type
+and missing values. For example, `Country('Panama').sample(waves=['1997'])`
+includes an empty `weight` column, just like the 1997 rows in the pooled
+table. A `NullReadWarning` identifies it. With `LSMS_READ_STRICT=1` this
+raises `NullReadError`. `Feature` keeps these required columns even if
+every selected value is missing.
+
+The strict check also applies to tables a calculation reads. For
+example, with strict reads enabled, valuing total food acquisition
+at median prices can stop at missing cluster coordinates in Niger
+(2014-15) or Uganda (2019-20). An earlier failure in a related table,
+such as the all-round sample used to supply `v`, can surface first.
+
+For a script to omit a required column, its country must list the affected
+rounds and the reason in `_/absent_columns.yml`. An unlisted omission
+still fails the script schema check. A listed column that gains values
+keeps them and triggers `AbsentColumnArrivedWarning`. A failed build or
+missing wave output cannot be repaired by listing columns here.
+
+This leaves **optional** columns alone. A read confined to a wave that
+never supplied one can omit it. A pooled script cache without a record of
+the wave's columns, or a read with `assume_cache_fresh=True`, can still
+include an empty optional column supplied by a different wave.
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:

@@ -677,8 +677,9 @@ not be traced (all 'yes').  NONE of the 83 keys into 2002's ~(psu, hh)~.  They u
 to be promoted into 2 fabricated cluster rows -- both labelled ~BERAT~, pooling 83
 households across 23 districts.  They are excluded from ~cluster_features~, and
 ~2004/_/sample.py~ now emits ~v = <NA>~ for those households rather than citing
-995/999 as genuine cluster ids.  The households are KEPT (they are real, weighted
-households); only their unknown cluster id is dropped.
+995/999 as genuine cluster ids. The weight file supplies 78 of those 83
+households to =sample=. They keep their rows with missing cluster ids.
+See the 2004 coverage counts under issue 2471 below.
 
 ** Region is NOT comparable across Albania's waves
 
@@ -727,3 +728,25 @@ Before linking either community file, verify the meaning and cardinality
 of the keys on both sides. The current 2005 =sample.py= and
 =cluster_features.py= use the household cover. This documentation check
 left their keys unchanged and did not test a community join.
+
+* Required columns that a round does not hold (2026-12-24, issue 2471)
+
+=absent_columns.yml= lists the required fields that remain empty when
+reading one round alone.
+
+- The 2003 sample records no urban/rural status. In =w1_hh_all.dta=,
+  shipped with the 2003 files, =UR= is constant within each of the 450
+  PSUs surveyed in 2002. The PSU can be identified for 1,718 of the
+  1,764 weighted households. Among matches each of the 16 =STRATA= codes
+  in =w2_ind_all.dta= corresponds to exactly one 2002 urban/rural status.
+- The 2004 sample records neither stratum nor urban/rural status.
+  Of 1,797 covers in =w3_hh_basic.dta=, 1,714 give an original PSU in
+  =m0_q01= and 83 give 995 or 999. =sample= starts from =w3_weights.dta=.
+  Of its 1,884 weighted households, 1,712 match a cover with a 2002 PSU,
+  78 match a cover with 995 or 999 and 94 have no matching cover.
+  Five covers with one of those codes and two with a PSU are outside
+  that weighted sample.
+- Looking up either field by PSU would describe the cluster in 2002.
+  A household may have moved. The library leaves these fields empty.
+- The 2008 plot module lacks tenure, title and irrigation questions.
+  The 2012 plot module lacks the irrigation question.

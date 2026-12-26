@@ -92,6 +92,8 @@ from ._build_registry import (
     build_transform, build_transforms_fingerprint,
     explicit_build_dependency_fingerprint, framework_imports_fingerprint,
 )
+from .absent_columns import (absent_columns, check_against_scheme, listed_for,
+                             report_arrivals)
 from .null_read_audit import check_declared_columns
 from . import crop_expenditures as _crop_expenditures
 from . import datetime_parse as _datetime_parse
@@ -6465,6 +6467,11 @@ class Country:
             # so the parquet keeps the released pair and no hash moves.
             df = withhold_zero_pairs(df, country=self.name, table=method_name)
 
+            # Issue 2471: a REQUIRED column these rounds do not provide is served
+            # empty.  After the `dropna` and the coping rules above, which must see
+            # only what was provided; before SITE B below, which reports it.
+            df = self._serve_absent_required(df, scheme_entry, method_name)
+
             # Post-condition: the `s` (acquisition source) axis is canonical.
             # Runs here -- after mappings/spellings/dropna -- so it validates the
             # frame the caller actually receives, and so a country's
@@ -6716,6 +6723,63 @@ class Country:
                         AssetLabelCollisionWarning, stacklevel=2)
 
         return df
+
+    def _serve_absent_required(self, df: pd.DataFrame, scheme_entry: Any,
+                               method_name: str) -> pd.DataFrame:
+        """Add, empty and typed, the REQUIRED columns the rounds in *df* lack.
+
+        A round built from ``data_info.yml`` needs no declaration; one built by
+        a script needs an entry in ``_/absent_columns.yml``, and without it the
+        column stays missing, so ``_assert_built_required_columns`` raises.  See
+        :mod:`lsms_library.absent_columns`.  Read path only: the parquet keeps
+        what was built, and optional columns keep the #1742 rule.
+        """
+        required = _required_scheme_columns(scheme_entry)
+        if not required or not len(df) or 't' not in df.index.names:
+            return df
+        listed = absent_columns(self.name, method_name)
+        absent = [c for c in required if c not in df.columns and c not in df.index.names]
+        if not absent and not listed:
+            return df
+        if listed:
+            check_against_scheme(listed, country=self.name, table=method_name,
+                                 waves=self.waves, required=required)
+            report_arrivals(df, listed, country=self.name, table=method_name)
+        rounds = set(map(str, df.index.get_level_values('t').dropna().unique()))
+        if not rounds:
+            return df
+        everywhere = listed_for(listed, rounds)
+        # A cached table for all rounds carries a listed column empty, at its own
+        # place; a cold round lacks it.  Both get it at the end.
+        moved = [c for c in required if c in everywhere and c in df.columns
+                 and not df[c].notna().any()]
+        if absent and not set(absent) <= everywhere:
+            backend = scheme_entry.get('materialize')
+            backend = backend.lower() if isinstance(backend, str) else None
+            known = set(map(str, self.waves))
+            scripted = [w for w in (rounds if set(rounds) <= known else self.waves)
+                        if self._is_script_path(method_name, backend, [w])]
+            unlisted = [c for c in absent
+                        if any(c not in listed.get(str(w), ()) for w in scripted)]
+            if unlisted and getattr(self, 'assume_cache_fresh', False):
+                # A cold build can publish its pre-finalize parquet before
+                # failing the script check. Trusting the fingerprint on the
+                # next read must not turn that failure into a successful read.
+                self._assert_built_required_columns(
+                    df, method_name, {c: scheme_entry[c] for c in unlisted},
+                    is_script_path=True)
+            absent = [c for c in absent if c not in unlisted]
+        added = [c for c in required if c in moved or c in absent]
+        if not added:
+            return df
+        # GH #1218 already handles extended declarations and microsecond
+        # dates. Use only the dtypes, never its zero-row coverage marker.
+        empty = _empty_declared_frame({c: scheme_entry[c] for c in added})
+        _enforce_canonical_dtypes(empty, method_name, country=self.name)
+        result = df.drop(columns=moved)
+        for col in added:
+            result[col] = pd.Series(index=df.index, dtype=empty[col].dtype)
+        return result
 
     @cached_property
     def _country_cache_dependencies(self) -> dict[str, tuple[str, ...]]:
@@ -7764,8 +7828,9 @@ class Country:
                 f"this almost always means a STALE script-written wave "
                 f"parquet shadowed a wave-script fix (residual cache hazard, "
                 f"GH #479) -- run `lsms-library cache clear --country "
-                f"{self.name}` and rebuild. If the column is genuinely "
-                f"unavailable for this country, mark it `optional: true` in "
+                f"{self.name}` and rebuild. If the released files of these rounds "
+                f"do not hold the column, list it in {self.name}/_/absent_columns.yml; "
+                f"if the country never has it, mark it `optional: true` in "
                 f"{self.name}/_/data_scheme.yml."
             )
 
@@ -13593,8 +13658,11 @@ def _coerce_datetime_column(s: pd.Series, *, country: str | None = None,
         # served exactly as the parquet stores it -- no re-parse, no
         # resolution change.
         return s
-    if s.empty:
-        # GH #1225: retain metadata and the build parser's microsecond dtype.
+    if s.empty or s.isna().all():
+        # GH #1225, #2471: an empty or entirely null non-date input has
+        # no resolution to preserve. Use the build parser's microseconds.
+        # This includes text from a pooled cache, restricted to a wave
+        # without this column. Already typed dates still pass through above.
         out = pd.Series(index=s.index, name=s.name, dtype='datetime64[us]')
         out.attrs = s.attrs.copy()
         return out

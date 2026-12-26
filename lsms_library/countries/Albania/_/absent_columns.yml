@@ -1,0 +1,41 @@
+# Required columns that a round's released files do not hold, for tables built by
+# a script.  They are served empty when the round is read; a missing column that
+# is not listed here raises.  Rules: lsms_library/absent_columns.py.  Not a build
+# input: editing this file rebuilds nothing.  Files searched 2026-12-24 by
+# variable name and label.
+absent_columns:
+  - table: sample
+    waves: ['2003']
+    columns: [Rural]
+    reason: >-
+      No urban/rural variable in the five 2003 (w2_*) files.  It could be derived:
+      the 2002 round's w1_hh_all.dta, shipped in the same folder, has UR, constant
+      within each of its 450 PSUs, and each of the 16 values of STRATA in
+      w2_ind_all.dta is wholly urban or wholly rural.  That is the cluster's
+      status in 2002, not an answer recorded in 2003.
+  - table: sample
+    waves: ['2004']
+    columns: [strata, Rural]
+    reason: >-
+      No stratum or urban/rural variable in the six 2004 (w3_*) files.
+      The original PSU (m0_q01) links to both 2002 fields for 1,714 of
+      1,797 covers and 1,712 of the 1,884 weighted households in sample.
+  - table: cluster_features
+    waves: ['2003', '2004']
+    columns: [Rural]
+    reason: >-
+      As for sample: not in the files of either round, derivable per PSU from the
+      2002 round.
+  - table: plot_features
+    waves: ['2008']
+    columns: [Tenure, LandTitleDocument, Irrigated]
+    reason: >-
+      Modul_17_id_of_agric_household.sav records name, area, land type and two
+      crops of each plot only.  The ownership and document questions of
+      Modul_13A_dwelling.sav are about the dwelling.
+  - table: plot_features
+    waves: ['2012']
+    columns: [Irrigated]
+    reason: >-
+      Modul_17_Identification_of_Agriculture_Hh_Q3-9.sav records name, origin,
+      year, title, area, land type and two crops of each plot, not irrigation.
