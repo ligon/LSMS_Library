@@ -203,7 +203,7 @@ Niger::sample::region-milieu-stratum:
       evidence: Niger/_/CONTENTS.org, "the NPK slot's label, and strata by wave" (GH #812).
     - text: >-
         a cluster takes the cover page's label in each wave rather than carrying a
-        2018-19 label forward.  Of 5,028 households in both waves 35 (3 clusters)
+        2018-19 label forward.  Of 5,031 households in both waves 35 (3 clusters)
         change stratum: Niamey Rural to Niamey Urbain, Diffa Rural to Diffa Urbain.  The
         files are not unanimous on this.  The 2021-22 cover and welfare files write those 2
         Niamey clusters Urbain, while ehcvm_ponderations_ner2021.dta still codes them Rural
@@ -1192,6 +1192,7 @@ Niger::plot_features::second-visit-gps-area:
 # listed in panel_ids.json, and so are two households linked against the flag.  A fifth entry
 # names four households that go by their people and not by their number, and a sixth one
 # household, 100-10, that is not linked.
+# A seventh records three households marked new and linked by their people.
 Niger::panel_ids::all-preloaded-left-not-linked:
   waves: ['2021-22']
   rows: 0
@@ -1226,7 +1227,7 @@ Niger::panel_ids::all-preloaded-left-not-linked:
         the files do not show that another family lives there now.  Of a person not on the
         list the roster asks whether they are new or were forgotten in 2018-19 (s01q00d: 1
         new, 2 forgotten).  Of the 26 present heads 16 are coded forgotten, 8 new and 2 have
-        no answer, against 89 forgotten heads on the 5,028 linked households; of the 92 current
+        no answer, against 89 forgotten heads on the 5,031 linked households; of the 92 current
         members 47 are coded forgotten, and in 8 households everybody is.  A forgotten person
         is missing from the list by definition, so the low match above does not speak against
         them.  In 4 households the notes on the 16 people recorded as gone say that the list
@@ -1445,6 +1446,68 @@ Niger::panel_ids::recorded-number-against-flag-linked:
     _/panel_ids.py asserts the count on the release; tests/test_gh2425_niger_panel_unlink.py
     re-derives the two from the raw covers and compares their rosters.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
+  since: '2026-12-24'
+
+Niger::panel_ids::found-by-people-linked:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Three 2021-22 households that the survey marks as NEW are linked, by name, to the 2018-19
+    household of the grappe whose people they have, and that no 2021-22 household was linked to:
+    221-18 to 221-9 (passes the written rule below), 221-19 to 221-3 and 221-20 to 221-12 (judged the
+    same household with the numbers hidden; the last is the weakest).  They are served under the
+    2018-19 id (E_221009, E_221003, E_221012).  3 households.
+  function: lsms_library.countries.Niger._.panel_ids:found_by_people
+  inputs: lsms_library.countries.Niger._.panel_ids:inputs_found_by_people
+  raw_variables: [PanelHH, s00q07d, s00q07e, s00q07f1, s00q07f2, s00q08, s01q00a, membres__id, s01q00aa, s01q00d, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        the cover speaks against it.  On all three PanelHH is "Ménage non-panel", "interviewed in the
+        2018/2019 survey?" is Non (s00q07d) and the result is "ménage de remplacement" (s00q08); no
+        2018-19 number is given and no earlier member is listed (s01q00aa and s01q00d are blank).
+        Only "same dwelling as then?" is Oui (s00q07e).
+      basis: variable-label
+      evidence: s00_me_ner2021.dta, PanelHH, s00q07d, s00q07e, s00q08; s01_me_ner2021.dta, s01q00aa, s01q00d.
+    - text: >-
+        passes the rule: 221-18 (people of 2018-19 9; within one year 7; exact 5; exact in the best
+        other household of the grappe 3).  The rule pairs 2021-22 members who are
+        not coded gone and were born by 2018 one to
+        one with the 2018-19 list on sex and birth year.  The head has the same sex and a birth year
+        within one year; so has a spouse, or at least two children who are half of the shorter list
+        of children; at least three people and half of the smaller household are within one year; at
+        least three are exact, at least two more than for any other 2018-19 household of the grappe.
+      basis: derived-from-data
+      evidence: >-
+        s01_me_ner2018.dta and s01_me_ner2021.dta, s01q01, s01q02, s01q03c, s01q04a, 2026-12-24;
+        bench/ehcvm_people_search.py is the rule.
+    - text: >-
+        judged the same household with the numbers hidden, two.  The comparison counts
+        were (14, 10, 9, 4) and (12, 8, 7, 3).  They fail the rule on the head alone.
+        Of 7
+        shuffled pairs with such a cover the same reading said yes to 3 of 3 with a number nobody held,
+        and to none of 4 with one that is held.  The reader had also made the list.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24 (.coder/ledger/2425-ehcvm-people-links.md).
+    - text: >-
+        how often the rule is wrong.  Of 434 pairs of a household without a link, whose cover answers
+        "same dwelling?" or says it was interviewed, and a 2018-19 number that another household holds,
+        one passes; so 0.3 errors are to be expected in the 117 with a number that nobody holds, of
+        which one passes.  The limits were chosen on these same households, after trying 18
+        combinations, so the true rate may be higher; no other data have tested them.
+      basis: derived-from-data
+      evidence: >-
+        bench/ehcvm_people_search.py Niger; pinned in tests/test_gh2425_ehcvm_people_links.py.
+    - text: >-
+        that the people outweigh the cover.  The maintainer decided the three links with the cover's
+        answers in view.  221-17, with the same cover, is not linked to 221-6: five people, and another
+        household of the grappe has six within one year.  The rule links nobody by itself.
+      basis: modelling-choice
+      evidence: maintainer, 2026-12-24 (GH #2425).
+  validated_against: >-
+    _/panel_ids.py refuses a name that is flagged panel or does not say "same dwelling", two
+    households on one id and a link into another grappe; tests/test_gh2425_ehcvm_people_links.py
+    recounts the matches and the rates from the raw rosters.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- three households of grappe 221, marked as new, are linked by their people (GH #2425)"'
   since: '2026-12-24'
 
 Niger::panel_ids::panel-flag-same-number-linked:

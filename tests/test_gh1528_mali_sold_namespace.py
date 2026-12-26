@@ -14,7 +14,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 ORACLE = REPO / "tests/test_gh1528_sold_condition.py"
-MAP_SHA256 = "9fb34a0a4637749b94d76fa657cc24e9f1ef2e506039abc21422d09c879c3a82"  # the map of GH #2425 (maintainer, 2026-12-24)
+MAP_SHA256 = "2a668f1f13d9202c9a2e3b16afbce30688ba06a99279978c620877c78f4401f0"  # the map of GH #2425 (maintainer, 2026-12-24)
 
 
 def _id_nodes():

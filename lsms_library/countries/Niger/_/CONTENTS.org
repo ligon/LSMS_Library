@@ -2274,8 +2274,8 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    therefore =rotating-panel= (1,567 of 6,622 households are "Ménage
    non-panel"), a judgement call that does not change whether the boundary
    warns.
-2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,028 =i=,
-   exactly the crosswalk's; see the entry of that date.)*
+2. *(Superseded 2026-12-24, GH #2425: =sample()= now shares 5,031 =i=,
+   exactly the crosswalk's; see the entries of that date.)*
    *=sample()= shares 5,055 =i= across the EHCVM boundary, not the
    crosswalk's 4,589.*  466 households flagged =PanelHH= = "Ménage panel"
    have no =s00q07f1/f2=, so =panel_ids.py= does not link them; but EHCVM =i=
@@ -3257,7 +3257,7 @@ in turn differs from the file by one household in Diffa (156/227 against 155/228
 so it tabulates the same two cover variables.  The match checks this reading of the cover and does
 not corroborate that the cells are strata.  The BID's sentence is what names the stratum.
 
-*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,028 households
+*Across the EHCVM boundary.*  Each wave's label is its own cover's.  35 of the 5,031 households
 in both waves (recounted 2026-12-24, GH #2425; none of the 29 unlinked is among them) change
 stratum (3 clusters): Niamey Rural to Niamey Urbain 23, Diffa Rural to Diffa
 Urbain 12.
@@ -6865,8 +6865,8 @@ if the survey marks it as a repeat and at least one earlier member remains.
 | other people, though recorded as still members (100-10) | 1 | =E2_100010= | no |
 | "Ménage non-panel", but the cover records the 2018-19 number | 2 | the 2018-19 id | yes, since this date |
 
-"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves and 29
-flagged ones are not linked.  No 2021-22 household outside =panel_ids.json= shares an id with a
+"Gone" is =s01q00aa= = 2 in =s01_me_ner2021.dta=.  So 5,028 households are in both waves (5,031 with
+the three of the next entry) and 29 flagged ones are not linked.  No 2021-22 household outside =panel_ids.json= shares an id with a
 2018-19 one; =_/panel_ids.py= refuses to write a crosswalk that breaks this.  The grounds are
 registered in =_/derivations.yml=, and =Country('Niger').derivation_inputs(key)= returns the
 rosters.
@@ -6878,12 +6878,12 @@ within one year), against the next household of the grappe?  The 26: 7 of 92 (7.
 *What this does not show.*  A low match does not say that another family lives there.  Of a person
 not on the list the roster asks whether they are new or were forgotten in 2018-19 (=s01q00d=):
 
-| present head | the 26 | the 5,028 linked |
+| present head | the 26 | the 5,031 linked |
 |--------------+--------+------------------|
 | on the list, still a member | 0 | 4,855 |
 | coded "forgotten in 2018-19" | 16 | 89 |
 | coded new | 8 | 75 |
-| no answer | 2 | 9 |
+| no answer | 2 | 12 |
 
 (476-8 has no answer.)  Of the 92 people in the 26, 47 are coded forgotten, and in 8 households
 everybody is.  A forgotten person is missing from the list by definition, so the low match does not
@@ -6952,6 +6952,68 @@ without an answer in the wave's own code, as =subjective_well_being= does in =20
 countries together is pending.
 
 Cost: a Niger re-warm.  Ledger: =.coder/ledger/2425-niger-panel-unlink.md=.
+
+* 2026-12-24 -- three households of grappe 221, marked as new, are linked by their people (GH #2425)
+
+*What the cover says.*  The survey marks these three as new households.  On each: =PanelHH= "Ménage
+non-panel"; "interviewed in the 2018/2019 survey?" Non (=s00q07d=); "ménage de remplacement"
+(=s00q08=); no 2018-19 number, and no list of earlier members, so nobody is coded gone, still there or
+forgotten.  The one answer on the other side is "same dwelling as then?" Oui (=s00q07e=), a question
+that 23 of the 1,565 covers with a Non before it answer all the same, 18 of them Oui.  *The link rests on
+the people, against the cover, and the maintainer decided it knowing this* (2026-12-24).
+
+People: sex and birth year known, now also born by 2018; matched one to one on sex and birth year,
+within one year and exactly.  "Next": exact matches of the best other 2018-19 household of the grappe.
+
+| now | 2018-19 | served id | people then, now | within 1 year | exact | next |
+|-----+---------+-----------+------------------+---------------+-------+------|
+| /passes the rule/ | | | | | | |
+| 221-18 | 221-9 | =E_221009= | 9, 9 | 7 | 5 | 3 |
+| /does not; judged the same household with the numbers hidden/ | | | | | | |
+| 221-19 | 221-3 | =E_221003= | 14, 12 | 10 | 9 | 4 |
+| 221-20 | 221-12 | =E_221012= | 12, 11 | 8 | 7 | 3 |
+
+- The grappe has four new numbers in 2021-22, 17 to 20, and four of 2018-19 that nobody holds, 3, 6, 9 and
+  12.
+- Two pairs fail the mechanical rule on the head comparison alone.  The weaker of them
+  has a substantially larger discrepancy in reported birth year.
+- Nobody in 2021-22 held the three ids they get, and none of the three is in a file under a number that is
+  not on the cover.
+- *Listed, not linked: 221-17* with 221-6 (9 and 11 people; 5 within one year, 5 exact, 4 in the next
+  best household).  The cover says the same as on the three linked households.
+  Another household in the area has six matches within one year.
+
+*The rule* is in =Senegal/_/CONTENTS.org=, "2026-12-24 -- ten households with a new number are linked by
+their people", and in =bench/ehcvm_people_search.py=: 221-19 and 221-20 fail it on the head alone.
+Every 2021-22 household without a link was compared with every 2018-19 list of its grappe.  Where another
+2021-22 household holds the 2018-19 number, a pass is an error:
+
+| cover: same dwelling answered, or interviewed Oui | pairs, number held by nobody | pass | pairs, number held | pass (errors) | errors to expect in the first |
+|---------------------------------------------------+------------------------------+------+--------------------+---------------+-------------------------------|
+| yes | 117 | 1 (221-18) | 434 | 1 | 0.3 |
+| no | 2,285 | 1 | 4,953 | 3 | 1.4 |
+
+So one error in 434 where the cover says anything for a repeat: 409-19 looks like 409-4, which is there
+under its own number.  *The limits of the rule were chosen on the same households* (18 combinations
+tried), so the true rate may be higher.  For reading with the numbers hidden: "yes" to 3 of 3 pairs with a
+number held by nobody (these three) and to none of 4 with one that is held; with a cover that says
+nothing, one false "yes" (500-20 for 500-9).  The reader had also made the list.
+
+*Also left unlinked.*  A pair that passes the rule has other roster discrepancies and no
+support from the cover.  Another reports the same dwelling but has no exact matches.
+An apparent split leaves the earlier household linked under its own number.
+
+| 2021-22 households | before | after |
+|--------------------+--------+-------|
+| linked to a 2018-19 household | 5,028 | 5,031 |
+| not linked | 1,594 | 1,591 |
+| ... with an =E2_= id | 29 | 29 |
+| ... "Ménage non-panel" | 1,565 | 1,562 |
+
+Registered as =Niger::panel_ids::found-by-people-linked=; =derivation_inputs= returns both rounds' rosters.
+=_/panel_ids.py= refuses a name that is not in the files, that is flagged panel or does not say "same
+dwelling", two households on one id, and a link into another grappe.  =panel_weight= is unchanged.  Cost:
+a Niger re-warm.  Ledger: =.coder/ledger/2425-ehcvm-people-links.md=.
 
 * 2026-12-24 -- 2011-12 and 2014-15: one name for a food and its market price
 
