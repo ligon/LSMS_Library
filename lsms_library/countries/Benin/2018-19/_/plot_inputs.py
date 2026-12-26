@@ -54,6 +54,7 @@ import pandas as pd
 import lsms_library.local_tools as tools
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from benin import i as benin_i
 
 
@@ -148,6 +149,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/s16b_me_ben2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/s16b_me_ben2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Benin', wave='2018-19')
 
 input_map = _label_map('harmonize_input')
 seed_crop_map = _label_map('harmonize_seed_crop')
@@ -212,4 +215,5 @@ assert dups.empty, (
     f"Split the offending Preferred Label rather than letting a row disappear."
 )
 
+df = stamp_s16b(df, reviewed, country='Benin', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

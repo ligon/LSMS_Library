@@ -572,6 +572,8 @@ class TestServed:
 
     def test_plot_inputs_read_the_purchase_not_the_gift(self):
         s16b = _raw("s16b_me_tgo2021.dta")
+        from tests.s16b_oracle import reviewed_answers
+        s16b = reviewed_answers(s16b, "Togo", "2021-22")
         s16b = s16b[s16b["s16bq02"] == 1]
         p = _served("plot_inputs")
         assert len(p) == len(s16b)

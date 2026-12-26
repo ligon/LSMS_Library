@@ -138,6 +138,8 @@ class TestOracle:
             warnings.simplefilter("ignore")
             served = ll.Country("Mali").plot_inputs(waves=[wave]).reset_index()
         raw = get_dataframe(str(ROOT / wave / "Data" / WAVES[wave]), convert_categoricals=False)
+        from tests.s16b_oracle import reviewed_answers
+        raw = reviewed_answers(raw, "Mali", wave)
         raw = raw[pd.to_numeric(raw["s16bq02"], errors="coerce").eq(1)]
         return dict(wave=wave, farm=served[served["plot_id"].eq(FARM)], raw=raw,
                     card={c: ("Kg" if l == "Kilogramme" else "Charretée" if l == "Charrette" else l)

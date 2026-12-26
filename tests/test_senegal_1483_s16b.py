@@ -445,6 +445,17 @@ def test_empty_exact_schema_and_raw_column_collision_controls(adapter):
             module.s16b_rows(bad)
 
 
+# No reviewed corrections on the invented data. Keep both driver gates.
+def correct_s16b(data, *, country, wave):
+    assert (country, wave) == ('Senegal', '2021-22')
+    return data, ()
+
+
+def stamp_s16b(data, reviewed, *, country, wave):
+    assert (country, wave, reviewed) == ('Senegal', '2021-22', ())
+    return data
+
+
 @pytest.mark.parametrize('defect', ['none', 'native_collision', 'canonical_collision', 'tail', 'missing_unit', 'full_menu'])
 def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter, defect):
     module, kwargs = adapter
@@ -479,7 +490,8 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
     def write(frame, path):
         assert path == 'plot_inputs.parquet'
         writes.append(deepcopy(frame))
-    build = extract(DRIVER, ['build'], {'get_dataframe': read,
+    build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
+        'get_dataframe': read,
         'get_categorical_mapping': get_map, 'to_parquet': write,
         'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs,
         'derive_unknown_manure_total': derive, 'stamp_unknown_manure_total': stamp})['build']
@@ -586,7 +598,8 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
         raise RuntimeError('invented writer stopped before serialization')
     ns['_tmp_sibling'] = stop_before_serialization
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
-    build = extract(DRIVER, ['build'], {'get_dataframe': lambda *a, **k: all_yes(1),
+    build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
+        'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
         's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],
         # GH #2343: the organic-total rule has its own tests; here it changes nothing.

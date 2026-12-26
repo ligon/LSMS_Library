@@ -91,6 +91,8 @@ class TestServed:
     @pytest.fixture(scope='class')
     def raw(self):
         codes = get_dataframe(SOURCE, convert_categoricals=False)
+        from tests.s16b_oracle import reviewed_answers
+        codes = reviewed_answers(codes, 'Togo', '2018')
         codes = codes[codes['s16bq02'] == 1]
         hollow = codes['s16bq03a'].isna() & codes['s16bq05'].isna() & codes['s16bq08'].isna()
         return codes[~hollow], codes[hollow]

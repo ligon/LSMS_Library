@@ -56,6 +56,8 @@ def test_own_role_labels_in_the_served_vocabulary(year, source_name, with_parcel
         assert filename == 'plot_inputs.parquet'
         writes.append(frame.copy(deep=True))
 
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, 'Burkina_Faso', year)
     monkeypatch.setattr(local_tools, 'get_dataframe', invented_reader)
     monkeypatch.setattr(local_tools, 'to_parquet', writer)
     monkeypatch.chdir(wave)

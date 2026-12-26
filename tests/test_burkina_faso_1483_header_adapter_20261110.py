@@ -426,7 +426,18 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     source_arg = next(item.value for item in call.value.keywords if item.arg == 'source_path')
     assert isinstance(source_arg, ast.Constant)
     assert source_arg.value == '../Data/Panel/s16b_me_bfa2021.dta'
+    def correct(data, **scope):
+        assert scope == dict(country='Burkina_Faso', wave='2021-22')
+        calls.append(('correct',))
+        return data, ()
+
+    def stamp(data, reviewed, **scope):
+        assert scope == dict(country='Burkina_Faso', wave='2021-22') and reviewed == ()
+        calls.append(('stamp',))
+        return data
+
     namespace = dict(build_s16b_candidate=adapter.build_s16b_candidate,
+                     correct_s16b=correct, stamp_s16b=stamp,
                      get_dataframe=read, to_parquet=write, get_categorical_mapping=get_map,
                      i=bindings[0]['id_fn'], format_id=bindings[1],
                      served_unit_labels=served_labels, ehcvm_s16a_plot_inputs=project_parcels,
@@ -441,8 +452,8 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     assert got['Quantity_purchased'].iloc[0] == 111.
     assert got['s16bq09c'].iloc[0] == 11100
     assert [x[0] for x in calls] == ['map'] * 10 + [
-        'read', 'serve_labels', 'serve_labels', 'scope enter', 'read', 'scope exit',
-        'project_parcels', 'combine', 'attach', 'write']
+        'read', 'correct', 'serve_labels', 'serve_labels', 'scope enter', 'read', 'scope exit',
+        'project_parcels', 'combine', 'stamp', 'attach', 'write']
     writes.clear()
     with pytest.raises(adapter.S16b2021Error, match='duplicate native'):
         adapter.build_s16b_candidate(

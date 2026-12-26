@@ -2558,6 +2558,21 @@ Hash census of every country, base =9e88bb898= against the head:
 - The canonical =Value_purchased= note in =lsms_library/data_info.yml=, changed in the same work,
   moves no hash of any country (measured alone).
 
+* 2026-12-26 -- Reviewed household units in =plot_inputs= (GH #2214)
+
+The 17 earlier purchase corrections remain separate. This review
+covers another 100 section 16B rows in 2018-19 and 49 in 2021-22.
+Of the 176 operations, 52 purchases and 31 uses count 50 kg sacks,
+six change the unit to kilograms and 86 crop protection quantities
+are read as litres. One 2021-22 organic manure payment is divided by
+100. That amount is an estimate and cannot price another household's
+purchase. The audit retains the original answers, including numeric
+missing codes decoded by the wave reader.
+
+These are line-specific inferences. =Derivation= identifies each
+operation and =Country.derivation_inputs= returns the original answers.
+See =.coder/ledger/sweep-ehcvm-sack-units-20261224.md= for the evidence.
+
 * 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
 
 =Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served

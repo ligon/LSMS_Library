@@ -173,6 +173,8 @@ def test_actual_leaf_pair_and_same_name_replacement(monkeypatch, tmp_path, count
     configuration = _configuration(monkeypatch, tmp_path, country)
     source = configuration / wave / path
     source_address, digest = _register(tmp_path, source, _parcel(2., 5.))
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, country, wave)
     _register(tmp_path, source.with_name(source.name.replace("s16a_", "s16b_")), *_household())
     assert source_address != held_address
 

@@ -36,28 +36,29 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 
 | | round | rows with a value, million CFA | first line leaves out | second line leaves out |
 |---|---|---|---|---|
-| Burkina Faso | 2018-19 | 21,801, 509.2 | 2,099, 52.4 | 1,627, 30.8 |
-| | 2021-22 | 11,156, 293.8 | 303, 16.7 | 31, 1.5 |
+| Burkina Faso | 2018-19 | 21,810, 509.7 | 2,049, 43.7 | 1,614, 29.8 |
+| | 2021-22 | 11,157, 293.8 | 303, 16.7 | 31, 1.5 |
 | Mali | 2014-15 | 5,876, 67.1 | 55, 2.7 | 21, 0.9 |
 | | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
-| | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
-| | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
+| | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
+| | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
 | Niger | 2011-12 | 5,565, 26.1 | 0, 0 | 0, 0 |
 | | 2014-15 | 7,863, 79.4 | 231, 5.7 | 52, 3.7 |
 | | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
 | | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
 
-In Burkina Faso 2018-19, 1,529 of the
-1,627 are compost carts priced from 8 households.
+In Burkina Faso 2018-19, 1,529 of the 1,614 are compost carts.
+Of those, 1,499 draw on eight other households and 30 draw on three.
 
-Do this for values only. Dropping the whole rows would also drop payments: 220 of
-the 1,016 million CFA paid in Mali, for the most part purchases without a use in the
-same unit.
+Apply these exclusions to estimated values alone. In Mali, dropping every
+row with a note would also discard 211 million of the 1,016 million CFA
+in recorded payments, mostly purchases without a use in the same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
-household's total with its answers per plot. It has already taken the value from 52
-rows whose total is too high. Of the 42 doubtful values above, 13 carry a note
-and only two carry that one.
+household's total with its answers per plot. It withholds 53 values
+where the household total is too high. In the original review of large
+estimates, 13 of the 42 doubtful values carried a note and only two carried
+that particular note.
 
 ## Which countries and rounds
 
@@ -66,12 +67,12 @@ households interviewed:
 
 | | round | paid | value of what was used | rows with a use | with a value |
 |---|---|---|---|---|---|
-| Burkina Faso | 2018-19 | 336.9 | 509.2 | 22,877 | 21,801 |
-| | 2021-22 | 219.5 | 293.8 | 12,218 | 11,156 |
+| Burkina Faso | 2018-19 | 336.9 | 509.7 | 22,877 | 21,810 |
+| | 2021-22 | 219.5 | 293.8 | 12,218 | 11,157 |
 | Mali | 2014-15 | 72.6 | 67.1 | 9,604 | 5,876 |
 | | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
-| | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
-| | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
+| | 2018-19 | 334.0 | 561.4 | 12,504 | 10,933 |
+| | 2021-22 | 315.6 | 544.0 | 12,401 | 11,211 |
 | Niger | 2011-12 | 36.1 | 26.1, seed only | 9,161 | 5,565 |
 | | 2014-15 | 28.7 | 79.4 | 8,111 | 7,863 |
 | | 2018-19 | 43.2 | 110.2 | 13,401 | 13,167 |
@@ -107,6 +108,25 @@ seed where `plot_inputs` does (Mali 2014-15 and 2017-18).
   170 and 250 in Burkina Faso, 416 and 32 in Mali, 68 and 9 in Niger. In Mali
   2014-15 and 2017-18 the survey asks per plot only, and `Quantity` is the sum.
 * 4,619 uses in Mali 2014-15 and 11,329 in 2017-18 have no quantity, and no row.
+
+### Reading a corrected input
+
+For the 2018-19 and 2021-22 EHCVM rounds, some households appear to have
+counted fertilizer sacks in a field labelled kilograms. The corrected row
+uses 50 kg per sack. In other cases the recorded number is plausible but
+the unit label conflicts with the plot reports or the price. The
+`Derivation` keys on `plot_inputs` distinguish the use, purchase and
+payment decisions. A single row can have more than one key.
+
+```python
+mali = ll.Country('Mali')
+raw = mali.derivation_inputs('::plot_inputs::purchase-in-50kg-sacks')
+```
+
+These adjustments change estimated values. Every reported payment in
+the Burkina Faso and Mali tables stays the same. Two unusually priced
+Mali purchases, one of DAP and one of urea, remain in the accounts but
+cannot supply a price to another household.
 
 ### Where a price comes from
 
@@ -315,12 +335,12 @@ error measures use priced purchases only.
 
 | | round | purchases | priced | half within a factor of | more than 10 times off |
 |---|---|---|---|---|---|
-| Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 2.6% |
+| Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 1.9% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
 | Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.5% |
 | | 2017-18 | 5,053 | 98% | 1.02 | 1.4% |
-| | 2018-19 | 5,359 | 96% | 1.14 | 5.0% |
-| | 2021-22 | 4,790 | 96% | 1.20 | 3.2% |
+| | 2018-19 | 5,359 | 96% | 1.14 | 3.7% |
+| | 2021-22 | 4,790 | 96% | 1.20 | 2.8% |
 | Niger | 2014-15 | 2,842 | 94% | 1.25 | 4.4% |
 | | 2018-19 | 4,557 | 98% | 1.20 | 1.1% |
 | | 2021-22 | 3,593 | 98% | 1.20 | 0.4% |
@@ -328,6 +348,12 @@ error measures use priced purchases only.
 These are averages of four five-way household splits from
 `bench/research/crop_expenditures/hidden.py`. Niger 2011-12 has no
 complete purchase against which to score an estimate.
+
+Repeating the same four splits after the EHCVM unit corrections
+reduced the share more than ten times off from 2.6% to 1.9% in Burkina
+Faso 2018-19, from 5.0% to 3.7% in Mali 2018-19 and from 3.2% to 2.8%
+in Mali 2021-22. The comparison uses the corrected units on both sides,
+so it cannot establish the true size of a sack.
 
 In Niger 2014-15 the share more than ten times off rose from 3.3% to
 4.4% when we excluded the two [gram prices](#known-weak-spots). The

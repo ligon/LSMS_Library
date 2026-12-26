@@ -135,6 +135,8 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
         return (labelled if convert_categoricals else numeric).copy()
 
     root = countries_root() / country
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, country, wave)
     monkeypatch.setattr(local_tools, 'get_dataframe', source)
     monkeypatch.setattr(local_tools, 'get_categorical_mapping', mapping)
     monkeypatch.setattr(local_tools, 'to_parquet',
@@ -246,6 +248,8 @@ def test_every_real_native_line_and_payload_is_served(built, country, wave):
     case = CASES[(country, wave)]
     path = countries_root() / country / wave / 'Data' / case['source']
     raw = local_tools.get_dataframe(path, convert_categoricals=False)
+    from tests.s16b_oracle import reviewed_answers
+    raw = reviewed_answers(raw, country, wave)
     raw = raw.loc[raw['s16bq02'] == 1]
     native = ['grappe', 'menage', 's16bq01']
     assert not raw[native].isna().any(axis=None)

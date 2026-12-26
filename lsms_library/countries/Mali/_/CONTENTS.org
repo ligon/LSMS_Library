@@ -7208,6 +7208,24 @@ Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
 =Country('Mali').derivation_inputs(key)= returns both rounds' rosters.  Cost: a Mali re-warm.  Ledger:
 =.coder/ledger/2425-mali-panel-people.md=.
 
+* 2026-12-26 -- Reviewed household units in =plot_inputs= (GH #2214)
+
+Review of 16B changes 78 household records in 2018-19 and 27 in
+2021-22. On 83 purchases and 67 uses the number counts 50 kg sacks.
+Five other urea uses take their sack counts from 16A, four in the
+first round and one in the second. There are seven changes to kilogram
+units and 15 crop protection quantities read as litres. These are
+household amounts on =Farm-level= rows. The 16A parcel rows stay intact.
+
+Two further marks retain the DAP and urea purchases and payments,
+excluding their prices when valuing another household's use. These
+decisions do not extend to the earlier EACI rounds or settle the
+herbicide gram question below.
+
+These are line-specific inferences. =Derivation= identifies each
+operation and =Country.derivation_inputs= returns the original answers.
+See =.coder/ledger/sweep-ehcvm-sack-units-20261224.md= for the evidence.
+
 * 2026-12-24 -- =plot_inputs=: units that cannot be right, found by pricing them (GH #2395)
 
 =crop_expenditures= values what households used at what others paid.  That shows recorded units that
