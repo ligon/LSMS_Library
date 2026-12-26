@@ -292,6 +292,13 @@ skipped by the median rules under `purchases_unit_catch_all`,
 `candidates_unit_catch_all` and `purchase_gaps_unit_catch_all`.
 `lsms_library.transformations.catch_all_units('Mali')` lists the labels for Mali.
 
+Some surveys use numbers with a meaning specific to one round. EthiopiaRHS
+keeps food unit codes `31` and `95` in the original data. The rule for
+“other” applies to `31` in 1994a, 1994b and 1995, and to `95` in 1994b,
+1995 and 1997. The interpretation of `95` in 1994b and 1995 is inferred
+from the survey team's recode and the 1997 labels. Preserve the country
+and wave when working with these data. The 1989 form has its own codes.
+
 ### How complete is a food bill?
 
 A household may have paid for rice and also reported a quantity of fish

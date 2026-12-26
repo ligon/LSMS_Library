@@ -3251,7 +3251,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     # keeps ``survey_kg`` and ``metric`` and loses every INFERRED candidate.
     # Every inferred rung groups on ``u``, so it gives other units none either;
     # its own ``Quantity_kg`` stays evidence about the ITEM's price per kilogram.
-    catch_all = _unit_catch_all_mask(df)
+    catch_all = _food_unit_catch_all_mask(df)
     would_average = catch_all & (~np.isnan(kg_item) | ~np.isnan(kg_unit)
                                  | ~np.isnan(kg_np) | ~np.isnan(kg_unp))
     if catch_all.any():
@@ -4132,7 +4132,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     eligible = candidate & measurable
     # GH #2457. "Other" identifies no common size across households.
     # `own_price` stays within a household and retains the GH #2084 screens.
-    catch_all = measurable & _unit_catch_all_mask(df)
+    catch_all = measurable & _food_unit_catch_all_mask(df)
     if _support is not None:
         _support.prepare(candidate, has_quantity, has_unit, catch_all)
 
@@ -6026,7 +6026,10 @@ KG_CATCH_ALL_ATTR = 'kg_factor_catch_all'
 
 
 def catch_all_units(country):
-    """The catch-all unit labels of *country*, :data:`U_CATCH_ALL` included."""
+    """Country-wide unit labels including :data:`U_CATCH_ALL`.
+
+    Round-specific food codes are checked by :func:`_food_unit_catch_all_mask`.
+    """
     return tuple(dict.fromkeys((*CATCH_ALL_UNITS.get(country, ()), U_CATCH_ALL)))
 
 
@@ -6045,6 +6048,33 @@ def _unit_catch_all_mask(df):
     common = np.array([str(x).strip().casefold() == want for x in labels] + [False],
                       dtype=bool)[codes]
     return common | _country_unit_mask(df, CATCH_ALL_UNITS, 'any')
+
+
+def _food_unit_catch_all_mask(df):
+    """Apply the label rule and the EthiopiaRHS food code lists (GH #2457).
+
+    IFPRI maps round one's 31 (Other) to unified 95 (Other in 1997).
+    Reading 95 this way in 1994b and 1995 is an inference (GH #1061).
+    Numeric codes require both a survey and a round. The 1989 instrument
+    uses its own codes. Never treat a bare number as a country-wide label.
+    """
+    matched = _unit_catch_all_mask(df)
+    countries = _level_or_column(df, 'country')
+    if countries is None and df.attrs.get('country') != 'EthiopiaRHS':
+        return matched
+    # Nullable integer keys must keep their spelling even beside a missing
+    # answer. The price ladder uses the same exact keys (#2038).
+    t = _key_values(df, 't')
+    u = _key_values(df, 'u')
+    if t is None or u is None:
+        return matched
+    wave = pd.Series(t, dtype='string')
+    code = pd.Series(u, dtype='string').str.strip()
+    other = ((wave.isin(['1994a', '1994b', '1995']) & code.eq('31'))
+             | (wave.isin(['1994b', '1995', '1997']) & code.eq('95')))
+    if countries is not None:
+        other &= pd.Series(countries).eq('EthiopiaRHS')
+    return matched | other.to_numpy(dtype=bool, na_value=False)
 
 
 def _without_catch_all_average(df, factors, *, volume_as_mass=True):
@@ -6067,7 +6097,7 @@ def _catch_all_record(df, matched, refused, *, nest=False):
     """
     by_wave = {}
     if matched.any():
-        cols = {'u': _level_or_column(df, 'u'), 't': _level_or_column(df, 't')}
+        cols = {'u': _key_values(df, 'u'), 't': _key_values(df, 't')}
         country = _level_or_column(df, 'country') if nest else None
         if country is not None:
             cols['country'] = country

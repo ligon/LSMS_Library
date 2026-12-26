@@ -30,7 +30,7 @@ original unit, amount and quantity when an estimated weight is unavailable.
   sources and units. Catch-all and missing answers have different meanings.
 - GH #2457 decisions A–D and the subsequent valuation decision, 2026-12-24.
   Exact country spellings are in `transformations.CATCH_ALL_UNITS`.
-  Additional measurements appear in the eight countries’ `_/CONTENTS.org`
+  Additional measurements appear in the nine countries’ `_/CONTENTS.org`
   under “Weights and median prices on ‘other’ units”.
 - `Mali/_/no_kg_factor.yml` and the tea note for GH #2466, `Mali/_/CONTENTS.org`
   for #1749, and the Uganda harvest-state note for #1968.
@@ -80,6 +80,18 @@ existing decision to leave them without a weight.
 | `_without_catch_all_average`, `_kg_factor_series_with_declared`, `harvest_kg_factors`, `harvest_kg` and `_KG_DISCLOSURE_ATTRS` | OK (§4). Keep reports and published evidence. No inferred replacements. |
 | `food_acquired_valued`, `_Support.prepare`, `valuation_support` and `_purchase_counts` | OK (§4). The candidate, donor and gap paths retain the quantity and prior-estimate screens. |
 | `Country` method documentation, `feature._convert_convertible_waves` documentation and `derivations.yml` | OK (§3). Describe the public controls and scope of the counts. |
+
+### EthiopiaRHS food units, 2026-12-26
+
+The country record on #1044 and the open question in #1061 distinguish
+the 107 labelled answers from 48 uses of code `95` inferred to mean
+“Other” in 1994b and 1995. The maintainer approved applying #2457 to
+all 155 answers. Retain the integer codes. The food-specific
+`_food_unit_catch_all_mask` checks survey and wave in addition to the
+shared label rule so the numbers cannot match an unrelated unit in a
+crop table, another country, 1989 or an anonymous frame. Reuse this
+check for weights and both median paths. See `test_ethiopiarhs_units_1044.py`
+and the country record for the before and after comparison.
 
 ### Replaying Mali against current development
 
