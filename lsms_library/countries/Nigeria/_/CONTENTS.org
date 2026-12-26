@@ -8269,7 +8269,8 @@ So =s11dq8= / 100 is served, as the registered derivation
 =Nigeria::plot_inputs::w2-free-fertilizer-hundredths= (basis
 =modelling-choice=).  Every row whose =Quantity= takes a corrected amount
 carries the key in =Derivation=, also where it is summed with a left-over
-amount or a purchase (12 of the 52 rows).  A row of the same plot under
+amount or a purchase (13 of the 52 rows, 12 with a purchase and one
+with a left-over amount). A row of the same plot under
 another type does not: household 50154 plot 1 serves 50 kg of free NPK, keyed,
 and 100 kg of left-over urea, not keyed.  =Quantity_purchased= is unchanged,
 and no other fertilizer row carries a key (three 2010Q3 seed rows carry GH
@@ -8594,9 +8595,10 @@ including the hired answers and window dates for 2023-24 (GH #2005).
 For =wave='2023-24'= or =wave='2024Q1'= it retains the W5 =source= level
 (=hired=) so these answers join the shorter-window inputs directly.
 
-- /Family, 2010-11 to 2015-16/: =::plot_labor::weeks-times-days=.  =sa2q1{a-d}{1,2,3}= are a
+- /Family, 2010-11 to 2015-16/: =::plot_labor::weeks-times-days=.  the three cells of each slot are a
   member's id, weeks and days per week, so =PersonDays= is weeks x days per week.  The
   docstrings and GH #2142's table said workers x days.  No head count enters.
+  Slots a to d occur in each wave. In 2015-16 both questions have slots a to h.
   When weeks are blank and both member id and days are present, the builder counts
   days alone, including recorded zeros.  In 2010-11 this affects 63 slots on 42 plots
   and contributes 237 person-days.  In 2012-13 it affects 5 slots on 5 plots and
@@ -8623,9 +8625,118 @@ For =wave='2023-24'= or =wave='2024Q1'= it retains the W5 =source= level
   including categories with missing counts.  Across all plots in those three waves,
   9 categories on 8 plots pair a zero count directly with positive days (29 days).
   Their products contribute zero.  Uganda's ruling serves the days in such a pair.
-- /What 2015-16 does not read/: its post-harvest file has eight member slots and a second
-  family question.  The builder reads slots 1 to 4 (242,931 days).  Slots 5 to 8 hold
-  17,458 days, and the block on work between planting and harvesting (=sa2q1b_*=) 548,092.
-  Its hired and exchange questions for that period (=sa2q1c= to =sa2q1k=, =sa2q1n_*=) are
-  not read either: 65,148 and 3,349 days.  The 2010-11 and 2012-13 forms ask about
-  harvest work alone at this visit, with four slots.
+
+* 2026-12-24 -- plot_labor: 2015-16 asks about labour twice, and both parts are served
+
+/What the forms ask./  Section A2 of the post-harvest form differs by round:
+
+| round            | the question                                                        | =stage=            |
+|------------------+---------------------------------------------------------------------+--------------------|
+| 2010-11, 2012-13 | "for harvesting only"; four member slots                            | =harvesting=       |
+| 2015-16          | "for harvesting and threshing"; eight slots                         | =harvesting=       |
+| 2015-16          | "between planting and harvesting ... on non-harvest activities such as weeding, ridging, fertilizing, etc."; eight slots | =field_management= |
+| 2018-19, 2023-24 | all work since the last interview, one question                     | =Farm-level=       |
+
+The builder read the harvest questions of 2015-16 alone, and four of their eight
+slots.  =stage= is a new level of the country index: (t, i, plot_id, stage, source).
+The words are GhanaSPS's (2009-10, its coarse four); =Farm-level= means "not resolved".
+2015-16's =harvesting= includes threshing, which GhanaSPS puts under =post_harvest=.
+
+/What 2015-16 serves now, person-days/ (rows above zero):
+
+| source | harvesting      | field_management |
+|--------+-----------------+------------------|
+| family | 260,389 (5,362) | 548,092 (5,640)  |
+| hired  | 35,747          | 65,148 (3,308)   |
+| other  | 2,582           | 3,349 (730)      |
+
+Slots five to eight are 17,458 of the 260,389 and 33,298 of the 548,092.  322 plots had
+no family row before.
+
+/The two stages differ./  5,319 plots have a family row in both stages and
+581 have equal totals. Among the 5,317 with positive family days in both
+stages, 580 have equal totals. The correlation is 0.64.
+
+/Comparing rounds./  Use =stage= = =harvesting= for 2015-16 beside 2010-11 and 2012-13.
+2018-19 asks about both kinds of work at once.  The planting visit's labour
+(=sect11c1_planting{wN}=) stays out of every round, so no round covers a whole season.
+
+/High answers./ The builder multiplies weeks and days as recorded. In 2015-16
+271 member reports exceed 180 days on one plot in one stage. They include 210
+on 125 plots before harvest and 61 on 32 plots at harvest. Four of the latter
+are in slots five to eight. The =<slot>_over_180_days= flags in =plot_labor_inputs=
+identify them. The threshold is a prompt for review. The reports are uncapped.
+
+/Pay before the harvest./  The form asks "Normally, how much in TOTAL would you pay per
+day to the hired men".  =Wage= is therefore days x answer, with no worker count.
+
+* 2026-12-24 -- plot_labor: 2015-16 group pay
+
+Section A2 of the post-harvest agriculture questionnaire (pp. 11 and 15)
+asks for each group's total daily pay in both stages. Each constructed
+=Wage= carries =Nigeria::plot_labor::group-day-pay= alongside any key
+for =PersonDays=. Its =derivation_inputs= give the original pairs for the
+same plot. Before harvest they are =sa2q1d/e=, =sa2q1g/h= and =sa2q1j/k=.
+At harvest they are =sa2q3/4=, =sa2q6/7= and =sa2q9/10=. A group needs both
+days and pay to contribute. The totals are ₦57,305,793 and ₦28,896,180.
+
+The harvest question (q.4, 7, 10) reads "Normally, how much in TOTAL would you pay per
+day to the hired men to work on [PLOT] for harvesting and threshing?".  =Wage= multiplied
+the answer by the number of men as well.  It is now days x answer, as for the work before
+the harvest.  Median answer (naira) by the number of men hired:
+
+| round, question        |     1 |     2 |     3 |   4-5 |    6+ | the form asks                       |
+|------------------------+-------+-------+-------+-------+-------+-------------------------------------|
+| 2010-11 harvest        |   600 |   725 |   900 | 1,000 | 2,400 | "average daily wage paid to men"    |
+| 2012-13 harvest        | 1,000 | 1,000 |   800 | 1,000 |   900 | "average daily wage paid to men"    |
+| 2015-16 harvest        | 1,000 | 1,500 | 1,800 | 2,500 | 5,000 | "in TOTAL ... to the hired men"     |
+| 2015-16 before harvest | 1,000 | 2,000 | 3,000 | 3,000 | 5,000 | "in TOTAL ... to the hired men"     |
+| 2018-19                | 1,200 | 1,000 | 1,000 | 1,000 | 1,000 | "to hire a [PERSON TYPE]", heading "per person" |
+| 2023-24                | 2,500 | 2,000 | 2,000 | 2,000 | 2,000 | "to hire a [PERSON TYPE]"           |
+
+Women and children follow the same pattern.  In 2015-16 the answer rises less than in
+proportion, so some households probably gave one worker's pay; no field says which.
+2010-11 rises partly although its form asks for the average wage, so some of its answers
+are probably group totals.  It is served as the form asks, workers x days x wage.
+
+* 2026-12-24 -- plot_labor: family days per hectare, 243 in 2015-16 and 41 in 2018-19
+
+Checked against the forms and the released files (=secta2_harvestw3=, =secta2a_harvestw4=).
+What follows is evidence on where the gap sits.  It does not say which round is right.
+
+/The questions differ./
+| round   | family days are                                | period                                        | threshing                            |
+|---------+------------------------------------------------+-----------------------------------------------+--------------------------------------|
+| 2015-16 | weeks x days per week, asked twice (before the harvest; harvest) | the whole season, planting to harvest | included                             |
+| 2018-19 | "On how many days has [NAME] worked on [PLOT]" | since the planting visit (median 172 days)    | excluded; asked by crop in PHL1, not served |
+
+2010-11 and 2012-13 also ask weeks and days, for the harvest alone, and give 107 and 137
+days per hectare: more than 2018-19 gives for all its work.
+
+/The gap is in the days of each member./  Plots with an area:
+| mean                                  | 2015-16 | 2018-19 | ratio |
+|---------------------------------------+---------+---------+-------|
+| days per member and plot              |    51.4 |    10.7 |   4.8 |
+| members per plot                      |    2.95 |    2.22 |   1.3 |
+| hectares per plot                     |    0.62 |    0.59 |   1.1 |
+
+Medians per member and plot, all plots: 28 and 8 days.  2015-16's harvest answers alone have a
+median of 12; the 2018-19 lines that name harvesting and no other work have a median of 4.
+
+/The same households show it./  785 households have family labour in both rounds: 265 and 49 days
+per hectare.  1,089 plot numbers of theirs recur, with an area in both rounds: median 108 and 15
+days, and 2015-16 is the larger on 90%.  The same number need not be the same plot; on the 105 whose
+areas agree within 10% the medians are 108 and 16.
+
+/The weeks of 2015-16 do not heap at the full time between the visits/ (median 183 days, 26 weeks).
+Before the harvest the commonest answers are 2, 4 and 3 weeks, the median is 5, 25% are 12 or more,
+1% are within a week of the household's own gap, and the two do not correlate (-0.03).
+
+/Two signs that some 2015-16 days are counted more than once./
+- Members with two or more plots gave the same days before the harvest for every plot in 47% of
+  cases (2018-19, all work: 13%).
+- Over all their plots, 16% of members have more days than lie between the visits (2018-19: 0.2%).
+  The 2015-16 season is longer than that, so this is a sign and not a proof.  A day on two plots
+  counts on both in either round.
+
+Do not read the change from 2015-16 to 2018-19 as a fall in labour.

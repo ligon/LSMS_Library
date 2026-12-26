@@ -230,6 +230,44 @@ c.derivation_inputs('Nigeria::plot_labor::w5-hired-since-last-phone-call')
 c.derivation_inputs('Nigeria::plot_labor::w5-family-days-per-week')  # the family answers
 ```
 
+### Nigerian labour by stage
+
+`stage` says which work a row covers. The planting visit's labour is in no row.
+
+| round | `stage` | the question |
+|---|---|---|
+| 2010-11, 2012-13 | `harvesting` | harvest work only |
+| 2015-16 | `harvesting` | harvesting and threshing |
+| 2015-16 | `field_management` | weeding, ridging and fertilizing between planting and harvesting |
+| 2018-19, 2023-24 | `Farm-level` | all work since the last interview, not split by stage |
+
+So a plot of 2015-16 has up to two rows per source. Compare rounds on the same
+work. Add the stages for one row per plot and source.
+
+```python
+labor = ll.Country('Nigeria').plot_labor()
+harvest = labor.xs('harvesting', level='stage')        # 2010-11, 2012-13, 2015-16
+by_source = labor.groupby(['t', 'v', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage']].sum(min_count=1)
+```
+
+**Review high reports before comparing rounds.** In 2015-16, 271 individual
+reports exceed 180 days on one plot in one stage. The library retains all
+reported days. The derivation inputs flag 61 harvest reports (`sa2q1a`
+through `sa2q1h`) and 210 earlier reports (`sa2q1b_a` through `sa2q1b_h`).
+A blank flag means the member slot has no day contribution.
+
+```python
+inputs = ll.Country('Nigeria').derivation_inputs('::plot_labor::weeks-times-days', wave='2015-16')
+high = inputs.filter(regex='_over_180_days$')
+review = inputs.loc[high.any(axis=1)]
+```
+
+The 2015-16 form asks for daily pay for each hired group. `Wage` multiplies
+that amount by days worked, once for each group. Some households may have
+reported a rate per worker. The survey has no field to identify them.
+To inspect the original days and rates behind each calculation, use
+`ll.Country('Nigeria').derivation_inputs('Nigeria::plot_labor::group-day-pay')`.
+
 ### Malawi's harvest values need their check column
 
 `Value_harvested` for Malawi (2019-20 and 2024-25, rainy season only) is the

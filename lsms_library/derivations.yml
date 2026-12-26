@@ -432,7 +432,8 @@
       the non-family cells as02aq{26,27,34,35,42,43}{b,c,d}, 2014-15
       AS02AQ17B-22B, AS02AQ28B-33B, AS02AQ36B-41B and
       AS02AQ{23,24,34,35,42,43}{B,C,D}; the other EHCVM countries as Mali;
-      Nigeria 2018-19 sa2aq1b and 2010-11 to 2015-16 sa2q12{a,b,c}; Malawi
+      Nigeria 2018-19 sa2aq1b and 2010-11 to 2015-16 sa2q12{a,b,c}, 2015-16
+      also sa2q1n_{a,b,c}; Malawi
       ag_d46, ag_d47, ag_d48 hired and ag_d50, ag_d52, ag_d54 exchange)
   assumptions:
     - text: >-
@@ -535,7 +536,8 @@
       s16aq43b_*
     - the same EHCVM cells in s16a_me_ben2018 / ben2021, CIV2018, gnb2018,
       sen2018, tgo2018 / tgo2021
-    - Nigeria sa2q{2,5,8} x sa2q{3,6,9} hired (2010-11 to 2015-16); 2018-19
+    - Nigeria sa2q{2,5,8} x sa2q{3,6,9} hired (2010-11 to 2015-16) and
+      sa2q1{c,f,i} x sa2q1{d,g,j} (2015-16, before the harvest); 2018-19
       sa2bq{2,5,8} x sa2bq{3,6,9} hired and sa2bq14{a,b,c} x sa2bq15{a,b,c}
       exchange
     - Ethiopia pp_s3q28_ / ph_s10q01_ {a,d,g} x {b,e,h} hired and pp_s3q29_ /
@@ -578,8 +580,8 @@
     Ethiopia (all five waves, post-planting and post-harvest summed), Malawi
     (2010-11 to 2019-20: land preparation and planting; weeding, fertilizing
     and other non-harvest work; harvest) and Nigeria (2010-11, 2012-13 and
-    2015-16, the harvest question of the post-harvest visit, member slots 1
-    to 4).  The forms ask it in these words: "How many weeks did [NAME]
+    2015-16, the harvest question of the post-harvest visit; in 2015-16 also
+    its question on work between planting and harvesting).  The forms ask it in these words: "How many weeks did [NAME]
     work?" and "During those weeks, approximately how many days did [NAME]
     work per week?".  A slot with either cell blank adds nothing, with one
     exception.  Nigeria counts the days per week alone where weeks are
@@ -605,7 +607,8 @@
       cells in fours
     - Malawi ag_d42, ag_d43, ag_d44 {b,f,j,n} x {c,g,k,o} (2010-11, 2013-14);
       {b}n x {c}n (2016-17, 2019-20)
-    - Nigeria sa2q1{a,b,c,d}{2,3}, member id sa2q1{a,b,c,d}1
+    - Nigeria sa2q1{a,b,c,d}{2,3}, member id sa2q1{a,b,c,d}1; 2015-16 slots a
+      to h, and sa2q1b_{a..h}{2,3}, member id sa2q1b_{a..h}1
   assumptions:
     - text: >-
         the days per week a member reports hold for every week reported, so
@@ -694,7 +697,8 @@
       as02aq34a / 42a over as02aq34b-d / 42b-d; 2014-15 ECVMA2_AS2AP1
       AS02AQ24A, AS02AQ23A and ECVMA2_AS2AP2 AS02AQ35A, 43A, 34A, 42A over
       their B-D cells, likewise
-    - Nigeria the worker counts sa2q{2,5,8} over sa2q{3,6,9}; Ethiopia the
+    - Nigeria the worker counts sa2q{2,5,8} over sa2q{3,6,9} and, in 2015-16,
+      sa2q1{c,f,i} over sa2q1{d,g,j}; Ethiopia the
       worker counts over the day cells listed under
       ::plot_labor::workers-times-days
   assumptions:
