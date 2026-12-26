@@ -22,8 +22,10 @@ a key in Derivation (niger.ecvma_2011_input_rulings; NigerCONTENTS, 2026-12-24):
   and keeps its Purchased;
 - where the quantity used and its unit are the same too, the 2C line loses 05a as
   well.  Its row, input, crop and unit stay;
-- an 08a that is the code of the line's unit, or 99, is missing (GH #2475). 08b and
-  05a stay.
+- an 08a that is the code of the line's unit, or 99, is missing (GH #2475).
+  This rule affects the quantity bought alone.
+- a quantity used (05a) of 99 is missing on 14 verified lines (niger.derive_quantity_used_99).
+  Five carry both quantity keys. Each keeps the payment in 08b.
 """
 from pathlib import Path
 

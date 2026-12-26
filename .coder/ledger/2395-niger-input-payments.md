@@ -380,3 +380,33 @@ quantity and unit, and purchase answers. Inspect both schedules, the
 2B area and sowing responses and the 2E harvest before interpreting
 the lone rainy 99. Verify the keyed changes, downstream totals and
 build fingerprints.
+
+## §9 Quantities used of 99 in 2011–12
+
+The 14 approved uses are one in 2C and 13 in 3C. The source gives no
+printed code for 99 in this field. The one 2C millet use could be
+genuine. Keep that assumption explicit and separate in derivations.yml.
+
+The ruling joins the three earlier decisions in the existing 2011–12
+builder. It affects Quantity alone. Five lines already carry a separate
+key for Quantity_purchased. Keep both keys and the payments. Reading
+`derivation_inputs` returns the original answers, including units and
+whether each input was bought.
+
+To identify the reviewed reports without listing households, take the
+used lines with 99 in 5a separately in each section. Encode the numeric
+household key, slot, use gate, crop, quantity, unit, purchase gate,
+quantity bought and payment in order. Use each number's exact binary
+value in hexadecimal and JSON null for a missing answer. Sort the
+encoded lines, retaining repetitions, prepend the section name and
+join with newlines. Check SHA-256 and the section counts. Any change
+to the selected keys or answers requires review. Other rounds retain
+their own treatment of missing codes.
+
+Replaying the decision on cfea9c0ae changed 14 quantities and their
+derivation strings in 97,345 rows. All keys stayed. The payment
+decisions on 84 repeated purchases, 80 repeated uses and 565 suspect
+amounts bought are unchanged. The country notes give the effects on
+nitrogen and seed. For the two affected use estimates and the
+sensitivity to the 2C report see 2395-crop-expenditures.md. Changes
+to the country module and scheme require Niger's caches to rebuild.

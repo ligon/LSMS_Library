@@ -1097,6 +1097,55 @@ Niger::plot_inputs::unit-code-as-quantity-bought:
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)"'
   since: '2026-12-24'
 
+Niger::plot_inputs::quantity-used-99-unknown:
+  waves: ['2011-12']
+  columns: [Quantity]
+  rule: >-
+    Quantity is NA on the 14 used lines reporting 99 in question 5a of
+    2011-12, one in 2C and 13 in 3C. Each section has its own count and
+    SHA-256 digest covering the household and input keys and all the listed
+    answers. A change requires review. The row, unit and purchase answers
+    stay as they were. Five dry-season lines already carry the separate
+    unit-code-as-quantity-bought key.
+  function: lsms_library.countries.Niger._.niger:derive_quantity_used_99
+  inputs: lsms_library.countries.Niger._.niger:inputs_quantity_used_99
+  raw_variables: [hid, as02cq02, as02cq03, as02cq04, as02cq05a, as02cq05b, as02cq07, as02cq08a,
+                  as02cq08b, as03cq02, as03cq03, as03cq04, as03cq05a, as03cq05b, as03cq07,
+                  as03cq08a, as03cq08b]
+  assumptions:
+    - text: >-
+        Treat 99 as a missing quantity on 13 dry-season lines in 3C. The form prints
+        no missing code for this question.
+      basis: derived-from-data
+      evidence: >-
+        as03cq05a says 99 on 13 of 1,067 used lines, 90 on one, and nothing above 99.  Nine of the
+        13 have a unit that other lines of the same input have, and on each of the nine 99 is more
+        than any of those lines says: 4 of manure (highest 15 sacks of 25 kg, 90 sacks of 50 kg, 50
+        ox carts), 3 of seed by the heap (76), 1 of seed by the 25 kg sack (7), 1 of pesticide (15
+        litres).  On three lines the unit is 99 "manquant" too; on the last, urea in 10 kg sacks,
+        nobody else uses that unit.  On five lines the quantity bought is 99 as well.
+    - text: >-
+        Treat this single rainy-season millet report of 99 tiya in 2C as unknown.
+        It could be genuine. This decision applies only to the verified line.
+      basis: modelling-choice
+      evidence: >-
+        The maintainer's 2026-12-24 decision covers one rainy-season line.
+        Among 1,506 other reports of millet seed in tiya the median is 7 and
+        the 90th percentile is 22. The 13 other households in this cluster
+        report 2 to 20. Among 278 others with comparable area in 2B, the
+        maximum was 40 (see CONTENTS.org). Yet the highest millet use is
+        164 tiya, as02cq05a already has 35 reports of 999, and the household
+        used its own seed without a purchase. The form gives no code for 99.
+    - text: served as missing, as the 99 of the quantity bought is.
+      basis: modelling-choice
+      evidence: maintainer ruling 2026-12-24, after the ruling on GH #2475.
+  validated_against: >-
+    tests/test_gh2395_niger_input_payments.py: the lines found again from the released files without
+    this function, Quantity NA on them, every other answer of the two sections unchanged, and
+    derivation_inputs returning the recorded 99s.
+  contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- Quantities used of 99 in 2011-12"'
+  since: '2026-12-24'
+
 Niger::shocks::code25-rank-inferred:
   waves: ['2021-22']
   columns: [HowCoped0, HowCoped1, HowCoped2]

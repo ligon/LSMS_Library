@@ -7010,8 +7010,9 @@ EHCVM rounds (GH #2214), and =Unit_purchased= the unit of the purchase in 2014-1
 recorded, on the row of the line it was recorded on.  Blank is missing, a recorded zero is zero,
 nothing is filled in, and a payment admits no row.
 
-*Three rules make recorded answers of 2011-12 missing* (maintainer, 2026-12-24).  Each has a key in
+*Three payment and duplicate rules* (maintainer, 2026-12-24).  Each has a key in
 =Derivation=, and =Country('Niger').derivation_inputs(key)= gives the recorded numbers back.
+The separate decision on 14 quantities used is below under “Quantities used of 99”.
 
 | key, =Niger::plot_inputs::= | rows | missing on them |
 |-
@@ -7067,7 +7068,8 @@ Oui has a payment, and no Non line does.
   usual price: the payment is nearer to it divided by the quantity used on 366, by the quantity
   bought on 141.  So the quantity bought is in doubt there, not the payment.
   - Served since: =Quantity_purchased= is missing on the 590, and on 13 lines of 3C that say 99, the
-    unit list's code "manquant".  The payment and the quantity used stay.
+    unit list's code "manquant".  Payments stay. Five of the 13 also report 99 used,
+    so the separate quantity decision below leaves that field missing as well.
   - 38 of the 590 are among the 84 below, rows of 2C whose purchase is missing already.  They carry
     the season keys only; their 3C rows carry this one.  So 590 + 13 = 565 rows with this key + 38.
   - *Some true quantities are lost*, at most about 69 of the 590: so many would be the unit's code
@@ -7107,7 +7109,8 @@ Oui has a payment, and no Non line does.
     40,759,255 FCFA, the served ones to 36,071,855.
   - *A quantity used withheld on 2C as a duplicate is on the 3C row.*  =nitrogen_kg= adds
     both seasons, so it now counts this fertilizer once.  20 households have less nitrogen, and the
-    2011-12 total falls from 25,476 to 21,836 kg (14%).  Its report on totals that leave a line out
+    2011-12 total falls from 25,476 to 21,836 kg (14%) before the separate quantity
+    decision below.  Its report on totals that leave a line out
     (=attrs['nitrogen_partial_plots']=) counts 12 more households, though the line is only not repeated.
     =seed_kg= does not change: the 22 seed lines are in units without a weight.  =fertilizer_rate= has
     no row for 2011-12.
@@ -7145,6 +7148,70 @@ Oui has a payment, and no Non line does.
 - Section 3D (=farm_cost_operands=, 2011-12) is packaging, fuel, water, electricity, insurance,
   interest, taxes, royalties and transport.  It holds no payment for these inputs.  2014-15 also
   asks the quantity and value of gifts (=AS02CQ10A= to =AS02CQ10C=); they are not served.
+
+* 2026-12-24 -- Quantities used of 99 in 2011-12
+
+Question 5a, the quantity used, says 99 on 14 used lines of 2011-12.  =plot_inputs= serves =Quantity=
+as missing on them (maintainer, 2026-12-24).  The row stays, with its unit, its purchase answers and
+its payment (5 lines, 108,500 FCFA).  =Derivation= says =quantity-used-99-unknown=, and
+=derivation_inputs= gives the recorded lines.  The form prints no code for this question.
+
+=niger._ECVMA_2011_USED_99_SHA256= stores a digest for each section.
+Each covers the exact set of used lines reporting 99 in 5a, including
+the household and input keys, crop, unit and purchase responses. Both
+the digest and the section count must match the reviewed release. A
+change requires a new review. This decision applies only to 2011-12.
+
+- *3C, dry season.* We interpret 99 as a missing answer on 13 of 1,067 used lines.
+  One other line says 90 and none exceeds 99. Nine of the 13
+  have a unit that other lines of the same input have, and 99 is more than any of those lines says
+  (15 sacks of 25 kg, 90 sacks of 50 kg and 50 ox carts of manure; 76 heaps and 7 sacks of 25 kg of
+  seed; 15 litres of pesticide).  On three more the unit is 99, "manquant", too.  The last is urea
+  in 10 kg sacks, a unit no other urea line has.  On five of the 13 the quantity bought is 99 too.
+- *2C, rainy season.* The 99 tiya of millet seed could be genuine. The maintainer
+  chose to treat this particular use as unknown. Question 5a normally uses 999
+  for missing in 2C (35 lines). Two quantities are 98 and 31 are 100. Among 1,506
+  other reports of millet seed in tiya, the median is 7, the 90th percentile 22
+  and the maximum 164. The same cluster has 14 other reports from 13 households,
+  all between 2 and 20.
+  - Section 2B records two intercropped plots with millet, seed from the
+    household's own production and no second sowing. The household reported
+    25,000 m² in total. For mixed planting the manual (p. 81, Q2B.8) asks for
+    the whole shared area for each crop. Among 278 other households reporting
+    2 to 3 hectares in total, one millet seed line in tiya and a positive
+    nonsentinel area for every millet plot, the median was 6 tiya and the
+    maximum 40. This comparison indicates an outlier. It cannot establish
+    a missing code. The 825 kg harvest in 2E does not rule out 99 tiya.
+  - The original quantity, unit code 6 (tiya), negative purchase answer
+    and blank purchase fields remain in =derivation_inputs=.
+- *What it moves in 2011-12.*
+
+| | before | after |
+|-
+| Mineral fertilizer used, kg (as =nitrogen_kg= weighs it) | 72,345 | 71,355 |
+| of it urea, kg | 35,126 | 34,136 |
+| =nitrogen_kg=, total, kg of nitrogen | 21,835.8 | 21,380.4 |
+| =nitrogen_kg=, households | 379 | 378 |
+| =seed_kg=, total, kg | 82,871 | 80,396 |
+| =crop_expenditures=, positive uses | 9,161 | 9,149 |
+| uses with a value | 5,565 | 5,563 |
+| value of uses, nearest FCFA | 26,115,903 | 25,962,303 |
+
+  The purchase view still has 3,370 lines and 36,071,855 FCFA. Five lines
+  already missing the quantity bought now carry both keys. The restriction
+  on using these prices for other households remains.
+
+  Of the 153,600 FCFA reduction in estimated seed use, 114,000 comes
+  from 3C and 39,600 from 2C. Restoring only the disputed millet
+  response would give 5,564 valued uses and 26,001,903 FCFA. It would
+  leave =seed_kg= unchanged. The 2C response is in tiya.
+
+  The fertilizer change comes from 99 sacks of urea at 10 kg per sack.
+  The household reported no other fertilizer with a nitrogen share.
+  The change in =seed_kg= comes from 99 sacks at 25 kg per sack.
+  Five of the affected lines are organic manure, which =nitrogen_kg=
+  does not weigh. These include 297 sacks (9,900 kg), 99 ox carts and
+  99 of no known unit.
 
 * 2026-12-25 -- Seed prices in =crop_expenditures= (GH #2395, #2479)
 
