@@ -220,6 +220,22 @@ def _tiya(food, pool):
     return output
 
 
+def _supplied_tiya(native, last, ref):
+    """Read the actual schedule only after the counterfactual fits are complete."""
+    whole = last.xs(race.WHOLE, level="u", drop_level=False).reset_index()
+    matched = whole.merge(ref.index.to_frame(index=False), on=race.STRATUM, validate="m:1")
+    keys = matched.set_index(native.index.names).index
+    kg, source = _read(native.loc[keys], "Niger", None)
+    print("Supplied whole Tiya sources", source.value_counts().to_dict())
+    matched["kg"] = kg.where(source.eq("survey_kg")).to_numpy()
+    groups = matched.groupby(race.STRATUM, observed=True).kg
+    size = groups.median().reindex(ref.index)
+    goods = size.groupby(level="j", observed=True)
+    print("Varying sizes within area", int((groups.max() / groups.min() > 1 + 1e-6).sum()),
+          "across areas", int((goods.max() / goods.min() > 1 + 1e-6).sum()))
+    return np.log(size / ref.mass)
+
+
 def niger():
     survey = ll.Country("Niger")
     waves = list(race.NIGER_WAVES)
@@ -250,6 +266,9 @@ def niger():
         _show("Niger " + target, short, by="Region")
         _show("Niger full food pool " + target, full, by="Region")
         if target == "mass":
+            supplied = _supplied_tiya(native, last, ref)
+            _show("Niger supplied conversion",
+                  pd.concat([supplied.rename("survey"), full], axis=1))
             _diagnose(short, ref, panel["rung"])
             print("Niger full food pool")
             _diagnose(full.rename(columns={"wide": "ratio"}), ref, panel["rung"])

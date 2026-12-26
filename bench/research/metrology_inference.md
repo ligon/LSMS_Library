@@ -1,7 +1,8 @@
 # When should HCD supply a missing food conversion?
 
 Keep the current price-ratio default for now. Give applications a choice
-of estimator. The most promising change in Niger is to **retain the
+of estimator. The survey's own weight schedule performed best in Niger.
+When conversions are missing, the most promising change is to **retain the
 food-specific purchase ratio and try HCD before borrowing a package weight
 across foods**. This reduced median absolute log error for a whole Tiya
 from 0.540 to 0.378 over 198 food and area combinations. The improvement
@@ -69,11 +70,20 @@ one source.
 The comparison of 33 products starts with 81,051 purchases in 2018–19
 and 2021–22. The donor rule removes 6,294. There are 5,522 eligible
 whole Tiya reports behind the matched targets. The broader purchase
-pool has 148,223 reports on 170 foods. HCD estimates each product
-separately. The wider pool changes the broad ratio estimate for one
-Tiya from 1.25 to 1.33 kg. Survey conversion tables are hidden for
-the exercise. These are counterfactual missing weights. The results
-give no reason to replace a survey conversion.
+pool has 148,223 reports on 170 foods. Both pools use the two EHCVM
+waves. The 2011–12 and 2014–15 ECVMA questionnaires use two recall
+visits and different package labels, including `Tiya` where EHCVM
+uses `Tiya (Entier)`. HCD estimates each product separately. The wider
+pool changes the broad ratio estimate for one Tiya from 1.25 to 1.33 kg.
+
+**All 5,522 reports have survey kg.** This is a test of what happens
+if they are missing. After fitting, we restored the survey's own
+conversion for a separate comparison with the market lots. Dividing
+the reported total by the native quantity recovers a single weight
+per food across these areas. It comes from the national unit-weight
+table, so these are 28 food weights applied across 198 cells.
+The agreement supports keeping the schedule first. It cannot establish
+whether one household's container was unusually large or small.
 
 ### Kilograms per Tiya
 
@@ -83,6 +93,7 @@ give no reason to replace a survey conversion.
 | HCD | 131 | 0.357 | 0.455 | −0.044 | 0.351 | 0.924 |
 | Spatial HCD | 131 | 0.363 | 0.460 | −0.078 | 0.349 | 0.932 |
 | Ordered, common | 131 | 0.289 | 0.415 | −0.059 | 0.300 | 0.923 |
+| Supplied schedule, all | 198 | 0.159 | 0.239 | −0.032 | 0.148 | 0.547 |
 | Ratio, all | 198 | 0.540 | 0.623 | −0.091 | 0.483 | 1.429 |
 | HCD first, ratio on gaps | 198 | 0.436 | 0.630 | 0.128 | 0.461 | 1.445 |
 | Ordered, all | 198 | 0.378 | 0.604 | 0.049 | 0.404 | 1.445 |
@@ -100,6 +111,8 @@ of just 0.115. MAD alone would reward a reliably biased conversion.
 The 67 additional answers from borrowing across foods have a typical
 error factor of 2.67. An application that values a conservative
 estimate can stop before this last step and disclose its missing cells.
+In the live API this means selecting `inference=["item_unit", hcd]`
+with a configured HCD function.
 
 Giving each of the 17 foods on common support one vote changes the
 ranking. Averaging their individual MedAEs gives 0.349 for the ratio,
@@ -253,3 +266,20 @@ on a new instrument.
 See the [prior-art ledger](../../.coder/ledger/metrology-inference.md)
 for source restrictions and the distinction between estimates and
 physical evidence.
+
+## Survey sources
+
+* Institut National de la Statistique, Gouvernement du Niger.
+  *Enquête Harmonisée sur les Conditions de Vie des Ménages*,
+  [2018–2019, NER_2018_EHCVM_v02_M](https://microdata.worldbank.org/index.php/catalog/4296)
+  and [2021–2022, NER_2021_EHCVM-2_v01_M](https://microdata.worldbank.org/index.php/catalog/6276).
+* International Food Policy Research Institute, Addis Ababa University
+  and the Centre for the Study of African Economies.
+  [Ethiopian Rural Household Surveys, 1989–2009](https://doi.org/10.7910/DVN/T8G8IV).
+* Uganda Bureau of Statistics with support from the World Bank Living
+  Standards Measurement Study. [Uganda National Panel Survey](../../lsms_library/countries/Uganda/_/CONTENTS.org),
+  seven rounds from 2009–10 through 2019–20.
+
+Accessed through the library's local survey cache on 26 December 2026.
+Original download dates were unavailable. The analysis and
+interpretation are the authors' responsibility.

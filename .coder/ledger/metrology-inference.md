@@ -74,4 +74,48 @@ the coverage and accuracy trade-off. It does not block the comparison.
 
 ### Phase 3 — verification
 
-Pending targeted checks and empirical runs.
+- `_Reports.ladder_factors`, `_Reports.serve`, `annotate_food` — OK (§§2–4).
+  One mass ladder serves both routes. Exact values, conflicts, volumes
+  and native rows have priority. Only fitted price equivalents with a
+  known log standard error acquire an additional amount uncertainty.
+- `Metrology.ladder`, `choices`, `live_ladder`, `FoodLadder.as_default`,
+  `apply`, `bind`, `FoodView.read`, `Country.__getattr__` and its table
+  method — OK (§§2, 4–5). Context overrides restore on exceptions.
+  Per-call providers take priority. The scope is the post-read IU
+  route of food_acquired and food_quantities, including via Feature.
+  The fitted reader, crop path, nutrition builds and legacy kgs path
+  retain their previous implementations.
+- `_inputs`, `_estimate`, `_from_fit`, `estimate` — OK (§§2, 4–5).
+  Price inference receives only usable reports. Verify alignment,
+  signs, currencies, country, measurements and donor provenance.
+  Fill remaining gaps without feeding guesses back to the estimators.
+  An incomplete market key can still use a built-in ratio.
+- `_buyers`, `_fit`, `_read`, `_estimates`, `_predict` and the two
+  estimator callbacks — OK (§§2, 4–5). Reuse the purchase exclusion
+  rules, direct HCD fits, current IU rungs and observed support.
+- `_prices`, `_smooth`, `_show`, `_panel`, `_relative`, `_diagnose` —
+  OK (§§2, 4–5). With each set of offsets held fixed, the separate
+  free and spatial price regressions reproduce their corresponding
+  joint estimates. Use the existing paired scores and geographic
+  sensitivity calculations.
+- `_tiya`, `_supplied_tiya`, `niger`, `references`, `erhs`, `_uganda_inputs`, `_fold`,
+  `uganda` — OK (§§2–4). Separate visits and instrument definitions.
+  Use external weight and price references once per target. Restore
+  supplied kilograms for a separate comparison after fitting. Match
+  crop forms and remove a target household's purchases in every wave,
+  including purchases of other foods in the wider sensitivity.
+- New tests in test_food_iu_api, test_metrology_inference and
+  test_metrology_inference_race — OK (§§2, 4–5). Exercise precedence,
+  nesting, fresh fits, unbalanced waves, price isolation, the wider
+  purchase sample and the full five-fold comparison on known offsets.
+
+GitNexus was unavailable. Used ripgrep call-site checks, Git diffs,
+the API audit and targeted tests. The 899 selected tests outside
+`requires_s3` passed, including the build fingerprint and #1487 checks.
+Two data checks also passed on a prepared private cache, covering
+the Uganda conversion key and Niger's sized units. Verified matching
+Country and Feature IU results on 14,383
+EthiopiaRHS rows. The Uganda sensitivity kept all five HCD training
+and scoring inputs identical. See [the aggregate results](../../bench/research/metrology_inference.md)
+for the empirical comparison. The ordering suggested by Niger remains
+exploratory. No supplied survey weights were replaced.

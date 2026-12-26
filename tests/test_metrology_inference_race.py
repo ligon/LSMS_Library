@@ -87,3 +87,18 @@ def test_uganda_comparison_holds_out_the_household_even_for_other_foods(monkeypa
     assert sorted(observed) == list(range(10))
     assert set(scores[0]) == {"ratio", "wide", "hcd", "spatial", "item_hcd", "item_spatial"}
     np.testing.assert_allclose(scores[0], 0., atol=1e-8)
+
+
+def test_supplied_comparison_keeps_report_mass_out_of_the_fit_and_never_infers():
+    # At the first two reports one Tiya has mass 1.4 kg and 2.8 is a total.
+    # The second area supplies no mass. No ratio should fill it here.
+    rows = purchases().reset_index().iloc[:3].assign(
+        u=trial.race.WHOLE, Quantity_kg=[1.4, 2.8, np.nan],
+        Rural=["Rural", "Rural", "Urban"])
+    native = rows.set_index(["i", "t", "v", "j", "u", "s"])
+    last = native.drop(columns="Quantity_kg")
+    ref = rows.groupby(trial.race.STRATUM).size().to_frame("reports").assign(mass=1.4)
+    errors = trial._supplied_tiya(native, last, ref)
+    assert errors.loc["food", "r", "Rural"] == pytest.approx(0.)
+    assert pd.isna(errors.loc["food", "r", "Urban"])
+    assert "Quantity_kg" not in last
