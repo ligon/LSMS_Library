@@ -143,6 +143,7 @@
   "tests/test_ehcvm_crop_production_condition.py": 203,
   "tests/test_ehcvm_plot_inputs_identity.py": 51,
   "tests/test_ehcvm_unit_weights.py": 1223,
+  "tests/test_ethiopia_2013_14_seventh_member.py": 6,
   "tests/test_ethiopia_crop_codes_1252_wave_meaning.py": 105,
   "tests/test_ethiopia_crop_production_empty_row_filter.py": 25,
   "tests/test_ethiopia_shipped_factors.py": 110,
