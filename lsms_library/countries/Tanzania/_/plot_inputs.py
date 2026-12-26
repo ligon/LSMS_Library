@@ -2,10 +2,10 @@
 (parity-loop GAP 2).
 
 Each buildable wave's ``Tanzania/<wave>/_/plot_inputs.py`` produces a
-parquet with index ``(t, i, plot_id, input, crop, u, input_obs)`` (``u`` a
+parquet with index ``(t, i, plot_id, input, crop, u, season, input_obs)`` (``u`` a
 key since GH #637; ``input_obs`` the native seed record since the GH #637
-ruling of 2026-11-03) and the canonical reported columns from data_scheme.yml (Quantity,
-Purchased, Quantity_purchased, Improved).  This script concatenates the per-wave
+ruling of 2026-11-03; ``season``, 'long rains' or 'short rains', since GH #2097,
+2026-12-24) and the reported columns from data_scheme.yml.  This script concatenates the per-wave
 parquets and applies cross-wave id_walk so the household index uses the
 panel canonical id scheme.
 
