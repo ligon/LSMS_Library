@@ -164,3 +164,120 @@ decisions:
         locator: "999,998 on 1 line (EACI14_127009, manure, 10 carts, bought), read as missing as the EACIS3B_p2.dta s3bq14 decision above reads 999,998 in this survey (maintainer ruling 2026-12-21, GH #2161); found by the round-3 review of PR #2260 (finding R1), decoded on the coordinator's direction of 2026-12-22.  The matching line of EACI14_150009 (10 carts of manure) records 999,999"
       - kind: documentation
         locator: "Mali/_/CONTENTS.org, '2026-12-22 -- 2014-15 plot_inputs: the s2d purchase on its own Farm-level row'"
+
+  # EAC-I 2014-15 quantities of seed, fertilizer, manure and compost (GH #2482).  The
+  # maintainer's rule for the round, 2026-12-24: a number code always means missing, and
+  # only that answer becomes missing, the line stays (CONTENTS.org quotes it).  9999.9,
+  # 9999.8 and 999.8 are stored in single precision, so both spellings are listed.
+  # 9999 was blanked by mali.plot_inputs_finalize before, and its row dropped with it.
+  # 99 and 999 are not in the rule; the finalizer still blanks them.
+  - file: 2014-15/Data/EACIS1E_p2.dta
+    variable: s1eq05a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence:
+      - &rule2482
+        kind: issue
+        locator: "GH #2482, maintainer's rule for the round, 2026-12-24: 9999, 9999.9 and the variants 9999.8 and 999.8 always mean missing; the line stays"
+      - kind: mass-point
+        locator: "9999 on 299 and 9999.9 on 81 of 10,018 lines, over many crops, in kilograms (315) and in grams (65); the next largest amounts are 2,525, 2,200 and 1,500.  s1eq06, the payment beside them, is a code or 0 on every one of the 380 but the eight that record a payment of 1"
+      - &same2482
+        kind: documentation
+        locator: "Mali/_/CONTENTS.org, '2014-15 food quantity codes in both passages (GH #1983, 2026-12-16)': the maintainer confirmed 9999 and 9999.9 as missing in this survey's food quantities"
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq08a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence:
+      - *rule2482
+      - kind: mass-point
+        locator: "Manure: 9999 on 8 lines and 9999.9 on 19; the next largest amount is 8,750.  The unit and how it was obtained are 'Manquant' on 26 of the 27; the use question s2cq04 is 'Manquant' on 9"
+      - *same2482
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq14a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence:
+      - *rule2482
+      - kind: mass-point
+        locator: "Compost: 9999 on 3 lines and 9999.9 on 4; the next largest amount is 4,500.  Use, unit and how it was obtained are 'Manquant' on all 7"
+      - *same2482
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq20a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence:
+      - *rule2482
+      - kind: mass-point
+        locator: "Other organic fertilizer: 9999 on 10 lines and 9999.9 on 13; the next largest amount is 500.  The unit and how it was obtained are 'Manquant' on all 23; the use question s2cq15 is 'Manquant' on 12"
+      - *same2482
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq25a
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence:
+      - *rule2482
+      - &inorg2482
+        kind: mass-point
+        locator: "Inorganic fertilizer, 25 lines: 9999 on 10, 9999.9 on 8, 9999.8 on 6, 999.8 on 1.  Apart from these the largest amounts are 2,004 (urea), 750 (DAP), 1,000 (NPK) and 900 (other).  9999.8 and 999.8 are one household. On its three plots every amount of all four types is one of the four codes, and the use question s2cq21 and every unit are 'Manquant'"
+      - *same2482
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq25c
+    codes: [9999, 9999.9, 9999.900390625, 9999.8, 9999.7998046875]
+    meaning: missing
+    tier: B
+    evidence: [*rule2482, *inorg2482, *same2482]
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq25e
+    codes: [9999, 9999.9, 9999.900390625, 9999.8, 9999.7998046875]
+    meaning: missing
+    tier: B
+    evidence: [*rule2482, *inorg2482, *same2482]
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq25g
+    codes: [9999, 9999.9, 9999.900390625, 9999.8, 9999.7998046875, 999.8, 999.7999877929688]
+    meaning: missing
+    tier: B
+    evidence: [*rule2482, *inorg2482, *same2482]
+  - file: 2014-15/Data/EACIS2C_p2.dta
+    variable: s2cq29g
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - *rule2482
+      - kind: mass-point
+        locator: "Other phytosanitary products: 1 line, its unit 'Manquant', use answered Oui; the other amounts reach 900, beside a 999 on the same household's other line, which is not in the rule"
+      - *same2482
+
+  # EAC-I 2014-15 spending on seed, per plot and crop (GH #2482, the same rule).
+  - file: 2014-15/Data/EACIS1E_p2.dta
+    variable: s1eq06
+    codes: [99999, 999998, 999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - &rule2482pay
+        kind: issue
+        locator: "GH #2482, maintainer's rule for the round, 2026-12-24: 99,999, 999,998 and 999,999 always mean missing in a payment; the line stays"
+      - kind: mass-point
+        locator: "999,999 on 734, 999,998 on 13 and 99,999 on 2 of 10,018 lines; the largest other payments are 180,000, 175,000, 150,000 and 132,000.  On 308 of the 749 the quantity beside it is a code too"
+      - kind: impossible
+        locator: "the two 99,999 stand beside 1 and 7 kg of local millet seed, where the median household paid 150 CFA per kilogram used"
+  # 1 and 2 are missing in THIS variable only (maintainer, question 47b, 2026-12-24).  No
+  # document explains them.  Not part of the rule for the round: do not carry them over.
+  - file: 2014-15/Data/EACIS1E_p2.dta
+    variable: s1eq06
+    codes: [1, 2]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2482, maintainer's answer to question 47b, 2026-12-24: the 50 payments of 1 and 2 CFA are missing, in this variable only"
+      - kind: mass-point
+        locator: "1 on 30 and 2 on 20 lines of 19 households in 17 clusters, and nothing between them and 6.  Nine households have only 1s or only 2s on their whole form, seven others 1s beside 0s.  Eight of the 1s stand beside a quantity of 9999.  No document of the survey explains them"

@@ -38,7 +38,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 |---|---|---|---|---|
 | Burkina Faso | 2018-19 | 21,801, 509.2 | 2,099, 52.4 | 1,627, 30.8 |
 | | 2021-22 | 11,156, 293.8 | 303, 16.7 | 31, 1.5 |
-| Mali | 2014-15 | 5,876, 67.1 | 55, 2.7 | 21, 0.9 |
+| Mali | 2014-15 | 5,863, 67.0 | 55, 2.7 | 21, 0.9 |
 | | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,923, 560.0 | 500, 40.6 | 106, 11.4 |
 | | 2021-22 | 11,209, 543.6 | 362, 38.4 | 87, 20.6 |
@@ -50,8 +50,8 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 In Burkina Faso 2018-19, 1,529 of the
 1,627 are compost carts priced from 8 households.
 
-Do this for values only. Dropping the whole rows would also drop payments: 220 of
-the 1,016 million CFA paid in Mali, for the most part purchases without a use in the
+Do this for values only. Dropping all rows with notes would also drop 237 of
+the 1,034 million CFA paid in Mali, for the most part purchases without a use in the
 same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
@@ -68,7 +68,7 @@ households interviewed:
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 336.9 | 509.2 | 22,877 | 21,801 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,156 |
-| Mali | 2014-15 | 72.6 | 67.1 | 9,604 | 5,876 |
+| Mali | 2014-15 | 89.9 | 67.0 | 9,525 | 5,863 |
 | | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
 | | 2018-19 | 334.0 | 560.0 | 12,504 | 10,923 |
 | | 2021-22 | 315.6 | 543.6 | 12,401 | 11,209 |
@@ -221,9 +221,11 @@ flag estimates that use these medians through a stated size.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
   wrote kilograms as sacks. Nine of the ten largest values look like that; the tenth
   has a payment for all its 150 sacks.
-* **Seed, Mali 2014-15.** 81 seed amounts in `plot_inputs` are 9,999.9, which looks like
-  a code for "missing" and not like an amount. Most of these uses have no value; 16 rows
-  do, 0.03 million CFA together.
+* **Seed, Mali 2014-15.** The survey reports how much seed the household used
+  on a plot and how much it spent on seed. It gives no quantity bought. The
+  3,373 positive payments add 17.3 million CFA to `Expenditure`. They cannot
+  establish a unit price. The 81 seed amounts coded 9,999.9 are missing.
+  Their plot rows remain in `plot_inputs`.
 * **Herbicide in grams, Mali.** 1,000 CFA per gram in 2021-22 (27 purchases) and 40
   in 2018-19 (28). With two rounds nothing says which is off, so both are only noted.
 * **Carts.** In Burkina Faso 2018-19 a cart used and a cart bought are priced as one

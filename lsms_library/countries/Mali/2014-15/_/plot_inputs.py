@@ -9,7 +9,7 @@ Sources (post-harvest passage 2; cultivation passage 1):
                      manure/compost/other-organic and pesticide/fungicide/
                      herbicide/other-phytosanitary slots)
   - EACIS2D_p2.dta   household input-purchase roster (type, qty, unit, value;
-                     NO plot grain) -> Purchased / Quantity_purchased /
+                     NO plot grain; no seed) -> Purchased / Quantity_purchased /
                      Unit_purchased / Value_purchased on ONE plot_id='Farm-level'
                      row per (i, input) (GH #2214, ruling 2026-12-22)
 
@@ -22,9 +22,12 @@ flags / fertilizer totals (those are transformations over these rows).
 
 Variable map traced from MLI_EACI1.do (WB harmonised input section):
   seed: crop=s1eq03b improved=s1eq04 qty=s1eq05a unit=s1eq05b
-        purchased-mode is not asked here; the WB code assumes seeds were
-        bought (seeds_amount_purchased_kg = seed_kg), so Purchased is left
-        NA at item grain (honest missing) rather than force-true.
+        spent on it=s1eq06 -> Value_purchased, on the row of that seed (1E.06,
+        "Combien avez vous dépensez pour l'achat des semences?", GH #2482).
+        Neither "did you buy" nor the quantity bought is asked, so Purchased and
+        Quantity_purchased stay NA.  s1eq05a is the seed USED: the payment over
+        it is no price.  (The WB code assumes all seed was bought,
+        seeds_amount_purchased_kg = seed_kg.)
   inorganic fert: flag=s2cq21; Urea qty/unit=s2cq25a/b, DAP=s2cq25c/d,
         NPK=s2cq25e/f, other=s2cq25g/h
   organic fert: manure flag=s2cq04 acq=s2cq07 qty/unit=s2cq08a/b;
@@ -32,19 +35,25 @@ Variable map traced from MLI_EACI1.do (WB harmonised input section):
         other-org flag=s2cq15 acq=s2cq19 qty/unit=s2cq20a/b
   pesticide: flag=s2cq26; pesticide qty/unit=s2cq29a/b, fungicide=s2cq29c/d,
         herbicide=s2cq29e/f, other=s2cq29g/h
-  Purchased (organic): acquisition mode == 'Achat'.
+  Purchased (organic): acquisition mode == 'Achat'; 'Manquant' -> NA.
   household purchases (s2d): type=s2dq01 used?=s2dq02 bought?=s2dq08
         qty=s2dq09a unit=s2dq09b value=s2dq09c.  s2dq02 is "A utilisé
         [INTRANT]" and s2dq08 "A acheté certains intrants"; Purchased reads
         s2dq08 (GH #2214 review, ruling @ligon 2026-12-22).  It read s2dq02, so
         a copied True meant "used" and a False "not used".  Until ruling (c)
         (2026-12-22) the s2d answer and quantity were copied onto plot rows.
+
+Missing answers (maintainer's rule for the round, 2026-12-24, GH #2482; quoted in
+Mali/_/CONTENTS.org): a number code or 'Manquant' makes only that answer missing,
+and the line stays.  `_recorded_answer` keeps such a line's row, which
+plot_inputs_finalize would drop when nothing else is recorded on it.
 """
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library import missing_codes
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i,
                   plot_inputs_finalize)
@@ -69,10 +78,30 @@ def _yes(series):
     return out.astype('boolean')
 
 
+def _read(fn):
+    """The file, and a function saying on which lines a variable held a missing code.
+
+    get_dataframe decodes the codes of the amounts read here (tier B, 9,999.9 and its
+    kin; Mali/_/missing_codes.yml).  The line is still served, with that amount NA, so a
+    decoded cell must be told from a blank one.
+    """
+    with missing_codes.collect_masks() as masks:
+        df = get_dataframe(fn).copy()
+
+    def coded(variable):
+        hit = pd.Series(False, index=df.index)
+        for mask in masks:
+            if variable in mask.columns:
+                hit |= mask[variable]
+        return hit
+
+    return df, coded
+
+
 pieces = []
 
 # --- seeds (s1e): per plot-crop ---
-s1e = get_dataframe('../Data/EACIS1E_p2.dta').copy()
+s1e, _s1e_coded = _read('../Data/EACIS1E_p2.dta')
 s1e['i'] = _hhid(s1e)
 # improved: WB recode s1eq04 (2/5 -> improved, 1=Locales -> not improved).
 improved_raw = s1e['s1eq04'].astype('string').str.strip()
@@ -87,14 +116,16 @@ seed = pd.DataFrame({
     'crop': s1e['s1eq03b'],
     'u': s1e['s1eq05b'],
     'Quantity': pd.to_numeric(s1e['s1eq05a'], errors='coerce'),
-    'Purchased': pd.NA,            # not asked at item grain in 2014-15 s1e
-    'Quantity_purchased': pd.NA,
+    'Purchased': pd.NA,            # s1e asks what was spent, not whether it was bought
+    'Quantity_purchased': pd.NA,   # nor how much; s1eq05a is what was used
+    'Value_purchased': pd.to_numeric(s1e['s1eq06'], errors='coerce'),   # 0 stays 0
     'Improved': improved,
+    '_recorded_answer': _s1e_coded('s1eq05a') | _s1e_coded('s1eq06'),
 })
 pieces.append(seed)
 
 # --- plot fertilizer / pesticide (s2c): one row per used input slot ---
-s2c = get_dataframe('../Data/EACIS2C_p2.dta').copy()
+s2c, _s2c_coded = _read('../Data/EACIS2C_p2.dta')
 s2c['i'] = _hhid(s2c)
 s2c['plot_id'] = _plot(s2c, 's2cq01', 's2cq02')
 
@@ -113,6 +144,7 @@ def _fert_slot(code, qty_col, unit_col, purchased=None):
                      else pd.Series(pd.NA, index=s2c.index, dtype='boolean'),
         'Quantity_purchased': pd.NA,
         'Improved': pd.NA,
+        '_recorded_answer': _s2c_coded(qty_col),
     })
 
 
@@ -123,16 +155,20 @@ pieces.append(_fert_slot('npk', 's2cq25e', 's2cq25f'))
 pieces.append(_fert_slot('other_inorganic', 's2cq25g', 's2cq25h'))
 
 # organic: manure / compost / other-organic, with Purchased from acq mode.
-_achat = lambda c: s2c[c].astype('string').str.strip().eq('Achat')
-manure_p = pd.Series(pd.NA, index=s2c.index, dtype='boolean').mask(
-    s2c['s2cq07'].notna(), _achat('s2cq07'))
-compost_p = pd.Series(pd.NA, index=s2c.index, dtype='boolean').mask(
-    s2c['s2cq13'].notna(), _achat('s2cq13'))
-otherorg_p = pd.Series(pd.NA, index=s2c.index, dtype='boolean').mask(
-    s2c['s2cq19'].notna(), _achat('s2cq19'))
-pieces.append(_fert_slot('manure', 's2cq08a', 's2cq08b', purchased=manure_p))
-pieces.append(_fert_slot('compost', 's2cq14a', 's2cq14b', purchased=compost_p))
-pieces.append(_fert_slot('other_organic', 's2cq20a', 's2cq20b', purchased=otherorg_p))
+# 'Manquant' is no answer, so NA, never "not bought" (GH #2482).  It stays NA where s2d
+# says the household bought the input: s2d does not say on which plot the purchase was
+# used, and its answer stands on the household's Farm-level row.
+def _bought_for_plot(col):
+    answer = s2c[col].astype('string').str.strip()
+    return answer.eq('Achat').mask(answer.eq('Manquant').fillna(False)).astype('boolean')
+
+
+pieces.append(_fert_slot('manure', 's2cq08a', 's2cq08b',
+                         purchased=_bought_for_plot('s2cq07')))
+pieces.append(_fert_slot('compost', 's2cq14a', 's2cq14b',
+                         purchased=_bought_for_plot('s2cq13')))
+pieces.append(_fert_slot('other_organic', 's2cq20a', 's2cq20b',
+                         purchased=_bought_for_plot('s2cq19')))
 
 # phytosanitary: pesticide / fungicide / herbicide / other
 pieces.append(_fert_slot('pesticide', 's2cq29a', 's2cq29b'))
@@ -281,12 +317,21 @@ assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
 # too, on its Farm-level row with Purchased False, where the household applied
 # that input on some plot: a plot row recording a POSITIVE quantity, net of the
 # finalizer's quantity sentinels -- the 2017-18 rule (rulings 2026-12-21 /
-# 2026-12-22).
+# 2026-12-22).  A plot row whose amount was a code counts too (GH #2482, 2026-12-24):
+# 3 manure pairs hang on one, and all three answer s2cq04, "used manure on this
+# plot", Oui.
 _plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
 _applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
-_applied = pd.MultiIndex.from_frame(_applied.drop_duplicates())
+_coded = df.loc[df['_recorded_answer'].astype('boolean').fillna(False), ['i', 'input']]
+_applied = pd.MultiIndex.from_frame(pd.concat([_applied, _coded]).drop_duplicates())
 _did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
 _applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)
+# A line whose purchase answer is 'Manquant' stays as well (GH #2482): the household used
+# the input (s2dq02 Oui on all 61 such lines), and whether it bought any is not known.
+_no_answer = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(
+    pd.MultiIndex.from_frame(purch.loc[
+        purch['s2dq08'].astype('string').str.strip().eq('Manquant').fillna(False),
+        ['i', 'input']]))
 farm = pd.DataFrame({
     't': WAVE,
     'i': hh_purch['i'],
@@ -299,7 +344,7 @@ farm = pd.DataFrame({
     'Quantity_purchased': hh_purch['Quantity_purchased'],
     'Value_purchased': hh_purch['Value_purchased'],
     'Improved': pd.NA,
-    '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
+    '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy() | _no_answer,
 })
 df = pd.concat([df, farm], ignore_index=True)
 
