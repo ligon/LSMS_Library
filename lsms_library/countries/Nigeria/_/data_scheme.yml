@@ -881,7 +881,10 @@ Data Scheme:
 
   plot_labor:
     # Item-level reported plot labor by source (GAP 3, grain 2) at natural
-    # grain (t, i, plot_id, source), source in {family, hired, other}.
+    # grain (t, i, plot_id, stage, source), source in {family, hired, other}.
+    # stage: harvesting (2010-11, 2012-13, 2015-16), field_management (2015-16,
+    # work between planting and harvesting), Farm-level (2018-19, 2023-24: one
+    # question on all work since the last interview, stage not resolved).
     # Source: the post-harvest plot labor roster secta2_harvest{wN} (W1-W3
     # a single wide file with the sa2q* family-slot / hired man-woman-child
     # / other scheme; W4 splits into secta2a family roster + secta2b
@@ -898,10 +901,13 @@ Data Scheme:
     #               #workers*days; other = their days, W4 #workers*days --
     #               the per-group products BEFORE the WB rowtotal/total
     #               collapse).  `Derivation` names which (GH #2142).
-    #   Wage        cash paid to hired labor = Sigma man/woman/child of
-    #               (reported daily wage * hired days).  NaN for
-    #               family / other (no cash wage reported).  Except 2024Q1:
-    #               its rate includes the estimated value of pay in kind.
+    #   Wage        Hired pay summed over men, women and children. Daily
+    #               pay times days worked, times workers only where the
+    #               rate is per worker. Missing for
+    #               family / other. In 2015-16 the rate is for the group.
+    #               2010-11 specifies cash. The next three questionnaires
+    #               leave the treatment of pay in kind unspecified.
+    #               In 2024Q1 it includes estimated pay in kind except food.
     # NO total_labor_days / total_family_labor_days / total_hired_labor_days
     # / hired_labor_value -- those are SUM / median-wage TRANSFORMATIONS
     # over these rows, NEVER stored here.
@@ -926,9 +932,9 @@ Data Scheme:
     #               are a lower bound for the season
     #               (w5-hired-since-last-phone-call).  Earlier rounds carry
     #               the construction or gate keys of GH #2142.  Only the
-    #               632 zeros without a complete answer have no key.
+    #               zeros without a complete answer have no key.
     #               Declared in lsms_library/data_info.yml.
-    index: (t, i, plot_id, source)
+    index: (t, i, plot_id, stage, source)
     PersonDays: float
     Wage: float
     materialize: make

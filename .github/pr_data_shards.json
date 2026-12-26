@@ -411,6 +411,7 @@
   "tests/test_niger_make_integration.py": 65,
   "tests/test_niger_producer_compiler_integration.py": 10,
   "tests/test_niger_u_sentinel.py": 62,
+  "tests/test_nigeria_2015_16_plot_labor.py": 232,
   "tests/test_nigeria_cluster_identity.py": 370,
   "tests/test_nigeria_food_acquired_sources.py": 54,
   "tests/test_nigeria_safe_harvest.py": 12,

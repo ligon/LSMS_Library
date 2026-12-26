@@ -50,7 +50,8 @@ def cover():
 
 def test_days_are_workers_times_days_and_pay_is_that_times_the_rate(hired, roster, cover):
     out = ng.derive_w5_hired_labor(hired, roster, cover)
-    assert list(out.index) == [(T, '10005', '1', 'hired'), (T, '10005', '2', 'hired')]
+    assert list(out.index) == [(T, '10005', '1', 'Farm-level', 'hired'),
+                               (T, '10005', '2', 'Farm-level', 'hired')]
     assert out.PersonDays.tolist() == [3 * 4 + 2 * 5, 6]
     assert out.Wage.tolist() == [3 * 4 * 2000 + 2 * 5 * 500, 6000]
 
@@ -97,15 +98,25 @@ def test_a_repeated_plot_is_refused(hired, roster, cover):
         ng.derive_w5_hired_labor(hired, pd.concat([roster, roster]), cover)
 
 
-def test_a_repeated_household_is_refused_by_file_and_release(hired, roster, cover):
+@pytest.mark.parametrize('date', ['August 21, 2023', 'September 1, 2023'])
+def test_a_repeated_household_is_refused_by_file_and_release(hired, roster, cover, date):
     with pytest.raises(ValueError, match='Household/secta_harvestw5.*GHSP-W5_v02_M.*on 1 rows'):
-        ng.derive_w5_hired_labor(hired, roster, pd.concat([cover, cover]))
+        ng.derive_w5_hired_labor(hired, roster, pd.concat([cover, cover.assign(ppVisitDate=date)]))
+
+
+@pytest.mark.parametrize('column', ['mm_plot', 'ppVisitDate2'])
+def test_a_missing_column_shared_by_both_releases_is_not_attributed_to_v03(
+        hired, roster, cover, column):
+    with pytest.raises(KeyError, match=column) as caught:
+        ng.derive_w5_hired_labor(hired, roster.drop(columns=column, errors='ignore'),
+                                  cover.drop(columns=column, errors='ignore'))
+    assert 'v03' not in str(caught.value)
 
 
 def test_release_v03_is_refused_by_file_and_release(hired, roster, cover):
-    with pytest.raises(KeyError, match='secta1_harvestw5 has no last_interview_plot.*W5_v02_M'):
+    with pytest.raises(KeyError, match='secta1_harvestw5 has no last_interview_plot.*W5_v02_M.*v03'):
         ng.derive_w5_hired_labor(hired, roster.drop(columns='last_interview_plot'), cover)
-    with pytest.raises(KeyError, match='secta_harvestw5 has no ppVisitDate[.].*W5_v02_M'):
+    with pytest.raises(KeyError, match='secta_harvestw5 has no ppVisitDate[.].*W5_v02_M.*v03'):
         ng.derive_w5_hired_labor(hired, roster, cover.drop(columns='ppVisitDate'))
 
 
@@ -130,7 +141,8 @@ def test_the_registry_names_both():
 # Delivered tier
 # ---------------------------------------------------------------------------
 
-#: (t, source) -> rows, person-days, as served before this round was added.
+#: (t, source) -> rows, person-days; 2016Q1's harvest questions alone (the rest
+#: of that round: tests/test_nigeria_2015_16_plot_labor.py).
 EARLIER = {
     ('2011Q1', 'family'): (5183, 517789),
     ('2011Q1', 'hired'): (3795, 51451),
@@ -138,7 +150,7 @@ EARLIER = {
     ('2013Q1', 'family'): (5562, 479097),
     ('2013Q1', 'hired'): (5662, 52838),
     ('2013Q1', 'other'): (5588, 4068),
-    ('2016Q1', 'family'): (5364, 242931),
+    ('2016Q1', 'family'): (5364, 260389),
     ('2016Q1', 'hired'): (5916, 35747),
     ('2016Q1', 'other'): (5915, 2582),
     ('2019Q1', 'family'): (7514, 173882),
@@ -167,8 +179,9 @@ def _w5(served):
 
 
 @pytest.mark.requires_s3
-def test_the_earlier_rounds_are_as_they_were(served):
-    old = served[served.index.get_level_values('t') != T]
+def test_the_earlier_rounds_and_the_harvest_block(served):
+    old = served[(served.index.get_level_values('t') != T)
+                 & (served.index.get_level_values('stage') != 'field_management')]
     got = old.groupby(['t', 'source']).PersonDays.agg(['size', 'sum'])
     assert {k: tuple(v) for k, v in got.iterrows()} == EARLIER
     # GH #2142 keys these constructions too. Neither W5-specific key
@@ -227,7 +240,7 @@ def test_the_short_windows_are_marked_and_their_answers_returned(served):
     assert [len(h) for h in homes] == [442, 1678] and len(homes[0] & homes[1]) == 21
     assert '189131' in homes[1] - homes[0]
     counts = served.attrs['derivations']['Nigeria']
-    assert counts[PRODUCT_KEY]['rows'] == 13154 + 3434
+    assert counts[PRODUCT_KEY]['rows'] == 13154 + 3434 + 3311
     assert counts[KEY]['rows'] == 710 and counts[FAMILY_KEY]['rows'] == 0
 
     c = ll.Country('Nigeria')
@@ -267,7 +280,7 @@ def test_the_product_key_returns_the_answers_of_every_hired_row(served):
     inputs = model.derivation_inputs(PRODUCT_KEY)
     assert set(inputs.index.get_level_values('t')) == {t for t, _ in EARLIER} | {T}
     merged = inputs.loc[inputs.index.get_level_values('t') == T, raw.columns]
-    pd.testing.assert_frame_equal(merged, raw.droplevel('source'),
+    pd.testing.assert_frame_equal(merged, raw.droplevel(['stage', 'source']),
                                   check_exact=True, check_dtype=False)
     w5 = w5.reorder_levels(raw.index.names).sort_index()
     raw = raw.sort_index()

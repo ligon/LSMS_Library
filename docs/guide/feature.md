@@ -230,6 +230,26 @@ c.derivation_inputs('Nigeria::plot_labor::w5-hired-since-last-phone-call')
 c.derivation_inputs('Nigeria::plot_labor::w5-family-days-per-week')  # the family answers
 ```
 
+### Nigerian labour by stage
+
+`stage` says which work a row covers. The planting visit's labour is in no row.
+
+| round | `stage` | the question |
+|---|---|---|
+| 2010-11, 2012-13 | `harvesting` | harvest work only |
+| 2015-16 | `harvesting` | harvesting and threshing |
+| 2015-16 | `field_management` | weeding, ridging and fertilizing between planting and harvesting |
+| 2018-19, 2023-24 | `Farm-level` | all work since the last interview, not split by stage |
+
+So a plot of 2015-16 has up to two rows per source. Compare rounds on the same
+work. Add the stages for one row per plot and source.
+
+```python
+labor = ll.Country('Nigeria').plot_labor()
+harvest = labor.xs('harvesting', level='stage')        # 2010-11, 2012-13, 2015-16
+by_source = labor.groupby(['t', 'v', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage']].sum(min_count=1)
+```
+
 ### Malawi's harvest values need their check column
 
 `Value_harvested` for Malawi (2019-20 and 2024-25, rainy season only) is the
