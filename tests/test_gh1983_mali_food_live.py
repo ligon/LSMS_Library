@@ -1,15 +1,22 @@
 """Mali EACI food totals independently reconstructed from both passages."""
+import importlib
+
 import numpy as np
 import pandas as pd
 import pytest
 
 import lsms_library as ll
 from lsms_library.local_tools import get_dataframe
-from lsms_library.paths import countries_root
+from lsms_library.paths import countries_root, data_root
 
 
 @pytest.mark.requires_s3
-def test_eaci_quantity_codes_and_expenditures():
+def test_eaci_quantity_codes_and_expenditures(tmp_path, monkeypatch):
+    # A parallel all-wave build introduces EHCVM-only Quantity_kg into
+    # this subset between the two reads. Exercise one isolated cold,
+    # repeat and assumed-fresh sequence, including the complete schema.
+    monkeypatch.setenv("LSMS_DATA_DIR", str(tmp_path))
+    data_root.cache_clear()
     wave = "2014-15"
     codes = [9999., 9999.9, float(np.float32(9999.9))]
     for passage, counts in [(1, [855, 58, 12]), (2, [202, 37, 19])]:
@@ -21,18 +28,63 @@ def test_eaci_quantity_codes_and_expenditures():
         assert not get_dataframe(path)[fields].isin(codes).any().any()
         pd.testing.assert_frame_equal(labelled, raw, check_dtype=False)
         assert raw.isin(codes).sum().tolist() == counts
+        new = float(np.float32(999.9))
+        assert raw.eq(new).sum().tolist() == ([11, 2, 0] if passage == 1 else [3, 0, 0])
+        assert not get_dataframe(path)[fields].eq(new).any().any()
 
     mali = ll.Country("Mali")
     lines = mali[wave].food_acquired()
-    assert not lines.Quantity.isin(codes).any()
+    # The read removes only the coded cells. Dropped streams and a sum
+    # to zero would both fail these independent checks.
+    assert len(lines) == 156_676
+    key = "Mali::food_acquired::coded-acquisition"
+    empty = lines[["Quantity", "Expenditure"]].isna().all(axis=1)
+    assert empty.sum() == 159
+    # Normalize the pandas and Arrow boolean representations before comparing.
+    recorded = lines.Derivation.eq(key).fillna(False).astype("boolean")
+    assert recorded.equals(empty.astype("boolean"))
+    assert lines.loc[empty].groupby(level="s", observed=True).size().to_dict() == {
+        "purchased": 31, "produced": 97, "inkind": 31,
+    }
+    inputs = mali.derivation_inputs(key)
+    assert len(inputs) == 159 and inputs.index.is_unique
+    assert inputs.index.get_level_values("s").value_counts().to_dict() == {
+        "purchased": 31, "produced": 97, "inkind": 31,
+    }
+    assert inputs.xs("produced", level="s").s13q04a.eq(float(np.float32(999.9))).sum() == 2
+    assert inputs.xs("purchased", level="s").s13q03c.eq(99_999_999).sum() == 31
+    assert not lines.Quantity.isin([*codes, 999.9, float(np.float32(999.9))]).any()
     money = lines.xs("Value", level="u")
     assert money.Quantity.isna().all()
-    assert money.Expenditure.gt(0).sum() == 1022
+    assert money.Expenditure.gt(0).sum() == 1_035
     # GH #2020 ruling (2026-12-18): the 21 zero-amount purchases with a coded
-    # quantity are kept although the code is decoded at the read (GH #1983).
-    assert money.Expenditure.eq(0).sum() == 21
-    assert money.Expenditure.sum() == 1_045_575
+    # quantity are kept. The 999.9 decision (GH #2482) adds one more.
+    assert money.Expenditure.eq(0).sum() == 22
+    assert money.Expenditure.sum() == 1_056_550
     acquired = mali.food_acquired(waves=[wave])
+    assert len(acquired) == 122_323
+    marked = acquired[acquired.Derivation.eq(key).fillna(False)]
+    assert len(marked) == acquired.attrs["derivations"]["Mali"][key]["rows"] == 150
+    # The 159 original answers cover the 150 marked keys without
+    # exposing a household ID in this test.
+    reported = inputs.index.droplevel(["visit", "item"]).unique()
+    served = marked.index.droplevel("v").reorder_levels(reported.names)
+    assert len(reported) == 150 and reported.isin(served).all()
+    mapping = importlib.import_module("lsms_library.countries.Mali.2014-15._.mapping")
+    assert set(mali.derivations()[key].raw_variables) <= set(inputs.columns)
+    for passage, part in inputs.groupby(level="visit", observed=True):
+        mask = mapping.derive_coded_acquisitions(part, int(passage))
+        for stream, yes in mask.items():
+            assert yes[part.index.get_level_values("s") == stream].all()
+    assert marked[["Quantity", "Expenditure"]].isna().all(axis=1).sum() == 142
+    # Eight pooled keys also contain measured contributions.
+    assert marked.Quantity.sum() == 39 and marked.Expenditure.sum() == 2_250
+    assert marked.index.get_level_values("u").tolist().count("Unknown") == 17
+    assert acquired.attrs["missing_codes"]["Mali"]["cells"] == 1_254
+    for trust in (False, True):
+        cached = ll.Country("Mali", assume_cache_fresh=trust).food_acquired(waves=[wave])
+        pd.testing.assert_frame_equal(acquired, cached, check_exact=True)
+        assert cached.attrs["missing_codes"] == acquired.attrs["missing_codes"]
     assert acquired.xs("Value", level="u").Quantity.isna().all()
     assert acquired.Expenditure.sum() == 152_532_260
     purchases = mali.food_expenditures(waves=[wave])
@@ -41,16 +93,11 @@ def test_eaci_quantity_codes_and_expenditures():
     total = feature(["Mali"], waves=[wave], basis="total", valuation="median_price")
     assert len(purchases) == len(paid) == 90_885
     assert purchases.Expenditure.sum() == paid.Expenditure.sum() == 152_532_260
-    # Ruling Q-2084r (2026-12-21, "Blank and count, like R11"): median_price
-    # leaves unvalued a produced or gifted row whose own quantity Site Q
-    # flags.  In Mali 2014-15 that is 24 rows it priced (all flagged high),
-    # XOF 29,628,444.29; the frame has 22 fewer rows (was 108,528).
-    assert len(total) == 108_506
-    # Ruling Q-2084, the full donor rule (2026-12-20): median_price no longer
-    # takes a purchase Site Q flags as a donor; 43 of Mali 2014-15's valued
-    # rows reprice, XOF +961.43 (was 253,255,290.16).  Then Q-2084r, above
-    # (was 253,256,251.59).
-    assert total.Expenditure.sum() == pytest.approx(223_627_807.30135921, abs=.01)
+    # After the Q-2084 and Q-2084r quantity checks the previous total
+    # was 223,627,807.30 on 108,506 rows. One imputed row is now absent
+    # and seven change value when 999.9 no longer contributes (#2482).
+    assert len(total) == 108_505
+    assert total.Expenditure.sum() == pytest.approx(223_528_523.96558446, abs=.01)
     assert total.xs("purchased", level="s").Expenditure.sum() == paid.Expenditure.sum()
 
 
@@ -80,6 +127,24 @@ def test_the_21_zero_bill_coded_purchases_are_kept():
     assert set(zero.index.get_level_values("s")) == {"purchased"}
     assert zero.Quantity.isna().all()
     pairs = sorted(zip(zero.index.get_level_values("i"), zero.index.get_level_values("j")))
+    # #2482 adds one more coded quantity beside a recorded zero. Identify
+    # it from its raw response, then verify the original 21 unchanged.
+    from lsms_library.countries.Mali._.mali import eaci14_i
+    from lsms_library.local_tools import all_dfs_from_orgfile
+    root = countries_root() / "Mali"
+    names = all_dfs_from_orgfile(root / "_" / "categorical_mapping.org",
+                                 to_numeric=False, encoding="utf-8")["harmonize_food"]
+    preferred = names.set_index("Code")["Preferred Label"]
+    extra = []
+    for passage in (1, 2):
+        raw = get_dataframe(root / "2014-15" / "Data" / f"EACIALI_p{passage}.dta",
+                            missing_codes=False,
+                            columns=["grappe", "menage", "s13q01", "s13q03a", "s13q03c"])
+        new = raw.s13q03a.eq(float(np.float32(999.9))) & raw.s13q03c.eq(0)
+        for _, row in raw.loc[new].iterrows():
+            extra.append((eaci14_i(row[["grappe", "menage"]]), preferred.loc[row.s13q01.strip()]))
+    assert len(pairs) == 22 and len(extra) == 1 and extra[0] in pairs
+    pairs.remove(extra[0])
     assert len(pairs) == 21
     assert dict(collections.Counter(j for _, j in pairs)) == ZERO_BILL_ITEMS
     assert len({i for i, _ in pairs}) == ZERO_BILL_HOUSEHOLDS

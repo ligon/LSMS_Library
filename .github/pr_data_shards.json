@@ -303,7 +303,7 @@
   "tests/test_gh1966_subprocess_key_fixture.py": 16,
   "tests/test_gh1967_malawi.py": 18,
   "tests/test_gh1972_tanzania_j1a.py": 83,
-  "tests/test_gh1983_mali_food_live.py": 15,
+  "tests/test_gh1983_mali_food_live.py": 95,
   "tests/test_gh1983_review_fixes.py": 70,
   "tests/test_gh1983_warm_replay.py": 34,
   "tests/test_gh1986_aggregate_conservation.py": 35,

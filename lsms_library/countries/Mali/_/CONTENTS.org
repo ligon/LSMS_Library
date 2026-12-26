@@ -6743,6 +6743,50 @@ they served nothing.  Pinned by
 =tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
+* 2026-12-24 -- 2014-15 food codes and retained lines (GH #2482)
+
+The maintainer's decision on 24 December supersedes “The #1594
+code-only lines stay unselected” above. Apply the missing code to the
+answer alone. Keep the acquisition and any other answer on it.
+In both EAC-I passages this covers =s13q03a=, =s13q04a=, =s13q05a=
+and the purchase bill =s13q03c=. The codes are 999.8, 999.9, 9999,
+9999.8, 9999.9, 99999, 999998 and 999999, plus the earlier 99999999
+for the bill. The decimal codes can occur promoted from single
+precision. The exact values are in =_/missing_codes.yml=. No answer
+labelled Manquant occurs in the two food files.
+
+There are 16 newly decoded quantities of 999.9 in 13 households.
+Passage one contributes eleven purchases and two own-production lines,
+passage two another three purchases. Four quantities had been summed
+into real amounts. Those real amounts stay. The thirteen positive
+purchase bills (XOF 10,975) and one zero bill move to =u=Value=.
+The earlier 21 such zero bills remain.
+
+The earlier exclusion lost 157 source contributions (95 produced, 31
+received in kind and 31 purchased). Of these, 143 in 45 households
+had no other contribution for the household, food and source. They
+give 134 new combinations after pooling the two passages. Of the
+remaining 14, eight share both the combination and the unit of a
+measured line. Six have another unit. Seventeen of the purchases have
+no recorded unit and the Country table calls it =Unknown=.
+
+The wave again contains 156,676 contributions. Together with the two
+own-production answers newly decoded above, the 157 retained streams
+give 159 contributions with neither a quantity nor a bill. The
+=Mali::food_acquired::coded-acquisition= key identifies these. Use
+=derivation_inputs= to join the original fields on =(t, i, j, u, s)=.
+The index adds passage and native food code. The key survives pooling
+on 150 rows. Eight also carry measurements from another contribution.
+The other 142 have both answers missing.
+
+Compared with =cfea9c0ae=, the Country table for 2014-15 goes from
+122,180 to 122,323 rows. Ten keys with only the coded quantity leave
+their former unit. The 153 added keys include thirteen on =Value=.
+All 90,885 purchased expenditures agree by household and item, totalling
+XOF 152,532,260. The kilogram subtotal on the development conversion
+rules falls from 684,273.97 to 679,245.13 kg. The rules include the
+existing exclusion of estimated weights for tea sold in =Autre=.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
