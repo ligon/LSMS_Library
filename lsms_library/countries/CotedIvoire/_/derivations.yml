@@ -867,8 +867,8 @@ CotedIvoire::household_roster::code-7-in-law-by-spouse:
   columns: [Relationship, Generation, Distance, Affinity]
   rule: >-
     A person of code 7 with no parent in the household, whose spouse is coded as the head's
-    child (304), nephew or niece (30) or sibling (15), is an in-law, so the label stays
-    Son/Daughter-In-Law.  349 people.
+    child (304) or nephew or niece (30), is an in-law, so the label stays Son/Daughter-In-Law.
+    334 people.
   function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
   inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_in_law_by_spouse
   raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
@@ -883,16 +883,46 @@ CotedIvoire::household_roster::code-7-in-law-by-spouse:
         (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
         (99.4%) name the head as a parent.
     - text: >-
-        the recorded code is kept for the 45 whose spouse is not the head's child.  All are
-        wives.  For the 30 wives of a nephew Generation -1 is right and Distance 0 is not (a
-        nephew's is 1); for the 15 wives of a brother Generation -1 is not right either (it
-        would be 0).
+        the recorded code is kept for the 30 whose spouse is a nephew.  All are wives.
+        Generation -1 is right for them and Distance 0 is not (a nephew's is 1).
       basis: derived-from-data
       evidence: >-
-        Measured 2026-12-24.  The recorded codes place 139 other spouses of a sibling in code 8,
-        brother- or sister-in-law.
+        Measured 2026-12-24.
   validated_against: >-
-    103, 111, 74 and 61 people by wave (tests/test_civ_relationship_codes.py).
+    98, 108, 70 and 58 people by wave (tests/test_civ_relationship_codes.py).
+  contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
+  since: '2026-12-24'
+
+CotedIvoire::household_roster::code-7-sibling-spouse:
+  waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+  columns: [Relationship, Generation, Distance, Affinity]
+  rule: >-
+    A person of code 7 with no parent in the household, whose spouse is coded as the head's
+    sibling (and none as the head's child or nephew), is served as Brother/Sister-In-Law:
+    Generation 0, Distance 1, Affinity affinal.  15 people, all wives of a brother.
+  function: lsms_library.countries.CotedIvoire._.cotedivoire_roster:derive_relationship
+  inputs: lsms_library.countries.CotedIvoire._.cotedivoire_roster:inputs_sibling_spouse
+  raw_variables: [REL, SID, MAR, FRES, FID, MRES, MID]
+  assumptions:
+    - text: >-
+        the line numbers are right.  Section 1B asks whether the person's father and own mother
+        live in the household and copies their line numbers (FID, MID); section 1A gives the
+        spouse's (SID), read in either direction.
+      basis: questionnaire
+      evidence: >-
+        Section 1B, read on the 1985 form (cot24A_V2.pdf) and seen on the 1987 form
+        (cot25B.pdf).  Of 21,369 people coded as the head's child with a 1B record, 21,242
+        (99.4%) name the head as a parent.
+    - text: >-
+        the husband's own code is right and his wife's is not.  The form has a code for a
+        brother's wife (8, beau-frere/belle-soeur).
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 2026-12-24.  The recorded codes place 139 other spouses of a sibling in
+        code 8.  Against it: 4 of the 15 husbands are 21 to 36 years younger than the head, so
+        the husband's code could be the wrong one.
+  validated_against: >-
+    5, 3, 4 and 3 people by wave (tests/test_civ_relationship_codes.py).
   contents: 'CotedIvoire/_/CONTENTS.org, "Codes 7 and 10: read from the parents and the spouse"'
   since: '2026-12-24'
 
