@@ -6846,6 +6846,27 @@ Rulings (@ligon 2026-12-23), =niger.py:ecvma_area_rulings=:
    (2011-12), and 270-4 (2014-15), whose first-visit GPS is a hundredth of the second on
    parcels 2_2, 2_3 and 2_4.
 
+* 2026-12-26 -- =sample= limits the 2021-22 panel proxy to linked households
+
+The cross-sectional weight =poids= supplies =weight= for every household.
+By the maintainer’s decision, it also supplies =panel_weight= only when
+=_/panel_ids.json= links the original 2021-22 household to 2018-19.
+Other households keep their rows and have missing =panel_weight=. A new
+identifier in =updated_ids.json= alone does not establish a link.
+A private =panel_ids.json= takes precedence under the usual crosswalk rule
+(GH #1468). Keep any private override paired with its =updated_ids.json=.
+Changing or removing that override refreshes the sample on a normal read.
+
+The reviewed list includes some households classed as new on the cover and
+excludes some marked as continuing. The separate 2011-12 and 2014-15 panel
+keeps its original weights.
+
+The wave hook applies the rule before household IDs change. =sample()=
+divides each weight column by its own mean over the available values,
+including when 2021-22 is requested alone. The proxy therefore changes
+scale when the set of links changes. It carries no attrition adjustment.
+See =.coder/ledger/ehcvm-panel-proxies.md=.
+
 * 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
 
 EHCVM only; the ECVMA crosswalk (2011-12, 2014-15) is unchanged.  Both EHCVM waves build =i=
@@ -6947,9 +6968,8 @@ not on the cover: 347 numbers in =s03=, =s04a=, =s06=, =s10b=, =s13_2=, =s15=, =
 today's 95-11 and 479-11, so a table that keeps such rows stops with an =IdWalkError=.  Drop the rows
 without an answer in the wave's own code, as =subjective_well_being= does in =2021-22/_/mapping.py=.
 
-*=panel_weight= is unchanged.*  It is =poids= for every 2021-22 household, linked or not (the
-1,567 "Ménage non-panel" too).  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
-countries together is pending.
+The identifier change left =panel_weight= at =poids= for all households.
+The decision of 26 December above supersedes that convention.
 
 Cost: a Niger re-warm.  Ledger: =.coder/ledger/2425-niger-panel-unlink.md=.
 

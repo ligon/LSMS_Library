@@ -44,13 +44,13 @@ FOOD_ACQUIRED_DERIVATION = _derivation_key('Mali')
 # is a construction, so `sample` carries its registry key: see
 # lsms_library/ehcvm.py and Mali/_/derivations.yml.
 from lsms_library.ehcvm import (  # noqa: E402
-    stamp_region_milieu_stratum as _stamp_region_milieu_stratum,
+    sample_with_linked_proxy as _sample_with_linked_proxy,
     strata_label,
 )
 
 
 def sample(df):
-    return _stamp_region_milieu_stratum(df, 'Mali')
+    return _sample_with_linked_proxy(df, 'Mali')
 
 # GH #1452: `Quantity_kg` from the survey's own unit-weight table, national median;
 # which file and column, and why: lsms_library.ehcvm.NSU_TABLES.

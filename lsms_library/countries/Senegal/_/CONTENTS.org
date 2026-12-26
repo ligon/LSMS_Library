@@ -2002,6 +2002,26 @@ and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs
 their wave (and =_/s16b_2021.py= is a country module), so 24 of 24 =Country._table_cache_hash=
 and 48 of 48 =Wave._input_hash= move; no other country, 0 =build_transforms_fingerprint=.
 
+* 2026-12-26 -- =sample= limits the 2021-22 panel proxy to linked households
+
+The cross-sectional weight =poids= supplies =weight= for every household.
+By the maintainer’s decision, it also supplies =panel_weight= only when
+=_/panel_ids.json= links the original 2021-22 household to 2018-19.
+Other households keep their rows and have missing =panel_weight=. A new
+identifier in =updated_ids.json= alone does not establish a link.
+A private =panel_ids.json= takes precedence under the usual crosswalk rule
+(GH #1468). Keep any private override paired with its =updated_ids.json=.
+Changing or removing that override refreshes the sample on a normal read.
+
+The survey includes replacements. The caveat under “Sub-samples” still applies.
+Some households have a new number even though their roster confirms a link.
+
+The wave hook applies the rule before household IDs change. =sample()=
+divides each weight column by its own mean over the available values,
+including when 2021-22 is requested alone. The proxy therefore changes
+scale when the set of links changes. It carries no attrition adjustment.
+See =.coder/ledger/ehcvm-panel-proxies.md=.
+
 * 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
 
 Both waves build =i= from =(grappe, menage)=, so a number that recurs is one id string.  The
@@ -2084,9 +2104,8 @@ and 585010 are each a raw number and the other's served id, so a 2021-22 frame t
 the two and none of the other renamed households cannot be read as raw or renamed, and =id_walk=
 refuses it (=IdWalkError=).  No table is like that.
 
-*=panel_weight= is unchanged.*  It is =poids= for all 7,120 households of 2021-22, the
-unlinked ones included.  Benin's "NA for unlinked" is Benin's; one ruling for the EHCVM
-countries together is pending.  The caveat under "Sub-samples" above stands.
+The identifier change left =panel_weight= at =poids= for all households.
+The decision of 26 December above supersedes that convention.
 
 Cost: a Senegal re-warm.  Ledger: =.coder/ledger/2425-senegal-panel-unlink.md=.
 

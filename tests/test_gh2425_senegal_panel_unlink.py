@@ -399,7 +399,8 @@ class TestAgainstTheFiles:
         size = ll.Country("Senegal").household_roster().groupby(level=["t", "i"]).size()
         assert (size[NEW, "585003"], size[NEW, "585010"]) == (9, 5)
         s = tables["sample"].reset_index()
-        assert s.loc[s["t"] == NEW, "panel_weight"].notna().all()     # no ruling: unchanged
+        later = s.loc[s["t"] == NEW]
+        assert later["panel_weight"].notna().equals(later["i"].isin(links.values()))
 
     def test_check_panel_consistency(self):
         from lsms_library.diagnostics import check_panel_consistency

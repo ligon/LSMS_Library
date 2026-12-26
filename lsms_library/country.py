@@ -2508,6 +2508,15 @@ class Wave:
             parts.append("parent_cmap=" + (cached_file_hash(fallback) or "none"))
             parts += _categorical_dir_hash_parts("parent_cmap", parent)
 
+        # Three EHCVM sample hooks read panel_ids before caching. The
+        # committed map is in binp below. A private JSON takes precedence
+        # (GH #1468) and must invalidate both tiers on change or removal.
+        if table == "sample" and self.year == "2021-22":
+            from .ehcvm import _panel_proxy_maps
+            override = _panel_proxy_maps(self.country.name).get("panel_ids")
+            if override is not None and override.parent != cdir:
+                parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
+
         data_info = _parse_data_info_cached(wave_dir / "data_info.yml", di_hash)
         block = data_info.get(table) if isinstance(data_info, dict) else None
         if block:
@@ -6936,6 +6945,13 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
+            # A paired rename takes effect on the country rows, after the
+            # wave-level sample proxy has been masked on original keys.
+            if method_name == "sample" and "2021-22" in self.waves:
+                from .ehcvm import _panel_proxy_maps
+                override = _panel_proxy_maps(self.name).get("updated_ids")
+                if override is not None and override.parent != cdir:
+                    country_parts.append("private-updated-ids=" + (cached_file_hash(override) or "none"))
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -8800,6 +8816,18 @@ class Country:
         reuses the builder's own slice, index normalisation and finalizer, so
         it determines no cached byte.
         """
+        # A reused Country may still hold the previous ID walk. Refresh it
+        # before building a new sample, or even a fresh instance will read
+        # the new weights under the previous IDs from the country cache.
+        if method_name == "sample" and "2021-22" in self.waves and not self.assume_cache_fresh:
+            from .ehcvm import _panel_proxy_maps
+            maps = _panel_proxy_maps(self.name)
+            if maps:
+                keys = tuple(cached_file_hash(path) for path in maps.values())
+                if self._panel_ids_attempted and self.__dict__.get("_sample_map_hashes") != keys:
+                    self._compute_panel_ids()
+                self._sample_map_hashes = keys
+
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
         # Default Country is the report consumer. #891's ordinary cold
         # union can load additional logical waves without asking to serve them.
