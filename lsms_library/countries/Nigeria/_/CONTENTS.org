@@ -8269,7 +8269,8 @@ So =s11dq8= / 100 is served, as the registered derivation
 =Nigeria::plot_inputs::w2-free-fertilizer-hundredths= (basis
 =modelling-choice=).  Every row whose =Quantity= takes a corrected amount
 carries the key in =Derivation=, also where it is summed with a left-over
-amount or a purchase (12 of the 52 rows).  A row of the same plot under
+amount or a purchase (13 of the 52 rows, 12 with a purchase and one
+with a left-over amount). A row of the same plot under
 another type does not: household 50154 plot 1 serves 50 kg of free NPK, keyed,
 and 100 kg of left-over urea, not keyed.  =Quantity_purchased= is unchanged,
 and no other fertilizer row carries a key (three 2010Q3 seed rows carry GH
@@ -8659,8 +8660,11 @@ no family row before.
 2018-19 asks about both kinds of work at once.  The planting visit's labour
 (=sect11c1_planting{wN}=) stays out of every round, so no round covers a whole season.
 
-/Not changed./  Weeks and days are multiplied as recorded; 267 member lines of 2015-16
-come to more than 180 days (210 before the harvest, 57 at it).
+/High answers./ The builder multiplies weeks and days as recorded. In 2015-16
+271 member reports exceed 180 days on one plot in one stage. They include 210
+on 125 plots before harvest and 61 on 32 plots at harvest. Four of the latter
+are in slots five to eight. The =<slot>_over_180_days= flags in =plot_labor_inputs=
+identify them. The threshold is a prompt for review. The reports are uncapped.
 
 /Pay before the harvest./  The form asks "Normally, how much in TOTAL would you pay per
 day to the hired men".  =Wage= is therefore days x answer, with no worker count.

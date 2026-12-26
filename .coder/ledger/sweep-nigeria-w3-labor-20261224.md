@@ -34,7 +34,9 @@ The existing `stage` vocabulary distinguishes the two questions and allows
 harvest-only comparisons with 2010–11 and 2012–13.
 
 ## §6 Open questions for the human
-Confirm the daily group rate and the additional stage level.
+The maintainer approved both stages and the daily group rate on 26 December.
+Flag reports over 180 days in the derivation inputs. Keep the original values
+and document ambiguity in the rates.
 
 ### Prior measurements at `f1d2d6fc8`
 Only `t='2016Q1'` moves; every old row is kept and no `Derivation` changes. 62,821 rows become 80,294.

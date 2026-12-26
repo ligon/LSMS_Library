@@ -2214,7 +2214,7 @@ def _fert_answered(raw_type):
 
 def _fert_untyped(df, ch):
     """A positive amount on this channel with no type answer: the lines
-    `fert_rows_long_typed` does not serve and `inputs_fertilizer_untyped`
+    `fert_rows_long_typed` does not serve and `inputs_fertilizer_untyped_not_served`
     returns."""
     q = pd.to_numeric(df[ch['qty']], errors='coerce')
     return (q.fillna(0) > 0) & ~_fert_answered(df[ch['type']])
@@ -3720,6 +3720,9 @@ def plot_labor_inputs(wave=None):
     ``<weeks>_summed``, covering both sets of eight slots in 2015-16.
     The value is 1 where weeks are blank beside recorded days
     per week, blank where the slot names no member.
+    In 2015-16 ``<slot>_over_180_days`` flags a single member reporting
+    more than 180 days on this plot in one stage. A missing contribution
+    has a missing flag. This is a review threshold and never caps the sum.
     """
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
@@ -3747,6 +3750,9 @@ def plot_labor_inputs(wave=None):
                 weeks, days = _num(out, f'{slot}2'), _num(out, f'{slot}3')
                 used = weeks.where(weeks.notna() | days.isna(), 1.0)
                 out[f'{slot}2_summed'] = used.where(_num(out, f'{slot}1').notna())
+                if w == '2015-16':
+                    contribution = out[f'{slot}2_summed'].astype('Float64') * days
+                    out[f'{slot}_over_180_days'] = contribution.gt(180)
             out.index = pd.MultiIndex.from_arrays(
                 [[PH_QUARTER[w]] * len(raw), raw['hhid'].apply(format_id),
                  raw['plotid'].apply(format_id)], names=['t', 'i', 'plot_id'])

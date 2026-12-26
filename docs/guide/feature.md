@@ -250,6 +250,22 @@ harvest = labor.xs('harvesting', level='stage')        # 2010-11, 2012-13, 2015-
 by_source = labor.groupby(['t', 'v', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage']].sum(min_count=1)
 ```
 
+**Review high reports before comparing rounds.** In 2015-16, 271 individual
+reports exceed 180 days on one plot in one stage. The library retains all
+reported days. The derivation inputs flag 61 harvest reports (`sa2q1a`
+through `sa2q1h`) and 210 earlier reports (`sa2q1b_a` through `sa2q1b_h`).
+A blank flag means the member slot has no day contribution.
+
+```python
+inputs = ll.Country('Nigeria').derivation_inputs('::plot_labor::weeks-times-days', wave='2015-16')
+high = inputs.filter(regex='_over_180_days$')
+review = inputs.loc[high.any(axis=1)]
+```
+
+The 2015-16 form asks for daily pay for each hired group. `Wage` multiplies
+that amount by days worked, once for each group. Some households may have
+reported a rate per worker. The survey has no field to identify them.
+
 ### Malawi's harvest values need their check column
 
 `Value_harvested` for Malawi (2019-20 and 2024-25, rainy season only) is the

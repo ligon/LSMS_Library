@@ -104,6 +104,30 @@ def test_the_shared_table_keeps_both_stages(served):
 
 
 @pytest.mark.requires_s3
+def test_high_reports_are_visible_in_inputs_and_uncapped_in_totals(served):
+    import lsms_library as ll
+    data = ll.Country('Nigeria').derivation_inputs('::plot_labor::weeks-times-days',
+                                                  wave='2015-16')
+    for prefix, stage, slots, plots in [('sa2q1', 'harvesting', 61, 32),
+                                        ('sa2q1b_', 'field_management', 210, 125)]:
+        flags = []
+        total = 0
+        for letter in 'abcdefgh':
+            stem = prefix + letter
+            days = data[stem + '3'].astype('Float64')
+            weeks = data[stem + '2'].astype('Float64')
+            reported = (weeks.fillna(1) * days).where(data[stem + '1'].notna())
+            flag = data[stem + '_over_180_days']
+            pd.testing.assert_series_equal(flag, reported.gt(180), check_names=False)
+            flags.append(flag)
+            total += reported.sum()
+        mask = pd.concat(flags, axis=1)
+        assert mask.sum().sum() == slots and mask.any(axis=1).sum() == plots
+        family = served.xs((T, stage, 'family'), level=['t', 'stage', 'source'])
+        assert family.PersonDays.sum() == total
+
+
+@pytest.mark.requires_s3
 def test_a_household_total_adds_both_stages(served):
     from lsms_library.transformations import total_labor_days
     total = total_labor_days(served)
