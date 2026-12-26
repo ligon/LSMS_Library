@@ -177,8 +177,9 @@ def test_every_target_is_the_source_households_own_2018_19_id():
     xw = _crosswalk()
     assert set(xw) <= set(by_src), 'a source is not a 2021-22 household'
     assert {t for t in xw.values()} <= ids18, 'a target is not a 2018-19 household'
-    # Two are linked by their people and not by the cover's number (GH #2425).
-    by_src.update({'457040': i18(457, 96), '166041': i18(166, 96)})
+    # Five are linked by their people and not by the cover's number (GH #2425).
+    by_src.update({'457040': i18(457, 96), '166041': i18(166, 96), '71091': i18(71, 141),
+                   '118111': i18(118, 49), '575101': i18(575, 31)})
     wrong = {s: t for s, t in xw.items() if by_src[s] != t}
     assert not wrong, (f'{len(wrong)} targets name a different 2018-19 '
                        f'household; first: {list(wrong.items())[:5]}')

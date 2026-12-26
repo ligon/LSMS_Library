@@ -8,8 +8,9 @@ and kilograms are ``s11dq15`` / ``s11dq16`` from the first source and
 ``plot_inputs.py`` read W1's numbers there (``s11dq14`` / ``s11dq15``,
 ``s11dq25a`` / ``s11dq26``): a supplier code as the type and a type code as the
 amount.  The constructor dropped what that produced without a word, so 2012Q3
-served 155 NPK rows against 1,358 in 2010Q3, 56 of them a payer's roster id
-read as a fertilizer type.
+served 155 NPK rows against 1,358 in 2010Q3. At most 50 of the 155 arose
+from reading a payer's roster id as a fertilizer type. Of the 56 payer
+answers, 50 were ones (formerly NPK) and six were twos (formerly urea).
 
 ``fert_rows_long_typed`` now maps a type by the value label the file gives it,
 never by the bare code, and stops the build (``FertilizerChannelError``) on a
@@ -170,8 +171,8 @@ def test_the_free_rule_divides_by_100(ng):
 
 
 def test_a_free_amount_not_a_multiple_of_100_stops_the_build(ng):
-    with pytest.raises(ng.FertilizerChannelError, match=r'1 positive free amounts are not multiples'):
-        ng.derive_w2_free_fertilizer_kg(pd.Series([5000., 150.]))
+    with pytest.raises(ng.FertilizerChannelError, match=r'2 positive free amounts are not multiples'):
+        ng.derive_w2_free_fertilizer_kg(pd.Series([5000., 150., 50.]))
 
 
 def test_every_row_taking_a_corrected_amount_carries_the_key(ng):
@@ -361,6 +362,17 @@ def _w2():
     from lsms_library.local_tools import get_dataframe
     return (get_dataframe(NIGERIA / W2_FILE, convert_categoricals=False),
             get_dataframe(NIGERIA / W2_FILE, convert_categoricals=True))
+
+
+@pytest.mark.requires_s3
+def test_w2_payer_codes_and_sources_beside_free_amounts():
+    raw, _ = _w2()
+    assert raw['s11dq25a'].value_counts().to_dict() == {1: 50, 2: 6}
+    free = raw.loc[raw.s11dq8.gt(0) & raw.s11dq7.notna()]
+    left = free.s11dq3.eq(free.s11dq7) & free.s11dq4.gt(0)
+    bought = ((free.s11dq15.eq(free.s11dq7) & free.s11dq16.gt(0))
+              | (free.s11dq27.eq(free.s11dq7) & free.s11dq28.gt(0)))
+    assert (len(free), left.sum(), bought.sum(), (left | bought).sum()) == (52, 1, 12, 13)
 
 
 @pytest.mark.requires_s3

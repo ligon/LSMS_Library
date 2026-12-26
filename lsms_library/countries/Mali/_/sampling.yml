@@ -135,7 +135,7 @@ Sampling:
         under Gao and Tombouctou, so households change stratum on the label
         alone.  CONTENTS.org ("Why 20 then 17", 2026-11-04) counts 429 of the
         6,133 households it found in both waves, in 36 clusters.  On the
-        households the served panel links today it is 420 of 5,023, in 36
+        households the served panel links today it is 420 of 5,029, in 36
         clusters (recounted 2026-12-24, GH #2425), all three pairs relabels
         (Menaka Rural to Gao Rural 200, Taoudénit Rural to Tombouctou Rural 154,
         Menaka Urbain to Gao Urbain 66).
@@ -155,7 +155,7 @@ Sampling:
         the same `i` as a 2018-19 household and are not it (0.151 of members
         match, against 0.157 for two different households of one grappe, and
         0.528 for the 'Oui' households).  Neither panel_ids nor updated_ids
-        links them, but for 17 linked by name since 2026-12-24 (GH #2425).
+        links them, but for 23 linked by name since 2026-12-24 (GH #2425).
       source_type: derived-from-data
       confidence: high
       source_file: 'lsms_library/countries/Mali/2021-22/Data/s00_me_mli2021.dta'

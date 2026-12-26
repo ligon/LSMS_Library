@@ -14,20 +14,19 @@ REPORTED per-individual columns only (no rollups):
                                      WB (months*days*hours)/52 construction
                                      attributed to whichever job is of that
                                      type.
-  Industry — wage-work industry (harmonize_industry Code) from the WB ind_*
-             split over s04q22 (zeroed for self-employment).
+  Industry — primary-job industry from s04q22, excluding own-account work.
   working_age — s01q04a >= 6 (the WB floor).
 
-Variable map traced from MLI_EACI1.do:1435-1520:
-  farm_work s04q01 (Non->0, else 1); SOB_work s04q02; wage_work s04q03.
+Variable map adapted from MLI_EACI1.do:1435-1520:
+  farm_work s04q01, SOB_work s04q02, wage_work s04q03. Only Oui and Non
+    establish a work flag.
   working_age = s01q04a >= 6.
   industry over s04q22: ag 11-40, fish 51-52, mining 71-72, manuf 81-292,
     const 301-302, serv 310-430; zeroed where s04q23==4 (self-employed).
   hours: job1 = s04q24(months)*s04q25(hours)*s04q26(days)/52; job2 = the
     s04q47/48/49 analogues; attributed to farm/SB/wage by the job's
-    occupation code (s04q21 / s04q44).  Filter zeros where the person
-    answered 'no' to the activity filter (s04q05==2 & s04q06==2) or did not
-    work (s04q19==2).
+    occupation code (s04q21 / s04q44). The corresponding seven-day answer
+    determines whether to keep the schedule or report zero hours.
 """
 import sys
 
@@ -55,20 +54,15 @@ def _num(col):
     return pd.Series(np.nan, index=src.index)
 
 
-def _dummy(col):
-    """WB recode `(2=0)(9 .=NA)(else=1)` on the integer Oui/Non code:
-    1 (Oui) -> True, 2 (Non) -> False, 9 / NA (Manquant) -> NA."""
-    s = _num(col)
-    out = pd.Series(pd.NA, index=src.index, dtype='boolean')
-    out = out.mask(s.eq(2), False)
-    out = out.mask(s.eq(1), True)
-    return out
+def _dummy(answer):
+    """Code 9 (Manquant) and structural blanks both leave the flag missing."""
+    return answer.map({1: True, 2: False}).astype('boolean')
 
 
-# 7-day activity dummies
-farm_work = _dummy('s04q01')
-SOB_work = _dummy('s04q02')
-wage_work = _dummy('s04q03')
+# Keep the original seven-day answers until the hours are assigned.
+farm_answer = _num('s04q01')
+sb_answer = _num('s04q02')
+wage_answer = _num('s04q03')
 
 # This age question codes NSP as 98 and Manquant as 99. Code 95 (95+)
 # establishes the six-year threshold even without an exact age (GH #2076).
@@ -135,24 +129,25 @@ def _wage_job(occ):
     return occ.isin([21, 22, 23, 24, 25, 41, 42, 43, 51, 52, 61, 63, 71, 72, 81])
 
 
-def _act_hrs(jobmask1, av_1, jobmask2, av_2, work_dummy):
+def _act_hrs(jobmask1, av_1, jobmask2, av_2, answer):
     h = pd.Series(np.nan, index=src.index)
     h = h.where(~jobmask1.fillna(False), av_1)
     h2 = pd.Series(np.nan, index=src.index)
     h2 = h2.where(~jobmask2.fillna(False), av_2)
     total = h.add(h2, fill_value=0)
-    # zero out where the person did not do that activity at all
-    total = total.where(work_dummy.fillna(False).astype(bool), 0.0)
-    return total
+    # Oui (1) and Manquant (9) retain any matching schedule, missing if
+    # neither job supplies hours. Non (2) and the under-six skips keep zero.
+    return total.where(answer.isin([1, 9]), 0.0)
 
 
-farm_hrs = _act_hrs(_farm_job(occ1), av1, _farm_job(occ2), av2, farm_work)
-SB_hrs = _act_hrs(_sb_job(occ1), av1, _sb_job(occ2), av2, SOB_work)
-wage_hrs = _act_hrs(_wage_job(occ1), av1, _wage_job(occ2), av2, wage_work)
+farm_hrs = _act_hrs(_farm_job(occ1), av1, _farm_job(occ2), av2, farm_answer)
+SB_hrs = _act_hrs(_sb_job(occ1), av1, _sb_job(occ2), av2, sb_answer)
+wage_hrs = _act_hrs(_wage_job(occ1), av1, _wage_job(occ2), av2, wage_answer)
 
 df = pd.DataFrame({
     't': WAVE, 'i': src['i'], 'pid': src['pid'],
-    'farm_work': farm_work, 'SOB_work': SOB_work, 'wage_work': wage_work,
+    'farm_work': _dummy(farm_answer), 'SOB_work': _dummy(sb_answer),
+    'wage_work': _dummy(wage_answer),
     'farm_hrs': farm_hrs, 'SB_hrs': SB_hrs, 'wage_hrs': wage_hrs,
     'Industry': Industry, 'working_age': working_age,
 })

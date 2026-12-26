@@ -967,6 +967,18 @@ survey year.
 
 Full audit: =slurm_logs/sentinel_audit/FINDINGS_1.7498e100.org=.
 
+* 1997 sample weights (GH #2471)
+
+The comment “No household expansion weight is present in this wave” in
+=1997/_/data_info.yml= describes the limitations of =INFORM.DTA= too
+broadly. In =E97BASE2.DTA=, =factor2= has the variable label “Factor de
+expansion de 4,938 ho” and sums to 650,726 across 4,938 forms.
+=factor3= is labelled “Factor2 * miembros por hogar”. These fields have
+different purposes. The 1997 =sample= reads =INFORM.DTA= alone and
+returns all 4,945 forms with empty =weight= and =panel_weight=. Using
+the supplementary factor would require a decision on its target
+population and the seven unmatched forms.
+
 * =Value= and =value= are TWO populations under one lowercased label (GH #770)
 
 Panama lost *17,366 rows* from =food_prices(units='kgvalue')= and

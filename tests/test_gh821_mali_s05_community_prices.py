@@ -114,7 +114,7 @@ def test_missing_key_is_loud_instead_of_dropped(mapping):
         mapping.community_prices_s05(codes, labels)
 
 
-def test_public_transform_preserves_sizes_and_feature_omits_unknown_quantity(mapping):
+def test_public_transform_preserves_sizes_and_pool_respects_required_quantity(mapping):
     from lsms_library import Country
     from lsms_library.feature import _harmonize_country_frame, _canonical_index_levels
 
@@ -132,11 +132,17 @@ def test_public_transform_preserves_sizes_and_feature_omits_unknown_quantity(map
     assert public.index.names == ['t', 'v', 'j', 'u', 'variety', 'visit', 'obs']
     assert set(public.index.get_level_values('u')) == {'Boite (Petit)', 'Seau (5 Kg)'}
     assert public.Quantity.isna().all()
+    # A provider with no declared requirements retains the original projection.
     feature = _harmonize_country_frame(
         public, _canonical_index_levels('community_prices'), 'Mali', 'community_prices')
     assert list(feature.columns) == ['Price', 'Description', 'SourceProductCode']
     assert feature.index.equals(public.index)
     exact_numbers(feature.Price, public.Price.tolist())
+    # Mali declares Quantity even on a round which has no lot weights (GH #2471).
+    declared = _harmonize_country_frame(
+        public, _canonical_index_levels('community_prices'), 'Mali', 'community_prices',
+        required_columns=('Price', 'Quantity'))
+    pd.testing.assert_frame_equal(declared, public, check_exact=True)
 
 
 @pytest.fixture
@@ -351,7 +357,7 @@ def test_optional_relabel_preserves_native_codes_from_categorical_roundtrip(
             pd.testing.assert_index_equal(
                 out.index.get_level_values(key), preferred.index.get_level_values(key))
         pd.testing.assert_frame_equal(
-            out.reset_index(drop=True), preferred[out.columns].reset_index(drop=True),
+            out.reset_index(drop=True), preferred.reset_index(drop=True),
             check_exact=True)
 
 

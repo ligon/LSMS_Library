@@ -596,3 +596,119 @@ Benin::plot_inputs::organic-total-98-unknown:
     returning the released 98 on rows that join to the served index.
   contents: 'Benin/_/CONTENTS.org, "2026-12-23 -- plot_inputs: an organic total of 98 under corralling (GH #2343)"'
   since: '2026-12-23'
+
+Benin::food_acquired::nsu-national-unit-weight:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    Quantity_kg = Quantity x kg_factor, per acquisition source, where kg_factor is
+    ehcvm_nsu_nat_ben2021.dta's poids for the row's (product, unit, size), in kilograms
+    (one row per key; the shared median is that row).  Unit and size are the row's
+    s07bq03b and s07bq03c codes; in 2018-19 a code is read only where the label the
+    Country API serves for it is 2021-22's, up to spelling (ehcvm.nsu_codes_read_by_label),
+    or where NSU_TABLES['Benin']['translate'] names the 2021-22 code the same measure
+    moved to (ehcvm.nsu_codes_translated: Tohoungolo with 1 and 2 brassees, sizes 8 and 9,
+    reads units 217 and 218; eight local units read the code their label moved to), and
+    a row on any other code keeps no weight (nsu_codes_carry and nsu_codes_translated in
+    derivation_inputs).  The product is the s07bq01 code in
+    2021-22, whose numbering the table uses; in 2018-19, whose numbering is a different
+    one, it is found by LABEL, never by code (ehcvm.nsu_product_crosswalk), as in the
+    four #1452 countries: the same label up to spelling, else through the country's
+    harmonize_food, else the parts of a label listing goods the instrument later split,
+    else the label's stem.  A product reading several table products takes the median
+    of their weights.  Each row's tier is nsu_join in derivation_inputs.  NA, with no
+    key, where no weight is found; where the served unit is Kg or Litre, whose
+    kilograms the label states; and where the row's canonical key is duplicated at the
+    build, because core sums Quantity on such a key and selects any other column.
+    Those rows stay on the inferred ladder.  No Quantity or u changes.
+  function: lsms_library.ehcvm:derive_nsu_kg_factor
+  inputs: lsms_library.countries.Benin.2021-22._.mapping:inputs_food_acquired_unit_weight
+  raw_variables: [s07bq01, s07bq03a, s07bq03b, s07bq03c, s07bq04, s07bq05, produitID, uniteID, tailleID, poids]
+  assumptions:
+    - text: >-
+        a key's weight in the table is the weight of that unit of that product in
+        that size, for any row of the wave.  The survey ships the table; the served
+        row's own quantity is untouched.
+      basis: variable-label
+      evidence: >-
+        ehcvm_nsu_nat_ben2021.dta, read by code (the file carries no value labels for
+        products or units; every product code it holds is a code s07b_me_ben2021.dta
+        labels).  Its Kg keys weigh 1.0 at the 10th, 50th and 90th percentiles, so poids is
+        in kilograms, where the other four countries' tables are in grams.
+    - text: >-
+        the national table, not the median of the region x milieu table.  The wave ships
+        four: _nat_ (3,477 keys, one row each), ehcvm_nsu_ben2021.dta (region x milieu,
+        1,948 keys), _dep_ (department, 1,948 keys) and _com_ (commune, 747 keys).  _nat_
+        is not the median of any of them: on the 1,946 keys it shares with the region x
+        milieu table, 1,207 agree within 1% (ratio 0.65 to 1.50 at the 5th and 95th
+        percentiles), and it holds 1,531 keys the others lack.  Of 2021-22's 189,573
+        consumed non-Kg rows, _nat_ weighs 189,569 and the region x milieu median 160,765.
+        On the 160,765 both weigh, _nat_ gives 217,286 kg and the median 237,076 (-8.3%);
+        16,818 of those rows differ by more than 2x.  The 28,804 rows only _nat_ weighs
+        give 51,645 kg under that direct comparison. After excluding the 2,647 Litre
+        answers, 26,157 non-metric candidates give 49,630 kg. The files do not document
+        how the survey filled the national-only keys.
+      basis: modelling-choice
+      evidence: >-
+        GH #1598, 2026-12-20 (probes ehb-probe-nsu2, ehb-probe-benin-nat).  The rule is
+        Senegal's: where the survey ships a national table, read it.  Unlike Senegal's, the
+        sub-national files are not repeats of it.  Ruled 2026-12-20 (DECISIONS.org G11,
+        EHCVM-B S1): the national table, as wired, with the 28,804 rows on keys only it
+        holds and its shared-size keys disclosed in Benin/_/CONTENTS.org.
+    - text: >-
+        2018-19 reads the same weight per key as 2021-22, with the product found by label,
+        as Burkina Faso's, Mali's, Niger's and Senegal's 2018-19 do, and with the unit and
+        size read only where their served labels are 2021-22's, or through the ruled
+        translation of ten codes that moved.  Every other code that moved keeps no weight:
+        size 7 (Sans Brassee in 2018-19, Tres petit in 2021-22), size 98 (Autre taille),
+        the finger sizes 10-12 and the local units 2021-22 bundled.  Two codes 2021-22's
+        file leaves unlabelled carry because Benin's u table names them: 102
+        (Alveole/Plateau) and 123 (Gobelet).
+      basis: modelling-choice
+      evidence: >-
+        Ruling 2026-12-20 (DECISIONS.org G11, EHCVM-B S6: "yes, read the 2021-22 table by
+        label, as the #1452 countries do"), and its reading the same day: a 2018-19 row may
+        read the weight only where its served unit and size labels match the table's.
+        Ruling 2026-12-21 (EHCVM-B R-S7, option (c)): translate Tohoungolo's brassees to
+        217 and 218 and the eight one-to-one relabels; Sans brassee only if 2021-22's unit
+        list supports plain tongolo; bundles, size 98 and the finger sizes stay withheld.
+        Ruling 2026-12-21 (Gobelet): relabel 123 in Benin, as the eight.  Measured
+        kilograms, join tiers and the codes withheld are in Benin/_/CONTENTS.org.
+    - text: >-
+        a translated code is the same measure as the 2021-22 code it reads.  2018-19's
+        Tohoungolo (146) with 1 and 2 brassees (sizes 8, 9) is 2021-22's units 217 and 218,
+        tongolo avec 1 and 2 brassees; 2018-19's 216 Quarantaine, 240 Grappe, 224 sagagou,
+        232 Chaine en bois, 236 Bocal de mayonnaise, 209 Djogledo, 243 nimkotirou and 222
+        sivlo are 2021-22's 211, 210, 228, 207, 205, 222, 224 and 229.  Sans brassee (size
+        7) is not translated: 2021-22's list prints it as unit 216, which no 2021-22 row
+        records and no table key weighs.  123 Gobelet is the same code in both waves;
+        2021-22's file leaves it unlabelled and records no row on it, and the table weighs
+        it for traditional beer and wine.
+      basis: questionnaire
+      evidence: >-
+        2018-19 household questionnaire (Documentation/ben_ehcvm1_qnr_household_excel_vague1.xls,
+        sheet Unites) prints 146 Tohoungolo at sizes 7, 8 and 9 as "mesure sans Brassee",
+        "mesure avec 1 Brassee" and "mesure avec 2 Brassees", 216 Quarantaine and 209
+        Djogledo; its printed list stops at 216, and the other six older labels are the
+        value labels of s07b_me_ben2018.dta.  2021-22 household questionnaire
+        (ben_ehcvm2_qnr_men_excel_vague1.pdf and vague2, "Liste exhaustive des unites")
+        prints 146 Tongolo, 216 Tongolo sans brassee, 217 Tongolo avec 1 brassee, 218
+        Tongolo avec 2 brassees, 123 Gobelet, 205 Bocal de mayonnaise, 207 Chaine en bois,
+        210 Grappe, 211 Quarantaine, 222 Djogledo, 224 Nimkotirou(BARIBA), 228 Sagagou (en
+        bariba) and 229 Sivlo; the 2018-19 sheet prints 123 Gobelet too.
+        ehcvm.check_nsu_translation refuses any entry the two s07b files' labels do not
+        support, on every build; it would refuse 123 -> 123, which 2021-22's file does not
+        label, so 123 is named in Benin's u table (as 102 is) and carries by label.
+    - text: >-
+        Kg and Litre keep their labels.  Their table rows are not read: a kilogram is
+        a kilogram, and a table litre is not a density.
+      basis: modelling-choice
+      evidence: GH #1452, 2026-11-04.  Those rows are the check on the join instead.
+  validated_against: >-
+    the rows whose label states the mass, which the table was not fitted to: the
+    national weight of a Kg key is 1.0 kg at the median, and the delivered factor
+    reproduces the table read directly from the two files
+    (tests/test_ehcvm_unit_weights.py).  No market or price comparison was run for Benin.
+    Measured kilograms are in Benin/_/CONTENTS.org.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-20 -- the survey''s own unit weights, 2021-22 (GH #1598)"'
+  since: '2026-12-20'

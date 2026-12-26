@@ -2008,10 +2008,10 @@ at two passages; EHCVM (2018-19, 2021-22) asks family days per member and =a x b
 non-family category, over three phases.  EAC-I's gates ("did you use this labour?") carry
 value labels, and the wave scripts read with labels, so the registry reads the gates again as
 codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
-give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
-cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked (13
-lines in 2014-15, 148 in 2017-18, every one at 99: =scripts-plk/plk_sent.py=; a pre-existing
-defect, not changed here); a blanked line adds no key.
+give the same numbers).  At this checkpoint the scripts masked source cells
+and =plot_labor_finalize= masked each summed line again. That removed 13
+sums of 99 days in 2014-15 and 148 in 2017-18 (=scripts-plk/plk_sent.py=).
+The 2026-12-26 correction below restores those contributions.
 
 - *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
@@ -2061,6 +2061,27 @@ defect, not changed here); a blanked line adds no key.
   Still open from #2007's report (its count, not re-measured here): 1,045, 337 and 166 of the
   contradicting slots (a, b, c) also hold a positive third-column amount, which looks like pay,
   so whether these rows are mutual aid at all (field alignment) is not established.
+
+** 2026-12-26 -- EAC-I =plot_labor= keeps sums of 99 person-days
+
+The worker and day fields have missing codes such as 99 and 999. Each
+passage script clears those codes before multiplying workers by days.
+For example, 7 workers for 12 days and 3 workers for 5 days give 99
+person-days. The finalizer now keeps the computed sum. Both EAC-I
+rounds still use workers times days under G9 Q1, including the 2017-18
+child grid's count and days columns. Wages follow their existing rule.
+
+| Round   | Sums of 99 | Additional days | Rows before | Rows after |
+|---------+------------+-----------------+-------------+------------|
+| 2014-15 |         13 |           1,287 |      14,843 |     14,843 |
+| 2017-18 |        148 |          14,652 |      37,214 |     37,217 |
+
+In 2014-15 each of the 13 plots already had days under that labour
+source from its other passage. In 2017-18 three plot and source pairs
+return to the table and 145 other rows gain days. Every added row
+carries =::plot_labor::workers-times-days=. All 1,514 rows carrying
+=::plot_labor::gate-overruled= retain their keys. The two EHCVM rounds
+are unchanged. Across all four rounds the table now has 73,468 rows.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
@@ -2497,10 +2518,10 @@ row, never =NumberOfUnits=, never one, and never inferred from a unit label.
 No per-kg price is computed, and there is no numeric derivation to register.
 Niger's separately grounded one-item derivation is not Mali evidence.
 EAC-I's quantity sentinels and positive-price eligibility remain EAC-I-only.
-The required country-wide Quantity declaration is retained because EAC-I
-reports it: a 2018-19-only Country call emits =NullReadWarning= (strict reads
-raise). Existing Feature assembly drops an entirely missing column, so the
-2018-19-only Feature returns Price and Description without Quantity.
+EAC-I reports =Quantity=, so the country scheme requires that column.
+Even for 2018-19 alone, =Country= and =Feature= both keep the empty
+=Quantity= column alongside =Price=, =Description= and =SourceProductCode=
+(GH #2471). The country read emits =NullReadWarning= and raises in strict mode.
 
 =s05q01='s product CODE is =variety=, preserving the source's finer identity
 when the existing =harmonize_food= table maps multiple source products to the
@@ -2650,6 +2671,28 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   17 of this wave's =cluster_features=.
 
 Ledger: =.coder/ledger/2297-market-prices-mali.md=.
+
+* 2026-12-26 -- EAC-I 2014-15 coded nonresponse in coping and housing (GH #2482)
+
+The maintainer's decision is to retain these rows. A reported =Manquant=
+(code 9) leaves the answer missing and sets the corresponding indicator
+to True. False means that the household reported a day count or material.
+A blank question has no recorded code. In pooled reads the indicators are
+missing outside this round.
+
+In =EACIMEN_p2.dta=, =s17q02a= to =s17q02e= record 149, 151, 152, 153
+and 154 missing day counts respectively. The 759 restored =food_coping=
+rows have =DaysMissingCode= True. The other 18,261 answers, including
+15,839 zeroes, have it False. A genuinely blank or invalid count still
+gives no row. Each of the 3,804 households now has five rows. Of the
+159 households with missing answers, 146 had no rows at the October
+checkpoint below. All 3,645 complete rCSI scores stay unchanged.
+
+In =EACIMEN_p1.dta=, =s07q11= and =s07q12= formerly gave the literal
+label =Manquant= for 22 roofs and 20 floors. =RoofMissingCode= and
+=FloorMissingCode= identify those responses independently. They concern
+25 households, with both materials missing for 17. The indicators keep
+all 3,804 households in =housing= even when both answers are missing.
 
 * 2026-10-31 -- Actual food_coping compiler checkpoint (GH #1287)
 
@@ -3061,21 +3104,33 @@ World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
 threshold. A birth year or activity answer does not fill a missing age.
 Reported activities, industry and hours remain independent of this flag.
 
-*** 2026-12-20 -- a direct Wave read can serve a pre-#2076 parquet (GH #2079)
+*** 2026-12-20 -- pre-#2076 parquets on a direct Wave read (GH #2079)
 
-The 2014-15 =people_last7days= wave parquet is written by its script with
-no input hash.  =Country('Mali').people_last7days()= evicts such parquets
-before it rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the
-Country and Feature reads serve the corrected flag.  A DIRECT
-=Country('Mali')['2014-15'].grab_data('people_last7days')= does not: it
-takes the hashless parquet as legacy (=Wave._fresh_script_parquet=) and,
-on a data root built before #2076, serves =working_age= True for all 73
-people with an unknown age (reproduced in the issue; Niger 2014-15 has
-three).  The first ordinary Country read evicts and rebuilds it, and later
-Wave reads agree.  The same holds for every Mali script-path wave table
-(=materialize: make= in =data_scheme.yml=).  Until the framework rebuilds
-or stamps script output (GH #2079), read through =Country= or =Feature=, or
-clear the country cache after a library upgrade, before using a Wave read.
+Before #2079 a direct =Country('Mali')['2014-15'].grab_data('people_last7days')=
+accepted a hashless wave parquet as legacy. A pre-#2076 file gave
+=working_age= True for all 73 people with an unknown age (Niger 2014-15
+had three). The first ordinary Country rebuild evicted the file (#479).
+
+Direct Wave reads now check the launch stamp (=lsms_wave_stamp=).
+When the stamp is missing or stale the library rebuilds this wave.
+A direct read after the hours correction below rebuilt the old output
+before serving it.
+
+** 2026-12-26 -- EAC-I 2014-15 work questions and missing hours
+
+In =EACIIND_p1.dta= the same 21 people aged six or older have code 9
+(=Manquant=) on all three seven-day questions, =s04q01=, =s04q02= and
+=s04q03=. All 21 also lack a usable first-job schedule and have no second
+job recorded. The =fillna(False)= described in the #1287 checkpoint
+turned those missing answers into 63 zeroes. The three flags and the
+three hours are now missing for them. All 37,175 people keep their row.
+
+For each activity separately, =Oui= (1) and =Manquant= (9) preserve any
+hours reported through the matching jobs. The hours are weekly averages
+over the year, as in #2081 below. Only =Oui= establishes a positive work
+flag. =Non= (2) still gives a false flag and zero hours. The 7,670 blank
+sets of answers all belong to children under six. They retain missing
+flags and zero hours. The age test itself never supplies an activity answer.
 
 * 2026-12-20 -- EAC-I 2014-15: the 19 totals over 168 hours a week are two-job sums (GH #2081)
 
@@ -3351,7 +3406,7 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,023 entries, 21 of
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,029 entries, 25 of
 them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
@@ -3551,7 +3606,7 @@ both JSON files byte-identical.
   0.192 urban (review).
 - *2018-19 / 2021-22: 1,111 of the 1,120 =PanelHH= =Non= households* spell the id of a 2018-19
   household they are not.  =panel_ids= and =updated_ids= do not link them, but =i= is the same string.
-  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 17 of the 1,120 are linked by name
+  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 23 of the 1,120 are linked by name
   since 2026-12-24, GH #2425.]
 
 *Boundaries, =sampling.yml=* (notes and locators there): 2017-18 =stable= + =independent=; 2018-19
@@ -6743,6 +6798,54 @@ they served nothing.  Pinned by
 =tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
+* 2026-12-24 -- 2014-15 food codes and retained lines (GH #2482)
+
+The maintainer's decision on 24 December supersedes “The #1594
+code-only lines stay unselected” above. Apply the missing code to the
+answer alone. Keep the acquisition and any other answer on it.
+In both EAC-I passages this covers =s13q03a=, =s13q04a=, =s13q05a=
+and the purchase bill =s13q03c=. The codes are 999.8, 999.9, 9999,
+9999.8, 9999.9, 99999, 999998 and 999999, plus the earlier 99999999
+for the bill. The decimal codes can occur promoted from single
+precision. The exact values are in =_/missing_codes.yml=. No answer
+labelled Manquant occurs in the two food files.
+
+There are 16 newly decoded quantities of 999.9 in 13 households.
+Passage one contributes eleven purchases and two own-production lines,
+passage two another three purchases. Four quantities had been summed
+into real amounts. Those real amounts stay. The thirteen positive
+purchase bills (XOF 10,975) and one zero bill move to =u=Value=.
+The earlier 21 such zero bills remain.
+
+The earlier exclusion lost 157 source contributions (95 produced, 31
+received in kind and 31 purchased). Of these, 143 in 45 households
+had no other contribution for the household, food and source. They
+give 134 new combinations after pooling the two passages. Of the
+remaining 14, eight share both the combination and the unit of a
+measured line. Six have another unit. Seventeen of the purchases have
+no recorded unit and the Country table calls it =Unknown=.
+
+The wave again contains 156,676 contributions. Together with the two
+own-production answers newly decoded above, the 157 retained streams
+give 159 contributions with neither a quantity nor a bill. The
+=Mali::food_acquired::coded-acquisition= key identifies these. Use
+=derivation_inputs= to join the original fields on =(t, i, j, u, s)=.
+The index adds passage and native food code. The key survives pooling
+on 150 rows. Eight also carry measurements from another contribution.
+The other 142 have both answers missing.
+Of the eight, one has a measured purchase with both positive quantity
+and payment from this household. For purchase-gap valuation the key
+therefore counts as =own-evidence= (#2147). None of the 159 coded
+contributions alone provides a price.
+
+Compared with =cfea9c0ae=, the Country table for 2014-15 goes from
+122,180 to 122,323 rows. Ten keys with only the coded quantity leave
+their former unit. The 153 added keys include thirteen on =Value=.
+All 90,885 purchased expenditures agree by household and item, totalling
+XOF 152,532,260. The kilogram subtotal on the development conversion
+rules falls from 684,273.97 to 679,245.13 kg. The rules include the
+existing exclusion of estimated weights for tea sold in =Autre=.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -7074,7 +7177,8 @@ Same good, checked on the labels, the units and the price in the same cluster an
 * 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
 Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
-household of its own number; 44 households are decided by name, by their people.  5,023 are linked
+household of its own number; 44 households are decided by name, by their people [and six more in the next
+entry, which the counts here leave out].  5,023 are linked
 (before: 5,011), 5,002 of them to their own number, and 1,120 are not.  (That the flag has the same two
 totals is chance: 17 linked households are flagged Non, and 17 flagged Oui are not linked.)
 
@@ -7170,14 +7274,19 @@ flagged Non 15% (236).  Two unrelated households of a grappe have 16%.  So witho
 nothing, and another number than the own one is seldom right.
 
 *Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
-number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
-it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number,
-but for 1129-6 and 1129-11 of the 16 (above).  Of the 160
-with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
-271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
-469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
-people and 60% of the 2018-19 household found, or all of it; or at least two and half of the
-list, and no other household as many.)
+number.  In 28 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
+it; 684-1).  40 are unclear and 17 fit neither: these stay linked to their own number,
+but for 1129-6 and 1129-11 of the 17 (above).  Of the 160
+with an id of their own 18 fit the stated household (17 are in the table; the other is 81-7, a man alone) and
+5 their own (144-6, 270-6 and 271-8; 469-11 and 1059-1, which have no list [1059-1 is linked in the next
+entry]).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
+(Clear, by one of two tests.  People: at least three of the 2018-19 household found within one year of birth
+and 60% of it, or all of it, and every other 2018-19 household of the grappe has fewer of its people
+found.  List: at least two of those recorded as still members have the sex and, within two years, the
+birth year of the same member number, and they are half of the list or more, and every other household of
+the grappe has fewer.  A tie fails the test it is in, not the other.  Neither: not clear, and at most one
+person found of the own number and of the stated one.  Recounted 2026-12-24; the first version of this
+entry had 27, 3, 42 and 16, and 17 of the 160, with the ties not stated.)
 
 *Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
 member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
@@ -7188,11 +7297,13 @@ them) although the people match.  Nobody is recorded as still a member in 142 li
 one year of birth.  Compared by member number (=membres__id= with 2018-19's =s01q00a=), those recorded as
 still members, most are the same families with badly recorded ages:
 
-| linked households                  | members | same sex | born within 2 years | same relation to the head |
-|------------------------------------+---------+----------+---------------------+---------------------------|
-| the 388 (375 can be compared)      |   1,179 |      96% |                 12% |                       88% |
-| all others                         |  26,563 |      97% |                 73% |                       90% |
-| a random household of the grappe   |  27,742 |      64% |                 18% |                       71% |
+| linked households                  | still members | of these compared | same sex | born within 2 years | same relation to the head |
+|------------------------------------+---------------+-------------------+----------+---------------------+---------------------------|
+| the 388 (375 can be compared)      |         1,179 |             1,176 |      96% |                 12% |                       88% |
+| all others                         |        26,563 |            26,483 |      97% |                 73% |                       90% |
+| a random household of the grappe   |        27,742 |      about 21,000 |      64% |                 18% |                       71% |
+
+The percentages are of those compared: the others have a member number that the 2018-19 list lacks.
 
 In 340 of the 375 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
 list of persons and puts question 1.01 to all of them, the interviewers' manual (EHCVM2, held in
@@ -7201,7 +7312,8 @@ tablet showed the earlier answer is stated nowhere.
 
 *The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
 today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
-two households linked to one.
+two households linked to one.  It does not notice a wrong target that keeps the counts (25-10 for 25-6): the
+tests do, by name and by the checksum of =updated_ids.json= that four of them pin.
 
 Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
 =own-number-against-flag-linked=, =other-people-not-linked= and =other-people-against-roster-not-linked=;
@@ -7226,3 +7338,75 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
+
+* 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
+
+*What the cover says.*  On all six, "interviewed in the 2018/2019 survey?" is Non (=PanelHH=), "same
+dwelling as then?" is Oui (=s00q07e=), and a 2018-19 number is stated (=s00q07f2=), without a grappe.
+Only for 196-10 is that number the one it is linked to.  =s00q07e= says little by itself: 348 of the 1,120
+covers with a Non before it say Oui.  *The survey marks the six as new.  The link rests on the people, and the
+maintainer decided it knowing this* (2026-12-24).
+
+People: sex and birth year known, now also born by 2018; matched one to one on sex and birth year,
+within one year and exactly.  "Next": exact matches of the best other 2018-19 household of the grappe.
+
+| now | 2018-19 | served id | cover states | people then, now | within 1 year | exact | next |
+|-----+---------+-----------+--------------+------------------+---------------+-------+------|
+| /passes the rule/ | | | | | | | |
+| 144-5 | 144-1 | =144001= | 9 | 14, 12 | 9 | 6 | 2 |
+| 196-10 | 196-10 | =196010= | 10 | 11, 11 | 8 | 7 | 3 |
+| 461-7 | 461-11 | =461011= | 8 | 8, 8 | 5 | 4 | 1 |
+| 781-2 | 781-4 | =781004= | 3 | 5, 5 | 4 | 4 | 1 |
+| /does not; judged the same household with the numbers hidden/ | | | | | | | |
+| 461-2 | 461-7 | =461007= | 6 | 7, 3 | 3 | 3 | 1 |
+| 1059-1 | 1059-1 | =1059001= | 8 | 6, 6 | 4 | 4 | 2 |
+
+- The weakest case has only three comparable present members.  In two cases the
+  reported birth years of spouses disagree by more than one year.
+- The roster marks everybody in 144-5 and ten people in 196-10 as "still a member", yet by member number only 7 of
+  12 and 2 of 10 have the sex and birth year (within two years) of the person who had that number in the
+  household linked to; no other household of the grappe has more than 2 and 3.  In the other four nobody is
+  marked so, and nearly everybody is "forgotten in 2018-19".
+- Nobody in 2021-22 held the six ids they get.  Today's 144-1, 461-11 and 781-4 are other households, linked to
+  nobody, and keep =EHCVM21_144001= and so on.  461-7 and 461-2 form a chain, as in the entry above.
+- *Listed, not linked, with the same covers:* four or five people, and another household comes close.
+
+| now | 2018-19 | cover states | people then, now | within 1 year | exact | next, exact | next, within 1 year |
+|-----+---------+--------------+------------------+---------------+-------+-------------+---------------------|
+| 469-11 | 469-11 | 10 | 8, 7 | 5 | 3 | 3 | 4 |
+| 536-8 | 536-6 | 8 | 7, 9 | 4 | 4 | 1 | 4 |
+| 780-6 | 780-10 | 7 | 8, 7 | 5 | 2 | 2 | 3 |
+
+*The rule* is in =Senegal/_/CONTENTS.org=, "2026-12-24 -- ten households with a new number are linked by
+their people", and in =bench/ehcvm_people_search.py=.  Every 2021-22 household without a link was
+compared with every 2018-19 list of its grappe.  Where another 2021-22 household holds the 2018-19
+number, a pass is an error:
+
+| cover: same dwelling Oui, or a grappe and number of 2018-19 stated | pairs, number held by nobody | pass | pairs, number held | pass (errors) | errors to expect in the first |
+|--------------------------------------------------------------------+------------------------------+------+--------------------+---------------+-------------------------------|
+| yes | 1,877 | 5 | 2,346 | 1 | 0.8 |
+| no | 4,324 | 3 | 4,832 | 0 | 0 |
+
+The one pass in 2,346 is a real relation: 498-4 has 13 people of 2018-19's 498-6 (26 people), which has
+split; 498-6 keeps the link.  *The limits of the rule were chosen on the same households* (18 combinations
+tried), so the true rate may be higher.  For reading with the numbers hidden, with such a cover: "yes" to 6
+of 27 pairs with a number held by nobody (these six), and to 1 of 27 with one that is held (498-4 again).
+With a cover that says nothing, one false "yes" (226-10 for 226-11).  The reader had also made the list.
+
+*Not linked, for the record.*
+- Three further pairs pass the rule but have discrepancies between the two rosters.
+  In one pair the cover reports the same dwelling.  This alone does not establish continuity.
+- Four pairs lack both the dwelling answer and a complete location and number on the cover.
+- Other small groups, competing claims to a household and possible exchanged numbers remain unresolved.
+  The maintainer did not approve any further change.
+
+| 2021-22 households | before | after |
+|--------------------+--------+-------|
+| linked to a 2018-19 household | 5,023 | 5,029 |
+| ... of its own number | 5,002 | 5,004 |
+| not linked | 1,120 | 1,114 |
+
+Registered as =Mali::panel_ids::found-by-people-linked=; =derivation_inputs= returns both rounds' rosters.
+=_/panel_ids.py= refuses a name that is not in the files, that is flagged Oui or does not say "same
+dwelling", two households on one id, and a link into another grappe.  Cost: a Mali re-warm.  Ledger:
+=.coder/ledger/2425-ehcvm-people-links.md=.

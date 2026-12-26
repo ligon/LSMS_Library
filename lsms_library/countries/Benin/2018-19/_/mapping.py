@@ -8,7 +8,7 @@ from lsms_library.ehcvm import (
     UnitSizeLabelError,
     coping_set_from_grid as _coping_set_from_grid,
     derivation_key as _derivation_key,
-    food_acquired_ehcvm as _food_acquired_ehcvm,
+    food_acquired_with_unit_weights as _food_acquired_with_unit_weights,
     inputs_last_purchase as _inputs_last_purchase,
     inputs_region_milieu_stratum as _inputs_region_milieu_stratum,
     served_unit_labels as _served_unit_labels,
@@ -48,7 +48,20 @@ def inputs_food_acquired(wave):
 
 
 def food_acquired(df):
-    return _food_acquired_ehcvm(df, FOOD_ACQUIRED_DERIVATION)
+    '''GH #876's purchase value, and `Quantity_kg` from the survey's own national
+    unit-weight table, read by product LABEL (GH #1598, ruling G11, 2026-12-20): the
+    table is 2021-22's and uses that wave's product codes, which are not this wave's
+    (``ehcvm.nsu_product_crosswalk``), as Burkina Faso's, Mali's, Niger's and
+    Senegal's 2018-19 read theirs (GH #1452).  Unlike theirs, this wave's unit and size
+    codes read the table only where their served labels are 2021-22's
+    (``unit_codes='label'`` in ``ehcvm.NSU_TABLES``): size 7 is ``Sans Brassée`` here
+    and ``Très petit`` there, and most local units from 200 up moved.  Ten moved codes
+    are translated (``translate``, ruling R-S7 (c), 2026-12-21): ``Tohoungolo`` with 1
+    and 2 brassées reads 2021-22's units 217 and 218, and eight local units read the
+    code that carries their label there.  A row on any other code that moved keeps no
+    weight and stays on the inferred ladder.'''
+    return _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2018-19')
+
 
 COPING_LABELS = {
     1: "Utilisation de son épargne",
