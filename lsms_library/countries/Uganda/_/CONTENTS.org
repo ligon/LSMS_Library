@@ -4896,6 +4896,55 @@ the series and their evidence; =tests/test_consumption_stage2.py= checks them on
   total. The melt serves 3,074 households. Another 23 cover households have
   no aggregate record. Their absence remains unexplained.
 
+* 2026-12-26 -- Remittances and assistance received (GH #2276, #2181)
+
+=private_transfers= takes two categories from other household income.
+One asks about receipts from local sources and the other about receipts
+from abroad. Both combine remittances and assistance. The sender could
+be an organisation. Separate public benefits, other gifts, inheritance
+and payments sent have different codes. The warning “Do not treat No
+as zero or Yes as complete” above concerns annual expenditure questions.
+The decision to derive zeros below concerns only these receipt questions.
+
+| Wave    | File in Data | Local, abroad | Code         | Received | Cash    | Value of goods |
+|---------+--------------+---------------+--------------+----------+---------+----------------|
+| 2005-06 | GSEC10       |        32, 33 | h10q2        | h10q3    | h10q4   | h10q5          |
+| 2009-10 | GSEC11       |        42, 43 | h11aq03      | h11aq04  | h11aq05 | h11aq06        |
+| 2010-11 | GSEC11       |        42, 43 | h11q2        | h11q4    | h11q5   | h11q6          |
+| 2011-12 | GSEC11       |        42, 43 | h11q2        | h11q4    | h11q5   | h11q6          |
+| 2013-14 | GSEC11B      |        42, 43 | h11q2        | h11q4    | h11q5   | h11q6          |
+| 2015-16 | gsec11_2     |        42, 43 | s11q3        | s11q4    | s11q5   | s11q6          |
+| 2018-19 | GSEC7_2      |        42, 43 | IncomeSource | s11q04   | absent  | absent         |
+| 2019-20 | HH/gsec7_2   |        42, 43 | IncomeSource | s11q04   | s11q05  | s11q06         |
+
+The 2009-10 gate label omits the number in “in the past months?”.
+The DDI file description (p. 43) specifies 12 months. The two amount
+labels name cash and kind without stating a scale. Use the values as
+released. In 2018-19 the printed form gives 1 Yes and 2 No (pp. 37–38).
+The released gate has no value labels and the two printed amount
+columns are absent. In 2019-20 =s11q06= starts “Amount received (in
+cash)” and ends “In-kind - shillings”. The form assigns cash to column
+5 and the estimated value of goods to 6. The =Data= and =Data1= files
+for this section are identical. Read one copy.
+
+There are 48,288 lines for 24,149 household-rounds. Ten 2005-06
+households lack the foreign question. One 2011-12 and one 2013-14
+household lack the local question. No answer is created for an absent
+line. In 2010-11 one household repeats both lines exactly. =Repeated=
+marks all four and =transfer_obs= distinguishes the second copies.
+
+An explicit No with no recorded amount gives two derived zeros on
+40,292 lines, including 5,162 in 2018-19. The original answer and
+available inputs remain accessible. Six more No answers, all for
+receipts from abroad, have recorded amounts. Five have a positive
+amount. One 2005-06 line has two recorded zeros. All six keep their
+original cells and carry =contradicts-gate= for answering after a skip.
+Six Yes answers also have two recorded zeros. Of the 6,778 positive
+Yes answers, 299 leave one component blank. Preserve that blank. The
+other Yes answers have no recorded amount, three on released fields
+in 2013-14 and 1,184 without fields in 2018-19. All 19 blank gates
+remain unanswered.
+
 * nonfood_expenditures (GSEC14B / GSEC15C and GSEC14C / GSEC15D) -- long since GH #817
 
 Item-level household non-food expenditure: =GSEC14B.dta= in 2005-06,

@@ -53,6 +53,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  asked: scope of a transfer question
+  transfer_obs: source record behind the transfer answer, including any repeat
   # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
   planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
@@ -120,6 +122,9 @@ Index Info:
     # sample() (the countries declare (t, i, ...)); the levels' vocabularies
     # are under `Columns: farm_participation`.
     farm_participation: (t, v, i, activity, reference, instrument, visit)
+    # GH #2276 and #2181. A transfer answer concerns one question scope
+    # and one source record. Keep the cluster that Country joins from sample.
+    private_transfers: (t, v, i, asked, transfer_obs)
     # GH #449: GPS-derived covariates keep their interviewed geovar grain.
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
@@ -2121,6 +2126,60 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  private_transfers:
+    # The Uganda instrument has one joint cash-or-goods question for each
+    # of two origins. An absent origin record supplies no answer or row.
+    asked:
+      type: str
+      note: Index level. The joint cash or goods gate has scope any.
+    transfer_obs:
+      type: str
+      note: Index level. Uganda uses local or abroad, with -2 on the second copy.
+    Response:
+      type: str
+      required: true
+      note: >-
+        Reported amounts retain each original component. In Uganda a plain No
+        gives gate-no and two derived zeros. A blank gate gives blank. A Yes
+        without amounts gives gate-yes-blank if the fields were released,
+        not-released if both fields are absent from the release. A recorded
+        amount after No or two recorded zeros after Yes gives contradicts-gate.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-yes-blank: []
+        blank: []
+        contradicts-gate: []
+        not-released: []
+    Question:
+      type: str
+      required: true
+      note: Original file and variable of the gate.
+    Received:
+      type: bool
+      note: Yes or No as answered, missing for a blank gate.
+    Scope:
+      type: str
+      note: What the source categories include. Uganda combines remittances and assistance.
+    Origin:
+      type: str
+      note: Uganda distinguishes domestic from abroad.
+    AmountPeriod:
+      type: str
+      note: Period covered by the amounts. Uganda asks for the last 12 months.
+    Cash:
+      type: float
+      note: Money received over AmountPeriod in local currency.
+    InKind:
+      type: float
+      note: Estimated value of goods received in local currency. Uganda does not separate food.
+    Repeated:
+      type: bool
+      note: True for each copy of a repeated source record.
+    Derivation:
+      type: str
+      optional: true
+      note: Registry key for the two zeros derived from a plain No.
   earnings:
     Derivation:
       type: str
